@@ -682,9 +682,17 @@ the brackets as the Collection key, as in the [measured Collection lookups](../.
 - **WHEN** a Collection holds items keyed `"a-b"` and `"a.b"`
 - **THEN** both grammars SHALL accept `c![a-b]` and `c![a.b]` and their leading-bang equivalents inside `With c`
 - **AND** the interpreter SHALL use the complete text inside the brackets as the key
-- **AND** unmeasured punctuation SHALL raise the not-implemented error naming #7209 when evaluated
 
 [Oracle measurements (#7206)](https://github.com/hexide-io/HexIDE/pull/7206)
+
+#### Scenario: A bang key contains punctuation
+
+- **WHEN** a bracketed bang key reaches the interpreter
+- **THEN** it SHALL use the text between the brackets as the key
+- **AND** an opening bracket within that text SHALL raise “Syntax error”
+
+Question mark, backtick, vertical bar, tilde, apostrophe and double quote remain subject to
+[#7225](https://github.com/hexide-io/HexIDE/issues/7225). [Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
 
 ### Requirement: Collection class enumeration
 
@@ -1176,7 +1184,14 @@ by value will run such a program to completion while producing the wrong answer.
 
 Both grammars SHALL accept the implicit call statements `DoEvents%` and `Chr$ (13) + Chr$(10)` measured in
 [oracle PR #7206](https://github.com/hexide-io/HexIDE/pull/7206). The interpreter SHALL discard the function result.
-Other suffixed names in implicit call statements, including user procedures, SHALL raise the not-implemented error naming #7209.
+The interpreter SHALL run a user Sub or Function called by a suffixed name without testing the character
+against its declared type. A user procedure SHALL take precedence over an intrinsic with the same name.
+Implemented intrinsics SHALL run and discard their results. A suffixed Mid or Len statement, or an intrinsic
+with a single parenthesised argument group containing a comma, SHALL raise “Syntax error”.
+
+A Property, Declare or other global member called with a character, a `Date$` or `Time$` statement, and a
+user procedure with a single parenthesised argument group containing a comma SHALL raise the not-implemented
+error naming #7209. [Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
 
 #### Scenario: A DoEvents statement carries an Integer character
 
@@ -1720,11 +1735,15 @@ Measured on VB6 SP6, native and p-code. [Oracle measurements](https://github.com
 
 Both grammars SHALL accept a qualified counter such as `For t.n = 1 To 3` with a bare `Next`, as measured
 in [oracle PR #7206](https://github.com/hexide-io/HexIDE/pull/7206). The interpreter SHALL step the field of
-the Type variable. A class property SHALL raise the not-implemented error naming #7209.
+the Type variable. A matching `Next t.n` SHALL also step the original field. A class property, class
+field or control property used as the counter SHALL raise “Variable required - can't assign to this
+expression” at the header before evaluating its bounds. A different member named by Next and array, object,
+nested Type or fixed-length String fields as counters SHALL raise the not-implemented error naming #7209.
+[Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
 
 #### Scenario: A Long field is the For counter
 
-- **WHEN** the loop runs with `t.n` declared as a Long field and counts from 1 to 3 with a bare `Next`
+- **WHEN** the loop runs with `t.n` declared as a Long field and counts from 1 to 3 with a bare `Next` or matching `Next t.n`
 - **THEN** the body reads 1, 2 and 3 from `t.n` and the field reads 4 after the loop
 
 ### Requirement: A declaration's type character SHALL be its As clause
@@ -3114,14 +3133,22 @@ existing not-implemented error naming [#7133](https://github.com/hexide-io/HexID
 
 Both grammars SHALL accept a member such as `#t.n` wherever a file statement takes a file number.
 The interpreter SHALL read the Type variable's field and coerce it using the normal file number rules.
-Class and control properties and With-relative file numbers SHALL raise the not-implemented error naming #7209.
+The interpreter SHALL also read a class property or Public field, a control property, a With-relative
+member (`#.n`) or a nested Type field (`#t.i.n`) as the corresponding expression would read it and coerce
+its numeric or String result. An object, array or Type result SHALL raise the not-implemented error naming #7209.
 
 #### Scenario: A Binary file uses a file number stored in a Type field
 
 - **WHEN** `t.n` is an Integer field set to FreeFile and `Open f For Binary As #t.n` opens the file
 - **THEN** `Put #t.n, 1, b` writes byte 42, `Get #t.n, 1, b` reads it back, and `Close #t.n` closes the file
 
+#### Scenario: Binary I/O uses a file number read from a member
+
+- **WHEN** `h.n`, `t.MaxLength`, `.n` inside With or `t.i.n` supplies the result of FreeFile
+- **THEN** Open, Put, Get and Close SHALL use that file number, and Put after Close SHALL raise 52
+
 [Oracle measurements (#7206)](https://github.com/hexide-io/HexIDE/pull/7206)
+[Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
 
 ### Requirement: File locks within a program
 

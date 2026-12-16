@@ -1286,7 +1286,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                             if (module.Kind == InterpreterModuleKind.Class && inBoxContainer && missingModuleMember)
                                 throw new VBCompileErrorException("Method or data member not found");
                             // #6510, Q2c/Q2f and Q7/FQ7: a standard module's Public Const or Public Enum member.
-                            if (module.HostedControl || !inBoxContainer
+                            if (!inBoxContainer
                                 || !(publicConst || publicEnumQualifier && owner.PrePass.Enums[lead].ContainsKey(member)))
                                 throw Unsupported();
                             module.PrePass.DeferEnum(read.Enum, read.Member);
@@ -1346,8 +1346,6 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     {
                         if (own && constant.Declaration.Start.TokenIndex >= module.PrePass.EnumDeclaredAt[read.Enum])
                             throw new VBCompileErrorException("Constant expression required");
-                        if (module.HostedControl)
-                            throw Unsupported();
                         module.PrePass.DeferEnum(read.Enum, read.Member);
                         continue;
                     }
@@ -1399,7 +1397,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         if (members.ContainsKey(read.Name))
                         {
                             var isPrivate = other.PrePass.PrivateEnums.Contains(name);
-                            if (own || other.Kind != InterpreterModuleKind.Standard || module.HostedControl || isPrivate && !standardReader)
+                            if (own || other.Kind != InterpreterModuleKind.Standard || isPrivate && !standardReader)
                                 throw Unsupported();
                             if (!isPrivate)
                                 module.PrePass.DeferEnum(read.Enum, read.Member);
