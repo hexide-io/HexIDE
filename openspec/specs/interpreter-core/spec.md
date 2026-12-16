@@ -687,12 +687,16 @@ the brackets as the Collection key, as in the [measured Collection lookups](../.
 
 #### Scenario: A bang key contains punctuation
 
-- **WHEN** a bracketed bang key reaches the interpreter
-- **THEN** it SHALL use the text between the brackets as the key
-- **AND** an opening bracket within that text SHALL raise “Syntax error”
+- **WHEN** a Collection key contains an apostrophe, double quote, question mark, backtick, vertical bar or tilde
+- **THEN** both grammars SHALL accept the bracketed bang lookup, including a leading bang inside `With`
+- **AND** the interpreter SHALL use the text between the brackets as the key
 
-Question mark, backtick, vertical bar, tilde, apostrophe and double quote remain subject to
-[#7225](https://github.com/hexide-io/HexIDE/issues/7225). [Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
+#### Scenario: A bang key contains an opening bracket
+
+- **WHEN** a bracketed bang key contains an opening bracket within its text
+- **THEN** the interpreter SHALL raise “Syntax error” and the language server SHALL report a syntax diagnostic
+
+[Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
 
 ### Requirement: Collection class enumeration
 
