@@ -340,8 +340,17 @@ public class MDIAlignedControlsTests
     }
 
     [AvaloniaFact]
-    public void Saved_WindowList_refuses_before_Initialize() =>
-        Refuses(Menu.Replace("Caption = \"&File\"", "Caption = \"&File\"\r\n      WindowList = -1"), "Menu.WindowList (MDI form)");
+    public void A_saved_WindowList_below_the_top_level_refuses_before_Initialize() =>
+        Refuses(Menu.Replace("Caption = \"E&xit\"", "Caption = \"E&xit\"\r\n         WindowList = -1"), "Menu.WindowList (MDI form)");
+
+    [AvaloniaFact]
+    public void A_second_saved_WindowList_refuses_before_Initialize() =>
+        Refuses(Blocks(Menu.Replace("Caption = \"&File\"", "Caption = \"&File\"\r\n      WindowList = -1"), """
+               Begin VB.Menu mnuWindow
+                  Caption = "&Window"
+                  WindowList = -1
+               End
+            """), "Menu.WindowList (MDI form)");
 
     [AvaloniaTheory]
     [InlineData("Debug.Print MDIForm1.mnuFile.WindowList")]

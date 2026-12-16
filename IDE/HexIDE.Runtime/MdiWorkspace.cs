@@ -20,6 +20,8 @@ internal sealed class MdiWorkspace : Canvas
     // #7090 inferred 17-DIP scroll bars from the 255-twip loss per axis.
     private const double ScrollBarSize = 17;
     private readonly List<MdiChildFrame> activationOrder = [];
+    private readonly List<MdiChildFrame> windowListOrder = [];
+    private readonly MdiWindowListMenu? windowListMenu;
     private readonly bool scrollBarsEnabled;
     private bool horizontalBar;
     private bool verticalBar;
@@ -28,10 +30,11 @@ internal sealed class MdiWorkspace : Canvas
     private int created;
     private int zOrder;
 
-    internal MdiWorkspace(VBFormRuntime parent, bool scrollBarsEnabled)
+    internal MdiWorkspace(VBFormRuntime parent, bool scrollBarsEnabled, MdiWindowListMenu? windowListMenu)
     {
         ParentForm = parent;
         this.scrollBarsEnabled = scrollBarsEnabled;
+        this.windowListMenu = windowListMenu;
         UseLayoutRounding = false;
         ClipToBounds = true;
         Background = Avalonia.Media.Brushes.Transparent;
@@ -175,6 +178,20 @@ internal sealed class MdiWorkspace : Canvas
         SwitchTo(next);
     }
 
+    internal void ChildShown(MdiChildFrame child)
+    {
+        windowListOrder.Add(child);
+        UpdateWindowList();
+    }
+
+    internal void ChildCaptionChanged(MdiChildFrame child)
+    {
+        if (windowListOrder.Contains(child))
+            UpdateWindowList();
+    }
+
+    private void UpdateWindowList() => windowListMenu?.Update(windowListOrder, ActiveChild);
+
     internal void Minimized(MdiChildFrame child)
     {
         child.ZIndex = 0;
@@ -185,15 +202,24 @@ internal sealed class MdiWorkspace : Canvas
     internal void RemoveFromActivation(MdiChildFrame child)
     {
         activationOrder.Remove(child);
+        var removed = windowListOrder.Remove(child);
         if (ReferenceEquals(ActiveChild, child))
             SwitchTo(Unloading ? null : NextChild(child), unloading: true);
+        else if (removed)
+            UpdateWindowList();
     }
 
     internal void Detach(MdiChildFrame child)
     {
         activationOrder.Remove(child);
+        var removed = windowListOrder.Remove(child);
         if (ReferenceEquals(ActiveChild, child))
+        {
             ActiveChild = null;
+            removed = true;
+        }
+        if (removed)
+            UpdateWindowList();
         Children.Remove(child);
         UpdateScrollBars();
     }
@@ -207,6 +233,12 @@ internal sealed class MdiWorkspace : Canvas
         ActiveChild = next;
         previous?.SetActive(false);
         next?.SetActive(true);
+        // #7254 measures the persistent swap, but doing it on activation is reasoned from the Windows MDI client.
+        var index = next is null ? -1 : windowListOrder.IndexOf(next);
+        const int ninth = MdiWindowListMenu.ChildLimit - 1;
+        if (index > ninth)
+            (windowListOrder[ninth], windowListOrder[index]) = (windowListOrder[index], windowListOrder[ninth]);
+        UpdateWindowList();
         if (Unloading)
             return;
         using var posting = (next ?? previous)?.Context.Events.Posting();
