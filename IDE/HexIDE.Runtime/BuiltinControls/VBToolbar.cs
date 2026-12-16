@@ -9,6 +9,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Components.InBox;
 using HexIDE.Runtime.Interpreter;
@@ -26,7 +27,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
     public VBToolbar()
     {
         Content = strip;
-        Background = Brushes.Transparent;
+        Background = VBColor.FromSystemColor(VbSystemColor.Btnface).ToBrush();
         AddHandler(PointerPressedEvent, Press, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, Release, RoutingStrategies.Tunnel);
         Styles.Add(new Style(x => x.Is<Button>().Class("flat").Not(y => y.Class(":pointerover")).Not(y => y.Class(":checked")).Not(y => y.Class(":pressed")))

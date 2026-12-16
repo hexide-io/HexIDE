@@ -125,6 +125,28 @@ public sealed class AutomationGrantsTests
     }
 
     [Fact]
+    public async Task A_connection_is_closed_when_its_handler_finishes_before_the_grants_close_is_reached()
+    {
+        // #7229. A token runs its callbacks newest first, so the handler's wait is released before the grant's close. A
+        // handler that then finished before Cancel reached the close had the close unregistered under it, and the connection
+        // stayed open. This handler holds the cancelling thread in its own callback until the connection closes, which
+        // forces that order every time rather than now and then.
+        var grants = Grants();
+        var handler = new FinishesFirstHandler();
+        var registration = Facade(Automation).ServeAutomation(handler, grants)!;
+        var connection = new SignallingStream();
+        var serving = grants.Handler!.ServeAsync(connection, CancellationToken.None);
+        await handler.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        registration.Dispose();
+
+        handler.OpenWhenHeld.Should().BeTrue("the handler's callback ran before the grant's close, as the order needs");
+        await serving.Awaiting(task => task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken))
+            .Should().ThrowAsync<OperationCanceledException>();
+        connection.CanRead.Should().BeFalse("ending the grant closes its connection, whichever finishes first");
+    }
+
+    [Fact]
     public void One_holder_at_a_time_and_giving_it_up_frees_it()
     {
         var grants = Grants();
@@ -400,6 +422,44 @@ public sealed class AutomationGrantsTests
         {
             Entered.TrySetResult();
             await Task.Delay(Timeout.Infinite, stop);
+        }
+    }
+
+    /// <summary>
+    /// Finishes, on another thread, as soon as its token is cancelled, while it holds the cancelling thread in its own
+    /// callback until the connection closes or 5 s pass. The grant's close, registered before this callback, runs after it.
+    /// </summary>
+    private sealed class FinishesFirstHandler : IAutomationConnectionHandler
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool OpenWhenHeld { get; private set; }
+
+        public async Task ServeAsync(Stream connection, CancellationToken stop)
+        {
+            var stream = (SignallingStream)connection;
+            var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            // Left registered: disposing a registration whose callback is running on another thread waits for it.
+            _ = stop.Register(() =>
+            {
+                OpenWhenHeld = stream.CanRead;
+                released.TrySetResult();
+                stream.Closed.Wait(TimeSpan.FromSeconds(5));
+            });
+            Entered.TrySetResult();
+            await released.Task.ConfigureAwait(false);
+            stop.ThrowIfCancellationRequested();
+        }
+    }
+
+    /// <summary>A stream that says when it's closed.</summary>
+    private sealed class SignallingStream : MemoryStream
+    {
+        public ManualResetEventSlim Closed { get; } = new();
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            Closed.Set();
         }
     }
 

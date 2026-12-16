@@ -15,6 +15,7 @@ using Classic.Avalonia.Theme;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 using ContainerRuntimeHarness = HexIDE.Integration.Tests.Views.ContainerRuntimeHarness;
@@ -316,6 +317,31 @@ public class ClassicRenderTests
             Pixel(frame!, 150, 10).Should().Be(menu);
         });
         run.Errors.Should().BeEmpty();
+    }
+
+    // #7205, oracle PR #7224: both styles paint COLOR_BTNFACE at the right end, with or without buttons.
+    [AvaloniaTheory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(1, true)]
+    [InlineData(0, true)]
+    public async Task Toolbar_paints_button_face_across_the_bar(int style, bool withButtons)
+    {
+        var bar = new VBToolbar { Height = 28, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+        bar.TrySetProperty("Style", new Vb6Value(style)).Should().BeTrue();
+        if (withButtons)
+            foreach (var caption in new[] { "New", "Open", "Save" })
+                await bar.Buttons.CallAsync("Add", [Vb6Value.Missing, new Vb6Value(caption), new Vb6Value(caption)]);
+
+        using var frame = RenderOnce(new Border { Background = Brushes.Red, Child = bar });
+        frame.Should().NotBeNull();
+        var face = ((ISolidColorBrush)VBColor.FromSystemColor(VbSystemColor.Btnface).ToBrush()).Color;
+        var right = frame!.PixelSize.Width - 10;
+        var height = (int)bar.Bounds.Height;
+        using var scope = new AssertionScope();
+        Pixel(frame, right, 3).Should().Be(face);
+        Pixel(frame, right, height / 2).Should().Be(face);
+        Pixel(frame, right, height + 20).Should().Be(Colors.Red);
     }
 
     [AvaloniaFact]
