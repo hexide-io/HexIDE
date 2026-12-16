@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
+using HexIDE.Runtime.Printing;
 using VT = HexIDE.Runtime.Interpreter.Vb6Value.ValueType;
 using VTP = HexIDE.Runtime.Interpreter.Vb6Value.ValueTypePrimitive;
 
@@ -90,6 +91,8 @@ public partial class VB6BuiltIns
         ToolbarItems items => items.TypeName,
         ToolbarItem item => item.TypeName,
         AvaloniaInterop.ControlFont => "Font",
+        VbPrinter.PrinterFont => "Font",
+        VbPrinter => "Printer",
         VbErr => "ErrObject",
         VbApp => "App",
         VbScreen => "Screen",
@@ -121,6 +124,7 @@ public partial class VB6BuiltIns
         FormControls => "Object",
         // TypeName(Forms) is "Object", as a form's Controls is (measured, #2496).
         VbForms => "Object",
+        VbPrinters => "Object",
         _ => StripVb(px.GetType().Name),
     };
 
