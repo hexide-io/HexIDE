@@ -476,6 +476,7 @@ public partial class CodeEditorView : UserControl
                         try
                         {
                             TextEditor.Select(vm.SelectionStart, vm.SelectionLength);
+                            vm.IsRectangularSelection = false;
                             if (vm.SelectionLength > 0)
                                 TextEditor.TextArea.Caret.BringCaretToView();
                         }
@@ -496,6 +497,7 @@ public partial class CodeEditorView : UserControl
                 {
                     vm.SelectionStart = TextEditor.SelectionStart;
                     vm.SelectionLength = TextEditor.SelectionLength;
+                    vm.IsRectangularSelection = TextEditor.TextArea.Selection is RectangleSelection;
                 }
                 finally { _syncingSelection = false; }
                 if (!_selectingTypedLine) CheckTypedLine(vm);

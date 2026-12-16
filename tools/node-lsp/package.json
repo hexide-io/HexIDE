@@ -8,6 +8,7 @@
     "vscode-langservers-extracted": "4.10.0"
   },
   "overrides": {
-    "vscode-languageserver": "11.0.0"
+    "vscode-languageserver": "11.0.0",
+    "css-what": "8.1.0"
   }
 }

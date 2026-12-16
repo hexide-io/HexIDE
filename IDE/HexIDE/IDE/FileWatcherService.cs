@@ -389,14 +389,17 @@ public sealed class FileWatcherService : IFileWatcherService
         }
     }
 
-    private void ProcessBatch(IReadOnlyCollection<string> batch)
+    internal void ProcessBatch(IReadOnlyCollection<string> batch)
     {
         var changedOwners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in batch)
         {
             if (!TryReadAllBytes(path, out var bytes))
             {
-                if (!File.Exists(path))
+                // Only a path the watcher may read is asked whether it's still there. A watcher keeps the folder it
+                // opened, so after that folder is swapped for a link to another computer its events name paths through
+                // the link, and File.Exists on one had Windows connect to the host (#7147).
+                if (!ExistsHere(path))
                     baselineStore.Remove(path);
                 continue;
             }
@@ -468,14 +471,15 @@ public sealed class FileWatcherService : IFileWatcherService
         }
     }
 
-    private Task KeepConflictsAsync(IReadOnlyList<WatchedFileTarget> targets)
+    internal Task KeepConflictsAsync(IReadOnlyList<WatchedFileTarget> targets)
     {
         // Keep the in-memory edits; adopt the new disk content as the baseline so this same change won't
         // re-prompt (a later, distinct external change will).
         foreach (var t in targets)
         {
             RecordBaselineFromDisk(t.SourcePath);
-            if (CompanionOf(t.SourcePath) is { } companion && File.Exists(companion))
+            // Judged as the read is: the folder can have become a link while the conflict dialog was open (#7147).
+            if (CompanionOf(t.SourcePath) is { } companion && ExistsHere(companion))
                 RecordBaselineFromDisk(companion);
         }
         return Task.CompletedTask;
@@ -545,14 +549,22 @@ public sealed class FileWatcherService : IFileWatcherService
     /// <summary>How the watcher reads a changed file; for tests, which record what is read (#5946).</summary>
     internal static Func<string, byte[]> ReadBytes { get; set; } = RegularFile.ReadAllBytes;
 
+    private static bool MayReadHere(string path)
+    {
+        var full = HexIDE.IO.LocalPath.FullPath(path);
+        return HexIDE.IO.ProjectPathReach.MayRead(full, Path.GetDirectoryName(full));
+    }
+
+    private static bool ExistsHere(string path) =>
+        HexIDE.IO.ProjectPathReach.Exists(path, Path.GetDirectoryName(HexIDE.IO.LocalPath.FullPath(path)));
+
     internal static bool TryReadAllBytes(string path, out byte[] bytes)
     {
         // A changed file in a project's folder can be a link, a companion's included, and reading one to a share has
         // Windows connect to the host (#5946). One that leads elsewhere is left unread, as a file that couldn't be read.
         // The watcher reports only paths inside folders it watches, so a path's own folder names the share being watched,
         // and a file on that share, which watching has already reached, is read as before.
-        var full = HexIDE.IO.LocalPath.FullPath(path);
-        if (!HexIDE.IO.ProjectPathReach.MayRead(full, Path.GetDirectoryName(full)))
+        if (!MayReadHere(path))
         {
             bytes = [];
             return false;

@@ -60,6 +60,8 @@ public class WindowActivationTests
             Main.Close();
             lifetime.SetValue(Application.Current!, previous);
         }
+
+        public void ClearLifetime() => lifetime.SetValue(Application.Current!, null);
     }
 
     // Reflection lets these regressions run against the old signature too, to measure their teeth.
@@ -114,6 +116,25 @@ public class WindowActivationTests
         json.GetProperty("previouslyActive").GetProperty("name").GetString().Should().Be("ide");
         json.GetProperty("previouslyActive").GetProperty("isActive").GetBoolean().Should().BeFalse();
         scene.Other.WindowState.Should().Be(WindowState.Normal);
+    }
+
+    [AvaloniaFact]
+    public async Task Desktop_lifetime_lost_during_state_confirmation_refuses_activation()
+    {
+        using var scene = new Scene();
+        Active(scene.Main, true);
+        scene.Other.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == Window.WindowStateProperty)
+                Dispatcher.UIThread.Post(scene.ClearLifetime);
+        };
+
+        var reply = await Call("Maximized");
+
+        reply.Success.Should().BeFalse();
+        reply.Error.Should().Contain("HexIDE lost activation before the activation request");
+        reply.Window!.State.Should().Be("Maximized");
+        scene.Requests.Should().Be(0);
     }
 
     [AvaloniaFact]

@@ -1329,6 +1329,10 @@ resolve for `inspect_element`, `interact` and `press_key`.
 - **THEN** the saved path still resolves to the same control and the owner's children keep their indexes
 - **AND** the menu's items are addressable below its popup segment and can be invoked
 
+#### Scenario: Expand a pointer-placed context menu
+- **WHEN** `interact expand` opens a context menu with `Pointer` placement
+- **THEN** it SHALL open where a right-click at the owner's centre would, and the reply SHALL say so
+- **AND** closing the menu or an exception during opening SHALL restore its placement settings
 
 #### Scenario: A running Toolbar's dropdown
 - **WHEN** a running form's Toolbar opens a dropdown's menu, a flyout attached to its button
@@ -1936,6 +1940,35 @@ actions `invoke_command` and `set_property` SHALL continue to act on the view mo
 - **WHEN** a caller acts on a control while a modal reset prompt disables its window
 - **THEN** the refusal names the blocking dialog and directs the caller to answer it
 - **AND** nothing is done
+
+### Requirement: The tools SHALL NOT answer a security prompt or widen a security grant
+No automation verb SHALL answer a security prompt: a question asking the person whether to trust code or give a consent,
+such as Run's code-trust question, an add-in's consent, a server's file or launch, a save outside the project, a program
+folder on another computer, or AI Chat's approval of another agent's action. That covers `interact`'s provider, pointer
+and reflection verbs, `close`, `press_key` and `type_text`, whether aimed at the prompt or reaching it through keyboard
+focus. Reading it, scrolling it and opening its details SHALL stay allowed, and `take_snapshot`, `dump_visual_tree` and
+`inspect_element` SHALL still show it. No verb SHALL widen a security grant: tick Start Automation or load-unsigned
+add-ins, enable an add-in, or change a server's AI Chat tools choice, through its control, its view model's property or
+its command. A change that narrows a grant SHALL stay allowed. `answer_next_file_dialog` SHALL refuse a path that reaches
+HexIDE's profile folder, this launch's or the person's own, by any spelling or link. The refusal SHALL say why and that
+the answer is the person's, in every build.
+
+This keeps the tool surface honest: a client misled by text it read can't approve a consent in one call. It is not a
+sandbox, since a client that writes a module and runs it already runs code as the person, which turning automation on
+accepts.
+
+#### Scenario: Pressing Allow on an add-in's consent
+- **WHEN** `interact` invokes, clicks or presses a key on the add-in consent dialog's Allow
+- **THEN** it is refused, saying the dialog is a security prompt whose answer is the person's, and the dialog stays open
+
+#### Scenario: Ticking Start Automation in Options
+- **WHEN** a caller toggles or clicks the unticked Start Automation box, or sets the page's `StartAutomation` to true
+- **THEN** it is refused, and the box stays unticked
+- **AND** unticking it is allowed
+
+#### Scenario: Saving a file into the profile folder
+- **WHEN** `answer_next_file_dialog` names a path in HexIDE's profile folder, or a link to it
+- **THEN** no answer is armed, and the reply says why
 
 ### Requirement: Code-window pointer input SHALL identify its document position
 `interact` SHALL report the 1-based document line and, over text, column for `click`, `double_click`

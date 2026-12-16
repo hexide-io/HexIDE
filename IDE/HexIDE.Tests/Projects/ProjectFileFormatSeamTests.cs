@@ -632,6 +632,22 @@ public class ProjectFileFormatSeamTests : IdeCompositionTestBase
             .Should().Be(!carriesName);
     }
 
+    [Fact]
+    public void Nothing_is_left_out_when_the_text_leads_with_its_own_region_or_the_models_ends_at_its_prefix()
+    {
+        _format.CarriesName = false;
+        var module = Under(TestHelpers.CreateModule(kind: ModuleKind.UserControl));
+        module.UpdateCode("title\r\nplain\r\n");
+        var document = DocumentIdentity.For(module);
+
+        DocumentContent.LeftOutLeadingRegion(document, DocumentContent.Read(document, null)).HasValue
+            .Should().BeFalse("the incoming text has its own leading region");
+
+        module.UpdateCode("plain\r\n");
+        DocumentContent.LeftOutLeadingRegion(document, "plain\r\n").HasValue
+            .Should().BeFalse("the model's leading region ends at the prefix");
+    }
+
     private sealed class FirstLineReader : IReadOnlyRegionReader
     {
         public IReadOnlyList<TextRegion> Regions(string text, int prefixLength) =>

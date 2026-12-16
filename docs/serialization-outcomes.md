@@ -70,6 +70,7 @@ continues to save the project files with the `.vbg`.
 | Input | Load and run | Save |
 |---|---|---|
 | A control at level 25 below a `VB.Form`, `VB.UserControl`, `VB.PropertyPage` or `VB.MDIForm` | Drops that control and its entire subtree before TabStrip validation or recursive loading. Logs `Line N: Maximum nesting level for controls exceeded with Name.` once per dropped control, in file order, at its first child's `Begin` or its own `End` after its properties. Level 24 loads without nesting errors. | All four roots require a new file, preserving the original bytes and modification time. The binary save gate counts citations from the controls that will be written. For an MDIForm, that includes dropped controls because the writer uses its original designer header (#5313). |
+| An MDIForm designer header cites a missing companion record ([#7122](https://github.com/hexide-io/HexIDE/issues/7122)) | Reports the property and its control once. The render omits the citing line, including inside a `BeginProperty` block, and retains the remaining header lines and their line endings. | The save gate counts the missing record from the original source and holds the form read-only. |
 | A control's negative Width or Height | Reads 0, with `Line N: Property Width/Height in Control could not be set.` at the control's Begin line; the designer remains editable and F5 runs | Save, Save Project and Save Project Group ask for a new form path. Cancellation writes nothing; noninteractive in-place writes refuse. After Save As, normal saves resume. The original bytes and modification time stay unchanged. |
 | A repeated modelled property with at least one readable line and an unreadable line matching #4317's refusal shapes | Logs each refused line and keeps the last readable value. The form remains editable. | Requires Save As and leaves the source bytes and modification time unchanged. A rewritten designer header contains the readable value. A `VB.MDIForm` writes its original designer header, including refused lines (#5313). |
 | A string or `Tag` value that is a whole `.frx` citation HexIDE can't decode ([#6731](https://github.com/hexide-io/HexIDE/issues/6731)) | Leaves the property unset. `Tag` and `ToolTipText` refuse when read or shown, and an assignment clears the refusal. This includes plain and dollar-prefixed citations on a carried FlatScrollBar ([#6782](https://github.com/hexide-io/HexIDE/issues/6782)). Other properties refuse at form load. Each refusal names the control, property and cause. For invalid ANSI bytes, the cause names the code page ([#6771](https://github.com/hexide-io/HexIDE/issues/6771)). A Dropdown List ignores its saved `Text` at run time. | Save carries a dollar-prefixed `Caption` or `Tag` with its record where the form is otherwise saveable. The binary save gate still refuses Save and Save As for uncaptured records and properties marked unsaveable. |
@@ -166,8 +167,10 @@ still use the offset-based outer geometry. Project and group saves leave these f
 axis's client value changes, the save refuses the whole operation before writing any files (outcome 0).
 Undo restores the original lines and makes the form saveable again.
 If a width or height line is held, the interpreter refuses to load the form for a run, naming the form,
-the unmeasured input and #6736. A held position alone does not block the run. An MDI child keeps
-#5313's refusal, since it can't run at any size yet.
+the unmeasured input and #6736. A held position alone does not block an ordinary form from running.
+An MDI child with a saved `StartUpPosition`, `Left` or `Top` line refuses at run time under #5313.
+A child in the supported shape takes its initial geometry from the MDI workspace cascade.
+[SP6 child measurements](https://github.com/hexide-io/HexIDE/pull/7076).
 The VB6 SP6 Save Project probe edited a module and left both untouched forms alone. The save skip
 extends to the additional frames using that result. The additional measurements are of saved rectangles.
 [Oracle PR #6648](https://github.com/hexide-io/HexIDE/pull/6648),

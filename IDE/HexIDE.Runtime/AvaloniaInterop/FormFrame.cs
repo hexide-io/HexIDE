@@ -127,7 +127,9 @@ internal static class FormFrame
     public static double Read(Window window, bool vertical)
     {
         var state = states.GetOrCreateValue(window);
-        var client = ControlPositions.ClientPixels(window, vertical);
+        var client = FormRoot.View(window)?.Context.MdiLayout is not null
+            ? Math.Floor(ControlPositions.WindowPixels(window, vertical) + 1e-9)
+            : ControlPositions.ClientPixels(window, vertical);
         if ((vertical ? state.Height : state.Width) is { } assigned && assigned.Client == client)
             return assigned.Twips;
         return client * VBScaleModeExtensions.PixelToTwips + (vertical ? state.Frame.Down : state.Frame.Across);

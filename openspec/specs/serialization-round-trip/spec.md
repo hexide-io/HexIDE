@@ -127,6 +127,12 @@ Its designer SHALL refuse with #5313.
 - **WHEN** the developer saves the recovered MDI form to a new file
 - **THEN** the saved designer header still contains the dropped control
 
+#### Scenario: Render an MDI form with a missing companion record
+- **WHEN** an MDI form's designer header cites a record absent from its companion ([#7122](https://github.com/hexide-io/HexIDE/issues/7122))
+- **THEN** the reader SHALL omit the citing line from the header used for rendering and preserve the other lines and their terminators
+- **AND** the reader SHALL report the property and its owning control once
+- **AND** the save gate SHALL still count the missing record and hold the form read-only
+
 ### Requirement: Known designer type names ignore case
 
 The form reader SHALL match known control and visual-root type names without regard to case and
@@ -438,11 +444,12 @@ A save SHALL refuse companion text the form's code page cannot represent. The AN
 Whole dollar-prefixed citations for `Caption` on forms, Labels, CommandButtons, Frames, CheckBoxes and
 OptionButtons and menus, modelled `ToolTipText`, modelled non-menu `Tag` and editable ComboBox `Text` SHALL load up to
 65,535 bytes of supported text when the record is well-formed and the text can be saved without quoting a NUL.
+Menu captions from such records SHALL keep the longest prefix within 235 code-page bytes.
 Saves SHALL use the single-line TextBox encoding for these strings.
 
 #### Scenario: Loading text stored in a companion
 - **WHEN** a supported property cites a whole dollar-prefixed record with a four-byte little-endian length and exactly that many supported bytes
-- **THEN** the property holds the decoded text. [Oracle PR #6699](https://github.com/hexide-io/HexIDE/pull/6699), [oracle PR #6747](https://github.com/hexide-io/HexIDE/pull/6747), [oracle PR #6794](https://github.com/hexide-io/HexIDE/pull/6794)
+- **THEN** the property holds the decoded text up to the menu caption limit where it applies. [Oracle PR #6699](https://github.com/hexide-io/HexIDE/pull/6699), [oracle PR #6747](https://github.com/hexide-io/HexIDE/pull/6747), [oracle PR #6794](https://github.com/hexide-io/HexIDE/pull/6794)
 
 #### Scenario: Round-tripping a cited line break
 - **WHEN** a supported property's dollar-prefixed record holds ASCII with CR LF, LF alone or CR alone
@@ -454,6 +461,11 @@ Saves SHALL use the single-line TextBox encoding for these strings.
 - **THEN** the save writes a dollar-prefixed citation and a four-byte length followed by the text bytes
 - **WHEN** the value has 130 bytes with neither CR nor LF
 - **THEN** the save quotes it in the form
+
+#### Scenario: A menu caption exceeds 235 bytes
+- **WHEN** a menu's dollar-prefixed `Caption` record decodes to text whose byte count in the form's code page exceeds 235
+- **THEN** the menu holds the longest whole-character prefix that fits in 235 bytes
+- **AND** the save writes a dollar-prefixed record with a four-byte length followed by the prefix's bytes. [#7021](https://github.com/hexide-io/HexIDE/issues/7021)
 
 #### Scenario: A short cited value saves quoted
 - **WHEN** a supported property loads a dollar-prefixed record holding `abcd`
@@ -1272,6 +1284,17 @@ The Basic provider SHALL give that answer for ActiveX DLL and ActiveX control pr
 #### Scenario: A project group contains a library and an executable
 - **WHEN** both projects are selected in Make Project Group
 - **THEN** Make reports the library as not made before choosing a path for it and continues to make the executable
+
+### Requirement: A made program SHALL have a path distinct from its archive
+
+The Basic provider's maker SHALL refuse an output path that matches its derived `.dll` archive path,
+ignoring case on every host, before checking for the standalone runner. The IDE SHALL report the
+path in a localized message and write neither output ([#6973](https://github.com/hexide-io/HexIDE/issues/6973)).
+
+#### Scenario: The output path would also be the project archive
+- **WHEN** the File > Make picker selects `Foo.dll` or Make Project Group's default options resolve to `Foo.DLL`
+- **THEN** Make names the conflicting path and asks for a different extension
+- **AND** any existing file at that path is preserved
 
 ### Requirement: Interpreter archive replacement consent
 

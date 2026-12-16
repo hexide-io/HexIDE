@@ -296,6 +296,29 @@ public class ClassicRenderTests
     }
 
     [AvaloniaFact]
+    public void An_MDI_menu_bar_paints_the_programs_menu_colour()
+    {
+        // #5313 slice 4 review: the File bar used to show the MDI form's workspace grey through it.
+        var run = Views.MDIChildRuntimeTests.Run("MDIForm1.Show", mdiBlocks: """
+               Begin VB.Menu mnuFile
+                  Caption = "&File"
+                  Begin VB.Menu mnuExit
+                     Caption = "E&xit"
+                  End
+               End
+            """, input: window =>
+        {
+            using var frame = window.CaptureRenderedFrame();
+            frame.Should().NotBeNull();
+            var menu = ((ISolidColorBrush)VBColor.FromSystemColor(VbSystemColor.Menu).ToBrush()).Color;
+            var workspace = ((ISolidColorBrush)VBColor.FromSystemColor(VbSystemColor.Appworkspace).ToBrush()).Color;
+            Pixel(frame!, 150, 40).Should().Be(workspace);
+            Pixel(frame!, 150, 10).Should().Be(menu);
+        });
+        run.Errors.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
     public void SingleLineTextBox_ShortHeight_HoldsItsTextWithoutAVerticalBar()
     {
         foreach (var height in new[] { 19, 21, 24, 25 })

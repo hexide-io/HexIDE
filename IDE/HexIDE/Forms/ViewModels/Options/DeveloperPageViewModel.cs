@@ -20,7 +20,7 @@ public partial class DeveloperPageViewModel : ObservableObject, IOptionsPage
 
     public string Title => "Developer";
 
-    [ObservableProperty] private bool _loadUnsignedAddins;
+    [ObservableProperty] [property: SecurityGrant(true)] private bool _loadUnsignedAddins;
 
     public void LoadFromSettings() => LoadUnsignedAddins = _settings.LoadUnsignedAddins;
 

@@ -295,7 +295,8 @@ public class AddinPublicApiTests
         }
     }
 
-    // The time limit mitigates #6739. The cause of the macOS build hang is still unknown.
+    // #6739: on macOS a child build handed itself to the MSBuild server and waited for it for 40 minutes (read from the
+    // hang dump). --disable-build-servers keeps every build in its own process; the time limit stays as a guard.
     private static async Task<(int ExitCode, string Output)> Build(
         string directory, string configuration = "Debug", TimeSpan? timeLimit = null)
     {

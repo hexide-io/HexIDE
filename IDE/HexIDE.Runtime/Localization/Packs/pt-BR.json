@@ -65,6 +65,7 @@
     "Str.ProjectLoad.UnknownControl": "A classe {0} do controle {1} não é uma classe de controle suportada — preservada como desconhecida.",
     "Str.ProjectLoad.MissingRecord": "A propriedade '{0}' em '{1}' refere um registro que o arquivo associado não contém, pelo que o formulário não pode ser salvo.",
     "Str.MakeProject.NoStartup": "Não foi encontrado nenhum projeto de inicialização.",
+    "Str.MakeProject.ProgramIsArchive": "Não é possível criar {0}: o projeto de um programa é salvo ao lado do programa em um arquivo com a extensão .dll, e o nome deste programa termina em .dll. Escolha um nome com outra extensão, como .exe.",
     "Str.PropDesc.Index": "Índice do elemento da matriz de controles, ou vazio para um controle simples.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland exigia Wayland nativo, mas não foi possível acessar nenhuma tela Wayland: {0}. Defina HEXIDE_PLATFORM como x11 ou auto, ou remova a variável."
   }

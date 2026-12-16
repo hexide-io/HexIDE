@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:printing="clr-namespace:HexIDE.Printing"
+             x:Class="HexIDE.Printing.PrintSetupView"
+             x:DataType="printing:PrintSetupViewModel"
+             Width="470">
+    <StackPanel Margin="16" Spacing="10">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <TextBlock Text="{DynamicResource Str.Print.Paper}" />
+            <TextBlock Grid.Column="1" Text="{DynamicResource Str.Print.Orientation}" />
+            <ComboBox Name="Paper" Grid.Row="1" HorizontalAlignment="Stretch" SelectedIndex="{CompiledBinding PaperIndex}"
+                      AutomationProperties.Name="{DynamicResource Str.Print.Paper}">
+                <ComboBoxItem Content="{DynamicResource Str.Print.A4}" />
+                <ComboBoxItem Content="{DynamicResource Str.Print.Letter}" />
+            </ComboBox>
+            <ComboBox Name="Orientation" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                      SelectedIndex="{CompiledBinding OrientationIndex}" AutomationProperties.Name="{DynamicResource Str.Print.Orientation}">
+                <ComboBoxItem Content="{DynamicResource Str.Print.Portrait}" />
+                <ComboBoxItem Content="{DynamicResource Str.Print.Landscape}" />
+            </ComboBox>
+        </Grid>
+        <StackPanel Spacing="4">
+            <TextBlock Text="{DynamicResource Str.Print.Margins}" FontWeight="SemiBold" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
+                <TextBlock Text="{DynamicResource Str.Print.Left}" />
+                <TextBlock Grid.Column="1" Text="{DynamicResource Str.Print.Top}" />
+                <TextBox Grid.Row="1" Text="{CompiledBinding LeftMargin}" AutomationProperties.Name="{DynamicResource Str.Print.Left}" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{CompiledBinding TopMargin}" AutomationProperties.Name="{DynamicResource Str.Print.Top}" />
+                <TextBlock Grid.Row="2" Text="{DynamicResource Str.Print.Right}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{DynamicResource Str.Print.Bottom}" />
+                <TextBox Grid.Row="3" Text="{CompiledBinding RightMargin}" AutomationProperties.Name="{DynamicResource Str.Print.Right}" />
+                <TextBox Grid.Row="3" Grid.Column="1" Text="{CompiledBinding BottomMargin}" AutomationProperties.Name="{DynamicResource Str.Print.Bottom}" />
+            </Grid>
+        </StackPanel>
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <TextBlock Text="{DynamicResource Str.Print.Font}" />
+            <TextBlock Grid.Column="1" Text="{DynamicResource Str.Print.FontSize}" />
+            <TextBox Name="FontFamilyInput" Grid.Row="1" Text="{CompiledBinding FontFamily}" AutomationProperties.Name="{DynamicResource Str.Print.Font}" />
+            <TextBox Name="FontSizeInput" Grid.Row="1" Grid.Column="1" Text="{CompiledBinding FontSize}" AutomationProperties.Name="{DynamicResource Str.Print.FontSize}" />
+        </Grid>
+        <CheckBox IsChecked="{CompiledBinding LineNumbers}" Content="{DynamicResource Str.Print.LineNumbers}" />
+        <TextBlock Text="{CompiledBinding ValidationMessage}" IsVisible="{CompiledBinding HasValidationMessage}"
+                   TextWrapping="Wrap" />
+        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+            <Button Command="{CompiledBinding AcceptCommand}" Content="{DynamicResource Str.Dialog.MessageBox.Button.Ok}" IsDefault="True" MinWidth="75" />
+            <Button Command="{CompiledBinding CancelCommand}" Content="{DynamicResource Str.Dialog.MessageBox.Button.Cancel}" IsCancel="True" MinWidth="75" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

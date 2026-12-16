@@ -15,11 +15,13 @@ using HexIDE.IDE;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
 using HexIDE.Projects;
+using HexIDE.Printing;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Lsp;
 using HexIDE.Tools.LanguageServers;
 using HexIDE.Themes;
+using HexIDE.Tests.Projects;
 using HexIDE.Tools;
 using HexIDE.Tools.ObjectBrowser;
 using HexIDE.Tools.TranslationEditor;
@@ -66,6 +68,46 @@ public class MainViewViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task File_print_uses_the_active_designer_and_disables_without_code_context()
+    {
+        var dock = Substitute.For<IDocumentDockService>();
+        var shell = Build(_runnerService, dock);
+        using var theme = MenuTheme();
+        using var renderer = new MenuRenderer(shell, MainMenuDeclaration.Load().Where(item => item.Id == "file"));
+        var menu = (MenuItem)renderer.Menu.Items[0]!;
+        var print = menu.Items.OfType<MenuItem>().Single(item => item.Command == shell.PrintCommand);
+        var setup = menu.Items.OfType<MenuItem>().Single(item => item.Command == shell.PrintSetupCommand);
+        print.Command!.CanExecute(null).Should().BeFalse();
+        setup.Command!.CanExecute(null).Should().BeTrue();
+
+        var project = TestHelpers.CreateProject();
+        project.Format = new StandInFormat();
+        var form = TestHelpers.CreateForm(project);
+        project.AddForm(form);
+        using var designer = new FormEditViewModel(null!, _eventBus, _projectService, Substitute.For<IEditorService>(),
+            _windowManager, _settingsService, _localization).Initialize(form);
+        var changes = 0;
+        print.Command.CanExecuteChanged += (_, _) => changes++;
+        dock.ActiveDocument.Returns(designer);
+        dock.PropertyChanged += Raise.Event<PropertyChangedEventHandler>(dock,
+            new PropertyChangedEventArgs(nameof(dock.ActiveDocument)));
+        changes.Should().Be(1);
+        print.Command.CanExecute(null).Should().BeTrue();
+        _windowManager.ShowDialog(Arg.Any<PrintScopeViewModel>()).Returns(call =>
+        {
+            var scope = call.Arg<PrintScopeViewModel>();
+            scope.CanSelect.Should().BeFalse();
+            scope.CanPrintProject.Should().BeTrue();
+            scope.UseModule.Should().BeTrue();
+            return false;
+        });
+
+        print.Command.Execute(null);
+        await shell.PrintCommand.ExecutionTask!;
+        await _windowManager.Received(1).ShowDialog(Arg.Any<PrintScopeViewModel>());
+    }
+
+    [AvaloniaFact]
     public void A_designer_placement_refusal_appears_in_the_status_bar()
     {
         const string reason = "CommandButton can't go here: VB6 nests controls at most 24 levels below the form.";
@@ -92,7 +134,9 @@ public class MainViewViewModelTests : IDisposable
         var pack = new LocalizationService();
         var language = "en";
         _localization.GetString(Arg.Any<string>()).Returns(call => pack.GetStringFrom(language, call.Arg<string>()));
-        var form = new FormDefinition(TestHelpers.CreateProject(),
+        var project = TestHelpers.CreateProject();
+        project.Format = new StandInFormat();
+        var form = new FormDefinition(project,
             [new ComponentInstance(FormComponentClass.Instance, "Form1"),
                 new ComponentInstance(CommandButtonComponentClass.Instance, "Command1")], "");
         using var designer = new FormEditViewModel(null!, _eventBus, _projectService, Substitute.For<IEditorService>(),

@@ -234,7 +234,11 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         AutoDispose(links);
         document = relatedDocument;
 
-        if (relatedDocument.AbsolutePath is { } path && File.Exists(path))
+        // Judged before it's asked about: the document's folder can have become a link to another computer since the
+        // project loaded, and File.Exists goes through it (#7147). Only restoring a session's tabs judged it before.
+        var folder = relatedDocument.Owner.AbsolutePath is { } projectFile
+            ? Path.GetDirectoryName(LocalPath.FullPath(projectFile)) : null;
+        if (relatedDocument.AbsolutePath is { } path && ProjectPathReach.Exists(path, folder))
         {
             try
             {
@@ -260,9 +264,12 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
                 LoadError = ex.Message;
             }
         }
-        else if (relatedDocument.AbsolutePath is not null)
+        else if (relatedDocument.AbsolutePath is { } unread)
         {
-            LoadError = "File not found.";
+            // Said as the load says it of a member it refuses, which this document would have been had it been a link then.
+            LoadError = ProjectPathReach.MayRead(LocalPath.FullPath(unread), folder)
+                ? "File not found."
+                : string.Format(localization.GetString("Str.ContributedProject.MemberRefused"), unread);
         }
 
         Document.Text = savedText;

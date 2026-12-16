@@ -1657,8 +1657,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (activate)
             {
                 // State confirmation can yield to real input: check foreground ownership again before activating.
-                if (!(Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)!
-                        .Windows.Any(w => w.IsVisible && w.IsActive) || !WindowActivation.OwnsForeground(resolved))
+                if (Avalonia.Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime
+                    || !lifetime.Windows.Any(w => w.IsVisible && w.IsActive) || !WindowActivation.OwnsForeground(resolved))
                     return new WindowStateChangeResult(false,
                         "HexIDE lost activation before the activation request; no activation was requested. Re-read with get_window_state.",
                         WindowStateOf(resolved, name!), PreviouslyActive: Previous());
@@ -4676,7 +4676,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         + "framesDropped is the only report of real loss.";
 
     [McpServerTool(Name = "get_lsp_message")]
-    [Description("Returns one recorded message's body by its sequence number, as the bytes that crossed the wire. Get the sequence from list_lsp_messages; rows there carry 'hasBody', so you can tell before asking.\n\nTO READ A REPLY, pass the row's 'answerSequence' rather than its 'sequence' — a reply has no row of its own, because it completes its request's. The answer comes back with 'isAnswer' true and 'answerTo' naming the request; its 'method' is the request's method, since a response carries none on the wire.\n\nSEQUENCE NUMBERS ARE UNIQUE ACROSS THE WHOLE RECORD, not per connection — if you name the wrong connection for a real sequence, the reply says which connection it actually belongs to.\n\nBodies are kept only for a connection that has been armed (see arm_lsp_capture, or launch the IDE with --capture-lsp), except for the opening of every connection, which is always kept because a handshake cannot be captured after the fact. When there is no body, 'unavailable' explains which of the possible reasons applies as far as the record knows — including when the record cannot tell them apart, which it says rather than guessing.\n\nA body longer than the per-frame limit comes back as a head and a tail with the true length stated. It is NOT valid JSON in that case, and pretending otherwise would be a lie about what was sent. Not redacted: this is the developer's own machine, and export is where redaction belongs.")]
+    [Description("Returns one recorded message's body by its sequence number, as the bytes that crossed the wire. Get the sequence from list_lsp_messages; rows there carry 'hasBody', so you can tell before asking.\n\nTO READ A REPLY, pass the row's 'answerSequence' rather than its 'sequence' — a reply has no row of its own, because it completes its request's. The answer comes back with 'isAnswer' true and 'answerTo' naming the request; its 'method' is the request's method, since a response carries none on the wire.\n\nSEQUENCE NUMBERS ARE UNIQUE ACROSS THE WHOLE RECORD, not per connection — if you name the wrong connection for a real sequence, the reply says which connection it actually belongs to.\n\nBodies are kept only for a connection that has been armed (see arm_lsp_capture, or launch the IDE with --capture-lsp), except for every connection's handshake (initialize, its reply and initialized), which is always kept because it cannot be captured after the fact. When there is no body, 'unavailable' explains which of the possible reasons applies as far as the record knows — including when the record cannot tell them apart, which it says rather than guessing.\n\nA body longer than the per-frame limit comes back as a head and a tail with the true length stated. It is NOT valid JSON in that case, and pretending otherwise would be a lie about what was sent. Not redacted: this is the developer's own machine, and export is where redaction belongs.")]
     public async Task<LspMessageBodyResult> GetLspMessageAsync(
         string connectionId, long sequence, CancellationToken ct)
     {
@@ -4760,6 +4760,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (paths.Length == 0 || paths.Any(string.IsNullOrWhiteSpace))
                 return Task.FromResult(Refuse("paths must name at least one file, and none of them blank. To answer "
                                               + "as cancelled, omit both path and paths."));
+            if (paths.Select(HexIDE.IDE.ScriptedFileDialogs.ProfileRefusal).FirstOrDefault(r => r is not null) is { } inProfile)
+                return Task.FromResult(Refuse(inProfile + " (#6996)."));
             var many = HexIDE.IDE.ScriptedFileDialogs.AnswerNextWithMany(paths);
             return Task.FromResult(new FileDialogAnsweredResult(
                 true, paths.Length == 1 ? paths[0] : null, HexIDE.IDE.ScriptedFileDialogs.Pending,
@@ -4772,6 +4774,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 Paths: paths));
         }
 
+        if (HexIDE.IDE.ScriptedFileDialogs.ProfileRefusal(path) is { } refused)
+            return Task.FromResult(Refuse(refused + " (#6996)."));
         var place = HexIDE.IDE.ScriptedFileDialogs.AnswerNextWith(path);
 
         var cancels = string.IsNullOrWhiteSpace(path);

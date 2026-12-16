@@ -255,6 +255,8 @@ public partial class MainViewViewModel : ObservableObject
     public string BrandHomeMenuHeader => string.Format(localization.GetString("Str.Menu.Help.BrandHome"), Distribution.DisplayName);
     public string BrandSupportMenuHeader => string.Format(localization.GetString("Str.Menu.Help.BrandSupport"), Distribution.DisplayName);
     public DelegateCommand OpenLogFolderCommand { get; }
+    public DelegateCommand PrintCommand { get; }
+    public DelegateCommand PrintSetupCommand { get; }
 
     private static async Task OpenLogFolderAsync(IWindowManager windows, ILocalizationService strings,
         ILogFolderOpener opener)
@@ -1872,6 +1874,17 @@ public partial class MainViewViewModel : ObservableObject
             if (callStack.ShownFrame?.Module is { } module) RevealBreak(module);
         };
         ProjectExplorer = projectExplorer;
+        var printing = new Printing.PrintCodeService(windowManager, editorService, settingsService, localization, UserRegion.Culture);
+        ProjectExplorer.ConnectPrinting(printing, () => ActiveCodeDocument);
+        PrintCommand = printing.CreatePrintCommand(() =>
+        {
+            var editor = ActiveCodeDocument;
+            var explorer = ProjectExplorer.GetPrintContext(editor);
+            var module = documentDockService.ActiveDocument?.OpenDocument ?? explorer.Module;
+            return new Printing.PrintContext(module, explorer.Project ?? module?.Project, editor);
+        });
+        PrintSetupCommand = new DelegateCommand(printing.ShowSetup);
+        ProjectExplorer.PrintContextChanged += PrintCommand.RaiseCanExecutedChanged;
         ColorPalette = colorPalette;
         ObjectBrowser = objectBrowser;
         TranslationEditor = translationEditor;
@@ -1881,6 +1894,7 @@ public partial class MainViewViewModel : ObservableObject
         Diagnostics = diagnostics;
         OpenDiagnosticsCommand = new DelegateCommand(OpenDiagnostics);
         OpenProtocolInspectorCommand = new DelegateCommand(OpenProtocolInspector);
+        UseAutomationLaunch(HexIDE.Automation.Pipe.AutomationLaunch.Current);
         FocusedProjectUtil = focusedProjectUtil;
 
         this.windowStateService = windowStateService;
@@ -1903,6 +1917,7 @@ public partial class MainViewViewModel : ObservableObject
         documentDockService.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(IDocumentDockService.ActiveDocument)) return;
+            PrintCommand.RaiseCanExecutedChanged();
             if (!ReferenceEquals(previousCode, ActiveCodeDocument)) previousCode?.LeaveLastPositionLine();
             previousCode = ActiveCodeDocument;
         };
@@ -3134,6 +3149,27 @@ public partial class MainViewViewModel : ObservableObject
     /// from the connection list, which is where trouble is reported.
     /// </remarks>
     public ICommand OpenProtocolInspectorCommand { get; private set; } = null!;
+
+    private HexIDE.Automation.AutomationMenuState automationMenu = null!;
+
+    /// <summary>Whether this launch opted in to automation, which is when Tools → Stop Automation shows (#6942).</summary>
+    public bool IsAutomationOptedIn => automationMenu.IsOptedIn;
+
+    /// <summary>Tools → Stop Automation: the status bar's Stop, from the keyboard, enabled while the pipe listens (#6942).</summary>
+    public ICommand StopAutomationCommand => automationMenu.StopCommand;
+
+    /// <summary>Follows <paramref name="launch"/>'s automation: <see cref="AutomationLaunch.Current"/> in the IDE, another in a test.</summary>
+    internal void UseAutomationLaunch(HexIDE.Automation.Pipe.AutomationLaunch launch)
+    {
+        automationMenu?.Dispose();
+        automationMenu = new HexIDE.Automation.AutomationMenuState(launch, () =>
+        {
+            OnPropertyChanged(nameof(IsAutomationOptedIn));
+            OnPropertyChanged(nameof(StopAutomationCommand));
+        });
+        OnPropertyChanged(nameof(IsAutomationOptedIn));
+        OnPropertyChanged(nameof(StopAutomationCommand));
+    }
 
     public void OpenProtocolInspector() => OpenProtocolInspector(null);
 

@@ -13,10 +13,9 @@ public partial class StatementExecutor
     public override async Task<ControlFlow> VisitPutStmt(VB6Parser.PutStmtContext context)
     {
         var files = interpreter.BuiltIns.Files;
-        var values = context.valueStmt();
-        var number = await FileNumber(values[0]);
-        long? at = values.Length == 3 ? await RecordNumber(values[1]) : null;
-        var target = values[^1];
+        var number = await FileNumber(context.fileNumber());
+        long? at = context.position is { } position ? await RecordNumber(position) : null;
+        var target = context.target;
         var (arg, operand) = await RecordOperandOf(target, forGet: false);
         var random = files.RecordMode(number) == VbFileMode.Random;
         var value = arg.Location is { } location ? interpreter.ExecutionContext.State[location] : arg.Ref?.Read() ?? arg.Value;
@@ -52,10 +51,9 @@ public partial class StatementExecutor
     public override async Task<ControlFlow> VisitGetStmt(VB6Parser.GetStmtContext context)
     {
         var files = interpreter.BuiltIns.Files;
-        var values = context.valueStmt();
-        var number = await FileNumber(values[0]);
-        long? at = values.Length == 3 ? await RecordNumber(values[1]) : null;
-        var target = values[^1];
+        var number = await expressionExecutor.FileNumber(context.fileNumber());
+        long? at = context.position is { } position ? await RecordNumber(position) : null;
+        var target = context.target;
         var (arg, operand) = await RecordOperandOf(target, forGet: true);
         var random = files.RecordMode(number) == VbFileMode.Random;
         var state = interpreter.ExecutionContext.State;
@@ -77,6 +75,13 @@ public partial class StatementExecutor
                         throw new NotImplementedException("Get from a Random file into a fixed array of fixed-length Strings is not implemented (#179): its record layout is unmeasured");
                     if (!(random && array.IsDynamic))
                     {
+                        if (array.IsDynamic && array.IsLocked && array.ElementType == Vb6Value.ValueType.UserDefinedType)
+                        {
+                            // #7008 measured LOF + 1 with an explicit position and no movement without one.
+                            if (at is not null)
+                                files.Seek(number, files.Length(number) + 1);
+                            throw new VBRunTimeException(target, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
+                        }
                         // A Binary file's array, or a fixed one, is read into as it stands: one with no bounds yet reads
                         // nothing (measured).
                         VbRecordFormat.ReadElementsInto(read, array);
@@ -91,9 +96,12 @@ public partial class StatementExecutor
                     VBArray replaced;
                     if (element == Vb6Value.ValueType.UserDefinedType)
                     {
-                        // #4925: bounds are installed before a short record raises 59.
                         if (array.IsLocked)
-                            throw new NotImplementedException("Get into a locked dynamic Type array is unmeasured (#4925)");
+                        {
+                            files.EndGet(read);
+                            throw new VBRunTimeException(target, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
+                        }
+                        // #4925: bounds are installed before a short record raises 59.
                         replaced = array.NewWithBounds(bounds.Count == 0 ? null : bounds);
                         StoreRecordValue(arg, current.WithArray(replaced));
                         VbRecordFormat.ReadElementsInto(read, replaced);

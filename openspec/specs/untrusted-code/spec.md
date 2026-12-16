@@ -110,7 +110,8 @@ itself.
 A tool that starts a run SHALL reply, while the question is up, that the run has not started, that a security prompt is
 open, which files it names, and that the answer is the person's. No reply SHALL say how to answer the prompt, so that
 nothing coaches an automated caller towards allowing downloaded code on the person's behalf. That holds for the start's
-own reply, for the note any tool adds about an open dialog, and for a refusal because the prompt holds the window.
+own reply, for the note any tool adds about an open dialog, and for a refusal because the prompt holds the window. No tool SHALL answer the prompt either: every verb that would is refused (#6996), as the
+`hexide-mcp-server` capability requires of every security prompt.
 
 #### Scenario: run_project on a downloaded project
 - **WHEN** `run_project` starts a project with a downloaded module
@@ -119,3 +120,7 @@ own reply, for the note any tool adds about an open dialog, and for a refusal be
 #### Scenario: Another tool while the prompt is open
 - **WHEN** any tool's reply notes the open trust prompt, or refuses because it holds the window
 - **THEN** it says the prompt is the person's decision, and not that `interact` answers it
+
+#### Scenario: Answering the trust prompt through a tool
+- **WHEN** `interact` invokes Yes, or `press_key` sends Enter, while the trust prompt is open
+- **THEN** it is refused, saying the answer is the person's, and the run has not started

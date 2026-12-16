@@ -572,6 +572,8 @@ public class VBArray
     /// </summary>
     public int LockCount { get; set; }
 
+    internal int ByRefLockCount { get; set; }
+
     public bool IsLocked => LockCount > 0;
 
     /// <summary>

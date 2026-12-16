@@ -62,6 +62,7 @@ public sealed class VBProgram : IFormProgram
     private readonly BasicInterpreter interpreter;
     internal IBasicStandardLibrary StandardLibrary { get; }
     private readonly Func<FormDefinition, IFormView>? openForm;
+    private readonly FormDefinition? startupChild;
     private readonly Dictionary<string, FormDefinition> definitions = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<VbObject, VBWindowContext> contexts = new(ReferenceEqualityComparer.Instance);
     private readonly List<VbObject> created = [];
@@ -129,11 +130,22 @@ public sealed class VBProgram : IFormProgram
     {
     }
 
-    private VBProgram(ProjectDefinition? project, FormDefinition? startup, VBWindowContext rootContext,
-        Debugging.IDebugGate? debugController, Func<FormDefinition, IFormView>? openForm, bool win64OnlySetOnWindows, OSPlatform? host)
+    internal static VBProgram ForStartupChild(ProjectDefinition project, FormDefinition child, VBWindowContext rootContext,
+        Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows = false, OSPlatform? host = null)
     {
-        if (startup is not null)
+        if (!project.Forms.Any(form => MDIFormRootClass.IsRoot(form.RootVBTypeName)))
+            throw Running.MDIFormRunRefusal.Child();
+        return new VBProgram(project, child, rootContext, debugController, VBLoader.OpenWindow, win64OnlySetOnWindows, host,
+            childStartup: true);
+    }
+
+    private VBProgram(ProjectDefinition? project, FormDefinition? startup, VBWindowContext rootContext,
+        Debugging.IDebugGate? debugController, Func<FormDefinition, IFormView>? openForm, bool win64OnlySetOnWindows,
+        OSPlatform? host, bool childStartup = false)
+    {
+        if (startup is not null && !childStartup)
             VBLoader.CheckFormCanRun(startup);
+        startupChild = childStartup ? startup : null;
         this.openForm = openForm;
         if (project is not null)
             foreach (var form in project.Forms)
@@ -190,7 +202,7 @@ public sealed class VBProgram : IFormProgram
                 form.ModuleEnv.ProjectNames = ProjectNames.For(form, interpreter.Modules.All);
             }
         interpreter.SeedFormNames();
-        if (startup is null)
+        if (startup is null || childStartup)
             return;
         rootContext.Attach(this, interpreter.PrimaryModule, primaryCode);
         Register(rootContext);
@@ -209,11 +221,17 @@ public sealed class VBProgram : IFormProgram
         mainRunning = true;
         try
         {
-            await Events.Run("Sub Main", async () =>
+            await Events.Run(startupChild?.Name ?? "Sub Main", async () =>
             {
                 var session = interpreter.DebugController?.Session;
                 interpreter.DebugController?.NotifyDispatchStarted();
-                try { await interpreter.RunStartupSubMain(); }
+                try
+                {
+                    if (startupChild is null)
+                        await interpreter.RunStartupSubMain();
+                    else
+                        await ShowStartupChild(startupChild);
+                }
                 finally
                 {
                     if (interpreter.DebugController?.Session == session)
@@ -228,6 +246,23 @@ public sealed class VBProgram : IFormProgram
         }
         if (loaded.Count == 0)
             await FinishAsync();
+    }
+
+    // Startup behaves like an explicit Show of the default child, even with AutoShowChildren off (oracle PR #7187).
+    private async Task ShowStartupChild(FormDefinition child)
+    {
+        try
+        {
+            var (_, value) = await interpreter.ReadVariable(interpreter.PrimaryModule.ModuleEnv, child.Name);
+            var form = (VbObject)value.Value!;
+            await Load(form);
+            if (!finishing && form.FormLoaded && FormRoot.View(contexts[form].Window) is { } view)
+                Show(view);
+        }
+        catch (Debugging.StopExecutionSignal)
+        {
+            // End and debugger Stop unwind this entry walk just as they unwind Sub Main.
+        }
     }
 
     /// <summary>The run was ended from outside the program, by End, Stop or a fault: every window goes, and it is over.</summary>
@@ -270,7 +305,7 @@ public sealed class VBProgram : IFormProgram
             if (active?.Window is not { } window)
                 return null;
             if (FormRoot.View(window) is { IsShown: false })
-                return (window as VBFormRuntime)?.ActiveControl;
+                return (window as IRuntimeFormView)?.ActiveControl;
             if (Avalonia.Controls.TopLevel.GetTopLevel(window)?.FocusManager?.GetFocusedElement() is not Avalonia.LogicalTree.ILogical focused)
                 return null;
             return VBFormRuntime.FindControl(window, focused);
@@ -344,9 +379,31 @@ public sealed class VBProgram : IFormProgram
         // raising Load and not Initialize (measured).
         if (form.FormUnloaded)
             context = Open(form.ClassDef, existing: form);
-        await context.LoadAsync();
+        if (context.Window is MdiChildFrame child)
+            await LoadMdiChild(child);
+        else
+            await context.LoadAsync();
         if (form.FormUnloaded)
             throw new VBRunTimeException(VBStandardError.ObjectWasUnloaded);
+    }
+
+    private async Task LoadMdiChild(MdiChildFrame child)
+    {
+        var definition = definitions.Values.First(form => Components.MDIFormRootClass.IsRoot(form.RootVBTypeName));
+        var (_, value) = await interpreter.ReadVariable(interpreter.PrimaryModule.ModuleEnv, definition.Name);
+        var parent = (VbObject)value.Value!;
+        await Load(parent);
+        if (child.Context.FormInstance is { FormLoaded: true })
+            return;
+        var context = contexts[parent];
+        if (context.MdiWorkspace is not { } workspace)
+            throw Running.MDIFormRunRefusal.For("MDI children in this form host");
+        if (workspace.Unloading)
+            throw Running.MDIFormRunRefusal.For("Loading a child while its MDI parent unloads");
+        workspace.Add(child);
+        await child.Context.LoadAsync();
+        if (!finishing && child.Context.FormInstance is { FormLoaded: true } && context.AutoShowChildren)
+            Show(child);
     }
 
     // A window for `form`, from the host, and its controls put into the instance: a new instance, or an unloaded one.
@@ -354,12 +411,16 @@ public sealed class VBProgram : IFormProgram
     {
         if (!definitions.TryGetValue(form.Name, out var definition))
             throw new NotImplementedException($"{form.Name} has no form definition to run (#822).");
-        VBLoader.CheckFormCanRun(definition);
+        var isMdiChild = AvaloniaInterop.MenuMembers.IsMdiChild(definition);
+        if (!isMdiChild)
+            VBLoader.CheckFormCanRun(definition);
         if (openForm is null)
             throw new NotImplementedException(existing is null
                 ? $"{form.Name} is another form, and this host runs only the startup form so far (#822)."
                 : $"{form.Name} is used after it has unloaded, and this host can't load it again yet (#822).");
-        var view = openForm(definition);
+        if (isMdiChild && !definitions.Values.Any(item => Components.MDIFormRootClass.IsRoot(item.RootVBTypeName)))
+            throw Running.MDIFormRunRefusal.For("Form.MDIChild without an MDI form");
+        var view = VBLoader.OpenWindow(definition, StandardLibrary, openForm);
         var context = view.Context;
         context.Attach(this, form, FormCodeText.WholeFile(definition), existing, defaultInstance);
         var instance = context.FormInstance!;
@@ -378,6 +439,8 @@ public sealed class VBProgram : IFormProgram
     {
         if (modals.Count > 0)
             throw new VBRunTimeException(VBStandardError.CantShowNonModalFormWhenModalFormIsDisplayed);
+        if (view is MdiChildFrame { Workspace.ParentForm: { IsShown: false } parent })
+            parent.ShowForMdiChild();
         view.ShowForm();
     }
 
@@ -392,6 +455,8 @@ public sealed class VBProgram : IFormProgram
     /// </remarks>
     internal void Hide(IFormView view, bool reportModalError = true)
     {
+        if (view is MdiChildFrame)
+            throw Running.MDIFormRunRefusal.For("Form.Hide (MDI child)");
         var underModal = modals.Count > 0 && !ReferenceEquals(modals[^1], view.Context);
         var modalBeneath = underModal && modals.Contains(view.Context);
         var modalError = underModal && (reportModalError || modalBeneath);
@@ -440,8 +505,10 @@ public sealed class VBProgram : IFormProgram
     /// 405; no console path to that error has been measured. Other forms' events go on: Form1's Timer ticks under Form2's
     /// modal form, in compiled code and in the IDE alike (measured).
     /// </remarks>
-    internal async Task ShowModal(IFormView view, VBFormRuntime? owner)
+    internal async Task ShowModal(IFormView view, Avalonia.Controls.Window? owner)
     {
+        if (view is MdiChildFrame)
+            throw Running.MDIFormRunRefusal.For("Form.Show vbModal (MDI child)");
         if (view.IsShown)
             throw new VBRunTimeException(VBStandardError.FormAlreadyDisplayedCantShowModally);
         var context = view.Context;
@@ -460,14 +527,15 @@ public sealed class VBProgram : IFormProgram
             }
         modals.Add(context);
         var over = interpreter.BuiltIns.WatchRunEnd?.Invoke();
-        var window = view as VBFormRuntime;
+        var runtime = view as IRuntimeFormView;
+        var window = runtime?.NativeWindow;
         var showInTaskbar = window?.ShowInTaskbar ?? false;
         var caller = interpreter.ActivationStack.LastOrDefault();
         var debug = caller is not null ? interpreter.DebugController : null;
         try
         {
-            if (window is not null)
-                window.ShowModalForm(owner);
+            if (runtime is not null)
+                runtime.ShowModalForm(owner);
             else
                 view.ShowForm();
             var form = context.FormInstance!;
@@ -479,7 +547,7 @@ public sealed class VBProgram : IFormProgram
         {
             if (window is not null)
             {
-                window.ClearModalOwner();
+                runtime!.ClearModalOwner();
                 window.ShowInTaskbar = showInTaskbar;
             }
             modals.Remove(context);
@@ -488,7 +556,7 @@ public sealed class VBProgram : IFormProgram
             // Ownership can raise the owner above the previously active form. Return native focus to the form the
             // program already selected on hide/unload, after freeing it; its Activate event has already been queued.
             if (window is not null && active is { FormInstance.FormLoaded: true } next && !ReferenceEquals(next, context)
-                && next.Window is VBFormRuntime { IsShown: true, HeldBy: null } nextView)
+                && next.Window is IRuntimeFormView { IsShown: true, HeldBy: null, NativeWindow: not null } nextView)
                 nextView.ActivateForm();
         }
         // The run ended under the modal form, by End, Stop or a fault: the statement after the Show never runs (measured
@@ -510,7 +578,9 @@ public sealed class VBProgram : IFormProgram
     /// A window a modal form holds is never activated, as Windows doesn't activate a disabled one, so its host doesn't
     /// report it.
     /// </summary>
-    public void Activated(VBWindowContext context)
+    /// <param name="context">The form activated.</param>
+    /// <param name="posted">Post the events even while the form loads: an MDI form a child's Show brings up.</param>
+    public void Activated(VBWindowContext context, bool posted = false)
     {
         if (ReferenceEquals(active, context) || context.FormInstance is not { FormLoaded: true })
             return;
@@ -521,16 +591,17 @@ public sealed class VBProgram : IFormProgram
         // Posted: they wait for the handler that is running. Win32 activates the window inside Show, and without this the
         // pair ran there, before the statement after the Show; headless, the activation comes after the handler anyway.
         // Show inside Load is the measured exception: Activate and initial focus run inside Load (#2436). A window is
-        // shown before it is activated, so a Show's Resize has run by then.
-        using var posting = context.Loading ? null : Events.Posting();
+        // shown before it is activated, so a Show's Resize has run by then. An MDI form shown by a child's Show inside its
+        // own Load is not that exception: its Activate waits for the Load (oracle PR #7187, qj and qk).
+        using var posting = context.Loading && !posted ? null : Events.Posting();
         // Own both ends of the control focus switch: native focus can arrive before or after activation (#3932).
-        (previous?.Window as VBFormRuntime)?.BlurControl();
+        (previous?.Window as IRuntimeFormView)?.BlurControl();
         previous?.BlurForm();
         previous?.ExecuteFormEvent("Deactivate");
         context.ShowControls();
         context.ExecuteFormEvent("Activate");
         context.FocusFirstControl();
-        (context.Window as VBFormRuntime)?.RestoreControlFocus();
+        (context.Window as IRuntimeFormView)?.RestoreControlFocus();
         context.FocusFormWithoutControl();
     }
 
@@ -546,6 +617,10 @@ public sealed class VBProgram : IFormProgram
 
     /// <inheritdoc/>
     public IReadOnlyList<VbObject> LoadedForms => loaded;
+
+    internal VBWindowContext[] LoadedMdiChildren(MdiWorkspace workspace) =>
+        loaded.Select(form => contexts[form]).Where(context =>
+            context.Window is MdiChildFrame child && ReferenceEquals(child.Workspace, workspace)).ToArray();
 
     /// <summary>
     /// A form has unloaded: the program lets go of it there, inside the statement that unloaded it, so a

@@ -40,11 +40,14 @@
          TestThreadStackTests measures it on a pool thread and on the headless dispatcher, on every OS, and fails if
          this stops reaching them.
 
-         A 32-bit test host gets 16 MiB instead (#6878). It has 2 GiB of address space, and every thread reserves its
+         A 32-bit test host gets 16 MiB instead (#6878). It then had 2 GiB of address space, and every thread reserves its
          stack in full. At 64 MiB, a 36-core machine's host ran out of it creating pool threads, before its first test,
          and with 16 MiB the same host ran its tests with about 1 GiB still free. 32-bit tests therefore run programs on less stack than the
          32-bit runner's UI thread gives them, which can only make a test stricter. The architecture is the app host's:
-         the runtime identifier when one is set, and the SDK's own otherwise, as an x86 SDK builds an x86 host. -->
+         the runtime identifier when one is set, and the SDK's own otherwise, as an x86 SDK builds an x86 host.
+
+         The 32-bit Windows test host is also large-address-aware (#7071). On 64-bit Windows this raises its
+         address-space ceiling to 4 GiB, mitigating the out-of-memory failures tracked in #7023. -->
     <PropertyGroup>
         <HexIdeTestHostX86 Condition="'$(PlatformTarget)' == 'x86' or $(RuntimeIdentifier.EndsWith('-x86')) or ('$(RuntimeIdentifier)' == '' and $(NETCoreSdkRuntimeIdentifier.EndsWith('-x86')))">true</HexIdeTestHostX86>
     </PropertyGroup>
@@ -52,4 +55,56 @@
         <RuntimeHostConfigurationOption Include="System.Threading.DefaultStackSize" Value="0x4000000" Condition="'$(HexIdeTestHostX86)' != 'true'" />
         <RuntimeHostConfigurationOption Include="System.Threading.DefaultStackSize" Value="0x1000000" Condition="'$(HexIdeTestHostX86)' == 'true'" />
     </ItemGroup>
+
+    <UsingTask TaskName="SetAppHostLargeAddressAware" TaskFactory="RoslynCodeTaskFactory"
+               AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+        <ParameterGroup>
+            <AppHostPath ParameterType="System.String" Required="true" />
+        </ParameterGroup>
+        <Task>
+            <Using Namespace="System.IO" />
+            <Code Type="Fragment" Language="cs"><![CDATA[
+                const int pePointerOffset = 0x3C;
+                const int characteristicsOffset = 22;
+                const ushort largeAddressAware = 0x0020; // IMAGE_FILE_LARGE_ADDRESS_AWARE
+
+                using (var reader = new BinaryReader(File.Open(AppHostPath, FileMode.Open)))
+                {
+                    var stream = reader.BaseStream;
+                    stream.Position = pePointerOffset;
+                    var peOffset = stream.Length >= pePointerOffset + sizeof(int) ? reader.ReadInt32() : -1;
+                    if (peOffset < pePointerOffset + sizeof(int) ||
+                        peOffset > stream.Length - characteristicsOffset - sizeof(ushort))
+                    {
+                        Log.LogError($"Cannot set the large-address-aware flag on '{AppHostPath}'. Invalid PE header offset.");
+                        return false;
+                    }
+
+                    stream.Position = peOffset;
+                    if (reader.ReadUInt32() != 0x00004550 || reader.ReadUInt16() != 0x014C) // PE signature and x86 machine
+                    {
+                        Log.LogError($"Cannot set the large-address-aware flag on '{AppHostPath}'. Expected an x86 PE header.");
+                        return false;
+                    }
+
+                    stream.Position = peOffset + characteristicsOffset;
+                    var characteristics = reader.ReadUInt16();
+                    if ((characteristics & largeAddressAware) == 0)
+                    {
+                        stream.Position = peOffset + characteristicsOffset;
+                        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+                            writer.Write((ushort)(characteristics | largeAddressAware));
+                    }
+                }
+            ]]></Code>
+        </Task>
+    </UsingTask>
+
+    <!-- Also runs when _CreateAppHost is up to date so an existing host gets the flag on the first build. -->
+    <Target Name="SetX86TestHostLargeAddressAware" AfterTargets="_CreateAppHost"
+            Condition="'$(HexIdeTestHostX86)' == 'true' and $(MSBuildProjectName.EndsWith('.Tests')) and
+                       '$(UseAppHost)' == 'true' and $(AppHostIntermediatePath.EndsWith('.exe')) and
+                       Exists('$(AppHostIntermediatePath)')">
+        <SetAppHostLargeAddressAware AppHostPath="$(AppHostIntermediatePath)" />
+    </Target>
 </Project>

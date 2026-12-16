@@ -1,7 +1,16 @@
 # Code printing proposal (#45)
 
-Proposal for supervisor review and Jen's approval before implementation. Nothing in this document
-changes the current Print, Print Setup or Project Explorer commands: they remain stubs.
+Jen approved this proposal on 2026-10-25. The implementation status is recorded in the
+[OpenSpec tasks](../openspec/changes/2026-10-26-add-printing/tasks.md).
+
+File → Print and Project Explorer → Print now save code as PDF on all three desktop platforms.
+Print Setup holds paper, orientation, margins, font and line-number defaults for the session. PDF
+paper defaults to Letter or A4 by host region. Native printer destinations remain a later phase.
+
+Before offering to save the PDF, Print identifies any fallback face used for characters missing from
+the primary font. If the requested face cannot be embedded and an eligible face replaces it, the
+notice names the replacement and gives the reason. The Print dialog uses the theme's disabled
+caption colour for unavailable choices ([#7162](https://github.com/hexide-io/HexIDE/issues/7162)).
 
 ## Scope and fidelity
 
@@ -140,7 +149,8 @@ Use private temporary files with per-job names and delete them after the backend
 including error/cancel paths. Spool acceptance is not physical completion: report the job as submitted,
 not printed. Avoid logging code text or retaining generated PDFs by default.
 
-Review is requested for the platform adapters, Linux CUPS requirement, reuse of the prerelease Skia
-version, proposed layout defaults and scope rules. After approval, record the accepted contracts in
-OpenSpec before building. This note leaves all implementation and live verification open; feature and
-language coverage statuses remain unchanged.
+The [OpenSpec change](../openspec/changes/2026-10-26-add-printing/design.md) records the approved scope,
+platform paths, defaults and renderer. Phase 1 implements the editable-code snapshot, pagination
+and PDF rendering using SkiaSharp 3.119.4. PDF preparation reports substitutions before the caller
+opens an output stream. The dialogs, menu commands, printer submission and live verification are
+later phases. Feature and language coverage statuses remain unchanged.

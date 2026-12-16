@@ -300,6 +300,7 @@ public sealed class ProjectLoader
 
         foreach (var reference in serializedProject.References)
             project.AddReference(reference);
+        project.ReferencesRead = true;
 
         project.UnknownPreSectionLines.AddRange(serializedProject.UnknownPreSectionLines);
         project.KnownLineKeys.AddRange(serializedProject.KnownLineKeys);

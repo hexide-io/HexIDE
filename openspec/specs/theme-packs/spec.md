@@ -177,6 +177,14 @@ A disabled check box in the IDE's chrome SHALL draw its caption in the theme's `
 - **WHEN** Procedure Attributes opens for a member whose flags cannot be read
 - **THEN** Hide this member and User Interface Default show their captions in the theme's `GrayText` colour
 
+### Requirement: Disabled radio button captions use GrayText
+A disabled radio button in the IDE's chrome SHALL draw its caption in the theme's `GrayText` colour
+([#7162](https://github.com/hexide-io/HexIDE/issues/7162)).
+
+#### Scenario: Opening Print without a selection
+- **WHEN** Print opens with no selected text
+- **THEN** Selection, Form Image and Form As Text show their captions in the theme's `GrayText` colour
+
 ### Requirement: A theme SHALL be declared as data, not compiled in
 A theme SHALL be a data file declaring colour values by key, and adding one SHALL require no code change and
 no rebuild.

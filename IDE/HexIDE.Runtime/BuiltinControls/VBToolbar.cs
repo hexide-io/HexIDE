@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Components.InBox;
 using HexIDE.Runtime.Interpreter;
+using VTP = HexIDE.Runtime.Interpreter.Vb6Value.ValueTypePrimitive;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
@@ -284,6 +285,22 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
     private static NotImplementedException UnmeasuredListBinding() =>
         new("Toolbar list binding value types or geometry are not implemented (#4407)");
 
+    internal static bool IsImageListMember(string name) =>
+        name.ToLowerInvariant() is "imagelist" or "hotimagelist" or "disabledimagelist";
+
+    internal static void CheckListLet(Vb6Value receiver, string member, Vb6Value value)
+    {
+        // #4407, oracle PR #7065: a Variant holding a scalar takes the error for its receiver's binding.
+        if (!value.HeldAsVariant || !IsImageListMember(member) || value.Type.IsArray || !value.Type.Type.Match(
+                _ => false, type => type is VTP.Byte or VTP.Integer or VTP.Long or VTP.Single or VTP.Double
+                    or VTP.Currency or VTP.Decimal or VTP.Boolean or VTP.EmptyVariant or VTP.Null or VTP.String))
+            return;
+        if (receiver is { HeldAsVariant: true, DeclaredAs: null } || string.Equals(receiver.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        if (receiver is { ReadFromControlSlot: true, DeclaredAs: null })
+            throw new VBRunTimeException(VBStandardError.ObjectRequired);
+    }
+
     private void BindImages(Vb6Value value)
     {
         if (value.Type == Vb6Value.ValueType.String) throw new VBRunTimeException(VBStandardError.TypeMismatch);
@@ -322,20 +339,31 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
     internal static string DisplayCaption(string caption) => caption.Replace("\t", "").Replace("\r", "").Replace("\n", "");
 
     // #2373, issuecomment-6445245253: one-line system-font extent, counting '&'.
-    internal static double CaptionWidth(string caption, double extent, bool textBelow) =>
-        Math.Max(textBelow ? 23 : 43, Math.Ceiling(extent) +
-            caption.Count(c => c is '\t' or '\n') * 8 + caption.Count(c => c == '\r') + (textBelow ? 7 : 27));
+    internal static double CaptionWidth(string caption, (double Text, double Tab) extent, bool textBelow) =>
+        Math.Max(textBelow ? 23 : 43, Math.Ceiling(extent.Text) +
+            caption.Count(c => c == '\t') * extent.Tab + caption.Count(c => c == '\n') * 8 +
+            caption.Count(c => c == '\r') + (textBelow ? 7 : 27));
 
-    private double CaptionExtent(string caption)
+    private (double Text, double Tab) CaptionExtent(string caption)
     {
         var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
+        var hasTab = caption.Contains('\t');
         if (OperatingSystem.IsWindows())
         {
             // VB6's Toolbar measures in the host's message font, not the control's (#4802).
             var (face, size) = ToolbarCaptionMetrics.MessageFont() ?? (typeface, FontSize);
-            return ToolbarCaptionMetrics.Measure(DisplayCaption(caption), face, size);
+            return ToolbarCaptionMetrics.Measure(DisplayCaption(caption), face, size, hasTab);
         }
-        return PortableCaptionExtent(DisplayCaption(caption), typeface, FontSize);
+        return (PortableCaptionExtent(caption, typeface, FontSize), hasTab ? PortableTabWidth(typeface, FontSize) : 0);
+    }
+
+    private static double PortableTabWidth(Typeface typeface, double size)
+    {
+        var glyphs = typeface.GlyphTypeface;
+        var glyph = glyphs.CharacterToGlyphMap.GetGlyph('\t');
+        return glyph != 0 && glyphs.TryGetHorizontalGlyphAdvance(glyph, out var advance)
+            ? Math.Round(advance * (size / glyphs.Metrics.DesignEmHeight))
+            : 8;
     }
 
     internal static double PortableCaptionExtent(string caption, Typeface typeface, double size)
@@ -437,15 +465,15 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
                 var alternate = value.Value as VBImageList;
                 if (alternate is not null)
                 {
-                    var cleared = alternate.Images.Count == 0 && alternate.ImageWidth == 0 && alternate.ImageHeight == 0;
-                    if (alternate.Images.Count != 0 && ImageList is not null &&
-                        (alternate.ImageWidth != ImageList.ImageWidth || alternate.ImageHeight != ImageList.ImageHeight))
-                        throw ToolbarItems.Error(380);
-                    if ((!cleared && (alternate.ImageWidth != 16 || alternate.ImageHeight != 16)) ||
-                        ImageList is not { ImageWidth: 16, ImageHeight: 16 } &&
-                        !(ImageList is null && alternate.Images.Count != 0))
-                        throw UnmeasuredListBinding();
-                    if (alternate.Images.Count == 0) throw ToolbarItems.Error(380);
+                    // #4407, oracle PR #7065: with a normal list, emptiness and unequal dimensions both raise 380.
+                    if (ImageList is null)
+                    {
+                        if (alternate.Images.Count == 0) throw ToolbarItems.Error(35613);
+                        if (alternate.ImageWidth != 16 || alternate.ImageHeight != 16) throw UnmeasuredListBinding();
+                    }
+                    else if (alternate.Images.Count == 0 || alternate.ImageWidth != ImageList.ImageWidth ||
+                             alternate.ImageHeight != ImageList.ImageHeight)
+                        throw new VBRunTimeException(new VBStandardError(380, "ImageList Image sizes must be the same"));
                 }
                 if (name.Equals("hotimagelist", StringComparison.OrdinalIgnoreCase)) HotImageList = alternate;
                 else DisabledImageList = alternate;

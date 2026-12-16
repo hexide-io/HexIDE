@@ -79,6 +79,16 @@ public class MenuHierarchyLoadTests
     }
 
     [Fact]
+    public void MenuNamedCircle_LoadsItsCaption()
+    {
+        var form = Load(ControlKeywordNameTests.FormWithCircleMenu.ReplaceLineEndings("\r\n") + "\r\n");
+
+        var shapes = form.Components.Single(c => NameOf(c) == "mnuShapes");
+        var circle = SubItemsOf(shapes).Single(c => NameOf(c) == "Circle");
+        circle.GetPropertyOrDefault(CaptionProperty).Should().Be("&Round");
+    }
+
+    [Fact]
     public void NestedMenus_RecordEveryLevel()
     {
         var form = Load(MenuForm);

@@ -140,6 +140,7 @@ HexIDE.IDE.IProgramHost.FileDialog(HexIDE.IDE.VbFileDialogRequest! request) -> S
 HexIDE.IDE.IProgramHost.FontDialog(HexIDE.IDE.VbFontChoice! initial) -> System.Threading.Tasks.Task<HexIDE.IDE.VbFontChoice?>!
 HexIDE.IDE.IProgramHost.MDIFormNotImplemented.get -> string!
 HexIDE.IDE.IProgramHost.NotImplementedYet.get -> string!
+HexIDE.IDE.IProgramHost.NotRunByDesign.get -> string?
 HexIDE.IDE.IProgramHost.PrintDialog() -> System.Threading.Tasks.Task<bool>!
 HexIDE.IDE.IProgramHost.StartupFormFailedToLoad(string! formName, string! description) -> string!
 HexIDE.IDE.IProgramHost.UserControlLimitExceeded(string! controlName, string! controlType, bool nesting, int maxLevels, int maxControls) -> string?
@@ -208,6 +209,7 @@ HexIDE.IDE.MakeRefusal.Runner.get -> string!
 HexIDE.IDE.MakeRefusal.Runner.init -> void
 HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.NoProgram = 2 -> HexIDE.IDE.MakeRefusalReason
+HexIDE.IDE.MakeRefusalReason.ProgramIsArchive = 3 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.RuntimeNotFound = 1 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.UnsupportedPlatform = 0 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.ProgramBox
@@ -756,6 +758,8 @@ HexIDE.Runtime.ProjectElements.FormDefinition.HeldOuterLines.set -> void
 HexIDE.Runtime.ProjectElements.FormDefinition.IsOuterAxisUntouched(HexIDE.Runtime.Components.PropertyClass<double>! axis) -> bool
 HexIDE.Runtime.ProjectElements.FormDefinition.OuterSizeUnmeasuredReason.get -> string?
 HexIDE.Runtime.ProjectElements.FormDefinition.OuterSizeUnmeasuredReason.set -> void
+HexIDE.Runtime.ProjectElements.ProjectDefinition.ReferencesRead.get -> bool
+HexIDE.Runtime.ProjectElements.ProjectDefinition.ReferencesRead.set -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
 override HexIDE.Addins.LibraryMember.Equals(object? obj) -> bool
 override HexIDE.Addins.LibraryMember.GetHashCode() -> int

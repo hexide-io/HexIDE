@@ -3231,6 +3231,139 @@ public class RecordFileTests : BaseVBTestFixture, IDisposable
             "done");
     }
 
+    private const string LockedGetType = """
+        Private Type T1
+            i As Integer
+            s As String * 2
+        End Type
+        """;
+
+    // vb6.exe SP6 native and p-code, hexide-io/HexIDE#7008, rows L1, L2, L5 and L10–L14.
+    [Theory]
+    [InlineData("L1", "Random", 18, "010002000000000000000100616202006364", 1, true, 3, 2)]
+    [InlineData("L2", "Binary", 8, "0100616202006364", 1, true, 3, 9)]
+    [InlineData("L5", "Binary", 16, "01006162020063640300656604006768", 1, true, 1, 17)]
+    [InlineData("L10", "Binary", 22, "01000100000000000000050061620600616207006162", 1, true, 1, 23)]
+    [InlineData("L11", "Binary", 22, "01000200000000000000050061620600616207006162", 1, true, 1, 23)]
+    [InlineData("L12", "Binary", 4000, "1A0061621B006364", 101, false, 1, 101)]
+    [InlineData("L13", "Binary", 4000, "1A0061621B006364", 101, true, 1, 4001)]
+    [InlineData("L14", "Binary", 20, "0500616206006364", 1, false, 1, 1)]
+    public async Task Get_into_a_locked_dynamic_Type_array_raises_10(
+        string row, string mode, int length, string hex, int start, bool explicitPosition, int upperBound, int expectedSeek)
+    {
+        var path = PathOf(row + ".dat");
+        var bytes = new byte[length];
+        Convert.FromHexString(hex).CopyTo(bytes, start - 1);
+        File.WriteAllBytes(path, bytes);
+
+        await Run(LockedGetType + Environment.NewLine + $$"""
+            Private g() As T1
+
+            Private Sub ReadLocked(ByRef element As T1)
+                On Error Resume Next
+                Get #1, {{(explicitPosition ? start.ToString(CultureInfo.InvariantCulture) : "")}}, g
+                Debug.Print CStr(Err.Number) & " " & LBound(g) & " " & UBound(g) & " " & g(0).i & " " & g(1).i & " " & Seek(1)
+            End Sub
+
+            ReDim g(0 To {{upperBound}})
+            g(0).i = 9: g(1).i = 8
+            Open "{{path}}" For {{mode}} As #1 Len = 32
+            {{(explicitPosition ? "" : $"Seek #1, {start}")}}
+            ReadLocked g(0)
+            Close #1
+            """);
+
+        AssertDebugLog([$"10 0 {upperBound} 9 8 {expectedSeek}"]);
+    }
+
+    // vb6.exe SP6 native and p-code, hexide-io/HexIDE#7008, row L6.
+    [Fact]
+    public async Task Binary_Get_reads_into_a_locked_dynamic_Integer_array()
+    {
+        var path = PathOf("integers.dat");
+        File.WriteAllBytes(path, [1, 0, 2, 0]);
+        await Run($$"""
+            Private g() As Integer
+
+            Private Sub ReadLocked(ByRef element As Integer)
+                On Error Resume Next
+                Get #1, 1, g
+                Debug.Print CStr(Err.Number) & " " & g(0) & " " & g(1)
+            End Sub
+
+            ReDim g(0 To 1)
+            g(0) = 9: g(1) = 8
+            Open "{{path}}" For Binary As #1
+            ReadLocked g(0)
+            Close #1
+            """);
+
+        AssertDebugLog(["0 1 2"]);
+    }
+
+    // vb6.exe SP6 native and p-code, hexide-io/HexIDE#7008, rows L7–L9.
+    [Theory]
+    [InlineData("Binary", false)]
+    [InlineData("Random", false)]
+    [InlineData("Binary", true)]
+    public async Task Get_reads_into_a_locked_fixed_or_unlocked_dynamic_Type_array(string mode, bool dynamic)
+    {
+        var path = PathOf("types.dat");
+        File.WriteAllBytes(path, Convert.FromHexString("0100616202006364"));
+        await Run(LockedGetType + Environment.NewLine + $$"""
+            Private g({{(dynamic ? "" : "0 To 1")}}) As T1
+            Private other As T1
+
+            Private Sub ReadArray(ByRef element As T1)
+                On Error Resume Next
+                Get #1, 1, g
+                Debug.Print CStr(Err.Number) & " " & g(0).i & " " & g(1).i
+                {{(dynamic ? "Debug.Print CStr(Seek(1))" : "")}}
+            End Sub
+
+            {{(dynamic ? "ReDim g(0 To 1)" : "")}}
+            g(0).i = 9: g(1).i = 8
+            Open "{{path}}" For {{mode}} As #1 Len = 32
+            ReadArray {{(dynamic ? "other" : "g(0)")}}
+            Close #1
+            """);
+
+        AssertDebugLog(dynamic ? ["0 1 2", "9"] : ["0 1 2"]);
+    }
+
+    // #7008's oracle rows L3 and L4 measured a dynamic Integer array field, which Get replaces while an element is held
+    // ByRef (UdtRecordFileTests.Get_replaces_a_dynamic_Integer_array_field_held_ByRef). A field that is an array of
+    // Types, held the same way, wasn't measured, so it's refused by name (#4925) rather than given a guessed result.
+    [Theory]
+    [InlineData("Random")]
+    [InlineData("Binary")]
+    public async Task Get_of_a_Type_whose_array_of_Types_field_has_an_element_held_ByRef_is_refused_as_unmeasured(string mode)
+    {
+        var path = PathOf("field.dat");
+        File.WriteAllBytes(path, Convert.FromHexString("010002000000000000000100616202006364"));
+        var run = () => Run(LockedGetType + Environment.NewLine + $$"""
+            Private Type TWithArray
+                a() As T1
+            End Type
+            Private g As TWithArray
+
+            Private Sub ReadRecord(ByRef element As T1)
+                On Error Resume Next
+                Get #1, 1, g
+                Debug.Print CStr(Err.Number) & " " & LBound(g.a) & " " & UBound(g.a) & " " & g.a(0).i & " " & g.a(1).i
+            End Sub
+
+            ReDim g.a(0 To 2)
+            g.a(0).i = 9: g.a(1).i = 8
+            Open "{{path}}" For {{mode}} As #1 Len = 32
+            ReadRecord g.a(0)
+            Close #1
+            """);
+
+        (await run.Should().ThrowAsync<NotImplementedException>())
+            .WithMessage("*locked dynamic Type array field is unmeasured (#4925)*");
+    }
+
     // EOF through a Put, a Type field and a Variant element past the record, and Input # at the end.
     [Fact]
     public async Task EOF_after_a_Put_and_what_a_failed_field_is_left_as_vb6_exe_did()

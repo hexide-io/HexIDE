@@ -87,6 +87,33 @@ grammar VB6;
         return read.Parent is ImplicitCallStmt_InStmtContext { Parent: VsICSContext };
     }
 
+    // #7133: spaces and hashes belong to the key inside a bracketed bang selector.
+    private bool BracketedBangKeyAhead(ParserRuleContext context)
+    {
+        if (context.Parent is not DictionaryCallStmtContext || TokenStream.LA(1) is WS or R_SQUARE_BRACKET)
+            return false;
+        // Designer property names share the call rules and have separate syntax (#7129).
+        for (var parent = context.Parent.Parent; parent != null; parent = parent.Parent)
+            if (parent is Cp_SinglePropertyContext)
+                return false;
+
+        var hasSpaceOrHash = false;
+        for (var i = 1; TokenStream.LA(i) != R_SQUARE_BRACKET; i++)
+        {
+            var token = TokenStream.LT(i);
+            if (token.Type is NEWLINE or TokenConstants.EOF)
+                return false;
+            foreach (var character in token.Text)
+            {
+                if (character is ' ' or '\t' or '#')
+                    hasSpaceOrHash = true;
+                else if (!char.IsLetterOrDigit(character) && character != '_')
+                    return false;
+            }
+        }
+        return hasSpaceOrHash;
+    }
+
     // Line is not reserved: an ordinary call still works, but a coordinate pair belongs to graphics syntax (#988).
     private bool OrdinaryLineCallAhead()
     {
@@ -571,7 +598,14 @@ cp_Properties
 // `Enabled = 0   'False` leaves whitespace in front of a hidden comment.
 cp_SingleProperty
 	// Saved text is data: the form reader and UserControl bag interpret it, not the code parser (#4741).
-	: WS? (DESIGNER_KEY | implicitCallStmt_InStmt) WS? EQ (~(NEWLINE | DESIGNER_UNTERMINATED_STRING))*
+	: WS? (
+	    DESIGNER_KEY (LPAREN INTEGERLITERAL RPAREN)? (DOT ambiguousIdentifier (LPAREN INTEGERLITERAL RPAREN)?)*
+	  | ambiguousIdentifier COLON INTEGERLITERAL
+	  | ambiguousIdentifier LPAREN INTEGERLITERAL RPAREN ambiguousIdentifier LPAREN INTEGERLITERAL RPAREN
+	  | implicitCallStmt_InStmt
+	  | graphicsKeywordName
+	  | CURRENCY
+	  ) WS? EQ (~(NEWLINE | DESIGNER_UNTERMINATED_STRING))*
 	  // An unterminated string's token holds the line's end, so it stands in for the first NEWLINE.
 	  (NEWLINE | DESIGNER_UNTERMINATED_STRING) NEWLINE*
 	;
@@ -585,7 +619,7 @@ cp_PropertyValue
     ;
 
 cp_NestedProperty
-	: WS? BEGINPROPERTY WS ambiguousIdentifier (LPAREN INTEGERLITERAL RPAREN)? (WS GUID)? NEWLINE+ (cp_Properties+)? ENDPROPERTY NEWLINE+
+	: WS? BEGINPROPERTY WS (ambiguousIdentifier | graphicsKeywordName | CURRENCY) (LPAREN INTEGERLITERAL RPAREN)? (WS GUID)? NEWLINE+ (cp_Properties+)? ENDPROPERTY NEWLINE+
 	;
 
 cp_ControlType
@@ -594,6 +628,7 @@ cp_ControlType
 
 cp_ControlIdentifier
 	: ambiguousIdentifier
+	| graphicsKeywordName
 	;
 
 // block ----------------------------------
@@ -766,7 +801,7 @@ chDriveStmt
    ;
 
 closeStmt
-   : CLOSE (WS valueStmt (WS? COMMA WS? valueStmt)*)?
+   : CLOSE (WS fileNumber (WS? COMMA WS? fileNumber)*)?
    ;
 
 constStmt
@@ -866,7 +901,7 @@ functionStmt
    ;
 
 getStmt
-   : GET WS valueStmt WS? COMMA WS? valueStmt? WS? COMMA WS? valueStmt
+   : GET WS fileNumber WS? COMMA WS? position=valueStmt? WS? COMMA WS? target=valueStmt
    ;
 
 goSubStmt
@@ -936,7 +971,7 @@ implementsStmt
    ;
 
 inputStmt
-   : INPUT WS valueStmt (WS? COMMA WS? valueStmt) +
+   : INPUT WS fileNumber (WS? COMMA WS? valueStmt) +
    ;
 
 killStmt
@@ -948,7 +983,7 @@ letStmt
    ;
 
 lineInputStmt
-   : LINE_INPUT WS valueStmt WS? COMMA WS? valueStmt
+   : LINE_INPUT WS fileNumber WS? COMMA WS? valueStmt
    ;
 
 loadStmt
@@ -956,7 +991,7 @@ loadStmt
    ;
 
 lockStmt
-   : LOCK WS number=valueStmt (WS? COMMA WS? (start=valueStmt (WS TO WS end=valueStmt)? | TO WS end=valueStmt))?
+   : LOCK WS number=fileNumber (WS? COMMA WS? (start=valueStmt (WS TO WS end=valueStmt)? | TO WS end=valueStmt))?
    ;
 
 lsetStmt
@@ -1005,7 +1040,14 @@ onGoSubStmt
    ;
 
 openStmt
-   : OPEN WS valueStmt WS FOR WS (APPEND | BINARY | INPUT | OUTPUT | RANDOM) (WS ACCESS WS (READ | WRITE | READ_WRITE))? (WS (SHARED | LOCK_READ | LOCK_WRITE | LOCK_READ_WRITE))? WS AS WS valueStmt (WS LEN WS? EQ WS? valueStmt)?
+   : OPEN WS path=valueStmt WS FOR WS (APPEND | BINARY | INPUT | OUTPUT | RANDOM) (WS ACCESS WS (READ | WRITE | READ_WRITE))? (WS (SHARED | LOCK_READ | LOCK_WRITE | LOCK_READ_WRITE))? WS AS WS fileNumber (WS LEN WS? EQ WS? length=valueStmt)?
+   ;
+
+// #7133: the hash and array name are one FILENUMBER token; the subscript follows it.
+fileNumber
+   : valueStmt
+   | name=FILENUMBER {char.IsLetter($name.text[1]) && (char.IsLetterOrDigit($name.text[^1]) || $name.text[^1] == '_')}?
+     LPAREN WS? index=valueStmt WS? RPAREN
    ;
 
 outputList
@@ -1021,7 +1063,7 @@ outputList_Expression
 
 printStmt
    // A form's Print shares the output list; keep file Print first (#993).
-   : PRINT WS valueStmt WS? COMMA (WS? outputList)?
+   : PRINT WS fileNumber WS? COMMA (WS? outputList)?
    | PRINT (WS outputList)?
    ;
 
@@ -1038,7 +1080,7 @@ propertyLetStmt
    ;
 
 putStmt
-   : PUT WS valueStmt WS? COMMA WS? valueStmt? WS? COMMA WS? valueStmt
+   : PUT WS fileNumber WS? COMMA WS? position=valueStmt? WS? COMMA WS? target=valueStmt
    ;
 
 raiseEventStmt
@@ -1124,7 +1166,7 @@ saveSettingStmt
    ;
 
 seekStmt
-   : SEEK WS valueStmt WS? COMMA WS? valueStmt
+   : SEEK WS fileNumber WS? COMMA WS? valueStmt
    ;
 
 // `Select _` / `Case` is legal VB6, and the WS between the two keywords was mandatory, so it was not.
@@ -1213,7 +1255,7 @@ unloadStmt
    ;
 
 unlockStmt
-   : UNLOCK WS number=valueStmt (WS? COMMA WS? (start=valueStmt (WS TO WS end=valueStmt)? | TO WS end=valueStmt))?
+   : UNLOCK WS number=fileNumber (WS? COMMA WS? (start=valueStmt (WS TO WS end=valueStmt)? | TO WS end=valueStmt))?
    ;
 
 // operator precedence is represented by rule order
@@ -1267,7 +1309,7 @@ whileWendStmt
    ;
 
 widthStmt
-   : WIDTH WS valueStmt WS? COMMA WS? valueStmt
+   : WIDTH WS fileNumber WS? COMMA WS? valueStmt
    ;
 
 withStmt
@@ -1275,7 +1317,7 @@ withStmt
    ;
 
 writeStmt
-   : WRITE WS valueStmt WS? COMMA (WS? outputList)?
+   : WRITE WS fileNumber WS? COMMA (WS? outputList)?
    ;
 
 // complex call statements ----------------------------------
@@ -1417,7 +1459,7 @@ ambiguousIdentifier
       || $ctx.Parent is ICS_S_VariableOrProcedureCallContext { Parent: ImplicitCallStmt_InStmtContext { Parent: VsICSContext } }
       || (TokenStream.LT(-2)?.Type is DOT or EXCLAMATIONMARK
           && $ctx.Parent is not (ComplexTypeContext or Cp_PropertyNameContext))}? DESIGNER_KEY R_SQUARE_BRACKET
-   | L_SQUARE_BRACKET {BracketedEnumTextAhead($ctx)}? ~(R_SQUARE_BRACKET | NEWLINE)* R_SQUARE_BRACKET
+   | L_SQUARE_BRACKET {BracketedEnumTextAhead($ctx) || BracketedBangKeyAhead($ctx)}? ~(R_SQUARE_BRACKET | NEWLINE)* R_SQUARE_BRACKET
    ;
 
 asTypeClause

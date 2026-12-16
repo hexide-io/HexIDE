@@ -551,6 +551,7 @@ public class ShippedPackParityTests
                 "Str.Dock.DocumentTabStripItemLayoutModeMdi",
                 "Str.Tool.LanguageServers.Vm.Age.Seconds",
                 "Str.Tool.LanguageServers.Vm.Elapsed",
+                "Str.Print.A4", "Str.Print.Pdf", // Standard paper size and file format.
             });
     }
 

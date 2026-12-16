@@ -1,11 +1,14 @@
 using HexIDE.Language;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 
-namespace HexIDE.Tests.IDE;
+namespace HexIDE.Runtime.Tests;
 
-/// <summary>Today's VB6 answers before moving their callers behind the format and reader (#3731).</summary>
-public class CodePrefixEquivalenceTests : IClassFixture<Vb6FormatFixture>
+/// <summary>
+/// VB6's prefix, name rule and header agree between the format and reader and Runtime's direct calls (#3731).
+/// </summary>
+public class CodePrefixEquivalenceTests
 {
     public static TheoryData<string> Kinds => new()
     {
@@ -14,7 +17,7 @@ public class CodePrefixEquivalenceTests : IClassFixture<Vb6FormatFixture>
 
     private static DocumentIdentity Document(string kind)
     {
-        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = new Vb6ProjectFileFormat() };
         const string attributes = "Attribute VB_Name = \"Item\"\r\n";
         const string body = "Option Explicit\r\n";
         if (kind is "form" or "new form")
@@ -67,19 +70,36 @@ public class CodePrefixEquivalenceTests : IClassFixture<Vb6FormatFixture>
         var lines = text[..end].Count(c => c == '\n');
         if (end > 0 && text[end - 1] != '\n') lines++;
 
-        var window = DocumentContent.TextOf(document, null);
+        var window = new CodeWindowText(text, prefix.Length, new Vb6ReadOnlyRegionReader().Regions(text, prefix.Length));
         window.HeaderLineCount.Should().Be(lines);
         (window.LeadingRegion?.End ?? 0).Should().Be(end);
         end.Should().Be(ReadOnlyRegions.HeaderEnd(text, prefix.Length));
         lines.Should().Be(ReadOnlyRegions.HeaderLineCount(text, prefix.Length));
     }
 
+    /// <summary>
+    /// The provider answers read by the IDE's <c>DocumentContent.LeftOutLeadingRegion</c> rule (#7167).
+    /// </summary>
     [Theory]
     [MemberData(nameof(Kinds))]
-    public void The_omitted_attribute_note_keeps_todays_answer(string kind)
+    public void The_answers_the_left_out_attribute_note_reads(string kind)
     {
         var document = Document(kind);
-        DocumentContent.LeftOutLeadingRegion(document, "Option Explicit\r\n").HasValue.Should().Be(kind is "form" or "new form" or "ctl" or "pag");
-        DocumentContent.LeftOutLeadingRegion(document, FormCodeText.Prefix(document) + (document.Module?.Code ?? document.Form!.Code)).HasValue.Should().BeFalse();
+        var prefix = FormCodeText.Prefix(document);
+        var text = prefix + (document.Module?.Code ?? document.Form!.Code);
+        var reader = new Vb6ReadOnlyRegionReader();
+        var leading = new CodeWindowText(text, prefix.Length, reader.Regions(text, prefix.Length)).LeadingRegion;
+
+        const string codeOnly = "Option Explicit\r\n";
+        new CodeWindowText(codeOnly, 0, reader.Regions(codeOnly, 0)).LeadingRegion.Should().BeNull();
+        if (kind is "form" or "new form" or "ctl" or "pag")
+        {
+            leading.Should().NotBeNull();
+            (leading?.End ?? 0).Should().BeGreaterThan(prefix.Length);
+            new CodeWindowText(text, 0, reader.Regions(text, 0)).LeadingRegion.Should().NotBeNull();
+        }
+        if (document.Module is { } module)
+            new Vb6ProjectFileFormat().PrefixCarriesName(module)
+                .Should().Be(kind is "class" or "split bas" or "unsplit bas" or "all header");
     }
 }

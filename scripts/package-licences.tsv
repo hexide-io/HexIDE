@@ -50,6 +50,7 @@ Serilog	Apache-2.0
 Serilog.Extensions.Logging	Apache-2.0
 Serilog.Sinks.File	Apache-2.0
 SharpFuzz	MIT
+SkiaSharp	MIT
 Spectre.Console	MIT
 Spectre.Console.Ansi	MIT
 Spectre.Console.Testing	MIT
@@ -60,6 +61,7 @@ xunit.v3.mtp-v2	Apache-2.0
 xunit.v3.core.mtp-v2	Apache-2.0
 
 # MTP v2 packages: NuGet registration API checked at 2.5.3 for #2008 (HangDump too).
+# SkiaSharp 3.119.4: NuGet registration catalog entry 2026.05.25.08.14.31 checked for #45.
 # xunit.v3.mtp-v2 and xunit.v3.core.mtp-v2 checked at 3.2.2.
 # Spectre.Console, Spectre.Console.Ansi (its one dependency) and Spectre.Console.Testing: registration API
 # checked at 0.57.2 for #5555, all MIT, published 2026-07-02.

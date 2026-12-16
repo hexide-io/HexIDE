@@ -9,6 +9,7 @@ using HexIDE.Forms.ViewModels;
 using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Lsp.Messages;
+using HexIDE.Tests.Projects;
 using Microsoft.Extensions.Logging;
 using Nerdbank.Streams;
 using StreamJsonRpc;
@@ -72,7 +73,7 @@ public class LineSeparatorPositionTests : IAsyncDisposable
                         "initialize" => head + "{\"capabilities\":{\"definitionProvider\":true,\"renameProvider\":{\"prepareProvider\":true},"
                             + "\"textDocumentSync\":{\"openClose\":true,\"change\":1}}}}",
                         "textDocument/prepareRename" => head
-                            + "{\"start\":{\"line\":3,\"character\":4},\"end\":{\"line\":3,\"character\":10}}}",
+                            + "{\"start\":{\"line\":4,\"character\":4},\"end\":{\"line\":4,\"character\":10}}}",
                         _ => head + "null}"
                     };
                     await WriteFrameAsync(serverSide, reply, _cts.Token);
@@ -106,7 +107,6 @@ public class LineSeparatorPositionTests : IAsyncDisposable
         document.GetOffset(3 + 1, 4 + 1).Should().Be(offset);
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public async Task WirePositionsAndPrepareRenameUseTheEditorsLineModel()
     {
@@ -123,11 +123,13 @@ public class LineSeparatorPositionTests : IAsyncDisposable
             Substitute.For<IBreakpointService>(), Substitute.For<HexIDE.Runtime.Debugging.IDebugController>(),
             Substitute.For<IRunScope>(), Substitute.For<ILocalizationService>());
         var module = TestHelpers.CreateModule(name: "Module1");
-        module.RecordOriginalHeader("");
+        var format = new StandInFormat();
+        module.Owner.Format = format;
         module.UpdateCode(Source);
+        var prefix = format.CodePrefix(module);
         editor.Initialize(module);
         await editor.FlushDocumentAsync(TestContext.Current.CancellationToken);
-        var location = editor.Document.GetLocation(Source.IndexOf("Target", StringComparison.Ordinal));
+        var location = editor.Document.GetLocation(prefix.Length + Source.IndexOf("Target", StringComparison.Ordinal));
         var position = new Position(location.Line - 1, location.Column - 1);
         await editor.RequestDefinitionAsync(position, TestContext.Current.CancellationToken);
         (await editor.StartRenameAtAsync(position)).Should().BeTrue();
@@ -135,12 +137,13 @@ public class LineSeparatorPositionTests : IAsyncDisposable
         lock (_received)
         {
             var open = _received.Single(d => MethodOf(d.RootElement) == "textDocument/didOpen").RootElement;
-            open.GetProperty("params").GetProperty("textDocument").GetProperty("text").GetString().Should().Be(Source);
+            open.GetProperty("params").GetProperty("textDocument").GetProperty("text").GetString().Should().Be(prefix + Source);
             foreach (var method in new[] { "textDocument/definition", "textDocument/prepareRename" })
             {
                 var frame = _received.Single(d => MethodOf(d.RootElement) == method).RootElement;
                 var sent = frame.GetProperty("params").GetProperty("position");
-                sent.GetProperty("line").GetInt32().Should().Be(3);
+                // The stand-in format's one-line prefix puts Target on wire line 4.
+                sent.GetProperty("line").GetInt32().Should().Be(4);
                 sent.GetProperty("character").GetInt32().Should().Be(4);
             }
         }

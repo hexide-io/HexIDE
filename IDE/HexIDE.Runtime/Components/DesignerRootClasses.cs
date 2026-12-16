@@ -123,8 +123,8 @@ internal sealed class MDIFormRootClass : FormComponentClass
     internal static readonly PropertyClass<SourceText?> Source =
         new("(MDISource)", "The preserved MDI header and the records its offsets address.", PropertyCategory.Internal);
 
-    internal static readonly PropertyClass<bool> UnsupportedAutoShowChildren =
-        new("(MDIAutoShowChildren)", "The file sets AutoShowChildren to a value other than True.", PropertyCategory.Internal);
+    internal static readonly PropertyClass<bool> AutoShowChildren =
+        new("(MDIAutoShowChildren)", "The saved AutoShowChildren value.", PropertyCategory.Internal, defaultValue: true);
 
     // Read these through the form loader without adding rows to the designer's property list.
     internal static readonly IReadOnlyDictionary<string, PropertyClass> RuntimeProperties =

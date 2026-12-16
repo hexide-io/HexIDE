@@ -8,6 +8,7 @@ using Avalonia.LogicalTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.Running;
 
 namespace HexIDE.Runtime.AvaloniaInterop;
 
@@ -50,7 +51,13 @@ internal static class MenuMembers
         else if (ReferenceEquals(property, VBProperties.EnabledProperty) && menu is VBMenuSeparator)
             value = new Vb6Value(true);
         else if (ReferenceEquals(property, VBProperties.WindowListProperty))
+        {
+            if (menu.FindLogicalAncestorOfType<MdiChildFrame>() is not null)
+                throw MDIFormRunRefusal.For("Menu.WindowList (MDI child)");
+            if (RuntimePaint.Form(menu)?.Context.IsMdiForm == true)
+                throw MDIFormRunRefusal.For("Menu.WindowList (MDI form)");
             value = new Vb6Value(false);
+        }
         else if (IsShared(property))
             return null;
         else
@@ -99,7 +106,13 @@ internal static class MenuMembers
             }
         }
         if (ReferenceEquals(property, VBProperties.WindowListProperty))
+        {
+            if (menu.FindLogicalAncestorOfType<MdiChildFrame>() is not null)
+                throw MDIFormRunRefusal.For("Menu.WindowList (MDI child)");
+            if (RuntimePaint.Form(menu)?.Context.IsMdiForm == true)
+                throw MDIFormRunRefusal.For("Menu.WindowList (MDI form)");
             throw new System.NotImplementedException("Setting a menu's WindowList at run time is not implemented (#1126)");
+        }
         if (IsShared(property))
             return null;
         return false;
@@ -131,7 +144,7 @@ internal static class MenuMembers
             return;
         var context = root switch
         {
-            VBFormRuntime form => form.Context,
+            IRuntimeFormView form => form.Context,
             HostedFormRoot hosted => hosted.Context,
             _ => null
         };
@@ -148,7 +161,7 @@ internal static class MenuMembers
             var oldHeight = MenuBarLayout.Height(before);
             bar.IsVisible = target > 0;
             if (bar is VBMenuBar updatedBar) updatedBar.Refresh();
-            if (window is not null)
+            if (window is not null && context?.MdiLayout is null)
             {
                 if ((before == 0) != (target == 0))
                     FormFrame.ChangeMenu(window, target > 0);
@@ -157,7 +170,14 @@ internal static class MenuMembers
             }
             // DockPanel lays the canvas out in the area left below the bar; do not resize the window.
             window?.UpdateLayout();
-            root?.ExecuteSub("Form_Resize");
+            if (context?.MdiLayout is { } mdi)
+            {
+                var alignedResized = mdi.ResizeClient();
+                context.ExecuteFormEvent("Resize");
+                MdiFormLayout.RaiseResize(alignedResized);
+            }
+            else
+                root?.ExecuteSub("Form_Resize");
             return Task.CompletedTask;
         }
         if (root?.Events is { } events)
@@ -179,9 +199,12 @@ internal static class MenuMembers
         string? caption = null, Control? added = null, int position = -1) =>
         ChangeBar(bar, bar.RowCount(changed, visible, caption, added, position));
 
-    internal static bool IsMdiChild(ProjectElements.FormDefinition definition)
+    internal static bool IsMdiChild(ProjectElements.FormDefinition definition) =>
+        IsMdiChild(VBLoader.FormComponentOf(definition));
+
+    internal static bool IsMdiChild(ComponentInstance root)
     {
-        foreach (var property in VBLoader.FormComponentOf(definition).UnknownRawProperties)
+        foreach (var property in root.UnknownRawProperties)
         {
             if (!property.Name.Equals("MDIChild", StringComparison.OrdinalIgnoreCase) || property.Lines.Count == 0)
                 continue;

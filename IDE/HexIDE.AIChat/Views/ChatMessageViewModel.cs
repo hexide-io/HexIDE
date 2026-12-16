@@ -1,9 +1,10 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using HexIDE.IDE;
 
 namespace HexIDE.AIChat.Views;
 
-public sealed class ChatMessageViewModel : INotifyPropertyChanged
+public sealed class ChatMessageViewModel : INotifyPropertyChanged, ISecurityPrompt
 {
     private string _rawContent = string.Empty;
     private bool _isStreaming;
@@ -23,6 +24,12 @@ public sealed class ChatMessageViewModel : INotifyPropertyChanged
     /// (hexide-io/HexIDE#4230). Nothing leaves until the person chooses Send; Cancel leaves the message in the box.
     /// </summary>
     public bool IsEgressConfirmation { get; }
+
+    /// <summary>
+    /// An approval card or the privacy notice asks the person, so automation never answers it (#6996): another agent's
+    /// edit, run or tool call, and sending the conversation off this computer, are theirs to allow.
+    /// </summary>
+    public bool IsSecurityPrompt => IsApproval || IsEgressConfirmation;
 
     /// <summary>True for a normal user/assistant message bubble (not a status, error, approval or confirmation line).</summary>
     public bool IsBubble => !IsStatusLine && !IsError && !IsApproval && !IsEgressConfirmation;

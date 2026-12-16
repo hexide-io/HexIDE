@@ -14,7 +14,6 @@ A test that reaches the provider only at run time, through the application's com
 
 | File | Label |
 |---|---|
-| `Addins/AddinEditorGuardTests.cs` | split |
 | `Addins/AddinWholeFileTests.cs` | split |
 | `Addins/BasicProviderLibraryTests.cs` | provider |
 | `Addins/BundledServerGrantTests.cs` | split |
@@ -23,6 +22,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Addins/RegisterComponentTests.cs` | split |
 | `Addins/RegisterControlLibraryTests.cs` | split |
 | `Addins/RegisterLanguageEditingTests.cs` | split |
+| `AppOrderCompositionTests.cs` | split |
 | `CompositionTestBase.cs` | split |
 | `Controls/Vb6FoldingAdapterTests.cs` | split |
 | `Converters/VBColorBrushesTests.cs` | split |
@@ -37,7 +37,6 @@ A test that reaches the provider only at run time, through the application's com
 | `DebugAdapter/RunEngineSeamTests.cs` | split |
 | `DebugAdapter/RunFormIconTests.cs` | split |
 | `DebugAdapter/RunWithTests.cs` | split |
-| `IDE/CodePrefixEquivalenceTests.cs` | split |
 | `IDE/CodeTrustTests.cs` | split |
 | `IDE/DirtyDetectorTests.cs` | split |
 | `IDE/DocumentContentTests.cs` | split |
@@ -77,10 +76,11 @@ A test that reaches the provider only at run time, through the application's com
 | `LspClient/DocumentVersionOnTheWireTests.cs` | split |
 | `LspClient/DocumentWireNameTests.cs` | split |
 | `LspClient/FileOperationWireTests.cs` | split |
-| `LspClient/LineSeparatorPositionTests.cs` | split |
 | `LspClient/LspClientRegistryTests.cs` | split |
 | `LspClient/WorkspaceAndPriorityTests.cs` | split |
 | `LspClient/WorkspaceArtifactProjectTests.cs` | split |
+| `Printing/PrintCodeTests.cs` | split |
+| `Printing/PrintSnapshotTests.cs` | split |
 | `Profiles/ProfileRecoveryTests.cs` | split |
 | `ProgramOutputHandlerTests.cs` | split |
 | `Projects/AddExistingFileTests.cs` | split |
@@ -122,7 +122,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/OfficeProjectBrowsingTests.cs` | split |
 | `Projects/OuterLineFormSaveTests.cs` | split |
 | `Projects/OwnFileLinkSaveTests.cs` | split |
-| `Projects/ProjectFileClassifierFormatTests.cs` | provider |
+| `Projects/PostLoadMemberExistsTests.cs` | split |
 | `Projects/ProjectFileEditingTests.cs` | split |
 | `Projects/ProjectFileFormatSeamTests.cs` | split |
 | `Projects/ProjectFilePickerTests.cs` | split |
@@ -150,7 +150,6 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/WriteAtSaveTests.cs` | split |
 | `Recovery/RecoveryOffersTests.cs` | split |
 | `Recovery/UnsavedWorkCaptureTests.cs` | split |
-| `Serialization/CodeWindowTextTests.cs` | split |
 | `Serialization/MenuPropertyPersistenceTests.cs` | split |
 | `Sidecar/SidecarMigrationTests.cs` | split |
 | `Sidecar/UserSidecarBreakpointTests.cs` | split |
@@ -161,10 +160,10 @@ A test that reaches the provider only at run time, through the application's com
 | `TestRunners.cs` | split |
 | `ViewModels/ActiveXEventStubTests.cs` | split |
 | `ViewModels/ArrayElementRenameTests.cs` | split |
-| `ViewModels/CodeEditorUndoTests.cs` | split |
 | `ViewModels/CodeEditorViewModelTests.cs` | split |
 | `ViewModels/CodeWindowHoldsTheFileTests.cs` | split |
 | `ViewModels/ComponentClassNameTests.cs` | split |
+| `ViewModels/ComponentInstanceViewModelTests.cs` | split |
 | `ViewModels/ComponentRoleTests.cs` | split |
 | `ViewModels/ComponentsViewModelTests.cs` | split |
 | `ViewModels/DesignerLibraryControlTests.cs` | split |
@@ -178,7 +177,6 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/LastPositionTests.cs` | split |
 | `ViewModels/LineMoveUndoTests.cs` | split |
 | `ViewModels/MainViewViewModelTests.cs` | split |
-| `ViewModels/MarkOnReadOnlyLineTests.cs` | split |
 | `ViewModels/MemberAttributesFollowARenameTests.cs` | split |
 | `ViewModels/MemberRunFollowsItsLineTests.cs` | split |
 | `ViewModels/MenuEditorInteractionTests.cs` | split |
@@ -194,6 +192,4 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/ReadOnlyRegionReaderSeamTests.cs` | split |
 | `ViewModels/ReadOnlyRegionWriterSeamTests.cs` | split |
 | `ViewModels/ReadOnlySectionProviderTests.cs` | split |
-| `ViewModels/ReferencesViewModelTests.cs` | split |
 | `ViewModels/SelectionReadoutTests.cs` | split |
-| `ViewModels/UnopenedModuleMembersTests.cs` | split |

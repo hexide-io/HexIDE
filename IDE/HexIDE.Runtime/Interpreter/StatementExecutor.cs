@@ -40,6 +40,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private Dictionary<VB6Parser.ForNextStmtContext, (double Limit, double Step)>? loopState;
     private Dictionary<VB6Parser.ForNextStmtContext, (double Limit, double Step)> forState => loopState ??= new();
 
+    private VB6Parser.ForEachStmtContext? uninitialisedForEach;
+
     // Active On Error mode for this procedure body (and its nested blocks, which share this executor).
     private ErrorMode errorMode = ErrorMode.None;
     private string? handlerLabel;   // target when errorMode == GoToLabel
@@ -721,7 +723,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // `Close` with no number closes every open file, and `Close #f` one that isn't open is no error (measured, #1145).
     public override async Task<ControlFlow> VisitCloseStmt(VB6Parser.CloseStmtContext context)
     {
-        var numbers = context.valueStmt();
+        var numbers = context.fileNumber();
         if (numbers.Length == 0)
             interpreter.BuiltIns.Files.CloseAll();
         foreach (var number in numbers)
@@ -730,7 +732,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     }
 
     /// <summary>A file number, <c>#f</c> or an expression, as <see cref="ExpressionExecutor.FileNumber"/> reads it.</summary>
-    private Task<int> FileNumber(VB6Parser.ValueStmtContext valueStmt) => expressionExecutor.FileNumber(valueStmt);
+    private Task<int> FileNumber(VB6Parser.FileNumberContext fileNumber) => expressionExecutor.FileNumber(fileNumber);
 
     /// <summary>A variable a statement stores into, as a Let stores into it: created where Option Explicit allows.</summary>
     private async Task StoreVariable(string name, Vb6Value value)
@@ -1021,7 +1023,18 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (context.EXIT_DO() != null)
             return ControlFlow.ExitDo;
         if (context.EXIT_FOR() != null)
+        {
+            if (uninitialisedForEach is { } failed)
+                for (var owner = context.Parent; owner is not null; owner = owner.Parent)
+                {
+                    // #7006, p-code: the failed For Each has no loop to exit. An inner For owns its own Exit For.
+                    if (ReferenceEquals(owner, failed))
+                        throw new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized);
+                    if (owner is VB6Parser.ForEachStmtContext or VB6Parser.ForNextStmtContext)
+                        break;
+                }
             return ControlFlow.ExitFor;
+        }
         if (context.EXIT_FUNCTION() != null)
             return ControlFlow.ExitFunction;
         if (context.EXIT_PROPERTY() != null)
@@ -1190,7 +1203,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (value.Value is not VbObject vobj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var callName = VbInterface.ResolveMember(value, vobj, identifier);
-            PlacedUserControlMembers.RefuseUnexposedLateBoundMember(value, vobj, currentModule,
+            PlacedUserControlMembers.RefuseUnexposedMember(value, vobj, currentModule, currentEnv.Instance,
                 callName, PlacedUserControlMembers.Access.Call, context);
             if (callName is not null
                 && vobj.ClassDef.PrePass.Procedures.TryGetValue(callName, out var method))
@@ -1402,6 +1415,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 VBArray => new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized),
                 VbCollectionEnumerator => new VBRunTimeException(context, VBStandardError.TypeMismatch),
                 null when collection.Type == Vb6Value.ValueType.Object => new VBRunTimeException(context, VBStandardError.ObjectRequired),
+                VbScreen or VbApp or ControlFont => new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
+                Control control when ControlObjectType.IsBuiltInControl(control) =>
+                    new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
                 VbObject or Avalonia.Controls.Control or ICSharpProxy => throw new NotImplementedException(
                     "For Each over this object is not supported yet: it walks arrays, a Collection, a control array, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and a class's own enumerator."),
                 _ => new VBRunTimeException(context, VBStandardError.TypeMismatch),
@@ -1410,7 +1426,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // on the same line (#1486). The grammar gives this form no block; token lines distinguish
             // it from an empty multi-line loop. Returning consumes the loop, leaving any following
             // statement in the enclosing block to run, without touching the variable.
-            var skip = collection.Type == Vb6Value.ValueType.Object && collection.Value is null
+            // #7006 measures the same skip for a TextBox with error 438.
+            var skip = (collection.Type == Vb6Value.ValueType.Object && collection.Value is null
+                    || refusal.Error.ErrNo == VBStandardError.ObjectDoesntSupportThisPropertyOrMethod.ErrNo)
                 && context.block() is null && context.FOR().Symbol.Line == context.NEXT().Symbol.Line;
             if (!ResumesNext)
             {
@@ -2248,12 +2266,21 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// </summary>
     private async Task<ControlFlow> RunUninitialisedForEach(VB6Parser.ForEachStmtContext context, string element, bool emptiesElement)
     {
-        if (await RunLoopBodyOnce(context.block(), context.NEXT(),
-                () => RunUninitialisedForEach(context, element, emptiesElement)) is { } left)
-            return left;
-        if (emptiesElement)
-            interpreter.ExecutionContext.TryUpdateVariable(currentEnv, element, Vb6Value.Variant);
-        throw new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized);
+        var enclosing = uninitialisedForEach;
+        uninitialisedForEach = context;
+        try
+        {
+            if (await RunLoopBodyOnce(context.block(), context.NEXT(),
+                    () => RunUninitialisedForEach(context, element, emptiesElement)) is { } left)
+                return left;
+            if (emptiesElement)
+                interpreter.ExecutionContext.TryUpdateVariable(currentEnv, element, Vb6Value.Variant);
+            throw new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized);
+        }
+        finally
+        {
+            uninitialisedForEach = enclosing;
+        }
     }
 
     /// <summary>Run a loop body once. Null when it reaches its <c>Next</c>; otherwise
@@ -2626,10 +2653,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// </summary>
     public override async Task<ControlFlow> VisitInputStmt(VB6Parser.InputStmtContext context)
     {
-        RequireHash(context.valueStmt(0), "Input");
-        var number = await FileNumber(context.valueStmt(0));
+        RequireHash(context.fileNumber(), "Input");
+        var number = await FileNumber(context.fileNumber());
         var files = interpreter.BuiltIns.Files;
-        foreach (var target in context.valueStmt().Skip(1))
+        foreach (var target in context.valueStmt())
         {
             var name = target.GetText();
             if (!System.Text.RegularExpressions.Regex.IsMatch(name, "^[A-Za-z][A-Za-z0-9_]*$"))
@@ -3005,7 +3032,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             && toolbarCall.iCS_S_VariableOrProcedureCall() is { } toolbarLead
             && toolbarCall.iCS_S_MemberCall() is [var toolbarMember]
             && !MemberHasArgs(toolbarMember)
-            && UdtFieldName(toolbarMember).ToLowerInvariant() is "imagelist" or "hotimagelist" or "disabledimagelist"
+            && VBToolbar.IsImageListMember(UdtFieldName(toolbarMember))
             && interpreter.ExecutionContext.TryGetVariable(currentEnv, toolbarLead.GetText(), out var toolbarTarget)
             && toolbarTarget.Value is VBToolbar)
             return value;
@@ -3247,6 +3274,23 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return true;
     }
 
+    private ModuleInfo? FindProjectPublicVariableOwner(string name)
+    {
+        if (currentModule.Kind == InterpreterModuleKind.Standard && currentModule.PrePass.PublicVariables.Contains(name))
+            return currentModule;
+
+        ModuleInfo? owner = null;
+        foreach (var module in interpreter.Modules.All)
+        {
+            if (module.Kind != InterpreterModuleKind.Standard || !module.PrePass.PublicVariables.Contains(name))
+                continue;
+            if (owner is not null)
+                return null; // #6952 measured a single public variable, with no competing declaration.
+            owner = module;
+        }
+        return owner;
+    }
+
     // Resolve only the measured standard-module targets (#1006, #965, #173), at the statement's point of use.
     // Keep the existing variable-first precedence; other qualifiers and unmeasured targets use the old path.
     private async Task<bool> TryStoreModuleMember(VB6Parser.ICS_S_MembersCallContext target, Vb6Value value,
@@ -3254,16 +3298,26 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         // An enclosing With changes nothing here: only a leading-dot member reads the With object (measured, #1006).
         var members = target.iCS_S_MemberCall();
-        if (target.dictionaryCallStmt() != null
-            || !TryResolveModuleReceiver(target.iCS_S_VariableOrProcedureCall()?.GetText(),
-                members, out var qualifier, out var firstMember))
+        if (target.dictionaryCallStmt() != null)
             return false;
-        var module = qualifier.Module!;
-        if (members.Length != firstMember + 1)
+        var lead = target.iCS_S_VariableOrProcedureCall()?.GetText();
+        var moduleQualified = TryResolveModuleReceiver(lead, members, out var qualifier, out var firstMember);
+        var module = qualifier.Module;
+        if (!moduleQualified)
+        {
+            // #6952 measured a plain assignment to a public variable. A property accessor still takes the old path.
+            if (propertiesOnly || context is not VB6Parser.LetStmtContext let || let.EQ() is null
+                || members is not [var tail] || tail.iCS_S_VariableOrProcedureCall() is not { } bare
+                || bare.typeHint() is not null || bare.dictionaryCallStmt() is not null
+                || !TryResolveStatementQualifier(lead, out var project) || project.Kind != BasicInterpreter.QualifierKind.Project)
+                return false;
+            module = FindProjectPublicVariableOwner(bare.ambiguousIdentifier().CachedText());
+        }
+        if (module is null || members.Length != firstMember + 1)
             return false;
         var member = members[firstMember];
         var name = UdtFieldName(member);
-        if (module.PrePass.Properties.TryGetValue(name, out var property)
+        if (moduleQualified && module.PrePass.Properties.TryGetValue(name, out var property)
             && (ReferenceEquals(module, currentModule) || BasicInterpreter.IsVisibleOutside(property)))
         {
             if (member.iCS_S_ProcedureOrArrayCall() is { } indexed && indexed.argsCall().Length > 1)
@@ -3380,7 +3434,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     ? bangItems.ItemAssigned(bangTarget, [new Vb6Value(ExpressionExecutor.BangKey(bang))], VbCollection.ItemAssignment.Member)
                     : new NotImplementedException($"`{varOrProcCall.GetText()} = …` is supported only on a Collection, which refuses it");
             }
-            var identifier = varOrProcCall.ambiguousIdentifier().CachedText();
+            var identifier = currentModule.PrePass.ResolveEnumMemberName(varOrProcCall.ambiguousIdentifier().CachedText());
             // Filling an event result must not read its unmeasured incoming value (#1099).
             var state = interpreter.ExecutionContext.State;
             if (currentEnv.TryGetVariableLocation(identifier, out var resultSlot) && state.IsUnmeasuredInput(resultSlot)
@@ -3497,7 +3551,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && interpreter.EnumIsQualifier(enumLead.GetText(), currentEnv, currentModule)
                 && interpreter.TryResolveEnum(enumLead.GetText(), currentModule, out var enumMembers)
                 && membersCall.iCS_S_MemberCall() is { Length: 1 } enumTail
-                && enumMembers.ContainsKey(ExpressionExecutor.MemberName(enumTail[0])))
+                && enumMembers.ContainsKey(PrePass.EnumMemberName(ExpressionExecutor.MemberName(enumTail[0]))))
                 throw new VBCompileErrorException("Assignment to constant not permitted");
 
             if (await TryStoreModuleMember(membersCall, value, false, context))
@@ -3658,6 +3712,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             catch (VBRunTimeException) { }
                         }
                     }
+                    if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && !BasicInterpreter.IsLateBound(variable)
+                        && interpreter.ExecutionContext.TryInspectVariable(vobj.InstanceEnv, indexedName, out var controlField)
+                        && ExpressionExecutor.IsEarlyBoundTextBoxField(variable, controlField))
+                        throw new VBCompileErrorException("Can't assign to read-only property");
                     throw new NotImplementedException("Parameterized/indexed object member assignment is not supported");
                 }
                 var fieldName = VbInterface.ResolveMember(variable, vobj, UdtFieldName(members[0]))
@@ -3833,6 +3891,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // Every member of a control Controls.Remove took out is 735 (measured, #1556).
             VBProps.RefuseIfRemoved(control);
 
+            if (control is VBToolbar && membersCall.iCS_S_VariableOrProcedureCall() is not null)
+                VBToolbar.CheckListLet(variable, memberIdentifier, value);
+
             if (control is VBMSFlexGrid grid)
             {
                 var gridMember = members[0].iCS_S_ProcedureOrArrayCall();
@@ -3906,10 +3967,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             if (!string.Equals(currentEnv.ReturnName, identifier, StringComparison.OrdinalIgnoreCase)
                 && await interpreter.ReadVariable(currentEnv, identifier) is (true, var receiver)
-                && (receiver.Value is VbObject || receiver.Value is null
+                && (receiver.Value is VbObject or Control or ICSharpProxy || receiver.Value is null
                     && interpreter.ProjectClassFor(receiver.DeclaredAs ?? "") is not null))
             {
-                await interpreter.LetDefaultMember(receiver, [.. indexes.Select(v => new CallArg(v, null))], value, context, stmtFrames, expressionExecutor);
+                await interpreter.LetDefaultMember(receiver, [.. indexes.Select(v => new CallArg(v, null))], value,
+                    context, stmtFrames, expressionExecutor, fromVariable: true);
                 return default;
             }
             var indexesAsInt = await expressionExecutor.ResolveSubscripts(indexes);
@@ -4016,9 +4078,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // what it had (measured), so the line is read before anything is stored.
     public override async Task<ControlFlow> VisitLineInputStmt(VB6Parser.LineInputStmtContext context)
     {
-        RequireHash(context.valueStmt(0), "Line Input");
-        var number = await FileNumber(context.valueStmt(0));
-        var target = context.valueStmt(1).GetText();
+        RequireHash(context.fileNumber(), "Line Input");
+        var number = await FileNumber(context.fileNumber());
+        var target = context.valueStmt().GetText();
         if (!System.Text.RegularExpressions.Regex.IsMatch(target, "^[A-Za-z][A-Za-z0-9_]*$"))
             throw new NotImplementedException($"Line Input # into {target} is not implemented: only a plain variable is (#1145)");
         var line = interpreter.BuiltIns.Files.LineInput(number);
@@ -4220,8 +4282,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         throw new GoToSignal(label, context);
     }
 
-    // Open For Input, Output or Append (#1145). Random and Binary aren't implemented. An Access clause is taken as it
-    // stands, and a Lock keeps the file from being opened again by this program; Len = sizes a buffer, which this has none.
+    // Open For Input, Output or Append (#1145), and For Random or Binary (#1646). Len sets the record length for
+    // Random and is checked but ignored for Binary. Sequential modes have no Len buffer setting here.
     public override async Task<ControlFlow> VisitOpenStmt(VB6Parser.OpenStmtContext context)
     {
         var mode = context.INPUT() != null ? VbFileMode.Input
@@ -4229,13 +4291,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             : context.APPEND() != null ? VbFileMode.Append
             : context.BINARY() != null ? VbFileMode.Binary
             : VbFileMode.Random;
-        var path = (string)VbNumeric.CoerceOnStore(await expressionExecutor.EvaluateValueFast(context.valueStmt(0)),
-            Vb6Value.ValueType.String, context.valueStmt(0)).WithoutOddBytes("Open path").Value!;
+        var path = (string)VbNumeric.CoerceOnStore(await expressionExecutor.EvaluateValueFast(context.path),
+            Vb6Value.ValueType.String, context.path).WithoutOddBytes("Open path").Value!;
         var locked = context.LOCK_READ() != null || context.LOCK_WRITE() != null || context.LOCK_READ_WRITE() != null;
-        var number = await FileNumber(context.valueStmt(1));
+        var number = await expressionExecutor.FileNumber(context.fileNumber());
         var recordLength = 128;
-        if (context.LEN() != null && mode is VbFileMode.Binary or VbFileMode.Random)
-            recordLength = RecordLength(await expressionExecutor.EvaluateValueFast(context.valueStmt(2)), context.valueStmt(2));
+        if (context.length is { } length && mode is VbFileMode.Binary or VbFileMode.Random)
+            recordLength = RecordLength(await expressionExecutor.EvaluateValueFast(length), length);
         // The Access clause, and what a Lock clause lets another handle on the file do: Lock Read lets it write, Lock Write
         // lets it read, and none or Shared lets it do both (#1646).
         VbAccess? access = context.READ_WRITE() != null ? VbAccess.ReadWrite
@@ -4269,7 +4331,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     public override async Task<ControlFlow> VisitPrintStmt(VB6Parser.PrintStmtContext context)
     {
         // Bare Print belongs to this form, as Me.Print does (#993). Outside forms its VB6 behaviour is unmeasured.
-        if (context.valueStmt() is not { } fileNumber || !fileNumber.GetText().StartsWith('#'))
+        if (context.fileNumber() is not { } fileNumber || !fileNumber.GetText().StartsWith('#'))
         {
             // Refused in Me.Print's words, but not by calling the method with no arguments: an output list is not an
             // argument list, and when #989 implements Print it must receive this one, or a bare Print would print a
@@ -4279,7 +4341,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new NotImplementedException("Bare Print in a standard or class module is not implemented; VB6 behaviour is unmeasured (#993)");
         }
         var files = interpreter.BuiltIns.Files;
-        var number = await FileNumber(context.valueStmt());
+        var number = await FileNumber(fileNumber);
         files.Column(number);   // 52 or 54 before anything is evaluated
         await PrintList(context.outputList()?.children, new FileTarget(files, number), printed: null);
         return ControlFlow.Nothing;
@@ -4386,7 +4448,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     }
 
     // Line Input needs the #, where Open and Close take a number without one.
-    private static void RequireHash(VB6Parser.ValueStmtContext number, string statement)
+    private static void RequireHash(VB6Parser.FileNumberContext number, string statement)
     {
         if (!number.GetText().StartsWith('#'))
             throw new NotImplementedException($"{statement} without a # file number is not implemented");
@@ -4532,10 +4594,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // `Seek #n, position`, or with no #, on a sequential file (#1645): VbFiles.Seek says what it does.
     public override async Task<ControlFlow> VisitSeekStmt(VB6Parser.SeekStmtContext context)
     {
-        var number = await FileNumber(context.valueStmt(0));
-        var position = await expressionExecutor.EvaluateValueFast(context.valueStmt(1));
+        var number = await FileNumber(context.fileNumber());
+        var position = await expressionExecutor.EvaluateValueFast(context.valueStmt());
         interpreter.BuiltIns.Files.Seek(number, Convert.ToInt64(
-            VbNumeric.CoerceOnStore(position, Vb6Value.ValueType.Long, context.valueStmt(1)).Value, System.Globalization.CultureInfo.InvariantCulture));
+            VbNumeric.CoerceOnStore(position, Vb6Value.ValueType.Long, context.valueStmt()).Value, System.Globalization.CultureInfo.InvariantCulture));
         return ControlFlow.Nothing;
     }
 
@@ -5091,7 +5153,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (setLead && target.Value is VBToolbar toolbar && membersCall.iCS_S_MemberCall().Length == 1)
             {
                 var name = UdtFieldName(membersCall.iCS_S_MemberCall()[0]);
-                if (name.ToLowerInvariant() is "imagelist" or "hotimagelist" or "disabledimagelist"
+                if (VBToolbar.IsImageListMember(name)
                     && toolbar.TrySetProperty(name, value)) return default;
                 VBToolbar.RefusePending(name);
                 if (name.Equals("Buttons", StringComparison.OrdinalIgnoreCase)) throw ToolbarItems.Error(383);
@@ -5424,7 +5486,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return ControlFlow.Nothing;
     }
 
-    private async Task FileLock(VB6Parser.ValueStmtContext number, VB6Parser.ValueStmtContext? start,
+    private async Task FileLock(VB6Parser.FileNumberContext number, VB6Parser.ValueStmtContext? start,
         VB6Parser.ValueStmtContext? end, bool unlock)
     {
         var file = await FileNumber(number);
@@ -5875,7 +5937,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     // names a UDT in that module and overrides any local one; `Module2.MyEnum` is not a
                     // type name at all, because an Enum's identity is project-scoped rather than
                     // module-scoped. The project name qualifies both.
-                    var (qualifier, typeName) = SplitTypeName(ct.GetText());
+                    var typeText = ct.GetText();
+                    var (qualifier, typeName) = SplitTypeName(typeText);
                     if (interpreter.TryResolveType(typeName, currentModule, qualifier, out _))
                     {
                         // The type is resolved while allocating instance storage, never by the pre-pass (#3350).
@@ -5897,7 +5960,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         value = Vb6Value.Nothing;
                         declaredClass = classMod.Name;   // the module's own casing, not the Dim's
                     }
-                    else if (ExpressionExecutor.IsCollectionType(ct.GetText()))
+                    else if (ExpressionExecutor.IsCollectionType(typeText))
                     {
                         value = Vb6Value.Nothing;
                         declaredClass = "Collection";
@@ -5907,11 +5970,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         value = Vb6Value.Nothing;
                         declaredClass = "ErrObject";
                     }
-                    else if (!isArray && interpreter.ControlClassFor(ct.GetText()) is { } controlClass)
+                    else if (!isArray && interpreter.ControlClassFor(typeText) is { } controlClass)
                     {
                         value = Vb6Value.Nothing;
                         declaredClass = controlClass;
                     }
+                    else if (!isArray && MissingStdoleVariableType(subStmt, typeText))
+                        throw new VBCompileErrorException("User-defined type not defined: " + typeName);
                     else if (interpreter.IsObjectTypeWithoutClass(qualifier, typeName, out var aliasScalar))
                     {
                         // An object of a type the interpreter has no class for: VB's own (`As Form`, `As Control`,
@@ -6008,6 +6073,22 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     ownedSlots.Add(localLoc);
             }
         }
+    }
+
+    // #6864, oracle PR #7009: these names require OLE Automation in the measured variable declarations.
+    private static readonly HashSet<string> StdoleVariableTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "OLE_COLOR", "OLE_HANDLE", "StdFont", "StdPicture", "Picture", "Font", "IPictureDisp", "IFontDisp",
+    };
+
+    private bool MissingStdoleVariableType(VB6Parser.VariableSubStmtContext subStmt, string typeText)
+    {
+        const string prefix = "stdole.";
+        return !interpreter.ReferencesStdole
+            && StdoleVariableTypes.Contains(typeText.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                ? typeText[prefix.Length..] : typeText)
+            && subStmt.Parent?.Parent is VB6Parser.VariableStmtContext declaration
+            && (declaration.DIM() != null || declaration.visibility()?.PRIVATE() != null || declaration.visibility()?.PUBLIC() != null);
     }
 
     /// <summary>
@@ -6172,11 +6253,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (!currentModule.PrePass.DeferredEnums.TryGetValue(name, out var deferred)) return;
         var members = enumeration.enumerationStmt_Constant();
         var values = currentModule.PrePass.Enums[name];
-        long next = deferred.First == 0 ? 0 : values[members[deferred.First - 1].ambiguousIdentifier().CachedText()] + 1;
+        long next = deferred.First == 0 ? 0
+            : values[PrePass.EnumMemberName(members[deferred.First - 1].ambiguousIdentifier().CachedText())] + 1;
         for (var i = deferred.First; i < members.Length; i++)
         {
             var member = members[i];
-            var memberName = member.ambiguousIdentifier().CachedText();
+            var spelling = member.ambiguousIdentifier().CachedText();
+            var memberName = PrePass.EnumMemberName(spelling);
             Vb6Value value;
             if (member.valueStmt() is { } expression)
             {
@@ -6186,7 +6269,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 catch (VBCompileErrorException ex) when (ex.Message.Contains("Constant expression required"))
                 {
-                    throw new VBCompileErrorException($"Constant expression required (Enum {name}, member '{memberName}': '{expression.GetText().Trim()}')");
+                    throw new VBCompileErrorException($"Constant expression required (Enum {name}, member '{spelling}': '{expression.GetText().Trim()}')");
                 }
                 value = VB6BuiltIns.NarrowNum(await expressionExecutor.EvaluateValueFast(expression), Vb6Value.ValueType.Long);
             }
@@ -6271,10 +6354,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitWidthStmt(VB6Parser.WidthStmtContext context)
     {
-        if (!context.valueStmt(0).GetText().StartsWith('#'))
+        if (!context.fileNumber().GetText().StartsWith('#'))
             throw new NotImplementedException("Width without a file number is not implemented");
-        var number = await FileNumber(context.valueStmt(0));
-        var value = await expressionExecutor.EvaluateValueFast(context.valueStmt(1));
+        var number = await FileNumber(context.fileNumber());
+        var value = await expressionExecutor.EvaluateValueFast(context.valueStmt());
         var width = Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, context).Value);
         interpreter.BuiltIns.Files.SetWidth(number, width);
         return ControlFlow.Nothing;
@@ -6374,7 +6457,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             if (target.Value is VbCollection or ControlFont)
                                 throw new VBRunTimeException(ctx, VBStandardError.ObjectNotACollection);
                             if (target.Value is Control)
-                                throw new VBRunTimeException(ctx, new VBStandardError(344, "Must specify index for object array"));
+                                throw new VBRunTimeException(ctx, VBStandardError.MustSpecifyIndexForObjectArray);
                         }
                         await interpreter.LetDefaultMember(target, callArgs, value, ctx, stmtFrames, expressionExecutor);
                         return;
@@ -6518,8 +6601,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     public override async Task<ControlFlow> VisitWriteStmt(VB6Parser.WriteStmtContext context)
     {
         var files = interpreter.BuiltIns.Files;
-        RequireHash(context.valueStmt(), "Write");
-        var number = await FileNumber(context.valueStmt());
+        RequireHash(context.fileNumber(), "Write");
+        var number = await FileNumber(context.fileNumber());
         files.Column(number);   // 52 or 54 before anything is evaluated
         var target = new FileTarget(files, number);
         var afterSeparator = true;
@@ -6583,7 +6666,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (value.Value is not VbObject vobj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var callName = VbInterface.ResolveMember(value, vobj, identifier);
-            PlacedUserControlMembers.RefuseUnexposedLateBoundMember(value, vobj, currentModule,
+            PlacedUserControlMembers.RefuseUnexposedMember(value, vobj, currentModule, currentEnv.Instance,
                 callName, PlacedUserControlMembers.Access.Call, context);
             if (callName is not null
                 && vobj.ClassDef.PrePass.Procedures.TryGetValue(callName, out var method))

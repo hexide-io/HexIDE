@@ -35,19 +35,48 @@ internal static class PlacedUserControlMembers
         return Vb6Value.NewObject(instance);
     }
 
-    internal static void RefuseUnexposedLateBoundMember(Vb6Value reference, VbObject instance, ModuleInfo caller,
-        string? name, Access access, ParserRuleContext context)
+    internal static void RefuseUnexposedMember(Vb6Value reference, VbObject instance, ModuleInfo caller,
+        VbObject? callerInstance, string? name, Access access, ParserRuleContext context)
     {
-        if (instance.ClassDef.HostedControl && instance.ClassDef != caller && RuntimeScale.IsLateBound(reference)
-            && (name is null || !HasPublicMember(instance, name, access)))
+        if (instance.ClassDef.HostedControl)
+        {
+            if (instance.ClassDef != caller && RuntimeScale.IsLateBound(reference)
+                && (name is null || !HasPublicMember(instance, name, access)))
+                throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+            return;
+        }
+
+        if (instance.ClassDef.Kind != InterpreterModuleKind.Class || name is null
+            || FindProcedure(instance, name, access) is not { } procedure)
+            return;
+
+        // #6826, oracle PR #6831: Object and Variant hide Private and Friend, even inside the class.
+        if (RuntimeScale.IsLateBound(reference))
+            RefuseNonPublicClassMember(instance, procedure, context);
+        else if (procedure.IsPrivate && (instance.ClassDef != caller || ReferenceEquals(instance, callerInstance))
+            && (reference.DeclaredAs is null || reference.DeclaredAs.Equals(instance.ClassName, StringComparison.OrdinalIgnoreCase)))
+            throw new VBCompileErrorException("Method or data member not found");
+    }
+
+    internal static void RefuseNonPublicClassMember(VbObject instance, ProcedureInfo procedure, ParserRuleContext? context = null)
+    {
+        if (instance.ClassDef is { Kind: InterpreterModuleKind.Class, HostedControl: false } && !IsPublic(procedure))
             throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
     }
 
     internal static bool HasPublicMember(VbObject instance, string name, Access access)
     {
+        var procedure = FindProcedure(instance, name, access);
+        return procedure is null
+            ? access != Access.Call && instance.ClassDef.PrePass.PublicVariables.Contains(name)
+            : IsPublic(procedure);
+    }
+
+    private static ProcedureInfo? FindProcedure(VbObject instance, string name, Access access)
+    {
         var module = instance.ClassDef.PrePass;
         module.Properties.TryGetValue(name, out var property);
-        var procedure = access switch
+        return access switch
         {
             Access.Read => module.Procedures.GetValueOrDefault(name) is { IsFunction: true } function ? function : property?.Get,
             Access.Let => property?.Let,
@@ -55,9 +84,6 @@ internal static class PlacedUserControlMembers
             Access.Call => module.Procedures.GetValueOrDefault(name),
             _ => null,
         };
-        return procedure is null
-            ? access != Access.Call && module.PublicVariables.Contains(name)
-            : IsPublic(procedure);
     }
 
     internal static bool IsUnexposed(Vb6Value receiver, string name)

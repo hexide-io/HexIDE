@@ -384,6 +384,63 @@ public sealed class ArchiveSourceFolderTests : IDisposable
         File.ReadAllText(outside).Should().Be("data");
     }
 
+    // A folder above a managed path is linked to a local folder that holds a link named as the managed path. Read
+    // deepest-first, the managed path was read through the folder's link before that link was checked, and the refusal
+    // named the inner link: a link to another computer was contacted before it was refused (#7146). Read from the root,
+    // the refusal names the folder's own link, having read nothing through it.
+    [Theory(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
+    [InlineData(".sync", "project.twinproj")]
+    [InlineData(".manifests", "project.twinproj.json")]
+    public void A_linked_folder_above_a_managed_path_is_refused_at_its_own_level(string folder, string managed)
+    {
+        Save(FileNode("main", "data")); Sync();
+        var outside = Path.Combine(directory, "outside");
+        Directory.CreateDirectory(outside);
+        var link = Path.Combine(directory, ".hexide", folder);
+        Directory.Delete(link, recursive: true);
+        using var inner = CreateLink(Path.Combine(outside, managed), Path.Combine(directory, "missing"), folder: false);
+        using var linked = CreateLink(link, outside, folder: true);
+        FluentActions.Invoking(() => Sync()).Should().ThrowExactly<IOException>()
+            .WithMessage($"Symbolic links and reparse points are not supported in managed paths: {link}. Existing data is retained.");
+    }
+
+    // The legacy folders were probed for existence before migration checked them, and a probe below a link goes through
+    // it, so a link at either name was contacted and the sync then reported success (#7146).
+    [Theory(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
+    [InlineData(".twinproj")]
+    [InlineData(".twinproj-sync")]
+    public void A_link_at_a_legacy_folder_is_refused_before_anything_is_read_through_it(string folder)
+    {
+        Save(FileNode("main", "data")); Sync();
+        var outside = Path.Combine(directory, "outside");
+        Directory.CreateDirectory(outside);
+        var link = Path.Combine(directory, ".hexide", folder);
+        using var linked = CreateLink(link, outside, folder: true);
+        FluentActions.Invoking(() => Sync()).Should().ThrowExactly<IOException>()
+            .WithMessage($"Symbolic links and reparse points are not supported in managed paths: {link}. Existing data is retained.");
+        File.ReadAllText(Path.Combine(Target, "main")).Should().Be("data");
+        Directory.EnumerateFileSystemEntries(outside).Should().BeEmpty();
+    }
+
+    public static bool CanCreateSymbolicLinks => SymbolicLinks.RunTests;
+
+    private static Link CreateLink(string path, string target, bool folder)
+    {
+        if (folder) Directory.CreateSymbolicLink(path, target);
+        else File.CreateSymbolicLink(path, target);
+        return new Link(path, folder);
+    }
+
+    // Removes the link itself, never what it points to: Windows removes a folder link as a folder, Unix any link as a file.
+    private sealed class Link(string path, bool folder) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (folder && OperatingSystem.IsWindows()) Directory.Delete(path);
+            else File.Delete(path);
+        }
+    }
+
     [Fact]
     public void Unix_project_directory_alias_uses_the_same_physical_projection()
     {
@@ -494,10 +551,80 @@ public sealed class ArchiveSourceFolderTests : IDisposable
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "impexp.twinproj"), Source);
         Sync();
         // Captured from main's ArchiveSourceFolder, before extracting the engine (#5148).
+        // Line ends are fixed to LF so a clone can be adopted on another platform (#5335).
         var manifest = Directory.GetFiles(Path.Combine(directory, ".hexide"), "project.twinproj.json", SearchOption.AllDirectories)
             .Should().ContainSingle().Which;
         File.ReadAllBytes(manifest).Should().Equal(Encoding.UTF8.GetBytes(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
-            "Fixtures", "impexp.source-folder.json")).ReplaceLineEndings(Environment.NewLine)));
+            "Fixtures", "impexp.source-folder.json")).ReplaceLineEndings("\n")));
+    }
+
+    [Fact]
+    public void Published_manifest_contains_no_carriage_returns()
+    {
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "impexp.twinproj"), Source);
+        Sync();
+        File.ReadAllBytes(Manifest).Should().NotContain((byte)'\r');
+    }
+
+    [Fact]
+    public void Published_projection_with_a_windows_baseline_refreshes_once()
+    {
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "impexp.twinproj"), Source);
+        Sync();
+        var tree = Inventory(Target);
+        var manifest = File.ReadAllText(Manifest);
+        var baseline = Path.Combine(Control, "baseline.json");
+        var windowsManifest = manifest.ReplaceLineEndings("\r\n");
+        File.WriteAllText(Manifest, windowsManifest);
+        File.WriteAllText(baseline, windowsManifest);
+
+        Sync().Changed.Should().BeTrue();
+        var expected = Encoding.UTF8.GetBytes(manifest.ReplaceLineEndings("\n"));
+        File.ReadAllBytes(Manifest).Should().Equal(expected);
+        File.ReadAllBytes(baseline).Should().Equal(expected);
+        Inventory(Target).Should().Equal(tree);
+        Sync().Changed.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Published_clone_with_an_lf_manifest_is_adopted()
+    {
+        ClonePublishedProjection("\n");
+        var tree = Inventory(Target);
+        var manifest = File.ReadAllBytes(Manifest);
+
+        Sync().Changed.Should().BeFalse();
+        Inventory(Target).Should().Equal(tree);
+        File.ReadAllBytes(Manifest).Should().Equal(manifest);
+        File.ReadAllBytes(Path.Combine(Control, "baseline.json")).Should().Equal(manifest);
+    }
+
+    [Fact]
+    public void Published_clone_with_a_crlf_manifest_is_refused_without_changes()
+    {
+        ClonePublishedProjection("\r\n");
+        var before = Inventory(directory);
+
+        FluentActions.Invoking(() => Sync()).Should().Throw<IOException>().Which.Message.Should().Be(
+            "The tracked manifest differs from this project's only in its line ends (CRLF). An older HexIDE wrote it on Windows. " +
+            "Change the manifest's line ends to LF, or synchronize the folder once on the machine that made it.");
+        Inventory(directory).Should().Equal(before);
+    }
+
+    [Fact]
+    public void Published_clone_with_another_manifest_difference_keeps_the_generic_refusal()
+    {
+        ClonePublishedProjection("\r\n");
+        File.AppendAllText(Manifest, " ");
+        RefusesWithoutChanges($"The folder has no matching synchronization baseline: {Target}. Existing data is retained.");
+    }
+
+    private void ClonePublishedProjection(string newLine)
+    {
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "impexp.twinproj"), Source);
+        Sync();
+        File.WriteAllText(Manifest, File.ReadAllText(Manifest).ReplaceLineEndings(newLine));
+        Directory.Delete(Path.GetDirectoryName(Control)!, recursive: true);
     }
 
     [Fact]

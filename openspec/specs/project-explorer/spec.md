@@ -129,11 +129,6 @@ flexibility creates.
 Every node SHALL come from a member the project declares. Files that exist beside the project but are not
 members SHALL NOT appear, and no node SHALL exist without a member behind it.
 
-Membership is what the project *is* — a file sitting in the directory is not part of the build unless the
-project says so, and showing it implies otherwise. Deriving strictly from membership also means the tree
-cannot show an empty directory or drift from the project file, and it avoids needing to watch the
-filesystem recursively to stay correct.
-
 #### Scenario: A non-member file beside the project
 - **WHEN** a file that the project does not reference sits in the project directory
 - **THEN** it does not appear in the tree
@@ -142,18 +137,23 @@ filesystem recursively to stay correct.
 - **WHEN** a member is removed from the project
 - **THEN** it disappears from the tree whether or not its file still exists
 
+Membership is what the project *is* — a file sitting in the directory is not part of the build unless the
+project says so, and showing it implies otherwise. Deriving strictly from membership also means the tree
+cannot show an empty directory or drift from the project file, and it avoids needing to watch the
+filesystem recursively to stay correct.
+
 ### Requirement: Members outside the project's directory SHALL be shown at the root with their path
 Where a member lives outside the project file's directory, it SHALL appear at the root of the tree with its
 relative location visible in its caption rather than as a chain of parent folders.
+
+#### Scenario: A member reached by traversing out of the project directory
+- **WHEN** a member lives outside the project file's directory
+- **THEN** it appears at the tree's root, with its relative location shown in the caption
 
 Rendering a traversal out of the project as ascending folder nodes would put the tree's root somewhere above
 the project, which misrepresents what the project is and grows the tree with directories the developer does
 not think of as theirs. Placing such members at the root, labelled with where they actually are, keeps the
 project as the root while still telling the truth about the file.
-
-#### Scenario: A member reached by traversing out of the project directory
-- **WHEN** a member lives outside the project file's directory
-- **THEN** it appears at the tree's root, with its relative location shown in the caption
 
 ### Requirement: Opening a member from the tree SHALL open it appropriately
 Activating a loaded member in the tree SHALL open it — code-only members in the code editor, and members with a
@@ -175,46 +175,63 @@ source when the developer wanted its layout.
 The tree SHALL show files a project carries without compiling them, alongside its forms and modules, and
 SHALL derive them from project membership like any other member rather than by scanning disk.
 
-Such a member SHALL be distinguishable from a code member in the tree, and SHALL take part in the filesystem
-hierarchy and the out-of-cone location caption on the same terms as the others. A carried file is the member
-kind most likely to live outside the project's directory — notes and specs commonly sit a level up from the
-source — so it must not be a special case there.
-
 #### Scenario: A carried file appears in the tree
 - **WHEN** a project holds a file it carries but does not compile
 - **THEN** that file appears in the tree as a member, shown as a carried file rather than as code
+
+### Requirement: The tree distinguishes carried files and shows their locations like other members
+Such a member SHALL be distinguishable from a code member in the tree, and SHALL take part in the filesystem
+hierarchy and the out-of-cone location caption on the same terms as the others.
 
 #### Scenario: A carried file outside the project directory
 - **WHEN** a carried file's location is outside the project's own directory
 - **THEN** it appears with its location shown, exactly as an out-of-cone form or module does
 
+A carried file is the member kind most likely to live outside the project's directory — notes and specs
+commonly sit a level up from the source — so it must not be a special case there.
+
 ### Requirement: Opening a member SHALL route by what the member is
 The IDE SHALL open a member in the editor that suits its kind: a form in its designer, a code module in the
 code editor, and a carried file in a plain text editor.
-
-The text editor SHALL choose highlighting from the file's own extension, and SHALL apply none when the
-extension is unrecognised — an unhighlighted text file is the correct outcome, not a failure. It SHALL NOT
-present a designer, procedure navigation, breakpoints, a faithfulness gate or companion-binary handling,
-because none of those describe a text file.
-
-Routing a carried file to the VB6 code editor is the failure this forbids: that editor assumes a form or
-module model and a VB6 language server, and a document rendered with VB6 colouring looks broken in a way a
-reader attributes to the file.
-
-The carried-file editor SHALL decode strictly as UTF-8, falling back to Latin-1 when UTF-8 cannot read
-its bytes, and SHALL save in the encoding used to read it, preserving any UTF-8 byte-order mark.
-It SHALL skip writing when the buffer matches the text last read or saved. An edit the selected encoding
-cannot represent SHALL fail before replacing the original file, log a warning, and show the localized
-source-encoding warning naming the document, code page, character, code point and offending line.
-The buffer SHALL remain unsaved.
 
 #### Scenario: A carried file is opened from the tree
 - **WHEN** a carried file is opened from the tree
 - **THEN** it opens in a plain text editor, with highlighting chosen from its extension
 
+Routing a carried file to the VB6 code editor is the failure this forbids: that editor assumes a form or
+module model and a VB6 language server, and a document rendered with VB6 colouring looks broken in a way a
+reader attributes to the file.
+
+### Requirement: The carried-file text editor highlights by extension and omits code and designer features
+The text editor SHALL choose highlighting from the file's own extension, and SHALL apply none when the
+extension is unrecognised — an unhighlighted text file is the correct outcome, not a failure. It SHALL NOT
+present a designer, procedure navigation, breakpoints, a faithfulness gate or companion-binary handling,
+because none of those describe a text file.
+
+#### Scenario: An unrecognised carried-file extension
+- **WHEN** the file's own extension is unrecognised
+- **THEN** the text editor applies no highlighting
+
+### Requirement: The carried-file editor saves in the encoding it read
+The carried-file editor SHALL decode strictly as UTF-8, falling back to Latin-1 when UTF-8 cannot read
+its bytes, and SHALL save in the encoding used to read it, preserving any UTF-8 byte-order mark.
+
 #### Scenario: A carried file contains invalid UTF-8
 - **WHEN** a carried file contains a byte that is not valid UTF-8 and is saved after an edit elsewhere
 - **THEN** that byte survives unchanged in the saved file
+
+#### Scenario: A carried file that cannot be read
+- **WHEN** a carried file cannot be read from disk
+- **THEN** the editor opens showing the reason and does not present an empty editable buffer
+
+An editor that silently opens empty on a failed read invites the developer to type into it and save over
+whatever was actually there.
+
+### Requirement: The carried-file editor writes only changed text its encoding can represent
+It SHALL skip writing when the buffer matches the text last read or saved. An edit the selected encoding
+cannot represent SHALL fail before replacing the original file, log a warning, and show the localized
+source-encoding warning naming the document, code page, character, code point and offending line.
+The buffer SHALL remain unsaved.
 
 #### Scenario: A carried file is saved without a change
 - **WHEN** the buffer matches the text last read or saved
@@ -225,28 +242,20 @@ The buffer SHALL remain unsaved.
 - **THEN** a warning notice names the file, code page 28591, ✓, U+2713 and the offending line
 - **AND** the original bytes remain unchanged and the buffer remains unsaved
 
-#### Scenario: A carried file that cannot be read
-- **WHEN** a carried file cannot be read from disk
-- **THEN** the editor opens showing the reason and does not present an empty editable buffer
-
-An editor that silently opens empty on a failed read invites the developer to type into it and save over
-whatever was actually there.
-
 ### Requirement: An existing file SHALL be addable to a project
 The IDE SHALL provide a gesture that adds a file already on disk to the project, accepting more than one file
 at a time, and SHALL open each added file in the editor its kind calls for.
 
+#### Scenario: Several existing files are added together
+- **WHEN** the developer uses the gesture to add files already on disk to the project
+- **THEN** the IDE accepts more than one file at a time
+- **AND** the IDE opens each added file in the editor its kind calls for
+
+### Requirement: The extension of an added file determines its member kind
 The kind SHALL be decided from the file's extension. A file recognised as VB6 source SHALL join as the
 corresponding form or module; **every other file SHALL join as a carried file**. The default SHALL be the
 carried outcome, because a carried file is read and written verbatim: mis-filing VB6 source as carried costs
 a designer the developer adds again, while mis-filing a document as source hands it to the header writer.
-
-The file SHALL join where it lies. It SHALL NOT be copied, moved or rewritten, so a file from outside the
-project's directory is a supported outcome rather than an error.
-
-A file the project already carries SHALL NOT be added a second time; the IDE SHALL open the existing member
-instead. Path comparison SHALL follow the host filesystem's own case rule rather than assuming one, since
-assuming either answer everywhere causes a file to be carried twice or refused wrongly.
 
 #### Scenario: A document is added
 - **WHEN** a file that is not VB6 source is added to a project
@@ -256,16 +265,30 @@ assuming either answer everywhere causes a file to be carried twice or refused w
 - **WHEN** a file recognised as VB6 source is added to a project
 - **THEN** it joins as the form or module its extension names, and opens in the editor for that kind
 
-#### Scenario: A file the project already carries is added again
-- **WHEN** a file already held by the project is chosen again
-- **THEN** no second member is created, and the existing one is opened
-
 #### Scenario: Source that cannot be parsed
 - **WHEN** a file offered as a form cannot be parsed
 - **THEN** nothing is added to the project
 
 A member whose file was never understood is worse than a refused add: the tree shows a node and the project
 file gains a line for something the IDE cannot open.
+
+### Requirement: An added file joins at its existing location
+The file SHALL join where it lies. It SHALL NOT be copied, moved or rewritten, so a file from outside the
+project's directory is a supported outcome rather than an error.
+
+#### Scenario: A file outside the project directory is added
+- **WHEN** the developer adds a file from outside the project's directory
+- **THEN** the file joins where it lies
+- **AND** the file is not copied, moved or rewritten
+
+### Requirement: Adding a file already in the project opens the existing member
+A file the project already carries SHALL NOT be added a second time; the IDE SHALL open the existing member
+instead. Path comparison SHALL follow the host filesystem's own case rule rather than assuming one, since
+assuming either answer everywhere causes a file to be carried twice or refused wrongly.
+
+#### Scenario: A file the project already carries is added again
+- **WHEN** a file already held by the project is chosen again
+- **THEN** no second member is created, and the existing one is opened
 
 ### Requirement: The tree's Add Form SHALL be the same operation as Project > Add Form
 Adding a form from the tree's menu SHALL give it the next free name, write its file, add it to the project and open
@@ -291,21 +314,22 @@ The commands SHALL be disabled without a project selection or for an add-in-cont
 ### Requirement: Opening a project from the tree SHALL show what it contains
 Activating a project in the tree SHALL open a read-only document describing that project: its name, type,
 startup object, location, the members it holds with the kind of each, and the references it declares. A
-description SHALL be shown only where the project has one.
-
-The document SHALL describe the project as currently loaded rather than the contents of its file on disk,
-and SHALL follow the project as it changes without re-reading that file. A project that has not been saved
-has no file, and SHALL still be describable — its location SHALL say so rather than being left empty.
-
-The document SHALL NOT offer to edit the project. A project has two authorities already — the file and the
-loaded model — and an editable third view would have to reconcile them.
-
-The project node is the only node in the tree with nothing to open, while being the node every other member
-hangs from. What a developer wants from it is the answer VB6 never gave directly: what is in this thing.
+description SHALL be shown only where the project has one. The document SHALL NOT offer to edit the project.
 
 #### Scenario: Opening a saved project
 - **WHEN** the developer activates a project in the tree
 - **THEN** a read-only document opens showing its members, references, startup object and file location
+
+A project has two authorities already — the file and the loaded model — and an editable third view would
+have to reconcile them.
+
+The project node is the only node in the tree with nothing to open, while being the node every other member
+hangs from. What a developer wants from it is the answer VB6 never gave directly: what is in this thing.
+
+### Requirement: The project document follows the loaded project
+The document SHALL describe the project as currently loaded rather than the contents of its file on disk,
+and SHALL follow the project as it changes without re-reading that file. A project that has not been saved
+has no file, and SHALL still be describable — its location SHALL say so rather than being left empty.
 
 #### Scenario: Opening a project that has never been saved
 - **WHEN** the developer activates a project with no file on disk
@@ -319,33 +343,27 @@ hangs from. What a developer wants from it is the answer VB6 never gave directly
 Activating a project in the tree SHALL open it and SHALL leave its expanded state unchanged. Expansion
 SHALL remain available from the node's chevron.
 
+#### Scenario: Expansion survives activation
+- **WHEN** the developer activates an expanded project in the tree
+- **THEN** the project opens and remains expanded
+
 VB6 spent the double-click on expand/collapse here. This diverges deliberately: the chevron already offers
 expansion, and a gesture that leads somewhere is worth more than a second way to do what a control beside
 it does. This is the Fidelity Principle's "intended behaviour, not the accident" applied to a gesture —
 VB6's binding reflected the node having nothing to open, which is no longer true.
 
-A project **group** node is not a project and keeps expand/collapse, because there is nothing for it to
+### Requirement: A project group keeps expand and collapse on activation
+A project **group** node is not a project and SHALL keep expand/collapse, because there is nothing for it to
 open into yet.
 
-#### Scenario: Expansion survives activation
-- **WHEN** the developer activates an expanded project in the tree
-- **THEN** the project opens and remains expanded
+#### Scenario: Activating a project group
+- **WHEN** the developer activates a project group node
+- **THEN** the node expands or collapses
 
 ### Requirement: Preserved items SHALL remain visible
 The tree SHALL include the project's preserved item lines alongside loaded members, using the directory
-in which those lines were read to resolve their paths. Missing files SHALL have a missing-file overlay
-and localized label; unsupported UserDocuments SHALL have a distinct unsupported overlay and localized
-label. Both markers SHALL appear when an unsupported item's file is also missing. The original line
-SHALL remain visible, and showing or activating it SHALL NOT load, edit or discard the preserved item.
-
-#### Scenario: A missing form or module
-- **WHEN** a declared form, standard module, class, UserControl or PropertyPage has no file on disk
-- **THEN** its line is preserved without creating a live member, and its entry appears in the tree with the missing-file marker
-- **AND** saving the project SHALL NOT create an empty member file
-
-#### Scenario: An unsupported UserDocument
-- **WHEN** a UserDocument entry is preserved rather than loaded
-- **THEN** its entry appears with the unsupported marker, and also the missing-file marker if absent
+in which those lines were read to resolve their paths. The original line SHALL remain visible, and showing
+or activating it SHALL NOT load, edit or discard the preserved item.
 
 #### Scenario: Save As leaves a preserved member at its original location
 - **WHEN** a project is saved in a different directory
@@ -362,13 +380,25 @@ SHALL remain visible, and showing or activating it SHALL NOT load, edit or disca
 - **THEN** its entry appears with the missing-file marker, and nothing asks the file system about that path
 - **AND** a preserved line on the share or network drive the project was opened from is looked for, as a member there is
 
+### Requirement: Preserved items show distinct missing-file and unsupported markers
+Missing files SHALL have a missing-file overlay and localized label; unsupported UserDocuments SHALL have
+a distinct unsupported overlay and localized label. Both markers SHALL appear when an unsupported item's file
+is also missing.
+
+#### Scenario: A missing form or module
+- **WHEN** a declared form, standard module, class, UserControl or PropertyPage has no file on disk
+- **THEN** its line is preserved without creating a live member, and its entry appears in the tree with the missing-file marker
+- **AND** saving the project SHALL NOT create an empty member file
+
+#### Scenario: An unsupported UserDocument
+- **WHEN** a UserDocument entry is preserved rather than loaded
+- **THEN** its entry appears with the unsupported marker, and also the missing-file marker if absent
+
 ### Requirement: Selecting a module SHALL offer its name in the Properties window
 Selecting a standard module, class module, UserControl or PropertyPage SHALL show a single `(Name)` row.
 A rename SHALL apply the existing VB6 identifier and per-project document-name checks, excluding the document
 itself. A refused edit SHALL report the reason and restore the row. A successful rename SHALL update the
-module name and its `VB_Name`, including an open code window, without changing its file path. For a UserControl
-or PropertyPage, the designer root SHALL follow the module name, and a committed designer root rename or undo
-SHALL keep the module name in step.
+module name and its `VB_Name`, including an open code window, without changing its file path.
 
 #### Scenario: Rename a module selected in the tree
 - **WHEN** the developer selects a module and commits a free valid name in Properties
@@ -377,6 +407,10 @@ SHALL keep the module name in step.
 #### Scenario: Refuse a name another document holds
 - **WHEN** a module is renamed to a name another document in its project holds
 - **THEN** the rename is refused with the existing naming message and the row shows its original name
+
+### Requirement: A designer root and its module keep their names in step
+For a UserControl or PropertyPage, the designer root SHALL follow the module name, and a committed designer
+root rename or undo SHALL keep the module name in step.
 
 #### Scenario: Rename a designer root
 - **WHEN** a UserControl or PropertyPage root is renamed in its designer
@@ -401,13 +435,14 @@ page. Removal SHALL flush editor buffers and offer to save an unsaved member bef
 the prompt or its save picker, or refusing the save, SHALL retain the member. Choosing No SHALL discard
 unsaved edits from project membership without writing the file.
 
+#### Scenario: Cancelling an unsaved member's removal
+- **WHEN** the developer cancels the save prompt or the save picker while removing an unsaved form or module
+- **THEN** the member remains in the project and its editors remain open
+
+### Requirement: Successful removal leaves the member's file on disk
 Successful removal SHALL close the member's code and designer editors, remove its tree node, and leave its
 file on disk. Removing a saved member SHALL make the project changed, and its next save SHALL omit that
 member's entry.
-The Project menu SHALL offer the same removal for the selected Explorer member, falling back to the focused
-editor member when the Explorer has no removable selection. Its header SHALL name that member and its
-command SHALL be disabled when neither identifies a loaded member. Designers and carried files are not
-removable through this command.
 
 #### Scenario: Removing an unchanged saved module
 - **WHEN** the developer removes an unchanged saved module through the Explorer
@@ -421,9 +456,11 @@ removable through this command.
 
 This is HexIDE consistency (#2644); VB6's removal behavior for an adopted member is unmeasured.
 
-#### Scenario: Cancelling an unsaved member's removal
-- **WHEN** the developer cancels the save prompt or the save picker while removing an unsaved form or module
-- **THEN** the member remains in the project and its editors remain open
+### Requirement: The Project menu removes the selected Explorer member or focused editor member
+The Project menu SHALL offer the same removal for the selected Explorer member, falling back to the focused
+editor member when the Explorer has no removable selection. Its header SHALL name that member and its
+command SHALL be disabled when neither identifies a loaded member. Designers and carried files are not
+removable through this command.
 
 #### Scenario: Removing the member named by the Project menu
 - **WHEN** the developer chooses Project → Remove for a selected Explorer member or focused editor member

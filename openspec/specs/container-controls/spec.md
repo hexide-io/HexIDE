@@ -572,6 +572,7 @@ An assignment of a loaded cursor with inverting pixels SHALL refuse before repla
 #### Scenario: Setting Picture
 - **GIVEN** an Image or a PictureBox with AutoSize off
 - **WHEN** code sets Picture to a BMP, ICO, 1-bit cursor without inverting pixels, JPEG or empty Picture from LoadPicture
+- **OR** code sets Picture to a single-frame GIF without transparent pixels from LoadPicture ([oracle PR #7009](https://github.com/hexide-io/HexIDE/pull/7009))
 - **THEN** Picture returns the assigned object on consecutive reads
 - **AND** SavePicture observes the assigned object's existing save restrictions
 
@@ -583,6 +584,7 @@ An assignment of a loaded cursor with inverting pixels SHALL refuse before repla
 - **WHEN** code sets DragIcon to an ICO, 1-bit cursor without inverting pixels or empty Picture from LoadPicture
 - **THEN** consecutive reads return the assigned object
 - **AND** a BMP or JPEG assignment raises error 380 and keeps the previous object
+- **AND** assigning a single-frame GIF without transparent pixels from LoadPicture also raises error 380 and keeps the previous object
 
 #### Scenario: Unmeasured DragIcon cases
 - **WHEN** code reads a DragIcon specified in the form file before a runtime assignment

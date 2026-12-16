@@ -28,11 +28,13 @@
         <PackageReference Include="Dock.Model.Avalonia" />
         <PackageReference Include="PropertyChanged.SourceGenerator" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
         <PackageReference Include="R3" />
+        <PackageReference Include="SkiaSharp" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\HexIDE.Core\HexIDE.Core.csproj" />
         <ProjectReference Include="..\HexIDE.Imaging\HexIDE.Imaging.csproj" />
+        <ProjectReference Include="..\HexIDE.Pdf\HexIDE.Pdf.csproj" />
         <ProjectReference Include="..\HexIDE.Dap\HexIDE.Dap.csproj" />
         <ProjectReference Include="..\HexIDE.TwinBasic\HexIDE.TwinBasic.csproj" />
         <ProjectReference Include="..\HexIDE.Office\HexIDE.Office.csproj" />
