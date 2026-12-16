@@ -337,6 +337,43 @@ were read as text, so their `VarType` wasn't logged here.
 - a member naming `Module1`'s `Public Const KB As Long = &H8` is the compile error "Constant expression required (Enum E,
   member 'eA': 'KB')", bracketed or not.
 
+#### A UserControl's Enum naming another module's names qualified, and its Enum members (2026-12-16, #7208)
+
+**The question.** #7208's first PR refused these reads in a UserControl's Enum, naming #4914, because nobody had measured
+them for a UserControl. A class's and a form's Enum take each of them (the rows above). So the question was whether a
+UserControl's Enum does too.
+
+**The probe.** qp, built and run as qo was: VB6 SP6 `/make`, native code and p-code, on the guest's console.
+**Native and p-code logged the same line,** and `Err.Number` was 0.
+- `Module1` declares `Public Const KB As Long = &H8`, and `Public Enum OtherEnum` with `M2 = 2`.
+- The project is named `qp`.
+- `UserCtl1` declares `Private Const K As Long = &H4`, then a `Private Enum E` holding the members below, in this
+  order, `eD` first.
+- A public method of the control returns the members and `TypeName(eD)`, joined by spaces, and `Sub Main` reads that
+  through the placed control.
+
+| Member of `E` | VB6 |
+|---|---|
+| `eD = Module1.KB`, the Enum's first member | 8 |
+| `eA = K` | 4 |
+| `eE = qp.KB` | 8 |
+| `eF = M2`, `Module1`'s `Public Enum` member | 2 |
+| `eG = OtherEnum.M2` | 2 |
+| `eH = Module1.M2` | 2 |
+| `eI = qp.Module1.KB` | 8 |
+| `eJ = Module1.KB Or K` | 12 |
+
+`TypeName(eD)` was `Long`.
+
+**What the rows say:** a UserControl's Enum reads another module's `Public Const` and `Public Enum` member as a class's
+and a form's do: bare, or qualified by the module, the project or the Enum. Those names didn't need a UserControl of
+their own to be measured. The class and form rows already gave the answer.
+
+**HexIDE, on main at `c4dc13975` (2026-12-16),** on #7130's harness, whose project is named `P`. Each of the seven
+members other than `eA` was tested alone, as the Enum's first member, and again after `eA = K`:
+- **as the first member,** each of the seven is the compile error "Constant expression required";
+- **after `eA = K`,** the Enum is valued in the declaration walk, and each of the seven reads as VB6 does.
+
 ### A Type's array bounds
 
 | Field, in `Type T` in `Module1` | `LBound`, `UBound` |

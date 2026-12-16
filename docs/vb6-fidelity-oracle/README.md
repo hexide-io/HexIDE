@@ -1304,6 +1304,7 @@ added afterwards.
 - [An Enum member naming a library constant the project also declares (2026-11-18, #4762)](what-an-enum-members-value-and-a-types-bounds-may-name.md#an-enum-member-naming-a-library-constant-the-project-also-declares-2026-11-18-4762)
 - [A UserControl's Enum naming its own Private Const, and bracketed members (2026-12-15, #7130)](what-an-enum-members-value-and-a-types-bounds-may-name.md#a-usercontrols-enum-naming-its-own-private-const-2026-12-15-7130)
 - [A UserControl's Enum naming a standard module's Public Const (2026-12-15, #7036)](what-an-enum-members-value-and-a-types-bounds-may-name.md#a-usercontrols-enum-naming-a-standard-modules-public-const-2026-12-15-7036)
+- [A UserControl's Enum naming another module's names qualified, and its Enum members (2026-12-16, #7208)](what-an-enum-members-value-and-a-types-bounds-may-name.md#a-usercontrols-enum-naming-another-modules-names-qualified-and-its-enum-members-2026-12-16-7208)
 - [Object array fields in a Type (2026-11-18, #4596, SP6)](object-array-fields-in-a-type.md#object-array-fields-in-a-type-2026-11-18-4596-sp6)
 - [With New, a default instance in its own Class_Initialize, and Set through members (2026-11-18, #4599 to #4607, SP6)](with-new-default-instances-and-set-through-members.md#with-new-a-default-instance-in-its-own-class_initialize-and-set-through-members-2026-11-18-4599-to-4607)
 - [When the default member can't take the arguments (2026-11-18, #4747)](with-new-default-instances-and-set-through-members.md#when-the-default-member-cant-take-the-arguments-2026-11-18-4747)
