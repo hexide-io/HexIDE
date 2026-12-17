@@ -30,11 +30,11 @@ public class MDIAlignedBarsTests
            End
         """;
 
-    private static string StatusBar(int align = 2, string extra = "") => $"""
-           Begin MSComctlLib.StatusBar StatusBar1
+    private static string StatusBar(int align = 2, string extra = "", string name = "StatusBar1", int top = 2640) => $"""
+           Begin MSComctlLib.StatusBar {name}
               Align = {align}
               Left = 0
-              Top = 2640
+              Top = {top}
               Width = 4560
               Height = 375
               BeginProperty Panels
@@ -354,13 +354,28 @@ public class MDIAlignedBarsTests
     }
 
     [AvaloniaTheory]
-    [InlineData(true, "two aligned controls on one edge")]
+    [InlineData(true, "Toolbar sharing the bottom edge")]
     [InlineData(false, "control hidden at load")]
     public void Bars_keep_the_existing_supported_layout_limits(bool sharedEdge, string feature)
     {
-        var run = Run("MDIForm1.Show", mdiBlocks: sharedEdge ? Blocks(Toolbar(align: 2), StatusBar())
+        var run = Run("MDIForm1.Show", mdiBlocks: sharedEdge ? Blocks(Toolbar(align: 2), """
+               Begin VB.PictureBox Picture1
+                  Align = 2
+                  Top = 2295
+                  Height = 300
+               End
+            """)
             : Toolbar(extra: "Visible = 0"));
         Refusal(run, $"MDIForm ({feature})");
+        run.Log.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public void Two_status_bars_on_the_bottom_edge_refuse_before_Initialize()
+    {
+        var run = Run("MDIForm1.Show", mdiBlocks: Blocks(StatusBar(), StatusBar(name: "StatusBar2", top: 2265)));
+
+        Refusal(run, "MDIForm (two StatusBars on the bottom edge)");
         run.Log.Should().BeEmpty();
     }
 

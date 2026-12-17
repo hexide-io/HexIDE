@@ -21,7 +21,7 @@ internal sealed class UnimplementedPrinterOutput : IPrinterOutput
         throw VbPrinter.Refused("EndDoc (saving a printed document)");
 }
 
-internal sealed class PrintDocument(int width, int height, Func<PrinterTextStyle, IPdfFontSource> fontSource) : IDisposable
+internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontSource) : IDisposable
 {
     internal const int Dpi = 600;
     internal static float Points(int pixels) => pixels * 72f / Dpi;
@@ -29,16 +29,25 @@ internal sealed class PrintDocument(int width, int height, Func<PrinterTextStyle
     private readonly Dictionary<(string Family, bool Bold, bool Italic), PdfFont> fonts = [];
     private readonly List<PdfPage> pages = [];
     private List<PdfGlyphRun>? runs;
+    private (int Width, int Height) pageSize;
 
     internal int Page => pages.Count + 1;
+    internal bool HasPage => runs is not null;
+    internal int PixelHeight => pageSize.Height;
 
-    internal void BeginPage() => runs ??= [];
+    internal void BeginPage((int Width, int Height) size)
+    {
+        if (HasPage)
+            return;
+        pageSize = size;
+        runs = [];
+    }
 
     internal void EndPage()
     {
         if (runs is null)
             return;
-        pages.Add(new PdfPage(Points(width), Points(height), runs));
+        pages.Add(new PdfPage(Points(pageSize.Width), Points(pageSize.Height), runs));
         runs = null;
     }
 

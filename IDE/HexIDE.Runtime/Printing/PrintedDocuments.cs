@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using HexIDE.Pdf;
+
+namespace HexIDE.Runtime.Printing;
+
+/// <summary>
+/// The name a printed document is saved under (#7107, the Printer design's decision 2): the program's title reduced to
+/// an allowlist, then the local time at <c>EndDoc</c>. No other text the program controls reaches the name.
+/// </summary>
+internal static partial class PrintedDocumentName
+{
+    internal const int TitleLength = 40;
+    internal const int MostNumbered = 999;
+
+    internal static string From(string? title, DateTime localTime)
+    {
+        var kept = new StringBuilder();
+        foreach (var c in title ?? "")
+            if (c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or ' ' or '-' or '_')
+                kept.Append(c);
+        var stem = kept.ToString(0, Math.Min(kept.Length, TitleLength)).Trim();
+        if (stem.Length == 0)
+            stem = "Document";
+        // The timestamp always follows the title, so a name is never a bare reserved device name such as PRN.
+        return $"{stem} {localTime.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)}.pdf";
+    }
+
+    /// <summary>The name with ` (n)` added before the extension, from 2 up; 1 is the name itself.</summary>
+    internal static string Numbered(string name, int number) =>
+        number == 1 ? name : $"{name[..^".pdf".Length]} ({number.ToString(CultureInfo.InvariantCulture)}).pdf";
+
+    /// <summary>Every name this class makes, and nothing else: one ASCII path segment (design decision 3).</summary>
+    [GeneratedRegex(@"^[A-Za-z0-9 _-]{1,40} [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}-[0-9]{2}-[0-9]{2}( \([0-9]{1,3}\))?\.pdf\z",
+        RegexOptions.CultureInvariant)]
+    internal static partial Regex Pattern();
+}
+
+/// <summary>The printed-documents folder a made program and a directly run runner use (design decision 2).</summary>
+internal static class PrintedDocumentsFolder
+{
+    internal const string DefaultName = "Printouts";
+
+    /// <summary>
+    /// <c>Printouts</c> in the user's documents folder, created on first use. A <c>Printouts</c> that is a link or a
+    /// reparse point is refused rather than followed. A folder the person chose is used as they chose it, by its caller.
+    /// </summary>
+    internal static string Default(string? documents = null)
+    {
+        documents ??= Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        if (string.IsNullOrEmpty(documents))
+            throw VbPrinter.Refused("EndDoc (there's no documents folder for the printed document)");
+        var folder = Path.Combine(documents, DefaultName);
+        RefuseLink(folder);
+        Directory.CreateDirectory(folder);
+        // Checked again: CreateDirectory succeeds on a link to a folder made between the two.
+        RefuseLink(folder);
+        return folder;
+    }
+
+    private static void RefuseLink(string folder)
+    {
+        var entry = new DirectoryInfo(folder);
+        if (entry.LinkTarget is not null || entry.Exists && entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            throw VbPrinter.Refused($"EndDoc (the printed-documents folder '{DefaultName}' is a link)");
+    }
+}
+
+/// <summary>
+/// Saves a finished document as a PDF in a printed-documents folder (#7107, design decision 2). The PDF is written to a
+/// temporary file in the folder itself, created new, then given its finished name by a rename that never replaces
+/// anything, with ` (2)` and on added while a name is taken. A document never lands half-written under a finished name,
+/// and no file this class didn't create is replaced or deleted.
+/// </summary>
+internal sealed class FolderPrinterOutput(string folder, Action<string>? printed = null) : IPrinterOutput
+{
+    internal Func<DateTime> Now { get; init; } = () => DateTime.Now;
+
+    /// <summary>The no-replace rename; a test sets it to stand in for a filesystem without one.</summary>
+    internal Func<string, string, bool> Move { get; init; } = NoReplaceRename.TryMove;
+
+    public void Deliver(string title, IReadOnlyList<PdfPage> pages)
+    {
+        var name = PrintedDocumentName.From(title, Now());
+        // The random name can never match the finished names' pattern.
+        var temporary = Path.Combine(folder, $"~hexide-print-{Guid.NewGuid():N}.tmp");
+        var created = false;
+        var moved = false;
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                created = true;
+                PdfPageWriter.Write(stream, pages);
+                stream.Flush(flushToDisk: true);
+            }
+            for (var number = 1; number <= PrintedDocumentName.MostNumbered; number++)
+            {
+                var candidate = PrintedDocumentName.Numbered(name, number);
+                if (Move(temporary, Path.Combine(folder, candidate)))
+                {
+                    moved = true;
+                    printed?.Invoke(candidate);
+                    return;
+                }
+            }
+            throw VbPrinter.Refused(
+                $"EndDoc (every name for the printed document up to ({PrintedDocumentName.MostNumbered}) is taken)");
+        }
+        catch (NoReplaceRenameUnavailableException)
+        {
+            throw VbPrinter.Refused("EndDoc (the printed-documents folder's filesystem can't rename without replacing)");
+        }
+        finally
+        {
+            // Only the temporary file this call created is removed, and only while it has its temporary name.
+            if (created && !moved)
+                File.Delete(temporary);
+        }
+    }
+}

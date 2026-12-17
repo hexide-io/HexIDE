@@ -257,6 +257,8 @@ public class PrinterPrintTests : BaseVBTestFixture
     [InlineData("Printer.CurrentY = 0", 1)]
     [InlineData("Printer.ForeColor = 0", 1)]
     [InlineData("Printer.Font.Bold = False", 1)]
+    [InlineData("Printer.Orientation = 1", 1)]
+    [InlineData("Printer.Copies = 1", 1)]
     [InlineData("rv = Printer.ForeColor", 2)]
     [InlineData("rv = Printer.FillColor", 2)]
     [InlineData("rv = Printer.Orientation", 2)]
@@ -563,13 +565,388 @@ public class PrinterPrintTests : BaseVBTestFixture
     [InlineData("Dim p As Object\nSet p = Printers(0)\np.CurrentX = 5", "CurrentX")]
     [InlineData("Dim p As Object\nSet p = Printers(0)\nDebug.Print p.TextWidth(\"a\")", "TextWidth")]
     [InlineData("Dim p As Object\nSet p = Printers(0)\np.Font.Name = \"Arial\"", "Font.Name")]
-    [InlineData("Printer.Print\nSet Printer = Printers(0)", "selection with a document open")]
+    [InlineData("Printer.Print\nSet Printer = Printer", "selection with a document open")]
+    [InlineData("Printer.Print\nSet Printer = Printers(0)", "saving a printed document")]
+    [InlineData("Printer.Print\nPrinter.TrackDefault = True", "TrackDefault")]
+    [InlineData("Printer.NewPage\nPrinter.TrackDefault = True", "TrackDefault")]
     [InlineData("Printer.Print\nPrinter.EndDoc", "saving a printed document")]
     public async Task Deferred_cases_report_their_issue(string code, string member)
     {
         var run = () => RunWithDevice(code);
         var refusal = await run.Should().ThrowAsync<NotImplementedException>();
         refusal.Which.Message.Should().Contain(member).And.Contain("#7107");
+    }
+
+    // #7107, oracle PR #7299, and the recorded Copies, Duplex and PaperBin divergences in the Printer design.
+    public static TheoryData<string, int, int> AcceptedSettings
+    {
+        get
+        {
+            var rows = new TheoryData<string, int, int>();
+            (string Member, int[] Values)[] stored =
+            [
+                ("Orientation", [1, 2]),
+                ("PaperSize", [1, 3, 5, 6, 7, 8, 9, 11, 12, 13]),
+                ("Copies", [1, 2, 3, 99, 100, 999]),
+                ("Duplex", [1, 2, 3]),
+                ("PaperBin", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14]),
+            ];
+            foreach (var (member, values) in stored)
+                foreach (var value in values)
+                    rows.Add(member, value, value);
+
+            (string Member, int[] Values, int ReadBack)[] ignored =
+            [
+                ("PrintQuality", [-4, -3, -2, -1, 1, 72, 150, 300, 600, 1200, 2400, 32767], 600),
+                ("ColorMode", [1, 2], 2),
+                ("Zoom", [1, 50, 75, 100, 150, 200, 400, 1000, 32767, 32768, 100000], 0),
+            ];
+            foreach (var (member, values, readBack) in ignored)
+                foreach (var value in values)
+                    rows.Add(member, value, readBack);
+            return rows;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AcceptedSettings))]
+    public async Task Accepted_settings_read_back_the_device_value(string member, int value, int readBack)
+    {
+        await RunWithDevice($"""
+            Dim p As Object
+            Set p = Printer
+            p.{member} = {value}
+            Debug.Print p.{member}
+            """);
+        AssertDebugLog([member == "Zoom" ? new Vb6Value((long)readBack) : new Vb6Value(readBack)]);
+    }
+
+    public static TheoryData<string, int> InvalidSettings
+    {
+        get
+        {
+            var rows = new TheoryData<string, int>();
+            (string Member, int[] Values)[] rejected =
+            [
+                ("Orientation", [-1, 0, 3]),
+                ("PaperSize", [-1, 0, 2, 4, 10, .. Enumerable.Range(14, 28), 256, 999]),
+                ("Copies", [-1, 0, 1000, 9999, 32767]),
+                ("Duplex", [-1, 0, 4]),
+                ("PaperBin", [-1, 0, 12, 13, 15, 16, 256, 257, 32767]),
+                ("PrintQuality", [-5, 0]),
+                ("ColorMode", [-1, 0, 3]),
+                ("Zoom", [-1, 0]),
+            ];
+            foreach (var (member, values) in rejected)
+                foreach (var value in values)
+                    rows.Add(member, value);
+            return rows;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidSettings))]
+    public async Task Invalid_settings_raise_380_and_leave_the_value_unchanged(string member, int value)
+    {
+        await RunWithDevice($"""
+            Dim p As Object, before As Variant
+            Set p = Printer
+            before = p.{member}
+            On Error Resume Next
+            p.{member} = {value}
+            Debug.Print Err.Number, p.{member} = before
+            """);
+        AssertDebugLog([new(380L), true]);
+    }
+
+    public static TheoryData<bool, int, int, int, int, bool> PaperDimensions
+    {
+        get
+        {
+            var rows = new TheoryData<bool, int, int, int, int, bool>();
+            (int Paper, int Orientation, int Width, int Height, bool ReadSheetSize)[] measured =
+            [
+                (1, 1, 12240, 15840, true),
+                (3, 1, 15840, 24480, false),
+                (5, 1, 12240, 20160, false),
+                (6, 1, 7920, 12240, false),
+                (7, 1, 10440, 15120, false),
+                (8, 1, 16838, 23810, false),
+                (9, 1, 11906, 16838, true),
+                (11, 1, 8390, 11906, true),
+                (12, 1, 14570, 20635, false),
+                (13, 1, 10318, 14570, false),
+                (1, 2, 15840, 12240, true),
+                (9, 2, 16838, 11906, true),
+                (11, 2, 11906, 8390, false),
+            ];
+            foreach (var (paper, orientation, width, height, readSheetSize) in measured)
+            {
+                rows.Add(true, paper, orientation, width, height, readSheetSize);
+                rows.Add(false, paper, orientation, width, height, readSheetSize);
+            }
+            return rows;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(PaperDimensions))]
+    public async Task Paper_and_orientation_set_the_measured_dimensions(
+        bool metric, int paper, int orientation, int width, int height, bool readSheetSize)
+    {
+        await RunWithDevice($"""
+            Dim p As Object
+            Set p = Printer
+            p.PaperSize = {paper}
+            p.Orientation = {orientation}
+            Debug.Print p.ScaleWidth, p.ScaleHeight
+            {(readSheetSize ? "Debug.Print p.Width, p.Height" : "")}
+            """, metric: metric);
+        List<Vb6Value> expected = [new((float)width), new((float)height)];
+        if (readSheetSize)
+            expected.AddRange([new((long)width), new((long)height)]);
+        AssertDebugLog(expected);
+    }
+
+    [Fact]
+    public async Task A5_landscape_is_used_by_each_page()
+    {
+        var output = new RecordingOutput();
+        await RunWithDevice("""
+            Dim p As Object
+            Set p = Printer
+            p.PaperSize = 11
+            p.Orientation = 2
+            Printer.Print "abc"
+            Printer.NewPage
+            Printer.Print "bbb"
+            Printer.NewPage
+            Printer.Print "x"
+            Printer.EndDoc
+            """, output);
+        output.Jobs.Should().ContainSingle().Which.Pages.Should().HaveCount(3)
+            .And.OnlyContain(page => page.Width == 595.32f && page.Height == 419.52f);
+    }
+
+    [Theory]
+    [InlineData("Orientation", 2, 841.92f, 595.32f)]
+    [InlineData("PaperSize", 11, 419.52f, 595.32f)]
+    public async Task A_setting_between_pages_sizes_only_the_next_page(string member, int value, float width, float height)
+    {
+        var output = new RecordingOutput();
+        await RunWithDevice($"""
+            Dim p As Object
+            Set p = Printer
+            Printer.Print "abc"
+            Printer.NewPage
+            p.{member} = {value}
+            Printer.Print "bbb"
+            Printer.EndDoc
+            """, output);
+        output.Jobs.Should().ContainSingle().Which.Pages.Select(page => (page.Width, page.Height)).Should()
+            .Equal((595.32f, 841.92f), (width, height));
+    }
+
+    [Fact]
+    public async Task A_line_that_no_longer_fits_the_smaller_page_starts_another_page()
+    {
+        // The 94-pixel line at pixel 4868 crosses A5's 4961-pixel bottom, using the measured row 4 fit rule
+        // and #7299's A5 dimensions.
+        var output = new RecordingOutput();
+        await RunWithDevice("""
+            Dim p As Object
+            Set p = Printer
+            Printer.FontSize = 10
+            Printer.Print "abc"
+            Printer.NewPage
+            p.PaperSize = 11
+            Printer.CurrentY = 11683.2
+            Printer.Print "x"
+            Printer.EndDoc
+            """, output);
+        var pages = output.Jobs.Should().ContainSingle().Which.Pages;
+        pages.Should().HaveCount(3);
+        pages[1].Runs.Should().BeEmpty();
+        pages[2].Runs.Should().ContainSingle().Which.Text.Should().Be("x");
+        pages[2].Height.Should().Be(595.32f);
+    }
+
+    [Theory]
+    [InlineData("Orientation", 1)]
+    [InlineData("Orientation", 2)]
+    [InlineData("Orientation", 3)]
+    [InlineData("PaperSize", 9)]
+    [InlineData("PaperSize", 11)]
+    [InlineData("PaperSize", 999)]
+    [InlineData("Copies", 1)]
+    [InlineData("Copies", 0)]
+    [InlineData("Duplex", 4)]
+    [InlineData("PaperBin", 15)]
+    [InlineData("PrintQuality", 0)]
+    [InlineData("ColorMode", 3)]
+    [InlineData("Zoom", -1)]
+    public async Task A_page_with_output_refuses_the_setting_before_validating_its_value(string member, int value)
+    {
+        await RunWithDevice($"""
+            Dim p As Object, before As Variant
+            Set p = Printer
+            before = p.{member}
+            Printer.Print "abc"
+            On Error Resume Next
+            p.{member.ToLowerInvariant()} = {value}
+            Debug.Print Err.Number, Err.Description, p.{member} = before, p.TrackDefault
+            """);
+        AssertDebugLog([new(396L), $"'{member}' property cannot be set within a page", true, true]);
+    }
+
+    [Theory]
+    [InlineData("Orientation", 3)]
+    [InlineData("PaperSize", 999)]
+    [InlineData("Copies", 0)]
+    [InlineData("PaperBin", 15)]
+    public async Task An_invalid_setting_between_pages_raises_380(string member, int value)
+    {
+        await RunWithDevice($"""
+            Dim p As Object
+            Set p = Printer
+            Printer.Print "abc"
+            Printer.NewPage
+            On Error Resume Next
+            p.{member} = {value}
+            Debug.Print Err.Number
+            """);
+        AssertDebugLog([new(380L)]);
+    }
+
+    [Theory]
+    [InlineData("EndDoc", "Printer.Print \"abc\"")]
+    [InlineData("EndDoc", "")]
+    [InlineData("KillDoc", "Printer.Print \"abc\"")]
+    [InlineData("KillDoc", "")]
+    public async Task Ending_or_killing_a_document_restores_settings_but_keeps_TrackDefault(string method, string print)
+    {
+        await RunWithDevice($"""
+            Dim p As Object
+            Set p = Printer
+            p.Orientation = 2
+            p.PaperSize = 11
+            p.Copies = 2
+            p.Duplex = 1
+            p.PaperBin = 7
+            p.TrackDefault = False
+            {print}
+            Printer.{method}
+            Debug.Print p.Orientation, p.PaperSize, p.Copies, p.Duplex, p.PaperBin, p.TrackDefault
+            """, new RecordingOutput());
+        AssertDebugLog([new(1), new(9), new(1), new(0), new(15), false]);
+    }
+
+    [Theory]
+    [InlineData("Set Printer = Printers(0)", false)]
+    [InlineData("p.TrackDefault = True", true)]
+    public async Task Reselecting_the_idle_device_restores_settings_and_keeps_font_and_position(string selection, bool tracks)
+    {
+        await RunWithDevice($"""
+            Dim p As Object
+            Set p = Printer
+            p.Orientation = 2
+            p.PaperSize = 11
+            p.Copies = 2
+            p.FontSize = 14
+            p.CurrentX = 500
+            {selection}
+            Debug.Print p.Orientation, p.PaperSize, p.Copies, p.FontSize, p.CurrentX, p.TrackDefault
+            """);
+        AssertDebugLog([new(1), new(9), new(1), new(14.04f), new(500f), tracks]);
+    }
+
+    [Fact]
+    public async Task Selecting_the_idle_device_stops_tracking_the_default()
+    {
+        await RunWithDevice("""
+            Set Printer = Printers(0)
+            Debug.Print Printer.TrackDefault
+            """);
+        AssertDebugLog([false]);
+    }
+
+    [Fact]
+    public async Task Selecting_the_device_with_a_document_open_delivers_it_once()
+    {
+        var output = new RecordingOutput();
+        await RunWithDevice("""
+            Dim p As Object
+            Set p = Printer
+            p.Orientation = 2
+            Printer.Print "abc";
+            Set Printer = Printers(0)
+            Debug.Print p.Orientation, p.CurrentX, p.TrackDefault
+            Printer.EndDoc
+            """, output);
+        AssertDebugLog([new(1), new(0f), false]);
+        var page = output.Jobs.Should().ContainSingle().Which.Pages.Should().ContainSingle().Which;
+        page.Width.Should().Be(841.92f);
+        page.Height.Should().Be(595.32f);
+    }
+
+    [Theory]
+    [InlineData("Orientation", 1, 0)]
+    [InlineData("PaperSize", 11, 0)]
+    [InlineData("Copies", 1, 0)]
+    [InlineData("Duplex", 1, 0)]
+    [InlineData("PrintQuality", 300, 0)]
+    [InlineData("ColorMode", 1, 0)]
+    [InlineData("Zoom", 50, 0)]
+    [InlineData("Orientation", 3, 380)]
+    [InlineData("PaperBin", 15, 380)]
+    public async Task A_setting_write_outside_a_page_stops_tracking_the_default(string member, int value, long error)
+    {
+        await RunWithDevice($"""
+            Dim p As Object
+            Set p = Printer
+            p.TrackDefault = True
+            On Error Resume Next
+            p.{member} = {value}
+            Debug.Print Err.Number, p.TrackDefault
+            """);
+        AssertDebugLog([new(error), false]);
+    }
+
+    [Theory]
+    [InlineData("5", true, "")]
+    [InlineData("0", false, "")]
+    [InlineData("False", false, "Printer.Print \"abc\"")]
+    public async Task TrackDefault_writes_store_a_Boolean(string value, bool tracks, string print)
+    {
+        await RunWithDevice($"""
+            Dim p As Object
+            Set p = Printer
+            {print}
+            p.TrackDefault = {value}
+            Debug.Print p.TrackDefault
+            """);
+        AssertDebugLog([tracks]);
+    }
+
+    [Theory]
+    [InlineData("rv = Printer.Orientation")]
+    [InlineData("Printer.FontSize = 12")]
+    [InlineData("Printer.CurrentX = 100")]
+    [InlineData("Printer.ForeColor = 255")]
+    [InlineData("Printer.Print \"abc\"")]
+    [InlineData("Printer.NewPage")]
+    [InlineData("Printer.EndDoc")]
+    [InlineData("Printer.KillDoc")]
+    [InlineData("Printer.Print \"abc\"\nPrinter.EndDoc")]
+    [InlineData("Printer.Print \"abc\"\nPrinter.KillDoc")]
+    public async Task Other_operations_keep_tracking_the_default(string action)
+    {
+        await RunWithDevice($"""
+            Dim rv As Variant
+            {action}
+            Debug.Print Printer.TrackDefault
+            """, new RecordingOutput());
+        AssertDebugLog([true]);
     }
 
     [Fact]

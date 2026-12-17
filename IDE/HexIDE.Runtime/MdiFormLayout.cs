@@ -15,11 +15,15 @@ using HexIDE.Runtime.Serialization;
 namespace HexIDE.Runtime;
 
 internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace workspace,
-    IReadOnlyList<(Control Control, VBAlign Edge)> controls)
+    IReadOnlyList<(Control Control, VBAlign Edge, double Position)> reversedFileOrder)
 {
     // #7168 measured edge order for Show and form resizes. The assignment checks still use reversed file order.
-    private readonly VBPictureBox[] picturesByEdge = controls.OrderBy(entry => entry.Edge)
-        .Select(entry => entry.Control).OfType<VBPictureBox>().ToArray();
+    // rc, rc2 and rd measured the order within an edge. Hidden boxes follow the stack order by inference.
+    private readonly (Control Control, VBAlign Edge, double Position)[] controls = reversedFileOrder
+        .OrderBy(entry => entry.Edge).ThenBy(entry => entry.Position).ToArray();
+
+    private readonly HashSet<VBAlign> sharedEdges = reversedFileOrder.GroupBy(entry => entry.Edge)
+        .Where(edge => edge.Count() > 1).Select(edge => edge.Key).ToHashSet();
 
     internal static bool ScrollBarsEnabled(ComponentInstance root) =>
         VBLoader.RawNumber(root, "ScrollBars") != 0
@@ -30,7 +34,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     // VB6 SP6, native and p-code: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
     internal static void CheckControls(FormDefinition definition, ComponentInstance root)
     {
-        var edges = new HashSet<VBAlign>();
+        var edges = new Dictionary<VBAlign, List<(IComponentClass Type, double Position)>>();
         var hasWindowList = false;
         foreach (var component in definition.Components)
         {
@@ -66,7 +70,17 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                         || VBToolbar.SavedFlatEmptyHeight(buttonHeight) is null)
                         throw MDIFormRunRefusal.For("MDIForm (empty Toolbar Style 1)", 7268);
                 }
-                CheckEdge((VBAlign)toolbarAlign, properties.GetValueOrDefault("Visible") is not 0);
+                var toolbarEdge = (VBAlign)toolbarAlign;
+                CheckEdge(toolbarEdge, ToolbarComponentClass.Instance,
+                    AlignedControlLayout.SavedPosition(toolbarEdge, SavedPixels("Top"), SavedPixels("Height"), 0, 0),
+                    properties.GetValueOrDefault("Visible") is not 0);
+
+                double SavedPixels(string name) => properties.GetValueOrDefault(name) switch
+                {
+                    int twips => twips / VBScaleModeExtensions.PixelToTwips,
+                    double twips => twips / VBScaleModeExtensions.PixelToTwips,
+                    _ => 0,
+                };
             }
 
             switch (component.BaseClass)
@@ -108,7 +122,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             else if (edge is not (VBAlign.vbAlignTop or VBAlign.vbAlignBottom or VBAlign.vbAlignLeft))
                 throw MDIFormRunRefusal.For($"MDIForm (PictureBox Align {(int)edge})");
 
-            CheckEdge(edge, component.GetPropertyOrDefault(VBProperties.VisibleProperty));
+            CheckEdge(edge, component.BaseClass, AlignedControlLayout.SavedPosition(component, edge),
+                component.GetPropertyOrDefault(VBProperties.VisibleProperty));
         }
 
         bool IsInsideAlignedPictureBox(ComponentInstance component)
@@ -134,12 +149,27 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             return type[(type.LastIndexOf('.') + 1)..];
         }
 
-        void CheckEdge(VBAlign edge, bool visible)
+        void CheckEdge(VBAlign edge, IComponentClass type, double position, bool visible)
         {
-            if (!edges.Add(edge))
-                throw MDIFormRunRefusal.For("MDIForm (two aligned controls on one edge)");
-            if (!visible)
+            // rd's hidden PH occupies no space. A PictureBox alone on its edge follows that rule by inference.
+            if (!visible && type is not PictureBoxComponentClass)
                 throw MDIFormRunRefusal.For("MDIForm (control hidden at load)");
+
+            if (!edges.TryGetValue(edge, out var stack))
+                edges.Add(edge, stack = []);
+            if (stack.Count > 0)
+            {
+                if (edge == VBAlign.vbAlignLeft)
+                    throw MDIFormRunRefusal.For("MDIForm (two aligned controls on the left edge)");
+                if (edge == VBAlign.vbAlignBottom
+                    && (type is ToolbarComponentClass || stack.Any(entry => entry.Type is ToolbarComponentClass)))
+                    throw MDIFormRunRefusal.For("MDIForm (Toolbar sharing the bottom edge)");
+                if (type is StatusBarComponentClass && stack.Any(entry => entry.Type is StatusBarComponentClass))
+                    throw MDIFormRunRefusal.For("MDIForm (two StatusBars on the bottom edge)");
+                if (stack.Any(entry => entry.Position == position))
+                    throw MDIFormRunRefusal.For("MDIForm (aligned controls with the same saved position)");
+            }
+            stack.Add((type, position));
         }
     }
 
@@ -151,19 +181,20 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
     private bool Contains(Control control) => controls.Any(entry => entry.Control == control);
 
+    internal bool SharesEdge(Control control) =>
+        controls.Any(entry => entry.Control == control && sharedEdges.Contains(entry.Edge));
+
     internal VBPictureBox[] ResizeClient(bool preserveScrollBars = false)
     {
         var client = ClientSize();
         // LayoutHeight uses the width when the existing button layout wraps a row.
-        foreach (var (control, _) in controls)
+        foreach (var (control, _, _) in controls)
             if (control is VBToolbar toolbar)
                 toolbar.Width = client.Width;
-        var plan = Plan(client, resizeHidden: true);
-        var resized = Apply(plan, preserveScrollBars);
-        return picturesByEdge.Where(resized.Contains).ToArray();
+        return Apply(Plan(client, resizeHidden: true), preserveScrollBars);
     }
 
-    internal void RaiseInitialResize() => RaiseResize(picturesByEdge);
+    internal void RaiseInitialResize() => RaiseResize(controls.Select(entry => entry.Control).OfType<VBPictureBox>());
 
     internal static void RaiseResize(IEnumerable<VBPictureBox> controls)
     {
@@ -173,6 +204,12 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
     internal bool TryAssign(VBPictureBox control, PropertyClass property, object? value)
     {
+        if (property == VBProperties.TopProperty || property == VBProperties.LeftProperty)
+        {
+            if (SharesEdge(control))
+                throw MDIFormRunRefusal.For($"MDIForm (PictureBox {property.Name} on a shared edge)");
+            return false;
+        }
         if (property != VBProperties.VisibleProperty && property != VBProperties.WidthProperty && property != VBProperties.HeightProperty)
             return false;
         if (!Contains(control))
@@ -181,6 +218,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
         if (property == VBProperties.VisibleProperty)
         {
             var visible = (bool)value!;
+            if (!ShouldSetVisibility(control, visible, "PictureBox"))
+                return true;
             var plan = Plan(ClientSize(), changed: control, visibility: visible);
             if (plan.Changed.Length > 1)
                 throw MDIFormRunRefusal.For("MDIForm (PictureBox Visible assignment)");
@@ -190,12 +229,20 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             return true;
         }
 
-        // Step 4 settles the order only when the top at an earlier TabIndex and one left PictureBox resize.
         var planAfterSize = Plan(ClientSize(), changed: control, thickness: (double)value!);
+        if (property == VBProperties.HeightProperty && SharesEdge(control)
+            && planAfterSize.Changed.All(picture => picture == control))
+        {
+            RaiseResize(Apply(planAfterSize));
+            return true;
+        }
+
+        // Step 4 settles the order only when the top at an earlier TabIndex and one left PictureBox resize.
         var top = controls.FirstOrDefault(entry => entry.Edge == VBAlign.vbAlignTop).Control;
         var left = controls.FirstOrDefault(entry => entry.Edge == VBAlign.vbAlignLeft).Control as VBPictureBox;
-        if (property != VBProperties.HeightProperty || control != top || left is null
-            || !planAfterSize.Changed.SequenceEqual(new[] { control, left }))
+        if (property != VBProperties.HeightProperty || SharesEdge(control) || control != top || left is null
+            || !reversedFileOrder.Select(entry => entry.Control).OfType<VBPictureBox>()
+                .Where(planAfterSize.Changed.Contains).SequenceEqual(new[] { control, left }))
             throw MDIFormRunRefusal.For($"MDIForm (PictureBox {property.Name} assignment)");
 
         Apply(planAfterSize);
@@ -205,9 +252,20 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
     internal void SetBarVisible(Control control, bool visible)
     {
+        if (!ShouldSetVisibility(control, visible, control is VBToolbar ? "Toolbar" : "StatusBar"))
+            return;
         var plan = Plan(ClientSize(), changed: control, visibility: visible);
         VBVisibility.Set(control, visible);
         RaiseResize(Apply(plan));
+    }
+
+    private bool ShouldSetVisibility(Control control, bool visible, string type)
+    {
+        if (!visible || !SharesEdge(control))
+            return true;
+        if (!VBVisibility.GetOwn(control))
+            throw MDIFormRunRefusal.For($"MDIForm ({type} shown again on a shared edge)");
+        return false;
     }
 
     private sealed record PlanResult(Rect Workspace, Rect[] Bounds, VBPictureBox[] Changed);
@@ -224,9 +282,9 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 : entry.Control is VBToolbar toolbar ? toolbar.LayoutHeight / 15d
                 : entry.Edge == VBAlign.vbAlignLeft ? entry.Control.Width : entry.Control.Height)).ToArray();
         var bounds = new Rect[entries.Length];
-        var remaining = AlignedControlLayout.Place(client, entries, bounds, resizeHidden);
+        var remaining = AlignedControlLayout.Place(client, entries, bounds, resizeHidden, stackHiddenOnEdges: sharedEdges);
         var resized = new List<VBPictureBox>();
-        for (var i = 0; i < controls.Count; i++)
+        for (var i = 0; i < controls.Length; i++)
         {
             if (controls[i].Control is VBPictureBox picture
                 && (bounds[i].Width != picture.Width || bounds[i].Height != picture.Height))
@@ -237,7 +295,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
     private VBPictureBox[] Apply(PlanResult plan, bool preserveScrollBars = false)
     {
-        for (var i = 0; i < controls.Count; i++)
+        for (var i = 0; i < controls.Length; i++)
         {
             var control = controls[i].Control;
             var bounds = plan.Bounds[i];

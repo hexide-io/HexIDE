@@ -1493,13 +1493,17 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             throw new VBRunTimeException(VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
         if (value.Value is not VbPrinter selected)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
-        if (Printer.HasDocument)
-            throw VbPrinter.Refused("selection with a document open");
         // Set Printer = Printer raised 13, as a program's first statement and through a variable holding Printer alike
         // (#7107's third sitting). Only a Printers(i) object can be selected.
         if (ReferenceEquals(selected, Printer))
+        {
+            if (Printer.HasDocument)
+                throw VbPrinter.Refused("selection with a document open");
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        }
         // #7271: selection keeps the program's Printer object and its font and position. There is one device here.
+        // With an open document, EndDoc resets the position before selection (#7107, oracle PR #7299).
+        Printer.SelectDevice();
     }
 
     internal void FinishPrinting() => printer?.EndDoc();

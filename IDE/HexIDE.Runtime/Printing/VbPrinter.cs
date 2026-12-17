@@ -10,27 +10,45 @@ namespace HexIDE.Runtime.Printing;
 internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
 {
     private const double TwipsPerPixel = 2.4;
-    private readonly bool metric;
+    private readonly int defaultPaperSize;
     private readonly BasicInterpreter? program;
     private readonly PrinterFont font;
     private PrinterTextStyle style = PrinterTextStyle.Default;
     private PrintDocument? document;
     private int pageAfterEnd = 1;
+    private int orientation, paperSize, copies, duplex, paperBin;
+    private bool trackDefault = true;
     private long foreColor;
     private float? pendingX, pendingY;
     private int y;
 
     internal VbPrinter(bool metric, BasicInterpreter? program = null)
     {
-        this.metric = metric;
+        defaultPaperSize = metric ? 9 : 1;
         this.program = program;
         font = new PrinterFont(this);
+        ResetDeviceSettings();
     }
 
-    private int Width => metric ? 11906 : 12240;
-    private int Height => metric ? 16838 : 15840;
-    private int PixelWidth => metric ? 4961 : 5100;
-    private int PixelHeight => metric ? 7016 : 6600;
+    // Portrait device pixels derived from the twips measured for each size in #7107 (oracle PR #7299).
+    private static readonly Dictionary<int, (int Width, int Height)> PaperSizes = new()
+    {
+        [1] = (5100, 6600), [3] = (6600, 10200), [5] = (5100, 8400), [6] = (3300, 5100),
+        [7] = (4350, 6300), [8] = (7016, 9921), [9] = (4961, 7016), [11] = (3496, 4961),
+        [12] = (6071, 8598), [13] = (4299, 6071),
+    };
+
+    private (int Width, int Height) PageSize
+    {
+        get
+        {
+            var (width, height) = PaperSizes[paperSize];
+            return orientation == 2 ? (height, width) : (width, height);
+        }
+    }
+
+    private float Width => ToTwips(PageSize.Width);
+    private float Height => ToTwips(PageSize.Height);
     private decimal SizeInPoints => style.Pixels * 72m / PrintDocument.Dpi;
     private IPrinterTextMetrics Metrics => program?.PrinterMetrics ?? PrinterTextMetrics.Instance;
 
@@ -80,6 +98,12 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         ["TwipsPerPixelX"] = "TwipsPerPixelX", ["TwipsPerPixelY"] = "TwipsPerPixelY", ["hDC"] = "hDC",
     };
 
+    private static readonly Dictionary<string, string> PageSettings = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Orientation"] = "Orientation", ["PaperSize"] = "PaperSize", ["Copies"] = "Copies", ["Duplex"] = "Duplex",
+        ["PaperBin"] = "PaperBin", ["PrintQuality"] = "PrintQuality", ["ColorMode"] = "ColorMode", ["Zoom"] = "Zoom",
+    };
+
     internal static NotImplementedException Refused(string member) => new($"Printer.{member} is not implemented (#7107)");
 
     void ICSharpProxy.Call(string method, List<Vb6Value> args) =>
@@ -95,7 +119,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         if (name is "newpage" or "enddoc" or "killdoc")
         {
             RequireOutputDevice();
-            // Neither operation changes state on an empty document (measured, #7107).
+            // Neither EndDoc nor KillDoc changes the page or position on an empty document (measured, #7107).
             if (name == "newpage") NewPage();
             else if (name == "enddoc") EndDoc();
             else KillDoc();
@@ -115,13 +139,15 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
             "devicename" => new("PDF"),
             "port" => new("PDF:"),
             "drivername" => new("winspool"),
-            "scalemode" or "drawwidth" or "fillstyle" or "orientation" or "copies" => new(1),
+            "scalemode" or "drawwidth" or "fillstyle" => new(1),
+            "orientation" => new(orientation),
+            "copies" => new(copies),
             "page" => new(document?.Page ?? pageAfterEnd),
             "scaleleft" or "scaletop" => new(0f),
             "currentx" => new(pendingX ?? ToTwips(X)),
             "currenty" => new(pendingY ?? ToTwips(y)),
-            "scalewidth" => new((float)Width),
-            "scaleheight" => new((float)Height),
+            "scalewidth" => new(Width),
+            "scaleheight" => new(Height),
             "width" => new((long)Width),
             "height" => new((long)Height),
             "twipsperpixelx" or "twipsperpixely" => new((float)TwipsPerPixel),
@@ -134,13 +160,15 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
             "font" => new(font),
             "forecolor" => new(foreColor),
             "fillcolor" or "zoom" => new(0L),
-            "drawstyle" or "duplex" => new(0),
+            "drawstyle" => new(0),
+            "duplex" => new(duplex),
             "drawmode" => new(13),
-            "fonttransparent" or "trackdefault" => new(true),
-            "papersize" => new(metric ? 9 : 1),
+            "fonttransparent" => new(true),
+            "trackdefault" => new(trackDefault),
+            "papersize" => new(paperSize),
             "colormode" => new(2),
             "printquality" => new(600),
-            "paperbin" => new(15),
+            "paperbin" => new(paperBin),
             "hdc" => throw new NotImplementedException("Printer.hDC is not implemented (#6383)"),
             _ => throw Refused(member),
         };
@@ -173,10 +201,60 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
             case "fontname": case "fontsize": case "fontbold": case "fontitalic":
                 SetFont(name[4..], value, name);
                 break;
-            default: throw Refused(name);
+            case "trackdefault":
+                var tracksDefault = VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value is true;
+                if (tracksDefault)
+                {
+                    // VB6 crashed when TrackDefault was set to True with a document open (#7107, oracle PR #7299).
+                    if (HasDocument)
+                        throw Refused("TrackDefault = True with a document open");
+                    ResetDeviceSettings();
+                }
+                trackDefault = tracksDefault;
+                break;
+            default:
+                if (!PageSettings.TryGetValue(name, out var setting))
+                    throw Refused(name);
+                SetPageSetting(setting, value);
+                break;
         }
         pageAfterEnd = 1;
         return true;
+    }
+
+    private void SetPageSetting(string member, Vb6Value value)
+    {
+        if (document?.HasPage == true)
+            throw new VBRunTimeException(new VBStandardError(396, $"'{member}' property cannot be set within a page"));
+
+        var number = member == "Zoom"
+            ? (long)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Long, null).Value!
+            : (int)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, null).Value!;
+        trackDefault = false;
+        // #7107 / oracle PR #7299: Copies follows the measured class drivers. Duplex and PaperBin use the
+        // documented vbPRDP* and vbPRBN* constants as the design's compatibility ranges.
+        switch (member)
+        {
+            case "Orientation" when number is 1 or 2: orientation = (int)number; break;
+            case "PaperSize" when PaperSizes.ContainsKey((int)number): paperSize = (int)number; break;
+            case "Copies" when number is >= 1 and <= 999: copies = (int)number; break;
+            case "Duplex" when number is >= 1 and <= 3: duplex = (int)number; break;
+            case "PaperBin" when number is (>= 1 and <= 11) or 14: paperBin = (int)number; break;
+            case "PrintQuality" when number is (>= -4 and <= -1) or > 0:
+            case "ColorMode" when number is 1 or 2:
+            case "Zoom" when number > 0:
+                break;
+            default: throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+        }
+    }
+
+    private void ResetDeviceSettings()
+    {
+        orientation = 1;
+        paperSize = defaultPaperSize;
+        copies = 1;
+        duplex = 0;
+        paperBin = 15;
     }
 
     private void SetFont(string name, Vb6Value value, string member)
@@ -253,8 +331,8 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         var left = pendingX is { } x ? ToPixels(x) : X;
         var top = pendingY is { } position ? ToPixels(position) : y;
         pageAfterEnd = 1;
-        document ??= new PrintDocument(PixelWidth, PixelHeight, program!.PrinterFontSource);
-        document.BeginPage();
+        document ??= new PrintDocument(program!.PrinterFontSource);
+        document.BeginPage(PageSize);
         (X, y) = (left, top);
         pendingX = pendingY = null;
     }
@@ -269,7 +347,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     private void FitLine(IPrinterFontMetrics metrics)
     {
         BeginPage();
-        if (y + metrics.Height > PixelHeight)
+        if (y + metrics.Height > document!.PixelHeight)
         {
             NewPage();
             BeginPage();
@@ -292,6 +370,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
 
     internal void EndDoc()
     {
+        ResetDeviceSettings();
         if (document is not { } finished)
             return;
         using (finished)
@@ -310,12 +389,19 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
 
     internal void KillDoc()
     {
+        ResetDeviceSettings();
         if (document is not { } killed)
             return;
         document = null;
         pageAfterEnd = 1;
         foreColor = 0;
         killed.Dispose();
+    }
+
+    internal void SelectDevice()
+    {
+        EndDoc();
+        trackDefault = false;
     }
 
     internal sealed class PrinterFont(VbPrinter owner) : ICSharpAsyncProxy, ICSharpPropertyBag

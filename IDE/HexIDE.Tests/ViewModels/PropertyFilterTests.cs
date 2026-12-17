@@ -1,14 +1,14 @@
 using Avalonia.Headless.XUnit;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
-using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime.Components;
+using HexIDE.Tests.Projects;
 using HexIDE.VisualDesigner;
 
 namespace HexIDE.Tests.ViewModels;
 
-public class PropertyFilterTests : IClassFixture<Vb6FormatFixture>
+public class PropertyFilterTests
 {
     [AvaloniaTheory]
     [InlineData("cAp")]
@@ -19,7 +19,8 @@ public class PropertyFilterTests : IClassFixture<Vb6FormatFixture>
         var dock = Substitute.For<IDocumentDockService>();
         var loc = Substitute.For<ILocalizationService>();
         var project = TestHelpers.CreateProject("P");
-        project.AddForm(new FormDefinition(project, ProjectFormats.Of(project).NewRootClass("VB.Form")!, "Form1"));
+        project.Format = new StandInFormat();
+        project.AddForm(new FormDefinition(project, FilterFormClass.Instance, "Form1"));
         using var designer = new FormEditViewModel(null!, bus, Substitute.For<IProjectService>(),
             Substitute.For<IEditorService>(), Substitute.For<IWindowManager>(), Substitute.For<ISettingsService>(), loc)
             .Initialize(project.Forms.First());
@@ -45,5 +46,34 @@ public class PropertyFilterTests : IClassFixture<Vb6FormatFixture>
         collapsed.IsExpanded.Should().BeFalse();
         grid.Properties.OfType<PropertyViewModel>().Where(p => p.PropertyClass.Category == collapsed.Category)
             .Should().OnlyContain(p => !p.IsVisible);
+    }
+
+    private sealed class FilterFormClass : IComponentClass
+    {
+        public static readonly FilterFormClass Instance = new();
+
+        public string Name => "Form";
+        public string VBTypeName => "VB.Form";
+        public string ClassName => "Form";
+        public ComponentRole Role => ComponentRole.Form;
+        public bool IsVisual => true;
+        public IReadOnlyList<PropertyClass> Properties { get; }
+        public IReadOnlyDictionary<string, PropertyClass> PropertiesByName { get; }
+        public IReadOnlyList<EventClass> Events => [];
+
+        private FilterFormClass()
+        {
+            Properties =
+            [
+                VBProperties.NameProperty,
+                VBProperties.CaptionProperty,
+                VBProperties.TagProperty,
+                VBProperties.EnabledProperty,
+                VBProperties.BackColorProperty
+            ];
+            PropertiesByName = Properties.ToDictionary(property => property.Name, StringComparer.OrdinalIgnoreCase);
+        }
+
+        public IReadOnlyList<PropertyChange> ApplyDesignerConsequences(ComponentInstance instance, PropertyClass property) => [];
     }
 }

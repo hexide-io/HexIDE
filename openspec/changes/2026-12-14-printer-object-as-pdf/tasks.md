@@ -12,10 +12,12 @@
       `TypeName(Printer)` is "Printer", as measured.
 - [x] 2.2 The PDF device: `DeviceName` `PDF`, `Port` `PDF:`, and `DriverName` as decision 1 says. Row 1's defaults,
       with A4 or Letter by the host's region, and row 10's validation.
-      Slice 1 exposes the measured defaults and read-only errors. Settings writes are refused until rows 9 and 10 are measured.
-- [x] 2.3 `Printers.Count`, `Printers(0)`, `For Each` and `Set Printer = Printers(0)`. Every other `Set` is refused until
-      row 12 is measured.
-      Row 12's measured idle assignments are covered, including the errors for Nothing and a different object type.
+      Settings writes follow rows 9 and 10 and decision 1's PDF-device divergences. `EndDoc` and `KillDoc` restore
+      the device settings. `TrackDefault = True` with a document open is refused.
+- [x] 2.3 `Printers.Count`, `Printers(0)`, `For Each` and `Set Printer = Printers(0)`.
+      Row 12's selection resets the device settings, clears `TrackDefault`, and delivers any open document.
+      Nothing and a different object type raise the measured errors. With a document open, assigning `Printer`
+      to itself is unmeasured and refused.
 - [x] 2.4 Refusals naming #7107 for output and graphics, and naming #6383 for `hDC`. Tests for each.
       Empty EndDoc and KillDoc follow the measurements recorded in #7107.
 
@@ -26,13 +28,15 @@
       resolution, and rows 3 and 4. The page's bottom follows row 4. Slice 2a refuses font sizes not measured and output
       at a negative position. Font fallback remains task 3.4.
 - [x] 3.2 `NewPage`, `EndDoc` and `KillDoc` as rows 5 to 7 measure. Slice 2a holds the pages in memory and hands them to
-      an output interface at `EndDoc`, whose default refuses until 3.3 saves them. Selection with a document open is
-      refused.
+      an output interface at `EndDoc`, whose default refuses until 3.3 saves them. Selection of `Printers(0)`
+      with a document open ends and delivers it as `EndDoc` does.
       A program ending with a document open follows row 8.
-- [ ] 3.3 The folder and the name: the default folder, the allowlist title, the temporary file created with `CreateNew`
+- [x] 3.3 The folder and the name: the default folder, the allowlist title, the temporary file created with `CreateNew`
       in the folder, and the rename that never replaces, with a number added. Tests for a hostile `App.Title`, a name
       already taken by a file and by a link, a default folder that is a link, a filesystem with no rename that refuses to
       replace (the output is refused), and `KillDoc` leaving no file.
+      `FolderPrinterOutput` and `PrintedDocumentsFolder` do this, with `NoReplaceRename` for the rename. Nothing
+      uses them yet: 3.5 passes the folder and 3.6 tells the person, so until then the default output refuses.
 - [ ] 3.4 The font rule at a face change, the runtime's fallback list in one place, text measured with the requested
       face and drawn fitted with the substitute, and the refusal when no face passes. A test reads the PDF's bytes and
       finds no restricted face in them.
