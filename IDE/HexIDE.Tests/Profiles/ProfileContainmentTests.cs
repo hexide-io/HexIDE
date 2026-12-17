@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using HexIDE.IDE.Profiles;
+using HexIDE.IO;
 using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.Profiles;
@@ -9,6 +10,46 @@ namespace HexIDE.Tests.Profiles;
 public class ProfileContainmentTests
 {
     public static bool SupportsContainedReads => OperatingSystem.IsLinux() || OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    // Off Windows, File.GetAttributes on a link stats its target as well, so a reference through a link to an automounted
+    // network path contacted that host before the link was refused (#7189). Each part above the link is read through the
+    // attributes seam, and the link never is, whose target a read through the seam would stat.
+    [Theory(Skip = "Windows reads a link's own attributes without following it", SkipUnless = nameof(NotOnWindows))]
+    [InlineData("themes")]
+    [InlineData("themes/dark.json")]
+    public void A_linked_reference_is_found_without_its_attributes_being_read(string linked)
+    {
+        var directory = ResolvedTemp.CreateDirectory("hexide-7189-");
+        var away = ResolvedTemp.CreateDirectory("hexide-7189-away-");
+        File.WriteAllText(Path.Combine(away, "dark.json"), "{}");
+        var link = Path.Combine([directory, .. linked.Split('/')]);
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+        if (linked == "themes") Directory.CreateSymbolicLink(link, away);
+        else File.CreateSymbolicLink(link, Path.Combine(away, "dark.json"));
+        var attributesOf = LocalPath.Attributes;
+        var asked = new List<string>();
+        try
+        {
+            LocalPath.Attributes = path =>
+            {
+                asked.Add(path);
+                return attributesOf(path);
+            };
+
+            ProfilePaths.HasLink(directory, "themes/dark.json").Should().BeTrue();
+            asked.Should().Contain(Path.GetDirectoryName(link)!, "each part above the link is read through the seam");
+            asked.Should().NotContain(path => path == link || path.StartsWith(link + Path.DirectorySeparatorChar, StringComparison.Ordinal),
+                "reading the link's attributes would stat its target");
+        }
+        finally
+        {
+            LocalPath.Attributes = attributesOf;
+            Directory.Delete(directory, recursive: true);
+            Directory.Delete(away, recursive: true);
+        }
+    }
 
     [Theory]
     [InlineData("../x")]

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -11,6 +12,7 @@ using HexIDE.IDE;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter.ConditionalCompilation;
+using HexIDE.Runtime.Printing;
 
 namespace HexIDE.Runtime.Interpreter;
 
@@ -1306,7 +1308,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                             if (module.Kind == InterpreterModuleKind.Class && inBoxContainer && missingModuleMember)
                                 throw new VBCompileErrorException("Method or data member not found");
                             // #6510, Q2c/Q2f and Q7/FQ7: a standard module's Public Const or Public Enum member.
-                            if (module.HostedControl || !inBoxContainer
+                            if (!inBoxContainer
                                 || !(publicConst || publicEnumQualifier && owner.PrePass.Enums[lead].ContainsKey(member)))
                                 throw Unsupported();
                             module.PrePass.DeferEnum(read.Enum, read.Member);
@@ -1366,8 +1368,6 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     {
                         if (own && constant.Declaration.Start.TokenIndex >= module.PrePass.EnumDeclaredAt[read.Enum])
                             throw new VBCompileErrorException("Constant expression required");
-                        if (module.HostedControl)
-                            throw Unsupported();
                         module.PrePass.DeferEnum(read.Enum, read.Member);
                         continue;
                     }
@@ -1419,7 +1419,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         if (members.ContainsKey(read.Name))
                         {
                             var isPrivate = other.PrePass.PrivateEnums.Contains(name);
-                            if (own || other.Kind != InterpreterModuleKind.Standard || module.HostedControl || isPrivate && !standardReader)
+                            if (own || other.Kind != InterpreterModuleKind.Standard || isPrivate && !standardReader)
                                 throw Unsupported();
                             if (!isPrivate)
                                 module.PrePass.DeferEnum(read.Enum, read.Member);
@@ -1475,11 +1475,25 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// <summary>The program-global <c>Forms</c> (#2496), reached as <see cref="Screen"/> is.</summary>
     public VbForms FormsCollection => formsCollection ??= new VbForms(this);
 
+    private VbPrinters? printers;
+    private VbPrinter? printer;
+    internal RegionInfo? PrinterRegion { private get; init; }
+    private VbPrinters Printers => printers ??= new VbPrinters((PrinterRegion ?? RegionInfo.CurrentRegion).IsMetric);
+
+    internal void SelectPrinter(Vb6Value value) => printer = value.Value switch
+    {
+        VbPrinter selected => selected,
+        null => throw new VBRunTimeException(VBStandardError.ObjectVariableOrWithBlockVariableNotSet),
+        _ => throw new VBRunTimeException(VBStandardError.TypeMismatch),
+    };
+
     /// <summary>The library object a name nothing else claims stands for, or null: <c>Screen</c> (#2431) and <c>Forms</c>
     /// (#2496).</summary>
     internal Vb6Value? UnclaimedLibraryObject(string name) =>
         name.Equals("Screen", StringComparison.OrdinalIgnoreCase) ? new Vb6Value(Screen)
         : name.Equals("Forms", StringComparison.OrdinalIgnoreCase) ? new Vb6Value(FormsCollection)
+        : name.Equals("Printer", StringComparison.OrdinalIgnoreCase) ? new Vb6Value(printer ??= Printers.NewPrinter())
+        : name.Equals("Printers", StringComparison.OrdinalIgnoreCase) ? new Vb6Value(Printers)
         : (Vb6Value?)null;
 
     /// <summary>

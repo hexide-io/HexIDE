@@ -61,7 +61,7 @@ public class VBLoader
         RefuseUnsupportedControls(element, runtimeBlocks.Keys);
         var mdi = MDIFormRootClass.IsRoot(element.RootVBTypeName);
         var mdiWindow = mdi ? windowContext?.Window as Window : null;
-        if (mdi && mdiWindow is null && element.Components.Count > 1)
+        if (mdi && mdiWindow is null && (element.Components.Count > 1 || runtimeBlocks.Count > 0))
             throw MDIFormRunRefusal.ControlsAndMenus();
         var canvas = new Canvas();
         canvas.ClipToBounds = true;
@@ -296,6 +296,8 @@ public class VBLoader
             PlaceComponentTree(component, canvas, canvas, element, (part, control, host) =>
             {
                 OnPlaced(part, control, host);
+                if (mdi && control is VBToolbar toolbar)
+                    toolbar.SetMdiEmptyHeight();
                 dialogs[block] = control;
             });
         }
@@ -458,13 +460,19 @@ public class VBLoader
 
         if (mdiWindow is VBFormRuntime parentWindow && windowContext is not null)
         {
-            var workspace = windowContext.MdiWorkspace = new MdiWorkspace(parentWindow);
+            var windowList = menus.FirstOrDefault(entry =>
+                entry.Component.GetPropertyOrDefault(VBProperties.WindowListProperty)).Control as MenuItem;
+            var workspace = windowContext.MdiWorkspace = new MdiWorkspace(parentWindow,
+                MdiFormLayout.ScrollBarsEnabled(FormComponentOf(element)),
+                windowList is null ? null : new MdiWindowListMenu(windowList, NewMenuSeparator<Separator>()));
             AttachedEvents.AttachFormMouse(workspace, windowContext);
             canvas.UseLayoutRounding = false;
             canvas.Children.Insert(0, workspace.Viewport);
-            windowContext.MdiLayout = new MdiFormLayout(mdiWindow, menu, workspace, element.Components.Reverse()
-                .Where(component => component.BaseClass is PictureBoxComponentClass)
-                .Select(component => ((VBPictureBox)placed[component], component.GetPropertyOrDefault(VBProperties.AlignProperty)))
+            windowContext.MdiLayout = new MdiFormLayout(mdiWindow, menu, workspace, TopLevelComponents(element).Reverse()
+                .Where(component => component.BaseClass is PictureBoxComponentClass or Components.InBox.StatusBarComponentClass)
+                .Select(component => (placed[component], component.GetPropertyOrDefault(VBProperties.AlignProperty)))
+                .Concat(runtimeBlocks.Values.Select(component => placed[component]).OfType<VBToolbar>()
+                    .Select(toolbar => ((Control)toolbar, (VBAlign)toolbar.LoadedAlign)))
                 .ToArray());
             windowContext.MdiLayout.ResizeClient();
         }
@@ -590,7 +598,7 @@ public class VBLoader
 
     // The menus on the bar itself. A menu some other menu claims as a sub-item belongs in that menu, not on the bar:
     // the same filter the writer applies, and for the same reason.
-    private static IEnumerable<ComponentInstance> TopLevelMenus(FormDefinition element)
+    internal static IEnumerable<ComponentInstance> TopLevelMenus(FormDefinition element)
     {
         var claimed = new HashSet<ComponentInstance>();
         foreach (var component in element.Components)
@@ -615,9 +623,9 @@ public class VBLoader
     /// Doing it in code rather than as a keyed theme also keeps it out of the IDE's own chrome, which uses
     /// separators of its own that this has no business restyling.
     /// </summary>
-    private static Separator NewMenuSeparator()
+    private static Separator NewMenuSeparator<T>() where T : Separator, new()
     {
-        return new VBMenuSeparator
+        return new T
         {
             Height = 1,
             // Width is set to auto EXPLICITLY, and that is the whole reason this renders. The IDE's own
@@ -677,7 +685,7 @@ public class VBLoader
         // VB6 spells a separator as a menu whose caption is a single hyphen.
         if (caption == "-")
         {
-            var separator = NewMenuSeparator();
+            var separator = NewMenuSeparator<VBMenuSeparator>();
             separator.IsVisible = component.GetPropertyOrDefault(VBProperties.VisibleProperty);
             ComponentBaseClass.ApplyUnreadableCompanionProperties(component, separator);
             built.Add((component, separator, parent));

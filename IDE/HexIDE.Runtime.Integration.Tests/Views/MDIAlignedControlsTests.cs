@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Integration.Tests;
 using HexIDE.Runtime.Running;
+using HexIDE.Runtime.Serialization;
 using static HexIDE.Runtime.Integration.Tests.Views.MDIChildRuntimeTests;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
@@ -227,10 +228,25 @@ public class MDIAlignedControlsTests
 
     [AvaloniaTheory]
     [InlineData("VB.Label", "Label")]
-    [InlineData("MSComctlLib.Toolbar", "Toolbar")]
-    [InlineData("MSComctlLib.StatusBar", "StatusBar")]
+    [InlineData("MSComctlLib.Toolbar", "Toolbar Align 0")]
+    [InlineData("MSComctlLib.StatusBar", "StatusBar Align 0")]
     public void Other_controls_refuse_before_Initialize(string type, string name) =>
         Refuses($"   Begin {type} Control1\r\n      Tag = \"\"\r\n   End", $"MDIForm ({name})");
+
+    // #7242 names the saved shape in the refusal, including which class holds a nested control.
+    [AvaloniaTheory]
+    [InlineData("Begin ComctlLib.Toolbar Toolbar1\r\n   Align = 1\r\nEnd", "ComctlLib.Toolbar")]
+    [InlineData("Begin VB.Data Data1\r\n   Align = 2\r\nEnd", "VB.Data")]
+    [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Index = 0\r\nEnd", "Toolbar in a control array")]
+    [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Align = 1\r\n   Begin VB.Label Label1\r\n      Tag = \"\"\r\n   End\r\nEnd", "Toolbar hosting controls")]
+    public void Refusals_name_the_carried_control_shape(string block, string feature) =>
+        Refuses(block, $"MDIForm ({feature})", errorSink: Substitute.For<IDeserializeErrorSink>());
+
+    [AvaloniaTheory]
+    [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Align = 0\r\nEnd", "MSComctlLib.Toolbar")]
+    [InlineData("Begin VB.PictureBox Picture2\r\n   Align = 2\r\nEnd", "PictureBox")]
+    public void Refusals_name_the_container_of_a_nested_control(string block, string feature) =>
+        Refuses(Picture("Picture1", 1, 0, block), $"MDIForm ({feature} inside PictureBox)");
 
     [AvaloniaTheory]
     [InlineData(0)]
@@ -246,9 +262,46 @@ public class MDIAlignedControlsTests
     public void A_saved_hidden_control_refuses_before_Initialize() =>
         Refuses(Picture("Picture1", 1, 0, "Visible = 0"), "MDIForm (control hidden at load)");
 
-    [AvaloniaFact]
-    public void Disabled_scroll_bars_refuse_before_Initialize() =>
-        Refuses("   ScrollBars = 0", "MDIForm (ScrollBars = False)");
+    // #7238, steps 1–5 with ScrollBars False: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
+    [AvaloniaTheory]
+    [InlineData(1, "0")]
+    [InlineData(1.5, "0")]
+    [InlineData(1, "0 'False")]
+    [InlineData(1, "False")]
+    public void Saved_disabled_scroll_bars_leave_the_measured_workspace_for_overflowing_children(double scaling, string savedValue)
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            DoEvents
+            Form1.Show
+            DoEvents
+            Debug.Print {Geometry("Form1")}
+            Form2.Show
+            DoEvents
+            Debug.Print Form2.Width & "|" & Form2.Height
+            MDIForm1.Picture3.Height = 1200
+            DoEvents
+            Debug.Print MDIForm1.ScaleWidth & "|" & MDIForm1.ScaleHeight
+            MDIForm1.Width = MDIForm1.Width + 1500
+            DoEvents
+            With MDIForm1
+                Debug.Print .Width & "|" & .Height & "|" & .ScaleWidth & "|" & .ScaleHeight
+            End With
+            """, scaling: scaling,
+            mdiBlocks: Blocks($"   ScrollBars = {savedValue}",
+                Picture("Picture1", 3, 1), Picture("Picture3", 1, 0), Picture("Picture2", 2, 2), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""",
+            mdiEvents: Blocks(PictureResize(1), PictureResize(2), PictureResize(3)));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(
+            "MDIForm1 Initialize", "MDIForm1 Load|False",
+            "MDIForm1 Resize", "3600|1755", "P3 Resize|4560|600", "P2 Resize|4560|300", "P1 Resize|900|1815",
+            "MDIForm1 Activate", "Form1 Initialize", "Form1 Load", "Form1 Resize", "Form1 Activate", "0|0|3210|1365",
+            "Form2 Initialize", "Form2 Load", "Form2 Resize", "Form1 Deactivate", "Form2 Activate", "3210|1365",
+            "P1 Resize|900|1215", "P3 Resize|4560|1200", "3600|1155",
+            "MDIForm1 Resize", "5100|1155", "P3 Resize|6060|1200", "P2 Resize|6060|300", "6300|3600|5100|1155");
+    }
 
     // #7168, steps 1 and 4: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
     [AvaloniaFact]
@@ -303,8 +356,17 @@ public class MDIAlignedControlsTests
     }
 
     [AvaloniaFact]
-    public void Saved_WindowList_refuses_before_Initialize() =>
-        Refuses(Menu.Replace("Caption = \"&File\"", "Caption = \"&File\"\r\n      WindowList = -1"), "Menu.WindowList (MDI form)");
+    public void A_saved_WindowList_below_the_top_level_refuses_before_Initialize() =>
+        Refuses(Menu.Replace("Caption = \"E&xit\"", "Caption = \"E&xit\"\r\n         WindowList = -1"), "Menu.WindowList (MDI form)");
+
+    [AvaloniaFact]
+    public void A_second_saved_WindowList_refuses_before_Initialize() =>
+        Refuses(Blocks(Menu.Replace("Caption = \"&File\"", "Caption = \"&File\"\r\n      WindowList = -1"), """
+               Begin VB.Menu mnuWindow
+                  Caption = "&Window"
+                  WindowList = -1
+               End
+            """), "Menu.WindowList (MDI form)");
 
     [AvaloniaTheory]
     [InlineData("Debug.Print MDIForm1.mnuFile.WindowList")]
@@ -356,9 +418,9 @@ public class MDIAlignedControlsTests
         run.Errors.Should().BeEmpty();
     }
 
-    private static void Refuses(string blocks, string feature, string? statement = null)
+    private static void Refuses(string blocks, string feature, string? statement = null, IDeserializeErrorSink? errorSink = null)
     {
-        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks);
+        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks, errorSink: errorSink);
         var refusal = run.Errors.Should().ContainSingle().Which;
         var named = refusal.Should().BeOfType<MDIFormRunRefusal>("the statement should refuse the MDI feature: {0}", refusal.Message).Which;
         named.Feature.Should().Be(feature);

@@ -89,8 +89,11 @@ public interface IFormProgram
     /// <summary>The loaded forms, in the order they loaded: what the global <c>Forms</c> holds (#2496).</summary>
     IReadOnlyList<VbObject> LoadedForms { get; }
 
-    /// <summary><c>Screen.ActiveForm</c> (#2431): the form last activated, until another is or it unloads.</summary>
+    /// <summary>The form last activated, until another is or it unloads (#2431).</summary>
     VbObject? ActiveForm { get; }
+
+    /// <summary><c>Screen.ActiveForm</c> follows focus into the active child of an MDI window (#7242).</summary>
+    internal VbObject? ScreenActiveForm => ActiveForm;
 
     /// <summary><c>Screen.ActiveControl</c> (#2431): the active form's control with the focus, or null.</summary>
     Avalonia.Controls.Control? ActiveControl { get; }

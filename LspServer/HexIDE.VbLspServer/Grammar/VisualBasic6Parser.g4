@@ -51,16 +51,14 @@ options {
     }
 
     // #7133: spaces and hashes belong to the key inside a bracketed bang selector.
+    // #7207 adds hyphens and dots. Keep other punctuation in the selector for the runtime's #7209 refusal.
     private bool BracketedBangKeyAhead(ParserRuleContext context)
     {
         if (context.Parent is not DictionaryCallStmtContext || TokenStream.LA(1) is WS or R_SQUARE_BRACKET)
             return false;
-        // Designer property names share the call rules and have separate syntax (#7129).
-        for (var parent = context.Parent.Parent; parent != null; parent = parent.Parent)
-            if (parent is Cp_SinglePropertyContext)
-                return false;
+        if (!OutsideDesignerProperty(context.Parent)) return false;
 
-        var hasSpaceOrHash = false;
+        var needsBrackets = false;
         for (var i = 1; TokenStream.LA(i) != R_SQUARE_BRACKET; i++)
         {
             var token = TokenStream.LT(i);
@@ -68,13 +66,21 @@ options {
                 return false;
             foreach (var character in token.Text)
             {
-                if (character is ' ' or '\t' or '#')
-                    hasSpaceOrHash = true;
-                else if (!char.IsLetterOrDigit(character) && character != '_')
-                    return false;
+                if (character == '[') return false;
+                if (!char.IsLetterOrDigit(character) && character != '_')
+                    needsBrackets = true;
             }
         }
-        return hasSpaceOrHash;
+        return needsBrackets;
+    }
+
+    private static bool OutsideDesignerProperty(RuleContext context)
+    {
+        // Designer property names share the call rules and have separate syntax (#7129).
+        for (var parent = context.Parent; parent != null; parent = parent.Parent)
+            if (parent is Cp_SinglePropertyContext)
+                return false;
+        return true;
     }
 
     // Line is not reserved: an ordinary call still works, but a coordinate pair belongs to graphics syntax (#988).
@@ -106,7 +112,7 @@ options {
         if (call.Parent is VsICSContext)
         {
             // Only terminal reads are measured. In an output list '(' could otherwise start a second item.
-            if (following is LPAREN or EXCLAMATIONMARK or DOT) return false;
+            if (following is LPAREN or EXCLAMATIONMARK or BRACKETED_BANG_KEY or DOT) return false;
             if (chain.Start.Type is not (DOT or WS)) return true;
         }
         else if (call.Parent is not LetStmtContext || member.Start != chain.Start || following != EQ) return false;
@@ -230,17 +236,21 @@ options {
     private bool BangIndexAndMemberAhead()
     {
         if (!DictionaryCallAhead(1)) return false;
-        var i = TokenStream.LA(1) == WS ? 3 : 2;
-        if (TokenStream.LA(i) == WS) i++;
-        if (TokenStream.LA(i) == L_SQUARE_BRACKET)
+        var i = 2;
+        if (TokenStream.LA(1) != BRACKETED_BANG_KEY)
         {
-            while (TokenStream.LA(i) is not (R_SQUARE_BRACKET or NEWLINE or TokenConstants.EOF)) i++;
-            if (TokenStream.LA(i++) != R_SQUARE_BRACKET) return false;
-        }
-        else
-        {
-            var identifierStarts = Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]);
-            while (identifierStarts.Contains(TokenStream.LA(i))) i++;
+            if (TokenStream.LA(1) == WS) i++;
+            if (TokenStream.LA(i) == WS) i++;
+            if (TokenStream.LA(i) == L_SQUARE_BRACKET)
+            {
+                while (TokenStream.LA(i) is not (R_SQUARE_BRACKET or NEWLINE or TokenConstants.EOF)) i++;
+                if (TokenStream.LA(i++) != R_SQUARE_BRACKET) return false;
+            }
+            else
+            {
+                var identifierStarts = Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]);
+                while (identifierStarts.Contains(TokenStream.LA(i))) i++;
+            }
         }
         if (TokenStream.LA(i) == WS) i++;
         if (TokenStream.LA(i) != LPAREN) return false;
@@ -280,7 +290,7 @@ options {
             } while (depth > 0);
         } while (TokenStream.LA(i) == LPAREN);
         if (TokenStream.LA(i) == WS) i++;
-        return TokenStream.LA(i) is not (DOT or EXCLAMATIONMARK);
+        return TokenStream.LA(i) is not (DOT or EXCLAMATIONMARK or BRACKETED_BANG_KEY);
     }
 
     // A physical newline between adjacent parser tokens was hidden or skipped by the lexer (#5871).
@@ -298,6 +308,7 @@ options {
 
     private bool DictionaryCallAhead(int offset)
     {
+        if (TokenStream.LA(offset) == BRACKETED_BANG_KEY) return true;
         var indentedBang = TokenStream.LA(offset) == WS;
         if (indentedBang)
         {
@@ -810,14 +821,23 @@ forEachStmt
     ;
 
 forNextStmt
-    : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter)
+    : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter | qualifiedForCounter)
         WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? blockSep (block blockSep)?
-        NEXT ({$ctx.withForCounter() == null}? WS ambiguousIdentifier typeHint?
-            | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall)?
+        NEXT ({$ctx.withForCounter() == null && $ctx.qualifiedForCounter() == null}? WS ambiguousIdentifier typeHint?
+            | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall
+            | {$ctx.qualifiedForCounter() != null}? WS qualifiedNextCounter)?
     ;
 
 withForCounter
     : {InsideWith($ctx)}? iCS_S_MemberCall+
+    ;
+
+qualifiedForCounter
+    : owner=ambiguousIdentifier DOT field=ambiguousIdentifier
+    ;
+
+qualifiedNextCounter
+    : qualifiedForCounter
     ;
 
 functionStmt
@@ -973,6 +993,10 @@ fileNumber
     : valueStmt
     | name=FILENUMBER {char.IsLetter($name.text[1]) && (char.IsLetterOrDigit($name.text[^1]) || $name.text[^1] == '_')}?
       LPAREN WS? index=valueStmt WS? RPAREN
+    | (owner=FILENUMBER {char.IsLetter($owner.text[1]) && (char.IsLetterOrDigit($owner.text[^1]) || $owner.text[^1] == '_')}?
+      | HASH) iCS_S_MemberCall+
+      {System.Array.TrueForAll($ctx.iCS_S_MemberCall(), m => m.Start.Type == DOT && m.continuedMemberWhitespace() == null
+         && m.iCS_S_VariableOrProcedureCall() is { } field && field.typeHint() == null && field.dictionaryCallStmt() == null)}?
     ;
 
 outputList
@@ -1265,10 +1289,13 @@ implicitCallStmt_InBlock
 // parantheses are forbidden in case of args variables cannot be called in blocks certainIdentifier
 // instead of ambiguousIdentifier for preventing ambiguity with statement keywords
 iCS_B_ProcedureCall
-    : {OrdinaryLineCallAhead()}? certainIdentifier (WS argsCall)?
+    : {OrdinaryLineCallAhead()}? certainIdentifier typeHint? (WS argsCall)?
     // Measured keyword calls (#6602). Bare Beep belongs to beepStmt.
     | keyword=(ACCESS | TEXT) (WS argsCall)?
     | keyword=BEEP WS argsCall
+    // Suffixed keyword calls reach the #7209 refusal in the walker instead of #6602's declaration check.
+    | suffixedKeyword=(ACCESS | BEEP | DATE | ERROR | INPUT | LEN | MID | SEEK | SPC | STRING | TAB | TEXT | TIME)
+      typeHint (WS argsCall)?
     ;
 
 // Without WS, only a parenthesised argument is admitted; keep the parentheses as an expression (#1064).
@@ -1330,7 +1357,8 @@ argCall
     ;
 
 dictionaryCallStmt
-    : {DictionaryCallAhead(1)}? WS? EXCLAMATIONMARK continuedMemberWhitespace? ambiguousIdentifier typeHint?
+    : {DictionaryCallAhead(1)}? WS? (EXCLAMATIONMARK continuedMemberWhitespace? ambiguousIdentifier
+      | BRACKETED_BANG_KEY {OutsideDesignerProperty($ctx)}?) typeHint?
       // #6965 indexes a single bang lookup. A #5875 chain keeps its own final argument list.
       ({IndexedBangAllowed($ctx)}? WS? LPAREN WS? argsCall WS? RPAREN)?
     ;

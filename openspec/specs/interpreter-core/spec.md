@@ -618,6 +618,53 @@ raise "Variable not defined" during execution. These behaviours are
 - **WHEN** an `As` clause changes a declared array's element type between an enum and Long or between distinct enum types
 - **THEN** it SHALL raise "Can't change data types of array elements", as measured in [#6400](https://github.com/hexide-io/HexIDE/issues/6400) (`redim-with-an-enum-type.md`)
 
+### Requirement: Allocation limits for new arrays
+
+Before allocating an array, for `ReDim`, `ReDim Preserve`, `Get` or anything else, the interpreter SHALL
+raise error 7 when its elements at VB6's sizes would exceed 2,147,483,647 bytes. It SHALL also raise 7
+when the array's estimated managed size would exceed half of the memory the GC reports available.
+
+#### Scenario: An array past VB6's limit
+
+- **WHEN** a program runs `ReDim a(1 To 600000000) As Long`, 2.4 GB of Longs
+- **THEN** it SHALL raise 7 without allocating the array
+
+#### Scenario: An array past the host's budget
+
+- **WHEN** a new array's estimated managed size is over half of the memory the GC reports available
+- **THEN** it SHALL raise 7 without allocating the array
+
+#### Scenario: ReDim Preserve past a limit
+
+- **WHEN** `ReDim Preserve` would grow an array past either limit
+- **THEN** it SHALL raise 7 and leave the array's bounds and elements as they were
+
+The first limit is reasoned from a 32-bit process's address space. The second is the host's: on a small
+machine it can refuse an array vb6.exe might hold. A Type's or a fixed-length String's own size isn't
+counted in either estimate yet. The reasoning, and the `Get` measurements, are in
+[#7047](https://github.com/hexide-io/HexIDE/issues/7047).
+
+### Requirement: A Random Get keeps the bounds a short record gave
+
+When a Random file's record gives an unlocked dynamic array its bounds and then runs out before its
+elements, `Get` SHALL raise 59 with the new bounds installed. A locked array SHALL still raise 10 after
+the record is read, and keep its bounds.
+
+#### Scenario: A Long array's record runs out
+
+- **WHEN** a Random record holds only the descriptor of a 1,000-element Long array, and `Get` reads it
+- **THEN** `Get` SHALL raise 59 and `UBound` SHALL read 999
+- **AND** `Seek` SHALL stay where it was
+
+#### Scenario: A Binary Get reads past the end of the file
+
+- **WHEN** a Binary `Get` into a Variant reads a 1,000-element Long array from a file holding only its 12-byte header
+- **THEN** the elements past the end SHALL read 0, and `Seek` SHALL count the whole array as read
+
+vb6.exe raised 59 with the bounds installed for a Long array in
+[#7047](https://github.com/hexide-io/HexIDE/issues/7047), and for a Type array in #4925. Other element
+types are reasoned from those two.
+
 ### Requirement: Bracketed Collection keys in bang reads
 
 Both grammars SHALL accept the bracketed bang selectors with spaces or a hash reported in
@@ -629,6 +676,27 @@ the brackets as the Collection key, as in the [measured Collection lookups](../.
 - **WHEN** `rs` holds a Collection with items keyed `"Two Words"` and `"Item #"`
 - **THEN** `rs![Two Words]` and `rs![Item #]` return the corresponding items
 - **AND** `![Two Words]` inside `With rs` returns the item keyed `"Two Words"`
+
+#### Scenario: A bang key contains a hyphen or dot
+
+- **WHEN** a Collection holds items keyed `"a-b"` and `"a.b"`
+- **THEN** both grammars SHALL accept `c![a-b]` and `c![a.b]` and their leading-bang equivalents inside `With c`
+- **AND** the interpreter SHALL use the complete text inside the brackets as the key
+
+[Oracle measurements (#7206)](https://github.com/hexide-io/HexIDE/pull/7206)
+
+#### Scenario: A bang key contains punctuation
+
+- **WHEN** a Collection key contains an apostrophe, double quote, question mark, backtick, vertical bar or tilde
+- **THEN** both grammars SHALL accept the bracketed bang lookup, including a leading bang inside `With`
+- **AND** the interpreter SHALL use the text between the brackets as the key
+
+#### Scenario: A bang key contains an opening bracket
+
+- **WHEN** a bracketed bang key contains an opening bracket within its text
+- **THEN** the interpreter SHALL raise “Syntax error” and the language server SHALL report a syntax diagnostic
+
+[Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
 
 ### Requirement: Collection class enumeration
 
@@ -1115,6 +1183,29 @@ by value will run such a program to completion while producing the wrong answer.
 - **WHEN** a statement calls `Module2.Bar` or `Module2.Foo` inside `With x` with a measured argument from [#5866](https://github.com/hexide-io/HexIDE/issues/5866), such as `.Objs(0).Child.Items(1)`, `.Objs(0).Fn(2)`, `.Objs(0).Value + 1` or `.Objs(0).Value = 7`
 - **THEN** the interpreter evaluates that expression against the With target and passes the result to the callee
 - **AND** `y.Child.M .Objs(0).Value` calls `M` on `y.Child`, passing the value read from `x.Objs(0).Value`
+
+### Requirement: Measured implicit call statements with a type character
+
+Both grammars SHALL accept the implicit call statements `DoEvents%` and `Chr$ (13) + Chr$(10)` measured in
+[oracle PR #7206](https://github.com/hexide-io/HexIDE/pull/7206). The interpreter SHALL discard the function result.
+The interpreter SHALL run a user Sub or Function called by a suffixed name without testing the character
+against its declared type. A user procedure SHALL take precedence over an intrinsic with the same name.
+Implemented intrinsics SHALL run and discard their results. A suffixed Mid or Len statement, or an intrinsic
+with a single parenthesised argument group containing a comma, SHALL raise “Syntax error”.
+
+A Property, Declare or other global member called with a character, a `Date$` or `Time$` statement, and a
+user procedure with a single parenthesised argument group containing a comma SHALL raise the not-implemented
+error naming #7209. [Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
+
+#### Scenario: A DoEvents statement carries an Integer character
+
+- **WHEN** the measured program executes `DoEvents%`
+- **THEN** it calls DoEvents and Err.Number reads 0
+
+#### Scenario: A Chr$ statement takes a parenthesised expression followed by an operator
+
+- **WHEN** execution reaches `Chr$ (13) + Chr$(10)` as a statement, including in the Then part of a single-line If
+- **THEN** the whole sum is taken as the argument to Chr$ and raises 13
 
 ### Requirement: Measured intrinsic named arguments
 
@@ -1643,6 +1734,21 @@ The element types, diagnostic messages and named Next behavior were measured in 
 - **AND** `!Text1(0) = "a"` inside `With p` sets the element's default Text property to `"a"`
 
 Measured on VB6 SP6, native and p-code. [Oracle measurements](https://github.com/hexide-io/HexIDE/pull/6982)
+
+### Requirement: A direct Type field as a For counter
+
+Both grammars SHALL accept a qualified counter such as `For t.n = 1 To 3` with a bare `Next`, as measured
+in [oracle PR #7206](https://github.com/hexide-io/HexIDE/pull/7206). The interpreter SHALL step the field of
+the Type variable. A matching `Next t.n` SHALL also step the original field. A class property, class
+field or control property used as the counter SHALL raise “Variable required - can't assign to this
+expression” at the header before evaluating its bounds. A different member named by Next and array, object,
+nested Type or fixed-length String fields as counters SHALL raise the not-implemented error naming #7209.
+[Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
+
+#### Scenario: A Long field is the For counter
+
+- **WHEN** the loop runs with `t.n` declared as a Long field and counts from 1 to 3 with a bare `Next` or matching `Next t.n`
+- **THEN** the body reads 1, 2 and 3 from `t.n` and the field reads 4 after the loop
 
 ### Requirement: A declaration's type character SHALL be its As clause
 A `Dim`, `Private`, `Public` or `Static` declaration, a parameter, or a Property Get written with `%`, `&`, `!`, `#`,
@@ -2427,13 +2533,23 @@ Measured in [a form's own ActiveControl](../../../docs/vb6-fidelity-oracle/a-for
 - **WHEN** a program reads a windowed control's Visible on a form that is not shown
 - **THEN** it SHALL read False, using the form view's IsShown on desktop and hosted forms
 - **WHEN** the form is shown
-- **THEN** the control SHALL read its own visibility value
+- **THEN** the control SHALL read its own visibility value, subject to the measured Frame and PictureBox rule below
 - **AND** a Label, Image, Shape, Line or menu SHALL keep reading its own value through Load, Show and Hide
 - **AND** a UserControl, windowless or not, SHALL read as a windowed control does
-- **AND** the setter and the hidden-container behavior SHALL remain unchanged
+- **AND** the setter SHALL still store the control's own visibility value
 
 Measured button, Line, ProgressBar and loaded button-array rows: [#4829](https://github.com/hexide-io/HexIDE/issues/4829). Label, Image, Shape, menu and UserControl rows: `docs/vb6-fidelity-oracle/visible-before-a-form-is-shown.md`.
-Hidden Frame/PictureBox ancestry and immediate reads after setting Visible on a hidden form remain unmeasured.
+Immediate reads after setting Visible on a hidden form remain unmeasured.
+
+#### Scenario: A control inside a hidden Frame or PictureBox
+- **WHEN** a program reads Visible on a TextBox, CommandButton, OptionButton, CheckBox, ComboBox, PictureBox or Frame on a shown form and no containing SSTab is hidden
+- **THEN** it SHALL read False if any containing Frame or PictureBox has its own Visible set to False
+- **AND** showing a container SHALL expose the child's own visibility again once all containing Frames and PictureBoxes are visible
+- **AND** Label, Image, Shape and Line SHALL keep their own visibility values
+
+The ordinary-form rows were measured immediately after assignment and after DoEvents in [oracle PR #7244](https://github.com/hexide-io/HexIDE/pull/7244).
+The TextBox read inside an aligned PictureBox on an MDI form was also measured in [oracle PR #7241](https://github.com/hexide-io/HexIDE/pull/7241).
+UserControls, OCX controls, other intrinsic controls and children of hidden SSTabs keep their existing reads pending measurements ([#7243](https://github.com/hexide-io/HexIDE/issues/7243)).
 
 #### Scenario: The active form unloads with another form shown
 - **WHEN** the active form unloads while a previously active form remains shown
@@ -3026,6 +3142,27 @@ existing not-implemented error naming [#7133](https://github.com/hexide-io/HexID
 
 - **WHEN** `arr(0)` and `arr(1)` contain two open file numbers
 - **THEN** `Close #arr(0), #arr(1)` closes both handles
+
+### Requirement: A direct Type field supplies the file number in file statements
+
+Both grammars SHALL accept a member such as `#t.n` wherever a file statement takes a file number.
+The interpreter SHALL read the Type variable's field and coerce it using the normal file number rules.
+The interpreter SHALL also read a class property or Public field, a control property, a With-relative
+member (`#.n`) or a nested Type field (`#t.i.n`) as the corresponding expression would read it and coerce
+its numeric or String result. An object, array or Type result SHALL raise the not-implemented error naming #7209.
+
+#### Scenario: A Binary file uses a file number stored in a Type field
+
+- **WHEN** `t.n` is an Integer field set to FreeFile and `Open f For Binary As #t.n` opens the file
+- **THEN** `Put #t.n, 1, b` writes byte 42, `Get #t.n, 1, b` reads it back, and `Close #t.n` closes the file
+
+#### Scenario: Binary I/O uses a file number read from a member
+
+- **WHEN** `h.n`, `t.MaxLength`, `.n` inside With or `t.i.n` supplies the result of FreeFile
+- **THEN** Open, Put, Get and Close SHALL use that file number, and Put after Close SHALL raise 52
+
+[Oracle measurements (#7206)](https://github.com/hexide-io/HexIDE/pull/7206)
+[Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
 
 ### Requirement: File locks within a program
 
@@ -4468,12 +4605,39 @@ refuse with #5313 before Initialize. Maximizing, hiding or showing a child modal
 
 The MDI form SHALL use its saved client size for the menu bar, controls and workspace. A visible menu bar occupies
 the top of the client area and uses the runtime's menu colour. The runtime SHALL support one `PictureBox` per top,
-bottom and left edge, plus Timer, CommonDialog and ImageList.
+bottom and left edge, with a Toolbar also supported on the top or bottom edge and a StatusBar on the bottom edge.
+Each edge SHALL hold at most one aligned control. The form also supports Timer, CommonDialog and ImageList.
 [VB6 SP6 client-area measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md).
+
+#### Scenario: An aligned PictureBox contains intrinsic controls
+
+- **WHEN** the MDI form loads an aligned PictureBox that contains unaligned intrinsic controls, including controls nested in a Frame or another PictureBox
+- **THEN** the runtime SHALL place each control relative to its own container, return that container from `Container`, and list each control once in the MDI form's `Controls`
+- **AND** the MDI form SHALL focus its first tab stop after Activate when shown
+
+#### Scenario: Hide the aligned PictureBox while its TextBox has focus
+
+- **WHEN** the program sets that PictureBox's Visible to False
+- **THEN** the workspace SHALL reclaim the box's height, and focus and the active child SHALL stay where they were without raising events
+- **AND** a Label inside the box SHALL continue to read its own Visible
+
+#### Scenario: Focus moves between an aligned PictureBox's controls and the active child
+
+- **WHEN** `SetFocus` moves focus between the MDI form's own control and the active child
+- **THEN** the old control's LostFocus and the new control's GotFocus SHALL run after the statement, with no form activation events
+- **AND** `Screen.ActiveForm` and `Screen.ActiveControl` SHALL follow focus and the MDI form's `ActiveForm` SHALL keep naming the child
+- **AND** each form's `ActiveControl` SHALL retain its own last focused control
+
+These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexide-io/HexIDE/pull/7241).
+
+#### Scenario: Assign Value to the controls on the MDI form's aligned PictureBox
+
+- **WHEN** the program sets a CommandButton's Value to True, checks an unchecked CheckBox with Value = 1, or selects a previously unselected OptionButton with Value = True
+- **THEN** the control SHALL raise Click during the assignment without taking focus, as measured in [oracle PR #7241](https://github.com/hexide-io/HexIDE/pull/7241)
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses another control or alignment, multiple controls on an edge, an aligned control hidden at load, disabled scroll bars, or `WindowList = True`
+- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, an empty Toolbar with nonzero Style, multiple controls on an edge, or an aligned control hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Show the measured MDI form with its menu and aligned controls
@@ -4496,11 +4660,62 @@ bottom and left edge, plus Timer, CommonDialog and ImageList.
 - **WHEN** a top PictureBox's Height changes, only that control and the left PictureBox change size, and the left box precedes the top box in the saved form
 - **THEN** the runtime SHALL raise Resize on the left PictureBox first and the top PictureBox second
 - **AND** other PictureBox Width and Height assignments SHALL refuse naming #5313
-- **AND** changing visibility keeps the hidden control's geometry and raises Resize only on controls whose size changes, refusing if several would resize
+- **AND** changing a PictureBox's visibility keeps the hidden control's geometry and raises Resize only on PictureBoxes whose size changes, refusing if several would resize
+
+#### Scenario: Lay out aligned Toolbars and StatusBars
+
+- **WHEN** a running MDI form has a top- or bottom-aligned Toolbar or a bottom-aligned StatusBar
+- **THEN** the runtime SHALL span the client below the menu with each bar and subtract its height from the workspace
+- **AND** a StatusBar keeps its own height, a Toolbar with buttons uses the existing contents-based height, and an empty Toolbar uses the larger of its saved Height and its saved HIMETRIC ButtonHeight rounded to whole pixels plus six pixels, as measured by [oracle PR #7197](https://github.com/hexide-io/HexIDE/pull/7197)
+- **AND** hidden bars track the client width through form resizes
+
+#### Scenario: Hide and show an aligned Toolbar or StatusBar
+
+- **WHEN** the program sets an aligned bar's Visible property
+- **THEN** the runtime SHALL update the workspace, keep the hidden bar at its last position and return a shown bar to its edge
+- **AND** child windows keep their bounds and only PictureBoxes whose dimensions changed raise Resize, as measured in the [VB6 SP6 visibility probe](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#a-toolbar-or-statusbar-alone-on-its-edge-and-each-shown-again-beside-a-picturebox-2026-12-15-5313-7168)
+
+#### Scenario: Refuse unmeasured geometry changes on aligned bars
+
+- **WHEN** the program assigns Width, Left or Top, calls Move on either bar, or assigns Align or Height on a StatusBar
+- **THEN** the runtime SHALL refuse at the statement and name the member and #5313
 
 #### Scenario: Widen the parent while the workspace overflows
 
-- **WHEN** the program widens the measured MDI form from 4800 to 6300 twips after enlarging the top and hiding the bottom PictureBox
+- **WHEN** the program widens the measured MDI form with scroll bars enabled from 4800 to 6300 twips after enlarging the top and hiding the bottom PictureBox
 - **THEN** the MDI form's Resize SHALL read ScaleWidth 4845 and ScaleHeight 1200, before the top and hidden bottom controls raise Resize
 - **AND** after DoEvents the MDI form reads ScaleHeight 1455 with no further Resize
 - **AND** the runtime exposes scroll bars for overflowing children, inferred from the measured 255-twip loss per axis
+
+#### Scenario: Run an MDI form saved with ScrollBars False
+
+- **WHEN** an MDI form is saved with `ScrollBars = False` and a child overflows its workspace
+- **THEN** the runtime SHALL keep both scroll bars disabled and report the entire workspace as `ScaleWidth` and `ScaleHeight`
+- **AND** the layout and Resize order on Show and when the parent is widened follow the
+  [VB6 SP6 ScrollBars False measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#the-resize-order-scrollbars-false-a-toolbar-and-a-statusbar-2026-12-15-5313-7168)
+
+### Requirement: A saved MDI WindowList menu lists shown children
+
+A top-level menu on an MDI form saved with `WindowList = True` SHALL list children in the order they were first
+shown, up to nine, numbered by caption. The active child's entry SHALL be checked. An unloaded child leaves the
+list. The menu SHALL show a separator before the list if its own items include a visible item.
+[VB6 SP6 WindowList measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#re2-and-rf2-the-windowlist-menu).
+
+#### Scenario: More than nine children are shown
+
+- **WHEN** the active child is past ninth in the list
+- **THEN** it SHALL exchange places with the ninth child and keep their relative order when other children leave the list
+- **AND** the menu SHALL append `&More Windows...` while more than nine children are shown
+- **AND** choosing that entry leaves the workspace as it is
+
+#### Scenario: Use the WindowList menu
+
+- **WHEN** the WindowList menu opens, or is clicked while it has no items
+- **THEN** it SHALL raise the menu's Click once
+- **AND** choosing a child entry SHALL request activation through the same path as SetFocus, as specified by [#7254](https://github.com/hexide-io/HexIDE/issues/7254)
+
+#### Scenario: Refuse other WindowList configurations
+
+- **WHEN** a saved MDI form has a nested or a second WindowList menu
+- **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
+- **AND** reading or assigning WindowList on an MDI menu SHALL still refuse at the statement

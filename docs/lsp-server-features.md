@@ -155,6 +155,15 @@ Both grammars accept bracketed bang keys with spaces or a hash, including `![Two
 `With` block. File statements accept a single-subscript array element such as `#arr(0)` as the file
 number, including each entry in a `Close` list. See the [corpus cases in #7133](https://github.com/hexide-io/HexIDE/issues/7133).
 
+Both grammars also accept `DoEvents%` and `Chr$ (13) + Chr$(10)` as call statements, and bracketed
+bang keys with hyphens or dots, including inside `With`. File statements accept `#t.n`, and
+`For t.n = 1 To 3` accepts a bare `Next`. The interpreter checks that the qualified member belongs
+to a Type variable when the statement executes. See [oracle PR #7206](https://github.com/hexide-io/HexIDE/pull/7206).
+
+Bracketed bang keys can also contain an apostrophe, double quote, question mark, backtick, vertical bar
+or tilde. The server reports a syntax diagnostic for an opening bracket inside a bang key.
+See [oracle PR #7224](https://github.com/hexide-io/HexIDE/pull/7224).
+
 **VB6 source-limit warnings (#3203).** The bundled server warns on a logical line's 25th continuation,
 counting each additional 1,023-character piece of a long physical line as a continuation, and on every physical
 line over 1,023 characters. The notices explain VB6's refusal or piece-reading behaviour, including split-token

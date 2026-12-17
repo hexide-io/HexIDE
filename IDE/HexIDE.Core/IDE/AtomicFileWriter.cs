@@ -58,13 +58,10 @@ public static class AtomicFileWriter
         new FileInfo(path).Length == content.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(content);
 
     // Settings and session state are saved constantly, and each copy would otherwise stay in the user's folder for good.
+    // The folder may be a project's, so it is listed without asking a link where it leads (#7215).
     private static void PruneRecoveryCopies(string path)
     {
-        var directory = Path.GetDirectoryName(path);
-        var stale = new DirectoryInfo(string.IsNullOrEmpty(directory) ? "." : directory)
-            .GetFiles(Path.GetFileName(path) + ".*.recovery")
-            .OrderByDescending(file => file.LastWriteTimeUtc).Skip(RecoveryCopiesKept);
-        foreach (var file in stale)
+        foreach (var file in HexIDE.IO.RecoveryCopies.Stale(path, ".", ".recovery", RecoveryCopiesKept))
             try { file.Delete(); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }

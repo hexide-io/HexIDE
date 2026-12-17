@@ -31,6 +31,79 @@ public class RecordFileTests : BaseVBTestFixture, IDisposable
     // The guest's locale, which its dates were printed and read in: CDate("1/2/2003") is 1 February.
     private static readonly CultureInfo EnGb = CultureInfo.GetCultureInfo("en-GB");
 
+    // #7047 R1 and R2, measured in vb6.exe native and p-code. EOF on a failed Random Get needs a separate rule.
+    [Theory]
+    [InlineData("0100FFFFFF7F00000000", 7L, 9L, null)]
+    [InlineData("0100E803000000000000", 59L, 0L, 999L)]
+    public async Task Random_Get_failure_leaves_the_measured_array_bounds(string descriptor, long error, long boundError, long? upper)
+    {
+        var path = PathOf("bounds.dat");
+        File.WriteAllBytes(path, Convert.FromHexString(descriptor));
+        await Run($$"""
+            Dim a() As Long, bound As Long
+            Open "{{path}}" For Random As #1 Len = 32
+            On Error Resume Next
+            Get #1, 1, a
+            Debug.Print CLng(Err.Number)
+            Debug.Print CLng(Seek(1))
+            Err.Clear
+            bound = UBound(a)
+            Debug.Print CLng(Err.Number)
+            If Err.Number = 0 Then Debug.Print bound
+            Close #1
+            """);
+
+        AssertDebugLog([new Vb6Value(error), new Vb6Value(1L), new Vb6Value(boundError),
+            .. upper is { } value ? new[] { new Vb6Value(value) } : []]);
+    }
+
+    // #7047 R3, measured in vb6.exe native and p-code.
+    [Fact]
+    public async Task Binary_Get_of_an_oversized_array_leaves_the_variant_empty()
+    {
+        var path = PathOf("variant.bin");
+        File.WriteAllBytes(path, Convert.FromHexString("0C200100FFFFFF7F00000000"));
+        await Run($$"""
+            Dim v As Variant, upper As Long
+            Open "{{path}}" For Binary As #1
+            On Error Resume Next
+            Get #1, 1, v
+            Debug.Print CLng(Err.Number)
+            Debug.Print CLng(Seek(1))
+            Debug.Print EOF(1)
+            Debug.Print CLng(VarType(v))
+            Err.Clear
+            upper = UBound(v)
+            Debug.Print CLng(Err.Number)
+            Close #1
+            """);
+
+        AssertDebugLog([new Vb6Value(7L), new Vb6Value(1L), new Vb6Value(false), new Vb6Value(0L), new Vb6Value(13L)]);
+    }
+
+    // #7047 R4, measured in vb6.exe native and p-code.
+    [Fact]
+    public async Task Binary_Get_of_an_array_zero_fills_past_the_end()
+    {
+        var path = PathOf("long-array.bin");
+        File.WriteAllBytes(path, Convert.FromHexString("03200100E803000000000000"));
+        await Run($$"""
+            Dim v As Variant
+            Open "{{path}}" For Binary As #1
+            On Error Resume Next
+            Get #1, 1, v
+            Debug.Print CLng(Err.Number)
+            Debug.Print CLng(Seek(1))
+            Debug.Print EOF(1)
+            Debug.Print CLng(VarType(v))
+            Debug.Print UBound(v)
+            Debug.Print v(0)
+            Close #1
+            """);
+
+        AssertDebugLog([new Vb6Value(0L), new Vb6Value(4013L), new Vb6Value(true), new Vb6Value(8195L), new Vb6Value(999L), new Vb6Value(0L)]);
+    }
+
     [Fact]
     public async Task Get_reads_through_a_file_number_with_a_type_character()
     {

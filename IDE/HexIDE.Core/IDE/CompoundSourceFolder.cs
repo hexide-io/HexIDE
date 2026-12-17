@@ -204,7 +204,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
             var journal = Path.Combine(control, "pending.json");
             if (Exists(journal)) return kept;
             var candidates = new List<(string Path, DateTime Modified)>();
-            foreach (var folder in Directory.GetDirectories(control))
+            foreach (var folder in HexIDE.IO.FolderEntries.List(control).Where(e => e.IsDirectory || e.IsLink).Select(e => e.Path))
             {
                 var name = Path.GetFileName(folder);
                 try
@@ -264,7 +264,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
     {
         if ((HexIDE.IO.LocalPath.OwnAttributes(directory) & FileAttributes.ReparsePoint) != 0)
             throw Conflict("A link appeared in recovery data being pruned", directory);
-        foreach (var path in Directory.EnumerateFileSystemEntries(directory).ToArray())
+        foreach (var path in HexIDE.IO.FolderEntries.List(directory).Select(e => e.Path))
         {
             var attributes = HexIDE.IO.LocalPath.OwnAttributes(path);
             if ((attributes & FileAttributes.ReparsePoint) != 0)
@@ -381,6 +381,8 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         }
     }
 
+    // Every listing here goes through FolderEntries: off Windows, .NET's listing asks each link's target whether it is a
+    // folder, so a link inside a listed folder was contacted before the walk refused it (#7188, measured).
     private static HashSet<string> CheckTreeLinks(string root)
     {
         CheckAncestors(root);
@@ -389,12 +391,13 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         void Visit(string directory, int depth)
         {
             if (depth > 128) throw Conflict("Folder depth exceeds the limit", directory);
-            foreach (var path in Directory.EnumerateFileSystemEntries(directory))
+            foreach (var entry in HexIDE.IO.FolderEntries.List(directory))
             {
+                var path = entry.Path;
                 CheckAncestors(path);
                 if (found.Count >= 100_000) throw Conflict("Folder entry count exceeds the limit", root);
                 found.Add(Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/'));
-                if (Directory.Exists(path)) Visit(path, depth + 1);
+                if (entry.IsDirectory) Visit(path, depth + 1);
             }
         }
         Visit(root, 0);
@@ -591,7 +594,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
                 var owner = Path.Combine(control, "owner");
                 // A recorded move can stop between creating the new directory and writing its owner,
                 // or between removing the old owner and its now-empty directory.
-                if (recorded && !Exists(owner) && !Directory.EnumerateFileSystemEntries(control).Any()) continue;
+                if (recorded && !Exists(owner) && HexIDE.IO.FolderEntries.List(control).Count == 0) continue;
                 if (!FileExists(owner) || !ReadBounded(owner).AsSpan().SequenceEqual("HexIDE archive source synchronization v1\n"u8))
                     throw Conflict("The synchronization state directory is not owned by HexIDE", control);
                 var ignore = Path.Combine(control, ".gitignore");
@@ -647,7 +650,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
             Checkpoint?.Invoke("migration-manifest-moved");
             if (DirectoryExists(old.Control))
             {
-                foreach (var entry in Directory.EnumerateFileSystemEntries(old.Control).Order(StringComparer.Ordinal))
+                foreach (var entry in HexIDE.IO.FolderEntries.List(old.Control).Select(e => e.Path).Order(StringComparer.Ordinal))
                 {
                     var name = Path.GetFileName(entry);
                     if (name is "owner" or "lock") continue;
@@ -723,7 +726,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         RemoveEmpty(manifests);
         var trees = Path.GetDirectoryName(old.Target)!;
         CheckAncestors(trees);
-        if (Directory.Exists(trees) && Directory.EnumerateFileSystemEntries(trees).All(p => p == old.Attributes))
+        if (Directory.Exists(trees) && HexIDE.IO.FolderEntries.List(trees).All(e => e.Path == old.Attributes))
         {
             if (Exists(old.Attributes)) DeleteFile(old.Attributes);
             RemoveEmpty(trees);
@@ -734,7 +737,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
     private static void RemoveEmpty(string path)
     {
         CheckAncestors(path);
-        if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())
+        if (Directory.Exists(path) && HexIDE.IO.FolderEntries.List(path).Count == 0)
         {
             CheckAncestors(path);
             Directory.Delete(path);

@@ -41,9 +41,12 @@ internal static partial class ProjectLocalState
         var own = folder ? identity.ProjectFolder : identity.UserSidecar;
         var stock = folder ? StockFolder : StockSidecar;
         var found = new List<string>();
-        foreach (var path in folder ? Directory.EnumerateDirectories(directory) : Directory.EnumerateFiles(directory))
+        // Listed without asking a link anything. .NET's listing asks each link's target whether it is a folder, and off
+        // Windows that contacted a host named by a link beside the project file whenever a project opened (#7188, measured).
+        foreach (var entry in FolderEntries.List(directory))
         {
-            if (IsLink(path)) continue;
+            if (entry.IsLink || entry.IsDirectory != folder) continue;
+            var path = entry.Path;
             var name = Path.GetFileName(path);
             if (!folder)
             {

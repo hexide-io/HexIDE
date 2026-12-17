@@ -56,7 +56,6 @@ public sealed class HighContrastPackTests
             ("ActiveCaptionText", ["ActiveTitleBar", "ActiveCaption"]),
             ("InactiveCaptionText", ["InactiveCaption", "InactiveTitleBar"]),
             ("HighlightText", ["Highlight"]),
-            ("GrayText", ["Window", "Control", "Menu"]),
             ("InfoText", ["Info"]),
             ("WarningBannerForeground", ["WarningBannerBackground"]),
             ("ValidationError", ["Window", "Control"]),
@@ -71,5 +70,21 @@ public sealed class HighContrastPackTests
         foreach (var background in backgrounds)
             SyntaxHighlightingTheme.ContrastRatio(Color.Parse(colors[text]), Color.Parse(colors[background]))
                 .Should().BeGreaterThanOrEqualTo(7, $"{id}: {text} on {background}");
+    }
+
+    [Theory]
+    [InlineData("HighContrastLight")]
+    [InlineData("HighContrastDark")]
+    public void DisabledTextDiffersFromEnabledTextAndMeetsAaa(string id)
+    {
+        var colors = Pack(id).Colors!;
+        var grayText = Color.Parse(colors["GrayText"]);
+        foreach (var background in new[] { "Window", "Control", "Menu" })
+        {
+            var enabledText = background + "Text";
+            grayText.Should().NotBe(Color.Parse(colors[enabledText]), $"{id}: GrayText differs from {enabledText}");
+            SyntaxHighlightingTheme.ContrastRatio(grayText, Color.Parse(colors[background]))
+                .Should().BeGreaterThanOrEqualTo(7, $"{id}: GrayText on {background}");
+        }
     }
 }

@@ -89,6 +89,76 @@ public class ControlVisibleTests
            End
         """;
 
+    private const string NestedControls = """
+           Begin VB.PictureBox Picture1
+              Height = 1800
+              Width = 3600
+              Begin VB.TextBox Text1
+                 Height = 315
+                 Width = 1200
+              End
+              Begin VB.CommandButton Command1
+                 Height = 315
+                 Width = 1200
+              End
+              Begin VB.Label Label1
+                 Height = 255
+                 Width = 900
+              End
+              Begin VB.Shape Shape1
+                 Height = 255
+                 Width = 900
+              End
+              Begin VB.PictureBox Picture2
+                 Height = 900
+                 Width = 1800
+                 Begin VB.TextBox Text2
+                    Height = 315
+                    Width = 1200
+                 End
+                 Begin VB.Label Label2
+                    Height = 255
+                    Width = 900
+                 End
+              End
+           End
+           Begin VB.Frame Frame1
+              Height = 1150
+              Top = 1800
+              Width = 3600
+              Begin VB.TextBox Text3
+                 Height = 315
+                 Width = 1200
+              End
+              Begin VB.OptionButton Option1
+                 Height = 315
+                 Width = 1200
+              End
+              Begin VB.CheckBox Check1
+                 Height = 315
+                 Width = 1200
+              End
+              Begin VB.ComboBox Combo1
+                 Height = 315
+                 Width = 1200
+              End
+              Begin VB.Label Label3
+                 Height = 255
+                 Width = 900
+              End
+              Begin VB.Image Image1
+                 Height = 480
+                 Width = 480
+              End
+              Begin VB.Line Line1
+                 X1 = 0
+                 X2 = 100
+                 Y1 = 0
+                 Y2 = 100
+              End
+           End
+        """;
+
     private sealed class Run : IDisposable
     {
         public required CancellationTokenSource Cancel { get; init; }
@@ -162,10 +232,11 @@ public class ControlVisibleTests
         return registry;
     }
 
-    private static Run Start(string controls)
+    private static Run Start(string controls, string procedures = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        var form1 = new FormDeserializer().Deserialize(project, Form("").ReplaceLineEndings("\r\n"), new NullSink())!;
+        var form1 = new FormDeserializer().Deserialize(project,
+            (Form("") + "\n" + procedures).ReplaceLineEndings("\r\n"), new NullSink())!;
         project.AddForm(form1);
         project.AddForm(new FormDeserializer().Deserialize(project,
             Form(controls).Replace("Form1", "Form2").ReplaceLineEndings("\r\n"), new NullSink(),
@@ -245,6 +316,71 @@ public class ControlVisibleTests
         if (step >= 1) run.Call("ShowOther");
         if (step >= 2) run.Call("HideOther");
         run.Call("ReportKinds").Should().Equal("True", "True", "True", "True", "True", userControls, userControls);
+        run.Errors.Should().BeEmpty();
+    }
+
+    // Project rv, VB6 SP6 native and p-code, immediate reads: https://github.com/hexide-io/HexIDE/pull/7244 (#7243).
+    [AvaloniaTheory]
+    [InlineData(1, "")]
+    [InlineData(2, "Picture1 Text1 Command1 Picture2 Text2")]
+    [InlineData(3, "")]
+    [InlineData(4, "Frame1 Text3 Option1 Check1 Combo1")]
+    [InlineData(5, "")]
+    [InlineData(6, "Picture2 Text2")]
+    [InlineData(7, "Picture1 Text1 Command1 Picture2 Text2")]
+    [InlineData(8, "Picture2 Text2")]
+    [InlineData(9, "")]
+    [InlineData(10, "Text1")]
+    public void Visible_reads_immediately_after_each_measured_container_step(int step, string hidden)
+    {
+        string[] steps =
+        [
+            "Form2.Show",
+            "Form2.Picture1.Visible = False",
+            "Form2.Picture1.Visible = True",
+            "Form2.Frame1.Visible = False",
+            "Form2.Frame1.Visible = True",
+            "Form2.Picture2.Visible = False",
+            "Form2.Picture1.Visible = False",
+            "Form2.Picture1.Visible = True",
+            "Form2.Picture2.Visible = True",
+            "Form2.Text1.Visible = False\nForm2.Picture1.Visible = False\nForm2.Picture1.Visible = True",
+        ];
+        var controls = "Picture1 Text1 Command1 Label1 Shape1 Picture2 Text2 Label2 Frame1 Text3 Option1 Check1 Combo1 Label3 Image1 Line1"
+            .Split(' ');
+        var reads = controls.Select(name => $"Debug.Print \"{name}=\" & CStr(Form2.{name}.Visible)");
+        using var run = Start(NestedControls, "Public Sub Probe()\n" + string.Join("\n", steps.Take(step).Concat(reads)) + "\nEnd Sub");
+
+        var results = run.Call("Probe");
+
+        run.Errors.Should().BeEmpty();
+        var hiddenNames = hidden.Split(' ');
+        results.Should().Equal(controls.Select(name => $"{name}={!hiddenNames.Contains(name)}"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("VB.PictureBox", "VB.DriveListBox")]
+    [InlineData("TabDlg.SSTab", "VB.TextBox")]
+    public void Unmeasured_control_or_container_keeps_the_existing_read(string container, string child)
+    {
+        using var run = Start($"""
+               Begin {container} Container1
+                  Height = 1200
+                  Width = 1800
+                  Begin {child} Child1
+                     Height = 315
+                     Width = 1200
+                  End
+               End
+            """, """
+            Public Sub Probe()
+                Form2.Show
+                Form2.Container1.Visible = False
+                Debug.Print Form2.Child1.Visible
+            End Sub
+            """);
+
+        run.Call("Probe").Should().Equal("True");
         run.Errors.Should().BeEmpty();
     }
 

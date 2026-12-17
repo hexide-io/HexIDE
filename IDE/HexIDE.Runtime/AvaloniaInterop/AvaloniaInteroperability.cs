@@ -157,7 +157,7 @@ public static class AvaloniaInteroperability
         // Not Visual.IsVisibleProperty: hiding a CONTAINER that way unrealises everything inside it, and an
         // unrealised control dispatches no events at all. See VBVisibility.
         Register<Control, bool>(VBProperties.KeyPreviewProperty, AttachedProperties.GetKeyPreview, AttachedProperties.SetKeyPreview);
-        Register<Control, bool>(VBProperties.VisibleProperty, VBVisibility.Get, VBVisibility.Set);
+        Register<Control, bool>(VBProperties.VisibleProperty, VBVisibility.GetForProgram, VBVisibility.Set);
         // A disabled container masks the read, but the setter keeps the control's own value (#2245, measured).
         Register<Control, bool>(VBProperties.EnabledProperty, VBEnabled.Get, (c, value) => c.IsEnabled = value);
         Register<Control, object?>(VBProperties.TagProperty, Control.TagProperty);
@@ -215,7 +215,14 @@ public static class AvaloniaInteroperability
         Register<VBLabel, VBTextAlignment>(VBProperties.AlignmentProperty, VBLabel.AlignmentProperty);
         Register<VBLabel, VBAppearance>(VBProperties.AppearanceProperty, VBLabel.AppearanceProperty);
         Register<VBLabel, bool>(VBProperties.UseMnemonicProperty, VBLabel.RecognizesAccessKeyProperty);
-        Register<VBCheckBox, VBCheckValue>(VBProperties.CheckValueProperty, VBCheckBox.ValueProperty);
+        Register<VBCheckBox, VBCheckValue>(VBProperties.CheckValueProperty, checkBox => checkBox.Value, (checkBox, value) =>
+        {
+            // #7242 and a-form-based-games-runtime-surface.md measure Click when code checks an unchecked box.
+            var raiseClick = checkBox.Value == VBCheckValue.Unchecked && value == VBCheckValue.Checked;
+            checkBox.Value = value;
+            if (raiseClick)
+                checkBox.ExecuteSub(ComponentBaseClass.ClickEvent);
+        });
 
         // The registration whose absence was #95: without a line here `Option1.Value` resolves to nothing and
         // raises error 461, which is the whole interface of an option button unreachable from VB6 code.
@@ -388,6 +395,11 @@ public static class AvaloniaInteroperability
                 if (control is VBPictureBox picture && (MdiFormLayout.Of(picture)?.TryAssign(picture, property, converted) == true
                     || FormPictureBoxLayout.Of(picture)?.TryAssign(picture, property, converted) == true))
                     return true;
+                if (property == VBProperties.VisibleProperty && MdiFormLayout.OfBar(control) is { } mdi)
+                {
+                    mdi.SetBarVisible(control, (bool)converted!);
+                    return true;
+                }
                 if (control is VBScrollBar bar && ReferenceEquals(property, VBProperties.ValueProperty) && converted is int position)
                     CheckScrollBarValue(bar, position);
                 // ListIndex takes -1 (nothing selected) to ListCount - 1, and 380 outside it, from a String too, in a

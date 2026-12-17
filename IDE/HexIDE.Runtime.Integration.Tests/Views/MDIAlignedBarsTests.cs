@@ -1,0 +1,290 @@
+using Avalonia.Headless;
+using HexIDE.Runtime.Running;
+using static HexIDE.Runtime.Integration.Tests.Views.MDIChildRuntimeTests;
+
+namespace HexIDE.Runtime.Integration.Tests.Views;
+
+// VB6 SP6, native and p-code: #7191 and docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
+public class MDIAlignedBarsTests
+{
+    private const string Menu = """
+           Begin VB.Menu mnuFile
+              Caption = "&File"
+           End
+        """;
+
+    private static string Toolbar(string name = "Toolbar1", int align = 1, int height = 420, int buttonHeight = 582,
+        int top = 0, string extra = "") => $"""
+           Begin MSComctlLib.Toolbar {name}
+              Align = {align}
+              Left = 0
+              Top = {top}
+              Width = 4560
+              Height = {height}
+              ButtonHeight = {buttonHeight}
+              {extra}
+           End
+        """;
+
+    private static string StatusBar(int align = 2, string extra = "") => $"""
+           Begin MSComctlLib.StatusBar StatusBar1
+              Align = {align}
+              Left = 0
+              Top = 2640
+              Width = 4560
+              Height = 375
+              BeginProperty Panels
+                 NumPanels = 1
+                 BeginProperty Panel1
+                 EndProperty
+              EndProperty
+              {extra}
+           End
+        """;
+
+    private static string Blocks(params string[] blocks) => string.Join("\r\n", blocks);
+
+    private const string Scale = """Debug.Print ScaleWidth & "|" & ScaleHeight""";
+
+    private static string Bounds(string control) =>
+        $"""{control}.Left & "|" & {control}.Top & "|" & {control}.Width & "|" & {control}.Height""";
+
+    [AvaloniaFact]
+    public void Menu_and_bars_share_the_client_through_show_visibility_resize_and_unload()
+    {
+        var run = Run($"""
+            Debug.Print "Show MDI"
+            MDIForm1.Show
+            Debug.Print "MDI Show returned"
+            DoEvents
+            Debug.Print {Bounds("MDIForm1.Toolbar1")}
+            Debug.Print {Bounds("MDIForm1.StatusBar1")}
+            Debug.Print "Show child"
+            Form1.Show
+            Debug.Print "child Show returned"
+            DoEvents
+            Debug.Print {Bounds("Form1")}
+            With MDIForm1
+                Debug.Print "hide Toolbar"
+                .Toolbar1.Visible = False
+                Debug.Print .ScaleHeight & "|" & .Toolbar1.Left & "|" & .Toolbar1.Top
+                Debug.Print {Bounds("Form1")}
+                Debug.Print "show Toolbar"
+                .Toolbar1.Visible = True
+                Debug.Print .ScaleHeight & "|" & .Toolbar1.Left & "|" & .Toolbar1.Top
+                Debug.Print "hide StatusBar"
+                .StatusBar1.Visible = False
+                Debug.Print .ScaleHeight & "|" & .StatusBar1.Left & "|" & .StatusBar1.Top
+                Debug.Print "show StatusBar"
+                .StatusBar1.Visible = True
+                Debug.Print .ScaleHeight & "|" & .StatusBar1.Left & "|" & .StatusBar1.Top
+                Debug.Print "widen MDI"
+                .Width = .Width + 1500
+                Debug.Print .Toolbar1.Width & "|" & .StatusBar1.Width
+                Debug.Print "heighten MDI"
+                .Height = .Height + 600
+                Debug.Print .StatusBar1.Left & "|" & .StatusBar1.Top
+            End With
+            Debug.Print "Unload MDI"
+            Unload MDIForm1
+            Debug.Print "Unload returned"
+            """, mdiBlocks: Blocks(Toolbar(), StatusBar(), Menu), mdiResize: Scale, form1Resize: Scale);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(
+            "Show MDI", "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "4500|1860",
+            "MDI Show returned", "MDIForm1 Activate", "0|0|4560|420", "0|2340|4560|375",
+            "Show child", "Form1 Initialize", "Form1 Load", "Form1 Resize", "3870|885",
+            "child Show returned", "Form1 Activate", "0|0|4110|1470",
+            "hide Toolbar", "2280|0|0", "0|0|4110|1470", "show Toolbar", "1860|0|0",
+            "hide StatusBar", "2235|0|2340", "show StatusBar", "1860|0|2340",
+            "widen MDI", "MDIForm1 Resize", "6000|1860", "6060|6060",
+            "heighten MDI", "MDIForm1 Resize", "6000|2460", "0|2940",
+            "Unload MDI", "MDIForm1 QueryUnload|1", "Form1 QueryUnload|4", "Form1 Unload",
+            "MDIForm1 Unload", "Unload returned", "MDIForm1 Terminate", "Form1 Terminate");
+    }
+
+    [AvaloniaFact]
+    public void The_childs_default_size_uses_the_workspace_left_by_both_bars()
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            Form1.Show
+            Debug.Print {Bounds("Form1")}
+            """, mdiBlocks: Blocks(Toolbar(), StatusBar(), Menu));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("0|0|4110|1470");
+    }
+
+    // Oracle PR #7197 uses 1005 HIMETRIC on top and a larger saved Height at the bottom.
+    [AvaloniaFact]
+    public void Empty_bars_use_the_larger_of_the_saved_height_and_the_button_height_plus_six_pixels()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            With MDIForm1
+                Debug.Print .Toolbar1.Height & "|" & .Toolbar2.Height & "|" & .Toolbar2.Top
+            End With
+            """, mdiBlocks: Blocks(Toolbar(buttonHeight: 1005), Toolbar("Toolbar2", 2, 900, top: 2115)), mdiResize: Scale);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainInOrder("MDIForm1 Resize", "4500|1395", "660|900|2115");
+    }
+
+    [AvaloniaFact]
+    public void Three_plain_buttons_keep_the_toolbar_420_twips_high()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            With MDIForm1
+                Debug.Print .Toolbar1.Buttons.Count & "|" & .Toolbar1.Height
+                .Toolbar1.Visible = False
+                Debug.Print CStr(.ScaleHeight)
+                .Toolbar1.Visible = True
+                Debug.Print CStr(.ScaleHeight)
+            End With
+            """, mdiBlocks: Blocks(Toolbar(extra: """
+              BeginProperty Buttons
+                 NumButtons = 3
+                 BeginProperty Button1
+                 EndProperty
+                 BeginProperty Button2
+                 EndProperty
+                 BeginProperty Button3
+                 EndProperty
+              EndProperty
+          """), Menu), mdiResize: Scale);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal("MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "4500|2235",
+            "3|420", "2655", "2235", "MDIForm1 Activate");
+    }
+
+    // Buttons.Clear keeps a bar's last height (in-box-controls-the-toolbar.md, Buttons). The empty-bar rule is only for
+    // a bar loaded with none, so a saved Height above the button row doesn't return when they're cleared.
+    [AvaloniaFact]
+    public void Clearing_a_loaded_toolbars_buttons_keeps_its_height()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            With MDIForm1
+                Debug.Print "before " & .Toolbar1.Height
+                .Toolbar1.Buttons.Clear
+                Debug.Print "after " & .Toolbar1.Buttons.Count & "|" & .Toolbar1.Height
+            End With
+            """, mdiBlocks: Blocks(Toolbar(height: 900, extra: """
+              BeginProperty Buttons
+                 NumButtons = 3
+                 BeginProperty Button1
+                 EndProperty
+                 BeginProperty Button2
+                 EndProperty
+                 BeginProperty Button3
+                 EndProperty
+              EndProperty
+          """), Menu));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainInOrder("before 420", "after 0|420");
+    }
+
+    // The PictureBox Resize and the hidden Toolbar's widened Width are measured in the preceding oracle section.
+    [AvaloniaFact]
+    public void Hiding_a_toolbar_resizes_the_left_picture_box_and_the_hidden_toolbar_still_tracks_form_width()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            With MDIForm1
+                Debug.Print "hide"
+                .Toolbar1.Visible = False
+                Debug.Print "widen"
+                .Width = .Width + 1500
+                Debug.Print CStr(.Toolbar1.Width)
+            End With
+            """, mdiBlocks: Blocks(Toolbar(), """
+               Begin VB.PictureBox Picture1
+                  Align = 3
+                  Width = 900
+               End
+            """), mdiEvents: """
+            Private Sub Picture1_Resize()
+                Static previousHeight As Single
+                If previousHeight <> 0 Then Debug.Print CStr(Picture1.Height - previousHeight)
+                previousHeight = Picture1.Height
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        var start = run.Log.IndexOf("hide");
+        start.Should().BeGreaterThanOrEqualTo(0);
+        run.Log.GetRange(start, run.Log.Count - start).Should().Equal("hide", "420", "widen", "MDIForm1 Resize", "6060");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Toolbar", 0)]
+    [InlineData("Toolbar", 3)]
+    [InlineData("Toolbar", 4)]
+    [InlineData("StatusBar", 0)]
+    [InlineData("StatusBar", 1)]
+    [InlineData("StatusBar", 3)]
+    [InlineData("StatusBar", 4)]
+    public void Unsupported_bar_alignments_refuse_before_Initialize(string control, int align)
+    {
+        var run = Run("MDIForm1.Show", mdiBlocks: control == "Toolbar" ? Toolbar(align: align) : StatusBar(align));
+        Refusal(run, $"MDIForm ({control} Align {align})");
+        run.Log.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public void An_empty_flat_toolbar_refuses_before_Initialize()
+    {
+        var run = Run("MDIForm1.Show", mdiBlocks: Toolbar(extra: "Style = 1"));
+        Refusal(run, "MDIForm (empty Toolbar Style 1)");
+        run.Log.Should().BeEmpty();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Toolbar1", "Width = 1500", "Toolbar Width assignment")]
+    [InlineData("Toolbar1", "Left = 150", "Toolbar Left assignment")]
+    [InlineData("Toolbar1", "Top = 150", "Toolbar Top assignment")]
+    [InlineData("Toolbar1", "Move 150, 150", "Toolbar Move")]
+    [InlineData("StatusBar1", "Width = 1500", "StatusBar Width assignment")]
+    [InlineData("StatusBar1", "Left = 150", "StatusBar Left assignment")]
+    [InlineData("StatusBar1", "Top = 150", "StatusBar Top assignment")]
+    [InlineData("StatusBar1", "Move 150, 150", "StatusBar Move")]
+    [InlineData("StatusBar1", "Align = 1", "StatusBar Align assignment")]
+    [InlineData("StatusBar1", "Height = 600", "StatusBar Height assignment")]
+    public void Unmeasured_geometry_changes_refuse_at_the_statement(string control, string statement, string feature)
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            DoEvents
+            Debug.Print "before"
+            MDIForm1.{control}.{statement}
+            Debug.Print "after"
+            """, mdiBlocks: Blocks(Toolbar(), StatusBar()));
+
+        Refusal(run, $"MDIForm ({feature})");
+        run.Log[^1].Should().Be("before");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, "two aligned controls on one edge")]
+    [InlineData(false, "control hidden at load")]
+    public void Bars_keep_the_existing_supported_layout_limits(bool sharedEdge, string feature)
+    {
+        var run = Run("MDIForm1.Show", mdiBlocks: sharedEdge ? Blocks(Toolbar(align: 2), StatusBar())
+            : Toolbar(extra: "Visible = 0"));
+        Refusal(run, $"MDIForm ({feature})");
+        run.Log.Should().BeEmpty();
+    }
+
+    private static void Refusal(Result run, string feature)
+    {
+        var refusal = run.Errors.Should().ContainSingle().Which.Should().BeOfType<MDIFormRunRefusal>().Which;
+        refusal.Feature.Should().Be(feature);
+        refusal.Message.Should().Contain(feature).And.Contain("#5313");
+    }
+}

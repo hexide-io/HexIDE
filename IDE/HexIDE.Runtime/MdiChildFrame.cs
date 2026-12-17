@@ -118,7 +118,13 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
     internal string Caption
     {
         get => title.Text ?? "";
-        set => title.Text = value;
+        set
+        {
+            if (Caption == value)
+                return;
+            title.Text = value;
+            workspace?.ChildCaptionChanged(this);
+        }
     }
 
     internal void SetActive(bool active)
@@ -198,6 +204,7 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         if (!IsVisible)
         {
             IsVisible = true;
+            workspace?.ChildShown(this);
             workspace?.UpdateScrollBars();
             Context.Shown();
         }
@@ -233,6 +240,7 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         ActiveControl = control;
         if (!IsActive || ReferenceEquals(focusedControl, control))
             return;
+        workspace?.ParentForm.BlurControl();
         BlurControl();
         focusedControl = control;
         control.ExecuteSub(ComponentBaseClass.GotFocusEvent);

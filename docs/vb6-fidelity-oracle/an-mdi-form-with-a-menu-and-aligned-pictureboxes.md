@@ -60,7 +60,7 @@ or controls, and its child.
 
 **Not measured:**
 - `Align = 4` (right);
-- several PictureBoxes on one edge;
+- several PictureBoxes on one edge, since measured [below](#rc-rc2-and-rd-several-controls-on-one-edge);
 - setting a left control's Width;
 - a screenshot of the scroll bars.
 
@@ -128,7 +128,8 @@ give an MDI child an aligned control of its own.
 - **An MDI child lays out its own aligned box against its own client,** as an ordinary form does: the child's Resize,
   then the box's.
 
-**Not measured:** `Align = 4`; several PictureBoxes on one edge of an MDI form; a screenshot of the scroll bars.
+**Not measured:** `Align = 4`; a screenshot of the scroll bars. Several PictureBoxes on one edge of an MDI form are
+measured [below](#rc-rc2-and-rd-several-controls-on-one-edge).
 
 **HexIDE, on main at `eaca0940b` (2026-12-15).** #5313's fourth slice lays out one PictureBox on each of an MDI form's
 top, bottom and left edges. It raises their Resize in the reverse of their `.frm` order
@@ -216,3 +217,194 @@ those laid out, and where does each go when it's shown again?
 **HexIDE, on main at `0ce7ba785` (2026-12-15).** An MDI form with a Toolbar or a StatusBar refuses before Initialize,
 naming the control: a Toolbar, which the form carries as a block, at `IDE/HexIDE.Runtime/MdiFormLayout.cs:32-39`, and a
 StatusBar at `:53-54`. So do two aligned controls on one edge (`:60-61`) and a control hidden at load (`:62-63`).
+
+## Controls inside an aligned PictureBox, several controls on one edge, and the WindowList menu (2026-12-16, #5313, `/make`, native and p-code, SP6)
+
+**The question.** hexide-res reran the 575 corpus MDI projects on 2026-12-16, and 201 still stopped first on the MDI
+form. Three groups had shapes no row above covered:
+- **34 projects have an intrinsic control on the MDI form.** In 31, the control sits inside an aligned PictureBox: 27
+  directly, and 4 one level deeper. The other 3 are Data controls aligned on the form itself. A control inside a
+  PictureBox should run as it does on an ordinary form. What an MDI form adds is a child that can hold focus. Does
+  moving focus between the MDI form's controls and its active child raise Activate or Deactivate? And what do
+  `ActiveForm` and `ActiveControl` read?
+- **14 projects have two aligned controls on one edge.** In 4 they're all PictureBoxes, and 1 has three Toolbars on
+  top. How do several controls on one edge stack, and where does one go when it's shown again?
+- **23 projects have a `WindowList` menu.** What does the menu list?
+
+**The probe.**
+- **Build:** VB6 SP6 `/make`, native code and p-code, each EXE run on the Win10 guest's console at 96 dpi. **Native and
+  p-code logged the same lines,** apart from where Windows placed the MDI form on the desktop. Every `Err.Number` was
+  0. Positions are in twips.
+- **ra** puts Picture1 on the MDI form, aligned to the top and 900 high, under a File menu. Inside Picture1, by
+  `TabIndex`, are:
+  - Text1 (1), Command1 (2) and Check1 (3);
+  - Frame1 (4), holding Option1 (5) and Label2 (6);
+  - Picture2 (7), holding Label3 (8);
+  - Label1 (9), Line1 and Image1.
+
+  Its child, Form1, holds a TextBox, also named Text1. Every focus and click event of those controls was logged.
+  After each step, `Sub Main` called `DoEvents` and read `Screen.ActiveForm`, `Screen.ActiveControl`,
+  `MDIForm1.ActiveForm`, `MDIForm1.ActiveControl` and `Form1.ActiveControl`, each as the name and its form.
+- **rc and rc2 have PictureBoxes only,** three on the top edge and two on the bottom, with no menu. In rc2, the names,
+  the `.frm` order, the reverse of that order and `TabIndex` each give a different order from the saved positions.
+  rc2's outer bottom box, PK, is 450 high, and the inner one, PC, 300.
+- **rd has three empty MSCOMCTL Toolbars on top:** TA saved at 0, TB at 420 and TC at 840, listed in the `.frm` as TB,
+  TC, TA. Under them is PH, a PictureBox aligned to the top, saved at 1260, 300 high, with `Visible = False`.
+- **re2 and rf2 have a File menu and a Window menu with `WindowList = True`.** In re2 the Window menu holds Cascade and
+  Tile, and in rf2 nothing. Each time, `Sub Main` sent the MDI form `WM_INITMENUPOPUP` for the Window menu, as Windows
+  does when a menu opens, then read the menu with `GetMenuString` and `GetMenuState`. Each message also raised
+  `mnuWindow_Click`.
+  - **Two earlier projects, re and rf,** read the same menus without sending the message. The Window menu then held
+    only its own items at every step, ten children included.
+  - **A third, rh,** tried to open the menu with `SendKeys "%w"` and read it from a Timer. Its Timer read the menu
+    closed, and no Click was raised, so rh measured nothing.
+
+### ra: focus between the MDI form's controls and its child
+
+"M's" is a control on the MDI form, inside Picture1, and "F1's" one on the child. Events in **bold** came during the
+statement, and the rest came after it, at the `DoEvents`.
+
+| Step | Events | `Screen.ActiveForm` | `Screen.ActiveControl` | `MDIForm1.ActiveForm` | `MDIForm1.ActiveControl` |
+|---|---|---|---|---|---|
+| 1. `MDIForm1.Show` | **M Initialize, M Load, M Resize, Picture1 Resize**; M Activate, Picture1 GotFocus | MDIForm1 | Picture1 | Nothing | Picture1 |
+| 2. `Form1.Show` | **F1 Load, F1 Resize**; Picture1 LostFocus, F1 Activate, F1's Text1 GotFocus | Form1 | F1's Text1 | Form1 | Picture1 |
+| 3. `MDIForm1.Text1.SetFocus` | F1's Text1 LostFocus, M's Text1 GotFocus | MDIForm1 | M's Text1 | Form1 | Text1 |
+| 4. `Form1.Text1.SetFocus` | M's Text1 LostFocus, F1's Text1 GotFocus | Form1 | F1's Text1 | Form1 | Text1 |
+| 5. `MDIForm1.Command1.SetFocus` | F1's Text1 LostFocus, Command1 GotFocus | MDIForm1 | Command1 | Form1 | Command1 |
+| 6. `MDIForm1.Command1.Value = True` | **Command1 Click** | MDIForm1 | Command1 | Form1 | Command1 |
+| 7. `MDIForm1.Check1.Value = 1` | **Check1 Click** | not read | not read | not read | not read |
+| 8. `MDIForm1.Option1.Value = True` | **Option1 Click** | MDIForm1 | Command1 | Form1 | Command1 |
+| 9. `MDIForm1.Text1.SetFocus` | Command1 LostFocus, M's Text1 GotFocus | MDIForm1 | M's Text1 | Form1 | Text1 |
+| 10. `MDIForm1.Picture1.Visible = False` | nothing | MDIForm1 | **M's Text1** | Form1 | Text1 |
+| 11. `MDIForm1.Picture1.Visible = True` | nothing | MDIForm1 | M's Text1 | Form1 | Text1 |
+| 12. `Form1.SetFocus` | M's Text1 LostFocus, F1's Text1 GotFocus | Form1 | F1's Text1 | Form1 | Text1 |
+| 13. `MDIForm1.Text1.SetFocus: Unload Form1` | **F1 QueryUnload 1, F1 Unload**; M's Text1 GotFocus | MDIForm1 | M's Text1 | Nothing | Text1 |
+
+- **`Form1.ActiveControl` read F1's Text1** from step 2 to step 12.
+- **No step raised MDIForm1's Activate or Deactivate after step 1, or Form1's after step 2.**
+- **After step 10,** M's Text1 read `Visible` False, Label3 read True, and `ScaleHeight` went from 1755 to 2655.
+- **In step 11, every control read back where its `.frm` put it,** relative to its container: Text1 at 60, 60, Option1
+  at 60, 240 and Label3 at 60, 60. `Container.Name` named Picture1, Frame1 or Picture2. `MDIForm1.Controls.Count` was
+  14: the twelve controls and the two menus, each listed once.
+
+**What the rows show:**
+- **The controls inside the box run as they do on an ordinary form.** Their positions are relative to their
+  container, `Container` names it, and their Click events come during the statement that raises them.
+- **Focus moving between the MDI form's controls and its active child raises only LostFocus and GotFocus.** The child
+  isn't deactivated when one of the MDI form's controls takes focus, and isn't activated again when it takes focus
+  back. `MDIForm1.ActiveForm` stays the child throughout.
+- **`Screen.ActiveForm` follows focus.** It reads the MDI form while one of the MDI form's controls has focus, or when no
+  child is shown, and the child while the child's control has it.
+- **`MDIForm1.ActiveControl` keeps the MDI form's last focused control** while focus is in the child, as
+  `Form1.ActiveControl` keeps the child's.
+- **At Show, the MDI form's first control by `TabIndex` took focus after Activate,** here Picture1 itself.
+- **The focus events are posted,** as on an ordinary form ([SetFocus](setfocus.md)): each came after its statement. In
+  step 13, Unload ran first, and F1's Text1 raised no LostFocus at all.
+- **Hiding the box raised nothing and moved no focus.** `Screen.ActiveControl` still named the hidden Text1. A TextBox
+  in the hidden box read `Visible` False and a Label read True, as each does on a form that isn't shown
+  ([Visible before a form is shown](visible-before-a-form-is-shown.md)).
+
+### rc, rc2 and rd: several controls on one edge
+
+**rc.**
+- **The boxes:** on top, PA saved at 0 (300 high), PB at 300 (600) and PC at 900 (300). At the bottom, PD at 2715,
+  outermost, and PE at 2415, both 300.
+- **The other orders:** the `.frm` lists PB, PC, PE, PA, PD, and `TabIndex` runs PC, PA, PB, PD, PE.
+
+| Step | During the statement | Tops after it | `ScaleHeight` |
+|---|---|---|---|
+| 1. `MDIForm1.Show` | MDI Resize at 4500, 1155; then PA, PB, PC, PD, PE Resize | PA 0, PB 300, PC 900; PD 2715, PE 2415 | 1155 |
+| 2. `PB.Height = 900` | PB Resize | PC 1200 | 855 |
+| 3. `PA.Visible = False` | nothing | PB 0, PC 900. **Hidden PA kept 0** | 1155 |
+| 4. `PA.Visible = True` | nothing | **PA 0, PB 300**, PC 1200 | 855 |
+| 5. `PD.Visible = False` | nothing | PE 2715. **Hidden PD kept 2715** | 1155 |
+| 6. `PD.Visible = True` | nothing | **PD 2715, PE 2415** | 855 |
+| 7. `MDIForm1.Width = MDIForm1.Width + 1500` | MDI Resize at 6000, 855; then PA, PB, PC, PD, PE Resize | unchanged | 855 |
+
+**rc2.**
+- **The boxes:** on top, PM saved at 0 (300 high), PZ at 300 (600) and PB at 900 (300). At the bottom, PK at 2565
+  (450), outermost, and PC at 2265 (300).
+- **The other orders:** the names sort B, C, K, M, Z. The `.frm` lists PC, PB, PM, PK, PZ, and `TabIndex` runs PZ, PK,
+  PB, PC, PM.
+
+| Step | During the statement | Tops after it |
+|---|---|---|
+| 1. `MDIForm1.Show` | MDI Resize at 4500, 1005; then **PM, PZ, PB, PK, PC** Resize | PM 0, PZ 300, PB 900; PK 2565, PC 2265 |
+| 2. `PK.Visible = False` | nothing | PC 2715. **Hidden PK kept 2565** |
+| 3. `PK.Visible = True` | nothing | **PC 2715, and PK 2265, inside it** |
+| 4. `PZ.Visible = False` | nothing | PB 300. **Hidden PZ kept 300** |
+| 5. `PZ.Visible = True` | nothing | **PZ 300, PB 900** |
+| 6. `MDIForm1.Width = MDIForm1.Width + 1500` | MDI Resize at 6000, 1005; then **PM, PZ, PB, PC, PK** Resize | unchanged |
+
+**rd.**
+
+| Step | During the statement | Tops after it | `ScaleHeight` |
+|---|---|---|---|
+| 1. `MDIForm1.Show` | MDI Resize at 4500, 1695; PH Resize, 4560 by 300 | TA 0, TB 420, TC 840. **Hidden PH at 1260** | 1695 |
+| 2. `TB.Visible = False` | nothing | TC 420, and **hidden PH moved up to 840**. TB kept 420 | 2115 |
+| 3. `TB.Visible = True` | nothing | **TB 420, TC 840**, PH 1260 | 1695 |
+| 4. `PH.Visible = True` | nothing, not even PH's Resize | PH 1260 | 1395 |
+| 5. `TA.Visible = False` | nothing | TB 0, TC 420, PH 840. TA kept 0 | 1815 |
+| 6. `TA.Visible = True` | nothing | **TA 0, TB 420**, TC 840, PH 1260 | 1395 |
+| 7. `MDIForm1.Width = MDIForm1.Width + 1500` | MDI Resize at 6000, 1395; PH Resize, 6060 by 300 | unchanged | 1395 |
+
+**What the rows show:**
+- **At Show, the controls on an edge stack in the order of their saved positions:** on top from the smallest `Top`, and
+  at the bottom from the largest. In rc2, the names, the `.frm` order, its reverse and `TabIndex` each gave a different
+  order.
+- **Resize goes by edge, top then bottom, and along an edge from the outermost in.** rc2's step 6 followed the order
+  that step 3 left.
+- **A hidden control keeps its place in the stack and takes no space.** rd's PH, hidden at load, sat under the
+  Toolbars, and moved up with them when TB was hidden. The area didn't lose PH's height until it was shown.
+- **A Toolbar takes its place in the stack as a PictureBox does,** with no Resize of its own.
+- **One reading fits every row here and the rows of 2026-12-15 above.** At each layout, the controls on an edge,
+  hidden ones included, are ordered by their `Top` at that moment: ascending on top, and descending at the bottom. They
+  are then laid out from the edge in. Where two have the same `Top`, the one just shown goes first.
+  - **Without a tie,** that gives rc2's step 3. Hidden PK kept 2565, while PC had moved to 2715, so PC was now outermost
+    and PK went inside it. It gives qg's StatusBar, shown again inside Picture2, for the same reason.
+  - **With a tie,** it gives rc's steps 4 and 6, rc2's step 5 and rd's steps 3 and 6. In each, the control just shown
+    went back outside.
+  - **It's a reading, not a rule.** No other tie-breaker tried here fits all of those ties:
+    - the `.frm` order and its reverse, which rd's step 3 and qg's top edge contradict between them;
+    - `TabIndex`, which rd's step 3 contradicts;
+    - the names, which rc2's step 5 contradicts.
+
+    Others weren't tried.
+
+### re2 and rf2: the WindowList menu
+
+| Step | re2's Window menu, after Cascade and Tile | rf2's Window menu |
+|---|---|---|
+| 1. `MDIForm1.Show`, no child | nothing more | no items, still a popup |
+| 2. `Form1.Show` | a separator, then **`&1 Form1`, checked** | `&1 Form1`, checked, with no separator |
+| 3. A second Form1, `Caption = "Second"`, shown | `&1 Form1`, `&2 Second` checked | the same |
+| 4. `Form1.SetFocus` | `&1 Form1` checked, `&2 Second` | the same |
+| 5. `Form1.Caption = "Renamed"` | `&1 Renamed` checked, `&2 Second` | the same |
+| 6. `Form1.Hide` | `&1 Second`, checked | the same |
+| 7. `Form1.Show` | `&1 Second`, `&2 Renamed` checked | the same |
+| 8. Eight more Form1s, Captions C1 to C8, each shown | `&1 Second` … `&8 C6`, then **`&9 C8`, checked, then `&More Windows...`** | the same |
+| 9. `Unload` the second Form1 | `&1 Renamed`, `&2 C1` … `&7 C6`, **`&8 C8` checked, `&9 C7`** | the same |
+
+**What the rows show:**
+- **VB6 fills the list when the menu opens.** Read without `WM_INITMENUPOPUP`, the menu held only its own items.
+- **It lists the shown children by caption, numbered from `&1`, with the active one checked.** On a menu with items of
+  its own, a separator comes first.
+- **A hidden child is left out, and one shown again goes to the end.**
+- **With more than nine, the ninth place holds the active child, and `&More Windows...` follows.** Here C8, the active
+  child, took the ninth place and C7 was left off. Unloading another child then kept C8 ahead of C7.
+- **That's how the window menu behaves that Windows' own MDI client keeps for an application.** Reasoned, not
+  checked: VB6 hands that menu to the client when it opens.
+
+**Not measured:**
+- a Data control aligned on an MDI form, the other 3 of res's 34;
+- several controls on the left edge, or on an edge with a Toolbar or StatusBar between boxes;
+- the Window menu opened by the keyboard or mouse, choosing one of its items, `More Windows...` and the dialog it
+  opens;
+- a `WindowList` menu below the top level, or on an MDI child's menu bar;
+- a screenshot of any of it.
+
+**HexIDE, on main at `0c1ee857c` (2026-12-16).** Each of these refuses before Initialize:
+- **A control inside an aligned PictureBox** refuses by its own type name, as one directly on the MDI form would
+  (`IDE/HexIDE.Runtime/MdiFormLayout.cs:76-77`).
+- **Two aligned controls on one edge, and a control hidden at load,** refuse at `:94-99`.
+- **A `WindowList` menu** refuses at `:68-69`.

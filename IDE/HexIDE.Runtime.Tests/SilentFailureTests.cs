@@ -22,14 +22,13 @@ public class SilentFailureTests : BaseVBTestFixture
 {
     // ── An unimplemented intrinsic now says so ──────────────────────────────────────────────────────
 
-    [Theory]
-    [InlineData("Printers")]
-    public async Task ReadingAnUnimplementedIntrinsic_Raises_InsteadOfYieldingEmpty(string name)
+    [Fact]
+    public async Task ReadingPrintersGivesTheCollectionInsteadOfYieldingEmpty()
     {
         // Each of these returned Empty before, with no error at all.
-        var act = async () => await Run("Dim s\ns = " + name + "\nDebug.Print s\n");
-        (await act.Should().ThrowAsync<NotImplementedException>())
-            .Which.Message.Should().Contain(name);
+        // Count and TypeName measured in #7107.
+        await Run("Dim s\nSet s = Printers\nDebug.Print TypeName(s), s.Count\n");
+        AssertDebugLog(["Object", new Vb6Value(1)]);
     }
 
     [Fact]

@@ -81,11 +81,10 @@ internal static class ProjectWriteSafety
         }
     }
 
+    // Listed without asking a link in the project's folder where it leads (#7215).
     private static void Prune(string path)
     {
-        foreach (var old in new DirectoryInfo(Path.GetDirectoryName(path)!)
-                     .GetFiles(Path.GetFileName(path) + ".hexide-recovery-*")
-                     .OrderByDescending(file => file.LastWriteTimeUtc).Skip(RecoveryFilesKept))
+        foreach (var old in HexIDE.IO.RecoveryCopies.Stale(path, ".hexide-recovery-", "", RecoveryFilesKept))
             old.Delete();
     }
 
@@ -142,14 +141,15 @@ internal static class ProjectWriteSafety
             return $"Refused '{path}': outside project folder '{fullRoot}'. Nothing was changed.";
         // Refuse links inside the project, dangling ones included, before reading or writing anything. A link above the
         // project folder only leads to the project: macOS's /var is one, and so is a redirected Documents folder. Each
-        // component is asked for its own attributes, from the project folder down, which doesn't follow a link, and
-        // nothing past the first link is asked: asking whether the file exists went through the link to its host (#6906).
+        // component is asked for its own attributes, from the project folder down, and nothing past the first link is
+        // asked: asking whether the file exists went through the link to its host (#6906). A link's own attributes are read
+        // through OwnAttributes, since off Windows File.GetAttributes stats a link's target as well (#7189).
         var part = fullRoot;
         foreach (var segment in relative.Split(Path.DirectorySeparatorChar))
         {
             part = Path.Combine(part, segment);
             FileAttributes attributes;
-            try { attributes = File.GetAttributes(part); }
+            try { attributes = HexIDE.IO.LocalPath.OwnAttributes(part); }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { break; }
             if ((attributes & FileAttributes.ReparsePoint) != 0)
                 return $"Refused '{path}': linked path '{part}' is not allowed. Nothing was changed.";

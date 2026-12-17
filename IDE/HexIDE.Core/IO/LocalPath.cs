@@ -173,10 +173,16 @@ public static class LocalPath
     /// that is a folder, and a target on an automounted network path is contacted (#7175, measured 2026-12-15). So off
     /// Windows a link is found by reading it, which doesn't follow it, and answers as a reparse point, with nothing asked of
     /// its target. Any other path's attributes are read through <see cref="Attributes"/>, which throws for a missing path
-    /// as before. Windows asks exactly what it asked before.
+    /// as before. Windows asks exactly what it asked before. A name ending in a separator, such as <c>link/</c>, names what
+    /// the link leads to, and reading it walks through the link to the target (#7189, measured), so the link is read by its
+    /// name without them.
     /// </summary>
     internal static FileAttributes OwnAttributes(string path) =>
-        !OperatingSystem.IsWindows() && new FileInfo(path).LinkTarget is not null ? FileAttributes.ReparsePoint : Attributes(path);
+        !OperatingSystem.IsWindows() && new FileInfo(Unslashed(path)).LinkTarget is not null ? FileAttributes.ReparsePoint : Attributes(path);
+
+    // The name without separators at its end, the root's own excepted; an empty path stays empty, to be refused as before.
+    private static string Unslashed(string path) =>
+        path.TrimEnd('/') is { Length: > 0 } trimmed ? trimmed : path.Length == 0 ? path : "/";
 
     /// <summary>
     /// How the walk asks what kind of drive a root such as <c>Z:\</c> is, before it asks anything on it (#6001); for tests,

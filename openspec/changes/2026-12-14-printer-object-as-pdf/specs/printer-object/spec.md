@@ -1,18 +1,25 @@
 ## ADDED Requirements
 
 ### Requirement: A running program SHALL have one printer, the PDF device
-A running program SHALL be able to read `Printer` and `Printers`. `Printers` SHALL hold one printer, the PDF device, and
-`Printer` SHALL be that printer. Its `DeviceName` SHALL be `PDF`, a name that names no product and is never localized.
-Its page metrics and defaults SHALL be the ones measured for Microsoft Print to PDF. A value not yet measured SHALL be
-refused with an error naming #7107, and SHALL NOT be guessed.
+A running program SHALL expose `Printer` and `Printers` for the single PDF device. Its `DeviceName` SHALL be the fixed,
+unlocalized name `PDF`, and its `Port` SHALL be `PDF:`. Its page metrics and defaults SHALL match the Microsoft Print to PDF
+measurements. Unmeasured values SHALL be refused with an error naming #7107.
 
 #### Scenario: The printers a program sees
 - **WHEN** a program reads `Printers.Count` and `Printers(0).DeviceName`
-- **THEN** it reads 1 and `PDF`
+- **THEN** it reads Integer 1 and `PDF`
+
+#### Scenario: Printer object identity
+- **WHEN** a program reads `Printers(0)` twice
+- **THEN** each read gives a fresh object for the PDF device selected by default as `Printer`
 
 #### Scenario: The device context
 - **WHEN** a program reads `Printer.hDC`
 - **THEN** the read is refused with an error naming #6383, and no handle is made up
+
+#### Scenario: An empty document
+- **WHEN** a program calls `EndDoc` or `KillDoc` before any output
+- **THEN** the call completes without writing a file or changing the page or drawing position
 
 ### Requirement: EndDoc SHALL write a new PDF and never overwrite a file
 Each `EndDoc` after output SHALL write the document as a new PDF file in the printed-documents folder. The file's name

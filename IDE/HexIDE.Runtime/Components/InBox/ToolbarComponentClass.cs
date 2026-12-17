@@ -80,7 +80,10 @@ public sealed class ToolbarComponentClass : InBoxComponentClass
                     toolbar.SavedImageListName = value is string listName ? listName : throw ToolbarItems.Unmeasured();
                     break;
                 // Saved sizes are HIMETRIC, not runtime assignments. Contents determine runtime geometry.
-                case "buttonwidth": case "buttonheight": break;
+                case "buttonwidth": break;
+                case "buttonheight":
+                    toolbar.SavedButtonHeight = value is int buttonHeight ? buttonHeight : null;
+                    break;
                 default: VBToolbar.RefusePending(name); break;
             }
         }
