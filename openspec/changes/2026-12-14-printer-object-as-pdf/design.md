@@ -98,19 +98,35 @@ Read at `cf9e7bf42`.
     `Document` if nothing is left.
   - No other text the program controls reaches the name. The timestamp always follows the title, so the name is never a
     bare reserved device name such as `PRN`.
-- **Never overwritten:**
-  - The finished file is created with `FileMode.CreateNew`, adding ` (2)`, ` (3)` and so on while a name is taken.
-  - Pages are written one at a time to a temporary file in the system's temporary folder, then moved to that name at
-    `EndDoc`. A run that stops mid-document leaves no half-written file under a finished name.
-  - `KillDoc` deletes the temporary file.
-- **When nothing reaches the paper:** an `EndDoc` with nothing drawn, and a program ending with a document open, follow
-  rows 6 and 8. Until each row is measured:
-  - an empty `EndDoc` writes nothing;
-  - an open document at the end is written as `EndDoc` would write it.
+- **Never overwritten, never half-written** (revised 2026-12-17 for slice 2b's security review):
+  - Slice 2a keeps a document's pages in memory until `EndDoc`. So `KillDoc`, a refused output and a run that stops
+    mid-document leave nothing on disk.
+  - **The temporary file:** at `EndDoc` the PDF is written to a temporary file in the printed-documents folder itself.
+    It's created with `FileMode.CreateNew` under a random name that can never match the pattern,
+    `~hexide-print-<random>.tmp`.
+  - **The rename:** the temporary file is then renamed to the finished name with a rename that never replaces anything
+    already there, a link included. While a name is taken, ` (2)`, ` (3)` and so on are added, up to ` (999)`; past
+    that, the output is refused naming #7107.
+    - On Windows that's a move without `MOVEFILE_REPLACE_EXISTING`.
+    - On Linux and macOS, `rename` would replace, so the implementation uses a call that fails when the name exists:
+      `renameat2` with `RENAME_NOREPLACE`, `renamex_np` with `RENAME_EXCL`, or `link` then `unlink`.
+  - **Why the folder and not the system's temporary folder,** which the reviewed text used:
+    - The rename stays on one volume, so it's atomic.
+    - The documents folder is often on another drive or a synced folder, where a move between volumes is a copy that
+      can leave half a file under the finished name.
+    - A run killed mid-write leaves only a `.tmp` file, never a finished name.
+- **When nothing reaches the paper** (rows 6 to 8, measured):
+  - An `EndDoc` with nothing drawn writes nothing, and so does `KillDoc`.
+  - A run that ends with a document open, through `End`, Sub Main returning or the last form unloading, writes it as
+    `EndDoc` would. The IDE's Stop wasn't measured, and does the same until it is.
+- **The default folder:** if `Printouts` already exists as a link or reparse point, the runtime refuses to write
+  there, naming #7107, rather than follow it. A folder the person chose in Options is used as they chose it.
 - **The security points**, for the supervisor's review:
   - A name from the program reaches a path only through the allowlist above.
   - The runner reports a file **name**, never a path (decision 3).
   - The runtime takes no folder from the program.
+  - The runtime never replaces or deletes a file it didn't create. The temporary file's `CreateNew` follows no link
+    and opens nothing already there.
 
 ### 3. How the person learns (Proposed)
 
@@ -124,6 +140,44 @@ Read at `cf9e7bf42`.
     it.
 - **F5 in the IDE's own process:** the engine calls `IProgramHost.DocumentPrinted` with the same record, and the IDE
   applies the same check.
+- **The check, made at the event and kept until Open** (revised 2026-12-17: lane C's point on slice 1, that a file
+  checked at the event could be swapped before Open; the supervisor's review). The same steps apply to the runner's
+  event, to the in-process call and to a made program's own window:
+  1. **The name** must match decision 2's pattern exactly: one ASCII segment,
+     `^[A-Za-z0-9 _-]{1,40} [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}-[0-9]{2}-[0-9]{2}( \([0-9]{1,3}\))?\.pdf$`.
+     Anything else is ignored and logged. The log quotes the received text escaped and cut to 100 characters, since it
+     is untrusted and may hold line breaks.
+  2. **The folder is fixed at the run's start.**
+     - The IDE creates the folder if it's missing, and records its identity: on Windows, its final path and file ID;
+       on Linux and macOS, its device and inode.
+     - The default folder is refused if it's a link or reparse point. A folder the person chose in Options is used as
+       they chose it, and its identity is fixed at the start.
+     - On Windows the IDE holds the folder open for the run, without `FILE_SHARE_DELETE`, so it can't be renamed or
+       replaced by a link while the program runs.
+  3. **The file is opened without following a link.** The IDE rebuilds the path from its own folder and opens it with
+     `FILE_FLAG_OPEN_REPARSE_POINT` on Windows, or `O_NOFOLLOW` on Linux and macOS. It's refused unless all of these
+     hold:
+     - it's a regular file, not a reparse point;
+     - it has one link (`nNumberOfLinks` or `st_nlink`);
+     - its parent is the folder recorded at the start.
+  4. **On Windows, the handle is kept** with read sharing only, no `FILE_SHARE_WRITE` or `FILE_SHARE_DELETE`, until the
+     entry leaves the notice.
+     - While it's held, nothing can write, rename, delete or replace the file, so Open hands over exactly what was
+       checked.
+     - The cost: while the notice lists a document, it can't be deleted or renamed. Dismissing its entry releases it.
+  5. **On Linux and macOS, a held descriptor can't stop a rename.** So the IDE records the file's device and inode, and
+     at Open opens the rebuilt path again with `O_NOFOLLOW` and compares them. **A window remains** between that
+     comparison and the handler opening the path, and the program could swap the file in it. Point 6 keeps that from
+     changing which program opens it.
+  6. **Open hands the operating system the rebuilt path, whose last segment is the checked name ending `.pdf`** (the
+     supervisor, 2026-12-17). It never hands over a resolved link target or text the program sent, so a swap can't
+     change which handler runs.
+  7. **Open and Show in folder pass the path as an argument, never through a shell's command line.**
+     - Windows: `ShellExecuteEx` with the `open` verb, and `SHOpenFolderAndSelectItems`.
+     - Linux: `xdg-open`, started with an argument list.
+     - macOS: `open`, and `open -R` to show the file in its folder, both started with an argument list.
+  8. **Limits:** a run lists at most 1,000 documents, and later events are counted and logged. A name already listed
+     is ignored.
 - **The IDE's notice:**
   - It's non-modal and lists the run's printed documents, each with Open and Show in folder, until dismissed. Its strings
     are new localized keys, in every shipped pack.
