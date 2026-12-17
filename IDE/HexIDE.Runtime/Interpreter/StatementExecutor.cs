@@ -3436,6 +3436,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             && interpreter.ExecutionContext.State.TryRead(earlySlot, out var earlyHeld) && !earlyHeld.Type.IsArray)
             RefuseEarlyBoundLet(interpreter.ExecutionContext.State.DeclaredViewOf(earlySlot));
         var value = await expressionExecutor.EvaluateValueFast(context.valueStmt());
+        return await CompleteLet(context, value);
+    }
+
+    private async ValueTask<ControlFlow> CompleteLet(VB6Parser.LetStmtContext context, Vb6Value value)
+    {
         if (context.PLUS_EQ() is null && context.MINUS_EQ() is null)
         {
             if (await TryStorePanelLet(context, value))
