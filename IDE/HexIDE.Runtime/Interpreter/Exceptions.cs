@@ -56,6 +56,7 @@ public class VBRunTimeException : Exception
 public class VBCompileErrorException : Exception
 {
     public int? Line { get; init; }
+    internal int? ParserLine { get; init; }
     internal string? ParserDetail { get; init; }
 
     public VBCompileErrorException(string custom) : base($"Compile error:\n\n{custom}")

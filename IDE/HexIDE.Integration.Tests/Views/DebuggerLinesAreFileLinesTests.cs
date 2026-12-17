@@ -38,7 +38,7 @@ public class DebuggerLinesAreFileLinesTests
     }
 
     // Line 8 is the Sub; line 9 its first statement. Counted from the top of the file, as the gutter counts.
-    private static string FormWith(string statement) =>
+    private static string FormWith(string statement, string beforeLoad) =>
         "VERSION 5.00\r\n"                              // 1
       + "Begin VB.Form Form1 \r\n"                      // 2
       + "   Caption         =   \"Form1\"\r\n"          // 3
@@ -46,14 +46,15 @@ public class DebuggerLinesAreFileLinesTests
       + "   ClientWidth     =   4000\r\n"               // 5
       + "End\r\n"                                       // 6
       + "Attribute VB_Name = \"Form1\"\r\n"             // 7
+      + beforeLoad
       + "Private Sub Form_Load()\r\n"                   // 8
       + "    " + statement + "\r\n"                     // 9
       + "End Sub\r\n";                                  // 10
 
-    private static FormDefinition AForm(string statement)
+    private static FormDefinition AForm(string statement, string beforeLoad = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        var form = new FormDeserializer().Deserialize(project, FormWith(statement), NullSink.Instance)!;
+        var form = new FormDeserializer().Deserialize(project, FormWith(statement, beforeLoad), NullSink.Instance)!;
         project.AddForm(form);
         return form;
     }
@@ -61,7 +62,7 @@ public class DebuggerLinesAreFileLinesTests
     [AvaloniaFact]
     public void A_syntax_error_in_the_startup_form_is_reported_on_its_file_line()
     {
-        var form = AForm("x = ");
+        var form = AForm("", beforeLoad: "End Sub\r\n");
         var windowManager = Substitute.For<IWindowManager>();
         var runner = TestRunners.WithInterpreter(
             Substitute.For<IEventBus>(), windowManager, Substitute.For<IProjectManager>(),
@@ -75,9 +76,9 @@ public class DebuggerLinesAreFileLinesTests
         runner.RunProject(form.Owner);
 
         var failure = reported.Should().ContainSingle().Subject;
-        failure.Where.Should().Be(new ErrorLocation(form.Name, 9));
-        failure.ParserDetail.Should().Contain("line 9:", "the incomplete assignment is on line 9 "
-            + "of the file; given the code section alone the parser called it line 3");
+        failure.Where.Should().Be(new ErrorLocation(form.Name, 8));
+        failure.ParserDetail!.ReplaceLineEndings("\n").Should().Be(
+            "Parser: mismatched input 'End Sub' expecting <EOF> in Form1, line 8:0\nOffending symbol: End Sub");
     }
 
     [AvaloniaFact]

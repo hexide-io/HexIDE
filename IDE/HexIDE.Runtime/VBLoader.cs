@@ -1391,12 +1391,18 @@ public class VBLoader
         Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows, OSPlatform? host = null) =>
         RunForm(element, token, out window, debugController, win64OnlySetOnWindows, host, commandLine: null);
 
+    internal static Task RunForm(FormDefinition element, CancellationToken token, out VBFormRuntime window,
+        Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows, OSPlatform? host, bool compileOnDemand) =>
+        RunForm(element, token, out window, debugController, win64OnlySetOnWindows, host, commandLine: null, compileOnDemand);
+
     private static Task RunForm(FormDefinition element, CancellationToken token, out VBFormRuntime window,
-        Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows, OSPlatform? host, string? commandLine)
+        Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows, OSPlatform? host, string? commandLine,
+        bool compileOnDemand = false)
     {
         var shown = window = DesktopWindow(element);
         // Another form of the program gets a window of its own the same way (#822).
-        var program = PrepareForm(element, shown.Context, content => shown.Content = content, debugController, OpenWindow, win64OnlySetOnWindows, host);
+        var program = PrepareForm(element, shown.Context, content => shown.Content = content, debugController, OpenWindow,
+            win64OnlySetOnWindows, host, compileOnDemand);
         // A made program's own command line, in place of the project's Command32 (#6391). Set before the form's Initialize.
         if (commandLine is not null)
             program.Interpreter.BuiltIns.CommandLine = commandLine;
@@ -1520,9 +1526,14 @@ public class VBLoader
         PrepareForm(element, context, setContent, debugController, openForm, false);
 
     public static VBProgram PrepareForm(FormDefinition element, VBWindowContext context, Action<Control> setContent,
-        Debugging.IDebugGate? debugController, Func<FormDefinition, IFormView>? openForm, bool win64OnlySetOnWindows, OSPlatform? host = null)
+        Debugging.IDebugGate? debugController, Func<FormDefinition, IFormView>? openForm, bool win64OnlySetOnWindows, OSPlatform? host = null) =>
+        PrepareForm(element, context, setContent, debugController, openForm, win64OnlySetOnWindows, host, compileOnDemand: false);
+
+    private static VBProgram PrepareForm(FormDefinition element, VBWindowContext context, Action<Control> setContent,
+        Debugging.IDebugGate? debugController, Func<FormDefinition, IFormView>? openForm, bool win64OnlySetOnWindows,
+        OSPlatform? host, bool compileOnDemand)
     {
-        var program = new VBProgram(element, context, debugController, openForm, win64OnlySetOnWindows, host);
+        var program = new VBProgram(element, context, debugController, openForm, win64OnlySetOnWindows, host, compileOnDemand);
         setContent(SpawnComponents(element, context.ExecutionContext, context.InstanceEnv, context.StandardLibrary,
             context.FormInstance, program, context));
         context.HoldControlsUntilLoad();

@@ -173,6 +173,66 @@ public sealed class MadeProgramTests : IDisposable
             Dispatcher.UIThread.RunJobs();
     }
 
+    // #7204 keeps the made-program route fail-closed (the /make measurements are in
+    // docs/vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md).
+    [AvaloniaFact]
+    public async Task A_made_form_project_refuses_a_broken_click_handler_before_Load()
+    {
+        var project = await Load("Form1", """
+            Private Sub Form_Load()
+                Debug.Print "load"
+            End Sub
+            Private Sub Command1_Click()
+                End If
+            End Sub
+
+            """);
+
+        CheckBrokenProcedureRefusesStart(project);
+    }
+
+    [AvaloniaFact]
+    public async Task A_made_Sub_Main_project_refuses_a_broken_sibling_before_Main()
+    {
+        var project = await Load("Sub Main", "", """
+            Attribute VB_Name = "Module1"
+            Public Sub Main()
+                Debug.Print "main"
+            End Sub
+            Private Sub Broken()
+                End If
+            End Sub
+
+            """);
+
+        CheckBrokenProcedureRefusesStart(project);
+    }
+
+    private static void CheckBrokenProcedureRefusesStart(ProjectDefinition project)
+    {
+        using var cancel = new CancellationTokenSource();
+        var printed = new List<string>();
+        var opened = new List<VBFormRuntime>();
+        using var watching = Window.WindowOpenedEvent.AddClassHandler<VBFormRuntime>((window, _) => opened.Add(window));
+        Action<string> print = printed.Add;
+        VBDebugConsole.Output += print;
+        try
+        {
+            Action start = () => VBLoader.RunMadeProgram(project, cancel.Token, out _);
+            start.Should().Throw<VBCompileErrorException>().Which.Message.ReplaceLineEndings("\n")
+                .Should().Be("Compile error:\n\nEnd If without block If");
+            Pump();
+            printed.Should().BeEmpty();
+            opened.Should().BeEmpty();
+        }
+        finally
+        {
+            VBDebugConsole.Output -= print;
+            cancel.Cancel();
+            Pump();
+        }
+    }
+
     [AvaloniaFact]
     public async Task The_startup_form_reaches_a_modules_procedure_a_class_and_another_form()
     {

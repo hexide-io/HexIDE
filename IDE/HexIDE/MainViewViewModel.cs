@@ -1983,8 +1983,9 @@ public partial class MainViewViewModel : ObservableObject
         RuntimeErrorViewModel RecordErrorInRun(RunFailure failure, bool canDebug = false)
         {
             RuntimeErrors.Record(failure.Text, failure.Location, failure.ParserDetail);
+            // A halt shows the error's location in the dialog. Debug then reveals the suspended frame.
             var text = failure.ParserDetail is null ? failure.Text
-                : WithErrorLocation(failure.Text, projectRunnerService.RunningProject, failure.Location);
+                : WithErrorLocation(failure.Text, canDebug ? null : projectRunnerService.RunningProject, failure.Location);
             return new RuntimeErrorViewModel(text, canDebug);
         }
 

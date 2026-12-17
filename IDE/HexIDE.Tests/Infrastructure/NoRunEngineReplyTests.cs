@@ -307,12 +307,14 @@ public class NoRunEngineReplyInterpreterTests : CompositionTestBase
     // https://github.com/hexide-io/HexIDE/issues/3960: metadata survives F5 and the dialog.
     [AvaloniaTheory]
     [InlineData("x += 2")]
-    [InlineData("x = = 1")]
+    [InlineData("End Sub")]
     public async Task A_parse_failure_reaches_the_last_runtime_error_reply(string statement)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "Broken") { StartsAtSubMain = true };
         var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
-        module.UpdateCode("Sub Main()\r\n    " + statement + "\r\nEnd Sub\r\n");
+        module.UpdateCode(statement == "End Sub"
+            ? "End Sub\r\nSub Main()\r\nEnd Sub\r\n"
+            : "Sub Main()\r\n    " + statement + "\r\nEnd Sub\r\n");
         project.AddModule(module);
         Composition.ProjectManager.AddProject(project);
         Composition.ProjectManager.StartupProject = project;
@@ -325,7 +327,13 @@ public class NoRunEngineReplyInterpreterTests : CompositionTestBase
 
             reply.Raised.Should().BeTrue();
             reply.Module.Should().Be("Module1");
-            reply.Line.Should().Be(3);
+            reply.Line.Should().Be(statement == "End Sub" ? 2 : 3);
+            if (statement == "End Sub")
+            {
+                reply.Message!.ReplaceLineEndings("\n").Should().Be("Compile error:\n\nInvalid outside procedure");
+                reply.ParserDetail!.ReplaceLineEndings("\n").Should().Be(
+                    "Parser: mismatched input 'End Sub' expecting <EOF> in Module1, line 2:0\nOffending symbol: End Sub");
+            }
         }
         finally
         {
