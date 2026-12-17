@@ -11,7 +11,7 @@ internal static class ProfilePaths
         component.Length > 0 && !component.EndsWith('.') && !component.EndsWith(' ')
         && !component.Any(c => c < ' ' || "<>:\"|?*".Contains(c)) && !IsDeviceName(component));
 
-    private static bool IsDeviceName(string component)
+    internal static bool IsDeviceName(string component)
     {
         var stem = component.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
         return stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$"
