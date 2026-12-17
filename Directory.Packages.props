@@ -34,6 +34,8 @@
     <PackageVersion Include="Classic.Avalonia.Theme" Version="12.0.1-beta1" />
     <!-- #45: Match the SkiaSharp version resolved by Avalonia.Skia. -->
     <PackageVersion Include="SkiaSharp" Version="3.119.4" />
+    <!-- #7161: Use the HarfBuzz library already resolved by Avalonia.Skia. -->
+    <PackageVersion Include="HarfBuzzSharp" Version="8.3.1.3" />
   </ItemGroup>
   <!-- Dock -->
   <ItemGroup>

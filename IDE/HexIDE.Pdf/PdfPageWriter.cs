@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using SkiaSharp;
@@ -13,7 +14,42 @@ public sealed record PdfPage(float Width, float Height, IEnumerable<PdfGlyphRun>
 
 public static class PdfPageWriter
 {
-    public static int Write(Stream output, IEnumerable<PdfPage> source)
+    public static int Write(Stream output, IEnumerable<PdfPage> source) =>
+        Write(output, source, PdfFontSubset.Create);
+
+    internal static int Write(Stream output, IEnumerable<PdfPage> source,
+        Func<PdfFont, IReadOnlySet<ushort>, byte[]?> subset)
+    {
+        var drawn = new Dictionary<PdfFont, HashSet<ushort>>();
+        using var original = new MemoryStream();
+        var count = WriteSkia(original, source, run =>
+        {
+            if (!drawn.TryGetValue(run.Font, out var glyphs))
+                drawn.Add(run.Font, glyphs = [0]);
+            glyphs.UnionWith(run.Glyphs);
+        });
+        if (count == 0)
+            return 0;
+
+        MemoryStream? optimized = null;
+        try
+        {
+            if (drawn.Count != 0)
+                optimized = PdfFontStreams.Rewrite(original, drawn, subset);
+        }
+        catch (Exception e)
+        {
+            // The post-pass is optional. A failed edit must never reach the caller's output.
+            var reason = e is InvalidDataException ? e.Message : e.GetType().Name;
+            Trace.WriteLine($"PDF font subsetting skipped. {reason}");
+        }
+        using (optimized)
+            (optimized ?? original).WriteTo(output);
+        output.Flush();
+        return count;
+    }
+
+    internal static int WriteSkia(Stream output, IEnumerable<PdfPage> source, Action<PdfGlyphRun>? record = null)
     {
         using var pages = source.GetEnumerator();
         if (!pages.MoveNext())
@@ -34,7 +70,10 @@ public static class PdfPageWriter
                 var canvas = pdf.BeginPage(page.Width, page.Height);
                 canvas.Clear(SKColors.White);
                 foreach (var run in page.Runs)
+                {
                     Draw(canvas, run, paint);
+                    record?.Invoke(run);
+                }
                 pdf.EndPage();
                 sink.ThrowIfFailed();
                 pageCount++;
