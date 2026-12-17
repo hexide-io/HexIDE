@@ -132,6 +132,26 @@ legacy clients remain stateless too. The historical Claude Code measurements abo
 this SDK. Recheck a fresh connection for the absence of the legacy negotiation fallback, then call an existing
 tool before and after a rebuild/relaunch, including a 40-second downtime, and check that the tools remain
 callable without `/mcp`. Repeat tool-list discovery after adding a tool. The comment on #764 suggests
-`notifications/tools/list_changed` on a call's response stream; no notification or subscription handler has
-been added, and its effect on Claude Code remains unmeasured. Keep this entry open until the client behaviour
-is measured again; the upgrade alone does not retire it.
+`notifications/tools/list_changed` on a call's response stream. Main sends none, so an added tool still needs
+`/mcp`.
+
+**`tools/list_changed` on a call's response, measured 2026-12-17.** Setup:
+- Claude Code 2.1.346, one run per arm, against a probe build of main at `f1a05cd9f` (#7324);
+- each arm was a fresh headless session, against a build that declared `tools.listChanged: true`;
+- the IDE was relaunched with one tool added and one description changed, after about 10 s of downtime;
+- the session then called an existing tool.
+
+Results:
+- **With no notification**, the added tool never appeared.
+- **With the notification** on each call's response, Claude Code logged "Received tools/list_changed notification,
+  refreshing tools". The session then found the added tool with ToolSearch and called it, without `/mcp`.
+- **In both arms**, the changed description stayed as first loaded. That held in the conversation and in a subagent
+  started afterwards (the next entry).
+- **A long-lived session** had connected on 2026-12-02 to a build that did not declare the capability. It received
+  the same notification and did not refresh, and its log has no such line. That is one session, and the cause was
+  not isolated.
+
+#7324 makes the server declare the capability and send the notification until it has answered a `tools/list`.
+When it merges, re-measure with Claude Code, including a 40-second downtime, and narrow this entry. A session
+attached before then will need one `/mcp` to pick up the capability. Keep the entry open until that re-measurement.
+The drop after three refused calls, at the top, is the client's either way.
