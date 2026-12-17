@@ -41,6 +41,8 @@ public class SystemColourPaletteTests
         var expected = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var colour in Enum.GetValues<VbSystemColor>())
             expected.Add("VBSystemColor." + colour, Windows10[colour]);
+        // The themed menu bar is a separate brush measured on Windows 10 (oracle PR #7283).
+        expected.Add("VBSystemColor.MenuBarThemed", "#FFFFFF");
 
         Palette().Should().Equal(expected);
     }
