@@ -107,7 +107,13 @@ public sealed class VBProgram : IFormProgram
 
     public VBProgram(FormDefinition startup, VBWindowContext startupContext, Debugging.IDebugGate? debugController,
         Func<FormDefinition, IFormView>? openForm, bool win64OnlySetOnWindows, OSPlatform? host = null)
-        : this(startup.Owner, startup, startupContext, debugController, openForm, win64OnlySetOnWindows, host)
+        : this(startup, startupContext, debugController, openForm, win64OnlySetOnWindows, host, compileOnDemand: false)
+    {
+    }
+
+    internal VBProgram(FormDefinition startup, VBWindowContext startupContext, Debugging.IDebugGate? debugController,
+        Func<FormDefinition, IFormView>? openForm, bool win64OnlySetOnWindows, OSPlatform? host, bool compileOnDemand)
+        : this(startup.Owner, startup, startupContext, debugController, openForm, win64OnlySetOnWindows, host, compileOnDemand)
     {
     }
 
@@ -126,22 +132,29 @@ public sealed class VBProgram : IFormProgram
 
     public VBProgram(ProjectDefinition project, VBWindowContext rootContext, Debugging.IDebugGate? debugController,
         Func<FormDefinition, IFormView>? openForm, bool win64OnlySetOnWindows, OSPlatform? host = null)
-        : this(project, startup: null, rootContext, debugController, openForm, win64OnlySetOnWindows, host)
+        : this(project, rootContext, debugController, openForm, win64OnlySetOnWindows, host, compileOnDemand: false)
+    {
+    }
+
+    internal VBProgram(ProjectDefinition project, VBWindowContext rootContext, Debugging.IDebugGate? debugController,
+        Func<FormDefinition, IFormView>? openForm, bool win64OnlySetOnWindows, OSPlatform? host, bool compileOnDemand)
+        : this(project, startup: null, rootContext, debugController, openForm, win64OnlySetOnWindows, host, compileOnDemand)
     {
     }
 
     internal static VBProgram ForStartupChild(ProjectDefinition project, FormDefinition child, VBWindowContext rootContext,
-        Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows = false, OSPlatform? host = null)
+        Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows = false, OSPlatform? host = null,
+        bool compileOnDemand = false)
     {
         if (!project.Forms.Any(form => MDIFormRootClass.IsRoot(form.RootVBTypeName)))
             throw Running.MDIFormRunRefusal.Child();
         return new VBProgram(project, child, rootContext, debugController, VBLoader.OpenWindow, win64OnlySetOnWindows, host,
-            childStartup: true);
+            compileOnDemand, childStartup: true);
     }
 
     private VBProgram(ProjectDefinition? project, FormDefinition? startup, VBWindowContext rootContext,
         Debugging.IDebugGate? debugController, Func<FormDefinition, IFormView>? openForm, bool win64OnlySetOnWindows,
-        OSPlatform? host, bool childStartup = false)
+        OSPlatform? host, bool compileOnDemand, bool childStartup = false)
     {
         if (startup is not null && !childStartup)
             VBLoader.CheckFormCanRun(startup);
@@ -184,7 +197,7 @@ public sealed class VBProgram : IFormProgram
         var hostedControls = project?.Modules.Where(m => m.Kind == ModuleKind.UserControl && m.FormPart is not null)
             .Select(m => (m.Name, FormCodeText.WholeFile(m))).ToList();
         interpreter = new BasicInterpreter(rootContext.StandardLibrary, ExecutionContext, rootContext.RootEnv,
-            primaryCode, primaryName, additional, classModules, primaryKind, others, compilation, hostedControls)
+            primaryCode, primaryName, additional, classModules, primaryKind, others, compilation, hostedControls, compileOnDemand)
         {
             DebugController = debugController,
             Events = Events,

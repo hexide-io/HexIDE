@@ -60,6 +60,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// A handler further down the stack never sees an error raised above an entry (measured, #1011).</summary>
     internal bool IsEntry { get; init; }
 
+    internal bool DeferredCompileFrame { get; init; }
+
     /// <summary>The Property accessor this activation runs, <c>Get</c>, <c>Let</c> or <c>Set</c>; null otherwise.</summary>
     internal string? Accessor { get; init; }
 
@@ -125,6 +127,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// called by the controller only while this frame is the one paused at a break.</summary>
     Debugging.DebugScope Debugging.IDebugFrame.GetLocals()
     {
+        if (DeferredCompileFrame)
+            return new Debugging.DebugScope($"{currentModule.Name}.{ContextProcedure}", []);
         var scope = Debugging.DebugInspector.Build(currentEnv, currentModule, interpreter, procName);
         return Accessor is null || procName is null ? scope : scope with { WatchContext = $"{currentModule.Name}.{ContextProcedure}" };
     }
@@ -371,7 +375,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // This activation as a Call Stack row: a Sub/Function uses its own name; a proc-less frame (module top-level)
     // uses the module name. Called on peer StatementExecutors from GetCallStack.
     internal Debugging.CallStackFrame ToCallStackFrame()
-        => new(procName ?? currentModule.Name, currentModule.Name, currentLine);
+        => new((DeferredCompileFrame ? ContextProcedure : procName) ?? currentModule.Name, currentModule.Name, currentLine);
 
     /// <summary>Set Next Statement (P7b) — repoint execution to <paramref name="line"/>, TOP-LEVEL-BODY granularity
     /// only. Returns false (refused) when this frame isn't paused at a top-level statement (e.g. inside a nested
@@ -7419,6 +7423,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (ReferenceEquals(frame, this))
                 return true;
         return false;
+    }
+
+    internal async Task HaltOnDeferredCompileError(VBCompileErrorException error, int declarationLine)
+    {
+        // Keep the same activation at the declaration so a retry cannot reevaluate the caller's arguments (#7204).
+        while (CompileHaltsHere() && await HaltOnCompileError(error, declarationLine))
+        {
+        }
+        throw error;
     }
 
     private async Task<bool> HaltOnCompileError(VBCompileErrorException error, int line)

@@ -172,6 +172,16 @@ public class PrePass : VB6BaseVisitor<object?>
             throw new VBCompileErrorException("Ambiguous name detected: " + name);
     }
 
+    private Dictionary<string, Dictionary<string, VBCompileErrorException>>? deferredCompileErrors;
+
+    internal bool RememberDeferredCompileError(string name, string? accessor, VBCompileErrorException error)
+    {
+        deferredCompileErrors ??= new(StringComparer.OrdinalIgnoreCase);
+        if (!deferredCompileErrors.TryGetValue(name, out var accessors))
+            deferredCompileErrors.Add(name, accessors = new(StringComparer.OrdinalIgnoreCase));
+        return accessors.TryAdd(accessor ?? "", error);
+    }
+
     // A name declared twice in one procedure, a parameter among them, is "Duplicate declaration in current scope", and a Dim
     // inside an If is the procedure's as much as one at the top (measured, #1499). A Function's or a Property Get's own name
     // is one of them, since it holds the return; a Sub's is not (measured: `Dim S` in `Sub S` compiles). Refused as the
@@ -192,7 +202,10 @@ public class PrePass : VB6BaseVisitor<object?>
         var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (procedure.Body is { } body)
             CheckBody(body);
-        return procedure;
+        return deferredCompileErrors is not null && deferredCompileErrors.TryGetValue(procedure.Name, out var accessors)
+            && accessors.TryGetValue(procedure.Accessor ?? "", out var error)
+            ? procedure with { DeferredCompileError = error }
+            : procedure;
 
         void CheckBody(Antlr4.Runtime.Tree.IParseTree tree)
         {
@@ -989,7 +1002,8 @@ public class PrePass : VB6BaseVisitor<object?>
     {
         var name = context.ambiguousIdentifier().GetText();
         DeclareModuleName(name, accessor: "Let", exported: !IsPrivate(context.visibility()));
-        GetOrAddProperty(name).Let = ParsePropertyMutator("Let", name, context.argList(), context.block(), context.visibility());
+        var procedure = ParsePropertyMutator("Let", name, context.argList(), context.block(), context.visibility());
+        GetOrAddProperty(name).Let = procedure.DeferredCompileError is null ? procedure : procedure with { Declaration = context };
         NoteDefaultMember(context.block(), DefaultMemberKind.Property);
         return default;
     }
@@ -998,7 +1012,8 @@ public class PrePass : VB6BaseVisitor<object?>
     {
         var name = context.ambiguousIdentifier().GetText();
         DeclareModuleName(name, accessor: "Set", exported: !IsPrivate(context.visibility()));
-        GetOrAddProperty(name).Set = ParsePropertyMutator("Set", name, context.argList(), context.block(), context.visibility());
+        var procedure = ParsePropertyMutator("Set", name, context.argList(), context.block(), context.visibility());
+        GetOrAddProperty(name).Set = procedure.DeferredCompileError is null ? procedure : procedure with { Declaration = context };
         NoteDefaultMember(context.block(), DefaultMemberKind.Property);
         return default;
     }
