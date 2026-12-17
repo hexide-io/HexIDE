@@ -1425,17 +1425,30 @@ public class VBLoader
     /// <param name="startupWindow">The startup form's own window, or null for Sub Main or a child hosted by an MDI form.</param>
     public static Task RunMadeProgram(ProjectDefinition project, CancellationToken token, out VBFormRuntime? startupWindow,
         Debugging.IDebugGate? debugController = null) =>
-        RunMadeProgram(project, token, out startupWindow, debugController, commandLine: null, waitForForms: true);
+        RunMadeProgramCore(project, token, out startupWindow, debugController, commandLine: null, waitForForms: true,
+            compileOnDemand: false);
 
     internal static Task RunMadeProgram(ProjectDefinition project, CancellationToken token, out VBFormRuntime? startupWindow,
-        Debugging.IDebugGate? debugController, string? commandLine, bool waitForForms)
+        Debugging.IDebugGate? debugController, string? commandLine, bool waitForForms) =>
+        RunMadeProgramCore(project, token, out startupWindow, debugController, commandLine, waitForForms, compileOnDemand: false);
+
+    /// <summary>
+    /// Start with Compile On Demand enabled. The corpus smoke worker is the only caller.
+    /// </summary>
+    internal static Task RunAtF5ForCorpus(ProjectDefinition project, CancellationToken token, out VBFormRuntime? startupWindow) =>
+        RunMadeProgramCore(project, token, out startupWindow, debugController: null, commandLine: null, waitForForms: true,
+            compileOnDemand: true);
+
+    private static Task RunMadeProgramCore(ProjectDefinition project, CancellationToken token, out VBFormRuntime? startupWindow,
+        Debugging.IDebugGate? debugController, string? commandLine, bool waitForForms, bool compileOnDemand)
     {
         var form = project.StartsAtSubMain ? null
             : project.StartupForm ?? throw new VBCompileErrorException(BasicInterpreter.NoStartupObject);
         if (form is not null && !AvaloniaInterop.MenuMembers.IsMdiChild(form))
         {
             startupWindow = null;
-            var run = RunForm(form, token, out var window, debugController, win64OnlySetOnWindows: false, host: null, commandLine);
+            var run = RunForm(form, token, out var window, debugController, win64OnlySetOnWindows: false, host: null,
+                commandLine, compileOnDemand);
             startupWindow = window;
             return run;
         }
@@ -1446,8 +1459,9 @@ public class VBLoader
         try
         {
             var context = new VBWindowContext(new StandaloneStandardLib(owner, ""));
-            var program = form is null ? new VBProgram(project, context, debugController, OpenWindow)
-                : VBProgram.ForStartupChild(project, form, context, debugController);
+            var program = form is null
+                ? new VBProgram(project, context, debugController, OpenWindow, win64OnlySetOnWindows: false, host: null, compileOnDemand)
+                : VBProgram.ForStartupChild(project, form, context, debugController, compileOnDemand: compileOnDemand);
             if (commandLine is not null)
                 program.Interpreter.BuiltIns.CommandLine = commandLine;
             if (form is null)

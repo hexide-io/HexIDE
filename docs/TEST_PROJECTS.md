@@ -113,9 +113,10 @@ VB6 block-opening whitespace, so the sweep requires byte identity apart from the
 were reproduced with CRLF inputs, which `.gitattributes` already enforces on these files on Linux too.
 Three evidence-writing regression cases cover changed, added and deleted files on Linux.
 
-After comparing the saved bytes, each scratch project starts through `VBLoader.RunMadeProgram`, the
-entry point used by `HexIDE.Standalone.App`, in an isolated Avalonia headless worker process. The
-`ProjectSmokeRunner.StartupSeconds` constant bounds startup at **3 seconds**, including synchronous
+After comparing the saved bytes, each scratch project starts in F5 mode in an isolated Avalonia headless
+worker process. This uses the made program's startup with Compile On Demand enabled. A deferred error
+ends the worker's run if the procedure is called. The `ProjectSmokeRunner.StartupSeconds` constant
+bounds startup at **3 seconds**, including synchronous
 loops. A project whose startup is a form is watched from when that form's window opens, which a slow build or
 `Form_Load` can delay past the 3 seconds. After `ShowSeconds` (30 seconds by default), a startup form whose
 declarations, Initialize or Load have yet to finish is reported as `still loading`. A completed start is
@@ -154,10 +155,16 @@ an execution fault. Startup reports `ran to completion`, `ran to the time limit`
 `Sub Main did not start`, `timer did not fire` when a Timer armed and none
 of its events finished in time, `refused` for
 `NotImplementedException` (also used when no startup path is configured), or `crashed` for every other
-exception, preserving the stack. Make reports
-`made`, `refused` or `crashed`. Only crashes and unexpected save differences fail the sweep. No interpreter
-behaviour is changed or newly claimed as VB6-measured by this harness. Its fault fixture uses
-`Err.Raise 5`, already [measured in #877](vb6-fidelity-oracle/when-err-is-cleared-and-what-a-running-handler-traps.md).
+exception, preserving the stack. When procedures were deferred, `Deferred` lists their modules, member
+names, declaration lines, error lines and messages. A crash retains its status. Other runs with entries
+report `ran with deferrals` and give their original status and detail in the detail field.
+`MadeProgram` reports the status and detail from a second worker using `VBLoader.RunMadeProgram`.
+That worker runs only when the F5 run deferred something. The deferral rules come from
+[#7204](https://github.com/hexide-io/HexIDE/issues/7204).
+
+Make reports `made`, `refused` or `crashed`. Crashes, unexpected save differences and `ran with deferrals`
+fail the sweep. No interpreter behaviour is changed or newly claimed as VB6-measured by this harness. Its fault
+fixture uses `Err.Raise 5`, already [measured in #877](vb6-fidelity-oracle/when-err-is-cleared-and-what-a-running-handler-traps.md).
 
 ## Corpus coverage targets
 
