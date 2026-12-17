@@ -70,6 +70,46 @@ So the run can't get past the procedure. Its first statement never runs, and onl
 - **A syntax error behaves the same way.** With Compile On Demand on, it doesn't stop F5. It's reported when its
   procedure is first called.
 
+### A syntax error beside procedures that compile (2026-12-17, #7204)
+
+**The question.** Programs A to C above have the failing code in a procedure with no compiling sibling in its module,
+or a missing Sub rather than a syntax error. So they don't tell whether Compile On Demand compiles a procedure or its
+whole module when it first meets it. #7204's corpus projects have an `End If` with no block `If` in a form's event Sub,
+beside procedures that compile. Does the program run, and where does the error come?
+
+**The probe:**
+- **The IDE:** VB6.EXE 6.00.9782 (SP6), in the console session of the Win10-D clone of the oracle guest, through the
+  console agent as above.
+- **Compile On Demand:** on. The guest's `CompileOnDemand` value read 1 before the run, and nothing changed it.
+  Background Compile was the guest's own setting.
+- **Each case was a fresh IDE:** F5, a wait of 5 s, the box's text copied, Enter, a wait of 2.5 s, then the IDE's
+  title and a screenshot.
+- **The programs:** each is a Standard EXE whose `Form1` has a Timer at 1500 ms. `L`, a Public Sub in `Module1`,
+  appends a line to a log beside the project.
+
+| Case | The code | Log by the box | The box | After OK |
+|---|---|---|---|---|
+| **A** | `Form1`: `Form_Load` runs `L "load"` and calls `GoodInForm`, a Sub in the same form that runs `L "goodform"`. `Timer1_Timer` runs `Timer1.Enabled = False` and `L "tick"`, then a line `End If` with no block `If` | `load`, `goodform` | at the tick, with the IDE in *[run]*: "Compile error:" over "End If without block If", OK and Help | **[break].** The execution point is on `Private Sub Timer1_Timer()`, and `End If` is selected |
+| **B** | `Module2` holds `GoodInMod`, which runs `L "goodmod"`, and `BadInMod`, which runs `L "in bad"`, then `End If`, then `L "after"`. `Form_Load` runs `L "load"` and calls `GoodInMod`. The Timer's handler logs `tick before`, calls `BadInMod`, then logs `tick after` | `load`, `goodmod`, `tick before` | at the call to `BadInMod`, the same box | [break], on `Public Sub BadInMod()`, with `End If` selected |
+| **D** | As B, but the call is `BadArg Side("x")`. `Side`, a Function in `Module2`, logs `arg x` and returns its argument. `BadArg` logs `in bad` and its argument, then has the `End If` | `load`, `tick before`, `arg x` | at the call to `BadArg`, the same box | [break], on `Public Sub BadArg(ByVal v As String)` |
+| **C** | As D. After OK, Delete removed the selected `End If`, and F5 continued | `load`, `tick before`, `arg x` (as D) | as D | after F5, *[run]*, and the log went on `in bad x`, `after`, `tick after` |
+| **E** | `Form_Load` itself runs `L "load"`, then has the `End If` | nothing | at once, with the IDE in *[run]* and no form shown | [break] |
+
+In C, `arg x` is in the log once. The fix and F5 didn't evaluate the argument again.
+
+**Readings:**
+- **With Compile On Demand on, a procedure that doesn't compile doesn't stop the program.** The rest of its module runs:
+  a sibling in the same form (A) and a sibling in the same standard module (B). So the unit compiled on first use is
+  the procedure, not its module, for a block error as for a missing Sub.
+- **The error comes when the procedure is first called, before any of its own statements run,** as for programs A to C
+  above. In A, `tick` never logged, though it comes before the `End If`.
+- **The caller's arguments are evaluated before the box** (D), and only once, even when the procedure is fixed in the
+  break and the run goes on (C).
+- **Fixing the procedure during the break and pressing F5 runs it** from its first statement, and the caller then
+  carries on (C).
+- **A broken `Form_Load` is still a run** (E). The IDE goes to *[run]*, the box comes before the form is shown, and OK
+  leaves the IDE in break mode, not design mode.
+
 ### In HexIDE
 
 D22 in `docs/debugger-vb6-divergences.md` and #833 record what HexIDE does. It shows the error in its run-time error
@@ -80,6 +120,4 @@ That wasn't checked again for this page.
 
 - Background Compile off, with Compile On Demand on;
 - Ctrl+F5, Start With Full Compile;
-- a module with several procedures, one of which doesn't compile, to tell compiling a procedure from compiling its
-  module;
 - a call reached from a click rather than a Timer.
