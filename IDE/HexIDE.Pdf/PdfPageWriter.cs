@@ -5,7 +5,10 @@ using SkiaSharp;
 namespace HexIDE.Pdf;
 
 public sealed record PdfGlyphRun(PdfFont Font, float Size, float X, float Baseline, string Text, ushort[] Glyphs,
-    SKPoint[] Positions, uint[] Clusters);
+    SKPoint[] Positions, uint[] Clusters)
+{
+    public SKColor Color { get; init; } = SKColors.Black;
+}
 public sealed record PdfPage(float Width, float Height, IEnumerable<PdfGlyphRun> Runs);
 
 public static class PdfPageWriter
@@ -88,6 +91,7 @@ public static class PdfPageWriter
 
     private static void Draw(SKCanvas canvas, PdfGlyphRun run, SKPaint paint)
     {
+        paint.Color = run.Color;
         using var font = new SKFont(run.Font.Typeface, run.Size);
         using var builder = new SKTextBlobBuilder();
         var utf8 = Encoding.UTF8.GetBytes(run.Text);

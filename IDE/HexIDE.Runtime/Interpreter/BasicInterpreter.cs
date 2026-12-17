@@ -13,6 +13,7 @@ using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter.ConditionalCompilation;
 using HexIDE.Runtime.Printing;
+using HexIDE.Pdf;
 
 namespace HexIDE.Runtime.Interpreter;
 
@@ -477,6 +478,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         Ending = true;
         // End closes every file, as the end of the program does (#1145).
         BuiltIns.Files.CloseAll();
+        FinishPrinting();
         EndReached?.Invoke(this);
         return new Debugging.StopExecutionSignal();
     }
@@ -1478,21 +1480,36 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     private VbPrinters? printers;
     private VbPrinter? printer;
     internal RegionInfo? PrinterRegion { private get; init; }
+    internal IPrinterTextMetrics PrinterMetrics { get; set; } = PrinterTextMetrics.Instance;
+    internal IPrinterOutput PrinterOutput { get; set; } = UnimplementedPrinterOutput.Instance;
+    internal Func<PrinterTextStyle, IPdfFontSource> PrinterFontSource { get; set; } = style => new PdfFontSource(style.SkiaStyle);
     private VbPrinters Printers => printers ??= new VbPrinters((PrinterRegion ?? RegionInfo.CurrentRegion).IsMetric);
+    private VbPrinter Printer => printer ??= new VbPrinter((PrinterRegion ?? RegionInfo.CurrentRegion).IsMetric, this);
 
-    internal void SelectPrinter(Vb6Value value) => printer = value.Value switch
+    internal void SelectPrinter(Vb6Value value)
     {
-        VbPrinter selected => selected,
-        null => throw new VBRunTimeException(VBStandardError.ObjectVariableOrWithBlockVariableNotSet),
-        _ => throw new VBRunTimeException(VBStandardError.TypeMismatch),
-    };
+        if (value.Value is null)
+            throw new VBRunTimeException(VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+        if (value.Value is not VbPrinter selected)
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        if (Printer.HasDocument)
+            throw VbPrinter.Refused("selection with a document open");
+        // Set Printer = Printer raised 13, as a program's first statement and through a variable holding Printer alike
+        // (#7107's third sitting). Only a Printers(i) object can be selected.
+        if (ReferenceEquals(selected, Printer))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        // #7271: selection keeps the program's Printer object and its font and position. There is one device here.
+    }
+
+    internal void FinishPrinting() => printer?.EndDoc();
+    internal void DiscardPrinting() => printer?.KillDoc();
 
     /// <summary>The library object a name nothing else claims stands for, or null: <c>Screen</c> (#2431) and <c>Forms</c>
     /// (#2496).</summary>
     internal Vb6Value? UnclaimedLibraryObject(string name) =>
         name.Equals("Screen", StringComparison.OrdinalIgnoreCase) ? new Vb6Value(Screen)
         : name.Equals("Forms", StringComparison.OrdinalIgnoreCase) ? new Vb6Value(FormsCollection)
-        : name.Equals("Printer", StringComparison.OrdinalIgnoreCase) ? new Vb6Value(printer ??= Printers.NewPrinter())
+        : name.Equals("Printer", StringComparison.OrdinalIgnoreCase) ? new Vb6Value(Printer)
         : name.Equals("Printers", StringComparison.OrdinalIgnoreCase) ? new Vb6Value(Printers)
         : (Vb6Value?)null;
 

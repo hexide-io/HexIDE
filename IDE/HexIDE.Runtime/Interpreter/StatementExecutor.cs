@@ -4415,18 +4415,18 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     joined = true;
                     break;
                 case ITerminalNode { Symbol.Type: VB6Parser.COMMA }:
-                    VbPrint.NextZone(target);
+                    target.NextZone();
                     joined = true;
                     break;
             }
         }
         if (!joined)
-            VbPrint.EndLine(target);
+            target.EndLine();
 
         async Task PrintItem(VB6Parser.ValueStmtContext expression)
         {
             var value = await expressionExecutor.EvaluateScalarFast(expression);
-            var operation = printed is not null ? "Debug.Print" : "Print #";
+            var operation = target is PrinterTextLayout.Target ? "Printer.Print" : printed is not null ? "Debug.Print" : "Print #";
             value = await ControlMembers.ReadDefaultValue(value, operation);
             value.RefuseOddBytes(operation);
             if (printed is not null)
@@ -4445,14 +4445,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             if (isSpc)
                 throw new NotImplementedException("Spc with no count is not implemented");
-            VbPrint.NextZone(target);   // a bare Tab
+            target.BareTab();   // a bare Tab
             return;
         }
         var n = Convert.ToInt32(VbNumeric.CoerceOnStore(await expressionExecutor.EvaluateValueFast(count), Vb6Value.ValueType.Integer, count).Value);
         if (isSpc)
-            VbPrint.Spc(target, n);
+            target.Spc(n);
         else
-            VbPrint.Tab(target, n);
+            target.Tab(n);
     }
 
     // Positioning clauses in an argument list can parse as calls of these keywords, rather than output-list items.
@@ -6735,8 +6735,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             : WithTargetOrError(context);
         if (context.iCS_S_MemberCall() is { } withReceiver)
             value = await expressionExecutor.ResolveMemberChain(value, [withReceiver], 0, context);
-        if (value.Value is VbPrinter && context.PRINT() is not null)
-            throw VbPrinter.Refused(identifier);
+        if (value.Value is VbPrinter printer && identifier.Equals("Print", StringComparison.OrdinalIgnoreCase))
+        {
+            var target = printer.BeginPrint();
+            await PrintList(context.argsCall()?.children ?? context.outputList()?.children, target, printed: null);
+            return ControlFlow.Nothing;
+        }
 
         // A user class-instance method call (`obj.Method args`) — dispatch into the interpreter on the instance
         // (Me bound, args by-ref-capable). Nothing → Error 91.

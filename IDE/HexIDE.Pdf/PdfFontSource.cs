@@ -21,16 +21,22 @@ public interface IPdfFontSource
 
 public sealed class PdfFontSource : IPdfFontSource
 {
+    private readonly SKFontStyle style;
+
+    public PdfFontSource() : this(SKFontStyle.Normal) { }
+
+    public PdfFontSource(SKFontStyle style) => this.style = style;
+
     public PdfFontCandidate? Family(string family)
     {
         // MatchFamily can return the platform default for an unknown name.
         var manager = SKFontManager.Default;
         return manager.FontFamilies.Contains(family, StringComparer.OrdinalIgnoreCase)
-            ? Open(manager.MatchFamily(family)) : null;
+            ? Open(manager.MatchFamily(family, style)) : null;
     }
 
     public PdfFontCandidate? ForCharacter(string family, int codePoint) =>
-        Open(SKFontManager.Default.MatchCharacter(family, SKFontStyle.Normal, [], codePoint));
+        Open(SKFontManager.Default.MatchCharacter(family, style, [], codePoint));
 
     private static PdfFontCandidate? Open(SKTypeface? match)
     {

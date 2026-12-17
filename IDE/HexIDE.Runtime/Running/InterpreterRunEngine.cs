@@ -202,16 +202,19 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         var tokenSource = new CancellationTokenSource();
         var watch = new RunWatch(debugController, tokenSource);
         Task task;
+        VBWindowContext context;
         try
         {
             if (services.SingleView)
             {
-                task = RunFormInBrowser(form, tokenSource.Token, out _, debugController);
+                task = RunFormInBrowser(form, tokenSource.Token, out var window, debugController);
+                context = window.Context;
             }
             else
             {
                 // RunForm starts the form and shows it once Load has run (#822).
-                task = VBLoader.RunForm(form, tokenSource.Token, out _, debugController, services.RDCoreWin64OnlySetOnWindows, Host);
+                task = VBLoader.RunForm(form, tokenSource.Token, out var window, debugController, services.RDCoreWin64OnlySetOnWindows, Host);
+                context = window.Context;
             }
         }
         catch (Exception e)
@@ -223,13 +226,17 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
             return RunStart.Failed(FailureOf(DescribeFailedStart(e, form.Name), e));
         }
 
-        return RunStart.Started(new Run(ToEnd, () => tokenSource.Cancel()));
+        return RunStart.Started(new Run(ToEnd, () => watch.Stop(context.Program)));
 
         async Task<RunFailure?> ToEnd()
         {
             try
             {
                 await task;
+            }
+            catch (NotImplementedException e)
+            {
+                return FaultOf(watch) ?? FailureOf(Describe(e), e);
             }
             finally
             {
@@ -286,11 +293,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
             return RunStart.Failed(FailureOf(DescribeFailedStart(e, child?.Name), e));
         }
 
-        return RunStart.Started(new Run(ToEnd, () =>
-        {
-            debugController.Stop();
-            tokenSource.Cancel();
-        }));
+        return RunStart.Started(new Run(ToEnd, () => watch.Stop(program)));
 
         async Task<RunFailure?> ToEnd()
         {
@@ -376,6 +379,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         private readonly IDebugGate debugController;
         private readonly CancellationTokenSource tokenSource;
         private readonly int session;
+        private bool disposed;
 
         public RunWatch(IDebugGate debugController, CancellationTokenSource tokenSource)
         {
@@ -392,6 +396,28 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         /// worked. The run ends instead, and says why (#754).
         /// </summary>
         public Exception? Fault { get; private set; }
+
+        internal void Stop(VBProgram? program)
+        {
+            if (disposed || tokenSource.IsCancellationRequested)
+                return;
+            if (debugController.Session == session)
+                debugController.Stop();
+            try
+            {
+                // #7107's provisional Stop rule. A run stopped by a fault takes the cancellation path directly.
+                if (Fault is null)
+                    program?.Interpreter.FinishPrinting();
+            }
+            catch (Exception e)
+            {
+                Fault = e;
+            }
+            finally
+            {
+                tokenSource.Cancel();
+            }
+        }
 
         private void OnFaulted(VBWindowContext sender, Exception e)
         {
@@ -422,6 +448,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
 
         public void Dispose()
         {
+            disposed = true;
             VBWindowContext.Faulted -= OnFaulted;
             BasicInterpreter.EndReached -= OnEndReached;
         }
