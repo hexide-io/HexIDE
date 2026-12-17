@@ -366,3 +366,24 @@ FormX at 900 by 1000.
 on the form is aligned, and leaves every other shape here at its saved place (#7168). In it, a statement in
 `Form_Load` lays the boxes out without their Resize, which comes at Show. An assignment of a box's other size or its
 position is applied, where VB6 raises 387 or ignores it.
+
+## A hidden right box while the form changes size (2026-12-17, #7168, `/make`, native and p-code, SP6)
+
+**The question.** A hidden left box takes its edge's height, with its own Resize, and keeps its `Left` (FormS, above).
+Is a hidden right box the same, or does it follow the right edge while hidden?
+
+**The probe.** sg is FormR, built and run as FormR was. Native and p-code logged the same lines, and every
+`Err.Number` was 0. Picture1 is the right box, 900 wide.
+
+| Statement, after Show | Resize, in order | Picture1, the right box |
+|---|---|---|
+| `Picture1.Visible = False` | none | hidden, at 3660, 600, 900 by 2115 |
+| `Form1.Width = Form1.Width + 1500` | the form; Picture2, 6060 by 600; Picture4, 6060 by 300 | **still at Left 3660** |
+| `Form1.Height = Form1.Height + 600` | the form; Picture3, 1200 by 2715; **the hidden Picture1, 900 by 2715** | at 3660, 600, 900 by 2715 |
+| `Picture1.Visible = True` | none | **at Left 5160,** at the right edge, 900 by 2715 |
+
+**What the rows show:** a hidden right box is laid out as a hidden left box is. It takes its edge's `Top` and height,
+with its own Resize, and keeps its `Left` until it's shown, when it moves to the edge with no Resize.
+
+**HexIDE.** #7261, open for #7168, lays out a hidden right box this way, as an inference from the hidden left box.
+These rows measure it.
