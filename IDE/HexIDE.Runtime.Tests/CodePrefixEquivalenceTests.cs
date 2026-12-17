@@ -52,6 +52,19 @@ public class CodePrefixEquivalenceTests
         return DocumentIdentity.For(module);
     }
 
+    [Fact]
+    public void A_standard_module_with_no_header_split_off_has_an_empty_prefix()
+    {
+        var format = new Vb6ProjectFileFormat();
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = format };
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        // #7295: an empty recorded header means the body already holds the whole file.
+        module.RecordOriginalHeader("");
+        module.UpdateCode("after");
+
+        format.CodePrefix(module).Should().BeEmpty();
+    }
+
     [Theory]
     [MemberData(nameof(Kinds))]
     public void The_leading_region_has_the_existing_header_count_and_end(string kind)
