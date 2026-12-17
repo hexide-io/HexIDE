@@ -28,7 +28,8 @@
       A program ending with a document open follows row 8.
 - [ ] 3.3 The folder and the name: the default folder, the allowlist title, the temporary file created with `CreateNew`
       in the folder, and the rename that never replaces, with a number added. Tests for a hostile `App.Title`, a name
-      already taken by a file and by a link, a default folder that is a link, and `KillDoc` leaving no file.
+      already taken by a file and by a link, a default folder that is a link, a filesystem with no rename that refuses to
+      replace (the output is refused), and `KillDoc` leaving no file.
 - [ ] 3.4 The font rule at a face change, the runtime's fallback list in one place, text measured with the requested
       face and drawn fitted with the substitute, and the refusal when no face passes. A test reads the PDF's bytes and
       finds no restricted face in them.
@@ -37,7 +38,8 @@
       separator, a link, a reparse point or another extension is ignored, and Open passes only the rebuilt path.
       The check follows decision 3's steps: the folder fixed at the run's start, the file opened without following a
       link and held on Windows, and its identity compared again at Open elsewhere. Tests also for a hard link, a file
-      swapped after the event, and Open and Show in folder started with an argument list.
+      swapped after the event, a folder swapped for a link mid-run off Windows, and Open and Show in folder started with
+      an argument list.
 - [ ] 3.6 The IDE's notice, its Options folder and its localized keys in every shipped pack. A made program's notice,
       and headless standard error. Both notices are checked live for taking no activation.
 

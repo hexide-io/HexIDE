@@ -110,6 +110,8 @@ Read at `cf9e7bf42`.
     - On Windows that's a move without `MOVEFILE_REPLACE_EXISTING`.
     - On Linux and macOS, `rename` would replace, so the implementation uses a call that fails when the name exists:
       `renameat2` with `RENAME_NOREPLACE`, `renamex_np` with `RENAME_EXCL`, or `link` then `unlink`.
+    - **There is never a plain-rename fallback** (the supervisor, 2026-12-17). Where none of the three works on the
+      folder's filesystem (FAT, and some SMB and NFS mounts), the output is refused naming #7107.
   - **Why the folder and not the system's temporary folder,** which the reviewed text used:
     - The rename stays on one volume, so it's atomic.
     - The documents folder is often on another drive or a synced folder, where a move between volumes is a copy that
@@ -154,9 +156,13 @@ Read at `cf9e7bf42`.
        they chose it, and its identity is fixed at the start.
      - On Windows the IDE holds the folder open for the run, without `FILE_SHARE_DELETE`, so it can't be renamed or
        replaced by a link while the program runs.
-  3. **The file is opened without following a link.** The IDE rebuilds the path from its own folder and opens it with
-     `FILE_FLAG_OPEN_REPARSE_POINT` on Windows, or `O_NOFOLLOW` on Linux and macOS. It's refused unless all of these
-     hold:
+     - **On Linux and macOS the folder is pinned as a descriptor** (the supervisor, 2026-12-17). `O_NOFOLLOW` guards
+       only a path's last segment, so a program could rename the folder mid-run and leave a link in its place. The IDE
+       holds the folder as a directory descriptor opened with `O_DIRECTORY | O_NOFOLLOW` from the run's start, and opens
+       each file with `openat` relative to it, through `LibraryImport`.
+  3. **The file is opened without following a link.** On Windows the IDE rebuilds the path from its own folder and
+     opens it with `FILE_FLAG_OPEN_REPARSE_POINT`. On Linux and macOS it opens the name with `openat` and `O_NOFOLLOW`
+     relative to the held folder. It's refused unless all of these hold:
      - it's a regular file, not a reparse point;
      - it has one link (`nNumberOfLinks` or `st_nlink`);
      - its parent is the folder recorded at the start.
@@ -166,13 +172,17 @@ Read at `cf9e7bf42`.
        checked.
      - The cost: while the notice lists a document, it can't be deleted or renamed. Dismissing its entry releases it.
   5. **On Linux and macOS, a held descriptor can't stop a rename.** So the IDE records the file's device and inode, and
-     at Open opens the rebuilt path again with `O_NOFOLLOW` and compares them. **A window remains** between that
-     comparison and the handler opening the path, and the program could swap the file in it. Point 6 keeps that from
-     changing which program opens it.
+     at Open opens the name again with `openat` and `O_NOFOLLOW`, relative to the held folder, and compares them. It
+     also compares the identity of the folder's path with the held descriptor, so a folder swapped for a link is
+     caught. **A window remains** between those comparisons and the handler opening the path, and the program could
+     swap the file or the folder in it.
   6. **Open hands the operating system the rebuilt path, whose last segment is the checked name ending `.pdf`** (the
-     supervisor, 2026-12-17). It never hands over a resolved link target or text the program sent, so a swap can't
-     change which handler runs.
-  7. **Open and Show in folder pass the path as an argument, never through a shell's command line.**
+     supervisor, 2026-12-17). It never hands over a resolved link target or text the program sent.
+     - **On Windows and macOS** the handler is chosen by that name, so a swap can't change which handler runs.
+     - **On Linux,** `xdg-open` may choose a handler by sniffing the file's content, so a swap inside point 5's window
+       could change the handler there. That's part of the window point 5 states.
+  7. **Open and Show in folder pass the rebuilt absolute path as an argument, never through a shell's command line.**
+     Being absolute, it starts with the folder, so a name can never be read as an option.
      - Windows: `ShellExecuteEx` with the `open` verb, and `SHOpenFolderAndSelectItems`.
      - Linux: `xdg-open`, started with an argument list.
      - macOS: `open`, and `open -R` to show the file in its folder, both started with an argument list.
