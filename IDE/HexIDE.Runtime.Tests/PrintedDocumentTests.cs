@@ -1,0 +1,261 @@
+using System.Diagnostics;
+using HexIDE.Pdf;
+using HexIDE.Runtime.Printing;
+
+namespace HexIDE.Runtime.Tests;
+
+/// <summary>
+/// Where a printed document is saved and under which name (#7107, the Printer design's decision 2). Slice 2a's
+/// <c>KillDoc_discards_the_page_and_keeps_the_pixel_position</c> shows that <c>KillDoc</c> never reaches the output, so it
+/// never reaches this folder either.
+/// </summary>
+public sealed class PrintedDocumentTests : IDisposable
+{
+    private static readonly DateTime At = new(2026, 12, 17, 9, 5, 3);
+    private const string Payroll = "Payroll 2026-12-17 09-05-03.pdf";
+    private static readonly PdfPage[] OnePage = [new PdfPage(595.32f, 841.92f, [])];
+    private readonly string folder = Directory.CreateTempSubdirectory("hexide-printed-").FullName;
+    private readonly string outside = Directory.CreateTempSubdirectory("hexide-outside-").FullName;
+
+    public void Dispose()
+    {
+        foreach (var path in new[] { folder, outside })
+            try { Directory.Delete(path, recursive: true); }
+            catch (IOException) { }
+    }
+
+    [Theory]
+    [InlineData("Payroll", "Payroll")]
+    [InlineData(@"..\..\Windows\System32\evil", "WindowsSystem32evil")]
+    [InlineData("../../etc/passwd", "etcpasswd")]
+    [InlineData(@"C:\temp\x", "Ctempx")]
+    [InlineData("CON", "CON")]
+    [InlineData("a/b:c*d?e\"f<g>h|i", "abcdefghi")]
+    [InlineData("  example / title  ", "example  title")]
+    [InlineData("tab\there\r\nnew", "tabherenew")]
+    [InlineData("Été 2026 ünïcode", "t 2026 ncode")]
+    [InlineData("x.y.pdf", "xypdf")]
+    [InlineData("日本語", "Document")]
+    [InlineData("", "Document")]
+    [InlineData("   ", "Document")]
+    [InlineData(null, "Document")]
+    [InlineData("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")]
+    // Cut to 40, then trimmed: the 40th character is the space before "b".
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    public void A_title_reaches_the_name_only_through_the_allowlist(string? title, string stem)
+    {
+        var name = PrintedDocumentName.From(title, At);
+
+        name.Should().Be($"{stem} 2026-12-17 09-05-03.pdf");
+        PrintedDocumentName.Pattern().IsMatch(name).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(2, "Payroll 2026-12-17 09-05-03 (2).pdf")]
+    [InlineData(999, "Payroll 2026-12-17 09-05-03 (999).pdf")]
+    public void A_numbered_name_still_matches_the_pattern(int number, string expected)
+    {
+        var name = PrintedDocumentName.Numbered(Payroll, number);
+
+        name.Should().Be(expected);
+        PrintedDocumentName.Pattern().IsMatch(name).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("~hexide-print-0123456789abcdef0123456789abcdef.tmp")]
+    [InlineData("Payroll 2026-12-17 09-05-03.pdf.lnk")]
+    [InlineData(@"..\Payroll 2026-12-17 09-05-03.pdf")]
+    [InlineData("Payroll 2026-12-17 09-05-03 (1000).pdf")]
+    [InlineData("Payroll 2026-12-17 09-05-03.pdf\n")]
+    public void The_pattern_refuses_anything_the_writer_never_makes(string name) =>
+        PrintedDocumentName.Pattern().IsMatch(name).Should().BeFalse();
+
+    [Fact]
+    public void A_document_is_saved_under_its_name_and_nothing_else_is_left()
+    {
+        var printed = new List<string>();
+
+        Output(printed).Deliver("Payroll", OnePage);
+
+        Entries().Should().Equal(Payroll);
+        File.ReadAllBytes(Path.Combine(folder, Payroll)).Take(5).Should().Equal("%PDF-"u8.ToArray());
+        printed.Should().Equal(Payroll);
+    }
+
+    [Fact]
+    public void A_name_taken_by_a_file_gets_a_number_and_the_file_is_untouched()
+    {
+        File.WriteAllText(Path.Combine(folder, Payroll), "theirs");
+
+        Output().Deliver("Payroll", OnePage);
+
+        File.ReadAllText(Path.Combine(folder, Payroll)).Should().Be("theirs");
+        Entries().Should().BeEquivalentTo(Payroll, "Payroll 2026-12-17 09-05-03 (2).pdf");
+    }
+
+    [Fact]
+    public void A_name_taken_by_a_link_is_never_followed()
+    {
+        var target = Path.Combine(outside, "target.pdf");
+        File.WriteAllText(target, "theirs");
+        var link = Path.Combine(folder, Payroll);
+        MakeFileLink(link, target);
+
+        Output().Deliver("Payroll", OnePage);
+
+        File.ReadAllText(target).Should().Be("theirs");
+        new FileInfo(link).LinkTarget.Should().Be(target);
+        Entries().Should().BeEquivalentTo(Payroll, "Payroll 2026-12-17 09-05-03 (2).pdf");
+    }
+
+    [Fact]
+    public void A_name_taken_by_a_dangling_link_is_never_followed()
+    {
+        var target = Path.Combine(outside, "absent.pdf");
+        MakeFileLink(Path.Combine(folder, Payroll), target);
+
+        Output().Deliver("Payroll", OnePage);
+
+        File.Exists(target).Should().BeFalse();
+        Entries().Should().BeEquivalentTo(Payroll, "Payroll 2026-12-17 09-05-03 (2).pdf");
+    }
+
+    [Fact]
+    public void Past_999_taken_names_the_document_is_refused_and_nothing_is_left()
+    {
+        var tried = new List<string>();
+        var output = new FolderPrinterOutput(folder) { Now = () => At, Move = (_, to) => { tried.Add(to); return false; } };
+
+        var deliver = () => output.Deliver("Payroll", OnePage);
+
+        deliver.Should().Throw<NotImplementedException>().WithMessage("*(999)*#7107*");
+        tried.Should().HaveCount(999);
+        Path.GetFileName(tried[^1]).Should().Be("Payroll 2026-12-17 09-05-03 (999).pdf");
+        Entries().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_filesystem_with_no_rename_that_refuses_to_replace_refuses_the_document()
+    {
+        var output = new FolderPrinterOutput(folder)
+        {
+            Now = () => At, Move = (_, to) => throw new NoReplaceRenameUnavailableException(to),
+        };
+
+        var deliver = () => output.Deliver("Payroll", OnePage);
+
+        deliver.Should().Throw<NotImplementedException>().WithMessage("*can't rename without replacing*#7107*");
+        Entries().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_rename_gives_a_free_name()
+    {
+        var source = Path.Combine(folder, "a.tmp");
+        File.WriteAllText(source, "mine");
+
+        NoReplaceRename.TryMove(source, Path.Combine(folder, "b.pdf")).Should().BeTrue();
+
+        File.Exists(source).Should().BeFalse();
+        File.ReadAllText(Path.Combine(folder, "b.pdf")).Should().Be("mine");
+    }
+
+    [Fact]
+    public void The_rename_never_replaces_a_file()
+    {
+        var source = Path.Combine(folder, "a.tmp");
+        File.WriteAllText(source, "mine");
+        File.WriteAllText(Path.Combine(folder, "b.pdf"), "theirs");
+
+        NoReplaceRename.TryMove(source, Path.Combine(folder, "b.pdf")).Should().BeFalse();
+
+        File.ReadAllText(source).Should().Be("mine");
+        File.ReadAllText(Path.Combine(folder, "b.pdf")).Should().Be("theirs");
+    }
+
+    [Fact]
+    public void The_rename_never_replaces_or_follows_a_link()
+    {
+        var source = Path.Combine(folder, "a.tmp");
+        File.WriteAllText(source, "mine");
+        var target = Path.Combine(outside, "target.pdf");
+        File.WriteAllText(target, "theirs");
+        var link = Path.Combine(folder, "b.pdf");
+        MakeFileLink(link, target);
+
+        NoReplaceRename.TryMove(source, link).Should().BeFalse();
+
+        File.ReadAllText(source).Should().Be("mine");
+        File.ReadAllText(target).Should().Be("theirs");
+        new FileInfo(link).LinkTarget.Should().Be(target);
+    }
+
+    [Fact]
+    public void The_default_folder_is_Printouts_in_the_documents_folder_made_on_first_use()
+    {
+        var made = PrintedDocumentsFolder.Default(folder);
+
+        made.Should().Be(Path.Combine(folder, "Printouts"));
+        Directory.Exists(made).Should().BeTrue();
+        PrintedDocumentsFolder.Default(folder).Should().Be(made);
+    }
+
+    [Fact]
+    public async Task A_default_folder_that_is_a_link_is_refused()
+    {
+        await MakeFolderLink(Path.Combine(folder, "Printouts"), outside);
+
+        var resolve = () => PrintedDocumentsFolder.Default(folder);
+
+        resolve.Should().Throw<NotImplementedException>().WithMessage("*'Printouts' is a link*#7107*");
+        Directory.GetFileSystemEntries(outside).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_default_folder_that_is_a_dangling_link_is_refused()
+    {
+        var absent = Path.Combine(outside, "absent");
+        await MakeFolderLink(Path.Combine(folder, "Printouts"), absent);
+
+        var resolve = () => PrintedDocumentsFolder.Default(folder);
+
+        resolve.Should().Throw<NotImplementedException>().WithMessage("*'Printouts' is a link*#7107*");
+        Directory.Exists(absent).Should().BeFalse();
+    }
+
+    private FolderPrinterOutput Output(List<string>? printed = null) =>
+        new(folder, name => printed?.Add(name)) { Now = () => At };
+
+    private string?[] Entries() => Directory.GetFileSystemEntries(folder).Select(Path.GetFileName).ToArray();
+
+    private static void MakeFileLink(string link, string target)
+    {
+        try { File.CreateSymbolicLink(link, target); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            throw Xunit.Sdk.SkipException.ForSkip("Cannot create a file symbolic link: " + ex.Message);
+        }
+    }
+
+    // A junction on Windows, which needs no privilege, as ArchiveProjectBrowsingTests makes one.
+    private static async Task MakeFolderLink(string link, string target)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            using var process = Process.Start(new ProcessStartInfo("cmd.exe")
+            {
+                ArgumentList = { "/d", "/c", "mklink", "/J", link, target },
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            })!;
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0)
+                throw Xunit.Sdk.SkipException.ForSkip("Cannot create a directory junction: " + await process.StandardError.ReadToEndAsync());
+            return;
+        }
+        try { Directory.CreateSymbolicLink(link, target); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            throw Xunit.Sdk.SkipException.ForSkip("Cannot create a directory symbolic link: " + ex.Message);
+        }
+    }
+}
