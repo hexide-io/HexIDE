@@ -28,6 +28,9 @@ internal sealed class AutomationHost : IAsyncDisposable
     private readonly uint? ownUserId;
     private readonly CancellationTokenSource stop = new();
     private readonly ConcurrentDictionary<Stream, Task> connections = new();
+    // Held while a connection is handed over and while Stop takes the list to close, so no connection falls between (#7287).
+    private readonly Lock handover = new();
+    private bool stopping;
     private readonly Task accepting;
     private int served;
     private int disposed;
@@ -129,9 +132,24 @@ internal sealed class AutomationHost : IAsyncDisposable
                 return;
             }
 
-            var work = Task.Run(() => ServeAsync(connection));
-            connections[connection.Stream] = work;
-            _ = work.ContinueWith(_ => connections.TryRemove(connection.Stream, out Task? _), TaskScheduler.Default);
+            // The connection is listed before its work can reply, and under the lock Stop takes. Started first and listed second,
+            // one served in between was missed by Stop's close (#7287). Accepted after Stop took the list, it is closed here.
+            bool refused;
+            lock (handover)
+            {
+                refused = stopping;
+                if (!refused)
+                {
+                    var work = Task.Run(() => ServeAsync(connection));
+                    connections[connection.Stream] = work;
+                    _ = work.ContinueWith(_ => connections.TryRemove(connection.Stream, out Task? _), TaskScheduler.Default);
+                }
+            }
+            if (refused)
+            {
+                await connection.Stream.DisposeAsync().ConfigureAwait(false);
+                return;
+            }
         }
     }
 
@@ -208,7 +226,13 @@ internal sealed class AutomationHost : IAsyncDisposable
             return;
         await stop.CancelAsync().ConfigureAwait(false);
         listener.Dispose();
-        foreach (var stream in connections.Keys)
+        Stream[] handedOver;
+        lock (handover)
+        {
+            stopping = true;
+            handedOver = [.. connections.Keys];
+        }
+        foreach (var stream in handedOver)
             await stream.DisposeAsync().ConfigureAwait(false);
         try
         {
