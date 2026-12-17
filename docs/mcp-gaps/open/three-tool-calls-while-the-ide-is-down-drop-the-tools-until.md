@@ -138,10 +138,10 @@ callable without `/mcp`. Repeat tool-list discovery after adding a tool. The com
 **`tools/list_changed` on a call's response, measured 2026-12-17.** Setup:
 - Claude Code 2.1.346, one run per arm, against a probe build of main at `f1a05cd9f` (#7324);
 - each arm was a fresh headless session;
-- the probe set `tools.listChanged: true` in the server's options, but no client was told it. SDK 2.4.0 drops the flag
+- the probe set `tools.listChanged: true` in the server's options, which SDK 2.4.0 drops
   on a stateless server unless a `subscriptions/listen` handler can deliver it, as its documentation of the server's
-  capabilities says. The SDK's client read the flag as unset from the probe at 2026-07-28, and from a stand-alone
-  2.4.0 server set up the same way at 2025-11-25 too;
+  capabilities says. With the flag set as the probe set it, the SDK's client read it as unset from a stand-alone 2.4.0
+  server at 2025-11-25 and 2026-07-28, and from `McpRestartTests`' server. The probe build itself wasn't read back;
 - the IDE was relaunched with one tool added and one description changed, after about 10 s of downtime;
 - the session then called an existing tool.
 
@@ -151,7 +151,7 @@ Results:
   refreshing tools". The session then found the added tool with ToolSearch and called it, without `/mcp`.
 - **In both arms**, the changed description stayed as first loaded. That held in the conversation and in a subagent
   started afterwards (the next entry).
-- **So Claude Code 2.1.346 acted on a notification the server never advertised.**
+- **So Claude Code 2.1.346 acted on a notification that, on every reading taken, the server doesn't advertise.**
 - **A long-lived session on Claude Code 2.1.334**, connected on 2026-12-02, received the same notification and did
   not refresh, and its log has no such line. It wasn't told the capability either, so that isn't the difference. The
   sessions differ in version and in when they connected; which of those decides was not measured.
