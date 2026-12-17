@@ -263,3 +263,259 @@ early-bound at compile time.
   page.
 - Row 8's IDE Stop, and every row in the IDE itself: these were built programs, p-code and native.
 - Why a font size reads back as the pixel count it does, and why Letter's PDF gave "Hello" a slightly smaller size.
+
+## The Printer object, second sitting: font sizes, Print's edges and the settings (2026-12-17, #7107, `/make`, native and p-code, SP6)
+
+**The question.** The first sitting's rows were enough for #7107's slice 2 to lay out text. The slice still refused
+everything they didn't cover:
+- font sizes other than five;
+- `Spc` after text, and `Tab` behind the position;
+- numbers and line breaks in `Print`;
+- the page's right edge;
+- documents whose first output draws nothing;
+- the settings, rows 9, 10 and 12.
+
+This sitting measured those. It also measured why `Page` read 1 after `EndDoc` in one program and the last page + 1 in
+another.
+
+**The probe.** The same as the first sitting's, on the same guest and printers:
+- Sub Main programs, built native and p-code with `/make`;
+- Microsoft Print to PDF on a local file port, with A4 paper from the user's preferences;
+- Arial with `FontSize = 10` (84 device pixels) unless a row says otherwise.
+
+Native and p-code logged the same lines in all five programs. Positions are CurrentX and CurrentY as read back. In
+Arial at 10.08 points, a device pixel is 2.4 twips, a column 37 pixels and a zone 518.
+
+### Font sizes
+
+Each row sets `Printer.FontSize`, then reads `FontSize`, `TextHeight("W")`, `TextWidth("Hello, World")` and
+`TextWidth("W")`. `Font.Size` read the same as `FontSize` in every row. The one difference was at 9.75, where `FontSize`
+displayed 9.719999 and `Font.Size` 9.72.
+
+| Set | Read | Pixels | `TextHeight("W")` | `TextWidth("Hello, World")` | `TextWidth("W")` |
+|---|---|---|---|---|---|
+| 6 | 6 | 50 | 137 | 667 | 120 |
+| 7 | 7.08 | 59 | 158 | 775 | 139 |
+| 7.5 | 7.56 | 63 | 170 | 828 | 149 |
+| 8 | 8.04 | 67 | 180 | 878 | 158 |
+| 8.25 | 8.28 | 69 | 185 | 900 | 163 |
+| 8.5 | 8.52 | 71 | 192 | 931 | 168 |
+| 9 | 9 | 75 | 199 | 994 | 180 |
+| 9.25 | 9.24 | 77 | 209 | 1015 | 185 |
+| 9.5 | 9.48 | 79 | 211 | 1044 | 190 |
+| 9.75 | 9.72 | 81 | 218 | 1068 | 194 |
+| 10 | 10.08 | 84 | 226 | 1106 | 199 |
+| 10.25 | 10.32 | 86 | 230 | 1130 | 204 |
+| 11 | 11.04 | 92 | 247 | 1205 | 218 |
+| 11.25 | 11.28 | 94 | 250 | 1231 | 223 |
+| 12 | 12 | 100 | 269 | 1315 | 238 |
+| 13 | 13.08 | 109 | 293 | 1428 | 254 |
+| 14 | 14.04 | 117 | 314 | 1529 | 269 |
+| 15 | 15 | 125 | 334 | 1644 | 290 |
+| 16 | 15.96 | 133 | 358 | 1738 | 302 |
+| 18 | 18 | 150 | 403 | 1949 | 341 |
+| 20 | 20.04 | 167 | 449 | 2177 | 379 |
+| 22 | 21.96 | 183 | 490 | 2390 | 415 |
+| 24 | 24 | 200 | 535 | 2602 | 454 |
+| 26 | 26.04 | 217 | 581 | 2827 | 492 |
+| 28 | 28.08 | 234 | 626 | 3048 | 530 |
+| 36 | 36 | 300 | 806 | 3912 | 679 |
+| 48 | 48 | 400 | 1073 | 5208 | 907 |
+| 72 | 72 | 600 | 1608 | 7817 | 1358 |
+
+In Courier New, 9 read back as 9 (`TextHeight` 192, "Hello, World" 1296), 11 as 11.04 (238, 1584), and 12 as 12 (257,
+1728).
+
+- **The size read back is always a whole number of 600-dpi pixels, but neither rounding to the nearest pixel nor
+  rounding up gives which** (no rule fits).
+  - **Rounded up:** 10 points is 83.33 pixels and read 84; 13 is 108.33 and read 109; 28 is 233.33 and read 234.
+  - **Rounded down:** 16 is 133.33 and read 133; 22 is 183.33 and read 183; 9.25 is 77.08 and read 77.
+  - The first sitting's five sizes all fitted rounding up. 9.25, 16 and 22 rule it out.
+- **Every metric in the table is GDI's at the pixel size read back.** This was checked on 2026-12-17 on a Windows host,
+  not on the guest, so it's a model checked against these measurements rather than a measurement. With a font of
+  minus that many pixels in a memory DC:
+  - `TextHeight` is `tmHeight` × 2.4.
+  - `TextWidth` is `GetTextExtentPoint32W`'s extent plus the string's pairs from `GetKerningPairsW`, × 2.4, rounded.
+  - All 84 values matched. "Hello, World" has one kerned pair, "Wo"; without it, each of its widths came out too wide.
+  - At 10 points, bold matched in the same way.
+
+### Bold, italic, underline and strikethrough
+
+At 10 points:
+- **`FontBold = True`:** `TextHeight("W")` 233, `TextWidth("Hello, World")` 1166, `TextWidth("W")` 190.
+- **`FontItalic = True`:** 226, 1106 and 194. Italic text printed with `Print ...;` moved CurrentX by 1106, its
+  `TextWidth`.
+- **`FontUnderline` and `FontStrikethru`:** no error, each read back True, and `TextWidth` stayed 1106. Where the lines
+  are drawn wasn't read.
+
+### `TextWidth` and `TextHeight` of other strings
+
+Both returned a Single on every row.
+
+| Argument | `TextWidth` | `TextHeight` |
+|---|---|---|
+| `""` | 0 | 226 |
+| `"a" & vbCrLf & "bbb"`, and the same with `vbCr` or `vbLf` alone | 338 | 451 |
+| `vbCrLf` | 0 | 451 |
+| `vbCrLf & vbCrLf` | 0 | 677 |
+| `"a" & vbCrLf` | 113 | 451 |
+| `vbTab` | 710 | 226 |
+| `"a" & vbTab & "b"` | 823 | 226 |
+| `" "` | 55 | 226 |
+| `123`, `-5`, `True`, `Empty` | 338, 180, 410, 0 | 226 each |
+
+- **Line breaks:** a break of any kind starts a new line. The width is the widest line's, and the height is one line
+  per line, as on a form.
+- **A tab goes to the next stop, every 8 columns (296 pixels).** In `"a" & vbTab & "b"`, "a" is 47 pixels and "b" starts
+  at 296, giving 343 (discriminating: `"a" & vbTab & "b"`; rules out a tab 8 columns wide, which would give 390).
+- **A value that isn't a string is measured as its text, with none of Print's spaces:** `123` as "123", `-5` as "-5" and
+  `True` as "True".
+
+### `Print`: `Spc` after text
+
+Each row prints the text with `;`, then `Spc(n);`, on a line of its own.
+
+| Text, its end | After `Spc(0);` | After `Spc(1);` | After `Spc(3);` |
+|---|---|---|---|
+| "x", 103 (43 px) | 178 (74 px, column 2) | 266 (111 px) | 444 (185 px) |
+| "i", 46 (19 px) | 89 (37 px, column 1) | 178 | 355 |
+| "W", 199 (83 px) | 266 (111 px, column 3) | 355 | 533 |
+| "abc", 326 (136 px) | 355 (148 px, column 4) | 444 | 622 |
+| "iiii", 182 (76 px) | 266 (111 px, column 3) | 355 | 533 |
+| "Hello", 463 (193 px) | 533 (222 px, column 6) | 622 | 799 |
+
+`CurrentX = 100` (42 px), then `Print Spc(2);`, went to 355 (148 px, column 4).
+
+- **`Spc(n)` goes to the first column boundary at or after the position, then n columns further** (discriminating:
+  `Spc(0)` after text, which moved; rules out n columns from where the text ended). That fits all 19 rows, where the
+  text ended between 0.05 and 0.68 of a column past a boundary. The first sitting's `Spc(5)` from the line's start
+  went 5 columns.
+
+### `Print`: `Tab` behind the position, values and line breaks
+
+- **`Tab` behind the position:** `Print "abcdefgh"; Tab(2); "x";` went to the next line, with "x" at column 2:
+  CurrentX 192 (37 + 43 px). `Print Tab(5); Tab(5); "y";` stayed on its line: CurrentX 454 (148 + 41 px).
+- **Values**, each printed with `;` from the line's start:
+  - `5` went to 223, `TextWidth(" 5 ")`.
+  - `-5` went to 235, `TextWidth("-5 ")`.
+  - `True` went to 410, with no spaces.
+  - `1.5` went to 391, `#1/2/2000#` to 1068 and `Null` to 350.
+  - `Print 5, 6;` went to 1466: " 5 ", then the next zone (1243), then " 6 " (223).
+
+  So the items read as `Print #` and `Debug.Print` write them (scope: the rows above).
+- **Line breaks in the text:**
+  - `Print "a" & vbCrLf & "bbb";` ended one line down, at CurrentX 338, "bbb"'s width.
+  - `vbCr` alone and `vbLf` alone each did the same.
+  - `Print "g" & vbTab & "h";` stayed on its line, at 823.
+
+### The page's edges
+
+- **The right edge:**
+  - `CurrentX = ScaleWidth - 300`, then `Print "abcdefghij";`, ended at CurrentX 12533. That's past `ScaleWidth`'s
+    11906, on the same line: no wrap.
+  - `CurrentX = ScaleWidth - 1500`, then `Print "a", "b", "c";`, also ended at 12533. The zones went on past the edge,
+    counted from the line's left: "c" started at 5180 px, ten zones.
+- **The bottom:**
+  - From CurrentY 16612.8 (6922 px), a 94-pixel line ends at 7016, the page's last pixel boundary. It printed on that
+    page: CurrentY read 16838 after it, and Page was unchanged.
+  - From 16615.2 (6923 px), the line went to a new page (discriminating: 6922 against 6923; a line ending exactly at
+    the bottom fits).
+
+### Documents whose first output draws nothing
+
+Each program below printed only that first output, then called `EndDoc`.
+
+| First output | CurrentX, CurrentY and Page after it | The PDF |
+|---|---|---|
+| `Print` | 0, 226, 1 | one blank page |
+| `Print ,` | 1243, 0, 1 | one blank page |
+| `Print Spc(3);` | 266, 0, 1 | one blank page |
+| `NewPage` | 0, 0, 2 | **one** blank page |
+
+- **Each started a document.**
+- **A `NewPage` with nothing after it added no page.** In the first sitting, `NewPage` then `Print` made two pages, and
+  a `NewPage` between two pages with output made a blank one.
+
+### `Page` after `EndDoc`
+
+| After `EndDoc` of an n-page document | `Page` |
+|---|---|
+| read first | **n + 1**: 2 after one page, 3 after two |
+| read after `CurrentX`, `FontSize` or `TextWidth` | **1** |
+| read after `DeviceName` (row 12, below) | n + 1 |
+| after `KillDoc`, read first | 1 |
+
+- The first sitting's Page 2 and 5 were read first. This sitting's first program read CurrentX first, and got 1.
+- Which other members set Page back to 1 wasn't measured. Nor was a write before the read.
+
+### `Printers(i)` objects, `Set Printer`, and a read-only write
+
+- **A `Printers(i)` object can't print.** With `p` holding `Printers(i)`, `p.Print "via p"` raised 438, "Object doesn't
+  support this property or method", and so did `p.EndDoc`. No file was written.
+- **`Set Printer` doesn't make `Printer` the object assigned.** After `Set Printer = p`, `Printer Is p` was False, and
+  `Printer Is Printer` was True.
+- **`TwipsPerPixelY`:** writing 2 through an Object raised 383, "'TwipsPerPixelY' property is read-only", and it stayed
+  2.4.
+
+### Row 12: another printer
+
+The guest's `Printers` listed four entries, each with `DriverName` "winspool":
+
+| Index | Printer | `Port` |
+|---|---|---|
+| 0 | Microsoft XPS Document Writer | `Ne00:` |
+| 1 | the stale redirected PDF printer | `TS001` |
+| 2 | Microsoft Print to PDF | `Ne01:` |
+| 3 | Fax | `Ne02:` |
+
+- **What carries over.** On the PDF printer, the program set FontSize 14, Orientation 2 and CurrentX 500, then ran
+  `Set Printer = Printers(0)`.
+  - It raised no error. DeviceName read "Microsoft XPS Document Writer" and Port `Ne00:`.
+  - **FontSize 14.04 and CurrentX 500 carried over. Orientation read 1**, with PaperSize 9, ScaleWidth 11906 and
+    `TwipsPerPixelX` 2.4.
+- **Setting the PDF printer back:** FontSize 14.04 and CurrentX 500, but **Orientation 1**. The 2 set on it before
+  wasn't kept.
+- **A `Set Printer` with a document open:**
+  - After one line printed on the PDF printer, `Set Printer = Printers(0)` raised no error. **The PDF document was
+    written then, one page.**
+  - DeviceName then read the XPS printer, Page 2 and CurrentY 0.
+  - A later `EndDoc` raised nothing and wrote nothing.
+
+### Rows 9 and 10: the settings
+
+**Before any output.** Each value was written through an Object holding the Printer, then read back:
+
+| Write | Error | Read back |
+|---|---|---|
+| `Orientation` 3, 0 | 380 | 1 |
+| `PaperSize` 999, 0 | 380 | 9 |
+| `Copies` 0, -1 | 380 | 1 |
+| `Copies` 1 | none | 1 |
+| `Duplex` 4, **0** | 380 | 0 |
+| `Duplex` 1 | none | **0** |
+| `PrintQuality` 300, -4 | none | 600 |
+| `PrintQuality` 0 | 380 | 600 |
+| `ColorMode` 1 | none | 2 |
+| `ColorMode` 3 | 380 | 2 |
+| `PaperBin` **15**, 7 | 380 | 15 |
+| `Zoom` 100 | none | 0 |
+| `Zoom` -1 | 380 | 0 |
+| `PaperSize` 11 | none | 11: ScaleWidth 8390, ScaleHeight 11906 |
+| `PaperSize` 1 | none | 1: 12240 by 15840 |
+| `Orientation` 2 | none | 2: 16838 by 11906 |
+
+- **Row 9, mid-document:**
+  - After output on a page, `Orientation = 2` and `PaperSize = 11` each raised **396**: "'Orientation' property cannot
+    be set within a page", and the same for `PaperSize`. Nothing changed.
+  - After `NewPage` and before any output, `Orientation = 2` was accepted, and ScaleWidth read 16838. That page came out
+    landscape, 841.92 by 595.32 points, after a portrait page.
+- **Values this driver refused or ignored:** `Duplex = 0` raised 380, while `Duplex = 1` raised nothing and read 0.
+  `PaperBin = 15` raised 380, though `PaperBin` reads 15 (no rule I'd defend: probably this driver's capabilities).
+
+### Not measured here, either
+
+- Rows 14 to 17, and row 8's IDE Stop.
+- `Page` after `EndDoc` once members other than the four above are read, or once something is written.
+- A tab character in text that doesn't start at the line's left.
+- Where underline and strikethrough are drawn.
+- `PaperSize` set between pages.
