@@ -121,8 +121,12 @@ Read at `cf9e7bf42`.
   - An `EndDoc` with nothing drawn writes nothing, and so does `KillDoc`.
   - A run that ends with a document open, through `End`, Sub Main returning or the last form unloading, writes it as
     `EndDoc` would. The IDE's Stop wasn't measured, and does the same until it is.
-- **The default folder:** if `Printouts` already exists as a link or reparse point, the runtime refuses to write
-  there, naming #7107, rather than follow it. A folder the person chose in Options is used as they chose it.
+- **The default folder:** if `Printouts` already exists as a link, the runtime refuses to write there, naming #7107,
+  rather than follow it. A folder the person chose in Options is used as they chose it.
+- **A link is a name-surrogate reparse point** on Windows: a symbolic link, a junction or any other tag with the
+  name-surrogate bit, which names another place (the supervisor, 2026-12-17). A cloud placeholder, a deduplicated file
+  or any other reparse point holds its own content and is the file or folder itself. Refusing those would stop printing
+  wherever the Documents folder syncs, as OneDrive's does. Elsewhere a link is a symbolic link.
 - **The security points**, for the supervisor's review:
   - A name from the program reaches a path only through the allowlist above.
   - The runner reports a file **name**, never a path (decision 3).
@@ -136,8 +140,8 @@ Read at `cf9e7bf42`.
   - The runner sends `hexide/documentPrinted` with the file's name, its page count, the copies asked for, and any
     substituted faces.
   - The IDE treats the event as untrusted. It accepts only one path segment, matching decision 2's pattern and ending
-    `.pdf`, that exists as a regular file in the folder the IDE itself passed. A reparse point or a link is refused
-    (the supervisor's review).
+    `.pdf`, that exists as a regular file in the folder the IDE itself passed. A link is refused (the supervisor's
+    review), in decision 2's sense of a link.
   - The IDE rebuilds the path from its own folder, never from the runner's text, and ignores a name that fails, logging
     it.
 - **F5 in the IDE's own process:** the engine calls `IProgramHost.DocumentPrinted` with the same record, and the IDE
@@ -150,23 +154,26 @@ Read at `cf9e7bf42`.
      It ends with `\z`, not `$`, which would admit a trailing line break.
      Anything else is ignored and logged. The log quotes the received text escaped and cut to 100 characters, since it
      is untrusted and may hold line breaks.
-  2. **The folder is fixed at the run's start.**
-     - The IDE creates the folder if it's missing, and records its identity: on Windows, its final path and file ID;
-       on Linux and macOS, its device and inode.
-     - The default folder is refused if it's a link or reparse point. A folder the person chose in Options is used as
-       they chose it, and its identity is fixed at the start.
-     - On Windows the IDE holds the folder open for the run, without `FILE_SHARE_DELETE`, so it can't be renamed or
-       replaced by a link while the program runs.
+  2. **The folder is fixed at the run's first `EndDoc`** (the supervisor, 2026-12-17). A run that never prints makes
+     and holds nothing, and doesn't stop the Documents folder being renamed.
+     - The IDE creates the folder if it's missing, and records its identity: on Windows, its file ID; on Linux and
+       macOS, its device and inode.
+     - The default folder is refused if it's a link: one put at `Printouts` before the first `EndDoc` is refused then.
+     - A folder the person chose in Options is used as they chose it, a link included. Its identity is read at the
+       run's start, without making or holding it, and at the first `EndDoc` it must still be that folder, so a swap in
+       between is refused. One that didn't exist at the start mustn't be a link at the first `EndDoc`.
+     - On Windows the IDE holds the folder open from then on, without `FILE_SHARE_DELETE`, so it can't be renamed or
+       replaced by a link. Measured on 2026-12-17: nor can a folder above it.
      - **On Linux and macOS the folder is pinned as a descriptor** (the supervisor, 2026-12-17). `O_NOFOLLOW` guards
        only a path's last segment, so a program could rename the folder mid-run and leave a link in its place. The IDE
-       holds the folder as a directory descriptor opened with `O_DIRECTORY | O_NOFOLLOW` from the run's start, and opens
-       each file with `openat` relative to it, through `LibraryImport`.
+       holds the folder as a directory descriptor opened with `O_DIRECTORY | O_NOFOLLOW` from the first `EndDoc`, and
+       opens each file with `openat` relative to it, through `LibraryImport`.
   3. **The file is opened without following a link.** On Windows the IDE rebuilds the path from its own folder and
      opens it with `FILE_FLAG_OPEN_REPARSE_POINT`. On Linux and macOS it opens the name with `openat` and `O_NOFOLLOW`
      relative to the held folder. It's refused unless all of these hold:
-     - it's a regular file, not a reparse point;
+     - it's a regular file, not a link;
      - it has one link (`nNumberOfLinks` or `st_nlink`);
-     - its parent is the folder recorded at the start.
+     - its parent is the folder pinned at the first `EndDoc`.
   4. **On Windows, the handle is kept** with read sharing only, no `FILE_SHARE_WRITE` or `FILE_SHARE_DELETE`, until the
      entry leaves the notice.
      - While it's held, nothing can write, rename, delete or replace the file, so Open hands over exactly what was

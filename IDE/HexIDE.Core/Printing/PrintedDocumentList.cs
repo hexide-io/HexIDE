@@ -30,7 +30,7 @@ internal sealed class PrintedDocument : IDisposable
 /// <summary>
 /// The documents one run printed, as the IDE checks and keeps them (#7107, the Printer design's decision 3). An engine
 /// reports only a name, which is untrusted: <see cref="Accept"/> takes it only if it matches the printer's pattern and
-/// names a regular file with one link in the folder pinned at the run's start, opened without following a link.
+/// names a regular file with one link in the folder pinned at the run's first EndDoc, opened without following a link.
 /// <see cref="Open"/> and <see cref="ShowInFolder"/> check the file again and hand over the rebuilt path.
 /// </summary>
 /// <remarks>

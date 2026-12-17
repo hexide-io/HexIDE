@@ -482,6 +482,115 @@ public sealed class PrintedDocumentListTests : IDisposable
         list.Accept(Payroll).Should().NotBeNull();
     }
 
+    [WindowsOnlyFact]
+    public void On_Windows_only_a_name_surrogate_reparse_point_is_a_link()
+    {
+        // An App Execution Alias is a reparse point whose tag (0x8000001B) isn't a name surrogate, as a cloud placeholder's
+        // isn't: the entry itself, not a link.
+        var aliases = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft",
+            "WindowsApps");
+        var alias = Directory.Exists(aliases)
+            ? Directory.EnumerateFiles(aliases, "*.exe").FirstOrDefault(file =>
+                File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint))
+            : null;
+        if (alias is null)
+            throw Xunit.Sdk.SkipException.ForSkip("No App Execution Alias to read a reparse point that isn't a link from.");
+        var file = Path.Combine(root, "file.pdf");
+        File.WriteAllText(file, "%PDF-");
+        MakeFileLink(Path.Combine(root, "link.pdf"), file);
+
+        PinnedFolder.IsLinkAt(alias).Should().BeFalse();
+        PinnedFolder.IsLinkAt(file).Should().BeFalse();
+        PinnedFolder.IsLinkAt(Path.Combine(root, "link.pdf")).Should().BeTrue();
+        PinnedFolder.IsLinkAt(Path.Combine(root, "absent.pdf")).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_junction_or_folder_link_is_a_link()
+    {
+        var outside = Path.Combine(root, "outside");
+        Directory.CreateDirectory(outside);
+        await MakeFolderLink(Folder, outside);
+
+        PinnedFolder.IsLinkAt(Folder).Should().BeTrue();
+        PinnedFolder.IsLinkAt(outside).Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_folder_chosen_in_Options_is_read_at_the_start_and_neither_made_nor_held()
+    {
+        var chosen = Path.Combine(root, "chosen");
+
+        PinnedFolder.Identify(chosen).Should().BeNull();
+        Directory.Exists(chosen).Should().BeFalse();
+        Directory.CreateDirectory(chosen);
+        var atStart = PinnedFolder.Identify(chosen);
+        atStart.Should().NotBeNull();
+        Directory.Move(chosen, chosen + "-renamed");
+        Directory.Move(chosen + "-renamed", chosen);
+
+        using var pinned = PinnedFolder.PinChosen(chosen, atStart);
+        pinned.FullPath.Should().Be(Path.GetFullPath(chosen));
+    }
+
+    [Fact]
+    public void A_folder_chosen_in_Options_and_replaced_before_the_first_EndDoc_is_refused()
+    {
+        var chosen = Path.Combine(root, "chosen");
+        Directory.CreateDirectory(chosen);
+        var atStart = PinnedFolder.Identify(chosen);
+
+        Directory.Move(chosen, chosen + "-old");
+        Directory.CreateDirectory(chosen);
+
+        var pin = () => PinnedFolder.PinChosen(chosen, atStart);
+        pin.Should().Throw<PrintedDocumentsFolderException>().WithMessage("*isn't the folder it was when the run started*");
+    }
+
+    [Fact]
+    public async Task A_folder_chosen_in_Options_and_swapped_for_a_link_before_the_first_EndDoc_is_refused()
+    {
+        var chosen = Path.Combine(root, "chosen");
+        var elsewhere = Path.Combine(root, "elsewhere");
+        Directory.CreateDirectory(chosen);
+        Directory.CreateDirectory(elsewhere);
+        var atStart = PinnedFolder.Identify(chosen);
+
+        Directory.Delete(chosen);
+        await MakeFolderLink(chosen, elsewhere);
+
+        var pin = () => PinnedFolder.PinChosen(chosen, atStart);
+        pin.Should().Throw<PrintedDocumentsFolderException>().WithMessage("*isn't the folder it was when the run started*");
+    }
+
+    [Fact]
+    public async Task A_folder_chosen_in_Options_that_was_a_link_at_the_start_is_used_as_chosen()
+    {
+        var chosen = Path.Combine(root, "chosen");
+        var target = Path.Combine(root, "target");
+        Directory.CreateDirectory(target);
+        await MakeFolderLink(chosen, target);
+        var atStart = PinnedFolder.Identify(chosen);
+
+        using var pinned = PinnedFolder.PinChosen(chosen, atStart);
+
+        pinned.FullPath.Should().Be(Path.GetFullPath(chosen));
+    }
+
+    [Fact]
+    public async Task A_folder_chosen_in_Options_that_didnt_exist_at_the_start_mustnt_be_a_link_at_the_first_EndDoc()
+    {
+        var chosen = Path.Combine(root, "chosen");
+        var elsewhere = Path.Combine(root, "elsewhere");
+        Directory.CreateDirectory(elsewhere);
+        var atStart = PinnedFolder.Identify(chosen);
+
+        await MakeFolderLink(chosen, elsewhere);
+
+        var pin = () => PinnedFolder.PinChosen(chosen, atStart);
+        pin.Should().Throw<PrintedDocumentsFolderException>().WithMessage("*is a link*");
+    }
+
     [Theory]
     [InlineData(true, false, Architecture.X64, 0x10000, 0x20000)]
     [InlineData(true, false, Architecture.Arm64, 0x4000, 0x8000)]
