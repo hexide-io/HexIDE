@@ -25,6 +25,19 @@ first call after the rebuild failed against the stale schema.
 **Workaround.** Check a changed tool in a new session, or headlessly. Do not rely on `/mcp` or a subagent to
 refresh it. A tool the session has not loaded yet is safe to load after `/mcp`.
 
+**Measured again on 2026-12-17, with `notifications/tools/list_changed`.**
+- **Claude Code 2.1.351, a minimal stdio server:**
+  - the client re-listed within 2 ms and received the new schema;
+  - the conversation that had loaded the tool kept the old schema, and its model called the tool without the newly
+    required argument;
+  - a subagent started afterwards got the new schema. That is reported upstream on
+    [anthropics/claude-code#97369](https://github.com/anthropics/claude-code/issues/97369).
+- **Claude Code 2.1.346, this IDE's HTTP server**, with a probe build sending the notification on a call's response (#7324):
+  - the session listed a tool the rebuild added;
+  - a changed description stayed as first loaded, in the conversation and in a subagent started afterwards.
+- **The two runs differ** in version and transport, as well as in what the subagent saw. Which of those decides was
+  not measured. Neither refreshed the loaded conversation, so the workaround stands.
+
 **Suggested fix.** The client's: drop cached schemas for a server when it reconnects, or when its `tools/list`
 changes. Nothing on the server side can reach a schema the client already holds.
 [#815](https://github.com/hexide-io/HexIDE/issues/815).

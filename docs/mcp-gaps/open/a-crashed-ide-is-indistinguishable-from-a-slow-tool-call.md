@@ -27,16 +27,19 @@ curl -s -m 4 -o /dev/null -w '%{http_code}' "http://localhost:${HEXIDE_MCP_PORT:
 A 200 says it is alive. Anything else, with your own IDE's PID from `scripts/dev-ide.ps1` in hand, is checked with
 `Get-Process -Id <pid>`. Not `Get-Process HexIDE.Desktop`: other sessions' IDEs share the name.
 
-If it's gone, the IDE log (`%LOCALAPPDATA%\HexIDE\logs\ide\`) will end cleanly with no exception,
-because an unhandled render-thread exception terminates the process before Serilog flushes. The actual
-stack is in the Windows Application event log:
+If it's gone, read the end of the newest IDE log under `%LOCALAPPDATA%\HexIDE\logs\ide\`. Since #643, an exception
+nothing caught is logged there as a `[FTL]` line starting `Unhandled exception`, with its stack, and the log is flushed
+before the process ends (`LoggingSetup.ObserveCrashes`). That was checked for an exception on a background thread and
+on the UI thread. One on the render thread was not checked again after #643. If the log ends with no such line, the
+process ended without a managed exception reaching that handler (reasoned, not checked), and the Windows Application
+event log is the next place to look:
 
 ```sh
 powershell -NoProfile -Command "Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='.NET Runtime'; StartTime=(Get-Date).AddMinutes(-25)} | Where-Object { $_.Message -match 'HexIDE' } | Select-Object -First 1 -ExpandProperty Message"
 ```
 
-That is how the `VBOptionButton` render crash was identified — nothing else surfaced it.
+Before #643, that is how the `VBOptionButton` render crash was identified, because nothing else surfaced it.
 
 **Fix consideration.** Have the MCP layer distinguish "server unreachable" from "server was reachable and
-has now gone", and surface the last few lines of the IDE log with the failure. A `--crash-log` style
-handler that flushes Serilog on `AppDomain.UnhandledException` would also make the IDE log self-sufficient.
+has now gone", and surface the last few lines of the IDE log with the failure. That is the client's side.
+#643 made the IDE log hold the crash itself.
