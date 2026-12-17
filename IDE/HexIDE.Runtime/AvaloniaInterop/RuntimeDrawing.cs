@@ -24,10 +24,8 @@ internal sealed class RuntimeDrawing
     private int redrawHandle;
     private readonly Control owner;
     private readonly Canvas host;
-    private int currentX, currentY;
-    private int drawWidth, drawStyle, drawMode, fillStyle;
-    private VBColor fillColor;
-    private bool autoRedraw, fontTransparent;
+    private readonly DrawingState state;
+    private bool autoRedraw;
     private int[] pixels = [];
     private int[] keptPixels = [];
     private int width, height;
@@ -40,15 +38,15 @@ internal sealed class RuntimeDrawing
         this.handles = handles;
         windowHandle = handles.Issue(this);
         this.host = host;
-        drawWidth = VBLoader.RawNumber(component, "DrawWidth") ?? 1;
-        drawStyle = VBLoader.RawNumber(component, "DrawStyle") ?? 0;
-        drawMode = VBLoader.RawNumber(component, "DrawMode") ?? 13;
-        fillStyle = VBLoader.RawNumber(component, "FillStyle") ?? (int)component.GetPropertyOrDefault(VBProperties.FillStyleProperty);
-        fillColor = SavedFillColor(component);
+        state = new DrawingState(owner,
+            VBLoader.RawNumber(component, "DrawWidth") ?? 1,
+            VBLoader.RawNumber(component, "DrawStyle") ?? 0,
+            VBLoader.RawNumber(component, "DrawMode") ?? 13,
+            VBLoader.RawNumber(component, "FillStyle") ?? (int)component.GetPropertyOrDefault(VBProperties.FillStyleProperty),
+            SavedFillColor(component), (VBLoader.RawDouble(component, "FontTransparent") ?? -1) != 0);
         autoRedraw = VBLoader.RawDouble(component, "AutoRedraw") is { } savedAuto
             ? savedAuto != 0 : component.GetPropertyOrDefault(VBProperties.AutoRedrawProperty);
         if (autoRedraw) redrawHandle = handles.Issue(this);
-        fontTransparent = (VBLoader.RawDouble(component, "FontTransparent") ?? -1) != 0;
         drawings.Add(owner, this);
         drawings.Add(host, this);
         owner.SizeChanged += (_, _) => { if (pixels.Length != 0) Publish(); };
@@ -84,23 +82,6 @@ internal sealed class RuntimeDrawing
 
     private RuntimeScale Scale => RuntimeScale.Of(owner)!;
 
-    private float ReadPosition(int twips, bool vertical) => (float)(Scale.Origin(vertical) + twips / Scale.TwipsPerUnit(vertical));
-
-    // Draw coordinates are whole twips first. Point deliberately skips that quantisation.
-    private int Twips(Vb6Value value, bool vertical, bool step = false, int from = 0)
-    {
-        var units = Convert.ToSingle(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Single, null).Value);
-        return Whole((units - (step ? 0 : Scale.Origin(vertical))) * Scale.TwipsPerUnit(vertical) + (step ? from : 0));
-    }
-
-    private static int Whole(double number)
-    {
-        var rounded = Math.Round(number, MidpointRounding.ToEven);
-        if (!double.IsFinite(rounded) || rounded < int.MinValue || rounded > int.MaxValue)
-            throw new VBRunTimeException(VBStandardError.Overflow);
-        return (int)rounded;
-    }
-
     internal static bool TryGet(Control owner, string name, out Vb6Value value)
     {
         value = default;
@@ -111,28 +92,16 @@ internal sealed class RuntimeDrawing
                 drawing.EnsureSurface();
                 value = new Vb6Value((long)(drawing.autoRedraw ? drawing.redrawHandle : drawing.windowHandle));
                 return true;
-            case "CURRENTX": value = new Vb6Value(drawing.ReadPosition(drawing.currentX, false)); return true;
-            case "CURRENTY": value = new Vb6Value(drawing.ReadPosition(drawing.currentY, true)); return true;
-            case "DRAWWIDTH": value = new Vb6Value(drawing.drawWidth); return true;
-            case "DRAWSTYLE": value = new Vb6Value(drawing.drawStyle); return true;
-            case "DRAWMODE": value = new Vb6Value(drawing.drawMode); return true;
-            case "FILLSTYLE": value = new Vb6Value(drawing.fillStyle); return true;
-            case "FILLCOLOR": value = new Vb6Value((long)drawing.fillColor.ToOle()); return true;
             case "AUTOREDRAW": value = new Vb6Value(drawing.autoRedraw); return true;
-            case "FONTTRANSPARENT": value = new Vb6Value(drawing.fontTransparent); return true;
-            default: return false;
+            default: return drawing.state.TryGet(name, out value);
         }
     }
 
     internal static bool TrySet(Control owner, string name, Vb6Value value)
     {
         if (Of(owner) is not { } drawing) return false;
-        var member = name.ToUpperInvariant();
-        switch (member)
+        switch (name.ToUpperInvariant())
         {
-            case "CURRENTX": drawing.currentX = drawing.Twips(value, false); return true;
-            case "CURRENTY": drawing.currentY = drawing.Twips(value, true); return true;
-            case "FILLCOLOR": drawing.fillColor = VBColor.FromOle(AvaloniaInteroperability.OleColor(value)); return true;
             case "HDC": throw new NotImplementedException("Assigning PictureBox.hDC is unmeasured and not implemented (#4915)");
             case "AUTOREDRAW":
                 var enabled = (bool)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value!;
@@ -149,26 +118,7 @@ internal sealed class RuntimeDrawing
                     if (enabled) drawing.redrawHandle = drawing.handles.Issue(drawing);
                 }
                 return true;
-            case "FONTTRANSPARENT": throw Refused("Setting FontTransparent");
-            case "DRAWWIDTH": case "DRAWSTYLE": case "DRAWMODE": case "FILLSTYLE":
-                var number = Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, null).Value);
-                var valid = member switch
-                {
-                    "DRAWWIDTH" => number >= 1,
-                    "DRAWSTYLE" => number is >= 0 and <= 6,
-                    "DRAWMODE" => number is >= 1 and <= 16,
-                    _ => number is >= 0 and <= 7,
-                };
-                if (!valid) throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
-                switch (member)
-                {
-                    case "DRAWWIDTH": drawing.drawWidth = number; break;
-                    case "DRAWSTYLE": drawing.drawStyle = number; break;
-                    case "DRAWMODE": drawing.drawMode = number; break;
-                    default: drawing.fillStyle = number; break;
-                }
-                return true;
-            default: return false;
+            default: return drawing.state.TrySet(name, value);
         }
     }
 
@@ -194,7 +144,7 @@ internal sealed class RuntimeDrawing
             drawing.RenewRedrawHandle();
             Array.Fill(drawing.pixels, drawing.Background());
             if (drawing.autoRedraw) Array.Copy(drawing.pixels, drawing.keptPixels, drawing.pixels.Length);
-            drawing.currentX = drawing.currentY = 0;
+            drawing.state.CurrentX = drawing.state.CurrentY = 0;
             drawing.Changed();
             return Vb6Value.Nothing;
         }
@@ -213,17 +163,17 @@ internal sealed class RuntimeDrawing
     {
         var number = Convert.ToSingle(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Single, null).Value);
         var twips = (number - Scale.Origin(vertical)) * Scale.TwipsPerUnit(vertical);
-        Whole(twips); // The measured overflow applies to Point too, without rounding it before conversion.
-        return Whole(twips / VBScaleModeExtensions.PixelToTwips);
+        DrawingState.Whole(twips); // The measured overflow applies to Point too, without rounding it before conversion.
+        return DrawingState.Whole(twips / VBScaleModeExtensions.PixelToTwips);
     }
 
     internal static NotImplementedException Refused(string what) => new(what + " is not implemented (#988)");
 
     private void CheckPen()
     {
-        if (drawStyle != 0) throw Refused("Drawing with DrawStyle other than 0");
-        if (drawMode != 13) throw Refused("Drawing with DrawMode other than 13");
-        if (fillStyle is not (0 or 1)) throw Refused("Drawing with FillStyle other than 0 or 1");
+        if (state.DrawStyle != 0) throw Refused("Drawing with DrawStyle other than 0");
+        if (state.DrawMode != 13) throw Refused("Drawing with DrawMode other than 13");
+        if (state.FillStyle is not (0 or 1)) throw Refused("Drawing with FillStyle other than 0 or 1");
     }
 
     internal static void Statement(Control owner, string method, IReadOnlyList<Vb6Value> args,
@@ -236,30 +186,31 @@ internal sealed class RuntimeDrawing
             return;
         }
         drawing.CheckPen();
-        if (drawing.drawWidth != 1 && (method != "PSet" || drawing.drawWidth is not (>= 2 and <= 12)))
+        var state = drawing.state;
+        if (state.DrawWidth != 1 && (method != "PSet" || state.DrawWidth is not (>= 2 and <= 12)))
             throw Refused("Drawing with DrawWidth above 1");
-        var x1 = shortLine ? drawing.currentX : drawing.Twips(args[0], false, firstStep, drawing.currentX);
-        var y1 = shortLine ? drawing.currentY : drawing.Twips(args[1], true, firstStep, drawing.currentY);
+        var x1 = shortLine ? state.CurrentX : state.Twips(args[0], false, firstStep, state.CurrentX);
+        var y1 = shortLine ? state.CurrentY : state.Twips(args[1], true, firstStep, state.CurrentY);
         var end = shortLine ? 0 : 2;
-        var x2 = method == "PSet" ? x1 : drawing.Twips(args[end], false, secondStep, x1);
-        var y2 = method == "PSet" ? y1 : drawing.Twips(args[end + 1], true, secondStep, y1);
+        var x2 = method == "PSet" ? x1 : state.Twips(args[end], false, secondStep, x1);
+        var y2 = method == "PSet" ? y1 : state.Twips(args[end + 1], true, secondStep, y1);
         var colourIndex = method == "PSet" || shortLine ? 2 : 4;
         var colour = args.Count > colourIndex && !args[colourIndex].IsMissing
             ? MethodColor(args[colourIndex]) : drawing.Foreground();
         drawing.EnsureSurface();
-        var px1 = Whole((double)x1 / VBScaleModeExtensions.PixelToTwips);
-        var py1 = Whole((double)y1 / VBScaleModeExtensions.PixelToTwips);
-        var px2 = Whole((double)x2 / VBScaleModeExtensions.PixelToTwips);
-        var py2 = Whole((double)y2 / VBScaleModeExtensions.PixelToTwips);
+        var px1 = DrawingState.Whole((double)x1 / VBScaleModeExtensions.PixelToTwips);
+        var py1 = DrawingState.Whole((double)y1 / VBScaleModeExtensions.PixelToTwips);
+        var px2 = DrawingState.Whole((double)x2 / VBScaleModeExtensions.PixelToTwips);
+        var py2 = DrawingState.Whole((double)y2 / VBScaleModeExtensions.PixelToTwips);
         if (method == "PSet")
         {
-            if (drawing.drawWidth == 1) drawing.Put(px1, py1, colour);
-            else drawing.Stamp(px1, py1, colour, PointPens[drawing.drawWidth]);
+            if (state.DrawWidth == 1) drawing.Put(px1, py1, colour);
+            else drawing.Stamp(px1, py1, colour, PointPens[state.DrawWidth]);
         }
         else if (box is not null) drawing.Box(px1, py1, px2, py2, colour, box.Equals("BF", StringComparison.OrdinalIgnoreCase));
         else drawing.Line(px1, py1, px2, py2, colour);
-        drawing.currentX = x2;
-        drawing.currentY = y2;
+        state.CurrentX = x2;
+        state.CurrentY = y2;
         drawing.Changed();
     }
 
@@ -278,28 +229,28 @@ internal sealed class RuntimeDrawing
         var unit = Math.Abs(Scale.TwipsPerUnit(false));
         if (unit != Math.Abs(Scale.TwipsPerUnit(true)))
             throw Refused("Circle with unequal scale units");
-        if (drawWidth != 1 && (drawWidth is not (2 or 3) || fillStyle != 1
+        if (state.DrawWidth != 1 && (state.DrawWidth is not (2 or 3) || state.FillStyle != 1
             || radius * unit != 10 * VBScaleModeExtensions.PixelToTwips))
             throw Refused("Circle with this thick pen shape or fill");
-        var x = Twips(args[0], false, step, currentX);
-        var y = Twips(args[1], true, step, currentY);
+        var x = state.Twips(args[0], false, step, state.CurrentX);
+        var y = state.Twips(args[1], true, step, state.CurrentY);
         var aspect = args.Count > 6 && !args[6].IsMissing ? Math.Abs(Number(args[6])) : 1;
-        if (drawWidth != 1 && (aspect != 1
+        if (state.DrawWidth != 1 && (aspect != 1
             || (args.Count > 6 && !args[6].IsMissing && Number(args[6]) != 1)
             || x % VBScaleModeExtensions.PixelToTwips != 0 || y % VBScaleModeExtensions.PixelToTwips != 0))
             throw Refused("Circle with this thick pen shape or fill");
-        var r = Whole(radius * unit);
-        var rx = Whole((aspect > 1 ? r / aspect : r) / VBScaleModeExtensions.PixelToTwips);
-        var ry = Whole((aspect > 1 ? r : r * aspect) / VBScaleModeExtensions.PixelToTwips);
+        var r = DrawingState.Whole(radius * unit);
+        var rx = DrawingState.Whole((aspect > 1 ? r / aspect : r) / VBScaleModeExtensions.PixelToTwips);
+        var ry = DrawingState.Whole((aspect > 1 ? r : r * aspect) / VBScaleModeExtensions.PixelToTwips);
         var colour = args.Count > 3 && !args[3].IsMissing ? MethodColor(args[3]) : Foreground();
         EnsureSurface();
-        if (drawWidth != 1)
-            Stamp(x / VBScaleModeExtensions.PixelToTwips, y / VBScaleModeExtensions.PixelToTwips, colour, CirclePens[drawWidth - 2]);
+        if (state.DrawWidth != 1)
+            Stamp(x / VBScaleModeExtensions.PixelToTwips, y / VBScaleModeExtensions.PixelToTwips, colour, CirclePens[state.DrawWidth - 2]);
         else if (r != 0)
-            Ellipse(Whole((double)x / VBScaleModeExtensions.PixelToTwips),
-                Whole((double)y / VBScaleModeExtensions.PixelToTwips), rx, ry, colour);
-        currentX = x;
-        currentY = y;
+            Ellipse(DrawingState.Whole((double)x / VBScaleModeExtensions.PixelToTwips),
+                DrawingState.Whole((double)y / VBScaleModeExtensions.PixelToTwips), rx, ry, colour);
+        state.CurrentX = x;
+        state.CurrentY = y;
         Changed();
     }
 
@@ -318,9 +269,9 @@ internal sealed class RuntimeDrawing
             points[i] = new Point(rx * (3 * u * u * t * k + 3 * u * t * t + t * t * t),
                 ry * (u * u * u + 3 * u * u * t + 3 * u * t * t * k));
         }
-        if (fillStyle == 0 && ry != 0)
+        if (state.FillStyle == 0 && ry != 0)
         {
-            var fill = MethodColor(new Vb6Value((long)fillColor.ToOle()));
+            var fill = MethodColor(new Vb6Value((long)state.FillColor.ToOle()));
             for (var y = Math.Max(0, cy - ry); y <= Math.Min(height - 1, cy + ry); y++)
             {
                 var offset = Math.Abs(y - cy);
@@ -329,7 +280,7 @@ internal sealed class RuntimeDrawing
                     var a = points[i - 1];
                     var b = points[i];
                     if (offset > a.Y || offset < b.Y || a.Y == b.Y) continue;
-                    var edge = Whole(a.X + (offset - a.Y) * (b.X - a.X) / (b.Y - a.Y));
+                    var edge = DrawingState.Whole(a.X + (offset - a.Y) * (b.X - a.X) / (b.Y - a.Y));
                     for (var x = Math.Max(0, cx - edge + 1); x < Math.Min(width, cx + edge); x++) Put(x, y, fill);
                     break;
                 }
@@ -349,7 +300,7 @@ internal sealed class RuntimeDrawing
             var b = points[i];
             var dx = b.X - a.X;
             var dy = b.Y - a.Y;
-            if (dx == 0 && dy == 0) { Plot(Whole(a.X), Whole(a.Y)); continue; }
+            if (dx == 0 && dy == 0) { Plot(DrawingState.Whole(a.X), DrawingState.Whole(a.Y)); continue; }
             var horizontal = Math.Abs(dx) >= Math.Abs(dy);
             var first = horizontal ? a.X : b.Y;
             var last = horizontal ? b.X : a.Y;
@@ -362,13 +313,13 @@ internal sealed class RuntimeDrawing
                 var high = Math.Min((int)Math.Floor(last), sign > 0 ? extent - 1 - centre : centre);
                 for (var major = low; major <= high; major++)
                 {
-                    var minor = horizontal ? Whole(a.Y + (major - a.X) * dy / dx)
-                        : Whole(a.X + (major - a.Y) * dx / dy);
+                    var minor = horizontal ? DrawingState.Whole(a.Y + (major - a.X) * dy / dx)
+                        : DrawingState.Whole(a.X + (major - a.Y) * dx / dy);
                     Plot(horizontal ? major : minor, horizontal ? minor : major);
                 }
             }
             if (previousHorizontal is { } previous && previous != horizontal)
-                Plot(Whole(a.X), Whole(a.Y));
+                Plot(DrawingState.Whole(a.X), DrawingState.Whole(a.Y));
             previousHorizontal = horizontal;
         }
     }
@@ -525,12 +476,12 @@ internal sealed class RuntimeDrawing
         var right = Math.Max(x1, x2);
         var top = Math.Min(y1, y2);
         var bottom = Math.Max(y1, y2);
-        var fill = filled ? colour : MethodColor(new Vb6Value((long)fillColor.ToOle()));
+        var fill = filled ? colour : MethodColor(new Vb6Value((long)state.FillColor.ToOle()));
         for (var y = Math.Max(0, top); y <= Math.Min(height - 1, bottom); y++)
         for (var x = Math.Max(0, left); x <= Math.Min(width - 1, right); x++)
             if (filled || x == left || x == right || y == top || y == bottom)
                 Put(x, y, colour);
-            else if (fillStyle == 0)
+            else if (state.FillStyle == 0)
                 Put(x, y, fill);
     }
 
@@ -577,8 +528,8 @@ internal sealed class RuntimeDrawing
     internal void DrawImage(ImageListPictureObject picture, VBImageList list, int xTwips, int yTwips, int style, int backColor)
     {
         EnsureSurface();
-        var left = Whole((double)xTwips / VBScaleModeExtensions.PixelToTwips);
-        var top = Whole((double)yTwips / VBScaleModeExtensions.PixelToTwips);
+        var left = DrawingState.Whole((double)xTwips / VBScaleModeExtensions.PixelToTwips);
+        var top = DrawingState.Whole((double)yTwips / VBScaleModeExtensions.PixelToTwips);
         using var image = ToolbarImage.Decode(picture, list, VBProps.GetPictureLimit(owner))
             ?? throw new NotImplementedException("ListImage.Draw of a picture this large is not implemented (#5461)");
         using var buffer = image.Lock();
