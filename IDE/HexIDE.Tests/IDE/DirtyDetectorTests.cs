@@ -3,7 +3,7 @@ using HexIDE.IDE;
 using HexIDE.Projects;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
-using HexIDE.Runtime.Serialization;
+using HexIDE.Tests.Projects;
 
 namespace HexIDE.Tests.IDE;
 
@@ -16,19 +16,25 @@ public class DirtyDetectorTests
 
     private static ModuleDefinition Module(string code)
     {
-        var project = new ProjectDefinition(VBProjectType.EXE, "Proj");
+        var project = new ProjectDefinition(VBProjectType.EXE, "Proj")
+        {
+            Format = new StandInFormat { RendersCode = true }
+        };
         var module = new ModuleDefinition(project, "Mod1", ModuleKind.StandardModule);
         module.UpdateCode(code);
         return module;
     }
 
-    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void OpenModule_AppliedBufferStillUsesSavedBaseline(bool classModule)
     {
-        var module = new ModuleDefinition(new ProjectDefinition(VBProjectType.EXE, "Proj"), "Mod1",
+        var project = new ProjectDefinition(VBProjectType.EXE, "Proj")
+        {
+            Format = new StandInFormat { RendersCode = true }
+        };
+        var module = new ModuleDefinition(project, "Mod1",
             classModule ? ModuleKind.ClassModule : ModuleKind.StandardModule);
         module.UpdateCode("Option Explicit\r\n");
         var baseline = new FileBaselineStore();
@@ -47,7 +53,6 @@ public class DirtyDetectorTests
             .Should().Be(ReloadDecision.Conflict);
     }
 
-    [Vb6Format]
     [Fact]
     public void NotOpenModule_ModelMatchesBaseline_IsCleanReload()
     {
@@ -63,7 +68,6 @@ public class DirtyDetectorTests
             .Should().Be(ReloadDecision.CleanReload);
     }
 
-    [Vb6Format]
     [Theory]
     [InlineData(ModuleKind.StandardModule, 1252, false, "café")]
     [InlineData(ModuleKind.ClassModule, 1252, false, "café")]
@@ -74,7 +78,11 @@ public class DirtyDetectorTests
     public void NotOpenModule_EncodedModelMatchesByteBaseline_IsCleanReload(
         ModuleKind kind, int codePage, bool bom, string comment)
     {
-        var module = new ModuleDefinition(new ProjectDefinition(VBProjectType.EXE, "Proj"), "Mod1", kind)
+        var project = new ProjectDefinition(VBProjectType.EXE, "Proj")
+        {
+            Format = new StandInFormat { RendersCode = true }
+        };
+        var module = new ModuleDefinition(project, "Mod1", kind)
         {
             TextEncoding = new Vb6TextEncoding(codePage, bom)
         };
@@ -109,7 +117,6 @@ public class DirtyDetectorTests
             .Should().Be(dirty ? ReloadDecision.Conflict : ReloadDecision.CleanReload);
     }
 
-    [Vb6Format]
     [Fact]
     public void NotOpenModule_ModelDiffersFromBaseline_IsConflict()
     {
