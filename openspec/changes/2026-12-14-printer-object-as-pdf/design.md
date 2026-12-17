@@ -139,6 +139,11 @@ Read at `cf9e7bf42`.
   name-surrogate bit, which names another place (the supervisor, 2026-12-17). A cloud placeholder, a deduplicated file
   or any other reparse point holds its own content and is the file or folder itself. Refusing those would stop printing
   wherever the Documents folder syncs, as OneDrive's does. Elsewhere a link is a symbolic link.
+  - **One rule, in Core's public `HexIDE.IO.Links`,** which the runtime's default folder and the IDE's check both ask.
+    The runtime is the Basic provider, which Core grants no internals (#6415), so the rule is a public, read-only member
+    rather than a friend grant (the supervisor, 2026-12-17).
+  - **A name ending in a separator** is read without it. Off Windows such a name names what a link leads to, and
+    `O_NOFOLLOW` doesn't stop it (measured on Linux and macOS, 2026-12-17).
 - **The security points**, for the supervisor's review:
   - A name from the program reaches a path only through the allowlist above.
   - The runner reports a file **name**, never a path (decision 3).

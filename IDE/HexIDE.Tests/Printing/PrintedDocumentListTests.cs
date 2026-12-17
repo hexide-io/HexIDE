@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using HexIDE.IO;
 using HexIDE.Printing;
 
 namespace HexIDE.Tests.Printing;
@@ -499,10 +500,10 @@ public sealed class PrintedDocumentListTests : IDisposable
         File.WriteAllText(file, "%PDF-");
         MakeFileLink(Path.Combine(root, "link.pdf"), file);
 
-        PinnedFolder.IsLinkAt(alias).Should().BeFalse();
-        PinnedFolder.IsLinkAt(file).Should().BeFalse();
-        PinnedFolder.IsLinkAt(Path.Combine(root, "link.pdf")).Should().BeTrue();
-        PinnedFolder.IsLinkAt(Path.Combine(root, "absent.pdf")).Should().BeFalse();
+        Links.IsLink(alias).Should().BeFalse();
+        Links.IsLink(file).Should().BeFalse();
+        Links.IsLink(Path.Combine(root, "link.pdf")).Should().BeTrue();
+        Links.IsLink(Path.Combine(root, "absent.pdf")).Should().BeFalse();
     }
 
     [Fact]
@@ -512,8 +513,32 @@ public sealed class PrintedDocumentListTests : IDisposable
         Directory.CreateDirectory(outside);
         await MakeFolderLink(Folder, outside);
 
-        PinnedFolder.IsLinkAt(Folder).Should().BeTrue();
-        PinnedFolder.IsLinkAt(outside).Should().BeFalse();
+        Links.IsLink(Folder).Should().BeTrue();
+        Links.IsLink(outside).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task A_link_named_with_a_separator_at_its_end_is_still_a_link(int separators)
+    {
+        // Off Windows a name ending in a separator names what the link leads to, and reading it walks through the link
+        // (#7189, measured), so the link is read by its name without one.
+        var end = new string(Path.DirectorySeparatorChar, separators);
+        var outside = Path.Combine(root, "outside");
+        var elsewhere = Path.Combine(root, "elsewhere");
+        Directory.CreateDirectory(outside);
+        Directory.CreateDirectory(elsewhere);
+        await MakeFolderLink(Folder, outside);
+        var chosen = Path.Combine(root, "chosen");
+        var atStart = PinnedFolder.Identify(chosen + end);
+        await MakeFolderLink(chosen, elsewhere);
+
+        Links.IsLink(Folder + end).Should().BeTrue();
+        var pin = () => PinnedFolder.Pin(Folder + end, refuseLink: true);
+        pin.Should().Throw<PrintedDocumentsFolderException>().WithMessage("*is a link*");
+        var pinChosen = () => PinnedFolder.PinChosen(chosen + end, atStart);
+        pinChosen.Should().Throw<PrintedDocumentsFolderException>().WithMessage("*is a link*");
     }
 
     [Fact]
