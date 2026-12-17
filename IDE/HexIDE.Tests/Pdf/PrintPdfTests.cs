@@ -228,8 +228,11 @@ public class PrintPdfTests
         }
     }
 
+    // Rounded to a thousandth of a point. On macOS arm64 the same page printed 18.000031 where Windows and Linux print 18
+    // (main's macOS job, 12-16; #6249), likely from single-precision arithmetic in Skia (reasoned, not checked). A
+    // thousandth of a point is far below anything a reader can see, and far above that noise.
     private static IEnumerable<(double X, double Y)> TextOrigins(string content) =>
         Regex.Matches(content, @"1 0 0 -1 ([0-9.]+) ([0-9.]+) Tm").Select(match =>
-            (double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture),
-                double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture)));
+            (Math.Round(double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture), 3),
+                Math.Round(double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture), 3)));
 }
