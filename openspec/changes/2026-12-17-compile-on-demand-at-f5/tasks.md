@@ -3,9 +3,11 @@
 - [x] The VB6 probe: a block error beside procedures that compile, in a form and in a standard module, an argument
   with a side effect, a fix during the break, and a broken `Form_Load` (2026-12-17, recorded in the oracle).
 - [x] hexide-int agrees the seams (2026-12-17, five changes folded in).
-- [ ] The supervisor's review of the design.
-- [ ] hexide-mcp agrees, or declines, slice 4's note (design.md section 5).
-- [ ] The supervisor settles which smoke mode #7036's reruns report (design.md section 6).
+- [x] The supervisor's review of the design (2026-12-17, passed).
+- [x] Slice 4's note (design.md section 5): not now, the supervisor's review. It comes, if at all, as its own
+  security draft with hexide-mcp's wording.
+- [x] The smoke reruns' headline is the F5 mode, with two columns: procedures deferred, and what made-program mode
+  would have stopped on (the supervisor, 2026-12-17).
 
 ## Implementation (not started; each slice briefed separately once the design is agreed)
 
@@ -20,5 +22,6 @@
 - [ ] 1.6 D22 reworded, and the new divergence rows (design.md section 7).
 - [ ] 2.1 The start path: a deferred error in `Form_Load` or `Sub Main` halts a started run, or stays a failed start with
   its divergence row.
-- [ ] 3.1 The smoke runner's F5 mode, with deferred procedures in its outcome.
-- [ ] 4.1 If agreed: an optional list on `RunStart` of what was deferred, and `run_project`'s note (security review).
+- [ ] 3.1 The smoke runner's F5 mode as the headline, with the two columns (design.md section 6).
+- [ ] 4.1 Not now: an optional list on `RunStart` of what was deferred, and `run_project`'s note. If it comes, it's its
+  own security draft.

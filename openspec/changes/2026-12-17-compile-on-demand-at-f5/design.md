@@ -112,7 +112,10 @@ and breaks.
   Basic provider to tell the two apart.
 - **Compile On Demand as a setting** (VB6's Options, General) is out of scope. F5 behaves as its default, on.
 
-## 5. Saying what was deferred (optional slice, security row)
+## 5. Saying what was deferred (optional slice, security row; not now)
+
+**The supervisor's review (2026-12-17): not now.** It stays out of slices 1 to 3. If it comes, it arrives as its own
+security draft, with hexide-mcp's wording.
 
 VB6 says nothing at the start: the error waits for the call. The code window's language-server diagnostics already
 mark the line, so the IDE's own UI stays as VB6's.
@@ -130,7 +133,9 @@ mark the line, so the IDE's own UI stays as VB6's.
 right for a made program.
 - **An F5 mode** builds with `compileOnDemand` on and records each deferred procedure beside the run's outcome. A run
   with any deferral is never reported as "ran to completion" alone.
-- **Which mode** #7036's reruns report is for the supervisor to settle with the session that runs them.
+- **The reruns' headline is the F5 mode** (the supervisor, 2026-12-17), since that's what someone pressing F5 gets,
+  and it's what the cliff is about. Each project adds two columns: the procedures deferred, and what made-program mode
+  would have stopped on.
 
 ## 7. Divergence rows and docs (with slice 1)
 
@@ -155,5 +160,5 @@ right for a made program.
 |---|---|---|---|
 | 1 | Isolation, deferral, the halt at the declaration, made programs refusing, D22 and the new rows | L | int |
 | 2 | The start path halting (section 3), if slice 1 leaves it a failed start | S to M | int |
-| 3 | The smoke runner's F5 mode | S | int, with the supervisor for the reruns |
-| 4 | Naming what was deferred at the start (section 5), Core surface, security | S to M | mcp, after review |
+| 3 | The smoke runner's F5 mode, its headline, with the two columns | S | int |
+| 4 | Naming what was deferred at the start (section 5), Core surface, security; not now | S to M | mcp, if it comes |
