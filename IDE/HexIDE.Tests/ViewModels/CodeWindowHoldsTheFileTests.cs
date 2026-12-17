@@ -190,7 +190,7 @@ public sealed class CodeWindowHoldsTheFileTests : IDisposable
     {
         // Every document the repository carries, of every kind, opened from disk: the window holds the file, and
         // the split the next flush makes gives back exactly the code the model holds. The model-level round trip
-        // is DocumentContentTests'; this is the window's, which composes the buffer by its own path.
+        // is DocumentContentRoundTripTests'; this is the window's, which composes the buffer by its own path.
         var opened = new List<string>();
         foreach (var project in RepositoryProjects())
         {
