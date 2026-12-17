@@ -7,7 +7,6 @@ using Avalonia.Controls.Templates;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using HexIDE.Runtime.AvaloniaInterop;
-using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
@@ -90,8 +89,8 @@ internal sealed class VBMenuBar : Menu
     internal static void Initialize(Control host, Menu menu, bool insideClient = false)
     {
         if (menu is not VBMenuBar bar) return;
-        if (insideClient)
-            bar[!BackgroundProperty] = new DynamicResourceExtension(VbSystemColor.Menu.GetKey());
+        // #7154: the MDI bar shares the ordinary form's measured colour by inference.
+        bar[!BackgroundProperty] = new DynamicResourceExtension("VBSystemColor.MenuBarThemed");
         bar.Rewrap(host.Width);
         var extra = bar.IsVisible ? bar.Height - VBLoader.MenuBarHeight : 0;
         if (!insideClient)

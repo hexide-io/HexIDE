@@ -39,4 +39,7 @@
     <SolidColorBrush x:Key="VBSystemColor.Infotext"            Color="#000000" />
     <SolidColorBrush x:Key="VBSystemColor.Infobk"              Color="#FFFFE1" />
 
+    <!-- VB6's themed menu bar on Windows 10, read through the window DC (oracle PR #7283). -->
+    <SolidColorBrush x:Key="VBSystemColor.MenuBarThemed"        Color="#FFFFFF" />
+
 </ResourceDictionary>
