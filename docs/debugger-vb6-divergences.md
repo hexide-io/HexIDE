@@ -833,13 +833,13 @@ child-control tree (P8 + D7 residual-1/3, D7 now RESOLVED).)*
   Explicit header refreshes still shift marks in closed documents.
 - **Scope:** other edit shapes use the #1053 rule and have no additional VB6 measurements.
 
-### D40. Start With Full Compile defers procedure body parse errors (#7204)
+### D40. Start With Full Compile defers procedure body parse errors (#7311)
 - **VB6:** Start With Full Compile compiles the whole project first, as reasoned from the command's purpose.
   Ctrl+F5 itself is [unmeasured](vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md#not-measured).
 - **HexIDE:** Ctrl+F5 uses the same run command as F5. An isolated procedure body parse error waits for its
   first call.
 
-### D41. Editing during a deferred compile halt offers to reset the run (#7204)
+### D41. Editing during a deferred compile halt offers to reset the run (#7312)
 - **VB6:** removing the bad line during the break and pressing F5 ran the fixed procedure from its first
   statement with the arguments already evaluated. [SP6 case C](vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md#a-syntax-error-beside-procedures-that-compile-2026-12-17-7204)
 - **HexIDE:** the reset prompt for edits during a run applies here too (D2).

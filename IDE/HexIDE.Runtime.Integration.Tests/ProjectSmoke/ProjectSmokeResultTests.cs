@@ -11,6 +11,21 @@ namespace HexIDE.Runtime.Integration.Tests.ProjectSmoke;
 
 public class ProjectSmokeResultTests
 {
+    [Fact]
+    public void A_deferral_alone_fails_the_corpus_sweep()
+    {
+        var result = new ProjectSmokeResult("Test.vbp", true, "identical", [], null)
+        {
+            Run = new("ran with deferrals", "ran to completion")
+            {
+                Deferred = [new("Module1", "Broken", 8, 10, "Block If without End If")]
+            },
+            Make = new("made")
+        };
+
+        result.Failed.Should().BeTrue();
+    }
+
     [Theory]
     [InlineData("crashed")]
     [InlineData("refused")]

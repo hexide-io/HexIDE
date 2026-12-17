@@ -474,6 +474,180 @@ public class ProjectSmokeRunnerTests
         }
     }
 
+    // The /make message and line are from docs/vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md.
+    // #7204 applies the deferral rule to this shape in HexIDE. VB6's F5 with an open If is unmeasured.
+    [Theory]
+    [InlineData(false, "ran with deferrals")]
+    [InlineData(true, "crashed")]
+    public async Task An_uncalled_broken_Sub_is_reported_in_F5_and_made_modes(bool madeProgram, string status)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-smoke-deferred-").FullName;
+        try
+        {
+            var project = WriteBrokenSubMainProject(directory, callBroken: false);
+            var result = await ProjectSmokeRunner.Run(project, startupSeconds: 30, madeProgram: madeProgram);
+
+            var printed = Path.Join(directory, "main.txt");
+            if (madeProgram)
+            {
+                result.Detail.Should().Contain("Block If without End If");
+                result.Deferred.Should().BeNull();
+                File.Exists(printed).Should().BeFalse();
+            }
+            else
+            {
+                CheckBrokenSub(result);
+                result.Detail.Should().Be("ran to completion");
+                File.ReadAllText(printed).TrimEnd().Should().Be("main");
+            }
+            result.Status.Should().Be(status, result.Detail);
+            result.Failed.Should().BeTrue();
+            Directory.EnumerateFiles(directory, "*.smoke-result.json*").Should().BeEmpty();
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
+    public async Task Calling_a_deferred_Sub_crashes_with_the_deferral_still_reported()
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-smoke-deferred-call-").FullName;
+        try
+        {
+            var project = WriteBrokenSubMainProject(directory, callBroken: true);
+            var result = await ProjectSmokeRunner.Run(project, startupSeconds: 30);
+
+            result.Status.Should().Be("crashed");
+            result.Detail.Should().Contain("Block If without End If");
+            CheckBrokenSub(result);
+            File.ReadAllText(Path.Join(directory, "main.txt")).TrimEnd().Should().Be("main");
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
+    public async Task An_uncalled_Click_handler_is_reported_when_the_form_reaches_its_time_limit()
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-smoke-deferred-form-").FullName;
+        try
+        {
+            var project = Path.Join(directory, "Test.vbp");
+            File.WriteAllText(project, "Type=Exe\r\nForm=Form1.frm\r\nStartup=\"Form1\"\r\nName=\"Test\"\r\n");
+            File.WriteAllText(Path.Join(directory, "Form1.frm"), """
+                VERSION 5.00
+                Begin VB.Form Form1
+                   Caption = "Test"
+                   Begin VB.CommandButton Command1
+                      Caption = "Test"
+                   End
+                End
+                Attribute VB_Name = "Form1"
+
+                Private Sub Command1_Click()
+                    If True Then
+                End Sub
+                """.ReplaceLineEndings("\r\n") + "\r\n");
+
+            var result = await ProjectSmokeRunner.Run(project, startupSeconds: 1);
+
+            result.Status.Should().Be("ran with deferrals", result.Detail);
+            result.Detail.Should().Be("ran to the time limit; the startup form showed.");
+            var deferred = result.Deferred.Should().ContainSingle().Which;
+            deferred.Module.Should().Be("Form1");
+            deferred.Member.Should().Be("Command1_Click");
+            Directory.EnumerateFiles(directory, "*.smoke-result.json*").Should().BeEmpty();
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
+    public async Task A_deferred_property_names_its_accessor()
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-smoke-deferred-property-").FullName;
+        try
+        {
+            var project = WriteSubMainProject(directory, "    Debug.Print \"main\"");
+            File.AppendAllText(project, "Class=Class1; Class1.cls\r\n");
+            File.WriteAllText(Path.Join(directory, "Class1.cls"), """
+                VERSION 1.0 CLASS
+                BEGIN
+                  MultiUse = -1
+                END
+                Attribute VB_Name = "Class1"
+                Public Property Get Name() As Long
+                    If True Then
+                End Property
+                """.ReplaceLineEndings("\r\n") + "\r\n");
+
+            var result = await ProjectSmokeRunner.Run(project, startupSeconds: 30);
+
+            result.Status.Should().Be("ran with deferrals", result.Detail);
+            var deferred = result.Deferred.Should().ContainSingle().Which;
+            deferred.Module.Should().Be("Class1");
+            deferred.Member.Should().Be("Name(Get)");
+            deferred.DeclarationLine.Should().Be(6);
+            deferred.ErrorLine.Should().Be(8);
+            deferred.Message.Should().Contain("Block If without End If");
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Corpus_runs_the_made_program_only_after_a_deferral(bool hasDeferral)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-smoke-corpus-").FullName;
+        try
+        {
+            var project = hasDeferral ? WriteBrokenSubMainProject(directory, callBroken: false)
+                : WriteSubMainProject(directory, "    Debug.Print \"main\"");
+
+            var result = await ProjectSmokeRunner.RunCorpus(project, startupSeconds: 30, showSeconds: 30, timerSeconds: 30);
+
+            if (hasDeferral)
+            {
+                result.Status.Should().Be("ran with deferrals", result.Detail);
+                CheckBrokenSub(result);
+                result.MadeProgram.Should().NotBeNull();
+                result.MadeProgram!.Status.Should().Be("crashed");
+                result.MadeProgram.Detail.Should().Contain("Block If without End If");
+                result.MadeProgram.Deferred.Should().BeNull();
+            }
+            else
+            {
+                result.Status.Should().Be("ran to completion", result.Detail);
+                result.Deferred.Should().BeNull();
+                result.MadeProgram.Should().BeNull();
+            }
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    private static void CheckBrokenSub(SmokeStage result)
+    {
+        var deferred = result.Deferred.Should().ContainSingle().Which;
+        deferred.Module.Should().Be("Module1");
+        deferred.Member.Should().Be("Broken");
+        deferred.DeclarationLine.Should().Be(8);
+        deferred.ErrorLine.Should().Be(10);
+        deferred.Message.Should().Contain("Block If without End If");
+    }
+
+    private static string WriteBrokenSubMainProject(string directory, bool callBroken)
+    {
+        var project = WriteSubMainProject(directory, """
+                Open "main.txt" For Output As #1
+                Print #1, "main"
+                Close #1
+            """.ReplaceLineEndings("\r\n") + (callBroken ? "\r\n    Broken" : "\r\n    ' Broken is never called"));
+        File.AppendAllText(Path.Join(directory, "Module1.bas"), """
+            Private Sub Broken()
+                If True Then
+            End Sub
+            """.ReplaceLineEndings("\r\n") + "\r\n");
+        return project;
+    }
+
     private static string WriteSubMainProject(string directory, string code)
     {
         var project = Path.Join(directory, "Test.vbp");
