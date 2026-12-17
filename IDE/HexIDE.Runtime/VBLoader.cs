@@ -476,6 +476,18 @@ public class VBLoader
         else if (windowContext?.Window is Window ordinaryWindow && element.RootVBTypeName == "VB.Form"
             && !AvaloniaInterop.MenuMembers.IsMdiChild(element))
         {
+            foreach (var (component, control) in placed)
+            {
+                if (control is not VBPictureBox picture)
+                    continue;
+                if (picture.IsInFrame)
+                    picture.LoadedAlign = VBAlign.vbNone;
+                else if (picture.Parent == canvas)
+                {
+                    var edge = component.GetPropertyOrDefault(VBProperties.AlignProperty);
+                    picture.LoadedAlign = Enum.IsDefined(edge) ? edge : null;
+                }
+            }
             windowContext.PictureBoxLayout = FormPictureBoxLayout.Create(ordinaryWindow, menu, canvas,
                 placed, element.UnknownChildSubtreeTexts);
             windowContext.PictureBoxLayout?.PlaceAtLoad();

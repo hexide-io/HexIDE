@@ -70,6 +70,9 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
         AvaloniaProperty.Register<VBPictureBox, IImage?>(nameof(Picture));
 
     public bool AutoSize { get; set; }
+    internal VBAlign? LoadedAlign { get; set; }
+    internal bool IsInFrame => Parent is Canvas host && VBEnabled.ContainerOrParent(host) is VBFrame;
+
     private bool applyingAlignedBounds;
 
     internal void SetAlignedBounds(Rect bounds)

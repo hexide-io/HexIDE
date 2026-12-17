@@ -365,6 +365,12 @@ public static class AvaloniaInteroperability
             RememberPicture(box, box.PictureData, value, byReference);
             return true;
         }
+        // #7168: a Frame ignores its PictureBox's Align assignment. Keep the refusal for unmeasured conversions.
+        if (ReferenceEquals(property, VBProperties.AlignProperty)
+            && control is VBPictureBox { LoadedAlign: VBAlign.vbNone, IsInFrame: true }
+            && value.Value is byte or int or long
+            && Convert.ToInt64(value.Value) is >= (long)VBAlign.vbNone and <= (long)VBAlign.vbAlignRight)
+            return true;
         if (ReferenceEquals(property, VBProperties.FontProperty) && ControlFont.AppliesTo(control))
         {
             if (value.Type != Vb6Value.ValueType.String)
@@ -629,6 +635,11 @@ public static class AvaloniaInteroperability
         if (ReferenceEquals(property, VBProperties.PictureProperty) && c is VBPictureBox or VBImage)
         {
             value = new Vb6Value(PictureOf(c, c is VBPictureBox box ? box.PictureData : ((VBImage)c).Picture));
+            return true;
+        }
+        if (ReferenceEquals(property, VBProperties.AlignProperty) && c is VBPictureBox { LoadedAlign: { } align })
+        {
+            value = new Vb6Value((int)align);
             return true;
         }
         if (ReferenceEquals(property, VBProperties.DragIconProperty) && c is VBPictureBox or VBImage)

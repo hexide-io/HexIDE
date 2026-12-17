@@ -26,11 +26,11 @@ public class FormAlignedPictureBoxesTests
         """;
 
     private static string Picture(int number, int edge, int tabIndex, int width, int height,
-        int top = 0, string extra = "") => $"""
+        int top = 0, string extra = "", int left = 0) => $"""
            Begin VB.PictureBox Picture{number}
               Align = {edge}
               TabIndex = {tabIndex}
-              Left = 0
+              Left = {left}
               Top = {top}
               Width = {width}
               Height = {height}
@@ -405,6 +405,180 @@ public class FormAlignedPictureBoxesTests
             "4560|3015", "True|0|0|4560|1200", "True|0|2715|4560|300", "True|0|1200|900|1515");
     }
 
+    private static string FormR() => string.Join("\n",
+        Picture(3, 3, 3, 1200, 2115, 600), Picture(1, 4, 1, 900, 2115, 600, left: 3660),
+        Picture(4, 2, 0, 4560, 300, 2715), Picture(2, 1, 2, 4560, 600));
+
+    // #7168, FormR: docs/vb6-fidelity-oracle/aligned-pictureboxes-on-an-ordinary-form.md.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void The_right_box_follows_both_dimensions_and_resizes_last_in_edge_order(double scaling)
+    {
+        var run = Run(FormR(), $$"""
+            Form1.Show
+            {{ReadBoxes}}
+            Form1.Picture2.Height = 1200
+            {{ReadBoxes}}
+            Form1.Picture1.Width = 1500
+            {{ReadBoxes}}
+            Form1.Width = Form1.Width + 1500
+            {{ReadBoxes}}
+            Form1.Height = Form1.Height + 600
+            {{ReadBoxes}}
+            """, scaling: scaling, menu: false, boxes: 4);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P2 Resize|4560|600", "P4 Resize|4560|300", "P3 Resize|1200|2115", "P1 Resize|900|2115",
+            "4560|3015", "True|3660|600|900|2115", "True|0|0|4560|600", "True|0|600|1200|2115", "True|0|2715|4560|300",
+            "P3 Resize|1200|1515", "P1 Resize|900|1515", "P2 Resize|4560|1200",
+            "4560|3015", "True|3660|1200|900|1515", "True|0|0|4560|1200", "True|0|1200|1200|1515", "True|0|2715|4560|300",
+            "P1 Resize|1500|1515",
+            "4560|3015", "True|3060|1200|1500|1515", "True|0|0|4560|1200", "True|0|1200|1200|1515", "True|0|2715|4560|300",
+            "Form Resize|6060|3015", "P2 Resize|6060|1200", "P4 Resize|6060|300",
+            "6060|3015", "True|4560|1200|1500|1515", "True|0|0|6060|1200", "True|0|1200|1200|1515", "True|0|2715|6060|300",
+            "Form Resize|6060|3615", "P3 Resize|1200|2115", "P1 Resize|1500|2115",
+            "6060|3615", "True|4560|1200|1500|2115", "True|0|0|6060|1200", "True|0|1200|1200|2115", "True|0|3315|6060|300");
+    }
+
+    // #7168, FormB: docs/vb6-fidelity-oracle/aligned-pictureboxes-on-an-ordinary-form.md.
+    [AvaloniaTheory]
+    [InlineData("Height = 1000", 387)]
+    [InlineData("Top = 300", 387, "Top")]
+    [InlineData("Left = 300", 0)]
+    public void Right_box_assignments_leave_its_position_and_size_unchanged(string statement, int number, string? member = null)
+    {
+        var run = Run(FormR(), $"""
+            Form1.Show
+            DoEvents
+            Debug.Print "assigning"
+            {ReadError("Form1.Picture1." + statement, member)}
+            Form1.ReadBoxes
+            """, menu: false, boxes: 4);
+
+        var assigning = run.Log.IndexOf("assigning");
+        assigning.Should().BeGreaterThanOrEqualTo(0);
+        run.Log.GetRange(assigning, run.Log.Count - assigning).Should().Equal(
+            "assigning", ExpectedError(number, member),
+            "4560|3015", "True|3660|600|900|2115", "True|0|0|4560|600", "True|0|600|1200|2115", "True|0|2715|4560|300");
+    }
+
+    [AvaloniaFact]
+    public void Align_reads_the_saved_edge_on_each_box_directly_on_the_form()
+    {
+        var run = Run(FormR(), """
+            Form1.Show
+            DoEvents
+            Debug.Print Form1.Picture2.Align & "|" & Form1.Picture4.Align & "|" & Form1.Picture3.Align & "|" & Form1.Picture1.Align
+            """, menu: false, boxes: 4);
+
+        run.Log[^1].Should().Be("1|2|3|4");
+    }
+
+    // #7168, FormH: docs/vb6-fidelity-oracle/aligned-pictureboxes-on-an-ordinary-form.md.
+    private static string FormH() => string.Join("\n",
+        Picture(1, 1, 1, 4560, 600, extra: "Visible = 0"), Picture(3, 3, 0, 900, 2115, 600),
+        Picture(2, 2, 2, 4560, 300, 2715));
+
+    [AvaloniaFact]
+    public void A_box_hidden_at_load_resizes_on_Show_and_reserves_space_only_when_made_visible()
+    {
+        var run = Run(FormH(), $$"""
+            Form1.Show
+            {{ReadBoxes}}
+            Form1.Picture1.Visible = True
+            {{ReadBoxes}}
+            """, menu: false);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2715",
+            "4560|3015", "False|0|0|4560|600", "True|0|2715|4560|300", "True|0|0|900|2715",
+            "P3 Resize|900|2115",
+            "4560|3015", "True|0|0|4560|600", "True|0|2715|4560|300", "True|0|600|900|2115");
+    }
+
+    // Inferred in #7168 by applying FormV's measured first-layout rule to FormH.
+    [AvaloniaFact]
+    public void Showing_a_box_hidden_at_load_raises_the_first_box_Resizes_before_Form_Load_returns()
+    {
+        var run = Run(FormH(), """
+            Form1.Show
+            Debug.Print "Show returned"
+            """, load: """
+            Picture1.Visible = True
+            Debug.Print "assignment returned"
+            """, menu: false);
+
+        run.Log.Should().Equal(
+            "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|2115", "assignment returned",
+            "Form Resize|4560|3015", "Show returned");
+    }
+
+    private static string FormC() => $"""
+           Begin VB.Frame Frame1
+              Left = 0
+              Top = 0
+              Width = 3600
+              Height = 1800
+              TabIndex = 0
+        {Picture(1, 1, 0, 2760, 600, 240, left: 120)}
+        {Picture(2, 0, 1, 1200, 450, 1020, left: 300)}
+           End
+        """;
+
+    // #7168, FormC: docs/vb6-fidelity-oracle/aligned-pictureboxes-on-an-ordinary-form.md.
+    [AvaloniaFact]
+    public void Pictures_in_a_Frame_read_Align_zero_and_keep_their_saved_positions_after_form_resize()
+    {
+        var run = Run(FormC(), $$"""
+            Form1.Show
+            DoEvents
+            Debug.Print Form1.Picture1.Align & "|" & Form1.Picture2.Align
+            {{ReadBoxes}}
+            Form1.Width = Form1.Width + 1500
+            {{ReadBoxes}}
+            """, menu: false, boxes: 2);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "0|0",
+            "4560|3015", "True|120|240|2760|600", "True|300|1020|1200|450",
+            "Form Resize|6060|3015",
+            "6060|3015", "True|120|240|2760|600", "True|300|1020|1200|450");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("1")]
+    [InlineData("vbAlignTop")]
+    public void Assigning_Align_inside_a_Frame_has_no_error_or_effect(string top)
+    {
+        var run = Run(FormC(), $"""
+            Form1.Show
+            DoEvents
+            {ReadError("Form1.Picture2.Align = " + top)}
+            Debug.Print CStr(Form1.Picture2.Align)
+            """, menu: false, boxes: 2);
+
+        run.Log.Should().Equal("Form Resize|4560|3015", "0", "0");
+    }
+
+    // Inferred in #7168: the Frame's box is unaligned, so it does not take part in the form's layout.
+    [AvaloniaFact]
+    public void A_picture_in_a_Frame_does_not_stop_a_top_box_from_following_its_form()
+    {
+        var run = Run(FormC() + "\n" + Picture(3, 1, 1, 4560, 600), $$"""
+            Form1.Show
+            {{ReadBoxes}}
+            Form1.Width = Form1.Width + 1500
+            {{ReadBoxes}}
+            """, menu: false);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P3 Resize|4560|600",
+            "4560|3015", "True|120|240|2760|600", "True|300|1020|1200|450", "True|0|0|4560|600",
+            "Form Resize|6060|3015", "P3 Resize|6060|600",
+            "6060|3015", "True|120|240|2760|600", "True|300|1020|1200|450", "True|0|0|6060|600");
+    }
+
     [AvaloniaTheory]
     [InlineData(3, """
            Begin MSComctlLib.StatusBar StatusBar1
@@ -414,7 +588,6 @@ public class FormAlignedPictureBoxesTests
               Height = 300
            End
         """)]
-    [InlineData(4, "")]
     public void Unmeasured_shapes_keep_saved_placement_after_form_resize(int align, string companion)
     {
         var run = Run(Picture(1, align, 0, 900, 1000, 120) + "\n" + companion, """
