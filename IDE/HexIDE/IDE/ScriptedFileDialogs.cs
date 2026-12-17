@@ -406,22 +406,63 @@ public static class ScriptedFileDialogs
     /// session's with <c>--user-data-dir</c>.</summary>
     internal static IReadOnlyList<string> ProfileRoots => [UserDataPath.Directory, UserDataPath.PlatformDefault];
 
-    // The path as the file system reaches it: full, short names expanded, and each link along it followed to its final
-    // target. Case is compared without regard to it, since Windows' and macOS's usual file systems ignore it.
+    // How many links one path may lead through before it is refused as a loop, as Linux allows.
+    private const int MaxLinks = 40;
+
+    // The path as the file system reaches it: full, short names expanded, and each link along it followed, the links in a
+    // link's own target included (#7265). The path itself is made full by text first, as .NET does before it opens one.
+    // Case is compared without regard to it, since Windows' and macOS's usual file systems ignore it.
     private static string RealPath(string path)
     {
         var full = HexIDE.IO.LocalPath.Comparable(path);
         var root = Path.GetPathRoot(full) ?? "";
         var current = root;
-        foreach (var part in full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        var rest = new Stack<string>();
+        Push(rest, full[root.Length..]);
+        var links = 0;
+        while (rest.TryPop(out var part))
         {
+            if (part == ".")
+                continue;
+            if (part == "..")
+            {
+                // Only a link's target holds one now, and it is taken from where the walk has reached, as the file system
+                // takes it: the folder before it is already the real one, so its parent is too.
+                current = Path.GetDirectoryName(current) ?? current;
+                continue;
+            }
             var next = Path.Combine(current, part);
             FileSystemInfo info = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
-            if (info.Exists && info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } target)
-                next = HexIDE.IO.LocalPath.Comparable(target.FullName);
-            current = next;
+            if (!info.Exists || info.LinkTarget is not { } written)
+            {
+                current = next;
+                continue;
+            }
+            if (++links > MaxLinks)
+                throw new IOException($"it leads through more than {MaxLinks} links");
+            // Windows reports where a link finally leads itself, with every link and mount point on the way resolved.
+            // Elsewhere the target is the link's own text, walked like the rest: from the link's folder when it is relative,
+            // and through each link and ".." in it, as a macOS path through /var leads through /private/var.
+            var target = OperatingSystem.IsWindows()
+                ? HexIDE.IO.LocalPath.Comparable(info.ResolveLinkTarget(returnFinalTarget: true)!.FullName)
+                : written;
+            if (!Path.IsPathRooted(target))
+                Push(rest, target);
+            else
+            {
+                current = Path.GetPathRoot(target) ?? "";
+                Push(rest, target[current.Length..]);
+            }
         }
         return current.TrimEnd(Path.DirectorySeparatorChar);
+    }
+
+    // Puts a path's parts on the stack so that the first comes off first.
+    private static void Push(Stack<string> rest, string path)
+    {
+        var parts = path.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+        for (var i = parts.Length - 1; i >= 0; i--)
+            rest.Push(parts[i]);
     }
 }
 #endif
