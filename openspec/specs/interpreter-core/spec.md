@@ -4609,9 +4609,9 @@ refuse with #5313 before Initialize. Maximizing, hiding or showing a child modal
 
 The MDI form SHALL use its saved client size for the menu bar, controls and workspace. A visible menu bar occupies
 the top of the client area and uses the same white brush as an ordinary form, inferred in [#7154](https://github.com/hexide-io/HexIDE/issues/7154).
-The runtime SHALL support one `PictureBox` per top, bottom and left edge, with a Toolbar also supported on the
-top or bottom edge and a StatusBar on the bottom edge.
-Each edge SHALL hold at most one aligned control. The form also supports Timer, CommonDialog and ImageList.
+The runtime SHALL support PictureBoxes on the top, bottom and left edges, Toolbars on the top or bottom edge
+and a StatusBar on the bottom edge. The top edge can stack PictureBoxes and Toolbars, and the bottom edge
+can stack PictureBoxes and one StatusBar. The form also supports Timer, CommonDialog and ImageList.
 [VB6 SP6 client-area measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md).
 
 #### Scenario: An aligned PictureBox contains intrinsic controls
@@ -4642,7 +4642,7 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, an empty Toolbar with a Style other than 0 or 1, multiple controls on an edge, or an aligned control hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a Toolbar sharing the bottom edge, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form
@@ -4663,14 +4663,33 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 #### Scenario: Resize the MDI form's client area
 
 - **WHEN** the program resizes the loaded MDI form's client area or the window system resizes it after its first Show
-- **THEN** the MDI form's Resize SHALL run first, then each aligned PictureBox whose dimensions changed SHALL raise Resize in top, bottom, left order
+- **THEN** the MDI form's Resize SHALL run first, then each aligned PictureBox whose dimensions changed SHALL raise Resize in top, bottom, left order and from the outside in along each edge
+
+#### Scenario: Stack controls on the top and bottom edges
+
+- **WHEN** the MDI form loads with a supported shared edge
+- **THEN** controls SHALL stack from the outside in, by ascending saved Top on the top edge and descending saved Top + Height on the bottom edge
+- **AND** any hidden PictureBox SHALL take no space and keep its place in the stack
+- **AND** Show SHALL raise Resize for each PictureBox in stack order, including hidden boxes, whose places in the event order are inferred
+- **AND** hiding a control SHALL close up the stack, raise no MDI Resize and raise Resize only for PictureBoxes whose size changes
+
+[VB6 SP6 shared-edge measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#rc-rc2-and-rd-several-controls-on-one-edge).
 
 #### Scenario: Resize the aligned controls and workspace
 
-- **WHEN** a top PictureBox's Height changes, only that control and the left PictureBox change size, and the left box precedes the top box in the saved form
+- **WHEN** a PictureBox alone on the top edge changes Height, only that control and the left PictureBox change size, and the left box precedes the top box in the saved form
 - **THEN** the runtime SHALL raise Resize on the left PictureBox first and the top PictureBox second
+- **AND** a Height assignment to a PictureBox on a shared edge SHALL succeed when no other PictureBox changes size, with Resize only if the assigned box changes size
 - **AND** other PictureBox Width and Height assignments SHALL refuse naming #5313
-- **AND** changing a PictureBox's visibility keeps the hidden control's geometry and raises Resize only on PictureBoxes whose size changes, refusing if several would resize
+- **AND** changing a PictureBox's visibility raises Resize only on PictureBoxes whose size changes, refusing if several would resize
+
+#### Scenario: Refuse a re-show or direct positioning on a shared edge
+
+- **WHEN** the program sets Visible to True on a hidden control on a shared edge, assigns Top or Left to a PictureBox on a shared edge, or calls its Move method
+- **THEN** the runtime SHALL refuse at the statement and name the operation and #5313 without changing the layout
+- **AND** setting Visible to True on an already visible control SHALL leave the layout alone, by inference
+
+[VB6 SP6 re-show measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#toolbars-and-statusbars-on-every-edge-their-geometry-at-run-time-and-a-re-show-that-no-reading-fits-2026-12-17-5313-7210-7168-make-native-and-p-code-sp6).
 
 #### Scenario: Lay out aligned Toolbars and StatusBars
 
@@ -4690,7 +4709,7 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 #### Scenario: Hide and show an aligned Toolbar or StatusBar
 
-- **WHEN** the program sets an aligned bar's Visible property
+- **WHEN** the program hides an aligned bar or shows an aligned bar alone on its edge
 - **THEN** the runtime SHALL update the workspace, keep the hidden bar at its last position and return a shown bar to its edge
 - **AND** child windows keep their bounds and only PictureBoxes whose dimensions changed raise Resize, as measured in the [VB6 SP6 visibility probe](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#a-toolbar-or-statusbar-alone-on-its-edge-and-each-shown-again-beside-a-picturebox-2026-12-15-5313-7168)
 

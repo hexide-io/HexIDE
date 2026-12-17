@@ -471,11 +471,14 @@ public class VBLoader
             canvas.Children.Insert(0, workspace.Viewport);
             windowContext.MdiLayout = new MdiFormLayout(mdiWindow, menu, workspace, TopLevelComponents(element).Reverse()
                 .Where(component => component.BaseClass is PictureBoxComponentClass or Components.InBox.StatusBarComponentClass)
-                .Select(component => (placed[component], component.GetPropertyOrDefault(VBProperties.AlignProperty)))
-                .Concat(runtimeBlocks.Values.Select(component => placed[component]).OfType<VBToolbar>()
-                    .Select(toolbar => ((Control)toolbar, (VBAlign)toolbar.LoadedAlign)))
+                .Select(component => LayoutEntry(component, component.GetPropertyOrDefault(VBProperties.AlignProperty)))
+                .Concat(runtimeBlocks.Values.Where(component => placed[component] is VBToolbar)
+                    .Select(component => LayoutEntry(component, (VBAlign)((VBToolbar)placed[component]).LoadedAlign)))
                 .ToArray());
             windowContext.MdiLayout.ResizeClient();
+
+            (Control Control, VBAlign Edge, double Position) LayoutEntry(ComponentInstance component, VBAlign edge) =>
+                (placed[component], edge, AlignedControlLayout.SavedPosition(component, edge));
         }
         else if (windowContext?.Window is Window ordinaryWindow && element.RootVBTypeName == "VB.Form"
             && !AvaloniaInterop.MenuMembers.IsMdiChild(element))
