@@ -252,17 +252,16 @@ public class DocumentVersionOnTheWireTests : IAsyncDisposable
 
     private static async Task Settle() => await Task.Delay(250, TestContext.Current.CancellationToken);
 
-    [Vb6Format]
     [AvaloniaFact]
     public async Task ClosingADirtyWindowKeepsItsPendingTextAndTheServerDocument()
     {
         var (client, server) = await Connected();
         var (session, document) = await Opened(client, server, "before");
         var identity = ProjectDocument();
+        identity.Project.Format = new HexIDE.Tests.Projects.StandInFormat { Prefix = "" };
         var events = new EventBus();
         document.Text = "after";
-        identity.Module!.RecordOriginalHeader("");
-        identity.Module.UpdateCode("after");
+        identity.Module!.UpdateCode("after");
         ProjectLspDocument.CloseWindow(client, identity, session, events, dirty: true);
         await Settle();
         server.Messages.Should().NotContain(m => m.Method == "didClose");
