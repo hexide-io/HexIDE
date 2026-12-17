@@ -3,7 +3,8 @@
 ### Requirement: A running program SHALL have one printer, the PDF device
 A running program SHALL expose `Printer` and `Printers` for the single PDF device. Its `DeviceName` SHALL be the fixed,
 unlocalized name `PDF`, and its `Port` SHALL be `PDF:`. Its page metrics and defaults SHALL match the Microsoft Print to PDF
-measurements. Unmeasured values SHALL be refused with an error naming #7107.
+measurements. Unmeasured values SHALL be refused with an error naming #7107, except the `Duplex` and `PaperBin` values
+stored as a divergence ("The Printer SHALL store the settings a real printer accepts").
 
 #### Scenario: The printers a program sees
 - **WHEN** a program reads `Printers.Count` and `Printers(0).DeviceName`
@@ -20,6 +21,42 @@ measurements. Unmeasured values SHALL be refused with an error naming #7107.
 #### Scenario: An empty document
 - **WHEN** a program calls `EndDoc` or `KillDoc` before any output
 - **THEN** the call completes without writing a file or changing the page or drawing position
+
+### Requirement: Printer settings SHALL follow the measured PDF device
+The Printer's settings SHALL follow the measured PDF device, apart from the settings the next requirement stores. Each
+page SHALL use the paper size and orientation in force when it begins. `EndDoc` and `KillDoc` SHALL restore device
+defaults and preserve `TrackDefault`. Selecting `Printers(0)` SHALL end any open document as `EndDoc` does, restore
+device defaults and clear `TrackDefault`.
+
+#### Scenario: A program requests monochrome before output
+- **WHEN** a program sets `ColorMode = 1` before output
+- **THEN** the write succeeds and `ColorMode` reads 2
+
+#### Scenario: A program requests landscape after output on a page
+- **WHEN** a program sets `Orientation = 2` after output on the current page
+- **THEN** the write raises 396 and leaves the orientation unchanged
+
+#### Scenario: A program ends a landscape document
+- **WHEN** a program sets `Orientation = 2`, prints, and calls `EndDoc`
+- **THEN** the page is delivered in landscape and `Orientation` reads 1 afterwards
+
+#### Scenario: A program reselects the PDF device with a document open
+- **WHEN** a program with an open document executes `Set Printer = Printers(0)`
+- **THEN** the open document is written as `EndDoc` would write it and a subsequent `EndDoc` writes nothing
+
+### Requirement: The Printer SHALL store the settings a real printer accepts
+The Printer SHALL store `Copies` from 1 to 999, `Duplex` from 1 to 3 and `PaperBin` from 1 to 11 and 14, so that a
+program written for a printer that accepts them runs, though Microsoft Print to PDF refused most of these values. The PDF
+output doesn't apply them. The `Duplex` and `PaperBin` ranges are VB6's documented constants, reasoned rather than
+measured.
+
+#### Scenario: A program sets the copy count
+- **WHEN** a program sets `Copies = 2` before output
+- **THEN** `Copies` reads 2, as it does on the measured printer class drivers
+
+#### Scenario: A program asks for two-sided printing
+- **WHEN** a program sets `Duplex = 1` before output
+- **THEN** `Duplex` reads 1, where Microsoft Print to PDF read 0
 
 ### Requirement: EndDoc SHALL write a new PDF and never overwrite a file
 Each `EndDoc` after output SHALL write the document as a new PDF file in the printed-documents folder. The file's name
