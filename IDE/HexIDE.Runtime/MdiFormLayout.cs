@@ -59,7 +59,13 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                     && buttons.GetValueOrDefault("NumButtons") is int count && count > 0;
                 var style = properties.GetValueOrDefault("Style", 0);
                 if (!hasButtons && style is not 0)
-                    throw MDIFormRunRefusal.For($"MDIForm (empty Toolbar Style {style})");
+                {
+                    if (style is not 1)
+                        throw MDIFormRunRefusal.For($"MDIForm (empty Toolbar Style {style})");
+                    if (properties.GetValueOrDefault("ButtonHeight") is not int buttonHeight
+                        || VBToolbar.SavedFlatEmptyHeight(buttonHeight) is null)
+                        throw MDIFormRunRefusal.For("MDIForm (empty Toolbar Style 1)", 7268);
+                }
                 CheckEdge((VBAlign)toolbarAlign, properties.GetValueOrDefault("Visible") is not 0);
             }
 

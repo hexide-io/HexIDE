@@ -697,21 +697,22 @@ public class MDIChildRuntimeTests
         bool ordinaryForm = false, bool otherClientSize = false, Action<VBFormRuntime>? input = null,
         Action<VBProgram>? afterInput = null, string mdiBlocks = "", string mdiResize = "", string mdiEvents = "",
         bool childLoadVisible = false, string mdiLoad = "", string form1Resize = "", string form1Events = "",
-        IDeserializeErrorSink? errorSink = null, Action<VBFormRuntime, string>? onOutput = null)
+        IDeserializeErrorSink? errorSink = null, Action<VBFormRuntime, string>? onOutput = null, int clientHeight = 2000)
     {
         var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
             mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible, form1Resize: form1Resize,
-            form1Events: form1Events, errorSink: errorSink);
+            form1Events: form1Events, errorSink: errorSink, clientHeight: clientHeight);
 
         var run = new Result([], []);
         var owner = new Window();
-        VBFormRuntime? mdi = null;
+        VBFormRuntime? window = null;
+        var observedForm = ordinaryForm ? "Form1" : "MDIForm1";
         var program = new VBProgram(project, new VBWindowContext(new StandaloneStandardLib(owner, "")), null, definition =>
         {
             var view = VBLoader.OpenWindow(definition);
-            if (definition.Name == "MDIForm1" && view is VBFormRuntime window)
+            if (definition.Name == observedForm && view is VBFormRuntime runtime)
             {
-                mdi = window;
+                window = runtime;
                 window.SetRenderScaling(scaling);
             }
             return view;
@@ -722,8 +723,8 @@ public class MDIChildRuntimeTests
         void Output(string line)
         {
             run.Log.Add(line);
-            if (mdi is not null)
-                onOutput?.Invoke(mdi, line);
+            if (window is not null)
+                onOutput?.Invoke(window, line);
         }
         VBDebugConsole.Output += Output;
         VBWindowContext.Faulted += Faulted;
@@ -737,9 +738,9 @@ public class MDIChildRuntimeTests
             task.GetAwaiter().GetResult();
             if (input is not null && run.Errors.Count == 0)
             {
-                mdi.Should().NotBeNull();
-                mdi!.UpdateLayout();
-                input(mdi);
+                window.Should().NotBeNull();
+                window!.UpdateLayout();
+                input(window);
                 afterInput?.Invoke(program);
             }
         }
@@ -763,7 +764,8 @@ public class MDIChildRuntimeTests
     private static ProjectDefinition CreateProject(string? main, string designerLines = "", bool cancelChild = false,
         bool ordinaryForm = false, bool otherClientSize = false, string mdiBlocks = "", string mdiResize = "",
         string mdiEvents = "", string mdiLoad = "", string mdiActivate = "", string childActivate = "",
-        bool childLoadVisible = false, string form1Resize = "", string form1Events = "", IDeserializeErrorSink? errorSink = null)
+        bool childLoadVisible = false, string form1Resize = "", string form1Events = "", IDeserializeErrorSink? errorSink = null,
+        int clientHeight = 2000)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
         AddForm($"""
@@ -797,9 +799,9 @@ public class MDIChildRuntimeTests
                ClientLeft = 60
                ClientTop = 345
                ClientWidth = {(otherClientSize ? 4800 : 3000)}
-               ClientHeight = 2000
+               ClientHeight = {clientHeight}
                ScaleWidth = 3000
-               ScaleHeight = 2000
+               ScaleHeight = {clientHeight}
                {(ordinaryForm ? "" : "MDIChild = -1")}
             {extra}
             End
