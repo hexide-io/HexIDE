@@ -408,3 +408,94 @@ statement, and the rest came after it, at the `DoEvents`.
   (`IDE/HexIDE.Runtime/MdiFormLayout.cs:76-77`).
 - **Two aligned controls on one edge, and a control hidden at load,** refuse at `:94-99`.
 - **A `WindowList` menu** refuses at `:68-69`.
+
+## Toolbars and StatusBars on every edge, their geometry at run time, and a re-show that no reading fits (2026-12-17, #5313, #7210, #7168, `/make`, native and p-code, SP6)
+
+**The question.** #7210 ran a Toolbar on the top or bottom edge and a StatusBar on the bottom, and left the other
+shapes refused. What does VB6 do with a bar on the left or right edge, a StatusBar on top, or a bar saved with no
+`Align` at all? What do `Width`, `Left`, `Top`, `Move`, `Height` and `Align` do to a bar at run time? Does a Toolbar
+holding a control, or a Toolbar control array, load? And for the shared edge: rc's readings disagree on a bottom edge
+whose outer box is the shorter one, as FormS's is on an ordinary form. Where does that box go when it's shown again?
+
+**The probe.** Built and run as rc was. Native and p-code logged the same lines, apart from where Windows placed the
+MDI form. No project wrote a load log, and no statement raised an error unless the table says so. Each MDI form has
+no menu, and its client is 4560 by 3015 at load. Its `ScaleWidth` and `ScaleHeight` are those of the area left for
+children, inside the client's sunken edge: 4500 by 2955 with nothing aligned. Bars are button-less unless the table
+says otherwise.
+
+**Bars on other edges.** Each project has one bar. After Show, the form was widened by 1500 and then heightened by 600.
+
+| Project | Saved | At Show | Area | After both resizes |
+|---|---|---|---|---|
+| tl0 | Toolbar, `Align = 3`, 600 wide | 0, 0, 600 by 3015 | 3900 by 2955 | 600 by 3615, still at 0, 0 |
+| tl3 | as tl0, with three buttons | the same | the same | the same |
+| tr0 | Toolbar, `Align = 4`, 600 wide | 3960, 0, 600 by 3015 | 3900 by 2955 | at Left 5460, 600 by 3615 |
+| tr3 | as tr0, with three buttons | the same | the same | the same |
+| st1 | StatusBar, `Align = 1`, 375 high | 0, 0, 4560 by 375 | 4500 by 2580 | 6060 by 375 |
+| st3 | StatusBar, `Align = 3`, 1200 wide | 0, 0, 1200 by 3015 | 3300 by 2955 | 1200 by 3615 |
+| st4 | StatusBar, `Align = 4`, 1200 wide | 3360, 0, 1200 by 3015 | 3300 by 2955 | at Left 4860, 1200 by 3615 |
+| st0 | StatusBar, no `Align` line, saved at Top 1200 | **`Align` read 1:** 0, 0, 4560 by 375 | 4500 by 2580 | 6060 by 375 |
+| tn0 | Toolbar, no `Align` line, saved at Top 1200 | **`Align` read 1:** 0, 0, 4560 by 420 | 4500 by 2535 | 6060 by 420 |
+
+**Geometry at run time.** sd has a Toolbar on top, 420 high, and a StatusBar at the bottom, 375 high. Each statement
+ran after Show, in this order. Only the MDI form's Show raised Resize.
+
+| Statement | `Err` | After it |
+|---|---|---|
+| `Toolbar1.Width = 3000` | 387, "'Width' property can't be set on this control" | unchanged |
+| `Toolbar1.Left = 300` | 387, "'Left' property can't be set on this control" | unchanged |
+| `Toolbar1.Top = 300` | 0 | unchanged |
+| `Toolbar1.Move 0, 0, 3000, 900` | 0 | **unchanged: still 4560 by 420** |
+| `StatusBar1.Width = 3000` | 387, as for the Toolbar | unchanged |
+| `StatusBar1.Left = 300` | 387 | unchanged |
+| `StatusBar1.Top = 300` | 0 | unchanged |
+| `StatusBar1.Move 0, 0, 3000, 900` | 0 | **900 high, at Top 2115.** Area 4500 by 1635 |
+| `StatusBar1.Height = 600` | 0 | 600 high, at Top 2415. Area 4500 by 1935 |
+| `StatusBar1.Align = 1` | 0 | **on top, inside the Toolbar: Top 420,** still 600 high. Area unchanged |
+
+**A Toolbar holding a control, and a Toolbar control array.**
+- **se1:** a top Toolbar with two buttons, the first a placeholder (`Style = 4`), holds Combo1 at 60, 30, 1500 by 315.
+  It loaded and ran. Combo1's `Container` was Toolbar1, and it stayed at 60, 30 when the form widened. The bar read
+  420 high, and the area 4500 by 2535.
+- **se2:** `Toolbar1(0)` saved at 0 and `Toolbar1(1)` at 420, both top-aligned and 420 high, stacked so. Area 4500 by
+  2115. `Toolbar1(0).Visible = False` moved `Toolbar1(1)` to 0, and the hidden bar kept 0. Shown again, `Toolbar1(0)`
+  went back to 0, and `Toolbar1(1)` to 420.
+
+**A bottom edge whose outer box is the shorter one.** sf has Picture4, outermost, saved at 2715 and 300 high, and
+Picture5 inside it, at 2265 and 450 high. `TabIndex` runs Picture4, Picture5, and the `.frm` lists Picture5 first.
+
+| Step | Resize | Picture4 | Picture5 | Area height |
+|---|---|---|---|---|
+| `MDIForm1.Show` | the MDI form; Picture4; Picture5 | 2715 | 2265 | 2205 |
+| `Picture4.Visible = False`, the outer box | none | 2715, hidden | 2565 | 2505 |
+| `Picture4.Visible = True` | none | **2265, inside** | **2565, outermost** | 2205 |
+| `Picture5.Visible = False`, now the outer box | none | 2715 | 2565, hidden | 2655 |
+| `Picture5.Visible = True` | none | **2265, inside** | **2565, outermost again** | 2205 |
+
+**What the rows show:**
+- **A bar on the left or right edge of an MDI form is laid out as a PictureBox there is.** It keeps its saved width,
+  spans the client's height, moves with the right edge, and raises no Resize. Its buttons didn't change its width.
+- **A StatusBar on top sits where a Toolbar would.** On the left or right it keeps its saved width and spans the height.
+- **A bar saved with no `Align` line is put on top.** VB6 read `Align` 1 for both, whatever their saved `Top`.
+- **Along its edge, a bar refuses its size and position with 387, and ignores its position across the edge.** A
+  Toolbar ignored `Move`'s height too. A StatusBar took it, and took `Height`. Neither change raised Resize, and the
+  area lost what the bar gained.
+- **`Align` set at run time moved the StatusBar inside the Toolbar already on top,** as a PictureBox's `Align` does on
+  an ordinary form.
+- **A Toolbar holding a control, and a Toolbar control array, load and stack as other bars do.**
+- **No reading of the order after a re-show fits every row.** Picture4 shown again went inside, so "by `Top` at that
+  moment, the one just shown first in a tie" (rc's reading) fails: Picture4's kept 2715 was the larger `Top`. The
+  ordinary form's reading, "by the side facing the edge, the one just shown innermost on the bottom in a tie", fits
+  sf. But it fails rc's step 6, where PD went back outside. And sf's last two steps repeat rc2's steps 2 and 3
+  position for position: a hidden outer box 450 high, kept at 2565, and a 300-high box moved to 2715. Yet rc2's PK went
+  inside and sf's Picture5 went outside. So the order after a re-show depends on something besides the positions and
+  sizes: perhaps the history of earlier re-shows, z-order, the `.frm` order or `TabIndex`. Two rows can't tell those
+  apart. Measured, but not explained.
+
+**Not measured:** a bar's `Height` assignment, a bar's `Align` set to 3 or 4 at run time, a Toolbar with buttons on
+the left edge beside a PictureBox, and a re-show built to separate z-order from the `.frm` order.
+
+**HexIDE, on main at `977b9b708` (2026-12-17).** Each shape here refuses before Initialize, in
+`IDE/HexIDE.Runtime/MdiFormLayout.cs`: a Toolbar hosting a control (`:51-52`), in a control array (`:53-54`), or with
+`Align` other than 1 or 2 (`:55-57`); a StatusBar with `Align` other than 2 (`:95-100`); and two aligned controls on
+one edge (`:133-134`).

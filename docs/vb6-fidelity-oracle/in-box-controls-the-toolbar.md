@@ -1059,3 +1059,53 @@ empty bar's height when its `Style` changes (#7233). So what height does a butto
 
 **HexIDE, on main at `0c1ee857c` (2026-12-16).** An MDI form with a button-less bar whose saved `Style` isn't 0
 refuses before Initialize (`IDE/HexIDE.Runtime/MdiFormLayout.cs:55-59`). #7233 has the run-time change.
+
+### An empty flat bar's height at load by ButtonHeight, and Style changed on bars whose two heights disagree (2026-12-17, #7210, #7233, `/make`, native and p-code, SP6)
+
+**The question.** The section above found an empty bar saved with `Style = 1` 570 twips high at load, with no rule for
+it. Is that a constant, the button height plus something, or the saved `Height`? And #7233's run-time change fits two
+rules on rg's bar: `Style = 1` as the button height plus 2 pixels, or the saved `Height` less 4; `Style = 0` as the
+larger of the saved `Height` and the button height plus 6 pixels. Which holds where the two disagree?
+
+**The probe.** Built and run as rg was, with each bar's `Height`, `Style`, `ButtonHeight` and the form's `ScaleHeight`
+read after `DoEvents`. Native and p-code logged the same lines, and every `Err.Number` was 0. `ButtonHeight` is saved in
+HIMETRIC: 582 is 330 twips (22 pixels) and 1005 is 570 twips (38 pixels).
+- **sa1, sa2 and sa3:** each has an MDI form with no menu and an ordinary form, each holding one button-less Toolbar
+  saved with `Style = 1` and `Align = 1`.
+
+| Project | Saved `ButtonHeight` | Saved `Height` | `Height` at load, MDI form | `Height` at load, ordinary form |
+|---|---|---|---|---|
+| sa1 | 582 (22 px) | 420 | 570 (38 px) | 570 |
+| sa2 | 1005 (38 px) | 420 | **600 (40 px)** | 600 |
+| sa3 | 582 (22 px) | 900 | **570** | 570 |
+
+- **sb** is qm's MDI form: Toolbar1 on top, saved 420 high with `ButtonHeight = 1005`, and Toolbar2 at the bottom,
+  saved 900 high with `ButtonHeight = 582`. Both have no buttons and `Style` 0. Each bar's `Style` was set to 1, then
+  back to 0.
+
+| Step | Toolbar1 `Height` | Toolbar2 `Height` | MDI `ScaleHeight` |
+|---|---|---|---|
+| `MDIForm1.Show` | 660 | 900 | 1395 |
+| `Toolbar2.Style = 1` | 660 | **360** | 1935 |
+| `Toolbar2.Style = 0` | 660 | **420** | 1875 |
+| `Toolbar1.Style = 1` | **600** | 420 | 1935 |
+| `Toolbar1.Style = 0` | **660** | 420 | 1875 |
+
+**What the rows show:**
+- **A `Style` change at run time sets the height from the button height alone:** 2 pixels over it for `Style = 1`
+  (360 and 600), and 6 over it for `Style = 0` (420 and 660). Toolbar2's saved 900 didn't come back. Of #7233's two
+  fits, "the button height plus 2" holds for `Style = 1`, and "the larger of the saved `Height` and the button height
+  plus 6" fails for `Style = 0`: the saved `Height` is gone once `Style` changes.
+- **At load, a `Style` 0 bar still reads the larger of the two,** as [A button-less bar's height at load](#a-button-less-bars-height-at-load-its-saved-height-and-its-buttonheight-2026-12-15-7191-make-native-and-p-code-sp6)
+  found: Toolbar1 660, Toolbar2 900.
+- **At load, a `Style = 1` bar ignores its saved `Height`:** sa1 and sa3 both read 570, saved 420 and 900. With a
+  22-pixel button it read 38 pixels, and with a 38-pixel button 40. "The larger of the button height plus 2 and 38
+  pixels" fits both rows, but two button heights can't settle a rule. Measured, but not settled.
+- **An MDI form's area lost each change in full,** with no Resize. An ordinary form's `ScaleHeight` didn't change.
+
+**Not measured:** a `Style = 1` bar at load with a button height between 22 and 38 pixels, or over 38; any scaling but
+96 dpi.
+
+**HexIDE, on main at `977b9b708` (2026-12-17).** An MDI form with an empty bar saved with `Style` other than 0 refuses
+before Initialize (`IDE/HexIDE.Runtime/MdiFormLayout.cs:58-62`). A `Style` change at run time keeps an empty bar's
+height (#7233).
