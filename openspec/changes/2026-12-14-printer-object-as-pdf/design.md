@@ -168,8 +168,8 @@ Read at `cf9e7bf42`.
   - the screen device, for a form and a PictureBox;
   - the page device, for the Printer.
 - **`TextWidth` and `TextHeight`** are the engine's measurement, at the device's resolution.
-- **Order: #989 comes first** and builds the engine with the screen device. Slice 2 here adds the page device, and
-  neither writes a second layout. On 2026-12-14 hexide-res counted, over its corpus, by a static scan:
+- **Order: slice 2a builds the engine with the page device first.** #989 adds the screen device using the same layout.
+  On 2026-12-14 hexide-res counted, over its corpus, by a static scan:
   - `Print` on a form or a PictureBox in 1,101 projects, and on `Printer` in 338, 70 of them both;
   - `TextWidth` or `TextHeight` on a form or a PictureBox in 687 projects, and on `Printer` in 81, 20 of them both.
 - **At the page's bottom,** `Print` does what row 4 measures: a new page or text off the page. Until then, a line that

@@ -33,6 +33,10 @@
         <ProjectReference Include="..\HexIDE.Runtime\HexIDE.Runtime.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <None Include="..\HexIDE.Tests\Pdf\Fixtures\HexPrintTest.ttf" Link="Pdf\HexPrintTest.ttf" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
     <!-- Redirect before any test can read or write the contributor's IDE profile (#3805). -->
     <ItemGroup>
         <Compile Include="..\HexIDE.Integration.Tests\TemporaryProfile.cs" Link="Infrastructure\TemporaryProfile.cs" />

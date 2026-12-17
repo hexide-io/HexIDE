@@ -130,14 +130,14 @@ public class PrinterObjectTests : BaseVBTestFixture
     [Fact]
     public async Task Set_Printer_accepts_a_printer_held_in_a_variable()
     {
-        // Whether Printer Is chosen afterwards was not measured, so it is not pinned here.
+        // The second oracle sitting (#7271) measured that Printer keeps its identity after this assignment.
         await Run("""
             Dim chosen As Object
             Set chosen = Printers(0)
             Set Printer = chosen
-            Debug.Print Printer.DeviceName
+            Debug.Print Printer.DeviceName, Printer Is chosen
             """);
-        AssertDebugLog(["PDF"]);
+        AssertDebugLog(["PDF", false]);
     }
 
     [Fact]
@@ -186,24 +186,14 @@ public class PrinterObjectTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("Printer.Print", "Print", 7107)]
-    [InlineData("Printer.Print \"x\"", "Print", 7107)]
-    [InlineData("Printer.Print ; Tab(3); \"x\",", "Print", 7107)]
-    [InlineData("With Printer\n    .Print \"x\"\nEnd With", "Print", 7107)]
-    [InlineData("Printer.NewPage", "NewPage", 7107)]
     [InlineData("Printer.PSet (1, 2)", "PSet", 7107)]
     [InlineData("Printer.Line (1, 2)-(3, 4)", "Line", 7107)]
     [InlineData("Printer.Circle (1, 2), 3", "Circle", 7107)]
     [InlineData("Printer.PaintPicture Nothing, 0, 0", "PaintPicture", 7107)]
-    [InlineData("Debug.Print Printer.TextWidth(\"x\")", "TextWidth", 7107)]
-    [InlineData("Debug.Print Printer.TextHeight(\"x\")", "TextHeight", 7107)]
     [InlineData("Printer.Scale (0, 0)-(10, 10)", "Scale", 7107)]
     [InlineData("Debug.Print Printer.ScaleX(1)", "ScaleX", 7107)]
     [InlineData("Debug.Print Printer.ScaleY(1)", "ScaleY", 7107)]
-    [InlineData("Printer.FontSize = 12", "FontSize", 7107)]
-    [InlineData("Printer.Font.Name = \"Courier New\"", "Font.Name", 7107)]
     [InlineData("Set Printer.Font = Printer.Font", "Font", 7107)]
-    [InlineData("Printer.TwipsPerPixelY = 1", "TwipsPerPixelY", 7107)]
     [InlineData("Debug.Print Printer.hDC", "hDC", 6383)]
     [InlineData("Debug.Print Printer.P", "P", 7107)]
     public async Task Unimplemented_printer_members_name_their_issue(string statement, string member, int issue)
