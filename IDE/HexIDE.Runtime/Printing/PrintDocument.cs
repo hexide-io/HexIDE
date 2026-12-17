@@ -10,14 +10,15 @@ namespace HexIDE.Runtime.Printing;
 /// <summary>A completed job is borrowed by the output for the duration of the call, including its checked fonts.</summary>
 internal interface IPrinterOutput
 {
-    void Deliver(string title, IReadOnlyList<PdfPage> pages);
+    /// <param name="copies">The program's <c>Copies</c> at <c>EndDoc</c>, reported with the document. The PDF holds one.</param>
+    void Deliver(string title, IReadOnlyList<PdfPage> pages, int copies = 1);
 }
 
 internal sealed class UnimplementedPrinterOutput : IPrinterOutput
 {
     internal static UnimplementedPrinterOutput Instance { get; } = new();
 
-    public void Deliver(string title, IReadOnlyList<PdfPage> pages) =>
+    public void Deliver(string title, IReadOnlyList<PdfPage> pages, int copies = 1) =>
         throw VbPrinter.Refused("EndDoc (saving a printed document)");
 }
 

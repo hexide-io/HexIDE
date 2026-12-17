@@ -136,12 +136,14 @@ HexIDE.IDE.IProgramDialogWindows.ShowInView(string! caption, object! content, He
 HexIDE.IDE.IProgramHost
 HexIDE.IDE.IProgramHost.ColorDialog(int initial) -> System.Threading.Tasks.Task<int?>!
 HexIDE.IDE.IProgramHost.CreateForm(HexIDE.IDE.HostedFormRequest! request) -> HexIDE.IDE.IHostedForm!
+HexIDE.IDE.IProgramHost.DocumentPrinted(HexIDE.IDE.PrintedDocumentReport! report) -> void
 HexIDE.IDE.IProgramHost.FileDialog(HexIDE.IDE.VbFileDialogRequest! request) -> System.Threading.Tasks.Task<HexIDE.IDE.VbFileDialogAnswer?>!
 HexIDE.IDE.IProgramHost.FontDialog(HexIDE.IDE.VbFontChoice! initial) -> System.Threading.Tasks.Task<HexIDE.IDE.VbFontChoice?>!
 HexIDE.IDE.IProgramHost.MDIFormNotImplemented.get -> string!
 HexIDE.IDE.IProgramHost.NotImplementedYet.get -> string!
 HexIDE.IDE.IProgramHost.NotRunByDesign.get -> string?
 HexIDE.IDE.IProgramHost.PrintDialog() -> System.Threading.Tasks.Task<bool>!
+HexIDE.IDE.IProgramHost.PrintedDocumentsFolder() -> string?
 HexIDE.IDE.IProgramHost.StartupFormFailedToLoad(string! formName, string! description) -> string!
 HexIDE.IDE.IProgramHost.UserControlLimitExceeded(string! controlName, string! controlType, bool nesting, int maxLevels, int maxControls) -> string?
 HexIDE.IDE.IProjectFileFormat.AttributeBlock(string! code) -> string!
@@ -212,6 +214,17 @@ HexIDE.IDE.MakeRefusalReason.NoProgram = 2 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.ProgramIsArchive = 3 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.RuntimeNotFound = 1 -> HexIDE.IDE.MakeRefusalReason
 HexIDE.IDE.MakeRefusalReason.UnsupportedPlatform = 0 -> HexIDE.IDE.MakeRefusalReason
+HexIDE.IDE.PrintedDocumentReport
+HexIDE.IDE.PrintedDocumentReport.<Clone>$() -> HexIDE.IDE.PrintedDocumentReport!
+HexIDE.IDE.PrintedDocumentReport.Copies.get -> int
+HexIDE.IDE.PrintedDocumentReport.Copies.init -> void
+HexIDE.IDE.PrintedDocumentReport.Deconstruct(out string! Name, out int Pages, out int Copies) -> void
+HexIDE.IDE.PrintedDocumentReport.Equals(HexIDE.IDE.PrintedDocumentReport? other) -> bool
+HexIDE.IDE.PrintedDocumentReport.Name.get -> string!
+HexIDE.IDE.PrintedDocumentReport.Name.init -> void
+HexIDE.IDE.PrintedDocumentReport.Pages.get -> int
+HexIDE.IDE.PrintedDocumentReport.Pages.init -> void
+HexIDE.IDE.PrintedDocumentReport.PrintedDocumentReport(string! Name, int Pages, int Copies) -> void
 HexIDE.IDE.ProgramBox
 HexIDE.IDE.ProgramBox.Input = 1 -> HexIDE.IDE.ProgramBox
 HexIDE.IDE.ProgramBox.Message = 0 -> HexIDE.IDE.ProgramBox
@@ -774,6 +787,9 @@ override HexIDE.IDE.HostedFormRequest.ToString() -> string!
 override HexIDE.IDE.MakeRefusal.Equals(object? obj) -> bool
 override HexIDE.IDE.MakeRefusal.GetHashCode() -> int
 override HexIDE.IDE.MakeRefusal.ToString() -> string!
+override HexIDE.IDE.PrintedDocumentReport.Equals(object? obj) -> bool
+override HexIDE.IDE.PrintedDocumentReport.GetHashCode() -> int
+override HexIDE.IDE.PrintedDocumentReport.ToString() -> string!
 override HexIDE.IDE.ProgramPointer.Equals(object? obj) -> bool
 override HexIDE.IDE.ProgramPointer.GetHashCode() -> int
 override HexIDE.IDE.ProgramPointer.ToString() -> string!
@@ -851,6 +867,8 @@ static HexIDE.IDE.HostedFormRequest.operator !=(HexIDE.IDE.HostedFormRequest? le
 static HexIDE.IDE.HostedFormRequest.operator ==(HexIDE.IDE.HostedFormRequest? left, HexIDE.IDE.HostedFormRequest? right) -> bool
 static HexIDE.IDE.MakeRefusal.operator !=(HexIDE.IDE.MakeRefusal? left, HexIDE.IDE.MakeRefusal? right) -> bool
 static HexIDE.IDE.MakeRefusal.operator ==(HexIDE.IDE.MakeRefusal? left, HexIDE.IDE.MakeRefusal? right) -> bool
+static HexIDE.IDE.PrintedDocumentReport.operator !=(HexIDE.IDE.PrintedDocumentReport? left, HexIDE.IDE.PrintedDocumentReport? right) -> bool
+static HexIDE.IDE.PrintedDocumentReport.operator ==(HexIDE.IDE.PrintedDocumentReport? left, HexIDE.IDE.PrintedDocumentReport? right) -> bool
 static HexIDE.IDE.ProgramPointer.operator !=(HexIDE.IDE.ProgramPointer? left, HexIDE.IDE.ProgramPointer? right) -> bool
 static HexIDE.IDE.ProgramPointer.operator ==(HexIDE.IDE.ProgramPointer? left, HexIDE.IDE.ProgramPointer? right) -> bool
 static HexIDE.IDE.RunFailure.operator !=(HexIDE.IDE.RunFailure? left, HexIDE.IDE.RunFailure? right) -> bool

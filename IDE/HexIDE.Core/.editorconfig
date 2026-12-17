@@ -209,5 +209,8 @@ dotnet_diagnostic.RS0016.severity = error
 [IDE/IProgramHost.cs]
 dotnet_diagnostic.RS0016.severity = error
 
+[IDE/PrintedDocumentReport.cs]
+dotnet_diagnostic.RS0016.severity = error
+
 [IDE/ErrorLocation.cs]
 dotnet_diagnostic.RS0016.severity = error
