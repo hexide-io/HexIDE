@@ -1580,13 +1580,17 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
             void Report(ProcedureInfo? procedure)
             {
-                if (procedure?.DeferredCompileError is not { } error)
+                if (procedure?.DeferredCompile?.Error is not { } error)
                     return;
                 var member = procedure.Accessor is { } accessor ? $"{procedure.Name}({accessor})" : procedure.Name;
                 report(name, member, procedure.Declaration!.Start.Line, error.Line, error.Message);
             }
         }
-        return new ModuleInfo(name, kind, pp, env) { HostedControl = hostedControl };
+        return new ModuleInfo(name, kind, pp, env)
+        {
+            HostedControl = hostedControl,
+            ParsedText = compileOnDemand ? moduleCode : null
+        };
     });
 
     private void CheckKeywordProcedureCalls()
@@ -1594,7 +1598,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // These call forms were syntax errors without a declaration (#6602). Check names once every module's
         // declarations are available. The statement walker still resolves and executes the actual call.
         foreach (var module in Modules.All)
-        foreach (var keyword in module.PrePass.KeywordProcedureCalls.OrderBy(token => token.TokenIndex))
+            CheckKeywordProcedureCalls(module, module.PrePass.KeywordProcedureCalls);
+    }
+
+    private void CheckKeywordProcedureCalls(ModuleInfo module, List<IToken> calls)
+    {
+        foreach (var keyword in calls.OrderBy(token => token.TokenIndex))
         {
             var name = keyword.Text;
             if (HasProcedure(module, name, publicOnly: false)
@@ -2468,8 +2477,17 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         if (NamedArguments.Any(args))
             args = await ArrangeProcedureArguments(proc, args);
 
-        if (proc.DeferredCompileError is { } deferred)
-            await HaltInDeferredProcedure(owner, proc, baseEnv ?? owner.ModuleEnv, isEntry, deferred);
+        var justFixed = false;
+        if (proc.DeferredCompile is { } deferred)
+        {
+            if (deferred.Fixed is { } fixedProcedure)
+                proc = fixedProcedure;
+            else
+            {
+                proc = await HaltInDeferredProcedure(owner, proc, baseEnv ?? owner.ModuleEnv, isEntry, deferred);
+                justFixed = true;
+            }
+        }
 
         // Surplus arguments are VB6's compile error, raised at execution here (#741). Optional slots count;
         // ParamArray has no maximum. #1476 callers already index parameterless Variant/object results.
@@ -2553,7 +2571,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     // docs/vb6-fidelity-oracle/where-step-into-stops-around-dim-static-const-and-redim.md).
                     // #4449's entry rule stays unchanged. Functions, Properties and class/form Subs, including
                     // Class_Initialize and Class_Terminate, keep today's rule: their direct entry is unmeasured.
-                    if (proc.Declaration is VB6Parser.SubStmtContext declaration)
+                    if (!justFixed && proc.Declaration is VB6Parser.SubStmtContext declaration)
                         await executor.ProcedureBoundary(declaration.Start.Line, breakpointOnly: true, entry: true,
                             stepEntry: !isEntry && owner.Kind == InterpreterModuleKind.Standard ||
                                 isEntry && (me is null ||

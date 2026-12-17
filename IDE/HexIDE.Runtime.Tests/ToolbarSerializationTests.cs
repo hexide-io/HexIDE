@@ -25,6 +25,62 @@ public class ToolbarSerializationTests
         throw new DirectoryNotFoundException("The Toolbar corpus ships with the repository.");
     }
 
+    // #7309, th1 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md.
+    [Fact]
+    public void A_toolbar_and_its_held_controls_are_carried_verbatim_through_a_save()
+    {
+        const string space = " ";
+        const string toolbar = $$"""
+               Begin MSComctlLib.Toolbar Toolbar1{{space}}
+                  Align = 1
+                  Left = 0
+                  Top = 0
+                  Width = 4560
+                  Height = 420
+                  TabIndex = 0
+                  BeginProperty Buttons
+                     NumButtons = 2
+                     BeginProperty Button1
+                        Style = 4
+                        Object.Width = 1500
+                     EndProperty
+                     BeginProperty Button2
+                     EndProperty
+                  EndProperty
+                  Begin VB.ComboBox Combo1{{space}}
+                     Left = 60
+                     Top = 30
+                     Width = 1500
+                     Height = 315
+                     TabIndex = 1
+                  End
+                  Begin VB.TextBox Text1{{space}}
+                     Left = 3000
+                     Top = 30
+                     Width = 900
+                     Height = 285
+                     TabIndex = 2
+                  End
+               End
+            """;
+        var source = $$"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               ClientHeight = 3015
+               ClientWidth = 4560
+            {{toolbar}}
+            End
+            Attribute VB_Name = "Form1"
+            """;
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, new Sink())!;
+        form.CanSaveFaithfully.Should().BeTrue();
+        form.Components.Should().ContainSingle().Which.BaseClass.Should().BeOfType<FormComponentClass>();
+        form.UnknownChildSubtreeTexts.Should().ContainSingle().Which.ReplaceLineEndings().Should().Be(toolbar.ReplaceLineEndings());
+
+        var (saved, _) = new FormSerializer().Serialize(form, "Form1.frm");
+        saved.ReplaceLineEndings().Should().Contain(toolbar.ReplaceLineEndings());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

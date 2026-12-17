@@ -60,7 +60,7 @@
 
 ## 4. Graphics
 
-- [ ] 4.1 Split #988's state from its rasteriser, and key it and `RuntimeScale` by an owner object. #988's tests pass
+- [x] 4.1 Split #988's state from its rasteriser, and key it and `RuntimeScale` by an owner object. #988's tests pass
       unchanged.
 - [ ] 4.2 The Printer's scale and drawing members through 4.1's state and scale: `ScaleMode`, `Scale`, `ScaleLeft`,
       `ScaleTop`, `ScaleWidth` and `ScaleHeight` on the page, and `DrawWidth`, `DrawStyle`, `DrawMode`, `FillStyle` and

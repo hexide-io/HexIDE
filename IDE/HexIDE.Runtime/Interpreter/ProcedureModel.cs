@@ -53,7 +53,14 @@ public sealed record ProcedureInfo(
     /// </summary>
     public string? Accessor { get; init; }
 
-    internal VBCompileErrorException? DeferredCompileError { get; init; }
+    internal DeferredCompile? DeferredCompile { get; init; }
+
+    internal ProcedureInfo RebuildBody(VB6Parser.BlockContext? body, Antlr4.Runtime.ParserRuleContext declaration) =>
+        this with
+        {
+            Body = body, Declaration = declaration, DeferredCompile = null,
+            declaredLocals = null, declaredConsts = null
+        };
 
     // #6616 measured a single Optional index on a write-only property.
     // #6633 also measured a class Let alongside a Get, with each accessor using its own index declaration.
@@ -134,6 +141,12 @@ public sealed record ProcedureInfo(
                 Walk(node.GetChild(i));
         }
     }
+}
+
+internal sealed class DeferredCompile(VBCompileErrorException error)
+{
+    internal VBCompileErrorException Error { get; set; } = error;
+    internal ProcedureInfo? Fixed { get; set; }
 }
 
 /// <summary>

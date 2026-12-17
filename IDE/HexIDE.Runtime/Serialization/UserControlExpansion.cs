@@ -81,11 +81,11 @@ internal sealed class UserControlExpansion
 
     internal Size Measure(UserControlComponentClass control) => Measure(control.Definition);
 
-    internal Refusal? FirstOverLimitPlacement(FormDefinition definition)
+    internal Refusal? FirstOverLimitPlacement(FormDefinition definition, IReadOnlyList<ComponentInstance>? placements = null)
     {
         var limits = DefaultLimits(definition.RootVBTypeName);
         var remaining = limits.Controls;
-        foreach (var placement in definition.Components)
+        foreach (var placement in placements ?? definition.Components)
         {
             if (placement.BaseClass is not UserControlComponentClass control)
                 continue;

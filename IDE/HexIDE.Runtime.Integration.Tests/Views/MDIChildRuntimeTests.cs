@@ -697,11 +697,12 @@ public class MDIChildRuntimeTests
         bool ordinaryForm = false, bool otherClientSize = false, Action<VBFormRuntime>? input = null,
         Action<VBProgram>? afterInput = null, string mdiBlocks = "", string mdiResize = "", string mdiEvents = "",
         bool childLoadVisible = false, string mdiLoad = "", string form1Resize = "", string form1Events = "",
-        IDeserializeErrorSink? errorSink = null, Action<VBFormRuntime, string>? onOutput = null, int clientHeight = 2000)
+        IDeserializeErrorSink? errorSink = null, Action<VBFormRuntime, string>? onOutput = null, int clientHeight = 2000,
+        int? clientWidth = null)
     {
         var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
             mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible, form1Resize: form1Resize,
-            form1Events: form1Events, errorSink: errorSink, clientHeight: clientHeight);
+            form1Events: form1Events, errorSink: errorSink, clientHeight: clientHeight, clientWidth: clientWidth);
 
         var run = new Result([], []);
         var owner = new Window();
@@ -765,7 +766,7 @@ public class MDIChildRuntimeTests
         bool ordinaryForm = false, bool otherClientSize = false, string mdiBlocks = "", string mdiResize = "",
         string mdiEvents = "", string mdiLoad = "", string mdiActivate = "", string childActivate = "",
         bool childLoadVisible = false, string form1Resize = "", string form1Events = "", IDeserializeErrorSink? errorSink = null,
-        int clientHeight = 2000)
+        int clientHeight = 2000, int? clientWidth = null)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
         AddForm($"""
@@ -798,9 +799,9 @@ public class MDIChildRuntimeTests
                Caption = "{name}"
                ClientLeft = 60
                ClientTop = 345
-               ClientWidth = {(otherClientSize ? 4800 : 3000)}
+               ClientWidth = {clientWidth ?? (otherClientSize ? 4800 : 3000)}
                ClientHeight = {clientHeight}
-               ScaleWidth = 3000
+               ScaleWidth = {clientWidth ?? 3000}
                ScaleHeight = {clientHeight}
                {(ordinaryForm ? "" : "MDIChild = -1")}
             {extra}
