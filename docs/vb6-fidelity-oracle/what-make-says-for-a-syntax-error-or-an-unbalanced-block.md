@@ -97,6 +97,6 @@ measured).
 **What it shows:** **the IDE at F5 says what `/make` says,** plain "Syntax error" for every malformed statement. That's the same as the table at the top of this page, `Dim y As` included. **The "Expected: …" wording came from the line-by-line check of a line as it's typed:** in all three typed rows, and in none of the four at F5. The remark above, that some "Expected:" rows on other pages come from lines typed in the IDE, now has a measurement behind it.
 
 **Not measured:**
-- an unbalanced block at F5;
+- an unbalanced block at F5, since measured in [A syntax error beside procedures that compile](a-compile-error-met-while-a-program-runs.md#a-syntax-error-beside-procedures-that-compile-2026-12-17-7204) (#7204);
 - a line typed with Auto Syntax Check turned off;
 - the line's colour in the code window.
