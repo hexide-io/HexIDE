@@ -833,13 +833,13 @@ the rest:
 - the errors.
 
 **The probe.** The same harness as the fourth sitting's, on the same guest:
-- eight Sub Main programs, built native and p-code with `/make`;
+- nine Sub Main programs, built native and p-code with `/make`;
 - Microsoft Print to PDF on a local file port, with A4 paper from the user's preferences;
 - each statement under `On Error Resume Next`, logging `Err`, `CurrentX`, `CurrentY` and `Page` after it.
 
 One program printed on "Probe PS" instead, on Windows' in-box Microsoft PS Class Driver and a file port, added for the
 run and removed afterwards, to tell VB6's part from the PDF driver's. Native and p-code logged the same lines in all
-eight programs, apart from an error left by the harness's own cleanup in one. They wrote the same PDFs apart from their
+nine programs, apart from an error left by the harness's own cleanup in one. They wrote the same PDFs apart from their
 creation dates.
 
 **Reading the output.** As row 2 found, each PDF page draws in units of 1/96 inch from the sheet's top-left corner, with
@@ -931,7 +931,6 @@ With `ForeColor` red, and no colour argument:
   a green argument's colour for one with it, and `1 0 0 rgb` for a red `ForeColor`'s `B` box.
 - **A colour argument draws in that colour:** `Line`, `BF` and `Circle` measured. `ForeColor` kept its value, and the
   next statement without an argument drew black again.
-- **`Set Printer = Printers(i)` set `ForeColor` back to 0.**
 
 ### Fills
 
@@ -986,15 +985,21 @@ With `ForeColor` red, and no colour argument:
 | `EndDoc`, then `Print` straight away | 0 |
 | `EndDoc`, then a write of `CurrentX`, `FontSize`, `DrawWidth`, `Orientation`, `FillStyle`, `Copies` or `Font.Bold`, or `TextWidth("x")`, one per document | 0, and `Page` 1 |
 | `NewPage`, then read after reading `CurrentX` and `TextWidth` | 255 |
+| `EndDoc`, then `Set Printer = Printers(i)`, the PDF printer, then read | 255, and `Page` 2 |
+| `Set Printer = Printers(i)` with the document open, then read | 255, and `Page` 2 |
+| `Set Printer = Printers(i)` from a Printer that never printed, then read | 255, and `FontSize` 12 kept |
+| `Set Printer = Printers(i)` after reading `CurrentX`, no document, then read | 255 |
 | no document: read after reading `CurrentX` | 255 |
 | a document of lines only: `EndDoc`, then read after reading `CurrentX` | 0 |
 
 - **After `EndDoc` or `KillDoc`, `ForeColor` reads what it was** until a member from the third sitting's `Page` table
   that sets `Page` back to 1 is used. From then on it reads 0. Writing `ForeColor` is one of those members, and the
-  written value stands.
+  written value stands. The table's rows for `Set Printer` and `NewPage` leave it as it was.
 - **What was overturned.** The first sitting's rows 5 to 7 read `ForeColor` 0 after `EndDoc` and `KillDoc`. Their logging
   read `Page`, `CurrentX` and `CurrentY` first, and it was the `CurrentX` read that set it to 0. Slice 2a, our own,
   sets it to 0 at `EndDoc` and `KillDoc` themselves.
+- **Our own first reading of this sitting** had `Set Printer` setting `ForeColor` to 0. That program had read `DrawWidth`
+  after the previous `EndDoc`, so `ForeColor` was already 0. The last program checked `Set Printer` on its own.
 
 ### What resisted explanation
 
