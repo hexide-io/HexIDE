@@ -45,10 +45,12 @@ public class NativeInteropTests
     [InlineData("HexIDE.Core", "IO/RegularFile.cs", 3)]
     [InlineData("HexIDE.Core", "IO/FolderEntries.cs", 5)]
     [InlineData("HexIDE.Core", "Automation/UnixPeer.cs", 5)]
-    [InlineData("HexIDE.Core", "Printing/PinnedFolder.cs", 11)]
+    [InlineData("HexIDE.Core", "IO/Links.cs", 2)]
+    [InlineData("HexIDE.Core", "Printing/PinnedFolder.cs", 10)]
     [InlineData("HexIDE.Core", "Printing/DocumentLauncher.cs", 3)]
     [InlineData("HexIDE", "Automation/Pipe/WindowsAutomationPipe.cs", 7)]
     [InlineData("HexIDE.Runtime.Tests", "IrregularProjectFileTests.cs", 1)]
+    [InlineData("HexIDE.Runtime.Tests", "PrintedDocumentTests.cs", 2)]
     public void NativeDeclarationsUseSourceGeneration(string project, string file, int count)
     {
         var source = File.ReadAllText(Path.Combine(RepoTree.Root(), "IDE", project, file));

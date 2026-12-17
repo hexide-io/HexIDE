@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using HexIDE.IO;
 using Microsoft.Win32.SafeHandles;
 
 namespace HexIDE.Printing;
@@ -53,10 +54,10 @@ internal sealed partial class PinnedFolder : IDisposable
     /// was, or can't be held.</exception>
     internal static PinnedFolder Pin(string folder, bool refuseLink, FileIdentity? expected = null)
     {
-        var path = Path.GetFullPath(folder);
+        var path = FullPathOf(folder);
         try
         {
-            if (refuseLink && IsLinkAt(path))
+            if (refuseLink && Links.IsLink(path))
                 throw new PrintedDocumentsFolderException($"The printed-documents folder '{path}' is a link");
             Directory.CreateDirectory(path);
             var pinned = OperatingSystem.IsWindows() ? PinOnWindows(path, refuseLink) : PinElsewhere(path, refuseLink);
@@ -77,30 +78,18 @@ internal sealed partial class PinnedFolder : IDisposable
     }
 
     /// <summary>
-    /// Whether the entry at <paramref name="path"/> is a link, read without following it: on Windows a name-surrogate
-    /// reparse point (see <see cref="IsLink(SafeFileHandle, uint)"/>), elsewhere a symbolic link. False if nothing is there.
-    /// </summary>
-    internal static bool IsLinkAt(string path)
-    {
-        if (!OperatingSystem.IsWindows())
-            return new FileInfo(path).LinkTarget is not null;
-        using var entry = CreateFile(path, ReadAttributes, ShareRead | ShareWrite | ShareDelete, IntPtr.Zero, OpenExisting,
-            BackupSemantics | OpenReparsePoint, IntPtr.Zero);
-        if (entry.IsInvalid)
-        {
-            var error = Marshal.GetLastPInvokeError();
-            return error is 2 or 3 /* not found */ ? false : throw new IOException(Marshal.GetPInvokeErrorMessage(error));
-        }
-        return IsLink(entry, Information(entry).FileAttributes);
-    }
-
-    /// <summary>
     /// Pins a folder the person chose in Options, given its identity at the run's start. One that existed then is used as
     /// they chose it, a link included, but must still be that folder. One that didn't exist then must not be a link now,
     /// as the default folder mustn't, since the running program could have put one there.
     /// </summary>
     internal static PinnedFolder PinChosen(string folder, FileIdentity? atStart) =>
         Pin(folder, refuseLink: atStart is null, expected: atStart);
+
+    // The absolute path without a separator at its end, a root's own excepted. Off Windows a name ending in a separator
+    // names what a link leads to, and reading or opening it walks through the link (#7189). Measured 2026-12-17: such a
+    // name read as no link, and open with O_DIRECTORY | O_NOFOLLOW opened the link's target, on Linux and macOS. So a
+    // folder is always read by its name without one.
+    private static string FullPathOf(string folder) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
 
     /// <summary>
     /// The identity of the folder at <paramref name="folder"/>, following links, or null if nothing is there. Recorded at
@@ -109,7 +98,7 @@ internal sealed partial class PinnedFolder : IDisposable
     /// <exception cref="PrintedDocumentsFolderException">Something is there, but its identity can't be read.</exception>
     internal static FileIdentity? Identify(string folder)
     {
-        var path = Path.GetFullPath(folder);
+        var path = FullPathOf(folder);
         try
         {
             if (OperatingSystem.IsWindows())
@@ -164,22 +153,7 @@ internal sealed partial class PinnedFolder : IDisposable
 
     private const uint GenericRead = 0x80000000, ReadAttributes = 0x80, ShareRead = 1, ShareWrite = 2, ShareDelete = 4;
     private const uint OpenExisting = 3, BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
-    private const uint DirectoryAttribute = 0x10, ReparsePointAttribute = 0x400, NameSurrogate = 0x20000000;
-
-    /// <summary>
-    /// Whether an entry opened with <c>FILE_FLAG_OPEN_REPARSE_POINT</c> is a link: a reparse point whose tag is a name
-    /// surrogate, such as a symbolic link or a junction, which names another place. A cloud placeholder, a deduplicated or
-    /// compressed file, or any other reparse point holds the entry's own content, and is the file or folder itself (the
-    /// supervisor, 2026-12-17: a OneDrive-synced Documents folder would otherwise refuse every document).
-    /// </summary>
-    private static bool IsLink(SafeFileHandle entry, uint attributes)
-    {
-        if ((attributes & ReparsePointAttribute) == 0)
-            return false;
-        return GetFileInformationByHandleEx(entry, 9 /* FileAttributeTagInfo */, out var tag, 8)
-            ? (tag.ReparseTag & NameSurrogate) != 0
-            : throw new IOException(Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError()));
-    }
+    private const uint DirectoryAttribute = 0x10;
 
     private static PinnedFolder PinOnWindows(string path, bool refuseLink)
     {
@@ -191,7 +165,7 @@ internal sealed partial class PinnedFolder : IDisposable
         try
         {
             var info = Information(folder);
-            if (IsLink(folder, info.FileAttributes))
+            if (Links.IsLink(folder))
                 throw new PrintedDocumentsFolderException($"The printed-documents folder '{path}' is a link");
             if ((info.FileAttributes & DirectoryAttribute) == 0)
                 throw new PrintedDocumentsFolderException($"The printed-documents folder '{path}' isn't a folder");
@@ -220,7 +194,7 @@ internal sealed partial class PinnedFolder : IDisposable
         try
         {
             var info = Information(file);
-            var refusal = IsLink(file, info.FileAttributes) ? "it's a link"
+            var refusal = Links.IsLink(file) ? "it's a link"
                 : (info.FileAttributes & DirectoryAttribute) != 0 ? "it's a folder"
                 : info.NumberOfLinks != 1 ? $"it has {info.NumberOfLinks} links"
                 // The held folder's path read now, not at the start: a folder renamed above it would leave a new folder
@@ -262,13 +236,6 @@ internal sealed partial class PinnedFolder : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct AttributeTagInfo
-    {
-        public uint Attributes;
-        public uint ReparseTag;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
     private struct ByHandleFileInformation
     {
         public uint FileAttributes;
@@ -286,11 +253,6 @@ internal sealed partial class PinnedFolder : IDisposable
     [LibraryImport("kernel32.dll", EntryPoint = "GetFileInformationByHandle", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetFileInformationByHandle(SafeFileHandle file, out ByHandleFileInformation information);
-
-    [LibraryImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetFileInformationByHandleEx(SafeFileHandle file, int informationClass,
-        out AttributeTagInfo information, uint size);
 
     [LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", StringMarshalling = StringMarshalling.Utf16,
         SetLastError = true)]
