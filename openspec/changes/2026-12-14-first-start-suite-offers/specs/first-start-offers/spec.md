@@ -172,14 +172,42 @@ as the language-server registry names it, and SHALL NOT name a language or serve
 - **WHEN** a suite would take over a file pattern that a user-configured server claims on this machine
 - **THEN** the bar and dialog name that server as the current claimant
 
+### Requirement: The consent dialog's text can't be relabelled or spoofed
+
+The consent dialog's strings SHALL be protected trust strings that a profile, or a package other than a first-party
+one, MUST NOT relabel. Every value it shows that the host hasn't checked against an ASCII grammar SHALL be shown as
+literal data, uncut, with control characters, Unicode bidirectional controls, zero-width characters and line breaks
+shown as escapes. Download hosts SHALL be shown in their ASCII form.
+
+#### Scenario: A value carries a bidirectional control
+
+- **WHEN** a manifest's display name or a command argument contains a right-to-left override
+- **THEN** the dialog shows the character as an escape, and the text around it keeps its order
+
+#### Scenario: A profile relabels a consent line
+
+- **WHEN** the selected profile carries a translation of one of the consent dialog's strings
+- **THEN** the dialog shows the host's own text for that string
+
+#### Scenario: A host name in Unicode
+
+- **WHEN** a manifest allows a download host written with non-ASCII characters
+- **THEN** the dialog names the host in its ASCII form
+
 ### Requirement: The consent dialog declines by default and refuses automation
 
-The consent dialog's default action, Escape and its close box SHALL decline. The dialog SHALL be marked as a security
-prompt: automation replies MUST NOT say how to answer it, and no automation action SHALL answer it.
+The consent dialog's default action, Escape and its close box SHALL decline, and Enter pressed without moving focus
+SHALL decline. The dialog SHALL be marked as a security prompt: automation replies MUST NOT say how to answer it, and
+no automation action SHALL answer it.
 
 #### Scenario: Escape
 
 - **WHEN** the person presses Escape in the consent dialog
+- **THEN** the offer is declined, and nothing is downloaded or granted
+
+#### Scenario: Enter on opening
+
+- **WHEN** the consent dialog opens and the person presses Enter without moving focus
 - **THEN** the offer is declined, and nothing is downloaded or granted
 
 #### Scenario: An automated caller meets the consent dialog
