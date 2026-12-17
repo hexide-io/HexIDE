@@ -70,9 +70,9 @@ checks=0
 # The two failure totals differ by exactly two, and that difference IS the point of run D: staging
 # `planted.key` and `planted.pfx` moves them from the warn branch to the fail branch, because git has
 # stopped standing between them and a push.
-EXPECTED_CHECKS=146
-FAILURES_UNTRACKED=23   # #2071 let twinBASIC and RDCore be named anywhere (23 to 21); the two line-number probes (#3478) made it 23 again
-FAILURES_STAGED=25
+EXPECTED_CHECKS=150
+FAILURES_UNTRACKED=24   # #2071 let twinBASIC and RDCore be named anywhere (23 to 21); the two line-number probes (#3478) made it 23 again, and #7338's bidirectional probe 24
+FAILURES_STAGED=26
 
 # Built rather than written, so the comparison is against the same bytes the guard emits and this file
 # needs no particular encoding to survive.
@@ -218,6 +218,7 @@ plant() {
   printf '%s\nours\n%s\ntheirs\n%s\n' "$MARK_OURS" "$MARK_SPLIT" "$MARK_THEIRS" > "$PROBE/conflict.md" # 8
 
   printf '\xFF\xC2\x80\xC2\x94\xC2\x9F\n'                > "$PROBE/c1.txt"       # 10, both ends, mojibake control, invalid UTF-8
+  printf 'bidi-probe-text \xE2\x80\xAE reversed \xE2\x81\xA6 isolated\n' > "$PROBE/bidi.txt"     # 10b, U+202E and U+2066 on one line
   printf 'See docs/guide.md:12 for this.\nAs interpreter-core:40-42 says.\n' > "$PROBE/line-cite.md" # 11, a file and a capability
 
   # The three converted scans again, under a name git C-quotes. Each was blind to this until `-z`.
@@ -270,6 +271,8 @@ assert_every_scan_reported() {
   seen "5.  root-level Markdown links are checked too" "$FAILMARK dangling relative link: $ROOT_PROBE->./no-such-file.md"
 
   seen "10. C1 control characters FAIL"             "$FAILMARK C1 control character: $PROBE/c1.txt:1:"
+  seen "10b. bidirectional controls FAIL"         "$FAILMARK bidirectional control character (spell it as an escape): $PROBE/bidi.txt:1"
+  absent "10b. ...naming the file and line, never printing the line" "bidi-probe-text"
   seen "11. a doc cited by line number FAILS"        "$FAILMARK doc or spec cited by line number (cite a heading or scenario): $PROBE/line-cite.md:1:"
   seen "11. ...and so does a spec, by capability"    "$FAILMARK doc or spec cited by line number (cite a heading or scenario): $PROBE/line-cite.md:2:"
 
