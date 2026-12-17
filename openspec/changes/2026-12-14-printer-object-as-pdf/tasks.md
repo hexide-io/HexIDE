@@ -29,10 +29,12 @@
       an output interface at `EndDoc`, whose default refuses until 3.3 saves them. Selection with a document open is
       refused.
       A program ending with a document open follows row 8.
-- [ ] 3.3 The folder and the name: the default folder, the allowlist title, the temporary file created with `CreateNew`
+- [x] 3.3 The folder and the name: the default folder, the allowlist title, the temporary file created with `CreateNew`
       in the folder, and the rename that never replaces, with a number added. Tests for a hostile `App.Title`, a name
       already taken by a file and by a link, a default folder that is a link, a filesystem with no rename that refuses to
       replace (the output is refused), and `KillDoc` leaving no file.
+      `FolderPrinterOutput` and `PrintedDocumentsFolder` do this, with `NoReplaceRename` for the rename. Nothing
+      uses them yet: 3.5 passes the folder and 3.6 tells the person, so until then the default output refuses.
 - [ ] 3.4 The font rule at a face change, the runtime's fallback list in one place, text measured with the requested
       face and drawn fitted with the substitute, and the refusal when no face passes. A test reads the PDF's bytes and
       finds no restricted face in them.
