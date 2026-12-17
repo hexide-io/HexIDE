@@ -60,8 +60,11 @@
 
 - [ ] 4.1 Split #988's state from its rasteriser, and key it and `RuntimeScale` by an owner object. #988's tests pass
       unchanged.
-- [ ] 4.2 `Line`, `Circle` and `PSet` on the page, as rows 16 and 17 measure, keeping #988's refusals for anything
-      unmeasured.
+- [ ] 4.2 The Printer's scale and drawing members through 4.1's state and scale: `ScaleMode`, `Scale`, `ScaleLeft`,
+      `ScaleTop`, `ScaleWidth` and `ScaleHeight` on the page, and `DrawWidth`, `DrawStyle`, `DrawMode`, `FillStyle` and
+      `FillColor`, with the measured 380s and `DrawStyle = 5`'s reset of `DrawWidth`.
+- [ ] 4.3 `Line`, `Circle` and `PSet` on the page, as rows 16 and 17 measure and decision 6 says, with its colour rule,
+      keeping its refusals for anything unmeasured.
 
 ## 5. The rest
 
