@@ -781,6 +781,7 @@ added afterwards.
 - [Menus at run time, and the menu bar (2026-10-17, #1126, #1127)](menus-at-run-time-and-the-menu-bar.md#menus-at-run-time-and-the-menu-bar-2026-10-17-1126-1127)
 - [Changing the bar twice before it lands, and a bar that wraps (2026-11-19, #4946)](menus-at-run-time-and-the-menu-bar.md#changing-the-bar-twice-before-it-lands-and-a-bar-that-wraps-2026-11-19-4946)
 - [An MDI child's menu bar (2026-11-21, #4946, SP6)](menus-at-run-time-and-the-menu-bar.md#an-mdi-childs-menu-bar-2026-11-21-4946-sp6)
+- [The colour behind the menu bar (2026-12-17, #7154, `/make`, native and p-code, SP6)](menus-at-run-time-and-the-menu-bar.md#the-colour-behind-the-menu-bar-2026-12-17-7154-make-native-and-p-code-sp6)
 - [When a menu's Click is raised (2026-10-22, #1344)](when-a-menus-click-is-raised.md#when-a-menus-click-is-raised-2026-10-22-1344)
 - [A menu shortcut's key events (2026-11-23, #5011, `/make`, SP6)](when-a-menus-click-is-raised.md#a-menu-shortcuts-key-events-2026-11-23-5011-make-sp6)
 - [Choosing a menu item leaves Checked to the program (2026-10-18, #1158; measured by #1159)](choosing-a-menu-item-leaves-checked-to-the-program.md#choosing-a-menu-item-leaves-checked-to-the-program-2026-10-18-1158-measured-by-1159)

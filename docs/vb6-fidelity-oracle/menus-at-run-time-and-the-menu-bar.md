@@ -362,3 +362,40 @@ on the BorderStyles other than Fixed Single.
 **In HexIDE,** on main at d4c9b47c5, a change to an MDI child's menu bar is refused as not implemented
 (`MenuMembers.cs:139`). HexIDE has no MDI form at run time yet: an `.frm` whose root is `VB.MDIForm` is refused at load
 as "not a valid form file" (#5313).
+
+## The colour behind the menu bar (2026-12-17, #7154, `/make`, native and p-code, SP6)
+
+**The question.** What colour does a running program paint behind its menu bar? Does it follow the form's `BackColor`,
+or the system menu colour?
+
+**The probe.** mb, built with VB6 SP6 `/make` as native code and as p-code, each EXE run on the Win10 guest's console at
+96 dpi. Native and p-code logged the same colours.
+- **Two ordinary forms, each with a File menu:** Form1 with `BackColor = &H00C0FFC0&`, and Form2 with the default.
+- **The reads:** each form was shown, refreshed and given `DoEvents`. `Sub Main` then took the bar's rectangle from
+  `GetMenuBarInfo`, and read four pixels near its right end, clear of "File", with `GetPixel` on the form's own window DC
+  (`GetWindowDC`).
+- **For comparison:** the client's `Point(600, 600)`, and `GetSysColor` for `COLOR_MENU` (4), `COLOR_MENUBAR` (30) and
+  `COLOR_BTNFACE` (15).
+
+| Form | `BackColor` | Menu bar pixels | Client `Point` | `COLOR_MENU`, `COLOR_MENUBAR`, `COLOR_BTNFACE` |
+|---|---|---|---|---|
+| Form1 | `&H00C0FFC0&` | **`&H00FFFFFF`**, all four | `&H00C0FFC0` | `&H00F0F0F0` each |
+| Form2 | `&H8000000F` | **`&H00FFFFFF`**, all four | `&H00F0F0F0` | `&H00F0F0F0` each |
+
+**What the rows show:**
+- **The bar is white on Windows 10, whatever the form's `BackColor`.** It isn't the system menu colour either:
+  `COLOR_MENU` and `COLOR_MENUBAR` both read `&HF0F0F0`. The white is Windows 10's themed menu bar, which a VB6 program
+  gets with no manifest.
+- **The screen DC is no witness here.** `GetPixel` on `GetDC(0)` at the same points read blues that changed from
+  run to run, so another window covered those points on the console. Only the window DC's reads are recorded as
+  measured.
+
+**Not measured:**
+- Windows 11, or the classic (unthemed) look;
+- high contrast;
+- an MDI form's bar. It's the same kind of Windows menu, so the colour is expected to match, but that's reasoned, not
+  read.
+
+**HexIDE, on main at `ecd72aee2`.** An ordinary form's bar has no background of its own, so it shows the form's
+`BackColor` (#7154). An MDI form's bar paints `VbSystemColor.Menu`, `#F0F0F0` (#7153,
+`IDE/HexIDE.Runtime/BuiltinControls/VBMenuBar.cs:93-94`).
