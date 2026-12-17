@@ -255,12 +255,23 @@ public class MDIAlignedControlsTests
         Refuses(Picture("Picture1", align, 0), $"MDIForm (PictureBox Align {align})");
 
     [AvaloniaFact]
-    public void Two_controls_on_one_edge_refuse_before_Initialize() =>
-        Refuses(Blocks(Picture("Picture2", 1, 1), Picture("Picture1", 1, 0)), "MDIForm (two aligned controls on one edge)");
+    public void Two_controls_on_the_left_edge_refuse_before_Initialize() =>
+        Refuses(Blocks(Picture("Picture2", 3, 1, "Left = 900"), Picture("Picture1", 3, 0)),
+            "MDIForm (two aligned controls on the left edge)");
 
     [AvaloniaFact]
-    public void A_saved_hidden_control_refuses_before_Initialize() =>
-        Refuses(Picture("Picture1", 1, 0, "Visible = 0"), "MDIForm (control hidden at load)");
+    public void Two_bottom_boxes_with_the_same_saved_outside_position_refuse_before_Initialize() =>
+        Refuses(Blocks(Picture("Picture2", 2, 1, "Top = 2565\r\n   Height = 450"), Picture("Picture1", 2, 0, "Top = 2715")),
+            "MDIForm (aligned controls with the same saved position)");
+
+    [AvaloniaFact]
+    public void A_saved_hidden_status_bar_refuses_before_Initialize() =>
+        Refuses("""
+               Begin MSComctlLib.StatusBar StatusBar1
+                  Align = 2
+                  Visible = 0
+               End
+            """, "MDIForm (control hidden at load)");
 
     // #7238, steps 1–5 with ScrollBars False: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
     [AvaloniaTheory]

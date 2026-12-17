@@ -31,7 +31,7 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureB
             {
                 if (picture.Parent != canvas
                     || edge is not (VBAlign.vbAlignTop or VBAlign.vbAlignBottom or VBAlign.vbAlignLeft or VBAlign.vbAlignRight)
-                    || !pictures.TryAdd((edge, SavedPosition(component, edge)), picture))
+                    || !pictures.TryAdd((edge, AlignedControlLayout.SavedPosition(component, edge)), picture))
                     return null;
             }
             else if (edge != VBAlign.vbNone
@@ -44,22 +44,6 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureB
         return pictures.Count == 0 || carriedBlocks.Any(block => block.Split('\n').Any(HasSavedAlignment))
             ? null
             : new FormPictureBoxLayout(window, menu, pictures.Select(picture => (picture.Value, picture.Key.Edge)).ToArray());
-    }
-
-    private static double SavedPosition(ComponentInstance component, VBAlign edge)
-    {
-        // #7168 measured ordering from the outside in on the top, bottom and left. The right mirrors the left by inference.
-        var position = edge switch
-        {
-            VBAlign.vbAlignTop => component.GetPropertyOrDefault(VBProperties.TopProperty),
-            VBAlign.vbAlignBottom => -(component.GetPropertyOrDefault(VBProperties.TopProperty)
-                + component.GetPropertyOrDefault(VBProperties.HeightProperty)),
-            VBAlign.vbAlignLeft => component.GetPropertyOrDefault(VBProperties.LeftProperty),
-            _ => -(component.GetPropertyOrDefault(VBProperties.LeftProperty)
-                + component.GetPropertyOrDefault(VBProperties.WidthProperty)),
-        };
-        // Match the .frm writer's twip precision so floating-point noise does not break a saved tie.
-        return Math.Round(position * VBScaleModeExtensions.PixelToTwips, 6);
     }
 
     private static bool HasSavedAlignment(string line)

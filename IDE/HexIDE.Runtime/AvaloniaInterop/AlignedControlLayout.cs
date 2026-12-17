@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using HexIDE.Runtime.BuiltinTypes;
+using HexIDE.Runtime.Components;
 
 namespace HexIDE.Runtime.AvaloniaInterop;
 
@@ -12,26 +13,50 @@ internal static class AlignedControlLayout
 {
     internal readonly record struct Entry(Control Control, VBAlign Edge, bool Visible, double Thickness);
 
+    internal static double SavedPosition(ComponentInstance component, VBAlign edge) => SavedPosition(edge,
+        component.GetPropertyOrDefault(VBProperties.TopProperty), component.GetPropertyOrDefault(VBProperties.HeightProperty),
+        component.GetPropertyOrDefault(VBProperties.LeftProperty), component.GetPropertyOrDefault(VBProperties.WidthProperty));
+
+    internal static double SavedPosition(VBAlign edge, double top, double height, double left, double width)
+    {
+        // #7168 measured ordering from the outside in on the top, bottom and left. The right mirrors the left by inference.
+        var position = edge switch
+        {
+            VBAlign.vbAlignTop => top,
+            VBAlign.vbAlignBottom => -(top + height),
+            VBAlign.vbAlignLeft => left,
+            _ => -(left + width),
+        };
+        // Match the .frm writer's twip precision so floating-point noise does not break a saved tie.
+        return Math.Round(position * VBScaleModeExtensions.PixelToTwips, 6);
+    }
+
     internal static Rect Place(Size client, IReadOnlyList<Entry> controls, Span<Rect> bounds, bool resizeHidden,
-        bool repositionHiddenVertical = false)
+        bool repositionHiddenVertical = false, IReadOnlySet<VBAlign>? stackHiddenOnEdges = null)
     {
         double top = 0, bottom = 0;
         for (var i = 0; i < controls.Count; i++)
         {
             var entry = controls[i];
-            if (!entry.Visible)
+            if (entry.Edge is not (VBAlign.vbAlignTop or VBAlign.vbAlignBottom)
+                || !entry.Visible && stackHiddenOnEdges?.Contains(entry.Edge) != true)
                 continue;
 
             var thickness = entry.Thickness;
+            var x = entry.Visible ? 0 : Canvas.GetLeft(entry.Control);
+            var width = entry.Visible || resizeHidden ? client.Width : entry.Control.Width;
             if (entry.Edge == VBAlign.vbAlignTop)
             {
-                bounds[i] = new Rect(0, top, client.Width, thickness);
-                top += thickness;
+                bounds[i] = new Rect(x, top, width, thickness);
+                if (entry.Visible)
+                    top += thickness;
             }
-            else if (entry.Edge == VBAlign.vbAlignBottom)
+            else
             {
-                bottom += thickness;
-                bounds[i] = new Rect(0, client.Height - bottom, client.Width, thickness);
+                var nextBottom = bottom + thickness;
+                bounds[i] = new Rect(x, client.Height - nextBottom, width, thickness);
+                if (entry.Visible)
+                    bottom = nextBottom;
             }
         }
 
@@ -44,6 +69,8 @@ internal static class AlignedControlLayout
             if (!entry.Visible)
             {
                 var horizontal = entry.Edge is VBAlign.vbAlignTop or VBAlign.vbAlignBottom;
+                if (horizontal && stackHiddenOnEdges?.Contains(entry.Edge) == true)
+                    continue;
                 // #7168 infers that a hidden right box follows the measured hidden-left rule and keeps its Left.
                 bounds[i] = new Rect(Canvas.GetLeft(control), repositionHiddenVertical && !horizontal ? top : Canvas.GetTop(control),
                     resizeHidden && horizontal ? client.Width : control.Width,
