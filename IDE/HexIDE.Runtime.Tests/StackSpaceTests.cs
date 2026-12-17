@@ -126,10 +126,7 @@ public class StackSpaceTests : BaseVBTestFixture
     private const int DeepRecursionStackBytes = 4 * 1024 * 1024;
 
     /// <summary>How deep <c>Down</c> must get on that stack.</summary>
-    // A MITIGATION, not a fix (#7315): lowered from 68 on 2026-12-17, when main reached 66 on Windows Debug and CI passed
-    // or failed the same interpreter by chance. Frames have grown about a third since the 11-03 table below; #7315
-    // tracks finding and shrinking them, and puts this back to 68 or higher.
-    private const int DeepRecursionFloor = 60;
+    private const int DeepRecursionFloor = 68;
 
     [Fact]
     public async Task DeepButFiniteRecursion_Completes()
@@ -149,10 +146,15 @@ public class StackSpaceTests : BaseVBTestFixture
         //   1 MB         19           22          20
         //   4 MB       89-92         108          95
         //
-        // The floor is about three quarters of the smallest, so frames a third fatter than today's fail it.
-        // Today's frames are a regression already: interpreter-gaps.md recorded 74 levels for a recursive
-        // Function on a 1 MB Windows stack in September, and #2953 tracks finding what grew them. Raise the
-        // floor when they shrink. vb6.exe reaches 258,825 (out-of-stack-space--error-28.md in the oracle).
+        // Measured again on 2026-12-17, Debug, 4 MB, with scripts/probes/2953 (#7315): main 5527730cf reached 67 on
+        // Windows x64 and 77 on Linux x64 under WSL, and 106 and 116 once #7315 took VisitLetStmt's frame off the
+        // recursive call. Its floor had been lowered to 60 in the meantime.
+        //
+        // When it was set, the floor was about three quarters of the smallest 11-03 figure, so frames a third
+        // fatter failed it. Against Windows' 106 on 12-17 it's about two thirds, so frames must grow by half.
+        // The 11-03 frames were a regression already: interpreter-gaps.md recorded 74 levels for a recursive
+        // Function on a 1 MB Windows stack in September, and #2953 tracks finding what grew them. vb6.exe
+        // reaches 258,825 (out-of-stack-space--error-28.md in the oracle).
         await RunOnOwnStack(
             $"Debug.Print Down({DeepRecursionFloor})\n" +
             "Function Down(n)\n" +
