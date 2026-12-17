@@ -9,6 +9,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Components.InBox;
@@ -18,11 +19,48 @@ using VTP = HexIDE.Runtime.Interpreter.Vb6Value.ValueTypePrimitive;
 namespace HexIDE.Runtime.BuiltinControls;
 
 // Measured in #1088 and #2373; captions use the host font and visuals use the host theme.
-public sealed class VBToolbar : UserControl, ICSharpPropertyBag
+public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerControl
 {
     protected override Type StyleKeyOverride => typeof(UserControl);
 
     private readonly Canvas strip = new();
+    internal Canvas? ChildHost { get; private set; }
+    Canvas? IVBContainerControl.ChildHost => ChildHost;
+
+    internal void HostControls(Canvas host)
+    {
+        ChildHost = host;
+        VBEnabled.SetOwner(host, this);
+        Content = null;
+        Content = new Grid { Children = { strip, host } };
+    }
+
+    private Control? focusBeforeHide;
+
+    // th1 (#7309): the hidden bar relinquishes focus, and showing it again lets the held control regain it.
+    // th1 had no control outside the bar. Where the focus goes when one can take it isn't measured: here it goes to the
+    // first tab stop, inferred from the control a shown form focuses (the-control-a-shown-form-focuses.md).
+    internal void SetVisible(bool visible)
+    {
+        if (IsVisible == visible)
+            return;
+        var form = ChildHost is null ? null : RuntimePaint.Form(this) as VBFormRuntime;
+        var program = form?.Context.Program;
+        if (!visible)
+            focusBeforeHide = form is { IsShown: true } && program?.ActiveControl is { } active
+                && this.IsLogicalAncestorOf(active) ? active : null;
+        IsVisible = visible;
+        if (form is null || focusBeforeHide is not { } previous)
+            return;
+        if (!visible)
+            form.MoveFocusFromHiddenToolbar(previous);
+        else
+        {
+            focusBeforeHide = null;
+            if (program is { ActiveControl: null } && ReferenceEquals(program.ActiveForm, form.Context.FormInstance))
+                previous.Focus();
+        }
+    }
 
     public VBToolbar()
     {
@@ -89,6 +127,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
 
     private void Press(object? sender, PointerPressedEventArgs e)
     {
+        if (ChildHost is not null && !AttachedEvents.OwnsThePointerEvent(this, e.Source)) return;
         var (item, arrow) = Target(e);
         var left = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed;
         suppressRelease = left && (arrow || e.ClickCount % 2 == 0);
@@ -115,6 +154,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
 
     private void Release(object? sender, PointerReleasedEventArgs e)
     {
+        if (ChildHost is not null && !AttachedEvents.OwnsThePointerEvent(this, e.Source)) return;
         e.Handled = suppressRelease;
         if (suppressRelease) { suppressRelease = false; return; }
         AttachedEvents.RaiseMouse(this, e, ComponentBaseClass.MouseUpEvent);

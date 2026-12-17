@@ -53,12 +53,18 @@ public class VBLoader
             if (MDIFormRootClass.IsRoot(element.RootVBTypeName))
                 windowContext.AutoShowChildren = FormComponentOf(element).GetPropertyOrDefault(MDIFormRootClass.AutoShowChildren);
         }
-        var runtimeBlocks = element.Components.Where(c => c.BaseClass is FormComponentClass)
+        var carriedByForm = element.Components.Where(c => c.BaseClass is FormComponentClass)
             .SelectMany(c => c.PreservedChildSubtrees)
-            .Select(block => (block.Text, Component: (Components.InBox.ToolbarComponentClass.ReadForRuntime(block.Text)
-                ?? Components.InBox.MonthViewComponentClass.ReadForRuntime(block.Text))))
+            .ToArray();
+        var toolbarForms = carriedByForm
+            .Select(block => (block.Text, Form: Components.InBox.ToolbarComponentClass.ReadForRuntime(block, element)))
+            .Where(pair => pair.Form is not null).ToDictionary(pair => pair.Text, pair => pair.Form!);
+        var runtimeBlocks = carriedByForm.Select(block => (block.Text, Component: (toolbarForms.TryGetValue(block.Text, out var read)
+                ? read.Components.First(c => c.BaseClass is Components.InBox.ToolbarComponentClass)
+                : Components.InBox.MonthViewComponentClass.ReadForRuntime(block.Text))))
             .Where(pair => pair.Component is not null).ToDictionary(pair => pair.Text, pair => pair.Component!);
-        RefuseUnsupportedControls(element, runtimeBlocks.Keys);
+        var runtimeComponents = element.Components.Concat(toolbarForms.Values.SelectMany(definition => definition.Components.Skip(1))).ToArray();
+        RefuseUnsupportedControls(element, runtimeBlocks.Keys, runtimeComponents);
         var mdi = MDIFormRootClass.IsRoot(element.RootVBTypeName);
         var mdiWindow = mdi ? windowContext?.Window as Window : null;
         if (mdi && mdiWindow is null && (element.Components.Count > 1 || runtimeBlocks.Count > 0))
@@ -98,7 +104,7 @@ public class VBLoader
         // 1-element array). Detect the array Names first so each element joins a group rather than overwriting the
         // shared scope slot (the old behaviour — the last same-named control won, silently dropping the rest).
         var componentsByName = new Dictionary<string, List<ComponentInstance>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var component in element.Components)
+        foreach (var component in runtimeComponents)
         {
             if (component.BaseClass is FormComponentClass)
                 continue;
@@ -168,7 +174,38 @@ public class VBLoader
         foreach (var component in TopLevelComponents(element))
             PlaceComponentTree(component, canvas, canvas, element, OnPlaced, program?.Interpreter.BuiltIns.Files, program);
 
-        foreach (var block in element.UnknownChildSubtreeTexts)
+        // Toolbar and MonthView are runtime-only until their file slices; designer blocks remain carried verbatim.
+        void PlaceRuntimeBlocks(bool holdsControls)
+        {
+            foreach (var (block, component) in runtimeBlocks)
+            {
+                if (holdsControls != (component.ContainedControls.Count > 0 || component.PreservedChildSubtrees.Count > 0))
+                    continue;
+                PlaceComponentTree(component, canvas, canvas, element, (part, control, host) =>
+                {
+                    OnPlaced(part, control, host);
+                    if (control is VBToolbar toolbar && (mdi || element.RootVBTypeName == "VB.Form"
+                        && !AvaloniaInterop.MenuMembers.IsMdiChild(element)))
+                    {
+                        toolbar.SetLoadedEmptyHeight();
+                        if (toolbar.ChildHost is not null && !mdi && windowContext?.Window is Window toolbarWindow)
+                            TrackHeldToolbarWidth(toolbar, toolbarWindow, menu);
+                    }
+                    if (part == component)
+                        dialogs[block] = control;
+                });
+            }
+        }
+
+        // Create the hosts before the other carried controls that use them.
+        PlaceRuntimeBlocks(holdsControls: true);
+        var carried = element.UnknownChildSubtreeTexts.Select(text => (Text: text, Host: canvas))
+            .Concat(toolbarForms.Values.SelectMany(definition => definition.Components.Skip(1))
+                .SelectMany(component => component.PreservedChildSubtrees.Select(block =>
+                    (block.Text, ((ComponentBaseClass)component.BaseClass).TryGetChildHost(placed[component], out var host)
+                        ? host : canvas))))
+            .ToArray();
+        foreach (var (block, host) in carried)
             if (RuntimeControlBlock(block, "MSComCtl2.UpDown") is { } upDownBlock)
             {
                 var upDown = (VBUpDown)Components.InBox.UpDownComponentClass.Instance.Instantiate(
@@ -196,25 +233,25 @@ public class VBLoader
                 upDown.LoadProperties(upDownBlock.Properties);
                 VBProps.SetName(upDown, upDownBlock.Name);
                 VBProps.SetRunTimeId(upDown);
-                canvas.Children.Add(upDown);
+                host.Children.Add(upDown);
                 executionContext.AllocVariable(environment, upDownBlock.Name, new Vb6Value(upDown));
                 dialogs[block] = upDown;
             }
 
         // Runtime-only until the Animation file slice (#1096); the designer keeps its block verbatim.
-        foreach (var block in element.UnknownChildSubtreeTexts)
+        foreach (var (block, host) in carried)
             if (RuntimeControlBlock(block, "MSComCtl2.Animation") is { } animationBlock)
             {
                 var animation = new VBAnimation();
                 animation.LoadProperties(animationBlock.Properties);
                 VBProps.SetName(animation, animationBlock.Name);
                 VBProps.SetRunTimeId(animation);
-                canvas.Children.Add(animation);
+                host.Children.Add(animation);
                 executionContext.AllocVariable(environment, animationBlock.Name, new Vb6Value(animation));
                 dialogs[block] = animation;
             }
 
-        foreach (var block in element.UnknownChildSubtreeTexts)
+        foreach (var (block, host) in carried)
             if (RawRuntimeControlBlock(block, "MSComCtl2.FlatScrollBar") is { } savedFlat)
             {
                 var bar = (VBFlatScrollBar)Components.InBox.FlatScrollBarComponentClass.Instance.Instantiate(
@@ -253,12 +290,12 @@ public class VBLoader
                 if (unreadable is { Count: > 0 })
                     AttachedProperties.SetUnreadableCompanionProperties(bar, unreadable);
                 VBProps.SetRunTimeId(bar);
-                canvas.Children.Add(bar);
+                host.Children.Add(bar);
                 executionContext.AllocVariable(environment, savedFlat.Name, new Vb6Value(bar));
                 dialogs[block] = bar;
             }
 
-        foreach (var block in element.UnknownChildSubtreeTexts)
+        foreach (var (block, host) in carried)
             if (RuntimeControlBlock(block, "MSComCtl2.DTPicker") is { } pickerBlock)
             {
                 var picker = (VBDTPicker)Components.InBox.DTPickerComponentClass.Instance.Instantiate(
@@ -285,23 +322,12 @@ public class VBLoader
                 }
                 VBProps.SetName(picker, pickerBlock.Name);
                 VBProps.SetRunTimeId(picker);
-                canvas.Children.Add(picker);
+                host.Children.Add(picker);
                 executionContext.AllocVariable(environment, pickerBlock.Name, new Vb6Value(picker));
                 dialogs[block] = picker;
             }
 
-        // Toolbar and MonthView are runtime-only until their file slices; designer blocks remain carried verbatim.
-        foreach (var (block, component) in runtimeBlocks)
-        {
-            PlaceComponentTree(component, canvas, canvas, element, (part, control, host) =>
-            {
-                OnPlaced(part, control, host);
-                if (control is VBToolbar toolbar && (mdi || element.RootVBTypeName == "VB.Form"
-                    && !AvaloniaInterop.MenuMembers.IsMdiChild(element)))
-                    toolbar.SetLoadedEmptyHeight();
-                dialogs[block] = control;
-            });
-        }
+        PlaceRuntimeBlocks(holdsControls: false);
 
         // Saved references may name an ImageList later in the file (#2334).
         foreach (var toolbar in placed.Values.OfType<VBToolbar>())
@@ -316,7 +342,7 @@ public class VBLoader
             toolbar.TrySetProperty("ImageList", new Vb6Value((Control)images));
         }
 
-        foreach (var block in element.UnknownChildSubtreeTexts)
+        foreach (var (block, host) in carried)
             if (ImageComboBlock(block) is { } comboBlock)
             {
                 var combo = new VBImageCombo(windowContext?.Events ?? new EventPump(), () =>
@@ -326,7 +352,7 @@ public class VBLoader
                 });
                 combo.Load(comboBlock);
                 VBProps.SetRunTimeId(combo);
-                canvas.Children.Add(combo);
+                host.Children.Add(combo);
                 executionContext.AllocVariable(environment, comboBlock.Name, new Vb6Value((Control)combo));
                 dialogs[block] = combo;
             }
@@ -368,7 +394,7 @@ public class VBLoader
         foreach (var (name, group) in arrayGroups)
             executionContext.AllocVariable(environment, name, new Vb6Value(group));
 
-        var fileOrder = InFileOrder(element, placed, dialogs).ToList();
+        var fileOrder = InFileOrder(element, placed, dialogs, runtimeBlocks).ToList();
         // Preserved Animation blocks share the file's stacking order with ordinary controls (#1096).
         if (dialogs.Values.Any(control => control is VBAnimation))
             foreach (var control in fileOrder.AsEnumerable().Reverse())
@@ -513,6 +539,19 @@ public class VBLoader
             AvaloniaInterop.RuntimeDrawing.Initialize(window, canvas, FormComponentOf(element), executionContext.State.DrawingHandles);
         }
         return root;
+    }
+
+    private static void TrackHeldToolbarWidth(VBToolbar toolbar, Window window, Menu menu)
+    {
+        // th1 (#7309): the top Toolbar follows the form width. Its child canvas keeps the same origin.
+        // A bar that holds no controls doesn't follow it yet (#7344).
+        void UpdateWidth() => toolbar.Width = ControlPositions.ClientPixels(window, vertical: false, menu);
+        UpdateWidth();
+        window.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Layoutable.WidthProperty || e.Property == TopLevel.ClientSizeProperty)
+                UpdateWidth();
+        };
     }
 
     // Parse a control's VB6 `Index` off its preserved raw property lines (Index isn't a modelled PropertyClass in
@@ -834,7 +873,7 @@ public class VBLoader
     /// at the place it was read, among its container's children by its ordinal, as the writer puts it back.
     /// </summary>
     private static IEnumerable<Control> InFileOrder(FormDefinition element, Dictionary<ComponentInstance, Control> placed,
-        Dictionary<string, Control> dialogs)
+        Dictionary<string, Control> dialogs, Dictionary<string, ComponentInstance> runtimeBlocks)
     {
         var root = element.Components.FirstOrDefault(c => c.BaseClass is FormComponentClass);
         if (root is null)
@@ -846,6 +885,14 @@ public class VBLoader
                     claimed.Add(child);
 
         var order = new List<Control>();
+        void AddCarried(string text)
+        {
+            if (dialogs.TryGetValue(text, out var dialog))
+                order.Add(dialog);
+            if (runtimeBlocks.TryGetValue(text, out var component))
+                Walk(component, ChildrenOf(component));
+        }
+
         void Walk(ComponentInstance container, IReadOnlyList<ComponentInstance> children)
         {
             var blocks = container.PreservedChildSubtrees;
@@ -855,8 +902,7 @@ public class VBLoader
             {
                 if (block < blocks.Count && blocks[block].Ordinal <= position)
                 {
-                    if (dialogs.TryGetValue(blocks[block++].Text, out var dialog))
-                        order.Add(dialog);
+                    AddCarried(blocks[block++].Text);
                 }
                 else if (child < children.Count)
                 {
@@ -867,8 +913,7 @@ public class VBLoader
                 }
             }
             for (; block < blocks.Count; block++)
-                if (dialogs.TryGetValue(blocks[block].Text, out var dialog))
-                    order.Add(dialog);
+                AddCarried(blocks[block].Text);
             for (; child < children.Count; child++)
             {
                 if (placed.TryGetValue(children[child], out var control))
@@ -995,7 +1040,8 @@ public class VBLoader
             ole.HasObjectState = true;
         if (component.GetPropertyOrDefault(FormDeserializer.SavedDragIconLineProperty))
             ControlDragIcon.MarkSaved(control);
-        var target = componentClass.IsVisual ? host : formCanvas;
+        var target = componentClass.IsVisual || control is VBImageList && VBEnabled.ContainerOrParent(host) is VBToolbar
+            ? host : formCanvas;
 
         Canvas.SetLeft(control, component.GetPropertyOrDefault(VBProperties.LeftProperty));
         Canvas.SetTop(control, component.GetPropertyOrDefault(VBProperties.TopProperty));
@@ -1150,14 +1196,15 @@ public class VBLoader
     /// with Err.Number 0, and a form whose code never names it ran as if it had never held it. This is an engine limit,
     /// so no On Error in the program can trap it. A form the designer opens is not refused: it shows what it holds.
     /// </summary>
-    private static void RefuseUnsupportedControls(FormDefinition element, ICollection<string> runtimeBlocks)
+    private static void RefuseUnsupportedControls(FormDefinition element, ICollection<string> runtimeBlocks,
+        IReadOnlyList<ComponentInstance> runtimeComponents)
     {
         var lines = new List<(string Text, UserControlExpansion.Refusal? Expansion)>();
         // The lines that name a control HexIDE leaves out by design (#7025).
         var excluded = new HashSet<string>(StringComparer.Ordinal);
         if (UnknownClientSize(element) is { } sizeRefusal)
             lines.Add((sizeRefusal, null));
-        var carried = element.Components.SelectMany(component =>
+        var carried = runtimeComponents.SelectMany(component =>
         {
             var blocked = component.GetPropertyOrDefault(FormDeserializer.OverLimitUserControlBlocksProperty);
             return component.PreservedChildSubtrees.Select(block => (Block: block,
@@ -1171,9 +1218,10 @@ public class VBLoader
                 && RuntimeControlBlock(block.Text, "MSComCtl2.DTPicker") is null)
                 DescribeUncreatable(block.Text, lines, limit, excluded);
         // A loaded .ctl can change in place. Recheck the current graph once at the form, before any recursive instantiation.
-        if (element.RootVBTypeName != "VB.UserControl" && new UserControlExpansion().FirstOverLimitPlacement(element) is { } refusal)
+        if (element.RootVBTypeName != "VB.UserControl"
+            && new UserControlExpansion().FirstOverLimitPlacement(element, runtimeComponents) is { } refusal)
             lines.Add((refusal.English, refusal));
-        foreach (var component in element.Components)
+        foreach (var component in runtimeComponents)
         {
             foreach (var (property, cause) in FormDeserializer.UnreadableCompanionProperties(component))
             {

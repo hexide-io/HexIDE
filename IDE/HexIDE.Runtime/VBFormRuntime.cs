@@ -66,6 +66,17 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
             ControlFocused(control);
     }
 
+    internal void MoveFocusFromHiddenToolbar(Control previous)
+    {
+        if (!ReferenceEquals(ActiveControl, previous))
+            return;
+        ActiveControl = null;
+        nativeFocusControl = null;
+        if (ReferenceEquals(windowContext.Program?.ActiveForm, windowContext.FormInstance)
+            && windowContext.FirstFocusableControl()?.Focus() != true)
+            FocusManager?.Focus(null, NavigationMethod.Unspecified, KeyModifiers.None);
+    }
+
     internal static Control? FindControl(Control window, ILogical? focused)
     {
         Control? found = null;

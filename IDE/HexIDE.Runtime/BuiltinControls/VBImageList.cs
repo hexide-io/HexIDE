@@ -53,6 +53,11 @@ public sealed class VBImageList : Control, ICSharpAsyncProxy, ICSharpPropertyBag
 
     public bool TryGetProperty(string name, out Vb6Value value)
     {
+        // #7309 includes the non-drawing ImageList in the Toolbar's containment rule.
+        if (name.Equals("Container", StringComparison.OrdinalIgnoreCase)
+            && Parent is Canvas host && VBEnabled.ContainerOrParent(host) is VBToolbar)
+            return ContainerMembers.TryGet(this, name, out value);
+
         value = name.ToLowerInvariant() switch
         {
             "imagewidth" => new Vb6Value(ImageWidth), "imageheight" => new Vb6Value(ImageHeight),

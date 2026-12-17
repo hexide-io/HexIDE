@@ -52,6 +52,11 @@ internal static class VBVisibility
             else if (control is VBPictureBox)
                 RuntimePaint.Post(control);
         }
+        if (control is VBToolbar toolbar)
+        {
+            toolbar.SetVisible(visible);
+            return;
+        }
         if (control is not IVBContainerControl)
         {
             control.IsVisible = visible;
@@ -93,7 +98,8 @@ internal static class VBVisibility
         {
             if (parent is VBSSTab && !GetOwn(parent))
                 return true;
-            if (parent is VBFrame or VBPictureBox && !GetOwn(parent))
+            // th1 (#7309) measured the ComboBox and TextBox in a Toolbar. The other five follow #7243 by inference.
+            if (parent is VBFrame or VBPictureBox or VBToolbar && !GetOwn(parent))
                 hidden = true;
         }
         return !hidden;
