@@ -70,12 +70,33 @@ malformed profile is.
 
 After the person accepts a download offer, and before anything is downloaded, the IDE SHALL fetch the revocation
 list afresh, whether or not any package is already installed. If the fetch fails, the IDE MUST NOT download or grant
-anything, SHALL say that revocation status could not be checked, and SHALL offer to retry.
+anything, SHALL say that revocation status could not be checked, and SHALL offer to retry. If the user's settings
+give the list no address, the IDE MUST NOT download or grant anything, and SHALL say why.
 
 #### Scenario: The revocation list cannot be fetched before a download
 
 - **WHEN** the person accepts a download offer and the revocation list cannot be fetched
 - **THEN** nothing is downloaded or granted, and the dialog offers Retry
+
+#### Scenario: The fresh list revokes the build
+
+- **WHEN** the fetch succeeds and the newest verified list revokes the build the person accepted
+- **THEN** nothing is downloaded or granted, the dialog says the build is revoked, and the suite is refused
+
+#### Scenario: The fetch finds nothing newer
+
+- **WHEN** the fetch reaches the list and it isn't newer than the list already held
+- **THEN** the check counts as made, and the build is checked against the held list
+
+#### Scenario: The person cancels the check
+
+- **WHEN** the person presses Cancel while the revocation list is being fetched
+- **THEN** nothing is downloaded or granted, the pending-activation record is cleared, and the offer remains
+
+#### Scenario: Revocation checking is turned off
+
+- **WHEN** the user's settings leave the revocation list's address blank and the person accepts a download offer
+- **THEN** nothing is downloaded or granted, and the dialog says revocation checking is turned off
 
 ### Requirement: Revocation lists are verified and never roll back
 

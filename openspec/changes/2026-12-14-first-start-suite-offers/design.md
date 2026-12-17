@@ -206,6 +206,47 @@ startup refresh's fail-open, which exists for builds already granted.
   - proceeding for downloads with only a warning, since that is fail-open at the consent boundary;
   - refusing local-file installs offline, since an offline machine would then never install a suite.
 
+### After Install, step by step (for the supervisor's review, 2026-12-17)
+
+What the consent dialog does between **Install** and the download, and what each outcome says. Every string is a
+`Str.Dialog.PackageConsent.Revocation*` key, protected like section 6's, so only a first-party package can relabel
+it. Braces are placeholders, filled as section 6 fills them.
+
+1. **Install writes A3's pending-activation record:** package id, version, manifest hash and time.
+2. **The check starts in the same dialog.** Its buttons give way to a progress line, "Checking that {display name}
+   hasn't been revoked…" (`RevocationChecking`), and **Cancel**.
+   - The fetch is `RevocationStore.RefreshFromUrl`, the store the startup refresh uses
+     (`IDE/HexIDE/Addins/RevocationStore.cs:83`), with a 15-second timeout.
+   - It reads the user's own `revocationListUrl`. A profile can't set that (`ProfileBundleLoader.ExcludedSettings`),
+     and neither can a package.
+3. **The fetch reaches the list.** Whether or not the list is newer, that counts as a successful check, as above. The
+   build is checked against the newest verified list:
+   - **not revoked:** the dialog closes, and the download starts, with its progress on the bar (section 4);
+   - **revoked:** "{display name} {version} has been revoked, so HexIDE won't install it." (`RevocationRevoked`), with
+     **Close**. The revocation's reason follows, when the list gives one, as literal data (section 6). The pending
+     record is cleared, and the suite is *refused*, with that reason, until a build the list doesn't revoke is named.
+4. **The fetch fails, for a download:** "HexIDE couldn't check whether {display name} has been revoked, so it hasn't
+   downloaded anything. It downloads a package only after checking it against a fresh revocation list. Check your
+   connection, then try again." (`RevocationCheckFailed`), with **Retry** and **Close**.
+   - **Retry** runs step 2 again, under the same pending record. No second consent is needed: the manifest hash is
+     the one accepted.
+   - **Close** clears the pending record. The offer stays, so **Review…** asks again.
+5. **The fetch fails, for a local file:** the install goes on against the newest list held. The dialog already showed
+   that list's issue date (section 6, line 12), and the grant records it. Once the install is done, the bar says
+   "{display name} is installed. HexIDE checked it against the revocation list issued {date}, and will check again
+   when it's online." (`RevocationHeldInstalled`).
+6. **Cancel during the check** is Close after a failure: nothing is downloaded, the pending record is cleared, and the
+   offer stays.
+7. **Revocation checking is off,** because the user's settings file sets `revocationListUrl` blank. The store already
+   skips the startup refresh then (`IDE/HexIDE/Addins/AddinRegistry.cs:153`). A download fails closed: "Revocation
+   checking is turned off in your settings, so HexIDE won't download {display name}." (`RevocationDisabled`), with
+   **Close**. A local-file install goes on against the newest list held, as in step 5.
+
+- **Automation:** the dialog keeps #6996's security-prompt marker through every step. Automation can't press Retry or
+  Cancel either, because each one decides whether the download goes ahead.
+- **The pending record never outlives the dialog,** except across a crash. Then A3's rule applies: a pending record
+  found at start, whose install never completed, asks again.
+
 ## 6. Consent wording (security review item 2)
 
 **This section is the dialog as it will be worded, line by line, for the supervisor's review before any of it is
