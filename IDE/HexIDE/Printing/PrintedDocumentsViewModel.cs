@@ -72,6 +72,9 @@ public sealed partial class PrintedDocumentsViewModel : ObservableObject
     internal Func<PinnedFolder, PrintedDocumentList> MakeList { get; init; } =
         folder => new PrintedDocumentList(folder, message => Log.Warning("{PrintedDocuments}", message));
 
+    /// <summary>Reads a chosen folder's identity at the run's start; a test records what was read.</summary>
+    internal Func<string, FileIdentity?> IdentifyFolder { get; init; } = PinnedFolder.Identify;
+
     /// <summary>The listed documents, the latest first.</summary>
     public ObservableCollection<PrintedDocumentEntry> Documents { get; } = [];
 
@@ -117,7 +120,7 @@ public sealed partial class PrintedDocumentsViewModel : ObservableObject
 
     // The folder chosen in Options, as the run takes it. Whether it's local is asked of the path alone, before anything
     // touches it; a local one's identity is read when the run starts, so a folder swapped before the first EndDoc is refused.
-    private static Choice? Choose(string? folder, bool identify)
+    private Choice? Choose(string? folder, bool identify)
     {
         if (string.IsNullOrWhiteSpace(folder))
             return null;
@@ -127,7 +130,7 @@ public sealed partial class PrintedDocumentsViewModel : ObservableObject
             return new Choice(folder, Local: true, AtStart: null, Unreadable: null);
         try
         {
-            return new Choice(folder, Local: true, PinnedFolder.Identify(folder), Unreadable: null);
+            return new Choice(folder, Local: true, IdentifyFolder(folder), Unreadable: null);
         }
         catch (PrintedDocumentsFolderException ex)
         {
@@ -176,7 +179,10 @@ public sealed partial class PrintedDocumentsViewModel : ObservableObject
             {
                 if (folder is null)
                     throw new PrintedDocumentsFolderException("There's no documents folder for printed documents");
-                if (choice is { Local: false })
+                // Asked again here, of the path alone, before the profile check walks it: a folder above the chosen one could
+                // have been swapped for a link to a share since the run started, and that walk would contact the share
+                // (measured, #7357). LocalPath follows a link as text, and asks its target nothing until it's known local.
+                if (choice is { Local: false } || choice is not null && !HexIDE.IO.LocalPath.IsLocal(choice.Folder))
                 {
                     Log.Warning("A running program's printing was refused: the folder chosen in Options, {Folder}, isn't "
                                 + "on this computer's own drives", choice.Folder);

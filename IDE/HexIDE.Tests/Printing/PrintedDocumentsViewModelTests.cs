@@ -317,6 +317,43 @@ public sealed class PrintedDocumentsViewModelTests : IDisposable
         }
     }
 
+    // Nothing reads a chosen folder that isn't local, at the run's start or at the first EndDoc, so a run contacts no other
+    // computer whatever a settings file names; a local one is read once, at the start.
+    [AvaloniaTheory]
+    [InlineData(@"\\host\share\Printouts", false)]
+    [InlineData("//host/share/Printouts", false)]
+    [InlineData("relative", false)]
+    [InlineData(null, true)]
+    public void Only_a_local_chosen_folder_is_read_at_the_runs_start(string? remote, bool local)
+    {
+        var chosen = local ? Directory.CreateTempSubdirectory("hexide-chosen-").FullName : remote!;
+        var read = new List<string>();
+        var watched = new PrintedDocumentsViewModel(Localized(), statusBar, settings)
+        {
+            DocumentsFolder = () => documents,
+            IdentifyFolder = path =>
+            {
+                read.Add(path);
+                return PinnedFolder.Identify(path);
+            },
+        };
+        try
+        {
+            settings.PrintedDocumentsFolder.Returns(chosen);
+            watched.RunStarted();
+            watched.FolderForRun();
+
+            read.Should().Equal(local ? new[] { chosen } : Array.Empty<string>());
+        }
+        finally
+        {
+            watched.RunEnded();
+            watched.DismissAllCommand.Execute(null);
+            if (local)
+                Directory.Delete(chosen, recursive: true);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(@"\\host\share\Printouts")]
     [InlineData("//host/share/Printouts")]
@@ -332,6 +369,64 @@ public sealed class PrintedDocumentsViewModelTests : IDisposable
         bar.HoldsFolder.Should().BeFalse();
         Directory.Exists(Printouts).Should().BeFalse("the default is not used instead");
     }
+
+    // A local-looking path through a symbolic link to a share: LocalPath follows the link as text, so the share is never
+    // asked (measured 2026-12-17 with a TCP watcher on the test-net address: no SYN, refused in 3 ms). Windows won't make a
+    // junction to a share at all ("Local volumes are required"). Windows only: elsewhere "//host/s" is a local path.
+    [AvaloniaFact(Skip = SymbolicLinks.SkipReason + ", on Windows", SkipUnless = nameof(LinksOnWindows))]
+    public void A_chosen_folder_through_a_link_to_a_share_is_refused()
+    {
+        var parent = Directory.CreateTempSubdirectory("hexide-chosen-").FullName;
+        var link = Path.Join(parent, "out");
+        try
+        {
+            Directory.CreateSymbolicLink(link, @"\\203.0.113.43\s");
+            var chosen = Path.Join(link, "Printouts");
+            settings.PrintedDocumentsFolder.Returns(chosen);
+            bar.RunStarted();
+
+            bar.FolderForRun().Should().BeNull();
+
+            bar.Refusal.Should().Be("Str.PrintedDocuments.FolderNotLocal " + chosen);
+        }
+        finally
+        {
+            if (new FileInfo(link).LinkTarget is not null)
+                Directory.Delete(link);
+            Directory.Delete(parent, recursive: true);
+        }
+    }
+
+    // A folder above the chosen one swapped for a link to a share after the run started. The profile check walks the path,
+    // and before #7357's fix it contacted the share at the first EndDoc (measured 2026-12-17: a SYN to 445 on the test-net
+    // address, refused only after it). Locality is asked again first, of the path alone.
+    [AvaloniaFact(Skip = SymbolicLinks.SkipReason + ", on Windows", SkipUnless = nameof(LinksOnWindows))]
+    public void A_folder_above_the_chosen_one_swapped_for_a_link_to_a_share_is_refused_before_anything_walks_it()
+    {
+        var parent = Directory.CreateTempSubdirectory("hexide-chosen-").FullName;
+        var above = Path.Join(parent, "a");
+        var chosen = Path.Join(above, "out");
+        Directory.CreateDirectory(chosen);
+        try
+        {
+            settings.PrintedDocumentsFolder.Returns(chosen);
+            bar.RunStarted();
+            Directory.Move(above, above + " before");
+            Directory.CreateSymbolicLink(above, @"\\203.0.113.49\s");
+
+            bar.FolderForRun().Should().BeNull();
+
+            bar.Refusal.Should().Be("Str.PrintedDocuments.FolderNotLocal " + chosen);
+        }
+        finally
+        {
+            if (new FileInfo(above).LinkTarget is not null)
+                Directory.Delete(above);
+            Directory.Delete(parent, recursive: true);
+        }
+    }
+
+    public static bool LinksOnWindows => OperatingSystem.IsWindows() && SymbolicLinks.RunTests;
 
     [AvaloniaFact]
     public void A_chosen_folder_in_HexIDEs_profile_folder_is_refused_and_not_made()

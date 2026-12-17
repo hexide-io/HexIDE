@@ -183,7 +183,11 @@ Read at `cf9e7bf42`.
      - **A chosen folder must be on this computer's own drives** (a tightening, the supervisor, 2026-12-17). Whether it
        is, is asked of its path alone, touching nothing, with `LocalPath.IsLocal`, the rule #5920 and #6001 set for
        projects: not a UNC path, a namespace path or a drive mapped to another computer. A folder that isn't local is
-       refused at the first `EndDoc`, and nothing reads its identity at the run's start. The reason: reading an identity,
+       refused at the first `EndDoc`, and nothing reads its identity at the run's start. Locality is asked again at the
+       first `EndDoc`, before the profile check walks the path: a folder above the chosen one swapped for a symbolic link
+       to a share since the start made that walk contact the share (measured, #7357). The walk follows links as text, so
+       a link to a share is refused without being asked; Windows won't make a junction to a share at all. What remains is
+       the instant between that check and the walk. The reason: reading an identity,
        or checking the profile folders below, touches the path, so a network folder that a hand-edited settings file
        named would contact that computer, and hand it the person's credentials, on every run, printing or not. A
        network folder with every contact deferred to the first `EndDoc` was considered and rejected, since that check
