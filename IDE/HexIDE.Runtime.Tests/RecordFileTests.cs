@@ -121,6 +121,54 @@ public class RecordFileTests : BaseVBTestFixture, IDisposable
         AssertDebugLog([new Vb6Value((byte)42)]);
     }
 
+    // vb6.exe SP6 native and p-code: hexide-io/HexIDE#4925, 2026-12-14, V1–V4 and V9.
+    [Theory]
+    [InlineData("Binary", "v As Variant", "u.v = Array(1, 2, 3)", "0C2001000300000000000000020001000200020002000300")]
+    [InlineData("Random", "v As Variant", "u.v = Array(1, 2, 3)", "0C2001000300000000000000020001000200020002000300")]
+    [InlineData("Binary", "v As Variant", "Dim a(1 To 2) As Long\na(1) = 5: a(2) = 6\nu.v = a", "0320010002000000010000000500000006000000")]
+    [InlineData("Binary", "v As Variant", "u.v = Array()", "0C2001000000000000000000")]
+    [InlineData("Binary", "a(1) As Variant", "u.a(0) = Array(1, 2)", "0C200100020000000000000002000100020002000000")]
+    public async Task Put_writes_arrays_held_in_Variant_fields(string mode, string field, string setup, string hex)
+    {
+        var path = PathOf("variant-field.dat");
+        await Run($"""
+            Private Type T
+                {field}
+            End Type
+            Dim u As T
+            {setup}
+            Open "{path}" For {mode} As #1 Len = 64
+            Put #1, 1, u
+            Close #1
+            """);
+        File.ReadAllBytes(path).Should().Equal(Convert.FromHexString(hex));
+    }
+
+    // vb6.exe SP6 native and p-code: hexide-io/HexIDE#4925, 2026-12-14, V5–V8.
+    [Theory]
+    [InlineData("Binary", true)]
+    [InlineData("Random", true)]
+    [InlineData("Binary", false)]
+    [InlineData("Random", false)]
+    public async Task Get_replaces_a_Variant_field_from_the_record(string mode, bool array)
+    {
+        var path = PathOf("variant-field.dat");
+        File.WriteAllBytes(path, Convert.FromHexString(array ? "0C2001000300000000000000020001000200020002000300" : "02000500"));
+        await Run($"""
+            Private Type T
+                v As Variant
+            End Type
+            Dim u As T
+            {(array ? "" : "u.v = Array(7, 8)")}
+            Open "{path}" For {mode} As #1 Len = 64
+            Get #1, 1, u
+            Close #1
+            Debug.Print TypeName(u.v)
+            {(array ? "Debug.Print CLng(LBound(u.v)), CLng(UBound(u.v)), u.v(0)" : "Debug.Print u.v")}
+            """);
+        AssertDebugLog(array ? ["Variant()", new Vb6Value(0L), new Vb6Value(2L), new Vb6Value(1)] : ["Integer", new Vb6Value(5)]);
+    }
+
     // vb6.exe SP6 native/p-code measurements: hexide-io/HexIDE#4925, case 3.
     [Theory]
     [InlineData("", false)]

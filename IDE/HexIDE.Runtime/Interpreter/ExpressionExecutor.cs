@@ -2733,7 +2733,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 }
                 captureReference = null;
                 if (MemberArgs(m) is { } first)
-                    current = await IndexUdtField(current, await EvaluateCallArgs(first), ctx);
+                {
+                    var args = await EvaluateCallArgs(first);
+                    if (bag.DeclaredTypeOf(fieldName) == Vb6Value.ValueType.Long)
+                        throw new VBCompileErrorException("Expected array");
+                    current = await IndexUdtField(current, args, ctx);
+                }
                 // Empty groups have no new measurement here; retain the existing first-group read for them.
                 if (groups.All(group => group is not null))
                     foreach (var args in groups.Skip(1))

@@ -1,3 +1,4 @@
+using System.IO;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -148,17 +149,70 @@ public class OleColorTypeFieldTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(3L)]);
     }
 
-    [Fact]
-    public async Task Alias_array_field_keeps_its_explicit_refusal()
+    // vb6.exe SP6 native and p-code: hexide-io/HexIDE#4925, 2026-12-14, section 5.
+    // #6817 leaves the unmeasured array case under HexIDE's #4925 refusal.
+    [Theory]
+    [InlineData("OLE_COLOR", "Long", "2.5", "2", "7", 12)]
+    [InlineData("stdole.OLE_COLOR", "Long", "2.5", "2", "7", 12)]
+    [InlineData("OLE_HANDLE", "Long", "2.5", "2", "7", 12)]
+    [InlineData("OLE_XPOS_CONTAINER", "Single", "2.5", "2.5", "7", 12)]
+    [InlineData("OLE_OPTEXCLUSIVE", "Boolean", "2.5", "True", "True", 6)]
+    [InlineData("FONTNAME", "String", "\"xy\"", "xy", "7", 12)]
+    [InlineData("FONTSIZE", "Currency", "2.5", "2.5", "7", 24)]
+    public async Task Aliases_coerce_scalar_and_array_fields_and_keep_measured_lengths(
+        string alias, string typeName, string input, string first, string second, int lenB)
     {
-        // #6817 leaves the unmeasured array case under HexIDE's #4925 refusal.
-        var run = () => Run("""
-            Private Type Palette
-                Shades(1) As OLE_COLOR
+        await Run($"""
+            Private Type T
+                a(1) As {alias}
+                s As {alias}
             End Type
-            Dim p As Palette
+            Private Type DynamicT
+                a() As {alias}
+            End Type
+            Dim u As T, d As DynamicT
+            u.a(0) = {input}
+            u.a(1) = "7"
+            u.s = {input}
+            Debug.Print TypeName(u.a(0)), CStr(u.a(0)), CStr(u.a(1)), CStr(u.s)
+            u.s = "7"
+            Debug.Print TypeName(u.s), CStr(u.s), CLng(Len(u)), CLng(LenB(u))
+            ReDim d.a(1)
+            d.a(0) = {input}
+            d.a(1) = "7"
+            Debug.Print TypeName(d.a(0)), CStr(d.a(0)), CStr(d.a(1))
             """);
-        await run.Should().ThrowAsync<NotImplementedException>()
-            .WithMessage("Array field 'Shades' has an unsupported element type (#4925)");
+        AssertDebugLog([typeName, first, second, first, typeName, second,
+            new Vb6Value(12L), new Vb6Value((long)lenB), typeName, first, second]);
+    }
+
+    [Theory]
+    [InlineData("s As OLE_COLOR")]
+    [InlineData("a(1) As OLE_COLOR")]
+    [InlineData("a() As OLE_COLOR")]
+    [InlineData("s As FONTNAME")]
+    public async Task Put_of_a_Type_with_an_alias_field_reports_the_object_reference_error(string field)
+    {
+        var dir = Directory.CreateTempSubdirectory("hexide-alias-record-");
+        var path = Path.Combine(dir.FullName, "alias.dat");
+        var vb = new BasicInterpreter(new MockStdLib(debug), context, rootEnv, $"""
+            Private Type T
+                {field}
+            End Type
+            Dim u As T
+            Open "{path}" For Binary As #1
+            Put #1, 1, u
+            Close #1
+            """);
+        try
+        {
+            var run = () => vb.Execute();
+            (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should().EndWith(VbRecordFormat.ObjectRefused);
+        }
+        finally
+        {
+            vb.BuiltIns.Files.CloseAll();
+            dir.Delete(true);
+        }
     }
 }

@@ -4338,6 +4338,23 @@ SHALL install descriptor bounds before reading its elements, including when a sh
 - **WHEN** `u.o(1) = 9` executes and the Type's As Object field `o` holds a Collection
 - **THEN** the interpreter SHALL read Item first, raising 5 for an empty Collection or 451 when item 1 exists, as measured in [#5977](https://github.com/hexide-io/HexIDE/issues/5977)
 
+#### Scenario: A Variant field holds an array in a record
+- **WHEN** Put writes a Type's Variant field holding an array
+- **THEN** the interpreter SHALL write its Variant type tag, array descriptor and elements in Binary and Random files
+- **AND** Get SHALL replace the field with the tagged value, including when a scalar replaces an array or an array replaces Empty
+
+#### Scenario: Additional arguments on Type fields
+- **WHEN** a Type field receives arguments in the cases measured on 2026-12-14 in [#4925](https://github.com/hexide-io/HexIDE/issues/4925)
+- **THEN** the interpreter SHALL report "Expected array" on the measured scalar and nested Type uses
+- **AND** an indexed Let on a Variant field SHALL report the measured error or call the held class's default Property Let
+- **AND** a Variant field holding an array SHALL report 9 on a Let with empty parentheses
+
+#### Scenario: Measured stdole alias fields
+- **WHEN** a Type has a fixed or dynamic array field of OLE_COLOR, OLE_HANDLE, OLE_XPOS_CONTAINER, OLE_OPTEXCLUSIVE, FONTNAME or FONTSIZE
+- **THEN** element stores SHALL coerce to the alias's scalar type
+- **AND** Len SHALL count 4 bytes per measured alias field or fixed element, and LenB SHALL count the underlying scalar bytes for the measured same-alias records
+- **AND** Put of a Type with the measured alias fields SHALL report the object-reference compile error
+
 ### Requirement: Desktop form menus use the macOS menu bar
 
 On macOS, a running desktop form with an Avalonia Window SHALL mirror its existing VB menu tree into
