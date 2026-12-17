@@ -130,7 +130,7 @@ one state. Another version is never used in its place without the person seeing 
   manifest, asks again. "Not now" isn't remembered.
 - **Offline is the operating system's report, not a probe.** Before the person clicks, nothing contacts any host, so
   *unavailable offline* comes only from the platform's own network-availability signal. When that signal says
-  online but a host can't be reached, the failure shows after **Accept**, as *missing* with the reason and a Retry.
+  online but a host can't be reached, the failure shows after **Install**, as *missing* with the reason and a Retry.
 - **A refused suite is named by the profile's package id,** with the host's own reason. Nothing from a manifest that
   failed verification is shown, not even its display name.
 - **Many suites:** one bar covers them all, listing each with its state. The bar shows nothing when every suite is
@@ -177,7 +177,7 @@ one state. Another version is never used in its place without the person seeing 
 
 A3 asks for "a fresh fetch of the revocation list" before a newly acquired build's first grant, and nothing on main
 makes it when no package is installed yet (section "What was checked"). The fetch is made by the offer flow, after
-**Accept** and before the download starts. Its failure behaviour is decided here explicitly, not inherited from the
+**Install** and before the download starts. Its failure behaviour is decided here explicitly, not inherited from the
 startup refresh's fail-open, which exists for builds already granted.
 
 - **A download fails closed.** If the fresh fetch fails, nothing is downloaded or granted. The dialog says the
@@ -208,22 +208,127 @@ startup refresh's fail-open, which exists for builds already granted.
 
 ## 6. Consent wording (security review item 2)
 
-The supervisor reviews A4's disclosure as the dialog will word it. The rules this design adds:
-- **Hosts:** the dialog names the publisher-facing URL's host and every asset host the signed manifest allows,
-  before anything is fetched (A4).
-- **Takeover:** "claims <patterns>, taking them over from <current claimant>", from A5's declared patterns. The
-  claimant is read from the language-server registry on this machine, never written into the string, and named as
-  the registry names it. There's no line when the suite declares no patterns.
-- **Default and Escape decline.** The dialog's default button is the decline, as is Escape and the close box. It
-  carries #6996's security-prompt marker, so automation can't answer it (section 4).
-- **Runtime:** "uses the .NET runtime at <root>, version 11.x, identified by its location and version, not its
-  bytes" (A3).
-- **Provenance:** "publisher-attested", or "computed by <who>". Either way the line says trust comes from the
-  publisher's signature, not from the label (A4).
-- **Licence:** the SPDX expression from the signed manifest, such as `GPL-3.0-only`, shown as the publisher gives it.
-- **Revocation:** for a local-file install, the list's issue date (section 5).
-- **A code-tier package:** the plain full-rights wording of section 8's item 4, naming downloading and running
-  other programs and changing settings.
+**This section is the dialog as it will be worded, line by line, for the supervisor's review before any of it is
+built** (2026-12-17). Package-format A3 lists what one consent per package build discloses, and A4 adds the hosts and
+provenance. This section says how each is worded and laid out, and what text a publisher controls.
+
+### Where the text comes from
+
+- **Every line is the host's own string,** a localization key under `Str.Dialog.PackageConsent.*`, with placeholders
+  filled from:
+  - the signed manifest, which has already passed the signature and revocation checks (A3's offer flow);
+  - the verified chain;
+  - this machine: the language-server registry and the runtime that was found.
+
+  Nothing is fetched to build the dialog (A4).
+- **Every `Str.Dialog.PackageConsent.*` key joins `BrandText.TrustVerdictKeys`.** A profile, or any package but a
+  first-party one, can't relabel any line, as today's add-in consent can't be relabelled (A2). A translation that
+  reworded "taking them over from" could hide a takeover as surely as one that reworded Allow.
+- **Every placeholder is shown as literal data, except a value the host has checked against an ASCII grammar.** The
+  exceptions are a package id (A5), a version (A7), a platform key (A4) and a host in its ASCII form. Everything else
+  is someone else's text:
+  - **the publisher's:** the display name, the licence expression, commands, arguments, environment names and
+    values, the working directory, the declared files and patterns, and the "computed by" name;
+  - **this machine's:** the current claimant's name, which the add-in or configuration that registered the server
+    chose, and a path found on disk.
+
+  Each is filled into a placeholder, never into a sentence's grammar, with:
+  - **Unicode controls shown as escapes,** such as `\u202E`: control characters, the bidirectional controls U+202A to
+    U+202E and U+2066 to U+2069, and zero-width characters. Otherwise a value could reorder the line around it.
+  - **Line breaks shown as `\n`,** so a value can't start a line that looks like the host's.
+  - **Nothing cut.** A long value wraps inside the scroll region (see Behaviour). Arguments are shown one per line, so
+    where one ends and the next begins is visible.
+- **Hosts are shown in their ASCII form** (IDNA, `xn--`), as the request will name them. A4 doesn't restrict `hosts`
+  to ASCII, and a lookalike Unicode host is the classic spoof.
+- **This dialog is for a signed package.** An unsigned `local.` package, under #2945's opt-in, gets the same dialog
+  with two changes, as today's add-in dialog does:
+  - line 2's publisher line becomes "No verifiable identity — unsigned developer build." (`Unsigned`);
+  - the unsigned warning sits above the access line (`UnsignedWarning`).
+- **The publisher is named twice, from two sources.** The verified identity comes from the chain. The manifest's
+  display name sits beside it as the publisher's own words, so a manifest can't pose as another publisher
+  (section 4).
+
+### The dialog, top to bottom
+
+The English text below is what the keys hold. Braces are placeholders. Every line marked *only when* is left out
+otherwise, never shown empty.
+
+1. **Title:** "A package is asking to install" (`Title`).
+2. **What and whose:**
+   - "{display name} {version}", with the display name in bold;
+   - "Package {package id}" (`PackageId`), since the grant is keyed on it;
+   - the existing verified-publisher line, as its own key: "Verified publisher: {publisher}" (`VerifiedPublisher`);
+   - **Trust details…**, today's chain inspector.
+3. **Why it's offered,** one of:
+   - *only when a profile made the offer:* "Your profile {profile id} asks for it." (`OfferedByProfile`);
+   - *only for an install from a local file:* "From the file {file name}." (`OfferedByFile`).
+
+   Section 10's workspace origin gets its own key when it's specified.
+4. **The access line, by the package's tier (A2):**
+   - **code tier:** "If you allow it, this package adds code to HexIDE with full access to your computer: it can read
+     and change your files and settings, use the network, and download and run other programs. Only allow packages
+     you trust." (`AccessCode`). This is section 8's item 4 wording, which today's add-in dialog already uses
+     (`Str.Dialog.AddinConsent.AccessWarning`).
+   - **host-run tier:** "If you allow it, HexIDE runs the programs below with your access to your computer: they can
+     read and change your files and settings, use the network, and download and run other programs. Only allow
+     packages you trust." (`AccessHostRun`)
+
+   A data-tier package has no consent dialog (#2820's language packs).
+5. **What it downloads** (`DownloadsHeading`: "Downloads"). One line per artifact for this platform:
+   - "{size} from {host}" (`DownloadLine`). The size comes from the manifest, as A4 enforces it. The host is the
+     publisher-facing URL's.
+   - *Only when the manifest allows other hosts:* "It may be redirected to {hosts}" (`DownloadRedirects`), naming
+     every host in `hosts`.
+6. **What it runs** (`RunsHeading`: "Runs"). One block per host-run contribution:
+   - "{command} {arguments}", in a monospace run, with tokens shown unexpanded, such as `${installDir}`.
+   - *Only when it sets one:* "with {NAME}={value}" (`EnvironmentLine`), one per variable.
+   - "in {working directory}" (`WorkingDirectoryLine`).
+   - *Only when argv holds a workspace token:* "{token} changes with each workspace." (`WorkspaceTokenNote`).
+7. **Files** (`FilesHeading`: "Reads and writes"): the manifest's declared reads and writes, one per line, as A3 lists
+   them.
+8. **Takeover, *only when the suite declares patterns* (A5):** "Claims {patterns}, taking them over from
+   {claimant}." (`Takeover`). One line per current claimant. The claimant is named as the language-server registry
+   on this machine names it, and is never in the key's text. A pattern nothing claims yet reads "Claims {patterns}."
+   (`ClaimsUnowned`).
+9. **The runtime, *only when an artifact declares one* (A3):** "Uses the .NET runtime at {root}, version {major}.x.
+   HexIDE recognises it by its location and version, not by its contents." (`RuntimeDotnet`). Node has its own key
+   (`RuntimeNode`): "Uses Node.js at {path}. HexIDE recognises it by its location and contents. It can't check Node's
+   version without running it, so confirm it's {minimum} or later." That follows A3, where a detected executable's
+   identity is its absolute path and SHA-256, and A4, where Node is never presented as verified.
+10. **Provenance, one per artifact (A4):**
+    - "Checksum: provided by the publisher, at {checksum host}" (`ProvenancePublisher`);
+    - or "Checksum: computed by {who}" (`ProvenanceComputed`).
+
+    Then, once: "Either way, you're trusting the publisher's signature, not this label." (`ProvenanceTrust`)
+11. **Licence, one per artifact:** "Licence: {SPDX expression}" (`Licence`), shown exactly as the manifest gives it,
+    such as `GPL-3.0-only`.
+12. **Revocation, *only for an install from a local file* (section 5):** "Checked against the revocation list issued
+    {date}. HexIDE checks again when it's online." (`RevocationHeld`). A download has no line: its check comes after
+    **Install** (section 5), and its wording is section 5's.
+13. **Buttons:** **Don't install** (`Decline`) and **Install** (`Accept`).
+
+### Behaviour
+
+- **Lines 1 to 4 and the buttons are always visible.** Lines 5 to 12 scroll in a region of their own, where long
+  values wrap, so a long list of commands or hosts can't push the access line or the buttons out of view.
+- **Decline is the default.** It's the default button, and Escape and the close box decline too. Declining starts
+  nothing (A3).
+- **No accept by keyboard default.** Enter, pressed without moving focus, declines.
+- **#6996's security-prompt marker is on the dialog's view model,** so every automation verb refuses it, and no
+  automation reply says how to answer it (section 4).
+- **Accepting** writes A3's pending-activation record. Then section 5's revocation fetch runs, and only then the
+  download.
+- **The text tells the truth as of the manifest.** A suite whose manifest changes is asked again, by A3's invalidation,
+  so the dialog never stands for bytes it didn't show.
+
+### Rejected
+
+- **Install as the default button.** A consent should take a deliberate click. Today's add-in dialog marks neither
+  button as default (`IDE/HexIDE/Forms/Views/AddinConsentDialog.axaml`; read, not run).
+- **Collapsing commands and hosts behind a "Details" toggle** with only a summary visible, or cutting long values. The
+  disclosure is the point, and the scroll region keeps it readable without hiding any of it.
+- **Publisher-written descriptions in the dialog.** A manifest's free-text description stays out of the consent. Only
+  the display name is shown, as data.
 
 ## 7. Runtime prerequisite
 
@@ -323,9 +428,11 @@ Under shape (a):
 
 ### What HexIDE's add-in consent discloses (item 4)
 
-Today's code-tier wording is "If you allow it, this add-in runs with full access to your computer: it can read and
-modify your files and use the network." (`Str.Dialog.AddinConsent.AccessWarning`). It doesn't say an add-in can
-download and run other programs, or change settings such as `PATH`.
+When this section was written (2026-12-14), the code-tier wording was "If you allow it, this add-in runs with full
+access to your computer: it can read and modify your files and use the network."
+(`Str.Dialog.AddinConsent.AccessWarning`). It didn't say an add-in can download and run other programs, or change
+settings such as `PATH`. Main now carries the recommended wording below in that key (read 2026-12-17 at be123f63e,
+`IDE/HexIDE/Localization/Packs/en.json:773`), and section 6's `AccessCode` follows it.
 
 **Recommended: say it plainly for every code-tier add-in.** For example: "...it can read and change your files and
 settings, use the network, and download and run other programs." An add-in at full user rights can do all of these,

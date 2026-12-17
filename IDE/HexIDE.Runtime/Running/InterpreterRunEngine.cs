@@ -15,6 +15,7 @@ using HexIDE.Runtime.Dialogs;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.Printing;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 
@@ -36,6 +37,8 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
     private readonly Func<Task<bool>> printDialog;
     private readonly Func<int, Task<int?>> colorDialog;
     private readonly Func<VbFontChoice, Task<VbFontChoice?>> fontDialog;
+    private readonly Func<string?> printedDocumentsFolder;
+    private readonly Action<PrintedDocumentReport> documentPrinted;
     private readonly Action<VBWindowContext, VBRunTimeException> runTimeError;
     private readonly Action<VBWindowContext, VBCompileErrorException> compileError;
     // The designer's previews still open, closed when the engine is withdrawn (#5633). Only the UI thread touches it.
@@ -53,6 +56,9 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         HostDialogs.Print = printDialog = programHost.PrintDialog;
         HostDialogs.Color = colorDialog = programHost.ColorDialog;
         HostDialogs.Font = fontDialog = programHost.FontDialog;
+        // And a program's printed documents go to the folder the IDE offers, which it checks before showing them (#7107).
+        HostPrinting.Folder = printedDocumentsFolder = programHost.PrintedDocumentsFolder;
+        HostPrinting.Printed = documentPrinted = programHost.DocumentPrinted;
         // And a form's MsgBox and InputBox are shown in windows the IDE makes, so it knows them as the program's (#5616).
         HostDialogs.BoxWindows = services.Dialogs;
 
@@ -77,6 +83,8 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         if (ReferenceEquals(HostDialogs.Print, printDialog)) HostDialogs.Print = null;
         if (ReferenceEquals(HostDialogs.Color, colorDialog)) HostDialogs.Color = null;
         if (ReferenceEquals(HostDialogs.Font, fontDialog)) HostDialogs.Font = null;
+        if (ReferenceEquals(HostPrinting.Folder, printedDocumentsFolder)) HostPrinting.Folder = null;
+        if (ReferenceEquals(HostPrinting.Printed, documentPrinted)) HostPrinting.Printed = null;
         if (ReferenceEquals(HostDialogs.BoxWindows, services.Dialogs)) HostDialogs.BoxWindows = null;
         VBWindowContext.RunTimeError -= runTimeError;
         VBWindowContext.CompileError -= compileError;

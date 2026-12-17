@@ -132,6 +132,31 @@ legacy clients remain stateless too. The historical Claude Code measurements abo
 this SDK. Recheck a fresh connection for the absence of the legacy negotiation fallback, then call an existing
 tool before and after a rebuild/relaunch, including a 40-second downtime, and check that the tools remain
 callable without `/mcp`. Repeat tool-list discovery after adding a tool. The comment on #764 suggests
-`notifications/tools/list_changed` on a call's response stream; no notification or subscription handler has
-been added, and its effect on Claude Code remains unmeasured. Keep this entry open until the client behaviour
-is measured again; the upgrade alone does not retire it.
+`notifications/tools/list_changed` on a call's response stream. Main sends none, so an added tool still needs
+`/mcp`.
+
+**`tools/list_changed` on a call's response, measured 2026-12-17.** Setup:
+- Claude Code 2.1.346, one run per arm, against a probe build of main at `f1a05cd9f` (#7324);
+- each arm was a fresh headless session;
+- the probe set `tools.listChanged: true` in the server's options, which SDK 2.4.0 drops
+  on a stateless server unless a `subscriptions/listen` handler can deliver it, as its documentation of the server's
+  capabilities says. With the flag set as the probe set it, the SDK's client read it as unset from a stand-alone 2.4.0
+  server at 2025-11-25 and 2026-07-28, and from `McpRestartTests`' server. The probe build itself wasn't read back;
+- the IDE was relaunched with one tool added and one description changed, after about 10 s of downtime;
+- the session then called an existing tool.
+
+Results:
+- **With no notification**, the added tool never appeared.
+- **With the notification** on each call's response, Claude Code logged "Received tools/list_changed notification,
+  refreshing tools". The session then found the added tool with ToolSearch and called it, without `/mcp`.
+- **In both arms**, the changed description stayed as first loaded. That held in the conversation and in a subagent
+  started afterwards (the next entry).
+- **So Claude Code 2.1.346 acted on a notification that, on every reading taken, the server doesn't advertise.**
+- **A long-lived session on Claude Code 2.1.334**, connected on 2026-12-02, received the same notification and did
+  not refresh, and its log has no such line. It wasn't told the capability either, so that isn't the difference. The
+  sessions differ in version and in when they connected; which of those decides was not measured.
+
+#7324 makes the server send the notification on each call's response until it has answered a `tools/list` from its
+own session. When it merges, re-measure with Claude Code, including a 40-second downtime, and narrow this entry. Keep
+the entry open until then.
+The drop after three refused calls, at the top, is the client's either way.

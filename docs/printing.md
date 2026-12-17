@@ -12,6 +12,11 @@ the primary font. If the requested face cannot be embedded and an eligible face 
 notice names the replacement and gives the reason. The Print dialog uses the theme's disabled
 caption colour for unavailable choices ([#7162](https://github.com/hexide-io/HexIDE/issues/7162)).
 
+Printed PDFs use HarfBuzz to reduce embedded TrueType fonts to the glyphs drawn in the document,
+including a selected face from a font collection. The PDF keeps its original text and glyph
+positions. If subsetting or rewriting fails, HexIDE saves the original PDF from Skia.
+The font embedding checks apply before either output. [#7161](https://github.com/hexide-io/HexIDE/issues/7161)
+
 ## Scope and fidelity
 
 The issue's decision is code text first: selection, module and project. Form-image printing is a later

@@ -24,7 +24,6 @@ A test that reaches the provider only at run time, through the application's com
 | `Addins/RegisterLanguageEditingTests.cs` | split |
 | `AppOrderCompositionTests.cs` | split |
 | `CompositionTestBase.cs` | split |
-| `Controls/Vb6FoldingAdapterTests.cs` | split |
 | `Converters/VBColorBrushesTests.cs` | split |
 | `Corpus/AddinRouteCorpusTests.cs` | split |
 | `Corpus/ProjectCorpusSmokeTests.cs` | split |
@@ -75,7 +74,6 @@ A test that reaches the provider only at run time, through the application's com
 | `LspClient/LspClientRegistryTests.cs` | split |
 | `LspClient/WorkspaceAndPriorityTests.cs` | split |
 | `LspClient/WorkspaceArtifactProjectTests.cs` | split |
-| `Printing/PrintCodeTests.cs` | split |
 | `Printing/PrintSnapshotTests.cs` | split |
 | `Profiles/ProfileRecoveryTests.cs` | split |
 | `ProgramOutputHandlerTests.cs` | split |

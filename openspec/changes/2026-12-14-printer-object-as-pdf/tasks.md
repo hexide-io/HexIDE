@@ -35,8 +35,8 @@
       in the folder, and the rename that never replaces, with a number added. Tests for a hostile `App.Title`, a name
       already taken by a file and by a link, a default folder that is a link, a filesystem with no rename that refuses to
       replace (the output is refused), and `KillDoc` leaving no file.
-      `FolderPrinterOutput` and `PrintedDocumentsFolder` do this, with `NoReplaceRename` for the rename. Nothing
-      uses them yet: 3.5 passes the folder and 3.6 tells the person, so until then the default output refuses.
+      `FolderPrinterOutput` and `PrintedDocumentsFolder` do this, with `NoReplaceRename` for the rename. The run engine
+      uses `FolderPrinterOutput` when its host offers a folder (3.5). `PrintedDocumentsFolder.Default` waits on 3.6.
 - [ ] 3.4 The font rule at a face change, the runtime's fallback list in one place, text measured with the requested
       face and drawn fitted with the substitute, and the refusal when no face passes. A test reads the PDF's bytes and
       finds no restricted face in them.
@@ -48,9 +48,11 @@
       a hard link, a file swapped after the event, a folder swapped for a link mid-run off Windows, and Open and Show in
       folder started with an argument list.
       The check is done: `PrintedDocumentList`, `PinnedFolder` and `DocumentLauncher` in `HexIDE.Core/Printing`, with
-      every test above, and a chosen folder's identity read at the run's start. Nothing calls it yet. `IProgramHost`'s
-      two operations and the engine's wiring wait on 3.3's writer reaching main, and the run request's folder and
-      `hexide/documentPrinted` on #7000's runner.
+      every test above, and a chosen folder's identity read at the run's start. Nothing calls it yet.
+      `IProgramHost`'s two operations are in Core. The IDE's run engine asks its host for the folder once, at the run's
+      first `EndDoc`, saves each document there with 3.3's writer, and reports it. A folder that isn't an absolute path
+      counts as none. The IDE's own host offers no folder until 3.6, so its runs still refuse. The run request's folder
+      and `hexide/documentPrinted` wait on #7000's runner.
 - [ ] 3.6 The IDE's notice, its Options folder and its localized keys in every shipped pack. A made program's notice,
       and headless standard error. Both notices are checked live for taking no activation. Open is run live against
       the default PDF handler while the IDE holds the file with read sharing only, on a VM if the machine's own handler
@@ -60,8 +62,11 @@
 
 - [ ] 4.1 Split #988's state from its rasteriser, and key it and `RuntimeScale` by an owner object. #988's tests pass
       unchanged.
-- [ ] 4.2 `Line`, `Circle` and `PSet` on the page, as rows 16 and 17 measure, keeping #988's refusals for anything
-      unmeasured.
+- [ ] 4.2 The Printer's scale and drawing members through 4.1's state and scale: `ScaleMode`, `Scale`, `ScaleLeft`,
+      `ScaleTop`, `ScaleWidth` and `ScaleHeight` on the page, and `DrawWidth`, `DrawStyle`, `DrawMode`, `FillStyle` and
+      `FillColor`, with the measured 380s and `DrawStyle = 5`'s reset of `DrawWidth`.
+- [ ] 4.3 `Line`, `Circle` and `PSet` on the page, as rows 16 and 17 measure and decision 6 says, with its colour rule,
+      keeping its refusals for anything unmeasured.
 
 ## 5. The rest
 

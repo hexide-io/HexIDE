@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
@@ -83,6 +85,116 @@ public class PrinterRunTests
         failure!.Text.Should().Contain("saving a printed document").And.Contain("#7107");
     }
 
+    // #7107, task 3.5: the IDE's run engine hands a run's printed documents to the folder its program host offers, asked
+    // once, at the run's first EndDoc, and reports each one saved. Blank pages only, so no face is needed on any host.
+    [AvaloniaFact]
+    public async Task A_host_folder_is_asked_once_and_each_document_saved_there_is_reported()
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-host-printouts-").FullName;
+        try
+        {
+            var project = FormProject("""
+                Private Sub Form_Load()
+                    Printer.Copies = 2
+                    Printer.NewPage
+                    Printer.EndDoc
+                    Printer.NewPage
+                    Printer.NewPage
+                    Printer.EndDoc
+                End Sub
+                """);
+            var host = Host();
+            host.PrintedDocumentsFolder().Returns(folder);
+            var reports = new List<PrintedDocumentReport>();
+            host.When(h => h.DocumentPrinted(Arg.Any<PrintedDocumentReport>()))
+                .Do(call => reports.Add(call.Arg<PrintedDocumentReport>()));
+
+            var failure = await RunUntilStopped(host, project);
+
+            failure.Should().BeNull();
+            host.Received(1).PrintedDocumentsFolder();
+            reports.Select(report => (report.Pages, report.Copies)).Should().Equal((1, 2), (2, 1));
+            Directory.GetFiles(folder).Select(Path.GetFileName).Should()
+                .BeEquivalentTo(reports.Select(report => report.Name));
+            reports.Should().OnlyContain(report => PrintedDocumentName.Pattern().IsMatch(report.Name));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("hexide-relative-printouts")]
+    public async Task A_host_with_no_folder_or_a_relative_one_leaves_EndDoc_refused_and_writes_nothing(string? offered)
+    {
+        var project = FormProject("""
+            Private Sub Form_Load()
+                Printer.NewPage
+                Printer.EndDoc
+            End Sub
+            """);
+        var host = Host();
+        host.PrintedDocumentsFolder().Returns(offered);
+
+        var failure = await RunUntilStopped(host, project);
+
+        failure.Should().NotBeNull();
+        failure!.Text.Should().Contain("saving a printed document").And.Contain("#7107");
+        host.DidNotReceive().DocumentPrinted(Arg.Any<PrintedDocumentReport>());
+        if (offered is { Length: > 0 })
+            Directory.Exists(Path.GetFullPath(offered)).Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public void Withdrawing_an_engine_puts_back_only_the_printing_hooks_it_set()
+    {
+        var first = new InterpreterRunEngine(Services(Host()));
+        var firstFolder = HostPrinting.Folder;
+        firstFolder.Should().NotBeNull();
+        using (var second = new InterpreterRunEngine(Services(Host())))
+        {
+            HostPrinting.Folder.Should().NotBeSameAs(firstFolder);
+            first.Dispose();
+            HostPrinting.Folder.Should().NotBeNull("the engine registered last set it");
+            HostPrinting.Printed.Should().NotBeNull();
+        }
+        HostPrinting.Folder.Should().BeNull("nothing a withdrawn engine installed outlives it");
+        HostPrinting.Printed.Should().BeNull();
+    }
+
+    private static IProgramHost Host()
+    {
+        var host = Substitute.For<IProgramHost>();
+        host.NotImplementedYet.Returns("Not implemented yet: {0}");
+        return host;
+    }
+
+    private static RunEngineServices Services(IProgramHost host) =>
+        new(host, Substitute.For<IProgramDialogWindows>(), () => false, () => false);
+
+    // Runs the program until its Form_Load has run, then stops it as the IDE's Stop does, and returns what the run reported.
+    private static async Task<RunFailure?> RunUntilStopped(IProgramHost host, ProjectDefinition project)
+    {
+        using var engine = new InterpreterRunEngine(Services(host));
+        var start = engine.Prepare(project);
+        start.Failure.Should().BeNull();
+        var run = start.Run!;
+        var completion = run.RunToEndAsync();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            run.End();
+            Dispatcher.UIThread.RunJobs();
+        }
+        return await completion.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+    }
+
     private static ProjectDefinition FormProject(string code)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "Probe");
@@ -106,6 +218,6 @@ public class PrinterRunTests
     private sealed class RecordingOutput : IPrinterOutput
     {
         internal List<int> Pages { get; } = [];
-        public void Deliver(string title, IReadOnlyList<PdfPage> pages) => Pages.Add(pages.Count);
+        public void Deliver(string title, IReadOnlyList<PdfPage> pages, int copies = 1) => Pages.Add(pages.Count);
     }
 }

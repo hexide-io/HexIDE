@@ -6,6 +6,7 @@ using HexIDE.Localization;
 using HexIDE.Pdf;
 using HexIDE.Printing;
 using HexIDE.Tests.Pdf;
+using HexIDE.Tests.Projects;
 using HexIDE.Tools;
 using SkiaSharp;
 
@@ -125,7 +126,6 @@ public class PrintCodeTests : IDisposable
         folder.EnumerateFileSystemInfos().Should().BeEmpty();
     }
 
-    [Vb6Format]
     [Fact]
     public async Task Explorer_command_writes_only_the_selected_projects_two_modules_with_setup_geometry()
     {
@@ -185,7 +185,6 @@ public class PrintCodeTests : IDisposable
         projects.ReceivedCalls().Should().OnlyContain(call => call.GetMethodInfo().IsSpecialName);
     }
 
-    [Vb6Format]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -203,7 +202,6 @@ public class PrintCodeTests : IDisposable
         folder.EnumerateFileSystemInfos().Should().BeEmpty();
     }
 
-    [Vb6Format]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -235,7 +233,6 @@ public class PrintCodeTests : IDisposable
         File.Exists(Path.Combine(folder.FullName, "Module.pdf")).Should().Be(proceed);
     }
 
-    [Vb6Format]
     [Fact]
     public async Task Glyph_fallback_notice_applies_only_to_missing_characters()
     {
@@ -256,7 +253,6 @@ public class PrintCodeTests : IDisposable
         await windows.DidNotReceive().SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>());
     }
 
-    [Vb6Format]
     [Fact]
     public async Task No_eligible_font_explains_the_refusal_without_opening_the_picker()
     {
@@ -296,7 +292,6 @@ public class PrintCodeTests : IDisposable
         folder.EnumerateFiles("*.tmp").Should().BeEmpty();
     }
 
-    [Vb6Format]
     [Fact]
     public async Task Pdf_picker_cannot_overwrite_a_source_file()
     {
@@ -323,7 +318,7 @@ public class PrintCodeTests : IDisposable
     private static ModuleDefinition AddModule(ProjectDefinition project, string name)
     {
         var module = TestHelpers.CreateModule(project, name);
-        module.RecordOriginalHeader("");
+        project.Format ??= new StandInFormat { Prefix = "" };
         module.UpdateCode("' code");
         project.AddModule(module);
         return module;

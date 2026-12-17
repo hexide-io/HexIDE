@@ -264,18 +264,44 @@ Read at `cf9e7bf42`.
 - **At the page's bottom,** `Print` does what row 4 measures: a new page or text off the page. Until then, a line that
   would start below the printable area is refused, naming #7107.
 
-### 6. One drawing state with #988 (Proposed)
+### 6. One drawing state with #988 (rows 16 and 17 measured)
+
+Rows 16 and 17, and the rest of what this section needs, were measured in the Printer's fifth sitting (oracle PR #7328).
 
 - **#988's state is split from its rasteriser:**
   - the state is the pen, fill, `CurrentX` and `CurrentY`, whole-twip quantising, and validation;
   - the rasteriser is the screen-pixel buffer.
 
   The state moves to a class keyed by an owner object rather than a `Control`, and `RuntimeScale` likewise, so the
-  Printer can own one.
-- **The page backend** draws `Line`, `Circle` and `PSet` as Skia vectors in twips, scaled by 72/1440 to points.
-  `DrawWidth` is in device pixels at the measured `TwipsPerPixelX` (row 16).
-- **The same refusals stand** until measured on the printer: DrawStyle, DrawMode and FillStyle beyond #988's measured
-  ones (row 17). `Cls` and `Point` aren't Printer members.
+  Printer can own one. Each owner gives its own client size and pixel size. The Printer's are its page in whole twips,
+  11906 by 16838 on A4, and a 2.4-twip pixel: at `ScaleMode = 3` VB6 read 4960.833 by 7015.833.
+- **The page backend draws `Line`, `Circle` and `PSet` as PDF paths, as the fifth sitting measured:**
+  - **Where:** a coordinate goes to whole twips, then to the nearest device pixel, and both ends are drawn.
+  - **The pen:** from `DrawWidth = 2` up, `DrawWidth` device pixels wide. At `DrawWidth = 1` it's 0.5/96 inch. Caps
+    and joins are round, except that a box above `DrawWidth = 1` has mitred joins.
+  - **`DrawStyle`:** 1 to 4 are the measured dash arrays at `DrawWidth = 1`, and solid above it. 5 draws nothing and
+    sets `DrawWidth` to 1. 6 draws a box inside its bounds.
+  - **Fills:** `BF`, and `B` with `FillStyle = 0`, fill from one device pixel inside the first corner to the second. A
+    filled circle is one path, filled and stroked.
+  - **Circles:** four Bézier curves filling a box of whole device pixels, with arcs, pies, aspects and radius 0 as
+    measured.
+  - **`DrawMode` 6 and 7** put the same strokes in the PDF as 13.
+- **Colour matches VB6, not its documentation** (the supervisor, 2026-12-17).
+  - **What VB6 does:** `Line`, `Circle` and a `PSet` above `DrawWidth = 1` draw black whatever `ForeColor` is, when
+    given no colour argument. A box, `BF`, a one-pixel `PSet` and text use `ForeColor`. It did this on both drivers
+    measured, so it's VB6's own behaviour.
+  - **VB6's documentation** says an omitted colour uses `ForeColor`, and on the printer it doesn't.
+  - **Two rules meet here:** the Fidelity Principle's "VB6's intended behaviour, not its bugs", and the 2026-12-08 rule
+    that how a running program behaves stays VB6's. The later, more specific rule governs. A printed page is the
+    program's output, and a report's author designed around what VB6 printed.
+- **Still refused, naming #7107, until measured:**
+  - `FillStyle` 2 to 7, whose image patterns weren't decoded;
+  - `DrawMode` values other than 6, 7 and 13;
+  - a `PSet` with a colour argument;
+  - a filled circle above `DrawWidth = 1`;
+  - `DrawStyle` 1, 3 and 4 on a circle.
+
+  `Cls` and `Point` aren't Printer members. Through an Object, each raises 438.
 
 ### 7. The rest of the surface (Proposed; later slices)
 

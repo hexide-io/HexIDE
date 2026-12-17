@@ -295,6 +295,56 @@ public class PrinterPrintTests : BaseVBTestFixture
         AssertDebugLog([new(page)]);
     }
 
+    // #7107's fifth sitting (oracle PR #7328): after EndDoc, ForeColor reads what it was until the printer's device context
+    // is next used, then 0. A ForeColor write uses it first, so the written value stands. Only measured rows.
+    [Theory]
+    [InlineData("rv = Printer.CurrentX", 0L)]
+    [InlineData("rv = Printer.DrawWidth", 0L)]
+    [InlineData("rv = Printer.TextWidth(\"x\")", 0L)]
+    [InlineData("Printer.CurrentX = 100", 0L)]
+    [InlineData("Printer.FontSize = 12", 0L)]
+    [InlineData("Printer.Orientation = 1", 0L)]
+    [InlineData("Printer.Copies = 1", 0L)]
+    [InlineData("Printer.Font.Bold = False", 0L)]
+    [InlineData("Printer.Print \"y\";", 0L)]
+    [InlineData("Printer.ForeColor = vbBlue", 16711680L)]
+    [InlineData("rv = Printer.ForeColor", 255L)]
+    [InlineData("rv = Printer.FillColor", 255L)]
+    [InlineData("rv = Printer.Page", 255L)]
+    [InlineData("rv = Printer.DeviceName", 255L)]
+    [InlineData("Set Printer = Printers(0)", 255L)]
+    public async Task ForeColor_after_EndDoc_is_kept_until_the_device_context_is_used(string statement, long foreColor)
+    {
+        await RunWithDevice($"""
+            Dim rv As Variant
+            Printer.ForeColor = vbRed
+            Printer.Print "x"
+            Printer.EndDoc
+            {statement}
+            Debug.Print Printer.ForeColor
+            """, new RecordingOutput());
+        AssertDebugLog([new(foreColor)]);
+    }
+
+    [Fact]
+    public async Task ForeColor_after_KillDoc_is_kept_until_CurrentX_is_read_and_then_text_is_black()
+    {
+        var output = new RecordingOutput();
+        await RunWithDevice("""
+            Printer.ForeColor = vbRed
+            Printer.Print "killed"
+            Printer.KillDoc
+            Debug.Print Printer.ForeColor
+            Dim x As Single
+            x = Printer.CurrentX
+            Debug.Print Printer.ForeColor
+            Printer.Print "kept";
+            Printer.EndDoc
+            """, output);
+        AssertDebugLog([new(255L), new(0L)]);
+        output.Jobs.Single().Pages.Single().Runs.Single().Color.Should().Be(SKColors.Black);
+    }
+
     [Theory]
     [InlineData("Set Printer = Printer")]
     [InlineData("Set p = Printer\nSet Printer = p")]
@@ -507,6 +557,21 @@ public class PrinterPrintTests : BaseVBTestFixture
         last.Baseline.Should().Be(9f);
         last.Color.Should().Be(SKColors.Red);
         last.Positions[8].X.Should().Be(33.12f); // The fake device supplies the offset after kerning "Wo".
+    }
+
+    [Fact]
+    public async Task EndDoc_reports_the_copies_the_program_set_and_then_restores_them()
+    {
+        // Copies is stored as the Printer design's divergence (#7107) and reported with the document, for the notice.
+        var output = new RecordingOutput();
+        await RunWithDevice("""
+            Printer.Copies = 2
+            Printer.Print "x"
+            Printer.EndDoc
+            Debug.Print Printer.Copies
+            """, output);
+        AssertDebugLog([new(1)]);
+        output.Copies.Should().Equal(2);
     }
 
     [Fact]
@@ -979,7 +1044,13 @@ public class PrinterPrintTests : BaseVBTestFixture
     private sealed class RecordingOutput : IPrinterOutput
     {
         internal List<(string Title, IReadOnlyList<PdfPage> Pages)> Jobs { get; } = [];
-        public void Deliver(string title, IReadOnlyList<PdfPage> pages) => Jobs.Add((title, pages));
+        internal List<int> Copies { get; } = [];
+
+        public void Deliver(string title, IReadOnlyList<PdfPage> pages, int copies = 1)
+        {
+            Jobs.Add((title, pages));
+            Copies.Add(copies);
+        }
     }
 
     private sealed class FixtureSource(bool restricted = false) : IPdfFontSource
