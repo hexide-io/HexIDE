@@ -376,24 +376,34 @@ public static class ScriptedFileDialogs
     /// Why an answer naming <paramref name="path"/> is refused: it reaches HexIDE's profile folder, this launch's or the
     /// person's own, which holds the settings and the consents they gave. Save As or Export answered there would let a
     /// tool write a grant the person never gave (#6996). Null when it may. Links and short names are followed, so
-    /// neither reaches the folder by another spelling; a path that can't be resolved is refused, not assumed safe.
+    /// neither reaches the folder by another spelling; a path that can't be resolved is refused, not assumed safe. A
+    /// profile folder that can't be resolved is still compared, by its own spelling.
     /// </summary>
-    public static string? ProfileRefusal(string? path)
+    public static string? ProfileRefusal(string? path) => ProfileRefusal(path, ProfileRoots, RealPath);
+
+    /// <summary><see cref="ProfileRefusal(string?)"/> against <paramref name="roots"/>, each path resolved by
+    /// <paramref name="realPath"/>; for tests.</summary>
+    internal static string? ProfileRefusal(string? path, IReadOnlyList<string> roots, Func<string, string> realPath)
     {
         if (string.IsNullOrWhiteSpace(path))
             return null;
         string real;
-        try { real = RealPath(path); }
+        try { real = realPath(path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return $"'{path}' couldn't be resolved to check that it isn't in HexIDE's profile folder ({ex.Message}), so it "
                    + "isn't armed. Choose a path that exists up to its folder";
         }
-        foreach (var profile in ProfileRoots)
+        foreach (var profile in roots)
         {
             string root;
-            try { root = RealPath(profile); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { continue; }
+            try { root = realPath(profile); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                // Skipping it would let the refusal fail open (#7265). Refusing every answer would break each dialog while it
+                // can't be resolved. So it is compared as it is spelled, made full by text.
+                root = HexIDE.IO.LocalPath.Comparable(profile).TrimEnd(Path.DirectorySeparatorChar);
+            }
             if (string.Equals(real, root, StringComparison.OrdinalIgnoreCase)
                 || real.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 return $"'{path}' is in HexIDE's profile folder, {profile}, which holds the settings and the consents the "
@@ -412,7 +422,7 @@ public static class ScriptedFileDialogs
     // The path as the file system reaches it: full, short names expanded, and each link along it followed, the links in a
     // link's own target included (#7265). The path itself is made full by text first, as .NET does before it opens one.
     // Case is compared without regard to it, since Windows' and macOS's usual file systems ignore it.
-    private static string RealPath(string path)
+    internal static string RealPath(string path)
     {
         var full = HexIDE.IO.LocalPath.Comparable(path);
         var root = Path.GetPathRoot(full) ?? "";

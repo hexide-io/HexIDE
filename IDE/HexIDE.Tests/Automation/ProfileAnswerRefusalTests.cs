@@ -142,6 +142,22 @@ public class ProfileAnswerRefusalTests
         }
     }
 
+    [Fact]
+    public void A_profile_folder_that_can_t_be_resolved_is_still_refused_by_its_own_spelling()
+    {
+        // #7265. Such a folder used to be skipped, so its refusal failed open. On a real file system a path under it can't
+        // be resolved either, and is refused before the folders are compared, so this test's resolver fails the folder alone.
+        // The folder hangs off the root, never created, so no link is on its way: macOS's temp folder is behind /var.
+        var profile = Path.Combine(Path.GetPathRoot(Path.GetTempPath())!, "HexIDE-7265-" + Guid.NewGuid().ToString("N"), "HexIDE");
+        string Resolve(string path) =>
+            path == profile ? throw new IOException("it leads through more than 40 links") : ScriptedFileDialogs.RealPath(path);
+
+        ScriptedFileDialogs.ProfileRefusal(Path.Combine(profile, "settings.json"), [profile], Resolve)
+            .Should().Contain("is in HexIDE's profile folder");
+        ScriptedFileDialogs.ProfileRefusal(profile + "-sibling", [profile], Resolve)
+            .Should().BeNull("a folder whose name starts the same is another folder");
+    }
+
     // Removes each link, never what it leads to, then the folder that held them.
     private static void RemoveLinks(string folder, params string[] links)
     {
