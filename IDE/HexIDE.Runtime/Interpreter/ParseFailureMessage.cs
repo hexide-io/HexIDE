@@ -13,36 +13,15 @@ internal static class ParseFailureMessage
         if (recognizer is not VB6Parser parser || parser.TokenStream is not CommonTokenStream stream)
             return ("Syntax error", line);
         stream.Fill();
-        var statements = new List<List<IToken>>();
-        var statement = new List<IToken>();
-        foreach (var token in stream.GetTokens())
-        {
-            if (token.Type is VB6Lexer.NEWLINE or VB6Lexer.COLON or TokenConstants.EOF)
-            {
-                // Then followed by a colon is an inline If, even when its first arm is empty.
-                if (token.Type == VB6Lexer.COLON && statement.Count > 0 && statement[^1].Type == VB6Lexer.THEN)
-                    statement.Add(token);
-                if (statement.Count > 0 && statement[0].Type == VB6Lexer.INTEGERLITERAL)
-                    statement.RemoveAt(0);
-                if (statement.Count > 0)
-                    statements.Add(statement);
-                statement = new List<IToken>();
-            }
-            else if (token.Channel == TokenConstants.DefaultChannel && token.Type != VB6Lexer.WS)
-                statement.Add(token);
-        }
+        var statements = SplitStatements(stream.GetTokens());
         var blocks = new List<(int Kind, int Line)>();
         int? procedure = null;
-        foreach (var tokens in statements)
+        foreach (var (tokens, _) in statements)
         {
             var first = tokens[0];
             var types = tokens.Select(t => t.Type).ToArray();
-            var declaration = 0;
-            while (declaration < types.Length && types[declaration] is VB6Lexer.PRIVATE or VB6Lexer.PUBLIC
-                       or VB6Lexer.FRIEND or VB6Lexer.STATIC)
-                declaration++;
-            if (declaration < types.Length && types[declaration] is VB6Lexer.SUB or VB6Lexer.FUNCTION or VB6Lexer.PROPERTY_GET
-                or VB6Lexer.PROPERTY_LET or VB6Lexer.PROPERTY_SET)
+            var declaration = ProcedureDeclarationIndex(tokens);
+            if (declaration >= 0)
             {
                 if (types[^1] == VB6Lexer.LPAREN)
                     return ("Expected: identifier", first.Line);
@@ -120,6 +99,41 @@ internal static class ParseFailureMessage
         if (procedure == VB6Lexer.SUB)
             return ("Expected End Sub", stream.GetTokens()[^1].Line);
         return ("Syntax error", line);
+    }
+
+    internal readonly record struct Statement(List<IToken> Tokens, IToken Separator);
+
+    internal static List<Statement> SplitStatements(IEnumerable<IToken> tokens)
+    {
+        var statements = new List<Statement>();
+        var statement = new List<IToken>();
+        foreach (var token in tokens)
+        {
+            if (token.Type is VB6Lexer.NEWLINE or VB6Lexer.COLON or TokenConstants.EOF)
+            {
+                // Then followed by a colon is an inline If, even when its first arm is empty.
+                if (token.Type == VB6Lexer.COLON && statement.Count > 0 && statement[^1].Type == VB6Lexer.THEN)
+                    statement.Add(token);
+                if (statement.Count > 0 && statement[0].Type == VB6Lexer.INTEGERLITERAL)
+                    statement.RemoveAt(0);
+                if (statement.Count > 0)
+                    statements.Add(new Statement(statement, token));
+                statement = new List<IToken>();
+            }
+            else if (token.Channel == TokenConstants.DefaultChannel && token.Type != VB6Lexer.WS)
+                statement.Add(token);
+        }
+        return statements;
+    }
+
+    internal static int ProcedureDeclarationIndex(List<IToken> tokens)
+    {
+        var declaration = 0;
+        while (declaration < tokens.Count && tokens[declaration].Type is VB6Lexer.PRIVATE or VB6Lexer.PUBLIC
+                   or VB6Lexer.FRIEND or VB6Lexer.STATIC)
+            declaration++;
+        return declaration < tokens.Count && tokens[declaration].Type is VB6Lexer.SUB or VB6Lexer.FUNCTION
+            or VB6Lexer.PROPERTY_GET or VB6Lexer.PROPERTY_LET or VB6Lexer.PROPERTY_SET ? declaration : -1;
     }
 
     private static string Missing(int kind) => kind switch

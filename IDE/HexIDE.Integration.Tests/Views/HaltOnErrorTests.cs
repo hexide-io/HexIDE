@@ -446,6 +446,226 @@ public class HaltOnErrorTests
         run.Printed.Should().Equal("before");
     }
 
+    private const string StrayEndIf = "Compile error:\n\nEnd If without block If";
+
+    private static async Task TickFromTimer(Run run)
+    {
+        run.Window.Should().NotBeNull();
+        var window = run.Window!;
+        var timer = window.GetLogicalDescendants().OfType<VBTimer>().Single();
+        var dispatched = false;
+        void Finished(VBWindowContext context)
+        {
+            if (ReferenceEquals(context, window.Context))
+                dispatched = true;
+        }
+
+        VBWindowContext.TimerEventFinished += Finished;
+        try
+        {
+            timer.Interval = 1;
+            timer.IsEnabled = true;
+            using var timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (run.Halts.Count == 0 && !dispatched)
+                await Task.Delay(1, timeout.Token);
+        }
+        finally
+        {
+            timer.IsEnabled = false;
+            VBWindowContext.TimerEventFinished -= Finished;
+        }
+    }
+
+    // #7204, case A in docs/vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md.
+    [AvaloniaFact]
+    public async Task A_timer_halts_on_the_declaration_of_its_broken_handler()
+    {
+        const string code = """
+            Private Sub Form_Load()
+                Debug.Print "load"
+                GoodInForm
+            End Sub
+            Private Sub GoodInForm()
+                Debug.Print "goodform"
+            End Sub
+            Private Sub Timer1_Timer()
+                Debug.Print "tick"
+                End If
+            End Sub
+            """;
+        using var run = Start(code);
+        run.Printed.Should().Equal("load", "goodform");
+
+        await TickFromTimer(run);
+        if (run.Pending.Count > 0)
+            run.Answer(debug: true);
+        var declaration = LineOf(code, "Sub Timer1_Timer");
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Form1", declaration));
+        run.Halts.Should().ContainSingle().Which.ReplaceLineEndings("\n").Should().Be(StrayEndIf);
+        run.Places.Should().Equal(new ErrorLocation("Form1", LineOf(code, "End If")));
+        run.Printed.Should().Equal("load", "goodform");
+        run.Controller.GetCallStack()[0].ProcName.Should().Be("Timer1_Timer");
+        run.Controller.GetLocals()!.Locals.Should().BeEmpty();
+        for (var line = declaration; line <= declaration + 3; line++)
+            run.Controller.SetNextStatement("Form1", line).Should().BeFalse();
+
+        run.Controller.Continue();
+        Pump();
+        run.Halts.Should().HaveCount(2);
+        run.Printed.Should().Equal("load", "goodform");
+        run.Answer(debug: false);
+        run.Runner.IsRunning.Should().BeFalse();
+        run.Failed.Should().BeEmpty();
+    }
+
+    // #7204, case B, same oracle page.
+    [AvaloniaFact]
+    public async Task A_good_sibling_in_a_standard_module_runs_before_the_bad_one_halts()
+    {
+        using var run = Start("""
+            Private Sub Form_Load()
+                Debug.Print "load"
+                GoodInMod
+            End Sub
+            Private Sub Timer1_Timer()
+                Debug.Print "tick before"
+                BadInMod
+                Debug.Print "tick after"
+            End Sub
+            """, ("Helpers", ModuleKind.StandardModule, """
+            Public Sub GoodInMod()
+                Debug.Print "goodmod"
+            End Sub
+            Public Sub BadInMod()
+                Debug.Print "in bad"
+                End If
+            End Sub
+            """));
+        run.Printed.Should().Equal("load", "goodmod");
+
+        await TickFromTimer(run);
+        run.Halts.Should().ContainSingle().Which.ReplaceLineEndings("\n").Should().Be(StrayEndIf);
+        run.Printed.Should().Equal("load", "goodmod", "tick before");
+        run.Answer(debug: true);
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Helpers", 5));
+    }
+
+    // #7204, cases C and D, same oracle page. Continue and Step Into revisit the halt without repeating argument evaluation.
+    [AvaloniaFact]
+    public async Task Continuing_or_stepping_from_a_deferred_error_does_not_evaluate_arguments_again()
+    {
+        using var run = Start("""
+            Private Sub Timer1_Timer()
+                BadArg Side("x")
+            End Sub
+            """, ("Helpers", ModuleKind.StandardModule, """
+            Public Function Side(ByVal v As String) As String
+                Debug.Print "arg " & v
+                Side = v
+            End Function
+            Public Sub BadArg(ByVal v As String)
+                Debug.Print "in bad"
+                End If
+            End Sub
+            """));
+
+        await TickFromTimer(run);
+        run.Halts.Should().HaveCount(1);
+        run.Printed.Should().Equal("arg x");
+
+        run.Answer(debug: true);
+        run.Controller.Continue();
+        Pump();
+        run.Halts.Should().HaveCount(2);
+        run.Printed.Should().Equal("arg x");
+
+        run.Answer(debug: true);
+        run.Controller.StepInto();
+        Pump();
+        run.Halts.Should().HaveCount(3);
+        run.Printed.Should().Equal("arg x");
+    }
+
+    // F5 measurements in #5236: docs/vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md.
+    // #830 measured Form_Load; #7204 applies the same entry rule to Form_Initialize.
+    [AvaloniaTheory]
+    [InlineData("If Then")]
+    [InlineData("x = 1 +")]
+    [InlineData("If x = 1")]
+    [InlineData("Dim y As")]
+    [InlineData("If Then", "Form_Initialize")]
+    public void Malformed_startup_handler_reports_syntax_error_on_the_bad_line(string statement, string handler = "Form_Load")
+    {
+        var code = $$"""
+            Private Sub {{handler}}()
+                Debug.Print "load"
+                {{statement}}
+            End Sub
+            """;
+        var opened = new List<Window>();
+        using var watching = Window.WindowOpenedEvent.AddClassHandler<VBFormRuntime>((window, _) => opened.Add(window));
+        using var run = Start(code);
+
+        run.Runner.IsRunning.Should().BeTrue();
+        run.Halts.Should().ContainSingle().Which.ReplaceLineEndings("\n").Should().Be("Compile error:\n\nSyntax error");
+        run.Places.Should().Equal(new ErrorLocation("Form1", LineOf(code, statement)));
+        run.Printed.Should().BeEmpty();
+        run.Answer(debug: true);
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Form1", LineOf(code, "Sub " + handler)));
+        run.Controller.Continue();
+        Pump();
+        run.Halts.Should().HaveCount(2);
+        run.Answer(debug: false);
+        run.Runner.IsRunning.Should().BeFalse();
+        run.Failed.Should().BeEmpty();
+        opened.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public void A_malformed_Sub_Main_halts_the_started_run()
+    {
+        using var run = Start("", subMain: true, ("Module1", ModuleKind.StandardModule, """
+            Public Sub Main()
+                Debug.Print "main"
+                If Then
+            End Sub
+            """));
+
+        run.Runner.IsRunning.Should().BeTrue();
+        run.Halts.Should().ContainSingle().Which.ReplaceLineEndings("\n").Should().Be("Compile error:\n\nSyntax error");
+        run.Printed.Should().BeEmpty();
+        run.Answer(debug: true);
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Module1", 2));
+        run.Controller.Continue();
+        Pump();
+        run.Answer(debug: false);
+        run.Runner.IsRunning.Should().BeFalse();
+        run.Failed.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public void An_unterminated_procedure_followed_by_another_fails_the_start()
+    {
+        using var run = Start("""
+            Private Sub Form_Load()
+                Debug.Print "load"
+            End Sub
+            """, ("Broken", ModuleKind.StandardModule, """
+            Sub A()
+                Debug.Print "bad"
+                If True Then
+            Sub B()
+                Debug.Print "good"
+            End Sub
+            """));
+
+        run.Failed.Should().ContainSingle().Which.ReplaceLineEndings("\n").Should().Be("Compile error:\n\nSyntax error");
+        run.Runner.IsRunning.Should().BeFalse();
+        run.Halts.Should().BeEmpty();
+        run.Printed.Should().BeEmpty();
+        run.Window.Should().BeNull();
+    }
+
     // ---- Nothing runs behind it: the review's three cases, each a wait inside a nested handler ---------------------
 
     [AvaloniaFact]

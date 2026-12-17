@@ -213,7 +213,8 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
             else
             {
                 // RunForm starts the form and shows it once Load has run (#822).
-                task = VBLoader.RunForm(form, tokenSource.Token, out var window, debugController, services.RDCoreWin64OnlySetOnWindows, Host);
+                task = VBLoader.RunForm(form, tokenSource.Token, out var window, debugController,
+                    services.RDCoreWin64OnlySetOnWindows, Host, compileOnDemand: true);
                 context = window.Context;
             }
         }
@@ -279,8 +280,9 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
             var context = new VBWindowContext(new MDIStandaloneStandardLib(services));
             program = child is null
                 ? new VBProgram(project, context, debugController, services.SingleView ? OpenInBrowser : VBLoader.OpenWindow,
-                    services.RDCoreWin64OnlySetOnWindows, Host)
-                : VBProgram.ForStartupChild(project, child, context, debugController, services.RDCoreWin64OnlySetOnWindows, Host);
+                    services.RDCoreWin64OnlySetOnWindows, Host, compileOnDemand: !services.SingleView)
+                : VBProgram.ForStartupChild(project, child, context, debugController, services.RDCoreWin64OnlySetOnWindows, Host,
+                    compileOnDemand: true);
             // A missing or ambiguous Main is found here, before anything runs, so it too is a start that never became a
             // run. It used to be raised as the run began, and arrived as a run that ended, which run_project answered as
             // a success (#759).

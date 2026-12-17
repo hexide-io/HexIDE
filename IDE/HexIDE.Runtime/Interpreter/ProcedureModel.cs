@@ -53,6 +53,8 @@ public sealed record ProcedureInfo(
     /// </summary>
     public string? Accessor { get; init; }
 
+    internal VBCompileErrorException? DeferredCompileError { get; init; }
+
     // #6616 measured a single Optional index on a write-only property.
     // #6633 also measured a class Let alongside a Get, with each accessor using its own index declaration.
     internal bool SupportsSingleOptionalPropertyIndex(ModuleInfo owner) =>

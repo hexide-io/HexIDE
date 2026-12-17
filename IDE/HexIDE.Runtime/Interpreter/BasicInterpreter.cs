@@ -1195,10 +1195,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         InterpreterModuleKind primaryKind,
         IReadOnlyList<(string Name, string Code)>? formModules,
         CompilationConstants? compilationConstants,
-        IReadOnlyList<(string Name, string Code)>? hostedControls)
+        IReadOnlyList<(string Name, string Code)>? hostedControls, bool compileOnDemand = false)
     {
         Err = new VbErr(() => ProjectName);
         ExecutionContext = executionContext;
+        this.compileOnDemand = compileOnDemand;
         this.compilationConstants = compilationConstants ?? CompilationConstants.Vb6;
         BuiltIns = new VB6BuiltIns(stdLib)
         {
@@ -1535,6 +1536,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
     // What a module's #If can name besides its own #Consts: the project's arguments and the built-ins (#1112).
     private readonly CompilationConstants compilationConstants;
+    private readonly bool compileOnDemand;
     internal VbaBitness VbaBitness => compilationConstants.VbaBitness;
     internal bool IsVba64 => VbaBitness == VbaBitness.Bit64;
 
@@ -1558,7 +1560,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             HostedControl = hostedControl,
             VbaBitness = compilationConstants.VbaBitness
         };
-        pp.Visit(Parse(ConditionalCompiler.Preprocess(moduleCode, compilationConstants, name).Text, name));
+        var source = ConditionalCompiler.Preprocess(moduleCode, compilationConstants, name).Text;
+        pp.Visit(compileOnDemand ? ParseOnDemand(source, name, pp) : Parse(source, name));
         return new ModuleInfo(name, kind, pp, env) { HostedControl = hostedControl };
     });
 
@@ -2435,6 +2438,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         if (NamedArguments.Any(args))
             args = await ArrangeProcedureArguments(proc, args);
 
+        if (proc.DeferredCompileError is { } deferred)
+            await HaltInDeferredProcedure(owner, proc, baseEnv ?? owner.ModuleEnv, isEntry, deferred);
+
         // Surplus arguments are VB6's compile error, raised at execution here (#741). Optional slots count;
         // ParamArray has no maximum. #1476 callers already index parameterless Variant/object results.
         if (proc.Parameters.Count > 0 && args.Count > proc.Parameters.Count && !proc.Parameters.Any(p => p.ParamArray))
@@ -3194,6 +3200,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         throw new VBCompileErrorException(diagnostic.Message)
         {
             Line = diagnostic.Line,
+            ParserLine = line,
             ParserDetail = $"Parser: {SyntaxErrorText.Of(msg)} {SyntaxErrorAt(line, charPositionInLine)}\nOffending symbol: {offendingSymbol.Text}"
         };
     }
@@ -3205,6 +3212,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         throw new VBCompileErrorException(diagnostic.Message)
         {
             Line = diagnostic.Line,
+            ParserLine = line,
             ParserDetail = $"Parser: {SyntaxErrorText.Of(msg)} {SyntaxErrorAt(line, charPositionInLine)}"
         };
     }

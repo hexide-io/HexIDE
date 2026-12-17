@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using Avalonia;
@@ -23,7 +22,7 @@ using HexIDE.Tests.Infrastructure;
 namespace HexIDE.Integration.Tests.Views;
 
 /// <summary>
-/// A start that never becomes a run is reported as one (#759): a syntax error in any module the run loads, no startup
+/// A start that never becomes a run is reported as one (#759): a syntax error outside a procedure's body in any module the run loads, no startup
 /// form, and a Sub Main project with no usable Main or with two. Each was a message box nothing recorded, or arrived
 /// as a run that ended, so <c>run_project</c> answered that the program had run.
 /// </summary>
@@ -38,7 +37,16 @@ public class SyntaxErrorAtStartTests
     // VB6's own words, as a compile error, whichever path finds it.
     private const string MustHaveStartupForm = "Compile error:\n\nMust have startup form or Sub Main()";
 
-    private static string FormWithLoad(string body) =>
+    // #7204 uses the /make page's module-level End Sub row for failed starts.
+    private const string OutsideProcedure = "Compile error:\n\nInvalid outside procedure";
+
+    private static string EndSubDetail(string module, int line, bool classModule = false)
+    {
+        var diagnostic = classModule ? "no viable alternative at input 'End Sub'" : "mismatched input 'End Sub' expecting <EOF>";
+        return $"Parser: {diagnostic} in {module}, line {line}:0\nOffending symbol: End Sub";
+    }
+
+    private static string FormWithLoad(string body, string beforeLoad) =>
         "VERSION 5.00\r\n"
       + "Begin VB.Form Form1 \r\n"
       + "   Caption         =   \"Form1\"\r\n"
@@ -46,6 +54,7 @@ public class SyntaxErrorAtStartTests
       + "   ClientWidth     =   4000\r\n"
       + "End\r\n"
       + "Attribute VB_Name = \"Form1\"\r\n"
+      + beforeLoad
       + "Private Sub Form_Load()\r\n"
       + body
       + "End Sub\r\n";
@@ -81,10 +90,10 @@ public class SyntaxErrorAtStartTests
         return module;
     }
 
-    private static ProjectDefinition FormProject(string loadBody = "")
+    private static ProjectDefinition FormProject(string loadBody = "", string beforeLoad = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        project.AddForm(new FormDeserializer().Deserialize(project, FormWithLoad(loadBody), NullSink.Instance)!);
+        project.AddForm(new FormDeserializer().Deserialize(project, FormWithLoad(loadBody, beforeLoad), NullSink.Instance)!);
         return project;
     }
 
@@ -100,52 +109,32 @@ public class SyntaxErrorAtStartTests
         return h.Reported.Should().ContainSingle("the failure is reported once, before the start call returns").Subject.Text;
     }
 
-    // F5 measurements in #5236: docs/vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md.
-    [AvaloniaTheory]
-    [InlineData("If Then")]
-    [InlineData("x = 1 +")]
-    [InlineData("If x = 1")]
-    [InlineData("Dim y As")]
-    public void Malformed_Form_Load_reports_syntax_error_on_the_bad_line(string statement)
-    {
-        var folder = ResolvedTemp.CreateDirectory("HexIDE-syntax-start-");
-        try
-        {
-            var path = Path.Combine(folder, "Form1.frm");
-            File.WriteAllText(path, FormWithLoad($"    Debug.Print \"load\"\r\n    {statement}\r\n"));
-            var project = new ProjectDefinition(VBProjectType.EXE, "P");
-            var form = new FormDeserializer().Deserialize(project, File.ReadAllText(path), NullSink.Instance)!;
-            form.AbsolutePath = path;
-            project.AddForm(form);
-            var h = Runner(project);
-
-            h.Runner.RunProject(project);
-
-            AssertAStartThatNeverRan(h).ReplaceLineEndings("\n").Should().Be("Compile error:\n\nSyntax error");
-            h.Reported.Single().Where.Should().Be(new ErrorLocation("Form1", 10));
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-    }
-
     // F5 dialog and current line measured in #5236, on the oracle page above.
     [AvaloniaTheory]
-    [InlineData("frm", true, "x = = 1", "Form1", 9)]
-    [InlineData("bas", true, "x = = 1", "Broken", 3)]
-    [InlineData("bas", false, "x = = 1", "Broken", 3)]
+    [InlineData("frm", true, "End Sub", "Form1", 8)]
+    [InlineData("bas", true, "End Sub", "Broken", 2)]
+    [InlineData("bas", false, "End Sub", "Broken", 2)]
     [InlineData("bas", true, "x += 2", "Broken", 3)]
-    public async Task F5_shows_the_compile_error_after_revealing_its_line(
-        string kind, bool loaded, string statement, string module, int line)
+    public Task F5_shows_the_compile_error_after_revealing_its_line(
+        string kind, bool loaded, string statement, string module, int line) =>
+        CheckF5Error(kind, loaded, statement, module, line, deferred: false);
+
+    // #7204: the dialog gives the fault's line, while Debug will break on the declaration.
+    [AvaloniaFact]
+    public Task F5_shows_the_deferred_error_location_in_the_dialog() =>
+        CheckF5Error("frm", true, "If Then", "Form1", 9, deferred: true);
+
+    private static async Task CheckF5Error(string kind, bool loaded, string statement, string module, int line, bool deferred)
     {
         await using var owned = new RealComposition();
         var c = owned.Composition;
         var root = c.Root;
         c.LocalizationService.Apply("en");
-        var project = kind == "frm" ? FormProject($"    {statement}\r\n") : SubMainProject();
+        var isParseFailure = statement == "End Sub" || deferred;
+        var project = kind != "frm" ? SubMainProject()
+            : deferred ? FormProject($"    {statement}\r\n") : FormProject(beforeLoad: statement + "\r\n");
         if (kind == "bas")
-            AddModule(project, module, ModuleKind.StandardModule, $"Sub Main()\r\n    {statement}\r\nEnd Sub\r\n");
+            AddModule(project, module, ModuleKind.StandardModule, FailedModule(statement));
         if (loaded)
             c.ProjectManager.AddProject(project);
         else
@@ -186,10 +175,10 @@ public class SyntaxErrorAtStartTests
             var result = await new HexIdeTools(context).GetLastRuntimeErrorAsync(TestContext.Current.CancellationToken);
             using var json = JsonDocument.Parse(JsonSerializer.Serialize(result, ReplyJson.Options));
             using var assertions = new AwesomeAssertions.Execution.AssertionScope();
-            var isParseFailure = statement == "x = = 1";
-            var message = isParseFailure ? "Syntax error" : "+= isn't part of VB6, VBA or VBScript, so this interpreter doesn't run it.";
+            var message = deferred ? "Syntax error" : isParseFailure ? "Invalid outside procedure"
+                : "+= isn't part of VB6, VBA or VBScript, so this interpreter doesn't run it.";
             var expected = $"Compile error:\n\n{message}";
-            if (loaded)
+            if (loaded && !deferred)
                 caret.Should().Be((module, line, statement));
             else
             {
@@ -202,12 +191,19 @@ public class SyntaxErrorAtStartTests
             result.Line.Should().Be(line);
             var hasDetail = json.RootElement.TryGetProperty("parserDetail", out var detail);
             hasDetail.Should().Be(isParseFailure);
-            if (hasDetail && isParseFailure)
-                detail.GetString()!.ReplaceLineEndings("\n").Should().Be(
-                    $"Parser: no viable alternative at input 'x = =' in {module}, line {line}:8\nOffending symbol: =");
+            if (deferred)
+            {
+                c.ProjectRunnerService.IsRunning.Should().BeTrue();
+                dialog.CanDebug(null).Should().BeTrue();
+                result.ParserDetail.Should().Contain($"in {module}, line {line}:");
+            }
+            else if (hasDetail && isParseFailure)
+                detail.GetString()!.ReplaceLineEndings("\n").Should().Be(EndSubDetail(module, line));
         }
         finally
         {
+            if (c.ProjectRunnerService.IsRunning)
+                c.ProjectRunnerService.EndProject();
             foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
             window.Close();
             app.DataTemplates.Remove(locator);
@@ -217,20 +213,26 @@ public class SyntaxErrorAtStartTests
         }
     }
 
+    private static string FailedModule(string statement) => statement == "End Sub"
+        ? "End Sub\r\nSub Main()\r\nEnd Sub\r\n"
+        : $"Sub Main()\r\n    {statement}\r\nEnd Sub\r\n";
+
     // #3960: the same whole-file line the code window shows, through a real failed start.
     [AvaloniaTheory]
-    [InlineData("bas", "x = = 1", 3)]
+    [InlineData("bas", "End Sub", 2)]
     [InlineData("bas", "x += 2", 3)]
-    [InlineData("cls", "x = = 1", 15)]
+    [InlineData("cls", "End Sub", 14)]
     [InlineData("cls", "x += 2", 15)]
-    [InlineData("frm", "x = = 1", 9)]
+    [InlineData("frm", "End Sub", 8)]
     [InlineData("frm", "x += 2", 9)]
     public void A_parse_failure_reports_its_file_location(string kind, string statement, int line)
     {
-        var project = kind == "frm" ? FormProject("    " + statement + "\r\n") : SubMainProject();
+        var project = kind == "frm"
+            ? statement == "End Sub" ? FormProject(beforeLoad: "End Sub\r\n") : FormProject("    " + statement + "\r\n")
+            : SubMainProject();
         if (kind != "frm")
             AddModule(project, "Broken", kind == "bas" ? ModuleKind.StandardModule : ModuleKind.ClassModule,
-                "Sub Main()\r\n    " + statement + "\r\nEnd Sub\r\n");
+                FailedModule(statement));
         if (kind == "cls")
             AddModule(project, "Entry", ModuleKind.StandardModule, "Sub Main()\r\nEnd Sub\r\n");
         var h = Runner(project);
@@ -246,9 +248,8 @@ public class SyntaxErrorAtStartTests
         }
         else
         {
-            message.Should().Be("Compile error:\n\nSyntax error");
-            h.Reported.Single().ParserDetail!.ReplaceLineEndings("\n").Should().Be(
-                $"Parser: no viable alternative at input 'x = =' in {module}, line {line}:8\nOffending symbol: =");
+            message.Should().Be(OutsideProcedure);
+            h.Reported.Single().ParserDetail!.ReplaceLineEndings("\n").Should().Be(EndSubDetail(module, line, kind == "cls"));
         }
         h.Reported.Single().Where.Should().Be(new ErrorLocation(module, line));
         h.Runner.FailureLocation.Should().BeNull("only available while reporting");
@@ -257,13 +258,12 @@ public class SyntaxErrorAtStartTests
     [AvaloniaFact]
     public void A_startup_form_with_a_syntax_error_is_a_failed_start_naming_the_form()
     {
-        var project = FormProject("    If Then\r\n");
+        var project = FormProject(beforeLoad: "End Sub\r\n");
         var h = Runner(project);
 
         h.Runner.RunProject(project);
 
-        AssertAStartThatNeverRan(h).ReplaceLineEndings("\n").Should().Be("Compile error:\n\nSyntax error");
-        h.Reported.Single().Where.Should().Be(new ErrorLocation("Form1", 9));
+        CheckOutsideProcedure(h, "Form1", 8);
     }
 
     [AvaloniaTheory]
@@ -312,27 +312,25 @@ public class SyntaxErrorAtStartTests
     {
         // It was blamed on the startup form, whose code was fine, so the person fixed the wrong file.
         var project = FormProject();
-        AddModule(project, "Helpers", ModuleKind.StandardModule, "Sub Help()\r\n    If Then\r\nEnd Sub\r\n");
+        AddModule(project, "Helpers", ModuleKind.StandardModule, "End Sub\r\nSub Help()\r\nEnd Sub\r\n");
         var h = Runner(project);
 
         h.Runner.RunProject(project);
 
-        // Line 3 of the file: the module's Attribute VB_Name line is line 1, as the code window counts (#273).
-        AssertAStartThatNeverRan(h).Should().StartWith("Compile error:");
-        h.Reported.Single().Where.Should().Be(new ErrorLocation("Helpers", 3));
+        // Line 2 of the file: the module's Attribute VB_Name line is line 1, as the code window counts (#273).
+        CheckOutsideProcedure(h, "Helpers", 2);
     }
 
     [AvaloniaFact]
     public void A_Sub_Main_project_with_a_syntax_error_is_a_failed_start_naming_the_module()
     {
         var project = SubMainProject();
-        AddModule(project, "Module1", ModuleKind.StandardModule, "Sub Main()\r\n    If Then\r\nEnd Sub\r\n");
+        AddModule(project, "Module1", ModuleKind.StandardModule, FailedModule("End Sub"));
         var h = Runner(project);
 
         h.Runner.RunProject(project);
 
-        AssertAStartThatNeverRan(h).Should().StartWith("Compile error:");
-        h.Reported.Single().Where.Should().Be(new ErrorLocation("Module1", 3));
+        CheckOutsideProcedure(h, "Module1", 2);
     }
 
     [AvaloniaFact]
@@ -341,14 +339,13 @@ public class SyntaxErrorAtStartTests
         // Class modules were not checked here, so the error surfaced from the pre-pass with no module named.
         var project = SubMainProject();
         AddModule(project, "Module1", ModuleKind.StandardModule, "Sub Main()\r\nEnd Sub\r\n");
-        AddModule(project, "Widget", ModuleKind.ClassModule, "Public Sub Spin()\r\n    If Then\r\nEnd Sub\r\n");
+        AddModule(project, "Widget", ModuleKind.ClassModule, "End Sub\r\nPublic Sub Spin()\r\nEnd Sub\r\n");
         var h = Runner(project);
 
         h.Runner.RunProject(project);
 
-        // Line 15 of the file: a class's header, VERSION through its five Attribute lines, is thirteen lines.
-        AssertAStartThatNeverRan(h).Should().StartWith("Compile error:");
-        h.Reported.Single().Where.Should().Be(new ErrorLocation("Widget", 15));
+        // Line 14 of the file: a class's header, VERSION through its five Attribute lines, is thirteen lines.
+        CheckOutsideProcedure(h, "Widget", 14, classModule: true);
     }
 
     [AvaloniaTheory]
@@ -439,12 +436,19 @@ public class SyntaxErrorAtStartTests
     public void A_Run_To_Cursor_whose_start_fails_leaves_nothing_armed()
     {
         // It stayed armed, so the next plain run paused at that line as though at a breakpoint.
-        var project = FormProject("    If Then\r\n");
+        var project = FormProject(beforeLoad: "End Sub\r\n");
         var h = Runner(project);
 
         h.Runner.RunToCursorProject(DocumentIdentity.For(project.StartupForm!), 3);
 
-        AssertAStartThatNeverRan(h);
+        CheckOutsideProcedure(h, "Form1", 8);
         h.Runner.HasPendingRunToCursor.Should().BeFalse();
+    }
+
+    private static void CheckOutsideProcedure(Harness h, string module, int line, bool classModule = false)
+    {
+        AssertAStartThatNeverRan(h).ReplaceLineEndings("\n").Should().Be(OutsideProcedure);
+        h.Reported.Single().Where.Should().Be(new ErrorLocation(module, line));
+        h.Reported.Single().ParserDetail!.ReplaceLineEndings("\n").Should().Be(EndSubDetail(module, line, classModule));
     }
 }

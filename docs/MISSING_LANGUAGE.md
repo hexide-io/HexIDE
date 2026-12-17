@@ -237,9 +237,12 @@ the same name, as vb6.exe resolves them (measured, native and p-code).
 
 ## Won't load — 0 names
 
-Nothing is on the list now. A parse failure takes the entire module down — nothing in the file runs and the editor
-cannot open it usefully — so however obscure each construct below looked, it had a blast radius of a file rather
-than a statement. That is why each was fixed ahead of far more commonly used constructs that merely throw.
+Nothing is on the list now. Made programs and IDE runs with a parse failure outside a procedure's body still
+fail at startup. At desktop F5, a parse failure isolated to one procedure's body waits for its first call, and
+its siblings can run. See the [SP6 measurements for #7204](vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md#a-syntax-error-beside-procedures-that-compile-2026-12-17-7204).
+A parse failure used to take the entire module down, so however obscure each construct below looked, it had a
+blast radius of a file rather than a statement. That is why each was fixed ahead of far more commonly used
+constructs that merely throw.
 
 Parse failures show the classified VB6 message. The exception's `ParserDetail` and `get_last_runtime_error`'s
 `parserDetail` retain the parser's diagnostic and position. At a failed start, the code window opens on the

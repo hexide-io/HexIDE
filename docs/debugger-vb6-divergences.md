@@ -384,9 +384,12 @@ recorded in #1866; the dockable pane uses selection/double-click rather than VB6
 
 ## Execution control
 
-### D39. A syntax error at F5 leaves HexIDE in design mode (#830)
-- **VB6:** after the syntax-error dialog is dismissed, the IDE enters break mode. [SP6 F5 measurement](vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#the-same-mistakes-at-f5-and-typed-into-the-code-window-2026-11-21-830-sp6)
-- **HexIDE:** after dismissal, the IDE is in design mode because the failed start left no run to break into.
+### D39. A syntax error outside a procedure's body at F5 leaves HexIDE in design mode (#830, #7204)
+- **VB6:** for a syntax error inside `Form_Load`, the IDE enters break mode after the syntax-error dialog is
+  dismissed. F5 with a syntax error outside any procedure is unmeasured. [SP6 F5 measurement](vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#the-same-mistakes-at-f5-and-typed-into-the-code-window-2026-11-21-830-sp6)
+- **HexIDE:** a parse error isolated to a procedure's body halts the run at its first call, and Debug enters
+  break mode ([#7204](https://github.com/hexide-io/HexIDE/issues/7204)). An error outside a procedure's body
+  fails the start and leaves the IDE in design mode.
 
 ### D37. Stepping over GoSub is unmeasured (#4880)
 - **VB6:** stepping over a GoSub has not been measured; the [runtime rows](https://github.com/hexide-io/HexIDE/issues/4726) do not establish debugger behaviour.
@@ -529,13 +532,17 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
   run-time error dialog (#759, #833). Debug breaks at the statement that raised it; Continue retries that statement
   and meets the error again. End ends the run. Compile errors bypass every On Error handler. Statements before the
   failing statement have already run. Without a compile halt host, including standalone runs, the existing
-  event-boundary reporting route remains. A syntax error found before the run begins still reports a failed start
-  in design mode; parse errors with a line retain their module and whole-file line (#3960).
-- **Why:** one dialog for every error a run meets remains the #759 decision. A tree-walker meets a compile error
-  when it executes the statement; finding it at procedure entry would require binding. This is the in-bounds
-  translation: the same error, raised later.
-- **Status:** the run halts; the break is at the statement, not the procedure's declaration (in-bounds, as above).
-  VB6's separate compile-error box and its Compile On Demand off pre-compilation remain different.
+  event-boundary reporting route remains. Parse errors with a line retain their module and whole-file line (#3960).
+  At desktop F5, a parse error isolated to a procedure's body halts at its first call, before any of its statements run.
+  Debug breaks on the declaration line. Continue and Step Into halt there again with the original arguments.
+  The dialog and `get_last_runtime_error` report the error's own line. The code window does not select that line.
+  Compile errors raised by the pre-pass, such as a bare `Exit` (#5064), still fail the start.
+  [SP6 measurements, #7204](vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md#a-syntax-error-beside-procedures-that-compile-2026-12-17-7204)
+- **Why:** one dialog for every error a run meets remains the #759 decision. Finding a missing Sub at procedure
+  entry would require binding, so the tree-walker raises that error when it executes the statement. A parse failure
+  is known at load and can be held until procedure entry.
+- **Status:** errors found by the walk break at the statement. Deferred parse errors break on the procedure's
+  declaration. VB6's separate compile-error box and its Compile On Demand off pre-compilation remain different.
 
 ### D23. An unhandled run-time error in an event procedure left the run going — FIXED
 - **VB6:** in the IDE, an unhandled run-time error stops the program at the statement and enters break mode, offering
@@ -825,3 +832,14 @@ child-control tree (P8 + D7 residual-1/3, D7 now RESOLVED).)*
   external debugger owns its breakpoints, so those edits are ignored by the interpreter breakpoint store.
   Explicit header refreshes still shift marks in closed documents.
 - **Scope:** other edit shapes use the #1053 rule and have no additional VB6 measurements.
+
+### D40. Start With Full Compile defers procedure body parse errors (#7204)
+- **VB6:** Start With Full Compile compiles the whole project first, as reasoned from the command's purpose.
+  Ctrl+F5 itself is [unmeasured](vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md#not-measured).
+- **HexIDE:** Ctrl+F5 uses the same run command as F5. An isolated procedure body parse error waits for its
+  first call.
+
+### D41. Editing during a deferred compile halt offers to reset the run (#7204)
+- **VB6:** removing the bad line during the break and pressing F5 ran the fixed procedure from its first
+  statement with the arguments already evaluated. [SP6 case C](vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md#a-syntax-error-beside-procedures-that-compile-2026-12-17-7204)
+- **HexIDE:** the reset prompt for edits during a run applies here too (D2).
