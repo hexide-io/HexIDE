@@ -519,3 +519,163 @@ The guest's `Printers` listed four entries, each with `DriverName` "winspool":
 - A tab character in text that doesn't start at the line's left.
 - Where underline and strikethrough are drawn.
 - `PaperSize` set between pages.
+
+## The Printer object, third sitting: `Page` after `EndDoc` member by member, Print's last edges and a FontSize sweep (2026-12-17, #7107, `/make`, native and p-code, SP6)
+
+**The question.** Reviewing #7107's slice 2a turned up rules that the first two sittings didn't decide:
+- which members set `Page` back to 1 after `EndDoc`;
+- line breaks and tabs in text that doesn't start at the line's left;
+- `Tab` and `Spc` with a column or count below their range, and a `Tab` with none;
+- a position at exactly half a device pixel;
+- font sizes outside the 29 measured, and sizes written back as `FontSize` read them.
+
+**The probe.** The same harness as the second sitting's, on the same guest and printers:
+- Sub Main programs, built native and p-code with `/make`;
+- Microsoft Print to PDF on a local file port;
+- Arial with `FontSize = 10` (84 device pixels) unless a row says otherwise.
+
+Native and p-code logged the same lines in all four programs. Positions are CurrentX and CurrentY as read back, in
+twips. In Arial at 10.08 points, a device pixel is 2.4 twips, a column 37 pixels and a zone 518, and "x" is 43 pixels
+wide.
+
+### `Page` after `EndDoc`, one member at a time
+
+Each row printed `"x"`, a one-page document, called `EndDoc`, ran the statement under `On Error Resume Next`, then read
+`Page`. Read first, `Page` read 2.
+
+| After `EndDoc` | `Page` |
+|---|---|
+| nothing | 2 |
+| a read of `CurrentX`, `CurrentY`, `FontName`, `FontSize`, `FontBold`, `FontItalic`, `FontUnderline`, `FontStrikethru` or `FontTransparent` | 1 |
+| a read of `Font.Name`, `Font.Size`, `Font.Bold` or `Font.Weight`, or `Set fo = Printer.Font` | 1 |
+| a read of `FillStyle`, `DrawWidth`, `DrawMode` or `DrawStyle` | 1 |
+| a read of `ScaleMode`, `ScaleLeft`, `ScaleTop`, `ScaleWidth` or `ScaleHeight` | 1 |
+| a read of `Width`, `Height`, `TwipsPerPixelX`, `TwipsPerPixelY` or `hDC` | 1 |
+| `TextHeight("a")` or `TextWidth("a")` | 1 |
+| a read of `ForeColor` or `FillColor` | **2** |
+| a read of `Orientation`, `PaperSize`, `Copies`, `ColorMode`, `PrintQuality`, `Duplex`, `PaperBin`, `Zoom` or `TrackDefault` | **2** |
+| a read of `Port`, `DriverName` or `DeviceName` | **2** |
+| a write of `CurrentX`, `CurrentY`, `FontName`, `FontSize`, `FontBold`, `FontItalic` or `ForeColor` | 1 |
+| a write of `Font.Name`, `Font.Size` or `Font.Bold` | 1 |
+| a write of `Orientation = 1`, `Copies = 1`, `DrawWidth = 1`, `ScaleMode = 1` or `FillStyle = 1` | 1 |
+| `TwipsPerPixelY = 2` or `Page = 5` through an Object: 383 | **2** |
+| `KillDoc` or `EndDoc` with no document | 2 |
+| `Set Printer = Printers(i)`, the PDF printer | 2 |
+| `Set Printer = Printer`: 13 | 2 |
+
+A second program held a Font object from before the document, with `Set fo = Printer.Font`:
+
+| After `EndDoc` | `Page` |
+|---|---|
+| `rv = fo.Name` (read "Arial") | **2** |
+| `fo.Bold = False` | **2** |
+| `rv = Printer.Font.Italic` | 1 |
+
+- **What was overturned.** The slice 2a brief, our own, reasoned that a write and any read of a font member, CurrentY,
+  CurrentX or the text metrics set `Page` back, and that nothing else did. The scale, drawing and size members set it
+  back too. A write refused with 383 didn't, and nor did a Font object held from before (discriminating:
+  `Printer.Font.Italic`, which reads `Printer.Font` first, against `fo.Name`).
+- **A pattern, not a rule.** The members that left `Page` alone are the device's names and settings and the two stored
+  colours. Those are the ones that plausibly need no device context. That's reasoned, not checked.
+
+### `Set Printer = Printer`
+
+- **As a program's first statement:** error 13, "Type mismatch".
+- **Through a variable:** `Set p = Printer`, then `Set Printer = p`, raised 13, and `Printer Is p` was True.
+- **After `Set Printer = Printers(i)`:** both forms still raised 13.
+
+So `Set Printer` accepts a `Printers(i)` object (the second sitting), and the Printer itself is a type mismatch.
+
+### `Print`: text that doesn't start at the line's left, and positioning edges
+
+Each statement ran on its own line, after a blank `Print` ended the one before. None raised an error.
+
+| Statement | CurrentX after it | The line |
+|---|---|---|
+| `Print "ab"; "c" & vbCrLf & "dd";` | 226 (94 px) | the next |
+| `Print "ab"; "c" & vbCr & "dd";` | 226 | the next |
+| `Print "ab"; "c" & vbLf & "dd";` | 226 | the next |
+| `Print "ab"; "c" & vbTab & "d";` | 823 (343 px) | the same |
+| `Print "abcdefghijk"; "c" & vbTab & "d";` | 1534 (639 px) | the same |
+| `Print "ab"; vbTab; "d";` | 823 | the same |
+| `Print "ab"; vbCrLf; "d";` | 113 (47 px) | the next |
+| `CurrentX = 1000`, then `Print "c" & vbTab & "d";` | 1534 | the same |
+| `CurrentX = 1000`, then `Print "c" & vbCrLf & "dd";` | 226 | the next |
+| `CurrentX = 1000`, then `Print vbTab & "d";` | 1534 | the same |
+| `Print "ab"; Tab(0); "x";` | 103 (43 px) | the next |
+| `Print Tab(0); "x";` | 103 | the same |
+| `Print "ab"; Tab(-3); "x";` | 103 | the next |
+| `Print "ab"; Spc(-1); "x";` | 370 (154 px) | the same |
+| `Print "ab"; Tab; "x";` | 1346 (561 px) | the same |
+| `Print Tab; "x";` | 1346 | the same |
+
+- **A line break** went on at x 0 of the next line, wherever the text started: "dd" ended at its own width, 94 px.
+- **A tab** went to the line's next 8-column stop, counted from the line's left, not from where the text started: "d"
+  started at 296 px after "abc", and at 592 px after "abcdefghijkc" (the second stop) and after `CurrentX = 1000`
+  (417 px).
+- **`Tab(0)` and `Tab(-3)`** went as `Tab(1)`: to x 0, on the next line when the position was past it.
+- **`Spc(-1)`** went as `Spc(0)`: to the first column boundary at or after "ab"'s 94 px, 111, then "x".
+- **`Tab` with no column** went to the next zone, 518, even from x 0, as `Print ,` does.
+
+### A position at exactly half a pixel
+
+| Written | Pixels | Read back before output | CurrentX after `Print "x";` | So "x" started at |
+|---|---|---|---|---|
+| `CurrentX = 30` | 12.5 | 30 | 134 (56 px) | 13 |
+| `CurrentX = 90` | 37.5 | 90 | 194 (81 px) | 38 |
+| `CurrentX = 150` | 62.5 | 150 | 254 (106 px) | 63 |
+| `CurrentX = 210` | 87.5 | 210 | 314 (131 px) | 88 |
+| `CurrentX = 270` | 112.5 | 270 | 374 (156 px) | 113 |
+| `CurrentX = 1000` | 416.67 | 1000 | 1104 (460 px) | 417 |
+
+`CurrentY = 30`, `150` and `270`, each on a new page, read back as written before output, then 31, 151 and 271 after
+`Print "x";`: pixels 13, 63 and 113.
+
+- **Half a pixel goes up** (discriminating: 30, 150 and 270 against rounding half to even, which gives 12, 62 and 112,
+  and 90 against rounding half down, which gives 37). Negative positions weren't measured.
+- **A written position reads back as written** until output places it.
+
+### `TextWidth(Null)` and the face's spelling
+
+- `TextWidth(Null)` and `TextHeight(Null)` raised 94, "Invalid use of Null".
+- `FontName = "arial"` and `"ARIAL"` read back "Arial", `"courier new"` "Courier New", and `"times new roman"` "Times
+  New Roman". `Font.Name` read the same, and `Font.Name = "courier new"` did the same. An installed face reads back
+  in its own spelling.
+
+### Sizes written back as `FontSize` read them
+
+Each of these was written to `FontSize`, then `FontSize` and `TextHeight("W")` were read: 8.28, 10.08, 9.72, 9.719999,
+15.96, 7.08, 7.56, 8.04, 8.52, 9.24, 9.48, 10.32, 11.04, 11.28, 13.08, 14.04, 20.04, 21.96, 26.04 and 28.08.
+- **Each read back as written,** except 9.72, which read 9.719999 as 9.75 did in the second sitting.
+- **Each `TextHeight` was the size table's** for the same pixel count: 185 for 8.28, 218 for 9.72 and 9.719999, 490
+  for 21.96.
+- `Font.Size = 9.72` read back 9.719999 from `FontSize` too.
+
+So every size `FontSize` reads back is a whole number of pixels, and writing it back gives that number again.
+
+### The FontSize sweep
+
+`FontSize` was set to every quarter point from 1 to 100, in Arial, then again in Times New Roman, and read back.
+- **No size raised an error.** 1 read 0.96 (8 px), and 100 read 100.08 (834 px).
+- **Both faces read back the same size at all 397.**
+- **The first two sittings' 29 sizes read the same again.**
+- **The nearest pixel at 363 sizes, one more at 34.** The 34: 4.25, 7, 7.25, 10, 10.25, 13, 22.25, 25, 25.25, 28,
+  28.25, 31, 40.25, 43, 43.25, 46, 46.25, 49, 58.25, 61, 61.25, 64, 64.25, 67, 76.25, 79, 79.25, 82, 82.25, 85, 94.25,
+  97, 97.25 and 100.
+- **They fall in bands that repeat every 18 points.** Each is a size whose exact pixel count ends in .33 or .42, from
+  4.25 to 13, 22.25 to 31, 40.25 to 49, and so on. Between those bands, sizes ending in .33 and .42 went to the
+  nearest pixel, down: 16 read 15.96 (133 px) and 19.25 read 19.2 (160 px).
+- **No rule found.** No conversion through one intermediate unit fitted. The search covered twips, himetric, 96 and
+  120 dpi pixels, tenths of a millimetre, and every rational number of units per point, p/q with p below 400 and q
+  up to 72, each with five rounding modes for each step. The best fitted 363 of the 397.
+- **A model of the read-back:** `FontSize` reads as the pixel count × 0.12 in Single arithmetic. That gives 9.719999 at
+  81 pixels and the two-decimal size at every other count read in both sittings. `Font.Size`, a Currency, reads 9.72.
+
+### Not measured here, either
+
+- Negative positions.
+- Sizes other than quarter points, outside 1 to 100, or not written back from a read.
+- Rows 14 to 17, and row 8's IDE Stop.
+- A run that ends on an unhandled error with a document open.
+- Where underline and strikethrough are drawn.
+- `PaperSize` set between pages.
