@@ -1109,3 +1109,65 @@ HIMETRIC: 582 is 330 twips (22 pixels) and 1005 is 570 twips (38 pixels).
 **HexIDE, on main at `977b9b708` (2026-12-17).** An MDI form with an empty bar saved with `Style` other than 0 refuses
 before Initialize (`IDE/HexIDE.Runtime/MdiFormLayout.cs:58-62`). A `Style` change at run time keeps an empty bar's
 height (#7233).
+
+### Controls held by a bar, and a bar control array, on an ordinary form (2026-12-17, #7309, #7310, `/make`, native and p-code, SP6)
+
+**The question.** se1 and se2 measured a Toolbar holding a ComboBox, and a Toolbar control array, on an MDI form only
+([Toolbars and StatusBars on every edge](an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#toolbars-and-statusbars-on-every-edge-their-geometry-at-run-time-and-a-re-show-that-no-reading-fits-2026-12-17-5313-7210-7168-make-native-and-p-code-sp6)).
+Does an ordinary form's bar do the same? Where does a held control sit when the form widens, when the placeholder under
+it changes width, or when the bar is hidden? And what does `Load` add to a Toolbar array?
+
+**The probe.** VB6 SP6 `/make`, native code and p-code, run on the guest's console at 96 dpi. **Native and p-code logged
+the same lines,** apart from where Windows placed the form. Each form's client is 4560 by 3015, with no menu.
+- **th1:** Form1's Toolbar1, on top and 420 high, has two buttons. The first is a placeholder (`Style = 4`,
+  `Object.Width = 1500`). The bar holds Combo1 at 60, 30, 1500 by 315, over the placeholder, and Text1 at 3000, 30,
+  900 by 285, past the buttons with no placeholder under it.
+- **ta1:** Form1 has `Toolbar1(0)`, saved at `Top` 0, and `Toolbar1(1)`, saved at 420. Both have `Align = 1`, are 420
+  high and have no buttons.
+
+**th1.** Each step's reads came after the statement.
+
+| Step | `Err` | Combo1 | Text1 | Other reads |
+|---|---|---|---|---|
+| `Form1.Show` | 0 | `Container` Toolbar1; 60, 30, 1500 by 315; `Visible` True | `Container` Toolbar1; 3000, 30, 900 by 285; `Visible` True | Toolbar1 at 0, 0, 4560 by 420. `Buttons(1)`: `Left` 0, `Width` 1500. `Buttons(2).Left` 1500.095. `Screen.ActiveControl` Combo1 |
+| `Form1.Width = Form1.Width + 1500` | 0 | unchanged | unchanged | Toolbar1 6060 wide |
+| `Toolbar1.Buttons(1).Width = 2400` | 0 | **unchanged, at 60** | unchanged | `Buttons(2).Left` 2399.811 |
+| `Toolbar1.Visible = False` | 0 | **`Visible` False** | **`Visible` False** | `Screen.ActiveControl` raised 91 |
+| `Toolbar1.Visible = True` | 91, see below | `Visible` True | `Visible` True | `Screen.ActiveControl` Combo1 |
+| `Combo1.Move 300, 30` | 0 | at 300, 30 | unchanged | |
+
+**The 91 after `Toolbar1.Visible = True` came from the row before.** The harness clears `Err` only at the end of a
+step, and the previous step's `Screen.ActiveControl` read raised 91, which is why that read's line is missing from the
+log. So this row doesn't show whether the assignment raised anything of its own. It took effect.
+
+**ta1.** Every `Err.Number` was 0. Each element read 4560 by 420, and `ScaleHeight` stayed 3015.
+
+| Step | `Toolbar1(0)` | `Toolbar1(1)` | `Toolbar1(2)` | `Controls.Count` |
+|---|---|---|---|---|
+| `Form1.Show` | `Top` 0 | 420 | | 2 |
+| `Toolbar1(0).Visible = False` | 0, hidden | **0** | | 2 |
+| `Load Form1.Toolbar1(2)` | 0, hidden | 0 | **0, hidden,** `TabIndex` 2 | 3 |
+| `Toolbar1(2).Visible = True` | **420, hidden** | **420** | **0** | 3 |
+
+**What the rows show:**
+- **An ordinary form's Toolbar holds controls as an MDI form's does.** A held control's `Container` is the bar, and its
+  `Left` and `Top` are inside it. Widening the form moved neither.
+- **A held control doesn't follow the buttons.** The placeholder's width changed and `Buttons(2)` moved, but Combo1
+  stayed at 60. Text1 loaded with no placeholder under it at all.
+- **Hiding the bar hides what it holds.** Both held controls read `Visible` False, and no control had focus:
+  `Screen.ActiveControl` raised 91. Shown again, both read True, and `Screen.ActiveControl` was Combo1.
+- **A held control moves inside the bar** with `Move`.
+- **A Toolbar array stacks by its saved positions,** and hiding one element closes the stack up, as se2's did on an
+  MDI form.
+- **`Load` adds an element hidden, at 0, 0 and the bar's size,** taking no space until it's shown.
+- **Shown, the new element went outermost.** `Toolbar1(1)` moved in to 420, and the hidden `Toolbar1(0)` with it. All
+  three read `Top` 0 at that moment, so this fits the tie reading recorded for MDI forms in
+  [rc, rc2 and rd](an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#rc-rc2-and-rd-several-controls-on-one-edge):
+  the one just shown goes first. One row doesn't settle it for ordinary forms.
+
+**Not measured:** a held control's events and its place in the tab order; a held Label or Image, which have no window;
+a bar holding controls on the bottom edge; `Unload` of an array element; any scaling but 96 dpi.
+
+**HexIDE, on main at `4eee02112` (2026-12-17).** Both forms refuse before `Form_Load`, from
+`IDE/HexIDE.Runtime/VBLoader.cs:61`: "HexIDE cannot create Toolbar1 (MSComctlLib.Toolbar), which isn't implemented yet
+(#1088)". For th1, it adds "HexIDE cannot create Combo1, inside Toolbar1". The same form with one plain Toolbar ran.

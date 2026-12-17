@@ -1153,6 +1153,7 @@ added afterwards.
 - [Toolbar: what a bar paints beside its buttons, and its height by Style (2026-12-16, #7205, SP6)](in-box-controls-the-toolbar.md#what-a-bar-paints-beside-its-buttons-and-its-height-by-style-2026-12-16-7205-make-native-and-p-code-sp6)
 - [Toolbar: an empty bar saved with Style 1, and Style changed both ways (2026-12-16, #7233, SP6)](in-box-controls-the-toolbar.md#an-empty-bar-saved-with-style-1-and-style-changed-both-ways-2026-12-16-7233-make-native-and-p-code-sp6)
 - [Toolbar: an empty flat bar's height at load by ButtonHeight, and Style changed on bars whose two heights disagree (2026-12-17, #7210, #7233, SP6)](in-box-controls-the-toolbar.md#an-empty-flat-bars-height-at-load-by-buttonheight-and-style-changed-on-bars-whose-two-heights-disagree-2026-12-17-7210-7233-make-native-and-p-code-sp6)
+- [Toolbar: controls held by a bar, and a bar control array, on an ordinary form (2026-12-17, #7309, #7310, SP6)](in-box-controls-the-toolbar.md#controls-held-by-a-bar-and-a-bar-control-array-on-an-ordinary-form-2026-12-17-7309-7310-make-native-and-p-code-sp6)
 - [In-box controls: the ListView (2026-10-26, #1085)](in-box-controls-the-listview.md#in-box-controls-the-listview-2026-10-26-1085)
 - [The ListView's font: items, sub-items, headers and the label editor (2026-11-21, #2895, SP6)](in-box-controls-the-listview.md#the-font-items-sub-items-headers-and-the-label-editor-2026-11-21-2895-sp6)
 - [In-box controls: the TreeView (2026-10-27, #1086)](in-box-controls-the-treeview.md#in-box-controls-the-treeview-2026-10-27-1086)
