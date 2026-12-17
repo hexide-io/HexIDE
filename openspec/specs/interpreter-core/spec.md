@@ -4271,6 +4271,9 @@ message, as the bar's coming or going does, with one Resize, and none when the c
 oracle PRs [#4977](https://github.com/hexide-io/HexIDE/pull/4977) and [#4985](https://github.com/hexide-io/HexIDE/pull/4985).
 Where an item breaks follows the host font, as VB6's follows the desktop font.
 
+The in-window bar SHALL paint white independently of the form's `BackColor`, as measured on ordinary forms in
+VB6 SP6 on Windows 10 ([oracle PR #7283](https://github.com/hexide-io/HexIDE/pull/7283)).
+
 #### Scenario: A Width assignment unwraps the bar
 - **GIVEN** the measured Form3 with console caption widths and two menu rows
 - **WHEN** Width increases by 3000 twips
@@ -4605,8 +4608,9 @@ refuse with #5313 before Initialize. Maximizing, hiding or showing a child modal
 ### Requirement: An MDI menu bar and aligned PictureBoxes share the client area
 
 The MDI form SHALL use its saved client size for the menu bar, controls and workspace. A visible menu bar occupies
-the top of the client area and uses the runtime's menu colour. The runtime SHALL support one `PictureBox` per top,
-bottom and left edge, with a Toolbar also supported on the top or bottom edge and a StatusBar on the bottom edge.
+the top of the client area and uses the same white brush as an ordinary form, inferred in [#7154](https://github.com/hexide-io/HexIDE/issues/7154).
+The runtime SHALL support one `PictureBox` per top, bottom and left edge, with a Toolbar also supported on the
+top or bottom edge and a StatusBar on the bottom edge.
 Each edge SHALL hold at most one aligned control. The form also supports Timer, CommonDialog and ImageList.
 [VB6 SP6 client-area measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md).
 

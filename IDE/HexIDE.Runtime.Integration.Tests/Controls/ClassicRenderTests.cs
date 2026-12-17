@@ -296,10 +296,56 @@ public class ClassicRenderTests
         finally { handle.Free(); }
     }
 
+    // Oracle PR #7283: on Windows 10, the bar reads white with a saved green BackColor and with the default.
+    // The default client colour comes from the measured Form.BackColor and Windows 10 system colour table (#5501).
+    [AvaloniaTheory]
+    [InlineData("BackColor = &H00C0FFC0&", "#C0FFC0")]
+    [InlineData("", "#F0F0F0")]
+    public void An_ordinary_form_paints_a_white_menu_bar_over_its_client(string backColor, string clientColour)
+    {
+        var form = Deserialize($$"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               ClientWidth = 3000
+               ClientHeight = 2000
+               {{backColor}}
+               Begin VB.Menu mnuFile
+                  Caption = "&File"
+                  Begin VB.Menu mnuExit
+                     Caption = "E&xit"
+                  End
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """);
+        form.Owner.AddForm(form);
+
+        var nativeMenus = FormNativeMenu.UseSystemMenuBar;
+        using var cancel = new CancellationTokenSource();
+        try
+        {
+            FormNativeMenu.UseSystemMenuBar = false;
+            _ = VBLoader.RunForm(form, cancel.Token, out var window);
+            Dispatcher.UIThread.RunJobs();
+            using var frame = window.CaptureRenderedFrame();
+            frame.Should().NotBeNull();
+            using var scope = new AssertionScope();
+            Pixel(frame!, 150, 10).Should().Be(Colors.White, "the menu bar clear of File");
+            Pixel(frame!, 150, 40).Should().Be(Color.Parse(clientColour), "the form client below the bar");
+        }
+        finally
+        {
+            FormNativeMenu.UseSystemMenuBar = nativeMenus;
+            cancel.Cancel();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     [AvaloniaFact]
     public void An_MDI_menu_bar_paints_the_programs_menu_colour()
     {
         // #5313 slice 4 review: the File bar used to show the MDI form's workspace grey through it.
+        // #7154: the MDI bar's white is inferred from the ordinary form's measurement in oracle PR #7283.
         var run = Views.MDIChildRuntimeTests.Run("MDIForm1.Show", mdiBlocks: """
                Begin VB.Menu mnuFile
                   Caption = "&File"
@@ -311,10 +357,9 @@ public class ClassicRenderTests
         {
             using var frame = window.CaptureRenderedFrame();
             frame.Should().NotBeNull();
-            var menu = ((ISolidColorBrush)VBColor.FromSystemColor(VbSystemColor.Menu).ToBrush()).Color;
             var workspace = ((ISolidColorBrush)VBColor.FromSystemColor(VbSystemColor.Appworkspace).ToBrush()).Color;
             Pixel(frame!, 150, 40).Should().Be(workspace);
-            Pixel(frame!, 150, 10).Should().Be(menu);
+            Pixel(frame!, 150, 10).Should().Be(Colors.White);
         });
         run.Errors.Should().BeEmpty();
     }
