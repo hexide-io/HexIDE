@@ -84,7 +84,7 @@ public sealed class ProfileResolverTests : IDisposable
     {
         var folder = Path.Combine(directory, "suites", "rdcore");
         Directory.CreateDirectory(folder);
-        foreach (var name in HexIDE.IDE.Packages.PackageEnvelope.FileNames.Where(name => name != missing))
+        foreach (var name in HexIDE.IDE.PackageFormat.PackageEnvelope.FileNames.Where(name => name != missing))
             File.WriteAllText(Path.Combine(folder, name), name);
     }
 

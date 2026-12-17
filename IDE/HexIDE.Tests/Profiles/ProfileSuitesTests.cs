@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using HexIDE.IDE.Packages;
+using HexIDE.IDE.PackageFormat;
 using HexIDE.IDE.Profiles;
 using HexIDE.Tests.Infrastructure;
 

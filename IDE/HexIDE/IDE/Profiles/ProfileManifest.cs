@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using HexIDE.IDE.Packages;
+using HexIDE.IDE.PackageFormat;
 using HexIDE.Localization;
 
 namespace HexIDE.IDE.Profiles;
