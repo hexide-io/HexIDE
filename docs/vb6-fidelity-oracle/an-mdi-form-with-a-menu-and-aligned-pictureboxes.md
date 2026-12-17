@@ -492,8 +492,9 @@ Picture5 inside it, at 2265 and 450 high. `TabIndex` runs Picture4, Picture5, an
   sizes: perhaps the history of earlier re-shows, z-order, the `.frm` order or `TabIndex`. Two rows can't tell those
   apart. Measured, but not explained.
 
-**Not measured:** a bar's `Height` assignment, a bar's `Align` set to 3 or 4 at run time, a Toolbar with buttons on
-the left edge beside a PictureBox, and a re-show built to separate z-order from the `.frm` order.
+**Not measured:** a Toolbar's `Height` assignment (the StatusBar's is in the table above), a bar's `Align` set to 3
+or 4 at run time, a Toolbar with buttons on the left edge beside a PictureBox, and a re-show built to separate z-order
+from the `.frm` order.
 
 **HexIDE, on main at `977b9b708` (2026-12-17).** Each shape here refuses before Initialize, in
 `IDE/HexIDE.Runtime/MdiFormLayout.cs`: a Toolbar hosting a control (`:51-52`), in a control array (`:53-54`), or with
