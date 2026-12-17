@@ -1,12 +1,17 @@
 using Antlr4.Runtime;
 using Antlr4.Runtime.Misc;
 using Antlr4.Runtime.Tree;
+using HexIDE.IDE;
+using HexIDE.Language;
+using HexIDE.Runtime.Interpreter.ConditionalCompilation;
 
 namespace HexIDE.Runtime.Interpreter;
 
 public partial class BasicInterpreter
 {
     internal sealed record DeferredProcedure(string Name, string? Accessor, string Source);
+
+    internal Func<string, string?>? ModuleText { get; set; }
 
     private IParseTree ParseOnDemand(string source, string moduleName, PrePass pp)
     {
@@ -157,8 +162,8 @@ public partial class BasicInterpreter
             int charPositionInLine, string msg, RecognitionException e) => Failed = true;
     }
 
-    private async Task HaltInDeferredProcedure(ModuleInfo owner, ProcedureInfo procedure, ExecutionEnvironment baseEnv,
-        bool isEntry, VBCompileErrorException error)
+    private async Task<ProcedureInfo> HaltInDeferredProcedure(ModuleInfo owner, ProcedureInfo procedure,
+        ExecutionEnvironment baseEnv, bool isEntry, DeferredCompile deferred)
     {
         var executor = new StatementExecutor(this, baseEnv.CreateProcedureScope(), owner, procName: procedure.Name)
         {
@@ -170,11 +175,105 @@ public partial class BasicInterpreter
         executor.SetFrameDepth(activationStack.Count);
         try
         {
-            await executor.HaltOnDeferredCompileError(error, procedure.Declaration!.Start.Line);
+            return await executor.HaltOnDeferredCompileError(deferred, procedure.Declaration!.Start.Line,
+                () => RebuildDeferredProcedure(owner, procedure, deferred));
         }
         finally
         {
             activationStack.Remove(executor);
         }
+    }
+
+    private ProcedureInfo? RebuildDeferredProcedure(ModuleInfo module, ProcedureInfo procedure, DeferredCompile deferred)
+    {
+        if (module.ParsedText is not { } kept || ModuleText?.Invoke(module.Name) is not { } text || text == kept)
+            return null;
+
+        var declaration = procedure.Declaration!;
+        var first = declaration.Start.Line - 1;
+        var body = declaration.GetRuleContext<VB6Parser.BlockSepContext>(0).Start.Line;
+        var end = declaration.Stop.Line - 1;
+        var oldLines = SourceLines.Split(kept);
+        var newLines = SourceLines.Split(text);
+        var newEnd = end + newLines.Length - oldLines.Length;
+        if (end >= oldLines.Length || body > end || newEnd < body ||
+            !oldLines.AsSpan(0, body).SequenceEqual(newLines.AsSpan(0, body)) ||
+            !oldLines.AsSpan(end).SequenceEqual(newLines.AsSpan(newEnd)) ||
+            (newEnd != end && module.PrePass.LastProcedureDeclarationLine > end + 1))
+            return null;
+
+        try
+        {
+            var fixedProcedure = ParseStack.Run(() =>
+            {
+                if (!MemberAttributes(oldLines, body, end).SequenceEqual(MemberAttributes(newLines, body, newEnd)))
+                    return null;
+
+                var source = ConditionalCompiler.Preprocess(text, compilationConstants, module.Name).Text;
+                var oldSource = ConditionalCompiler.Preprocess(kept, compilationConstants, module.Name).Text;
+                if (source != text || oldSource != kept)
+                {
+                    // A directive in the body can change which lines outside it are active.
+                    var before = SourceLines.Split(oldSource);
+                    var after = SourceLines.Split(source);
+                    if (!before.AsSpan(0, body).SequenceEqual(after.AsSpan(0, body)) ||
+                        !before.AsSpan(end).SequenceEqual(after.AsSpan(newEnd)) ||
+                        !MemberAttributes(before, body, end).SequenceEqual(MemberAttributes(after, body, newEnd)))
+                        return null;
+                }
+
+                var extent = source.ToCharArray();
+                var offset = 0;
+                var extentStart = 0;
+                for (var line = 0; line <= newEnd; line++)
+                {
+                    if (line == first)
+                        extentStart = offset;
+                    (_, offset) = SourceLines.LineAt(source, offset);
+                }
+                Blank(extent, 0, extentStart);
+                Blank(extent, offset, extent.Length);
+
+                var tree = (VB6Parser.StartRuleContext)Parse(new string(extent), module.Name);
+                if (tree.module().moduleBody() is not { } moduleBody || moduleBody.moduleBlock().Length != 0 ||
+                    moduleBody.moduleBodyElement() is not [var element])
+                    return null;
+                var replacement = element.GetChild(0) as ParserRuleContext;
+                if (replacement is null || replacement.GetType() != declaration.GetType() || replacement.Start.Line != first + 1 ||
+                    !string.Equals(replacement.GetRuleContext<VB6Parser.AmbiguousIdentifierContext>(0).GetText(),
+                        procedure.Name, StringComparison.OrdinalIgnoreCase))
+                    return null;
+
+                var rebuilt = procedure.RebuildBody(replacement.GetRuleContext<VB6Parser.BlockContext>(0), replacement);
+                var keywordCalls = new List<IToken>();
+                module.PrePass.CheckProcedureBody(rebuilt, keywordCalls);
+                CheckKeywordProcedureCalls(module, keywordCalls);
+                return rebuilt;
+            });
+            if (fixedProcedure is not null)
+            {
+                deferred.Fixed = fixedProcedure;
+                module.ParsedText = text;
+            }
+            return fixedProcedure;
+        }
+        catch (VBCompileErrorException error)
+        {
+            ErrorLocation.Note(error, module.Name, error.Line ?? declaration.Start.Line);
+            deferred.Error = error;
+            return null;
+        }
+    }
+
+    private IEnumerable<string> MemberAttributes(string[] lines, int start, int end)
+    {
+        var lexer = new VB6Lexer(new AntlrInputStream(string.Join("\n", lines, start, end - start))) { IsVba64 = IsVba64 };
+        lexer.RemoveErrorListeners();
+        var tokens = new CommonTokenStream(lexer);
+        tokens.Fill();
+        foreach (var statement in ParseFailureMessage.SplitStatements(tokens.GetTokens()))
+            if (statement.Tokens[0].Type == VB6Lexer.ATTRIBUTE)
+                for (var line = statement.Tokens[0].Line; line <= statement.Tokens[^1].Line; line++)
+                    yield return lines[start + line - 1];
     }
 }
