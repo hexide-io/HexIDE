@@ -137,7 +137,11 @@ callable without `/mcp`. Repeat tool-list discovery after adding a tool. The com
 
 **`tools/list_changed` on a call's response, measured 2026-12-17.** Setup:
 - Claude Code 2.1.346, one run per arm, against a probe build of main at `f1a05cd9f` (#7324);
-- each arm was a fresh headless session, against a build that declared `tools.listChanged: true`;
+- each arm was a fresh headless session;
+- the probe set `tools.listChanged: true` in the server's options, but no client was told it. SDK 2.4.0 drops the flag
+  on a stateless server unless a `subscriptions/listen` handler can deliver it, as its documentation of the server's
+  capabilities says. The SDK's client read the flag as unset from the probe at 2026-07-28, and from a stand-alone
+  2.4.0 server set up the same way at 2025-11-25 too;
 - the IDE was relaunched with one tool added and one description changed, after about 10 s of downtime;
 - the session then called an existing tool.
 
@@ -147,11 +151,12 @@ Results:
   refreshing tools". The session then found the added tool with ToolSearch and called it, without `/mcp`.
 - **In both arms**, the changed description stayed as first loaded. That held in the conversation and in a subagent
   started afterwards (the next entry).
-- **A long-lived session** had connected on 2026-12-02 to a build that did not declare the capability. It received
-  the same notification and did not refresh, and its log has no such line. That is one session, and the cause was
-  not isolated.
+- **So Claude Code 2.1.346 acted on a notification the server never advertised.**
+- **A long-lived session on Claude Code 2.1.334**, connected on 2026-12-02, received the same notification and did
+  not refresh, and its log has no such line. It wasn't told the capability either, so that isn't the difference. The
+  sessions differ in version and in when they connected; which of those decides was not measured.
 
-#7324 makes the server declare the capability and send the notification until it has answered a `tools/list`.
-When it merges, re-measure with Claude Code, including a 40-second downtime, and narrow this entry. A session
-attached before then will need one `/mcp` to pick up the capability. Keep the entry open until that re-measurement.
+#7324 makes the server send the notification on each call's response until it has answered a `tools/list` from its
+own session. When it merges, re-measure with Claude Code, including a 40-second downtime, and narrow this entry. Keep
+the entry open until then.
 The drop after three refused calls, at the top, is the client's either way.
