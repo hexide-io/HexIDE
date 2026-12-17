@@ -695,8 +695,8 @@ removed afterwards:
 - "Probe PCL6", on the Microsoft PCL6 Class Driver;
 - both on a local file port.
 
-Each write went through an `Object` holding the Printer, under `On Error Resume Next`, and was read back. Three
-programs, each built native and p-code with `/make`. Native and p-code logged the same lines in all three.
+Each write went through an `Object` holding the Printer, under `On Error Resume Next`, and was read back. Four
+programs, each built native and p-code with `/make`. Native and p-code logged the same lines in all four.
 
 ### The values each setting accepts
 
@@ -722,8 +722,9 @@ Before any output, on each printer after `Set Printer = Printers(i)`:
   by 595.32 points, which is 3496 by 4961 pixels, and A5 landscape 595.32 by 419.52.
 - **`PrintQuality` on Probe PCL6** read 300 by default, with `TwipsPerPixelX` and `TwipsPerPixelY` 4.8. -4 read 600
   and 2.4. Every other accepted value read 300 and 4.8. On Microsoft Print to PDF and Probe PS nothing changed.
-- **Neither class printer has a duplexer or a tray.** Setting both to two-sided with `Set-PrintConfiguration` before
-  a second run changed no row.
+- **No printer accepted `Duplex` 2 or 3, or any `PaperBin`.** Setting both class printers to two-sided with
+  `Set-PrintConfiguration` before a second run changed no row. Why isn't known: perhaps no measured driver offered a
+  duplexer or a tray. That's reasoned, not checked.
 
 ### The settings across documents and pages
 
@@ -732,7 +733,8 @@ On Microsoft Print to PDF, the default printer, with nothing selected:
   `EndDoc`: Orientation 1 and PaperSize 9, A4 portrait. The document's page was A5 landscape.
 - **So does `KillDoc`,** and so did an `EndDoc` and a `KillDoc` with no document open, each after `Orientation = 2`.
 - **On Probe PS too:** `Copies = 2` and `Orientation = 2` read 1 and 1 after `EndDoc`, and again after `KillDoc`.
-- **What stayed:** `TrackDefault`, which read False after each.
+- **What stayed:** `TrackDefault`. Each of these programs had already turned it False by writing a setting (see
+  `TrackDefault`, below).
 - **`NewPage` keeps them:** after `Orientation = 2`, three pages separated by `NewPage` were all A4 landscape, and
   `Orientation` read 2 after each `NewPage`.
 
@@ -763,10 +765,20 @@ On Microsoft Print to PDF, the default printer, with nothing selected:
 ### `TrackDefault`
 
 - **It reads True at the start** (row 1), and **False after any `Set Printer = Printers(i)`**.
+- **Writing a setting turns it False.** A fourth program set `TrackDefault = True` before each step on Microsoft Print
+  to PDF, then read it after the step:
+  - **False** after each accepted write, the same value included: `Orientation` 1 and 2, `PaperSize` 9 and 11,
+    `Copies = 1` and `Duplex = 1`, and `PrintQuality = 300`, `ColorMode = 1` and `Zoom = 50`, which change nothing else.
+  - **False** after `Orientation = 3` and `PaperBin = 15`, which raised 380.
+  - **True** after `Copies = 2`, which raised 380 too. That's the one 380 that left it alone; no rule found.
+  - **True** after a read, `FontSize = 12`, `CurrentX = 100`, `ForeColor = 255`, an empty `EndDoc` or `KillDoc`, a
+    `Print`, an `Orientation = 2` that raised 396 mid-page, a `NewPage`, an `EndDoc` and a `KillDoc`.
+  - **True** after `TrackDefault = True` written again.
 - **True selects the default printer.** After the Probe PS rows, `TrackDefault = True` left `Printer` reading
   Microsoft Print to PDF, the default, with its own settings.
 - **With the default printer already selected,** `TrackDefault = True` put `Orientation` 2 and `PaperSize` 11 back to
-  1 and 9, and kept `FontSize` 14.04 and `CurrentX` 500. Written again while already True, it did the same.
+  1 and 9, and kept `FontSize` 14.04 and `CurrentX` 500. The settings written before it had turned it False, so it
+  wasn't written while True.
 - **With a document open, it ended the program.** After `TrackDefault = False`, `Orientation = 2` and one `Print`,
   `TrackDefault = True` crashed the EXE. The guest's Application log has an access violation (0xc0000005) in
   MSVBVM60.DLL. That happened native and p-code alike, with no error under `On Error Resume Next`, and no document was
@@ -780,15 +792,18 @@ On Microsoft Print to PDF, the default printer, with nothing selected:
 - **Our expectation that the settings last a program.** They last a document. `EndDoc`, `KillDoc` and a `Set Printer`
   put them back to the printer's own, even when no document was open.
 - **A value out of range is 380, except mid-page.** There the page check comes first, and it's 396.
-- **`TrackDefault` reads True at the start,** as row 1 found, but False once a program has selected a printer.
+- **`TrackDefault` reads True at the start,** as row 1 found, but False once a program has selected a printer or
+  written a setting. Our first reading of this sitting's own log had `Set Printer` alone turning it False, and said
+  `TrackDefault = True` reset the settings when written while already True. The fourth program overturned both.
 
 ### What resisted explanation
 
 - **Two values each setting reads but refuses.** `Zoom` reads 0 and `Zoom = 0` raised 380. `PaperBin` reads 15 and
   `PaperBin = 15` raised 380.
 - **`Duplex = 1` was accepted, and `Duplex` still read 0.** All three printers did that.
+- **Which 380s turn `TrackDefault` False.** `Orientation = 3` and `PaperBin = 15` did, and `Copies = 2` didn't.
 
-These are probably what the drivers report. That's reasoned, not checked.
+The `Zoom`, `PaperBin` and `Duplex` rows are probably what the drivers report. That's reasoned, not checked.
 
 ### The harness
 
