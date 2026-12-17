@@ -1566,6 +1566,25 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         };
         var source = ConditionalCompiler.Preprocess(moduleCode, compilationConstants, name).Text;
         pp.Visit(compileOnDemand ? ParseOnDemand(source, name, pp) : Parse(source, name));
+        if (compileOnDemand && ProcedureDeferred is { } report)
+        {
+            foreach (var procedure in pp.Procedures.Values)
+                Report(procedure);
+            foreach (var property in pp.Properties.Values)
+            {
+                Report(property.Get);
+                Report(property.Let);
+                Report(property.Set);
+            }
+
+            void Report(ProcedureInfo? procedure)
+            {
+                if (procedure?.DeferredCompileError is not { } error)
+                    return;
+                var member = procedure.Accessor is { } accessor ? $"{procedure.Name}({accessor})" : procedure.Name;
+                report(name, member, procedure.Declaration!.Start.Line, error.Line, error.Message);
+            }
+        }
         return new ModuleInfo(name, kind, pp, env) { HostedControl = hostedControl };
     });
 
@@ -1797,6 +1816,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// Sub Main is about to run, after module declarations. Only the corpus smoke run listens, to start its window (#4863).
     /// </summary>
     internal static event Action? StartupSubMainStarted;
+
+    /// <summary>
+    /// A module's pre-pass finished with a deferred procedure. Only the corpus smoke worker listens.
+    /// The event is static because each worker process runs one project.
+    /// </summary>
+    internal static event Action<string, string, int, int?, string>? ProcedureDeferred;
 
     /// <summary>
     /// Run the project's <c>Sub Main</c> — the startup object a code-only Standard EXE begins at, which is

@@ -19,9 +19,14 @@ using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Tests.Corpus;
 
+internal sealed record DeferredProcedure(string Module, string Member, int DeclarationLine, int? ErrorLine, string Message);
+
 internal sealed partial record SmokeStage(string Status, string? Detail = null)
 {
-    public bool Failed => Status == "crashed";
+    public IReadOnlyList<DeferredProcedure>? Deferred { get; init; }
+    public SmokeStage? MadeProgram { get; init; }
+    public bool Failed => Status is "crashed" or "ran with deferrals";
+
     public static SmokeStage FromException(Exception exception, IReadOnlySet<string>? declared = null,
         IReadOnlySet<string>? libraries = null) =>
         exception is NotImplementedException
@@ -103,6 +108,7 @@ internal static class ProjectSmokeRunner
     internal const string ArmedMarker = ".armed";
     internal const string TickedMarker = ".ticked";
     internal const string MainMarker = ".main";
+    internal const string DeferredMarker = ".deferred";
 
     internal sealed class PreparationBudget
     {
@@ -133,11 +139,20 @@ internal static class ProjectSmokeRunner
         }
     }
 
+    public static async Task<SmokeStage> RunCorpus(string project, int startupSeconds, int showSeconds, int timerSeconds)
+    {
+        var run = await Run(project, startupSeconds, showSeconds, timerSeconds);
+        if (run.Deferred is not { Count: > 0 })
+            return run;
+        var made = await Run(project, startupSeconds, showSeconds, timerSeconds, madeProgram: true);
+        return run with { MadeProgram = made };
+    }
+
     // A separate process bounds even a synchronous infinite loop in a startup event.
     public static async Task<SmokeStage> Run(string project, int startupSeconds = StartupSeconds, int showSeconds = ShowSeconds,
-        int timerSeconds = TimerSeconds, int preparationDelayMilliseconds = 0, int cleanupSeconds = 10)
+        int timerSeconds = TimerSeconds, int preparationDelayMilliseconds = 0, int cleanupSeconds = 10, bool madeProgram = false)
     {
-        var result = project + ".smoke-result.json";
+        var result = project + (madeProgram ? ".made" : "") + ".smoke-result.json";
         var ready = result + ".ready";
         var started = result + ".started";
         var form = result + StartupFormMarker;
@@ -146,6 +161,7 @@ internal static class ProjectSmokeRunner
         var armed = result + ArmedMarker;
         var ticked = result + TickedMarker;
         var main = result + MainMarker;
+        var deferredMarker = result + DeferredMarker;
         var start = new ProcessStartInfo("dotnet")
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
@@ -156,6 +172,7 @@ internal static class ProjectSmokeRunner
         start.ArgumentList.Add($"{typeof(ProjectSmokeWorker).FullName}.{nameof(ProjectSmokeWorker.Startup_worker)}");
         start.Environment["HEXIDE_SMOKE_PROJECT"] = project;
         start.Environment["HEXIDE_SMOKE_RESULT"] = result;
+        start.Environment["HEXIDE_SMOKE_MADE_PROGRAM"] = madeProgram ? "1" : "0";
         start.Environment["HEXIDE_SMOKE_PREPARATION_DELAY"] = preparationDelayMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         using var process = Process.Start(start)!;
         using var standardOutput = process.StandardOutput;
@@ -166,6 +183,7 @@ internal static class ProjectSmokeRunner
         var output = Task.WhenAll(ReadOutput(standardOutput, stdout, cleanupDeadline.Token),
             ReadOutput(standardError, stderr, cleanupDeadline.Token));
         var cleanupNotes = new List<string>();
+        IReadOnlyList<DeferredProcedure>? deferred = null;
         SmokeStage? stage;
         try
         {
@@ -202,13 +220,17 @@ internal static class ProjectSmokeRunner
                 {
                     cleanupNotes.Add($"Could not finish waiting for the worker. {exception.Message}");
                 }
+
+                // A Windows read handle can prevent the worker's atomic replace while it is still running.
+                if (process.HasExited && File.Exists(deferredMarker))
+                    deferred = JsonSerializer.Deserialize<DeferredProcedure[]>(HexIDE.IO.RegularFile.ReadAllText(deferredMarker));
             }
             finally
             {
                 var retryBudget = TimeSpan.FromSeconds(2);
                 var retryDelay = TimeSpan.FromMilliseconds(20);
                 var deleteClock = Stopwatch.StartNew();
-                foreach (var marker in new[] { result, ready, started, form, loaded, shown, armed, ticked, main })
+                foreach (var marker in new[] { result, ready, started, form, loaded, shown, armed, ticked, main, deferredMarker })
                 {
                     while (true)
                     {
@@ -240,6 +262,16 @@ internal static class ProjectSmokeRunner
             stage = new("crashed", $"Startup worker exited {process.ExitCode}: "
                 + (capturedOut.Length == 0 && capturedError.Length == 0
                     ? "no output was read." : capturedOut + "\n" + capturedError));
+        }
+        if (deferred is { Count: > 0 })
+        {
+            stage = stage with { Deferred = deferred };
+            if (stage.Status != "crashed")
+                stage = stage with
+                {
+                    Status = "ran with deferrals",
+                    Detail = stage.Status + (string.IsNullOrEmpty(stage.Detail) ? "" : "; " + stage.Detail)
+                };
         }
         if (cleanupNotes.Count == 0)
             return stage;
@@ -355,6 +387,7 @@ public class ProjectSmokeWorker
         var path = Environment.GetEnvironmentVariable("HEXIDE_SMOKE_PROJECT");
         if (path is null) return; // Only the isolated invocation runs a corpus startup.
         var output = Environment.GetEnvironmentVariable("HEXIDE_SMOKE_RESULT")!;
+        var madeProgram = Environment.GetEnvironmentVariable("HEXIDE_SMOKE_MADE_PROGRAM") == "1";
         File.WriteAllText(output + ".started", "started");
         // Match the Standalone host's theme and runtime control resources.
         Application.Current!.Styles.Add(new SimpleTheme());
@@ -391,7 +424,14 @@ public class ProjectSmokeWorker
         void Ticked(VBWindowContext _) => Mark(ProjectSmokeRunner.TickedMarker);
         void FormFinished(VBWindowContext _) => Mark(ProjectSmokeRunner.LoadedMarker);
         void MainStarted() => Mark(ProjectSmokeRunner.MainMarker);
+        var deferred = new List<DeferredProcedure>();
+        void ProcedureDeferred(string module, string member, int declarationLine, int? errorLine, string message)
+        {
+            deferred.Add(new(module, member, declarationLine, errorLine, message));
+            AtomicFileWriter.WriteAllText(output + ProjectSmokeRunner.DeferredMarker, JsonSerializer.Serialize(deferred));
+        }
         BasicInterpreter.StartupSubMainStarted += MainStarted;
+        BasicInterpreter.ProcedureDeferred += ProcedureDeferred;
         VBWindowContext.StartupFormFinished += FormFinished;
         VBTimer.Armed += Armed;
         VBWindowContext.TimerEventFinished += Ticked;
@@ -424,8 +464,14 @@ public class ProjectSmokeWorker
             File.WriteAllText(output + ".ready", "ready");
             if (int.TryParse(Environment.GetEnvironmentVariable("HEXIDE_SMOKE_PREPARATION_DELAY"), out var delay))
                 Thread.Sleep(delay); // Stand in for a cold parse, after ready (#4863); test worker only.
-            // This is the entry point used by HexIDE.Standalone.App.
-            await VBLoader.RunMadeProgram(project, TestContext.Current.CancellationToken, out _);
+            var token = TestContext.Current.CancellationToken;
+            if (madeProgram)
+            {
+                // This is the entry point used by HexIDE.Standalone.App.
+                await VBLoader.RunMadeProgram(project, token, out _);
+            }
+            else
+                await VBLoader.RunAtF5ForCorpus(project, token, out _);
             Record(new("ran to completion"));
         }
         catch (Exception exception)
@@ -438,6 +484,7 @@ public class ProjectSmokeWorker
             VBWindowContext.RunTimeError -= RuntimeFault;
             VBWindowContext.CompileError -= CompileFault;
             BasicInterpreter.StartupSubMainStarted -= MainStarted;
+            BasicInterpreter.ProcedureDeferred -= ProcedureDeferred;
             VBWindowContext.StartupFormFinished -= FormFinished;
             VBTimer.Armed -= Armed;
             VBWindowContext.TimerEventFinished -= Ticked;

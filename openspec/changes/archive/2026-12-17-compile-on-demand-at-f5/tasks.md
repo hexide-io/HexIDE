@@ -17,11 +17,11 @@
 - [x] 1.3 `ProcedureInfo.DeferredCompileError`, set by `PrePass`, and the raise in `RunProcedure` before binding.
 - [x] 1.4 The halt at the declaration line, with the callee's frame pushed. Continue and F8 halt again with no second
   argument evaluation. Set Next Statement refuses.
-- [x] 1.5 The Runtime-internal `compileOnDemand` flag, set only by `InterpreterRunEngine.Prepare`. A test that a made
-  program still refuses.
+- [x] 1.5 The Runtime-internal `compileOnDemand` flag, set by `InterpreterRunEngine.Prepare` and
+  `VBLoader.RunAtF5ForCorpus`. A test that a made program still refuses.
 - [x] 1.6 D22 reworded, and the new divergence rows (design.md section 7).
 - [x] 2.1 The start path: a deferred error in `Form_Load` or `Sub Main` halts a started run, or stays a failed start with
   its divergence row.
-- [ ] 3.1 The smoke runner's F5 mode as the headline, with the two columns (design.md section 6).
-- [ ] 4.1 Not now: an optional list on `RunStart` of what was deferred, and `run_project`'s note. If it comes, it's its
-  own security draft.
+- [x] 3.1 The smoke runner's F5 mode as the headline, with the two columns (design.md section 6).
+
+4.1 moved to #7297 (not now).

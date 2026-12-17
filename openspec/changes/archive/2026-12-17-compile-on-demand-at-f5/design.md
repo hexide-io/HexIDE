@@ -84,7 +84,7 @@ relates one symbol to another, and the CST-not-AST rule allows it.
   - **The call stack** names the broken procedure, as VB6's execution point does.
 - **A fix made during the halt** still meets the reset prompt ("Editing code during a run SHALL offer VB6's reset
   prompt"). VB6 would run the fixed procedure. That's a new divergence row, not built here: since the procedure has
-  never run, rebuilding it on Continue looks possible, but it's a follow-up.
+  never run, rebuilding it on Continue looks possible, but it's a follow-up (#7312).
 
 ## 3. The start path
 
@@ -100,15 +100,16 @@ and breaks.
 
 ## 4. Who turns it on
 
-- **The option:** a Runtime-internal `compileOnDemand` flag, threaded from `InterpreterRunEngine.Prepare` through
-  `VBLoader.RunForm` and `VBProgram` to `BasicInterpreter`. It defaults to off, so every other path fails closed:
+- **The option:** a Runtime-internal `compileOnDemand` flag. `InterpreterRunEngine.Prepare` and the corpus
+  worker's `VBLoader.RunAtF5ForCorpus` entry enable it, passing it through to `VBProgram` and `BasicInterpreter`.
+  It defaults to off, so every other path fails closed:
   - `RunMadeProgram`, and so `HexIDE.Standalone` and the smoke runner's made-program mode;
   - the browser runner;
   - the tests' own entry points.
 - **No Core surface:** `IRunEngine.Prepare` is unchanged.
 - **Ctrl+F5 defers too,** because it runs the same command as F5. VB6's Start With Full Compile compiles everything
   first (reasoned, not measured). A new divergence row records it. A language-neutral "compile everything first"
-  option on `IRunEngine.Prepare` is a later change, with its own security row. The shell doesn't learn about the
+  option on `IRunEngine.Prepare` is a later change (#7311), with its own security row. The shell doesn't learn about the
   Basic provider to tell the two apart.
 - **Compile On Demand as a setting** (VB6's Options, General) is out of scope. F5 behaves as its default, on.
 

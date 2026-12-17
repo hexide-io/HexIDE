@@ -141,7 +141,7 @@ public class ProjectCorpusSmokeTests
             foreach (var project in ProjectSmokeHarness.Discover([root]))
                 results.Add(await ProjectSmokeHarness.Check(root, project, ProjectSmokeService.OpenInCopy,
                     Path.Join(evidence, results.Count.ToString()),
-                    run: path => ProjectSmokeRunner.Run(path, startupSeconds, showSeconds, timerSeconds),
+                    run: path => ProjectSmokeRunner.RunCorpus(path, startupSeconds, showSeconds, timerSeconds),
                     make: path => ProjectSmokeService.Make(path)));
         }
         var report = Path.Join(AppContext.BaseDirectory, "TestResults", "hexide-project-smoke-report.json");
@@ -157,11 +157,21 @@ public class ProjectCorpusSmokeTests
         results.Should().NotBeEmpty("an empty corpus proves nothing");
         results.Where(result => result.Failed).Select(result => result.Project + ": " +
             (result.Crash?.ToString() ?? string.Join(", ", result.Differences))
-            + (result.Run.Failed ? "\nRun: " + result.Run.Detail : "")
+            + (result.Run.Failed ? DescribeRunFailure(result.Run) : "")
             + (result.Make.Failed ? "\nMake: " + result.Make.Detail : ""))
             .Should().BeEmpty("see " + report);
 
         static int WindowSeconds(string variable, int defaultSeconds) =>
             ParseWindowSeconds(variable, Environment.GetEnvironmentVariable(variable), defaultSeconds);
+    }
+
+    private static string DescribeRunFailure(SmokeStage run)
+    {
+        var lines = new List<string> { "", "Run: " + run.Detail };
+        if (run.Deferred is { } deferred)
+            lines.AddRange(deferred.Select(item => $"  {item.Module}.{item.Member}, line {item.ErrorLine}: {item.Message}"));
+        if (run.MadeProgram is { } made)
+            lines.Add("Made program: " + made.Status + (string.IsNullOrEmpty(made.Detail) ? "" : "; " + made.Detail));
+        return string.Join("\n", lines);
     }
 }
