@@ -1,5 +1,9 @@
+using System.Threading.Tasks;
+using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using HexIDE.IDE;
+using HexIDE.Localization;
 using HexIDE.Runtime.Debugging;
 
 namespace HexIDE.Forms.ViewModels.Options;
@@ -8,10 +12,15 @@ namespace HexIDE.Forms.ViewModels.Options;
 public partial class EnvironmentGeneralPageViewModel : ObservableObject, IOptionsPage
 {
     private readonly ISettingsService _settings;
+    private readonly IWindowManager? _windows;
+    private readonly ILocalizationService? _localization;
 
-    public EnvironmentGeneralPageViewModel(ISettingsService settings)
+    public EnvironmentGeneralPageViewModel(ISettingsService settings, IWindowManager? windows = null,
+        ILocalizationService? localization = null)
     {
         _settings = settings;
+        _windows = windows;
+        _localization = localization;
         LoadFromSettings();
     }
 
@@ -21,6 +30,47 @@ public partial class EnvironmentGeneralPageViewModel : ObservableObject, IOption
     [ObservableProperty] [property: SecurityGrant(true)] private bool _startAutomation;
     [ObservableProperty] private bool _rDCoreWin64OnlySetOnWindows;
     [ObservableProperty] private bool _reloadFilesChangedOutsideIde;
+
+    /// <summary>The folder a running program's printed documents are saved in, or null for Printouts in Documents (#7107).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UsesDefaultPrintedDocumentsFolder))]
+    private string? _printedDocumentsFolder;
+
+    /// <summary>Why the folder last picked wasn't taken, or null.</summary>
+    [ObservableProperty] private string? _printedDocumentsFolderRefusal;
+
+    public bool UsesDefaultPrintedDocumentsFolder => PrintedDocumentsFolder is null;
+
+    // A folder the picker returns is taken only if it's on this computer's own drives, asked of its path alone, so the
+    // page itself never contacts another computer. Whether it's in HexIDE's profile folder is asked where a document is
+    // written, not here (#7107, task 3.6b).
+    [RelayCommand]
+    private async Task BrowsePrintedDocumentsFolder()
+    {
+        if (_windows is null) return;
+        var folder = await _windows.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = Text("Str.Options.Environment.PrintedDocuments.PickerTitle"),
+            AllowMultiple = false,
+        });
+        if (folder is null) return;
+        if (!System.IO.Path.IsPathFullyQualified(folder) || !HexIDE.IO.LocalPath.IsLocal(folder))
+        {
+            PrintedDocumentsFolderRefusal = string.Format(Text("Str.Options.Environment.PrintedDocuments.NotLocal"), folder);
+            return;
+        }
+        PrintedDocumentsFolder = folder;
+        PrintedDocumentsFolderRefusal = null;
+    }
+
+    [RelayCommand]
+    private void UseDefaultPrintedDocumentsFolder()
+    {
+        PrintedDocumentsFolder = null;
+        PrintedDocumentsFolderRefusal = null;
+    }
+
+    private string Text(string key) => _localization?.GetString(key) ?? key;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBreakOnAllErrors), nameof(IsBreakInClassModule), nameof(IsBreakOnUnhandledErrors))]
@@ -51,6 +101,9 @@ public partial class EnvironmentGeneralPageViewModel : ObservableObject, IOption
         StartAutomation = _settings.StartAutomation;
         ReloadFilesChangedOutsideIde = _settings.ReloadFilesChangedOutsideIde;
         ErrorTrapping = _settings.ErrorTrapping;
+        // Blank is the default, as the setting itself stores it.
+        PrintedDocumentsFolder = string.IsNullOrWhiteSpace(_settings.PrintedDocumentsFolder) ? null : _settings.PrintedDocumentsFolder;
+        PrintedDocumentsFolderRefusal = null;
     }
 
     public void SaveToSettings()
@@ -60,6 +113,7 @@ public partial class EnvironmentGeneralPageViewModel : ObservableObject, IOption
         _settings.StartAutomation = StartAutomation;
         _settings.ReloadFilesChangedOutsideIde = ReloadFilesChangedOutsideIde;
         _settings.ErrorTrapping = ErrorTrapping;
+        _settings.PrintedDocumentsFolder = PrintedDocumentsFolder;
     }
 
     public void RestoreDefaults()
@@ -69,5 +123,7 @@ public partial class EnvironmentGeneralPageViewModel : ObservableObject, IOption
         StartAutomation = SettingsDefaults.StartAutomation;
         ReloadFilesChangedOutsideIde = SettingsDefaults.ReloadFilesChangedOutsideIde;
         ErrorTrapping = SettingsDefaults.ErrorTrapping;
+        PrintedDocumentsFolder = SettingsDefaults.PrintedDocumentsFolder;
+        PrintedDocumentsFolderRefusal = null;
     }
 }

@@ -1582,7 +1582,8 @@ public partial class FindReplaceViewModelTests
             Substitute.For<HexIDE.Runtime.Debugging.IDebugController>(),
             new RecentEditsToolViewModel(new RecentEditHistory(eventBus), () => editorService, loc), findReferences: null, callHierarchy: null, typeHierarchy: null,
             externalDebugger: null, recoveryOffers: null, runWith: null, logFolderOpener: null, projectTemplates: new AddinProjectTemplateService(),
-            printedDocuments: new HexIDE.Printing.PrintedDocumentsViewModel(loc, Substitute.For<IStatusBarService>()));
+            printedDocuments: new HexIDE.Printing.PrintedDocumentsViewModel(loc, Substitute.For<IStatusBarService>(),
+                Substitute.For<ISettingsService>()));
     }
 
     // VB6 IDE SP6 measurements: https://github.com/hexide-io/HexIDE/issues/5307 (rows 1-35).

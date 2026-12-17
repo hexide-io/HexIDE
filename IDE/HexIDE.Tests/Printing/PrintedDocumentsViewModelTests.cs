@@ -16,6 +16,7 @@ public sealed class PrintedDocumentsViewModelTests : IDisposable
     private const string Invoice = "Invoice 2026-12-17 09-06-10.pdf";
     private readonly string documents = Directory.CreateTempSubdirectory("hexide-documents-").FullName;
     private readonly IStatusBarService statusBar = Substitute.For<IStatusBarService>();
+    private readonly ISettingsService settings = Substitute.For<ISettingsService>();
     private readonly List<ProcessStartInfo> started = [];
     private readonly PrintedDocumentsViewModel bar;
     private bool startSucceeds = true;
@@ -24,7 +25,7 @@ public sealed class PrintedDocumentsViewModelTests : IDisposable
     {
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns(call => Echo(call.Arg<string>()));
-        bar = new PrintedDocumentsViewModel(localization, statusBar)
+        bar = new PrintedDocumentsViewModel(localization, statusBar, settings)
         {
             DocumentsFolder = () => documents,
             // Windows' launch on every host, so what's handed over reads the same everywhere. PrintedDocumentListTests pins
@@ -153,7 +154,7 @@ public sealed class PrintedDocumentsViewModelTests : IDisposable
     [AvaloniaFact]
     public void No_documents_folder_refuses_and_the_bar_says_so_until_it_is_dismissed()
     {
-        var none = new PrintedDocumentsViewModel(Localized(), statusBar) { DocumentsFolder = () => "" };
+        var none = new PrintedDocumentsViewModel(Localized(), statusBar, settings) { DocumentsFolder = () => "" };
         none.RunStarted();
 
         none.FolderForRun().Should().BeNull();
@@ -288,6 +289,140 @@ public sealed class PrintedDocumentsViewModelTests : IDisposable
 
         statusBar.Received(1).SetTemporaryMessage("Str.PrintedDocuments.NotOpened " + Payroll, Arg.Any<TimeSpan>());
         statusBar.Received(1).SetTemporaryMessage("Str.PrintedDocuments.NotShown " + Payroll, Arg.Any<TimeSpan>());
+    }
+
+    // #7107, task 3.6b: a folder chosen in Options.
+    [AvaloniaFact]
+    public void A_folder_chosen_in_Options_is_used_and_Printouts_is_not_made()
+    {
+        var chosen = Directory.CreateTempSubdirectory("hexide-chosen-").FullName;
+        try
+        {
+            settings.PrintedDocumentsFolder.Returns(chosen);
+            bar.RunStarted();
+
+            bar.FolderForRun().Should().Be(Path.GetFullPath(chosen));
+
+            bar.HoldsFolder.Should().BeTrue();
+            Directory.Exists(Printouts).Should().BeFalse();
+            File.WriteAllText(Path.Join(chosen, Payroll), "%PDF-");
+            bar.Printed(new PrintedDocumentReport(Payroll, 1, 1));
+            bar.Documents.Select(entry => entry.Name).Should().Equal(Payroll);
+        }
+        finally
+        {
+            bar.RunEnded();
+            bar.DismissAllCommand.Execute(null);
+            Directory.Delete(chosen, recursive: true);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(@"\\host\share\Printouts")]
+    [InlineData("//host/share/Printouts")]
+    [InlineData("relative")]
+    public void A_chosen_folder_off_this_computers_drives_is_refused(string chosen)
+    {
+        settings.PrintedDocumentsFolder.Returns(chosen);
+        bar.RunStarted();
+
+        bar.FolderForRun().Should().BeNull();
+
+        bar.Refusal.Should().Be("Str.PrintedDocuments.FolderNotLocal " + chosen);
+        bar.HoldsFolder.Should().BeFalse();
+        Directory.Exists(Printouts).Should().BeFalse("the default is not used instead");
+    }
+
+    [AvaloniaFact]
+    public void A_chosen_folder_in_HexIDEs_profile_folder_is_refused_and_not_made()
+    {
+        var chosen = Path.Combine(UserDataPath.Directory, "hexide-7107-printouts");
+        settings.PrintedDocumentsFolder.Returns(chosen);
+        bar.RunStarted();
+
+        bar.FolderForRun().Should().BeNull();
+
+        bar.Refusal.Should().Be("Str.PrintedDocuments.FolderRefused " + chosen);
+        Directory.Exists(chosen).Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public void A_chosen_folder_swapped_after_the_run_started_is_refused()
+    {
+        var parent = Directory.CreateTempSubdirectory("hexide-chosen-").FullName;
+        var chosen = Path.Join(parent, "out");
+        Directory.CreateDirectory(chosen);
+        try
+        {
+            settings.PrintedDocumentsFolder.Returns(chosen);
+            bar.RunStarted();
+            // A rename leaves the first folder in place, so the new one can't take its identity.
+            Directory.Move(chosen, chosen + " before");
+            Directory.CreateDirectory(chosen);
+
+            bar.FolderForRun().Should().BeNull();
+
+            bar.Refusal.Should().Be("Str.PrintedDocuments.FolderRefused " + chosen);
+        }
+        finally
+        {
+            Directory.Delete(parent, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_chosen_folder_missing_at_the_start_is_made_but_refused_if_a_link_appears_there()
+    {
+        var parent = Directory.CreateTempSubdirectory("hexide-chosen-").FullName;
+        var elsewhere = Directory.CreateTempSubdirectory("hexide-elsewhere-").FullName;
+        var chosen = Path.Join(parent, "out");
+        try
+        {
+            settings.PrintedDocumentsFolder.Returns(chosen);
+            bar.RunStarted();
+            bar.FolderForRun().Should().Be(chosen, "a folder missing at the start is made at the first EndDoc");
+            bar.RunEnded();
+            bar.DismissAllCommand.Execute(null);
+            Directory.Delete(chosen);
+
+            bar.RunStarted();
+            await MakeFolderLink(chosen, elsewhere);
+
+            bar.FolderForRun().Should().BeNull("it wasn't there at the start, so the running program may have put it there");
+            Directory.EnumerateFileSystemEntries(elsewhere).Should().BeEmpty();
+        }
+        finally
+        {
+            if (Directory.Exists(chosen))
+                Directory.Delete(chosen);
+            Directory.Delete(parent, recursive: true);
+            Directory.Delete(elsewhere, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_chosen_folder_that_is_a_link_at_the_start_is_used_as_chosen()
+    {
+        var parent = Directory.CreateTempSubdirectory("hexide-chosen-").FullName;
+        var target = Directory.CreateTempSubdirectory("hexide-target-").FullName;
+        var chosen = Path.Join(parent, "out");
+        try
+        {
+            await MakeFolderLink(chosen, target);
+            settings.PrintedDocumentsFolder.Returns(chosen);
+            bar.RunStarted();
+
+            bar.FolderForRun().Should().Be(chosen);
+        }
+        finally
+        {
+            bar.RunEnded();
+            bar.DismissAllCommand.Execute(null);
+            if (Directory.Exists(chosen))
+                Directory.Delete(chosen);
+            Directory.Delete(parent, recursive: true);
+            Directory.Delete(target, recursive: true);
+        }
     }
 
     private static ILocalizationService Localized()

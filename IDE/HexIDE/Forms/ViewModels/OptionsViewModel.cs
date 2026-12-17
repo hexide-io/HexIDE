@@ -101,7 +101,7 @@ public partial class OptionsViewModel : ObservableObject, IDialog
     private void BuildTree(IWindowManager? windows)
     {
         var environment = Group("Str.Options.Node.Environment")
-            .Add(Leaf(new EnvironmentGeneralPageViewModel(_settings), "Str.Options.Node.General"))
+            .Add(Leaf(new EnvironmentGeneralPageViewModel(_settings, windows, _localization), "Str.Options.Node.General"))
             .Add(Leaf(new ThemePageViewModel(_settings, _themeService), "Str.Options.Node.Theme"))
             .Add(Leaf(new LanguagePageViewModel(_settings, _languageSwitch, _localization, CustomizeLanguage), "Str.Options.Node.Language"))
             .Add(Leaf(new KeymapPageViewModel(_settings, _keymapService, _localization, windows), "Str.Options.Node.Keymap"))

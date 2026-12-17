@@ -116,6 +116,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
     private ErrorTrapping _errorTrapping = SettingsDefaults.ErrorTrapping;
 
     private string? _revocationListUrl = SettingsDefaults.RevocationListUrl;
+    private string? _printedDocumentsFolder = SettingsDefaults.PrintedDocumentsFolder;
 
     // ── Window state default ────────────────────────────────────
     private WindowData _window = WindowData.Default;
@@ -317,6 +318,12 @@ public partial class SettingsService : ObservableObject, ISettingsService
         set => SetProperty(ref _revocationListUrl, value ?? SettingsDefaults.RevocationListUrl);
     }
 
+    public string? PrintedDocumentsFolder
+    {
+        get => _printedDocumentsFolder;
+        set => SetProperty(ref _printedDocumentsFolder, string.IsNullOrWhiteSpace(value) ? null : value);
+    }
+
     // ── Window state property ───────────────────────────────────
 
     public WindowData Window
@@ -480,6 +487,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
                 ReloadFilesChangedOutsideIde = _reloadFilesChangedOutsideIde,
                 ErrorTrapping = _errorTrapping,
                 RevocationListUrl = _revocationListUrl,
+                PrintedDocumentsFolder = _printedDocumentsFolder,
                 IsStandardToolbarVisible = _isStandardToolbarVisible,
                 IsEditToolbarVisible = _isEditToolbarVisible,
                 IsDebugToolbarVisible = _isDebugToolbarVisible,
@@ -597,6 +605,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
             ReloadFilesChangedOutsideIde = data.ReloadFilesChangedOutsideIde;
             ErrorTrapping = data.ErrorTrapping;
             RevocationListUrl = data.RevocationListUrl;
+            PrintedDocumentsFolder = data.PrintedDocumentsFolder;
             _isStandardToolbarVisible = data.IsStandardToolbarVisible;
             _isEditToolbarVisible = data.IsEditToolbarVisible;
             _isDebugToolbarVisible = data.IsDebugToolbarVisible;
@@ -707,6 +716,9 @@ public partial class SettingsService : ObservableObject, ISettingsService
 
         [JsonPropertyName("revocationListUrl")]
         public string? RevocationListUrl { get; set; } = SettingsDefaults.RevocationListUrl;
+
+        [JsonPropertyName("printedDocumentsFolder")]
+        public string? PrintedDocumentsFolder { get; set; } = SettingsDefaults.PrintedDocumentsFolder;
 
         [JsonPropertyName("isStandardToolbarVisible")]
         public bool IsStandardToolbarVisible { get; set; } = SettingsDefaults.IsStandardToolbarVisible;

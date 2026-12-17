@@ -70,4 +70,8 @@ public static class SettingsDefaults
     public const bool IsDebugToolbarVisible = false;
     public const bool IsFormEditorToolbarVisible = false;
     public const string? RevocationListUrl = "https://hexide.io/revocations.json";
+
+    // ── Printing ────────────────────────────────────────────────
+    /// <summary>Null: <c>Printouts</c> in the Documents folder (#7107).</summary>
+    public const string? PrintedDocumentsFolder = null;
 }

@@ -439,6 +439,24 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
             .ToList();
     }
 
+    public async Task<string?> OpenFolderPickerAsync(FolderPickerOpenOptions options)
+    {
+#if DEBUG
+        // As the file pickers: an armed answer replaces the question, and nothing else (#7107, task 3.6b).
+        if (ScriptedFileDialogs.TryTakeFolder(out var scripted))
+            return scripted;
+#endif
+
+        if (Application.Current!.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime classic)
+            throw new Exception("This is supported only for desktop apps");
+
+        var topLevel = TopLevel.GetTopLevel(GetTopWindow(classic))!;
+
+        var folders = await TrackNativeDialog(() => topLevel.StorageProvider.OpenFolderPickerAsync(options), options.Title);
+
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+    }
+
     public async Task<string?> SaveFilePickerAsync(FilePickerSaveOptions options, string? directory = null)
     {
 #if DEBUG

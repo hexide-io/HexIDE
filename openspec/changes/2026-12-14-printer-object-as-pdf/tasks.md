@@ -62,9 +62,13 @@
         the status bar lists the run's documents with Open, Show in folder and Dismiss, and the status bar names the
         latest. Its keys are in every shipped pack. Tests: the view model's, and a run through the IDE's host from the
         writer to the bar, on Windows and Linux.
-  - [ ] 3.6b The folder chosen in Options. The IDE has no folder picker yet. Its automation answer is agreed with
-        hexide-mcp first, so `answer_next_file_dialog` can answer it; then `Identify` at the run's start and
-        `PinChosen` at the first `EndDoc`.
+  - [x] 3.6b The folder chosen in Options, on Environment > General, with a folder picker that
+        `answer_next_file_dialog` answers: one existing folder only, and a file picker now refuses a folder (agreed with
+        hexide-mcp). A chosen folder must be local, asked of its path alone; then `Identify` at the run's start,
+        `ProfileFolder.Refusal` and `PinChosen` at the first `EndDoc`. `ProfileFolder` is #6996's rule, moved out of the
+        DEBUG-only dialog seam unchanged. Tests: the picker kinds, the moved rule's wording, a chosen folder used, refused
+        off this computer's drives, in the profile folder, swapped after the start or a link that appeared, and used as a
+        link chosen before the start; the page's Browse, cancel and Use default.
   - [ ] 3.6c A made program's window and the headless runner's line on standard error, with no Core grant (design
         decision 3).
 
