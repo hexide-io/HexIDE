@@ -78,8 +78,20 @@ Read at `cf9e7bf42`.
   So a program lays out as it would printing to PDF on Windows. Each is "to measure" until row 1 gives it.
 - **Paper:** A4 where the host's region is metric (`RegionInfo.CurrentRegion.IsMetric`), Letter elsewhere. That's
   HexIDE's choice: VB6 takes the driver's default, which no PDF device has. `PaperSize` reports which.
-- **Settings a PDF can't apply** are stored, validated as row 10 measures, and read back: `Copies`, `Duplex`,
-  `PaperBin`, `PrintQuality` and `ColorMode`. Copies above 1 is named in the notice.
+- **Settings follow Microsoft Print to PDF as measured** ([#7107](https://github.com/hexide-io/HexIDE/issues/7107),
+  [oracle PR #7299](https://github.com/hexide-io/HexIDE/pull/7299)). `Orientation` and `PaperSize` set the next
+  page's dimensions. Accepted `PrintQuality`, `ColorMode` and `Zoom` writes leave their measured reads at 600, 2 and 0.
+  Storing those values would report settings the page does not follow. The PCL6 class driver, for example, actually
+  changed resolution on a `PrintQuality` write.
+  - The PDF device stores `Copies` from 1 to 999, as the measured PS and PCL6 class drivers do. This lets
+    programs written for those printers run even though the PDF driver raises 380 above 1.
+  - The PDF device also stores `Duplex` from 1 to 3 and `PaperBin` from 1 to 11 and 14, using VB6's documented
+    `vbPRDP*` and `vbPRBN*` constants. These ranges are reasoned. Every measured driver read 0 after accepting
+    `Duplex = 1`, refused 2 and 3, and refused every tested bin. A sitting with a duplex-capable driver would help
+    settle these choices.
+  - Task 3.6's notice names `Copies` above 1, `Duplex` and `PaperBin`, which the PDF output cannot apply.
+  - `TrackDefault` follows the measured same-printer resets at idle. Turning it on with a document open is
+    refused naming #7107, since the measured VB6 call crashed.
 - **The divergence is recorded** in the spec and in `docs/MISSING_FEATURES.md`'s Printer row, when slice 1 lands.
 
 ### 2. Where `EndDoc` writes (folder settled at review; the rest Proposed, with security review)
@@ -255,9 +267,11 @@ Read at `cf9e7bf42`.
 ### 7. The rest of the surface (Proposed; later slices)
 
 - **`Set Printer =`:**
-  - Assigning `Printers(0)` is accepted.
-  - `Set Printer = Nothing`, and an assignment while a document is open, follow row 12.
-  - Until row 12 is measured, both are refused, naming #7107.
+  - Assigning `Printers(0)` delivers any open document as `EndDoc` does, then restores the device settings and
+    clears `TrackDefault`. Idle selection keeps the font and position, as measured in row 12 and
+    [oracle PR #7299](https://github.com/hexide-io/HexIDE/pull/7299).
+  - `Set Printer = Nothing` raises 91. A different object type, or assigning `Printer` to itself while idle,
+    raises 13. Assigning `Printer` to itself with a document open is unmeasured and refused naming #7107.
 - **`PaintPicture`** comes with #992's picture objects.
 - **`PrintForm`:**
   - It draws the form's client area as the runner composes it for `take_snapshot`, at the place and scale row 14
