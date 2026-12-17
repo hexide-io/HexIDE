@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.IDE;
 using HexIDE.Runtime.BuiltinTypes;
@@ -38,6 +41,135 @@ public class ToolbarRuntimeTests
         var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(form ?? Form);
         var printed = await ContainerRuntimeHarness.Run(ctx, env, "On Error Resume Next\n" + code + "\n");
         return printed.Select(v => Convert.ToString(v.Value, CultureInfo.InvariantCulture) ?? "").ToArray();
+    }
+
+    private static string EmptyToolbar(int height, int? buttonHeight, int style) => $"""
+           Begin MSComctlLib.Toolbar Toolbar1
+              Align = 1
+              Width = 4560
+              Height = {height}
+              {(buttonHeight is { } saved ? $"ButtonHeight = {saved}" : "")}
+              Style = {style}
+           End
+        """;
+
+    private static MDIChildRuntimeTests.Result RunEmptyToolbar(string blocks, string code, List<double> drawn)
+    {
+        return MDIChildRuntimeTests.Run(code, designerLines: blocks, ordinaryForm: true, clientHeight: 3015,
+            onOutput: (window, line) =>
+            {
+                if (!line.StartsWith("bar|", StringComparison.Ordinal)) return;
+                window.UpdateLayout();
+                drawn.Add(window.GetVisualDescendants().OfType<VBToolbar>().Single().Bounds.Height);
+            });
+    }
+
+    // #7233, oracle PR #7241 (rg): each change leaves the ordinary form's ScaleHeight alone.
+    [AvaloniaTheory]
+    [InlineData(1, 570, 420, 360)]
+    [InlineData(0, 420, 360, 420)]
+    public void Empty_toolbar_follows_style_without_resizing_the_ordinary_form(int style, int loaded, int first, int second)
+    {
+        var drawn = new List<double>();
+        var run = RunEmptyToolbar(EmptyToolbar(420, 582, style), $"""
+            Form1.Show
+            DoEvents
+            With Form1
+                Debug.Print "bar|" & .Toolbar1.Height & "|" & .ScaleHeight
+                .Toolbar1.Style = {1 - style}
+                DoEvents
+                Debug.Print "bar|" & .Toolbar1.Height & "|" & .ScaleHeight
+                .Toolbar1.Style = {style}
+                DoEvents
+                Debug.Print "bar|" & .Toolbar1.Height & "|" & .ScaleHeight
+            End With
+            """, drawn);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.StartsWith("bar|", StringComparison.Ordinal))
+            .Should().Equal($"bar|{loaded}|3015", $"bar|{first}|3015", $"bar|{second}|3015");
+        run.Log.Count(line => line == "Form1 Resize").Should().Be(1);
+        drawn.Should().Equal(loaded / 15d, first / 15d, second / 15d);
+    }
+
+    // #7233, oracle PR #7267 (sa1 to sa3). The ordinary Style 0 row is inferred from qm on an MDI form (#7197).
+    [AvaloniaTheory]
+    [InlineData(420, 582, 1, 570)]
+    [InlineData(420, 1005, 1, 600)]
+    [InlineData(900, 582, 1, 570)]
+    [InlineData(420, 1005, 0, 660)]
+    public void Empty_toolbar_reads_and_draws_its_load_height(int height, int buttonHeight, int style, int expected)
+    {
+        var drawn = new List<double>();
+        var run = RunEmptyToolbar(EmptyToolbar(height, buttonHeight, style), """
+            Form1.Show
+            DoEvents
+            Debug.Print "bar|" & Form1.Toolbar1.Height
+            """, drawn);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain($"bar|{expected}");
+        drawn.Should().Equal(expected / 15d);
+    }
+
+    // #7233: recomputing on an assignment of the current Style is inferred.
+    [AvaloniaFact]
+    public void Assigning_the_current_style_recomputes_an_empty_toolbars_height()
+    {
+        var drawn = new List<double>();
+        var run = RunEmptyToolbar(EmptyToolbar(900, 582, 0), """
+            Form1.Show
+            DoEvents
+            Form1.Toolbar1.Style = 0
+            DoEvents
+            Debug.Print "bar|" & Form1.Toolbar1.Height
+            """, drawn);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("bar|420");
+        drawn.Should().Equal(28d);
+    }
+
+    // #7233, oracle PR #7267 (sa1 and sa2): the exact Single readbacks from empty bars.
+    [AvaloniaTheory]
+    [InlineData(582, "329.9533")]
+    [InlineData(1005, "569.7643")]
+    public async Task Empty_toolbar_reads_its_measured_saved_button_height(int buttonHeight, string expected)
+    {
+        (await Run("Debug.Print TypeName(Toolbar1.ButtonHeight), Toolbar1.ButtonHeight",
+            Form.Replace("Height = 660", $"Height = 420\nStyle = 1\nButtonHeight = {buttonHeight}", StringComparison.Ordinal)))
+            .Should().Equal("Single", expected);
+    }
+
+    // #7233 leaves other saved ButtonHeight reads to #7268, even in Style 0.
+    [AvaloniaFact]
+    public async Task Empty_toolbar_refuses_an_unmeasured_saved_button_height()
+    {
+        var act = () => Run("Debug.Print Toolbar1.ButtonHeight", Form.Replace("Height = 660",
+            "Height = 420\nButtonHeight = 700", StringComparison.Ordinal));
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*ButtonHeight*#7268*");
+    }
+
+    // #7233 and #7268: the ordinary bar draws at the inferred height while the VB Height read remains refused.
+    [AvaloniaTheory]
+    [InlineData(700, 38)]
+    [InlineData(1200, 47)]
+    [InlineData(null, 40)]
+    public void Empty_flat_toolbar_with_unmeasured_height_refuses_at_the_read(int? buttonHeight, int expectedPixels)
+    {
+        var drawn = new List<double>();
+        var run = RunEmptyToolbar(EmptyToolbar(900, buttonHeight, 1), """
+            Form1.Show
+            DoEvents
+            Debug.Print "bar|before read"
+            Debug.Print Form1.Toolbar1.Height
+            Debug.Print "after read"
+            """, drawn);
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message
+            .Should().Contain("Height").And.Contain("#7268");
+        run.Log[^1].Should().Be("bar|before read");
+        drawn.Should().Equal(expectedPixels);
     }
 
     [AvaloniaFact]

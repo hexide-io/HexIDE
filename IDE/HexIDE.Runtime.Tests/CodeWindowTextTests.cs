@@ -89,6 +89,7 @@ public class CodeWindowTextTests
         // the test says what the rule is, not what today's header happens to be.
         var text = Class();
 
+        text.Text.Should().StartWith("VERSION 1.0 CLASS");
         var firstCode = LineOf(text, "Option Explicit");
         firstCode.Should().BeGreaterThan(1, "a class has a header");
         text.HeaderLineCount.Should().Be(firstCode - 1);

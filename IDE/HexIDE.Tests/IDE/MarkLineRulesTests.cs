@@ -1,5 +1,4 @@
 using HexIDE.Language;
-using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Tests.IDE;
 
@@ -29,21 +28,19 @@ public class MarkLineRulesTests
         "End Sub\r\n" +
         "' last\r\n";
 
-    // The model splits a form after its designer block, so the attribute run is the code's first lines.
-    // Read the regions after the current test's format has been set, since it can differ between tests.
+    // VB6's reader gives this text one region spanning the designer block and attribute run (#7266).
+    // See CodeWindowTextTests.EveryLineOfAFormsHeaderIsReadOnly in HexIDE.Runtime.Tests.
     private static CodeWindowText Form =>
         new(FormText, FormText.IndexOf("Attribute VB_Name", StringComparison.Ordinal),
-            ProjectFormats.ReaderOf(null).Regions(FormText, FormText.IndexOf("Attribute VB_Name", StringComparison.Ordinal)));
+            [new TextRegion(0, FormText.IndexOf("Option Explicit", StringComparison.Ordinal), OpenEnded: false, Anchor: null)]);
 
     private static string? Breakpoints(params int[] lines) =>
         MarkLineRules.Refusal(Form, "P/frmOrders", lines, [], first: 1, "breakpoint");
 
-    [Vb6Format]
     [Fact]
     public void LinesOfCodeAreAccepted() =>
         Breakpoints(10, 12, 13).Should().BeNull();
 
-    [Vb6Format]
     [Fact]
     public void ALinePastTheCodeSectionButInTheFileIsAccepted()
     {
@@ -52,7 +49,6 @@ public class MarkLineRulesTests
         Breakpoints(15, 16).Should().BeNull();
     }
 
-    [Vb6Format]
     [Fact]
     public void ALineTheFileDoesNotHaveIsRefusedAndTheReplySaysHowLinesAreCounted()
     {
@@ -64,7 +60,6 @@ public class MarkLineRulesTests
             .And.EndWith("Nothing was changed.");
     }
 
-    [Vb6Format]
     [Fact]
     public void AHeaderLineIsRefusedAndTheReplySaysWhereTheCodeStarts()
     {
@@ -76,7 +71,6 @@ public class MarkLineRulesTests
             .And.EndWith("Nothing was changed.");
     }
 
-    [Vb6Format]
     [Fact]
     public void ARunToCursorTargetIsToldExecutionCannotStopThere()
     {
@@ -85,17 +79,14 @@ public class MarkLineRulesTests
             .Should().Contain("so execution can't be sent there").And.NotContain("no line");
     }
 
-    [Vb6Format]
     [Fact]
     public void ALineOfTheAttributeRunIsRefusedLikeTheDesignerBlock() =>
         Breakpoints(9).Should().StartWith("9 is read-only text");
 
-    [Vb6Format]
     [Fact]
     public void ARefusalListsEveryOffendingLineOnce() =>
         Breakpoints(4, 2, 4).Should().StartWith("2, 4 are read-only text");
 
-    [Vb6Format]
     [Fact]
     public void AReadOnlyLineAlreadyMarkedIsLetThrough()
     {
@@ -104,12 +95,13 @@ public class MarkLineRulesTests
         MarkLineRules.Refusal(Form, "P/frmOrders", [3, 12], held: [3], first: 1, "breakpoint").Should().BeNull();
     }
 
-    [Vb6Format]
     [Fact]
     public void ADocumentWithNoHeaderDoesNotTalkAboutOne()
     {
         const string code = "Public Function Total() As Currency\r\nAttribute Total.VB_Description = \"x\"\r\nEnd Function\r\n";
-        var text = new CodeWindowText(code, 0, ProjectFormats.ReaderOf(null).Regions(code, 0));
+        // VB6's reader anchors the member's Attribute line at the declaration's line break (#7266).
+        // See CodeWindowTextTests.AMembersAttributeLineIsReadOnlyAndTheDeclarationItDescribesIsNot in HexIDE.Runtime.Tests.
+        var text = new CodeWindowText(code, 0, [new TextRegion(37, 75, OpenEnded: false, Anchor: 35)]);
 
         var refusal = MarkLineRules.Refusal(text, "P/Order", [2], [], first: 1, "breakpoint");
 
@@ -117,7 +109,6 @@ public class MarkLineRulesTests
             .And.NotContain("header").And.NotContain("code starts");
     }
 
-    [Vb6Format]
     [Fact]
     public void TheSidecarsRangeIsTheWholeFile()
     {
@@ -136,7 +127,6 @@ public class MarkLineRulesTests
         MarkLineRules.BookmarksStored([1, 10, 13]).Should().Equal(0, 9, 12);
     }
 
-    [Vb6Format]
     [Fact]
     public void A_bookmark_takes_the_line_number_a_breakpoint_takes()
     {
@@ -152,7 +142,6 @@ public class MarkLineRulesTests
     }
 
 
-    [Vb6Format]
     [Fact]
     public void A_bookmark_held_on_the_header_can_be_written_back_as_read()
     {
@@ -167,7 +156,6 @@ public class MarkLineRulesTests
         stored.Should().Equal(2);
     }
 
-    [Vb6Format]
     [Fact]
     public void A_bookmark_request_is_judged_and_stored_in_the_two_numberings()
     {
@@ -192,7 +180,6 @@ public class MarkLineRulesTests
         MarkLineRules.BookmarksNote("P/Form1", []).Should().BeNull();
     }
 
-    [Vb6Format]
     [Fact]
     public void A_refusal_that_gives_lines_says_how_they_are_counted()
     {

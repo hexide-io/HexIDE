@@ -39,10 +39,9 @@ A test that reaches the provider only at run time, through the application's com
 | `DebugAdapter/RunWithTests.cs` | split |
 | `IDE/CodeTrustTests.cs` | split |
 | `IDE/DirtyDetectorTests.cs` | split |
-| `IDE/DocumentContentTests.cs` | split |
+| `IDE/DocumentContentRoundTripTests.cs` | split |
 | `IDE/FileWatcherServiceTests.cs` | split |
 | `IDE/HeaderRefresherTests.cs` | split |
-| `IDE/MarkLineRulesTests.cs` | split |
 | `IDE/RecentlyClosedDocumentsTests.cs` | split |
 | `IDE/UserFileWriteFailureTests.cs` | split |
 | `IDE/Vb6ToolchainDiagnosticsTests.cs` | split |

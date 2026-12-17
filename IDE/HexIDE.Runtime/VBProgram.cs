@@ -270,6 +270,7 @@ public sealed class VBProgram : IFormProgram
     {
         // Ended from outside, nothing more of the program runs: no Terminate, as End raises none.
         finishing = true;
+        interpreter.DiscardPrinting();
         CloseAll();
         Events.Close();
         ended.TrySetResult();
@@ -675,8 +676,19 @@ public sealed class VBProgram : IFormProgram
             if (!instance.Terminated && contexts.TryGetValue(instance, out var context))
                 await context.TerminateAsync();
         await interpreter.ReleasePredeclaredInstances();
-        CloseAll();
-        ended.TrySetResult();
+        try
+        {
+            interpreter.FinishPrinting();
+        }
+        catch (Exception fault)
+        {
+            ended.TrySetException(fault);
+        }
+        finally
+        {
+            CloseAll();
+            ended.TrySetResult();
+        }
     }
 
     /// <summary>Close every form's window, as the program does when the run is ended from outside it.</summary>

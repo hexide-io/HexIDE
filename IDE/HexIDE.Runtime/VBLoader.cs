@@ -296,8 +296,9 @@ public class VBLoader
             PlaceComponentTree(component, canvas, canvas, element, (part, control, host) =>
             {
                 OnPlaced(part, control, host);
-                if (mdi && control is VBToolbar toolbar)
-                    toolbar.SetMdiEmptyHeight();
+                if (control is VBToolbar toolbar && (mdi || element.RootVBTypeName == "VB.Form"
+                    && !AvaloniaInterop.MenuMembers.IsMdiChild(element)))
+                    toolbar.SetLoadedEmptyHeight();
                 dialogs[block] = control;
             });
         }
@@ -1486,7 +1487,7 @@ public class VBLoader
         try
         {
             await program.RunMainAsync();
-            if (waitForForms && !token.IsCancellationRequested)
+            if ((waitForForms || program.Ended.IsCompleted) && !token.IsCancellationRequested)
                 await program.Ended;
         }
         finally
@@ -1581,7 +1582,10 @@ public class VBLoader
         {
             // Ended from outside the program, by End, Stop or a fault: every form's window goes, shown or not.
             if (program is not null)
+            {
+                program.Interpreter.DiscardPrinting();
                 program.CloseAll();
+            }
             else
                 context.CloseOnce();
             Ended();
@@ -1613,7 +1617,11 @@ public class VBLoader
                 else if (closed is null)
                     await program.Ended;
                 else
-                    await Task.WhenAny(program.Ended, closed);
+                    await await Task.WhenAny(program.Ended, closed);
+            }
+            catch (Exception fault) when (program?.Ended.IsFaulted == true)
+            {
+                run.TrySetException(fault);
             }
             finally
             {

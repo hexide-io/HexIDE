@@ -21,4 +21,5 @@ sending again.
 
 **Fixed (#1054).** The shared replacement guard compares member runs even when the header differs. One refusal
 names the header first, then every changed, added or removed member run, with the existing repair guidance.
-`DocumentContentTests` covers all three findings alongside a header change and verifies the document stays unchanged.
+`Vb6DocumentContentTests.AWholeReplacementReportsTheHeaderAndMemberFindingsTogether` covers all three findings
+alongside a header change and verifies the document stays unchanged.

@@ -21,10 +21,13 @@
 
 ## 3. The document (security review before merge)
 
-- [ ] 3.0 `HexIDE.Pdf` exists with #45's rule and the page writer, and `HexIDE.Runtime` references it.
-- [ ] 3.1 The text engine with #989: `Print`'s layout, `TextWidth` and `TextHeight`, the page device at the measured
-      resolution, and rows 3 and 4. The page's bottom follows row 4.
-- [ ] 3.2 `NewPage`, `EndDoc` and `KillDoc` as rows 5 to 7 measure, with pages written one at a time to a temporary file.
+- [x] 3.0 `HexIDE.Pdf` exists with #45's rule and the page writer, and `HexIDE.Runtime` references it.
+- [x] 3.1 The text engine with #989: `Print`'s layout, `TextWidth` and `TextHeight`, the page device at the measured
+      resolution, and rows 3 and 4. The page's bottom follows row 4. Slice 2a refuses font sizes not measured and output
+      at a negative position. Font fallback remains task 3.4.
+- [x] 3.2 `NewPage`, `EndDoc` and `KillDoc` as rows 5 to 7 measure. Slice 2a holds the pages in memory and hands them to
+      an output interface at `EndDoc`, whose default refuses until 3.3 saves them. Selection with a document open is
+      refused.
       A program ending with a document open follows row 8.
 - [ ] 3.3 The folder and the name: the default folder, the allowlist title, the temporary file created with `CreateNew`
       in the folder, and the rename that never replaces, with a number added. Tests for a hostile `App.Title`, a name

@@ -231,7 +231,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
                 strip.Children.Add(disabledImage);
             }
         }
-        if (HasHadButtons)
+        if (HasHadButtons || emptyHeight.HasValue)
         {
             strip.Height = LayoutHeight / 15;
             Height = strip.Height;
@@ -335,19 +335,42 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
     internal bool Wrappable => wrappable;
     internal float DropdownWidth => 225;
     internal float ButtonTop => style == 1 ? 0 : 30;
-    internal float LayoutHeight => Buttons.Items.Count == 0 ? mdiEmptyHeight ?? lastHeight
+    internal float LayoutHeight => Buttons.Items.Count == 0 ? emptyHeight ?? lastHeight
         : Buttons.RowHeight + (style == 1 ? 0 : 60) + (LoadedAlign is 1 or 2 ? 30 : 0);
     private float lastHeight = 660;
-    private float? mdiEmptyHeight;
+    private float? emptyHeight;
+    private bool unmeasuredEmptyHeight;
+
+    private double SavedButtonPixels => Math.Round(SavedButtonHeight is { } himetric ? himetric * 96d / 2540 : ButtonHeight / 15d);
+    private float EmptyHeightForStyle => (float)((SavedButtonPixels + (Flat ? 2 : 6)) * 15);
+
+    // #7233, oracle PR #7267: the load heights for saved Style 1, in twips.
+    internal static float? SavedFlatEmptyHeight(int? buttonHeight) => buttonHeight switch
+    {
+        582 => 570,
+        1005 => 600,
+        _ => null,
+    };
 
     // Oracle PR #7197: an empty MDI bar takes its saved height or its rounded button height plus six pixels.
     // A bar that has had buttons keeps their height when they're cleared (Clear retains the last dimensions, below).
-    internal void SetMdiEmptyHeight()
+    internal void SetLoadedEmptyHeight()
     {
         if (HasHadButtons || Buttons.Items.Count > 0)
             return;
-        var minimum = SavedButtonHeight is { } himetric ? (Math.Round(himetric * 96d / 2540) + 6) * 15 : lastHeight;
-        mdiEmptyHeight = (float)Math.Max(double.IsFinite(Height) ? Height * 15 : 0, minimum);
+        if (Flat)
+        {
+            var measured = SavedFlatEmptyHeight(SavedButtonHeight);
+            unmeasuredEmptyHeight = measured is null;
+            // #7268: an unmeasured ordinary bar draws at its button height plus two pixels, with an inferred 38-pixel minimum.
+            emptyHeight = measured ?? Math.Max(EmptyHeightForStyle, 570);
+        }
+        else
+        {
+            // #7233: applying the same rule when the two heights differ on an ordinary form is inferred from MDI.
+            emptyHeight = (float)Math.Max(double.IsFinite(Height) ? Height * 15 : 0, EmptyHeightForStyle);
+        }
+        RefreshButtons();
     }
 
     internal static string DisplayCaption(string caption) => caption.Replace("\t", "").Replace("\r", "").Replace("\n", "");
@@ -419,7 +442,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
         buttonWidth = (float)(Math.Max(widest == 0 ? (TextBelow ? 23 : 43) : widest, imageWidth + 7) * 15);
         buttonHeight = (imageHeight + (TextBelow && items.Any(i => i.Caption.Length != 0) ? 22 : 6)) * 15;
         lastHeight = Buttons.RowHeight + (style == 1 ? 0 : 60) + (LoadedAlign is 1 or 2 ? 30 : 0);
-        mdiEmptyHeight = null;
+        emptyHeight = null;
     }
 
     public bool TryGetProperty(string name, out Vb6Value value)
@@ -439,8 +462,8 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
             "wrappable" => new(wrappable),
             "enabled" => new(IsEnabled),
             "buttonwidth" => new(ButtonWidth),
-            "buttonheight" => new(ButtonHeight),
-            "height" => new(LayoutHeight),
+            "buttonheight" => new(ReadButtonHeight()),
+            "height" => new(unmeasuredEmptyHeight && !HasHadButtons ? throw UnmeasuredEmptySize("Height") : LayoutHeight),
             "align" => new(LoadedAlign),
             "helpcontextid" => new(helpContextId),
             "helpfile" => new(helpFile),
@@ -459,7 +482,13 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
     public bool TrySetProperty(string name, Vb6Value value)
     {
         var changed = SetProperty(name, value);
-        if (changed) RefreshButtons();
+        if (changed)
+        {
+            RefreshButtons();
+            // #7233: the MDI workspace follows the new bar height without a Resize event.
+            if (emptyHeight.HasValue && name.Equals("Style", StringComparison.OrdinalIgnoreCase))
+                MdiFormLayout.OfBar(this)?.ResizeClient();
+        }
         return changed;
     }
 
@@ -494,7 +523,12 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
                 else DisabledImageList = alternate;
                 alternate?.BoundToolbars.Add(new WeakReference<VBToolbar>(this));
                 return true;
-            case "style": style = Choice(value, 1); return true;
+            case "style":
+                style = Choice(value, 1);
+                // #7233: applying the measured resize when the assignment repeats the current Style is inferred.
+                // A negative saved button size has no measured Style transition.
+                if (emptyHeight.HasValue && SavedButtonHeight is not < 0) emptyHeight = EmptyHeightForStyle;
+                return true;
             case "textalignment":
                 var alignment = Choice(value, 1);
                 ValidateImageGeometry(ImageList, alignment == 0);
@@ -532,6 +566,18 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag
 
     private static bool Boolean(Vb6Value value) =>
         value.Type == Vb6Value.ValueType.Boolean ? (bool)value.Value! : throw UnmeasuredConversion();
+
+    // #7233, oracle PR #7267: the two measured empty-bar Singles are distinct from the HIMETRIC conversion.
+    private float ReadButtonHeight() => emptyHeight is null ? ButtonHeight : SavedButtonHeight switch
+    {
+        null => ButtonHeight,
+        582 => 329.9533f,
+        1005 => 569.7643f,
+        _ => throw UnmeasuredEmptySize("ButtonHeight"),
+    };
+
+    private static NotImplementedException UnmeasuredEmptySize(string member) =>
+        new($"The empty Toolbar's {member} for this saved ButtonHeight is not implemented (#7268).");
 
     private static NotImplementedException UnmeasuredConversion() =>
         new("Toolbar property conversions or enum values beyond the measurements are not implemented (#1088)");

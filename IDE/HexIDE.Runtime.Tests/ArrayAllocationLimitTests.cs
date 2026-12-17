@@ -64,6 +64,68 @@ public sealed class ArrayAllocationLimitTests : BaseVBTestFixture, IDisposable
         AssertDebugLog([new Vb6Value(7L)]);
     }
 
+    // #7047 round 2: include the fixed-length String's storage in the host's estimate.
+    [Theory]
+    [InlineData(1000, 7L)]
+    [InlineData(100, 0L)]
+    public async Task ReDim_counts_fixed_length_string_storage(int elements, long error)
+    {
+        VBArray.AllocationBudgetBytesOverride = 1024 * 1024;
+        await Run($$"""
+            Dim s() As String * 1000
+            On Error Resume Next
+            ReDim s(1 To {{elements}})
+            Debug.Print CLng(Err.Number)
+            """);
+        AssertDebugLog([new Vb6Value(error)]);
+    }
+
+    // #7047 round 2: the Type's array field fits on its own, but 100 copies exceed the host's budget.
+    [Fact]
+    public async Task ReDim_counts_array_fields_in_a_type()
+    {
+        VBArray.AllocationBudgetBytesOverride = 1024 * 1024;
+        await Run("""
+            Private Type Row
+                a(1 To 1000) As Long
+            End Type
+
+            Dim t() As Row
+            On Error Resume Next
+            ReDim t(1 To 100)
+            Debug.Print CLng(Err.Number)
+            """);
+        AssertDebugLog([new Vb6Value(7L)]);
+    }
+
+    [Fact]
+    public async Task ReDim_counts_fixed_length_strings_in_a_types_array_field()
+    {
+        VBArray.AllocationBudgetBytesOverride = 1024 * 1024;
+        await Run("""
+            Private Type Row
+                a(1 To 100) As String * 1000
+            End Type
+
+            Dim t() As Row
+            On Error Resume Next
+            ReDim t(1 To 6)
+            Debug.Print CLng(Err.Number)
+            """);
+        AssertDebugLog([new Vb6Value(7L)]);
+    }
+
+    [Fact]
+    public void A_managed_estimate_past_long_max_raises_7()
+    {
+        VBArray.AllocationBudgetBytesOverride = long.MaxValue;
+        // #7047 round 2: exercise the budget check without allocating the array.
+        var check = () => VBArray.EnsureAllocatable(Vb6Value.ValueType.String,
+            () => FixedLengthString.Initial(1000), long.MaxValue / 2000 + 1);
+
+        check.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(7);
+    }
+
     // The new storage is built before the old is let go, so Preserve is held to the budget too, and is left as it was.
     [Fact]
     public async Task ReDim_Preserve_beyond_the_budget_raises_7_and_keeps_the_array()

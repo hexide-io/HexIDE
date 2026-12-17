@@ -15,21 +15,28 @@ internal static class AlignedControlLayout
     internal static Rect Place(Size client, IReadOnlyList<Entry> controls, Span<Rect> bounds, bool resizeHidden,
         bool repositionHiddenVertical = false)
     {
-        double top = 0, bottom = 0, left = 0, right = 0;
-        foreach (var entry in controls)
+        double top = 0, bottom = 0;
+        for (var i = 0; i < controls.Count; i++)
         {
+            var entry = controls[i];
             if (!entry.Visible)
                 continue;
-            switch (entry.Edge)
+
+            var thickness = entry.Thickness;
+            if (entry.Edge == VBAlign.vbAlignTop)
             {
-                case VBAlign.vbAlignTop: top = entry.Thickness; break;
-                case VBAlign.vbAlignBottom: bottom = entry.Thickness; break;
-                case VBAlign.vbAlignLeft: left = entry.Thickness; break;
-                case VBAlign.vbAlignRight: right = entry.Thickness; break;
+                bounds[i] = new Rect(0, top, client.Width, thickness);
+                top += thickness;
+            }
+            else if (entry.Edge == VBAlign.vbAlignBottom)
+            {
+                bottom += thickness;
+                bounds[i] = new Rect(0, client.Height - bottom, client.Width, thickness);
             }
         }
 
         var middle = Math.Max(0, client.Height - top - bottom);
+        double left = 0, right = 0;
         for (var i = 0; i < controls.Count; i++)
         {
             var entry = controls[i];
@@ -44,14 +51,22 @@ internal static class AlignedControlLayout
                 continue;
             }
 
-            bounds[i] = entry.Edge switch
+            switch (entry.Edge)
             {
-                VBAlign.vbAlignTop => new Rect(0, 0, client.Width, entry.Thickness),
-                VBAlign.vbAlignBottom => new Rect(0, client.Height - bottom, client.Width, entry.Thickness),
-                VBAlign.vbAlignLeft => new Rect(0, top, entry.Thickness, middle),
-                VBAlign.vbAlignRight => new Rect(client.Width - right, top, entry.Thickness, middle),
-                _ => throw new ArgumentOutOfRangeException(nameof(controls)),
-            };
+                case VBAlign.vbAlignTop:
+                case VBAlign.vbAlignBottom:
+                    break;
+                case VBAlign.vbAlignLeft:
+                    bounds[i] = new Rect(left, top, entry.Thickness, middle);
+                    left += entry.Thickness;
+                    break;
+                case VBAlign.vbAlignRight:
+                    right += entry.Thickness;
+                    bounds[i] = new Rect(client.Width - right, top, entry.Thickness, middle);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(controls));
+            }
         }
         return new Rect(left, top, Math.Max(0, client.Width - left - right), middle);
     }

@@ -16,7 +16,7 @@ namespace HexIDE.Runtime.Interpreter;
 /// </summary>
 internal static class VbPrint
 {
-    private const int Zone = 14;
+    internal const int Zone = 14;
 
     /// <summary>Where printed text goes, and its column: the characters written since the last line break.</summary>
     internal interface ITarget
@@ -24,6 +24,11 @@ internal static class VbPrint
         int Column { get; }
         int Width => 0;
         void Write(string text);
+        void NextZone() => VbPrint.NextZone(this);
+        void Tab(int column) => VbPrint.Tab(this, column);
+        void BareTab() => NextZone();
+        void Spc(int count) => VbPrint.Spc(this, count);
+        void EndLine() => VbPrint.EndLine(this);
     }
 
     // Error display is accepted by printing and MsgBox, but not by implicit string coercion (#2520, #2613).
