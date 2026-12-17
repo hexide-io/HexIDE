@@ -1171,3 +1171,64 @@ a bar holding controls on the bottom edge; `Unload` of an array element; any sca
 **HexIDE, on main at `4eee02112` (2026-12-17).** Both forms refuse before `Form_Load`, from
 `IDE/HexIDE.Runtime/VBLoader.cs:61`: "HexIDE cannot create Toolbar1 (MSComctlLib.Toolbar), which isn't implemented yet
 (#1088)". For th1, it adds "HexIDE cannot create Combo1, inside Toolbar1". The same form with one plain Toolbar ran.
+
+### Bars that hold nothing, on an ordinary form: the form's width, a button's Left, and wrapping (2026-12-17, #7344, #7345, `/make`, native and p-code, SP6)
+
+**The question.** th1's bar, above, held controls. Does a bar that holds nothing follow the form's width too, and does
+its button after a placeholder read the same `Left`? How do ordinary buttons' `Left` and `Width` read side by side, and
+what does a bar do when the form is too narrow for its buttons?
+
+**The probe.** VB6 SP6 `/make`, native code and p-code, run on the guest's console at 96 dpi. **Native and p-code logged
+the same lines,** apart from where Windows placed the form. Each form's client is 4560 by 3015, with no menu, and each
+bar is saved with `ButtonWidth = 609` and `ButtonHeight = 582`. No bar holds a control.
+- **pb1:** Form1's Toolbar1, on top and 420 high, has two buttons. The first is a placeholder (`Style = 4`,
+  `Object.Width = 1500`). Toolbar2, on the bottom and 420 high, has none.
+- **pb2:** Form1's Toolbar1, on top, has four buttons: "Alpha", a separator (`Style = 3`), "Alpha" as a dropdown
+  (`Style = 5`) and "Alpha".
+
+**pb1.** Every `Err.Number` was 0, and `ScaleHeight` stayed 3015. Each read came after the step's statement.
+
+| Step | Toolbar1 | Toolbar2 | Buttons |
+|---|---|---|---|
+| `Form1.Show` | 0, 0, 4560 by 420 | 0, 2595, 4560 by 420 | `(1)`: `Left` 0, `Top` 30.04725, `Width` 1500, `Height` 329.9528. `(2)`: `Left` 1500.095, `Top` 30.04725, `Width` 345.2599, `Height` 329.9528 |
+| `Form1.Width = Form1.Width + 1500` | **6060** wide | **6060** wide | unchanged |
+| `Toolbar1.Buttons(1).Width = 2400` | unchanged | unchanged | `(1).Width` 2400; `(2).Left` **2399.811** |
+| `Form1.Width = Form1.Width - 3000` | **3060** wide, 420 high | **3060** wide | unchanged |
+
+**pb2.** Every `Err.Number` was 0, and `ScaleHeight` stayed 3015. `Form1.Width = 1800` left the form 2040 wide, with a
+client 1800 wide. Each cell is `Left`, `Top`, then `Width` by `Height`.
+
+| Step | Toolbar1 | Button 1 | Button 2, the separator | Button 3, the dropdown | Button 4 |
+|---|---|---|---|---|---|
+| `Form1.Show` | 4560 by 660 | 0, 30.04725; 569.7638 by 569.7638 | 569.7638, 30.04725; 120.189 by 569.7638 | 689.9528, 30.04725; 794.8347 by 569.7638 | 1484.787, 30.04725; 569.7638 by 569.7638 |
+| `Form1.Width = 1800` | **1800 by 1800** | unchanged | **0, 599.811; 120.189 by 74.83465** | **0, 675.2126**; 794.8347 by 569.7638 | **794.8347, 675.2126**; 569.7638 by 569.7638 |
+| `Form1.Width = 6000` | 5760 by 660 | as at Show | as at Show | as at Show | as at Show |
+
+**pb3,** run after the others: pb2's form again, with the bar's own `ButtonWidth` and `ButtonHeight` read too. Every
+`Err.Number` was 0, and native and p-code logged the same lines.
+
+| Step | `ButtonWidth`, `ButtonHeight` | Buttons |
+|---|---|---|
+| `Form1.Show` | 569.7638, 569.7638 | as pb2's at Show |
+| `Toolbar1.Buttons.Add , "x", "Alphabet"` | **824.882**, 569.7638 | buttons 1, 4 and 5 824.882 wide, the separator 120.189, the dropdown 1049.953; `Left` 0, 824.882, 945.0709, 1995.024 and 2819.906; `Height` 569.7638 each |
+| `Toolbar1.Buttons.Remove 5` | 569.7638, 569.7638 | as at Show |
+
+**What the rows show:**
+- **A bar that holds nothing follows the form's width, as th1's did,** on the top edge and the bottom alike, when the
+  form widens and when it narrows.
+- **Its button after a placeholder reads th1's values:** 1500.095 after 1500, and 2399.811 after 2400.
+- **The bar's `ButtonWidth` and `ButtonHeight` read what its buttons read** (pb3): 569.7638, then 824.882 once the
+  wider caption came, and 569.7638 again once it went.
+- **In pb2, each `Left` is where the button before it ends,** to the printed digits: 569.7638, then 689.9528, then
+  1484.787. Added as decimals, 569.7638 + 120.189 + 794.8347 is 1484.7875.
+- **A bar too narrow for its buttons wraps.** The separator went to a row of its own at 0, 599.811, and read 74.83465
+  high. Buttons 3 and 4 went to the row below it.
+- **The wrapped bar read 1800 high,** more than its rows reach: button 4 ends at 1244.976. **That resisted
+  explanation.** Widened again, the bar went back to one row, 660 high.
+
+**Not measured:** how a wrapped bar draws; `Wrappable = False`; a bar narrower than its buttons that doesn't wrap;
+session 0 against the console for these widths; any scaling but 96 dpi.
+
+**HexIDE, measured headless on 2026-12-17 on #7309's branch, which leaves a bar that holds nothing as main at
+`f1a05cd9f` has it.** pb1's Toolbar1 read `Width` 4560 after the widen (#7344), and `Buttons(2).Left` 1500, then 2400
+(#7345).
