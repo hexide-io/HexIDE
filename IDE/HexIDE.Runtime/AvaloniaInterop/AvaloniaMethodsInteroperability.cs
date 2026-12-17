@@ -254,7 +254,9 @@ public static class AvaloniaMethodsInteroperability
                 throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
         // #7168: an aligned PictureBox on an ordinary form takes only the thickness supplied to Move.
         // For the right box that is Width, inferred from the measured Move on the left box.
-        var thickness = c is VBPictureBox picture ? FormPictureBoxLayout.Of(picture)?.ThicknessProperty(picture) : null;
+        var thickness = c is VBPictureBox picture
+            ? FormPictureBoxLayout.Of(picture)?.MoveThicknessProperty(picture, includesTop: args.Count >= 2)
+            : null;
         for (var i = 0; i < args.Count; i++)
         {
             var property = MoveOrder[i];
