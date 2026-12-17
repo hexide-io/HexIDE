@@ -579,6 +579,251 @@ public class FormAlignedPictureBoxesTests
             "6060|3015", "True|120|240|2760|600", "True|300|1020|1200|450", "True|0|0|6060|600");
     }
 
+    private static string FormE(string middleBoxExtra = "") => string.Join("\n",
+        Picture(2, 1, 2, 4560, 450, 600, extra: middleBoxExtra),
+        Picture(3, 1, 0, 4560, 600),
+        Picture(1, 1, 1, 4560, 300, 1050),
+        Picture(4, 3, 3, 900, 1665, 1350));
+
+    private static string FormS() => string.Join("\n",
+        Picture(1, 1, 2, 4560, 600, 300),
+        Picture(3, 1, 0, 4560, 450, 900),
+        Picture(2, 1, 1, 4560, 300),
+        Picture(5, 2, 3, 4560, 450, 2265),
+        Picture(4, 2, 4, 4560, 300, 2715),
+        Picture(7, 3, 5, 900, 915, 1350, left: 600),
+        Picture(6, 3, 6, 600, 915, 1350));
+
+    private static readonly string[] FormSShow =
+    [
+        "Form Resize|4560|3015", "P2 Resize|4560|300", "P1 Resize|4560|600", "P3 Resize|4560|450",
+        "P4 Resize|4560|300", "P5 Resize|4560|450", "P6 Resize|600|915", "P7 Resize|900|915",
+    ];
+
+    // #7168, FormE and FormS: docs/vb6-fidelity-oracle/aligned-pictureboxes-on-an-ordinary-form.md, "Several boxes on one edge".
+    [AvaloniaFact]
+    public void Shared_top_boxes_stack_by_saved_position_and_close_the_gap_when_one_is_hidden()
+    {
+        var run = Run(FormE(), $$"""
+            Form1.Show
+            {{ReadBoxes}}
+            Form1.Picture2.Visible = False
+            {{ReadBoxes}}
+            Form1.Picture1.Height = 900
+            {{ReadBoxes}}
+            """, menu: false, boxes: 4);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P3 Resize|4560|600", "P2 Resize|4560|450", "P1 Resize|4560|300", "P4 Resize|900|1665",
+            "4560|3015", "True|0|1050|4560|300", "True|0|600|4560|450", "True|0|0|4560|600", "True|0|1350|900|1665",
+            "P4 Resize|900|2115",
+            "4560|3015", "True|0|600|4560|300", "False|0|600|4560|450", "True|0|0|4560|600", "True|0|900|900|2115",
+            "P4 Resize|900|1515", "P1 Resize|4560|900",
+            "4560|3015", "True|0|600|4560|900", "False|0|600|4560|450", "True|0|0|4560|600", "True|0|1500|900|1515");
+    }
+
+    [AvaloniaFact]
+    public void Showing_a_hidden_box_on_a_shared_top_edge_refuses()
+    {
+        var run = Run(FormE(), """
+            Form1.Show
+            DoEvents
+            Form1.Picture2.Visible = False
+            Debug.Print "before show"
+            Form1.Picture2.Visible = True
+            Debug.Print "after show"
+            """, menu: false, boxes: 4, expectRefusal: true);
+
+        AssertSharedEdgeRefusal(run);
+        run.Log.Should().EndWith(["P4 Resize|900|2115", "before show"]);
+    }
+
+    // Inferred in #7168: Visible = True on a box already showing re-shows nothing, so it neither refuses nor moves a box.
+    [AvaloniaFact]
+    public void Showing_a_visible_box_on_a_shared_edge_changes_nothing()
+    {
+        var run = Run(FormE(), $$"""
+            Form1.Show
+            DoEvents
+            Debug.Print "assigning"
+            Form1.Picture2.Visible = True
+            {{ReadBoxes}}
+            """, menu: false, boxes: 4);
+
+        var assigning = run.Log.IndexOf("assigning");
+        assigning.Should().BeGreaterThanOrEqualTo(0);
+        run.Log.GetRange(assigning, run.Log.Count - assigning).Should().Equal(
+            "assigning",
+            "4560|3015", "True|0|1050|4560|300", "True|0|600|4560|450", "True|0|0|4560|600", "True|0|1350|900|1665");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Shared_top_bottom_and_left_edges_stack_by_saved_position_on_show_and_resize(double scaling)
+    {
+        var run = Run(FormS(), $$"""
+            Form1.Show
+            {{ReadBoxes}}
+            Form1.Height = Form1.Height + 600
+            {{ReadBoxes}}
+            Form1.Picture1.Visible = False
+            {{ReadBoxes}}
+            """, menu: false, boxes: 7, scaling: scaling);
+
+        run.Log.Should().Equal([
+            .. FormSShow,
+            "4560|3015", "True|0|300|4560|600", "True|0|0|4560|300", "True|0|900|4560|450",
+            "True|0|2715|4560|300", "True|0|2265|4560|450", "True|0|1350|600|915", "True|600|1350|900|915",
+            "Form Resize|4560|3615", "P6 Resize|600|1515", "P7 Resize|900|1515",
+            "4560|3615", "True|0|300|4560|600", "True|0|0|4560|300", "True|0|900|4560|450",
+            "True|0|3315|4560|300", "True|0|2865|4560|450", "True|0|1350|600|1515", "True|600|1350|900|1515",
+            "P6 Resize|600|2115", "P7 Resize|900|2115",
+            "4560|3615", "False|0|300|4560|600", "True|0|0|4560|300", "True|0|300|4560|450",
+            "True|0|3315|4560|300", "True|0|2865|4560|450", "True|0|750|600|2115", "True|600|750|900|2115"]);
+    }
+
+    [AvaloniaFact]
+    public void A_hidden_outer_left_box_resizes_after_the_visible_box_and_cannot_be_shown_again()
+    {
+        var run = Run(FormS(), """
+            Form1.Show
+            DoEvents
+            Form1.Picture6.Visible = False
+            Debug.Print Form1.Picture6.Left & "|" & Form1.Picture6.Top & "|" & Form1.Picture7.Left
+            Form1.Height = Form1.Height + 600
+            DoEvents
+            Debug.Print Form1.Picture4.Top & "|" & Form1.Picture5.Top
+            Form1.Picture6.Visible = True
+            Debug.Print "after show"
+            """, menu: false, boxes: 7, expectRefusal: true);
+
+        AssertSharedEdgeRefusal(run);
+        run.Log.Should().Equal([
+            .. FormSShow, "0|1350|0", "Form Resize|4560|3615", "P7 Resize|900|1515", "P6 Resize|600|1515", "3315|2865"]);
+    }
+
+    [AvaloniaFact]
+    public void Hiding_an_outer_bottom_box_moves_the_inner_box_and_showing_it_again_refuses()
+    {
+        var run = Run(FormS(), """
+            Form1.Show
+            DoEvents
+            Form1.Height = Form1.Height + 600
+            DoEvents
+            Form1.Picture4.Visible = False
+            Debug.Print Form1.Picture4.Top & "|" & Form1.Picture5.Top
+            Form1.Picture4.Visible = True
+            Debug.Print "after show"
+            """, menu: false, boxes: 7, expectRefusal: true);
+
+        AssertSharedEdgeRefusal(run);
+        run.Log.Should().Equal([
+            .. FormSShow, "Form Resize|4560|3615", "P6 Resize|600|1515", "P7 Resize|900|1515",
+            "P6 Resize|600|1815", "P7 Resize|900|1815", "3315|3165"]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Picture3.Top = 0")]
+    [InlineData("Picture7.Left = 0")]
+    [InlineData("Picture3.Move 0, 0")]
+    public void Moving_a_box_across_a_shared_edge_refuses_at_the_statement(string statement)
+    {
+        var run = Run(FormS(), $"""
+            Form1.Show
+            DoEvents
+            Debug.Print "before move"
+            Form1.{statement}
+            Debug.Print "after move"
+            """, menu: false, boxes: 7, expectRefusal: true);
+
+        AssertSharedEdgeRefusal(run);
+        run.Log.Should().Equal([.. FormSShow, "before move"]);
+    }
+
+    // Inferred in #7168 from the Width assignment on a top box alone at its edge.
+    [AvaloniaFact]
+    public void Setting_width_on_a_shared_top_edge_raises_387()
+    {
+        var run = Run(FormS(), $"""
+            Form1.Show
+            DoEvents
+            {ReadError("Form1.Picture1.Width = 3000", "Width")}
+            Debug.Print CStr(Form1.Picture1.Width)
+            """, menu: false, boxes: 7);
+
+        run.Log.Should().Equal([.. FormSShow, ExpectedError(387, "Width"), "4560"]);
+    }
+
+    // Inferred in #7168 from #7267's MDI rows and the measured box hidden at load in FormH.
+    [AvaloniaFact]
+    public void A_box_saved_hidden_on_a_shared_edge_takes_no_space()
+    {
+        var run = Run(FormE(middleBoxExtra: "Visible = 0"), $$"""
+            Form1.Show
+            {{ReadBoxes}}
+            """, menu: false, boxes: 4);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P3 Resize|4560|600", "P1 Resize|4560|300", "P2 Resize|4560|450", "P4 Resize|900|2115",
+            "4560|3015", "True|0|600|4560|300", "False|0|600|4560|450", "True|0|0|4560|600", "True|0|900|900|2115");
+    }
+
+    // Inferred in #7168 by mirroring FormS's measured left pair.
+    [AvaloniaFact]
+    public void Shared_right_boxes_stack_from_the_right_edge()
+    {
+        var run = Run(string.Join("\n",
+            Picture(1, 4, 0, 900, 3015, left: 3060), Picture(2, 4, 1, 600, 3015, left: 3960)), $$"""
+            Form1.Show
+            {{ReadBoxes}}
+            Form1.Width = Form1.Width + 1500
+            {{ReadBoxes}}
+            """, menu: false, boxes: 2);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "P2 Resize|600|3015", "P1 Resize|900|3015",
+            "4560|3015", "True|3060|0|900|3015", "True|3960|0|600|3015",
+            "Form Resize|6060|3015",
+            "6060|3015", "True|4560|0|900|3015", "True|5460|0|600|3015");
+    }
+
+    // #7168's FormS reads each PictureBox's Align along with its bounds.
+    [AvaloniaFact]
+    public void Boxes_on_shared_edges_read_their_saved_Align()
+    {
+        var run = Run(FormS(), """
+            Form1.Show
+            DoEvents
+            With Form1
+                Debug.Print .Picture1.Align & "|" & .Picture2.Align & "|" & .Picture3.Align & "|" & .Picture4.Align & "|" & .Picture5.Align & "|" & .Picture6.Align & "|" & .Picture7.Align
+            End With
+            """, menu: false, boxes: 7);
+
+        run.Log.Should().EndWith("1|1|1|2|2|3|3");
+    }
+
+    // #7168 leaves ties at their saved placement.
+    [AvaloniaFact]
+    public void Two_boxes_tied_at_the_same_saved_edge_keep_their_placement()
+    {
+        var run = Run(string.Join("\n",
+            Picture(1, 2, 0, 900, 301, 2714), Picture(2, 2, 1, 1200, 600, 2415)), $$"""
+            Form1.Show
+            {{ReadBoxes}}
+            Form1.Height = Form1.Height + 600
+            {{ReadBoxes}}
+            """, menu: false, boxes: 2);
+
+        run.Log.Should().Equal(
+            "Form Resize|4560|3015", "4560|3015", "True|0|2714|900|301", "True|0|2415|1200|600",
+            "Form Resize|4560|3615", "4560|3615", "True|0|2714|900|301", "True|0|2415|1200|600");
+    }
+
+    private static void AssertSharedEdgeRefusal(MDIChildRuntimeTests.Result run) =>
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Contain("#7168");
+
     [AvaloniaTheory]
     [InlineData(3, """
            Begin MSComctlLib.StatusBar StatusBar1
@@ -601,7 +846,8 @@ public class FormAlignedPictureBoxesTests
     }
 
     private static MDIChildRuntimeTests.Result Run(string blocks, string main, string load = "", double scaling = 1,
-        bool menu = true, bool logActivation = false, int boxes = 3, Action<VBFormRuntime>? input = null)
+        bool menu = true, bool logActivation = false, int boxes = 3, Action<VBFormRuntime>? input = null,
+        bool expectRefusal = false)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true };
         var handlers = new List<string>();
@@ -673,7 +919,8 @@ public class FormAlignedPictureBoxesTests
             Dispatcher.UIThread.RunJobs();
             task.IsCompleted.Should().BeTrue("the dispatcher has completed Sub Main");
             task.GetAwaiter().GetResult();
-            run.Errors.Should().BeEmpty();
+            if (!expectRefusal)
+                run.Errors.Should().BeEmpty();
             if (input is not null)
             {
                 window.Should().NotBeNull();
@@ -681,6 +928,10 @@ public class FormAlignedPictureBoxesTests
                 input(window);
                 run.Errors.Should().BeEmpty();
             }
+        }
+        catch (NotImplementedException error) when (expectRefusal)
+        {
+            run.Errors.Add(error);
         }
         finally
         {
