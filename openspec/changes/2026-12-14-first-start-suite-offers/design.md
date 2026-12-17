@@ -238,8 +238,8 @@ The options:
   (`RELEASING.md`), and nothing here says what RDCore plans.
 
 **The design proceeds on (a)**, the floor. Because the Windows installer is self-contained, (a) means most
-first-time Windows users meet an "install .NET 11 first" step before RDCore installs. So #6380's one click holds
-only for the framework-dependent archives, and the design says so rather than claiming it.
+first-time Windows users meet an "install .NET 11 first" step before RDCore installs. So on the Windows installer
+RDCore's first install takes one named step outside HexIDE, and the design says so rather than claiming otherwise.
 
 That breaks the goal's promise, so the supervisor put it to Jen (2026-12-14), on `q-2904-runtime-1214`. Its options,
 the supervisor's recommendation first:
@@ -248,6 +248,11 @@ the supervisor's recommendation first:
    HexIDE's installer, and the IDE fetches nothing, so it's a packaging change for #6380, not A4's forbidden case.
 3. Option (b): the IDE acquires the runtime, which needs A4 changed.
 4. Accept the step for now.
+
+**On 2026-12-17 Jen clarified that #6380's "one click" means low friction for white-label builds,** not a literal
+click count (`q-2904-pilot-shape-1214`'s thread). Under that reading, one named step with a fixed link and a Retry
+is low friction rather than a dead end. So the recommendation on `q-2904-runtime-1214` is now option 4, which is
+this design's floor and needs no new work. Option 1 stays worth asking of RDCore later. The card is Jen's to answer.
 
 ## 8. The pilot: RDCore (security review items 3 to 5)
 
@@ -273,17 +278,19 @@ this design (the offer, the states, revocation and consent) is unaffected. What 
 
 ### Two shapes
 
-**Jen's to choose, on `q-2904-pilot-shape-1214`.** Shape (a) leaves the platform at a version the add-in picks, which
-loosens her exact-version decision of 2026-11-03 (`q-2848-suite-deps`) for the platform. The supervisor passed
-items 3 to 5 below on 2026-12-14.
+**Jen chose (a) for the pilot on 2026-12-17, with (b) as the target** (`q-2904-pilot-shape-1214`). Shape (a) leaves
+the platform at a version the add-in picks, which loosens her exact-version decision of 2026-11-03
+(`q-2848-suite-deps`) for the platform, and she accepted that for the pilot. The supervisor passed items 3 to 5
+below on 2026-12-14.
 
-- **(a) The suite is RDCore's add-in, and the add-in installs the platform** (recommended for the pilot). The profile
+- **(a) The suite is RDCore's add-in, and the add-in installs the platform** (the pilot, Jen's choice). The profile
   names RDCore's add-in package at an exact version, signed by RDCore's publisher. HexIDE's offer installs that, and the
   add-in's own installer gets the platform, as it does today.
   - Works with RDCore as it ships, and asks RDCore for nothing new.
   - HexIDE's exact pin covers the add-in only. The platform's version is the add-in's choice: the newest release whose
     protocol suits it.
-- **(b) The suite carries the add-in and the platform, and HexIDE acquires both.** HexIDE then tells the add-in where
+- **(b) The suite carries the add-in and the platform, and HexIDE acquires both** (the target). HexIDE then tells the
+  add-in where
   the platform is.
   - One consent, an exact pin on both, and HexIDE's revocation list covering both.
   - Needs RDCore's add-in to take the platform's location from HexIDE, so it's an ask of RDCore, through rdcore and a

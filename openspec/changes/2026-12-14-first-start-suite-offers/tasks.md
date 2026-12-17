@@ -8,7 +8,8 @@
 - [ ] The supervisor's security review of section 6: the consent dialog's disclosure wording.
 - [ ] The supervisor's security review of section 8's items 3 to 5: how HexIDE's consent and RDCore's add-in's own
   platform consent compose, the plain code-tier wording, and what revocation covers under shapes (a) and (b).
-- [ ] Jen chooses the pilot's shape on `q-2904-pilot-shape-1214` (section 8).
+- [x] Jen chooses the pilot's shape on `q-2904-pilot-shape-1214` (section 8): (a) for the pilot, (b) the target
+  (2026-12-17).
 - [ ] Shape (b) is asked of RDCore only through rdcore's draft for Jen: the add-in taking the platform's location from
   HexIDE.
 - [ ] The supervisor corrects package-format: A3's null revocation address, A3's pipe direction (section 8), and
@@ -16,7 +17,8 @@
 - [ ] Settle where a downloaded artifact is extracted, and which token names that directory (section 8, `{platformRoot}`).
 - [ ] Depends on #6996 (security): the security-prompt marker, and automation refusing marked prompts (sections 4
   and 6). No implementation slice with a consent dialog starts before it lands.
-- [ ] Section 7: Jen answers `q-2904-runtime-1214`. The design proceeds on option (a) meanwhile.
+- [ ] Section 7: Jen answers `q-2904-runtime-1214`. The design proceeds on option (a) meanwhile, and since her
+  low-friction reading (2026-12-17) the card recommends option 4, which is that same floor.
 - [ ] `openspec validate 2026-12-14-first-start-suite-offers --type change --strict` passes, and so do
   `DesignRecordTests`.
 

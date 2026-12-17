@@ -30,6 +30,9 @@ All are Jen's, recorded on the Team Desk:
   to install RDCore.
 - **2026-12-12** (`a-polyglot-direction-1212`): no language gets special treatment in the IDE itself. The offer is
   the same mechanism for any language. VB6 and RDCore appear only as the first case.
+- **2026-12-17** (`q-2904-pilot-shape-1214`, (a)): for the pilot, the suite is RDCore's add-in, and the add-in installs
+  the platform. Shape (b) is the target. On the same card's thread, Jen added that #6380's "one click" means low
+  friction for white-label builds, not a literal count of clicks.
 
 ## What changes
 
@@ -51,10 +54,8 @@ The package-format change's two profiles requirements stay where they are (bound
 - **What selects a profile that names RDCore at first start** (`q-2904-profile-source-1214`, for Jen). Omitting
   `--profile` selects `neutral`, and the selection isn't remembered. The mechanism here works for whichever profile
   is selected. The card decides which profile names RDCore, and how a first-time user comes to run under it.
-- **The .NET 11 runtime prerequisite** for RDCore v0.4.1 (design.md, "Runtime prerequisite").
-- **The pilot's shape** (design.md section 8). RDCore's add-in already installs RDCore's platform itself, with its own
-  consent. So the pilot's suite is the add-in (shape a, recommended), until RDCore's add-in can take a platform
-  HexIDE acquired (shape b).
+- **The .NET 11 runtime prerequisite** for RDCore v0.4.1 (design.md section 7, `q-2904-runtime-1214`). Under the
+  low-friction reading, the recommendation is now to accept the step for now (option 4).
 
 ## Impact
 
