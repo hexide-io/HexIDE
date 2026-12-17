@@ -12,7 +12,8 @@
 # editor backups in the tree, dangling relative links in Markdown, machine-specific absolute
 # paths, C# code that writes to a fixed absolute path, personal-identity references, a
 # third-party project named outside the places we agreed it may be, and unresolved
-# merge-conflict markers, xUnit assertions in test sources, C1 control characters, and a doc or spec cited by line number.
+# merge-conflict markers, xUnit assertions in test sources, C1 control characters, bidirectional controls, and a doc or
+# spec cited by line number.
 # Warns (exit 0) on: key material .gitignore already covers, clone roots under a Windows
 # Repos directory, and the upstream-attribution mention. Exits 2 when git cannot read the tree or the link scan cannot create its temp file.
 #
@@ -302,6 +303,18 @@ done < <(git grep --untracked -nIE '(^|[^.[:alnum:]_])Assert\.[[:upper:]][[:alnu
 while IFS= read -r hit; do
   [ -n "$hit" ] && note "C1 control character: $hit"
 done < <(LC_ALL=C git grep --untracked -nIP '(*UTF)[\x{80}-\x{9F}]' -- .)
+
+# 10b. Bidirectional controls: U+202A to U+202E and U+2066 to U+2069 reorder the text around them, so what a reader
+#      sees, in an editor or a GitHub diff, is not what a compiler or a parser reads ("Trojan Source", #7338). One reached
+#      a local commit on 2026-12-17 inside a security design, decoded from an escape by the tool that wrote the file.
+#      Spell a control as an escape. The three files below hold them on purpose: the right-to-left pseudo-locale and the
+#      tests of names that carry them. A new file that needs one is added here by name, in review.
+#      Only the file and line are printed, never the line itself, so the report can't be reordered by what it reports.
+while IFS= read -r hit; do
+  [ -n "$hit" ] && note "bidirectional control character (spell it as an escape): $hit"
+done < <(LC_ALL=C git grep --untracked -nIP '(*UTF)[\x{202A}-\x{202E}\x{2066}-\x{2069}]' -- . \
+  ':(exclude)IDE/HexIDE/Localization/PseudoLocalizer.cs' ':(exclude)IDE/HexIDE.Tests/PseudoLocalizerTests.cs' \
+  ':(exclude)IDE/HexIDE.Tests/Projects/SaveOutsideFolderTests.cs' | cut -d: -f1,2)
 
 # 11. A doc or spec cited by line number. The line moves the next time anything above it changes, and the
 #     citation goes on reading as an authority: docs/interpreter-gaps.md records about nineteen that pointed
