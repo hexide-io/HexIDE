@@ -375,6 +375,8 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
 
     internal void EndDoc()
     {
+        // Reported with the document, as the program set it: EndDoc then restores the device settings.
+        var copiesAtEnd = copies;
         ResetDeviceSettings();
         if (document is not { } finished)
             return;
@@ -388,7 +390,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
             pageAfterEnd = pages.Count + 1;
 
             program!.App.TryGetProperty("Title", out var title);
-            program.PrinterOutput.Deliver((string)title.Value!, pages);
+            program.PrinterOutput.Deliver((string)title.Value!, pages, copiesAtEnd);
         }
     }
 

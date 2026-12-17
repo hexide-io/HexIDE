@@ -4,8 +4,9 @@ namespace HexIDE.IDE;
 
 /// <summary>
 /// What a run engine asks of the IDE that hosts a running program (#4066, step 2a of the run side of #3411's split): the
-/// single-view form window, CommonDialog's dialogs, and the engine's failure texts. A program's MsgBox and InputBox are the
-/// engine's own, shown in windows <see cref="IProgramDialogWindows"/> makes (#5616). #4068 completes operation 1.
+/// single-view form window, CommonDialog's dialogs, the engine's failure texts, and where a program's printed documents go
+/// (#7107). A program's MsgBox and InputBox are the engine's own, shown in windows <see cref="IProgramDialogWindows"/> makes
+/// (#5616). #4068 completes operation 1.
 /// </summary>
 /// <remarks>
 /// An engine outside this repository inherits exactly this surface, so it stays to these operations: no other window, service
@@ -46,4 +47,19 @@ public interface IProgramHost
 
     /// <summary>The IDE's refusal to expand a project UserControl past a limit, or null to use the engine's text.</summary>
     string? UserControlLimitExceeded(string controlName, string controlType, bool nesting, int maxLevels, int maxControls) => null;
+
+    /// <summary>
+    /// The folder a running program's printed documents are saved in, as an absolute path, or null when the host offers
+    /// none, and the Printer then refuses to save (#7107). Asked once, at the run's first <c>EndDoc</c>, so a run that never
+    /// prints makes nothing. The host makes the folder and holds it from then until the run ends.
+    /// </summary>
+    string? PrintedDocumentsFolder() => null;
+
+    /// <summary>
+    /// A document the program printed and saved in that folder (#7107). The host checks the name itself, and rebuilds the
+    /// path from its own folder, before it shows or opens anything: a reported name is never used as a path.
+    /// </summary>
+    void DocumentPrinted(PrintedDocumentReport report)
+    {
+    }
 }

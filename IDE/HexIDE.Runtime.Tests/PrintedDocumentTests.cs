@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using HexIDE.IDE;
 using HexIDE.Pdf;
 using HexIDE.Runtime.Printing;
 using Microsoft.Win32.SafeHandles;
@@ -82,6 +83,17 @@ public sealed partial class PrintedDocumentTests : IDisposable
         Entries().Should().Equal(Payroll);
         File.ReadAllBytes(Path.Combine(folder, Payroll)).Take(5).Should().Equal("%PDF-"u8.ToArray());
         printed.Should().Equal(Payroll);
+    }
+
+    [Fact]
+    public void A_saved_document_is_reported_with_its_name_pages_and_copies()
+    {
+        var reports = new List<PrintedDocumentReport>();
+        var output = new FolderPrinterOutput(folder, reports.Add) { Now = () => At };
+
+        output.Deliver("Payroll", [OnePage[0], OnePage[0]], copies: 3);
+
+        reports.Should().Equal(new PrintedDocumentReport(Payroll, 2, 3));
     }
 
     [Fact]
@@ -239,7 +251,7 @@ public sealed partial class PrintedDocumentTests : IDisposable
     }
 
     private FolderPrinterOutput Output(List<string>? printed = null) =>
-        new(folder, name => printed?.Add(name)) { Now = () => At };
+        new(folder, report => printed?.Add(report.Name)) { Now = () => At };
 
     private string?[] Entries() => Directory.GetFileSystemEntries(folder).Select(Path.GetFileName).ToArray();
 

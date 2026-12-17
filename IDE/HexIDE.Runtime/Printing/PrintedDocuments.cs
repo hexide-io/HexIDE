@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using HexIDE.IDE;
 using HexIDE.Pdf;
 
 namespace HexIDE.Runtime.Printing;
@@ -87,14 +88,14 @@ internal static class PrintedDocumentsFolder
 /// anything, with ` (2)` and on added while a name is taken. A document never lands half-written under a finished name,
 /// and no file this class didn't create is replaced or deleted.
 /// </summary>
-internal sealed class FolderPrinterOutput(string folder, Action<string>? printed = null) : IPrinterOutput
+internal sealed class FolderPrinterOutput(string folder, Action<PrintedDocumentReport>? printed = null) : IPrinterOutput
 {
     internal Func<DateTime> Now { get; init; } = () => DateTime.Now;
 
     /// <summary>The no-replace rename; a test sets it to stand in for a filesystem without one.</summary>
     internal Func<string, string, bool> Move { get; init; } = NoReplaceRename.TryMove;
 
-    public void Deliver(string title, IReadOnlyList<PdfPage> pages)
+    public void Deliver(string title, IReadOnlyList<PdfPage> pages, int copies = 1)
     {
         var name = PrintedDocumentName.From(title, Now());
         // The random name can never match the finished names' pattern.
@@ -115,7 +116,7 @@ internal sealed class FolderPrinterOutput(string folder, Action<string>? printed
                 if (Move(temporary, Path.Combine(folder, candidate)))
                 {
                     moved = true;
-                    printed?.Invoke(candidate);
+                    printed?.Invoke(new PrintedDocumentReport(candidate, pages.Count, copies));
                     return;
                 }
             }

@@ -560,6 +560,21 @@ public class PrinterPrintTests : BaseVBTestFixture
     }
 
     [Fact]
+    public async Task EndDoc_reports_the_copies_the_program_set_and_then_restores_them()
+    {
+        // Copies is stored as the Printer design's divergence (#7107) and reported with the document, for the notice.
+        var output = new RecordingOutput();
+        await RunWithDevice("""
+            Printer.Copies = 2
+            Printer.Print "x"
+            Printer.EndDoc
+            Debug.Print Printer.Copies
+            """, output);
+        AssertDebugLog([new(1)]);
+        output.Copies.Should().Equal(2);
+    }
+
+    [Fact]
     public async Task KillDoc_discards_the_page_and_keeps_the_pixel_position()
     {
         var output = new RecordingOutput();
@@ -1029,7 +1044,13 @@ public class PrinterPrintTests : BaseVBTestFixture
     private sealed class RecordingOutput : IPrinterOutput
     {
         internal List<(string Title, IReadOnlyList<PdfPage> Pages)> Jobs { get; } = [];
-        public void Deliver(string title, IReadOnlyList<PdfPage> pages) => Jobs.Add((title, pages));
+        internal List<int> Copies { get; } = [];
+
+        public void Deliver(string title, IReadOnlyList<PdfPage> pages, int copies = 1)
+        {
+            Jobs.Add((title, pages));
+            Copies.Add(copies);
+        }
     }
 
     private sealed class FixtureSource(bool restricted = false) : IPdfFontSource

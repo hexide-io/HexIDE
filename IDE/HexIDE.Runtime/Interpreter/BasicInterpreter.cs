@@ -1482,7 +1482,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     private VbPrinter? printer;
     internal RegionInfo? PrinterRegion { private get; init; }
     internal IPrinterTextMetrics PrinterMetrics { get; set; } = PrinterTextMetrics.Instance;
-    internal IPrinterOutput PrinterOutput { get; set; } = UnimplementedPrinterOutput.Instance;
+    // The host's printed-documents folder when the run engine set one (#7107, task 3.5), and the refusal otherwise.
+    internal IPrinterOutput PrinterOutput { get; set; } = new HostPrinterOutput();
     internal Func<PrinterTextStyle, IPdfFontSource> PrinterFontSource { get; set; } = style => new PdfFontSource(style.SkiaStyle);
     private VbPrinters Printers => printers ??= new VbPrinters((PrinterRegion ?? RegionInfo.CurrentRegion).IsMetric);
     private VbPrinter Printer => printer ??= new VbPrinter((PrinterRegion ?? RegionInfo.CurrentRegion).IsMetric, this);
