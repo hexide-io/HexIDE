@@ -3,7 +3,6 @@ using AvaloniaEdit.Folding;
 using HexIDE.Controls;
 using HexIDE.Language;
 using HexIDE.Lsp.Messages;
-using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Tests.Controls;
 
@@ -110,18 +109,26 @@ public class Vb6FoldingAdapterTests
 
     // ── A member's attribute run (task 4.3) ─────────────────────────────────────────────────────────────
 
-    private static List<NewFolding> RunFoldsOf(string text) => Vb6FoldingAdapter.HangingRegions(ProjectFormats.ReaderOf(null).HangingRegions(text, 0));
-
+    // The literal runs are the reader's answers measured for #7323. See Vb6HangingRegionsTests.
     private static int EndOf(string text, string line) => text.IndexOf(line, StringComparison.Ordinal) + line.Length;
 
-    [Vb6Format]
     [Fact]
     public void ARunsFoldRunsFromTheEndOfTheLineItDescribesToTheEndOfItsLastLine()
     {
         var text = "Option Explicit\r\nPublic Sub Go()\r\nAttribute Go.VB_Description = \"Goes\"\r\n" +
                    "Attribute Go.VB_UserMemId = 0\r\n    Debug.Print 1\r\nEnd Sub\r\n";
 
-        var fold = RunFoldsOf(text).Should().ContainSingle().Subject;
+        var fold = Vb6FoldingAdapter.HangingRegions([
+            new HangingRegion(
+                new TextRegion(
+                    34, // Start of Attribute Go.VB_Description.
+                    103, // Start of the Debug.Print line.
+                    Anchor: 32), // End of Public Sub Go().
+                17, // Start of Public Sub Go().
+                32, // End of Public Sub Go().
+                101, // End of Attribute Go.VB_UserMemId.
+                new HangingRegionKey("GO", 0), "Go")
+        ]).Should().ContainSingle().Subject;
 
         fold.StartOffset.Should().Be(EndOf(text, "Public Sub Go()"), "it starts part-way along the declaration's line, at its end");
         fold.EndOffset.Should().Be(EndOf(text, "Attribute Go.VB_UserMemId = 0"), "and ends before the run's last line break");
@@ -129,36 +136,54 @@ public class Vb6FoldingAdapterTests
     }
 
     [Fact]
-    public void AnOrphanHasNoFold()
-    {
-        // Under a statement VB6 gives the run to nothing, so it is free text, shown as code.
-        RunFoldsOf("Option Explicit\r\nPublic Sub Go()\r\n    Debug.Print 1\r\nAttribute Go.VB_Description = \"Goes\"\r\nEnd Sub\r\n")
-            .Should().BeEmpty();
-    }
-
-    [Vb6Format]
-    [Fact]
     public void EachRunOfAPropertyHasItsOwnFold()
     {
         var text = "Public Property Get Total() As Long\r\nAttribute Total.VB_Description = \"The total\"\r\nEnd Property\r\n" +
                    "Public Property Let Total(ByVal Value As Long)\r\nAttribute Total.VB_Description = \"Sets it\"\r\nEnd Property\r\n";
 
-        RunFoldsOf(text).Select(f => (f.StartOffset, f.EndOffset)).Should().Equal(
+        Vb6FoldingAdapter.HangingRegions([
+            new HangingRegion(
+                new TextRegion(
+                    37, // Start of the Get's Attribute line.
+                    83, // Start of the Get's End Property.
+                    Anchor: 35), // End of Public Property Get Total() As Long.
+                0, // Start of Public Property Get Total() As Long.
+                35, // End of Public Property Get Total() As Long.
+                81, // End of the Get's Attribute line.
+                new HangingRegionKey("TOTAL", 0), "Total"),
+            new HangingRegion(
+                new TextRegion(
+                    145, // Start of the Let's Attribute line.
+                    189, // Start of the Let's End Property.
+                    Anchor: 143), // End of Public Property Let Total(ByVal Value As Long).
+                97, // Start of Public Property Let Total(ByVal Value As Long).
+                143, // End of Public Property Let Total(ByVal Value As Long).
+                187, // End of the Let's Attribute line.
+                new HangingRegionKey("TOTAL", 1), "Total")
+        ]).Select(f => (f.StartOffset, f.EndOffset)).Should().Equal(
             (EndOf(text, "Get Total() As Long"), EndOf(text, "\"The total\"")),
             (EndOf(text, "(ByVal Value As Long)"), EndOf(text, "\"Sets it\"")));
     }
 
-    [Vb6Format]
     [Fact]
     public void AVariablesRunFoldsFromTheEndOfItsDeclaration()
     {
         var text = "Option Explicit\r\nPublic Total As Long\r\nAttribute Total.VB_VarDescription = \"The total\"\r\n";
 
-        RunFoldsOf(text).Select(f => (f.StartOffset, f.EndOffset)).Should().Equal(
+        Vb6FoldingAdapter.HangingRegions([
+            new HangingRegion(
+                new TextRegion(
+                    39, // Start of Attribute Total.VB_VarDescription.
+                    88, // Start of the empty line after Attribute Total.VB_VarDescription.
+                    Anchor: 37), // End of Public Total As Long.
+                17, // Start of Public Total As Long.
+                37, // End of Public Total As Long.
+                86, // End of Attribute Total.VB_VarDescription.
+                new HangingRegionKey("TOTAL", 0), "Total")
+        ]).Select(f => (f.StartOffset, f.EndOffset)).Should().Equal(
             (EndOf(text, "Public Total As Long"), EndOf(text, "\"The total\"")));
     }
 
-    [Vb6Format]
     [Fact]
     public void ARunUnderAContinuedDeclarationFoldsFromTheEndOfTheDeclarationsLastPhysicalLine()
     {
@@ -166,16 +191,35 @@ public class Vb6FoldingAdapterTests
         var text = "Option Explicit\r\nPublic Function Total( _\r\n    ByVal Rate As Double) As Double\r\n" +
                    "Attribute Total.VB_Description = \"The total\"\r\nEnd Function\r\n";
 
-        RunFoldsOf(text).Select(f => f.StartOffset).Should().Equal(EndOf(text, "ByVal Rate As Double) As Double"));
+        Vb6FoldingAdapter.HangingRegions([
+            new HangingRegion(
+                new TextRegion(
+                    80, // Start of Attribute Total.VB_Description.
+                    126, // Start of End Function.
+                    Anchor: 78), // End of ByVal Rate As Double) As Double.
+                17, // Start of Public Function Total( _.
+                78, // End of ByVal Rate As Double) As Double.
+                124, // End of Attribute Total.VB_Description.
+                new HangingRegionKey("TOTAL", 0), "Total")
+        ]).Select(f => f.StartOffset).Should().Equal(EndOf(text, "ByVal Rate As Double) As Double"));
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void ARunsFoldNestsInsideAServersFoldOfTheProcedureAndOneCrossingItIsDropped()
     {
         var text = "Option Explicit\r\nPublic Sub Go()\r\nAttribute Go.VB_Description = \"Goes\"\r\n    Debug.Print 1\r\nEnd Sub\r\n";
         var document = new TextDocument(text);
-        var run = RunFoldsOf(text).Single();
+        var run = Vb6FoldingAdapter.HangingRegions([
+            new HangingRegion(
+                new TextRegion(
+                    34, // Start of Attribute Go.VB_Description.
+                    72, // Start of the Debug.Print line.
+                    Anchor: 32), // End of Public Sub Go().
+                17, // Start of Public Sub Go().
+                32, // End of Public Sub Go().
+                70, // End of Attribute Go.VB_Description.
+                new HangingRegionKey("GO", 0), "Go")
+        ]).Single();
         var procedure = Vb6FoldingAdapter.FromServer(document, [new FoldingRange(1, 4)]).Single();
         var crossing = Vb6FoldingAdapter.FromServer(document, [new FoldingRange(2, 3, StartCharacter: 0)]).Single();
 
