@@ -22,11 +22,15 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureB
         var pictures = new SortedDictionary<VBAlign, VBPictureBox>();
         foreach (var (component, control) in placed)
         {
+            // #7168 measured that a Frame drops its PictureBox's Align. It therefore leaves the form's own
+            // alignment alone, inferred because the measured form had no boxes outside the Frame.
+            if (control is VBPictureBox { IsInFrame: true })
+                continue;
             var edge = component.GetPropertyOrDefault(VBProperties.AlignProperty);
             if (control is VBPictureBox picture && edge != VBAlign.vbNone)
             {
-                if (picture.Parent != canvas || !component.GetPropertyOrDefault(VBProperties.VisibleProperty)
-                    || edge is not (VBAlign.vbAlignTop or VBAlign.vbAlignBottom or VBAlign.vbAlignLeft)
+                if (picture.Parent != canvas
+                    || edge is not (VBAlign.vbAlignTop or VBAlign.vbAlignBottom or VBAlign.vbAlignLeft or VBAlign.vbAlignRight)
                     || !pictures.TryAdd(edge, picture))
                     return null;
             }
@@ -71,7 +75,7 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureB
     }
 
     private static PropertyClass ThicknessProperty(VBAlign edge) =>
-        edge == VBAlign.vbAlignLeft ? VBProperties.WidthProperty : VBProperties.HeightProperty;
+        edge is VBAlign.vbAlignLeft or VBAlign.vbAlignRight ? VBProperties.WidthProperty : VBProperties.HeightProperty;
 
     internal bool TryAssign(VBPictureBox control, PropertyClass property, object? value)
     {
@@ -86,20 +90,20 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureB
             return true;
         }
 
-        var edge = pictures[index].Edge;
-        if (property == ThicknessProperty(edge))
+        var thickness = ThicknessProperty(pictures[index].Edge);
+        if (property == thickness)
         {
             Layout(raiseEvents: true, index, (double)value!);
             return true;
         }
 
         // #7168 measured error 387 along the edge and ignored position changes across it.
-        var left = edge == VBAlign.vbAlignLeft;
-        if (property == (left ? VBProperties.HeightProperty : VBProperties.WidthProperty)
-            || property == (left ? VBProperties.TopProperty : VBProperties.LeftProperty))
+        var vertical = thickness == VBProperties.WidthProperty;
+        if (property == (vertical ? VBProperties.HeightProperty : VBProperties.WidthProperty)
+            || property == (vertical ? VBProperties.TopProperty : VBProperties.LeftProperty))
             throw new VBRunTimeException(new VBStandardError(387, $"'{property.Name}' property can't be set on this control"));
 
-        return property == (left ? VBProperties.LeftProperty : VBProperties.TopProperty);
+        return property == (vertical ? VBProperties.LeftProperty : VBProperties.TopProperty);
     }
 
     private void Layout(bool raiseEvents, int assigned = -1, double? thickness = null)
@@ -112,11 +116,11 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureB
         {
             var (control, edge) = pictures[i];
             var size = i == assigned && thickness is { } sizeAssigned ? sizeAssigned
-                : edge == VBAlign.vbAlignLeft ? control.Width : control.Height;
+                : ThicknessProperty(edge) == VBProperties.WidthProperty ? control.Width : control.Height;
             entries[i] = new AlignedControlLayout.Entry(control, edge, VBVisibility.GetOwn(control), size);
         }
 
-        AlignedControlLayout.Place(client, entries, bounds, resizeHidden: true, repositionHiddenLeft: true);
+        AlignedControlLayout.Place(client, entries, bounds, resizeHidden: true, repositionHiddenVertical: true);
         for (var i = 0; i < pictures.Length; i++)
         {
             var control = pictures[i].Control;
