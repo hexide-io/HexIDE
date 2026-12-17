@@ -126,6 +126,16 @@ mark the line, so the IDE's own UI stays as VB6's.
 - **hexide-mcp to agree** the note's wording and the tool description's change. The description currently says a
   syntax error in any module fails the start.
 - **If it's declined,** slices 1 to 3 stand without it.
+- **hexide-mcp's answer (2026-12-17):** it takes the MCP half once the field exists, and sees no route without a Core
+  field: diagnostics come from a language server and don't say what the engine left for later. Its proposals:
+  - **The field:** an optional list on `RunStart`, `DeferredUntilFirstCall`, each entry with a document, a member, a
+    line and a message. Null or empty means nothing was deferred.
+  - **The description:** "A start fails on an error the engine reports before running. An engine that compiles on
+    demand may start anyway, leaving a procedure that doesn't compile to raise its error when it's first called; the
+    reply lists each one."
+  - **The note:** "Running, but N procedures don't compile and will stop the run when first called: " then each
+    member as `get_call_stack` names it, with its line and message. At most 10, then "and N more". Nothing is added
+    when the list is empty.
 
 ## 6. The corpus smoke check
 
