@@ -3,6 +3,7 @@ using HexIDE.IDE;
 using HexIDE.Lsp;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Tests.Projects;
 using HexIDE.VisualDesigner;
 
 namespace HexIDE.Tests.Infrastructure;
@@ -13,7 +14,7 @@ namespace HexIDE.Tests.Infrastructure;
 /// contained: a throw is logged, and that call answers as a container without pages would. A switch that automation
 /// asks for is refused, and not saved, when the class fails it.
 /// </summary>
-public class DesignerPagesTests : IDisposable, IClassFixture<Vb6FormatFixture>
+public class DesignerPagesTests : IDisposable
 {
     // A Frame whose class has pages, and notes each question the IDE asks it.
     private sealed class PagedFrame : IComponentClass, IDesignerPages
@@ -117,7 +118,11 @@ public class DesignerPagesTests : IDisposable, IClassFixture<Vb6FormatFixture>
     public DesignerPagesTests()
     {
         DesignerClassCalls.ForgetReported();
-        var project = new ProjectDefinition(VBProjectType.EXE, "Project1") { WorkingDirectory = Path.GetTempPath() };
+        var project = new ProjectDefinition(VBProjectType.EXE, "Project1")
+        {
+            WorkingDirectory = Path.GetTempPath(),
+            Format = new StandInFormat(),
+        };
         var frame = new ComponentInstance(paged, "Frame1");
         frame.SetProperty(VBProperties.LeftProperty, 10);
         frame.SetProperty(VBProperties.TopProperty, 20);
@@ -125,7 +130,7 @@ public class DesignerPagesTests : IDisposable, IClassFixture<Vb6FormatFixture>
         frame.SetProperty(VBProperties.HeightProperty, 100);
         var button = new ComponentInstance(StandInControlClass.Instance, "Command1");
         button.SetContainer(frame);
-        form = new FormDefinition(project, [new ComponentInstance(ProjectFormats.Of(project).NewRootClass("VB.Form")!, "Form1"), frame, button], "")
+        form = new FormDefinition(project, [new ComponentInstance(StandInFormClass.Instance, "Form1"), frame, button], "")
         {
             AbsolutePath = Path.Join(project.WorkingDirectory, "hexide-5742-" + Guid.NewGuid() + ".frm"),
         };
