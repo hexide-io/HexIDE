@@ -819,3 +819,202 @@ The `Zoom`, `PaperBin` and `Duplex` rows are probably what the drivers report. T
 - `TrackDefault = True` between pages.
 - `Width` and `Height` written mid-page or after `EndDoc`.
 - Rows 14 to 17, and row 8's IDE Stop.
+
+## The Printer object, fifth sitting: `Line`, `Circle` and `PSet` on the page, and `ForeColor` after `EndDoc` (2026-12-17, #7107, `/make`, native and p-code, SP6)
+
+**The question.** #7107's design section 4 draws `Line`, `Circle` and `PSet` on the printer's page, and rows 16 and 17
+asked how `DrawWidth`, `DrawStyle` and `DrawMode` reach the PDF. A brief for that section would otherwise have to guess
+the rest:
+- where a coordinate lands;
+- each pen's width, caps, joins and dashes;
+- which colour each statement draws in;
+- how a box and a circle are filled;
+- what a circle, an arc and a pie become;
+- the errors.
+
+**The probe.** The same harness as the fourth sitting's, on the same guest:
+- nine Sub Main programs, built native and p-code with `/make`;
+- Microsoft Print to PDF on a local file port, with A4 paper from the user's preferences;
+- each statement under `On Error Resume Next`, logging `Err`, `CurrentX`, `CurrentY` and `Page` after it.
+
+One program printed on "Probe PS" instead, on Windows' in-box Microsoft PS Class Driver and a file port, added for the
+run and removed afterwards, to tell VB6's part from the PDF driver's. Native and p-code logged the same lines in all
+nine programs, apart from an error left by the harness's own cleanup in one. They wrote the same PDFs apart from their
+creation dates.
+
+**Reading the output.** As row 2 found, each PDF page draws in units of 1/96 inch from the sheet's top-left corner, with
+y down. A unit is 15 twips, and a device pixel is 0.16 units.
+
+### Where a drawing lands
+
+- **Each coordinate becomes whole twips, then the nearest whole device pixel,** 2.4 twips, as text does.
+  Discriminating: after `Printer.Scale (0, 0)-(100, 100)`, `Line (10, 60)-(90, 60)` ran from 79.36 to 714.40 at
+  y 673.60 units. Those are device pixels 496, 4465 and 4210. In whole twips the points are 1191, 10715 and 10103, or
+  496.25, 4464.58 and 4209.58 pixels, so 4465 rules out truncating.
+- **Both ends are drawn.** The path runs from the first point to the second, exactly, with round caps.
+- **`ScaleMode` 3 and 6** map as on a form. At `ScaleMode = 3`, `ScaleWidth` and `ScaleHeight` read 4960.833 and
+  7015.833, and `Line (600, 600)-(1800, 600)` ran from 96 to 288 units. At `ScaleMode = 6` they read 210.0088 and
+  297.0039, and `Line (25.4, 101.6)-(76.2, 101.6)` ran from 96 to 288 units at y 384.
+- **Off the page:**
+  - a line partly off it is held clipped to the sheet: `Line (-1440, 14400)-(1440, 14400)` was stroked from -96 to 96
+    units inside a clipping rectangle from 0;
+  - a line wholly off it, `Line (20000, 20000)-(21440, 20000)`, put nothing in the PDF;
+  - neither raised an error.
+- **`CurrentX` and `CurrentY` after each statement:**
+  - after a `Line` or a box, the second point;
+  - after `PSet`, the point;
+  - after `Circle`, the centre;
+  - after `Line -Step(1440, 0)` from (1440, 7920), (2880, 7920);
+  - after `Line Step(720, 0)-Step(1440, 720)` from there, (5040, 8640);
+  - after `EndDoc`, 0 and 0.
+
+  Positions are kept in whole twips, as #988 found on a form: after the scaled line above, `CurrentX` read 89.99664,
+  which is 10715 twips at 119.06 twips a unit.
+
+### `DrawWidth` (row 16)
+
+| `DrawWidth` | `Line` | `Line ..., , B` | `PSet` |
+|---|---|---|---|
+| 1 | a stroke 0.5 units wide, round caps and joins | 0.5, round joins | a filled square 0.16 a side at the pixel, as in row 2 |
+| 2 | 0.32 | | a round dot: a stroke 0.32 wide from the pixel to 0.16 below it, with round caps |
+| 3 | 0.48 | | |
+| 10 | 1.6 | 1.6, **mitred joins** | the same dot, 1.6 wide |
+
+- **From 2 up, the width is `DrawWidth` device pixels,** 0.16 units each. That held for horizontal, vertical and
+  diagonal lines, and for a circle at 10. **`DrawWidth = 1` is wider than 2:** 0.5 units.
+- **Errors:** `DrawWidth = 0` and `-1` raised 380 and left it 1. 32767 was accepted, and 32768 raised 6.
+
+### `DrawStyle` (row 17)
+
+At `DrawWidth = 1`, each line and box stroked 0.5 wide with round caps and joins:
+
+| `DrawStyle` | The PDF's dash array, in units, phase 0 |
+|---|---|
+| 0 | none: solid |
+| 1 | `[3 1]` |
+| 2 | `[0.5 0.5]` |
+| 3 | `[1.5 1]` |
+| 4 | `[1.5 0.5]` |
+| 5 | **nothing drawn** |
+| 6 | none: solid |
+
+- **A `B` box takes the same dashes,** and so did a circle at `DrawStyle = 2`.
+- **Above `DrawWidth = 1`, `DrawStyle` 1 to 4 draw solid,** and `DrawWidth` keeps its value. Measured at 2 and 10.
+- **`DrawStyle = 5` set `DrawWidth` back to 1** when it was 10, read back straight after the write, and drew nothing.
+- **`DrawStyle = 6` at `DrawWidth = 10` draws a box inside its bounds.** `Line (3600, 2880)-(5040, 3600), , B`, from
+  (240, 192) to (336, 240) units, was stroked along (240.8, 192.8) to (335.2, 239.2): half the 1.6 width inside, with
+  mitred joins. A line at `DrawStyle = 6` was drawn as at 0.
+- **Errors:** `DrawStyle = 7` and `-1` raised 380 and left it 0.
+
+### Colour
+
+With `ForeColor` red, and no colour argument:
+
+| Statement | Colour in the PDF |
+|---|---|
+| `Line` | **black** |
+| `Line ..., , B` | the outline in `ForeColor` |
+| `Line ..., , BF` | the fill and the outline in `ForeColor` |
+| `PSet` at `DrawWidth = 1` | `ForeColor` |
+| `PSet` at `DrawWidth = 10` | **black** |
+| `Circle` | **black** |
+| `Print` | `ForeColor` |
+
+- **`Line`, `Circle` and a thick `PSet` drew black whatever `ForeColor` was.** That held for red, blue and green, with
+  `ForeColor` written:
+  - before the document's first output;
+  - after a `Print`;
+  - before `DrawWidth = 2` and back to 1;
+  - in a second document;
+  - after `Set Printer = Printers(i)`.
+- **It's VB6's, not the PDF driver's.** On Probe PS the same program wrote `0 0 0 rgb` for a `Line` with no argument,
+  a green argument's colour for one with it, and `1 0 0 rgb` for a red `ForeColor`'s `B` box.
+- **What VB6's documentation says is not what VB6 does.** The documentation has `Line` and `Circle` use `ForeColor` when
+  the colour is left out. On the printer they drew black. #7107 prints black as VB6 does (the supervisor, 2026-12-17):
+  a printed page is the program's output, which must match, and a report's author designed around what VB6 printed.
+- **A colour argument draws in that colour:** `Line`, `BF` and `Circle` measured. `ForeColor` kept its value, and the
+  next statement without an argument drew black again.
+
+### Fills
+
+- **`BF`** filled the rectangle from one device pixel inside the first corner to the second corner, then stroked its
+  outline at the pen's width, both in the same colour. `Line (5760, 6480)-(7200, 7200), RGB(255, 0, 0), BF` filled
+  (384.16, 432.16) to (480, 480) units, then stroked (384, 432) to (480, 480).
+- **`B` with `FillStyle = 0`** filled the same rectangle with `FillColor`, then stroked the outline in `ForeColor`.
+- **`Circle` with `FillStyle = 0`** was one path, filled with `FillColor` and stroked black, with `B*`: an even-odd fill,
+  then the stroke.
+- **`FillStyle` 2 to 7** filled the same rectangle with a tiling pattern whose cell draws an image. The cells were 1 by
+  6, 6 by 1, 9 by 9, 9 by 9, 6 by 6 and 9 by 9 units, in that order. The images weren't decoded.
+- **Errors:** `FillStyle = 8` and `-1` raised 380 and left it 1.
+
+### `DrawMode` (row 17)
+
+- **`DrawMode` 6 (Invert) and 7 (Xor) put the same strokes in the PDF as 13 (Copy Pen).** That held for the black pen
+  over a black `BF` box and over white paper, at `DrawWidth` 1 and 10, and for a blue colour argument over white. The
+  raster operation doesn't reach the PDF.
+- **Errors:** `DrawMode = 0` and `17` raised 380 and left it 13.
+
+### `Circle`
+
+- **A circle is four Bézier curves,** starting at angle 0, the rightmost point. They run counter-clockwise on the sheet,
+  up first, with control points 0.552 r along the tangents: 26.50 for a radius of 48 units.
+- **Aspect:** at 0.5 the x radius was r and the y radius 0.5 r; at 2 the x radius was r / 2 and the y radius r.
+- **An arc,** `Circle (2160, 4320), 720, , 0, 1.5707963`, was one curve from (cx + r, cy) to (cx, cy - r).
+- **A pie,** `Circle (4320, 4320), 720, , -0.5, -2`, was the arc from 0.5 to 2 radians in two curves, then a line to the
+  centre, closed.
+- **Radius 0** was a closed path of four curves of zero length at the centre. With round caps a PDF reader draws that
+  as a dot, by the PDF specification's rule for a degenerate path. That's reasoned, not rendered here.
+- **The curves fill a box:** the centre plus and minus the radius, in whole twips, each edge rounded to a device pixel.
+  Discriminating: after `Printer.Scale (0, 0)-(100, 100)`, `Circle (50, 75), 10` drew x radius and y radius 496.5
+  pixels, with the rightmost point at device x 2977 and the centre at device y 5261.5.
+  - In whole twips its centre is (5953, 12628) and its radius 1191, measured on the x scale.
+  - The box's edges are twips 4762, 7144, 11437 and 13819, which round to pixels 1984, 2977, 4765 and 5758.
+  - That box's centre is (2480.5, 5261.5), and each half-side is 496.5. Rounding the centre and the radius separately
+    would have given whole pixels.
+  The pie's start and end points were within 0.04 units of the angles' exact points.
+- **Errors:** none raised by the statements above.
+
+### `ForeColor` after `EndDoc` and `KillDoc`
+
+| Step, after `ForeColor = RGB(255, 0, 0)` and `Print` | `ForeColor` |
+|---|---|
+| `EndDoc`, then read | **255** |
+| read again | 255 |
+| read after reading `CurrentX` | **0** |
+| `EndDoc`, then read after reading `FillColor`, `Page` and `DeviceName` | 255 |
+| then read after reading `DrawWidth` | 0 |
+| `KillDoc`, then read | 255, and 0 after reading `CurrentX` |
+| `EndDoc`, then `ForeColor = RGB(0, 0, 255)`, then read | 16711680, and still after reading `CurrentX` and after a `Print` |
+| `EndDoc`, then `Print` straight away | 0 |
+| `EndDoc`, then a write of `CurrentX`, `FontSize`, `DrawWidth`, `Orientation`, `FillStyle`, `Copies` or `Font.Bold`, or `TextWidth("x")`, one per document | 0, and `Page` 1 |
+| `NewPage`, then read after reading `CurrentX` and `TextWidth` | 255 |
+| `EndDoc`, then `Set Printer = Printers(i)`, the PDF printer, then read | 255, and `Page` 2 |
+| `Set Printer = Printers(i)` with the document open, then read | 255, and `Page` 2 |
+| `Set Printer = Printers(i)` from a Printer that never printed, then read | 255, and `FontSize` 12 kept |
+| `Set Printer = Printers(i)` after reading `CurrentX`, no document, then read | 255 |
+| no document: read after reading `CurrentX` | 255 |
+| a document of lines only: `EndDoc`, then read after reading `CurrentX` | 0 |
+
+- **After `EndDoc` or `KillDoc`, `ForeColor` reads what it was** until a member from the third sitting's `Page` table
+  that sets `Page` back to 1 is used. From then on it reads 0. Writing `ForeColor` is one of those members, and the
+  written value stands. The table's rows for `Set Printer` and `NewPage` leave it as it was.
+- **What was overturned.** The first sitting's rows 5 to 7 read `ForeColor` 0 after `EndDoc` and `KillDoc`. Their logging
+  read `Page`, `CurrentX` and `CurrentY` first, and it was the `CurrentX` read that set it to 0. Slice 2a, our own,
+  sets it to 0 at `EndDoc` and `KillDoc` themselves.
+- **Our own first reading of this sitting** had `Set Printer` setting `ForeColor` to 0. That program had read `DrawWidth`
+  after the previous `EndDoc`, so `ForeColor` was already 0. The last program checked `Set Printer` on its own.
+
+### What resisted explanation
+
+- **`DrawWidth = 1`'s 0.5 units,** wider than `DrawWidth = 2`'s 0.32.
+- **Why `Line`, `Circle` and a thick `PSet` ignore `ForeColor` on the printer,** while a box, `BF`, a one-pixel `PSet`
+  and text use it.
+- **`DrawStyle` 3 and 4's dash arrays** have two entries each, where a dash-dot needs four.
+
+### Not measured here
+
+- The images inside `FillStyle` 2 to 7's patterns.
+- `DrawMode` values other than 6, 7 and 13.
+- `PSet` with a colour argument, and `Circle` with a fill above `DrawWidth = 1`.
+- `DrawStyle` 1, 3 and 4 on a circle.
+- Any of this on a form in the same program, or in the IDE.
