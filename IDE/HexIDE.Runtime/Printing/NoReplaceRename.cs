@@ -6,8 +6,10 @@ namespace HexIDE.Runtime.Printing;
 
 /// <summary>
 /// Gives a file a new name in the same folder without ever replacing what has that name already, a link included
-/// (#7107, the Printer design's decision 2). There's no plain-rename fallback: <see cref="File.Move(string, string)"/>
-/// on Linux and macOS falls back to checking the name and then renaming, which a link made between the two defeats.
+/// (#7107, the Printer design's decision 2). There's no plain-rename fallback. Without overwrite, .NET 10's
+/// <see cref="File.Move(string, string, bool)"/> on Linux and macOS checks with <c>lstat</c> that the name is free and
+/// then calls <c>rename</c>, which replaces whatever a link made between the two put there (FileSystem.Unix.cs,
+/// release/10.0, read 2026-12-17).
 /// Where the folder's filesystem offers no rename that refuses an existing name, <see cref="TryMove"/> throws
 /// <see cref="NoReplaceRenameUnavailableException"/>.
 /// </summary>
