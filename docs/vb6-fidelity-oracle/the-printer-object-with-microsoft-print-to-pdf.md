@@ -833,13 +833,13 @@ the rest:
 - the errors.
 
 **The probe.** The same harness as the fourth sitting's, on the same guest:
-- seven Sub Main programs, built native and p-code with `/make`;
+- eight Sub Main programs, built native and p-code with `/make`;
 - Microsoft Print to PDF on a local file port, with A4 paper from the user's preferences;
 - each statement under `On Error Resume Next`, logging `Err`, `CurrentX`, `CurrentY` and `Page` after it.
 
 One program printed on "Probe PS" instead, on Windows' in-box Microsoft PS Class Driver and a file port, added for the
 run and removed afterwards, to tell VB6's part from the PDF driver's. Native and p-code logged the same lines in all
-seven programs, apart from an error left by the harness's own cleanup in one. They wrote the same PDFs apart from their
+eight programs, apart from an error left by the harness's own cleanup in one. They wrote the same PDFs apart from their
 creation dates.
 
 **Reading the output.** As row 2 found, each PDF page draws in units of 1/96 inch from the sheet's top-left corner, with
@@ -984,6 +984,7 @@ With `ForeColor` red, and no colour argument:
 | `KillDoc`, then read | 255, and 0 after reading `CurrentX` |
 | `EndDoc`, then `ForeColor = RGB(0, 0, 255)`, then read | 16711680, and still after reading `CurrentX` and after a `Print` |
 | `EndDoc`, then `Print` straight away | 0 |
+| `EndDoc`, then a write of `CurrentX`, `FontSize`, `DrawWidth`, `Orientation`, `FillStyle`, `Copies` or `Font.Bold`, or `TextWidth("x")`, one per document | 0, and `Page` 1 |
 | `NewPage`, then read after reading `CurrentX` and `TextWidth` | 255 |
 | no document: read after reading `CurrentX` | 255 |
 | a document of lines only: `EndDoc`, then read after reading `CurrentX` | 0 |
