@@ -1204,10 +1204,21 @@ client 1800 wide. Each cell is `Left`, `Top`, then `Width` by `Height`.
 | `Form1.Width = 1800` | **1800 by 1800** | unchanged | **0, 599.811; 120.189 by 74.83465** | **0, 675.2126**; 794.8347 by 569.7638 | **794.8347, 675.2126**; 569.7638 by 569.7638 |
 | `Form1.Width = 6000` | 5760 by 660 | as at Show | as at Show | as at Show | as at Show |
 
+**pb3,** run after the others: pb2's form again, with the bar's own `ButtonWidth` and `ButtonHeight` read too. Every
+`Err.Number` was 0, and native and p-code logged the same lines.
+
+| Step | `ButtonWidth`, `ButtonHeight` | Buttons |
+|---|---|---|
+| `Form1.Show` | 569.7638, 569.7638 | as pb2's at Show |
+| `Toolbar1.Buttons.Add , "x", "Alphabet"` | **824.882**, 569.7638 | buttons 1, 4 and 5 824.882 wide, the separator 120.189, the dropdown 1049.953; `Left` 0, 824.882, 945.0709, 1995.024 and 2819.906; `Height` 569.7638 each |
+| `Toolbar1.Buttons.Remove 5` | 569.7638, 569.7638 | as at Show |
+
 **What the rows show:**
 - **A bar that holds nothing follows the form's width, as th1's did,** on the top edge and the bottom alike, when the
   form widens and when it narrows.
 - **Its button after a placeholder reads th1's values:** 1500.095 after 1500, and 2399.811 after 2400.
+- **The bar's `ButtonWidth` and `ButtonHeight` read what its buttons read** (pb3): 569.7638, then 824.882 once the
+  wider caption came, and 569.7638 again once it went.
 - **In pb2, each `Left` is where the button before it ends,** to the printed digits: 569.7638, then 689.9528, then
   1484.787. Added as decimals, 569.7638 + 120.189 + 794.8347 is 1484.7875.
 - **A bar too narrow for its buttons wraps.** The separator went to a row of its own at 0, 599.811, and read 74.83465
