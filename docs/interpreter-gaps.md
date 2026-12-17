@@ -141,13 +141,16 @@ unsaved relative path is refused rather than written into the IDE's own working 
 ## Known host limitation
 
 - **Array allocation ([#7047](https://github.com/hexide-io/HexIDE/issues/7047)):** before allocating an array,
-  HexIDE raises 7 when its estimate, 81 bytes an element, is over half of the memory the GC reports available.
+  HexIDE raises 7 when its estimate is over half of the memory the GC reports available.
+  The estimate starts at 81 bytes an element and samples one element to account for a fixed-length String's
+  width or a Type's fields, including array fields.
   `ReDim`, `ReDim Preserve` and `Get` all pass through this check. VB6 needs far less per element, so on a small
   machine this refuses arrays vb6.exe could hold. A `ReDim b(1 To 100000000) As Byte` estimates 8.1 GB, and is
   refused where the GC reports under 16.2 GB. The cost is every element boxed up front, which
-  [#7002](https://github.com/hexide-io/HexIDE/issues/7002) tracks. Estimates under 64 MB aren't checked.
-  **Not counted yet:** a fixed-length String's width and a Type's fields. A large one can still ask for more than
-  the estimate says: that's left on #7047.
+  [#7002](https://github.com/hexide-io/HexIDE/issues/7002) tracks. Estimates under 64 MB aren't checked. Each array
+  a Type holds is checked on its own as the Type is built. So a Type whose array fields each fit the budget, but
+  together don't, is still built: once when it's sampled, as it is for one variable of that Type (reasoned from the
+  allocation path, not run).
 
 - **Sorted ListBox/ComboBox order (#5059):** off Windows, sorted lists use the host's case-insensitive
   comparison in the program's culture, as decided on the Team Desk (2026-11-20). Hyphens, apostrophes

@@ -506,18 +506,66 @@ public class VBArray
     /// #7047: raise 7, Out of memory, before allocating an array of <paramref name="elements"/> that VB6 couldn't hold,
     /// or that this process shouldn't try to. VB6's limit is its element size times the count over 2,147,483,647 bytes:
     /// reasoned from a 32-bit process's 2 GB of address space, which R1 (8 GB) and R3 (32 GB) lie above. A Type's or a
-    /// fixed-length String's size isn't counted there. The host's is the managed estimate over half of the memory the GC
-    /// reports available, a deliberate divergence: on a small machine it refuses arrays vb6.exe might hold.
+    /// fixed-length String's size isn't counted there. The host's limit is half of the memory the GC reports available.
+    /// Its managed estimate samples one element of a fixed-length String or Type array. This is a deliberate divergence:
+    /// on a small machine it refuses arrays vb6.exe might hold.
     /// </summary>
-    internal static void EnsureAllocatable(Vb6Value.ValueType innerType, Func<Vb6Value>? elementDefault, long elements)
+    internal static void EnsureAllocatable(Vb6Value.ValueType innerType, Func<Vb6Value>? elementDefault, long elements) =>
+        EnsureAllocatable(innerType, elementDefault, elements, out _);
+
+    private static void EnsureAllocatable(Vb6Value.ValueType innerType, Func<Vb6Value>? elementDefault, long elements,
+        out Vb6Value? sample)
     {
         if (elements * Vb6ElementBytes(innerType, elementDefault) > int.MaxValue)
             throw new VBRunTimeException(VBStandardError.OutOfMemory);
-        var managed = elements * ManagedBytesPerElement;
+        sample = null;
+        long managed;
+        try
+        {
+            if (elements > 0 && elementDefault is not null)
+                sample = elementDefault();
+            var sampleBytes = sample is { } element ? EstimateManagedBytes(element) : 0;
+            managed = checked(elements * (ManagedBytesPerElement + sampleBytes));
+        }
+        catch (Exception ex) when (ex is OverflowException or OutOfMemoryException)
+        {
+            throw new VBRunTimeException(VBStandardError.OutOfMemory);
+        }
         var budget = AllocationBudgetBytesOverride
             ?? (managed <= BudgetFloorBytes ? long.MaxValue : GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 2);
         if (managed > budget)
             throw new VBRunTimeException(VBStandardError.OutOfMemory);
+    }
+
+    private static long EstimateManagedBytes(Vb6Value value)
+    {
+        switch (value.Value)
+        {
+            case string text:
+                return 24 + 2L * text.Length;
+            case VbUdt type:
+                long fields = 0;
+                foreach (var (_, field) in type.EnumerateFields())
+                    fields = checked(fields + EstimateManagedBytes(field));
+                return fields;
+            case VBArray array:
+                return array.EstimateManagedArrayBytes();
+            default:
+                return ManagedBytesPerElement;
+        }
+    }
+
+    private long EstimateManagedArrayBytes()
+    {
+        if (!IsDefined)
+            return 0;
+        long elements = 1;
+        foreach (var (lower, upper) in bounds)
+            elements = checked(elements * ((long)upper - lower + 1));
+        // The sampled Type's fields still hold their defaults. Use the first element already built for the field.
+        var sampleBytes = elements > 0 && elementDefault is not null
+            ? EstimateManagedBytes(Enumerable.First(EnumerateElements())) : 0;
+        return checked(elements * (ManagedBytesPerElement + sampleBytes));
     }
 
     /// <summary>An element's size in VB6, or 0 where it isn't counted: a Type, a fixed-length String, an array.</summary>
@@ -650,13 +698,13 @@ public class VBArray
             if (elements > Array.MaxLength)
                 throw new VBRunTimeException(VBStandardError.OutOfMemory);
         }
-        EnsureAllocatable(innerType, elementDefault, elements);
+        EnsureAllocatable(innerType, elementDefault, elements, out var sample);
 
         this.bounds.AddRange(bounds);
         elementType = innerType;
         try
         {
-            array = CreateArray(innerType, 0);
+            array = CreateArray(0, ref sample);
         }
         catch (OutOfMemoryException)
         {
@@ -740,7 +788,7 @@ public class VBArray
                 level[i] = NewElement();
     }
 
-    private object[] CreateArray(Vb6Value.ValueType innerType, int dimension)
+    private object[] CreateArray(int dimension, ref Vb6Value? sample)
     {
         // An inverted/negative range (Dim a(-2), a(2 To 0), ReDim a(5 To 1)) gives a negative element count. VB6
         // raises a trappable Subscript-out-of-range (Err 9); `new object[-1]` would throw an UNCATCHABLE
@@ -749,16 +797,23 @@ public class VBArray
         if (size < 0)
             throw new VBRunTimeException(VBStandardError.SubscriptOutOfRange);
         var arr = new object[(int)size];
-        for (int i = 0; i < arr.Length; ++i)
+        if (dimension == bounds.Count - 1)
         {
-            if (dimension == bounds.Count - 1)
+            int start = 0;
+            // Reuse the sample so nested Type arrays don't construct the same default twice at each level.
+            if (arr.Length > 0 && sample is { } first)
             {
+                arr[0] = first;
+                sample = null;
+                start = 1;
+            }
+            for (int i = start; i < arr.Length; ++i)
                 arr[i] = NewElement();
-            }
-            else
-            {
-                arr[i] = CreateArray(innerType, dimension + 1);
-            }
+        }
+        else
+        {
+            for (int i = 0; i < arr.Length; ++i)
+                arr[i] = CreateArray(dimension + 1, ref sample);
         }
 
         return arr;

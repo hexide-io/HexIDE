@@ -640,8 +640,9 @@ when the array's estimated managed size would exceed half of the memory the GC r
 - **THEN** it SHALL raise 7 and leave the array's bounds and elements as they were
 
 The first limit is reasoned from a 32-bit process's address space. The second is the host's: on a small
-machine it can refuse an array vb6.exe might hold. A Type's or a fixed-length String's own size isn't
-counted in either estimate yet. The reasoning, and the `Get` measurements, are in
+machine it can refuse an array vb6.exe might hold. The managed estimate samples one element of a Type or
+fixed-length String array. Those element sizes are still excluded from VB6's 2,147,483,647-byte limit.
+The reasoning, and the `Get` measurements, are in
 [#7047](https://github.com/hexide-io/HexIDE/issues/7047).
 
 ### Requirement: A Random Get keeps the bounds a short record gave
