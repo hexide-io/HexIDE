@@ -31,6 +31,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     internal static void CheckControls(FormDefinition definition, ComponentInstance root)
     {
         var edges = new HashSet<VBAlign>();
+        var hasWindowList = false;
         foreach (var component in definition.Components)
         {
             foreach (var block in component.PreservedChildSubtrees)
@@ -68,7 +69,11 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                     continue;
                 case MenuComponentClass:
                     if (component.GetPropertyOrDefault(VBProperties.WindowListProperty))
-                        throw MDIFormRunRefusal.For("Menu.WindowList (MDI form)");
+                    {
+                        if (hasWindowList || !VBLoader.TopLevelMenus(definition).Contains(component))
+                            throw MDIFormRunRefusal.For("Menu.WindowList (MDI form)");
+                        hasWindowList = true;
+                    }
                     continue;
                 case TimerComponentClass or CommonDialogComponentClass or ImageListComponentClass:
                     continue;

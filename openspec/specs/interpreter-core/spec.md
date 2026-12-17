@@ -4620,7 +4620,7 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, an empty Toolbar with nonzero Style, multiple controls on an edge, an aligned control hidden at load, or `WindowList = True`
+- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, an empty Toolbar with nonzero Style, multiple controls on an edge, or an aligned control hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Show the measured MDI form with its menu and aligned controls
@@ -4676,3 +4676,29 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 - **THEN** the runtime SHALL keep both scroll bars disabled and report the entire workspace as `ScaleWidth` and `ScaleHeight`
 - **AND** the layout and Resize order on Show and when the parent is widened follow the
   [VB6 SP6 ScrollBars False measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#the-resize-order-scrollbars-false-a-toolbar-and-a-statusbar-2026-12-15-5313-7168)
+
+### Requirement: A saved MDI WindowList menu lists shown children
+
+A top-level menu on an MDI form saved with `WindowList = True` SHALL list children in the order they were first
+shown, up to nine, numbered by caption. The active child's entry SHALL be checked. An unloaded child leaves the
+list. The menu SHALL show a separator before the list if its own items include a visible item.
+[VB6 SP6 WindowList measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#re2-and-rf2-the-windowlist-menu).
+
+#### Scenario: More than nine children are shown
+
+- **WHEN** the active child is past ninth in the list
+- **THEN** it SHALL exchange places with the ninth child and keep their relative order when other children leave the list
+- **AND** the menu SHALL append `&More Windows...` while more than nine children are shown
+- **AND** choosing that entry leaves the workspace as it is
+
+#### Scenario: Use the WindowList menu
+
+- **WHEN** the WindowList menu opens, or is clicked while it has no items
+- **THEN** it SHALL raise the menu's Click once
+- **AND** choosing a child entry SHALL request activation through the same path as SetFocus, as specified by [#7254](https://github.com/hexide-io/HexIDE/issues/7254)
+
+#### Scenario: Refuse other WindowList configurations
+
+- **WHEN** a saved MDI form has a nested or a second WindowList menu
+- **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
+- **AND** reading or assigning WindowList on an MDI menu SHALL still refuse at the statement
