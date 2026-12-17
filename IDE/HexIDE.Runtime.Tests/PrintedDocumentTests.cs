@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using HexIDE.Pdf;
 using HexIDE.Runtime.Printing;
+using Microsoft.Win32.SafeHandles;
 
 namespace HexIDE.Runtime.Tests;
 
@@ -9,7 +11,7 @@ namespace HexIDE.Runtime.Tests;
 /// <c>KillDoc_discards_the_page_and_keeps_the_pixel_position</c> shows that <c>KillDoc</c> never reaches the output, so it
 /// never reaches this folder either.
 /// </summary>
-public sealed class PrintedDocumentTests : IDisposable
+public sealed partial class PrintedDocumentTests : IDisposable
 {
     private static readonly DateTime At = new(2026, 12, 17, 9, 5, 3);
     private const string Payroll = "Payroll 2026-12-17 09-05-03.pdf";
@@ -223,6 +225,19 @@ public sealed class PrintedDocumentTests : IDisposable
         Directory.Exists(absent).Should().BeFalse();
     }
 
+    [WindowsOnlyFact]
+    public void A_default_folder_that_is_a_cloud_placeholder_is_used()
+    {
+        // OneDrive makes a folder it syncs a cloud placeholder: a reparse point whose tag, IO_REPARSE_TAG_CLOUD, isn't a name
+        // surrogate. It holds the folder's own content, so it isn't a link (HexIDE.IO.Links).
+        var printouts = Path.Combine(folder, "Printouts");
+        Directory.CreateDirectory(printouts);
+        MarkAsCloudPlaceholder(printouts);
+        File.GetAttributes(printouts).Should().HaveFlag(FileAttributes.ReparsePoint);
+
+        PrintedDocumentsFolder.Default(folder).Should().Be(printouts);
+    }
+
     private FolderPrinterOutput Output(List<string>? printed = null) =>
         new(folder, name => printed?.Add(name)) { Now = () => At };
 
@@ -236,6 +251,34 @@ public sealed class PrintedDocumentTests : IDisposable
             throw Xunit.Sdk.SkipException.ForSkip("Cannot create a file symbolic link: " + ex.Message);
         }
     }
+
+    // Gives an empty folder IO_REPARSE_TAG_CLOUD (0x9000001A) with FSCTL_SET_REPARSE_POINT, as the Cloud Files filter does
+    // to a folder OneDrive syncs. Measured 2026-12-17 on Windows Server 2025, elevated: the folder then reads as a
+    // directory and a reparse point, and files can still be written in it.
+    private static void MarkAsCloudPlaceholder(string path)
+    {
+        using var entry = CreateFile(path, 0x40000000 /* GENERIC_WRITE */, 7 /* share all */, IntPtr.Zero, 3 /* OPEN_EXISTING */,
+            0x02000000 | 0x00200000 /* backup semantics, open the reparse point */, IntPtr.Zero);
+        if (entry.IsInvalid)
+            throw Xunit.Sdk.SkipException.ForSkip("Cannot open the folder to mark it: " + Marshal.GetLastPInvokeError());
+        // REPARSE_DATA_BUFFER: the tag, the data's length (8, zeros) and a reserved field.
+        var buffer = new byte[16];
+        BitConverter.GetBytes(0x9000001Au).CopyTo(buffer, 0);
+        BitConverter.GetBytes((ushort)8).CopyTo(buffer, 4);
+        if (!DeviceIoControl(entry, 0x000900A4 /* FSCTL_SET_REPARSE_POINT */, buffer, buffer.Length, IntPtr.Zero, 0, out _,
+                IntPtr.Zero))
+            throw Xunit.Sdk.SkipException.ForSkip("Cannot mark a folder as a cloud placeholder: error "
+                + Marshal.GetLastPInvokeError());
+    }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeFileHandle CreateFile(string path, uint access, uint share, IntPtr security, uint disposition,
+        uint flags, IntPtr template);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "DeviceIoControl", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeviceIoControl(SafeFileHandle device, uint code, byte[] input, int inputLength, IntPtr output,
+        int outputLength, out int returned, IntPtr overlapped);
 
     // A junction on Windows, which needs no privilege, as ArchiveProjectBrowsingTests makes one.
     private static async Task MakeFolderLink(string link, string target)

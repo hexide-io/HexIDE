@@ -46,8 +46,8 @@ internal static class PrintedDocumentsFolder
     internal const string DefaultName = "Printouts";
 
     /// <summary>
-    /// <c>Printouts</c> in the user's documents folder, created on first use. A <c>Printouts</c> that is a link or a
-    /// reparse point is refused rather than followed. A folder the person chose is used as they chose it, by its caller.
+    /// <c>Printouts</c> in the user's documents folder, created on first use. A <c>Printouts</c> that is a link is refused
+    /// rather than followed. A folder the person chose is used as they chose it, by its caller.
     /// </summary>
     internal static string Default(string? documents = null)
     {
@@ -62,10 +62,21 @@ internal static class PrintedDocumentsFolder
         return folder;
     }
 
+    // A link by the rule the IDE's check uses (HexIDE.IO.Links): a symbolic link, or on Windows a junction or other
+    // name-surrogate reparse point. A cloud placeholder holds the folder's own content and is the folder itself, so a
+    // Documents folder that OneDrive syncs still prints (the supervisor, 2026-12-17).
     private static void RefuseLink(string folder)
     {
-        var entry = new DirectoryInfo(folder);
-        if (entry.LinkTarget is not null || entry.Exists && entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+        bool link;
+        try
+        {
+            link = HexIDE.IO.Links.IsLink(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw VbPrinter.Refused($"EndDoc (the printed-documents folder '{DefaultName}' can't be read: {ex.Message})");
+        }
+        if (link)
             throw VbPrinter.Refused($"EndDoc (the printed-documents folder '{DefaultName}' is a link)");
     }
 }
