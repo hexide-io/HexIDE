@@ -1,0 +1,103 @@
+using System;
+using System.Runtime.CompilerServices;
+using HexIDE.Runtime.BuiltinTypes;
+using HexIDE.Runtime.Interpreter;
+
+namespace HexIDE.Runtime.AvaloniaInterop;
+
+internal sealed class DrawingState
+{
+    private static readonly ConditionalWeakTable<object, DrawingState> states = new();
+    private readonly object owner;
+
+    internal int CurrentX { get; set; }
+    internal int CurrentY { get; set; }
+    internal int DrawWidth { get; private set; }
+    internal int DrawStyle { get; private set; }
+    internal int DrawMode { get; private set; }
+    internal int FillStyle { get; private set; }
+    internal VBColor FillColor { get; private set; }
+    internal bool FontTransparent { get; }
+
+    internal DrawingState(object owner, int drawWidth, int drawStyle, int drawMode, int fillStyle, VBColor fillColor,
+        bool fontTransparent)
+    {
+        this.owner = owner;
+        DrawWidth = drawWidth;
+        DrawStyle = drawStyle;
+        DrawMode = drawMode;
+        FillStyle = fillStyle;
+        FillColor = fillColor;
+        FontTransparent = fontTransparent;
+        states.Add(owner, this);
+    }
+
+    internal static DrawingState? Of(object owner) => states.TryGetValue(owner, out var state) ? state : null;
+
+    private RuntimeScale Scale => RuntimeScale.Of(owner)!;
+
+    internal float ReadPosition(int twips, bool vertical) => (float)(Scale.Origin(vertical) + twips / Scale.TwipsPerUnit(vertical));
+
+    // Draw coordinates are whole twips first. Point deliberately skips that quantisation.
+    internal int Twips(Vb6Value value, bool vertical, bool step = false, int from = 0)
+    {
+        var units = Convert.ToSingle(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Single, null).Value);
+        return Whole((units - (step ? 0 : Scale.Origin(vertical))) * Scale.TwipsPerUnit(vertical) + (step ? from : 0));
+    }
+
+    internal static int Whole(double number)
+    {
+        var rounded = Math.Round(number, MidpointRounding.ToEven);
+        if (!double.IsFinite(rounded) || rounded < int.MinValue || rounded > int.MaxValue)
+            throw new VBRunTimeException(VBStandardError.Overflow);
+        return (int)rounded;
+    }
+
+    internal bool TryGet(string name, out Vb6Value value)
+    {
+        value = default;
+        switch (name.ToUpperInvariant())
+        {
+            case "CURRENTX": value = new Vb6Value(ReadPosition(CurrentX, false)); return true;
+            case "CURRENTY": value = new Vb6Value(ReadPosition(CurrentY, true)); return true;
+            case "DRAWWIDTH": value = new Vb6Value(DrawWidth); return true;
+            case "DRAWSTYLE": value = new Vb6Value(DrawStyle); return true;
+            case "DRAWMODE": value = new Vb6Value(DrawMode); return true;
+            case "FILLSTYLE": value = new Vb6Value(FillStyle); return true;
+            case "FILLCOLOR": value = new Vb6Value((long)FillColor.ToOle()); return true;
+            case "FONTTRANSPARENT": value = new Vb6Value(FontTransparent); return true;
+            default: return false;
+        }
+    }
+
+    internal bool TrySet(string name, Vb6Value value)
+    {
+        var member = name.ToUpperInvariant();
+        switch (member)
+        {
+            case "CURRENTX": CurrentX = Twips(value, false); return true;
+            case "CURRENTY": CurrentY = Twips(value, true); return true;
+            case "FILLCOLOR": FillColor = VBColor.FromOle(AvaloniaInteroperability.OleColor(value)); return true;
+            case "FONTTRANSPARENT": throw RuntimeDrawing.Refused("Setting FontTransparent");
+            case "DRAWWIDTH": case "DRAWSTYLE": case "DRAWMODE": case "FILLSTYLE":
+                var number = Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, null).Value);
+                var valid = member switch
+                {
+                    "DRAWWIDTH" => number >= 1,
+                    "DRAWSTYLE" => number is >= 0 and <= 6,
+                    "DRAWMODE" => number is >= 1 and <= 16,
+                    _ => number is >= 0 and <= 7,
+                };
+                if (!valid) throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+                switch (member)
+                {
+                    case "DRAWWIDTH": DrawWidth = number; break;
+                    case "DRAWSTYLE": DrawStyle = number; break;
+                    case "DRAWMODE": DrawMode = number; break;
+                    default: FillStyle = number; break;
+                }
+                return true;
+            default: return false;
+        }
+    }
+}

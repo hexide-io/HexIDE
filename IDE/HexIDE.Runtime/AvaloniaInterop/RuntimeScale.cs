@@ -14,9 +14,11 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 // The mapping is shared with DesignPositions; a running user scale keeps its unit when the client resizes.
 internal sealed class RuntimeScale
 {
-    private static readonly ConditionalWeakTable<Control, RuntimeScale> scales = new();
-    private readonly Control owner;
-    private readonly Canvas host;
+    private static readonly ConditionalWeakTable<object, RuntimeScale> scales = new();
+    private readonly object owner;
+    private readonly Canvas? host;
+    private readonly Func<bool, double> clientTwips;
+    private readonly double twipsPerPixel;
     private readonly MdiWorkspace? workspace;
     private VBScaleMode mode;
     private DesignPositions.Scale mapping;
@@ -29,20 +31,25 @@ internal sealed class RuntimeScale
     // 0.499181061983109 (one Single step), also accepted by Desk card q-990-centimetres.
     internal const double TwipsPerCentimetre = 566.928588867188;
 
-    private RuntimeScale(Control owner, Canvas host, int mode, double left, double top, double? width, double? height,
-        double clientWidth, double clientHeight, MdiWorkspace? workspace = null)
+    private RuntimeScale(object owner, Canvas? host, int mode, double left, double top, double? width, double? height,
+        double clientWidth, double clientHeight, Func<bool, double> clientTwips, double twipsPerPixel, MdiWorkspace? workspace = null)
     {
         this.owner = owner;
         this.host = host;
+        this.clientTwips = clientTwips;
+        this.twipsPerPixel = twipsPerPixel;
         this.workspace = workspace;
         this.mode = (VBScaleMode)mode;
         missingMapping = mode == 0 && (width is null or 0 || height is null or 0)
             && !(owner is (Window or VBPictureBox or VBUserControl) && width is null && height is null && left == 0 && top == 0);
         mapping = DesignPositions.Scale.Of(mode, left, top, width, height, clientWidth, clientHeight);
-        VBProps.SetScaleMode(host, this.mode);
+        if (host is not null) VBProps.SetScaleMode(host, this.mode);
         scales.Add(owner, this);
-        scales.Add(host, this);
+        if (host is not null) scales.Add(host, this);
     }
+
+    internal static RuntimeScale Create(object owner, Func<bool, double> clientTwips, double twipsPerPixel) =>
+        new(owner, null, (int)VBScaleMode.Twip, 0, 0, null, null, 0, 0, clientTwips, twipsPerPixel);
 
     internal static void Initialize(Control window, Canvas host, FormDefinition form, MdiWorkspace? workspace)
     {
@@ -54,7 +61,7 @@ internal sealed class RuntimeScale
             form.Scale?.Width, form.Scale?.Height,
             root.GetPropertyOrDefault(VBProperties.WidthProperty) * VBScaleModeExtensions.PixelToTwips,
             root.GetPropertyOrDefault(VBProperties.HeightProperty) * VBScaleModeExtensions.PixelToTwips,
-            workspace);
+            vertical => ClientTwips(window, vertical), VBScaleModeExtensions.PixelToTwips, workspace);
     }
 
     public static void Initialize(VBPictureBox box, ComponentInstance component)
@@ -63,7 +70,8 @@ internal sealed class RuntimeScale
         _ = new RuntimeScale(box, host, VBLoader.RawNumber(component, "ScaleMode") ?? 1,
             VBLoader.RawDouble(component, "ScaleLeft") ?? 0, VBLoader.RawDouble(component, "ScaleTop") ?? 0,
             VBLoader.RawDouble(component, "ScaleWidth"), VBLoader.RawDouble(component, "ScaleHeight"),
-            ClientTwips(box, false), ClientTwips(box, true));
+            ClientTwips(box, false), ClientTwips(box, true),
+            vertical => ClientTwips(box, vertical), VBScaleModeExtensions.PixelToTwips);
     }
 
     public static void Initialize(VBUserControl control, Canvas host, FormDefinition definition)
@@ -72,10 +80,11 @@ internal sealed class RuntimeScale
         _ = new RuntimeScale(control, host, definition.Scale?.Mode ?? 1,
             VBLoader.RawDouble(root, "ScaleLeft") ?? 0, VBLoader.RawDouble(root, "ScaleTop") ?? 0,
             definition.Scale?.Width, definition.Scale?.Height,
-            control.Width * VBScaleModeExtensions.PixelToTwips, control.Height * VBScaleModeExtensions.PixelToTwips);
+            control.Width * VBScaleModeExtensions.PixelToTwips, control.Height * VBScaleModeExtensions.PixelToTwips,
+            vertical => ClientTwips(control, vertical), VBScaleModeExtensions.PixelToTwips);
     }
 
-    public static RuntimeScale? Of(Control control) => scales.TryGetValue(control, out var scale) ? scale : null;
+    public static RuntimeScale? Of(object owner) => scales.TryGetValue(owner, out var scale) ? scale : null;
 
     internal static RuntimeScale? OfLineContainer(Control host) =>
         Of(host) is { owner: Window or MdiChildFrame or VBPictureBox } scale ? scale : null;
@@ -109,11 +118,11 @@ internal sealed class RuntimeScale
     public double TwipsPerUnit(bool vertical) => mode == VBScaleMode.User
         ? missingMapping ? throw new NotImplementedException("A saved User scale without extents is not implemented (#4693)")
             : mapping.TwipsPerUnit(vertical)
-        : Unit(mode, vertical);
+        : mode == VBScaleMode.Pixel ? twipsPerPixel : Unit(mode, vertical);
 
     private double Size(bool vertical) => (workspace is { } mdi
         ? (vertical ? mdi.ClientSize.Height : mdi.ClientSize.Width) * VBScaleModeExtensions.PixelToTwips
-        : ClientTwips(owner, vertical)) / TwipsPerUnit(vertical);
+        : clientTwips(vertical)) / TwipsPerUnit(vertical);
 
     internal static double Unit(VBScaleMode mode, bool vertical) => mode switch
     {
@@ -122,7 +131,7 @@ internal sealed class RuntimeScale
         _ => vertical ? mode.TwipsPerUnit().Vertical : mode.TwipsPerUnit().Horizontal,
     };
 
-    public static bool TryGet(Control owner, string name, out Vb6Value value)
+    public static bool TryGet(object owner, string name, out Vb6Value value)
     {
         value = default;
         if (Of(owner) is not { } scale) return false;
@@ -137,7 +146,7 @@ internal sealed class RuntimeScale
         }
     }
 
-    public static bool TrySet(Control owner, string name, Vb6Value value)
+    public static bool TrySet(object owner, string name, Vb6Value value)
     {
         if (Of(owner) is not { } scale) return false;
         var member = name.ToUpperInvariant();
@@ -171,18 +180,18 @@ internal sealed class RuntimeScale
         if (requested != VBScaleMode.User || mode != VBScaleMode.User)
             missingMapping = false;
         mode = requested;
-        VBProps.SetScaleMode(host, mode);
+        if (host is not null) VBProps.SetScaleMode(host, mode);
     }
 
     private void SetUser(double left, double top, double width, double height)
     {
         SetMode(VBScaleMode.User);
         missingMapping = false;
-        mapping = DesignPositions.Scale.Of(0, left, top, width, height, ClientTwips(owner, false), ClientTwips(owner, true));
+        mapping = DesignPositions.Scale.Of(0, left, top, width, height, clientTwips(false), clientTwips(true));
         savedMapping = false;
     }
 
-    public static void Statement(Control owner, IReadOnlyList<Vb6Value> points)
+    public static void Statement(object owner, IReadOnlyList<Vb6Value> points)
     {
         var scale = Of(owner) ?? throw new NotImplementedException("Scale on this object is not implemented (#4693)");
         if (points.Count == 0)
@@ -205,7 +214,7 @@ internal sealed class RuntimeScale
     internal static bool IsLateBound(Vb6Value reference) => reference.HeldAsVariant
         || string.Equals(reference.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
 
-    public static Vb6Value ConvertUnits(Control owner, string name, IReadOnlyList<Vb6Value> args, bool lateBound = false)
+    public static Vb6Value ConvertUnits(object owner, string name, IReadOnlyList<Vb6Value> args, bool lateBound = false)
     {
         var scale = Of(owner) ?? throw new NotImplementedException($"{name} on this object is not implemented (#4693)");
         // SP6 native/p-code and IDE, issue #4693 (oracle PR #5514).

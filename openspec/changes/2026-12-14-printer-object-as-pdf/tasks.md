@@ -58,7 +58,7 @@
 
 ## 4. Graphics
 
-- [ ] 4.1 Split #988's state from its rasteriser, and key it and `RuntimeScale` by an owner object. #988's tests pass
+- [x] 4.1 Split #988's state from its rasteriser, and key it and `RuntimeScale` by an owner object. #988's tests pass
       unchanged.
 - [ ] 4.2 `Line`, `Circle` and `PSet` on the page, as rows 16 and 17 measure, keeping #988's refusals for anything
       unmeasured.
