@@ -4,14 +4,17 @@
 
 This change designs the offer that a profile's suites get at first start (#2904). It builds on the package format
 ([`2026-11-03-package-format`](../2026-11-03-package-format/design.md), "A1" to "A7" below), and changes none of
-its accepted choices. Three of them are named below as corrections for the supervisor to make in that change.
+its accepted choices. Three corrections it needed were made in that change on 2026-12-17: A3's revocation address,
+A3's pipe direction and A4's administrator settings file. So was one addition, for shape (b): A4's artifact folder
+and A3's `${artifactDir}` token.
 
 - **Package-format keeps** the installer, the envelope and signatures, consent identity, acquisition, the cache and
   the two profiles requirements in its own delta.
 - **This change carries** package-format's §8 reconciliation with the profiles design, the per-suite state model,
   the offer, the first grant's revocation check, and the pilot's mapping onto RDCore's published release.
 
-The supervisor agreed this boundary on 2026-12-14, and ticks package-format's §8 task once this design is accepted.
+The supervisor agreed this boundary on 2026-12-14, and accepted section 2 on 2026-12-17, so package-format's §8 task
+is ticked.
 
 ## What was checked (2026-12-14, main at 01e6fc9a1 unless marked)
 
@@ -28,7 +31,7 @@ The supervisor agreed this boundary on 2026-12-14, and ticks package-format's §
   and #2820's language-pack offer will share it.
 - **The revocation list has a default address:** `SettingsDefaults.RevocationListUrl` is
   `https://hexide.io/revocations.json` (`IDE/HexIDE.Core/IDE/SettingsDefaults.cs:66`, from #4022). Package-format's
-  A3 still says null, so that blocker on #2904 and #2820 is cleared, and the supervisor corrects A3. The refresh at
+  A3 said null until 2026-12-17, when it was corrected. So that blocker on #2904 and #2820 is cleared. The refresh at
   start runs only when an add-in package is installed (`IDE/HexIDE/Addins/AddinRegistry.cs:152-154`), and fails open
   after 3 seconds. So a first acquisition gets no fresh list unless the offer makes its own fetch (section 5).
 - **HexIDE runs on .NET 11** (`IDE/Directory.Build.props:4`, `net11.0`). The Windows installer, `setup.exe`, wraps
@@ -88,6 +91,8 @@ The supervisor agreed this boundary on 2026-12-14, and ticks package-format's §
   `q-2904-profile-source-1214`.
 
 ## 2. Reconciling with the profiles design (package-format §8)
+
+**The supervisor accepted this section on 2026-12-17.**
 
 These are the exclusions in `2026-10-25-profiles-supersede-personalities/design.md`, and what holds for each:
 
@@ -353,27 +358,28 @@ key fields are RDCore's own, which grow between releases.
 | `SHA256SUMS` line for the archive | The artifact's archive digest, provenance *publisher-attested*, with the checksum URL |
 | `files[]` (path, size, sha256) | A source for generating the signed manifest. `release.json` and `SHA256SUMS` are unsigned, so they bind nothing themselves: the publisher's signature over the HexIDE manifest does (A4) |
 | `runtime` | `{"kind":"dotnet","minimumVersion":"11.0","rollForward":"minor"}` |
-| `launch.languageServer.path` | The `languageServer` contribution's command, under `${installDir}` |
-| `launch.languageServer.workingDirectory` | `${installDir}/RDCore.LanguageServer`, inside the verified tree |
-| `{platformRoot}` | **Open.** RDCore needs the extracted archive's own root, where `rdcore.json` sits at the top; a parent folder fails RDCore's check. A1 defines `${installDir}` for a `.hexpkg`, whose root holds the envelope, but doesn't say where a downloaded artifact is extracted. Either a download-route artifact extracts to a directory of its own, which a token names, such as `${artifactDir}`, or `${installDir}` is defined as that directory. |
+| `launch.languageServer.path` | The `languageServer` contribution's command, under `${artifactDir}` |
+| `launch.languageServer.workingDirectory` | `${artifactDir}/RDCore.LanguageServer`, inside the verified tree |
+| `{platformRoot}` | `${artifactDir}`, under shape (b) only (settled 2026-12-17, package-format A4, "Where a downloaded artifact is extracted"). RDCore needs the extracted archive's own root, where `rdcore.json` sits at the top; a parent folder fails RDCore's check. A download-route artifact extracts to a folder of its own in the version directory, named from its archive digest, so no declared name reaches the path. The name is checked against A5's segment grammar; extraction refuses any entry that would land outside the folder, absolute paths, `..` and links included; a folder of that name that is a link is refused; and two contributions with one archive digest share the folder only when it verifies, or it's extracted again. |
 | `{clientProcessId}` | `${pid}`: the IDE process that holds the pipe and sends `initialize`, never a launcher or guard that could outlive it |
 | `{pipe}` | `${pipe}`, a bare name, fresh per launch |
 | `{workspaceUri}` | `${workspaceUri}`, after argv position 0, always absolute: a relative path would resolve against the server's own folder |
 
-**Two corrections to package-format, for the supervisor:**
+**Two corrections to package-format, made there on 2026-12-17:**
 - **The pipe's direction.** A3 says the host creates and names the pipe and the server connects to it. RDCore's
   server is the pipe server, and HexIDE connects as the client. PowerShell Editor Services is the same in #6975
   (`NamedPipeRole.Connect`). Main's transport already has both roles (`IDE/HexIDE.Lsp/Transports/NamedPipeLspTransport.cs:19-26`),
   and `lsp-servers.json` already declares it as `pipeRole`, `connect` by default, where the server owns the pipe, or
-  `listen` (`docs/language-servers.md`, its field table). So the manifest should carry the same `pipeRole`, and A3's
-  sentence should follow it. In both roles the host chooses the name.
+  `listen` (`docs/language-servers.md`, its field table). So A3 now has the manifest carry the same `pipeRole`. In
+  both roles the host chooses the name.
 - **An administrator's settings file inside a verified tree.** This is a design interaction, not a fault of the
   provider's. RDCore's documentation describes administrators setting its execution policy in `platform-settings.json`
   at the platform root (`docs/building-on-rdcore.md`, at `v0.4.1-alpha`), and that file is in the release's hashed
   `files`. So under A4's option (b), HexIDE's per-launch re-verification would read a deliberate administrator's
   edit as *modified since install*. HexIDE must not treat it as tampering.
-  - The options for package-format: let a manifest name a file an administrator may change, re-hashed and shown in
-    the grant rather than refused. Or let a provider keep such settings outside the tree.
+  - Package-format's A4 now lists it as open, beside `Extensions`, with two ways out: let a manifest name a file an
+    administrator may change, re-hashed and shown in the grant rather than refused, or let a provider keep such
+    settings outside the tree.
   - This is a second case like A4's open `Extensions` question. Under shape (a) in this section it doesn't arise,
     because HexIDE doesn't verify a tree the add-in installed.
 

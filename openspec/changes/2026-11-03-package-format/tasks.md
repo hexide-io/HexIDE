@@ -11,7 +11,8 @@
 - [ ] Supervisor accepts property editors, read/apply wire shapes, persistence and text mapping formats.
 - [x] Supervisor accepts compatibility/version ordering and loose-pack migration rules.
 - [ ] Supervisor accepts domain-proof wire formats, resolver privacy and registrable-domain handling.
-- [ ] Supervisor reconciles the narrow suite-dependency reversal with the in-flight profiles design.
+- [x] Supervisor reconciles the narrow suite-dependency reversal with the in-flight profiles design. Accepted on
+  2026-12-17, as section 2 of `2026-12-14-first-start-suite-offers/design.md`.
 - [x] Supervisor reviews strict validation and design-record guard results.
 
 ## Implementation (not started)

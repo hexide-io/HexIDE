@@ -42,13 +42,15 @@ any implementation slice starts. No archived design is edited by this handoff.
 
 This section records the engineering choices the acceptance tasks asked for. Where a choice below conflicts
 with an alternative described in "Questions for review", this section wins. Questions not answered here stay
-open, and their tasks stay unticked: §6 (project property providers), §9 (domain proofs) and the
-profiles reconciliation in §8. No implementation slice may depend on an open question.
+open, and their tasks stay unticked: §6 (project property providers) and §9 (domain proofs). §8's profiles
+reconciliation was accepted on 2026-12-17, as section 2 of
+[`2026-12-14-first-start-suite-offers`](../2026-12-14-first-start-suite-offers/design.md). No implementation slice
+may depend on an open question.
 
 What these choices unblock:
 - **Now:** #2945 (unsigned servers, the release opt-in) and a local-file install for #1208.
-- **Downloads (#2820, #2904):** also wait for a default revocation-list URL (A3). #2904 also waits for §8's
-  profiles reconciliation.
+- **Downloads (#2820, #2904):** these waited for a default revocation-list URL (A3), and #2904 for §8's profiles
+  reconciliation as well. Both are met (2026-12-17).
 
 The trust choices in A1, A3, A4 and A5 had a single-opinion Fable review on 2026-11-15 (A4 in a second
 pass). Its twelve
@@ -171,9 +173,13 @@ declared, and the runtime is identified by its root.
     fetch of the revocation list. If the fetch fails, the offer says so plainly ("revocation status could
     not be checked") and doesn't pass silently.
   - Builds already granted keep today's fail-open rule on a failed fetch.
-  - On main, `SettingsDefaults.RevocationListUrl` is `null` (checked 2026-11-15), so a default install
-    only ever sees the list bundled with its release. **No download slice (#2820, #2904) ships until a
-    default list URL does.** That is filed as its own security issue, with the cache's torn-write fix.
+  - **A default list URL is on main.** `SettingsDefaults.RevocationListUrl` is
+    `https://hexide.io/revocations.json` (`IDE/HexIDE.Core/IDE/SettingsDefaults.cs:72`, read 2026-12-17 at
+    be123f63e).
+    - That came from #4022, which also covered the cache's torn write, and was closed as completed on
+      2026-11-16.
+    - This bullet used to say the default was `null` (checked 2026-11-15), and that no download slice (#2820,
+      #2904) would ship until a default URL did. That gate is now met.
 - **Key rotation:** a publisher may hold more than one valid publisher record, each signed by the
   intermediate. Packages signed by an old key stay valid until that key's fingerprint is revoked.
   Schema 1 adds no expiry.
@@ -183,14 +189,23 @@ declared, and the runtime is identified by its root.
   launch input.
   - The working directory defaults to the immutable install directory, and is shown in the dialog.
   - Schema 1 allows no variable expansion except a closed set the host defines:
-    - `${installDir}`, `${userDataDir}`, and the host-generated `${pipe}` and `${pid}`, anywhere;
+    - `${installDir}`, `${artifactDir}`, `${userDataDir}`, and the host-generated `${pipe}` and `${pid}`,
+      anywhere. `${artifactDir}` is the folder a contribution's own downloaded artifact extracts to (A4). It was
+      added on 2026-12-17, and it refuses the manifest in a contribution with no download-route artifact;
     - `${workspaceFolder}` and `${workspaceUri}` only in argv after position 0.
 
     They're refused in the command, the working directory and environment values, so a hostile
     workspace can't become code through `NODE_OPTIONS` or the working directory. The dialog shows the
     workspace tokens unexpanded, with a note that they vary per workspace.
-  - **Transport** is declared: `transport` is `stdio` or `pipe`. With `pipe`, the host creates and names
-    the pipe and passes it as `${pipe}`, and the server connects to it.
+  - **Transport** is declared: `transport` is `stdio` or `pipe`. With `pipe`, the host names the pipe and
+    passes it as `${pipe}`. The manifest declares `pipeRole`, as `lsp-servers.json` does
+    (`docs/language-servers.md`):
+    - `connect`, the default: the server creates the pipe and the host connects to it as the client;
+    - `listen`: the host creates the pipe and the server connects to it.
+
+    Main's transport has both roles (`IDE/HexIDE.Lsp/Transports/NamedPipeLspTransport.cs:19-26`). RDCore's
+    language server owns its pipe, as PowerShell Editor Services does, so both are `connect`. Corrected on
+    2026-12-17: this bullet used to say only that the host creates the pipe and the server connects to it.
   - An artifact that runs on a runtime (`dotnet`, `node`) has its runtime resolved at consent to an
     install root and major version. For .NET, the host sets `DOTNET_ROOT` to that root when it launches
     the artifact. A tool's own child processes need it, as RDCore's apphost does (measured 2026-11-15).
@@ -298,6 +313,24 @@ declared, and the runtime is identified by its root.
   - Each artifact's byte size is in the signed manifest, and a download is aborted as soon as it exceeds
     it.
   - A partial transfer is discarded, never resumed into the cache.
+- **Where a downloaded artifact is extracted** (added 2026-12-17, for #2904's shape (b)):
+  - **The folder:** each download-route artifact extracts into a folder of its own in the version directory:
+    `a-` followed by the first 16 hex digits of its archive's SHA-256, as
+    `<packages>/<package-dir>/<version>/a-<16 hex digits>/`.
+    - No declared name becomes a path component, so A5's rule that contribution ids never do still holds.
+    - Two different archive digests that share those 16 digits refuse the package.
+  - **The token:** `${artifactDir}` names that folder in the launch fields of the contribution whose artifact it
+    is (A3's closed set), so a manifest never spells a digest.
+  - **The name is checked against A5's segment grammar before it reaches a path.** It always passes, since it
+    starts with a letter and holds only lower-case hex digits. The check is there so a later change to the name
+    can't skip it.
+  - **Extraction refuses any entry that would land outside that folder,** an absolute or rooted path, a `..`
+    segment and a link included, on top of A1's portable subset.
+  - **An existing folder of that name that is a link is refused,** a symbolic link or a junction, and so is a
+    link anywhere on the path to it.
+  - **Two contributions whose artifacts have the same archive digest share the folder.** The second reuses it
+    only when it isn't a link, and when every file in it verifies against the per-file digests recorded when it
+    was extracted, with the same file set. Otherwise it is extracted again from the verified archive.
 - **What is hashed:**
   - The signed manifest carries each artifact's archive digest.
   - After extraction, the installer records the extracted files' digests in the installation's
@@ -339,6 +372,16 @@ declared, and the runtime is identified by its root.
     A real build, 3cab50ab on SDK 0.1.5, wrote nothing in its tree across several server and adapter runs.
     That covered server and adapter runs only. That `Extensions` can be moved through its path setting
     was reasoned, not run.
+  - **Also open: an administrator's settings file inside the tree** (from #2904's design, section 8,
+    2026-12-17).
+    - RDCore keeps its execution policy in `platform-settings.json` at the platform's root. Its documentation
+      describes administrators setting it there (`docs/building-on-rdcore.md`, at RDCore `v0.4.1-alpha`), and
+      the file is in the release's hashed `files`.
+    - So per-launch re-verification would show a deliberate administrator's edit as *modified since install*.
+      HexIDE must not treat that as tampering.
+    - **Two ways out:** a manifest may name a file an administrator may change, re-hashed and shown in the grant
+      rather than refused; or the provider keeps such settings outside the tree.
+    - It doesn't arise under #2904's pilot shape (a), where HexIDE doesn't verify a tree the add-in installed.
   - **Open with RDCore:** user-installed RDCore extensions would sit inside the verified tree and fail
     verification. The question for RDCore is a second, per-user extensions root. Moving the existing path
     would move its core extension with it.
