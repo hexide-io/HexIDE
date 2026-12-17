@@ -4637,8 +4637,13 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, an empty Toolbar with nonzero Style, multiple controls on an edge, or an aligned control hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, an empty Toolbar with a Style other than 0 or 1, multiple controls on an edge, or an aligned control hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
+
+#### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form
+
+- **WHEN** an empty Toolbar on the saved MDI form has Style 1 and its saved ButtonHeight is omitted or has a value other than 582 or 1005 HIMETRIC
+- **THEN** the runtime SHALL refuse before Initialize and name [#7268](https://github.com/hexide-io/HexIDE/issues/7268)
 
 #### Scenario: Show the measured MDI form with its menu and aligned controls
 
@@ -4666,8 +4671,17 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 - **WHEN** a running MDI form has a top- or bottom-aligned Toolbar or a bottom-aligned StatusBar
 - **THEN** the runtime SHALL span the client below the menu with each bar and subtract its height from the workspace
-- **AND** a StatusBar keeps its own height, a Toolbar with buttons uses the existing contents-based height, and an empty Toolbar uses the larger of its saved Height and its saved HIMETRIC ButtonHeight rounded to whole pixels plus six pixels, as measured by [oracle PR #7197](https://github.com/hexide-io/HexIDE/pull/7197)
+- **AND** a StatusBar keeps its own height and a Toolbar with buttons uses the existing contents-based height
+- **AND** on load, an empty Toolbar saved with Style 0 SHALL use the larger of its saved Height and its saved HIMETRIC ButtonHeight rounded to whole pixels plus six pixels, as measured by [oracle PR #7197](https://github.com/hexide-io/HexIDE/pull/7197)
+- **AND** on load, an empty Toolbar saved with Style 1 SHALL be 570 twips high for a saved ButtonHeight of 582 HIMETRIC and 600 twips for 1005 HIMETRIC, as measured in [#7233](https://github.com/hexide-io/HexIDE/issues/7233)
 - **AND** hidden bars track the client width through form resizes
+
+#### Scenario: Assign Style on an empty Toolbar
+
+- **WHEN** the program assigns Style 0 or 1 to an aligned Toolbar that has never had buttons on an ordinary or MDI form
+- **THEN** its drawn and reported height SHALL use its saved button height rounded to whole pixels plus two pixels for Style 1 or six for Style 0, for the measured shapes in [#7233](https://github.com/hexide-io/HexIDE/issues/7233)
+- **AND** an MDI form SHALL update its workspace without raising Resize, while an ordinary form keeps its ScaleHeight
+- **AND** repeating the current Style SHALL use the same rule by inference
 
 #### Scenario: Hide and show an aligned Toolbar or StatusBar
 

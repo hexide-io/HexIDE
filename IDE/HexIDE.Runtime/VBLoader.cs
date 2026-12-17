@@ -296,8 +296,9 @@ public class VBLoader
             PlaceComponentTree(component, canvas, canvas, element, (part, control, host) =>
             {
                 OnPlaced(part, control, host);
-                if (mdi && control is VBToolbar toolbar)
-                    toolbar.SetMdiEmptyHeight();
+                if (control is VBToolbar toolbar && (mdi || element.RootVBTypeName == "VB.Form"
+                    && !AvaloniaInterop.MenuMembers.IsMdiChild(element)))
+                    toolbar.SetLoadedEmptyHeight();
                 dialogs[block] = control;
             });
         }

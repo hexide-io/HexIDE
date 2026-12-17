@@ -356,7 +356,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         ExcludedControlRefusal => RunErrorText.ForFault(e,
             programHost.NotRunByDesign is { Length: > 0 } byDesign ? byDesign : programHost.NotImplementedYet),
         _ => RunErrorText.ForFault(e is MDIFormRunRefusal mdi
-            ? new NotImplementedException(mdi.Feature is { } feature ? $"{feature} (#5313)" : programHost.MDIFormNotImplemented, e)
+            ? new NotImplementedException(mdi.Feature is { } feature ? $"{feature} (#{mdi.Issue})" : programHost.MDIFormNotImplemented, e)
             : e, programHost.NotImplementedYet),
     };
 

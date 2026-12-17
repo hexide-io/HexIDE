@@ -1,4 +1,8 @@
+using System.Collections.Generic;
+using System.Linq;
 using Avalonia.Headless;
+using Avalonia.VisualTree;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Running;
 using static HexIDE.Runtime.Integration.Tests.Views.MDIChildRuntimeTests;
 
@@ -13,7 +17,7 @@ public class MDIAlignedBarsTests
            End
         """;
 
-    private static string Toolbar(string name = "Toolbar1", int align = 1, int height = 420, int buttonHeight = 582,
+    private static string Toolbar(string name = "Toolbar1", int align = 1, int height = 420, int? buttonHeight = 582,
         int top = 0, string extra = "") => $"""
            Begin MSComctlLib.Toolbar {name}
               Align = {align}
@@ -21,7 +25,7 @@ public class MDIAlignedBarsTests
               Top = {top}
               Width = 4560
               Height = {height}
-              ButtonHeight = {buttonHeight}
+              {(buttonHeight is { } saved ? $"ButtonHeight = {saved}" : "")}
               {extra}
            End
         """;
@@ -132,6 +136,82 @@ public class MDIAlignedBarsTests
         run.Log.Should().ContainInOrder("MDIForm1 Resize", "4500|1395", "660|900|2115");
     }
 
+    // #7233, oracle PR #7267 (sa1 to sa3): saved Style 1 has its own load heights.
+    [AvaloniaTheory]
+    [InlineData(420, 582, 570, 2385)]
+    [InlineData(420, 1005, 600, 2355)]
+    [InlineData(900, 582, 570, 2385)]
+    public void Empty_flat_toolbar_loads_at_the_measured_height(int height, int buttonHeight, int expected, int scaleHeight)
+    {
+        var drawn = new List<double>();
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            Debug.Print "bar|" & MDIForm1.Toolbar1.Height & "|" & MDIForm1.ScaleHeight
+            """, mdiBlocks: Toolbar(height: height, buttonHeight: buttonHeight, extra: "Style = 1"),
+            mdiResize: Scale, onOutput: (window, line) =>
+            {
+                if (!line.StartsWith("bar|", System.StringComparison.Ordinal)) return;
+                window.UpdateLayout();
+                drawn.Add(window.GetVisualDescendants().OfType<VBToolbar>().Single().Bounds.Height);
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal("MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", $"4500|{scaleHeight}",
+            "MDIForm1 Activate", $"bar|{expected}|{scaleHeight}");
+        drawn.Should().Equal(expected / 15d);
+    }
+
+    // #7233, oracle PR #7241 (rg): the loaded flat bar changes height in both directions without another Resize.
+    [AvaloniaFact]
+    public void Style_changes_replan_the_workspace_of_a_loaded_flat_toolbar()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            With MDIForm1
+                .Toolbar1.Style = 0
+                DoEvents
+                Debug.Print .Toolbar1.Height & "|" & .ScaleHeight
+                .Toolbar1.Style = 1
+                DoEvents
+                Debug.Print .Toolbar1.Height & "|" & .ScaleHeight
+            End With
+            """, mdiBlocks: Toolbar(extra: "Style = 1"));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal("MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "MDIForm1 Activate",
+            "420|2535", "360|2595");
+    }
+
+    // #7233, oracle PR #7267 (sb): switching either bar uses its button height, even when the saved Height differs.
+    [AvaloniaFact]
+    public void Style_changes_replan_the_workspace_for_each_bar_without_raising_resize()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            With MDIForm1
+                .Toolbar2.Style = 1
+                DoEvents
+                Debug.Print .Toolbar2.Height & "|" & .ScaleHeight
+                .Toolbar2.Style = 0
+                DoEvents
+                Debug.Print .Toolbar2.Height & "|" & .ScaleHeight
+                .Toolbar1.Style = 1
+                DoEvents
+                Debug.Print .Toolbar1.Height & "|" & .ScaleHeight
+                .Toolbar1.Style = 0
+                DoEvents
+                Debug.Print .Toolbar1.Height & "|" & .ScaleHeight
+            End With
+            """, mdiBlocks: Blocks(Toolbar(buttonHeight: 1005), Toolbar("Toolbar2", 2, 900, top: 2115)));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal("MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "MDIForm1 Activate",
+            "360|1935", "420|1875", "600|1935", "660|1875");
+    }
+
     [AvaloniaFact]
     public void Three_plain_buttons_keep_the_toolbar_420_twips_high()
     {
@@ -237,11 +317,14 @@ public class MDIAlignedBarsTests
         run.Log.Should().BeEmpty();
     }
 
-    [AvaloniaFact]
-    public void An_empty_flat_toolbar_refuses_before_Initialize()
+    [AvaloniaTheory]
+    [InlineData(700)]
+    [InlineData(null)]
+    public void An_empty_flat_toolbar_refuses_before_Initialize(int? buttonHeight)
     {
-        var run = Run("MDIForm1.Show", mdiBlocks: Toolbar(extra: "Style = 1"));
-        Refusal(run, "MDIForm (empty Toolbar Style 1)");
+        var run = Run("MDIForm1.Show", mdiBlocks: Toolbar(buttonHeight: buttonHeight, extra: "Style = 1"));
+        var refusal = run.Errors.Should().ContainSingle().Which.Should().BeOfType<MDIFormRunRefusal>().Which;
+        refusal.Message.Should().Contain("MDIForm (empty Toolbar Style 1)").And.Contain("#7268");
         run.Log.Should().BeEmpty();
     }
 
