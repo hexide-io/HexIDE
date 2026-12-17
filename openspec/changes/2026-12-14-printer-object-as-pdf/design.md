@@ -146,7 +146,8 @@ Read at `cf9e7bf42`.
   checked at the event could be swapped before Open; the supervisor's review). The same steps apply to the runner's
   event, to the in-process call and to a made program's own window:
   1. **The name** must match decision 2's pattern exactly: one ASCII segment,
-     `^[A-Za-z0-9 _-]{1,40} [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}-[0-9]{2}-[0-9]{2}( \([0-9]{1,3}\))?\.pdf$`.
+     `^[A-Za-z0-9 _-]{1,40} [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}-[0-9]{2}-[0-9]{2}( \([0-9]{1,3}\))?\.pdf\z`.
+     It ends with `\z`, not `$`, which would admit a trailing line break.
      Anything else is ignored and logged. The log quotes the received text escaped and cut to 100 characters, since it
      is untrusted and may hold line breaks.
   2. **The folder is fixed at the run's start.**

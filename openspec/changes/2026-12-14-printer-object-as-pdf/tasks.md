@@ -43,6 +43,9 @@
       link and held on Windows, and its identity compared again at Open elsewhere. Tests also for a hard link, a file
       swapped after the event, a folder swapped for a link mid-run off Windows, and Open and Show in folder started with
       an argument list.
+      The check is done: `PrintedDocumentList`, `PinnedFolder` and `DocumentLauncher` in `HexIDE.Core/Printing`, with
+      every test above. Nothing calls it yet. `IProgramHost`'s two operations and the engine's wiring wait on 3.3's
+      writer reaching main, and the run request's folder and `hexide/documentPrinted` on #7000's runner.
 - [ ] 3.6 The IDE's notice, its Options folder and its localized keys in every shipped pack. A made program's notice,
       and headless standard error. Both notices are checked live for taking no activation.
 
