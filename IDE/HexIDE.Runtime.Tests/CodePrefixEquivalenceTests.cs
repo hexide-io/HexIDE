@@ -97,6 +97,8 @@ public class CodePrefixEquivalenceTests
             leading.Should().NotBeNull();
             (leading?.End ?? 0).Should().BeGreaterThan(prefix.Length);
             new CodeWindowText(text, 0, reader.Regions(text, 0)).LeadingRegion.Should().NotBeNull();
+            const string attributeLedCode = "Attribute VB_Name = \"Item\"\r\n" + codeOnly;
+            new CodeWindowText(attributeLedCode, 0, reader.Regions(attributeLedCode, 0)).LeadingRegion.Should().NotBeNull();
         }
         if (document.Module is { } module)
             new Vb6ProjectFileFormat().PrefixCarriesName(module)

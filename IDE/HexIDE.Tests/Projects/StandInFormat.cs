@@ -35,8 +35,9 @@ internal sealed class StandInFormat : IProjectFileFormat
 
     private sealed class NoRules : IReadOnlyRegionRules;
 
-    public string CodePrefix(FormDefinition form) => $"prefix of {form.Name}: {Stamp}\r\n";
-    public string CodePrefix(ModuleDefinition module) => $"prefix of {module.Name}: {Stamp}\r\n";
+    public string? Prefix { get; set; }
+    public string CodePrefix(FormDefinition form) => Prefix ?? $"prefix of {form.Name}: {Stamp}\r\n";
+    public string CodePrefix(ModuleDefinition module) => Prefix ?? $"prefix of {module.Name}: {Stamp}\r\n";
     public bool CarriesName { get; set; } = true;
     public bool PrefixCarriesName(ModuleDefinition module) => CarriesName;
 
