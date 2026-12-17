@@ -52,11 +52,16 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 var properties = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
                 foreach (var (name, value) in toolbar.PropertyAssignments)
                     properties[name] = value;
-                if (toolbar.SubComponents.Count != 0)
+                if (toolbar.SubComponents.Any(child => child.Type.Equals("VB.Label", StringComparison.OrdinalIgnoreCase)
+                    || child.Type.Equals("VB.Image", StringComparison.OrdinalIgnoreCase)
+                    || child.Type.Equals("VB.Line", StringComparison.OrdinalIgnoreCase)
+                    || child.Type.Equals("VB.Shape", StringComparison.OrdinalIgnoreCase)))
                     throw MDIFormRunRefusal.For("MDIForm (Toolbar hosting controls)");
                 if (properties.ContainsKey("Index"))
                     throw MDIFormRunRefusal.For("MDIForm (Toolbar in a control array)");
                 var savedAlign = properties.GetValueOrDefault("Align", 0);
+                if (savedAlign is 2 && toolbar.SubComponents.Count > 0)
+                    throw MDIFormRunRefusal.For("MDIForm (Toolbar hosting controls)");
                 if (savedAlign is not int toolbarAlign || toolbarAlign is not (1 or 2))
                     throw MDIFormRunRefusal.For($"MDIForm (Toolbar Align {savedAlign})");
                 var hasButtons = properties.GetValueOrDefault("Buttons") is Dictionary<string, object> buttons

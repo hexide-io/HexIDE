@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia.Controls;
 using HexIDE.IDE;
 using HexIDE.Runtime.Serialization;
@@ -19,6 +20,7 @@ public sealed class ToolbarComponentClass : InBoxComponentClass
     public override string ControlClassName => "Toolbar";
     public override (int X, int Y) DefaultExtent => (10583, 1164);
     public override (int Width, int Height) AddedSize => (6000, 660);
+    public override bool IsContainer => true;
     public override IEnumerable<RuntimeLibrary> Libraries => [ControlLibraries.MSComctlLib];
 
     private static InBoxMember Property(string name, bool implemented = true) =>
@@ -40,21 +42,48 @@ public sealed class ToolbarComponentClass : InBoxComponentClass
 
     private sealed class NullSink : IDeserializeErrorSink { public void LogError(string _) { } }
 
-    internal static ComponentInstance? ReadForRuntime(string block)
+    internal static FormDefinition? ReadForRuntime(ComponentInstance.PreservedSubtree block, FormDefinition form)
     {
-        var begin = block.TrimStart().Split('\n', 2)[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var begin = block.Text.TrimStart().Split('\n', 2)[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (begin.Length < 3 || !begin[1].Equals(Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
             return null;
-        var definition = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),
-            "VERSION 5.00\r\nBegin VB.Form Form1\r\n" + block + "\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n",
-            new NullSink(), frxBlobs: null, extraComponents: new Dictionary<string, ComponentBaseClass> { [begin[1]] = Instance },
-            normalizeTabIndexes: false);
-        return definition?.Components.FirstOrDefault(c => c.BaseClass is ToolbarComponentClass);
+        var registry = new Dictionary<string, ComponentBaseClass>(ProjectLoader.BuildUserControlRegistry(form.Owner),
+            StringComparer.OrdinalIgnoreCase)
+        {
+            [begin[1]] = Instance,
+            [MonthViewComponentClass.Instance.VBTypeName] = MonthViewComponentClass.Instance,
+        };
+        var definition = new FormDeserializer().Deserialize(form.Owner,
+            "VERSION 5.00\r\nBegin VB.Form Form1\r\n" + block.Text + "\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n",
+            new NullSink(), block.Records, registry, normalizeTabIndexes: false, companionEncoding: form.TextEncoding);
+        if (definition?.Components.FirstOrDefault(c => c.BaseClass is ToolbarComponentClass) is not { } toolbar)
+            return null;
+
+        // th1 and se1 (#7309) measured a ComboBox and a TextBox. Container follows the saved parent
+        // for other runnable windowed controls by inference, including the non-drawing ImageList.
+        if (toolbar.ContainedControls.Any(child => child.BaseClass is not ImageListComponentClass
+                && (child.BaseClass is not ComponentBaseClass { IsVisual: true, IsWindowless: false, RunTimeIssue: null }
+                    || child.BaseClass is UserControlComponentClass userControl
+                    && (userControl.Setting("Windowless") || userControl.Setting("InvisibleAtRuntime"))))
+            || definition.Components.Skip(1).Any(child => child != toolbar
+                && (child.Container is null || child.BaseClass is ToolbarComponentClass))
+            || ((toolbar.ContainedControls.Count > 0 || toolbar.PreservedChildSubtrees.Count > 0)
+                && (form.RootVBTypeName is not ("VB.Form" or "VB.MDIForm") || VBLoader.RawNumber(toolbar, "Align") == 2)))
+            return null;
+        return definition;
+    }
+
+    public override bool TryGetChildHost(Control control, [NotNullWhen(true)] out Canvas? host)
+    {
+        host = (control as VBToolbar)?.ChildHost;
+        return host is not null;
     }
 
     protected override Control InstantiateInternal(ComponentInstance instance)
     {
         var toolbar = new VBToolbar { Focusable = false };
+        if (instance.ContainedControls.Count > 0 || instance.PreservedChildSubtrees.Count > 0)
+            toolbar.HostControls(CreateChildHost());
         var lines = instance.UnknownRawProperties.SelectMany(p => p.Lines);
         var (bag, _) = new VbFrmFormatDeserializer().Deserialize(
             "VERSION 5.00\r\nBegin MSComctlLib.Toolbar Toolbar1\r\n" + string.Join("\r\n", lines) + "\r\nEnd\r\n");

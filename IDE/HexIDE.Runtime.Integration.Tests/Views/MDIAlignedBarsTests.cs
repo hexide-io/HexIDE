@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.VisualTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Running;
+using HexIDE.Runtime.Serialization;
 using static HexIDE.Runtime.Integration.Tests.Views.MDIChildRuntimeTests;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
@@ -52,6 +53,27 @@ public class MDIAlignedBarsTests
 
     private static string Bounds(string control) =>
         $"""{control}.Left & "|" & {control}.Top & "|" & {control}.Width & "|" & {control}.Height""";
+
+    // #7309, VB6 SP6 native and p-code, se1 in docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
+    [AvaloniaFact]
+    public void An_aligned_toolbar_holds_a_combo_and_keeps_it_in_place_when_the_mdi_form_widens()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            With MDIForm1
+                Debug.Print "area|" & .Toolbar1.Height & "|" & .ScaleWidth & "|" & .ScaleHeight
+                Debug.Print "combo|" & .Combo1.Container.Name & "|" & .Combo1.Left & "|" & .Combo1.Top
+                .Width = .Width + 1500
+                Debug.Print "combo|" & .Combo1.Container.Name & "|" & .Combo1.Left & "|" & .Combo1.Top
+            End With
+            """, mdiBlocks: ToolbarRuntimeTests.HoldingControlsToolbar(withTextBox: false), scaling: 1.5,
+            errorSink: Substitute.For<IDeserializeErrorSink>());
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainInOrder("area|420|4500|2535", "combo|Toolbar1|60|30", "combo|Toolbar1|60|30");
+        run.Log.Count(line => line == "combo|Toolbar1|60|30").Should().Be(2);
+    }
 
     [AvaloniaFact]
     public void Menu_and_bars_share_the_client_through_show_visibility_resize_and_unload()

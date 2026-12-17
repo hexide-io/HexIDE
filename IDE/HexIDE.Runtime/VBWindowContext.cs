@@ -269,11 +269,14 @@ public class VBWindowContext : IModuleExecutionRoot
         if (Window is MdiChildFrame { Workspace.ParentForm: { } parent })
             parent.UpdateLayout();
         // The first eligible tab stop takes the focus after Activate, including a Show inside Load (#2436).
-        Window.GetLogicalDescendants().OfType<Control>()
+        FirstFocusableControl()?.Focus();
+    }
+
+    internal Control? FirstFocusableControl() =>
+        Window?.GetLogicalDescendants().OfType<Control>()
             .Where(c => TabOrder.HasTabStop(c) && TabOrder.GetTabStop(c)
                 && c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
-            .OrderBy(TabOrder.Get).FirstOrDefault()?.Focus();
-    }
+            .OrderBy(TabOrder.Get).FirstOrDefault();
 
     private bool formFocused;
 

@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
@@ -35,6 +37,168 @@ public class ToolbarRuntimeTests
         End
         Attribute VB_Name = "Form1"
         """;
+
+    internal static string HoldingControlsToolbar(bool withTextBox = true, string extraControls = "") => $$"""
+           Begin MSComctlLib.Toolbar Toolbar1
+              Align = 1
+              Left = 0
+              Top = 0
+              Width = 4560
+              Height = 420
+              TabIndex = 0
+              BeginProperty Buttons
+                 NumButtons = 2
+                 BeginProperty Button1
+                    Style = 4
+                    Object.Width = 1500
+                 EndProperty
+                 BeginProperty Button2
+                 EndProperty
+              EndProperty
+              Begin VB.ComboBox Combo1
+                 Left = 60
+                 Top = 30
+                 Width = 1500
+                 Height = 315
+                 TabIndex = 1
+              End
+        {{(withTextBox ? """
+              Begin VB.TextBox Text1
+                 Left = 3000
+                 Top = 30
+                 Width = 900
+                 Height = 285
+                 TabIndex = 2
+              End
+        """ : "")}}
+        {{extraControls}}
+           End
+        """;
+
+    // #7309, VB6 SP6 native and p-code, th1 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md.
+    [AvaloniaFact]
+    public void Held_controls_follow_the_toolbar_visibility_and_keep_their_own_positions()
+    {
+        const string reads = """
+            Debug.Print "combo|" & .Combo1.Container.Name & "|" & .Combo1.Left & "|" & .Combo1.Top & "|" & .Combo1.Width & "|" & .Combo1.Height
+            Debug.Print "text|" & .Text1.Container.Name & "|" & .Text1.Left & "|" & .Text1.Top & "|" & .Text1.Width & "|" & .Text1.Height
+            Debug.Print "buttons|" & .Toolbar1.Buttons(1).Left & "|" & .Toolbar1.Buttons(1).Width & "|" & .Toolbar1.Buttons(2).Left
+            Debug.Print "bar|" & .Toolbar1.Left & "|" & .Toolbar1.Top & "|" & .Toolbar1.Width & "|" & .Toolbar1.Height
+            Debug.Print "focus|" & Screen.ActiveControl.Name
+            """;
+        var run = MDIChildRuntimeTests.Run($$"""
+            Form1.Show
+            DoEvents
+            With Form1
+                {{reads}}
+                .Width = .Width + 1500
+                {{reads}}
+                .Toolbar1.Buttons(1).Width = 2400
+                Debug.Print "placeholder|" & .Toolbar1.Buttons(2).Left & "|" & .Combo1.Left
+                .Toolbar1.Visible = False
+                Debug.Print "hidden|" & .Combo1.Visible & "|" & .Text1.Visible
+                On Error Resume Next
+                Debug.Print Screen.ActiveControl.Name
+                Debug.Print "error|" & Err.Number
+                Err.Clear
+                On Error GoTo 0
+                .Toolbar1.Visible = True
+                Debug.Print "shown|" & .Combo1.Visible & "|" & .Text1.Visible & "|" & Screen.ActiveControl.Name
+                .Combo1.Move 300, 30
+                Debug.Print "move|" & .Combo1.Left & "|" & .Combo1.Top
+                .Combo1.Left = 60
+                .Combo1.Top = 30
+                Debug.Print "position|" & .Combo1.Container.Name & "|" & .Combo1.Left & "|" & .Combo1.Top
+            End With
+            """, designerLines: HoldingControlsToolbar(), ordinaryForm: true, scaling: 1.5, clientHeight: 3015, clientWidth: 4560,
+            errorSink: new NullSink(),
+            onOutput: (window, line) =>
+            {
+                if (!line.StartsWith("bar|", StringComparison.Ordinal) && !line.StartsWith("move|", StringComparison.Ordinal)
+                    && !line.StartsWith("position|", StringComparison.Ordinal))
+                    return;
+                window.UpdateLayout();
+                var toolbar = window.GetVisualDescendants().OfType<VBToolbar>().Single();
+                var combo = toolbar.GetVisualDescendants().OfType<VBComboBox>().Single();
+                var text = toolbar.GetVisualDescendants().OfType<VBTextBox>().Single();
+                text.Parent.Should().BeSameAs(combo.Parent);
+                combo.Parent.Should().BeOfType<Canvas>().Which.ClipToBounds.Should().BeTrue();
+                Canvas.GetLeft(combo).Should().Be(line.StartsWith("move|", StringComparison.Ordinal) ? 20 : 4);
+                Canvas.GetTop(combo).Should().Be(2);
+                Canvas.GetLeft(text).Should().Be(200);
+                Canvas.GetTop(text).Should().Be(2);
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.Contains('|')).Should().Equal(
+            "combo|Toolbar1|60|30|1500|315", "text|Toolbar1|3000|30|900|285", "buttons|0|1500|1500.095",
+            "bar|0|0|4560|420", "focus|Combo1",
+            "combo|Toolbar1|60|30|1500|315", "text|Toolbar1|3000|30|900|285", "buttons|0|1500|1500.095",
+            "bar|0|0|6060|420", "focus|Combo1",
+            "placeholder|2399.811|60", "hidden|False|False", "error|91", "shown|True|True|Combo1", "move|300|30",
+            "position|Toolbar1|60|30");
+    }
+
+    // #7309 applies the measured containment rule to runnable windowed controls and ImageList by inference.
+    [AvaloniaFact]
+    public void A_toolbar_holds_a_picturebox_and_a_nondrawing_imagelist()
+    {
+        const string extra = """
+              Begin VB.PictureBox Picture1
+                 Left = 1800
+                 Top = 30
+                 Width = 900
+                 Height = 285
+                 TabIndex = 2
+              End
+              Begin MSComctlLib.ImageList Images
+                 Left = 0
+              End
+        """;
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            Debug.Print "owners|" & Form1.Picture1.Container.Name & "|" & Form1.Images.Container.Name
+            """, designerLines: HoldingControlsToolbar(withTextBox: false, extraControls: extra), ordinaryForm: true,
+            errorSink: new NullSink(), input: window =>
+            {
+                var toolbar = window.GetVisualDescendants().OfType<VBToolbar>().Single();
+                toolbar.GetVisualDescendants().OfType<VBPictureBox>().Should().ContainSingle();
+                toolbar.GetLogicalDescendants().OfType<VBImageList>().Should().ContainSingle().Which.IsVisible.Should().BeFalse();
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("owners|Toolbar1|Toolbar1");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Label")]
+    [InlineData("Image")]
+    [InlineData("Line")]
+    [InlineData("Shape")]
+    public async Task A_held_windowless_control_still_refuses_by_name(string type)
+    {
+        var extra = $"      Begin VB.{type} Held1\r\n      End";
+        var source = $"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               ClientHeight = 3015
+               ClientWidth = 4560
+            {HoldingControlsToolbar(extraControls: extra)}
+            End
+            Attribute VB_Name = "Form1"
+            """;
+        var act = () => Run("Debug.Print Toolbar1.Height", source);
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*cannot create Held1, inside Toolbar1*");
+    }
+
+    // #7310 remains the Toolbar array slice.
+    [AvaloniaFact]
+    public async Task An_indexed_toolbar_still_refuses_to_load()
+    {
+        var act = () => Run("Debug.Print Toolbar1(0).Height",
+            Form.Replace("Height = 660", "Index = 0\n      Height = 660", StringComparison.Ordinal));
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*cannot create Toolbar1 (MSComctlLib.Toolbar)*");
+    }
 
     private static async Task<string[]> Run(string code, string? form = null)
     {

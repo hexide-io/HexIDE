@@ -4644,7 +4644,7 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a Toolbar sharing the bottom edge, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a Toolbar sharing the bottom edge, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form
@@ -4714,6 +4714,13 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 - **WHEN** the program hides an aligned bar or shows an aligned bar alone on its edge
 - **THEN** the runtime SHALL update the workspace, keep the hidden bar at its last position and return a shown bar to its edge
 - **AND** child windows keep their bounds and only PictureBoxes whose dimensions changed raise Resize, as measured in the [VB6 SP6 visibility probe](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#a-toolbar-or-statusbar-alone-on-its-edge-and-each-shown-again-beside-a-picturebox-2026-12-15-5313-7168)
+
+#### Scenario: Show an MDI form with controls held by its Toolbar
+
+- **WHEN** the program shows the measured MDI form with a top-aligned MSComctlLib Toolbar holding a ComboBox
+- **THEN** the ComboBox's Container SHALL be the Toolbar and its Left and Top SHALL be 60 and 30 twips relative to the Toolbar
+- **AND** the Toolbar SHALL be 420 twips high and the MDI workspace SHALL be 4500 by 2535 twips
+- **AND** widening the form by 1500 twips SHALL leave the ComboBox at 60, 30, as measured in [VB6 SP6 se1](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#toolbars-and-statusbars-on-every-edge-their-geometry-at-run-time-and-a-re-show-that-no-reading-fits-2026-12-17-5313-7210-7168-make-native-and-p-code-sp6)
 
 #### Scenario: Refuse unmeasured geometry changes on aligned bars
 

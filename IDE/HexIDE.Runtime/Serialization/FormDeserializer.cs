@@ -187,6 +187,8 @@ public class FormDeserializer
     /// (#1088), an UpDown (#1093), a DTPicker (#1094), a MonthView (#1095), an Animation (#1096) or a FlatScrollBar (#1097) that holds no controls and is no control array's element.
     /// Loading one warns of nothing, and the designer's box says it is view-only there rather than unsupported.
     /// Nested or arrayed Toolbars, UpDowns, DTPickers, MonthViews, Animations and FlatScrollBars are still refused at run time.
+    /// A top Toolbar that holds windowed controls runs (#7309), but this check still reports it as unsupported, because
+    /// whether it runs depends on what it holds (#7342).
     /// </summary>
     public static bool RunsWhenCarried(string type, bool holdsControls, bool inArray) =>
         !holdsControls && !inArray
@@ -1731,7 +1733,7 @@ public class FormDeserializer
         if (!known || componentClass is null || componentClass is Components.InBox.FlatScrollBarComponentClass && !Components.InBox.FlatScrollBarComponentClass.CanModel(serializedComponent)
             || componentClass is (Components.InBox.ToolbarComponentClass or Components.InBox.MonthViewComponentClass)
             && (extraComponents is null || !extraComponents.ContainsKey(serializedComponent.Type)
-                || serializedComponent.SubComponents.Count != 0
+                || componentClass is Components.InBox.MonthViewComponentClass && serializedComponent.SubComponents.Count != 0
                 || serializedComponent.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase))))
             return null;
         return componentClass;
