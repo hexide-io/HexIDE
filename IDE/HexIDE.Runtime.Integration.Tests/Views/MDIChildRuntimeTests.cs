@@ -697,7 +697,7 @@ public class MDIChildRuntimeTests
         bool ordinaryForm = false, bool otherClientSize = false, Action<VBFormRuntime>? input = null,
         Action<VBProgram>? afterInput = null, string mdiBlocks = "", string mdiResize = "", string mdiEvents = "",
         bool childLoadVisible = false, string mdiLoad = "", string form1Resize = "", string form1Events = "",
-        IDeserializeErrorSink? errorSink = null)
+        IDeserializeErrorSink? errorSink = null, Action<VBFormRuntime, string>? onOutput = null)
     {
         var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
             mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible, form1Resize: form1Resize,
@@ -719,7 +719,13 @@ public class MDIChildRuntimeTests
         void Faulted(VBWindowContext _, Exception error) => run.Errors.Add(error);
         void RuntimeError(VBWindowContext _, VBRunTimeException error) => run.Errors.Add(error);
         void CompileError(VBWindowContext _, VBCompileErrorException error) => run.Errors.Add(error);
-        VBDebugConsole.Output += run.Log.Add;
+        void Output(string line)
+        {
+            run.Log.Add(line);
+            if (mdi is not null)
+                onOutput?.Invoke(mdi, line);
+        }
+        VBDebugConsole.Output += Output;
         VBWindowContext.Faulted += Faulted;
         VBWindowContext.RunTimeError += RuntimeError;
         VBWindowContext.CompileError += CompileError;
@@ -746,7 +752,7 @@ public class MDIChildRuntimeTests
             program.Abandon();
             owner.Close();
             Dispatcher.UIThread.RunJobs();
-            VBDebugConsole.Output -= run.Log.Add;
+            VBDebugConsole.Output -= Output;
             VBWindowContext.Faulted -= Faulted;
             VBWindowContext.RunTimeError -= RuntimeError;
             VBWindowContext.CompileError -= CompileError;
