@@ -19,6 +19,9 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     private int orientation, paperSize, copies, duplex, paperBin;
     private bool trackDefault = true;
     private long foreColor;
+    // Set by EndDoc and KillDoc: ForeColor reads what it was until the printer's device context is next used (#7107's fifth
+    // sitting, oracle PR #7328), and 0 from then on.
+    private bool foreColorEnded;
     private float? pendingX, pendingY;
     private int y;
 
@@ -84,7 +87,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     // After EndDoc, Page reads the finished document's last page + 1 until one of these is read, or a write succeeds.
     // Then it reads 1. Measured member by member in #7107's third sitting. Page, ForeColor, FillColor, the device's names
     // and its settings left Page as it was, as did a write refused with 383 and every member of a Font object held from
-    // before EndDoc.
+    // before EndDoc. The same uses set ForeColor to 0 after EndDoc or KillDoc (the fifth sitting): see UseDeviceContext.
     private static readonly HashSet<string> ClearsPageAfterEnd = new(StringComparer.OrdinalIgnoreCase)
     {
         "CurrentX", "CurrentY", "Font", "FontName", "FontSize", "FontBold", "FontItalic", "FontUnderline", "FontStrikethru",
@@ -132,7 +135,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     {
         var name = member.ToLowerInvariant();
         if (ClearsPageAfterEnd.Contains(name))
-            pageAfterEnd = 1;
+            UseDeviceContext();
 
         return name switch
         {
@@ -196,6 +199,8 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
                 var color = (long)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Long, null).Value!;
                 if (color is < 0 or > 0xFFFFFF)
                     throw Refused("ForeColor outside RGB");
+                // The write uses the device context first, so the value written stands.
+                UseDeviceContext();
                 foreColor = color;
                 break;
             case "fontname": case "fontsize": case "fontbold": case "fontitalic":
@@ -218,7 +223,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
                 SetPageSetting(setting, value);
                 break;
         }
-        pageAfterEnd = 1;
+        UseDeviceContext();
         return true;
     }
 
@@ -309,7 +314,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         var lines = PrinterTextLayout.Lines(VbDisplay.ToText(value));
         using var metrics = OpenFont();
         var result = new Vb6Value(ToTwips(name == "textheight" ? lines.Length * metrics.Height : PrinterTextLayout.Width(lines, metrics)));
-        pageAfterEnd = 1;
+        UseDeviceContext();
         return result;
     }
 
@@ -330,7 +335,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     {
         var left = pendingX is { } x ? ToPixels(x) : X;
         var top = pendingY is { } position ? ToPixels(position) : y;
-        pageAfterEnd = 1;
+        UseDeviceContext();
         document ??= new PrintDocument(program!.PrinterFontSource);
         document.BeginPage(PageSize);
         (X, y) = (left, top);
@@ -379,7 +384,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
             document = null;
             X = y = 0;
             pendingX = pendingY = null;
-            foreColor = 0;
+            foreColorEnded = true;
             pageAfterEnd = pages.Count + 1;
 
             program!.App.TryGetProperty("Title", out var title);
@@ -394,8 +399,20 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
             return;
         document = null;
         pageAfterEnd = 1;
-        foreColor = 0;
+        foreColorEnded = true;
         killed.Dispose();
+    }
+
+    // After EndDoc or KillDoc, the first use of the printer's device context: a member that sets Page back to 1 after
+    // EndDoc, a write that succeeds, text measured or output. ForeColor then reads 0 (#7107's fifth sitting, oracle
+    // PR #7328: read after EndDoc, ForeColor kept its value until CurrentX or DrawWidth was read, or a member was written).
+    private void UseDeviceContext()
+    {
+        pageAfterEnd = 1;
+        if (!foreColorEnded)
+            return;
+        foreColor = 0;
+        foreColorEnded = false;
     }
 
     internal void SelectDevice()
