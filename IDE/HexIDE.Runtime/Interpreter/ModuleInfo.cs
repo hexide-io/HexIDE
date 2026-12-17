@@ -35,6 +35,7 @@ public sealed class ModuleInfo
     internal string FormEventName(string eventName) => IsMdiForm ? $"MDIForm_{eventName}" : $"Form_{eventName}";
     public PrePass PrePass { get; }
     public ExecutionEnvironment ModuleEnv { get; }
+    internal string? ParsedText { get; set; }
 
     /// <summary>Whether this module's declarations have completed, including any dependencies run on demand.</summary>
     public bool DeclarationsRun { get; set; }

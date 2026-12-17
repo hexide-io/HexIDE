@@ -203,6 +203,8 @@ public sealed class VBProgram : IFormProgram
             Events = Events,
             Forms = this,
         };
+        if (compileOnDemand)
+            interpreter.ModuleText = CurrentModuleText;
         interpreter.BuiltIns.HoldFormsForMessageBox = () => new Dialogs.MessageBoxFormHold(loaded);
         if (project is not null)
             interpreter.SetAppInfo(AppInfo.FromProject(project));
@@ -219,6 +221,16 @@ public sealed class VBProgram : IFormProgram
             return;
         rootContext.Attach(this, interpreter.PrimaryModule, primaryCode);
         Register(rootContext);
+
+        string? CurrentModuleText(string name)
+        {
+            if (definitions.TryGetValue(name, out var form))
+                return FormCodeText.WholeFile(form);
+            var module = project?.Modules.FirstOrDefault(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+                && (m.Kind is ModuleKind.StandardModule or ModuleKind.ClassModule
+                    || m.Kind == ModuleKind.UserControl && m.FormPart is not null));
+            return module is null ? null : FormCodeText.WholeFile(module);
+        }
     }
 
     // Sub Main is running. The program doesn't end while it is, however many forms have unloaded (measured).

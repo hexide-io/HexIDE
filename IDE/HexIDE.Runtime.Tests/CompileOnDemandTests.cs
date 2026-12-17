@@ -1,4 +1,5 @@
 using HexIDE.IDE;
+using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -45,7 +46,7 @@ public class CompileOnDemandTests : BaseVBTestFixture
         var error = await CompileError(() => vb.ExecuteSub("Main"));
 
         Check(error, "End If without block If", "Module1", line);
-        error.Should().BeSameAs(vb.PrimaryModule.PrePass.Procedures["Bad"].DeferredCompileError);
+        error.Should().BeSameAs(vb.PrimaryModule.PrePass.Procedures["Bad"].DeferredCompile?.Error);
         error.ParserDetail.Should().Contain($"line {line}:");
         AssertDebugLog(["good"]);
     }
@@ -273,5 +274,262 @@ public class CompileOnDemandTests : BaseVBTestFixture
             """;
 
         vb.IsolateProcedure(source, 5, 5).Should().BeNull();
+    }
+
+    // The rebuild contracts are from #7312. Compile-on-demand resume was measured in case C of the oracle above.
+    [Fact]
+    public async Task The_fixed_body_hoists_its_own_typed_local()
+    {
+        const string source = """
+            Sub Main()
+                Bad
+            End Sub
+            Sub Bad()
+                Debug.Print TypeName(x)
+                End If
+            End Sub
+            """;
+        var vb = Build(source);
+        var edit = source.Replace("End If", "Dim x As Integer\n    x = 40000");
+
+        await ResumeWithEdit(vb, "Module1", source, edit, afterRun: async run =>
+        {
+            AssertDebugLog(["Integer"]);
+            var error = (await run.Should().ThrowAsync<VBRunTimeException>()).Which;
+            error.Error.ErrNo.Should().Be(6);
+        });
+    }
+
+    [Fact]
+    public async Task The_fixed_procedure_keeps_the_modules_DefType_signature()
+    {
+        const string source = """
+            DefInt A-Z
+            Sub Main()
+                BadArg "5"
+            End Sub
+            Sub BadArg(ByVal v)
+                Debug.Print TypeName(v)
+                End If
+            End Sub
+            """;
+        await ResumeWithEdit(Build(source), "Module1", source, source.Replace("End If", ""));
+
+        AssertDebugLog(["Integer"]);
+    }
+
+    [Fact]
+    public async Task A_fixed_procedures_sibling_keeps_its_Static()
+    {
+        const string source = """
+            Sub Main()
+                Counter
+                Bad
+                Counter
+            End Sub
+            Sub Counter()
+                Static n As Integer
+                n = n + 1
+                Debug.Print n
+            End Sub
+            Sub Bad()
+                End If
+            End Sub
+            """;
+        await ResumeWithEdit(Build(source), "Module1", source, source.Replace("End If", ""));
+
+        AssertDebugLog([1, 2]);
+    }
+
+    [Fact]
+    public async Task A_rebuilt_class_method_is_shared_by_its_instances()
+    {
+        const string widget = """
+            Sub Bad()
+                Debug.Print "bad"
+                End If
+            End Sub
+            """;
+        var vb = Build("""
+            Sub Main()
+                Dim first As New Widget
+                Dim second As New Widget
+                first.Bad
+                second.Bad
+            End Sub
+            """, ("Widget", widget));
+        await ResumeWithEdit(vb, "Widget", widget, widget.Replace("End If", ""));
+
+        AssertDebugLog(["bad", "bad"]);
+    }
+
+    [Fact]
+    public async Task A_rebuilt_Property_Let_runs_on_both_assignments_and_keeps_its_Get()
+    {
+        const string widget = """
+            Public Property Get X() As String
+                X = "get"
+            End Property
+            Public Property Let X(ByVal value As Long)
+                Debug.Print value
+                End If
+            End Property
+            """;
+        var vb = Build("""
+            Sub Main()
+                Dim c As New Widget
+                c.X = 1
+                c.X = 2
+                Debug.Print c.X
+            End Sub
+            """, ("Widget", widget));
+        await ResumeWithEdit(vb, "Widget", widget, widget.Replace("End If", ""));
+
+        AssertDebugLog([new Vb6Value(1L), new Vb6Value(2L), "get"]);
+    }
+
+    // The existing build checks are measured in the oracle's a-name-declared-twice.md and issues #988, #5064 and #6602.
+    [Theory]
+    [InlineData("Dim a: Dim a", "Duplicate declaration in current scope")]
+    [InlineData("Exit", "Syntax error")]
+    [InlineData("Again: Debug.Print 1\nAgain: Debug.Print 2", "Duplicate declaration in current scope")]
+    [InlineData("Access", "Syntax error")]
+    [InlineData("Dim argument", "Duplicate declaration in current scope")]
+    [InlineData("Dim Bad", "Duplicate declaration in current scope")]
+    public async Task A_rebuild_uses_the_existing_compile_checks(string body, string message)
+    {
+        const string source = """
+            Sub Main()
+                Bad 1
+            End Sub
+            Function Bad(ByVal argument As Long) As Long
+                End If
+            End Function
+            """;
+        var edit = source.Replace("End If", body);
+        var errorLine = 5 + body.Count(c => c == '\n');
+        await ResumeWithEdit(Build(source), "Module1", source, edit, nextError: (message, errorLine));
+        AssertDebugLog([]);
+    }
+
+    [Theory]
+    [InlineData("ByVal v As Long", "ByVal v As Integer")]
+    [InlineData("Attribute Bad.VB_Description = \"kept\"", "Attribute Bad.VB_Description = \"changed\"")]
+    public async Task A_fix_must_keep_its_continued_header_and_member_attributes(string before, string after)
+    {
+        const string source = """
+            Sub Main()
+                Bad 1
+            End Sub
+            Sub Bad( _
+                ByVal v As Long)
+            Attribute Bad.VB_Description = "kept"
+                End If
+            End Sub
+            """;
+        var edit = source.Replace(before, after).Replace("End If", "");
+        await ResumeWithEdit(Build(source), "Module1", source, edit, nextError: ("End If without block If", 7));
+        AssertDebugLog([]);
+    }
+
+    [Fact]
+    public async Task A_fix_cannot_change_which_code_is_active_outside_its_body()
+    {
+        const string source = """
+            Sub Main()
+                Bad
+                Other
+            End Sub
+            Sub Bad()
+            #Const Changed = False
+                End If
+            End Sub
+            #If Changed Then
+            Sub Other()
+                Debug.Print "changed"
+            End Sub
+            #Else
+            Sub Other()
+                Debug.Print "old"
+            End Sub
+            #End If
+            """;
+        var edit = source.Replace("Changed = False", "Changed = True").Replace("    End If", "");
+        await ResumeWithEdit(Build(source), "Module1", source, edit, nextError: ("End If without block If", 7));
+        AssertDebugLog([]);
+    }
+
+    [Fact]
+    public async Task With_no_text_host_the_same_compile_error_halts_again()
+    {
+        await ResumeWithEdit(Build(BrokenSibling), "Module1", BrokenSibling, BrokenSibling.Replace("End If", ""),
+            nextError: ("End If without block If", 10), hosted: false);
+        AssertDebugLog(["good"]);
+    }
+
+    private static async Task ResumeWithEdit(BasicInterpreter vb, string module, string source, string edit,
+        (string Message, int Line)? nextError = null, Func<Func<Task>, Task>? afterRun = null, bool hosted = true)
+    {
+        var errors = new List<VBCompileErrorException>();
+        var debugger = new DebugController
+        {
+            TimeSliceMs = -1,
+            CompileHaltHost = error =>
+            {
+                errors.Add(error);
+                return Task.FromResult(true);
+            }
+        };
+        vb.DebugController = debugger;
+        if (hosted)
+            vb.ModuleText = name => name == module ? source : null;
+
+        var stop = NextStop();
+        var run = vb.RunStartupSubMain();
+        try
+        {
+            var stopped = await stop.Guarded();
+            stopped.Reason.Should().Be(StopReason.RuntimeError);
+            stopped.Module.Should().Be(module);
+            errors.Should().ContainSingle();
+            var resumedStop = NextStop();
+            source = edit;
+            debugger.Continue();
+            var result = await Task.WhenAny(run, resumedStop).Guarded();
+            if (nextError is { } expected)
+            {
+                result.Should().BeSameAs(resumedStop);
+                errors.Should().HaveCount(2);
+                Check(errors[1], expected.Message, module, expected.Line);
+                if (!hosted)
+                    errors[1].Should().BeSameAs(errors[0]);
+            }
+            else
+            {
+                result.Should().BeSameAs(run, "the fixed body should run without another compile halt");
+                errors.Should().ContainSingle();
+                if (afterRun is null)
+                    await run;
+                else
+                    await afterRun(() => run);
+            }
+        }
+        finally
+        {
+            if (!run.IsCompleted)
+            {
+                debugger.Stop();
+                try { await run.Guarded(); }
+                catch (StopExecutionSignal) { }
+            }
+        }
+
+        Task<StoppedInfo> NextStop()
+        {
+            var pending = new TaskCompletionSource<StoppedInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Stopped(StoppedInfo info) { debugger.Stopped -= Stopped; pending.TrySetResult(info); }
+            debugger.Stopped += Stopped;
+            return pending.Task;
+        }
     }
 }

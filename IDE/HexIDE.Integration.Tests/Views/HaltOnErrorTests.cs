@@ -352,12 +352,13 @@ public class HaltOnErrorTests
     }
 
     // The file line of the code line holding marker: the form's header comes first, as the code window counts.
-    private static int LineOf(string formCode, string marker)
+    private static int LineOf(string formCode, string marker) => LineOfFile(Header + formCode, marker);
+
+    private static int LineOfFile(string text, string marker)
     {
-        var headerLines = Header.Split("\r\n").Length - 1;
-        var index = formCode.ReplaceLineEndings("\n").Split('\n').ToList().FindIndex(l => l.Contains(marker));
+        var index = text.ReplaceLineEndings("\n").Split('\n').ToList().FindIndex(l => l.Contains(marker));
         index.Should().BeGreaterThanOrEqualTo(0, $"the code holds '{marker}'");
-        return headerLines + index + 1;
+        return index + 1;
     }
 
     private static void Pump()
@@ -453,6 +454,7 @@ public class HaltOnErrorTests
         run.Window.Should().NotBeNull();
         var window = run.Window!;
         var timer = window.GetLogicalDescendants().OfType<VBTimer>().Single();
+        var previousHalts = run.Halts.Count;
         var dispatched = false;
         void Finished(VBWindowContext context)
         {
@@ -466,7 +468,7 @@ public class HaltOnErrorTests
             timer.Interval = 1;
             timer.IsEnabled = true;
             using var timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(5));
-            while (run.Halts.Count == 0 && !dispatched)
+            while (run.Halts.Count == previousHalts && !dispatched)
                 await Task.Delay(1, timeout.Token);
         }
         finally
@@ -583,6 +585,283 @@ public class HaltOnErrorTests
         run.Controller.StepInto();
         Pump();
         run.Halts.Should().HaveCount(3);
+        run.Printed.Should().Equal("arg x");
+    }
+
+    private const string BadArgTimer = """
+        Private Sub Timer1_Timer()
+            Timer1.Enabled = False
+            BadArg Side("x")
+            Debug.Print "tick after"
+        End Sub
+        """;
+
+    private const string BadArgModule = """
+        Public Function Side(ByVal v As String) As String
+            Debug.Print "arg " & v
+            Side = v
+        End Function
+        Public Sub BadArg(ByVal v As String)
+            Debug.Print "in bad " & v
+            End If
+            Debug.Print "after"
+        End Sub
+        """;
+
+    private static Run StartBadArg(string code = BadArgModule) =>
+        Start(BadArgTimer, ("Helpers", ModuleKind.StandardModule, code));
+
+    private static void BlankStrayEndIf(ModuleDefinition module) =>
+        module.UpdateCode(module.Code.Replace("    End If", ""));
+
+    // #7312, case C in docs/vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md.
+    [AvaloniaFact]
+    public async Task A_fixed_deferred_procedure_runs_with_the_arguments_already_evaluated()
+    {
+        using var run = StartBadArg();
+        await TickFromTimer(run);
+        run.Printed.Should().Equal("arg x");
+        run.Answer(debug: true);
+        var module = run.Project.Modules.Single();
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Helpers",
+            LineOfFile(FormCodeText.WholeFile(module), "Sub BadArg")));
+
+        BlankStrayEndIf(module);
+        run.Controller.Continue();
+        Pump();
+
+        run.Halts.Should().ContainSingle();
+        run.Printed.Should().Equal("arg x", "in bad x", "after", "tick after");
+        run.Failed.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public async Task Deleting_a_line_in_the_last_procedure_uses_the_new_error_line()
+    {
+        using var run = StartBadArg(BadArgModule.Replace("    Debug.Print \"after\"", "    Debug.Print \"after\"\n    Err.Raise 5"));
+        await TickFromTimer(run);
+        run.Answer(debug: true);
+        var module = run.Project.Modules.Single();
+        module.UpdateCode(module.Code.Replace("    End If\r\n", ""));
+        run.Controller.Continue();
+        Pump();
+
+        run.Printed.Should().Equal("arg x", "in bad x", "after");
+        run.Halts.Should().HaveCount(2);
+        run.Places[1].Should().Be(new ErrorLocation("Helpers", LineOfFile(FormCodeText.WholeFile(module), "Err.Raise 5")));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("\nPublic Sub Later()\nEnd Sub")]
+    [InlineData("\nPrivate Declare Sub Later Lib \"later.dll\" ()")]
+    public async Task Deleting_a_line_above_another_callable_declaration_does_not_take_the_fix(string following)
+    {
+        using var run = StartBadArg(BadArgModule + "\n" + following);
+        await TickFromTimer(run);
+        run.Answer(debug: true);
+        var module = run.Project.Modules.Single();
+        module.UpdateCode(module.Code.Replace("    End If\r\n", ""));
+        run.Controller.Continue();
+        Pump();
+
+        run.Halts.Should().HaveCount(2).And.OnlyContain(message => message.ReplaceLineEndings("\n") == StrayEndIf);
+        run.Printed.Should().Equal("arg x");
+    }
+
+    // "Loop without Do" was measured in docs/vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md.
+    [AvaloniaFact]
+    public async Task A_still_broken_edit_shows_its_own_error_and_can_be_fixed_again()
+    {
+        using var run = StartBadArg();
+        await TickFromTimer(run);
+        run.Answer(debug: true);
+        var module = run.Project.Modules.Single();
+        module.UpdateCode(module.Code.Replace("End If", "Loop"));
+        run.Controller.Continue();
+        Pump();
+
+        run.Halts.Should().HaveCount(2);
+        run.Halts[1].ReplaceLineEndings("\n").Should().Be("Compile error:\n\nLoop without Do");
+        run.Places[1].Should().Be(new ErrorLocation("Helpers", LineOfFile(FormCodeText.WholeFile(module), "Loop")));
+        run.Answer(debug: true);
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Helpers",
+            LineOfFile(FormCodeText.WholeFile(module), "Sub BadArg")));
+        module.UpdateCode(module.Code.Replace("    Loop", ""));
+        run.Controller.Continue();
+        Pump();
+
+        run.Halts.Should().HaveCount(2);
+        run.Printed.Should().Equal("arg x", "in bad x", "after", "tick after");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Editing_a_sibling_does_not_take_the_fix(bool alsoFixBody)
+    {
+        using var run = StartBadArg();
+        await TickFromTimer(run);
+        run.Answer(debug: true);
+        var module = run.Project.Modules.Single();
+        var edit = module.Code.Replace("Side = v", "Side = \"changed\"");
+        module.UpdateCode(alsoFixBody ? edit.Replace("    End If", "") : edit);
+        run.Controller.Continue();
+        Pump();
+
+        run.Halts.Should().HaveCount(2).And.OnlyContain(message => message.ReplaceLineEndings("\n") == StrayEndIf);
+        run.Printed.Should().Equal("arg x");
+    }
+
+    // Case A supplies the form and halt. The edit and resume also exercise the whole-file comparison (#7312).
+    [AvaloniaFact]
+    public async Task A_form_handler_is_fixed_against_its_whole_file()
+    {
+        using var run = Start("""
+            Private Sub Form_Load()
+                Debug.Print "load"
+                GoodInForm
+            End Sub
+            Private Sub GoodInForm()
+                Debug.Print "goodform"
+            End Sub
+            Private Sub Timer1_Timer()
+                Debug.Print "tick"
+                End If
+            End Sub
+            """);
+        await TickFromTimer(run);
+        run.Answer(debug: true);
+        var form = run.Project.Forms.Single();
+        form.UpdateCode(form.Code.Replace("    End If", ""));
+        run.Controller.Continue();
+        Pump();
+
+        run.Halts.Should().ContainSingle();
+        run.Printed.Should().Equal("load", "goodform", "tick");
+    }
+
+    [AvaloniaFact]
+    public async Task A_second_call_uses_the_same_rebuilt_procedure()
+    {
+        using var run = StartBadArg();
+        await TickFromTimer(run);
+        run.Answer(debug: true);
+        BlankStrayEndIf(run.Project.Modules.Single());
+        run.Controller.Continue();
+        Pump();
+        run.Halts.Should().ContainSingle();
+        await TickFromTimer(run);
+
+        run.Halts.Should().ContainSingle();
+        run.Printed.Should().Equal("arg x", "in bad x", "after", "tick after", "arg x", "in bad x", "after", "tick after");
+    }
+
+    // The #7312 debugger contract. Where VB6 steps after a repair is unmeasured.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Stepping_after_a_fix_stops_at_the_first_statement(bool stepInto)
+    {
+        using var run = StartBadArg();
+        await TickFromTimer(run);
+        run.Answer(debug: true);
+        var module = run.Project.Modules.Single();
+        BlankStrayEndIf(module);
+        if (stepInto)
+            run.Controller.StepInto();
+        else
+            run.Controller.StepOver();
+        Pump();
+
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.Step, "Helpers",
+            LineOfFile(FormCodeText.WholeFile(module), "Debug.Print \"in bad")));
+        run.Printed.Should().Equal("arg x");
+        run.Halts.Should().ContainSingle();
+    }
+
+    // The #7312 debugger contract: the fixed call skips the whole entry boundary, so a breakpoint on the declaration the
+    // halt stood on doesn't stop it a second time. A later call stops there as on any procedure.
+    [AvaloniaFact]
+    public async Task Continuing_after_a_fix_passes_a_breakpoint_on_the_declaration_once()
+    {
+        using var run = StartBadArg();
+        await TickFromTimer(run);
+        run.Answer(debug: true);
+        var module = run.Project.Modules.Single();
+        var declaration = LineOfFile(FormCodeText.WholeFile(module), "Sub BadArg");
+        run.Controller.SetBreakpoints("Helpers", [declaration]);
+        BlankStrayEndIf(module);
+        run.Controller.Continue();
+        Pump();
+
+        run.Controller.State.Should().NotBe(DebugState.Paused);
+        run.Printed.Should().Equal("arg x", "in bad x", "after", "tick after");
+
+        var timer = run.Window!.GetLogicalDescendants().OfType<VBTimer>().Single();
+        timer.Interval = 1;
+        timer.IsEnabled = true;
+        using (var timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(5)))
+            while (run.Controller.State != DebugState.Paused)
+                await Task.Delay(1, timeout.Token);
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.Breakpoint, "Helpers", declaration));
+        run.Printed.Should().Equal("arg x", "in bad x", "after", "tick after", "arg x");
+
+        run.Controller.SetBreakpoints("Helpers", []);
+        run.Controller.Continue();
+        Pump();
+        run.Halts.Should().ContainSingle();
+        run.Printed.Should().Equal("arg x", "in bad x", "after", "tick after", "arg x", "in bad x", "after", "tick after");
+    }
+
+    [AvaloniaFact]
+    public async Task A_second_deferred_procedure_can_be_fixed_after_the_first()
+    {
+        using var run = Start("""
+            Private Sub Timer1_Timer()
+                BadOne
+                BadTwo
+            End Sub
+            """, ("Helpers", ModuleKind.StandardModule, """
+            Public Sub BadOne()
+                Debug.Print "one"
+                End If ' one
+            End Sub
+            Public Sub BadTwo()
+                Debug.Print "two"
+                End If ' two
+            End Sub
+            """));
+        await TickFromTimer(run);
+        run.Answer(debug: true);
+        var module = run.Project.Modules.Single();
+        module.UpdateCode(module.Code.Replace("End If ' one", ""));
+        run.Controller.Continue();
+        Pump();
+
+        run.Printed.Should().Equal("one");
+        run.Answer(debug: true);
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Helpers",
+            LineOfFile(FormCodeText.WholeFile(module), "Sub BadTwo")));
+        module.UpdateCode(module.Code.Replace("End If ' two", ""));
+        run.Controller.Continue();
+        Pump();
+
+        run.Halts.Should().HaveCount(2);
+        run.Printed.Should().Equal("one", "two");
+    }
+
+    [AvaloniaFact]
+    public async Task An_edit_that_splits_the_body_into_two_procedures_is_refused()
+    {
+        using var run = StartBadArg();
+        await TickFromTimer(run);
+        run.Answer(debug: true);
+        var module = run.Project.Modules.Single();
+        module.UpdateCode(module.Code.Replace("    End If", "End Sub\r\nPublic Sub Extra()"));
+        run.Controller.Continue();
+        Pump();
+
+        run.Halts.Should().HaveCount(2).And.OnlyContain(message => message.ReplaceLineEndings("\n") == StrayEndIf);
         run.Printed.Should().Equal("arg x");
     }
 

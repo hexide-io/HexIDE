@@ -19,6 +19,7 @@ public class PrePass : VB6BaseVisitor<object?>
     internal Dictionary<string, ProcedureInfo> Declares { get; } = new(StringComparer.OrdinalIgnoreCase);
     internal HashSet<string> DeclareSubs { get; } = new(StringComparer.OrdinalIgnoreCase);
     internal List<IToken> KeywordProcedureCalls { get; } = new();
+    internal int LastProcedureDeclarationLine { get; private set; }
     // `Property Get/Let/Set` accessors, keyed by property name (each name owns up to three accessors).
     public Dictionary<string, PropertyInfo> Properties = new(StringComparer.OrdinalIgnoreCase);
     // Names this (class) module declares as `Public Event Foo(...)` — Phase 5. Recorded for completeness; dispatch
@@ -189,23 +190,28 @@ public class PrePass : VB6BaseVisitor<object?>
     // beside a Static made an ordinary local.
     private ProcedureInfo CheckedLocals(ProcedureInfo procedure)
     {
+        CheckProcedureBody(procedure, KeywordProcedureCalls);
+        return deferredCompileErrors is not null && deferredCompileErrors.TryGetValue(procedure.Name, out var accessors)
+            && accessors.TryGetValue(procedure.Accessor ?? "", out var error)
+            ? procedure with { DeferredCompile = new DeferredCompile(error) }
+            : procedure;
+    }
+
+    internal void CheckProcedureBody(ProcedureInfo procedure, List<IToken> keywordCalls)
+    {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (procedure.IsFunction)
             names.Add(procedure.Name);
         foreach (var parameter in procedure.Parameters)
-            Declare(parameter.Name);
+            Declare(parameter.Name, procedure.Declaration?.Start.Line);
         foreach (var constant in procedure.DeclaredConsts)
-            Declare(constant.ambiguousIdentifier().GetText());
+            Declare(constant.ambiguousIdentifier().GetText(), constant.Start.Line);
         foreach (var local in procedure.DeclaredLocals)
-            Declare(local.ambiguousIdentifier().GetText());
+            Declare(local.ambiguousIdentifier().GetText(), local.Start.Line);
         // A bare Cls: is a label, including VB6's duplicate-declaration check (#988).
-        var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var labels = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         if (procedure.Body is { } body)
             CheckBody(body);
-        return deferredCompileErrors is not null && deferredCompileErrors.TryGetValue(procedure.Name, out var accessors)
-            && accessors.TryGetValue(procedure.Accessor ?? "", out var error)
-            ? procedure with { DeferredCompileError = error }
-            : procedure;
 
         void CheckBody(Antlr4.Runtime.Tree.IParseTree tree)
         {
@@ -214,23 +220,27 @@ public class PrePass : VB6BaseVisitor<object?>
             while (pending.TryPop(out var node))
             {
                 if (node is VB6Parser.ICS_B_ProcedureCallContext { keyword: { } keyword })
-                    KeywordProcedureCalls.Add(keyword);
+                    keywordCalls.Add(keyword);
                 // Bare Exit parses as an implicit procedure call; VB6 refuses it at compile time (#5064).
                 if (node is VB6Parser.BlockStmtContext statement
                     && statement.implicitCallStmt_InBlock()?.iCS_B_ProcedureCall() is { } call
                     && call.GetText().Trim().Equals("Exit", StringComparison.OrdinalIgnoreCase))
                     throw new VBCompileErrorException("Syntax error") { Line = call.Start.Line };
-                if (node is VB6Parser.LineLabelContext label && !labels.Add(label.labelName().GetText()))
-                    throw new VBCompileErrorException("Duplicate declaration in current scope");
+                if (node is VB6Parser.LineLabelContext label)
+                {
+                    var name = label.labelName().GetText();
+                    if (!labels.TryAdd(name, label.Start.Line))
+                        throw new VBCompileErrorException("Duplicate declaration in current scope") { Line = Math.Max(labels[name], label.Start.Line) };
+                }
                 for (var i = 0; i < node.ChildCount; i++)
                     pending.Push(node.GetChild(i));
             }
         }
 
-        void Declare(string name)
+        void Declare(string name, int? line)
         {
             if (!names.Add(name))
-                throw new VBCompileErrorException("Duplicate declaration in current scope");
+                throw new VBCompileErrorException("Duplicate declaration in current scope") { Line = line };
         }
     }
 
@@ -384,6 +394,15 @@ public class PrePass : VB6BaseVisitor<object?>
         Visit(context.block());
         NoteDefaultMember(context.block(), DefaultMemberKind.Variable);   // a Public variable's VB_VarUserMemId follows it here
         return default;
+    }
+
+    public override object? VisitModuleBodyElement(VB6Parser.ModuleBodyElementContext context)
+    {
+        if (context.GetChild(0) is VB6Parser.SubStmtContext or VB6Parser.FunctionStmtContext
+            or VB6Parser.PropertyGetStmtContext or VB6Parser.PropertyLetStmtContext
+            or VB6Parser.PropertySetStmtContext or VB6Parser.DeclareStmtContext)
+            LastProcedureDeclarationLine = context.Start.Line;
+        return base.VisitModuleBodyElement(context);
     }
 
     public override object? VisitICS_B_ProcedureCall(VB6Parser.ICS_B_ProcedureCallContext context)
@@ -1003,7 +1022,7 @@ public class PrePass : VB6BaseVisitor<object?>
         var name = context.ambiguousIdentifier().GetText();
         DeclareModuleName(name, accessor: "Let", exported: !IsPrivate(context.visibility()));
         var procedure = ParsePropertyMutator("Let", name, context.argList(), context.block(), context.visibility());
-        GetOrAddProperty(name).Let = procedure.DeferredCompileError is null ? procedure : procedure with { Declaration = context };
+        GetOrAddProperty(name).Let = procedure.DeferredCompile is null ? procedure : procedure with { Declaration = context };
         NoteDefaultMember(context.block(), DefaultMemberKind.Property);
         return default;
     }
@@ -1013,7 +1032,7 @@ public class PrePass : VB6BaseVisitor<object?>
         var name = context.ambiguousIdentifier().GetText();
         DeclareModuleName(name, accessor: "Set", exported: !IsPrivate(context.visibility()));
         var procedure = ParsePropertyMutator("Set", name, context.argList(), context.block(), context.visibility());
-        GetOrAddProperty(name).Set = procedure.DeferredCompileError is null ? procedure : procedure with { Declaration = context };
+        GetOrAddProperty(name).Set = procedure.DeferredCompile is null ? procedure : procedure with { Declaration = context };
         NoteDefaultMember(context.block(), DefaultMemberKind.Property);
         return default;
     }

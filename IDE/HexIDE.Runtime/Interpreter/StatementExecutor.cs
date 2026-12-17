@@ -7425,13 +7425,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return false;
     }
 
-    internal async Task HaltOnDeferredCompileError(VBCompileErrorException error, int declarationLine)
+    internal async Task<ProcedureInfo> HaltOnDeferredCompileError(DeferredCompile deferred, int declarationLine,
+        Func<ProcedureInfo?> rebuild)
     {
         // Keep the same activation at the declaration so a retry cannot reevaluate the caller's arguments (#7204).
-        while (CompileHaltsHere() && await HaltOnCompileError(error, declarationLine))
+        while (CompileHaltsHere() && await HaltOnCompileError(deferred.Error, declarationLine))
         {
+            if ((deferred.Fixed ?? rebuild()) is { } fixedProcedure)
+                return fixedProcedure;
         }
-        throw error;
+        throw deferred.Error;
     }
 
     private async Task<bool> HaltOnCompileError(VBCompileErrorException error, int line)
