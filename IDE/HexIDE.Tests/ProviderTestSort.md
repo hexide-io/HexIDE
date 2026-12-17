@@ -38,7 +38,6 @@ A test that reaches the provider only at run time, through the application's com
 | `DebugAdapter/RunFormIconTests.cs` | split |
 | `DebugAdapter/RunWithTests.cs` | split |
 | `IDE/CodeTrustTests.cs` | split |
-| `IDE/DirtyDetectorTests.cs` | split |
 | `IDE/DocumentContentRoundTripTests.cs` | split |
 | `IDE/FileWatcherServiceTests.cs` | split |
 | `IDE/HeaderRefresherTests.cs` | split |

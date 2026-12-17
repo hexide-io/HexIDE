@@ -42,6 +42,7 @@ internal sealed class StandInFormat : IProjectFileFormat
     public bool PrefixCarriesName(ModuleDefinition module) => CarriesName;
 
     public string Stamp { get; set; } = "one";
+    public bool RendersCode { get; set; }
     public byte[]? Companion { get; set; }
     public string FormName { get; set; } = "Form1";
     public string? Citation { get; set; }
@@ -54,8 +55,11 @@ internal sealed class StandInFormat : IProjectFileFormat
     public RenderedFile RenderForm(FormDefinition form, string fileName) =>
         new($"form {form.Name} as {fileName}: {Stamp}", Companion);
 
-    public RenderedFile RenderModule(ModuleDefinition module, string fileName) =>
-        new($"module {module.Name} as {fileName}: {Stamp}", null);
+    public RenderedFile RenderModule(ModuleDefinition module, string fileName)
+    {
+        var text = $"module {module.Name} as {fileName}: {Stamp}";
+        return new(RendersCode ? text + "\r\n" + module.Code : text, null);
+    }
 
     public string RenderDesignerHeader(FormDefinition form, string fileName) => $"header as {fileName}: {Stamp}";
 
