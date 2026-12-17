@@ -929,6 +929,9 @@ With `ForeColor` red, and no colour argument:
   - after `Set Printer = Printers(i)`.
 - **It's VB6's, not the PDF driver's.** On Probe PS the same program wrote `0 0 0 rgb` for a `Line` with no argument,
   a green argument's colour for one with it, and `1 0 0 rgb` for a red `ForeColor`'s `B` box.
+- **What VB6's documentation says is not what VB6 does.** The documentation has `Line` and `Circle` use `ForeColor` when
+  the colour is left out. On the printer they drew black. #7107 prints black as VB6 does (the supervisor, 2026-12-17):
+  a printed page is the program's output, which must match, and a report's author designed around what VB6 printed.
 - **A colour argument draws in that colour:** `Line`, `BF` and `Circle` measured. `ForeColor` kept its value, and the
   next statement without an argument drew black again.
 
