@@ -222,7 +222,15 @@ public partial class DISetup
                     target => navigation.ShowExternalAsync(Distribution.DisplayName, target, default), status);
             })
             .Bind().As(Singleton).To<DockFactoryReference>()
-            .Bind<IProgramHost>().As(Singleton).To<ProgramHost>()
+            .Bind().As(Singleton).To<HexIDE.Printing.PrintedDocumentsViewModel>()
+            // Built here, not composed: its optional parameter would double Pure.DI's search, which is at its limit (#4204).
+            .Bind<IProgramHost>().As(Singleton).To(ctx =>
+            {
+                ctx.Inject<IWindowManager>(out var windows);
+                ctx.Inject<ILocalizationService>(out var localization);
+                ctx.Inject<HexIDE.Printing.PrintedDocumentsViewModel>(out var printedDocuments);
+                return new ProgramHost(windows, localization, printedDocuments);
+            })
             // The engine an owner registers through the host (#5616): the Basic provider's, which brings its own debugger.
             .Bind().As(Singleton).To(ctx =>
             {

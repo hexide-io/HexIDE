@@ -25,11 +25,13 @@ internal static class HostPrinting
 /// A run's output, where nothing else is set (#7107, task 3.5). It asks <see cref="HostPrinting.Folder"/> once, at the run's
 /// first <c>EndDoc</c>, and keeps the answer for the rest of the run. A folder saves each document there through
 /// <see cref="FolderPrinterOutput"/> and reports it to the host. No folder, or one that isn't an absolute path, keeps the
-/// refusal, so nothing is ever written relative to the working folder.
+/// refusal, so nothing is ever written relative to the working folder. A host that gave none is named in the refusal: the
+/// IDE gives none only when it refused the folder, and its notice says why (#7107, task 3.6).
 /// </summary>
 internal sealed class HostPrinterOutput : IPrinterOutput
 {
     private bool asked;
+    private bool hostGaveNone;
     private FolderPrinterOutput? output;
 
     public void Deliver(string title, IReadOnlyList<PdfPage> pages, int copies = 1)
@@ -37,12 +39,17 @@ internal sealed class HostPrinterOutput : IPrinterOutput
         if (!asked)
         {
             asked = true;
-            if (HostPrinting.Folder?.Invoke() is { Length: > 0 } folder && Path.IsPathFullyQualified(folder))
+            var host = HostPrinting.Folder;
+            if (host?.Invoke() is { Length: > 0 } folder && Path.IsPathFullyQualified(folder))
             {
                 var printed = HostPrinting.Printed;
                 output = new FolderPrinterOutput(folder, report => printed?.Invoke(report));
             }
+            else
+                hostGaveNone = host is not null;
         }
+        if (output is null && hostGaveNone)
+            throw VbPrinter.Refused("EndDoc (the IDE has no printed-documents folder for this run)");
         (output ?? (IPrinterOutput)UnimplementedPrinterOutput.Instance).Deliver(title, pages, copies);
     }
 }
