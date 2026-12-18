@@ -1232,3 +1232,69 @@ session 0 against the console for these widths; any scaling but 96 dpi.
 **HexIDE, measured headless on 2026-12-17 on #7309's branch, which leaves a bar that holds nothing as main at
 `f1a05cd9f` has it.** pb1's Toolbar1 read `Width` 4560 after the widen (#7344), and `Buttons(2).Left` 1500, then 2400
 (#7345).
+
+### Where a wrapping bar breaks its rows, and its Height (2026-12-18, #7356, `/make`, native and p-code, SP6)
+
+**The question.** pb2, above, put its separator on a row of its own and read 1800 high, more than its rows reach.
+Where does a bar break its rows around separators and placeholders, and what decides its Height?
+
+**The probe.** VB6 SP6 `/make`, native code and p-code, run on the guest's console at 96 dpi. **Native and p-code
+logged the same lines in all ten projects.**
+- **The bar:** each Form1 has a top Toolbar1, 4560 wide, that holds nothing. `Wrappable` is True unless said.
+- **The steps:** Show, then `Form1.Width = 1800`, which leaves the client 1800 wide (120 px), as in pb2. Every
+  `Err.Number` was 0, and every bar read `Width` 1800 after the narrowing.
+- **The buttons:**
+  - A: captioned "Alpha", 569.7638 wide (38 px);
+  - s: a separator, 120.189 (8 px);
+  - p: a placeholder, `Width` 600 (40 px);
+  - d: an "Alpha" dropdown, 794.8347 (53 px).
+
+  So three A's (114 px) fit a 120 px row, and A A s A (122 px) doesn't.
+
+**The rows, after the narrowing.** At Show, every bar was one row and 660 high. Each row below lists its buttons by
+position. Every first row is at `Top` 30.04725, and a button is 569.7638 high.
+
+| | Buttons | Rows: buttons, at `Top` | Height |
+|---|---|---|---|
+| w1 | A A A A A | 1-3; 4-5 at 599.811 | 1230 |
+| w6 | s A A A A | 1-3, the separator first; 4-5 at 599.811 | 1230 |
+| w0 | A s d A, pb2's | 1; **2 alone at 599.811, 74.83465 high**; 3-4 at 675.2126 | 1800 |
+| w2 | A A s A A | 1-2; **3 alone at 599.811, 74.83465 high**; 4-5 at 675.2126 | 1800 |
+| w3 | A s A A A | 1; **2 alone at 599.811, 74.83465 high**; 3-5 at 675.2126 | 1800 |
+| w4 | A A A s A | 1-3; **4 alone at 599.811, 74.83465 high**; 5 at 675.2126 | 1800 |
+| w5 | A s A s A A | 1-3, the first separator kept; **4 alone at 599.811, 74.83465 high**; 5-6 at 675.2126 | 1800 |
+| w8 | A A p A | 1-2; **3 alone at 599.811, 390.0473 high and still 600 wide**; 4 at 989.8583 | 1800 |
+| w7 | A A A A s | 1-3; 4 at 599.811; **5 alone at 1170.142, 74.83465 high** | 2370 |
+| w9 | A A s A A, `Wrappable = False` | one row, with button 5 at `Left` 1830.047, past the client | 660 |
+
+In every row, each `Left` was the end of the button before it, starting from 0. A separator or placeholder alone on
+its row was at `Left` 0.
+
+**What the rows show:**
+- **With no separator in it, a row holds as many buttons as fit** (w1): three of 38 px in 120.
+- **A row that overflows breaks at the last separator in it, and that separator takes a row of its own** (w0, w2, w3,
+  w5). The separator's row is 74.83465 high (5 px), at `Left` 0, and the next row starts 5 px below its top. The same
+  happens when the separator is itself the button that overflows (w4).
+- **A separator first in the row isn't a break** (w6). It stayed there, and the row broke before the button that
+  overflowed, as in w1.
+- **A placeholder at the break takes a row of its own too** (w8). That row is 390.0473 high (26 px), and the
+  placeholder keeps its 600 width.
+- **`Wrappable = False` doesn't break at all** (w9). The bar stayed 660 high, and its buttons ran past the client.
+- **The Heights fit 38 px for every row, plus 6,** when a separator's or placeholder's own row counts as a full 38:
+  1230 is two rows, and 1800 is three. That's why pb2's bar read 1800.
+- **w7 doesn't fit.** Its separator came last, after a break, and went to a row of its own though it fitted after
+  button 4. Its 2370 is four rows, one more than it shows. **That resisted explanation,** so the Height fit isn't a
+  rule yet.
+
+**Not measured:**
+- a wrap at load, from a form saved narrower;
+- how a wrapped bar draws;
+- a flat bar (`Style = 1`), and captions to the right;
+- a bar holding controls;
+- other widths, and more rows;
+- session 0, and any scaling but 96 dpi.
+
+**HexIDE on main at `13d4f7f7e`, read, not run:** `ToolbarItems.Position`
+(`IDE/HexIDE.Runtime/BuiltinControls/ToolbarItems.cs:173-189`) breaks a row before whichever button overflows, and
+treats a separator like any other button. That gives w1's, w6's and w9's rows. At every break at a separator or
+placeholder (w0, w2 to w5, w7 and w8), it would place the buttons differently (#7356).
