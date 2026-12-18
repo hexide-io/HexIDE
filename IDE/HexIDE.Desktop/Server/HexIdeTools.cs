@@ -2280,6 +2280,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 var externalNote = ExternalBreakpointNote(points);
                 if (!external.SupportsConditionalBreakpoints && lines.Any(line => external.GetCondition(uri, line) is not null))
                     externalNote += " The adapter does not support conditions; these breakpoints are unconditional in this session.";
+                if (ctx.ProjectRunnerService.CodeEditNote()?.Trim() is { } codeEditNote)
+                    externalNote += " " + codeEditNote;
                 return Naming(new MutateResult(failures.Count == 0, failures.Count == 0 ? null : string.Join(" ", failures), externalNote), document);
             }
 
