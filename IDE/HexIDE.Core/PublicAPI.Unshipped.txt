@@ -164,8 +164,8 @@ HexIDE.IDE.IProjectMaker.Unavailable(string! program) -> HexIDE.IDE.MakeRefusal?
 HexIDE.IDE.IProjectMaker.WrittenBeside(string! program) -> System.Collections.Generic.IReadOnlyList<string!>!
 HexIDE.IDE.IProjectToolchain
 HexIDE.IDE.IProjectToolchain.Availability.get -> HexIDE.IDE.ToolchainAvailability
-HexIDE.IDE.IProjectToolchain.BuildInput.get -> HexIDE.IDE.ToolchainBuildInput
 HexIDE.IDE.IProjectToolchain.BuildAsync(HexIDE.IDE.ToolchainBuildRequest! request) -> System.Threading.Tasks.Task<HexIDE.IDE.ToolchainResult?>!
+HexIDE.IDE.IProjectToolchain.BuildInput.get -> HexIDE.IDE.ToolchainBuildInput
 HexIDE.IDE.IProjectToolchain.CanStartWhatItMade.get -> bool
 HexIDE.IDE.IProjectToolchain.CaptionKey.get -> string!
 HexIDE.IDE.IProjectToolchain.Id.get -> string!
