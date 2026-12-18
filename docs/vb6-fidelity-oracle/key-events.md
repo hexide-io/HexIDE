@@ -42,6 +42,10 @@ no explanation for this exception.
 A form whose controls can't take the focus raises its own key events too
 (2026-12-18, #7352): see "A form whose controls can't take the focus" in
 key-events-keydown-keypress-and-keyup.md.
+So does such a form shown modally or as an MDI child, and Tab, Esc, Space and the
+arrows raise there what they raise on an empty form. After Escape closes a form's
+menu, the next key goes where the focus was before (2026-12-18, #7386, #7387): see
+"Modal forms, MDI children, more keys, and a form's menu" there.
 
 Unmeasured: multiline TextBox
 Enter arbitration; CheckBox, OptionButton, ComboBox, scroll bars and PictureBox
