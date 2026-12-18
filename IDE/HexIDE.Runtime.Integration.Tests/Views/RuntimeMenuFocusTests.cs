@@ -48,6 +48,9 @@ public class RuntimeMenuFocusTests
         Private Sub Form_KeyUp(KeyCode As Integer, Shift As Integer)
             Debug.Print "key|Form1 KeyUp " & KeyCode & " " & Shift
         End Sub
+        """;
+
+    private const string ReportTextFocus = """
         Public Sub ReportFocus()
             Debug.Print "screen|" & Screen.ActiveControl.Name
             Debug.Print "form|" & Form1.ActiveControl.Name
@@ -60,7 +63,7 @@ public class RuntimeMenuFocusTests
     {
         using var assertions = new AssertionScope();
         var run = MDIChildRuntimeTests.Run("Form1.Show", designerLines: TextBox + Environment.NewLine + Menu,
-            ordinaryForm: true, form1Events: KeyEvents, input: window =>
+            ordinaryForm: true, form1Events: KeyEvents + Environment.NewLine + ReportTextFocus, input: window =>
             {
                 var text = window.GetVisualDescendants().OfType<VBTextBox>().Single();
                 window.FocusManager!.GetFocusedElement().Should().BeSameAs(text);
@@ -99,16 +102,21 @@ public class RuntimeMenuFocusTests
             """;
         using var assertions = new AssertionScope();
         var run = MDIChildRuntimeTests.Run("Form1.Show", designerLines: Menu, ordinaryForm: true,
-            form1Events: report, input: window =>
+            form1Events: KeyEvents + Environment.NewLine + report,
+            input: window =>
             {
                 window.FocusManager!.GetFocusedElement().Should().BeNull();
                 OpenAndDismissMenu(window);
                 window.FocusManager.GetFocusedElement().Should().BeNull();
+                TypeK(window);
                 window.ExecuteSub("ReportFocus");
                 Dispatcher.UIThread.RunJobs();
             });
 
         run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.StartsWith("key|", StringComparison.Ordinal)).Should().Equal(
+            "key|Form1 KeyDown 18 4", "key|Form1 KeyDown 70 4", "key|Form1 KeyUp 27 0",
+            "key|Form1 KeyDown 75 0", "key|Form1 KeyPress 107", "key|Form1 KeyUp 75 0");
         run.Log.Should().Contain("screen.Name|91");
         run.Log.Should().ContainInOrder("form nothing|True", "form.Name|91");
     }

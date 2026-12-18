@@ -3404,11 +3404,21 @@ Enter and Esc on a form holding controls SHALL follow the CommandButton Default 
 - **WHEN** `k`, Enter or F2 is pressed on an ordinary form with no focused control, including forms holding hidden or disabled controls, a Label and Line, or a disabled Timer
 - **THEN** the form SHALL raise its own measured key events once with either KeyPreview setting
 - **AND** `Screen.ActiveControl.Name` raises error 91
-- **AND** Tab remains silent while the form holds controls
+- **AND** the same key events and error 91 apply to the measured modal forms, MDI children and forms holding only a Frame, an Image, a Shape or a menu
+- **AND** the MDI parent's form key handler SHALL leave a key routed to its child unhandled and raise no key event of its own
 - **WHEN** a control regains focus
 - **THEN** key events SHALL use the control's existing path, including form-first delivery with KeyPreview enabled
 
+#### Scenario: Navigation keys on a form with no focused control
+- **WHEN** Tab, Esc, Space or an arrow key is pressed on a form with only a hidden TextBox or disabled Timer
+- **THEN** the form SHALL raise the same events as an empty form
+- **AND** Tab SHALL raise KeyDown 9 and KeyPress 9 without KeyUp and leave focus where it was
+- **WHEN** a control is eligible for Tab navigation but none is focused
+- **THEN** Tab SHALL retain the existing focus navigation without raising the form's own key events, since what VB6
+  raises there is unmeasured
+
 [#7352 console measurements](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md#a-form-whose-controls-cant-take-the-focus-2026-12-18-7352-make-native-and-p-code-sp6).
+[#7386 console measurements](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md#modal-forms-mdi-children-more-keys-and-a-forms-menu-2026-12-18-7386-and-7387-make-native-and-p-code-sp6).
 
 ### Requirement: PictureBox and scroll-bar keyboard delivery
 
