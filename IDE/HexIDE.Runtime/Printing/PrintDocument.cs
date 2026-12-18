@@ -29,11 +29,11 @@ internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontS
 
     private readonly Dictionary<(string Family, bool Bold, bool Italic), PdfFont> fonts = [];
     private readonly List<PdfPage> pages = [];
-    private List<PdfGlyphRun>? runs;
+    private List<PdfPageItem>? items;
     private (int Width, int Height) pageSize;
 
     internal int Page => pages.Count + 1;
-    internal bool HasPage => runs is not null;
+    internal bool HasPage => items is not null;
     internal int PixelHeight => pageSize.Height;
 
     internal void BeginPage((int Width, int Height) size)
@@ -41,15 +41,15 @@ internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontS
         if (HasPage)
             return;
         pageSize = size;
-        runs = [];
+        items = [];
     }
 
     internal void EndPage()
     {
-        if (runs is null)
+        if (items is null)
             return;
-        pages.Add(new PdfPage(Points(pageSize.Width), Points(pageSize.Height), runs));
-        runs = null;
+        pages.Add(new PdfPage(Points(pageSize.Width), Points(pageSize.Height), items));
+        items = null;
     }
 
     internal IReadOnlyList<PdfPage> Complete()
@@ -80,11 +80,18 @@ internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontS
         }
         // Row 2's Letter PDF drew Arial at 10.061 points where A4's drew 10.08, with the same advances and place. No rule
         // fits one size on one sheet, so every page draws the face at its device size.
-        runs!.Add(new PdfGlyphRun(font, Points(style.Pixels), Points(x), Points(baseline), text, glyphs, positions, clusters)
+        items!.Add(new PdfGlyphRun(font, Points(style.Pixels), Points(x), Points(baseline), text, glyphs, positions, clusters)
         {
             Color = color,
         });
         return advance;
+    }
+
+    internal void Draw(PdfPath path)
+    {
+        if (items is null)
+            throw new InvalidOperationException();
+        items.Add(path);
     }
 
     private PdfFont Resolve(PrinterTextStyle style)
