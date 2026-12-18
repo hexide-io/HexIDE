@@ -70,9 +70,9 @@ checks=0
 # The two failure totals differ by exactly two, and that difference IS the point of run D: staging
 # `planted.key` and `planted.pfx` moves them from the warn branch to the fail branch, because git has
 # stopped standing between them and a push.
-EXPECTED_CHECKS=150
-FAILURES_UNTRACKED=24   # #2071 let twinBASIC and RDCore be named anywhere (23 to 21); the two line-number probes (#3478) made it 23 again, and #7338's bidirectional probe 24
-FAILURES_STAGED=26
+EXPECTED_CHECKS=156
+FAILURES_UNTRACKED=26   # #2071 let twinBASIC and RDCore be named anywhere (23 to 21); the two line-number probes (#3478) made it 23 again, #7338's bidirectional probe 24, and #7353's name probe 26
+FAILURES_STAGED=28
 
 # Built rather than written, so the comparison is against the same bytes the guard emits and this file
 # needs no particular encoding to survive.
@@ -82,6 +82,8 @@ WARNMARK="$(printf '\xE2\x9A\xA0')"
 # A name git C-quotes in its default listing ("caf\303\251.pem"), which is how an accented private key
 # stayed invisible to all three converted scans until they went NUL-delimited.
 ACCENTED="caf$(printf '\xC3\xA9')"
+# A name holding U+202E, which shows `zz-exe.txt` where git and the filesystem hold `zz-<U+202E>txt.exe` (#7353).
+BIDI_NAME="zz-$(printf '\xE2\x80\xAE')txt.exe"
 
 # Every forbidden literal below is ASSEMBLED AT RUN TIME. This file is deliberately NOT in the guard's
 # EXCLUDE list -- it is the one file most likely to grow a real path or a real key by accident, so it stays
@@ -224,6 +226,7 @@ plant() {
   # The three converted scans again, under a name git C-quotes. Each was blind to this until `-z`.
   printf 'not a real key\n'                                 > "$PROBE/$ACCENTED.pem"
   printf 'MZ not a real binary\n'                           > "$PROBE/$ACCENTED.exe"
+  printf 'MZ not a real binary\n'                           > "$PROBE/$BIDI_NAME"  # 2 and 10c
   printf '# planted\n\nSee [nothing](./no-such-file.md).\n' > "$PROBE/$ACCENTED.md"
 }
 
@@ -273,6 +276,9 @@ assert_every_scan_reported() {
   seen "10. C1 control characters FAIL"             "$FAILMARK C1 control character: $PROBE/c1.txt:1:"
   seen "10b. bidirectional controls FAIL"         "$FAILMARK bidirectional control character (spell it as an escape): $PROBE/bidi.txt:1"
   absent "10b. ...naming the file and line, never printing the line" "bidi-probe-text"
+  seen "10c. a bidirectional control in a file name FAILS" "$FAILMARK control or bidirectional character in a file name: \$'$PROBE/zz-\342\200\256txt.exe'"
+  seen "2.  ...and an artefact's unsafe name is printed escaped" "$FAILMARK build artefact / backup in the tree: \$'$PROBE/zz-\342\200\256txt.exe'"
+  absent "10c. ...and no report prints that name raw" "$BIDI_NAME"
   seen "11. a doc cited by line number FAILS"        "$FAILMARK doc or spec cited by line number (cite a heading or scenario): $PROBE/line-cite.md:1:"
   seen "11. ...and so does a spec, by capability"    "$FAILMARK doc or spec cited by line number (cite a heading or scenario): $PROBE/line-cite.md:2:"
 

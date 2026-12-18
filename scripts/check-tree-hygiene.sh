@@ -12,8 +12,8 @@
 # editor backups in the tree, dangling relative links in Markdown, machine-specific absolute
 # paths, C# code that writes to a fixed absolute path, personal-identity references, a
 # third-party project named outside the places we agreed it may be, and unresolved
-# merge-conflict markers, xUnit assertions in test sources, C1 control characters, bidirectional controls, and a doc or
-# spec cited by line number.
+# merge-conflict markers, xUnit assertions in test sources, C1 control characters, bidirectional controls (in content
+# and in file names), and a doc or spec cited by line number.
 # Warns (exit 0) on: key material .gitignore already covers, clone roots under a Windows
 # Repos directory, and the upstream-attribution mention. Exits 2 when git cannot read the tree or the link scan cannot create its temp file.
 #
@@ -65,6 +65,14 @@ PATH_EXCLUDE=( "${EXCLUDE[@]}" ':!scripts/fixtures/tree-hygiene/**' )
 # what `git grep --untracked` already does for the content scans; `git ls-files` needs both
 # --cached and --others to answer the same question, and defaults to the first alone.
 tree_files() { git ls-files --cached --others --exclude-standard -z -- "$@"; }
+# The characters no file name should hold: C0 controls, DEL, C1 controls and the bidirectional controls (#7353).
+UNSAFE_NAME_CHARS='(*UTF)[\x{01}-\x{1F}\x{7F}-\x{9F}\x{202A}-\x{202E}\x{2066}-\x{2069}]'
+# A file name as a report may print it. A name holding one of those is printed escaped, every byte outside printable
+# ASCII spelled out under the C locale, so it can't rewrite the line that reports it. Any other name, an accented
+# one included, is printed as it is. Asked NUL-delimited, so a line break in a name counts.
+shown_name() {
+  if printf '%s\0' "$1" | LC_ALL=C grep -qzP "$UNSAFE_NAME_CHARS"; then LC_ALL=C printf '%q' "$1"; else printf '%s' "$1"; fi
+}
 
 # Everything tree_files sees, PLUS files .gitignore excludes, minus the trees where build output
 # and downloaded dependencies live. Only the key scan uses it: for every other check an ignored
@@ -145,7 +153,7 @@ done < <(git grep --untracked -lI 'PRIVATE KEY' -- . "${EXCLUDE[@]}")
 #    NOT committed -- catching one before `git add` is the whole point -- and a guard that
 #    misdescribes what it found is the defect this change exists to fix.
 while IFS= read -r -d '' f; do
-  [ -n "$f" ] && note "build artefact / backup in the tree: $f"
+  [ -n "$f" ] && note "build artefact / backup in the tree: $(shown_name "$f")"
 done < <(tree_files | grep -zEi '\.(exe|dll|pdb|bak)$')
 
 # 3. Machine-specific absolute paths. A path from the author's own disk is both useless
@@ -315,6 +323,14 @@ while IFS= read -r hit; do
 done < <(LC_ALL=C git grep --untracked -nIP '(*UTF)[\x{202A}-\x{202E}\x{2066}-\x{2069}]' -- . \
   ':(exclude)IDE/HexIDE/Localization/PseudoLocalizer.cs' ':(exclude)IDE/HexIDE.Tests/PseudoLocalizerTests.cs' \
   ':(exclude)IDE/HexIDE.Tests/Projects/SaveOutsideFolderTests.cs' | cut -d: -f1,2)
+
+# 10c. The same characters in a file NAME, which 10 and 10b never read: a bidirectional control can make
+#      `name-<U+202E>txt.exe` show as an .exe-looking text file, and a line break in a name splits any report that
+#      prints it (#7353). Control characters (C0, DEL and C1) and bidirectional controls fail, with no allowlist:
+#      nothing on main has one. The name is printed escaped.
+while IFS= read -r -d '' f; do
+  [ -n "$f" ] && note "control or bidirectional character in a file name: $(shown_name "$f")"
+done < <(tree_files | LC_ALL=C grep -zP "$UNSAFE_NAME_CHARS")
 
 # 11. A doc or spec cited by line number. The line moves the next time anything above it changes, and the
 #     citation goes on reading as an authority: docs/interpreter-gaps.md records about nineteen that pointed
