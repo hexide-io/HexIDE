@@ -106,7 +106,8 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
         bool Once() => ready ??= when?.Invoke() ?? true;
         if (handlers.Count == 0) { Once(); return; }
         foreach (var handler in handlers)
-            handler.Root.ExecuteSubIf(handler.Name, [new Vb6Value(item)], Once);
+            handler.Root.ExecuteSubIf(handler.Name, handler.Own && VBProps.GetIndex(this) is { } index
+                ? [new Vb6Value(index), new Vb6Value(item)] : [new Vb6Value(item)], Once);
     }
 
     private void Activate(ToolbarItem? item)

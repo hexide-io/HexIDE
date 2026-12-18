@@ -4654,7 +4654,7 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a Toolbar sharing the bottom edge, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form
@@ -4750,6 +4750,43 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 - **THEN** the runtime SHALL keep both scroll bars disabled and report the entire workspace as `ScaleWidth` and `ScaleHeight`
 - **AND** the layout and Resize order on Show and when the parent is widened follow the
   [VB6 SP6 ScrollBars False measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#the-resize-order-scrollbars-false-a-toolbar-and-a-statusbar-2026-12-15-5313-7168)
+
+### Requirement: Saved aligned Toolbar arrays run on ordinary and MDI forms
+
+The runtime SHALL load saved MSComctlLib Toolbar array elements with no held controls and Align 1 or 2.
+Elements SHALL stack outside in by saved position. Each element SHALL be accessible by its Index and count
+as one control in the form's Controls collection. [#7310](https://github.com/hexide-io/HexIDE/issues/7310).
+
+#### Scenario: Show and hide elements of an aligned Toolbar array
+
+- **WHEN** an ordinary or MDI form shows an aligned Toolbar array and the program hides one element
+- **THEN** the visible elements SHALL close up along their edge
+- **AND** on an ordinary form the bars SHALL follow its client width and reflow when a bar changes height, while the form's ScaleHeight stays the same
+- **AND** on an MDI form the workspace SHALL reclaim the space the hidden element occupied
+
+[VB6 SP6 ta1](../../../docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md#controls-held-by-a-bar-and-a-bar-control-array-on-an-ordinary-form-2026-12-17-7309-7310-make-native-and-p-code-sp6),
+[VB6 SP6 se2](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#toolbars-and-statusbars-on-every-edge-their-geometry-at-run-time-and-a-re-show-that-no-reading-fits-2026-12-17-5313-7210-7168-make-native-and-p-code-sp6).
+
+#### Scenario: Deliver a Toolbar array element's item event
+
+- **WHEN** an element raises ButtonClick, ButtonDropDown or ButtonMenuClick
+- **THEN** the form handler SHALL receive the element's Index before the button or menu item, following the control-array event convention by inference
+
+#### Scenario: Refuse an unsettled saved Toolbar array layout
+
+- **WHEN** array elements on the same edge have tied saved positions, or an ordinary form has an aligned PictureBox or a control outside the array on the array's edge
+- **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration
+
+#### Scenario: Refuse a Toolbar array re-show on a shared edge
+
+- **WHEN** the program re-shows a hidden element that shares its edge with a visible bar on an ordinary form
+- **THEN** the runtime SHALL refuse at the assignment and name the shape
+- **AND** the existing MDI shared-edge re-show refusal SHALL apply to Toolbar arrays on MDI forms
+
+#### Scenario: Refuse dynamic loading of a Toolbar array element
+
+- **WHEN** the program uses Load to add a Toolbar array element at a new index
+- **THEN** the runtime SHALL refuse before creating it, naming [#7400](https://github.com/hexide-io/HexIDE/issues/7400)
 
 ### Requirement: A saved MDI WindowList menu lists shown children
 

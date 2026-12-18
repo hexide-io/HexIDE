@@ -1735,17 +1735,25 @@ public class FormDeserializer
             || componentClass is (Components.InBox.ToolbarComponentClass or Components.InBox.MonthViewComponentClass)
             && (extraComponents is null || !extraComponents.ContainsKey(serializedComponent.Type)
                 || componentClass is Components.InBox.MonthViewComponentClass && serializedComponent.SubComponents.Count != 0
-                || serializedComponent.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase))))
+                || serializedComponent.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase))
+                && (componentClass is not ToolbarComponentClass || !CanRunToolbarArrayElement(serializedComponent))))
             return null;
         return componentClass;
     }
+
+    private static bool CanRunToolbarArrayElement(VBSerializedComponent component) =>
+        component.SubComponents.Count == 0
+        && component.PropertyAssignments.FindLast(p => p.Key.Equals("Align", StringComparison.OrdinalIgnoreCase)).Value is 1 or 2
+        && component.PropertyAssignments.FindLast(p => p.Key.Equals("Index", StringComparison.OrdinalIgnoreCase)).Value is int;
 
     private static bool RunsWhenCarried(VBSerializedComponent component, string rootType,
         IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool directlyOnRoot)
     {
         var holdsControls = component.SubComponents.Count != 0;
-        if (!RunsWhenCarried(component.Type, holdsControls,
-            component.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase))))
+        var inArray = component.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase));
+        if (inArray && component.Type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
+            return directlyOnRoot && rootType is ("VB.Form" or "VB.MDIForm") && CanRunToolbarArrayElement(component);
+        if (!RunsWhenCarried(component.Type, holdsControls, inArray))
             return false;
         if (!holdsControls)
             return true;

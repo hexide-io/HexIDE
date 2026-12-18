@@ -102,6 +102,8 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
 
         if (tmpl.BaseClass is FileSystemListBoxComponentClass)
             throw new NotImplementedException("Load of a filesystem list box array element is not implemented (#164).");
+        if (tmpl.BaseClass is Components.InBox.ToolbarComponentClass)
+            throw new NotImplementedException("Load of a Toolbar array element is not implemented (#7400).");
         var templateControl = elements[templateIndex];
         if (templateControl is not (VBUserControl or VBLine))
         {
