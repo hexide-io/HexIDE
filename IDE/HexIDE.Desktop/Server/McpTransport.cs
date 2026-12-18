@@ -30,8 +30,11 @@ internal static class McpTransport
     /// request still cancels it. The tools use none of these, and the one long wait a caller might cancel,
     /// <c>hover</c>'s dwell, is capped at ten seconds. A change that needs one of them has to revisit this setting
     /// rather than find the feature silently missing.</para>
-    /// <para>One side effect: a tool added in a rebuild used to reach Claude Code when it re-initialised after the
-    /// 404. With no 404 it now needs a <c>/mcp</c> reconnect.</para>
+    /// <para>After a relaunch, an attached client receives <c>notifications/tools/list_changed</c> on its next
+    /// call's response, until the IDE's own session lists the tools (#7324). The capability stays unset because
+    /// SDK 2.4.0 drops it on a stateless server. Measured on 2026-12-17, Claude Code 2.1.346 listed again on the
+    /// notice and one session on 2.1.334 kept its list. A tool description already loaded in a session still reads
+    /// as first loaded (see <c>docs/mcp-gaps/open/a-tools-schema-once-loaded-in-a-session-stays-stale-after.md</c>).</para>
     /// </remarks>
     public static void Configure(HttpServerTransportOptions options)
     {
