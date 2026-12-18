@@ -132,7 +132,7 @@
 | Size to Grid | — | Done | Snaps all selected controls to grid |
 | Horizontal Spacing (submenu) | — | Done | Make Equal / Increase / Decrease / Remove |
 | Vertical Spacing (submenu) | — | Done | Make Equal / Increase / Decrease / Remove |
-| Center in Form > Horizontally | — | Done | Single-control centering, in whole twips as VB6 centres: ScaleWidth - Width (#929, measured) |
+| Center in Form > Horizontally | — | Done | Single-control centering, in whole twips as VB6 centres: `ScaleWidth \ 2 - Width \ 2` (#929, measured) |
 | Center in Form > Vertically | — | Done | Single-control centering, in whole twips as VB6 centres (#929, measured) |
 | Order > Bring to Front | — | Done | |
 | Order > Send to Back | — | Done | |
