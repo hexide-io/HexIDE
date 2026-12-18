@@ -406,6 +406,8 @@ public static class AvaloniaInteroperability
                     mdi.SetBarVisible(control, (bool)converted!);
                     return true;
                 }
+                if (property == VBProperties.VisibleProperty && FormToolbarArrayLayout.TrySetVisible(control, (bool)converted!))
+                    return true;
                 if (control is VBScrollBar bar && ReferenceEquals(property, VBProperties.ValueProperty) && converted is int position)
                     CheckScrollBarValue(bar, position);
                 // ListIndex takes -1 (nothing selected) to ListCount - 1, and 380 outside it, from a String too, in a

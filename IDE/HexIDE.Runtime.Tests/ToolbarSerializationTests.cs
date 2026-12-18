@@ -89,6 +89,46 @@ public class ToolbarSerializationTests
         saved.ReplaceLineEndings().Should().Contain(toolbar.ReplaceLineEndings());
     }
 
+    // #7310, ta1 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md and se2 in
+    // docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
+    [Theory]
+    [InlineData("VB.Form")]
+    [InlineData("VB.MDIForm")]
+    public void A_saved_toolbar_array_is_carried_without_an_unsupported_control_warning(string root)
+    {
+        const string bars = """
+               Begin MSComctlLib.Toolbar Toolbar1
+                  Align = 1
+                  Index = 0
+                  Top = 0
+                  Height = 420
+               End
+               Begin MSComctlLib.Toolbar Toolbar1
+                  Align = 1
+                  Index = 1
+                  Top = 420
+                  Height = 420
+               End
+            """;
+        var source = $$"""
+            VERSION 5.00
+            Begin {{root}} Form1
+            {{bars}}
+            End
+            Attribute VB_Name = "Form1"
+            """;
+        var sink = new Sink();
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink)!;
+
+        sink.UnknownControls.Should().BeEmpty();
+        form.Components.Should().ContainSingle().Which.BaseClass.Should().BeAssignableTo<FormComponentClass>();
+        form.UnknownChildSubtreeTexts.Should().HaveCount(2);
+        var (saved, _) = new FormSerializer().Serialize(form, "Form1.frm");
+        var reread = new FormDeserializer().Deserialize(form.Owner, saved, new Sink())!;
+        reread.UnknownChildSubtreeTexts.Select(block => block.ReplaceLineEndings())
+            .Should().Equal(form.UnknownChildSubtreeTexts.Select(block => block.ReplaceLineEndings()));
+    }
+
     // #7342 keeps the load warning for Toolbar configurations outside HexIDE's runtime support.
     [Theory]
     [InlineData("VB.Form", 1, "VB.Label")]

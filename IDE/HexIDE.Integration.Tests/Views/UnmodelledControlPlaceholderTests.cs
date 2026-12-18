@@ -224,8 +224,8 @@ public class UnmodelledControlPlaceholderTests
     }
 
     // #2327: HexIDE runs a top-level Toolbar, though the designer only carries its block, so its box says it is view-only
-    // here. A Toolbar in a control array is still refused at run time, as is a class HexIDE has never heard of, and theirs
-    // say they are not supported. The CommonDialog is a modelled control now (#1084), so it has no placeholder box.
+    // here. A Toolbar array element without Align 1 or 2 is still refused at run time, as is a class HexIDE has never
+    // heard of, and theirs say they are not supported. The CommonDialog is a modelled control now (#1084), so it has no placeholder box.
     private const string RunningForm =
         "VERSION 5.00\r\n" +
         "Object = \"{831FDD16-0C5C-11D2-A9FC-0000F8754DA1}#2.0#0\"; \"MSCOMCTL.OCX\"\r\n" +

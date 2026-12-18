@@ -237,10 +237,72 @@ public class MDIAlignedControlsTests
     [AvaloniaTheory]
     [InlineData("Begin ComctlLib.Toolbar Toolbar1\r\n   Align = 1\r\nEnd", "ComctlLib.Toolbar")]
     [InlineData("Begin VB.Data Data1\r\n   Align = 2\r\nEnd", "VB.Data")]
-    [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Index = 0\r\nEnd", "Toolbar in a control array")]
+    [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Index = 0\r\n   Align = 1\r\n   Begin VB.ComboBox Combo1\r\n      Tag = \"\"\r\n   End\r\nEnd", "Toolbar in a control array")]
     [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Align = 1\r\n   Begin VB.Label Label1\r\n      Tag = \"\"\r\n   End\r\nEnd", "Toolbar hosting controls")]
     public void Refusals_name_the_carried_control_shape(string block, string feature) =>
         Refuses(block, $"MDIForm ({feature})", errorSink: Substitute.For<IDeserializeErrorSink>());
+
+    // #7310, VB6 SP6 native and p-code, se2 in docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
+    [AvaloniaFact]
+    public void Toolbar_array_elements_stack_and_close_up_on_an_MDI_form()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            With MDIForm1
+                Debug.Print "shown|" & .Toolbar1(0).Top & "|" & .Toolbar1(1).Top
+                Debug.Print "area|" & .ScaleWidth & "|" & .ScaleHeight
+                .Toolbar1(0).Visible = False
+                Debug.Print "hidden|" & .Toolbar1(0).Top & "|" & .Toolbar1(1).Top
+            End With
+            """, scaling: 1.5, mdiBlocks: Blocks(ToolbarRuntimeTests.ArrayToolbar(1, 420), ToolbarRuntimeTests.ArrayToolbar(0, 0)),
+            errorSink: Substitute.For<IDeserializeErrorSink>());
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainInOrder("shown|0|420", "area|4500|2115", "hidden|0|0");
+    }
+
+    [AvaloniaFact]
+    public void Showing_a_hidden_toolbar_array_element_on_a_shared_MDI_edge_still_refuses()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            MDIForm1.Toolbar1(0).Visible = False
+            Debug.Print "before"
+            MDIForm1.Toolbar1(0).Visible = True
+            Debug.Print "after"
+            """, mdiBlocks: Blocks(ToolbarRuntimeTests.ArrayToolbar(0, 0), ToolbarRuntimeTests.ArrayToolbar(1, 420)),
+            errorSink: Substitute.For<IDeserializeErrorSink>());
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<MDIFormRunRefusal>()
+            .Which.Feature.Should().Be("MDIForm (Toolbar shown again on a shared edge)");
+        run.Log.Should().Contain("before").And.NotContain("after");
+    }
+
+    // #7310 uses the existing outside-in bottom edge layout for Toolbar arrays.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_bottom_toolbar_array_stacks_from_the_outside_in(bool ordinaryForm)
+    {
+        var form = ordinaryForm ? "Form1" : "MDIForm1";
+        var blocks = Blocks(ToolbarRuntimeTests.ArrayToolbar(1, 2175, align: 2), ToolbarRuntimeTests.ArrayToolbar(0, 2595, align: 2));
+        var run = Run($$"""
+            {{form}}.Show
+            DoEvents
+            With {{form}}
+                Dim outer As Single
+                outer = .Toolbar1(0).Top
+                Debug.Print "stack|" & (.Toolbar1(1).Top + .Toolbar1(1).Height = outer)
+                .Toolbar1(0).Visible = False
+                Debug.Print "closed|" & (.Toolbar1(1).Top = outer)
+            End With
+            """, designerLines: ordinaryForm ? blocks : "", mdiBlocks: ordinaryForm ? "" : blocks,
+            ordinaryForm: ordinaryForm, clientWidth: 4560, clientHeight: 3015, errorSink: Substitute.For<IDeserializeErrorSink>());
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainInOrder("stack|True", "closed|True");
+    }
 
     [AvaloniaTheory]
     [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Align = 0\r\nEnd", "MSComctlLib.Toolbar")]

@@ -59,6 +59,10 @@ public sealed class ToolbarComponentClass : InBoxComponentClass
         if (definition?.Components.FirstOrDefault(c => c.BaseClass is ToolbarComponentClass) is not { } toolbar)
             return null;
 
+        if (toolbar.IsControlArrayElement
+            && (form.RootVBTypeName is not ("VB.Form" or "VB.MDIForm") || AvaloniaInterop.MenuMembers.IsMdiChild(form)))
+            return null;
+
         if (!CanHostControls(VBLoader.RawNumber(toolbar, "Align"), form.RootVBTypeName,
             toolbar.ContainedControls.Count > 0 || toolbar.PreservedChildSubtrees.Count > 0,
             definition.Components.Skip(1).Where(child => child != toolbar)
