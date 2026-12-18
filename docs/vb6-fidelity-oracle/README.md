@@ -1198,6 +1198,7 @@ added afterwards.
 - [Key events: KeyDown, KeyPress and KeyUp (2026-10-27, #2325)](key-events-keydown-keypress-and-keyup.md#key-events-keydown-keypress-and-keyup-2026-10-27-2325)
 - [An open list with one dialog button (2026-11-17, #4418)](key-events-keydown-keypress-and-keyup.md#an-open-list-with-one-dialog-button-2026-11-17-4418)
 - [The PictureBox and the scroll bars (2026-11-18, #2325)](key-events-keydown-keypress-and-keyup.md#the-picturebox-and-the-scroll-bars-2026-11-18-2325)
+- [A form whose controls can't take the focus (2026-12-18, #7352, SP6)](key-events-keydown-keypress-and-keyup.md#a-form-whose-controls-cant-take-the-focus-2026-12-18-7352-make-native-and-p-code-sp6)
 - [In-box controls: the ImageCombo (2026-10-27, #1092)](in-box-controls-the-imagecombo.md#in-box-controls-the-imagecombo-2026-10-27-1092)
 - [In-box controls: the FlatScrollBar (2026-10-27, #1097)](in-box-controls-the-flatscrollbar.md#in-box-controls-the-flatscrollbar-2026-10-27-1097)
 - [The FlatScrollBar's conversions, MousePointer, `[_Value]` and Refresh (2026-11-23, #1097, SP6)](in-box-controls-the-flatscrollbar.md#the-flatscrollbars-conversions-mousepointer-_value-and-refresh-2026-11-23-1097-sp6)

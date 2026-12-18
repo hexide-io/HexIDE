@@ -39,7 +39,11 @@ The empty Form2 reports its own keyboard events, including Enter, Esc and
 Space. Its Tab reports down and press (9), but no up; the measurement offers
 no explanation for this exception.
 
-Unmeasured: forms with controls but no focusable control; multiline TextBox
+A form whose controls can't take the focus raises its own key events too
+(2026-12-18, #7352): see "A form whose controls can't take the focus" in
+key-events-keydown-keypress-and-keyup.md.
+
+Unmeasured: multiline TextBox
 Enter arbitration; CheckBox, OptionButton, ComboBox, scroll bars and PictureBox
 keyboard events; UserControl key events; auto-repeat; modal forms opened by
 key handlers. These are not inferred from the measured controls.
