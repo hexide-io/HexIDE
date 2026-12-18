@@ -5,7 +5,8 @@ namespace HexIDE.IO;
 
 /// <summary>
 /// Whether a path can be opened without reaching another machine (#5920, #5932). In Core so that the project loader, a
-/// group's projects, the Project Explorer and the type-library readers all ask the same question.
+/// group's projects, the Project Explorer and the type-library readers all ask the same question. The answer keeps
+/// paths off other computers on Windows only, for now (#7190): see <see cref="IsLocal(string?)"/>.
 /// </summary>
 public static class LocalPath
 {
@@ -19,8 +20,17 @@ public static class LocalPath
     /// since even checking that a UNC path exists contacts its host.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// <b>Windows only, for now (#7190).</b> On Linux and macOS any path from <c>/</c> counts as local, so a path into a
+    /// network folder that is mounted or automounted there, such as <c>/net/host/s/x.bas</c>, passes. The walk's own
+    /// lookup under an automount point is what mounts it: for both paths measured under WSL on 2026-12-15, the answer
+    /// contacted the host and took 8 s. So the checks built on this one keep a project off other computers on Windows,
+    /// and not yet elsewhere.
+    /// </para>
+    /// <para>
     /// An allowlist of roots rather than a list of refused prefixes (#5932): .NET takes <c>\??\UNC\host\share\x</c> as fully
     /// qualified, with that whole prefix as its root, and a list of the shapes known to be bad had let it through.
+    /// </para>
     /// </remarks>
     internal static bool IsLocal(string? path) => Follow(path, null) is { Stays: true };
 
