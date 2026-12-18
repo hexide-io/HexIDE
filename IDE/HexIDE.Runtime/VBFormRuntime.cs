@@ -97,7 +97,9 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
         MessageBoxFormHold.HoldInput(this);
         AddHandler(GotFocusEvent, (_, e) =>
         {
-            if (e is FocusChangedEventArgs moved && FindControl(this, moved.NewFocusedElement as ILogical) is { } control)
+            // #7387 (oracle PR #7396, kmt and kmn): menu navigation leaves the remembered control alone by inference.
+            if (e is FocusChangedEventArgs moved
+                && FindControl(this, moved.NewFocusedElement as ILogical) is { } control and not VBMenu)
                 ActiveControl = control;
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         windowContext = new VBWindowContext(new StandaloneStandardLib(this, "")) { Window = this };
