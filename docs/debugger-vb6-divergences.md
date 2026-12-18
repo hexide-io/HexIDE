@@ -384,9 +384,10 @@ recorded in #1866; the dockable pane uses selection/double-click rather than VB6
 
 ## Execution control
 
-### D39. A syntax error outside a procedure's body at F5 leaves HexIDE in design mode (#830, #7204)
+### D39. A syntax error outside a procedure's body at F5 leaves HexIDE in design mode (#830, #7370)
 - **VB6:** for a syntax error inside `Form_Load`, the IDE enters break mode after the syntax-error dialog is
-  dismissed. F5 with a syntax error outside any procedure is unmeasured. [SP6 F5 measurement](vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#the-same-mistakes-at-f5-and-typed-into-the-code-window-2026-11-21-830-sp6)
+  dismissed. F5 with a syntax error outside any procedure is unmeasured
+  ([#7370](https://github.com/hexide-io/HexIDE/issues/7370)). [SP6 F5 measurement](vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#the-same-mistakes-at-f5-and-typed-into-the-code-window-2026-11-21-830-sp6)
 - **HexIDE:** a parse error isolated to a procedure's body halts the run at its first call, and Debug enters
   break mode ([#7204](https://github.com/hexide-io/HexIDE/issues/7204)). An error outside a procedure's body
   fails the start and leaves the IDE in design mode.
