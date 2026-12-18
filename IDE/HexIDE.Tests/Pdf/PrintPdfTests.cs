@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using HexIDE.Pdf;
@@ -35,7 +34,7 @@ public class PrintPdfTests
             Regex.Matches(pdf, @"/MediaBox \[0 0 100 120\]").Count.Should().Be(2);
             pdf.Should().Contain("/Count 2").And.Contain("/FontFile2").And.Contain("%%EOF");
 
-            var pages = PdfStreams(bytes).Select(Encoding.Latin1.GetString)
+            var pages = PdfTestStreams.Read(bytes).Select(Encoding.Latin1.GetString)
                 .Where(stream => stream.ReplaceLineEndings("\n").Contains("BT\n")).ToArray();
             pages.Should().HaveCount(2);
             TextOrigins(pages[0]).Should().Equal((10d, 18d), (34d, 28d), (10d, 28d));
@@ -78,7 +77,7 @@ public class PrintPdfTests
         var pdf = Encoding.Latin1.GetString(bytes);
         pdf.Should().Contain("/FontFile2").And.NotContain("/Subtype /Type3");
         var restricted = Encoding.BigEndianUnicode.GetBytes("HexIDE Restricted Companion");
-        PdfStreams(bytes).Should().OnlyContain(stream => !Contains(stream, restricted) && !IsCollection(stream));
+        PdfTestStreams.Read(bytes).Should().OnlyContain(stream => !Contains(stream, restricted) && !IsCollection(stream));
         Contains(bytes, restricted).Should().BeFalse();
         job.Substitutions.Should().ContainSingle().Which.Should().Be(
             new PdfFontSubstitution(requested, Fixture, (PdfFontFailure)reason));
@@ -203,30 +202,6 @@ public class PrintPdfTests
 
     private static bool Contains(byte[] stream, byte[] value) => stream.AsSpan().IndexOf(value) >= 0;
     private static bool IsCollection(byte[] stream) => stream.AsSpan().StartsWith("ttcf"u8);
-
-    private static IEnumerable<byte[]> PdfStreams(byte[] pdf)
-    {
-        var source = Encoding.Latin1.GetString(pdf);
-        foreach (Match stream in Regex.Matches(source, @"(?s)<<((?:(?!<<).)*?)>>\s*stream\r?\n"))
-        {
-            var dictionary = stream.Groups[1].Value;
-            var length = Regex.Match(dictionary, @"/Length (\d+)");
-            if (!length.Success)
-                continue;
-            using var input = new MemoryStream(pdf, stream.Index + stream.Length,
-                int.Parse(length.Groups[1].Value, CultureInfo.InvariantCulture));
-            using var expanded = new MemoryStream();
-            if (dictionary.Contains("/FlateDecode"))
-            {
-                using var inflater = new ZLibStream(input, CompressionMode.Decompress);
-                inflater.CopyTo(expanded);
-            }
-            else
-                input.CopyTo(expanded);
-
-            yield return expanded.ToArray();
-        }
-    }
 
     // Rounded to a thousandth of a point. On macOS arm64 the same page printed 18.000031 where Windows and Linux print 18
     // (main's macOS job, 12-16; #6249), likely from single-precision arithmetic in Skia (reasoned, not checked). A
