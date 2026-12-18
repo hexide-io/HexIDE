@@ -83,7 +83,7 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         // What the build writes, and whether it writes at all: a build can report success and leave the program as it was.
         public string? Text { get; set; }
         public bool Writes { get; set; } = true;
-        internal override Task<ToolchainBuild?> RunVb6Async(string projectPath, string? outputDirectory)
+        internal override Task<Vb6CompilerRun?> RunVb6Async(string projectPath, string? outputDirectory)
         {
             Builds++;
             OutputDirectory = outputDirectory;
@@ -92,8 +92,8 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
                 File.WriteAllText(outputDirectory is null ? exePath : Path.Combine(outputDirectory, Path.GetFileName(exePath)),
                     Text ?? "built by RunVb6Async " + Builds);
             AfterBuild?.Invoke();
-            if (Timeout) return Task.FromResult<ToolchainBuild?>(null);
-            return Task.FromResult<ToolchainBuild?>(new(ExitCode, ""));
+            if (Timeout) return Task.FromResult<Vb6CompilerRun?>(null);
+            return Task.FromResult<Vb6CompilerRun?>(new(ExitCode, ""));
         }
     }
 
@@ -518,7 +518,10 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
             File.WriteAllText(path, "Type=Exe\r\nExeName32=\"Output.exe\"\r\nPath32=\"..\\x\"\r\n");
         };
 
-        (await compiler.BuildAsync(project, copy, ExePath, _ => { }))!.ExitCode.Should().Be(0);
+        var result = await compiler.BuildAsync(new ToolchainBuildRequest(project, copy, ExePath, null, _ => { }));
+
+        result!.Succeeded.Should().BeTrue();
+        result.FilesWritten.Should().Equal(ExePath);
 
         built.Should().Be(copy);
         File.ReadAllBytes(project.AbsolutePath!).Should().Equal(own);

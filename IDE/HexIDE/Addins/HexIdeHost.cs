@@ -183,6 +183,30 @@ internal sealed class HexIdeHost(
         return handle;
     }
 
+    // NoInlining keeps this a real frame, so GetCallingAssembly is the add-in's, which names the toolchain's origin.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    public IDisposable RegisterToolchain(string projectType, IProjectToolchain toolchain) =>
+        RegisterToolchain(projectType, toolchain, AddinOrigin.Of(System.Reflection.Assembly.GetCallingAssembly(), Registry));
+
+    // Checked against the owner's grant, and against who registered the type, where it's registered (#6812). Taken out, as
+    // its type is, when the add-in is disabled or its consent is revoked.
+    internal IDisposable RegisterToolchain(string projectType, IProjectToolchain toolchain, AddinOrigin origin)
+    {
+        // --no-vb6 leaves VB6's type out, and its toolchains with it. A no-op, as the type's is, not a refusal: a throw would
+        // stop the provider's other registrations.
+        if (HexIDE.Static.WithoutVb6 && projectType == Vb6ProjectType.Id
+            && RegistrationGrants.For(origin)?.ProjectTypes.Any(reserved => reserved.Id == Vb6ProjectType.Id) == true)
+        {
+            Serilog.Log.Information("Project toolchains: {Owner} ({OwnerId}) offered a toolchain for {Type}, which --no-vb6 leaves out",
+                origin.Title, origin.Id, projectType);
+            return new HexIDE.Utils.ActionDisposable(() => { });
+        }
+        var handle = contributedProjects.RegisterToolchain(projectType, toolchain, origin);
+        if (Registry is AddinRegistry addins) addins.TrackContribution(origin, handle);
+        AddinInitializationScope.Record(handle.Dispose);
+        return handle;
+    }
+
     // Only an add-in's own host registers resources, with the add-in as their owner (#5396). This host is the IDE's, so a
     // call that reaches it has no owner to check against or to name in a refusal.
     public IDisposable RegisterResources(Uri dictionary) =>

@@ -70,4 +70,6 @@ touched: "the user's profile" in these deltas is the user's settings, not a prof
 
 ## Impact
 
-Design records and spec deltas only. No code, strings, packs or changelog fragment.
+Design records and spec deltas first (#7007). The code follows in the slices `tasks.md` lists, each briefed on its own with
+its strings, packs and changelog fragment; slice 1 is the toolchain interface, its grant and the Basic provider's two
+toolchains.

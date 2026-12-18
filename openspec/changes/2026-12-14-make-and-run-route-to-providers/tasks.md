@@ -20,9 +20,9 @@
 - [ ] Section 8's delta (the claim grant and prepare-on-open), once #6907 decides when a step may run over files from
   outside this computer.
 
-## Implementation (not started; each slice briefed separately once the deltas are accepted)
+## Implementation (each slice briefed separately once the deltas are accepted)
 
-- [ ] The toolchain interface, its `BuildsProjectTypes` grant, and the Basic provider's two toolchains (M).
+- [x] The toolchain interface, its `BuildsProjectTypes` grant, and the Basic provider's two toolchains (M).
 - [ ] Make and Make With, with the per-user default (M).
 - [ ] Make-and-start in Start Once With and F5 Runs (M).
 - [ ] Caption and consent templates, in every shipped pack (S).

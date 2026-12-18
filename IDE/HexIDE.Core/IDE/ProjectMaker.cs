@@ -4,10 +4,10 @@ using HexIDE.Runtime.ProjectElements;
 namespace HexIDE.IDE;
 
 /// <summary>
-/// What makes programs of one project type (#3411 slice 2.8, #5621): File > Make, Make Project Group, and the type's own
-/// toolchain where it has one, which for VB6's type is Make with VB6 and Run > Start with VB6. The owner whose grant names
-/// the type gives it with the type, as <see cref="HexIDE.Addins.AddinProjectType.Maker"/>, and with none given, none of
-/// them is offered.
+/// What answers File > Make's and Make Project Group's questions for one project type (#3411 slice 2.8, #5621): where a
+/// program goes, why one can't be made, and what's written beside it. The owner whose grant names the type gives it with
+/// the type, as <see cref="HexIDE.Addins.AddinProjectType.Maker"/>, and with none given, neither is offered. The building
+/// itself is the type's toolchains' (<see cref="IProjectToolchain"/>, #6812), registered on their own.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -17,8 +17,8 @@ namespace HexIDE.IDE;
 /// </para>
 /// <para>
 /// <b>The IDE keeps what a user meets:</b> every dialog, the picker, the refusals, writing the sources through the type's
-/// format, and what a make reports. A maker answers questions and does the making, and a member that throws is contained:
-/// a make reports failure, and a question gets the answer it would with no maker.
+/// format, and what a make reports. A maker answers questions, and a member that throws is contained: a make reports
+/// failure, and a question gets the answer it would with no maker.
 /// </para>
 /// </remarks>
 public interface IProjectMaker
@@ -45,14 +45,12 @@ public interface IProjectMaker
     IReadOnlyList<string> WrittenBeside(string program);
 
     /// <summary>
-    /// Makes <paramref name="program"/>, and the files <see cref="WrittenBeside"/> names, from the project's sources. The IDE
-    /// has written them into <paramref name="sources"/>, with the project's members pointing there, and the project file
-    /// as <paramref name="projectFile"/>. It throws when it can't.
+    /// Makes <paramref name="program"/>, and the files <see cref="WrittenBeside"/> names, from the project's sources, which
+    /// have been written into <paramref name="sources"/>, with the project's members pointing there, and the project file
+    /// as <paramref name="projectFile"/>. It throws when it can't. The IDE never calls it: a toolchain of the type's owner
+    /// may, as the Basic provider's runner does.
     /// </summary>
     void Make(ProjectDefinition project, string sources, string projectFile, string program);
-
-    /// <summary>Its type's own toolchain, or null when the type has none.</summary>
-    IProjectToolchain? Toolchain { get; }
 }
 
 /// <summary>
@@ -78,45 +76,114 @@ public enum MakeRefusalReason
 }
 
 /// <summary>
-/// A project type's own toolchain (#5621): for VB6's, <c>VB6.EXE /make</c>. The IDE asks the user, shows the compiler's
-/// diagnostics, and starts what it made; the toolchain finds its compiler and runs it.
+/// One way to build a project type's programs (#6812): HexIDE's own runner, or a compiler such as VB6's <c>VB6.EXE /make</c>.
+/// A provider registers it on its own, through <see cref="HexIDE.Addins.IHexIdeHost.RegisterToolchain"/>, for a type it
+/// registers itself. A type can have several, kept in the order they were registered.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>This is VB6's toolchain's shape</b> (#6188). The IDE captions its menu items from its own keys, Make with VB6 and Start
-/// with VB6, whatever the type, so a toolchain can't word its own. It takes another shape when a second type's owner is
-/// granted a maker, which already needs a change to HexIDE's grants.
+/// <b>It describes itself in terms the IDE words.</b> Its name is a key from its owner's own language pack, which its
+/// owner's grant must cover, so no toolchain can label itself with the IDE's text. Whether it's installed is one of
+/// <see cref="ToolchainAvailability"/>'s reasons, never free text.
 /// </para>
 /// <para>
-/// When that shape gives an owner its own captions, they come from the language-pack keys that owner's grant names, never
-/// from the IDE's own, so no maker can label itself as HexIDE.
+/// <b>The IDE keeps what a user meets:</b> every dialog and consent, the diagnostics in the editor, and starting what was
+/// made. The toolchain finds its tools on this machine, builds, and reads its own output into
+/// <see cref="ToolchainResult.Diagnostics"/>, so the IDE parses no compiler's text.
+/// </para>
+/// <para>
+/// <b>Where its tools are comes from the machine, never from a project</b>, and a step it runs comes from its provider's own
+/// install, never from whatever is first on <c>PATH</c> (#6448).
+/// </para>
+/// <para>
+/// <b>Contained.</b> A member that throws is logged naming its owner: a question gets the answer it would with no toolchain,
+/// and a build fails.
 /// </para>
 /// </remarks>
 public interface IProjectToolchain
 {
-    /// <summary>
-    /// Whether the compiler is installed. Where it is comes from the user's machine, never from a project: for VB6, the
-    /// <c>VB6_EXE</c> variable, then VB6's install folders.
-    /// </summary>
-    bool IsInstalled { get; }
+    /// <summary>What tells it apart from the type's other toolchains: unique among one project type's toolchains.</summary>
+    string Id { get; }
 
     /// <summary>
-    /// Builds <paramref name="project"/> from <paramref name="projectFile"/> into <paramref name="program"/>, or returns
-    /// null when the build was stopped for running too long. <paramref name="keepRecovery"/> is told the path of a copy of
-    /// the previous program the build kept, when it couldn't put it back.
+    /// The <c>Str.</c> key of its name, in its owner's own language pack. Registration refuses a key its owner's grant
+    /// doesn't cover.
     /// </summary>
-    /// <param name="projectFile">
-    /// The project file the compiler reads: the project's own, or a copy the IDE wrote beside it holding work not yet saved
-    /// (#749). The project's members keep pointing at their own files, so the build never moves them, and a save made while
-    /// it runs goes where it always goes.
-    /// </param>
-    Task<ToolchainBuild?> BuildAsync(ProjectDefinition project, string projectFile, string program, Action<string> keepRecovery);
+    string CaptionKey { get; }
 
-    /// <summary>The diagnostics a build's output reports, each with the document it's in.</summary>
-    IReadOnlyList<(string Uri, Diagnostic Diagnostic)> Diagnostics(string output, ProjectDefinition project);
+    /// <summary>Whether it can build on this machine, or the reason it can't.</summary>
+    ToolchainAvailability Availability { get; }
+
+    /// <summary>The processor architecture of what it builds for <paramref name="project"/>.</summary>
+    System.Runtime.InteropServices.Architecture TargetArchitecture(ProjectDefinition project);
+
+    /// <summary>
+    /// Whether building runs any of the project's code. The IDE asks before building code from outside this computer unless
+    /// this is exactly <see cref="BuildRunsProjectCode.RunsNone"/>: a toolchain that doesn't say, or says anything else,
+    /// counts as running it.
+    /// </summary>
+    BuildRunsProjectCode RunsProjectCode => BuildRunsProjectCode.Runs;
+
+    /// <summary>Whether it can start the program it made. The IDE starts it, and asks first.</summary>
+    bool CanStartWhatItMade => false;
+
+    /// <summary>
+    /// Builds <see cref="ToolchainBuildRequest.Project"/> into <see cref="ToolchainBuildRequest.Program"/>, or returns null
+    /// when the build was stopped for running too long. It throws when it can't build at all.
+    /// </summary>
+    Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request);
 }
 
-/// <summary>What one build reported.</summary>
-/// <param name="ExitCode">Zero when the compiler produced a program.</param>
-/// <param name="Output">What it wrote, joined for <see cref="IProjectToolchain.Diagnostics"/>.</param>
-public sealed record ToolchainBuild(int ExitCode, string Output);
+/// <summary>Whether a toolchain can build here, as one of the reasons the IDE words itself (#6812).</summary>
+public enum ToolchainAvailability
+{
+    /// <summary>It can build on this machine.</summary>
+    Installed,
+
+    /// <summary>What it builds with isn't installed on this machine.</summary>
+    NotInstalled,
+
+    /// <summary>It can't build on this operating system or processor.</summary>
+    UnsupportedPlatform,
+}
+
+/// <summary>
+/// Whether building runs the project's code (#6812). Any value but <see cref="RunsNone"/>, one the IDE doesn't know
+/// included, counts as <see cref="Runs"/>.
+/// </summary>
+public enum BuildRunsProjectCode
+{
+    /// <summary>Building may run the project's code, as a compiler that loads a project's controls may.</summary>
+    Runs = 0,
+
+    /// <summary>Building runs none of the project's code.</summary>
+    RunsNone = 1,
+}
+
+/// <summary>What a toolchain is asked to build (#6812).</summary>
+/// <param name="Project">The project.</param>
+/// <param name="ProjectFile">
+/// The project file to build from: the project's own, or a copy the IDE wrote holding work not yet saved (#749). The
+/// project's members keep pointing at their own files unless <paramref name="Sources"/> is given.
+/// </param>
+/// <param name="Program">Where the program goes.</param>
+/// <param name="Sources">
+/// The folder the IDE wrote the project's sources into, with the project's members pointing there, when the make packages
+/// them, as File > Make does; otherwise null.
+/// </param>
+/// <param name="KeepRecovery">Told the path of a copy of the previous program the build kept, when it couldn't put it back.</param>
+public sealed record ToolchainBuildRequest(ProjectDefinition Project, string ProjectFile, string Program, string? Sources,
+    Action<string> KeepRecovery);
+
+/// <summary>What one build did (#6812).</summary>
+/// <param name="Succeeded">Whether it made the program.</param>
+/// <param name="Output">What it wrote, for the IDE to show when no diagnostic says why it failed.</param>
+/// <param name="Diagnostics">What it reported, each in the document it's in.</param>
+/// <param name="FilesWritten">The files it wrote.</param>
+public sealed record ToolchainResult(bool Succeeded, string Output, IReadOnlyList<ToolchainDiagnostic> Diagnostics,
+    IReadOnlyList<string> FilesWritten);
+
+/// <summary>One diagnostic a build reported (#6812).</summary>
+/// <param name="Uri">The document it's in, by its wire name.</param>
+/// <param name="Diagnostic">Its range, severity and message.</param>
+public sealed record ToolchainDiagnostic(string Uri, Diagnostic Diagnostic);

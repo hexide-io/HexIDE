@@ -19,6 +19,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Addins/BundledServerGrantTests.cs` | split |
 | `Addins/ComponentWithdrawalTests.cs` | split |
 | `Addins/ProjectMakerRegistrationTests.cs` | split |
+| `Addins/ProjectToolchainRegistrationTests.cs` | split |
 | `Addins/RegisterComponentTests.cs` | split |
 | `Addins/RegisterControlLibraryTests.cs` | split |
 | `Addins/RegisterLanguageEditingTests.cs` | split |
@@ -99,6 +100,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/MDIFormFileTests.cs` | split |
 | `Projects/MadeNamesStayInsideTests.cs` | split |
 | `Projects/MadeProgramTests.cs` | split |
+| `Projects/MakeBuildsWithToolchainTests.cs` | split |
 | `Projects/MakeOutcomesTests.cs` | split |
 | `Projects/MakeProjectGroupTests.cs` | split |
 | `Projects/MakeProjectMessageTests.cs` | split |

@@ -4,7 +4,7 @@ namespace HexIDE.Addins;
 /// What one owner may register through the host's add-in registrations that change what the IDE shows: its resources
 /// (#5396), its language packs (#5394), what draws the designer's controls (#5591), components beyond a plain control
 /// (#5594), the type-name namespaces and control libraries it keeps (#5599), and the project types it makes programs of
-/// (#5621). Kept in HexIDE's own source, so a package can't grant itself anything.
+/// (#5621) and builds (#6812). Kept in HexIDE's own source, so a package can't grant itself anything.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -106,6 +106,16 @@ internal sealed record RegistrationGrant(string OwnerId, bool Composed)
     public bool MakesProjectType(string type) => MakesProjectTypes.Contains(type, StringComparer.Ordinal);
 
     /// <summary>
+    /// The project types it may register toolchains for (#6812): what builds a project of that type into a program, for File
+    /// > Make and the type's other makes. Each is a type id, as a project's <c>ContributedBy</c> names it, and only one of the
+    /// types its own owner registers: never another owner's.
+    /// </summary>
+    public IReadOnlyList<string> BuildsProjectTypes { get; init; } = [];
+
+    /// <summary>Whether it may register a toolchain for projects of <paramref name="type"/>.</summary>
+    public bool BuildsProjectType(string type) => BuildsProjectTypes.Contains(type, StringComparer.Ordinal);
+
+    /// <summary>
     /// The language servers it bundles, by id (#6215): ids no other owner may register a server under, and the only servers
     /// given <see cref="HexIDE.Lsp.LanguageServerRegistration.BundledPriority"/>. Routing takes the server under one as the one
     /// HexIDE bundles, which a user's own server for its language displaces with a higher priority, and never as an add-in's
@@ -178,8 +188,11 @@ internal static class RegistrationGrants
             // VB6's own type names, and its control libraries', the in-box OCXs it implements (#5599).
             TypeNamespaces =
                 ["VB", "MSComctlLib", "ComctlLib", "MSFlexGridLib", "TabDlg", "MSComDlg", "MSComCtl2", "MSMask", "RichTextLib"],
-            // File > Make and VB6's own toolchain, for VB6's projects (#5621).
+            // File > Make's questions, for VB6's projects (#5621).
             MakesProjectTypes = [HexIDE.Projects.Vb6ProjectType.Id],
+            // What builds VB6's projects, its own type: HexIDE's runner and VB6's compiler, captioned from its own
+            // Str.MakeProject.* and Str.Vb6Toolchain.* keys above (#6812).
+            BuildsProjectTypes = [HexIDE.Projects.Vb6ProjectType.Id],
             // The VB6 language server HexIDE ships, under the id the configuration and routing know it by (#6215).
             BundledLanguageServers = [HexIDE.Lsp.LanguageServerDefaults.BundledVb6Id],
             // VBA's built-in functions in the Object Browser, which it asks its server for under vb/ (#6215).
