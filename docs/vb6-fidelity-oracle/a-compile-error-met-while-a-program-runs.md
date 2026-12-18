@@ -110,6 +110,35 @@ In C, `arg x` is in the log once. The fix and F5 didn't evaluate the argument ag
 - **A broken `Form_Load` is still a run** (E). The IDE goes to *[run]*, the box comes before the form is shown, and OK
   leaves the IDE in break mode, not design mode.
 
+### Start With Full Compile, Ctrl+F5 (2026-12-18, #7311)
+
+**The question.** With Compile On Demand on, F5 runs the code that compiles and reports a procedure that doesn't only
+when it's first called (cases A and B above). Does Ctrl+F5, Start With Full Compile, do the same, or does it compile
+the whole project before anything runs?
+
+**The probe:**
+- **The IDE:** VB6.EXE 6.00.9782 (SP6), in the console session of the Win10-D clone of the oracle guest, through the
+  console agent as above.
+- **Compile On Demand:** on. The guest's `CompileOnDemand` and `BackgroundCompile` values both read 1 before the runs.
+- **The programs:** cases A and B of the section above, unchanged.
+- **Each case was a fresh IDE:** the IDE's title, then Ctrl+F5, a wait of 5 s, the title, the top-level windows and
+  the box's text, Enter, a wait of 2.5 s, then the title, the top-level windows and the selection, copied with Ctrl+C.
+  No screenshots.
+
+| Case | Log by the box | The box | After OK |
+|---|---|---|---|
+| **A** (`End If` in `Form1`'s `Timer1_Timer`) | nothing: no log file came back | at once, with the IDE in *[design]* and no form shown: "Compile error:" over "End If without block If", OK and Help | **[design].** `End If` is selected, in `Form1`'s code |
+| **B** (`End If` in `Module2`'s `BadInMod`) | nothing | the same, at once, in *[design]* | [design], with `End If` selected in `Module2`'s code |
+
+With F5, the same two programs logged `load` and `goodform` (A) and `load`, `goodmod` and `tick before` (B) before
+the box, and OK left the IDE in break mode.
+
+**Readings:**
+- **Ctrl+F5 compiles the whole project before any code runs, with Compile On Demand on.** The error that F5 met only
+  at the procedure's first call came at once, before `Form_Load`.
+- **It then ends as F5 does with Compile On Demand off** (programs A to C in the first section): after OK the IDE is
+  in design mode, not break mode, with the offending line selected.
+
 ### In HexIDE
 
 D22 in `docs/debugger-vb6-divergences.md` and #833 record what HexIDE does. It shows the error in its run-time error
@@ -119,5 +148,4 @@ That wasn't checked again for this page.
 ### Not measured
 
 - Background Compile off, with Compile On Demand on;
-- Ctrl+F5, Start With Full Compile;
 - a call reached from a click rather than a Timer.
