@@ -5,27 +5,28 @@ using HexIDE.Runtime.ProjectElements;
 namespace HexIDE.Runtime.Making;
 
 /// <summary>
-/// What makes programs of VB6's projects, which the Basic provider registers through its host (#3411 slice 2.8, #5621).
+/// What answers File > Make's questions for VB6's projects, which the Basic provider registers with their type (#3411 slice
+/// 2.8, #5621), and makes HexIDE's own program of one.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>File > Make</b> makes the provider's standalone runner into the program: the runner, renamed, beside an archive
+/// <b>HexIDE's own make</b> makes the provider's standalone runner into the program: the runner, renamed, beside an archive
 /// holding the project's sources, re-encoded as UTF-8 so the program reads the same text on any host code page (#731).
-/// The runner is one self-contained file per platform, in <c>standalone/</c> beside the IDE (#1971).
+/// The runner is one self-contained file per platform, in <c>standalone/</c> beside the IDE (#1971). File > Make reaches it
+/// through the provider's first toolchain, <see cref="RunnerToolchain"/> (#6812).
 /// </para>
 /// <para>
-/// <b>Its toolchain is VB6's own</b>, <see cref="Vb6Toolchain"/>, for Make with VB6 and Run > Start with VB6.
+/// <b>The provider's toolchains are registered on their own</b> (#6812): <see cref="RunnerToolchain"/>, then VB6's own,
+/// <see cref="Vb6Toolchain"/>, for Make with VB6 and Run > Start with VB6.
 /// </para>
 /// <para>
 /// Moved from the IDE's <c>ProjectService</c>, which keeps the picker, the refusals and writing the sources.
 /// </para>
 /// </remarks>
-internal sealed class Vb6ProjectMaker(IProjectToolchain? toolchain = null) : IProjectMaker
+internal sealed class Vb6ProjectMaker : IProjectMaker
 {
     /// <summary>VB6's project type, as the IDE registers it and its projects carry it.</summary>
     internal const string Vb6ProjectTypeId = "hexide.vb6";
-
-    public IProjectToolchain? Toolchain { get; } = toolchain ?? new Vb6Toolchain();
 
     /// <summary>The folder the runner is found in: the IDE's own, whatever the current directory is (#1947).</summary>
     internal string RuntimeDirectory { get; init; } = AppContext.BaseDirectory;
@@ -55,6 +56,15 @@ internal sealed class Vb6ProjectMaker(IProjectToolchain? toolchain = null) : IPr
         if (string.Equals(MadeProgramLaunch.ArchiveOf(program), program, StringComparison.OrdinalIgnoreCase))
             return new MakeRefusal(MakeRefusalReason.ProgramIsArchive);
 
+        return RunnerUnavailable();
+    }
+
+    /// <summary>
+    /// Why this machine has no runner to make a program of, whatever the program: none is built for this platform, or none
+    /// is in <c>standalone/</c> beside the IDE. Null when it has one. <see cref="RunnerToolchain"/> answers from this too.
+    /// </summary>
+    internal MakeRefusal? RunnerUnavailable()
+    {
         if (StandaloneRunnerName() is not { } runnerName)
             return new MakeRefusal(MakeRefusalReason.UnsupportedPlatform);
 

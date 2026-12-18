@@ -117,14 +117,15 @@ public sealed record AddinProjectType(string Title)
     public IReadOnlyList<string> GroupFileNames { get; init; } = [];
 
     /// <summary>
-    /// What makes programs of this type's projects (#6188): File > Make, Make Project Group, and the type's own toolchain
-    /// where it has one. Without one, none of them is offered for its projects.
+    /// What answers File > Make's and Make Project Group's questions for this type's projects (#6188). Without one, neither
+    /// is offered for its projects. What builds them is the type's toolchains, which its owner registers on their own
+    /// through <see cref="IHexIdeHost.RegisterToolchain"/> (#6812).
     /// </summary>
     /// <remarks>
     /// <para>
     /// <b>Only the owners HexIDE grants it may give one.</b> The grants are in HexIDE's own source, keyed by owner and type.
     /// A type whose maker the owner's grant doesn't name is refused whole, with nothing registered and none of the maker's
-    /// code run, because a maker runs a toolchain and decides where a program is written. Today the only grant is the
+    /// code run, because a maker decides where a program is written. Today the only grant is the
     /// Basic provider's, for VB6's type.
     /// </para>
     /// <para>

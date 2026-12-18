@@ -127,6 +127,38 @@ public interface IHexIdeHost
     IDisposable RegisterProjectType(AddinProjectType type);
 
     /// <summary>
+    /// Offers <paramref name="toolchain"/> for building projects of <paramref name="projectType"/>, a type this add-in
+    /// registered through <see cref="RegisterProjectType"/> (#6812). A type's toolchains are offered in the order they were
+    /// registered.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Only the owners HexIDE grants it may call it,</b> and only for a type the same owner registered. The grants are in
+    /// HexIDE's own source, keyed by owner and type, deny by default, because a toolchain runs a build and decides where a
+    /// program is written. Today the only grant is the Basic provider's, for VB6's type.
+    /// </para>
+    /// <para>
+    /// <b>Read once, here.</b> Its <see cref="HexIDE.IDE.IProjectToolchain.Id"/> must be set and unique among the type's
+    /// toolchains, and its <see cref="HexIDE.IDE.IProjectToolchain.CaptionKey"/> must be a key the owner's grant lets its
+    /// language packs supply. Both are read when it's registered and kept.
+    /// </para>
+    /// <para>
+    /// <b>Contained.</b> A member that throws is logged naming the add-in. Whether it's installed, and whether it can start
+    /// what it made, are answered as with no toolchain; whether building runs the project's code is answered that it does; a
+    /// build fails. Taking the type out takes its toolchains out too.
+    /// </para>
+    /// </remarks>
+    /// <returns>
+    /// What takes the toolchain out again; nothing asks it anything once it's disposed. Turning the add-in off or revoking its
+    /// consent takes it out too.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The add-in holds no grant to build that type, didn't register it, names a caption key its grant doesn't cover, or gives
+    /// an id that's empty or that another of the type's toolchains has.
+    /// </exception>
+    IDisposable RegisterToolchain(string projectType, HexIDE.IDE.IProjectToolchain toolchain);
+
+    /// <summary>
     /// Adds an Avalonia resource dictionary from the add-in's own assembly to the IDE's resources: the control themes its
     /// controls need, and the resources they look up (#5396).
     /// </summary>

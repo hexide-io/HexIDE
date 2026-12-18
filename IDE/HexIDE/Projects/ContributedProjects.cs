@@ -328,6 +328,25 @@ public sealed partial class ContributedProjects
     /// </summary>
     internal ProjectMakers Makers { get; init; } = new();
 
+    /// <summary>
+    /// What builds each type's projects (#6812): File > Make builds with a type's first, and its other makes with the first
+    /// that can start what it made. A type's toolchains go when it does.
+    /// </summary>
+    internal ProjectToolchains Toolchains { get; init; } = new();
+
+    /// <summary>
+    /// Registers <paramref name="toolchain"/> for <paramref name="type"/>, a type's id as its projects carry it, on behalf of
+    /// <paramref name="origin"/>, which must be the owner that registered that type (#6812).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">See <see cref="ProjectToolchains.Register"/>.</exception>
+    internal IDisposable RegisterToolchain(string type, IProjectToolchain toolchain, AddinOrigin origin)
+    {
+        string? owner;
+        lock (_gate)
+            owner = _types.FirstOrDefault(known => string.Equals(known.AddinId, type, StringComparison.Ordinal))?.OwnerId;
+        return Toolchains.Register(toolchain, type, origin, owner);
+    }
+
     /// <summary>Raised when a type is contributed or taken out.</summary>
     public event Action? TypesChanged;
 
@@ -490,6 +509,8 @@ public sealed partial class ContributedProjects
             lock (_gate) removed = _types.Remove(contributed);
             if (!removed) return;
             maker?.Dispose();
+            // A toolchain is offered only for a type its owner registers (#6812), so it goes when the type does.
+            Toolchains.WithdrawType(contributed.AddinId);
             members?.Dispose();
             contributed.Withdraw();
             TypeWithdrawn?.Invoke(contributed);

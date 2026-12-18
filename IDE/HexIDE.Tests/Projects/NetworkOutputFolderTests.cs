@@ -24,7 +24,7 @@ public sealed class NetworkOutputFolderTests : IDisposable
     private readonly string root = ResolvedTemp.CreateDirectory("hexide-5930-");
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();
     private readonly ILocalizationService strings = Substitute.For<ILocalizationService>();
-    private readonly IProjectToolchain toolchain = Substitute.For<IProjectToolchain>();
+    private readonly IProjectToolchain toolchain = TestMakers.InstalledCompiler();
     private readonly List<string> touched = [];
     private readonly List<string> asked = [];
     private readonly List<string> started = [];
@@ -43,11 +43,10 @@ public sealed class NetworkOutputFolderTests : IDisposable
             return answer;
         });
         windows.ShowDialog(Arg.Any<IDialog>()).Returns(true);
-        toolchain.IsInstalled.Returns(true);
-        toolchain.BuildAsync(Arg.Any<ProjectDefinition>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action<string>>()).Returns(call =>
+        toolchain.BuildAsync(Arg.Any<ToolchainBuildRequest>()).Returns(call =>
         {
-            touched.Add("build " + call.ArgAt<string>(2));
-            return Task.FromResult<ToolchainBuild?>(new ToolchainBuild(0, ""));
+            touched.Add("build " + call.Arg<ToolchainBuildRequest>().Program);
+            return Task.FromResult<ToolchainResult?>(new ToolchainResult(true, "", [], [call.Arg<ToolchainBuildRequest>().Program]));
         });
         // The walk's reads. One on a test address is recorded and refused, so a walk that asked contacts nothing.
         HexIDE.IO.LocalPath.Attributes = path =>

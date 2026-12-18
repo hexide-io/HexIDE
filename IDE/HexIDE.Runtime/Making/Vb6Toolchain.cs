@@ -11,13 +11,14 @@ using Serilog;
 namespace HexIDE.Runtime.Making;
 
 /// <summary>
-/// VB6's own toolchain, <c>VB6.EXE /make</c>, which the Basic provider offers for VB6's projects (#3411 slice 2.8,
-/// #5621): Make with VB6, and the build Run > Start with VB6 runs first.
+/// VB6's own toolchain, <c>VB6.EXE /make</c>, which the Basic provider registers for VB6's projects after HexIDE's runner
+/// (#3411 slice 2.8, #5621, #6812): Make with VB6, and the build Run > Start with VB6 runs first.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Moved from the IDE's <c>Vb6ToolchainService</c>, which keeps what a user meets: its dialogs, the trust prompt, the
-/// compiler's diagnostics in the editor, and starting the program. This finds the compiler, builds, and reads its log.
+/// Moved from the IDE's <c>Vb6ToolchainService</c>, which keeps what a user meets: its dialogs, the trust prompts, the
+/// compiler's diagnostics in the editor, and starting the program. This finds the compiler, builds, and reads its log into
+/// diagnostics, so the IDE parses none of VB6's text.
 /// </para>
 /// <para>
 /// <b>Where the compiler is comes from the user's machine, never from a project:</b> the <c>VB6_EXE</c> variable, then
@@ -26,6 +27,12 @@ namespace HexIDE.Runtime.Making;
 /// </remarks>
 internal class Vb6Toolchain : IProjectToolchain
 {
+    /// <summary>What tells it apart from the provider's other toolchain for VB6's projects, HexIDE's runner.</summary>
+    internal const string ToolchainId = "vb6.compiler";
+
+    /// <summary>Its name, in the provider's own language pack, under a key the provider's grant covers.</summary>
+    internal const string Caption = "Str.Vb6Toolchain.ToolchainCaption";
+
     private static readonly string[] DefaultPaths =
     [
         @"C:\Program Files (x86)\Microsoft Visual Studio\VB98\VB6.EXE",
@@ -57,7 +64,29 @@ internal class Vb6Toolchain : IProjectToolchain
     /// <summary>The compiler this runs, or null when none was found.</summary>
     public string? Vb6ExePath { get; }
 
-    public bool IsInstalled => Vb6ExePath != null;
+    public string Id => ToolchainId;
+
+    public string CaptionKey => Caption;
+
+    /// <summary>
+    /// Installed wherever the machine names the compiler, on any host, as before #6812: a host that runs Windows programs
+    /// some other way is its user's to set up. With none found, a host that isn't Windows says that's why.
+    /// </summary>
+    public ToolchainAvailability Availability =>
+        Vb6ExePath is not null ? ToolchainAvailability.Installed
+        : OperatingSystem.IsWindows() ? ToolchainAvailability.NotInstalled
+        : ToolchainAvailability.UnsupportedPlatform;
+
+    // VB6 builds 32-bit programs only (reasoned, design section 7).
+    public System.Runtime.InteropServices.Architecture TargetArchitecture(ProjectDefinition project) =>
+        System.Runtime.InteropServices.Architecture.X86;
+
+    // Declared, not measured: VB6 may run a project's UserControl code while it makes, which a VB6 probe is to settle. Until
+    // then making with it counts as running the project's code, so code from outside this computer is asked about first.
+    public BuildRunsProjectCode RunsProjectCode => BuildRunsProjectCode.Runs;
+
+    // Run > Start with VB6 starts what it made.
+    public bool CanStartWhatItMade => true;
 
     public Vb6Toolchain()
     {
@@ -67,14 +96,23 @@ internal class Vb6Toolchain : IProjectToolchain
             : DefaultPaths.FirstOrDefault(File.Exists);
     }
 
-    public Task<ToolchainBuild?> BuildAsync(ProjectDefinition project, string projectFile, string program,
-        Action<string> keepRecovery) =>
-        BuildAndPublishAsync(project, projectFile, program, keepRecovery);
+    /// <summary>
+    /// Builds the project into the program with VB6, from its own project file or a copy holding unsaved work. A failed build
+    /// reports the errors VB6's log names, each in the document it's in; one that succeeded wrote the program.
+    /// </summary>
+    public async Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (await BuildAndPublishAsync(request.Project, request.ProjectFile, request.Program, request.KeepRecovery) is not { } run)
+            return null;
+        return run.ExitCode == 0
+            ? new ToolchainResult(true, run.Output, [], [request.Program])
+            : new ToolchainResult(false, run.Output,
+                [.. ParseVb6Errors(run.Output, request.Project).Select(found => new ToolchainDiagnostic(found.uri, found.diagnostic))],
+                []);
+    }
 
-    public IReadOnlyList<(string Uri, Diagnostic Diagnostic)> Diagnostics(string output, ProjectDefinition project) =>
-        [.. ParseVb6Errors(output, project)];
-
-    private async Task<ToolchainBuild?> BuildAndPublishAsync(ProjectDefinition project, string projectFile, string destination,
+    private async Task<Vb6CompilerRun?> BuildAndPublishAsync(ProjectDefinition project, string projectFile, string destination,
         Action<string> keepRecovery)
     {
         string? staging = null;
@@ -93,7 +131,7 @@ internal class Vb6Toolchain : IProjectToolchain
 
             staging = Path.Combine(folder, ".hexide-vb6make-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(staging);
-            ToolchainBuild? outcome;
+            Vb6CompilerRun? outcome;
             try
             {
                 outcome = await RunVb6Async(projectFile, staging);
@@ -115,14 +153,14 @@ internal class Vb6Toolchain : IProjectToolchain
                 {
                     // Windows' message doesn't name the file ("Access to the path is denied."), and an exe that's
                     // running is the usual reason, so say which one couldn't be replaced.
-                    return new ToolchainBuild(1, destination + ": " + ex.Message);
+                    return new Vb6CompilerRun(1, destination + ": " + ex.Message);
                 }
             }
             return outcome;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new ToolchainBuild(1, ex.Message);
+            return new Vb6CompilerRun(1, ex.Message);
         }
         finally
         {
@@ -137,7 +175,7 @@ internal class Vb6Toolchain : IProjectToolchain
         }
     }
 
-    private async Task<ToolchainBuild?> BuildInPlaceAsync(ProjectDefinition project, string projectFile, string destination,
+    private async Task<Vb6CompilerRun?> BuildInPlaceAsync(ProjectDefinition project, string projectFile, string destination,
         Action<string> keepRecovery)
     {
         string? recovery = null;
@@ -160,7 +198,7 @@ internal class Vb6Toolchain : IProjectToolchain
             }
         }
 
-        ToolchainBuild? outcome;
+        Vb6CompilerRun? outcome;
         try
         {
             outcome = await RunVb6Async(projectFile, null);
@@ -270,7 +308,7 @@ internal class Vb6Toolchain : IProjectToolchain
     /// test say "the compiler exited 0" without one being present.
     /// </para>
     /// </summary>
-    internal virtual async Task<ToolchainBuild?> RunVb6Async(string projectPath, string? outputDirectory)
+    internal virtual async Task<Vb6CompilerRun?> RunVb6Async(string projectPath, string? outputDirectory)
     {
         // VB6.exe is a GUI app: under /make it writes compile errors to the file named by /out, not
         // reliably to stdout/stderr. Capture the /out log (the authoritative error source) as well as
@@ -305,7 +343,7 @@ internal class Vb6Toolchain : IProjectToolchain
         var stderr = await stderrTask;
         var logText = ReadAndDeleteLog(logPath);
 
-        return new ToolchainBuild(
+        return new Vb6CompilerRun(
             process.ExitCode,
             string.Join("\n", new[] { logText, stdout, stderr }.Where(s => !string.IsNullOrWhiteSpace(s))));
     }
@@ -419,3 +457,8 @@ internal class Vb6Toolchain : IProjectToolchain
     private static bool IsHiddenFromVb6LineCount(string line) =>
         line.TrimStart().StartsWith("Attribute ", StringComparison.OrdinalIgnoreCase);
 }
+
+/// <summary>What one run of <c>VB6.EXE /make</c> reported.</summary>
+/// <param name="ExitCode">Zero when the compiler produced a program.</param>
+/// <param name="Output">Its <c>/out</c> log and console output, joined, which <see cref="Vb6Toolchain"/> reads its errors from.</param>
+internal sealed record Vb6CompilerRun(int ExitCode, string Output);
