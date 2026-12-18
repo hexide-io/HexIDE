@@ -1,8 +1,8 @@
 namespace HexIDE.Tests.Infrastructure;
 
 /// <summary>
-/// open_file's line and column (#700), read headlessly from its declaration, as no test project references
-/// HexIDE.Desktop. What it does with them is <c>CaretPlacementTests</c>'s.
+/// open_file's line and column (#700), read from its declaration through <c>ToolSource</c>.
+/// What it does with them is <c>CaretPlacementTests</c>'s.
 /// </summary>
 [ToolDescription]
 public class OpenFileCaretTests

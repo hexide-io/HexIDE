@@ -6,8 +6,9 @@ namespace HexIDE.Tests.Infrastructure;
 
 /// <summary>
 /// The MCP tools as their source declares them: name, description, parameters, reply type and the enums they
-/// promise to describe. Read from <c>HexIdeTools.cs</c> as text because no test project references
-/// <c>HexIDE.Desktop</c>, the approach <c>CommandLineDocumentationTests</c> takes with <c>ServerOptions.cs</c>.
+/// promise to describe. Read from <c>HexIdeTools.cs</c> as text, the approach <c>CommandLineDocumentationTests</c>
+/// takes with <c>ServerOptions.cs</c>. It was written when no test project referenced <c>HexIDE.Desktop</c>.
+/// <c>HexIDE.Tests</c> now does, and #7366 asks whether this should read the declarations from the types instead.
 /// </summary>
 /// <remarks>
 /// <para>

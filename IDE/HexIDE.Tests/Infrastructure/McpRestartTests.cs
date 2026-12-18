@@ -812,8 +812,8 @@ public class McpRestartTests
     [Fact]
     public void The_IDEs_server_is_built_with_this_transport()
     {
-        // No test project references HexIDE.Desktop, so this reads the source, as ToolSource does. The tests
-        // above prove the configuration; this proves the server uses it.
+        // This reads IdeServer.cs's source, as ToolSource does, because no type exposes how RunAsync wires
+        // the server. The tests above prove the configuration; this proves the server uses it.
         // Without comments, so a line commented out does not count as used.
         var source = ToolSource.WithoutComments(
             File.ReadAllText(Path.Combine(RepoTree.Root(), "IDE", "HexIDE.Desktop", "Server", "IdeServer.cs")));

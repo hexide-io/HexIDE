@@ -10,9 +10,8 @@ namespace HexIDE.Tests.Infrastructure;
 /// <remarks>
 /// <para>
 /// Opt-in through <c>[DescribesEnum(typeof(T))]</c> on the tool, so ordinary prose is never mistaken for a
-/// vocabulary. The tools live in <c>HexIDE.Desktop</c>, which no test project references, so this reads
-/// <c>HexIdeTools.cs</c> as text, as <c>CommandLineDocumentationTests</c> reads <c>ServerOptions.cs</c>, and
-/// takes the enums from the assemblies it does reference.
+/// vocabulary. This reads the tools' declarations through <c>ToolSource</c>, and takes the enums from
+/// the assemblies <c>Enums</c> loads.
 /// </para>
 /// <para>
 /// Opting in is checked where it can be: a reply record with a field typed as a HexIDE enum must have its tool

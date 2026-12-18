@@ -39,9 +39,10 @@ namespace HexIDE.Integration.Tests.Automation;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>What this is reduced to, and why that is the tool.</b> <c>set_breakpoints</c> is compiled into an executable
-/// nothing references, so this cannot call it. Its body is three steps, and this makes the same three: the name
-/// resolves through <see cref="NamedDocuments.Resolve"/>, the lines are checked by <see cref="MarkLineRules.Refusal"/>
+/// <b>What this is reduced to, and why that is the tool.</b> This doesn't call <c>set_breakpoints</c>.
+/// It was written when nothing referenced the executable the tool compiles into, and #7366 asks whether it
+/// should call it now. Its body is three steps, and this makes the same three: the name resolves through
+/// <see cref="NamedDocuments.Resolve"/>, the lines are checked by <see cref="MarkLineRules.Refusal"/>
 /// in the open window's text, and the store is given the identity the name resolved to. Every outcome the scenario
 /// names is then read from the real thing that produces it: the gutter is the code window's own margin, rendered;
 /// the run is <see cref="ProjectRunnerService"/> with a real <see cref="DebugController"/>, stopping on the line;

@@ -13,7 +13,7 @@ namespace HexIDE.Tests.Infrastructure;
 /// result. Every other method a tool calls must be one listed here as showing no dialog, so a tool that
 /// starts calling Save Project, Make or a close, none of which can be told not to ask, fails here rather
 /// than on its first refusal. Read from <c>HexIdeTools.cs</c> as text, as <see cref="ToolSource"/> does,
-/// because no test project references <c>HexIDE.Desktop</c>.
+/// because this checks every call the tools' bodies make, which no type lists.
 /// </remarks>
 public class AutomationSaveRefusalTests
 {

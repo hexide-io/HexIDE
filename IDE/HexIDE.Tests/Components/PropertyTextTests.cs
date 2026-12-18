@@ -152,7 +152,8 @@ public class PropertyTextTests
     [Fact]
     public void The_tools_that_change_a_named_control_resolve_it_as_one()
     {
-        // No test project references HexIDE.Desktop, so this reads the source: both took the first match by name.
+        // This reads the tools' source, as it did when no test project referenced HexIDE.Desktop (#7366):
+        // both took the first match by name.
         foreach (var tool in new[] { "set_control_property", "move_control" })
         {
             var body = ToolSource.Tools.Single(t => t.Name == tool).Body;

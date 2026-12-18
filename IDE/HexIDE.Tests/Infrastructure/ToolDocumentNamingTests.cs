@@ -8,11 +8,10 @@ namespace HexIDE.Tests.Infrastructure;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <c>NamedDocumentsTests</c> covers the rule. These cover whether the tools use it, which nothing else can reach:
-/// the tool bodies compile into an executable no test project references, so they are read here as text, as
-/// <see cref="ToolSource"/> reads them. Before these, a <c>move_control</c> that went back to taking the first
-/// open designer whose form had the caller's name, or a <c>Naming</c> that returned its reply untouched, passed
-/// every test.
+/// <c>NamedDocumentsTests</c> covers the rule. These cover whether the tools use it, reading the tool bodies
+/// as text, as <see cref="ToolSource"/> reads them. Before these, a <c>move_control</c> that went back to
+/// taking the first open designer whose form had the caller's name, or a <c>Naming</c> that returned its
+/// reply untouched, passed every test.
 /// </para>
 /// <para>
 /// A tool's document-name parameter is whatever it passes first to <c>Find</c>, <c>FindDesigner</c> or
@@ -132,7 +131,7 @@ public class ToolDocumentNamingTests
     [Fact]
     public void Naming_puts_the_project_and_the_document_on_the_reply()
     {
-        // Pinned as text because it cannot be called: nothing references the executable it compiles into. Every
+        // Pinned as text, as it was when nothing referenced the executable it compiles into (#7366). Every
         // MutateResult a tool returns about a document goes through one of these two, so a Naming that returns its
         // reply untouched drops 'project' and 'document' from all of them at once, and nothing else would notice.
         // Change these expectations only together with what Naming does.
