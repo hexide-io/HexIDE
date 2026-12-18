@@ -1,5 +1,6 @@
 using HexIDE.IDE;
 using HexIDE.Language;
+using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 
@@ -44,6 +45,8 @@ public class CodeWindowTextTests
         "    Total = 0\r\n" +
         "End Function\r\n";
 
+    private static readonly string TwelveLines = string.Join("\n", Enumerable.Range(1, 12).Select(i => $"' line {i}"));
+
     private static CodeWindowText Form()
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = new Vb6ProjectFileFormat() };
@@ -79,6 +82,36 @@ public class CodeWindowTextTests
         text.Text.Should().Be(Frm, "the code window holds the file, and every line number counts in it");
         text.LineCount.Should().Be(17, "sixteen lines and the empty one after the last line break");
         text.HeaderLineCount.Should().Be(9);
+    }
+
+    /// <summary>VB6's half of <c>UserSidecarBreakpointTests</c>' line numbers for a new module (#3663).</summary>
+    [Fact]
+    public void ANewStandardModulesHeaderIsItsNameLine()
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = new Vb6ProjectFileFormat() };
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode(TwelveLines);
+        var prefix = ProjectFormats.Of(project).CodePrefix(module);
+        var text = ComposeText(project, prefix, module.Code);
+
+        prefix.Should().Be("Attribute VB_Name = \"Module1\"\r\n");
+        text.HeaderLineCount.Should().Be(1);
+        text.LineCount.Should().Be(13);
+    }
+
+    /// <summary>VB6's half of <c>UserSidecarBreakpointTests</c>' line numbers for a new form (#3663).</summary>
+    [Fact]
+    public void AFormWithNoDesignerTextHasNoHeader()
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = new Vb6ProjectFileFormat() };
+        var form = new FormDefinition(project, FormComponentClass.Instance, "Form1");
+        form.UpdateCode(TwelveLines);
+        var prefix = ProjectFormats.Of(project).CodePrefix(form);
+        var text = ComposeText(project, prefix, form.Code);
+
+        prefix.Should().BeEmpty();
+        text.HeaderLineCount.Should().Be(0);
+        text.LineCount.Should().Be(12);
     }
 
     [Fact]

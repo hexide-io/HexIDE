@@ -836,8 +836,10 @@ child-control tree (P8 + D7 residual-1/3, D7 now RESOLVED).)*
 - **Scope:** other edit shapes use the #1053 rule and have no additional VB6 measurements.
 
 ### D40. Start With Full Compile defers procedure body parse errors (#7311)
-- **VB6:** Start With Full Compile compiles the whole project first, as reasoned from the command's purpose.
-  Ctrl+F5 itself is [unmeasured](vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md#not-measured).
+- **VB6:** Start With Full Compile compiles the whole project before any code runs, with Compile On Demand on,
+  including a form nothing shows and a class nothing creates. A procedure that doesn't compile, or calls a Sub that
+  doesn't exist, is reported at once, and after OK the IDE is in design mode.
+  [SP6, measured 2026-12-18](vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md#start-with-full-compile-ctrlf5-2026-12-18-7311)
 - **HexIDE:** Ctrl+F5 uses the same run command as F5. An isolated procedure body parse error waits for its
   first call.
 

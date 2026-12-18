@@ -33,6 +33,9 @@ All are Jen's, recorded on the Team Desk:
 - **2026-12-17** (`q-2904-pilot-shape-1214`, (a)): for the pilot, the suite is RDCore's add-in, and the add-in installs
   the platform. Shape (b) is the target. On the same card's thread, Jen added that #6380's "one click" means low
   friction for white-label builds, not a literal count of clicks.
+- **2026-12-18** (`q-2904-runtime-1214`, option 4): accept the .NET 11 step for now. On the Windows installer, a first
+  RDCore install meets one named step outside HexIDE, with a fixed link and a Retry. A self-contained RDCore build is
+  suggested to RDCore separately, and nothing here waits on it.
 
 ## What changes
 
@@ -54,8 +57,6 @@ The package-format change's two profiles requirements stay where they are (bound
 - **What selects a profile that names RDCore at first start** (`q-2904-profile-source-1214`, for Jen). Omitting
   `--profile` selects `neutral`, and the selection isn't remembered. The mechanism here works for whichever profile
   is selected. The card decides which profile names RDCore, and how a first-time user comes to run under it.
-- **The .NET 11 runtime prerequisite** for RDCore v0.4.1 (design.md section 7, `q-2904-runtime-1214`). Under the
-  low-friction reading, the recommendation is now to accept the step for now (option 4).
 
 ## Impact
 

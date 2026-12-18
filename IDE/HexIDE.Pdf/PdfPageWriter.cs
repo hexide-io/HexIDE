@@ -5,12 +5,17 @@ using SkiaSharp;
 
 namespace HexIDE.Pdf;
 
+public abstract record PdfPageItem;
+
 public sealed record PdfGlyphRun(PdfFont Font, float Size, float X, float Baseline, string Text, ushort[] Glyphs,
-    SKPoint[] Positions, uint[] Clusters)
+    SKPoint[] Positions, uint[] Clusters) : PdfPageItem
 {
     public SKColor Color { get; init; } = SKColors.Black;
 }
-public sealed record PdfPage(float Width, float Height, IEnumerable<PdfGlyphRun> Runs);
+public sealed record PdfPage(float Width, float Height, IEnumerable<PdfPageItem> Items)
+{
+    public IEnumerable<PdfGlyphRun> Runs => Items.OfType<PdfGlyphRun>();
+}
 
 public static class PdfPageWriter
 {
@@ -69,10 +74,18 @@ public static class PdfPageWriter
                 var page = pages.Current;
                 var canvas = pdf.BeginPage(page.Width, page.Height);
                 canvas.Clear(SKColors.White);
-                foreach (var run in page.Runs)
+                foreach (var item in page.Items)
                 {
-                    Draw(canvas, run, paint);
-                    record?.Invoke(run);
+                    switch (item)
+                    {
+                        case PdfGlyphRun run:
+                            Draw(canvas, run, paint);
+                            record?.Invoke(run);
+                            break;
+                        case PdfPath path:
+                            Draw(canvas, path, page.Width, page.Height);
+                            break;
+                    }
                 }
                 pdf.EndPage();
                 sink.ThrowIfFailed();
@@ -142,5 +155,67 @@ public static class PdfPageWriter
             glyphs.Clusters[index] = (uint)Encoding.UTF8.GetByteCount(run.Text.AsSpan(0, (int)run.Clusters[index]));
         using var blob = builder.Build();
         canvas.DrawText(blob, run.X, run.Baseline, paint);
+    }
+
+    private static void Draw(SKCanvas canvas, PdfPath path, float width, float height)
+    {
+        using var shape = new SKPath
+        {
+            FillType = path.Fill?.EvenOdd == true ? SKPathFillType.EvenOdd : SKPathFillType.Winding,
+        };
+        foreach (var segment in path.Segments)
+        {
+            switch (segment)
+            {
+                case PdfMoveTo move:
+                    shape.MoveTo(move.X, move.Y);
+                    break;
+                case PdfLineTo line:
+                    shape.LineTo(line.X, line.Y);
+                    break;
+                case PdfCurveTo curve:
+                    shape.CubicTo(curve.X1, curve.Y1, curve.X2, curve.Y2, curve.X, curve.Y);
+                    break;
+                case PdfClose:
+                    shape.Close();
+                    break;
+            }
+        }
+
+        canvas.Save();
+        try
+        {
+            canvas.ClipRect(new SKRect(0, 0, width, height));
+            if (path.Fill is { } fill)
+            {
+                using var paint = new SKPaint
+                {
+                    Style = SKPaintStyle.Fill,
+                    Color = fill.Color,
+                    IsAntialias = true,
+                };
+                canvas.DrawPath(shape, paint);
+            }
+            if (path.Stroke is { } stroke)
+            {
+                using var effect = stroke.Dashes.Count == 0 ? null : SKPathEffect.CreateDash(stroke.Dashes.ToArray(), 0);
+                using var paint = new SKPaint
+                {
+                    Style = SKPaintStyle.Stroke,
+                    StrokeWidth = stroke.Width,
+                    StrokeCap = stroke.Cap,
+                    StrokeJoin = stroke.Join,
+                    StrokeMiter = stroke.MiterLimit,
+                    Color = stroke.Color,
+                    IsAntialias = true,
+                    PathEffect = effect,
+                };
+                canvas.DrawPath(shape, paint);
+            }
+        }
+        finally
+        {
+            canvas.Restore();
+        }
     }
 }
