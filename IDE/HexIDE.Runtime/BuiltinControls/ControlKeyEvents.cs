@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 
@@ -142,9 +143,16 @@ internal static class ControlKeyEvents
             throw new NotImplementedException("Non-ASCII KeyAscii conversion is not implemented (#2325)");
     }
 
-    internal static void AttachEmptyForm(VBFormRuntime form)
+    internal static void AttachFormKeys(VBFormRuntime form)
     {
         bool Empty() => form.Context.FormInstance?.Controls is { Count: 0 };
+        // #7352, kh0–kh6: the form raises its own keys when no control has focus, with either KeyPreview setting.
+        // Read live focus because the form's ActiveControl remembers the last control (#2437). A focused menu item is one of
+        // the form's controls too, so keys that move through an open menu stay off the form.
+        // Modal forms were outside #7352's measurements, so keep their empty-form path until #7386 measures them.
+        bool ReceivesOwnKeys() => form.Context.Program?.IsShowingModal(form.Context) == true
+            ? Empty()
+            : VBFormRuntime.FindControl(form, form.FocusManager?.GetFocusedElement() as ILogical) is null;
         void Deliver(EventClass ev, int code, int? shift = null)
         {
             IReadOnlyList<Vb6Value> args = shift is { } mask
@@ -153,7 +161,8 @@ internal static class ControlKeyEvents
         }
         form.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
-            if (e.Handled || !Empty()) return;
+            // Tab was measured on empty forms only (#7386). With controls, leave it to focus navigation.
+            if (e.Handled || !ReceivesOwnKeys() || e.Key == Key.Tab && !Empty()) return;
             var code = e.Key switch
             {
                 Key.Enter when e.KeyModifiers == KeyModifiers.None => 13,
@@ -168,7 +177,7 @@ internal static class ControlKeyEvents
         }, RoutingStrategies.Tunnel);
         form.AddHandler(InputElement.KeyUpEvent, (_, e) =>
         {
-            if (e.Handled || !Empty() || e.Key == Key.Tab) return;
+            if (e.Handled || e.Key == Key.Tab || !ReceivesOwnKeys()) return;
             var code = e.Key switch
             {
                 Key.Enter when e.KeyModifiers == KeyModifiers.None => 13,
@@ -179,7 +188,7 @@ internal static class ControlKeyEvents
         }, RoutingStrategies.Tunnel);
         form.AddHandler(InputElement.TextInputEvent, (_, e) =>
         {
-            if (e.Handled || !Empty() || string.IsNullOrEmpty(e.Text)) return;
+            if (e.Handled || string.IsNullOrEmpty(e.Text) || !ReceivesOwnKeys()) return;
             foreach (var character in e.Text)
                 if (character is >= ' ' and <= '\x7f') Deliver(ComponentBaseClass.KeyPressEvent, character);
         }, RoutingStrategies.Tunnel);

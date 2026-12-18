@@ -3400,6 +3400,16 @@ Enter and Esc on a form holding controls SHALL follow the CommandButton Default 
 - **AND** unmodified Enter and Esc use 13 and 27, and Tab raises KeyDown 9 and KeyPress 9 without KeyUp
 - **AND** unmeasured modified Enter/Esc/Tab remain unmapped
 
+#### Scenario: A form with controls receives keys directly when no control has focus
+- **WHEN** `k`, Enter or F2 is pressed on an ordinary form with no focused control, including forms holding hidden or disabled controls, a Label and Line, or a disabled Timer
+- **THEN** the form SHALL raise its own measured key events once with either KeyPreview setting
+- **AND** `Screen.ActiveControl.Name` raises error 91
+- **AND** Tab remains silent while the form holds controls
+- **WHEN** a control regains focus
+- **THEN** key events SHALL use the control's existing path, including form-first delivery with KeyPreview enabled
+
+[#7352 console measurements](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md#a-form-whose-controls-cant-take-the-focus-2026-12-18-7352-make-native-and-p-code-sp6).
+
 ### Requirement: PictureBox and scroll-bar keyboard delivery
 
 PictureBox, HScrollBar and VScrollBar SHALL declare KeyDown, KeyPress and KeyUp using the

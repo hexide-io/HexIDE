@@ -4,9 +4,12 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
@@ -432,6 +435,58 @@ public class ToolbarRuntimeTests
             "bar|0|0|6060|420", "focus|Combo1",
             "placeholder|2399.811|60", "hidden|False|False", "error|91", "shown|True|True|Combo1", "move|300|30",
             "position|Toolbar1|60|30");
+    }
+
+    // #7352, kh2 in docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md.
+    [AvaloniaFact]
+    public void The_form_receives_keys_while_the_toolbar_is_hidden_then_the_combo_receives_them_again()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            DoEvents
+            Form1.Toolbar1.Visible = False
+            """, designerLines: HoldingControlsToolbar(), ordinaryForm: true, clientHeight: 3015, clientWidth: 4560,
+            errorSink: new NullSink(), form1Events: """
+                Public Sub ShowBar()
+                    Toolbar1.Visible = True
+                End Sub
+                Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+                    Debug.Print "FD" & KeyCode & "/" & Shift
+                End Sub
+                Private Sub Form_KeyPress(KeyAscii As Integer)
+                    Debug.Print "FP" & KeyAscii
+                End Sub
+                Private Sub Form_KeyUp(KeyCode As Integer, Shift As Integer)
+                    Debug.Print "FU" & KeyCode & "/" & Shift
+                End Sub
+                Private Sub Combo1_KeyDown(KeyCode As Integer, Shift As Integer)
+                    Debug.Print "CD" & KeyCode & "/" & Shift
+                End Sub
+                Private Sub Combo1_KeyPress(KeyAscii As Integer)
+                    Debug.Print "CP" & KeyAscii
+                End Sub
+                Private Sub Combo1_KeyUp(KeyCode As Integer, Shift As Integer)
+                    Debug.Print "CU" & KeyCode & "/" & Shift
+                End Sub
+                """, input: window =>
+            {
+                PressK(window);
+                window.ExecuteSub("ShowBar");
+                Dispatcher.UIThread.RunJobs();
+                PressK(window);
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => !line.StartsWith("Form1 ", StringComparison.Ordinal))
+            .Should().Equal("FD75/0", "FP107", "FU75/0", "CD75/0", "CP107", "CU75/0");
+
+        static void PressK(Window window)
+        {
+            window.KeyPress(Key.K, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyTextInput("k");
+            window.KeyRelease(Key.K, RawInputModifiers.None, PhysicalKey.None, null);
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     // #7309 applies the measured containment rule to runnable windowed controls and ImageList by inference.

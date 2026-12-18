@@ -407,6 +407,113 @@ public class ButtonListKeyEventsTests
             "FD18/4", "FD88/4", "FU88/4", "FU18/0");
     }
 
+    // #7352, kh1 and kh3–kh6: docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md,
+    // "A form whose controls can't take the focus" (VB6 SP6 native and p-code).
+    public static IEnumerable<TheoryDataRow<string, bool, Key, string?, int, int>> FormKeysWithoutControlFocus =>
+        from form in new[] { "kh1", "kh3", "kh4", "kh5", "kh6" }
+        from preview in new[] { false, true }
+        from key in new (Key Key, string? Text, int Code, int Ascii)[] { (Key.K, "k", 75, 107), (Key.Enter, null, 13, 13), (Key.F2, null, 113, 0) }
+        select new TheoryDataRow<string, bool, Key, string?, int, int>(form, preview, key.Key, key.Text, key.Code, key.Ascii);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(FormKeysWithoutControlFocus))]
+    public void A_form_without_a_focused_control_receives_its_own_keys(string form, bool preview, Key key, string? text, int code, int ascii)
+    {
+        using var run = FormWithoutControlFocus(form, preview);
+        if (form == "kh5") run.Call("HideText");
+
+        run.Key(key, text);
+        run.Call("ReadActiveControl");
+
+        run.Log[^1].Should().Be("ActiveControl=91");
+        var expected = new List<string> { $"FD{code}/0" };
+        if (ascii != 0) expected.Add($"FP{ascii}");
+        expected.Add($"FU{code}/0");
+        run.Log.Take(run.Log.Count - 1).Should().Equal(expected);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("kh1", false)]
+    [InlineData("kh4", false)]
+    [InlineData("kh5", false)]
+    [InlineData("kh5", true)]
+    public void A_text_box_that_takes_focus_owns_the_keys_with_one_form_preview_when_enabled(string form, bool preview)
+    {
+        using var run = FormWithoutControlFocus(form, preview);
+        if (form == "kh5")
+        {
+            run.Key(Key.K, "k");
+            run.Log.Should().Equal(run.Events(75, 107, "Change"));
+            run.Log.Clear();
+            run.Call("HideText");
+        }
+
+        run.Call("FocusText");
+        run.Log.Clear();
+        run.Key(Key.K, "k");
+
+        run.Log.Should().Equal(run.Events(75, 107, "Change"));
+    }
+
+    [AvaloniaFact]
+    public void Tab_on_a_form_with_hidden_controls_remains_silent()
+    {
+        using var run = FormWithoutControlFocus("kh1", false);
+        run.Key(Key.Tab);
+        run.Log.Should().BeEmpty();
+    }
+
+    private static Run FormWithoutControlFocus(string form, bool preview)
+    {
+        var textBox = $"""
+            Begin VB.TextBox Target
+                Height = 315
+                Width = 1800
+                TabIndex = 0
+                {(form == "kh1" ? "Visible = 0" : form == "kh4" ? "Enabled = 0" : "")}
+            End
+            """;
+        var blocks = form switch
+        {
+            "kh3" => """
+                Begin VB.Label Label1
+                    Caption = "Label1"
+                End
+                Begin VB.Line Line1
+                    X2 = 1200
+                End
+                """,
+            "kh4" => textBox + "\r\n" + """
+                Begin VB.CommandButton Command1
+                    Enabled = 0
+                    TabIndex = 1
+                End
+                """,
+            "kh6" => """
+                Begin VB.Timer Timer1
+                    Enabled = 0
+                End
+                """,
+            _ => textBox,
+        };
+        return new Run("TextBox", preview, blocks: blocks, formCode: """
+            Public Sub HideText()
+                Target.Visible = False
+            End Sub
+            Public Sub FocusText()
+                Target.Visible = True
+                Target.Enabled = True
+                Target.SetFocus
+            End Sub
+            Public Sub ReadActiveControl()
+                On Error Resume Next
+                Dim controlName As String
+                controlName = Screen.ActiveControl.Name
+                Debug.Print "ActiveControl=" & Err.Number
+            End Sub
+            """);
+    }
+
     private sealed class Sink : IDeserializeErrorSink
     {
         public void LogError(string message) => throw new Exception(message);
@@ -420,7 +527,8 @@ public class ButtonListKeyEventsTests
         public readonly Control? Control;
         private readonly bool preview;
 
-        public Run(string kind, bool preview, bool filtering = false, bool optionPair = true, bool unsupported = false, bool swallowSpace = false, bool substituteControlCharacter = false)
+        public Run(string kind, bool preview, bool filtering = false, bool optionPair = true, bool unsupported = false, bool swallowSpace = false,
+            bool substituteControlCharacter = false, string? blocks = null, string formCode = "")
         {
             this.preview = preview;
             var type = kind.StartsWith("Combo", StringComparison.Ordinal) ? "ComboBox" : kind == "ListBoxMulti" ? "ListBox" : kind;
@@ -447,7 +555,7 @@ public class ButtonListKeyEventsTests
                     ClientHeight = 1800
                     ClientWidth = 3000
                     KeyPreview = {(preview ? -1 : 0)}
-                    {controls}
+                    {blocks ?? controls}
                 End
                 Attribute VB_Name = "Form1"
                 Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
@@ -496,6 +604,7 @@ public class ButtonListKeyEventsTests
                 Private Sub NextControl_KeyUp(KeyCode As Integer, Shift As Integer)
                     Debug.Print "NU" & KeyCode & "/" & Shift
                 End Sub
+                {formCode}
                 """;
             var project = new ProjectDefinition(VBProjectType.EXE, "P");
             var form = new FormDeserializer().Deserialize(project, code.ReplaceLineEndings("\r\n"), new Sink())!;
@@ -517,6 +626,13 @@ public class ButtonListKeyEventsTests
         }
 
         private void Faulted(VBWindowContext _, Exception error) => Faults.Add(error);
+        public void Call(string name)
+        {
+            Window.ExecuteSub(name);
+            Dispatcher.UIThread.RunJobs();
+            Faults.Should().BeEmpty();
+        }
+
         public IEnumerable<string> Event(string name, int code, int shift = 0)
         {
             var value = name == "P" ? $"{code}" : $"{code}/{shift}";
