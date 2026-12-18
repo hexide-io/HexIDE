@@ -58,6 +58,31 @@ measured.
 - **WHEN** a program sets `Duplex = 1` before output
 - **THEN** `Duplex` reads 1, where Microsoft Print to PDF read 0
 
+### Requirement: The Printer's scale and pen SHALL follow the measured page
+
+The Printer SHALL store positions in whole twips and expose positions and text metrics in the active scale's units.
+It SHALL store pen and fill settings with the measured validation and width rules ([oracle PR #7374](https://github.com/hexide-io/HexIDE/pull/7374)).
+
+#### Scenario: A program sets a position in inches
+
+- **WHEN** a program selects `ScaleMode = 5` and sets `CurrentX` to `0.020625`
+- **THEN** the position is stored as 30 whole twips and reads back as 30 divided by 1440, as a Single
+
+#### Scenario: A program selects an invisible pen
+
+- **WHEN** a program sets `DrawStyle = 5` and then writes a positive `DrawWidth`
+- **THEN** the style change sets `DrawWidth` to 1 and the width write leaves it at 1
+
+#### Scenario: A line runs past the page's bottom in a flipped scale
+
+- **WHEN** a program sets `Scale (0, 100)-(100, 0)` and `CurrentX = 10`, then prints a line that doesn't fit the page
+- **THEN** the line starts at the top edge of the next page, 10 units across, though `NewPage` would go to the bottom edge
+
+#### Scenario: A program prints with a horizontal origin
+
+- **WHEN** a program calls `Print` with a non-zero `ScaleLeft`
+- **THEN** the Printer refuses the call naming #7107
+
 ### Requirement: EndDoc SHALL write a new PDF and never overwrite a file
 Each `EndDoc` after output SHALL write the document as a new PDF file in the printed-documents folder. The file's name
 SHALL be built only from the program's title reduced to ASCII letters, digits, space, `-` and `_`, then the time. A name
