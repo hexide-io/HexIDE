@@ -28,6 +28,7 @@ public class ExternalInspectionToolTests : IdeCompositionTestBase, IClassFixture
     [InlineData("watches", true)]
     [InlineData("set", false)]
     [InlineData("set", true)]
+    [InlineData("set-edited", false)]
     [InlineData("clear", false)]
     [InlineData("clear", true)]
     [InlineData("locals-tree", false)]
@@ -58,6 +59,7 @@ public class ExternalInspectionToolTests : IdeCompositionTestBase, IClassFixture
         var module = project.Modules[0];
         module.AbsolutePath = Path.Combine(directory, "Callee.bas");
         module.UpdateCode(string.Join(Environment.NewLine, Enumerable.Repeat("' target", 25)));
+        if (tool == "set-edited") composition.ProjectManager.AddProject(project);
         var projects = Substitute.For<IProjectManager>();
         projects.LoadedProjects.Returns([project]);
         using var context = new IdeContext(projects, Substitute.For<IDocumentDockService>(), Substitute.For<ILspClient>(),
@@ -76,6 +78,7 @@ public class ExternalInspectionToolTests : IdeCompositionTestBase, IClassFixture
                 await ExternalDebugServiceTests.WaitFor(external, () => external.CanEvaluate && external.Variables.Count == 1);
             }
             if (tool == "set-unsaved") module.AbsolutePath = null;
+            if (tool == "set-edited") module.UpdateCode(string.Join(Environment.NewLine, Enumerable.Repeat("' edited", 25)));
             if (tool is "watches" or "watch-caller" or "watch-reject")
                 root.Watches.ExternalService.Add(new(tool == "watch-reject" ? "reject" : "value", HexIDE.Debugging.WatchType.Expression, "Callee"));
             if (tool is "clear" or "clear-refused" or "set-preserve" or "set-blank" or "set-empty")
@@ -132,7 +135,7 @@ public class ExternalInspectionToolTests : IdeCompositionTestBase, IClassFixture
                 "set-preserve" => await tools.SetBreakpointsAsync("Callee", [10]),
                 "set-blank" => await tools.SetBreakpointsAsync("Callee", [10], conditions: new() { [10] = "" }),
                 "set-empty" => await tools.SetBreakpointsAsync("Callee", []),
-                "set" or "set-unsupported" or "set-unsaved" => await tools.SetBreakpointsAsync("Callee", [10, 20], conditions: new() { [10] = "value = 3" }),
+                "set" or "set-edited" or "set-unsupported" or "set-unsaved" => await tools.SetBreakpointsAsync("Callee", [10, 20], conditions: new() { [10] = "value = 3" }),
                 _ => await tools.ClearAllBreakpointsAsync(TestContext.Current.CancellationToken),
             };
             using var json = JsonDocument.Parse(JsonSerializer.Serialize(reply));
@@ -240,9 +243,9 @@ public class ExternalInspectionToolTests : IdeCompositionTestBase, IClassFixture
                         var args = wire.RootElement.GetProperty("arguments");
                         args.GetProperty("source").GetProperty("path").GetString().Should().Be(module.AbsolutePath);
                         var points = args.GetProperty("breakpoints").EnumerateArray().ToArray();
-                        var expectedLines = tool switch { "set-preserve" or "set-blank" => new[] { 10 }, "set" or "set-unsupported" => new[] { 10, 20 }, _ => Array.Empty<int>() };
+                        var expectedLines = tool switch { "set-preserve" or "set-blank" => new[] { 10 }, "set" or "set-edited" or "set-unsupported" => new[] { 10, 20 }, _ => Array.Empty<int>() };
                         points.Select(point => point.GetProperty("line").GetInt32()).Should().Equal(expectedLines);
-                        if (tool is "set" or "set-preserve") points[0].GetProperty("condition").GetString().Should().Be("value = 3");
+                        if (tool is "set" or "set-edited" or "set-preserve") points[0].GetProperty("condition").GetString().Should().Be("value = 3");
                         if (tool is "set-unsupported" or "set-blank") points[0].TryGetProperty("condition", out _).Should().BeFalse();
                     }
                     if (tool.StartsWith("set", StringComparison.Ordinal))
@@ -251,8 +254,11 @@ public class ExternalInspectionToolTests : IdeCompositionTestBase, IClassFixture
                         if (tool is "set-blank" or "set-empty") external.GetCondition(new Uri(module.AbsolutePath!).AbsoluteUri, 10).Should().BeNull();
                         if (tool == "set-empty") external.GetBreakpoints(new Uri(module.AbsolutePath!).AbsoluteUri).Should().BeEmpty();
                         if (tool == "set-unsupported") ((MutateResult)reply).Note.Should().Contain("unconditional");
+                        if (tool == "set-edited")
+                            ((MutateResult)reply).Note.Should().Contain("changed since").And.EndWith("P.Callee.").And.Contain("Requested line 10");
                         if (tool == "set")
                         {
+                            ((MutateResult)reply).Note.Should().NotContain("changed since").And.NotEndWith(" ");
                             // get_breakpoints reads back the set set_breakpoints edited, not the interpreter's.
                             var read = await tools.GetBreakpointsAsync("Callee");
                             read.Lines.Should().Equal(10, 20);
@@ -269,6 +275,7 @@ public class ExternalInspectionToolTests : IdeCompositionTestBase, IClassFixture
         {
             await external.StopAsync();
             await run.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+            if (tool == "set-edited") composition.ProjectManager.UnloadProject(project);
             Directory.Delete(directory, true);
         }
     }
