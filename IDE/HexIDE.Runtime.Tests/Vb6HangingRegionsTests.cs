@@ -1,9 +1,11 @@
+using HexIDE.Language;
 using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.Tests;
 
 /// <summary>
-/// Where HexIDE's VB6 reader hangs a member's attribute run (#7323).
+/// Where HexIDE's VB6 reader hangs a member's attribute run (#7323), and the read-only region it puts over the run
+/// (#7369).
 /// </summary>
 public class Vb6HangingRegionsTests
 {
@@ -44,5 +46,24 @@ public class Vb6HangingRegionsTests
     {
         new Vb6ReadOnlyRegionReader().HangingRegions(text, 0)
             .Select(run => (run.Anchor, run.LastContentEnd)).Should().Equal(expected);
+    }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("\r")]
+    public void RegionsCoverTheMemberAttributeRun(string newline)
+    {
+        var text = """
+            Sub Foo()
+            Attribute Foo.VB_Description = "hidden"
+                x = 123
+            End Sub
+            """.ReplaceLineEndings(newline);
+        var expected = new TextRegion(text.IndexOf("Attribute", StringComparison.Ordinal),
+            text.IndexOf("    x", StringComparison.Ordinal), OpenEnded: false,
+            Anchor: text.IndexOf("Foo()", StringComparison.Ordinal) + "Foo()".Length);
+
+        new Vb6ReadOnlyRegionReader().Regions(text, 0).Should().Equal(expected);
     }
 }
