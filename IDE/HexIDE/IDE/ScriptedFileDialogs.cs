@@ -39,7 +39,7 @@ public static class ScriptedFileDialogs
     private static long _armed;
     private static long _cancelsTaken;
     private static long _taken;
-    // Answers of several paths spent by a picker that takes one, which answered as cancelled (#2408), and how many of
+    // Answers spent by a picker that could not take them, which answered as cancelled (#2408, #7107), and how many of
     // those a reply has told the caller about.
     private static long _refusalsTaken;
     private static long _refusalsReported;
@@ -122,7 +122,7 @@ public static class ScriptedFileDialogs
     /// It is still one answer, spent by the next dialog to open. A picker that takes one file, a save or an Open
     /// without multi-select, cannot take it: a person could not have made that choice there. That picker answers as
     /// cancelled rather than taking the first path, which would be a wrong answer that runs, and the refusal is told
-    /// to the caller by <see cref="CancelWatch.After"/> or by <see cref="TakeUnreportedRefusal"/>.
+    /// to the caller by <see cref="CancelWatch.After"/> or by <see cref="TakeUnreportedRefusal()"/>.
     /// </remarks>
     public static int AnswerNextWithMany(IReadOnlyList<string> paths)
     {
@@ -193,25 +193,34 @@ public static class ScriptedFileDialogs
             return new CancelWatch(true, _cancelsTaken, _taken, _armed, _refusalsTaken, pendingReason);
     }
 
+    /// <summary>How many answers pickers have refused, for a tool about to run an action (#7358).</summary>
+    public static long RefusalsTaken { get { lock (Lock) return _refusalsTaken; } }
+
     /// <summary>
     /// The sentence for a refusal no reply has reported yet, or "" (#2408). Reporting it marks it reported, so the
     /// caller is told once.
     /// </summary>
     /// <remarks>
-    /// A refusal reached through a save tool is reported in that tool's reply. One reached any other way, through Add
-    /// File or a running program's Open, has no reply of its own, so answer_next_file_dialog and
-    /// clear_file_dialog_answers report it: the caller arms or clears next, having seen the dialog do nothing.
+    /// A save tool reports its own refusal. interact, invoke_menu_item and press_key report a refusal their action
+    /// reached. answer_next_file_dialog and clear_file_dialog_answers report one no reply has reported yet.
     /// </remarks>
-    public static string TakeUnreportedRefusal()
+    public static string TakeUnreportedRefusal() => TakeUnreportedRefusal(takenBefore: null);
+
+    /// <summary>Reports a single refusal since <paramref name="takenBefore"/> as part of this action's reply.</summary>
+    public static string TakeUnreportedRefusal(long takenBefore) => TakeUnreportedRefusal((long?)takenBefore);
+
+    private static string TakeUnreportedRefusal(long? takenBefore)
     {
         lock (Lock)
         {
             if (_refusalsReported >= _refusalsTaken) return "";
             var count = _refusalsTaken - _refusalsReported;
             _refusalsReported = _refusalsTaken;
-            return count == 1
-                ? $" Earlier, {_lastRefusal}."
-                : $" Earlier, {count} answers of several paths were refused that way; the last time, {_lastRefusal}.";
+            if (count != 1)
+                return $" Earlier, {count} armed answers were refused by pickers that couldn't take them; the last time, {_lastRefusal}.";
+            return _refusalsTaken > takenBefore
+                ? $" {char.ToUpperInvariant(_lastRefusal[0])}{_lastRefusal[1..]}."
+                : $" Earlier, {_lastRefusal}.";
         }
     }
 
