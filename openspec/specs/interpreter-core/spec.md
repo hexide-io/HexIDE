@@ -2996,6 +2996,8 @@ form's member SHALL load it again with no remembered control. Measured in
 [#2437](https://github.com/hexide-io/HexIDE/issues/2437), oracle measurement #2279.
 Reactivation raises GotFocus for the remembered control after Activate, as specified below.
 
+Focus on a menu item SHALL preserve that value.
+
 #### Scenario: A hidden form remembers focus
 - **WHEN** a control takes focus and its form is hidden
 - **THEN** the form's ActiveControl still returns that control
@@ -3003,6 +3005,14 @@ Reactivation raises GotFocus for the remembered control after Activate, as speci
 #### Scenario: A form loads again
 - **WHEN** an unloaded form's ActiveControl is read
 - **THEN** the form loads again and returns Nothing
+
+#### Scenario: Escape closes a running form's in-window menu bar
+- **WHEN** Escape closes the menu bar after its Alt access key opens a menu
+- **THEN** keyboard focus SHALL return to the element that held it before the menu, or clear if none held it
+- **AND** the form's `ActiveControl` SHALL report the same value as before the menu opened
+
+Measured focus on ordinary forms in [oracle PR #7396](https://github.com/hexide-io/HexIDE/pull/7396),
+cases kmt and kmn. The form's own `ActiveControl` follows by inference.
 
 ### Requirement: App logging SHALL implement the measured file modes
 App.StartLogging and App.LogEvent SHALL implement the file output and mode/path values measured in
