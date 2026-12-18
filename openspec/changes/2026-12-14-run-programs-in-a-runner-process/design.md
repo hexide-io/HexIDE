@@ -61,7 +61,7 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
 
 ## Decisions
 
-### 1. One runner, on every desktop OS (Proposed; card `q-6805-all-os`)
+### 1. One runner, on every desktop OS (Decided 2026-12-18 by Jen; card `q-6805-all-os`)
 
 - F5 on Windows, Linux and macOS runs the program in a runner process.
 - The in-process engine stays for the designer's preview (`IDesignerRunEngine`), which F5 doesn't use. The single-view
@@ -89,7 +89,7 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
     (measured). How to set the flag on a single-file executable, and whether the runtime then uses the space, are both
     unmeasured. Slice 6.2 measures them.
 
-### 3. Lifetime (Proposed; card `q-6805-warm`)
+### 3. Lifetime (Decided 2026-12-18 by Jen; card `q-6805-warm`)
 
 - **Start:** the IDE starts a runner at the first F5 that needs its bitness, and keeps it for the session.
 - **Each run:**
@@ -297,7 +297,7 @@ parent's `hexide/` requests: it can't serve automation itself, and never loads t
 - **`IRunEngine.Debugger` becomes the IDE's DAP-backed controller.** `IRunEngine.Program` stays the observing
   `IRunningProgram` of decision 7, and never returns `IProgramAutomation`.
 
-### 10. Packaging and Make EXE (Proposed; card `q-6805-size`)
+### 10. Packaging and Make EXE (Decided 2026-12-18 by Jen; card `q-6805-size`)
 
 - **Packaging:**
   - The win-x86 runner is published by `publish.yml` beside the win-x64 one, and copied into the Windows x64 and Arm64
