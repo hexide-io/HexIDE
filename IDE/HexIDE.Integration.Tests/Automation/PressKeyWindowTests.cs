@@ -87,10 +87,22 @@ public class PressKeyWindowTests
             Private Sub Form_Load()
                 Command1.Visible = False
             End Sub
+            Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+                Debug.Print "FD" & KeyCode & "/" & Shift
+            End Sub
+            Private Sub Form_KeyPress(KeyAscii As Integer)
+                Debug.Print "FP" & KeyAscii
+            End Sub
+            Private Sub Form_KeyUp(KeyCode As Integer, Shift As Integer)
+                Debug.Print "FU" & KeyCode & "/" & Shift
+            End Sub
             """);
         var keys = new List<(object? Source, Key Key)>();
         window.AddHandler(InputElement.KeyDownEvent, (_, e) => keys.Add((e.Source, e.Key)),
             RoutingStrategies.Tunnel, handledEventsToo: true);
+        var printed = new List<string>();
+        Action<string> print = printed.Add;
+        VBDebugConsole.Output += print;
         try
         {
             var outcome = UiAutomationDriver.PressKey(window, "K", null);
@@ -98,8 +110,14 @@ public class PressKeyWindowTests
             outcome.Success.Should().BeTrue(outcome.Error);
             keys.Should().Equal([(window, Key.K)]);
             outcome.Detail.Should().Contain("went to the window itself").And.Contain("nothing on it that shows can take focus");
+            // #7352, docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md, "A form whose controls can't take the focus".
+            printed.Should().Equal("FD75/0", "FP107", "FU75/0");
         }
-        finally { window.Close(); }
+        finally
+        {
+            VBDebugConsole.Output -= print;
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

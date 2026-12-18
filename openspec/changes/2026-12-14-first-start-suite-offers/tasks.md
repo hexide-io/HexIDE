@@ -1,7 +1,8 @@
 ## Design acceptance
 
-- [ ] Jen answers `q-2904-profile-source-1214`: what selects a profile that names a suite at first start. Update
-  design.md's built-in folder index and the proposal to match.
+- [x] Jen answers `q-2904-profile-source-1214`: what selects a profile that names a suite at first start. Update
+  design.md's built-in folder index and the proposal to match. She chose A on 2026-12-18: a separate HexIDE for VB6
+  download starts in the `vb6` profile, and `vb6` names RDCore.
 - [x] The supervisor accepts the §8 reconciliation (design.md section 2), then ticks package-format's §8 task
   (2026-12-17).
 - [x] The supervisor's security review of section 5: the first grant's revocation fetch, closed for downloads and

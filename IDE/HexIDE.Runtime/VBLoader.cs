@@ -66,6 +66,8 @@ public class VBLoader
         var runtimeComponents = element.Components.Concat(toolbarForms.Values.SelectMany(definition => definition.Components.Skip(1))).ToArray();
         RefuseUnsupportedControls(element, runtimeBlocks.Keys, runtimeComponents);
         var mdi = MDIFormRootClass.IsRoot(element.RootVBTypeName);
+        if (element.RootVBTypeName == "VB.Form" && !AvaloniaInterop.MenuMembers.IsMdiChild(element))
+            FormToolbarArrayLayout.CheckControls(runtimeComponents);
         var mdiWindow = mdi ? windowContext?.Window as Window : null;
         if (mdi && mdiWindow is null && (element.Components.Count > 1 || runtimeBlocks.Count > 0))
             throw MDIFormRunRefusal.ControlsAndMenus();
@@ -526,6 +528,7 @@ public class VBLoader
             windowContext.PictureBoxLayout = FormPictureBoxLayout.Create(ordinaryWindow, menu, canvas,
                 placed, element.UnknownChildSubtreeTexts);
             windowContext.PictureBoxLayout?.PlaceAtLoad();
+            windowContext.ToolbarArrayLayout = FormToolbarArrayLayout.Create(ordinaryWindow, menu, placed);
         }
 
         AvaloniaInterop.UserControlKeys.Attach(root, controls);
@@ -568,7 +571,7 @@ public class VBLoader
                 || char.IsLetterOrDigit(line[5]))   // reject "IndexFoo"; the next char must be '=' or whitespace
                 continue;
             var eq = line.IndexOf('=');
-            if (eq >= 0 && int.TryParse(line[(eq + 1)..].Trim(), out index))
+            if (eq >= 0 && int.TryParse(line[(eq + 1)..].Split('\'', 2)[0].Trim().TrimEnd('&'), out index))
                 return true;
         }
         index = 0;

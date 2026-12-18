@@ -20,8 +20,9 @@ is ticked.
 
 - **The default profile is `neutral`, and selection isn't remembered.** `ProfileCatalog.DefaultId` is `neutral`
   (`IDE/HexIDE/IDE/Profiles/ProfileCatalog.cs:13`), and the live profiles spec says "Selection SHALL NOT be
-  persisted". So nothing yet makes a first-time user run under a profile that names a suite. That is
-  `q-2904-profile-source-1214`, and the mechanism below doesn't depend on its answer.
+  persisted". So nothing yet makes a first-time user run under a profile that names a suite. That was
+  `q-2904-profile-source-1214`, and the mechanism below doesn't depend on its answer. Jen chose A on 2026-12-18:
+  see section 1's built-in profiles.
 - **Built-in profiles are single embedded JSON files** (`IDE/HexIDE/IDE/Profiles/Builtins/*.json`, indexed at
   `ProfileCatalog.cs:16`). They carry no bundle folder to hold a suite envelope today.
 - **`brand.json` can set a default profile only for another product.** It refuses HexIDE's own id
@@ -87,8 +88,12 @@ is ticked.
   is skipped and the rest load (`AddinRegistry.cs:157-160`).
 - **Built-in profiles.** A built-in that names a suite becomes an indexed resource folder,
   `Builtins/<id>/profile.json` plus `Builtins/<id>/suites/<package>/<six files>`. Every file is listed in the
-  explicit index, and nothing is enumerated. Whether any built-in names a suite waits on
-  `q-2904-profile-source-1214`.
+  explicit index, and nothing is enumerated.
+- **The `vb6` built-in names RDCore (Jen, 2026-12-18, `q-2904-profile-source-1214`, A).** hexide.io offers two
+  downloads, as #6396 describes: the core, and HexIDE for VB6, which starts in the `vb6` profile. `vb6` names RDCore at
+  the exact version our release pins, so it becomes `Builtins/vb6/profile.json` plus
+  `Builtins/vb6/suites/<RDCore's package id>/<six files>`. Our release moves its pin when RDCore releases, and RDCore's
+  maintainer signs the manifest for each pin. The core download makes no offer: `neutral` names no suite.
 
 ## 2. Reconciling with the profiles design (package-format §8)
 
@@ -101,7 +106,7 @@ These are the exclusions in `2026-10-25-profiles-supersede-personalities/design.
 | "no inheritance, composition, remote URLs or executable hooks" (line 20) | `profile.json` still has no URL. The only URLs sit in the suite publisher's signed manifest. A suite isn't a hook: nothing in it runs without the offer's accepted consent. |
 | Settings defaults can't supply "server configuration" (line 60) | Still true of `settingsDefaults`. A suite supplies server configuration by proxy, under its publisher's signature. |
 | `none` loads no bundle or add-ins (line 104) | `none` makes no offer and activates no suite that a profile names. Installed packages follow package-format's rules for a recovery start, not this change's. |
-| Selection isn't persisted | Unchanged. Option B on `q-2904-profile-source-1214` would change it, and only if Jen picks it. |
+| Selection isn't persisted | Unchanged. Jen chose A on `q-2904-profile-source-1214` (2026-12-18): the download decides the starting profile, and nothing is remembered. |
 | Built-ins and installed bundles share one shape | Kept. A built-in that names a suite becomes a folder, as an installed bundle is. |
 | Directory-path selection (`--profile ./x`) | Gets the same rules. Where a profile comes from grants it no extra trust. |
 | A profile carries no signature | Unchanged. A profile author's signature, if one is ever added, can't authenticate a suite (package-format's delta). |

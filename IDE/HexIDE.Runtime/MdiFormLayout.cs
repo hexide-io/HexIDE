@@ -34,7 +34,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     // VB6 SP6, native and p-code: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
     internal static void CheckControls(FormDefinition definition, ComponentInstance root)
     {
-        var edges = new Dictionary<VBAlign, List<(IComponentClass Type, double Position)>>();
+        var edges = new Dictionary<VBAlign, List<(IComponentClass Type, double Position, string? ToolbarArray)>>();
         var hasWindowList = false;
         foreach (var component in definition.Components)
         {
@@ -57,7 +57,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                     || child.Type.Equals("VB.Line", StringComparison.OrdinalIgnoreCase)
                     || child.Type.Equals("VB.Shape", StringComparison.OrdinalIgnoreCase)))
                     throw MDIFormRunRefusal.For("MDIForm (Toolbar hosting controls)");
-                if (properties.ContainsKey("Index"))
+                var inArray = properties.ContainsKey("Index");
+                if (inArray && toolbar.SubComponents.Count > 0)
                     throw MDIFormRunRefusal.For("MDIForm (Toolbar in a control array)");
                 var savedAlign = properties.GetValueOrDefault("Align", 0);
                 if (savedAlign is 2 && toolbar.SubComponents.Count > 0)
@@ -78,7 +79,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 var toolbarEdge = (VBAlign)toolbarAlign;
                 CheckEdge(toolbarEdge, ToolbarComponentClass.Instance,
                     AlignedControlLayout.SavedPosition(toolbarEdge, SavedPixels("Top"), SavedPixels("Height"), 0, 0),
-                    properties.GetValueOrDefault("Visible") is not 0);
+                    properties.GetValueOrDefault("Visible") is not 0, inArray ? toolbar.Name : null);
 
                 double SavedPixels(string name) => properties.GetValueOrDefault(name) switch
                 {
@@ -154,7 +155,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             return type[(type.LastIndexOf('.') + 1)..];
         }
 
-        void CheckEdge(VBAlign edge, IComponentClass type, double position, bool visible)
+        void CheckEdge(VBAlign edge, IComponentClass type, double position, bool visible, string? toolbarArray = null)
         {
             // rd's hidden PH occupies no space. A PictureBox alone on its edge follows that rule by inference.
             if (!visible && type is not PictureBoxComponentClass)
@@ -167,14 +168,15 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 if (edge == VBAlign.vbAlignLeft)
                     throw MDIFormRunRefusal.For("MDIForm (two aligned controls on the left edge)");
                 if (edge == VBAlign.vbAlignBottom
-                    && (type is ToolbarComponentClass || stack.Any(entry => entry.Type is ToolbarComponentClass)))
+                    && (type is ToolbarComponentClass || stack.Any(entry => entry.Type is ToolbarComponentClass))
+                    && (toolbarArray is null || stack.Any(entry => !string.Equals(entry.ToolbarArray, toolbarArray, StringComparison.OrdinalIgnoreCase))))
                     throw MDIFormRunRefusal.For("MDIForm (Toolbar sharing the bottom edge)");
                 if (type is StatusBarComponentClass && stack.Any(entry => entry.Type is StatusBarComponentClass))
                     throw MDIFormRunRefusal.For("MDIForm (two StatusBars on the bottom edge)");
                 if (stack.Any(entry => entry.Position == position))
                     throw MDIFormRunRefusal.For("MDIForm (aligned controls with the same saved position)");
             }
-            stack.Add((type, position));
+            stack.Add((type, position, toolbarArray));
         }
     }
 

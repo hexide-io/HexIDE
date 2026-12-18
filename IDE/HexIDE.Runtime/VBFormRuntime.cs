@@ -107,7 +107,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
         // activating it brings the modal form forward instead.
         foreach (var input in new RoutedEvent[] { KeyDownEvent, KeyUpEvent, TextInputEvent, PointerPressedEvent, PointerReleasedEvent, PointerWheelChangedEvent })
             AddHandler(input, new EventHandler<RoutedEventArgs>((_, e) => e.Handled |= heldBy is not null), RoutingStrategies.Tunnel);
-        ControlKeyEvents.AttachEmptyForm(this);
+        ControlKeyEvents.AttachFormKeys(this);
         // Activating a form tells the program, which raises Activate and Deactivate (#994). A held form is never active: Windows
         // doesn't activate a disabled window, and activating it brings the modal form forward.
         Activated += (_, _) =>

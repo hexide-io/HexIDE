@@ -4143,6 +4143,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // An indexed operand can also give a form instance, as in Load Others(1) (#6403).
         var indexedLoad = FindProcedureOrArrayCall(context.valueStmt()) is { } call && call.argsCall().Length != 0
             ? call : null;
+        if (indexedLoad is not null && QualifiedToolbarArray(context.valueStmt(), indexedLoad) is { } toolbarArray)
+        {
+            var args = await expressionExecutor.EvaluateCallArgs(indexedLoad.argsCall(0));
+            await toolbarArray.Load(ControlArrayIndex(args[0]));
+            return ControlFlow.Nothing;
+        }
         if (indexedLoad == null || IndexesVariableArray(indexedLoad))
         {
             var target = await expressionExecutor.EvaluateValueFast(context.valueStmt());
@@ -4161,6 +4167,24 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var (group, index) = await ResolveControlArrayTarget(context.valueStmt(), "Load");
         await group.Load(index);   // Err 360 if the element already exists
         return ControlFlow.Nothing;
+    }
+
+    // ta1 used Load Form1.Toolbar1(2) after Show. Find the array on the existing form so #7400 can
+    // name the gap without reading a missing element or loading a different form.
+    private ControlArrayGroup? QualifiedToolbarArray(VB6Parser.ValueStmtContext operand,
+        VB6Parser.ICS_S_ProcedureOrArrayCallContext indexed)
+    {
+        if (operand is not VB6Parser.VsICSContext value
+            || value.implicitCallStmt_InStmt().iCS_S_MembersCall() is not { } members
+            || members.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier() is not { } receiver
+            || members.iCS_S_MemberCall() is not [{ } member] || member.iCS_S_ProcedureOrArrayCall() != indexed
+            || indexed.argsCall().Length != 1
+            || !interpreter.ExecutionContext.TryInspectVariable(currentEnv, receiver.CachedText(), out var target)
+            || target.Value is not VbObject { FormLoaded: true } form
+            || !interpreter.ExecutionContext.TryInspectVariable(form.InstanceEnv, indexed.ambiguousIdentifier().CachedText(), out var field)
+            || field.Value is not ControlArrayGroup group || group.Elements.Values.FirstOrDefault() is not VBToolbar)
+            return null;
+        return group;
     }
 
     // Resolve `Load/Unload Command1(i)` to its control-array group + index WITHOUT evaluating the element itself

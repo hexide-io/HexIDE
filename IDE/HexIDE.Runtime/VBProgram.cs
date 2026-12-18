@@ -524,6 +524,8 @@ public sealed class VBProgram : IFormProgram
             nextView.ActivateForm();
     }
 
+    internal bool IsShowingModal(VBWindowContext context) => modals.Contains(context);
+
     /// <summary>
     /// Show a form modally, as <c>Show vbModal</c> does (#822): every other form is held, taking no input, and the statement
     /// waits, running the program's events as they come, until the form is hidden, made invisible or unloaded. Then each

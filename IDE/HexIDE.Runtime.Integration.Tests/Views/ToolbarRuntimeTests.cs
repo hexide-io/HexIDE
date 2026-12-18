@@ -3,10 +3,14 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
@@ -434,6 +438,58 @@ public class ToolbarRuntimeTests
             "position|Toolbar1|60|30");
     }
 
+    // #7352, kh2 in docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md.
+    [AvaloniaFact]
+    public void The_form_receives_keys_while_the_toolbar_is_hidden_then_the_combo_receives_them_again()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            DoEvents
+            Form1.Toolbar1.Visible = False
+            """, designerLines: HoldingControlsToolbar(), ordinaryForm: true, clientHeight: 3015, clientWidth: 4560,
+            errorSink: new NullSink(), form1Events: """
+                Public Sub ShowBar()
+                    Toolbar1.Visible = True
+                End Sub
+                Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+                    Debug.Print "FD" & KeyCode & "/" & Shift
+                End Sub
+                Private Sub Form_KeyPress(KeyAscii As Integer)
+                    Debug.Print "FP" & KeyAscii
+                End Sub
+                Private Sub Form_KeyUp(KeyCode As Integer, Shift As Integer)
+                    Debug.Print "FU" & KeyCode & "/" & Shift
+                End Sub
+                Private Sub Combo1_KeyDown(KeyCode As Integer, Shift As Integer)
+                    Debug.Print "CD" & KeyCode & "/" & Shift
+                End Sub
+                Private Sub Combo1_KeyPress(KeyAscii As Integer)
+                    Debug.Print "CP" & KeyAscii
+                End Sub
+                Private Sub Combo1_KeyUp(KeyCode As Integer, Shift As Integer)
+                    Debug.Print "CU" & KeyCode & "/" & Shift
+                End Sub
+                """, input: window =>
+            {
+                PressK(window);
+                window.ExecuteSub("ShowBar");
+                Dispatcher.UIThread.RunJobs();
+                PressK(window);
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => !line.StartsWith("Form1 ", StringComparison.Ordinal))
+            .Should().Equal("FD75/0", "FP107", "FU75/0", "CD75/0", "CP107", "CU75/0");
+
+        static void PressK(Window window)
+        {
+            window.KeyPress(Key.K, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyTextInput("k");
+            window.KeyRelease(Key.K, RawInputModifiers.None, PhysicalKey.None, null);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     // #7309 applies the measured containment rule to runnable windowed controls and ImageList by inference.
     [AvaloniaFact]
     public void A_toolbar_holds_a_picturebox_and_a_nondrawing_imagelist()
@@ -486,13 +542,176 @@ public class ToolbarRuntimeTests
         await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*cannot create Held1, inside Toolbar1*");
     }
 
-    // #7310 remains the Toolbar array slice.
+    internal static string ArrayToolbar(int index, int top, int align = 1, string extra = "") => $"""
+           Begin MSComctlLib.Toolbar Toolbar1
+              Index = {index}
+              Align = {align}
+              Top = {top}
+              Width = 4560
+              Height = 420
+              ButtonHeight = 582
+              {extra}
+           End
+        """;
+
+    // #7310, VB6 SP6 native and p-code, ta1 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md.
     [AvaloniaFact]
-    public async Task An_indexed_toolbar_still_refuses_to_load()
+    public void Toolbar_array_elements_stack_and_close_up_on_an_ordinary_form()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            DoEvents
+            With Form1
+                Debug.Print "shown|" & .Toolbar1(0).Top & "|" & .Toolbar1(1).Top & "|" & .Controls.Count
+                Debug.Print "size|" & .Toolbar1(0).Width & "|" & .Toolbar1(0).Height & "|" & .Toolbar1(1).Width & "|" & .Toolbar1(1).Height & "|" & .ScaleHeight
+                .Toolbar1(0).Visible = False
+                Debug.Print "hidden|" & .Toolbar1(0).Top & "|" & .Toolbar1(0).Visible & "|" & .Toolbar1(1).Top & "|" & .ScaleHeight
+            End With
+            """, designerLines: ArrayToolbar(1, 420) + "\n" + ArrayToolbar(0, 0), ordinaryForm: true,
+            clientWidth: 4560, clientHeight: 3015, errorSink: new NullSink());
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.Contains('|')).Should().Equal(
+            "shown|0|420|2", "size|4560|420|4560|420|3015", "hidden|0|False|0|3015");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1.Toolbar1(0).Visible = True", "Toolbar shown again on a shared edge")]
+    [InlineData("Load Form1.Toolbar1(2)", "#7400")]
+    [InlineData("Form1.LoadBar", "#7400")]
+    public void Toolbar_array_operations_outside_the_settled_layout_refuse_at_the_statement(string statement, string reason)
+    {
+        var run = MDIChildRuntimeTests.Run($"""
+            Form1.Show
+            Form1.Toolbar1(0).Visible = False
+            Debug.Print "before"
+            {statement}
+            Debug.Print "after"
+            """, designerLines: ArrayToolbar(0, 0) + "\n" + ArrayToolbar(1, 420),
+            ordinaryForm: true, errorSink: new NullSink(), form1Events: """
+                Public Sub LoadBar()
+                    Load Toolbar1(2)
+                End Sub
+                """);
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Contain(reason);
+        run.Log.Should().Contain("before").And.NotContain("after");
+    }
+
+    // #7310 applies the control-array event convention by inference.
+    [AvaloniaFact]
+    public void A_toolbar_array_button_click_passes_its_index_before_the_button()
+    {
+        const string button = """
+              BeginProperty Buttons
+                 NumButtons = 1
+                 BeginProperty Button1
+                    Key = "pick"
+                 EndProperty
+              EndProperty
+            """;
+        var run = MDIChildRuntimeTests.Run("Form1.Show\r\nDoEvents",
+            designerLines: ArrayToolbar(0, 0) + "\n" + ArrayToolbar(1, 420, extra: button),
+            ordinaryForm: true, scaling: 1.5, errorSink: new NullSink(), form1Events: """
+                Private Sub Toolbar1_ButtonClick(Index As Integer, ByVal Button As MSComctlLib.Button)
+                    Debug.Print "clicked|" & Index & "|" & Button.Key & "|" & (Button Is Toolbar1(Index).Buttons(1))
+                End Sub
+                """,
+            input: window =>
+            {
+                var bar = window.GetVisualDescendants().OfType<VBToolbar>().Single(control => VBProps.GetIndex(control) == 1);
+                var visual = bar.GetVisualDescendants().OfType<Button>().Single();
+                var centre = new Point(visual.Bounds.Width / 2, visual.Bounds.Height / 2);
+                var point = visual.TranslatePoint(centre, window)!.Value;
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainSingle(line => line == "clicked|1|pick|True");
+    }
+
+    // #7356 measured wrapping changes the bar's height. #7310 applies that height to the following element.
+    [AvaloniaFact]
+    public void An_ordinary_toolbar_array_reflows_when_its_first_bar_wraps()
+    {
+        const string buttons = """
+              BeginProperty Buttons
+                 NumButtons = 3
+                 BeginProperty Button1
+                    Style = 4
+                    Object.Width = 1500
+                 EndProperty
+                 BeginProperty Button2
+                    Style = 4
+                    Object.Width = 1500
+                 EndProperty
+                 BeginProperty Button3
+                    Style = 4
+                    Object.Width = 1500
+                 EndProperty
+              EndProperty
+            """;
+        const string read = """
+            Debug.Print "stack|" & (.Toolbar1(1).Top = .Toolbar1(0).Height)
+            """;
+        var run = MDIChildRuntimeTests.Run($$"""
+            Form1.Show
+            With Form1
+                Dim before As Single
+                before = .Toolbar1(0).Height
+                {{read}}
+                .Width = .Width - 1500
+                Debug.Print "wrapped|" & (.Toolbar1(0).Height > before)
+                {{read}}
+            End With
+            """, designerLines: ArrayToolbar(0, 0, extra: buttons) + "\n" + ArrayToolbar(1, 420), ordinaryForm: true,
+            clientWidth: 4560, clientHeight: 3015, errorSink: new NullSink());
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.StartsWith("stack|", StringComparison.Ordinal) || line.StartsWith("wrapped|", StringComparison.Ordinal))
+            .Should().Equal("stack|True", "wrapped|True", "stack|True");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Begin MSComctlLib.Toolbar Toolbar2\r\n   Align = 1\r\n   Top = 840\r\nEnd", "Toolbar array sharing an edge with another aligned control")]
+    [InlineData("Begin VB.PictureBox Picture1\r\n   Align = 2\r\nEnd", "Toolbar array with an aligned PictureBox")]
+    [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Align = 1\r\n   Index = 2\r\n   Top = 420\r\nEnd", "Toolbar array elements with the same saved position")]
+    public void Ordinary_toolbar_array_layout_refusals_name_the_shape_before_Initialize(string block, string reason)
+    {
+        var run = MDIChildRuntimeTests.Run("Form1.Show", designerLines: ArrayToolbar(0, 0) + "\n" + ArrayToolbar(1, 420)
+            + "\n" + block, ordinaryForm: true, errorSink: new NullSink());
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
+            .Which.Message.Should().Contain(reason);
+        run.Log.Should().BeEmpty();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task A_toolbar_array_element_with_other_alignment_still_refuses_to_load(int align)
     {
         var act = () => Run("Debug.Print Toolbar1(0).Height",
-            Form.Replace("Height = 660", "Index = 0\n      Height = 660", StringComparison.Ordinal));
+            Form.Replace("Height = 660", $"Index = 0\n      Align = {align}\n      Height = 660", StringComparison.Ordinal));
         await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*cannot create Toolbar1 (MSComctlLib.Toolbar)*");
+    }
+
+    [AvaloniaFact]
+    public async Task A_toolbar_array_element_holding_a_control_still_refuses_to_load()
+    {
+        var act = () => Run("Debug.Print Toolbar1(0).Height",
+            Form.Replace("Height = 660", """
+                Index = 0
+                      Align = 1
+                      Height = 660
+                      Begin VB.ComboBox Combo1
+                      End
+                """, StringComparison.Ordinal));
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*cannot create Combo1, inside Toolbar1*");
     }
 
     private static async Task<string[]> Run(string code, string? form = null)
