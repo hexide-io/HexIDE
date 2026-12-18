@@ -44,7 +44,6 @@ This separation SHALL preserve automation replies and the existing settle timing
 - **WHEN** a caller selects missing text on a closed ComboBox
 - **THEN** the refusal lists available items and the list remains closed
 
-
 ### Requirement: Discover archive projects and each project's own file
 `get_project_info` SHALL include open archive projects in `projects`, with their container path, their
 own `projectFile`, and `entries` listing stored entry paths, including folders and hidden entries.
@@ -196,7 +195,6 @@ collapsing and the limit.
 - **WHEN** the collapsed stack has more rows than `maxFrames`
 - **THEN** the reply returns at most `maxFrames` rows and a note naming the omitted row count and a limit that includes all rows
 
-
 ### Requirement: Form inspection reports container z-order
 
 `get_form_controls` SHALL list each container's children bottom first and give each control a
@@ -278,22 +276,29 @@ ordinary discovery rules (#3276).
 - **WHEN** a running form with a visible menu is dumped with either value of `interactiveOnly`
 - **THEN** its menu bar is listed
 
-
 ### Requirement: Code edits during a run explain the running snapshot
 
-During a running or paused project, `set_file_content` and document-mode `type_text` SHALL edit without
-a reset prompt. Replies SHALL explain that the run keeps its starting code until the next run, and that
-breakpoints, and while paused the break location, keep the running code's line numbers and may differ from
-the new text. Design-mode replies,
-tool descriptions and the keyboard reset prompt SHALL remain unchanged.
+During a run, `set_file_content` and document-mode `type_text` SHALL edit without a reset prompt.
+Replies SHALL explain when edits take effect and which line numbers can be stale. At a deferred
+compile halt with editable lines, the note SHALL report the range, any line-count constraint and
+what Continue does with the edit wherever the running snapshot is reported. Design-mode replies
+and tool descriptions SHALL remain unchanged.
 
 #### Scenario: Prepare the next run while paused
-- **WHEN** a caller changes a module using `set_file_content` while paused
-- **THEN** the edit succeeds, the run remains paused, and the reply explains the snapshot and stale lines
+- **WHEN** a caller changes a module using `set_file_content` at a stop without editable lines
+- **THEN** the edit succeeds, the run remains paused, and the reply explains that the edit takes effect at the next run
+- **AND** the note says the break location and breakpoints keep the running code’s line numbers
 
 #### Scenario: Edit in design mode
 - **WHEN** a caller edits code with no run active
 - **THEN** the reply contains no running-snapshot warning
+
+#### Scenario: Edit at a deferred compile halt
+- **GIVEN** a deferred compile halt with editable lines
+- **WHEN** the caller edits the halted procedure with `set_file_content`
+- **THEN** the edit reply and the note in `get_debug_state` name the module and its editable lines
+- **AND** the notes explain any line-count constraint, that Continue compiles a confined edit, and that a refusal by the runtime repeats the halt
+- **AND** the notes say other edits take effect at the next run
 
 ### Requirement: Debugger replies name documents edited during the run
 
@@ -328,7 +333,6 @@ in `boundingRectNote`.
 - **WHEN** a context menu opens at an offset inside the selected window and its item is inspected
 - **THEN** its bounds include that offset and map into `take_snapshot` using the reported scale and offsets
 
-
 ### Requirement: Click updates pointer popup placement
 
 A click SHALL update Avalonia's pointer placement position through the window's input before pressing.
@@ -343,7 +347,6 @@ A click's press SHALL cancel the tooltip timer started by its arrival, as a real
 
 - **WHEN** `interact` clicks a control whose tooltip has a show delay
 - **THEN** the arrival's tooltip remains closed after that delay
-
 
 ### Requirement: Removing a selected list or tree item SHALL report the resulting selection
 `interact` with `remove_from_selection` SHALL clear a selected item in a single-selection list or tree,
@@ -707,7 +710,6 @@ on disk is unchanged.
 - **WHEN** `set_control_property` sets a property but the form cannot be saved faithfully
 - **THEN** the refusal says the property is set in the IDE and the copy on disk is unchanged
 - **AND** no new recovery file remains
-
 
 #### Scenario: A loaded member points outside its owning project
 
@@ -1108,7 +1110,6 @@ server SHALL contain no such section.
 - **WHEN** an IDE is started with `--server-port 5140 --session docs-pass`
 - **THEN** its status bar reads `MCP :5140 · docs-pass`, and one started without `--session` reads `MCP :5140`
 
-
 ### Requirement: The status bar's automation section SHALL say what is driving the IDE
 Hovering over the section SHALL show the endpoint, whom it serves, the process ID and the build directory with the user's
 profile replaced, that the server answers this machine only with no authentication, the running call if any, the last
@@ -1118,7 +1119,6 @@ the text SHALL be filled with the theme's highlight while a call runs, and SHALL
 #### Scenario: A call from another session
 - **WHEN** a call from another session is refused
 - **THEN** hovering over the section counts it and names the session it named, and it is not shown as the last call
-
 
 ### Requirement: A snapshot SHALL NOT present a minimized window's last frame as current
 The default capture SHALL refuse a minimized window, as the frame capture does, naming the window and how to restore
