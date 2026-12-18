@@ -1,7 +1,6 @@
 using HexIDE.IDE;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
-using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Tests.LspClient;
 
@@ -16,15 +15,14 @@ public sealed class WorkspaceArtifactProjectTests
             { AbsolutePath = Path.Combine(root, "Client", "Client.vbp") };
         var lib = new ProjectDefinition(VBProjectType.OleDll, "Lib")
             { AbsolutePath = Path.Combine(root, "Lib", "Lib.vbp") };
-        var read = new ProjectDeserializer().Deserialize(
-            "Type=Exe\r\nReference=*\\G{00020430-0000-0000-C000-000000000046}#2.0#0##First\r\n"
-            + "Reference=*\\A..\\Lib\\Lib.vbp\r\nReference=*\\A..\\Outside\\Outside.vbp\r\n"
-            + "Reference=*\\AClient.vbp\r\n"
-            + "Reference=*\\G{00020430-0000-0000-C000-000000000046}#2.0#0##Last\r\nName=\"Client\"\r\n",
-            Substitute.For<IDeserializeErrorSink>());
-        client.KnownLineKeys.AddRange(read.KnownLineKeys);
-        foreach (var reference in read.References) client.AddReference(reference);
-        client.UnknownPreSectionLines.AddRange(read.UnknownPreSectionLines);
+        client.KnownLineKeys.AddRange(["Type", "Reference", "Reference", "Name"]);
+        client.AddReference(new VbReference("{00020430-0000-0000-C000-000000000046}", "2.0", 0, null, "First"));
+        client.AddReference(new VbReference("{00020430-0000-0000-C000-000000000046}", "2.0", 0, null, "Last"));
+        client.UnknownPreSectionLines.AddRange([
+            (2, @"Reference=*\A..\Lib\Lib.vbp"),
+            (2, @"Reference=*\A..\Outside\Outside.vbp"),
+            (2, @"Reference=*\AClient.vbp")
+        ]);
         var manager = Substitute.For<IProjectManager>();
         manager.LoadedProjects.Returns(new[] { client, lib });
         var sut = new ProjectLspWorkspace(() => manager);
@@ -162,25 +160,31 @@ public sealed class WorkspaceArtifactProjectTests
         sut.Dispose();
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public async Task ProjectTextTracksUnsavedSettingsAndMembershipWithoutWritingTheProject()
     {
         var path = Path.Combine(Path.GetTempPath(), "hexide-projection-" + Guid.NewGuid().ToString("N"), "Probe.vbp");
-        var project = new ProjectDefinition(VBProjectType.EXE, "Probe") { AbsolutePath = path };
+        var format = Substitute.For<IProjectFileFormat>();
+        format.RenderProject(Arg.Any<ProjectDefinition>(), Arg.Any<string>(), Arg.Any<Func<object, string?>?>(), Arg.Any<bool>())
+            .Returns(call =>
+            {
+                var p = call.Arg<ProjectDefinition>();
+                return $"project {p.Name}; description {p.Description}; members {string.Join(", ", p.Modules.Select(m => m.Name))}";
+            });
+        var project = new ProjectDefinition(VBProjectType.EXE, "Probe") { AbsolutePath = path, Format = format };
         var manager = Substitute.For<IProjectManager>();
         manager.LoadedProjects.Returns(new[] { project });
         var sut = new ProjectLspWorkspace(() => manager);
         var changes = 0;
         sut.ProjectChanged += () => changes++;
-        (await sut.Projects[0].ProjectText!(TestContext.Current.CancellationToken)).Should().Contain("Name=\"Probe\"");
+        (await sut.Projects[0].ProjectText!(TestContext.Current.CancellationToken)).Should().Contain("project Probe");
         changes.Should().Be(0, "initial projection must not schedule a duplicate startup import");
         var render = sut.Projects[0].ProjectText!;
         project.Description = "Unsaved description";
-        (await render(TestContext.Current.CancellationToken)).Should().Contain("Description=\"Unsaved description\"");
+        (await render(TestContext.Current.CancellationToken)).Should().Contain("description Unsaved description");
         project.AddModule(new ModuleDefinition(project, "Added", ModuleKind.StandardModule)
             { AbsolutePath = Path.Combine(Path.GetDirectoryName(path)!, "Added.bas") });
-        (await render(TestContext.Current.CancellationToken)).Should().Contain("Module=Added; Added.bas");
+        (await render(TestContext.Current.CancellationToken)).Should().Contain("members Added");
         File.Exists(path).Should().BeFalse();
         sut.Dispose();
     }
