@@ -1,0 +1,224 @@
+using Avalonia.Platform.Storage;
+using HexIDE.IDE;
+using HexIDE.Localization;
+using HexIDE.Projects;
+using HexIDE.Runtime.Making;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Sidecar;
+using Architecture = System.Runtime.InteropServices.Architecture;
+
+namespace HexIDE.Tests.Projects;
+
+/// <summary>
+/// File > Make builds with the project type's first toolchain (#6812), given the folder the IDE wrote the sources into, and
+/// keeps every question and report it had. A toolchain whose build may run the project's code asks about code from outside
+/// this computer first, and a No makes nothing.
+/// </summary>
+public sealed class MakeBuildsWithToolchainTests : IDisposable
+{
+    private const string Vb6 = "hexide.vb6";
+    private readonly string ide = Directory.CreateTempSubdirectory("hexide-make-toolchain-").FullName;
+    private readonly IWindowManager windows = Substitute.For<IWindowManager>();
+    private readonly ILocalizationService localization = Substitute.For<ILocalizationService>();
+    private readonly ProjectDefinition project;
+    private readonly string module;
+    private string Program => Path.Join(ide, "Made.exe");
+
+    public MakeBuildsWithToolchainTests()
+    {
+        localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns(Program);
+        // The maker's runner is there, so the maker answers that this machine can make a program.
+        var standalone = Directory.CreateDirectory(Path.Join(ide, "standalone")).FullName;
+        File.WriteAllText(Path.Join(standalone, Vb6ProjectMaker.StandaloneRunnerName()!), "the runner");
+
+        var folder = Directory.CreateDirectory(Path.Join(ide, "source")).FullName;
+        project = new ProjectDefinition(VBProjectType.EXE, "Project1") { AbsolutePath = Path.Join(folder, "Project1.vbp") };
+        module = Path.Join(folder, "Module1.bas");
+        var member = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule) { AbsolutePath = module };
+        member.UpdateCode("Sub Main()\nEnd Sub");
+        project.AddModule(member);
+        File.WriteAllText(module, "Attribute VB_Name = \"Module1\"\r\nSub Main()\r\nEnd Sub\r\n");
+    }
+
+    public void Dispose() => Directory.Delete(ide, true);
+
+    // A toolchain that records what it was asked to build, and what the folder it was given held then.
+    private sealed class RecordingToolchain(BuildRunsProjectCode declares) : IProjectToolchain
+    {
+        public List<ToolchainBuildRequest> Requests { get; } = [];
+        public List<string[]> SourcesHeld { get; } = [];
+        public Func<ToolchainBuildRequest, ToolchainResult?> Result { get; set; } = request =>
+        {
+            File.WriteAllText(request.Program, "built by the toolchain");
+            return new ToolchainResult(true, "", [], [request.Program]);
+        };
+
+        public string Id => "recording";
+        public string CaptionKey => RunnerToolchain.Caption;
+        public ToolchainAvailability Availability => ToolchainAvailability.Installed;
+        public Architecture TargetArchitecture(ProjectDefinition project) => Architecture.X64;
+        public BuildRunsProjectCode RunsProjectCode => declares;
+
+        public Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request)
+        {
+            Requests.Add(request);
+            SourcesHeld.Add(request.Sources is { } sources
+                ? [.. Directory.GetFiles(sources).Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal)]
+                : []);
+            return Task.FromResult(Result(request));
+        }
+    }
+
+    // VB6's type with the provider's maker, and the toolchains given, in that order, as the provider's registrations are.
+    private ProjectService Service(CodeTrust? trust, params IProjectToolchain[] toolchains)
+    {
+        var service = new ProjectService(() => throw new InvalidOperationException(), windows, Substitute.For<IEventBus>(),
+            Substitute.For<IProjectManager>(), Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
+            Substitute.For<IUserSidecarService>(), new FileBaselineStore(), localization, Substitute.For<IHeaderRefresher>(),
+            InBoxRegistry.Create(), trust: trust);
+        service.Makers.Register(new Vb6ProjectMaker { RuntimeDirectory = ide }, Vb6, TestMakers.BasicProvider);
+        foreach (var toolchain in toolchains)
+            service.Toolchains.Register(toolchain, Vb6, TestMakers.BasicProvider, TestMakers.BasicProvider.Id);
+        return service;
+    }
+
+    // Module1 came from outside this computer, and the question is answered with answer.
+    private CodeTrust Downloaded(MessageBoxResult answer)
+    {
+        windows.MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt).Returns(answer);
+        return new CodeTrust(windows, localization, path => string.Equals(path, module, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private Task TrustAsked(int times) => windows.Received(times).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption",
+        MessageBoxButtons.YesNo, MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(),
+        MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
+
+    private static async Task<MakeOutcomes.Outcome> Ended() =>
+        await MakeOutcomes.Latest!.Ended.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+    [Vb6Format]
+    [Fact]
+    public async Task File_Make_builds_with_the_types_first_toolchain_from_the_sources_it_wrote()
+    {
+        var first = new RecordingToolchain(BuildRunsProjectCode.RunsNone);
+        var maker = new Vb6ProjectMaker { RuntimeDirectory = ide };
+        var service = Service(null, first, new RunnerToolchain(maker));
+
+        await service.MakeProject(project);
+
+        var request = first.Requests.Should().ContainSingle().Subject;
+        request.Program.Should().Be(Program);
+        request.Project.Should().BeSameAs(project);
+        request.Sources.Should().NotBeNull("File > Make packages the sources it wrote");
+        Path.GetDirectoryName(request.ProjectFile).Should().Be(request.Sources);
+        first.SourcesHeld.Single().Should().Equal("Made.vbp", "Module1.bas");
+        Directory.Exists(request.Sources).Should().BeFalse("the folder is the IDE's, and it's gone once the make ends");
+        File.ReadAllText(Program).Should().Be("built by the toolchain", "the runner, registered second, made nothing");
+        (await Ended()).ProgramPath.Should().Be(Program);
+        project.Modules[0].AbsolutePath.Should().Be(module, "the paths Make repointed are put back");
+    }
+
+    [Vb6Format]
+    [Fact]
+    public async Task With_no_toolchain_for_the_type_File_Make_fails_before_the_picker_and_writes_nothing()
+    {
+        var service = Service(null);
+
+        var make = () => service.MakeProject(project);
+
+        await make.Should().ThrowAsync<InvalidOperationException>();
+        var outcome = await Ended();
+        outcome.WhyNot.Should().Be("Make failed: nothing loaded builds hexide.vb6 projects, so Project1 wasn't made.");
+        outcome.ProgramPath.Should().BeNull();
+        await windows.Received(1).MessageBox("Str.MakeProject.Failed", icon: MessageBoxIcon.Error);
+        await windows.DidNotReceiveWithAnyArgs().SaveFilePickerAsync(default!);
+        File.Exists(Program).Should().BeFalse();
+    }
+
+    [Vb6Format]
+    [Theory]
+    [InlineData(false, "Make failed: the compiler said no")]
+    [InlineData(true, "Make failed: the build ran too long and was stopped.")]
+    public async Task A_build_that_fails_or_runs_too_long_fails_the_Make(bool timedOut, string whyNot)
+    {
+        var toolchain = new RecordingToolchain(BuildRunsProjectCode.RunsNone)
+        {
+            Result = _ => timedOut ? null : new ToolchainResult(false, "the compiler said no", [], []),
+        };
+        var service = Service(null, toolchain);
+
+        var make = () => service.MakeProject(project);
+
+        await make.Should().ThrowAsync<InvalidOperationException>();
+        var outcome = await Ended();
+        outcome.WhyNot.Should().Be(whyNot);
+        outcome.ProgramPath.Should().BeNull("a failed build is never reported as made");
+        project.Modules[0].AbsolutePath.Should().Be(module, "the paths Make repointed are put back");
+    }
+
+    // The untrusted-code delta's "A Make whose build runs the code".
+    [Vb6Format]
+    [Fact]
+    public async Task A_toolchain_whose_build_runs_the_code_asks_first_and_a_No_makes_nothing()
+    {
+        var toolchain = new RecordingToolchain(BuildRunsProjectCode.Runs);
+        var service = Service(Downloaded(MessageBoxResult.No), toolchain);
+
+        var make = () => service.MakeProject(project);
+
+        await make.Should().ThrowAsync<OperationCanceledException>();
+        await TrustAsked(1);
+        toolchain.Requests.Should().BeEmpty();
+        await windows.DidNotReceiveWithAnyArgs().SaveFilePickerAsync(default!);
+        var outcome = await Ended();
+        outcome.WhyNot.Should().Be("Project1 holds code from outside this computer that its build may run, and the developer "
+                                   + "said No, so nothing was written");
+        File.Exists(Program).Should().BeFalse();
+    }
+
+    [Vb6Format]
+    [Fact]
+    public async Task A_toolchain_whose_build_runs_the_code_builds_once_the_developer_says_Yes()
+    {
+        var toolchain = new RecordingToolchain(BuildRunsProjectCode.Runs);
+        var service = Service(Downloaded(MessageBoxResult.Yes), toolchain);
+
+        await service.MakeProject(project);
+
+        await TrustAsked(1);
+        toolchain.Requests.Should().ContainSingle();
+        (await Ended()).ProgramPath.Should().Be(Program);
+    }
+
+    // The untrusted-code delta's "A Make whose build runs no code": HexIDE's runner declares this, so File > Make asks
+    // nothing it didn't ask before.
+    [Vb6Format]
+    [Fact]
+    public async Task A_toolchain_whose_build_runs_none_of_the_code_makes_without_asking()
+    {
+        var toolchain = new RecordingToolchain(BuildRunsProjectCode.RunsNone);
+        var service = Service(Downloaded(MessageBoxResult.No), toolchain);
+
+        await service.MakeProject(project);
+
+        await TrustAsked(0);
+        toolchain.Requests.Should().ContainSingle();
+    }
+
+    // With no code trust to ask, which only a test makes, a build that may run the code is refused rather than made unasked.
+    [Vb6Format]
+    [Fact]
+    public async Task With_nothing_to_ask_a_build_that_runs_the_code_is_refused()
+    {
+        var toolchain = new RecordingToolchain(BuildRunsProjectCode.Runs);
+        var service = Service(null, toolchain);
+
+        var make = () => service.MakeProject(project);
+
+        await make.Should().ThrowAsync<OperationCanceledException>();
+        toolchain.Requests.Should().BeEmpty();
+        (await Ended()).WhyNot.Should().StartWith("Project1's build may run its code, and nothing could ask");
+    }
+}

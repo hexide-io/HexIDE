@@ -23,7 +23,7 @@ public class MakeProjectGroupTests : IDisposable
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();
     private readonly IEventBus events = Substitute.For<IEventBus>();
     private readonly IProjectManager manager = Substitute.For<IProjectManager>();
-    private readonly IProjectToolchain toolchain = Substitute.For<IProjectToolchain>();
+    private readonly IProjectToolchain toolchain = TestMakers.InstalledCompiler();
     private readonly ProjectDefinition[] projects;
     private readonly ProjectService service;
 
@@ -116,7 +116,7 @@ public class MakeProjectGroupTests : IDisposable
     [InlineData(false, true)]
     public async Task A_library_is_reported_without_writing_it_and_the_next_project_is_made(bool useDefaults, bool installed)
     {
-        toolchain.IsInstalled.Returns(installed);
+        toolchain.Availability.Returns(installed ? ToolchainAvailability.Installed : ToolchainAvailability.NotInstalled);
         projects[0].ProjectType = VBProjectType.OleDll;
         projects[0].UnknownPreSectionLines.Clear();
         var library = Path.Join(root, "P1", "P1.dll");

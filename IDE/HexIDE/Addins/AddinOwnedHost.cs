@@ -180,6 +180,9 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
         host is HexIdeHost concrete ? concrete.RegisterDebugLaunch(launch, origin) : host.RegisterDebugLaunch(launch);
     public IDisposable RegisterProjectType(AddinProjectType type) =>
         host is HexIdeHost concrete ? concrete.RegisterProjectType(type, origin) : host.RegisterProjectType(type);
+    // Checked against the owner's grant, and against who registered the type, where it's registered (#6812).
+    public IDisposable RegisterToolchain(string projectType, HexIDE.IDE.IProjectToolchain toolchain) =>
+        host is HexIdeHost concrete ? concrete.RegisterToolchain(projectType, toolchain, origin) : host.RegisterToolchain(projectType, toolchain);
     public void ReportFailure(string message, Exception? exception = null)
     {
         if (host is HexIdeHost concrete) concrete.ReportFailure(message, exception, origin);

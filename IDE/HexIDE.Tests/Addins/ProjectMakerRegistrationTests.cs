@@ -1,7 +1,6 @@
 using Avalonia.Threading;
 using HexIDE.Addins;
 using HexIDE.IDE;
-using HexIDE.Lsp.Messages;
 using HexIDE.Projects;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Making;
@@ -43,7 +42,6 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
         public Exception? RefusedTypeThrows { get; init; }
         public Exception? UnavailableThrows { get; init; }
         public Exception? MakeThrows { get; init; }
-        public Func<IProjectToolchain?> ToolchainRead { get; set; } = () => null;
 
         public MakeRefusal? RefusedProgramType(ProjectDefinition project)
         {
@@ -82,15 +80,6 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
             if (MakeThrows is not null)
                 throw MakeThrows;
         }
-
-        public IProjectToolchain? Toolchain
-        {
-            get
-            {
-                Calls++;
-                return ToolchainRead();
-            }
-        }
     }
 
     // A type that an add-in of its own reads, with the maker given.
@@ -103,15 +92,16 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
 
     private static ContributedProjects Types(ProjectMakers makers) => new() { Makers = makers };
 
-    private sealed class FakeToolchain(Func<bool> installed) : IProjectToolchain
+    // A toolchain File > Make builds with that throws, as a full disk does.
+    private sealed class ThrowingToolchain(Exception thrown) : IProjectToolchain
     {
-        public bool IsInstalled => installed();
-
-        public Task<ToolchainBuild?> BuildAsync(ProjectDefinition project, string projectFile, string program,
-            Action<string> keepRecovery) =>
-            Task.FromResult<ToolchainBuild?>(new ToolchainBuild(0, ""));
-
-        public IReadOnlyList<(string Uri, Diagnostic Diagnostic)> Diagnostics(string output, ProjectDefinition project) => [];
+        public string Id => "throws";
+        public string CaptionKey => "Str.MakeProject.RunnerToolchainCaption";
+        public ToolchainAvailability Availability => ToolchainAvailability.Installed;
+        public System.Runtime.InteropServices.Architecture TargetArchitecture(ProjectDefinition project) =>
+            System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
+        public BuildRunsProjectCode RunsProjectCode => BuildRunsProjectCode.RunsNone;
+        public Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request) => throw thrown;
     }
 
     // A maker comes only on the type it makes, so the type is refused whole when its owner isn't granted the maker: nothing
@@ -194,16 +184,16 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
         maker.Calls.Should().Be(0);
     }
 
-    // A slow or hostile maker's makes still run under VB6's toolchain's shape until a second type's owner is granted one
-    // (#6188). Until then the IProjectToolchain the API publishes is VB6's, and its captions are HexIDE's own keys, so no
-    // owner but HexIDE's own Basic provider may be granted a maker.
+    // The toolchain is reshaped (#6812), but File > Make still names the project file it packages .vbp, and words a
+    // project it can't make as VB6's (#6812 design, section 4). Until both go, no owner but HexIDE's own Basic provider may
+    // be granted a maker, whose questions File > Make asks.
     [Fact]
-    public void Only_the_Basic_provider_is_granted_a_maker_until_the_toolchain_is_reshaped()
+    public void Only_the_Basic_provider_is_granted_a_maker_while_Make_packages_a_vbp()
     {
         RegistrationGrants.All.Where(grant => grant.MakesProjectTypes.Count > 0).Select(grant => grant.OwnerId)
             .Should().NotBeEmpty().And.OnlyContain(id => id == RegistrationGrants.BasicProvider,
-                "IProjectToolchain is VB6's toolchain's shape, captioned with HexIDE's own keys; #6188 reshapes it, with the "
-                + "captions taken from the owner's granted language-pack keys, before any other owner's grant names a maker");
+                "File > Make names the project file it packages .vbp and words its refusals as VB6's; section 4 of #6812's "
+                + "design removes both before any other owner's grant names a maker");
     }
 
     [AvaloniaFact]
@@ -221,23 +211,6 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
         makers.For(Project())!.ProgramPath(Project());
         first.ProgramPaths.Should().Be(1, "the first maker still serves the type");
         second.ProgramPaths.Should().Be(0);
-    }
-
-    [AvaloniaFact]
-    public void A_maker_that_throws_when_asked_answers_as_no_toolchain_and_stays_registered()
-    {
-        var makers = Makers(Grant("a", Vb6));
-        var maker = new FakeMaker { ToolchainRead = () => throw new InvalidOperationException("boom") };
-        makers.Register(maker, Vb6, Owner("a"));
-
-        makers.InstalledToolchainFor(Project()).Should().BeNull();
-
-        maker.ToolchainRead = () => new FakeToolchain(() => throw new InvalidOperationException("boom"));
-        makers.InstalledToolchainFor(Project()).Should().BeNull();
-
-        maker.ToolchainRead = () => new FakeToolchain(() => true);
-        makers.InstalledToolchainFor(Project()).Should().NotBeNull();
-        makers.Makes(Project()).Should().BeTrue("a throw is contained, and the maker stays");
     }
 
     [AvaloniaFact]
@@ -347,8 +320,9 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
         FluentActions.Invoking(() => provider.Initialize(Substitute.For<IHexIdeHost>())).Should().NotThrow();
     }
 
-    // A host that takes everything else the provider registers, as a substitute, and forwards its project types.
-    private sealed class TypeHost(IHexIdeHost inner, IHexIdeHost types) : IHexIdeHost
+    // A host that takes everything else the provider registers, as a substitute, and forwards its project types and their
+    // toolchains. ProjectToolchainRegistrationTests uses it too.
+    internal sealed class TypeHost(IHexIdeHost inner, IHexIdeHost types) : IHexIdeHost
     {
         public IMenuContributor Menus => inner.Menus;
         public IToolWindowContributor ToolWindows => inner.ToolWindows;
@@ -374,6 +348,7 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
         public IAddinServerConnection RegisterLanguageServer(AddinLanguageServer server) => inner.RegisterLanguageServer(server);
         public IDisposable RegisterDebugLaunch(AddinDebugLaunch launch) => inner.RegisterDebugLaunch(launch);
         public IDisposable RegisterProjectType(AddinProjectType type) => types.RegisterProjectType(type);
+        public IDisposable RegisterToolchain(string projectType, IProjectToolchain toolchain) => types.RegisterToolchain(projectType, toolchain);
         public IDisposable RegisterResources(Uri dictionary) => inner.RegisterResources(dictionary);
         public IDisposable RegisterLanguagePacks(Uri folder) => inner.RegisterLanguagePacks(folder);
         public IDisposable RegisterDesignerPictures(Func<IDesignerDrawingSurface, IDesignerPictures> pictures) =>
@@ -384,7 +359,8 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
         public IDisposable RegisterObjectBrowserLibrary(ObjectBrowserLibrary library) => inner.RegisterObjectBrowserLibrary(library);
     }
 
-    private static (ProjectService Service, IWindowManager Windows) Service(ProjectMakers makers, string exe)
+    private static (ProjectService Service, IWindowManager Windows) Service(ProjectMakers makers, string exe,
+        IProjectToolchain? toolchain = null)
     {
         var windows = Substitute.For<IWindowManager>();
         windows.SaveFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerSaveOptions>()).Returns(exe);
@@ -393,6 +369,8 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
         // VB6's type, registered as the composition registers it, with these makers.
         var types = new ContributedProjects { Makers = makers };
         HexIDE.Tests.Infrastructure.Vb6Types.Register(types);
+        if (toolchain is not null)
+            types.RegisterToolchain(Vb6, toolchain, HexIDE.Desktop.BasicProviderComposition.Origin);
         var service = new ProjectService(() => throw new InvalidOperationException(), windows, Substitute.For<IEventBus>(),
             Substitute.For<IProjectManager>(), Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
             Substitute.For<HexIDE.Sidecar.IUserSidecarService>(), new FileBaselineStore(), localization,
@@ -411,15 +389,15 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
 
     [Vb6Format]
     [AvaloniaFact]
-    public async Task A_maker_that_throws_while_making_fails_the_Make_which_is_never_reported_as_made()
+    public async Task A_toolchain_that_throws_while_making_fails_the_Make_which_is_never_reported_as_made()
     {
         var folder = Directory.CreateTempSubdirectory("hexide-maker-throws-").FullName;
         try
         {
             var makers = Makers(Grant(RegistrationGrants.BasicProvider, Vb6));
-            makers.Register(new FakeMaker { MakeThrows = new IOException("disk full") }, Vb6, HexIDE.Tests.Projects.TestMakers.BasicProvider);
+            makers.Register(new FakeMaker(), Vb6, HexIDE.Tests.Projects.TestMakers.BasicProvider);
             var exe = Path.Join(folder, "Made.exe");
-            var (service, windows) = Service(makers, exe);
+            var (service, windows) = Service(makers, exe, new ThrowingToolchain(new IOException("disk full")));
             var project = MadeProject();
 
             var make = () => service.MakeProject(project);

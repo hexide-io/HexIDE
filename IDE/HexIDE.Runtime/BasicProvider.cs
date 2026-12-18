@@ -20,8 +20,8 @@ namespace HexIDE.Runtime;
 /// <para>
 /// It registers its controls' resources, its language packs, its Form and controls with their toolbox items (#5594), its
 /// control libraries (#5599), what draws the designer's controls (#5591), the VB family's editing helpers (#5403), VB6's
-/// project type (#5625), what makes VB6's projects into programs (#5621), and the engine that runs projects, with its
-/// debugger (#5616).
+/// project type (#5625), what makes VB6's projects into programs (#5621) and its two toolchains, HexIDE's runner and VB6's
+/// compiler (#6812), and the engine that runs projects, with its debugger (#5616).
 /// </para>
 /// </remarks>
 public sealed class BasicProvider : IAddin
@@ -136,11 +136,15 @@ public sealed class BasicProvider : IAddin
         // The VB family's editing helpers (#5403), through the call any add-in makes; the grant lets only this owner make it (#6179).
         registrations.Add(host.RegisterLanguageEditing(LanguageEditing));
         // VB6's projects, through the call any add-in uses; the grant gives the type VB6's identity (#5625), and lets its
-        // maker, File > Make and Make with VB6, come with it (#5621, #6188).
-        registrations.Add(host.RegisterProjectType(
-            Serialization.Vb6ProjectFileFormat.ProjectType() with { Maker = new Making.Vb6ProjectMaker() }));
+        // maker, which answers File > Make's questions, come with it (#5621, #6188).
+        var maker = new Making.Vb6ProjectMaker();
+        registrations.Add(host.RegisterProjectType(Serialization.Vb6ProjectFileFormat.ProjectType() with { Maker = maker }));
+        // What builds them, each on its own, for the type registered just above, which the grant lets it build (#6812):
+        // HexIDE's runner first, which File > Make builds with, then VB6's compiler, for Make with VB6 and Run with VB6.
+        registrations.Add(host.RegisterToolchain(Making.Vb6ProjectMaker.Vb6ProjectTypeId, new Making.RunnerToolchain(maker)));
+        registrations.Add(host.RegisterToolchain(Making.Vb6ProjectMaker.Vb6ProjectTypeId, new Making.Vb6Toolchain()));
         // A refusal throws out of Initialize, so one here leaves the themes, text, controls, editing helpers and VB6's
-        // projects with their maker registered, and the run engine below unregistered (#5642).
+        // projects with their maker and toolchains registered, and the run engine below unregistered (#5642).
         registrations.Add(host.RegisterDesignerPictures(surface => new InProcessDesignerPictures(surface)));
         // VB6's scale rules for its forms' positions and its Lines' units (#5758).
         registrations.Add(host.RegisterDesignPositions(new AvaloniaInterop.ProviderDesignPositions()));

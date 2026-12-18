@@ -224,10 +224,10 @@ public class MadeNamesStayInsideTests : IDisposable
     {
         public int Builds { get; private set; }
 
-        internal override Task<ToolchainBuild?> RunVb6Async(string projectPath, string? outputDirectory)
+        internal override Task<Vb6CompilerRun?> RunVb6Async(string projectPath, string? outputDirectory)
         {
             Builds++;
-            return Task.FromResult<ToolchainBuild?>(new ToolchainBuild(0, ""));
+            return Task.FromResult<Vb6CompilerRun?>(new Vb6CompilerRun(0, ""));
         }
     }
 

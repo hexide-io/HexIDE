@@ -32,6 +32,7 @@ HexIDE.Addins.IHexIdeHost.RegisterObjectBrowserLibrary(HexIDE.Addins.ObjectBrows
 HexIDE.Addins.IHexIdeHost.RegisterResources(System.Uri! dictionary) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterRunEngine(System.Func<HexIDE.IDE.RunEngineServices!, HexIDE.IDE.IRunEngine!>! engine) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterToolboxItem(HexIDE.Runtime.Components.IComponentClass! component, string? iconKey = null) -> System.IDisposable!
+HexIDE.Addins.IHexIdeHost.RegisterToolchain(string! projectType, HexIDE.IDE.IProjectToolchain! toolchain) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.ReportFailure(string! message, System.Exception? exception = null) -> void
 HexIDE.Addins.LibraryMember
 HexIDE.Addins.LibraryMember.<Clone>$() -> HexIDE.Addins.LibraryMember!
@@ -61,6 +62,9 @@ HexIDE.Addins.ServerChatToolResult.ReasonArguments.get -> object![]?
 HexIDE.Addins.ServerChatToolResult.ReasonArguments.init -> void
 HexIDE.Addins.ServerChatToolResult.ReasonKey.get -> string?
 HexIDE.Addins.ServerChatToolResult.ReasonKey.init -> void
+HexIDE.IDE.BuildRunsProjectCode
+HexIDE.IDE.BuildRunsProjectCode.Runs = 0 -> HexIDE.IDE.BuildRunsProjectCode
+HexIDE.IDE.BuildRunsProjectCode.RunsNone = 1 -> HexIDE.IDE.BuildRunsProjectCode
 HexIDE.IDE.ErrorLocation
 HexIDE.IDE.ErrorLocation.Deconstruct(out string! Module, out int Line) -> void
 HexIDE.IDE.ErrorLocation.Equals(HexIDE.IDE.ErrorLocation other) -> bool
@@ -156,13 +160,16 @@ HexIDE.IDE.IProjectMaker.Make(HexIDE.Runtime.ProjectElements.ProjectDefinition! 
 HexIDE.IDE.IProjectMaker.ProgramPath(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> string!
 HexIDE.IDE.IProjectMaker.RefusedProgramName(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> (string! Field, string! Value)?
 HexIDE.IDE.IProjectMaker.RefusedProgramType(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> HexIDE.IDE.MakeRefusal?
-HexIDE.IDE.IProjectMaker.Toolchain.get -> HexIDE.IDE.IProjectToolchain?
 HexIDE.IDE.IProjectMaker.Unavailable(string! program) -> HexIDE.IDE.MakeRefusal?
 HexIDE.IDE.IProjectMaker.WrittenBeside(string! program) -> System.Collections.Generic.IReadOnlyList<string!>!
 HexIDE.IDE.IProjectToolchain
-HexIDE.IDE.IProjectToolchain.BuildAsync(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, string! projectFile, string! program, System.Action<string!>! keepRecovery) -> System.Threading.Tasks.Task<HexIDE.IDE.ToolchainBuild?>!
-HexIDE.IDE.IProjectToolchain.Diagnostics(string! output, HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> System.Collections.Generic.IReadOnlyList<(string! Uri, HexIDE.Lsp.Messages.Diagnostic! Diagnostic)>!
-HexIDE.IDE.IProjectToolchain.IsInstalled.get -> bool
+HexIDE.IDE.IProjectToolchain.Availability.get -> HexIDE.IDE.ToolchainAvailability
+HexIDE.IDE.IProjectToolchain.BuildAsync(HexIDE.IDE.ToolchainBuildRequest! request) -> System.Threading.Tasks.Task<HexIDE.IDE.ToolchainResult?>!
+HexIDE.IDE.IProjectToolchain.CanStartWhatItMade.get -> bool
+HexIDE.IDE.IProjectToolchain.CaptionKey.get -> string!
+HexIDE.IDE.IProjectToolchain.Id.get -> string!
+HexIDE.IDE.IProjectToolchain.RunsProjectCode.get -> HexIDE.IDE.BuildRunsProjectCode
+HexIDE.IDE.IProjectToolchain.TargetArchitecture(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> System.Runtime.InteropServices.Architecture
 HexIDE.IDE.IQuotedDesignerText
 HexIDE.IDE.IQuotedDesignerText.UnwritableQuotedProperties(HexIDE.Runtime.ProjectElements.FormDefinition! form, string! fileName) -> System.Collections.Generic.IReadOnlyList<string!>!
 HexIDE.IDE.IRunEngine
@@ -268,15 +275,47 @@ HexIDE.IDE.RunningForm.Name.init -> void
 HexIDE.IDE.RunningForm.RunningForm(object! Window, string? Name, bool IsRunning) -> void
 HexIDE.IDE.RunningForm.Window.get -> object!
 HexIDE.IDE.RunningForm.Window.init -> void
-HexIDE.IDE.ToolchainBuild
-HexIDE.IDE.ToolchainBuild.<Clone>$() -> HexIDE.IDE.ToolchainBuild!
-HexIDE.IDE.ToolchainBuild.Deconstruct(out int ExitCode, out string! Output) -> void
-HexIDE.IDE.ToolchainBuild.Equals(HexIDE.IDE.ToolchainBuild? other) -> bool
-HexIDE.IDE.ToolchainBuild.ExitCode.get -> int
-HexIDE.IDE.ToolchainBuild.ExitCode.init -> void
-HexIDE.IDE.ToolchainBuild.Output.get -> string!
-HexIDE.IDE.ToolchainBuild.Output.init -> void
-HexIDE.IDE.ToolchainBuild.ToolchainBuild(int ExitCode, string! Output) -> void
+HexIDE.IDE.ToolchainAvailability
+HexIDE.IDE.ToolchainAvailability.Installed = 0 -> HexIDE.IDE.ToolchainAvailability
+HexIDE.IDE.ToolchainAvailability.NotInstalled = 1 -> HexIDE.IDE.ToolchainAvailability
+HexIDE.IDE.ToolchainAvailability.UnsupportedPlatform = 2 -> HexIDE.IDE.ToolchainAvailability
+HexIDE.IDE.ToolchainBuildRequest
+HexIDE.IDE.ToolchainBuildRequest.<Clone>$() -> HexIDE.IDE.ToolchainBuildRequest!
+HexIDE.IDE.ToolchainBuildRequest.Deconstruct(out HexIDE.Runtime.ProjectElements.ProjectDefinition! Project, out string! ProjectFile, out string! Program, out string? Sources, out System.Action<string!>! KeepRecovery) -> void
+HexIDE.IDE.ToolchainBuildRequest.Equals(HexIDE.IDE.ToolchainBuildRequest? other) -> bool
+HexIDE.IDE.ToolchainBuildRequest.KeepRecovery.get -> System.Action<string!>!
+HexIDE.IDE.ToolchainBuildRequest.KeepRecovery.init -> void
+HexIDE.IDE.ToolchainBuildRequest.Program.get -> string!
+HexIDE.IDE.ToolchainBuildRequest.Program.init -> void
+HexIDE.IDE.ToolchainBuildRequest.Project.get -> HexIDE.Runtime.ProjectElements.ProjectDefinition!
+HexIDE.IDE.ToolchainBuildRequest.Project.init -> void
+HexIDE.IDE.ToolchainBuildRequest.ProjectFile.get -> string!
+HexIDE.IDE.ToolchainBuildRequest.ProjectFile.init -> void
+HexIDE.IDE.ToolchainBuildRequest.Sources.get -> string?
+HexIDE.IDE.ToolchainBuildRequest.Sources.init -> void
+HexIDE.IDE.ToolchainBuildRequest.ToolchainBuildRequest(HexIDE.Runtime.ProjectElements.ProjectDefinition! Project, string! ProjectFile, string! Program, string? Sources, System.Action<string!>! KeepRecovery) -> void
+HexIDE.IDE.ToolchainDiagnostic
+HexIDE.IDE.ToolchainDiagnostic.<Clone>$() -> HexIDE.IDE.ToolchainDiagnostic!
+HexIDE.IDE.ToolchainDiagnostic.Deconstruct(out string! Uri, out HexIDE.Lsp.Messages.Diagnostic! Diagnostic) -> void
+HexIDE.IDE.ToolchainDiagnostic.Diagnostic.get -> HexIDE.Lsp.Messages.Diagnostic!
+HexIDE.IDE.ToolchainDiagnostic.Diagnostic.init -> void
+HexIDE.IDE.ToolchainDiagnostic.Equals(HexIDE.IDE.ToolchainDiagnostic? other) -> bool
+HexIDE.IDE.ToolchainDiagnostic.ToolchainDiagnostic(string! Uri, HexIDE.Lsp.Messages.Diagnostic! Diagnostic) -> void
+HexIDE.IDE.ToolchainDiagnostic.Uri.get -> string!
+HexIDE.IDE.ToolchainDiagnostic.Uri.init -> void
+HexIDE.IDE.ToolchainResult
+HexIDE.IDE.ToolchainResult.<Clone>$() -> HexIDE.IDE.ToolchainResult!
+HexIDE.IDE.ToolchainResult.Deconstruct(out bool Succeeded, out string! Output, out System.Collections.Generic.IReadOnlyList<HexIDE.IDE.ToolchainDiagnostic!>! Diagnostics, out System.Collections.Generic.IReadOnlyList<string!>! FilesWritten) -> void
+HexIDE.IDE.ToolchainResult.Diagnostics.get -> System.Collections.Generic.IReadOnlyList<HexIDE.IDE.ToolchainDiagnostic!>!
+HexIDE.IDE.ToolchainResult.Diagnostics.init -> void
+HexIDE.IDE.ToolchainResult.Equals(HexIDE.IDE.ToolchainResult? other) -> bool
+HexIDE.IDE.ToolchainResult.FilesWritten.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HexIDE.IDE.ToolchainResult.FilesWritten.init -> void
+HexIDE.IDE.ToolchainResult.Output.get -> string!
+HexIDE.IDE.ToolchainResult.Output.init -> void
+HexIDE.IDE.ToolchainResult.Succeeded.get -> bool
+HexIDE.IDE.ToolchainResult.Succeeded.init -> void
+HexIDE.IDE.ToolchainResult.ToolchainResult(bool Succeeded, string! Output, System.Collections.Generic.IReadOnlyList<HexIDE.IDE.ToolchainDiagnostic!>! Diagnostics, System.Collections.Generic.IReadOnlyList<string!>! FilesWritten) -> void
 HexIDE.IDE.Vb6TextEncoding.GetEncoding() -> System.Text.Encoding!
 HexIDE.IDE.VbFileDialogAnswer
 HexIDE.IDE.VbFileDialogAnswer.<Clone>$() -> HexIDE.IDE.VbFileDialogAnswer!
@@ -800,9 +839,15 @@ override HexIDE.IDE.RunFailure.ToString() -> string!
 override HexIDE.IDE.RunningForm.Equals(object? obj) -> bool
 override HexIDE.IDE.RunningForm.GetHashCode() -> int
 override HexIDE.IDE.RunningForm.ToString() -> string!
-override HexIDE.IDE.ToolchainBuild.Equals(object? obj) -> bool
-override HexIDE.IDE.ToolchainBuild.GetHashCode() -> int
-override HexIDE.IDE.ToolchainBuild.ToString() -> string!
+override HexIDE.IDE.ToolchainBuildRequest.Equals(object? obj) -> bool
+override HexIDE.IDE.ToolchainBuildRequest.GetHashCode() -> int
+override HexIDE.IDE.ToolchainBuildRequest.ToString() -> string!
+override HexIDE.IDE.ToolchainDiagnostic.Equals(object? obj) -> bool
+override HexIDE.IDE.ToolchainDiagnostic.GetHashCode() -> int
+override HexIDE.IDE.ToolchainDiagnostic.ToString() -> string!
+override HexIDE.IDE.ToolchainResult.Equals(object? obj) -> bool
+override HexIDE.IDE.ToolchainResult.GetHashCode() -> int
+override HexIDE.IDE.ToolchainResult.ToString() -> string!
 override HexIDE.IDE.VbFileDialogAnswer.Equals(object? obj) -> bool
 override HexIDE.IDE.VbFileDialogAnswer.GetHashCode() -> int
 override HexIDE.IDE.VbFileDialogAnswer.ToString() -> string!
@@ -878,8 +923,12 @@ static HexIDE.IDE.RunStart.Failed(HexIDE.IDE.RunFailure! failure) -> HexIDE.IDE.
 static HexIDE.IDE.RunStart.Started(HexIDE.IDE.IEngineRun! run) -> HexIDE.IDE.RunStart!
 static HexIDE.IDE.RunningForm.operator !=(HexIDE.IDE.RunningForm? left, HexIDE.IDE.RunningForm? right) -> bool
 static HexIDE.IDE.RunningForm.operator ==(HexIDE.IDE.RunningForm? left, HexIDE.IDE.RunningForm? right) -> bool
-static HexIDE.IDE.ToolchainBuild.operator !=(HexIDE.IDE.ToolchainBuild? left, HexIDE.IDE.ToolchainBuild? right) -> bool
-static HexIDE.IDE.ToolchainBuild.operator ==(HexIDE.IDE.ToolchainBuild? left, HexIDE.IDE.ToolchainBuild? right) -> bool
+static HexIDE.IDE.ToolchainBuildRequest.operator !=(HexIDE.IDE.ToolchainBuildRequest? left, HexIDE.IDE.ToolchainBuildRequest? right) -> bool
+static HexIDE.IDE.ToolchainBuildRequest.operator ==(HexIDE.IDE.ToolchainBuildRequest? left, HexIDE.IDE.ToolchainBuildRequest? right) -> bool
+static HexIDE.IDE.ToolchainDiagnostic.operator !=(HexIDE.IDE.ToolchainDiagnostic? left, HexIDE.IDE.ToolchainDiagnostic? right) -> bool
+static HexIDE.IDE.ToolchainDiagnostic.operator ==(HexIDE.IDE.ToolchainDiagnostic? left, HexIDE.IDE.ToolchainDiagnostic? right) -> bool
+static HexIDE.IDE.ToolchainResult.operator !=(HexIDE.IDE.ToolchainResult? left, HexIDE.IDE.ToolchainResult? right) -> bool
+static HexIDE.IDE.ToolchainResult.operator ==(HexIDE.IDE.ToolchainResult? left, HexIDE.IDE.ToolchainResult? right) -> bool
 static HexIDE.IDE.Vb6TextEncoding.Source.get -> HexIDE.IDE.Vb6TextEncoding!
 static HexIDE.IDE.VbFileDialogAnswer.operator !=(HexIDE.IDE.VbFileDialogAnswer? left, HexIDE.IDE.VbFileDialogAnswer? right) -> bool
 static HexIDE.IDE.VbFileDialogAnswer.operator ==(HexIDE.IDE.VbFileDialogAnswer? left, HexIDE.IDE.VbFileDialogAnswer? right) -> bool

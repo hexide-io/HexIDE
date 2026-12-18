@@ -68,15 +68,15 @@ public class Vb6ToolchainDiagnosticsTests
 
     /// <summary>
     /// A build whose compiler invocation is replaced by a canned answer. The exe path only has to exist —
-    /// <see cref="Vb6Toolchain.IsInstalled"/> tests for a file, and nothing here starts it.
+    /// <see cref="Vb6Toolchain.Availability"/> tests for a file, and nothing here starts it.
     /// </summary>
     // VB6's real toolchain, the Basic provider's (#5621), with only the compiler run stubbed.
-    private sealed class StubbedCompiler(ToolchainBuild? outcome) : Vb6Toolchain
+    private sealed class StubbedCompiler(Vb6CompilerRun? outcome) : Vb6Toolchain
     {
         /// <summary>How many times vb6.exe would have been started.</summary>
         public int Builds { get; private set; }
 
-        internal override Task<ToolchainBuild?> RunVb6Async(string projectPath, string? outputDirectory)
+        internal override Task<Vb6CompilerRun?> RunVb6Async(string projectPath, string? outputDirectory)
         {
             Builds++;
             return Task.FromResult(outcome);
@@ -88,7 +88,7 @@ public class Vb6ToolchainDiagnosticsTests
     {
         private readonly StubbedCompiler compiler;
 
-        public StubbedBuild(ILspClient lsp, IWindowManager windows, ILocalizationService localization, ToolchainBuild? outcome,
+        public StubbedBuild(ILspClient lsp, IWindowManager windows, ILocalizationService localization, Vb6CompilerRun? outcome,
             CodeTrust? trust = null)
             : this(lsp, windows, localization, new StubbedCompiler(outcome), trust)
         {
@@ -113,7 +113,7 @@ public class Vb6ToolchainDiagnosticsTests
         var strings = Localization();
         var trust = new CodeTrust(_windows, strings, path => string.Equals(path, Form1Path, StringComparison.OrdinalIgnoreCase));
         return (StubbedBuild)WithVb6ExePath(() => new StubbedBuild(
-            _lsp, _windows, strings, new ToolchainBuild(0, ""), trust));
+            _lsp, _windows, strings, new Vb6CompilerRun(0, ""), trust));
     }
 
     [Fact]
@@ -128,6 +128,7 @@ public class Vb6ToolchainDiagnosticsTests
             MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
     }
 
+    // Run asks before its build, and the build's own question finds the Yes remembered, so it's asked once (#6812).
     [Fact]
     public async Task Run_with_VB6_makes_downloaded_code_once_the_developer_says_Yes()
     {
@@ -136,11 +137,39 @@ public class Vb6ToolchainDiagnosticsTests
         await build.RunWithVb6Async(ProjectWithTwoForms());
 
         build.Builds.Should().Be(1);
+        await _windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
+    }
+
+    // VB6's compiler declares that making may run the project's code, so Make with VB6 asks too (#6812), as the untrusted-code
+    // delta's "A Make whose build runs the code" says. It used to build downloaded code unasked.
+    [Fact]
+    public async Task Make_with_VB6_asks_before_making_downloaded_code_and_a_No_makes_nothing()
+    {
+        var build = BuildAsking(MessageBoxResult.No);
+
+        (await build.MakeWithVb6Async(ProjectWithTwoForms())).Should().BeFalse();
+
+        build.Builds.Should().Be(0);
+        await _windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
+    }
+
+    [Fact]
+    public async Task Make_with_VB6_makes_downloaded_code_once_the_developer_says_Yes()
+    {
+        var build = BuildAsking(MessageBoxResult.Yes);
+
+        (await build.MakeWithVb6Async(ProjectWithTwoForms())).Should().BeTrue();
+
+        build.Builds.Should().Be(1);
+        await _windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
     }
 
     private Vb6ToolchainService Build(int exitCode, string output = "") =>
         WithVb6ExePath(() => new StubbedBuild(
-            _lsp, _windows, Localization(), new ToolchainBuild(exitCode, output)));
+            _lsp, _windows, Localization(), new Vb6CompilerRun(exitCode, output)));
 
     private Vb6ToolchainService BuildThatTimesOut() =>
         WithVb6ExePath(() => new StubbedBuild(_lsp, _windows, Localization(), outcome: null));

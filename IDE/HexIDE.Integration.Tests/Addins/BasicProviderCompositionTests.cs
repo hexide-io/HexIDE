@@ -65,8 +65,8 @@ public class BasicProviderCompositionTests
     public void A_host_that_is_not_the_IDEs_takes_every_registration_through_the_host_interface()
     {
         // Every registration the provider makes is on the host interface since phase 3: language editing (#6179), the maker on
-        // VB6's project type (#6188) and the run engine (#6206). So a host that isn't the IDE's takes them all, and the owned
-        // host refuses none.
+        // VB6's project type (#6188), its two toolchains for that type (#6812) and the run engine (#6206). So a host that isn't
+        // the IDE's takes them all, and the owned host refuses none.
         var host = Substitute.For<IHexIdeHost>();
         host.ToolWindows.Returns(new AddinToolWindowService());
         using var log = new CapturedLog();
@@ -77,6 +77,7 @@ public class BasicProviderCompositionTests
         host.Received(HexIDE.Runtime.BasicProvider.Resources.Count).RegisterResources(Arg.Any<Uri>());
         host.Received(1).RegisterLanguageEditing(Arg.Any<HexIDE.Language.LanguageEditing>());
         host.Received(1).RegisterProjectType(Arg.Is<AddinProjectType>(type => type.Maker != null));
+        host.Received(2).RegisterToolchain(HexIDE.Projects.Vb6ProjectType.Id, Arg.Any<HexIDE.IDE.IProjectToolchain>());
         host.Received(1).RegisterDesignPositions(Arg.Any<IDesignPositions>());
         host.Received(1).RegisterRunEngine(Arg.Any<Func<HexIDE.IDE.RunEngineServices, HexIDE.IDE.IRunEngine>>());
         log.Events.Should().NotContain(e => e.RenderMessage().Contains("registration was refused", StringComparison.Ordinal));

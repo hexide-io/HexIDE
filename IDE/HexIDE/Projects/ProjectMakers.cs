@@ -1,15 +1,15 @@
 using Avalonia.Threading;
 using HexIDE.Addins;
 using HexIDE.IDE;
-using HexIDE.Lsp.Messages;
 using HexIDE.Runtime.ProjectElements;
 using Serilog;
 
 namespace HexIDE.Projects;
 
 /// <summary>
-/// The makers registered for project types (#3411 slice 2.8, #5621). File > Make, Make Project Group, Make with VB6 and
-/// Start with VB6 are offered for a project only while a maker for its type is registered here.
+/// The makers registered for project types (#3411 slice 2.8, #5621). File > Make and Make Project Group are offered for a
+/// project only while a maker for its type is registered here; what builds it is the type's toolchains'
+/// (<see cref="ProjectToolchains"/>, #6812).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -94,13 +94,6 @@ internal sealed class ProjectMakers
 
     /// <summary>Whether a maker is registered for <paramref name="project"/>'s type.</summary>
     internal bool Makes(ProjectDefinition? project) => RegistrationFor(project) is not null;
-
-    /// <summary>
-    /// The toolchain of <paramref name="project"/>'s type, when it has one and its compiler is installed here, or null. A
-    /// maker that throws while asked is logged and answered as having none.
-    /// </summary>
-    internal IProjectToolchain? InstalledToolchainFor(ProjectDefinition? project) =>
-        For(project)?.Toolchain is { IsInstalled: true } toolchain ? toolchain : null;
 
     private Registration? RegistrationFor(ProjectDefinition? project)
     {
@@ -218,33 +211,5 @@ internal sealed class ProjectMakers
 
         public void Make(ProjectDefinition project, string sources, string projectFile, string program) =>
             Failing(registration, () => { Inner.Make(project, sources, projectFile, program); return true; }, nameof(Make));
-
-        public IProjectToolchain? Toolchain =>
-            Call(registration, () => Inner.Toolchain, null, nameof(Toolchain)) is { } toolchain
-                ? new ContainedToolchain(registration, toolchain)
-                : null;
-    }
-
-    private sealed class ContainedToolchain(Registration registration, IProjectToolchain inner) : IProjectToolchain
-    {
-        public bool IsInstalled => Call(registration, () => inner.IsInstalled, false, "Toolchain.IsInstalled");
-
-        public async Task<ToolchainBuild?> BuildAsync(ProjectDefinition project, string projectFile, string program,
-            Action<string> keepRecovery)
-        {
-            try
-            {
-                return await inner.BuildAsync(project, projectFile, program, keepRecovery);
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Project makers: Toolchain.BuildAsync threw in the maker of {Addin} ({AddinId}); the build failed",
-                    registration.Owner.Title, registration.Owner.Id);
-                throw;
-            }
-        }
-
-        public IReadOnlyList<(string Uri, Diagnostic Diagnostic)> Diagnostics(string output, ProjectDefinition project) =>
-            Failing(registration, () => inner.Diagnostics(output, project), "Toolchain.Diagnostics");
     }
 }

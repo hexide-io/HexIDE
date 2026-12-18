@@ -2264,7 +2264,8 @@ public partial class ProjectService : IProjectService
     private Task ReportProjectMakesNoProgram(ProjectDefinition project, MakeOutcomes.Make make)
     {
         make.NotMade($"{project.Name} builds a library or component and produces no runnable program, so nothing was written", true);
-        if (contributed.Makers.InstalledToolchainFor(project) is null)
+        // Named only where Make with VB6 is offered: a toolchain that can start what it made, installed here (#6812).
+        if (contributed.Toolchains.StartingToolchainFor(project) is null)
             return windowManager.MessageBox(
                 string.Format(localization.GetString("Str.MakeProject.NoProgramWithoutToolchain"), project.Name),
                 icon: MessageBoxIcon.Information);
@@ -2308,6 +2309,17 @@ public partial class ProjectService : IProjectService
             await windowManager.MessageBox(localization.GetString("Str.MakeProject.Browser"), icon: MessageBoxIcon.Information);
             throw new OperationCanceledException();
         }
+
+        // What builds it is the type's first toolchain, registered by its provider (#6812): for VB6's, HexIDE's runner. With
+        // none, the make fails as a build that throws does.
+        var toolchain = contributed.Toolchains.For(projectDefinition).FirstOrDefault()
+            ?? throw new InvalidOperationException(
+                $"nothing loaded builds {projectDefinition.ContributedBy ?? Vb6ProjectType.Id} projects, so {projectDefinition.Name} wasn't made.");
+
+        // A build that may run the project's code asks about code from outside this computer first, as F5 does, and a No
+        // makes nothing (#6812). Asked before anything is written. HexIDE's runner runs none, so it's never asked for it.
+        if (ProjectToolchains.RunsCode(toolchain) && !await TrustedToBuildAsync(projectDefinition, make))
+            throw new OperationCanceledException();
 
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
 
@@ -2471,10 +2483,16 @@ public partial class ProjectService : IProjectService
             var projectFile = Path.Join(tempPath, Path.ChangeExtension(exeFileName, "vbp"));
             SerializeOnlyProjectToFile(projectDefinition, projectFile, includeRelatedDocuments: false);
 
-            // The maker makes the program from the written sources while the members still point at them, which the
-            // finally below undoes. A maker that throws fails the Make, which is never reported as made (#5621).
+            // The toolchain builds the program from the written sources while the members still point at them, which the
+            // finally below undoes. One that throws, fails, or runs too long fails the Make, which is never reported as
+            // made (#5621, #6812).
             replaced = File.Exists(exePath);
-            maker.Make(projectDefinition, tempPath, projectFile, exePath);
+            var built = await toolchain.BuildAsync(new ToolchainBuildRequest(projectDefinition, projectFile, exePath, tempPath,
+                kept => Log.Warning("Make kept {Project}'s previous program as {Recovery}", projectDefinition.Name, kept)));
+            if (built is null)
+                throw new InvalidOperationException("the build ran too long and was stopped.");
+            if (!built.Succeeded)
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(built.Output) ? "the build failed." : built.Output);
         }
         finally
         {
@@ -2517,18 +2535,48 @@ public partial class ProjectService : IProjectService
     private string Unfaithful() =>
         $"{HexIDE.IDE.Distribution.DisplayName} can't write {string.Join(", ", refusedThisSave)} as they were read, so nothing was written";
 
+    /// <summary>
+    /// Whether <paramref name="project"/> holds no code from outside this computer that hasn't been allowed, or the developer
+    /// allowed it now (#6812). With no code trust to ask, which only a test makes, it fails closed.
+    /// </summary>
+    private async Task<bool> TrustedToBuildAsync(ProjectDefinition project, MakeOutcomes.Make make)
+    {
+        if (trust is null)
+        {
+            Log.Warning("{Project} was not made: its toolchain's build may run its code, and there's no code trust to ask", project.Name);
+            make.NotMade($"{project.Name}'s build may run its code, and nothing could ask whether to trust it, so nothing was written", false);
+            return false;
+        }
+        if (trust.Unapproved(project) is not { Count: > 0 } files || await trust.AskAsync(project.Name, files))
+            return true;
+        make.NotMade($"{project.Name} holds code from outside this computer that its build may run, and the developer said No, "
+                     + "so nothing was written", false);
+        return false;
+    }
+
     /// <summary>Whether a maker is registered for <paramref name="project"/>'s type, so File > Make offers it (#5621).</summary>
     public bool CanMake(ProjectDefinition? project) => contributed.Makers.Makes(project);
 
-    /// <summary>Raised, on the UI thread, when a maker is registered or withdrawn (#5621).</summary>
+    /// <summary>Raised, on the UI thread, when a maker or a toolchain is registered or withdrawn (#5621, #6812).</summary>
     public event Action? MakersChanged
     {
-        add => contributed.Makers.Changed += value;
-        remove => contributed.Makers.Changed -= value;
+        add
+        {
+            contributed.Makers.Changed += value;
+            contributed.Toolchains.Changed += value;
+        }
+        remove
+        {
+            contributed.Makers.Changed -= value;
+            contributed.Toolchains.Changed -= value;
+        }
     }
 
     /// <summary>The makers registered for each project type (#5621), which the IDE's toolchain flow asks too.</summary>
     internal ProjectMakers Makers => contributed.Makers;
+
+    /// <summary>The toolchains registered for each project type (#6812), which File > Make and the VB6 commands build with.</summary>
+    internal ProjectToolchains Toolchains => contributed.Toolchains;
 
     public Task SaveProject(ProjectDefinition project, bool saveAs) =>
         SaveProject(project, saveAs, writeUnchangedMembers: false);

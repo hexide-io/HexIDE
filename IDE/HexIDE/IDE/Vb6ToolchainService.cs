@@ -15,13 +15,20 @@ using HexIDE.Debugging;
 namespace HexIDE.IDE;
 
 /// <summary>
-/// Make with VB6 and Run > Start with VB6 as a user meets them (#3411 slice 2.8, #5621): the dialogs, the trust prompt Start
-/// with VB6 asks first, the compiler's diagnostics in the editor, the last-run record, and starting what was made.
+/// Make with VB6 and Run > Start with VB6 as a user meets them (#3411 slice 2.8, #5621): the dialogs, the trust prompts, the
+/// compiler's diagnostics in the editor, the last-run record, and starting what was made.
 /// </summary>
 /// <remarks>
-/// The build is the project type's toolchain, which its maker brings: for VB6's type, the Basic provider's, which finds
-/// <c>VB6.EXE</c>, builds and reads its log. With no maker registered for the project's type, or no compiler installed,
-/// neither command is offered.
+/// <para>
+/// The build is the project type's first toolchain that can start what it made and is installed here (#6812): for VB6's
+/// type, the Basic provider's VB6 compiler, which finds <c>VB6.EXE</c>, builds and reads its log. With none, neither command
+/// is offered. Nothing here names a provider or a toolchain: Make With and Start Once With replace both commands later.
+/// </para>
+/// <para>
+/// <b>Code from outside this computer is asked about before a build that may run it.</b> Run with VB6 always asks, since it
+/// starts the program. Make with VB6 asks when the toolchain's build may run the project's code
+/// (<see cref="ProjectToolchains.RunsCode"/>), as VB6's compiler declares it may.
+/// </para>
 /// </remarks>
 public class Vb6ToolchainService : IVb6ToolchainService
 {
@@ -32,6 +39,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
     private readonly CodeTrust trust;
     private readonly ProjectRunRecords runRecords;
     private readonly ProjectMakers makers;
+    private readonly ProjectToolchains toolchains;
     private readonly NetworkOutputConsent networkOutput;
 
     public Vb6ToolchainService(ILspClient lspClient, IEventBus eventBus, IWindowManager windowManager, ILocalizationService localization,
@@ -45,6 +53,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
         this.windowManager = windowManager;
         _localization = localization;
         makers = contributed.Makers;
+        toolchains = contributed.Toolchains;
     }
 
     /// <summary>Whether a file exists; for tests, which record every path asked about (#5930).</summary>
@@ -53,7 +62,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
     /// <summary>Opens a made program to hash it; for tests, which record every path touched (#5930).</summary>
     internal Func<string, Stream> OpenRead { get; init; } = File.OpenRead;
 
-    public bool IsAvailableFor(ProjectDefinition? project) => makers.InstalledToolchainFor(project) is not null;
+    public bool IsAvailableFor(ProjectDefinition? project) => toolchains.StartingToolchainFor(project) is not null;
 
     public async Task<bool> MakeWithVb6Async(ProjectDefinition project) => await BuildAsync(project, forRun: false) is not null;
 
@@ -68,7 +77,8 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
     private async Task<Built?> BuildAsync(ProjectDefinition project, bool forRun)
     {
-        if (makers.For(project) is not { } maker || makers.InstalledToolchainFor(project) is not { } toolchain)
+        // Found once, so the toolchain whose declaration decides the trust question below is the one that builds.
+        if (makers.For(project) is not { } maker || toolchains.StartingToolchainFor(project) is not { } toolchain)
         {
             await windowManager.MessageBox(
                 _localization.GetString("Str.Vb6Toolchain.Vb6NotFound"),
@@ -83,6 +93,13 @@ public class Vb6ToolchainService : IVb6ToolchainService
                 _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             return null;
         }
+
+        // A build that may run the project's code asks about code from outside this computer first, and a No builds nothing
+        // (#6812). Run with VB6 asked before it came here, whatever the toolchain declares, since it starts the program; a Yes
+        // there is remembered, so this asks again only about a file that arrived since.
+        if (ProjectToolchains.RunsCode(toolchain)
+            && trust.Unapproved(project) is { Count: > 0 } files && !await trust.AskAsync(project.Name, files))
+            return null;
 
         // The program's name comes from the project. VB6 writes it where a path there points when it builds in place, and
         // the build would move it there, and Start with VB6 would start it there, so one that isn't a plain file name is
@@ -128,12 +145,10 @@ public class Vb6ToolchainService : IVb6ToolchainService
         var before = FileExists(exePath) ? new ProgramBefore(true, HashOf(exePath)) : new ProgramBefore(false, null);
 
         string? recovery = null;
-        ToolchainBuild? outcome;
-        IReadOnlyList<(string Uri, HexIDE.Lsp.Messages.Diagnostic Diagnostic)> diagnostics;
+        ToolchainResult? outcome;
         try
         {
-            outcome = await toolchain.BuildAsync(project, projectFile, exePath, path => recovery = path);
-            diagnostics = outcome is { ExitCode: not 0 } ? toolchain.Diagnostics(outcome.Output, project) : [];
+            outcome = await toolchain.BuildAsync(new ToolchainBuildRequest(project, projectFile, exePath, null, path => recovery = path));
         }
         catch (Exception ex)
         {
@@ -166,9 +181,10 @@ public class Vb6ToolchainService : IVb6ToolchainService
             return null;
         }
 
-        if (outcome.ExitCode != 0)
+        if (!outcome.Succeeded)
         {
-            var byUri = diagnostics
+            // The toolchain read its own output into these (#6812): the IDE parses no compiler's text.
+            var byUri = outcome.Diagnostics
                 .GroupBy(x => x.Uri)
                 .ToDictionary(g => g.Key, g => g.Select(x => x.Diagnostic).ToArray());
 
@@ -186,7 +202,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
         }
 
         await ReportRecoveryAsync();
-        return outcome.ExitCode == 0 ? new Built(exePath, before) : null;
+        return outcome.Succeeded ? new Built(exePath, before) : null;
 
         async Task ReportRecoveryAsync()
         {

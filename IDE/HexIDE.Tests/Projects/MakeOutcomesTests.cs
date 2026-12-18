@@ -71,8 +71,7 @@ public class MakeOutcomesTests : IDisposable
         localization.GetString("Str.MakeProject.NoProgramWithoutToolchain").Returns("{0} builds a library or component. Nothing was made.");
         localization.GetString("Str.Menu.File.MakeWithVb6Format").Returns("Build {0} with toolchain...");
         var project = new ProjectDefinition(VBProjectType.OleDll, "Library");
-        var toolchain = installed ? Substitute.For<IProjectToolchain>() : null;
-        toolchain?.IsInstalled.Returns(true);
+        var toolchain = installed ? TestMakers.InstalledCompiler() : null;
         var service = Service(toolchain);
 
         Func<Task> make = () => service.MakeProject(project);
