@@ -36,7 +36,14 @@ internal sealed class StandInFormat : IProjectFileFormat
     private sealed class NoRules : IReadOnlyRegionRules;
 
     public string? Prefix { get; set; }
-    public string CodePrefix(FormDefinition form) => Prefix ?? $"prefix of {form.Name}: {Stamp}\r\n";
+
+    /// <summary>
+    /// The prefix of every form in place of <see cref="Prefix"/>, for a test whose forms and modules have headers
+    /// of different lengths (#3663).
+    /// </summary>
+    public string? FormPrefix { get; set; }
+
+    public string CodePrefix(FormDefinition form) => FormPrefix ?? Prefix ?? $"prefix of {form.Name}: {Stamp}\r\n";
     public string CodePrefix(ModuleDefinition module) => Prefix ?? $"prefix of {module.Name}: {Stamp}\r\n";
     public bool CarriesName { get; set; } = true;
     public bool PrefixCarriesName(ModuleDefinition module) => CarriesName;
