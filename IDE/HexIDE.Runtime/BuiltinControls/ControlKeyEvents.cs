@@ -149,7 +149,7 @@ internal static class ControlKeyEvents
         // #7352, kh0–kh6: the form raises its own keys when no control has focus, with either KeyPreview setting.
         // Read live focus because the form's ActiveControl remembers the last control (#2437). A focused menu item is one of
         // the form's controls too, so keys that move through an open menu stay off the form.
-        // Modal forms were outside #7352's measurements, so keep their empty-form path until #7386 measures them.
+        // Modal forms keep their empty-form path for now. VB6 raises their keys too (oracle 1218c, km0 and km1): #7386.
         bool ReceivesOwnKeys() => form.Context.Program?.IsShowingModal(form.Context) == true
             ? Empty()
             : VBFormRuntime.FindControl(form, form.FocusManager?.GetFocusedElement() as ILogical) is null;
@@ -161,7 +161,7 @@ internal static class ControlKeyEvents
         }
         form.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
-            // Tab was measured on empty forms only (#7386). With controls, leave it to focus navigation.
+            // Tab with controls is left to focus navigation for now. VB6 raises KeyDown and KeyPress 9 there (1218c, kt1, kt6): #7386.
             if (e.Handled || !ReceivesOwnKeys() || e.Key == Key.Tab && !Empty()) return;
             var code = e.Key switch
             {
