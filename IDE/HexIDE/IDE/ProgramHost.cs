@@ -10,8 +10,11 @@ using HexIDE.Localization;
 
 namespace HexIDE.IDE;
 
-/// <summary>The IDE's dialogs and failure texts for a running program (#4066).</summary>
-public sealed class ProgramHost(IWindowManager windowManager, ILocalizationService localization) : IProgramHost
+/// <summary>The IDE's dialogs and failure texts for a running program (#4066), and where its printed documents go (#7107).</summary>
+/// <param name="printedDocuments">The IDE's printed-documents bar. Without it the host offers no folder, and the Printer
+/// refuses to save, as a test's host does.</param>
+public sealed class ProgramHost(IWindowManager windowManager, ILocalizationService localization,
+    HexIDE.Printing.PrintedDocumentsViewModel? printedDocuments = null) : IProgramHost
 {
     public IHostedForm CreateForm(HostedFormRequest request) => new HostedForm(windowManager, request);
 
@@ -145,6 +148,10 @@ public sealed class ProgramHost(IWindowManager windowManager, ILocalizationServi
     public string NotImplementedYet => localization.GetString("Str.ProjectRunner.NotImplementedYet");
 
     public string NotRunByDesign => localization.GetString("Str.ProjectRunner.NotRunByDesign");
+
+    public string? PrintedDocumentsFolder() => printedDocuments?.FolderForRun();
+
+    public void DocumentPrinted(PrintedDocumentReport report) => printedDocuments?.Printed(report);
 
     public string UserControlLimitExceeded(string controlName, string controlType, bool nesting, int maxLevels, int maxControls) =>
         string.Format(nesting ? localization.GetString("Str.ProjectLoad.UserControlNestingLimit")

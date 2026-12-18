@@ -677,7 +677,8 @@ public class MainViewViewModelTests : IDisposable
             debug ?? _debugController,
             new RecentEditsToolViewModel(new RecentEditHistory(_eventBus), () => editorService, loc),
             logFolderOpener: logFolderOpener, recoveryOffers: recoveryOffers, externalDebugger: external, findReferences: references, callHierarchy: hierarchy, typeHierarchy: typeHierarchy,
-            runWith: null, projectTemplates: new AddinProjectTemplateService());
+            runWith: null, projectTemplates: new AddinProjectTemplateService(),
+            printedDocuments: new HexIDE.Printing.PrintedDocumentsViewModel(loc, statusBar ?? _statusBarService));
     }
 
     private sealed class RequeryProbe : IDisposable

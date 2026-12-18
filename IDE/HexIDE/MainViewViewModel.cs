@@ -197,6 +197,8 @@ public partial class MainViewViewModel : ObservableObject
         else if (IsInBreakMode && debugController.CurrentStop is { ConditionError: { } error } stop)
             StatusBar.SetImmediateMessage(string.Format(localization.GetString("Str.Debug.Conditions.EvaluationFailed"),
                 stop.ConditionExpression, stop.Module, stop.Line, error));
+        else if (!IsInBreakMode && PrintedDocuments.StatusAfterRun is { } printed)
+            StatusBar.SetMessage(printed);   // names the run's latest printed document (#7107)
         else
             StatusBar.ClearMessage();
     }
@@ -320,6 +322,9 @@ public partial class MainViewViewModel : ObservableObject
 
     public IProfileService Profile { get; }
     public AddinProjectTemplateService ProjectTemplates { get; }
+
+    /// <summary>The bar listing the documents a run printed (#7107).</summary>
+    public HexIDE.Printing.PrintedDocumentsViewModel PrintedDocuments { get; }
 
     internal AddinMenuService AddinMenuService { get; }
 
@@ -1762,9 +1767,11 @@ public partial class MainViewViewModel : ObservableObject
         HexIDE.Recovery.IRecoveryOffers? recoveryOffers,
         RunWithMenuViewModel? runWith,
         ILogFolderOpener? logFolderOpener,
-        AddinProjectTemplateService projectTemplates)
+        AddinProjectTemplateService projectTemplates,
+        HexIDE.Printing.PrintedDocumentsViewModel printedDocuments)
     {
         ProjectTemplates = projectTemplates;
+        PrintedDocuments = printedDocuments;
         logFolderOpener ??= new PlatformLogFolderOpener();
         OpenLogFolderCommand = new DelegateCommand(() => OpenLogFolderAsync(windowManager, localization, logFolderOpener).ListenErrors());
         RunWith = runWith;
@@ -2250,6 +2257,16 @@ public partial class MainViewViewModel : ObservableObject
 
         projectRunnerService.ObservePropertyChanged(x => x.RunningProject)
             .Subscribe(_ => UpdateDesignerRunState());
+
+        // A run pins its printed-documents folder at its first EndDoc; the bar lets it go after the run, once it's emptied.
+        projectRunnerService.ObservePropertyChanged(x => x.RunningProject)
+            .Subscribe(_ =>
+            {
+                if (projectRunnerService.RunningProject is null)
+                    PrintedDocuments.RunEnded();
+                else
+                    PrintedDocuments.RunStarted();
+            });
 
         projectRunnerService.ObservePropertyChanged(x => x.IsRunning)
             .Subscribe(_ =>

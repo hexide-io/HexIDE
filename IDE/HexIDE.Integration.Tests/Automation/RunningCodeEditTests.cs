@@ -455,6 +455,7 @@ public class RunningCodeEditTests : IAsyncDisposable
             JsonSerializer.Serialize(await tools.GetDebugStateAsync(TestContext.Current.CancellationToken))
                 .Should().NotContain("changed since");
             Phase("edit while running");
+            const string programmaticEdit = "' other programmatic edit\r\n";
             string? note;
             if (mode is "set_file_content" or "set_form_content")
             {
@@ -475,7 +476,7 @@ public class RunningCodeEditTests : IAsyncDisposable
             }
             else
             {
-                editor.Document.Insert(editor.Document.TextLength, "' other programmatic edit\r\n");
+                editor.Document.Insert(editor.Document.TextLength, programmaticEdit);
                 note = null;
             }
             runner.IsRunning.Should().BeTrue();
@@ -496,6 +497,16 @@ public class RunningCodeEditTests : IAsyncDisposable
             state.Should().Contain(changed).And.Contain("changed since");
             var breakpoint = await tools.SetBreakpointsAsync("Module1", []);
             breakpoint.Note.Should().Contain(changed).And.Contain("changed since");
+            if (mode == "programmatic")
+            {
+                editor.Document.Remove(editor.Document.TextLength - programmaticEdit.Length, programmaticEdit.Length);
+                state = JsonSerializer.Serialize(await tools.GetDebugStateAsync(TestContext.Current.CancellationToken));
+                breakpoint = await tools.SetBreakpointsAsync("Module1", []);
+
+                using var assertions = new AwesomeAssertions.Execution.AssertionScope();
+                state.Should().NotContain("changed since");
+                breakpoint.Note.Should().NotContain("changed since");
+            }
             var search = new TextBox { DataContext = editor };
             window.Content = search;
             var incidental = TypeDocument(tools, search, "search query");

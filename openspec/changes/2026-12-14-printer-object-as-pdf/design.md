@@ -219,6 +219,15 @@ Read at `cf9e7bf42`.
   - Open passes the path the IDE rebuilt, and nothing the runner sent, to the operating system's handler.
   - The notice never takes activation, so a running form gets no `Deactivate` from it.
   - The status bar names the latest file.
+  - **It's a bar inside the IDE's main window, above the status bar** (the supervisor, 2026-12-17). No window or dock pane
+    in the IDE opens without taking activation, and a bar in the window the IDE already has activates nothing, in
+    single-view and desktop mode alike. It matches the code and form views' banners. Its buttons are in the window's tab
+    order, and each has an automation id.
+  - **The folder is held from the run's first `EndDoc`** until the next run prints, or until every entry is dismissed
+    once the run has ended. A second ask in the same run gets the same folder, so an engine that asks again can't make
+    the IDE let go of what it holds. A report with no folder held is ignored and logged.
+  - **A refused folder is shown in the bar.** The host can only answer no folder, so the program's own error doesn't
+    say why.
 - **Automation:** an automation client must be able to read the same list. hexide-mcp decides which tool reports it
   (open question 1).
 - **A made program** (settled at review): shows a small window once per `EndDoc` that doesn't take activation, with the
@@ -226,6 +235,11 @@ Read at `cf9e7bf42`.
   - VB6 shows nothing, so this is a divergence, recorded as one. It's the only way someone running a made program learns
     the file exists.
 - **Headless `HexIDE.Standalone`:** writes one line naming the file to standard error, and shows nothing.
+- **Neither needs the IDE's check, so neither gets a Core grant** (the supervisor, 2026-12-17). `HexIDE.Standalone` is a
+  provider, like `HexIDE.Runtime`, and Core grants a provider no internals (#6415). The check exists because the IDE takes
+  a name from an engine it doesn't trust. A made program writes the PDF in its own process and shows the file it wrote
+  itself, so nothing untrusted stands between the writer and Open. Its window opens the path its own writer produced,
+  whose last segment is the same checked `.pdf` name, started with an argument list as in step 7.
 
 ### 4. The font rule at run time (Proposed)
 

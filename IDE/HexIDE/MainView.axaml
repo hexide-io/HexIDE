@@ -10,6 +10,7 @@
              xmlns:ide="clr-namespace:HexIDE.IDE;assembly=HexIDE.Core"
              xmlns:dockSettings="clr-namespace:Dock.Settings;assembly=Dock.Settings"
              xmlns:forms="clr-namespace:HexIDE.Forms.ViewModels"
+             xmlns:printing="clr-namespace:HexIDE.Printing"
              mc:Ignorable="d" d:DesignWidth="1080" d:DesignHeight="551"
              x:DataType="vb:MainViewViewModel"
              x:Name="RootView"
@@ -444,6 +445,9 @@
                     </ClassicBorderDecorator>
                 </DockPanel>
             </ClassicBorderDecorator>
+
+            <!-- The documents a run printed, above the status bar (#7107). -->
+            <printing:PrintedDocumentsBar DockPanel.Dock="Bottom" DataContext="{CompiledBinding PrintedDocuments}" />
 
             <DockControl x:Name="DockControl" Layout="{Binding Layout}">
                 <DockControl.Styles>

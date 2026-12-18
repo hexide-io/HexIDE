@@ -47,7 +47,7 @@ def main(paths):
     literals = [n for n in os.environ.get("CORPUS_NEEDLES", "").split("\x1f") if n]
     pattern = os.environ.get("HEXIDE_IDENTITY_PATTERN")
     regex = re.compile(pattern, re.IGNORECASE) if pattern else None
-    labels = os.environ.get("CORPUS_NEEDLE_LABELS", "").split("")
+    labels = os.environ.get("CORPUS_NEEDLE_LABELS", "").split("\x1f")
     forms = []
     for i, n in enumerate(literals):
         key = labels[i] if i < len(labels) and labels[i] else f"needle{i}"
