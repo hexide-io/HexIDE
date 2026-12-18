@@ -1030,11 +1030,11 @@ measured the scale's extents and where `Line` and `Circle` land, but not:
 - the values `DrawMode`, `DrawStyle`, `FillStyle` and `FillColor` keep, and `DrawStyle = 5`'s hold on `DrawWidth`.
 
 **The probe.** The fifth sitting's harness, on the same guest:
-- eight Sub Main programs, built native and p-code with `/make`;
+- nine Sub Main programs, built native and p-code with `/make`;
 - Microsoft Print to PDF on a local file port, with A4 paper from the user's preferences;
 - each statement under `On Error Resume Next`, logging `Err` and the members it touched.
 
-Native and p-code logged the same lines in all eight, apart from the seconds each job took to spool.
+Native and p-code logged the same lines in all nine, apart from the seconds each job took to spool.
 
 ### The scale's modes and errors
 
@@ -1095,7 +1095,8 @@ On all nine pages the PDF started "x" 13 device pixels across, on a baseline 660
 Singles, and `Width` read 11906 and `TwipsPerPixelX` 2.4 in every scale.
 
 - **A written position is kept in whole twips.** Read back, it's those twips in the scale's units, plus its origin.
-  Placed on the page, those twips go to the nearest pixel, half up.
+  Placed on the page, those twips go to the nearest pixel, half up. **Half a twip goes to even:** in twips,
+  `CurrentX` and `CurrentY` written as 0.5, 1.5, 2.5, 30.5 and 31.5 read back 0, 2, 2, 30 and 32.
   - Discriminating: `CurrentX = 29.7` in twips read back 30, and "x" started at pixel 13. Kept as written, it would
     have read 29.7 and started at 12.
 - **A position after output is in whole twips too:** the pixel times 2.4, rounded. Read in the scale's units, the
@@ -1142,9 +1143,37 @@ A second program printed in scales with an origin on both axes, on one axis, and
   `Scale (0, 100)-(100, 200)`: -16838 twips, which is -100 units in the new scale. "d" and "e" aren't in that PDF.
 - **With a negative `ScaleWidth`,** text ran towards smaller `CurrentX`, rightwards on the page, and a line break
   went to 0 units, the page's right edge.
+- **The comma's zone kept to the page,** unlike `Tab`. After `CurrentX = 150` in `Scale (100, 0)-(200, 100)`,
+  `Print "d", "e";` read 153.1581: 6329 twips across, past "d" at 5953. A zone counted without the origin would have
+  read below 100.
 - **The noise in those zeros is a Single's.** In `Scale (100, 100)-(200, 200)`, 0 units is -11906 twips across.
   Read back as 100 + -11906 / 119.06, that's 0 with a Double and -2.050568E-06 with 119.06 held as a Single, 119.06.
   Down, it's 2.899877E-06 with 168.38 as a Single.
+
+### Past the page's bottom, and `Print` after `NewPage` or `EndDoc`, with a `ScaleTop`
+
+A third program wrote `CurrentX = 10` and a `CurrentY` near the page's bottom, printed four lines, then `NewPage`,
+`Print "x";`, `EndDoc` and `Print "y";`:
+
+| Scale, and `CurrentY` written | After the first line that didn't fit | After `NewPage`, then `Print "x";` | After `EndDoc`, then `Print "y";` |
+|---|---|---|---|
+| `Scale (0, 100)-(100, 0)`, 2 | `CurrentY` 98.9013, `Page` 2 | 2.899877E-06, then **100, `Page` 4** | 2.899877E-06, then **100, `Page` 2** |
+| `Scale (0, -50)-(100, 50)`, 45 | all four fitted | -1.449938E-06, then the same, `Page` 2 | -1.449938E-06, then the same, `Page` 1 |
+| `Scale (0, 100)-(100, 200)`, 199 | `CurrentY` 101.0987, `Page` 2 | 2.899877E-06, then the same, `Page` 3 | 2.899877E-06, then the same, `Page` 1 |
+
+- **A line that doesn't fit starts the next page at its top edge, whatever the scale, and keeps `CurrentX`.** The
+  flipped scale's first line to overflow ended at 98.9013, one line below 100, its top. In `Scale (0, 100)-(100, 200)`,
+  the very first line didn't fit: page 1 is blank, and "line0" is at the top of page 2, 496 pixels across, where
+  `CurrentX = 10` put it.
+  - Discriminating: the explicit `NewPage` put `CurrentY` at 0 units (2.899877E-06), and the page break at the page's
+    top (100 in the flipped scale).
+  - Slice 2a, our own, starts the new page's line at x 0 (read in its code, not run). Row 4's lines, the only page
+    break measured before, all started at x 0, so they couldn't tell.
+- **After `NewPage` or `EndDoc`, `Print` starts at 0 units:**
+  - In the flipped scale, 0 units is the page's bottom edge. So the text didn't fit, and went to the top of a new page:
+    page 3 is blank and "x" is at the top of page 4. After `EndDoc`, page 1 is blank and "y" is on page 2.
+  - With `ScaleTop` -50, 0 units is half way down, 8419 twips. "x" and "y" printed there.
+  - With `ScaleTop` 100, 0 units is above the page. "x" and "y" aren't in the PDFs.
 
 ### A user scale's unit is a Single
 
