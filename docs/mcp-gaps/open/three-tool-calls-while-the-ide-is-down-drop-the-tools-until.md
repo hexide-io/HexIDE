@@ -118,8 +118,10 @@ The 09-08, 09-11 and 09-22 runs were survived because a refused reconnect was no
 arrived because the 404 made Claude Code re-initialise and re-list. The 10-05 run was the GET-stream give-up.
 Whether the session attached at its start or by `/mcp` played no part in either.
 
-**Workaround now.** After a rebuild that adds or changes a tool, have the user run `/mcp` and reconnect
-`hexide`. Headless integration tests (`HexIDE.Integration.Tests`) remain the better check for anything that
+**Workaround now.** After a rebuild that adds a tool, a session on Claude Code 2.1.346 picks it up at its next
+call, because the IDE sends `notifications/tools/list_changed` (#7324, measured 2026-12-18 below). On 2.1.339 or
+earlier, have the user run `/mcp` and reconnect `hexide`. A changed tool that the session has loaded stays as loaded
+either way (the next entry). Headless integration tests (`HexIDE.Integration.Tests`) remain the better check for anything that
 does not strictly need the live IDE. While the IDE is down, poll `/health` rather
 than calling a tool: three refused calls in a row drop the tools until `/mcp`.
 
@@ -132,8 +134,7 @@ legacy clients remain stateless too. The historical Claude Code measurements abo
 this SDK. Recheck a fresh connection for the absence of the legacy negotiation fallback, then call an existing
 tool before and after a rebuild/relaunch, including a 40-second downtime, and check that the tools remain
 callable without `/mcp`. Repeat tool-list discovery after adding a tool. The comment on #764 suggests
-`notifications/tools/list_changed` on a call's response stream. Main sends none, so an added tool still needs
-`/mcp`.
+`notifications/tools/list_changed` on a call's response stream. #7324 made main send it, measured below.
 
 **`tools/list_changed` on a call's response, measured 2026-12-17.** Setup:
 - Claude Code 2.1.346, one run per arm, against a probe build of main at `f1a05cd9f` (#7324);
@@ -156,7 +157,29 @@ Results:
   not refresh, and its log has no such line. It wasn't told the capability either, so that isn't the difference. The
   sessions differ in version and in when they connected; which of those decides was not measured.
 
-#7324 makes the server send the notification on each call's response until it has answered a `tools/list` from its
-own session. When it merges, re-measure with Claude Code, including a 40-second downtime, and narrow this entry. Keep
-the entry open until then.
-The drop after three refused calls, at the top, is the client's either way.
+**Main's own notification, measured 2026-12-18.** #7324 makes the server send the notification on each call's
+response until it has answered a `tools/list` from its own session. Setup:
+- main at `cfb6f4327`, which has #7324, plus an uncommitted probe tool;
+- each run was a fresh headless session (`claude -p`, stream-json) that called an existing tool;
+- the IDE was then relaunched with one tool added and one description changed;
+- the session called an existing tool again, then looked for the added tool with ToolSearch.
+
+| Claude Code | Down for | Existing tools | Added tool, without `/mcp` | Client debug log at the first call after the relaunch |
+|---|---|---|---|---|
+| 2.1.346 | about 18 s | callable | found, and answered | "Received tools/list_changed notification, refreshing tools" |
+| 2.1.346 | about 18 s | callable | found, and answered | not kept |
+| 2.1.346 | about 48 s | callable | found, and answered | not kept |
+| 2.1.339 | about 18 s | callable | not found | no such line |
+| 2.1.336 | about 18 s | callable | not found | no such line |
+| 2.1.336 | about 48 s | callable | not found | not kept |
+
+- **So the client's version decides, not when it connected.** Every older client here connected fresh. The change
+  lies between 2.1.340 and 2.1.346, which weren't measured. The long-lived 2.1.334 session above fits.
+- **A changed description stayed as first loaded** in every run, in the conversation and in a subagent started
+  afterwards (the next entry).
+- **Every version logged, at connect,** "no subscriptions/listen stream open after connect; opening one in about a
+  second, or once no tool call is out (skipped if the server advertises no listChanged capability)". That bears on
+  #7336.
+
+**What is left here:** the drop after three refused calls, at the top, which is the client's, and an added tool on a
+client before 2.1.346, for which `/mcp` stays the workaround.
