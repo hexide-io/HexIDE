@@ -1018,3 +1018,250 @@ With `ForeColor` red, and no colour argument:
 - `PSet` with a colour argument, and `Circle` with a fill above `DrawWidth = 1`.
 - `DrawStyle` 1, 3 and 4 on a circle.
 - Any of this on a form in the same program, or in the IDE.
+
+## The Printer object, sixth sitting: the scale, positions and text under it, and the pen members' stored values (2026-12-18, #7107, `/make`, native and p-code, SP6)
+
+**The question.** #7107's design task 4.2 makes the Printer's scale and pen members writable. Once `ScaleMode` can be
+changed, every member that reads or takes a position or a size needs its rule in other units. The earlier sittings
+measured the scale's extents and where `Line` and `Circle` land, but not:
+- `ScaleMode` 2, 4, 5 and 7, and the scale's errors on the Printer;
+- `CurrentX`, `CurrentY`, `TextWidth` and `TextHeight` in another scale;
+- what `EndDoc`, `KillDoc`, `NewPage` and `Set Printer` do to the scale and the pen;
+- the values `DrawMode`, `DrawStyle`, `FillStyle` and `FillColor` keep, and `DrawStyle = 5`'s hold on `DrawWidth`.
+
+**The probe.** The fifth sitting's harness, on the same guest:
+- nine Sub Main programs, built native and p-code with `/make`;
+- Microsoft Print to PDF on a local file port, with A4 paper from the user's preferences;
+- each statement under `On Error Resume Next`, logging `Err` and the members it touched.
+
+Native and p-code logged the same lines in all nine, apart from the seconds each job took to spool.
+
+### The scale's modes and errors
+
+From `ScaleMode = 1`, each write read back:
+
+| Write | `ScaleMode` | `ScaleWidth` by `ScaleHeight` |
+|---|---|---|
+| `ScaleMode = 0` | 0 | 11906 by 16838 |
+| `ScaleMode = 2` | 2 | 595.3 by 841.9 |
+| `ScaleMode = 3` | 3 | 4960.833 by 7015.833 |
+| `ScaleMode = 4` | 4 | 99.21667 by 70.15833 |
+| `ScaleMode = 5` | 5 | 8.268056 by 11.69306 |
+| `ScaleMode = 6` | 6 | 210.0088 by 297.0039 |
+| `ScaleMode = 7` | 7 | 21.00088 by 29.70039 |
+
+- **Each is the page's 11906 by 16838 twips over a form's unit:** 20 twips a point, 120 by 240 a character, 1440 an inch,
+  #990's centimetre factor (566.9286 twips) and a tenth of it, and the device pixel's 2.4. `ScaleLeft` and `ScaleTop`
+  read 0 in each.
+- **`ScaleMode = 0`** kept the extents it was written over: 4960.833 by 7015.833 from `ScaleMode = 3`, and 100 by 100
+  from `Scale (0, 0)-(100, 100)`.
+- **`ScaleLeft = 100` and `ScaleTop = 50`,** each alone from `ScaleMode = 1`, turned `ScaleMode` to 0 and kept the
+  extents. With `CurrentX` 0 before it, `CurrentX` read 100 after `ScaleLeft = 100`.
+- **`ScaleWidth = -1000` and `ScaleHeight = -500`** were accepted, with `ScaleMode` 0.
+- **`Scale (0, 100)-(100, 0)`** read `ScaleTop` 100 and `ScaleHeight` -100.
+- **`Scale` with no arguments** went back to `ScaleMode` 1 from `ScaleMode` 1 and from 3.
+
+| Error | `Err` | Afterwards |
+|---|---|---|
+| `ScaleMode = 8`, from `ScaleMode` 3 | 380 | **`ScaleMode` read 8**, with `ScaleWidth` still 4960.833 |
+| `ScaleMode = -1`, from 3 | 380 | **`ScaleMode` read -1**, with `ScaleWidth` still 4960.833 |
+| `ScaleMode = 32768`, from 3 | 6 | 3 |
+| `ScaleWidth = 0` or `ScaleHeight = 0`, from 1 | 380 | **`ScaleMode` 0**, the extents still 11906 by 16838 |
+| `Scale (0, 0)-(0, 100)` or `(0, 0)-(100, 0)`, from 1 | 11 | `ScaleMode` 1, unchanged |
+
+### Positions and text in another scale
+
+One page for each scale. `CurrentX` and `CurrentY` were written at values that are 29.7 and 1433.7 twips in that scale.
+Those were chosen because their whole twips and their direct pixel disagree:
+- 29.7 twips is 12.375 device pixels, which goes to 12;
+- its whole twips, 30, are 12.5 pixels, which goes up to 13 (the third sitting's half-pixel row).
+
+1433.7 and 1434 do the same at 597.5. Then `Print "x";`, the reads, `Print "ab"; Tab(20); "y";`, and a blank `Print`:
+
+| Scale | Written | Read back | After `Print "x";` | `TextWidth("x")`, `("W")`, `TextHeight("W")` | After `Print "ab"; Tab(20); "y";` | After a blank `Print` |
+|---|---|---|---|---|---|---|
+| twips | 29.7, 1433.7 | **30, 1434** | 113, 1435 | 82, 163, 185 | 1447, 1435 | 0, 1620 |
+| pixels | 12.375, 597.375 | **12.5, 597.5** | **47.08333**, 597.9166 | **34.16666**, 67.91666, 77.08333 | 602.9166, 597.9166 | 0, 675 |
+| inches | 0.020625, 0.995625 | 2.083333E-02, 0.9958333 | 7.847222E-02, 0.9965278 | 5.694444E-02, 0.1131944, 0.1284722 | 1.004861, 0.9965278 | 0, 1.125 |
+| millimetres | 0.5238755, 25.2889 | 0.5291672, 25.29419 | 1.993196, 25.31183 | 1.44639, 2.875142, 3.263198 | 25.5235, 25.31183 | 0, 28.57503 |
+| centimetres | 0.05238755, 2.52889 | 5.291672E-02, 2.529419 | 0.1993196, 2.531183 | 0.144639, 0.2875142, 0.3263198 | 2.55235, 2.531183 | 0, 2.857503 |
+| points | 1.485, 71.685 | 1.5, 71.7 | 5.65, 71.75 | 4.1, 8.15, 9.25 | 72.35, 71.75 | 0, 81 |
+| characters | 0.2475, 5.97375 | 0.25, 5.975 | 0.9416667, 5.979167 | 0.6833333, 1.358333, 0.7708333 | 12.05833, 5.979167 | 0, 6.75 |
+| `Scale (0, 0)-(100, 100)` | 0.2494541, 8.514669 | 0.2519738, 8.516451 | 0.9491013, 8.522389 | 0.6887284, 1.369058, 1.098705 | 12.15354, 8.522389 | 0, 9.621095 |
+| `Scale (100, 100)-(200, 200)` | 100.2495, 108.5147 | 100.252, 108.5164 | 100.9491, 108.5224 | 0.6887284, 1.369058, 1.098705 | **12.15353, 109.6211** | **-2.050568E-06**, 110.7198 |
+
+On all nine pages the PDF started "x" 13 device pixels across, on a baseline 660 pixels down. That's a top at 598,
+62 pixels above the baseline, which is what `CurrentY`'s 1435 twips after it say. `TextWidth` and `TextHeight` were
+Singles, and `Width` read 11906 and `TwipsPerPixelX` 2.4 in every scale.
+
+- **A written position is kept in whole twips.** Read back, it's those twips in the scale's units, plus its origin.
+  Placed on the page, those twips go to the nearest pixel, half up. **Half a twip goes to even:** in twips,
+  `CurrentX` and `CurrentY` written as 0.5, 1.5, 2.5, 30.5 and 31.5 read back 0, 2, 2, 30 and 32.
+  - Discriminating: `CurrentX = 29.7` in twips read back 30, and "x" started at pixel 13. Kept as written, it would
+    have read 29.7 and started at 12.
+- **A position after output is in whole twips too:** the pixel times 2.4, rounded. Read in the scale's units, the
+  rows above are those twips over the unit.
+  - Discriminating: after `Print "x";` in pixels, `CurrentX` read 47.08333, which is 113 twips over 2.4. A position
+    kept as a pixel would have read 47.
+- **`TextWidth` and `TextHeight` are the width in whole twips over the scale's unit, with no origin.** In pixels,
+  `TextWidth("x")` read 34.16666, 82 twips over 2.4, not the 34 pixels drawn. In both user scales the three values were
+  the same.
+- **Tab stops and line breaks are where they are in twips,** at origin 0: `Print "ab"; Tab(20); "y";` ended at
+  1447 twips in every such scale.
+- **With a non-zero `ScaleLeft`, `Tab` and a line break land in the scale's units, not the page's.** In
+  `Scale (100, 100)-(200, 200)`, after `Print "ab"; Tab(20); "y";`, `CurrentX` read 12.15353: the twips scale's 1447
+  twips, in units, without the origin. `CurrentY` moved to the next line, as if the stop were behind the position, and
+  the "y" printed there isn't in the PDF. After the blank `Print`, `CurrentX` read about 0, not `ScaleLeft`'s 100. The
+  next section has the rule.
+- **A flipped scale,** `Scale (0, 100)-(100, 0)`, then `CurrentX = 10` and `CurrentY = 90`, read back 10.00336 and
+  89.99881. "x" started 496 pixels across, on a baseline 764 down, so a top at 702. Those are 1191 and 1684 twips, from
+  10 and 90 units. `TextHeight("W")` read -1.098705, and a blank `Print` took `CurrentY` down the page, to 88.89417.
+
+### Line breaks, `NewPage` and `EndDoc` in a scale with an origin
+
+A second program printed in scales with an origin on both axes, on one axis, and with a negative `ScaleWidth`:
+
+| Scale, and what ran | `CurrentX`, `CurrentY` after it |
+|---|---|
+| `Scale (100, 100)-(200, 200)`, `CurrentX = 150`, `CurrentY = 150`, `Print "x";` | 150.6803, 150 |
+| then `NewPage` | **-2.050568E-06, 2.899877E-06** |
+| then `Print "y";` | 0.663529, 2.899877E-06 |
+| then `EndDoc` | -2.050568E-06, 2.899877E-06 |
+| then `Print "z";`, then `KillDoc` | 0.6803272, 2.899877E-06 |
+| `Scale (0, 100)-(100, 200)`, `CurrentY = 150`, `Print "a"` | 0, 151.0987 |
+| then `NewPage` | 0, 2.899877E-06 |
+| `Scale (100, 0)-(200, 100)`, `CurrentX = 150`, `Print "d", "e";` | 153.1581, -100 |
+| then `NewPage` | -2.050568E-06, 0 |
+| `Scale (100, 0)-(0, 100)`, `CurrentX = 90` | 89.99664, 0 |
+| then `Print "g";` | 89.23232, 0 |
+| then `Print "h"`, a line break | -2.050568E-06, 1.098705 |
+
+- **`NewPage`, `EndDoc`, a line break and `Tab` set the position in the scale's units, as `CurrentX = 0` would.** With
+  an origin of 100, 0 units is 100 units left of, or above, the page's corner. The PDFs held "x", on page 1, and
+  nothing after `NewPage`: "y" was printed off the page. `KillDoc` left the position as it was, as in row 7.
+- **The -100** after `Print "d", "e";` is where the case before's `EndDoc` had left `CurrentY`, 0 units in
+  `Scale (0, 100)-(100, 200)`: -16838 twips, which is -100 units in the new scale. "d" and "e" aren't in that PDF.
+- **With a negative `ScaleWidth`,** text ran towards smaller `CurrentX`, rightwards on the page, and a line break
+  went to 0 units, the page's right edge.
+- **The comma's zone kept to the page,** unlike `Tab`. After `CurrentX = 150` in `Scale (100, 0)-(200, 100)`,
+  `Print "d", "e";` read 153.1581: 6329 twips across, past "d" at 5953. A zone counted without the origin would have
+  read below 100.
+- **The noise in those zeros is a Single's.** In `Scale (100, 100)-(200, 200)`, 0 units is -11906 twips across.
+  Read back as 100 + -11906 / 119.06, that's 0 with a Double and -2.050568E-06 with 119.06 held as a Single, 119.06.
+  Down, it's 2.899877E-06 with 168.38 as a Single.
+
+### Past the page's bottom, and `Print` after `NewPage` or `EndDoc`, with a `ScaleTop`
+
+A third program wrote `CurrentX = 10` and a `CurrentY` near the page's bottom, printed four lines, then `NewPage`,
+`Print "x";`, `EndDoc` and `Print "y";`:
+
+| Scale, and `CurrentY` written | After the first line that didn't fit | After `NewPage`, then `Print "x";` | After `EndDoc`, then `Print "y";` |
+|---|---|---|---|
+| `Scale (0, 100)-(100, 0)`, 2 | `CurrentY` 98.9013, `Page` 2 | 2.899877E-06, then **100, `Page` 4** | 2.899877E-06, then **100, `Page` 2** |
+| `Scale (0, -50)-(100, 50)`, 45 | all four fitted | -1.449938E-06, then the same, `Page` 2 | -1.449938E-06, then the same, `Page` 1 |
+| `Scale (0, 100)-(100, 200)`, 199 | `CurrentY` 101.0987, `Page` 2 | 2.899877E-06, then the same, `Page` 3 | 2.899877E-06, then the same, `Page` 1 |
+
+- **A line that doesn't fit starts the next page at its top edge, whatever the scale, and keeps `CurrentX`.** The
+  flipped scale's first line to overflow ended at 98.9013, one line below 100, its top. In `Scale (0, 100)-(100, 200)`,
+  the very first line didn't fit: page 1 is blank, and "line0" is at the top of page 2, 496 pixels across, where
+  `CurrentX = 10` put it.
+  - Discriminating: the explicit `NewPage` put `CurrentY` at 0 units (2.899877E-06), and the page break at the page's
+    top (100 in the flipped scale).
+  - Slice 2a, our own, starts the new page's line at x 0 (read in its code, not run). Row 4's lines, the only page
+    break measured before, all started at x 0, so they couldn't tell.
+- **After `NewPage` or `EndDoc`, `Print` starts at 0 units:**
+  - In the flipped scale, 0 units is the page's bottom edge. So the text didn't fit, and went to the top of a new page:
+    page 3 is blank and "x" is at the top of page 4. After `EndDoc`, page 1 is blank and "y" is on page 2.
+  - With `ScaleTop` -50, 0 units is half way down, 8419 twips. "x" and "y" printed there.
+  - With `ScaleTop` 100, 0 units is above the page. "x" and "y" aren't in the PDFs.
+
+### A user scale's unit is a Single
+
+`Scale (0, 0)-(100, 100)`, then positions written where a Single unit and a Double one disagree at seven digits.
+Each was written at its Double value, which is the same number of twips either way:
+
+| Written | Whole twips | Read back | A Double unit gives |
+|---|---|---|---|
+| `CurrentX = 0.932303` | 111 | **0.9323031** | 0.932303 |
+| `CurrentX = 0.9407021` | 112 | **0.9407022** | 0.9407021 |
+| `CurrentX = 0.9575004` | 114 | **0.9575005** | 0.9575004 |
+| `CurrentY = 5.944887` | 1001 | **5.944886** | 5.944887 |
+| `CurrentY = 5.950826` | 1002 | **5.950825** | 5.950826 |
+| `CurrentY = 5.956765` | 1003 | **5.956764** | 5.956765 |
+| `CurrentX = 0` and `CurrentY = 0` in `Scale (100, 100)-(200, 200)` | -11906, -16838 | **-2.050568E-06, 2.899877E-06** | 0, 0 |
+
+- **The twips per unit is the page's twips over the extent, rounded to a Single:** 11906 / 100 is 119.06, held as
+  119.0599975585938. Every read in this section's user scales matches that.
+- **The pixel's 2.4 is a Single too,** as `TwipsPerPixelX` reads. Discriminating: in `ScaleMode = 3`, `TextWidth("x")`
+  read 34.16666, `TextHeight("W")` 77.08333, and `CurrentX` after `Print "ab"; Tab(20); "y";` 602.9166. 82, 185 and 1447 twips over a Double 2.4 give
+  34.16667, 77.08334 and 602.9167.
+- **The millimetre is not rounded to a Single:** 185 twips read 3.263198, which #990's centimetre factor over 10 gives.
+  Rounded to a Single, that unit gives 3.263197.
+
+### The scale and the pen across documents
+
+Each case set `Scale (100, 100)-(200, 200)`, `DrawWidth = 3`, `DrawStyle = 2`, `DrawMode = 6`, `FillStyle = 0` and
+`FillColor` blue, then:
+- `EndDoc` after output;
+- `EndDoc` with nothing printed;
+- `KillDoc` after output;
+- `KillDoc` with nothing printed;
+- `NewPage` after output;
+- `Set Printer` to the printer already selected, idle;
+- `Set Printer` to it with a document open.
+
+**After each, every value read as it was set:** `ScaleMode` 0, `ScaleLeft` and `ScaleTop` 100, `ScaleWidth` and
+`ScaleHeight` 100, and the pen. `ScaleMode = 3` was kept across `EndDoc` too. The fifth sitting's run 6 had found the
+same for `DrawWidth`, `DrawStyle`, `FillStyle` and `FillColor` across `EndDoc`.
+
+### The pen members' values
+
+With no document open:
+
+| Write | `Err` | Read back |
+|---|---|---|
+| `DrawMode` 1, 4, 6, 7, 11, 16 | 0 | each as written |
+| `FillStyle` 0, 2, 5, 7 | 0 | each as written |
+| `DrawStyle` 1, 2, 3, 4, 6 at `DrawWidth = 10` | 0 | each as written, and `DrawWidth` 10 |
+| `DrawStyle = 5` at `DrawWidth` 1 or 10 | 0 | 5, and `DrawWidth` **1** |
+| then `DrawWidth` 10, 32767 or 1 | 0 | **`DrawWidth` still 1** |
+| then `DrawWidth` 0 or -1 | 380 | `DrawWidth` 1 |
+| then `DrawStyle = 0` | 0 | `DrawWidth` still 1 |
+| `DrawWidth = 2.5` | 0 | 2 |
+| `FillColor` &HFFFFFF, `RGB(0, 0, 255)` | 0 | 16777215, 16711680 |
+| `FillColor` &H1000000 | 0 | 16777216 |
+| `FillColor` &H80000000, &H80000005, &H80000018 | 0 | -2147483648, -2147483643, -2147483624 |
+| `FillColor` -1, -2, &HFF000000, &H7FFFFFFF | 380 | unchanged |
+
+### Errors after `EndDoc`, and `Page`
+
+The third sitting found that after `EndDoc`, using the device context sets `Page` back to 1, and the fifth found that
+it sets `ForeColor` to 0. Each row below printed a line in red, ran `EndDoc`, then the statement:
+
+| Statement | `Err` | `ForeColor`, `Page` |
+|---|---|---|
+| `Scale (0, 0)-(100, 100)`, `Scale`, `ScaleMode = 3` | 0 | 0, 1 |
+| `ScaleWidth = 0`, `ScaleHeight = 0`, `DrawWidth = 0`, `DrawMode = 0` | 380 | **0, 1** |
+| `Scale (0, 0)-(0, 100)` | 11 | **0, 1** |
+| `DrawStyle = 7`, `FillStyle = 8`, `FillColor = -1` | 380 | **255, 2** |
+| `DrawWidth = 32768` | 6 | 255, 2 |
+
+### What was overturned
+
+- **"A written position reads back as written until output places it"** (the third sitting) held because every value
+  written there was whole twips. `CurrentX = 29.7` reads 30. Slice 2a, our own, keeps the value as written and places
+  it at pixel 12, where VB6 places it at 13.
+
+### What resisted explanation
+
+- **`ScaleMode = 8` and `-1` raise 380 and still read back as written,** while the extents stay those of the mode
+  before.
+- **`ScaleWidth = 0` and `ScaleHeight = 0` raise 380 and still turn `ScaleMode` to 0.**
+- **Which errors use the device context after `EndDoc`:** `DrawWidth`'s, `DrawMode`'s and the scale's did, and
+  `DrawStyle`'s, `FillStyle`'s and `FillColor`'s didn't. No rule found.
+
+### Not measured here
+
+- What `FillColor` &H1000000 or a system colour fills with.
+- `ScaleX` and `ScaleY` on the Printer.
+- Any of this on a form, or in the IDE.
