@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
@@ -126,31 +127,6 @@ public class ToolbarRuntimeTests
     public void Button_geometry_follows_the_widest_caption_as_buttons_are_added_and_removed(bool consoleFont)
     {
         if (consoleFont) RequireConsoleMessageFont();
-        const string toolbar = """
-               Begin MSComctlLib.Toolbar Toolbar1
-                  Align = 1
-                  Width = 4560
-                  Height = 660
-                  ButtonWidth = 609
-                  ButtonHeight = 582
-                  BeginProperty Buttons
-                     NumButtons = 4
-                     BeginProperty Button1
-                        Caption = "Alpha"
-                     EndProperty
-                     BeginProperty Button2
-                        Style = 3
-                     EndProperty
-                     BeginProperty Button3
-                        Caption = "Alpha"
-                        Style = 5
-                     EndProperty
-                     BeginProperty Button4
-                        Caption = "Alpha"
-                     EndProperty
-                  EndProperty
-               End
-            """;
         const string reads = """
             For i = 1 To .Buttons.Count
                 Debug.Print "button|" & .Buttons(i).Left & "|" & .Buttons(i).Width
@@ -169,7 +145,7 @@ public class ToolbarRuntimeTests
                 .Buttons.Remove 5
                 {{reads}}
             End With
-            """, designerLines: toolbar, ordinaryForm: true, clientHeight: 3015, clientWidth: 4560);
+            """, designerLines: WrappingToolbar("AsdA"), ordinaryForm: true, clientHeight: 3015, clientWidth: 4560);
 
         run.Errors.Should().BeEmpty();
         run.Log.Where(line => line.StartsWith("row|", StringComparison.Ordinal)).Should().Equal(
@@ -182,6 +158,179 @@ public class ToolbarRuntimeTests
             "button|1995.024|824.882", "button|2819.906|824.882", "first|30.04725|569.7638", "bar|824.882|569.7638",
             .. alpha
         ]);
+    }
+
+    // #7356, VB6 SP6 w0–w9 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md.
+    // w7 has the first four buttons' reads only. Its separator and bar Height are covered below.
+    // Skip exact Left values where the oracle gives the row but no printed read or matching pb2 position.
+    [AvaloniaTheory]
+    [InlineData("w0", "AsdA", "1233", "0|0|0|794.8347", 1800)]
+    [InlineData("w1", "AAAAA", "11144", "0|569.7638||0|569.7638", 1230)]
+    [InlineData("w2", "AAsAA", "11233", "0|569.7638|0|0|569.7638", 1800)]
+    [InlineData("w3", "AsAAA", "12333", "0|0|0|569.7638|", 1800)]
+    [InlineData("w4", "AAAsA", "11123", "0|569.7638||0|0", 1800)]
+    [InlineData("w5", "AsAsAA", "111233", "0|569.7638|689.9528|0|0|569.7638", 1800)]
+    [InlineData("w6", "sAAAA", "11144", "0|120.189||0|569.7638", 1230)]
+    [InlineData("w7", "AAAAs", "1114", "0|569.7638||0", 0)]
+    [InlineData("w8", "AApA", "1156", "0|569.7638|0|0", 1800)]
+    [InlineData("w9", "AAsAA", "11111", "0|569.7638|||1830.047", 660)]
+    public void Narrowing_a_form_reads_the_oracle_toolbar_rows(string probe, string buttons, string rows, string lefts, int height)
+    {
+        var run = RunWrappingToolbar(buttons, $$"""
+            Dim i As Integer
+            With Form1.Toolbar1
+                For i = 1 To {{rows.Length}}
+                    Debug.Print "button|" & .Buttons(i).Left & "|" & .Buttons(i).Top & "|" & .Buttons(i).Width & "|" & .Buttons(i).Height
+                Next
+                {{(height == 0 ? "" : """Debug.Print "height|" & .Height""")}}
+            End With
+            """, wrappable: probe != "w9");
+
+        run.Errors.Should().BeEmpty();
+        var left = lefts.Split('|');
+        var actual = run.Log.Where(line => line.StartsWith("button|", StringComparison.Ordinal)).ToArray();
+        actual.Should().HaveCount(rows.Length);
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var top = rows[i] switch
+            {
+                '1' => "30.04725",
+                '2' or '4' or '5' => "599.811",
+                '3' => "675.2126",
+                '6' => "989.8583",
+                _ => throw new ArgumentOutOfRangeException(nameof(rows)),
+            };
+            var width = buttons[i] switch { 's' => "120.189", 'p' => "600", 'd' => "794.8347", _ => "569.7638" };
+            var buttonHeight = rows[i] switch { '2' => "74.83465", '5' => "390.0473", _ => "569.7638" };
+            if (left[i].Length != 0) actual[i].Should().StartWith($"button|{left[i]}|", $"button {i + 1}'s Left");
+            actual[i].Should().EndWith($"|{top}|{width}|{buttonHeight}", $"button {i + 1}'s Top, Width and Height");
+        }
+        if (height != 0) run.Log.Should().Contain($"height|{height}");
+    }
+
+    // #7356, pb2 at Show in the Toolbar oracle. w0 above repeats pb2 after narrowing.
+    [AvaloniaTheory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void A_separator_and_dropdown_read_full_button_height_in_the_first_row(int button)
+    {
+        var run = RunWrappingToolbar("AsdA", $$"""
+            With Form1.Toolbar1.Buttons({{button}})
+                Debug.Print "button|" & .Top & "|" & .Height
+            End With
+            """, narrow: false);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("button|30.04725|569.7638");
+    }
+
+    // #7356, pb1 at Show in the Toolbar oracle.
+    [AvaloniaFact]
+    public void A_placeholder_in_the_first_row_reads_the_bars_button_height()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            Debug.Print "height|" & Form1.Toolbar1.Buttons(1).Height
+            """, designerLines: PlainTopToolbar, ordinaryForm: true, clientHeight: 3015, clientWidth: 4560);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("height|329.9528");
+    }
+
+    // #7399 leaves w7 and subsequent geometry after a separator left inside a later row open.
+    [AvaloniaTheory]
+    [InlineData("AAAAs", "Buttons(5).Left")]
+    [InlineData("AAAAs", "Buttons(5).Top")]
+    [InlineData("AAAAs", "Buttons(5).Height")]
+    [InlineData("AAAAs", "Height")]
+    [InlineData("AAAAsA", "Buttons(5).Left")]
+    [InlineData("AAAAsA", "Buttons(5).Top")]
+    [InlineData("AAAAsA", "Buttons(5).Height")]
+    [InlineData("AAAAsA", "Buttons(6).Left")]
+    [InlineData("AAAAsA", "Buttons(6).Top")]
+    [InlineData("AAAAsA", "Buttons(6).Height")]
+    [InlineData("AAAAsA", "Height")]
+    public void A_separator_left_inside_a_later_row_refuses_unmeasured_geometry(string buttons, string read)
+    {
+        var run = RunWrappingToolbar(buttons, $"Debug.Print Form1.Toolbar1.{read}");
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message
+            .Should().Contain("#7399");
+    }
+
+    private static MDIChildRuntimeTests.Result RunWrappingToolbar(string buttons, string reads, bool wrappable = true, bool narrow = true)
+    {
+        if (OperatingSystem.IsWindows()) RequireConsoleMessageFont();
+        (FontFamily Family, double Size)? portableFace = OperatingSystem.IsWindows() ? null : PortableFaceForAlpha();
+        // VB6 stops at Width 2040 on the oracle machine, leaving a client 1800 wide.
+        var run = MDIChildRuntimeTests.Run($$"""
+            Form1.Show
+            Debug.Print "shown"
+            {{(narrow ? "Form1.Width = 2040" : "")}}
+            Debug.Print "client|" & Form1.ScaleWidth & "|" & Form1.Toolbar1.Width
+            {{reads}}
+            """, designerLines: WrappingToolbar(buttons, wrappable), ordinaryForm: true, clientHeight: 3015, clientWidth: 4560,
+            onOutput: (window, line) =>
+            {
+                if (line != "shown") return;
+                var bar = window.GetVisualDescendants().OfType<VBToolbar>().Single();
+                if (portableFace is { } face)
+                {
+                    bar.FontFamily = face.Family;
+                    bar.FontSize = face.Size;
+                }
+                bar.ButtonWidth.Should().Be(38 * 15);
+            });
+        run.Log.Should().Contain(narrow ? "client|1800|1800" : "client|4560|4560");
+        return run;
+    }
+
+    // The probe's "Alpha" was 31 px wide, which made its buttons 38 px. The portable measure rounds each glyph's
+    // advance, so a face whose glyphs share an advance can step over 31 at every size. Liberation Sans, which the form's
+    // font falls back to where it is installed (VBFont), did on #7409's first Linux run. So take the first installed
+    // face, by name, that draws it at 31, rather than the one this machine happens to fall back to.
+    private static (FontFamily Family, double Size) PortableFaceForAlpha()
+    {
+        var families = FontManager.Current.SystemFonts.OrderBy(family => family.Name, StringComparer.Ordinal).ToList();
+        foreach (var family in families)
+        {
+            var typeface = new Typeface(family);
+            foreach (var size in Enumerable.Range(80, 161).Select(tenths => tenths / 10d))
+                if (VBToolbar.PortableCaptionExtent("Alpha", typeface, size) == 31)
+                    return (family, size);
+        }
+        throw Xunit.Sdk.SkipException.ForSkip("No installed face draws \"Alpha\" 31 px wide at sizes 8 to 24, as the probe's did. "
+            + "Installed: " + string.Join(", ", families.Select(family => family.Name)));
+    }
+
+    private static string WrappingToolbar(string buttons, bool wrappable = true)
+    {
+        var entries = buttons.Select((button, index) => $$"""
+                         BeginProperty Button{{index + 1}}
+                            {{(button switch
+                            {
+                                'A' => "Caption = \"Alpha\"",
+                                's' => "Style = 3",
+                                'p' => "Style = 4\n                    Object.Width = 600",
+                                'd' => "Style = 5\n                    Caption = \"Alpha\"",
+                                _ => throw new ArgumentOutOfRangeException(nameof(buttons)),
+                            })}}
+                         EndProperty
+            """);
+        return $$"""
+               Begin MSComctlLib.Toolbar Toolbar1
+                  Align = 1
+                  Width = 4560
+                  Height = 660
+                  ButtonWidth = 609
+                  ButtonHeight = 582
+                  Wrappable = {{(wrappable ? -1 : 0)}}
+                  BeginProperty Buttons
+                     NumButtons = {{buttons.Length}}
+            {{string.Join(Environment.NewLine, entries)}}
+                  EndProperty
+               End
+            """;
     }
 
     internal static string HoldingControlsToolbar(bool withTextBox = true, string extraControls = "") => $$"""
