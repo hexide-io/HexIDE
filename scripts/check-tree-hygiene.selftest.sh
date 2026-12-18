@@ -70,9 +70,9 @@ checks=0
 # Staging `planted.key` and `planted.pfx` moves them from the warn branch to the fail branch, because
 # git has stopped standing between them and a push. Scan 12 (#7364) also fails on both keys and on the
 # staged .user probe once they are tracked, since an ignore rule matches all three.
-EXPECTED_CHECKS=163
-FAILURES_UNTRACKED=26   # #2071 let twinBASIC and RDCore be named anywhere (23 to 21); the two line-number probes (#3478) made it 23 again, #7338's bidirectional probe 24, and #7353's name probe 26
-FAILURES_STAGED=31
+EXPECTED_CHECKS=167
+FAILURES_UNTRACKED=27   # #2071 let twinBASIC and RDCore be named anywhere (23 to 21); the two line-number probes (#3478) made it 23 again, #7338's bidirectional probe 24, #7353's name probe 26, and #7408's C0 probe 27
+FAILURES_STAGED=32
 
 # Built rather than written, so the comparison is against the same bytes the guard emits and this file
 # needs no particular encoding to survive.
@@ -224,6 +224,7 @@ plant() {
   printf '%s\nours\n%s\ntheirs\n%s\n' "$MARK_OURS" "$MARK_SPLIT" "$MARK_THEIRS" > "$PROBE/conflict.md" # 8
 
   printf '\xFF\xC2\x80\xC2\x94\xC2\x9F\n'                > "$PROBE/c1.txt"       # 10, both ends, mojibake control, invalid UTF-8
+  printf 'c0-probe-text\x02after\n'                      > "$PROBE/c0.txt"       # 10d
   printf 'bidi-probe-text \xE2\x80\xAE reversed \xE2\x81\xA6 isolated\n' > "$PROBE/bidi.txt"     # 10b, U+202E and U+2066 on one line
   printf 'See docs/guide.md:12 for this.\nAs interpreter-core:40-42 says.\n' > "$PROBE/line-cite.md" # 11, a file and a capability
 
@@ -280,9 +281,11 @@ assert_every_scan_reported() {
   seen "3.  a new check script is still content-scanned" "$FAILMARK machine-specific absolute path: $SCRIPT_PROBE:1:"
   seen "5.  root-level Markdown links are checked too" "$FAILMARK dangling relative link: $ROOT_PROBE->./no-such-file.md"
 
-  seen "10. C1 control characters FAIL"             "$FAILMARK C1 control character: $PROBE/c1.txt:1:"
+  seen "10. C1 control characters FAIL"             "$FAILMARK C1 control character: $PROBE/c1.txt:1"
   seen "10b. bidirectional controls FAIL"         "$FAILMARK bidirectional control character (spell it as an escape): $PROBE/bidi.txt:1"
   absent "10b. ...naming the file and line, never printing the line" "bidi-probe-text"
+  seen "10d. C0 control characters FAIL" "$FAILMARK C0 control character (spell it as an escape): $PROBE/c0.txt:1"
+  absent "10d. ...naming the file and line, never printing the line" "c0-probe-text"
   seen "10c. a bidirectional control in a file name FAILS" "$FAILMARK control or bidirectional character in a file name: \$'$PROBE/zz-\342\200\256txt.exe'"
   seen "2.  ...and an artefact's unsafe name is printed escaped" "$FAILMARK build artefact / backup in the tree: \$'$PROBE/zz-\342\200\256txt.exe'"
   absent "10c. ...and no report prints that name raw" "$BIDI_NAME"
