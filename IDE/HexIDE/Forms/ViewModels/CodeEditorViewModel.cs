@@ -322,8 +322,8 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         Document.TextChanged += (_, _) =>
         {
             RefreshBufferModified();
-            if (identity is { } document && DocumentContent.CodeAheadOfModel(document, this))
-                runScope.RecordEdit(document);
+            if (identity is { } document)
+                runScope.RecordEdit(document, BufferBody);
             // TextChanged runs after the undo group has replayed, including any HeaderWrite that restores bufferPrefix.
             if (debugController.CurrentStop is { EditableLines: not null } stop && IsExecutingHere(stop.Module))
                 FlushCodeToDefinition(onlyWhereAhead: true);
