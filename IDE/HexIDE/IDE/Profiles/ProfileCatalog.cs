@@ -57,8 +57,19 @@ internal static class ProfileCatalog
                 ?? throw new InvalidOperationException(source);
             using var document = JsonDocument.Parse(stream);
             var manifest = document.RootElement;
-            result.Add(ParseManifest(manifest, source));
+            result.Add(ParseBuiltin(manifest, source));
         }
         return result.ToImmutable();
+    }
+
+    // A built-in is one embedded file, with no folder to hold a suite's envelope. Built-ins become indexed resource folders
+    // only once one names a suite (#2904, design section 1), so until then naming one is a build-time mistake.
+    internal static ProfileSnapshot ParseBuiltin(JsonElement manifest, string source)
+    {
+        var snapshot = ParseManifest(manifest, source);
+        if (snapshot.Suites.Length > 0)
+            throw new InvalidOperationException(
+                $"{source} names a suite, but a built-in profile has no folder to carry its signed envelope.");
+        return snapshot;
     }
 }

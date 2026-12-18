@@ -28,7 +28,9 @@
 
 ## Implementation (not started; each slice briefed separately)
 
-- [ ] The `suites` member: shape validation, envelope byte capture and the built-in folder index (S).
+- [x] The `suites` member: shape validation and envelope byte capture (S).
+- [ ] The built-in folder index, once a built-in first names a suite. Until then, a built-in that names one is refused
+  as it loads (`ProfileCatalog.ParseBuiltin`).
 - [ ] Suite state resolution, on #1208's install slice (M).
 - [ ] The notice bar region, shared with #2820 (M).
 - [ ] The package consent dialog, extending the add-in consent dialog, marked as a security prompt (M).
