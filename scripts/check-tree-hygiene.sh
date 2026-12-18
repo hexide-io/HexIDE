@@ -13,11 +13,12 @@
 # paths, C# code that writes to a fixed absolute path, personal-identity references, a
 # third-party project named outside the places we agreed it may be, and unresolved
 # merge-conflict markers, xUnit assertions in test sources, C1 control characters, bidirectional controls (in content
-# and in file names), and a doc or spec cited by line number.
+# and in file names), a doc or spec cited by line number, and a tracked file an ignore rule matches.
 # Warns (exit 0) on: key material .gitignore already covers, clone roots under a Windows
-# Repos directory, and the upstream-attribution mention. Exits 2 when git cannot read the tree or the link scan cannot create its temp file.
+# Repos directory, the upstream-attribution mention, and ignored source outside build output.
+# Exits 2 when git cannot read the tree or the link scan cannot create its temp file.
 #
-# EVERY SCAN SEES UNTRACKED FILES, and that is load-bearing rather than tidy. Git's own
+# THE GENERAL SCANS SEE UNTRACKED FILES, and that is load-bearing rather than tidy. Git's own
 # listings see only TRACKED files, so a brand-new file is invisible until it is staged --
 # which means running this before `git add`, exactly as the instructions say to, returns a
 # false green. That has already let a forbidden third-party name reach CI twice.
@@ -364,6 +365,30 @@ while IFS= read -r hit; do
 done < <(git grep --untracked -nIE "[[:alnum:]_-]+\.md:[0-9]+|(^|[^[:alnum:]_/.-])(${capabilities:-no-specs-found}):[0-9]+" -- '*.md' \
   ':(exclude)CHANGELOG.md' ':(exclude)changelog.d/**' ':(exclude)openspec/changes/archive/**' ':(exclude)docs/archive/**' \
   ':(exclude)docs/vb6-fidelity-oracle.md' ':(exclude)docs/vb6-fidelity-oracle/**' ':(exclude)scripts/probes/**')
+
+# 12. A tracked file matched by an ignore rule. The old NuGet rule matched the package-format spec
+#     delta and would have dropped its new paths on archive (#7364). It also hid a new source file
+#     from #7335's commit, which is the case 12b warns about.
+#     Unlike the key scan, ask check-ignore to look past the index. Prefix with ./ so a filename
+#     beginning with a colon is read as a path, and read the four verbose fields NUL-delimited.
+while IFS= read -r -d '' f; do
+  {
+    IFS= read -r -d '' source
+    IFS= read -r -d '' line
+    IFS= read -r -d '' pattern
+    IFS= read -r -d '' _
+  } < <(printf './%s\0' "$f" | git check-ignore -v --no-index -z --stdin)
+  note "tracked file matched by an ignore rule: $(shown_name "$f") (${source:+$source:$line:$pattern})"
+done < <(git ls-files --cached --ignored --exclude-standard -z)
+
+# 12b. An ignored source file would be left out of a commit. Warn because it may be local scratch.
+while IFS= read -r -d '' f; do
+  case "/$f" in
+    */bin/*|*/obj/*|*/artifacts/*|*/TestResults/*|*/node_modules/*|*/.vs/*) ;;
+    *.cs|*.axaml|*.g4|*.csproj|*.props|*.targets|*.ps1|*.sh|*.py)
+      warned "ignored source file (a commit would leave it out): $(shown_name "$f")" ;;
+  esac
+done < <(git ls-files --others --ignored --exclude-standard -z)
 
 echo
 if [ "$fails" -eq 0 ]; then
