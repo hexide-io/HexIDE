@@ -2310,11 +2310,14 @@ public partial class ProjectService : IProjectService
             throw new OperationCanceledException();
         }
 
-        // What builds it is the type's first toolchain, registered by its provider (#6812): for VB6's, HexIDE's runner. With
-        // none, the make fails as a build that throws does.
-        var toolchain = contributed.Toolchains.For(projectDefinition).FirstOrDefault()
-            ?? throw new InvalidOperationException(
-                $"nothing loaded builds {projectDefinition.ContributedBy ?? Vb6ProjectType.Id} projects, so {projectDefinition.Name} wasn't made.");
+        // What builds it is the type's first toolchain that builds from the copy this packages, registered by its provider
+        // (#6812): for VB6's, HexIDE's runner. One that builds the project in place is never handed this request, since it
+        // skips that make's checks of the program's name and folder. With none, the make fails as a build that throws does.
+        var typeId = projectDefinition.ContributedBy ?? Vb6ProjectType.Id;
+        var toolchain = contributed.Toolchains.PackagingToolchainFor(projectDefinition)
+            ?? throw new InvalidOperationException(contributed.Toolchains.For(projectDefinition).Count == 0
+                ? $"nothing loaded builds {typeId} projects, so {projectDefinition.Name} wasn't made."
+                : $"nothing loaded builds {typeId} projects from a copy File > Make packages, so {projectDefinition.Name} wasn't made.");
 
         // A build that may run the project's code asks about code from outside this computer first, as F5 does, and a No
         // makes nothing (#6812). Asked before anything is written. HexIDE's runner runs none, so it's never asked for it.

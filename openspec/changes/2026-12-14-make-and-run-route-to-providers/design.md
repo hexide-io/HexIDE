@@ -146,7 +146,11 @@ menu API. B's choice can come later, as Project Properties writing the same per-
   - availability, as a reason the IDE words (installed, not installed, unsupported platform), never free text;
   - the bitness of what it builds (section 7);
   - `BuildAsync`, which returns structured diagnostics (document, range, severity, message) and the files it wrote;
-  - optionally, whether it can start what it made.
+  - optionally, whether it can start what it made;
+  - what it builds from: the project in place, or a copy the IDE packages. In place is the default, and what a value the
+    IDE doesn't know means, since that make checks the program's name and folder (#5622, #5930). HexIDE's runner builds
+    from File > Make's packaged copy. VB6's compiler builds in place, because it writes AutoIncrementVer back into the
+    project file and registers an ActiveX output where it builds (the supervisor, 2026-12-18, #7448).
 - **Diagnostics come back structured,** not as text for the IDE to parse. The VB6 log parsing moves inside the Basic
   provider's toolchain, where `Diagnostics(output)` already is. That fits the other real compiler HexIDE talks to: the
   external compiler bridge already publishes LSP-shaped diagnostics (`openspec/changes/compiler-bridge/design.md`,

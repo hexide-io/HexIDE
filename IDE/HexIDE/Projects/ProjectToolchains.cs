@@ -8,7 +8,9 @@ namespace HexIDE.Projects;
 
 /// <summary>
 /// The toolchains registered for project types (#6812): what builds a project of a type into a program. File > Make builds
-/// with its type's first, and Make with VB6 and Run with VB6 with the first that can start what it made and is installed.
+/// with its type's first that builds from a packaged copy, and Make with VB6 and Run with VB6 with the first that builds in
+/// place, can start what it made and is installed. Each make hands its request only to a toolchain that builds from what it
+/// gives (<see cref="BuildsPackagedCopy"/>).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -64,6 +66,27 @@ internal sealed class ProjectToolchains
             Log.Warning(ex, "Project toolchains: {Toolchain} threw saying whether its build runs the project's code; taken as running it",
                 toolchain.GetType().FullName);
             return true;
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="toolchain"/> builds from a copy of the project the IDE packages, failing towards the project in
+    /// place: only exactly <see cref="ToolchainBuildInput.PackagedCopy"/> says it does, and a value the IDE doesn't know, or a
+    /// throw, says it builds in place, where the IDE checks the program's name and folder first. Every caller deciding which
+    /// make to hand a toolchain asks here.
+    /// </summary>
+    internal static bool BuildsPackagedCopy(IProjectToolchain toolchain)
+    {
+        ArgumentNullException.ThrowIfNull(toolchain);
+        try
+        {
+            return toolchain.BuildInput == ToolchainBuildInput.PackagedCopy;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Project toolchains: {Toolchain} threw saying what it builds from; taken as the project in place",
+                toolchain.GetType().FullName);
+            return false;
         }
     }
 
@@ -154,11 +177,19 @@ internal sealed class ProjectToolchains
     }
 
     /// <summary>
-    /// The first toolchain for <paramref name="project"/>'s type that can start what it made and is installed here, or null.
-    /// Make with VB6 and Run with VB6 build with it until Make With replaces them (#6812).
+    /// The first toolchain for <paramref name="project"/>'s type that builds the project in place, can start what it made and is
+    /// installed here, or null. Make with VB6 and Run with VB6 build with it until Make With replaces them (#6812). They build
+    /// in place, so a toolchain that builds from a packaged copy is never handed their request.
     /// </summary>
     internal IProjectToolchain? StartingToolchainFor(ProjectDefinition? project) => For(project).FirstOrDefault(toolchain =>
-        toolchain.CanStartWhatItMade && toolchain.Availability == ToolchainAvailability.Installed);
+        !BuildsPackagedCopy(toolchain) && toolchain.CanStartWhatItMade
+        && toolchain.Availability == ToolchainAvailability.Installed);
+
+    /// <summary>
+    /// The first toolchain for <paramref name="project"/>'s type that builds from a copy the IDE packages, or null. File > Make
+    /// packages the project and builds with it, so a toolchain that builds in place is never handed its request (#6812).
+    /// </summary>
+    internal IProjectToolchain? PackagingToolchainFor(ProjectDefinition? project) => For(project).FirstOrDefault(BuildsPackagedCopy);
 
     /// <summary>Withdraws every toolchain for <paramref name="type"/>, whose project type has been taken out.</summary>
     internal void WithdrawType(string type)
@@ -270,6 +301,10 @@ internal sealed class ProjectToolchains
 
         public bool CanStartWhatItMade =>
             !registration.Withdrawing && Call(registration, () => Inner.CanStartWhatItMade, false, nameof(CanStartWhatItMade));
+
+        // Fails towards the project in place, the make that checks the program's name and folder: a throw counts as that.
+        public ToolchainBuildInput BuildInput =>
+            Call(registration, () => Inner.BuildInput, ToolchainBuildInput.ProjectInPlace, nameof(BuildInput));
 
         public async Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request)
         {

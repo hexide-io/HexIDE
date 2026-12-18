@@ -49,6 +49,7 @@ public sealed class ProjectToolchainRegistrationTests : IdeCompositionTestBase
         public Exception? Throws { get; set; }
         public string CurrentId { get; set; } = id;
         public BuildRunsProjectCode Declares { get; init; } = BuildRunsProjectCode.Runs;
+        public ToolchainBuildInput Input { get; init; } = ToolchainBuildInput.ProjectInPlace;
 
         private T Answer<T>(T value)
         {
@@ -62,6 +63,7 @@ public sealed class ProjectToolchainRegistrationTests : IdeCompositionTestBase
         public Architecture TargetArchitecture(ProjectDefinition project) => Answer(Architecture.Arm64);
         public BuildRunsProjectCode RunsProjectCode => Answer(Declares);
         public bool CanStartWhatItMade => Answer(true);
+        public ToolchainBuildInput BuildInput => Answer(Input);
 
         public Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request)
         {
@@ -284,7 +286,7 @@ public sealed class ProjectToolchainRegistrationTests : IdeCompositionTestBase
     {
         var types = Types(Grant("acme", "acme"));
         using var type = types.Register(Type("acme"), Owner("acme"));
-        var toolchain = new FakeToolchain { Declares = BuildRunsProjectCode.RunsNone };
+        var toolchain = new FakeToolchain { Declares = BuildRunsProjectCode.RunsNone, Input = ToolchainBuildInput.PackagedCopy };
         types.RegisterToolchain("acme", toolchain, Owner("acme"));
         toolchain.Throws = new InvalidOperationException("boom");
         var held = types.Toolchains.For(Project("acme")).Single();
@@ -293,6 +295,8 @@ public sealed class ProjectToolchainRegistrationTests : IdeCompositionTestBase
         held.CanStartWhatItMade.Should().BeFalse();
         held.RunsProjectCode.Should().Be(BuildRunsProjectCode.Runs, "a toolchain that can't say counts as running the code");
         ProjectToolchains.RunsCode(held).Should().BeTrue();
+        held.BuildInput.Should().Be(ToolchainBuildInput.ProjectInPlace, "a toolchain that can't say builds in place");
+        ProjectToolchains.BuildsPackagedCopy(held).Should().BeFalse();
         FluentActions.Invoking(() => held.TargetArchitecture(Project("acme")))
             .Should().Throw<InvalidOperationException>().WithMessage("boom");
         await FluentActions.Awaiting(() => held.BuildAsync(Request())).Should().ThrowAsync<InvalidOperationException>().WithMessage("boom");
@@ -302,6 +306,7 @@ public sealed class ProjectToolchainRegistrationTests : IdeCompositionTestBase
         toolchain.Throws = null;
         held.Availability.Should().Be(ToolchainAvailability.Installed);
         held.RunsProjectCode.Should().Be(BuildRunsProjectCode.RunsNone);
+        held.BuildInput.Should().Be(ToolchainBuildInput.PackagedCopy);
         held.TargetArchitecture(Project("acme")).Should().Be(Architecture.Arm64);
     }
 
@@ -337,6 +342,65 @@ public sealed class ProjectToolchainRegistrationTests : IdeCompositionTestBase
 
         ProjectToolchains.RunsCode(held).Should().Be(runs);
         held.CanStartWhatItMade.Should().BeTrue("the wrapper passes this on too");
+    }
+
+    // --- What a toolchain builds from fails towards the project in place ---
+
+    [Fact]
+    public void A_toolchain_that_says_nothing_about_what_it_builds_from_builds_in_place()
+    {
+        ((IProjectToolchain)new SilentToolchain()).BuildInput.Should().Be(ToolchainBuildInput.ProjectInPlace);
+        ProjectToolchains.BuildsPackagedCopy(new SilentToolchain()).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(ToolchainBuildInput.PackagedCopy, true)]
+    [InlineData(ToolchainBuildInput.ProjectInPlace, false)]
+    [InlineData((ToolchainBuildInput)42, false)]
+    [InlineData((ToolchainBuildInput)(-1), false)]
+    public void Only_exactly_a_packaged_copy_counts_as_one(ToolchainBuildInput declared, bool packaged) =>
+        ProjectToolchains.BuildsPackagedCopy(new FakeToolchain { Input = declared }).Should().Be(packaged);
+
+    // The IDE asks through the wrapper, which must pass a declaration on, or every toolchain would build in place.
+    [AvaloniaTheory]
+    [InlineData(ToolchainBuildInput.PackagedCopy, true)]
+    [InlineData(ToolchainBuildInput.ProjectInPlace, false)]
+    [InlineData((ToolchainBuildInput)42, false)]
+    public void What_the_IDE_holds_passes_what_it_builds_from_on(ToolchainBuildInput declared, bool packaged)
+    {
+        var types = Types(Grant("acme", "acme"));
+        using var type = types.Register(Type("acme"), Owner("acme"));
+        types.RegisterToolchain("acme", new FakeToolchain { Input = declared }, Owner("acme"));
+
+        var held = types.Toolchains.For(Project("acme")).Single();
+
+        ProjectToolchains.BuildsPackagedCopy(held).Should().Be(packaged);
+    }
+
+    // Each make hands its request only to a toolchain that builds from what it gives: Make and Run with VB6 build in place,
+    // and File > Make packages a copy.
+    [AvaloniaFact]
+    public void Each_make_finds_only_a_toolchain_that_builds_from_what_it_gives()
+    {
+        var types = Types(Grant("acme", "acme"));
+        using var type = types.Register(Type("acme"), Owner("acme"));
+        types.RegisterToolchain("acme", new FakeToolchain("acme.packaged") { Input = ToolchainBuildInput.PackagedCopy }, Owner("acme"));
+        types.RegisterToolchain("acme", new FakeToolchain("acme.inplace"), Owner("acme"));
+
+        types.Toolchains.StartingToolchainFor(Project("acme"))!.Id.Should().Be("acme.inplace",
+            "the first can start what it made and is installed, but builds from a packaged copy");
+        types.Toolchains.PackagingToolchainFor(Project("acme"))!.Id.Should().Be("acme.packaged");
+    }
+
+    [AvaloniaFact]
+    public void With_only_a_toolchain_that_builds_from_a_packaged_copy_Make_and_Run_with_VB6_find_none()
+    {
+        var types = Types(Grant("acme", "acme"));
+        using var type = types.Register(Type("acme"), Owner("acme"));
+        types.RegisterToolchain("acme", new FakeToolchain { Input = ToolchainBuildInput.PackagedCopy }, Owner("acme"));
+
+        types.Toolchains.StartingToolchainFor(Project("acme")).Should().BeNull();
+        types.Toolchains.PackagingToolchainFor(Project("acme"))!.Id.Should().Be("acme.compiler");
     }
 
     // --- Through the hosts ---
@@ -408,10 +472,12 @@ public sealed class ProjectToolchainRegistrationTests : IdeCompositionTestBase
         var (runner, compiler) = (offered[0], offered[1]);
         ProjectToolchains.RunsCode(runner).Should().BeFalse("HexIDE's runner copies a runner and archives the sources");
         runner.CanStartWhatItMade.Should().BeFalse();
+        ProjectToolchains.BuildsPackagedCopy(runner).Should().BeTrue("HexIDE's runner makes only from the sources the IDE packaged");
         runner.TargetArchitecture(Project()).Should().Be(System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture);
         compiler.TargetArchitecture(Project()).Should().Be(Architecture.X86, "VB6 builds 32-bit programs");
         ProjectToolchains.RunsCode(compiler).Should().BeTrue("VB6 may run a UserControl's code while it makes, unmeasured");
         compiler.CanStartWhatItMade.Should().BeTrue();
+        ProjectToolchains.BuildsPackagedCopy(compiler).Should().BeFalse("VB6 writes AutoIncrementVer back and registers ActiveX where it builds");
 
         provider.Dispose();
         Dispatcher.UIThread.RunJobs();
