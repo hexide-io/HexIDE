@@ -1363,18 +1363,19 @@ public class VBLoader
         }
     }
 
-    // The issue tracking a type HexIDE will model: an in-box ActiveX control's (#1082), or the run time of a class it models
-    // only at design time, such as a FileListBox carried inside a block it can't create (#164).
+    // The issue tracking a type HexIDE will model: Internet Explorer's WebBrowser, which #6995 will host through COM; an
+    // in-box ActiveX control's (#1082); or the run time of a class it models only at design time, such as a FileListBox
+    // carried inside a block it can't create (#164).
     // Since #164's runtime slice, a carried FileListBox still names its container but no longer names the issue.
     private static int? TrackingIssue(string typeName) =>
-        Components.InBox.InBoxComponentClass.IssueFor(typeName)
-        ?? BasicProvider.Components.OfType<ComponentBaseClass>()
-            .FirstOrDefault(c => c.VBTypeName.Equals(typeName, StringComparison.OrdinalIgnoreCase))?.RunTimeIssue;
+        typeName.Equals("SHDocVwCtl.WebBrowser", StringComparison.OrdinalIgnoreCase)
+            ? 6995
+            : Components.InBox.InBoxComponentClass.IssueFor(typeName)
+              ?? BasicProvider.Components.OfType<ComponentBaseClass>()
+                  .FirstOrDefault(c => c.VBTypeName.Equals(typeName, StringComparison.OrdinalIgnoreCase))?.RunTimeIssue;
 
-    private static readonly Dictionary<string, (string Reason, int Issue)> ExcludedControls = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["SHDocVwCtl.WebBrowser"] = ("is Internet Explorer's web browser control, which HexIDE doesn't include", 1081),
-    };
+    // No control is left out by design now (#7446).
+    private static readonly Dictionary<string, (string Reason, int Issue)> ExcludedControls = new(StringComparer.OrdinalIgnoreCase);
 
     private static string UncreatableControl(string typeName, string? name, int? issue, (string Type, string Name)? outer = null)
     {
