@@ -143,6 +143,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/FormPreviewTests.cs` | split |
 | `Views/FormatCommandTwipsTests.cs` | split |
 | `Views/FormsCollectionTests.cs` | split |
+| `Views/FullCompileStartTests.cs` | split |
 | `Views/GuardedEditorInputTests.cs` | split |
 | `Views/HaltOnErrorTests.cs` | split |
 | `Views/HeaderFoldTests.cs` | split |
