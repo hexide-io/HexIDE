@@ -163,6 +163,8 @@ The following settings are never settable by a profile:
 - `serverChatTools`: the user's consent for each server's AI Chat tools, never a profile's decision.
 - `window`: the user's window position, size and state, not a portable starting setting.
 - `startAutomation`: security; only the user turns on automation at startup, never a profile (#6844).
+- `printedDocumentsFolder`: security; a path on this machine. A profile, which may come from anyone, must not
+  choose where a program's output is written (#7107).
 
 The loader keeps these exclusions and their reasons next to its allowlist. A reflection test checks every
 settable `ISettingsService` property using its persisted JSON name; a new setting must join the allowlist

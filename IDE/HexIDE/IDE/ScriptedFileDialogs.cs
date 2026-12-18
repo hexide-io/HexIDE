@@ -1,6 +1,7 @@
 #if DEBUG
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace HexIDE.IDE;
 
@@ -43,6 +44,8 @@ public static class ScriptedFileDialogs
     private static long _refusalsTaken;
     private static long _refusalsReported;
     private static string _lastRefusal = "";
+    // Why the last refused answer was refused, as a save's reply puts it after "answered as cancelled, ".
+    private static string _lastRefusalBecause = "";
 
     private static readonly Dictionary<object, string> NativePickers = new();
 
@@ -235,8 +238,8 @@ public static class ScriptedFileDialogs
         }
 
         /// <summary>
-        /// How the save's picker was answered when it wrote nothing: an armed cancel, or several paths it cannot
-        /// take. For a reply's "…, so nothing was written".
+        /// How the save's picker was answered when it wrote nothing: an armed cancel, or an answer it cannot take,
+        /// several paths or a folder. For a reply's "…, so nothing was written".
         /// </summary>
         public string HowAnswered
         {
@@ -246,8 +249,7 @@ public static class ScriptedFileDialogs
                 lock (Lock)
                 {
                     _refusalsReported = Math.Max(_refusalsReported, _refusalsTaken);
-                    return "the save picker answered as cancelled, because the armed answer named several files and "
-                           + "it takes one (answer_next_file_dialog's paths is for an Open that allows several)";
+                    return "the save picker answered as cancelled, " + _lastRefusalBecause;
                 }
             }
         }
@@ -344,8 +346,28 @@ public static class ScriptedFileDialogs
     /// Takes the next armed answer, if there is one. False means show the real dialog. Null paths is a cancel.
     /// </summary>
     /// <param name="takesSeveral">Whether the picker lets a person select several files: an Open that allows them.</param>
-    /// <param name="picker">The picker as the refusal names it, should it be answered with several paths it cannot take.</param>
-    public static bool TryTake(bool takesSeveral, out IReadOnlyList<string>? paths, string picker)
+    /// <param name="picker">The picker as the refusal names it, should it be answered with paths it cannot take.</param>
+    public static bool TryTake(bool takesSeveral, out IReadOnlyList<string>? paths, string picker) =>
+        TryTake(takesSeveral ? PickerKind.SeveralFiles : PickerKind.File, out paths, picker);
+
+    /// <summary>
+    /// Takes the next armed answer for a folder picker, if there is one (#7107, task 3.6b). False means show the real
+    /// dialog. An answer that isn't one existing folder, asked when the picker opens since it may be made after arming,
+    /// answers as cancelled: a path meant for a later Save As must not become a folder setting.
+    /// </summary>
+    public static bool TryTakeFolder(out string? path, string picker = "a folder picker")
+    {
+        var taken = TryTake(PickerKind.Folder, out var paths, picker);
+        path = paths is { Count: > 0 } ? paths[0] : null;
+        return taken;
+    }
+
+    private enum PickerKind { File, SeveralFiles, Folder }
+
+    // A path answers only the kind of picker it names: a folder picker takes one existing folder, and a file picker
+    // refuses an existing folder, which no person could have chosen there. Either way the answer is spent, as every answer
+    // is by the first dialog to open, so it cannot redirect a later one.
+    private static bool TryTake(PickerKind kind, out IReadOnlyList<string>? paths, string picker)
     {
         lock (Lock)
         {
@@ -357,13 +379,26 @@ public static class ScriptedFileDialogs
 
             paths = Answers.Dequeue().Paths;
             _taken++;
-            if (paths is { Count: > 1 } && !takesSeveral)
+            (string Refusal, string Because)? refused = paths switch
             {
-                // Spent, as every answer is by the first dialog to open, so it cannot redirect a later one; and not
-                // its first path, which no person could have chosen here.
+                null => null,
+                { Count: > 1 } when kind != PickerKind.SeveralFiles =>
+                    ($"{picker} took an answer of {paths.Count} paths, which it cannot take",
+                     "because the armed answer named several files and it takes one (answer_next_file_dialog's paths is "
+                     + "for an Open that allows several)"),
+                _ when kind == PickerKind.Folder && !Directory.Exists(paths[0]) =>
+                    ($"{picker} took an answer naming '{paths[0]}', which isn't an existing folder",
+                     "because the armed answer isn't an existing folder"),
+                _ when kind != PickerKind.Folder && paths.FirstOrDefault(Directory.Exists) is { } folder =>
+                    ($"{picker} took an answer naming the folder '{folder}', which a file picker cannot return",
+                     "because the armed answer named a folder, which a file picker cannot return"),
+                _ => null,
+            };
+            if (refused is { } why)
+            {
                 _refusalsTaken++;
-                _lastRefusal = $"{picker} took an answer of {paths.Count} paths, which it cannot take, so it answered "
-                               + "as cancelled";
+                _lastRefusal = why.Refusal + ", so it answered as cancelled";
+                _lastRefusalBecause = why.Because;
                 paths = null;
             }
             else if (paths is null)
@@ -374,105 +409,18 @@ public static class ScriptedFileDialogs
 
     /// <summary>
     /// Why an answer naming <paramref name="path"/> is refused: it reaches HexIDE's profile folder, this launch's or the
-    /// person's own, which holds the settings and the consents they gave. Save As or Export answered there would let a
-    /// tool write a grant the person never gave (#6996). Null when it may. Links and short names are followed, so
-    /// neither reaches the folder by another spelling; a path that can't be resolved is refused, not assumed safe. A
-    /// profile folder that can't be resolved is still compared, by its own spelling.
+    /// person's own (#6996). The rule is <see cref="ProfileFolder.Refusal(string?, ProfileFolder.Wording?)"/>, which ships.
     /// </summary>
-    public static string? ProfileRefusal(string? path) => ProfileRefusal(path, ProfileRoots, RealPath);
+    public static string? ProfileRefusal(string? path) => ProfileFolder.Refusal(path);
 
-    /// <summary><see cref="ProfileRefusal(string?)"/> against <paramref name="roots"/>, each path resolved by
-    /// <paramref name="realPath"/>; for tests.</summary>
-    internal static string? ProfileRefusal(string? path, IReadOnlyList<string> roots, Func<string, string> realPath)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-            return null;
-        string real;
-        try { real = realPath(path); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return $"'{path}' couldn't be resolved to check that it isn't in HexIDE's profile folder ({ex.Message}), so it "
-                   + "isn't armed. Choose a path that exists up to its folder";
-        }
-        foreach (var profile in roots)
-        {
-            string root;
-            try { root = realPath(profile); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-            {
-                // Skipping it would let the refusal fail open (#7265). Refusing every answer would break each dialog while it
-                // can't be resolved. So it is compared as it is spelled, made full by text.
-                root = HexIDE.IO.LocalPath.Comparable(profile).TrimEnd(Path.DirectorySeparatorChar);
-            }
-            if (string.Equals(real, root, StringComparison.OrdinalIgnoreCase)
-                || real.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                return $"'{path}' is in HexIDE's profile folder, {profile}, which holds the settings and the consents the "
-                       + "person gave, so no tool answers a file dialog there. Choose a path outside it";
-        }
-        return null;
-    }
+    /// <summary><see cref="ProfileRefusal(string?)"/> against <paramref name="roots"/>; for tests.</summary>
+    internal static string? ProfileRefusal(string? path, IReadOnlyList<string> roots, Func<string, string> realPath) =>
+        ProfileFolder.Refusal(path, roots, realPath);
 
-    /// <summary>The folders no answer may reach: this launch's profile, and the person's own when this launch is a
-    /// session's with <c>--user-data-dir</c>.</summary>
-    internal static IReadOnlyList<string> ProfileRoots => [UserDataPath.Directory, UserDataPath.PlatformDefault];
+    /// <summary>The folders no answer may reach: <see cref="ProfileFolder.Roots"/>.</summary>
+    internal static IReadOnlyList<string> ProfileRoots => ProfileFolder.Roots;
 
-    // How many links one path may lead through before it is refused as a loop, as Linux allows.
-    private const int MaxLinks = 40;
-
-    // The path as the file system reaches it: full, short names expanded, and each link along it followed, the links in a
-    // link's own target included (#7265). The path itself is made full by text first, as .NET does before it opens one.
-    // Case is compared without regard to it, since Windows' and macOS's usual file systems ignore it.
-    internal static string RealPath(string path)
-    {
-        var full = HexIDE.IO.LocalPath.Comparable(path);
-        var root = Path.GetPathRoot(full) ?? "";
-        var current = root;
-        var rest = new Stack<string>();
-        Push(rest, full[root.Length..]);
-        var links = 0;
-        while (rest.TryPop(out var part))
-        {
-            if (part == ".")
-                continue;
-            if (part == "..")
-            {
-                // Only a link's target holds one now, and it is taken from where the walk has reached, as the file system
-                // takes it: the folder before it is already the real one, so its parent is too.
-                current = Path.GetDirectoryName(current) ?? current;
-                continue;
-            }
-            var next = Path.Combine(current, part);
-            FileSystemInfo info = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
-            if (!info.Exists || info.LinkTarget is not { } written)
-            {
-                current = next;
-                continue;
-            }
-            if (++links > MaxLinks)
-                throw new IOException($"it leads through more than {MaxLinks} links");
-            // Windows reports where a link finally leads itself, with every link and mount point on the way resolved.
-            // Elsewhere the target is the link's own text, walked like the rest: from the link's folder when it is relative,
-            // and through each link and ".." in it, as a macOS path through /var leads through /private/var.
-            var target = OperatingSystem.IsWindows()
-                ? HexIDE.IO.LocalPath.Comparable(info.ResolveLinkTarget(returnFinalTarget: true)!.FullName)
-                : written;
-            if (!Path.IsPathRooted(target))
-                Push(rest, target);
-            else
-            {
-                current = Path.GetPathRoot(target) ?? "";
-                Push(rest, target[current.Length..]);
-            }
-        }
-        return current.TrimEnd(Path.DirectorySeparatorChar);
-    }
-
-    // Puts a path's parts on the stack so that the first comes off first.
-    private static void Push(Stack<string> rest, string path)
-    {
-        var parts = path.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
-        for (var i = parts.Length - 1; i >= 0; i--)
-            rest.Push(parts[i]);
-    }
+    /// <summary><see cref="ProfileFolder.RealPath"/>.</summary>
+    internal static string RealPath(string path) => ProfileFolder.RealPath(path);
 }
 #endif

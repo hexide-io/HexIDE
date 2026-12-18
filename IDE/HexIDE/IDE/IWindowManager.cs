@@ -29,6 +29,12 @@ public interface IWindowManager : IProgramDialogWindows
     Task<string?> InputBox(string prompt, string? caption, string defaultText);
     Task<IReadOnlyList<string>?> OpenFilePickerAsync(FilePickerOpenOptions options);
     Task<string?> SaveFilePickerAsync(FilePickerSaveOptions options, string? directory = null);
+
+    /// <summary>
+    /// The folder a person picks, or null if they cancel. Its path is the platform's; nothing about it is checked here, so
+    /// a caller that stores it checks it where it's used.
+    /// </summary>
+    Task<string?> OpenFolderPickerAsync(FolderPickerOpenOptions options);
     Task ShowAbout(AboutDialogOptions options);
     Task<bool> ShowPrintDialog();
     Task<int?> ShowColorDialog(int initial);

@@ -20,6 +20,11 @@ namespace HexIDE.Printing;
 /// <para>The folder is <c>Printouts</c> in the person's documents folder, pinned once a run, at its first <c>EndDoc</c>, and
 /// refused if it's a link. A run that never prints makes and holds nothing. A second ask in the same run gets the same
 /// answer, so an engine that asks again can't make the IDE let go of what it holds.</para>
+/// <para>A folder chosen in Options (task 3.6b) must be on this computer's own drives, which is asked of its path alone,
+/// touching nothing, at the run's start (#5920's rule). Only a local one has its identity read then, and is checked against
+/// HexIDE's profile folders and pinned at the first <c>EndDoc</c>, so a run that never prints contacts no other computer,
+/// whatever a settings file names. It's used as chosen, a link included, but must still be the folder it was at the start.
+/// One that didn't exist then mustn't be a link at the first <c>EndDoc</c>.</para>
 /// <para>A report names a file and nothing more, and is untrusted: <see cref="PrintedDocumentList"/> checks it, and Open and
 /// Show in folder hand over the path the IDE rebuilt. The list, and the folder it holds, stay until the next run prints,
 /// or until every entry is dismissed once the run has ended.</para>
@@ -36,17 +41,21 @@ public sealed partial class PrintedDocumentsViewModel : ObservableObject
     private readonly object gate = new();
     private readonly ILocalizationService localization;
     private readonly IStatusBarService statusBar;
+    private readonly ISettingsService settings;
     private PrintedDocumentList? list;
+    private Choice? chosen;
     private bool askedThisRun;
     private bool runEnded = true;
     private string? latestThisRun;
 
     [Notify] private string? refusal;
 
-    public PrintedDocumentsViewModel(ILocalizationService localization, IStatusBarService statusBar)
+    public PrintedDocumentsViewModel(ILocalizationService localization, IStatusBarService statusBar,
+        ISettingsService settings)
     {
         this.localization = localization;
         this.statusBar = statusBar;
+        this.settings = settings;
         DismissAllCommand = new DelegateCommand(DismissAll);
         Documents.CollectionChanged += (_, _) =>
         {
@@ -62,6 +71,9 @@ public sealed partial class PrintedDocumentsViewModel : ObservableObject
     /// <summary>Makes the list for a pinned folder; a test records the launches instead of starting anything.</summary>
     internal Func<PinnedFolder, PrintedDocumentList> MakeList { get; init; } =
         folder => new PrintedDocumentList(folder, message => Log.Warning("{PrintedDocuments}", message));
+
+    /// <summary>Reads a chosen folder's identity at the run's start; a test records what was read.</summary>
+    internal Func<string, FileIdentity?> IdentifyFolder { get; init; } = PinnedFolder.Identify;
 
     /// <summary>The listed documents, the latest first.</summary>
     public ObservableCollection<PrintedDocumentEntry> Documents { get; } = [];
@@ -96,13 +108,37 @@ public sealed partial class PrintedDocumentsViewModel : ObservableObject
     /// <summary>A run has started: its first <c>EndDoc</c> pins the folder again. The last run's list stays until then.</summary>
     internal void RunStarted()
     {
+        var choice = Choose(settings.PrintedDocumentsFolder, identify: true);
         lock (gate)
         {
             askedThisRun = false;
             runEnded = false;
             latestThisRun = null;
+            chosen = choice;
         }
     }
+
+    // The folder chosen in Options, as the run takes it. Whether it's local is asked of the path alone, before anything
+    // touches it; a local one's identity is read when the run starts, so a folder swapped before the first EndDoc is refused.
+    private Choice? Choose(string? folder, bool identify)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+            return null;
+        if (!Path.IsPathFullyQualified(folder) || !HexIDE.IO.LocalPath.IsLocal(folder))
+            return new Choice(folder, Local: false, AtStart: null, Unreadable: null);
+        if (!identify)
+            return new Choice(folder, Local: true, AtStart: null, Unreadable: null);
+        try
+        {
+            return new Choice(folder, Local: true, IdentifyFolder(folder), Unreadable: null);
+        }
+        catch (PrintedDocumentsFolderException ex)
+        {
+            return new Choice(folder, Local: true, AtStart: null, ex.Message);
+        }
+    }
+
+    private sealed record Choice(string Folder, bool Local, FileIdentity? AtStart, string? Unreadable);
 
     /// <summary>The run has ended: the folder is let go now if nothing is listed, otherwise once everything is dismissed.</summary>
     internal void RunEnded()
@@ -128,14 +164,42 @@ public sealed partial class PrintedDocumentsViewModel : ObservableObject
             askedThisRun = true;
             previous = list;
             list = null;
-            var documents = DocumentsFolder();
-            var folder = string.IsNullOrEmpty(documents) ? null : Path.Join(documents, DefaultFolderName);
+            // A run that wasn't started through the main window takes the setting now, unread, and so as strictly as a
+            // folder that didn't exist at the start.
+            var choice = chosen ?? Choose(settings.PrintedDocumentsFolder, identify: false);
+            string? folder;
+            if (choice is not null)
+                folder = choice.Folder;
+            else
+            {
+                var documents = DocumentsFolder();
+                folder = string.IsNullOrEmpty(documents) ? null : Path.Join(documents, DefaultFolderName);
+            }
             try
             {
                 if (folder is null)
                     throw new PrintedDocumentsFolderException("There's no documents folder for printed documents");
-                list = MakeList(PinnedFolder.Pin(folder, refuseLink: true));
-                path = list.FolderPath;
+                // Asked again here, of the path alone, before the profile check walks it: a folder above the chosen one could
+                // have been swapped for a link to a share since the run started, and that walk would contact the share
+                // (measured, #7357). LocalPath follows a link as text, and asks its target nothing until it's known local.
+                if (choice is { Local: false } || choice is not null && !HexIDE.IO.LocalPath.IsLocal(choice.Folder))
+                {
+                    Log.Warning("A running program's printing was refused: the folder chosen in Options, {Folder}, isn't "
+                                + "on this computer's own drives", choice.Folder);
+                    refused = Format("Str.PrintedDocuments.FolderNotLocal", choice.Folder);
+                }
+                else if (choice is { Unreadable: { } unreadable })
+                    throw new PrintedDocumentsFolderException(unreadable);
+                else if (choice is not null
+                         && ProfileFolder.Refusal(choice.Folder, ProfileFolder.PrintedDocuments) is { } inProfile)
+                    throw new PrintedDocumentsFolderException(inProfile);
+                else
+                {
+                    list = MakeList(choice is not null
+                        ? PinnedFolder.PinChosen(choice.Folder, choice.AtStart)
+                        : PinnedFolder.Pin(folder, refuseLink: true));
+                    path = list.FolderPath;
+                }
             }
             catch (PrintedDocumentsFolderException ex)
             {
