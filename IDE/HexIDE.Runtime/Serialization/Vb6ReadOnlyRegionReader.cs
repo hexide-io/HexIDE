@@ -6,8 +6,8 @@ namespace HexIDE.Runtime.Serialization;
 
 /// <summary>
 /// A VB6 file's read-only regions: its header and every member's attribute run (<see cref="ReadOnlyRegions.Of"/>). A run
-/// that describes a member hangs from that member's declaration; an orphaned one is ordinary text, and never reaches
-/// the code window.
+/// that describes a member hangs from that member's declaration. An orphaned run is neither a region nor a hanging one:
+/// it is ordinary text, which the code window shows and the developer can change.
 /// </summary>
 public sealed class Vb6ReadOnlyRegionReader : IReadOnlyRegionReader
 {
