@@ -10,7 +10,7 @@ namespace HexIDE.IDE;
 /// project runs: they go through the External Debug Session and never reach an engine.
 /// </summary>
 /// <remarks>
-/// For each start the IDE calls <see cref="Runs"/>, <see cref="RefusesToStart"/> and <see cref="Prepare"/> in that order
+/// For each start the IDE calls <see cref="Runs"/>, <see cref="RefusesToStart"/> and <see cref="Prepare(ProjectDefinition)"/> in that order
 /// on the UI thread. It asks <see cref="RefusesBreakpoint"/> on the UI thread even when there is no run.
 /// </remarks>
 public interface IRunEngine
@@ -36,6 +36,17 @@ public interface IRunEngine
     /// </summary>
     /// <remarks>May begin the program, as a form's Load does, but must not wait for it to end.</remarks>
     RunStart Prepare(ProjectDefinition project);
+
+    /// <summary>
+    /// Builds the program as <see cref="Prepare(ProjectDefinition)"/> does, the way <paramref name="preparation"/> asks:
+    /// Start With Full Compile asks for <see cref="RunPreparation.CompileEverythingFirst"/> (#7311).
+    /// </summary>
+    /// <remarks>
+    /// An engine with no separate compile step needn't implement this. The default builds as F5 does, so Start With Full
+    /// Compile starts the program as F5 would. The developer has already been asked about the project's code by then,
+    /// whichever start it is.
+    /// </remarks>
+    RunStart Prepare(ProjectDefinition project, RunPreparation preparation) => Prepare(project);
 
     /// <summary>
     /// A running program met an error and carries on: an event procedure was abandoned and the form is still there. The
@@ -88,7 +99,7 @@ public sealed record RunFailure(string Text, ErrorLocation? Location)
     public string? ParserDetail { get; init; }
 }
 
-/// <summary>What <see cref="IRunEngine.Prepare"/> answers: a program ready to run, or why there is none.</summary>
+/// <summary>What <see cref="IRunEngine.Prepare(ProjectDefinition)"/> answers: a program ready to run, or why there is none.</summary>
 public sealed class RunStart
 {
     private RunStart(IEngineRun? run, RunFailure? failure)
@@ -109,3 +120,11 @@ public sealed class RunStart
     /// <summary>The start never became a run.</summary>
     public static RunStart Failed(RunFailure failure) => new(null, failure);
 }
+
+/// <summary>How a start asks an engine to build the program (#7311).</summary>
+/// <param name="CompileEverythingFirst">
+/// Compile all of the project's code before any of it runs, as VB6's Start With Full Compile does: code anywhere in the
+/// project that doesn't compile fails the start, including code the run would never reach. F5 leaves this off, and an
+/// engine may then report a procedure that doesn't compile only when it's first called.
+/// </param>
+public sealed record RunPreparation(bool CompileEverythingFirst);

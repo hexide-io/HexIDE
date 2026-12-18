@@ -95,11 +95,22 @@ internal sealed class RunEngineForwarder : IRunEngine, IDesignerRunEngine
     /// A start the engine throws on ends at once and is logged, as a throw from a start was before engines registered: no
     /// dialog, and the runner tears the start down.
     /// </remarks>
-    public RunStart Prepare(ProjectDefinition project)
+    public RunStart Prepare(ProjectDefinition project) => PrepareWith(engine => engine.Prepare(project));
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Passed on to the engine as asked. Left to <see cref="IRunEngine"/>'s default, this forwarder would answer it with its
+    /// own <see cref="Prepare(ProjectDefinition)"/>, and the engine would never hear that a full compile was asked for
+    /// (#7311). An engine that doesn't implement it builds as F5 does.
+    /// </remarks>
+    public RunStart Prepare(ProjectDefinition project, RunPreparation preparation) =>
+        PrepareWith(engine => engine.Prepare(project, preparation));
+
+    private RunStart PrepareWith(Func<IRunEngine, RunStart> prepare)
     {
         if (Starting() is not { } registered)
             return RunStart.Started(EndedRun.Instance);
-        var start = Call(registered, () => registered.Engine.Prepare(project), null, nameof(Prepare));
+        var start = Call(registered, () => prepare(registered.Engine), null, nameof(Prepare));
         if (start is null)
             return RunStart.Started(EndedRun.Instance);
         if (start.Run is not { } run)

@@ -312,7 +312,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         debugController.SetWatchBreaks(specs);
     }
 
-    public void RunProject(ProjectDefinition projectDefinition, bool stepInto = false)
+    public void RunProject(ProjectDefinition projectDefinition, bool stepInto = false, bool fullCompile = false)
     {
         if (externalDebugger?.IsActive == true) return;
         if (!runEngine.Runs(projectDefinition))
@@ -323,7 +323,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         }
         // Code from outside this computer runs only once the developer says so, asked before anything is claimed or
         // built (#1121). The start resumes from here on a Yes.
-        if (AskFirst(projectDefinition, () => RunProject(projectDefinition, stepInto)))
+        if (AskFirst(projectDefinition, () => RunProject(projectDefinition, stepInto, fullCompile)))
             return;
         externalDebugger?.ClearSessionResult();
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
@@ -341,10 +341,11 @@ public partial class ProjectRunnerService : IProjectRunnerService
             return;
         }
 
-        RunInEngine(projectDefinition, stepInto, runTo).ListenErrors();
+        RunInEngine(projectDefinition, stepInto, runTo, fullCompile).ListenErrors();
     }
 
-    private async Task RunInEngine(ProjectDefinition project, bool stepInto, (DocumentIdentity Document, int Line)? runTo)
+    private async Task RunInEngine(ProjectDefinition project, bool stepInto, (DocumentIdentity Document, int Line)? runTo,
+        bool fullCompile)
     {
         // Claimed before anything can execute, not once the task is in hand: a breakpoint on the first statement of
         // Form_Load breaks while the form is still being loaded, and an editor asked to show the current-statement bar
@@ -369,7 +370,10 @@ public partial class ProjectRunnerService : IProjectRunnerService
         RunFailure? failure;
         try
         {
-            var start = runEngine.Prepare(project);
+            // Only Start With Full Compile asks for the overload, so F5 reaches every engine exactly as before (#7311).
+            var start = fullCompile
+                ? runEngine.Prepare(project, new RunPreparation(CompileEverythingFirst: true))
+                : runEngine.Prepare(project);
             if (start.Failure is { } failed)
             {
                 // The program could not be built, so the run never began, but Reset() above had already put the
@@ -445,12 +449,12 @@ public partial class ProjectRunnerService : IProjectRunnerService
     /// <summary>Whether an idle Run To Cursor is still waiting for a start. For tests.</summary>
     internal bool HasPendingRunToCursor => _pendingRunTo is not null;
 
-    public void RunStartupProject(bool stepInto = false)
+    public void RunStartupProject(bool stepInto = false, bool fullCompile = false)
     {
         if (archives?.IsActive == true) return;
         if (projectManager.StartupProject is {} startupProject)
         {
-            RunProject(startupProject, stepInto);
+            RunProject(startupProject, stepInto, fullCompile);
         }
     }
 

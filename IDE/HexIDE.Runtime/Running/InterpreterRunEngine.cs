@@ -193,19 +193,31 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         Runs(project) && BreakpointLines.StartsLocalDim(text, line);
 
     /// <inheritdoc />
-    public RunStart Prepare(ProjectDefinition project)
+    /// <remarks>F5's build: a procedure that doesn't parse waits for its first call (#7204).</remarks>
+    public RunStart Prepare(ProjectDefinition project) => Prepare(project, compileOnDemand: true);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Start With Full Compile parses every module of the project before anything runs, as a made program does, so a
+    /// syntax error anywhere fails the start (#7311). A missing Sub is still found only when it's called: telling it
+    /// before running would need binding.
+    /// </remarks>
+    public RunStart Prepare(ProjectDefinition project, RunPreparation preparation) =>
+        Prepare(project, compileOnDemand: !preparation.CompileEverythingFirst);
+
+    private RunStart Prepare(ProjectDefinition project, bool compileOnDemand)
     {
         // Every distribution gives the user's program the same neutral window icon (#4187).
         VBLoader.DefaultFormIcon = new WindowIcon(AssetLoader.Open(new Uri("avares://HexIDE.Runtime/form.ico")));
         if (project.StartsAtSubMain)
-            return PrepareProjectEntry(project, child: null);
+            return PrepareProjectEntry(project, child: null, compileOnDemand);
         var form = project.StartupForm!;
         return !services.SingleView && MenuMembers.IsMdiChild(form)
-            ? PrepareProjectEntry(project, form)
-            : PrepareForm(form);
+            ? PrepareProjectEntry(project, form, compileOnDemand)
+            : PrepareForm(form, compileOnDemand);
     }
 
-    private RunStart PrepareForm(FormDefinition form)
+    private RunStart PrepareForm(FormDefinition form, bool compileOnDemand)
     {
         var tokenSource = new CancellationTokenSource();
         var watch = new RunWatch(debugController, tokenSource);
@@ -222,7 +234,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
             {
                 // RunForm starts the form and shows it once Load has run (#822).
                 task = VBLoader.RunForm(form, tokenSource.Token, out var window, debugController,
-                    services.RDCoreWin64OnlySetOnWindows, Host, compileOnDemand: true);
+                    services.RDCoreWin64OnlySetOnWindows, Host, compileOnDemand);
                 context = window.Context;
             }
         }
@@ -275,7 +287,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
     /// runtime uses.
     /// </para>
     /// </remarks>
-    private RunStart PrepareProjectEntry(ProjectDefinition project, FormDefinition? child)
+    private RunStart PrepareProjectEntry(ProjectDefinition project, FormDefinition? child, bool compileOnDemand)
     {
         var tokenSource = new CancellationTokenSource();
         var watch = new RunWatch(debugController, tokenSource);
@@ -288,9 +300,9 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
             var context = new VBWindowContext(new MDIStandaloneStandardLib(services));
             program = child is null
                 ? new VBProgram(project, context, debugController, services.SingleView ? OpenInBrowser : VBLoader.OpenWindow,
-                    services.RDCoreWin64OnlySetOnWindows, Host, compileOnDemand: !services.SingleView)
+                    services.RDCoreWin64OnlySetOnWindows, Host, compileOnDemand && !services.SingleView)
                 : VBProgram.ForStartupChild(project, child, context, debugController, services.RDCoreWin64OnlySetOnWindows, Host,
-                    compileOnDemand: true);
+                    compileOnDemand);
             // A missing or ambiguous Main is found here, before anything runs, so it too is a start that never became a
             // run. It used to be raised as the run began, and arrived as a run that ended, which run_project answered as
             // a success (#759).

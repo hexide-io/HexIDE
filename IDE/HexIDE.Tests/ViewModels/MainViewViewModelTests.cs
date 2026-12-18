@@ -1751,6 +1751,17 @@ public class MainViewViewModelTests : IDisposable
         _sut.StartDefaultProjectWithFullCompileCommand.CanExecute(null).Should().Be(allowed);
     }
 
+    // #7311: Ctrl+F5 asks for a full compile. VB6 compiles the whole project before any code runs.
+    [AvaloniaFact]
+    public void StartDefaultProjectWithFullCompileCommand_asks_for_a_full_compile()
+    {
+        _runnerService.CanStartDefaultProjectWithFullCompile.Returns(true);
+
+        _sut.StartDefaultProjectWithFullCompileCommand.Execute(null);
+
+        _runnerService.Received(1).RunStartupProject(stepInto: false, fullCompile: true);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
