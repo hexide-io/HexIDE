@@ -21,8 +21,8 @@
 - [x] Depends on #6996 (security): the security-prompt marker, and automation refusing marked prompts (sections 4
   and 6). No implementation slice with a consent dialog starts before it lands. It's on main
   (`IDE/HexIDE.Core/IDE/ISecurityPrompt.cs`, `SecurityPromptRefusalTests`).
-- [ ] Section 7: Jen answers `q-2904-runtime-1214`. The design proceeds on option (a) meanwhile, and since her
-  low-friction reading (2026-12-17) the card recommends option 4, which is that same floor.
+- [x] Section 7: Jen answers `q-2904-runtime-1214`. She chose option 4 on 2026-12-18, accept the step for now:
+  the floor, option (a), that the design already proceeds on.
 - [ ] `openspec validate 2026-12-14-first-start-suite-offers --type change --strict` passes, and so do
   `DesignRecordTests`.
 
