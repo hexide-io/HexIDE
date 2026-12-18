@@ -260,7 +260,7 @@ public class UnmodelledControlPlaceholderTests
         "      _ExtentY        =   847\r\n" +
         "      _Version        =   393216\r\n" +
         "   End\r\n" +
-        // A Toolbar holding a control of its own: the interpreter refuses it, so the designer says it's unsupported.
+        // A Toolbar holding a control of its own is also view-only in the designer (#7342).
         "   Begin MSComctlLib.Toolbar Holder \r\n" +
         "      Height          =   660\r\n" +
         "      Left            =   0\r\n" +
@@ -295,7 +295,7 @@ public class UnmodelledControlPlaceholderTests
         var vm = Designer(out _, RunningForm, engine.Forwarder);
         vm.UnmodelledControls.ToDictionary(c => c.Name, c => c.ViewOnly).Should().BeEquivalentTo(new Dictionary<string, bool>
         {
-            ["Toolbar1"] = true, ["Bars"] = false, ["Holder"] = false, ["Gauge1"] = false,
+            ["Toolbar1"] = true, ["Bars"] = false, ["Holder"] = true, ["Gauge1"] = false,
         });
 
         var view = new FormEditView { DataContext = vm };
@@ -314,7 +314,7 @@ public class UnmodelledControlPlaceholderTests
                     .Where(text => text.IsEffectivelyVisible).Select(text => text.Text).Last());
             says.Should().BeEquivalentTo(new Dictionary<string, string?>
             {
-                ["Toolbar1"] = "View-only", ["Bars"] = "Not supported", ["Holder"] = "Not supported", ["Gauge1"] = "Not supported",
+                ["Toolbar1"] = "View-only", ["Bars"] = "Not supported", ["Holder"] = "View-only", ["Gauge1"] = "Not supported",
             });
         }
         finally { window.Close(); }

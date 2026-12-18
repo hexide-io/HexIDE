@@ -122,7 +122,7 @@ public class UnmodelledControlTests
     [InlineData("   Begin MSComCtl2.UpDown UpDown1 \r\n      Left            =   3000\r\n   End", true)]
     [InlineData("   Begin MSComCtl2.UpDown Spins \r\n      Index           =   0\r\n   End", false)]
     [InlineData("   Begin MSComctlLib.Toolbar Bars \r\n      Index           =   0\r\n   End", false)]
-    [InlineData("   Begin MSComctlLib.Toolbar Bar \r\n      Begin VB.CommandButton Command1 \r\n      End\r\n   End", false)]
+    [InlineData("   Begin MSComctlLib.Toolbar Bar \r\n      Begin VB.CommandButton Command1 \r\n      End\r\n   End", true)]
     [InlineData("   Begin MSComctlLib.ListView lvwItems \r\n      Left            =   0\r\n   End", false)]
     public void A_control_HexIDE_runs_is_view_only_and_any_other_is_not(string block, bool viewOnly)
     {

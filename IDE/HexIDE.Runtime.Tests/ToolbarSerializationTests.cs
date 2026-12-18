@@ -12,7 +12,13 @@ public class ToolbarSerializationTests
 {
     private sealed class Sink : IDeserializeErrorSink
     {
+        public List<string> UnknownControls { get; } = [];
         public void LogError(string _) { }
+        public void LogError(string key, string fallback, params object[] arguments)
+        {
+            if (key == "Str.ProjectLoad.UnknownControl")
+                UnknownControls.Add((string)arguments[1]);
+        }
     }
 
     private static string CorpusDirectory()
@@ -72,13 +78,72 @@ public class ToolbarSerializationTests
             End
             Attribute VB_Name = "Form1"
             """;
-        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, new Sink())!;
+        var sink = new Sink();
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink)!;
+        sink.UnknownControls.Should().BeEmpty("HexIDE runs th1's Toolbar (#7342)");
         form.CanSaveFaithfully.Should().BeTrue();
         form.Components.Should().ContainSingle().Which.BaseClass.Should().BeOfType<FormComponentClass>();
         form.UnknownChildSubtreeTexts.Should().ContainSingle().Which.ReplaceLineEndings().Should().Be(toolbar.ReplaceLineEndings());
 
         var (saved, _) = new FormSerializer().Serialize(form, "Form1.frm");
         saved.ReplaceLineEndings().Should().Contain(toolbar.ReplaceLineEndings());
+    }
+
+    // #7342 keeps the load warning for Toolbar configurations outside HexIDE's runtime support.
+    [Theory]
+    [InlineData("VB.Form", 1, "VB.Label")]
+    [InlineData("VB.Form", 1, "VB.Image")]
+    [InlineData("VB.Form", 1, "VB.Line")]
+    [InlineData("VB.Form", 1, "VB.Shape")]
+    [InlineData("VB.Form", 1, "Unknown.Control")]
+    [InlineData("VB.Form", 1, "MSComctlLib.Toolbar")]
+    [InlineData("VB.Form", 2, "VB.ComboBox")]
+    [InlineData("VB.Form", 0, "VB.ComboBox")]
+    [InlineData("VB.Form", 3, "VB.ComboBox")]
+    [InlineData("VB.Form", 4, "VB.ComboBox")]
+    [InlineData("VB.UserControl", 1, "VB.ComboBox")]
+    [InlineData("VB.Form", 1, "VB.ComboBox", "Index = 0")]
+    public void A_toolbar_that_cannot_host_its_controls_still_warns(string root, int align, string child, string index = "")
+    {
+        var source = $"""
+            VERSION 5.00
+            Begin {root} Form1
+               Begin MSComctlLib.Toolbar Toolbar1
+                  Align = {align}
+                  {index}
+                  Begin {child} Held1
+                  End
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """;
+        var sink = new Sink();
+        new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink)
+            .Should().NotBeNull();
+        sink.UnknownControls.Should().Equal("Toolbar1");
+    }
+
+    [Theory]
+    [InlineData("VB.MDIForm", "VB.ComboBox")]
+    [InlineData("VB.Form", "MSComCtl2.UpDown")]
+    [InlineData("VB.Form", "MSComctlLib.ImageList")]
+    public void A_toolbar_that_can_host_its_controls_loads_without_a_warning(string root, string child)
+    {
+        var source = $"""
+            VERSION 5.00
+            Begin {root} Form1
+               Begin MSComctlLib.Toolbar Toolbar1
+                  Align = 1
+                  Begin {child} Held1
+                  End
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """;
+        var sink = new Sink();
+        new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink)
+            .Should().NotBeNull();
+        sink.UnknownControls.Should().BeEmpty();
     }
 
     [Theory]
