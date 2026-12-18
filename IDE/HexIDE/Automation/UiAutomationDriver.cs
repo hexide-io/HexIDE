@@ -4349,13 +4349,27 @@ public static partial class UiAutomationDriver
                 && before is not null && InAttachedPopupOver(control, before);
             var retained = before is not null && (ReferenceEquals(before, control) || IsUnderInView(control, before)
                 || dismissingAncestorPopup);
-            if ((retained ? before : FindKeyTarget(control)) is not { } target)
-                return new InteractOutcome(false, "keyboard", null,
-                    control.GetVisualDescendants().OfType<Control>()
-                            .FirstOrDefault(c => c is TextArea or TextEditor or TextBox || c.Focusable) is { } hidden
-                        ? NotShowingRefusal(hidden, "press_key")
-                        : $"'{Describe(control)}' has nothing under it that can take keyboard focus, so a key "
+            var target = retained ? before : FindKeyTarget(control);
+            var windowFallback = target is null && control is Window;
+            if (windowFallback)
+                target = control;
+            if (target is null)
+            {
+                var hidden = control.GetVisualDescendants().OfType<Control>().FirstOrDefault(c =>
+                    (c is TextArea or TextEditor or TextBox || c.Focusable) && Hidden(c) is true && !InReleasedRow(c));
+                if (hidden is null)
+                    return new InteractOutcome(false, "keyboard", null,
+                        $"'{Describe(control)}' has nothing under it that can take keyboard focus, so a key "
                         + "press there would go nowhere. Address a focusable control, or a text surface.");
+
+                var exampleAddress = controlPath is null && top is not null
+                    ? AddressOf(top, "Window", hidden) : AddressOf(control, controlPath, hidden);
+                return new InteractOutcome(false, "keyboard", null,
+                    $"Everything under '{Describe(control)}' that could take a key is hidden. "
+                    + $"For example, '{Describe(hidden)}' is not showing{exampleAddress}. "
+                    + "This is what dump_visual_tree marks \"isHidden\": true. No person could reach them, "
+                    + "so 'press_key' was refused and nothing was done.");
+            }
 
             // The routed fallback can reach the target even if it cannot take focus, and Enter clicks a Button:
             // refuse a hidden target before either input path can press it (#1069).
@@ -4431,9 +4445,12 @@ public static partial class UiAutomationDriver
                     : "; ") + partial.Left + SelectionState(deletionArea, reportCaret)
                 : string.Empty;
             if (chordRead.Length > 0) changed = changed.TrimEnd('.');
+            var windowNote = windowFallback
+                ? ". The key went to the window itself, as a person's does when nothing on it that shows can take focus."
+                : string.Empty;
             return new InteractOutcome(true, mechanism,
                 $"{focusMove}pressed {chord}{parsedKey}{where}{HeldNote(parsedKey, mods)}"
-                + (typedText is null ? "" : $"; it typed \"{typedText}\", as the key does") + $"{changed}{chordRead}", null);
+                + (typedText is null ? "" : $"; it typed \"{typedText}\", as the key does") + $"{changed}{chordRead}{windowNote}", null);
         }
         catch (Exception ex) { return new InteractOutcome(false, mechanism, null, $"press_key threw: {ex.Message}"); }
     }
