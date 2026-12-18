@@ -62,6 +62,195 @@ public class ToolbarRuntimeTests
            End
         """;
 
+    // #7378, VB6 SP6 n0/n3/n4 and h0/h3/h4 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md.
+    [AvaloniaTheory]
+    [InlineData(0, false)]
+    [InlineData(3, false)]
+    [InlineData(4, false)]
+    [InlineData(0, true)]
+    [InlineData(3, true)]
+    [InlineData(4, true)]
+    public void Saved_unaligned_and_side_bars_keep_one_button_row(int align, bool held)
+    {
+        var reads = $$"""
+            Debug.Print "bar|" & .Toolbar1.Left & "|" & .Toolbar1.Top & "|" & .Toolbar1.Width & "|" & .Toolbar1.Height
+            For i = 1 To 2
+                With .Toolbar1.Buttons(i)
+                    Debug.Print "button|" & .Left & "|" & .Top & "|" & .Width & "|" & .Height
+                End With
+            Next
+            Debug.Print "size|" & .Toolbar1.ButtonWidth & "|" & .Toolbar1.ButtonHeight
+            {{(held ? """
+            Debug.Print "combo|" & .Combo1.Container.Name & "|" & .Combo1.Left & "|" & .Combo1.Top & "|" & .Combo1.Width & "|" & .Combo1.Height & "|" & .Combo1.Visible
+            Debug.Print "text|" & .Text1.Container.Name & "|" & .Text1.Left & "|" & .Text1.Top & "|" & .Text1.Width & "|" & .Text1.Height & "|" & .Text1.Visible
+            """ : "")}}
+            """;
+        var drawnBars = new List<Rect>();
+        var run = MDIChildRuntimeTests.Run($$"""
+            Dim i As Integer
+            Form1.Show
+            With Form1
+                {{reads}}
+                .Width = .Width + 1500
+                {{reads}}
+                .Height = .Height + 900
+                {{reads}}
+                .Toolbar1.Buttons(1).Width = 2400
+                {{reads}}
+            End With
+            """, designerLines: ToolbarAt(align, held), ordinaryForm: true, clientHeight: 3015, clientWidth: 4560,
+            errorSink: new NullSink(), onOutput: (window, line) =>
+            {
+                if (!line.StartsWith("bar|", StringComparison.Ordinal)) return;
+                window.UpdateLayout();
+                var toolbar = window.GetVisualDescendants().OfType<VBToolbar>().Single();
+                drawnBars.Add(toolbar.Bounds);
+            });
+
+        run.Errors.Should().BeEmpty();
+        var expected = new List<string>();
+        var bounds = new List<Rect>();
+        for (var step = 0; step < 4; step++)
+        {
+            var left = align == 4 && step >= 1 ? 1500 : 0;
+            var height = align == 0 ? 420 : step >= 2 ? 3915 : 3015;
+            expected.Add($"bar|{left}|0|4560|{height}");
+            expected.Add(step == 3 ? "button|0|30.04725|2400|329.9528" : "button|0|30.04725|1500|329.9528");
+            expected.Add(step == 3 ? "button|2399.811|30.04725|345.2599|329.9528" : "button|1500.095|30.04725|345.2599|329.9528");
+            expected.Add("size|345.2599|329.9528");
+            if (held)
+                expected.AddRange(["combo|Toolbar1|60|30|1500|315|True", "text|Toolbar1|3000|30|900|285|True"]);
+            bounds.Add(new Rect(left / 15, 0, 304, height / 15));
+        }
+        run.Log.Where(line => line.Contains('|')).Should().Equal(expected);
+        drawnBars.Should().Equal(bounds);
+    }
+
+    private static string ToolbarAt(int align, bool held = false) =>
+        (held ? HoldingControlsToolbar() : PlainTopToolbar).Replace("Align = 1", $"Align = {align}", StringComparison.Ordinal);
+
+    // #7378's review, live at 150%: a side bar drew its button row halfway down, because the strip kept the row's height
+    // inside a client-high bar and was centred. 1218d's buttons read Top 30.04725, along the bar's top (2 DIPs down).
+    [AvaloniaTheory]
+    [InlineData(0, false)]
+    [InlineData(3, false)]
+    [InlineData(4, true)]
+    public void A_loaded_bar_draws_its_buttons_along_its_top(int align, bool held)
+    {
+        double? top = null;
+        // A held bar at 0, 3 or 4 still logs the load warning that #7467 reconciles.
+        var run = MDIChildRuntimeTests.Run("Form1.Show\nDebug.Print \"shown\"", designerLines: ToolbarAt(align, held),
+            ordinaryForm: true, clientHeight: 3015, clientWidth: 4560, errorSink: held ? new NullSink() : null, onOutput: (window, line) =>
+            {
+                if (line != "shown") return;
+                window.UpdateLayout();
+                var toolbar = window.GetVisualDescendants().OfType<VBToolbar>().Single();
+                var button = toolbar.GetVisualDescendants().OfType<Button>().First();
+                top = button.TranslatePoint(new Point(0, 0), toolbar)!.Value.Y;
+            });
+
+        run.Errors.Should().BeEmpty();
+        top.Should().NotBeNull();
+        top!.Value.Should().BeApproximately(2, 0.01);
+    }
+
+    // #7432 tracks the configurations outside the measured #7378 rows.
+    [AvaloniaTheory]
+    [InlineData(0, "Align = 0", "Align = 0\n      Visible = 0")]
+    [InlineData(3, "Align = 3", "Align = 3\n      Visible = 0")]
+    [InlineData(4, "Align = 4", "Align = 4\n      Visible = 0")]
+    [InlineData(3, "BeginProperty Button2", "BeginProperty Button2\n            Caption = \"Alpha\"")]
+    [InlineData(4, "BeginProperty Button2", "BeginProperty Button2\n            Caption = \"Alpha\"")]
+    [InlineData(3, "Align = 3", "Align = 3\n      Style = 1")]
+    [InlineData(4, "Align = 4", "Align = 4\n      Wrappable = 0")]
+    [InlineData(0, "Width = 4560", "Width = 1700")]
+    [InlineData(3, "Width = 4560", "Width = 1700")]
+    [InlineData(4, "Width = 4560", "Width = 1450")]
+    [InlineData(0, "Height = 420", "Height = 375")]
+    [InlineData(0, "NumButtons = 2", "NumButtons = 0")]
+    [InlineData(3, "NumButtons = 2", "NumButtons = 0")]
+    [InlineData(4, "NumButtons = 2", "NumButtons = 0")]
+    public void Unmeasured_saved_toolbar_layout_refuses_before_load(int align, string before, string after) =>
+        AssertUnmeasuredToolbarLoad(ToolbarAt(align).Replace(before, after, StringComparison.Ordinal));
+
+    [AvaloniaTheory]
+    [InlineData(3, 1)]
+    [InlineData(4, 4)]
+    public void A_side_toolbar_with_another_aligned_control_refuses_before_load(int align, int pictureAlign) =>
+        AssertUnmeasuredToolbarLoad(ToolbarAt(align) + $$"""
+
+               Begin VB.PictureBox Picture1
+                  Align = {{pictureAlign}}
+                  Width = 900
+                  Height = 900
+               End
+            """);
+
+    private static void AssertUnmeasuredToolbarLoad(string designerLines)
+    {
+        var run = MDIChildRuntimeTests.Run("Form1.Show", designerLines: designerLines, ordinaryForm: true,
+            clientHeight: 3015, clientWidth: 4560, errorSink: new NullSink());
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message
+            .Should().Contain("#7432");
+        run.Log.Should().NotContain("Form1 Load");
+    }
+
+    // The #7432 refusals leave the loaded #7378 bar and its buttons intact at the VB statement.
+    [AvaloniaTheory]
+    [InlineData(0, "Visible = False")]
+    [InlineData(3, "Visible = False")]
+    [InlineData(4, "Visible = False")]
+    [InlineData(0, "Buttons.Add")]
+    [InlineData(3, "Buttons.Remove 1")]
+    [InlineData(4, "Buttons.Clear")]
+    [InlineData(0, "Buttons(1).Width = 4300")]
+    [InlineData(3, "Buttons(1).Width = 4300")]
+    [InlineData(4, "Buttons(1).Width = 4600")]
+    [InlineData(3, "Buttons(2).Caption = \"Alpha\"")]
+    [InlineData(4, "Buttons(2) = \"Alpha\"")]
+    [InlineData(3, "Style = 1")]
+    [InlineData(4, "Buttons(1).Style = 3")]
+    [InlineData(4, "Wrappable = False")]
+    [InlineData(0, "Buttons(2).Caption = \"Alpha\"")]
+    [InlineData(0, "Style = 1")]
+    [InlineData(0, "Buttons(1).Style = 3")]
+    public void Unmeasured_loaded_toolbar_changes_refuse_without_mutation(int align, string statement)
+    {
+        VBToolbar? toolbar = null;
+        ToolbarItem[] buttons = [];
+        object?[] state = [];
+        var run = MDIChildRuntimeTests.Run($$"""
+            Form1.Show
+            Debug.Print "before"
+            Form1.Toolbar1.{{statement}}
+            Debug.Print "after"
+            """, designerLines: ToolbarAt(align, held: true), ordinaryForm: true, clientHeight: 3015, clientWidth: 4560,
+            errorSink: new NullSink(), onOutput: (window, line) =>
+            {
+                if (line != "before") return;
+                window.UpdateLayout();
+                toolbar = window.GetVisualDescendants().OfType<VBToolbar>().Single();
+                buttons = toolbar.Buttons.Items.ToArray();
+                state = ReadState(toolbar);
+            });
+
+        run.Log.Should().Contain("before").And.NotContain("after");
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message
+            .Should().Contain("#7432");
+        toolbar!.Buttons.Items.Should().Equal(buttons);
+        ReadState(toolbar).Should().Equal(state);
+
+        static object?[] ReadState(VBToolbar bar)
+        {
+            bar.TryGetProperty("Style", out var style);
+            bar.Buttons.Items[0].TryGetProperty("Style", out var placeholderStyle);
+            bar.Buttons.Items[0].TryGetProperty("Width", out var width);
+            return [bar.IsVisible, bar.Wrappable, style.Value, bar.Width, bar.Height, Canvas.GetLeft(bar), Canvas.GetTop(bar),
+                placeholderStyle.Value, width.Value, bar.Buttons.Items[1].Caption];
+        }
+    }
+
     // #7344, VB6 SP6 pb1 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md.
     [AvaloniaFact]
     public void Plain_top_and_bottom_bars_follow_an_ordinary_forms_width()
@@ -1385,7 +1574,7 @@ public class ToolbarRuntimeTests
     [InlineData(1, 570)]
     public async Task Unaligned_bar_preserves_existing_height(int style, int height)
     {
-        // Align=0 file loading is still refused; pin the existing layout without changing that surface.
+        // #4802's runtime-added buttons size the bar. #7378's saved Align 0 bar keeps its file height.
         var bar = new HexIDE.Runtime.BuiltinControls.VBToolbar { LoadedAlign = 0 };
         await bar.Buttons.CallAsync("Add", [Vb6Value.Missing, Vb6Value.Missing, new Vb6Value("Alpha")]);
         bar.TrySetProperty("Style", new Vb6Value(style));
