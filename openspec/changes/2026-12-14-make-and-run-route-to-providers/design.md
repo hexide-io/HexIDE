@@ -99,6 +99,9 @@ direction, profiles and grants. Where this design differs, it says so. Two of it
 
 ## 1. The shape (Jen's)
 
+**Jen chose A on 2026-12-18** (`q-6812-make-run-shape-1214`). Her answer doesn't cover the Run recommendation below,
+which stays hers to confirm.
+
 **Make.**
 - **A (recommended): one Make, plus a "Make With" submenu.** File > Make makes the focused project with its toolchain.
   "Make With ▸" lists every toolchain offered for that project, each captioned from its provider's pack. Choosing one
