@@ -67,12 +67,12 @@ checks=0
 # Bump these when adding or removing an assertion or a probe. They are not bookkeeping: an assertion that
 # stops running, and a scan that stops reporting, are both invisible without them.
 #
-# The two failure totals differ by exactly two, and that difference IS the point of run D: staging
-# `planted.key` and `planted.pfx` moves them from the warn branch to the fail branch, because git has
-# stopped standing between them and a push.
-EXPECTED_CHECKS=158
+# Staging `planted.key` and `planted.pfx` moves them from the warn branch to the fail branch, because
+# git has stopped standing between them and a push. Scan 12 (#7364) also fails on both keys and on the
+# staged .user probe once they are tracked, since an ignore rule matches all three.
+EXPECTED_CHECKS=163
 FAILURES_UNTRACKED=26   # #2071 let twinBASIC and RDCore be named anywhere (23 to 21); the two line-number probes (#3478) made it 23 again, #7338's bidirectional probe 24, and #7353's name probe 26
-FAILURES_STAGED=28
+FAILURES_STAGED=31
 
 # Built rather than written, so the comparison is against the same bytes the guard emits and this file
 # needs no particular encoding to survive.
@@ -297,7 +297,7 @@ assert_every_scan_reported() {
 
   # The count is what catches a `note` lost to a subshell: the line is still printed, the increment is not.
   seen "the summary counts every failure"            "check-tree-hygiene: FAILED"
-  seen "...and the count is exactly $1"              "$1 item(s) above."
+  seen "...and the count is exactly $1"              " $1 item(s) above."
   exited "the guard exits 1 when something refusable is present" 1
 }
 
@@ -345,9 +345,12 @@ echo "B. only material that should WARN"
 # The warn half of the split, which no assertion in a failing run can reach: once anything fails, the exit
 # status is 1 whatever the key scan decided. A maintainer legitimately holds the dev signing key on disk
 # (HexIDE.Desktop.csproj gates on it), so an IGNORED key must warn and still pass.
-mkdir -p "$PROBE/bin"
+mkdir -p "$PROBE/bin" "$PROBE/Log" "$PROBE/obj"
 printf 'MZ not a real binary\n' > "$PROBE/bin/ignored.exe"
 printf '# planted\n\nSee [nothing](./no-such-file.md).\n' > "$PROBE/bin/ignored.md"
+# [Ll]og/ hides the source file. [Oo]bj/ hides the generated one.
+printf '// source\n' > "$PROBE/Log/$ACCENTED.cs"
+printf '// generated\n' > "$PROBE/obj/generated.cs"
 printf 'not a real key\n' > "$PROBE/planted.key"
 printf '# planted\n\nDerived from %s6, with thanks.\n' "$UPSTREAM" > "$PROBE/attribution.md"
 # Valid punctuation has continuation bytes in the C1 range, but no C1 code points.
@@ -372,6 +375,8 @@ absent "5.  an existing percent-escaped destination passes" "$PROBE/escaped-link
 seen   "a gitignored key is seen and WARNS" "$WARNMARK private key material on disk, gitignored so not committable as things stand: $PROBE/planted.key"
 seen   "the upstream attribution is seen and WARNS" "$WARNMARK $UPSTREAM mentioned"
 absent "gitignored build output stays outside artefact and Markdown scans" "$PROBE/bin/"
+seen   "12b. ignored source outside build output WARNS" "$WARNMARK ignored source file (a commit would leave it out): $PROBE/Log/$ACCENTED.cs"
+absent "12b. ignored source under obj does not warn" "$PROBE/obj/generated.cs"
 absent "nothing in a warn-only tree is reported as a failure" "$FAILMARK"
 absent "a setext heading underline is not taken for a conflict marker" "unresolved merge-conflict marker"
 absent "11. a scenario by name, a source line and a port all pass" "cited by line number"
@@ -393,10 +398,16 @@ echo "D. the same probes, staged"
 # The index half of both listings. `--cached` is what sees a key that has been `git add`ed -- one commit
 # from the push this guard exists to gate -- and nothing above exercises it, because everything above is
 # untracked. Staged into a private index, so the repository's own is untouched.
+printf 'local settings\n' > "$PROBE/$ACCENTED.user"
 cp "$(git rev-parse --git-path index)" "$STAGED_INDEX"
 GIT_INDEX_FILE="$STAGED_INDEX" git add -f -- "$PROBE" "$DOC_PROBE" "$SCRIPT_PROBE" "$ROOT_PROBE" >/dev/null 2>&1
 
 run_guard "$IDENTITY" "$STAGED_INDEX"
+for probe in "$ACCENTED.user" planted.key planted.pfx; do
+  pattern="*.${probe##*.}"
+  rule_line="$(tr -d '\r' < .gitignore | grep -nFx -- "$pattern" | cut -d: -f1)"
+  seen "12. a staged file matching $pattern FAILS" "$FAILMARK tracked file matched by an ignore rule: $PROBE/$probe (.gitignore:$rule_line:$pattern)"
+done
 # "fail", not "warn": the severity flip is the assertion. A gitignored key that has been staged is one
 # commit from the push this guard gates, so it must stop warning and start failing -- which is also why
 # check-ignore is asked WITHOUT --no-index, since that flag would ignore the index and keep it a warning.
@@ -493,8 +504,7 @@ if [ "$checks" -ne "$EXPECTED_CHECKS" ]; then
 fi
 
 if [ "$failures" -eq 0 ]; then
-  echo "check-tree-hygiene.selftest: OK - $checks assertions; every scan sees tracked and untracked files"
-  echo "                             alike, and refuses them as documented."
+  echo "check-tree-hygiene.selftest: OK - $checks assertions passed."
   exit 0
 fi
 
