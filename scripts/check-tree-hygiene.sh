@@ -13,8 +13,8 @@
 # paths, C# code that writes to a fixed absolute path, personal-identity references, a
 # third-party project named outside the places we agreed it may be, and unresolved
 # merge-conflict markers, xUnit assertions in test sources, C0 and C1 controls in content,
-# bidirectional controls (in content and in file names), a doc or spec cited by line number,
-# and a tracked file an ignore rule matches.
+# bidirectional controls (in content and in file names), a text file git reads as binary, a doc or spec
+# cited by line number, and a tracked file an ignore rule matches.
 # Warns (exit 0) on: key material .gitignore already covers, clone roots under a Windows
 # Repos directory, the upstream-attribution mention, and ignored source outside build output.
 # Exits 2 when git cannot read the tree or the link scan cannot create its temp file.
@@ -347,6 +347,21 @@ while IFS= read -r hit; do
   [ -n "$hit" ] && note "C0 control character (spell it as an escape): $hit"
 done < <(LC_ALL=C git grep --untracked -nIP '(*UTF)[\x{01}-\x{08}\x{0B}\x{0C}\x{0E}-\x{1F}]' -- . \
   ':(exclude)corpus/locale-sort/**' ':(exclude)*.ans' ':(exclude)docs/MISSING_FEATURES.md' | cut -d: -f1,2)
+
+# 10e. A text file git reads as binary, which 10, 10b and 10d never read (#7420). Their `git grep -I` skips any file
+#      git judges binary, and one NUL byte in its first 8,000 is enough, so a .cs or .md holding a NUL passed all
+#      three whatever else it held, a Trojan Source line included. A UTF-16 text file, NULs throughout, is skipped the
+#      same way. So a file whose extension says text must be one git reads as text: every such file, less the ones
+#      `git grep -I` reads, less empty ones, which have no line to read. It asks git itself, so it judges exactly as
+#      the content checks do. The extensions live here and nowhere else; on main at de03870c1 none of 5,944 such
+#      files held a NUL.
+TEXT_EXTENSIONS=(cs md axaml json sh ps1 yml yaml xml csproj props targets txt py g4 bas frm cls vbp ts js css html)
+text_specs=()
+for ext in "${TEXT_EXTENSIONS[@]}"; do text_specs+=("*.$ext"); done
+while IFS= read -r -d '' f; do
+  [ -s "$f" ] && note "text file git reads as binary, so checks 10, 10b and 10d skip it (a NUL byte?): $(shown_name "$f")"
+done < <(LC_ALL=C comm -z -23 <(tree_files "${text_specs[@]}" | LC_ALL=C sort -z) \
+  <(git grep --untracked -l -I -z -e '' -- "${text_specs[@]}" | LC_ALL=C sort -z))
 
 # 10c. The same characters in a file NAME, which 10 and 10b never read: a bidirectional control can make
 #      `name-<U+202E>txt.exe` show as an .exe-looking text file, and a line break in a name splits any report that
