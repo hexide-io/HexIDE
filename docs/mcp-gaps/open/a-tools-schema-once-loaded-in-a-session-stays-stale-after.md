@@ -35,7 +35,10 @@ refresh it. A tool the session has not loaded yet is safe to load after `/mcp`.
 - **Claude Code 2.1.346, this IDE's HTTP server**, with a probe build sending the notification on a call's response (#7324):
   - the session listed a tool the rebuild added;
   - a changed description stayed as first loaded, in the conversation and in a subagent started afterwards.
-- **The two runs differ** in version and transport, as well as in what the subagent saw. Which of those decides was
+- **Claude Code 2.1.346 again on 2026-12-18, this IDE's HTTP server with main's own notification (#7324)**, three
+  runs: the session found and called a tool the rebuild added, and a changed description stayed as first loaded, in
+  the conversation and in a subagent started afterwards.
+- **The two runs of 2026-12-17 differ** in version and transport, as well as in what the subagent saw. Which of those decides was
   not measured. Neither refreshed the loaded conversation, so the workaround stands.
 
 **Suggested fix.** The client's: drop cached schemas for a server when it reconnects, or when its `tools/list`
