@@ -192,15 +192,17 @@ public class McpRestartTests
     /// A server built as <c>IdeServer</c> builds its own: Kestrel on loopback, the transport configured as given,
     /// the loopback gate, and the filter that explains a failing tool (#603).
     /// </summary>
-    private static async Task<WebApplication> StartAsync(int port, Action<HttpServerTransportOptions> transport)
+    private static async Task<WebApplication> StartAsync(
+        int port, Action<HttpServerTransportOptions> transport, string? session = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(o => o.ListenLocalhost(port));
-        ToolFilters.Register(builder.Services
+        var mcp = ToolFilters.Register(builder.Services
             .AddMcpServer()
             .WithHttpTransport(transport)
-            .WithTools<Tools>(ReplyJson.Options), null);
+            .WithTools<Tools>(ReplyJson.Options), session);
+        ToolListNotice.Register(mcp, session);
         var app = builder.Build();
         app.UseLoopbackOnly(port);
         app.MapGet("/health", () => "ok");
@@ -363,6 +365,85 @@ public class McpRestartTests
         {
             await StopAsync(second);
         }
+    }
+
+    [Fact]
+    public async Task A_client_attached_before_a_restart_is_told_to_list_tools_again()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var port = FreePort();
+        using var notice = new SemaphoreSlim(0);
+        await using var first = await StartAsync(port, McpTransport.Configure);
+        await using var client = await ConnectAsync(port);
+        (client.ServerCapabilities?.Tools?.ListChanged).Should().BeNull(
+            "advertising listChanged would make Claude Code open a subscriptions/listen stream. See #7324 before enabling it");
+        await client.ListToolsAsync(cancellationToken: ct);
+        await first.StopAsync(ct);
+
+        await using var handler = client.RegisterNotificationHandler(NotificationMethods.ToolListChangedNotification, (_, _) =>
+        {
+            notice.Release();
+            return ValueTask.CompletedTask;
+        });
+        var second = await StartAsync(port, McpTransport.Configure);
+        try
+        {
+            (await EchoAsync(client, "after")).Should().Be("after");
+            // The SDK can dispatch the notification after CallToolAsync has returned (#7324).
+            (await notice.WaitAsync(TimeSpan.FromSeconds(10), ct)).Should().BeTrue();
+        }
+        finally
+        {
+            await StopAsync(second);
+        }
+    }
+
+    [Fact]
+    public async Task Only_the_own_sessions_listing_stops_the_notice_and_refused_calls_get_none()
+    {
+        const string call = """
+            {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","arguments":{"text":"hello"}}}
+            """;
+        const string list = """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""";
+        const string notice = @"""method"":""notifications/tools/list_changed""";
+        const string result = @"""result""";
+
+        var port = FreePort();
+        var app = await StartAsync(port, McpTransport.Configure, session: "mine");
+        try
+        {
+            using var http = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}") };
+            var first = await PostAsync(http, call, "mine");
+            first.Should().Contain(notice).And.Contain(result);
+            first.IndexOf(notice, StringComparison.Ordinal).Should().BeLessThan(first.IndexOf(result, StringComparison.Ordinal));
+
+            (await PostAsync(http, list, "other")).Should().Contain(@"""tools""");
+            (await PostAsync(http, call, "mine")).Should().Contain(notice);
+            (await PostAsync(http, call, "other")).Should().Contain(@"""isError"":true").And.NotContain(notice);
+
+            (await PostAsync(http, list, "mine")).Should().Contain(@"""tools""");
+            (await PostAsync(http, call, "mine")).Should().Contain(result).And.NotContain(notice);
+        }
+        finally
+        {
+            await StopAsync(app);
+        }
+    }
+
+    private static async Task<string> PostAsync(HttpClient http, string body, string? session)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
+        request.Headers.Accept.ParseAdd("application/json, text/event-stream");
+        request.Headers.Add("MCP-Protocol-Version", "2025-11-25");
+        if (session is not null)
+            request.Headers.Add(SessionGuard.Header, session);
+        request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+
+        using var response = await http.SendAsync(request, ct);
+        var reply = await response.Content.ReadAsStringAsync(ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, reply);
+        return reply;
     }
 
     [Theory]
@@ -823,6 +904,9 @@ public class McpRestartTests
         // was started for, and reports that session in /health.
         source.Should().Contain(".WithHttpTransport(McpTransport.Configure)")
             .And.MatchRegex(@"ToolFilters\.Register\([\s\S]*?ToolSchemas\.For\([\s\S]*?\), session\)")
+            // On the builder ToolFilters returns, so after the guard, and with the same session (#7324). The tests
+            // above register it themselves, so without this the IDE could drop it and every one would still pass.
+            .And.MatchRegex(@"var mcp = ToolFilters\.Register\([\s\S]*?\), session\);\s*ToolListNotice\.Register\(mcp, session\)")
             .And.Contain("app.UseLoopbackOnly(port);")
             .And.Contain("Session: session,")
             .And.Contain(".AddCallToolFilter(OpenDialogNote.Filter)")

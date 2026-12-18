@@ -12,7 +12,7 @@ namespace HexIDE.Desktop.Server;
 
 internal static class IdeServer
 {
-    /// <param name="session">The agent session this IDE was started for (<c>--session</c>), or null to serve every caller.</param>
+    /// <param name="session">The agent session this IDE was started for (<c>--session</c>), or null to serve only clients that name no session.</param>
     public static async Task RunAsync(int port, string? session, IdeContext context, CancellationToken ct)
     {
         var builder = WebApplication.CreateSlimBuilder();
@@ -39,11 +39,12 @@ internal static class IdeServer
         builder.Services.AddHttpContextAccessor();
         // A call from another agent session is refused before anything else (#1306), and an exception a tool did not
         // catch is reported with its type and message rather than the SDK's bare "An error occurred invoking" (#603).
-        ToolFilters.Register(builder.Services
-                .AddMcpServer()
-                // Stateless, so a client attached before a relaunch is still answered after it. See McpTransport.
-                .WithHttpTransport(McpTransport.Configure)
-                .WithTools(ToolSchemas.For(new HexIdeTools(context, new HttpContextAccessor()))), session)
+        var mcp = ToolFilters.Register(builder.Services
+            .AddMcpServer()
+            // Stateless, so a client attached before a relaunch is still answered after it. See McpTransport.
+            .WithHttpTransport(McpTransport.Configure)
+            .WithTools(ToolSchemas.For(new HexIdeTools(context, new HttpContextAccessor()))), session);
+        ToolListNotice.Register(mcp, session)
             // A modal dialog open once a call is done is named in its reply (#681), and so is a held button (#2231).
             .WithRequestFilters(filters => filters
                 .AddCallToolFilter(OpenDialogNote.Filter)
@@ -90,7 +91,7 @@ internal static class IdeServer
 /// just started and not from an older one still holding the port (hexide-io/HexIDE#53).
 /// </param>
 /// <param name="Session">
-/// The agent session the IDE was started for with <c>--session</c>, or null when it serves every caller. A launcher
+/// The agent session the IDE was started for with <c>--session</c>, or null when it serves only clients that name no session. A launcher
 /// that checks this beside <paramref name="Pid"/> knows the IDE answering is the one it meant (hexide-io/HexIDE#1306).
 /// </param>
 internal record HealthResponse(
