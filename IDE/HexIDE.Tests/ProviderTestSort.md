@@ -69,8 +69,6 @@ A test that reaches the provider only at run time, through the application's com
 | `Infrastructure/WorkingCopyReplyTests.cs` | split |
 | `LspClient/BundledServerOverlayCompositionTests.cs` | split |
 | `LspClient/BundledServerRespectsTheIdesRegionsTests.cs` | split |
-| `LspClient/DocumentWireNameTests.cs` | split |
-| `LspClient/FileOperationWireTests.cs` | split |
 | `LspClient/LspClientRegistryTests.cs` | split |
 | `LspClient/WorkspaceAndPriorityTests.cs` | split |
 | `LspClient/WorkspaceArtifactProjectTests.cs` | split |
