@@ -32,4 +32,4 @@ If a change can't pass that test, it doesn't ship in the VB6 profile's default e
 adventurous is opt-in, never forced.
 
 A change to the IDE itself answers a second question as well: does it reach every language through the same
-seam, VB first but never VB only?
+seam: VB-friendly, never VB-only?

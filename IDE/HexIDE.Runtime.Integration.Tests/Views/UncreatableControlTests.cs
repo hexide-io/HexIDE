@@ -686,10 +686,11 @@ public class UncreatableControlTests
       + "      Width = 1215\r\n"
       + "   End\r\n";
 
+    // The WebBrowser is planned under #6995, which superseded its exclusion in #1081.
     [AvaloniaTheory]
     [InlineData("SHDocVwCtl.WebBrowser")]
     [InlineData("shdocvwctl.webbrowser")]
-    public void A_WebBrowser_refusal_names_the_reason_and_the_decision(string typeName)
+    public void A_WebBrowser_refusal_names_the_issue_that_tracks_it(string typeName)
     {
         var browser = WebBrowser.Replace("SHDocVwCtl.WebBrowser", typeName);
 
@@ -697,21 +698,22 @@ public class UncreatableControlTests
 
         var thrown = act.Should().Throw<NotImplementedException>().Which;
         thrown.Message.Should().Be(
-            $"brwWebBrowser ({typeName}) is Internet Explorer's web browser control, which HexIDE doesn't include (#1081).");
-        // Every line is an exclusion by design, so the IDE frames it as something HexIDE doesn't run (#7025).
-        thrown.Should().BeOfType<ExcludedControlRefusal>();
+            $"HexIDE cannot create brwWebBrowser ({typeName}), which isn't implemented yet (#6995).");
+        thrown.Should().BeOfType<NotImplementedException>();
     }
 
     [AvaloniaFact]
-    public void Two_WebBrowsers_are_still_a_refusal_by_design()
+    public void Two_WebBrowsers_each_name_the_issue_that_tracks_them()
     {
         var second = WebBrowser.Replace("brwWebBrowser", "brwOther");
 
         Action act = () => _ = VBLoader.RunForm(Project(Form("Form1", WebBrowser + second)).StartupForm!, CancellationToken.None, out _);
 
-        act.Should().Throw<ExcludedControlRefusal>().Which.Message.ReplaceLineEndings("\n").Should().Be(
-            "brwWebBrowser (SHDocVwCtl.WebBrowser) is Internet Explorer's web browser control, which HexIDE doesn't include (#1081).\n"
-          + "brwOther (SHDocVwCtl.WebBrowser) is Internet Explorer's web browser control, which HexIDE doesn't include (#1081).");
+        var thrown = act.Should().Throw<NotImplementedException>().Which;
+        thrown.Message.ReplaceLineEndings("\n").Should().Be(
+            "HexIDE cannot create brwWebBrowser (SHDocVwCtl.WebBrowser), which isn't implemented yet (#6995).\n"
+          + "HexIDE cannot create brwOther (SHDocVwCtl.WebBrowser), which isn't implemented yet (#6995).");
+        thrown.Should().BeOfType<NotImplementedException>();
     }
 
     [AvaloniaFact]
@@ -724,9 +726,8 @@ public class UncreatableControlTests
         var thrown = act.Should().Throw<NotImplementedException>().Which;
         thrown.Message.ReplaceLineEndings("\n").Should().Be(
             "HexIDE cannot create Container1 (ThirdParty.Container).\n"
-          + "brwWebBrowser, inside Container1 (ThirdParty.Container), is Internet Explorer's web browser control, which HexIDE doesn't include (#1081).");
-        // Its container isn't excluded, only not implemented, so part of the refusal is still "yet".
-        thrown.Should().NotBeOfType<ExcludedControlRefusal>();
+          + "HexIDE cannot create brwWebBrowser, inside Container1 (ThirdParty.Container), which isn't implemented yet (#6995).");
+        thrown.Should().BeOfType<NotImplementedException>();
     }
 
     [AvaloniaFact]
@@ -736,17 +737,17 @@ public class UncreatableControlTests
 
         var thrown = act.Should().Throw<NotImplementedException>().Which;
         thrown.Message.ReplaceLineEndings("\n").Should().Be(
-            "brwWebBrowser (SHDocVwCtl.WebBrowser) is Internet Explorer's web browser control, which HexIDE doesn't include (#1081).\n"
+            "HexIDE cannot create brwWebBrowser (SHDocVwCtl.WebBrowser), which isn't implemented yet (#6995).\n"
           + "HexIDE cannot create Widget1 (ThirdParty.Widget).");
-        thrown.Should().NotBeOfType<ExcludedControlRefusal>();
+        thrown.Should().BeOfType<NotImplementedException>();
     }
 
     // The run engine picks the frame: "doesn't run" for a refusal that is all exclusions, "doesn't implement yet" otherwise (#7025).
     [AvaloniaTheory]
-    [InlineData(false, "Not run: brwWebBrowser (SHDocVwCtl.WebBrowser) is Internet Explorer's web browser control, which HexIDE doesn't include (#1081).")]
-    [InlineData(true, "Not implemented yet: brwWebBrowser (SHDocVwCtl.WebBrowser) is Internet Explorer's web browser control, which HexIDE doesn't include (#1081).\n"
+    [InlineData(false, "Not implemented yet: HexIDE cannot create brwWebBrowser (SHDocVwCtl.WebBrowser), which isn't implemented yet (#6995).")]
+    [InlineData(true, "Not implemented yet: HexIDE cannot create brwWebBrowser (SHDocVwCtl.WebBrowser), which isn't implemented yet (#6995).\n"
         + "HexIDE cannot create Widget1 (ThirdParty.Widget).")]
-    public void The_run_engine_frames_a_refusal_by_what_it_refuses(bool withUnknownControl, string expected)
+    public void The_run_engine_frames_a_WebBrowser_refusal_as_not_implemented_yet(bool withUnknownControl, string expected)
     {
         var host = Substitute.For<IProgramHost>();
         host.NotImplementedYet.Returns("Not implemented yet: {0}");
@@ -759,19 +760,7 @@ public class UncreatableControlTests
 
         failure.Should().NotBeNull();
         failure!.Text.ReplaceLineEndings("\n").Should().Be(expected);
-    }
-
-    [AvaloniaFact]
-    public void A_host_with_no_frame_for_a_refusal_by_design_uses_the_yet_frame()
-    {
-        var host = Substitute.For<IProgramHost>();
-        host.NotImplementedYet.Returns("Not implemented yet: {0}");
-        host.NotRunByDesign.Returns((string?)null);
-        host.StartupFormFailedToLoad("Form1", Arg.Any<string>()).Returns(call => call.ArgAt<string>(1));
-        using var engine = new InterpreterRunEngine(new RunEngineServices(host, Substitute.For<IProgramDialogWindows>(),
-            () => false, () => false));
-
-        engine.Prepare(Project(Form("Form1", WebBrowser))).Failure!.Text.Should().StartWith("Not implemented yet: brwWebBrowser");
+        _ = host.DidNotReceive().NotRunByDesign;
     }
 
     [AvaloniaFact]

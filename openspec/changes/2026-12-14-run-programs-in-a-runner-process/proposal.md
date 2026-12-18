@@ -66,13 +66,13 @@ These are hers, on the Team Desk. Each is cheap to reverse until it's built, so 
 after 24 hours.
 1. **`q-6805-all-os`: one runner on every desktop OS.** The runner is needed for bitness on Windows only. Running every
    program in it everywhere gives one debug path and crash isolation, at the cost of the start latency below.
-   Proposed, and the default: every desktop OS.
+   Decided 2026-12-18: Jen chose every desktop OS.
 2. **`q-6805-warm`: keep the runner warm.** A fresh runner per F5 costs about 2 s for an empty form, and about 8 s for
    `demo/notepad-forms`, where a cold parse is 2.5 s of it (measured, #6997). A warm one costs one idle process, about
-   180 MB, for the session. Proposed, and the default: warm.
+   180 MB, for the session. Decided 2026-12-18: Jen chose warm.
 3. **`q-6805-size`: the download.** The x86 runner, single-file and self-contained as the x64 one is, measured
    115.8 MB. Shipping it inside each Windows package roughly adds that to the download. A smaller layout isn't measured.
-   Proposed, and the default: accept it for the alpha, and measure a shared x86 runtime as a later slice.
+   Decided 2026-12-18: Jen chose to accept it for the alpha, and to measure a shared x86 runtime as a later slice.
 
 ## Considered and rejected
 

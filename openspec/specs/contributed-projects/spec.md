@@ -155,6 +155,12 @@ file was opened from SHALL open. A form's companion that is a link leading to an
 - **WHEN** the companion beside a form is a link that leads to another computer
 - **THEN** it is not read, the load names it, and the form opens without it
 
+#### Scenario: A member in a network folder mounted on Linux or macOS
+- **WHEN** on Linux or macOS, an add-in lists a member that leads into a network folder mounted or automounted there
+- **THEN** it is judged local, since off Windows any path from `/` is, and asking about a path under an automount
+  point contacts its host
+- **AND** so this rule keeps contributed members off other computers on Windows only, for now (#7190)
+
 ### Requirement: An add-in's project type SHALL be able to carry forms
 A project type SHALL be able to list a member as a form and supply what reads one, from the file's text and companion. The
 IDE SHALL read the file and its companion, and SHALL ask the type's reader for the form, at open, at a reload of a changed

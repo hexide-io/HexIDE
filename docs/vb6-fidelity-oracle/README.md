@@ -1,6 +1,7 @@
 # VB6 fidelity oracle — behaviour verified against `vb6.exe`
 
-HexIDE's in-box interpreter aims for **runtime-execution fidelity**: it reproduces VB6's *observable* behaviour
+This folder records VB6's behaviour as measured against the real `vb6.exe`, for any VB-family engine HexIDE hosts.
+HexIDE's in-box interpreter, the first of them, aims for **runtime-execution fidelity**: it reproduces VB6's *observable* behaviour
 without depending on `MSVBVM60.DLL` (see the CST-not-AST boundary in `CLAUDE.md`). The only trustworthy source
 of truth for "what does VB6 actually do here" is **the real compiler**. This document records the facts pinned
 against real `vb6.exe` during the interpreter type-system build-out (interpreter-core Phase 2), plus the

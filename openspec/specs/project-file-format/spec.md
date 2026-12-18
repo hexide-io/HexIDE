@@ -387,6 +387,13 @@ touches it, and SHALL NOT open one that reaches another computer, or on Windows 
 - **AND** a project opened from a mapped network drive opens, and saves, its members on that drive, as one opened from a
   share does
 
+#### Scenario: A network folder mounted on Linux or macOS
+- **WHEN** on Linux or macOS, a member path, or a link on the way, leads into a network folder that is mounted or
+  automounted there, such as `/net/host/s/Remote.bas`
+- **THEN** it is judged local, since off Windows any path from `/` is, and asking about a path under an automount
+  point contacts its host
+- **AND** so this rule keeps members off other computers on Windows only, for now (#7190)
+
 ### Requirement: A project group SHALL open only projects it may reach
 Opening a project group SHALL judge each project path the group file names before anything touches it, and SHALL NOT
 open one that reaches another computer, or on Windows a device or a file stream (#5920, #5959). The person SHALL be told
@@ -397,6 +404,12 @@ it.
 - **WHEN** a downloaded `.vbg` holds `Project=\\host\share\Remote.vbp`
 - **THEN** HexIDE opens the group's other projects, never touches that path, and says it was not opened
 - **AND** saving the group writes the line back unchanged
+
+#### Scenario: A group's project in a network folder mounted on Linux or macOS
+- **WHEN** on Linux or macOS, a project path leads into a network folder that is mounted or automounted there
+- **THEN** it is judged local, since off Windows any path from `/` is, and asking about a path under an automount
+  point contacts its host
+- **AND** so this rule keeps a group's projects off other computers on Windows only, for now (#7190)
 
 #### Scenario: A refused startup project beside a loaded one
 - **WHEN** a group's `StartupProject=` line was refused, and a loaded project is the startup project when the group is
