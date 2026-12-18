@@ -202,6 +202,15 @@ public class DesignerRunEngineTests
         engine.Forwarder.RunsWhenCarried("MSComctlLib.Toolbar", false, false).Should().BeFalse();
     }
 
+    [AvaloniaTheory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void A_toolbar_holding_controls_is_view_only_unless_in_an_array(bool inArray, bool viewOnly)
+    {
+        using var engine = new DesignerRunEngine();
+        engine.Forwarder.RunsWhenCarried("MSComctlLib.Toolbar", true, inArray).Should().Be(viewOnly);
+    }
+
     [AvaloniaFact]
     public async Task The_preview_is_shown_over_the_window_the_IDEs_window_maker_names()
     {

@@ -178,14 +178,14 @@ public class ProjectLoadWarningTests : IDisposable
     }
 
     // #2327: a control HexIDE runs is carried without a warning, as the load would otherwise tell the user that a control
-    // which works did not. A Toolbar or an UpDown holding controls, or in a control array, is still refused at run time,
-    // so it warns.
+    // which works did not. An UpDown holding controls or an array of Toolbars or UpDowns still warns. A top Toolbar
+    // can hold windowed controls (#7342).
     [Theory]
     [InlineData("Begin VB.Form Form1\r\nBegin MSComctlLib.Toolbar Toolbar1\r\nEnd\r\nEnd", null)]
     [InlineData("Begin VB.Form Form1\r\nBegin MSComDlg.CommonDialog CommonDialog1\r\nEnd\r\nEnd", null)]
     [InlineData("Begin VB.Form Form1\r\nBegin MSComCtl2.UpDown UpDown1\r\nEnd\r\nEnd", null)]
     [InlineData("Begin VB.Form Form1\r\nBegin MSComctlLib.Toolbar Bars\r\nIndex = 0\r\nEnd\r\nEnd", "Bars")]
-    [InlineData("Begin VB.Form Form1\r\nBegin MSComctlLib.Toolbar Bar\r\nBegin VB.CommandButton Command1\r\nEnd\r\nEnd\r\nEnd", "Bar")]
+    [InlineData("Begin VB.Form Form1\r\nBegin MSComctlLib.Toolbar Bar\r\nAlign = 1\r\nBegin VB.CommandButton Command1\r\nEnd\r\nEnd\r\nEnd", null)]
     [InlineData("Begin VB.Form Form1\r\nBegin MSComCtl2.UpDown Spins\r\nIndex = 0\r\nEnd\r\nEnd", "Spins", "MSComCtl2.UpDown")]
     [InlineData("Begin VB.Form Form1\r\nBegin MSComCtl2.Animation Animation1\r\nEnd\r\nEnd", null)]
     [InlineData("Begin VB.Form Form1\r\nBegin mscomctl2.animation Animation1\r\nEnd\r\nEnd", null)]
