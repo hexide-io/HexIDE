@@ -143,7 +143,6 @@ A test that reaches the provider only at run time, through the application's com
 | `Recovery/UnsavedWorkCaptureTests.cs` | split |
 | `Serialization/MenuPropertyPersistenceTests.cs` | split |
 | `Sidecar/SidecarMigrationTests.cs` | split |
-| `Sidecar/UserSidecarBreakpointTests.cs` | split |
 | `Sidecar/UserSidecarSaveTests.cs` | split |
 | `StartupCompositionTests.cs` | split |
 | `TestApp.cs` | split |

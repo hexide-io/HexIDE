@@ -2,8 +2,8 @@ using System.IO;
 using System.Text.Json;
 using HexIDE.Bookmarks;
 using HexIDE.Debugging;
-using HexIDE.Runtime.Serialization;
 using HexIDE.Sidecar;
+using HexIDE.Tests.Projects;
 
 namespace HexIDE.Tests.Sidecar;
 
@@ -12,7 +12,7 @@ namespace HexIDE.Tests.Sidecar;
 /// sidecar beside the .vbp (the same file + mechanism as bookmarks), so they survive across service instances and
 /// the user can choose to commit or ignore that file.
 /// </summary>
-public sealed class UserSidecarBreakpointTests : IDisposable, IClassFixture<Vb6FormatFixture>
+public sealed class UserSidecarBreakpointTests : IDisposable
 {
     private readonly string _dir = Path.Combine(
         Path.GetTempPath(), "HexIDE.Tests.Sidecar", Guid.NewGuid().ToString("N"));
@@ -30,6 +30,7 @@ public sealed class UserSidecarBreakpointTests : IDisposable, IClassFixture<Vb6F
     {
         Directory.CreateDirectory(_dir);
         var project = StandInForms.CreateProjectWithForm("P", "Form1");
+        project.Format = new StandInFormat { FormPrefix = "", Regions = StandInFormat.HeaderRegions };
         project.AddModule(new ModuleDefinition(project, "Module1", ModuleKind.StandardModule));
         project.Forms[0].UpdateCode(TwelveLines);
         project.Modules[0].UpdateCode(TwelveLines);
@@ -149,7 +150,7 @@ public sealed class UserSidecarBreakpointTests : IDisposable, IClassFixture<Vb6F
     /// <remarks>
     /// Such a sidecar also predates lines counted from the top of the file, so its lines are migrated as they are
     /// read: Form1 was created here and has no header, so its bookmark stays where it was, and Module1's code is
-    /// now shown under its <c>Attribute VB_Name</c> line, so its breakpoints move down by one.
+    /// now shown under the format's header line, so its breakpoints move down by one.
     /// </remarks>
     [Fact]
     public async Task ASidecarWrittenWithTheOldKeysIsStillRead()
@@ -264,8 +265,8 @@ public sealed class UserSidecarBreakpointTests : IDisposable, IClassFixture<Vb6F
         var project = MakeSavedProject();
         var sidecarPath = Path.Combine(_dir, "P.user.hexproj");
 
-        // Form1 was created by HexIDE and has no designer block yet, so its file is its twelve lines of code.
-        // Module1's file is those twelve under the Attribute VB_Name line the code window shows: thirteen. That
+        // Form1 was created by HexIDE and has no header in this format, so its file is its twelve lines of code.
+        // Module1's file is those twelve under the format's header line the code window shows: thirteen. That
         // line is read-only, so the lowest breakpoint Module1 can keep is on line 2, its first line of code.
         await File.WriteAllTextAsync(sidecarPath,
             """
@@ -295,7 +296,7 @@ public sealed class UserSidecarBreakpointTests : IDisposable, IClassFixture<Vb6F
     /// <summary>
     /// The user-sidecar delta's two restated scenarios, as they are written: a two-line module, and a sidecar in this
     /// build's format holding a breakpoint on its line 99 and one on its line 2. The module's two lines are its
-    /// <c>Attribute VB_Name</c> header and one line of code, so line 2, counted from the top of the file, is code.
+    /// header from the format and one line of code, so line 2, counted from the top of the file, is code.
     /// </summary>
     /// <remarks>
     /// <c>MarksOnLinesTheDocumentDoesNotHaveAreDroppedAtLoad_AndNotWrittenBack</c> covers both with more lines either
@@ -307,6 +308,7 @@ public sealed class UserSidecarBreakpointTests : IDisposable, IClassFixture<Vb6F
     {
         Directory.CreateDirectory(_dir);
         var project = TestHelpers.CreateProjectWithModule("P", "Module1");
+        project.Format = new StandInFormat { FormPrefix = "", Regions = StandInFormat.HeaderRegions };
         project.Modules[0].UpdateCode("Option Explicit");
         project.AbsolutePath = Path.Combine(_dir, "P.vbp");
         DocumentContent.TextOf(Module1(project), null).LineCount.Should().Be(2, "the premise: a two-line module");
@@ -380,19 +382,13 @@ public sealed class UserSidecarBreakpointTests : IDisposable, IClassFixture<Vb6F
         json.RootElement.TryGetProperty("breakpoints", out _).Should().BeFalse();
     }
 
-    private sealed class NullSink : IDeserializeErrorSink
-    {
-        public static readonly NullSink Instance = new();
-        public void LogError(string _) { }
-    }
-
     /// <summary>
-    /// A form's last lines of code are as far below the top of the file as its designer block is long, and a
+    /// A form's last lines of code are as far below the top of the file as the format's header is long, and a
     /// mark on one is kept at load (hexide-io/HexIDE#273 task 3.12).
     /// </summary>
     /// <remarks>
-    /// The range used to be counted in the form's code section, which is shorter than the file by the designer
-    /// block, so these marks were dropped as "not a line" and gone from the next save. This used to keep a mark on
+    /// The range used to be counted in the form's code section, which is shorter than the file by the format's
+    /// header, so these marks were dropped as "not a line" and gone from the next save. This used to keep a mark on
     /// a header line as well, because a sidecar written before the code window held the whole file counted from
     /// the first line of code and that call was the migration's to make. The migration (#273 task 3.17) moves such
     /// lines before they are judged, so a mark on a header line is now dropped; that has a test of its own in
@@ -401,25 +397,27 @@ public sealed class UserSidecarBreakpointTests : IDisposable, IClassFixture<Vb6F
     [Fact]
     public async Task AMarkOnAFormsLastLineOfCodeIsKeptAtLoad()
     {
-        const string frm =
-            "VERSION 5.00\r\n" +
-            "Begin VB.Form Form2 \r\n" +
-            "   Caption         =   \"Orders\"\r\n" +
-            "   Begin VB.CommandButton Command1 \r\n" +
-            "      Caption         =   \"OK\"\r\n" +
-            "   End\r\n" +
-            "End\r\n" +
-            "Attribute VB_Name = \"Form2\"\r\n" +
-            "Option Explicit\r\n" +
-            "Private Sub Command1_Click()\r\n" +
-            "    Command1.Enabled = False\r\n" +
-            "End Sub\r\n";
+        const string prefix =
+            "header line 1\r\n" +
+            "header line 2\r\n" +
+            "header line 3\r\n" +
+            "header line 4\r\n" +
+            "header line 5\r\n" +
+            "header line 6\r\n" +
+            "header line 7\r\n" +
+            "header line 8\r\n";
         var projectManager = Substitute.For<IProjectManager>();
         projectManager.LoadedProjects.Returns(new List<ProjectDefinition>());
         var project = MakeSavedProject();
-        var form = ProjectFormats.Of(project).ReadForm(project, frm, null, NullSink.Instance)!;
+        ((StandInFormat)project.Format!).FormPrefix = prefix;
+        var form = new FormDefinition(project, StandInFormClass.Instance, "Form2");
+        form.UpdateCode(
+            "Option Explicit\r\n" +
+            "Private Sub Command1_Click()\r\n" +
+            "    Command1.Enabled = False\r\n" +
+            "End Sub\r\n");
         project.AddForm(form);
-        var lastOfCode = frm.Split("\r\n").Length - 1;
+        var lastOfCode = (prefix + form.Code).Split("\r\n").Length - 1;
         lastOfCode.Should().BeGreaterThan(form.Code.Split("\r\n").Length, "the fixture must reach past the code section's count");
 
         await File.WriteAllTextAsync(Path.Combine(_dir, "P.user.hexproj"),
