@@ -180,6 +180,13 @@ response until it has answered a `tools/list` from its own session. Setup:
 - **Every version logged, at connect,** "no subscriptions/listen stream open after connect; opening one in about a
   second, or once no tool call is out (skipped if the server advertises no listChanged capability)". That bears on
   #7336.
+- **2.1.352, the latest release, later the same day:** on main at `8128a3e3a`, about 48 s down, with its next call 3 s
+  after the relaunch, it logged no connection error. The call answered with "Received tools/list_changed
+  notification, refreshing tools", and the added tool was found at the next turn.
+- **2.1.352 also reconnects by itself.** On #7336's probe build, a held listen stream closed its transport within
+  3 s of a stop, and it reconnected in the background once the IDE was back, with its tools and no `/mcp`
+  (`7336.md`). That trigger was a dropped stream, not three refused calls, so whether it recovers from the drop at
+  the top wasn't measured.
 
 **What is left here:** the drop after three refused calls, at the top, which is the client's, and an added tool on a
 client before 2.1.346, for which `/mcp` stays the workaround.
