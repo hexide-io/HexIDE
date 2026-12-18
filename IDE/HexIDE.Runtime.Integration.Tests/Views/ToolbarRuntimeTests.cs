@@ -261,6 +261,7 @@ public class ToolbarRuntimeTests
     private static MDIChildRuntimeTests.Result RunWrappingToolbar(string buttons, string reads, bool wrappable = true, bool narrow = true)
     {
         if (OperatingSystem.IsWindows()) RequireConsoleMessageFont();
+        (FontFamily Family, double Size)? portableFace = OperatingSystem.IsWindows() ? null : PortableFaceForAlpha();
         // VB6 stops at Width 2040 on the oracle machine, leaving a client 1800 wide.
         var run = MDIChildRuntimeTests.Run($$"""
             Form1.Show
@@ -273,17 +274,33 @@ public class ToolbarRuntimeTests
             {
                 if (line != "shown") return;
                 var bar = window.GetVisualDescendants().OfType<VBToolbar>().Single();
-                if (!OperatingSystem.IsWindows())
+                if (portableFace is { } face)
                 {
-                    // Match the probe's 31 px Alpha extent on the portable path before testing its row geometry.
-                    var typeface = new Typeface(bar.FontFamily, bar.FontStyle, bar.FontWeight, bar.FontStretch);
-                    bar.FontSize = Enumerable.Range(80, 161).Select(size => size / 10d)
-                        .First(size => VBToolbar.PortableCaptionExtent("Alpha", typeface, size) == 31);
+                    bar.FontFamily = face.Family;
+                    bar.FontSize = face.Size;
                 }
                 bar.ButtonWidth.Should().Be(38 * 15);
             });
         run.Log.Should().Contain(narrow ? "client|1800|1800" : "client|4560|4560");
         return run;
+    }
+
+    // The probe's "Alpha" was 31 px wide, which made its buttons 38 px. The portable measure rounds each glyph's
+    // advance, so a face whose glyphs share an advance can step over 31 at every size. Liberation Sans, which the form's
+    // font falls back to where it is installed (VBFont), did on #7409's first Linux run. So take the first installed
+    // face, by name, that draws it at 31, rather than the one this machine happens to fall back to.
+    private static (FontFamily Family, double Size) PortableFaceForAlpha()
+    {
+        var families = FontManager.Current.SystemFonts.OrderBy(family => family.Name, StringComparer.Ordinal).ToList();
+        foreach (var family in families)
+        {
+            var typeface = new Typeface(family);
+            foreach (var size in Enumerable.Range(80, 161).Select(tenths => tenths / 10d))
+                if (VBToolbar.PortableCaptionExtent("Alpha", typeface, size) == 31)
+                    return (family, size);
+        }
+        throw Xunit.Sdk.SkipException.ForSkip("No installed face draws \"Alpha\" 31 px wide at sizes 8 to 24, as the probe's did. "
+            + "Installed: " + string.Join(", ", families.Select(family => family.Name)));
     }
 
     private static string WrappingToolbar(string buttons, bool wrappable = true)
