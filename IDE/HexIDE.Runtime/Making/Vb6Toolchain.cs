@@ -88,6 +88,10 @@ internal class Vb6Toolchain : IProjectToolchain
     // Run > Start with VB6 starts what it made.
     public bool CanStartWhatItMade => true;
 
+    // VB6 builds the project where it is: it writes AutoIncrementVer back into the project file and registers an ActiveX
+    // output at its final location, which a packaged copy would lose. Said outright, though it's the default.
+    public ToolchainBuildInput BuildInput => ToolchainBuildInput.ProjectInPlace;
+
     public Vb6Toolchain()
     {
         var envPath = Environment.GetEnvironmentVariable("VB6_EXE");

@@ -128,6 +128,13 @@ public interface IProjectToolchain
     bool CanStartWhatItMade => false;
 
     /// <summary>
+    /// What it builds from. The IDE hands it the project in place unless this is exactly
+    /// <see cref="ToolchainBuildInput.PackagedCopy"/>: a toolchain that doesn't say, or says anything else, builds in place,
+    /// where the IDE checks the program's name and folder before building, because the project names them (#6812).
+    /// </summary>
+    ToolchainBuildInput BuildInput => ToolchainBuildInput.ProjectInPlace;
+
+    /// <summary>
     /// Builds <see cref="ToolchainBuildRequest.Project"/> into <see cref="ToolchainBuildRequest.Program"/>, or returns null
     /// when the build was stopped for running too long. It throws when it can't build at all.
     /// </summary>
@@ -160,6 +167,26 @@ public enum BuildRunsProjectCode
     RunsNone = 1,
 }
 
+/// <summary>
+/// What a toolchain builds from (#6812). Any value but <see cref="PackagedCopy"/>, one the IDE doesn't know included, counts
+/// as <see cref="ProjectInPlace"/>, the way the IDE checks more before building.
+/// </summary>
+public enum ToolchainBuildInput
+{
+    /// <summary>
+    /// The project's own file, or a copy the IDE wrote holding work not yet saved (#749), building the program where the
+    /// project names it. The IDE first checks that the project is saved, the program's name (#5622), a network folder (#5930)
+    /// and a program it would replace. <see cref="ToolchainBuildRequest.Sources"/> is null.
+    /// </summary>
+    ProjectInPlace = 0,
+
+    /// <summary>
+    /// A copy of the project the IDE writes into a folder of its own (<see cref="ToolchainBuildRequest.Sources"/>), building
+    /// the program where the developer chose in a save dialog, as File > Make does.
+    /// </summary>
+    PackagedCopy = 1,
+}
+
 /// <summary>What a toolchain is asked to build (#6812).</summary>
 /// <param name="Project">The project.</param>
 /// <param name="ProjectFile">
@@ -168,8 +195,8 @@ public enum BuildRunsProjectCode
 /// </param>
 /// <param name="Program">Where the program goes.</param>
 /// <param name="Sources">
-/// The folder the IDE wrote the project's sources into, with the project's members pointing there, when the make packages
-/// them, as File > Make does; otherwise null.
+/// The folder the IDE wrote the project's sources into, with the project's members pointing there, for a toolchain that
+/// builds from <see cref="ToolchainBuildInput.PackagedCopy"/>; otherwise null.
 /// </param>
 /// <param name="KeepRecovery">Told the path of a copy of the previous program the build kept, when it couldn't put it back.</param>
 public sealed record ToolchainBuildRequest(ProjectDefinition Project, string ProjectFile, string Program, string? Sources,

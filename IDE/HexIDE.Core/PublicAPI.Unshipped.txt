@@ -165,6 +165,7 @@ HexIDE.IDE.IProjectMaker.WrittenBeside(string! program) -> System.Collections.Ge
 HexIDE.IDE.IProjectToolchain
 HexIDE.IDE.IProjectToolchain.Availability.get -> HexIDE.IDE.ToolchainAvailability
 HexIDE.IDE.IProjectToolchain.BuildAsync(HexIDE.IDE.ToolchainBuildRequest! request) -> System.Threading.Tasks.Task<HexIDE.IDE.ToolchainResult?>!
+HexIDE.IDE.IProjectToolchain.BuildInput.get -> HexIDE.IDE.ToolchainBuildInput
 HexIDE.IDE.IProjectToolchain.CanStartWhatItMade.get -> bool
 HexIDE.IDE.IProjectToolchain.CaptionKey.get -> string!
 HexIDE.IDE.IProjectToolchain.Id.get -> string!
@@ -287,6 +288,9 @@ HexIDE.IDE.ToolchainAvailability
 HexIDE.IDE.ToolchainAvailability.Installed = 0 -> HexIDE.IDE.ToolchainAvailability
 HexIDE.IDE.ToolchainAvailability.NotInstalled = 1 -> HexIDE.IDE.ToolchainAvailability
 HexIDE.IDE.ToolchainAvailability.UnsupportedPlatform = 2 -> HexIDE.IDE.ToolchainAvailability
+HexIDE.IDE.ToolchainBuildInput
+HexIDE.IDE.ToolchainBuildInput.PackagedCopy = 1 -> HexIDE.IDE.ToolchainBuildInput
+HexIDE.IDE.ToolchainBuildInput.ProjectInPlace = 0 -> HexIDE.IDE.ToolchainBuildInput
 HexIDE.IDE.ToolchainBuildRequest
 HexIDE.IDE.ToolchainBuildRequest.<Clone>$() -> HexIDE.IDE.ToolchainBuildRequest!
 HexIDE.IDE.ToolchainBuildRequest.Deconstruct(out HexIDE.Runtime.ProjectElements.ProjectDefinition! Project, out string! ProjectFile, out string! Program, out string? Sources, out System.Action<string!>! KeepRecovery) -> void
