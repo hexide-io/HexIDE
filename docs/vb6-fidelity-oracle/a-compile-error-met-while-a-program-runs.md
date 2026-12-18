@@ -161,4 +161,6 @@ That wasn't checked again for this page.
 ### Not measured
 
 - Background Compile off, with Compile On Demand on;
-- a call reached from a click rather than a Timer.
+- a call reached from a click rather than a Timer;
+- whether the IDE's other ways of starting a run from design mode compile the whole project first, as Ctrl+F5 does:
+  Step Into (F8), Run To Cursor (Ctrl+F8) and Restart (Shift+F5).
