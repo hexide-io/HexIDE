@@ -12,8 +12,8 @@
 # editor backups in the tree, dangling relative links in Markdown, machine-specific absolute
 # paths, C# code that writes to a fixed absolute path, personal-identity references, a
 # third-party project named outside the places we agreed it may be, and unresolved
-# merge-conflict markers, xUnit assertions in test sources, C1 control characters, bidirectional controls, and a doc or
-# spec cited by line number.
+# merge-conflict markers, xUnit assertions in test sources, C1 control characters, bidirectional controls (in content
+# and in file names), and a doc or spec cited by line number.
 # Warns (exit 0) on: key material .gitignore already covers, clone roots under a Windows
 # Repos directory, and the upstream-attribution mention. Exits 2 when git cannot read the tree or the link scan cannot create its temp file.
 #
@@ -65,6 +65,24 @@ PATH_EXCLUDE=( "${EXCLUDE[@]}" ':!scripts/fixtures/tree-hygiene/**' )
 # what `git grep --untracked` already does for the content scans; `git ls-files` needs both
 # --cached and --others to answer the same question, and defaults to the first alone.
 tree_files() { git ls-files --cached --others --exclude-standard -z -- "$@"; }
+# The bytes no file name should hold, matched as BYTES under the C locale (#7353): C0 controls and DEL, C1 controls
+# (UTF-8 C2 80 to C2 9F), and the bidirectional controls (E2 80 AA to E2 80 AE, E2 81 A6 to E2 81 A9). Not a (*UTF)
+# pattern: GNU grep 3.12, the one CI's Ubuntu has, stops a `-zP '(*UTF)...'` scan at the first name that isn't valid
+# UTF-8 ("internal PCRE error: -8", exit 2), so every later name went unread and the check passed.
+UNSAFE_NAME_BYTES=$'[\x01-\x1f\x7f]|\xc2[\x80-\x9f]|\xe2\x80[\xaa-\xae]|\xe2\x81[\xa6-\xa9]'
+# A whole name of well-formed UTF-8, by RFC 3629's byte ranges: no overlong form, surrogate or value past U+10FFFF.
+VALID_UTF8_NAME=$'^([\x01-\x7f]|[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xec\xee\xef][\x80-\xbf][\x80-\xbf]|\xed[\x80-\x9f][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf][\x80-\xbf]|[\xf1-\xf3][\x80-\xbf][\x80-\xbf][\x80-\xbf]|\xf4[\x80-\x8f][\x80-\xbf][\x80-\xbf])*$'
+# A file name as a report may print it. A name holding one of those bytes, or not valid UTF-8, is printed escaped,
+# every byte outside printable ASCII spelled out under the C locale, so it can't rewrite the line that reports it.
+# Any other name, an accented one included, is printed as it is. Asked NUL-delimited, so a line break counts.
+shown_name() {
+  if printf '%s\0' "$1" | LC_ALL=C grep -qzaE "$UNSAFE_NAME_BYTES" \
+    || ! printf '%s\0' "$1" | LC_ALL=C grep -qzaE "$VALID_UTF8_NAME"; then
+    LC_ALL=C printf '%q' "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
 
 # Everything tree_files sees, PLUS files .gitignore excludes, minus the trees where build output
 # and downloaded dependencies live. Only the key scan uses it: for every other check an ignored
@@ -145,7 +163,7 @@ done < <(git grep --untracked -lI 'PRIVATE KEY' -- . "${EXCLUDE[@]}")
 #    NOT committed -- catching one before `git add` is the whole point -- and a guard that
 #    misdescribes what it found is the defect this change exists to fix.
 while IFS= read -r -d '' f; do
-  [ -n "$f" ] && note "build artefact / backup in the tree: $f"
+  [ -n "$f" ] && note "build artefact / backup in the tree: $(shown_name "$f")"
 done < <(tree_files | grep -zEi '\.(exe|dll|pdb|bak)$')
 
 # 3. Machine-specific absolute paths. A path from the author's own disk is both useless
@@ -315,6 +333,26 @@ while IFS= read -r hit; do
 done < <(LC_ALL=C git grep --untracked -nIP '(*UTF)[\x{202A}-\x{202E}\x{2066}-\x{2069}]' -- . \
   ':(exclude)IDE/HexIDE/Localization/PseudoLocalizer.cs' ':(exclude)IDE/HexIDE.Tests/PseudoLocalizerTests.cs' \
   ':(exclude)IDE/HexIDE.Tests/Projects/SaveOutsideFolderTests.cs' | cut -d: -f1,2)
+
+# 10c. The same characters in a file NAME, which 10 and 10b never read: a bidirectional control can make
+#      `name-<U+202E>txt.exe` show as an .exe-looking text file, and a line break in a name splits any report that
+#      prints it (#7353). Control characters (C0, DEL and C1) and bidirectional controls fail, and so does a name
+#      that isn't valid UTF-8 at all, the encoding accident check 10 catches in content. No allowlist: nothing on
+#      main has one. Names are printed escaped. A grep that can't match these bytes would pass every name in
+#      silence, since a process substitution drops its exit status, so the patterns are proved first.
+if ! printf 'a\xe2\x80\xaeb\0' | LC_ALL=C grep -qzaE "$UNSAFE_NAME_BYTES" \
+  || ! printf 'caf\xe9\0' | LC_ALL=C grep -qzaEv "$VALID_UTF8_NAME" \
+  || ! printf 'caf\xc3\xa9\0' | LC_ALL=C grep -qzaE "$VALID_UTF8_NAME"; then
+  echo "check-tree-hygiene: CANNOT RUN — this grep can't match file names byte by byte (check 10c)."
+  echo "  Carrying on would pass every file name having looked at none."
+  exit 2
+fi
+while IFS= read -r -d '' f; do
+  [ -n "$f" ] && note "control or bidirectional character in a file name: $(shown_name "$f")"
+done < <(tree_files | LC_ALL=C grep -zaE "$UNSAFE_NAME_BYTES")
+while IFS= read -r -d '' f; do
+  [ -n "$f" ] && note "file name that isn't valid UTF-8: $(shown_name "$f")"
+done < <(tree_files | LC_ALL=C grep -zaEv "$VALID_UTF8_NAME")
 
 # 11. A doc or spec cited by line number. The line moves the next time anything above it changes, and the
 #     citation goes on reading as an authority: docs/interpreter-gaps.md records about nineteen that pointed

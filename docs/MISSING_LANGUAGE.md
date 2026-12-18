@@ -238,7 +238,8 @@ the same name, as vb6.exe resolves them (measured, native and p-code).
 ## Won't load — 0 names
 
 Nothing is on the list now. Made programs and IDE runs with a parse failure outside a procedure's body still
-fail at startup. At desktop F5, a parse failure isolated to one procedure's body waits for its first call, and
+fail at startup. What VB6's IDE does at F5 there is unmeasured
+([#7370](https://github.com/hexide-io/HexIDE/issues/7370)). At desktop F5, a parse failure isolated to one procedure's body waits for its first call, and
 its siblings can run. See the [SP6 measurements for #7204](vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md#a-syntax-error-beside-procedures-that-compile-2026-12-17-7204).
 A parse failure used to take the entire module down, so however obscure each construct below looked, it had a
 blast radius of a file rather than a statement. That is why each was fixed ahead of far more commonly used

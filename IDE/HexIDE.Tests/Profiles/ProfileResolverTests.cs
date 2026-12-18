@@ -50,6 +50,44 @@ public sealed class ProfileResolverTests : IDisposable
         Resolver.Resolve(directory)!.SettingsDefaults!.Content.GetProperty("linkedEditing").GetBoolean().Should().Be(value);
     }
 
+    // #2904: the envelope's bytes reach the running snapshot, which later slices offer from.
+    [Fact]
+    public void SuitesReachTheRunningSnapshotWithTheirEnvelopeBytes()
+    {
+        var directory = Bundle("""
+            {"schemaVersion":1,"id":"custom","suites":[{"package":"rdcore.addin","version":"0.4.1-alpha","manifest":"suites/rdcore"}]}
+            """);
+        WriteEnvelope(directory, missing: null);
+
+        var suite = Resolver.Resolve(directory)!.Suites.Should().ContainSingle().Which;
+        suite.Suite.Should().Be(new HexIDE.IDE.Profiles.ProfileSuite("rdcore.addin", "0.4.1-alpha", "suites/rdcore"));
+        suite.Files["intermediate.sig"].Should().Equal(System.Text.Encoding.UTF8.GetBytes("intermediate.sig"));
+    }
+
+    // #2904: a shape error is the manifest's, and a missing envelope file is named, so startup can say which.
+    [Theory]
+    [InlineData("1.x", null, "profile.json", nameof(ProfileError.InvalidManifest))]
+    [InlineData("1.0.0", "package.sig", "suites/rdcore/package.sig", nameof(ProfileError.MissingFile))]
+    public void ASuiteErrorIsAttributedForStartup(string version, string? missing, string file, string error)
+    {
+        var directory = Bundle($$"""
+            {"schemaVersion":1,"id":"custom","suites":[{"package":"rdcore.addin","version":"{{version}}","manifest":"suites/rdcore"}]}
+            """);
+        WriteEnvelope(directory, missing);
+
+        var refusal = ((Action)(() => Resolver.Resolve(directory))).Should().Throw<ProfileLoadException>().Which;
+        refusal.File.Replace(Path.DirectorySeparatorChar, '/').Should().Be(file);
+        refusal.Error.ToString().Should().Be(error);
+    }
+
+    private static void WriteEnvelope(string directory, string? missing)
+    {
+        var folder = Path.Combine(directory, "suites", "rdcore");
+        Directory.CreateDirectory(folder);
+        foreach (var name in HexIDE.IDE.PackageFormat.PackageEnvelope.FileNames.Where(name => name != missing))
+            File.WriteAllText(Path.Combine(folder, name), name);
+    }
+
     [Fact]
     public void DefaultRunnerReachesTheRunningSnapshotWithoutAnInstalledLaunch()
     {

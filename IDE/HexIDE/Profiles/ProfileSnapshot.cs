@@ -20,7 +20,14 @@ internal sealed record ProfileSnapshot(
     ProfilePayload? Theme,
     FrozenDictionary<string, ProfilePayload> LanguageOverrides,
     ProfilePayload? SettingsDefaults,
-    string? DefaultRunner);
+    string? DefaultRunner)
+{
+    /// <summary>
+    /// The suites the profile names, each with its envelope's bytes as read (#2904). Nothing here has been verified: the
+    /// package checks decide each suite's trust when it is offered.
+    /// </summary>
+    public ImmutableArray<HexIDE.IDE.Profiles.ProfileSuiteEnvelope> Suites { get; init; } = [];
+}
 
 internal enum ProfileError
 {

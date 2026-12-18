@@ -136,6 +136,7 @@ with `defaults.json` in the same folder:
 | `menuVisibility` | No | `project.references` and `tools.references`, each `true` or `false`: which menu offers References. |
 | `toolbarVisibility` | No | `standard`, `edit`, `debug` and `form-editor`, each `true` or `false`. |
 | `settingsDefaults` | No | A file of starting settings, described below. |
+| `suites` | No | Up to 8 provider suites the profile names, each as `package` (a package id such as `rdcore.addin`), `version` (one exact version such as `0.4.1-alpha`, never a range or `latest`) and `manifest` (a folder in the profile holding the package's six signed-envelope files: `package.json`, `package.sig`, `publisher.json`, `publisher.sig`, `intermediate.json` and `intermediate.sig`). Their shape is checked when the profile loads. **Nothing is offered or installed from them yet:** that comes with later parts of [#2904](https://github.com/hexide-io/HexIDE/issues/2904). |
 | `defaultRunner` | No | An F5 launch key such as `rdcore/RDCore` in the form `<add-in id>/<title>`. A stored choice under Run > F5 Runs takes precedence. If the launch is unavailable for the project, F5 uses the usual default and shows a status notice once per project in the session. |
 | `theme` | No | A theme file, in the format of the built-in packs in `IDE/HexIDE/Themes/Packs`. |
 | `keymap` | No | A keymap file, in the format of the built-in packs in `IDE/HexIDE/Keymaps/Packs`. |

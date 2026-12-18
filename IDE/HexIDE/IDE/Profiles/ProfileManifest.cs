@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using HexIDE.IDE.PackageFormat;
 using HexIDE.Localization;
 
 namespace HexIDE.IDE.Profiles;
@@ -12,7 +13,10 @@ internal sealed class ProfileManifest(string source)
 {
     private static readonly ImmutableHashSet<string> Fields = ImmutableHashSet.Create(StringComparer.Ordinal,
         "schemaVersion", "id", "keymap", "theme", "languageOverrides", "projectTypes", "menuVisibility",
-        "toolbarVisibility", "settingsDefaults", "defaultRunner");
+        "toolbarVisibility", "settingsDefaults", "defaultRunner", "suites");
+    private static readonly ImmutableHashSet<string> SuiteFields = ImmutableHashSet.Create(StringComparer.Ordinal,
+        "package", "version", "manifest");
+    private const int MaximumSuites = 8;
     private static readonly ImmutableHashSet<string> ProjectIds = ImmutableHashSet.Create(StringComparer.Ordinal,
         "standard-exe", "activex-exe", "activex-dll", "activex-control", "application-wizard",
         "wizard-manager", "data-project", "enterprise-controls");
@@ -47,11 +51,49 @@ internal sealed class ProfileManifest(string source)
             languageOverrides: Languages(manifest), projectTypes: Projects(manifest),
             menuVisibility: Visibility(manifest, "menuVisibility", MenuIds),
             toolbarVisibility: Visibility(manifest, "toolbarVisibility", ToolbarIds),
-            defaultRunner: DefaultRunner(manifest));
+            defaultRunner: DefaultRunner(manifest), suites: Suites(manifest));
     }
 
-    private JsonElement Required(JsonElement manifest, string field) =>
-        manifest.TryGetProperty(field, out var value) ? value : throw Error(field, "RequiredField");
+    // The shape only (#2904, design section 1). The envelope's signature, chain, revocation and namespace are the package
+    // checks' to decide when the suite is offered, so a suite that fails them is refused alone, never the profile.
+    private List<ProfileSuite>? Suites(JsonElement manifest)
+    {
+        const string field = "suites";
+        if (!manifest.TryGetProperty(field, out var value))
+            return null;
+        if (value.ValueKind != JsonValueKind.Array)
+            throw Error(field, "InvalidType");
+        if (value.GetArrayLength() > MaximumSuites)
+            throw Error(field, "TooMany");
+        var result = new List<ProfileSuite>();
+        var packages = new HashSet<string>(StringComparer.Ordinal);
+        // A folder is the same folder whatever its case on a case-insensitive file system, so refuse both spellings.
+        var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in value.EnumerateArray())
+        {
+            var path = $"{field}[{result.Count}]";
+            foreach (var property in Members(entry, path))
+                if (!SuiteFields.Contains(property.Name))
+                    throw Error(path + "." + property.Name, "UnknownField");
+            var package = Text(Required(entry, "package", path), path + ".package");
+            if (!PackageNames.IsPackageId(package))
+                throw Error(path + ".package", "InvalidId");
+            var version = Text(Required(entry, "version", path), path + ".version");
+            if (!PackageNames.IsExactVersion(version))
+                throw Error(path + ".version", "InvalidVersion");
+            var folder = FileReference(Required(entry, "manifest", path), path + ".manifest");
+            if (!packages.Add(package))
+                throw Error(path + ".package", "DuplicateId");
+            if (!folders.Add(string.Join('/', ProfilePaths.Components(folder))))
+                throw Error(path + ".manifest", "DuplicateId");
+            result.Add(new ProfileSuite(package, version, folder));
+        }
+        return result;
+    }
+
+    private JsonElement Required(JsonElement manifest, string field, string? parent = null) =>
+        manifest.TryGetProperty(field, out var value) ? value
+            : throw Error(parent == null ? field : parent + "." + field, "RequiredField");
 
     private IEnumerable<JsonProperty> Members(JsonElement value, string field)
     {
@@ -156,6 +198,13 @@ internal sealed class ProfileManifest(string source)
         Check(snapshot.SettingsDefaults, "settingsDefaults");
         foreach (var entry in snapshot.LanguageOverrides)
             Check(entry.Value, "languageOverrides." + entry.Key);
+        for (var index = 0; index < snapshot.Suites.Length; index++)
+        {
+            var folder = snapshot.Suites[index].Manifest;
+            Check(folder, $"suites[{index}].manifest");
+            foreach (var name in PackageEnvelope.FileNames)
+                Check(folder + "/" + name, $"suites[{index}].manifest");
+        }
 
         void Check(string? reference, string field)
         {

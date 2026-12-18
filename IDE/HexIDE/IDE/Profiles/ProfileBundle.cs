@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using HexIDE.IDE.PackageFormat;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
 using HexIDE.Themes;
@@ -10,7 +11,17 @@ using HexIDE.Themes;
 namespace HexIDE.IDE.Profiles;
 
 // Captured JSON is detached from its documents. Pack/default adapters remain a separate delivery.
-internal sealed record ProfileBundle(ProfileSnapshot Manifest, ImmutableDictionary<string, JsonElement> Files);
+internal sealed record ProfileBundle(ProfileSnapshot Manifest, ImmutableDictionary<string, JsonElement> Files)
+{
+    /// <summary>Each named suite's six envelope files, in the manifest's order, as the bytes read (#2904).</summary>
+    public ImmutableArray<ProfileSuiteEnvelope> Suites { get; init; } = [];
+}
+
+/// <summary>
+/// A suite's signed envelope as it was on disk when the bundle was read: the bytes the package checks verify later, never
+/// parsed here, so a change on disk afterwards can't change what is verified.
+/// </summary>
+internal sealed record ProfileSuiteEnvelope(ProfileSuite Suite, ImmutableDictionary<string, ImmutableArray<byte>> Files);
 
 internal static class ProfileBundleLoader
 {
@@ -38,9 +49,21 @@ internal static class ProfileBundleLoader
         Capture(manifest.SettingsDefaults, "settingsDefaults");
         foreach (var entry in manifest.LanguageOverrides)
             Capture(entry.Value, "languageOverrides." + entry.Key);
+        var suites = ImmutableArray.CreateBuilder<ProfileSuiteEnvelope>(manifest.Suites.Length);
+        for (var index = 0; index < manifest.Suites.Length; index++)
+            suites.Add(CaptureEnvelope(manifest.Suites[index], $"suites[{index}].manifest"));
         if (!manifestBytes.AsSpan().SequenceEqual(ReadBytes("profile.json", "$")))
             throw Error(Path.Combine(directory, "profile.json"), "$", "BundleChanged");
-        return new ProfileBundle(manifest, files.ToImmutable());
+        return new ProfileBundle(manifest, files.ToImmutable()) { Suites = suites.MoveToImmutable() };
+
+        // By name only: the folder is never enumerated, so nothing else in it is ever read.
+        ProfileSuiteEnvelope CaptureEnvelope(ProfileSuite suite, string field)
+        {
+            var envelope = ImmutableDictionary.CreateBuilder<string, ImmutableArray<byte>>(StringComparer.Ordinal);
+            foreach (var name in PackageEnvelope.FileNames)
+                envelope[name] = ImmutableArray.Create(ReadBytes(suite.Manifest + "/" + name, field));
+            return new ProfileSuiteEnvelope(suite, envelope.ToImmutable());
+        }
 
         ProfileFileReader.BundleRead OpenReader()
         {
