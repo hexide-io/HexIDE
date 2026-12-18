@@ -899,11 +899,28 @@ At `DrawWidth = 1`, each line and box stroked 0.5 wide with round caps and joins
 | 6 | none: solid |
 
 - **A `B` box takes the same dashes,** and so did a circle at `DrawStyle = 2`.
+- **A box's outline starts at the second point's x and the first point's y, and runs towards the first point:**
+  (x2, y1), (x1, y1), (x1, y2), (x2, y2), then closed. So its dashes start at the top right corner and run left along
+  the top edge. `Line (1440, 5040)-(2880, 5760), , B` at `DrawStyle = 1` was `[3 1] 0 d` along (192, 336), (96, 336),
+  (96, 384) and (192, 384) units, then `h`. Boxes at `DrawWidth = 10`, and the inset box below, start the same way.
+  - `BF`'s fill runs the other way, from the inner first corner: (96.16, 384.16), (192, 384.16), (192, 432),
+    (96.16, 432).
+  - Every box measured had its first point at the top left. So whether the outline starts at the second point's x or
+    at the right edge is open.
+  - Read again on 2026-12-18 from the same runs' PDFs.
 - **Above `DrawWidth = 1`, `DrawStyle` 1 to 4 draw solid,** and `DrawWidth` keeps its value. Measured at 2 and 10.
 - **`DrawStyle = 5` set `DrawWidth` back to 1** when it was 10, read back straight after the write, and drew nothing.
 - **`DrawStyle = 6` at `DrawWidth = 10` draws a box inside its bounds.** `Line (3600, 2880)-(5040, 3600), , B`, from
   (240, 192) to (336, 240) units, was stroked along (240.8, 192.8) to (335.2, 239.2): half the 1.6 width inside, with
   mitred joins. A line at `DrawStyle = 6` was drawn as at 0.
+- **At `DrawWidth = 1`, `DrawStyle = 6` draws a box as at 0, with no inset.** In the same program, after
+  `DrawStyle = 5` had set `DrawWidth` back to 1, `DrawStyle = 6` logged `DrawWidth=1 DrawStyle=6`. Then
+  `Line (5760, 1440)-(7200, 2160), , B` was stroked along its bounds, (384, 96) to (480, 144) units, 0.5 wide with
+  round joins. The `DrawWidth = 10` box above is that program's next box but one, after `DrawWidth = 10`. Read again on
+  2026-12-18 from the same PDFs.
+  - **Our own first reading** took another program's box, labelled "ds6 dw10" in its log, as `DrawWidth = 10` without
+    an inset. That program set `DrawWidth = 10`, then `DrawStyle = 5`, which set it back to 1, then `DrawStyle = 6`. Its
+    box was drawn at 0.5, along its bounds, as in the row above.
 - **Errors:** `DrawStyle = 7` and `-1` raised 380 and left it 0.
 
 ### Colour
@@ -1017,6 +1034,9 @@ With `ForeColor` red, and no colour argument:
 - `DrawMode` values other than 6, 7 and 13.
 - `PSet` with a colour argument, and `Circle` with a fill above `DrawWidth = 1`.
 - `DrawStyle` 1, 3 and 4 on a circle.
+- A box whose first point isn't its top left corner.
+- `DrawStyle = 6` boxes at `DrawWidth` 2 to 9. Only 1 (no inset) and 10 (an inset of 0.8 units, five device pixels)
+  were measured.
 - Any of this on a form in the same program, or in the IDE.
 
 ## The Printer object, sixth sitting: the scale, positions and text under it, and the pen members' stored values (2026-12-18, #7107, `/make`, native and p-code, SP6)
