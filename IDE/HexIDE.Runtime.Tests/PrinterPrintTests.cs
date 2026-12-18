@@ -9,7 +9,7 @@ using SkiaSharp;
 namespace HexIDE.Runtime.Tests;
 
 // #7107, measured by VB6 SP6 in oracle PRs #7240 and #7271, native and p-code.
-public class PrinterPrintTests : BaseVBTestFixture
+public partial class PrinterPrintTests : BaseVBTestFixture
 {
     [Theory]
     [InlineData("6", 6f)]

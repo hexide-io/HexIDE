@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using HexIDE.Runtime.AvaloniaInterop;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Interpreter;
 using SkiaSharp;
 
@@ -13,6 +15,8 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     private readonly int defaultPaperSize;
     private readonly BasicInterpreter? program;
     private readonly PrinterFont font;
+    private readonly RuntimeScale? scale;
+    private readonly DrawingState? drawing;
     private PrinterTextStyle style = PrinterTextStyle.Default;
     private PrintDocument? document;
     private int pageAfterEnd = 1;
@@ -22,7 +26,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     // Set by EndDoc and KillDoc: ForeColor reads what it was until the printer's device context is next used (#7107's fifth
     // sitting, oracle PR #7328), and 0 from then on.
     private bool foreColorEnded;
-    private float? pendingX, pendingY;
+    private int? pendingX, pendingY;
     private int y;
 
     internal VbPrinter(bool metric, BasicInterpreter? program = null)
@@ -31,6 +35,12 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         this.program = program;
         font = new PrinterFont(this);
         ResetDeviceSettings();
+        if (program is not null)
+        {
+            // #7107, oracle PR #7374: the device pixel and the user scale's units are Singles.
+            scale = RuntimeScale.Create(this, vertical => vertical ? Height : Width, (float)TwipsPerPixel, singleUnits: true);
+            drawing = new DrawingState(this, 1, 0, 13, 1, VBColor.FromOle(0), true);
+        }
     }
 
     // Portrait device pixels derived from the twips measured for each size in #7107 (oracle PR #7299).
@@ -136,6 +146,11 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         var name = member.ToLowerInvariant();
         if (ClearsPageAfterEnd.Contains(name))
             UseDeviceContext();
+        if (RuntimeScale.TryGet(this, name, out var value))
+            return value;
+        if (name is "drawwidth" or "drawstyle" or "drawmode" or "fillstyle" or "fillcolor"
+            && drawing is not null && drawing.TryGet(name, out value))
+            return value;
 
         return name switch
         {
@@ -147,8 +162,8 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
             "copies" => new(copies),
             "page" => new(document?.Page ?? pageAfterEnd),
             "scaleleft" or "scaletop" => new(0f),
-            "currentx" => new(pendingX ?? ToTwips(X)),
-            "currenty" => new(pendingY ?? ToTwips(y)),
+            "currentx" => new(drawing?.ReadPosition(pendingX ?? (int)ToTwips(X), false) ?? ToTwips(X)),
+            "currenty" => new(drawing?.ReadPosition(pendingY ?? (int)ToTwips(y), true) ?? ToTwips(y)),
             "scalewidth" => new(Width),
             "scaleheight" => new(Height),
             "width" => new((long)Width),
@@ -191,10 +206,11 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         // Writes through a Printers(i) object weren't measured, so they stay refused.
         if (program is null)
             throw Refused(name);
-        switch (name.ToLowerInvariant())
+        var property = name.ToLowerInvariant();
+        switch (property)
         {
-            case "currentx": pendingX = Coordinate(value, name); break;
-            case "currenty": pendingY = Coordinate(value, name); break;
+            case "currentx": pendingX = PositionTwips(Coordinate(value, name), false, name); break;
+            case "currenty": pendingY = PositionTwips(Coordinate(value, name), true, name); break;
             case "forecolor":
                 var color = (long)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Long, null).Value!;
                 if (color is < 0 or > 0xFFFFFF)
@@ -205,6 +221,43 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
                 break;
             case "fontname": case "fontsize": case "fontbold": case "fontitalic":
                 SetFont(name[4..], value, name);
+                break;
+            case "scalemode":
+                var mode = (int)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, null).Value!;
+                // The scale, DrawWidth and DrawMode use the context after conversion and before validation (#7374).
+                UseDeviceContext();
+                if (mode is < 0 or > 7)
+                    throw Refused("ScaleMode outside 0 to 7");
+                RuntimeScale.TrySet(this, name, new(mode));
+                break;
+            case "scaleleft": case "scaletop": case "scalewidth": case "scaleheight":
+                var extent = (float)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Single, null).Value!;
+                UseDeviceContext();
+                if (extent == 0 && property is "scalewidth" or "scaleheight")
+                {
+                    RuntimeScale.TrySet(this, "ScaleMode", 0);
+                    throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+                }
+                RuntimeScale.TrySet(this, name, new(extent));
+                break;
+            case "drawwidth": case "drawmode":
+                var number = (int)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, null).Value!;
+                UseDeviceContext();
+                if (property == "drawwidth" && drawing!.DrawStyle == 5)
+                {
+                    if (number < 1)
+                        throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+                }
+                else
+                    drawing!.TrySet(name, new(number));
+                break;
+            case "drawstyle":
+                drawing!.TrySet(name, value);
+                if (drawing.DrawStyle == 5)
+                    drawing.TrySet("DrawWidth", 1);
+                break;
+            case "fillstyle": case "fillcolor":
+                drawing!.TrySet(name, value);
                 break;
             case "trackdefault":
                 var tracksDefault = VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value is true;
@@ -291,6 +344,14 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         return result;
     }
 
+    private int PositionTwips(float units, bool vertical, string name)
+    {
+        var twips = (units - scale!.Origin(vertical)) * scale.TwipsPerUnit(vertical);
+        if (!double.IsFinite(twips) || twips < int.MinValue || twips > int.MaxValue)
+            throw Refused(name);
+        return DrawingState.Whole(twips);
+    }
+
     // At exactly half a pixel a position goes to the next pixel: CurrentX 30, 150 and 270 twips, 12.5, 62.5 and 112.5
     // pixels, printed from pixels 13, 63 and 113, and so did CurrentY (#7107's third sitting). Negative positions weren't
     // measured.
@@ -313,9 +374,19 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
             throw new VBRunTimeException(VBStandardError.InvalidUseOfNull);
         var lines = PrinterTextLayout.Lines(VbDisplay.ToText(value));
         using var metrics = OpenFont();
-        var result = new Vb6Value(ToTwips(name == "textheight" ? lines.Length * metrics.Height : PrinterTextLayout.Width(lines, metrics)));
+        var vertical = name == "textheight";
+        var twips = ToTwips(vertical ? lines.Length * metrics.Height : PrinterTextLayout.Width(lines, metrics));
+        var result = new Vb6Value((float)(twips / scale!.TwipsPerUnit(vertical)));
         UseDeviceContext();
         return result;
+    }
+
+    internal void Scale(IReadOnlyList<Vb6Value> points)
+    {
+        if (scale is null)
+            throw Refused("Scale");
+        UseDeviceContext();
+        RuntimeScale.Statement(this, points);
     }
 
     private void RequireOutputDevice()
@@ -327,6 +398,8 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     internal VbPrint.ITarget BeginPrint()
     {
         RequireOutputDevice();
+        if (scale!.Origin(false) != 0 || scale.TwipsPerUnit(false) < 0)
+            throw Refused("Print with a ScaleLeft other than 0 or a negative ScaleWidth");
         BeginPage();
         return new PrinterTextLayout.Target(this);
     }
@@ -346,15 +419,37 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     {
         BeginPage();
         document!.EndPage();
-        X = y = 0;
+        ResetPosition();
     }
 
+    // NewPage and EndDoc set the position to 0 units, off the page with some origins (#7107's sixth sitting, oracle
+    // PR #7374).
+    private void ResetPosition()
+    {
+        X = y = 0;
+        pendingX = ZeroUnits(false);
+        pendingY = ZeroUnits(true);
+    }
+
+    // A 0 more than 2^31 twips from the page wasn't measured. Refusing keeps EndDoc from losing the pages to a trappable
+    // overflow.
+    private int ZeroUnits(bool vertical)
+    {
+        var twips = -scale!.Origin(vertical) * scale.TwipsPerUnit(vertical);
+        return twips is > int.MinValue and < int.MaxValue
+            ? DrawingState.Whole(twips)
+            : throw Refused("NewPage or EndDoc with the scale's 0 more than 2^31 twips from the page");
+    }
+
+    // A line that doesn't fit starts the next page at its top edge in every scale, and keeps CurrentX. NewPage's reset to
+    // 0 units isn't used here: in a flipped scale that's the bottom edge (#7107's sixth sitting, oracle PR #7374).
     private void FitLine(IPrinterFontMetrics metrics)
     {
         BeginPage();
         if (y + metrics.Height > document!.PixelHeight)
         {
-            NewPage();
+            document.EndPage();
+            y = 0;
             BeginPage();
         }
     }
@@ -384,8 +479,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         {
             var pages = finished.Complete();
             document = null;
-            X = y = 0;
-            pendingX = pendingY = null;
+            ResetPosition();
             foreColorEnded = true;
             pageAfterEnd = pages.Count + 1;
 

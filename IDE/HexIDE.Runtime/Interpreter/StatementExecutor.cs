@@ -1154,12 +1154,17 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var target = context.implicitCallStmt_InStmt() is { } qualifier
             ? await expressionExecutor.EvaluateValueFast(qualifier)
             : interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var me) ? me : Vb6Value.Nothing;
-        if (target.Value is VbPrinter)
-            throw VbPrinter.Refused("Scale");
+        if (target.Value is VbPrinter && RuntimeScale.IsLateBound(target))
+            throw VbPrinter.Refused("Scale through an Object");
         RefuseMdiFormStatement(target, "Scale");
         var points = new List<Vb6Value>();
         foreach (var point in context.valueStmt())
             points.Add(await expressionExecutor.EvaluateScalarFast(point));
+        if (target.Value is VbPrinter printer)
+        {
+            printer.Scale(points);
+            return ControlFlow.Nothing;
+        }
         var late = RuntimeScale.IsLateBound(target);
         if (late && target.Value is (VBTextBox or VBUserControl or VbObject { ClassDef.HostedControl: true }))
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);

@@ -19,6 +19,7 @@ internal sealed class RuntimeScale
     private readonly Canvas? host;
     private readonly Func<bool, double> clientTwips;
     private readonly double twipsPerPixel;
+    private readonly bool singleUnits;
     private readonly MdiWorkspace? workspace;
     private VBScaleMode mode;
     private DesignPositions.Scale mapping;
@@ -32,12 +33,14 @@ internal sealed class RuntimeScale
     internal const double TwipsPerCentimetre = 566.928588867188;
 
     private RuntimeScale(object owner, Canvas? host, int mode, double left, double top, double? width, double? height,
-        double clientWidth, double clientHeight, Func<bool, double> clientTwips, double twipsPerPixel, MdiWorkspace? workspace = null)
+        double clientWidth, double clientHeight, Func<bool, double> clientTwips, double twipsPerPixel,
+        MdiWorkspace? workspace = null, bool singleUnits = false)
     {
         this.owner = owner;
         this.host = host;
         this.clientTwips = clientTwips;
         this.twipsPerPixel = twipsPerPixel;
+        this.singleUnits = singleUnits;
         this.workspace = workspace;
         this.mode = (VBScaleMode)mode;
         missingMapping = mode == 0 && (width is null or 0 || height is null or 0)
@@ -48,8 +51,8 @@ internal sealed class RuntimeScale
         if (host is not null) scales.Add(host, this);
     }
 
-    internal static RuntimeScale Create(object owner, Func<bool, double> clientTwips, double twipsPerPixel) =>
-        new(owner, null, (int)VBScaleMode.Twip, 0, 0, null, null, 0, 0, clientTwips, twipsPerPixel);
+    internal static RuntimeScale Create(object owner, Func<bool, double> clientTwips, double twipsPerPixel, bool singleUnits = false) =>
+        new(owner, null, (int)VBScaleMode.Twip, 0, 0, null, null, 0, 0, clientTwips, twipsPerPixel, singleUnits: singleUnits);
 
     internal static void Initialize(Control window, Canvas host, FormDefinition form, MdiWorkspace? workspace)
     {
@@ -188,6 +191,8 @@ internal sealed class RuntimeScale
         SetMode(VBScaleMode.User);
         missingMapping = false;
         mapping = DesignPositions.Scale.Of(0, left, top, width, height, clientTwips(false), clientTwips(true));
+        if (singleUnits)
+            mapping = mapping with { AcrossTwips = (float)mapping.AcrossTwips, DownTwips = (float)mapping.DownTwips };
         savedMapping = false;
     }
 
