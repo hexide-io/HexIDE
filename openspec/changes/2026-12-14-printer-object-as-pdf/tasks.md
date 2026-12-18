@@ -72,9 +72,11 @@
 
 - [x] 4.1 Split #988's state from its rasteriser, and key it and `RuntimeScale` by an owner object. #988's tests pass
       unchanged.
-- [ ] 4.2 The Printer's scale and drawing members through 4.1's state and scale: `ScaleMode`, `Scale`, `ScaleLeft`,
+- [x] 4.2 The Printer's scale and drawing members through 4.1's state and scale: `ScaleMode`, `Scale`, `ScaleLeft`,
       `ScaleTop`, `ScaleWidth` and `ScaleHeight` on the page, and `DrawWidth`, `DrawStyle`, `DrawMode`, `FillStyle` and
       `FillColor`, with the measured 380s and `DrawStyle = 5`'s reset of `DrawWidth`.
+      `Print` with a non-zero `ScaleLeft` or negative `ScaleWidth`, and `ScaleMode` outside 0 to 7, are refused
+      naming #7107 (oracle PR #7374).
 - [ ] 4.3 `Line`, `Circle` and `PSet` on the page, as rows 16 and 17 measure and decision 6 says, with its colour rule,
       keeping its refusals for anything unmeasured.
 

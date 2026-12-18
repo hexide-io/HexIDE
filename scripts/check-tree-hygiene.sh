@@ -13,8 +13,8 @@
 # paths, C# code that writes to a fixed absolute path, personal-identity references, a
 # third-party project named outside the places we agreed it may be, and unresolved
 # merge-conflict markers, xUnit assertions in test sources, C0 and C1 controls in content,
-# bidirectional controls (in content and in file names), a doc or spec cited by line number,
-# and a tracked file an ignore rule matches.
+# bidirectional controls (in content and in file names), a file git reads as binary that isn't a
+# binary format, a doc or spec cited by line number, and a tracked file an ignore rule matches.
 # Warns (exit 0) on: key material .gitignore already covers, clone roots under a Windows
 # Repos directory, the upstream-attribution mention, and ignored source outside build output.
 # Exits 2 when git cannot read the tree or the link scan cannot create its temp file.
@@ -347,6 +347,33 @@ while IFS= read -r hit; do
   [ -n "$hit" ] && note "C0 control character (spell it as an escape): $hit"
 done < <(LC_ALL=C git grep --untracked -nIP '(*UTF)[\x{01}-\x{08}\x{0B}\x{0C}\x{0E}-\x{1F}]' -- . \
   ':(exclude)corpus/locale-sort/**' ':(exclude)*.ans' ':(exclude)docs/MISSING_FEATURES.md' | cut -d: -f1,2)
+
+# 10e. A file git reads as binary, which 10, 10b and 10d never read (#7420). Their `git grep -I` skips any file git
+#      judges binary: one NUL byte in its first 8,000 is enough, and so is a `binary` attribute. So a .cs or .md
+#      holding a NUL passed all three whatever else it held, a Trojan Source line included, and a UTF-16 text file is
+#      skipped the same way. This fails on every non-empty file git grep -I doesn't read, unless it's a binary format
+#      by its lower-cased extension, or one of the named binary test files. A list of binary formats fails closed: a
+#      new text extension is read by default, where a list of text extensions let .ctl, .tsv, .slnx, Makefile and
+#      a capitalised .MD through (admin's review). It asks git itself, so it judges exactly as the content checks do.
+#      On main at faf21f836, git grep -I skipped 99 files, all on these lists.
+BINARY_EXTENSIONS=(png jpg gif bmp ico cur icns ttf ttc frx cfb twinproj twinpack doc docm xls xlsm xlsb pptm zip gz)
+# SavePicture's expected outputs: pictures, named for what they were saved from.
+BINARY_PATHS=('IDE/HexIDE.Runtime.Integration.Tests/TestData/SavePicture/*.out')
+declare -A binary_extension=()
+for ext in "${BINARY_EXTENSIONS[@]}"; do binary_extension[$ext]=1; done
+is_binary_format() {
+  local base="${1##*/}" ext= pattern
+  [[ "$base" == *.* ]] && ext="${base##*.}" && ext="${ext,,}"
+  [ -n "$ext" ] && [ -n "${binary_extension[$ext]:-}" ] && return 0
+  for pattern in "${BINARY_PATHS[@]}"; do [[ "$1" == $pattern ]] && return 0; done
+  return 1
+}
+# A tracked file an ignore rule matches is left to check 12, which fails on it: `git grep --untracked` doesn't read it
+# either, so without this it would be reported twice.
+while IFS= read -r -d '' f; do
+  [ -s "$f" ] && ! is_binary_format "$f" && ! git check-ignore -q --no-index -- "$f" 2>/dev/null \
+    && note "file git reads as binary, so checks 10, 10b and 10d skip it (a NUL byte, or a binary attribute?): $(shown_name "$f")"
+done < <(LC_ALL=C comm -z -23 <(tree_files | LC_ALL=C sort -z) <(git grep --untracked -l -I -z -e '' | LC_ALL=C sort -z))
 
 # 10c. The same characters in a file NAME, which 10 and 10b never read: a bidirectional control can make
 #      `name-<U+202E>txt.exe` show as an .exe-looking text file, and a line break in a name splits any report that

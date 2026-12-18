@@ -70,9 +70,9 @@ checks=0
 # Staging `planted.key` and `planted.pfx` moves them from the warn branch to the fail branch, because
 # git has stopped standing between them and a push. Scan 12 (#7364) also fails on both keys and on the
 # staged .user probe once they are tracked, since an ignore rule matches all three.
-EXPECTED_CHECKS=167
-FAILURES_UNTRACKED=27   # #2071 let twinBASIC and RDCore be named anywhere (23 to 21); the two line-number probes (#3478) made it 23 again, #7338's bidirectional probe 24, #7353's name probe 26, and #7408's C0 probe 27
-FAILURES_STAGED=32
+EXPECTED_CHECKS=175
+FAILURES_UNTRACKED=29   # #2071 let twinBASIC and RDCore be named anywhere (23 to 21); the two line-number probes (#3478) made it 23 again, #7338's bidirectional probe 24, #7353's name probe 26, and #7408's C0 probe 27, and #7420's two NUL probes 29
+FAILURES_STAGED=34
 
 # Built rather than written, so the comparison is against the same bytes the guard emits and this file
 # needs no particular encoding to survive.
@@ -225,6 +225,9 @@ plant() {
 
   printf '\xFF\xC2\x80\xC2\x94\xC2\x9F\n'                > "$PROBE/c1.txt"       # 10, both ends, mojibake control, invalid UTF-8
   printf 'c0-probe-text\x02after\n'                      > "$PROBE/c0.txt"       # 10d
+  printf 'nul-probe-text \xE2\x80\xAE hidden\x00tail\n'      > "$PROBE/zero-byte.md"       # 10e: a bidi control 10b can't see past the NUL
+  printf 'no-ext-probe \xE2\x80\xAE x\x00y\n'          > "$PROBE/NO-EXTENSION"   # 10e: no extension, as a Makefile has
+  printf '\x89PNG\x00\x00\n'                            > "$PROBE/picture.png"    # 10e: a binary format, which passes
   printf 'bidi-probe-text \xE2\x80\xAE reversed \xE2\x81\xA6 isolated\n' > "$PROBE/bidi.txt"     # 10b, U+202E and U+2066 on one line
   printf 'See docs/guide.md:12 for this.\nAs interpreter-core:40-42 says.\n' > "$PROBE/line-cite.md" # 11, a file and a capability
 
@@ -286,6 +289,10 @@ assert_every_scan_reported() {
   absent "10b. ...naming the file and line, never printing the line" "bidi-probe-text"
   seen "10d. C0 control characters FAIL" "$FAILMARK C0 control character (spell it as an escape): $PROBE/c0.txt:1"
   absent "10d. ...naming the file and line, never printing the line" "c0-probe-text"
+  seen "10e. a text file holding a NUL FAILS" "$FAILMARK file git reads as binary, so checks 10, 10b and 10d skip it (a NUL byte, or a binary attribute?): $PROBE/zero-byte.md"
+  seen "10e. ...and so does one with no extension" "$FAILMARK file git reads as binary, so checks 10, 10b and 10d skip it (a NUL byte, or a binary attribute?): $PROBE/NO-EXTENSION"
+  absent "10e. ...but a binary format passes" "$PROBE/picture.png"
+  absent "10e. ...which 10b indeed skips, the hole 10e closes" "bidirectional control character (spell it as an escape): $PROBE/zero-byte.md"
   seen "10c. a bidirectional control in a file name FAILS" "$FAILMARK control or bidirectional character in a file name: \$'$PROBE/zz-\342\200\256txt.exe'"
   seen "2.  ...and an artefact's unsafe name is printed escaped" "$FAILMARK build artefact / backup in the tree: \$'$PROBE/zz-\342\200\256txt.exe'"
   absent "10c. ...and no report prints that name raw" "$BIDI_NAME"
