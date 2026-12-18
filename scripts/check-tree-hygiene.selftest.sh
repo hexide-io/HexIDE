@@ -70,9 +70,9 @@ checks=0
 # The two failure totals differ by exactly two, and that difference IS the point of run D: staging
 # `planted.key` and `planted.pfx` moves them from the warn branch to the fail branch, because git has
 # stopped standing between them and a push.
-EXPECTED_CHECKS=150
-FAILURES_UNTRACKED=24   # #2071 let twinBASIC and RDCore be named anywhere (23 to 21); the two line-number probes (#3478) made it 23 again, and #7338's bidirectional probe 24
-FAILURES_STAGED=26
+EXPECTED_CHECKS=158
+FAILURES_UNTRACKED=26   # #2071 let twinBASIC and RDCore be named anywhere (23 to 21); the two line-number probes (#3478) made it 23 again, #7338's bidirectional probe 24, and #7353's name probe 26
+FAILURES_STAGED=28
 
 # Built rather than written, so the comparison is against the same bytes the guard emits and this file
 # needs no particular encoding to survive.
@@ -82,6 +82,12 @@ WARNMARK="$(printf '\xE2\x9A\xA0')"
 # A name git C-quotes in its default listing ("caf\303\251.pem"), which is how an accented private key
 # stayed invisible to all three converted scans until they went NUL-delimited.
 ACCENTED="caf$(printf '\xC3\xA9')"
+# A name holding U+202E, which shows `zz-exe.txt` where git and the filesystem hold `zz-<U+202E>txt.exe` (#7353).
+BIDI_NAME="zz-$(printf '\xE2\x80\xAE')txt.exe"
+# A name that isn't valid UTF-8 (a lone E9), sorted before BIDI_NAME. GNU grep 3.12 stopped a (*UTF) scan at it,
+# so the bidi name after it went unread (#7353). Only a filesystem that keeps raw bytes holds it: Linux does, and
+# Windows maps the byte to another character, so there it is a valid name and nothing is expected of it.
+INVALID_NAME="zz-a-caf$(printf '\xe9').txt"
 
 # Every forbidden literal below is ASSEMBLED AT RUN TIME. This file is deliberately NOT in the guard's
 # EXCLUDE list -- it is the one file most likely to grow a real path or a real key by accident, so it stays
@@ -224,6 +230,10 @@ plant() {
   # The three converted scans again, under a name git C-quotes. Each was blind to this until `-z`.
   printf 'not a real key\n'                                 > "$PROBE/$ACCENTED.pem"
   printf 'MZ not a real binary\n'                           > "$PROBE/$ACCENTED.exe"
+  printf 'MZ not a real binary\n'                           > "$PROBE/$BIDI_NAME"  # 2 and 10c
+  printf 'not valid UTF-8 by name\n'                      > "$PROBE/$INVALID_NAME" # 10c, where held
+  # Whether git lists the name's raw bytes, asked by fixed string so it doesn't lean on the pattern under test.
+  if git ls-files -oz -- "$PROBE" | LC_ALL=C grep -qzaF "$PROBE/$INVALID_NAME"; then INVALID_HELD=1; else INVALID_HELD=0; fi
   printf '# planted\n\nSee [nothing](./no-such-file.md).\n' > "$PROBE/$ACCENTED.md"
 }
 
@@ -273,6 +283,15 @@ assert_every_scan_reported() {
   seen "10. C1 control characters FAIL"             "$FAILMARK C1 control character: $PROBE/c1.txt:1:"
   seen "10b. bidirectional controls FAIL"         "$FAILMARK bidirectional control character (spell it as an escape): $PROBE/bidi.txt:1"
   absent "10b. ...naming the file and line, never printing the line" "bidi-probe-text"
+  seen "10c. a bidirectional control in a file name FAILS" "$FAILMARK control or bidirectional character in a file name: \$'$PROBE/zz-\342\200\256txt.exe'"
+  seen "2.  ...and an artefact's unsafe name is printed escaped" "$FAILMARK build artefact / backup in the tree: \$'$PROBE/zz-\342\200\256txt.exe'"
+  absent "10c. ...and no report prints that name raw" "$BIDI_NAME"
+  if [ "$INVALID_HELD" = 1 ]; then
+    seen "10c. a name that isn't valid UTF-8 FAILS, and the bidi name after it is still read" \
+      "$FAILMARK file name that isn't valid UTF-8: \$'$PROBE/zz-a-caf\351.txt'"
+  else
+    absent "10c. this filesystem holds no non-UTF-8 name, and nothing is reported for it" "zz-a-caf"
+  fi
   seen "11. a doc cited by line number FAILS"        "$FAILMARK doc or spec cited by line number (cite a heading or scenario): $PROBE/line-cite.md:1:"
   seen "11. ...and so does a spec, by capability"    "$FAILMARK doc or spec cited by line number (cite a heading or scenario): $PROBE/line-cite.md:2:"
 
@@ -366,7 +385,7 @@ echo "C. one probe per scan, untracked"
 
 plant
 run_guard "$IDENTITY" ''
-assert_every_scan_reported "$FAILURES_UNTRACKED" warn
+assert_every_scan_reported "$((FAILURES_UNTRACKED + INVALID_HELD))" warn
 
 echo
 echo "D. the same probes, staged"
@@ -381,7 +400,7 @@ run_guard "$IDENTITY" "$STAGED_INDEX"
 # "fail", not "warn": the severity flip is the assertion. A gitignored key that has been staged is one
 # commit from the push this guard gates, so it must stop warning and start failing -- which is also why
 # check-ignore is asked WITHOUT --no-index, since that flag would ignore the index and keep it a warning.
-assert_every_scan_reported "$FAILURES_STAGED" fail
+assert_every_scan_reported "$((FAILURES_STAGED + INVALID_HELD))" fail
 
 cleanup
 
