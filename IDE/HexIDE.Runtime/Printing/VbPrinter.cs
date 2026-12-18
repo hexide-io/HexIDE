@@ -417,22 +417,17 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
 
     private void NewPage()
     {
+        var zero = ZeroPosition();
         BeginPage();
         document!.EndPage();
-        ResetPosition();
+        (X, y, pendingX, pendingY) = (0, 0, zero.X, zero.Y);
     }
 
     // NewPage and EndDoc set the position to 0 units, off the page with some origins (#7107's sixth sitting, oracle
-    // PR #7374).
-    private void ResetPosition()
-    {
-        X = y = 0;
-        pendingX = ZeroUnits(false);
-        pendingY = ZeroUnits(true);
-    }
+    // PR #7374). A 0 more than 2^31 twips from the page wasn't measured, so it's refused before either changes anything:
+    // an overflow, which a program can trap, would have come after EndDoc took the pages.
+    private (int X, int Y) ZeroPosition() => (ZeroUnits(false), ZeroUnits(true));
 
-    // A 0 more than 2^31 twips from the page wasn't measured. Refusing keeps EndDoc from losing the pages to a trappable
-    // overflow.
     private int ZeroUnits(bool vertical)
     {
         var twips = -scale!.Origin(vertical) * scale.TwipsPerUnit(vertical);
@@ -472,6 +467,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     {
         // Reported with the document, as the program set it: EndDoc then restores the device settings.
         var copiesAtEnd = copies;
+        var zero = document is null ? default : ZeroPosition();
         ResetDeviceSettings();
         if (document is not { } finished)
             return;
@@ -479,7 +475,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         {
             var pages = finished.Complete();
             document = null;
-            ResetPosition();
+            (X, y, pendingX, pendingY) = (0, 0, zero.X, zero.Y);
             foreColorEnded = true;
             pageAfterEnd = pages.Count + 1;
 

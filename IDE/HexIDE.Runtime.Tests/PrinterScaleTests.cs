@@ -330,15 +330,17 @@ public partial class PrinterPrintTests
         run.Baseline.Should().Be(9f);
     }
 
-    [Fact]
-    public async Task A_zero_too_far_from_the_page_refuses_EndDoc()
+    [Theory]
+    [InlineData("NewPage")]
+    [InlineData("EndDoc")]
+    public async Task A_zero_too_far_from_the_page_refuses_the_reset(string method)
     {
         // 0 units is 1.6838E+10 twips above the page, past a Long.
-        var run = () => RunWithDevice("""
+        var run = () => RunWithDevice($"""
             Printer.Print "a"
             Printer.Scale (0, 1000000)-(100, 1000001)
             On Error Resume Next
-            Printer.EndDoc
+            Printer.{method}
             """, new RecordingOutput());
         var refusal = await run.Should().ThrowAsync<NotImplementedException>();
         refusal.Which.Message.Should().Contain("2^31").And.Contain("#7107");
