@@ -4,6 +4,8 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using HexIDE.Runtime.AvaloniaInterop;
@@ -14,6 +16,7 @@ internal sealed class VBMenuBar : Menu
 {
     protected override Type StyleKeyOverride => typeof(Menu);
     private double clientWidth;
+    private IInputElement? focusBeforeMenu;
     internal int AppliedRows { get; private set; }
 
     internal VBMenuBar()
@@ -33,6 +36,39 @@ internal sealed class VBMenuBar : Menu
         UseLayoutRounding = false;
         Padding = new Thickness(0);
         ItemsPanel = new FuncTemplate<Panel?>(() => new RowsPanel(this));
+        // A pointer press can focus a menu item before the interaction handler opens the bar.
+        AddHandler(GotFocusEvent, (_, e) =>
+        {
+            if (OwnsFocus(e.NewFocusedElement) && !OwnsFocus(e.OldFocusedElement))
+                focusBeforeMenu = e.OldFocusedElement;
+        }, handledEventsToo: true);
+    }
+
+    private bool OwnsFocus(IInputElement? element) =>
+        ReferenceEquals(element, this) || element is ILogical logical && this.IsLogicalAncestorOf(logical);
+
+    // #7387, oracle PR #7396 (1218c, kmt and kmn): in VB6, after Escape, keys go back to the text box or to
+    // the form with no focused control. Mouse dismissal and choosing an item use the same close path by inference.
+    // Avalonia 12.1.6 AccessKeyHandler.cs:197 saves focus on Alt, :209-211 restores it on a second Alt,
+    // and :291-294 only hides the access keys. Restore here without intercepting Avalonia's Alt handling.
+    public override void Close()
+    {
+        if (!IsOpen)
+            return;
+
+        var focusManager = TopLevel.GetTopLevel(this)?.FocusManager;
+        var restore = focusBeforeMenu;
+        focusBeforeMenu = null;
+        var hadFocus = OwnsFocus(focusManager?.GetFocusedElement());
+        base.Close();
+
+        if (!hadFocus || IsOpen || focusManager is null
+            || focusManager.GetFocusedElement() is { } focused && !OwnsFocus(focused))
+            return;
+        if (restore is null)
+            focusManager.Focus(null, NavigationMethod.Unspecified, KeyModifiers.None);
+        else
+            restore.Focus();
     }
 
     internal double ItemWidth(Control item, string? caption = null)
