@@ -434,3 +434,75 @@ key. A probe that reads no key event should check this first.
 **HexIDE on main at `13d4f7f7e`, read, not run:** `ControlKeyEvents.AttachEmptyForm` raises the form's key events
 only while its `Controls.Count` is 0 (`IDE/HexIDE.Runtime/BuiltinControls/ControlKeyEvents.cs:147`). So kh0 is the
 only one of these forms that raises them (#7352).
+
+### Modal forms, MDI children, more keys, and a form's menu (2026-12-18, #7386 and #7387, `/make`, native and p-code, SP6)
+
+**The questions.** The section above left four cases unmeasured. Does a form whose controls can't take the focus
+still raise its own key events when it's shown modally, or when it's an MDI child? Does it when it holds only a
+Frame, an Image or a Shape? What do Tab, Esc, Space and the arrows raise on it? And where does the keyboard focus go
+after Escape closes a form's menu (#7387)?
+
+**The probe.** The harness of the section above, with the same checks: Form1 held the foreground before the first
+key, and in every project Form2's Text1, shown last, raised `k`'s events. **Native and p-code logged the same events
+in all eleven projects.** In the two modal ones the logs differ only after the rows below, in window handles and
+process ids.
+- **Form1, the case:**
+  - km0: shown with `Form1.Show vbModal` from `Sub Main`, holding only Timer1, enabled at 300 ms. Its first tick
+    disabled it and sent the keys, while `Sub Main` waited in the `Show`.
+  - km1: as km0, with Text1 saved `Visible = False` as well.
+  - kc0: an MDI child (`MDIChild = True`) with no controls, in MDIForm1, which held none either.
+  - kc1: as kc0, with Text1 saved `Visible = False` on the child.
+  - kf: Frame1 only, holding nothing. ki: Image1 only. ks: Shape1 only.
+  - kt1: kh1's form (Text1 saved hidden). kt6: kh6's form (a disabled Timer only).
+  - kmn: a menu only, `&File` holding `E&xit`.
+  - kmt: Text1, focused at Show, and the same menu.
+- **The input,** with `keybd_event`, KeyPreview False for the first round and True for the second:
+  - km0, km1, kc0, kc1, kf, ki, ks and kmn: `k`, Enter and F2, as above.
+  - kt1 and kt6: Tab, Esc, Space, Left, Up, Right and Down.
+  - kmn after its two rounds, and kmt after one `k`: Alt+F, Esc, Esc, then `k`. The menu's own loop holds the
+    thread once it opens, so the first three keys went in together, before any DoEvents: Alt down, F down, F up,
+    Alt up, then Esc down and up twice.
+
+**The rows.**
+1. **km0, km1, kc0, kc1, kf, ki, ks and kmn:** Form1 raised the same events as in the section above, with
+   KeyPreview False and True: `k` KeyDown 75 0, KeyPress 107, KeyUp 75 0; Enter KeyDown 13 0, KeyPress 13,
+   KeyUp 13 0; F2 KeyDown 113 0, KeyUp 113 0. `Screen.ActiveControl` raised 91 each time, and `GetFocus` returned
+   Form1's own window. In kc0 and kc1 that was the child's window, while `GetForegroundWindow` returned MDIForm1.
+2. **kt1 and kt6,** the same with KeyPreview False and True:
+
+   | Key | Form1's events |
+   |---|---|
+   | Tab | KeyDown 9 0, KeyPress 9 |
+   | Esc | KeyDown 27 0, KeyPress 27, KeyUp 27 0 |
+   | Space | KeyDown 32 0, KeyPress 32, KeyUp 32 0 |
+   | Left, Up, Right, Down | KeyDown and KeyUp, with KeyCode 37, 38, 39 and 40 and Shift 0 |
+
+   Tab raised no KeyUp, as on the empty form in "A form with no controls", and the focus stayed on Form1.
+3. **The menu.**
+   - **kmt:** `k` raised Text1's three events. Alt+F, Esc, Esc then raised Text1's KeyDown 18 4 and KeyDown 70 4,
+     and one KeyUp 27 0, and nothing else. After them, `Screen.ActiveControl` named Text1 and `GetFocus` returned
+     Text1, and `k` raised Text1's three events.
+   - **kmn:** the same keys raised Form1's KeyDown 18 4, KeyDown 70 4 and KeyUp 27 0. `Screen.ActiveControl` then
+     raised 91 and `GetFocus` returned Form1, and `k` raised Form1's three events.
+
+**What the rows show:**
+- **A form raises its own key events whenever no control has the focus,** shown modally or as an MDI child too,
+  and whatever it holds: a Frame, an Image, a Shape or a menu.
+- **On such a form, Tab, Esc, Space and the arrows raise what they raise on an empty form.**
+- **The menu never took the keyboard focus.** After Escape closed it, the next key went where the focus had been
+  before Alt: to Text1 in kmt, to the form in kmn.
+- **Alt's KeyDown and F's reached the focused control or the form before the menu opened.** The keys the menu used
+  raised nothing. Which Esc the single KeyUp 27 belonged to wasn't read; the menu was still open for the first.
+
+**Not measured:** a menu opened or closed with the mouse, or closed by choosing an item; Tab on a form where a
+control could take the focus but none has it.
+
+**HexIDE on main at `cfb6f4327`, read, not run:**
+- `ControlKeyEvents.AttachEmptyForm` raises a form's key events only while it holds no controls
+  (`IDE/HexIDE.Runtime/BuiltinControls/ControlKeyEvents.cs:147`), and never Tab's KeyUp (`:171`). Every form here
+  holds a control or a menu, so none of them raises its own. PR #7388 (#7352) raises them when no control has the
+  focus, except on a modal form, and except Tab on a form that holds controls.
+- Only a top-level form attaches that handler (`IDE/HexIDE.Runtime/VBFormRuntime.cs:108`). An MDI child is an
+  `MdiChildFrame` (`IDE/HexIDE.Runtime/MdiChildFrame.cs:23`), which attaches none.
+- A running form's menu bar is an Avalonia `Menu` (`IDE/HexIDE.Runtime/VBLoader.cs:91`). In the running IDE, the
+  focus stayed on its File item after Escape closed it, so the next key reached neither Text1 nor the form (#7387).

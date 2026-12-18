@@ -1,9 +1,11 @@
 using HexIDE.Bookmarks;
 using HexIDE.Debugging;
 using HexIDE.Forms.ViewModels;
+using HexIDE.Language;
 using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Printing;
+using HexIDE.Tests.Projects;
 
 namespace HexIDE.Tests.Printing;
 
@@ -12,13 +14,12 @@ public class PrintSnapshotTests
     private static ModuleDefinition AddModule(ProjectDefinition project, string name, string code)
     {
         var module = TestHelpers.CreateModule(project, name);
-        module.RecordOriginalHeader("");
+        project.Format ??= new StandInFormat { Prefix = "" };
         module.UpdateCode(code);
         project.AddModule(module);
         return module;
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void ProjectCapturesUnsavedEditorTextWithoutFlushing()
     {
@@ -43,14 +44,14 @@ public class PrintSnapshotTests
         editor.BufferBody.Should().Be("later");
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void ProjectKeepsModelOrderAndOmitsCarriedFilesAndFormLayout()
     {
         var project = TestHelpers.CreateProject();
+        project.Format = new StandInFormat { Regions = StandInFormat.HeaderRegions };
         AddModule(project, "Zulu", "first");
         AddModule(project, "Alpha", "second");
-        var form = TestHelpers.CreateForm(project, "FormZ");
+        var form = new FormDefinition(project, StandInFormClass.Instance, "FormZ");
         form.UpdateCode("' form code");
         project.AddForm(form);
         project.AddRelatedDocument(new RelatedDocumentDefinition(project, "notes.txt", null));
@@ -64,11 +65,11 @@ public class PrintSnapshotTests
         outside.Code.Should().Be("other project");
     }
 
-    [Vb6Format]
     [AvaloniaFact]
     public void ClosedClassPrintsOnlyItsEditableCodeAtTheOriginalPosition()
     {
         var module = TestHelpers.CreateModule(kind: ModuleKind.ClassModule);
+        module.Owner.Format = new StandInFormat { Regions = StandInFormat.HeaderRegions };
         module.UpdateCode("Option Explicit");
         var document = DocumentIdentity.For(module);
         var source = DocumentContent.TextOf(document, null);
@@ -80,7 +81,6 @@ public class PrintSnapshotTests
             new PrintSourceLine("Option Explicit", source.HeaderLineCount + 1, source.PrefixLength));
     }
 
-    [Vb6Format]
     [AvaloniaTheory]
     [InlineData("\n")]
     [InlineData("\r\n")]
@@ -93,7 +93,18 @@ public class PrintSnapshotTests
                 x = 123
             End Sub
             """.ReplaceLineEndings(newline);
-        var module = AddModule(TestHelpers.CreateProject(), "M", text);
+        // #7369: from the start of the Attribute line to the start of the assignment, anchored at the end of Sub Foo().
+        var region = new TextRegion(text.IndexOf("Attribute", StringComparison.Ordinal),
+            text.IndexOf("    x", StringComparison.Ordinal), OpenEnded: false,
+            Anchor: text.IndexOf("Foo()", StringComparison.Ordinal) + "Foo()".Length);
+        var reader = new LiteralRegionReader([region]);
+        var project = TestHelpers.CreateProject();
+        project.Format = new StandInFormat
+        {
+            Prefix = "",
+            Regions = new FormatRegions(reader, StandInFormat.HeaderRegions.Writer, StandInFormat.HeaderRegions.Rules)
+        };
+        var module = AddModule(project, "M", text);
         var start = text.IndexOf("Foo()", StringComparison.Ordinal);
         var stop = text.IndexOf("123", StringComparison.Ordinal) + 2;
 
@@ -121,7 +132,6 @@ public class PrintSnapshotTests
         act.Should().Throw<PrintSnapshotException>().Which.Failure.Should().Be(PrintSnapshotFailure.MissingContext);
     }
 
-    [Vb6Format]
     [AvaloniaTheory]
     [InlineData(0, 1, true, (int)PrintSnapshotFailure.RectangularSelection)]
     [InlineData(0, 0, false, (int)PrintSnapshotFailure.EmptySelection)]
@@ -140,7 +150,6 @@ public class PrintSnapshotTests
     // #7163, #7152: the snapshot split lines through AvaloniaEdit's TextDocument, which refuses any thread but the
     // dispatcher's, so a capture failed whenever the dispatcher belonged to another thread. Here it does: the test
     // runs on the dispatcher and the capture on a pool thread.
-    [Vb6Format]
     [AvaloniaFact]
     public async Task CaptureRunsOffTheDispatchersThread()
     {
@@ -151,5 +160,10 @@ public class PrintSnapshotTests
         var snapshot = await Task.Run(() => capture.Module(document));
 
         snapshot.Modules.Single().Lines.Select(line => line.Text).Should().Equal("one", "two", "three", "four");
+    }
+
+    private sealed class LiteralRegionReader(IReadOnlyList<TextRegion> regions) : IReadOnlyRegionReader
+    {
+        public IReadOnlyList<TextRegion> Regions(string text, int prefixLength) => regions;
     }
 }
