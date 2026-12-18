@@ -547,7 +547,7 @@ public class VBLoader
     {
         // th1 (#7309): the top Toolbar follows the form width. Its child canvas keeps the same origin.
         // pb1: a top and bottom Toolbar holding nothing follow the form width too.
-        void UpdateWidth() => toolbar.Width = ControlPositions.ClientPixels(window, vertical: false, menu);
+        void UpdateWidth() => toolbar.SetFormWidth(ControlPositions.ClientPixels(window, vertical: false, menu), window.IsVisible);
         UpdateWidth();
         window.PropertyChanged += (_, e) =>
         {

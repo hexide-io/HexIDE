@@ -8,7 +8,9 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     internal readonly List<ToolbarItem> Items = [];
     public string TypeName => parent is null ? "IButtons" : "IButtonMenus";
 
-    internal static NotImplementedException Unmeasured() => new("Toolbar item conversions or geometry are not implemented (#1088)");
+    internal static NotImplementedException Unmeasured() => Unmeasured(1088);
+    private static NotImplementedException Unmeasured(int issue) =>
+        new($"Toolbar item conversions or geometry are not implemented (#{issue})");
     internal static VBRunTimeException Error(int number) => number switch
     {
         380 => new(VBStandardError.InvalidPropertyValue),
@@ -171,7 +173,7 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     internal float ButtonWidth => toolbar.ButtonWidth;
     internal float DropdownWidth => toolbar.DropdownWidth;
     internal float ButtonHeight => toolbar.ButtonHeight;
-    private (float Left, float Top, float Height) Position(ToolbarItem? item)
+    private (float Left, float Top, float Height) DrawingPosition(ToolbarItem? item)
     {
         float left = 0, top = toolbar.ButtonTop;
         foreach (var button in Items)
@@ -182,20 +184,92 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
                 left = 0;
                 top += ButtonHeight;
             }
-            if (button == item) return (left, top, 0);
+            if (button == item) return (left, top, ButtonHeight);
             left += button.LayoutWidth;
         }
         if (item is not null) throw Unmeasured();
         return (0, 0, top - toolbar.ButtonTop + ButtonHeight);
     }
-    internal float Left(ToolbarItem item) => Position(item).Left;
+
+    private IEnumerable<(int Start, int End, float Height)> WrappedRows()
+    {
+        var width = toolbar.Width * 15;
+        var start = 0;
+        var lastBreak = -1;
+        var hasVisible = false;
+        float left = 0;
+        for (var i = 0; i < Items.Count; i++)
+        {
+            var button = Items[i];
+            if (!button.IsVisible) continue;
+            if (hasVisible && button.CanBreakRow) lastBreak = i;
+            if (left > 0 && left + button.LayoutWidth > width)
+            {
+                if (lastBreak >= 0)
+                {
+                    yield return (start, lastBreak, ButtonHeight);
+                    // w0 and w8 (#7356) measured 5 px and 26 px with 38 px buttons.
+                    yield return (lastBreak, lastBreak + 1, Items[lastBreak].BreakRowHeight);
+                    start = lastBreak + 1;
+                }
+                else
+                {
+                    yield return (start, i, ButtonHeight);
+                    start = i;
+                }
+                i = start - 1;
+                lastBreak = -1;
+                hasVisible = false;
+                left = 0;
+                continue;
+            }
+            left += button.LayoutWidth;
+            hasVisible = true;
+        }
+        if (hasVisible || start == 0) yield return (start, Items.Count, ButtonHeight);
+    }
+
+    private (float Left, float Top, float Height) Position(ToolbarItem? item)
+    {
+        if (!toolbar.ReadsWrappedRows) return DrawingPosition(item);
+
+        var top = toolbar.ButtonTop;
+        var rowCount = 0;
+        var unmeasured = false;
+        foreach (var (start, end, height) in WrappedRows())
+        {
+            float left = 0;
+            for (var i = start; i < end; i++)
+            {
+                var button = Items[i];
+                if (!button.IsVisible) continue;
+                // w7 (#7399): a separator or placeholder inside a later row leaves its own and subsequent reads open.
+                if (rowCount > 0 && height == ButtonHeight && button.CanBreakRow) unmeasured = true;
+                if (button == item)
+                    return unmeasured ? throw Unmeasured(7399) : (left, top, height);
+                left += button.LayoutWidth;
+            }
+            top += height;
+            rowCount++;
+        }
+        if (unmeasured) throw Unmeasured(7399);
+        if (item is not null) throw Unmeasured();
+        return (0, 0, rowCount * ButtonHeight);
+    }
+
+    internal float Left(ToolbarItem item) => DrawingPosition(item).Left;
     // th1 (#7309): 1500 and 2400 twip placeholders put the following button at 1500.095 and 2399.811.
     // The readback fits a whole HIMETRIC coordinate multiplied by the Single twips-per-HIMETRIC factor.
     // pb1 measures the same on a plain bar, and pb2 measures Left after ordinary buttons.
     // Drawing still uses the strip's position.
-    internal float ReadLeft(ToolbarItem item) => ReadHimetricTwips(Left(item));
+    internal float ReadLeft(ToolbarItem item) => ReadHimetricTwips(Position(item).Left);
+    internal float ReadTop(ToolbarItem item) => ReadHimetricTwips(Position(item).Top);
+    internal float ReadHeight(ToolbarItem item) => ReadHimetricTwips(Position(item).Height);
+    internal bool ReadsSpecialGeometry => toolbar.ReadsSpecialGeometry &&
+        (toolbar.ReadsWrappedRows || DrawingRowHeight == ButtonHeight);
     internal static float ReadHimetricTwips(float twips) => (float)Math.Round(twips * 2540d / 1440) * (1440f / 2540);
-    internal float Top(ToolbarItem item) => Position(item).Top;
+    internal float Top(ToolbarItem item) => DrawingPosition(item).Top;
+    internal float DrawingRowHeight => DrawingPosition(null).Height;
     internal float RowHeight => Position(null).Height;
 
     internal ToolbarItems Menus(ToolbarItem item) => new(toolbar, item);
@@ -215,6 +289,9 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
     private float width;
     internal bool IsVisible => visible;
     internal bool HasCaptionSpace => style is 0 or 1 or 2 or 5;
+    internal bool CanBreakRow => style is 3 or 4;
+    internal float BreakRowHeight => style == 3 ? 75 : 390;
+    private bool ReadsTopAndHeight => style == 0 || (style is 3 or 4 or 5 && owner.ReadsSpecialGeometry);
     internal string Caption => text;
     internal float LayoutWidth => style switch
     {
@@ -262,10 +339,10 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
             "width" when parent is null && style == 4 => new(width),
             // pb1 and pb2: visible button widths, ordinary button heights and first-row Top.
             "width" when parent is null => new(ToolbarItems.ReadHimetricTwips(LayoutWidth)),
-            "height" when parent is null && style == 0 => new(ToolbarItems.ReadHimetricTwips(owner.ButtonHeight)),
+            "height" when parent is null && ReadsTopAndHeight => new(owner.ReadHeight(this)),
             "height" when parent is null => throw ToolbarItems.Unmeasured(),
             "left" when parent is null && visible => new(owner.ReadLeft(this)),
-            "top" when parent is null && visible && style == 0 => new(ToolbarItems.ReadHimetricTwips(owner.Top(this))),
+            "top" when parent is null && visible && ReadsTopAndHeight => new(owner.ReadTop(this)),
             "left" or "top" when parent is null => throw ToolbarItems.Unmeasured(),
             _ => default,
         };
