@@ -402,8 +402,12 @@ the supervisor's recommendation first:
 
 **On 2026-12-17 Jen clarified that #6380's "one click" means low friction for white-label builds,** not a literal
 click count (`q-2904-pilot-shape-1214`'s thread). Under that reading, one named step with a fixed link and a Retry
-is low friction rather than a dead end. So the recommendation on `q-2904-runtime-1214` is now option 4, which is
-this design's floor and needs no new work. Option 1 stays worth asking of RDCore later. The card is Jen's to answer.
+is low friction rather than a dead end. So the recommendation on `q-2904-runtime-1214` became option 4, which is
+this design's floor and needs no new work.
+
+**Jen chose option 4 on 2026-12-18: accept the step for now.** Revisit at v1, or when RDCore's release plans change.
+Option 1 goes to RDCore as a suggestion, a self-contained build beside the framework-dependent one, and nothing here
+waits on it.
 
 ## 8. The pilot: RDCore (security review items 3 to 5)
 
