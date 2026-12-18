@@ -1,6 +1,7 @@
 ## 1. Review and decide
 
-- [ ] 1.1 Jen answers `q-6805-all-os`, `q-6805-warm` and `q-6805-size`, or each card's default applies after 24 hours.
+- [x] 1.1 Jen answers `q-6805-all-os`, `q-6805-warm` and `q-6805-size`, or each card's default applies after 24 hours.
+      Answered 2026-12-18: option 1, the proposed default, on all three.
 - [ ] 1.2 The supervisor reviews this design for security (the channel, decision 4; forwarding, decision 7) before any slice
       is briefed. Security-labelled slices stay with Claude sessions.
 - [ ] 1.3 hexide-mcp reviews decision 7 against its constraints.
