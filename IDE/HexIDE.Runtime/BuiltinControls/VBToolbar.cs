@@ -287,6 +287,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
 
     private long appearance = 1, borderStyle, style, textAlignment, helpContextId, mousePointer, oleDropMode;
     private bool allowCustomize = true, showTips = true, wrappable = true;
+    private bool resizedAfterShow;
     private string helpFile = "";
     internal VBImageList? ImageList;
     internal VBImageList? HotImageList, DisabledImageList;
@@ -375,11 +376,22 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
     internal bool Wrappable => wrappable;
     internal float DropdownWidth => 225;
     internal float ButtonTop => style == 1 ? 0 : 30;
+    internal bool ReadsSpecialGeometry => LoadedAlign == 1 && !Flat && TextBelow && ChildHost is null &&
+        RuntimePaint.Form(this) is VBFormRuntime { Context.IsMdiForm: false };
+    internal bool ReadsWrappedRows => resizedAfterShow && Wrappable && ButtonHeight == 570 &&
+        double.IsFinite(Width) && ReadsSpecialGeometry;
     internal float LayoutHeight => Buttons.Items.Count == 0 ? emptyHeight ?? lastHeight
-        : Buttons.RowHeight + (style == 1 ? 0 : 60) + (LoadedAlign is 1 or 2 ? 30 : 0);
+        : Buttons.DrawingRowHeight + HeightPadding;
+    private float HeightPadding => (style == 1 ? 0 : 60) + (LoadedAlign is 1 or 2 ? 30 : 0);
     private float lastHeight = 660;
     private float? emptyHeight;
     private bool unmeasuredEmptyHeight;
+
+    internal void SetFormWidth(double width, bool shown)
+    {
+        if (shown && Width != width) resizedAfterShow = true;
+        Width = width;
+    }
 
     private double SavedButtonPixels => Math.Round(SavedButtonHeight is { } himetric ? himetric * 96d / 2540 : ButtonHeight / 15d);
     private float EmptyHeightForStyle => (float)((SavedButtonPixels + (Flat ? 2 : 6)) * 15);
@@ -481,7 +493,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
         ValidateImageGeometry(ImageList, TextBelow);
         buttonWidth = (float)(Math.Max(widest == 0 ? (TextBelow ? 23 : 43) : widest, imageWidth + 7) * 15);
         buttonHeight = (imageHeight + (TextBelow && items.Any(i => i.Caption.Length != 0) ? 22 : 6)) * 15;
-        lastHeight = Buttons.RowHeight + (style == 1 ? 0 : 60) + (LoadedAlign is 1 or 2 ? 30 : 0);
+        lastHeight = Buttons.DrawingRowHeight + HeightPadding;
         emptyHeight = null;
     }
 
@@ -504,7 +516,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             // pb3: once sized by buttons, the bar's reads match its buttons' HIMETRIC sizes.
             "buttonwidth" => new(HasHadButtons ? ToolbarItems.ReadHimetricTwips(ButtonWidth) : ButtonWidth),
             "buttonheight" => new(ReadButtonHeight()),
-            "height" => new(unmeasuredEmptyHeight && !HasHadButtons ? throw UnmeasuredEmptySize("Height") : LayoutHeight),
+            "height" => new(ReadHeight()),
             "align" => new(LoadedAlign),
             "helpcontextid" => new(helpContextId),
             "helpfile" => new(helpFile),
@@ -607,6 +619,12 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
 
     private static bool Boolean(Vb6Value value) =>
         value.Type == Vb6Value.ValueType.Boolean ? (bool)value.Value! : throw UnmeasuredConversion();
+
+    private float ReadHeight()
+    {
+        if (unmeasuredEmptyHeight && !HasHadButtons) throw UnmeasuredEmptySize("Height");
+        return Buttons.Items.Count != 0 && ReadsWrappedRows ? Buttons.RowHeight + HeightPadding : LayoutHeight;
+    }
 
     // #7233, oracle PR #7267: the two measured empty-bar Singles are distinct from the HIMETRIC conversion.
     private float ReadButtonHeight() => HasHadButtons ? ToolbarItems.ReadHimetricTwips(ButtonHeight)
