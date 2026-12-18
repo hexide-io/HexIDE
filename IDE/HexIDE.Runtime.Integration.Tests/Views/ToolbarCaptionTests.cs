@@ -113,7 +113,7 @@ public class ToolbarCaptionTests
             var item = await Add(bar, caption);
             // TextWidth's integers predict one pixel less for Tabx/Twolines. Keep the exact oracle
             // results here without caption-specific corrections.
-            Read(item, "Width").Should().Be(measured * 15, "the console measured {0}", caption);
+            item.LayoutWidth.Should().Be(measured * 15, "the console measured {0}", caption);
         }
     }
 
@@ -130,9 +130,9 @@ public class ToolbarCaptionTests
             await bar.Buttons.CallAsync("Clear", []);
             var item = await Add(bar, caption);
             var extent = ToolbarGdiProbe.Measure(caption);
-            Read(item, "Width").Should().Be(Math.Max(23, extent + 7) * 15);
+            item.LayoutWidth.Should().Be(Math.Max(23, extent + 7) * 15);
             bar.TrySetProperty("TextAlignment", new Vb6Value(1));
-            Read(item, "Width").Should().Be(Math.Max(23, extent + 7) * 15 + 300);
+            item.LayoutWidth.Should().Be(Math.Max(23, extent + 7) * 15 + 300);
             bar.TrySetProperty("TextAlignment", new Vb6Value(0));
         }
     }
@@ -169,9 +169,9 @@ public class ToolbarCaptionTests
         extent.Should().NotBe(Math.Ceiling(layout.WidthIncludingTrailingWhitespace));
         var item = await Add(bar, caption);
         extent = GlyphExtent(bar, caption);
-        Read(item, "Width").Should().Be((float)((extent + 7) * 15));
+        item.LayoutWidth.Should().Be((float)((extent + 7) * 15));
         bar.TrySetProperty("TextAlignment", new Vb6Value(1));
-        Read(item, "Width").Should().Be((float)((extent + 27) * 15));
+        item.LayoutWidth.Should().Be((float)((extent + 27) * 15));
     }
 
     [AvaloniaFact]
@@ -182,25 +182,27 @@ public class ToolbarCaptionTests
         var wide = await Add(bar, "A much longer caption here");
         var extent = GlyphExtent(bar, "A much longer caption here");
         var expected = (float)(Math.Max(23, extent + 7) * 15);
-        Read(a, "Width").Should().Be(expected);
-        Read(wide, "Left").Should().Be(expected);
-        Read(bar, "ButtonHeight").Should().Be(38 * 15);
+        a.LayoutWidth.Should().Be(expected);
+        bar.Buttons.Left(wide).Should().Be(expected);
+        Read(bar, "ButtonHeight").Should().BeApproximately(569.7638f, 0.001f);
         wide.TrySetProperty("Caption", new Vb6Value("A"));
-        Read(a, "Width").Should().Be(23 * 15);
+        a.LayoutWidth.Should().Be(23 * 15);
         wide.TrySetProperty("Caption", new Vb6Value("A much longer caption here"));
         await bar.Buttons.CallAsync("Remove", [new Vb6Value(2)]);
-        Read(a, "Width").Should().Be(23 * 15);
+        a.LayoutWidth.Should().Be(23 * 15);
+        var widthBeforeClear = Read(a, "Width");
         await bar.Buttons.CallAsync("Clear", []);
-        Read(bar, "ButtonWidth").Should().Be(23 * 15);
-        Read(bar, "ButtonHeight").Should().Be(38 * 15);
+        bar.ButtonWidth.Should().Be(23 * 15);
+        Read(bar, "ButtonWidth").Should().Be(widthBeforeClear);
+        Read(bar, "ButtonHeight").Should().BeApproximately(569.7638f, 0.001f);
         await Add(bar, "");
-        Read(bar, "ButtonHeight").Should().Be(22 * 15);
+        Read(bar, "ButtonHeight").Should().BeApproximately(329.9528f, 0.001f);
         bar.TrySetProperty("TextAlignment", new Vb6Value(1));
-        Read(bar, "ButtonWidth").Should().Be(43 * 15);
+        bar.ButtonWidth.Should().Be(43 * 15);
         var right = await Add(bar, "A much longer caption here");
-        Read(right, "Width").Should().Be(expected + 20 * 15);
-        Read(right, "Top").Should().Be(30);
-        Read(right, "Height").Should().Be(22 * 15);
+        right.LayoutWidth.Should().Be(expected + 20 * 15);
+        Read(right, "Top").Should().BeApproximately(30.04725f, 0.001f);
+        Read(right, "Height").Should().BeApproximately(329.9528f, 0.001f);
     }
 
     [AvaloniaFact]
@@ -209,7 +211,7 @@ public class ToolbarCaptionTests
         var bar = new VBToolbar { Width = 800 };
         var item = await Add(bar, "&File");
         var extent = GlyphExtent(bar, "&File");
-        Read(item, "Width").Should().Be((float)(Math.Max(23, extent + 7) * 15));
+        item.LayoutWidth.Should().Be((float)(Math.Max(23, extent + 7) * 15));
         var window = new Window { Content = bar };
         try
         {
@@ -219,11 +221,11 @@ public class ToolbarCaptionTests
             access.Text.Should().Be("_File");
             access.ShowAccessKey.Should().BeTrue();
             bar.TrySetProperty("Style", new Vb6Value(1));
-            var normalWidth = Read(item, "Width");
+            var normalWidth = item.LayoutWidth;
             item.TrySetProperty("Style", new Vb6Value(5));
-            Read(item, "Width").Should().Be(normalWidth + 225);
+            item.LayoutWidth.Should().Be(normalWidth + 225);
             item.TrySetProperty("Style", new Vb6Value(1));
-            Read(item, "Width").Should().Be(normalWidth);
+            item.LayoutWidth.Should().Be(normalWidth);
         }
         finally { window.Close(); }
     }
@@ -253,9 +255,9 @@ public class ToolbarCaptionTests
             }
         }
         var item = await Add(bar, plain);
-        var before = Read(item, "Width");
+        var before = item.LayoutWidth;
         item.TrySetProperty("Caption", new Vb6Value(caption));
-        Read(item, "Width").Should().Be(before + extra * 15);
+        item.LayoutWidth.Should().Be(before + extra * 15);
         var window = new Window { Content = bar };
         try
         {
@@ -274,7 +276,7 @@ public class ToolbarCaptionTests
         var items = new ToolbarItem[6];
         for (var i = 0; i < items.Length; i++) items[i] = await Add(bar, "A");
         Read(items[2], "Left").Should().Be(0);
-        Read(items[2], "Top").Should().Be(40 * 15);
+        bar.Buttons.Top(items[2]).Should().Be(40 * 15);
         Read(bar, "Height").Should().Be(118 * 15);
         var window = new Window { Content = bar };
         try
@@ -285,7 +287,7 @@ public class ToolbarCaptionTests
             buttons[2].Bounds.Y.Should().Be(40);
             buttons[2].Bounds.Width.Should().Be(23);
             bar.TrySetProperty("Wrappable", new Vb6Value(false));
-            Read(items[5], "Left").Should().Be(115 * 15);
+            bar.Buttons.Left(items[5]).Should().Be(115 * 15);
             Read(bar, "Height").Should().Be(42 * 15);
             bar.TrySetProperty("Style", new Vb6Value(1));
             Read(items[0], "Top").Should().Be(0);

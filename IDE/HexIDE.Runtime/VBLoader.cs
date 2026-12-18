@@ -188,8 +188,10 @@ public class VBLoader
                         && !AvaloniaInterop.MenuMembers.IsMdiChild(element)))
                     {
                         toolbar.SetLoadedEmptyHeight();
-                        if (toolbar.ChildHost is not null && !mdi && windowContext?.Window is Window toolbarWindow)
-                            TrackHeldToolbarWidth(toolbar, toolbarWindow, menu);
+                        // pb1 measured top and bottom bars. The reader refuses any other Align today (#7378), and a bar at
+                        // Align 0, 3 or 4 mustn't be stretched to the form's width once one runs.
+                        if (!mdi && toolbar.LoadedAlign is 1 or 2 && windowContext?.Window is Window toolbarWindow)
+                            TrackToolbarWidth(toolbar, toolbarWindow, menu);
                     }
                     if (part == component)
                         dialogs[block] = control;
@@ -541,10 +543,10 @@ public class VBLoader
         return root;
     }
 
-    private static void TrackHeldToolbarWidth(VBToolbar toolbar, Window window, Menu menu)
+    private static void TrackToolbarWidth(VBToolbar toolbar, Window window, Menu menu)
     {
         // th1 (#7309): the top Toolbar follows the form width. Its child canvas keeps the same origin.
-        // A bar that holds no controls doesn't follow it yet (#7344).
+        // pb1: a top and bottom Toolbar holding nothing follow the form width too.
         void UpdateWidth() => toolbar.Width = ControlPositions.ClientPixels(window, vertical: false, menu);
         UpdateWidth();
         window.PropertyChanged += (_, e) =>

@@ -191,14 +191,10 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     internal float Left(ToolbarItem item) => Position(item).Left;
     // th1 (#7309): 1500 and 2400 twip placeholders put the following button at 1500.095 and 2399.811.
     // The readback fits a whole HIMETRIC coordinate multiplied by the Single twips-per-HIMETRIC factor.
-    // th1's bar held controls, and that's where this read stops. A bar that holds none keeps the whole-twip reads its
-    // button widths also give (#4802): no row has measured a Left after a placeholder on a plain bar (#7345).
+    // pb1 measures the same on a plain bar, and pb2 measures Left after ordinary buttons.
     // Drawing still uses the strip's position.
-    internal float ReadLeft(ToolbarItem item)
-    {
-        var left = Left(item);
-        return toolbar.ChildHost is null ? left : (float)Math.Round(left * 2540d / 1440) * (1440f / 2540);
-    }
+    internal float ReadLeft(ToolbarItem item) => ReadHimetricTwips(Left(item));
+    internal static float ReadHimetricTwips(float twips) => (float)Math.Round(twips * 2540d / 1440) * (1440f / 2540);
     internal float Top(ToolbarItem item) => Position(item).Top;
     internal float RowHeight => Position(null).Height;
 
@@ -264,11 +260,12 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
             "width" when parent is null && !visible => new(0f),
             "height" when parent is null && !visible => new(0f),
             "width" when parent is null && style == 4 => new(width),
-            "width" when parent is null => new(LayoutWidth),
-            "height" when parent is null && style == 0 => new(owner.ButtonHeight),
+            // pb1 and pb2: visible button widths, ordinary button heights and first-row Top.
+            "width" when parent is null => new(ToolbarItems.ReadHimetricTwips(LayoutWidth)),
+            "height" when parent is null && style == 0 => new(ToolbarItems.ReadHimetricTwips(owner.ButtonHeight)),
             "height" when parent is null => throw ToolbarItems.Unmeasured(),
             "left" when parent is null && visible => new(owner.ReadLeft(this)),
-            "top" when parent is null && visible && style == 0 => new(owner.Top(this)),
+            "top" when parent is null && visible && style == 0 => new(ToolbarItems.ReadHimetricTwips(owner.Top(this))),
             "left" or "top" when parent is null => throw ToolbarItems.Unmeasured(),
             _ => default,
         };
