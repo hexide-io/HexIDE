@@ -7,6 +7,7 @@ using HexIDE.Lsp;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Sidecar;
+using HexIDE.Tests.Projects;
 using Microsoft.Extensions.Logging;
 using Nerdbank.Streams;
 using StreamJsonRpc;
@@ -61,7 +62,6 @@ public class FileOperationWireTests : IAsyncDisposable
         return _client;
     }
 
-    [Vb6Format]
     [Fact]
     public async Task FailedModuleWriteSendsNoCreationFrame()
     {
@@ -70,7 +70,7 @@ public class FileOperationWireTests : IAsyncDisposable
         Directory.CreateDirectory(directory);
         try
         {
-            var project = new ProjectDefinition(VBProjectType.EXE, "P");
+            var project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = new StandInFormat() };
             var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule)
             {
                 AbsolutePath = directory // Replacing a directory fails on both Windows and Linux.
@@ -81,7 +81,7 @@ public class FileOperationWireTests : IAsyncDisposable
                 Substitute.For<IProjectManager>(), Substitute.For<IRecentProjectsService>(),
                 Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(),
                 new FileBaselineStore(), Substitute.For<HexIDE.Localization.ILocalizationService>(),
-                Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create(), lspClient: () => client);
+                Substitute.For<IHeaderRefresher>(), new ComponentRegistry(), lspClient: () => client);
 
             var save = () => service.SaveModule(module, false);
             (await save.Should().ThrowAsync<Exception>()).Which.Should()
@@ -90,7 +90,7 @@ public class FileOperationWireTests : IAsyncDisposable
             await StopAtBarrierAsync(client);
             lock (_frames) _frames.Should().NotContain(f =>
                 f.GetProperty("method").GetString() == "workspace/didCreateFiles");
-            File.Exists(directory + ".tmp").Should().BeFalse();
+            Directory.GetFiles(Path.GetDirectoryName(directory)!, Path.GetFileName(directory) + ".*.tmp").Should().BeEmpty();
         }
         finally
         {

@@ -22,8 +22,8 @@ namespace HexIDE.Tests.Conversations;
 ///
 /// <para>
 /// This is also where task 3.4's weight sits. The tools themselves are four wrappers around this surface,
-/// in an executable nothing references and therefore no test can reach — so the logic lives here and is
-/// driven here, and the live automation check is about the wiring rather than the behaviour.
+/// so the logic lives here and is driven here, and the live automation check is about the wiring rather
+/// than the behaviour.
 /// </para>
 /// </remarks>
 public class CaptureQueriesTests : IAsyncDisposable

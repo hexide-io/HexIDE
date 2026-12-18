@@ -501,7 +501,8 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             "showtips" => new(showTips),
             "wrappable" => new(wrappable),
             "enabled" => new(IsEnabled),
-            "buttonwidth" => new(ButtonWidth),
+            // pb3: once sized by buttons, the bar's reads match its buttons' HIMETRIC sizes.
+            "buttonwidth" => new(HasHadButtons ? ToolbarItems.ReadHimetricTwips(ButtonWidth) : ButtonWidth),
             "buttonheight" => new(ReadButtonHeight()),
             "height" => new(unmeasuredEmptyHeight && !HasHadButtons ? throw UnmeasuredEmptySize("Height") : LayoutHeight),
             "align" => new(LoadedAlign),
@@ -608,7 +609,8 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
         value.Type == Vb6Value.ValueType.Boolean ? (bool)value.Value! : throw UnmeasuredConversion();
 
     // #7233, oracle PR #7267: the two measured empty-bar Singles are distinct from the HIMETRIC conversion.
-    private float ReadButtonHeight() => emptyHeight is null ? ButtonHeight : SavedButtonHeight switch
+    private float ReadButtonHeight() => HasHadButtons ? ToolbarItems.ReadHimetricTwips(ButtonHeight)
+        : emptyHeight is null ? ButtonHeight : SavedButtonHeight switch
     {
         null => ButtonHeight,
         582 => 329.9533f,

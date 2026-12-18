@@ -9,6 +9,7 @@ using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Components.InBox;
 using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Runtime.Serialization;
@@ -184,19 +185,19 @@ public class FormDeserializer
 
     /// <summary>
     /// Whether a control the designer carries as a block is one HexIDE runs (#2327): a Toolbar
-    /// (#1088), an UpDown (#1093), a DTPicker (#1094), a MonthView (#1095), an Animation (#1096) or a FlatScrollBar (#1097) that holds no controls and is no control array's element.
-    /// Loading one warns of nothing, and the designer's box says it is view-only there rather than unsupported.
-    /// Nested or arrayed Toolbars, UpDowns, DTPickers, MonthViews, Animations and FlatScrollBars are still refused at run time.
-    /// A top Toolbar that holds windowed controls runs (#7309), but this check still reports it as unsupported, because
-    /// whether it runs depends on what it holds (#7342).
+    /// (#1088), an UpDown (#1093), a DTPicker (#1094), a MonthView (#1095), an Animation (#1096) or a FlatScrollBar (#1097).
+    /// The designer's box says it is view-only. An array element is refused, and only the Toolbar can hold controls.
+    /// A top Toolbar that holds windowed controls runs (#7309). The Boolean cannot tell which held controls refuse.
+    /// F5 names the control when it refuses.
     /// </summary>
     public static bool RunsWhenCarried(string type, bool holdsControls, bool inArray) =>
-        !holdsControls && !inArray
-            && (type.Equals("MSComCtl2.UpDown", StringComparison.OrdinalIgnoreCase)
-                || type.Equals("MSComCtl2.Animation", StringComparison.OrdinalIgnoreCase)
-                || type.Equals("MSComCtl2.FlatScrollBar", StringComparison.OrdinalIgnoreCase)
-                || type.Equals("MSComCtl2.DTPicker", StringComparison.OrdinalIgnoreCase)
-                || componentsByTypeNames.TryGetValue(type, out var known) && known is Components.InBox.ToolbarComponentClass or Components.InBox.MonthViewComponentClass);
+        !inArray
+            && (componentsByTypeNames.TryGetValue(type, out var known) && known is ToolbarComponentClass
+                || !holdsControls && (known is MonthViewComponentClass
+                    || type.Equals("MSComCtl2.UpDown", StringComparison.OrdinalIgnoreCase)
+                    || type.Equals("MSComCtl2.Animation", StringComparison.OrdinalIgnoreCase)
+                    || type.Equals("MSComCtl2.FlatScrollBar", StringComparison.OrdinalIgnoreCase)
+                    || type.Equals("MSComCtl2.DTPicker", StringComparison.OrdinalIgnoreCase)));
 
     public FormDefinition? Deserialize(ProjectDefinition owner, string source, IDeserializeErrorSink errorSink,
         IReadOnlyDictionary<int, byte[]>? frxBlobs = null,
@@ -455,7 +456,7 @@ public class FormDeserializer
                 // warning used to tell the user, as the project opened, that a control which works did not (#1084, #2327).
                 if (exceededLimit is { } limit)
                     new UserControlExpansion.Refusal(serializedComponent.Name, serializedComponent.Type, limit).Log(errorSink);
-                else if (RunsWhenCarried(serializedComponent))
+                else if (RunsWhenCarried(serializedComponent, rootType, extraComponents, parent.BaseClass is FormComponentClass))
                     parent.SetProperty(CarriedRuntimeControlCountProperty,
                         UserControlExpansion.AddControls(parent.GetPropertyOrDefault(CarriedRuntimeControlCountProperty), 1));
                 else
@@ -1739,29 +1740,67 @@ public class FormDeserializer
         return componentClass;
     }
 
-    private static bool RunsWhenCarried(VBSerializedComponent component) =>
-        RunsWhenCarried(component.Type, component.SubComponents.Count != 0,
-            component.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase)));
+    private static bool RunsWhenCarried(VBSerializedComponent component, string rootType,
+        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool directlyOnRoot)
+    {
+        var holdsControls = component.SubComponents.Count != 0;
+        if (!RunsWhenCarried(component.Type, holdsControls,
+            component.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase))))
+            return false;
+        if (!holdsControls)
+            return true;
+
+        var align = component.PropertyAssignments.Find(p => p.Key.Equals("Align", StringComparison.OrdinalIgnoreCase)).Value;
+        // F5 runs a held bar only when it's directly on the form or MDI form (VBLoader reads only the root's carried blocks),
+        // and only at the top: one at Align 0 or 3 failed to load with "Toolbar item conversions or geometry are not
+        // implemented", which ReadForRuntime doesn't decide (checked in the running IDE, 2026-12-18; Align 4 is taken to
+        // fail as 3 does). Align 2 is refused below.
+        return directlyOnRoot && align is null or 1 or 2
+            && ToolbarComponentClass.CanHostControls(align as int?, rootType, holdsControls,
+                Children(component, ToolbarComponentClass.Instance));
+
+        IEnumerable<(IComponentClass? Class, IComponentClass? Container)> Children(
+            VBSerializedComponent parent, ComponentBaseClass parentClass)
+        {
+            foreach (var child in parent.SubComponents)
+            {
+                var childClass = ModelledClass(child, extraComponents);
+                if (childClass is null && RunsWhenCarried(child.Type, child.SubComponents.Count != 0, HasPropertyLine(child, "Index")))
+                {
+                    if (componentsByTypeNames.TryGetValue(child.Type, out var known) && known is ToolbarComponentClass or MonthViewComponentClass)
+                        childClass = known;
+                    else if (!child.PropertyAssignments.Any(p => p.Value is Dictionary<string, object>))
+                        continue; // The carried readers create these controls from scalar property lines.
+                }
+
+                yield return (childClass, parentClass.IsContainer && childClass is not MenuComponentClass ? parentClass : null);
+                if (childClass is not null)
+                    foreach (var descendant in Children(child, childClass))
+                        yield return descendant;
+            }
+        }
+    }
 
     private static int CountLocalControls(VBSerializedComponent root, IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents)
     {
         // Reserve space for the reread definition's own controls before spending any ancestor's budget on placements.
         var count = 0;
-        var pending = new Stack<VBSerializedComponent>();
-        pending.Push(root);
-        while (pending.TryPop(out var component))
+        var pending = new Stack<(VBSerializedComponent Component, bool DirectlyOnRoot)>();
+        pending.Push((root, false));
+        while (pending.TryPop(out var item))
         {
+            var (component, directlyOnRoot) = item;
             var componentClass = ModelledClass(component, extraComponents);
             if (componentClass is null)
             {
-                if (RunsWhenCarried(component))
+                if (RunsWhenCarried(component, root.Type, extraComponents, directlyOnRoot))
                     count = UserControlExpansion.AddControls(count, 1);
                 continue;
             }
             if (componentClass is not UserControlComponentClass)
                 count = UserControlExpansion.AddControls(count, 1);
             foreach (var child in component.SubComponents)
-                pending.Push(child);
+                pending.Push((child, component == root));
         }
         return count;
     }

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using HexIDE.Desktop;
 
 namespace HexIDE.Tests.Infrastructure;
 
@@ -12,19 +13,17 @@ namespace HexIDE.Tests.Infrastructure;
 /// and laid out by <see cref="ConsoleLayout"/> on the assumption that every row is exactly 24 visible
 /// cells. Nothing at build time checks that: an embedded resource is bytes, and a regeneration at the
 /// wrong width, without <c>--pad</c>, or saved by an editor that trimmed trailing spaces would compose
-/// into a help screen with a ragged text column. This reads the file as source, the way
-/// <see cref="CommandLineDocumentationTests"/> reads the option table, because the desktop assembly is
-/// not built when this suite runs.
+/// into a help screen with a ragged text column. This reads the checked-in file, which is what the
+/// build embeds.
 /// </para>
 /// <para>
-/// The numbers here are the ones <c>HelpMark</c> declares. They are restated rather than referenced for
-/// the same reason: nothing in the tree references <c>HexIDE.Desktop</c>.
+/// The numbers here are the ones <c>HelpMark</c> declares.
 /// </para>
 /// </remarks>
 public class HelpMarkArtTests
 {
-    private const int Width = 24;
-    private const int Rows = 12;
+    private const int Width = HelpMark.Width;
+    private const int Rows = HelpMark.Rows;
     private const string Reset = "\x1b[0m";
 
     private static string ArtPath() => Path.Combine(RepoTree.Root(), "tools", "hexlogo", "hexide-logo-24.ans");

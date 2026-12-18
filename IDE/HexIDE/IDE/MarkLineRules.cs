@@ -7,8 +7,8 @@ namespace HexIDE.IDE;
 /// Statement, for a caller that names lines by number rather than by clicking one.
 /// </summary>
 /// <remarks>
-/// The automation tools are that caller. They are compiled into an executable nothing else references, so the
-/// rule lives here, where a test can reach it, and the tools only relay its answer.
+/// The automation tools are that caller. The rule lives here, where <c>MarkLineRulesTests</c> test it, and the
+/// tools only relay its answer.
 /// </remarks>
 public static class MarkLineRules
 {
@@ -127,7 +127,7 @@ public static class MarkLineRules
     /// the store holds, counted from 0: why they cannot be set, or the lines to store.
     /// </summary>
     /// <remarks>
-    /// Here rather than in the tool, which no test can reach, so that each conversion is tested where it is made:
+    /// Here rather than in the tool, so that each conversion is tested where it is made:
     /// a held bookmark compared in the store's numbering with a caller's in the tools' would refuse a read-then-write
     /// back of one on a header line (#571 review).
     /// </remarks>

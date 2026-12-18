@@ -4,6 +4,7 @@ using HexIDE.Events;
 using HexIDE.IDE;
 using HexIDE.Projects;
 using HexIDE.Sidecar;
+using HexIDE.Tests.Projects;
 
 // NB: namespace deliberately avoids a `Lsp` segment — see VBLspClientTests.
 namespace HexIDE.Tests.LspClient;
@@ -106,7 +107,6 @@ public class DocumentWireNameTests
             .Should().NotBe(DocumentWireName.For(Module(Project("Beta"), "Module1")));
     }
 
-    [Vb6Format]
     [Fact]
     public async Task AModuleInAProjectNotYetSaved()
     {
@@ -117,8 +117,8 @@ public class DocumentWireNameTests
             Substitute.For<IWindowManager>(), Substitute.For<IEventBus>(), Substitute.For<IProjectManager>(),
             Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
             Substitute.For<IUserSidecarService>(), new FileBaselineStore(),
-            Substitute.For<HexIDE.Localization.ILocalizationService>(), Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
-        var project = new ProjectDefinition(VBProjectType.EXE, "Project1");
+            Substitute.For<HexIDE.Localization.ILocalizationService>(), Substitute.For<IHeaderRefresher>(), new ComponentRegistry());
+        var project = new ProjectDefinition(VBProjectType.EXE, "Project1") { Format = new StandInFormat() };
         try
         {
             var module = await service.AddNewModule(project, "Module1", ModuleKind.StandardModule, interactive: false);

@@ -12,8 +12,8 @@ namespace HexIDE.Tests.Infrastructure;
 /// running, straight after <c>get_debug_state</c> has called the external session paused. <c>set_next_statement</c>
 /// did, with "No project is running". A tool that watches a running HexIDE form through
 /// <c>UiAutomationDriver.WatchProgram</c> reads the controller's stop only to say the form paused, so that read is
-/// left out. Read from <c>HexIdeTools.cs</c> through <see cref="ToolSource"/>, because no test project references
-/// <c>HexIDE.Desktop</c>.
+/// left out. Read from <c>HexIdeTools.cs</c> through <see cref="ToolSource"/>, because this checks what the tools'
+/// bodies read, which no type lists.
 /// </remarks>
 public class ExternalSessionRefusalTests
 {

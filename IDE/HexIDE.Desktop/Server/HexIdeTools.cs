@@ -4515,8 +4515,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// resolves to a document before anything is keyed, and what comes back is the document's own name.
     /// </para>
     /// <para>
-    /// The rule is <see cref="NamedDocuments"/>'s, in the IDE assembly, because nothing references this
-    /// executable and a rule only a tool body holds cannot be tested.
+    /// The rule is <see cref="NamedDocuments"/>'s, in the IDE assembly, where <c>NamedDocumentsTests</c>
+    /// test it.
     /// </para>
     /// </remarks>
     private NamedDocument ResolveDocument(string name, string? project) =>
@@ -4611,11 +4611,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
 
     // ── The recorded language-server conversation ────────────────────────────
     //
-    // Four thin wrappers. Everything they do lives in HexIDE.Core's CaptureQueries, for two reasons that
-    // are both requirements rather than taste: the automation server is compiled out of distributed builds
-    // and the capture is not, so logic the capture needs in order to be readable belongs on the other side
-    // of that line; and nothing in the tree references this executable, so anything implemented in a tool
-    // body cannot be reached by any test.
+    // Five thin wrappers. Everything they do lives in HexIDE.Core, in CaptureQueries and the ConversationLog it
+    // reads, because the automation server is compiled out of distributed builds and the capture is not, so logic
+    // the capture needs in order to be readable belongs on the other side of that line. That is a requirement
+    // rather than taste. CaptureQueriesTests drive it there.
 
     [McpServerTool(Name = "list_lsp_messages")]
     [DescribesEnum(typeof(ConversationEntryKind))]

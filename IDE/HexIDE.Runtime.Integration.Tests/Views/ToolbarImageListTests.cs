@@ -406,17 +406,19 @@ public class ToolbarImageListTests
         bar.TrySetProperty("ImageList", new Vb6Value((Control)replacement));
         Read(bar, "ImageList").Value.Should().BeSameAs(replacement);
         Read(button, "Image").Should().Be(new Vb6Value(0));
-        Convert.ToSingle(Read(bar, "ButtonHeight").Value).Should().Be(54 * 15);
+        // #2334, docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md: IL32, captions below.
+        Convert.ToSingle(Read(bar, "ButtonHeight").Value).Should().BeApproximately(810.1418f, 0.001f);
         await old.Images.CallAsync("Clear", []);
         var shrink = () => replacement.Images.CallAsync("Clear", []);
         (await shrink.Should().ThrowAsync<VBRunTimeException>()).Which.Error.ErrNo.Should().Be(35617);
     }
 
     [AvaloniaTheory]
-    [InlineData(16, 0, 38, 42)]
-    [InlineData(16, 1, 22, 26)]
-    [InlineData(32, 0, 54, 58)]
-    public async Task Bound_image_geometry_keeps_caption_widths_and_uniform_button_space(int size, int alignment, int height, int barHeight)
+    [InlineData(16, 0, 38, 42, 569.7638f)]
+    [InlineData(16, 1, 22, 26, 329.9528f)]
+    [InlineData(32, 0, 54, 58, 810.1418f)]
+    public async Task Bound_image_geometry_keeps_caption_widths_and_uniform_button_space(
+        int size, int alignment, int height, int barHeight, float measuredHeight)
     {
         // #2334 used Align=0 bars; aligned heights are measured separately in #4802.
         var bar = new VBToolbar { Width = 800, LoadedAlign = 0 };
@@ -425,10 +427,10 @@ public class ToolbarImageListTests
         images.ImageWidth = images.ImageHeight = size;
         var button = (ToolbarItem)(await bar.Buttons.CallAsync("Add", [Vb6Value.Missing,
             Vb6Value.Missing, new Vb6Value("One")]))!.Value.Value!;
-        var before = Convert.ToSingle(Read(bar, "ButtonWidth").Value);
+        var before = bar.ButtonWidth;
         bar.TrySetProperty("ImageList", new Vb6Value((Control)images));
-        Convert.ToSingle(Read(bar, "ButtonWidth").Value).Should().Be(Math.Max(before, (size + 7) * 15));
-        Convert.ToSingle(Read(bar, "ButtonHeight").Value).Should().Be(height * 15);
+        bar.ButtonWidth.Should().Be(Math.Max(before, (size + 7) * 15));
+        Convert.ToSingle(Read(bar, "ButtonHeight").Value).Should().BeApproximately(measuredHeight, 0.001f);
         Convert.ToSingle(Read(bar, "Height").Value).Should().Be(barHeight * 15);
         var blank = (ToolbarItem)(await bar.Buttons.CallAsync("Add", []))!.Value.Value!;
         Read(blank, "Height").Should().Be(Read(button, "Height"));

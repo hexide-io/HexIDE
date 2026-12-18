@@ -38,6 +38,152 @@ public class ToolbarRuntimeTests
         Attribute VB_Name = "Form1"
         """;
 
+    private const string PlainTopToolbar = """
+           Begin MSComctlLib.Toolbar Toolbar1
+              Align = 1
+              Width = 4560
+              Height = 420
+              ButtonWidth = 609
+              ButtonHeight = 582
+              BeginProperty Buttons
+                 NumButtons = 2
+                 BeginProperty Button1
+                    Style = 4
+                    Object.Width = 1500
+                 EndProperty
+                 BeginProperty Button2
+                 EndProperty
+              EndProperty
+           End
+        """;
+
+    // #7344, VB6 SP6 pb1 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md.
+    [AvaloniaFact]
+    public void Plain_top_and_bottom_bars_follow_an_ordinary_forms_width()
+    {
+        const string bottom = """
+               Begin MSComctlLib.Toolbar Toolbar2
+                  Align = 2
+                  Top = 2595
+                  Width = 4560
+                  Height = 420
+                  ButtonWidth = 609
+                  ButtonHeight = 582
+               End
+            """;
+        const string reads = """
+            Debug.Print "bars|" & .Toolbar1.Width & "|" & .Toolbar2.Width & "|" & .Toolbar1.Height & "|" & .Toolbar2.Height & "|" & .ScaleHeight
+            """;
+        var drawnWidths = new List<double>();
+        var run = MDIChildRuntimeTests.Run($$"""
+            Form1.Show
+            DoEvents
+            With Form1
+                {{reads}}
+                .Width = .Width + 1500
+                {{reads}}
+                .Toolbar1.Buttons(1).Width = 2400
+                .Width = .Width - 3000
+                {{reads}}
+            End With
+            """, designerLines: PlainTopToolbar + "\n" + bottom, ordinaryForm: true, clientHeight: 3015, clientWidth: 4560,
+            onOutput: (window, line) =>
+            {
+                if (!line.StartsWith("bars|", StringComparison.Ordinal)) return;
+                window.UpdateLayout();
+                drawnWidths.AddRange(window.GetVisualDescendants().OfType<VBToolbar>().Select(bar => bar.Bounds.Width));
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.StartsWith("bars|", StringComparison.Ordinal)).Should().Equal(
+            "bars|4560|4560|420|420|3015", "bars|6060|6060|420|420|3015", "bars|3060|3060|420|420|3015");
+        drawnWidths.Should().Equal(304, 304, 404, 404, 204, 204);
+    }
+
+    // #7345, pb1 also measures the blank button and the placeholder on a bar holding no controls.
+    [AvaloniaFact]
+    public void A_button_after_a_placeholder_reads_himetric_left_but_the_placeholder_keeps_its_width()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            With Form1.Toolbar1
+                Debug.Print "placeholder|" & .Buttons(1).Width & "|" & .Buttons(2).Left
+                Debug.Print "blank|" & .Buttons(2).Top & "|" & .Buttons(2).Width & "|" & .Buttons(2).Height
+                .Buttons(1).Width = 2400
+                Debug.Print "placeholder|" & .Buttons(1).Width & "|" & .Buttons(2).Left
+            End With
+            """, designerLines: PlainTopToolbar, ordinaryForm: true, clientHeight: 3015, clientWidth: 4560);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.Contains('|')).Should().Equal(
+            "placeholder|1500|1500.095", "blank|30.04725|345.2599|329.9528", "placeholder|2400|2399.811");
+    }
+
+    // #7345, VB6 SP6 pb2 at Show and pb3 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Button_geometry_follows_the_widest_caption_as_buttons_are_added_and_removed(bool consoleFont)
+    {
+        if (consoleFont) RequireConsoleMessageFont();
+        const string toolbar = """
+               Begin MSComctlLib.Toolbar Toolbar1
+                  Align = 1
+                  Width = 4560
+                  Height = 660
+                  ButtonWidth = 609
+                  ButtonHeight = 582
+                  BeginProperty Buttons
+                     NumButtons = 4
+                     BeginProperty Button1
+                        Caption = "Alpha"
+                     EndProperty
+                     BeginProperty Button2
+                        Style = 3
+                     EndProperty
+                     BeginProperty Button3
+                        Caption = "Alpha"
+                        Style = 5
+                     EndProperty
+                     BeginProperty Button4
+                        Caption = "Alpha"
+                     EndProperty
+                  EndProperty
+               End
+            """;
+        const string reads = """
+            For i = 1 To .Buttons.Count
+                Debug.Print "button|" & .Buttons(i).Left & "|" & .Buttons(i).Width
+            Next
+            Debug.Print "first|" & .Buttons(1).Top & "|" & .Buttons(1).Height
+            Debug.Print "bar|" & .ButtonWidth & "|" & .ButtonHeight
+            Debug.Print "row|" & .Buttons(1).Left & "|" & .Buttons(2).Width & "|" & .Buttons(1).Top & "|" & .Buttons(1).Height & "|" & .ButtonHeight & "|" & (.ButtonWidth = .Buttons(1).Width)
+            """;
+        var run = MDIChildRuntimeTests.Run($$"""
+            Dim i As Integer
+            Form1.Show
+            With Form1.Toolbar1
+                {{reads}}
+                .Buttons.Add , "x", "Alphabet"
+                {{reads}}
+                .Buttons.Remove 5
+                {{reads}}
+            End With
+            """, designerLines: toolbar, ordinaryForm: true, clientHeight: 3015, clientWidth: 4560);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.StartsWith("row|", StringComparison.Ordinal)).Should().Equal(
+            Enumerable.Repeat("row|0|120.189|30.04725|569.7638|569.7638|True", 3));
+        if (!consoleFont) return;
+        string[] alpha = ["button|0|569.7638", "button|569.7638|120.189", "button|689.9528|794.8347",
+            "button|1484.787|569.7638", "first|30.04725|569.7638", "bar|569.7638|569.7638"];
+        run.Log.Where(line => line.Contains('|') && !line.StartsWith("row|", StringComparison.Ordinal)).Should().Equal([
+            .. alpha, "button|0|824.882", "button|824.882|120.189", "button|945.0709|1049.953",
+            "button|1995.024|824.882", "button|2819.906|824.882", "first|30.04725|569.7638", "bar|824.882|569.7638",
+            .. alpha
+        ]);
+    }
+
     internal static string HoldingControlsToolbar(bool withTextBox = true, string extraControls = "") => $$"""
            Begin MSComctlLib.Toolbar Toolbar1
               Align = 1
@@ -764,46 +910,49 @@ public class ToolbarRuntimeTests
     [InlineData(0, 0)]
     [InlineData(1, 0)]
     [InlineData(2, 0)]
-    [InlineData(3, 120)]
+    [InlineData(3, 120.189)]
     [InlineData(4, 0)]
-    [InlineData(5, 225)]
+    [InlineData(5, 225.0709)]
     public async Task Measured_button_styles_have_their_measured_geometry(int style, double width)
     {
+        // #7345 pb2: differences of two caption-sized reads can vary by one HIMETRIC with the host font.
+        var tolerance = style == 5 ? "0.57" : "0.001";
         (await Run($"""
             Dim a As Object, b As Object
             Set a = Toolbar1.Buttons.Add(, "a", "Alpha")
             Set b = Toolbar1.Buttons.Add(, "b", "Alpha", {style})
-            Debug.Print Abs(a.Left) < 0.001, Abs(a.Top - 30) < 0.001
-            Debug.Print Abs(b.Left - a.Width) < 0.001, Abs(b.Width - {(style is 3 or 4 ? "0" : "a.Width")} - {width.ToString(CultureInfo.InvariantCulture)}) < 0.001
-            Debug.Print Abs(a.Height - 570) < 0.001, TypeName(b.Width), TypeName(b.Left)
-            Debug.Print Abs(Toolbar1.ButtonWidth - a.Width) < 0.001, Abs(Toolbar1.ButtonHeight - 570) < 0.001, Toolbar1.Height
+            Debug.Print Abs(a.Left) < 0.001, Abs(a.Top - 30.04725) < 0.001
+            Debug.Print Abs(b.Left - a.Width) < 0.001, Abs(b.Width - {(style is 3 or 4 ? "0" : "a.Width")} - {width.ToString(CultureInfo.InvariantCulture)}) < {tolerance}
+            Debug.Print Abs(a.Height - 569.7638) < 0.001, TypeName(b.Width), TypeName(b.Left)
+            Debug.Print Abs(Toolbar1.ButtonWidth - a.Width) < 0.001, Abs(Toolbar1.ButtonHeight - 569.7638) < 0.001, Toolbar1.Height
             """)).Should().Equal("True", "True", "True", "True", "True", "Single", "Single", "True", "True", "660");
     }
 
     [AvaloniaFact]
     public async Task Placeholder_resize_visibility_and_collection_edits_reposition_following_buttons()
     {
+        // #7345 pb1 and pb2: the combined position, before subtracting the preceding width, is rounded to HIMETRIC.
         (await Run("""
             Dim a As Object, p As Object, b As Object
             Set a = Toolbar1.Buttons.Add(, "a", "Alpha")
             Set p = Toolbar1.Buttons.Add(, "p", , 4)
             Set b = Toolbar1.Buttons.Add(, "b", "Alpha")
             p.Width = 1500
-            Debug.Print Abs(b.Left - a.Width - 1500) < 0.001
+            Debug.Print Abs(b.Left - a.Width - p.Width) < 0.57
             p.Visible = False
             Debug.Print Abs(b.Left - a.Width) < 0.001, p.Width, p.Height
             p.Visible = True
-            Debug.Print Abs(b.Left - a.Width - 1500) < 0.001
+            Debug.Print Abs(b.Left - a.Width - p.Width) < 0.57
             a.Style = 3
-            Debug.Print Abs(b.Left - 120 - 1500) < 0.001
+            Debug.Print Abs(b.Left - a.Width - p.Width) < 0.57
             Toolbar1.Buttons.Remove "p"
-            Debug.Print Abs(b.Left - 120) < 0.001
+            Debug.Print Abs(b.Left - 120.189) < 0.001, Abs(b.Left - a.Width) < 0.001
             Set p = Toolbar1.Buttons.Add(1, "p", , 4)
             p.Width = 1500
-            Debug.Print Abs(b.Left - 120 - 1500) < 0.001
+            Debug.Print Abs(b.Left - a.Width - p.Width) < 0.57
             Toolbar1.Buttons.Clear
             Debug.Print Toolbar1.Height
-            """)).Should().Equal("True", "True", "0", "0", "True", "True", "True", "True", "660");
+            """)).Should().Equal("True", "True", "0", "0", "True", "True", "True", "True", "True", "660");
     }
 
     [AvaloniaFact]
@@ -817,9 +966,9 @@ public class ToolbarRuntimeTests
             Toolbar1.ButtonWidth = -5
             Toolbar1.ButtonHeight = 800
             Toolbar1.Height = 2000
-            Debug.Print Err.Number, Abs(Toolbar1.ButtonWidth - originalWidth) < 0.001, Abs(Toolbar1.ButtonHeight - 570) < 0.001, Toolbar1.Height
+            Debug.Print Err.Number, Abs(Toolbar1.ButtonWidth - originalWidth) < 0.001, Abs(Toolbar1.ButtonHeight - 569.7638) < 0.001, Toolbar1.Height
             Toolbar1.TextAlignment = 1
-            Debug.Print Abs(Toolbar1.ButtonHeight - 330) < 0.001
+            Debug.Print Abs(Toolbar1.ButtonHeight - 329.9528) < 0.001
             """)).Should().Equal("0", "True", "True", "660", "True");
     }
 
@@ -838,16 +987,16 @@ public class ToolbarRuntimeTests
     public async Task Standard_dropdown_adds_fifteen_pixels()
     {
         // #4802 console measurement; compare widths so this runs with portable fonts too.
-        (await Run("Dim a As Object, b As Object\nSet a = Toolbar1.Buttons.Add(, , \"Alpha\")\nSet b = Toolbar1.Buttons.Add(, , \"Alpha\", 5)\nDebug.Print b.Width - a.Width"))
-            .Should().Equal("225");
+        (await Run("Dim a As Object, b As Object\nSet a = Toolbar1.Buttons.Add(, , \"Alpha\")\nSet b = Toolbar1.Buttons.Add(, , \"Alpha\", 5)\nDebug.Print Round((b.Width - a.Width) / 15)"))
+            .Should().Equal("15");
     }
 
     [AvaloniaFact]
     public async Task First_add_applies_right_aligned_height()
     {
-        // #4802; retain today's whole-twip read as requested.
-        (await Run("Toolbar1.TextAlignment = 1\nDim b As Object\nSet b = Toolbar1.Buttons.Add(, , \"Alpha\")\nDebug.Print b.Height, Toolbar1.Height"))
-            .Should().Equal("330", "420");
+        // #4802, docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md: 22 px in HIMETRIC twips and 28 px for the bar.
+        (await Run("Toolbar1.TextAlignment = 1\nDim b As Object\nSet b = Toolbar1.Buttons.Add(, , \"Alpha\")\nDebug.Print Abs(b.Height - 329.9528) < 0.001, Toolbar1.Height"))
+            .Should().Equal("True", "420");
     }
 
     // Measured on VB6's console, Align 1 and 2 against 0 (#4802; the oracle's Toolbar page records the table, #4805).
@@ -887,14 +1036,19 @@ public class ToolbarRuntimeTests
     [InlineData("Toolbar1.TextAlignment = 1: Set b = Toolbar1.Buttons.Add(, , \"Alpha\")", "Toolbar1.Height", 420)]
     public async Task Running_bar_uses_console_message_font(string setup, string property, double measured)
     {
+        RequireConsoleMessageFont();
+        // #4802 measures the console geometry; #7345 pins its HIMETRIC readback.
+        (await Run($"Dim b As Object\n{setup}\nDebug.Print Abs({property} - {measured.ToString(CultureInfo.InvariantCulture)}) < 0.001"))
+            .Should().Equal("True");
+    }
+
+    private static void RequireConsoleMessageFont()
+    {
         if (!OperatingSystem.IsWindows())
             throw Xunit.Sdk.SkipException.ForSkip("Requires Windows with Segoe UI 9 message font");
         var font = HexIDE.Runtime.BuiltinControls.ToolbarCaptionMetrics.MessageFont() ?? throw Xunit.Sdk.SkipException.ForSkip("Windows reports no message font");
         if (font.Typeface.FontFamily.Name != "Segoe UI" || font.Size != 12)
             throw Xunit.Sdk.SkipException.ForSkip("Requires Segoe UI 9 message font");
-        // Whole-twip reads are deliberately retained by #4802; allow its HIMETRIC rounding.
-        (await Run($"Dim b As Object\n{setup}\nDebug.Print Abs({property} - {measured.ToString(CultureInfo.InvariantCulture)}) < 0.3"))
-            .Should().Equal("True");
     }
 
 }

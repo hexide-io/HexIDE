@@ -59,18 +59,27 @@ public sealed class ToolbarComponentClass : InBoxComponentClass
         if (definition?.Components.FirstOrDefault(c => c.BaseClass is ToolbarComponentClass) is not { } toolbar)
             return null;
 
-        // th1 and se1 (#7309) measured a ComboBox and a TextBox. Container follows the saved parent
-        // for other runnable windowed controls by inference, including the non-drawing ImageList.
-        if (toolbar.ContainedControls.Any(child => child.BaseClass is not ImageListComponentClass
-                && (child.BaseClass is not ComponentBaseClass { IsVisual: true, IsWindowless: false, RunTimeIssue: null }
-                    || child.BaseClass is UserControlComponentClass userControl
-                    && (userControl.Setting("Windowless") || userControl.Setting("InvisibleAtRuntime"))))
-            || definition.Components.Skip(1).Any(child => child != toolbar
-                && (child.Container is null || child.BaseClass is ToolbarComponentClass))
-            || ((toolbar.ContainedControls.Count > 0 || toolbar.PreservedChildSubtrees.Count > 0)
-                && (form.RootVBTypeName is not ("VB.Form" or "VB.MDIForm") || VBLoader.RawNumber(toolbar, "Align") == 2)))
+        if (!CanHostControls(VBLoader.RawNumber(toolbar, "Align"), form.RootVBTypeName,
+            toolbar.ContainedControls.Count > 0 || toolbar.PreservedChildSubtrees.Count > 0,
+            definition.Components.Skip(1).Where(child => child != toolbar)
+                .Select(child => ((IComponentClass?)child.BaseClass, child.Container?.BaseClass))))
             return null;
         return definition;
+    }
+
+    internal static bool CanHostControls(int? align, string rootType, bool holdsControls,
+        IEnumerable<(IComponentClass? Class, IComponentClass? Container)> children)
+    {
+        if (holdsControls && (rootType is not ("VB.Form" or "VB.MDIForm") || align == 2))
+            return false;
+
+        // th1 and se1 (#7309) measured a ComboBox and a TextBox. Container follows the saved parent
+        // for other runnable windowed controls by inference, including the non-drawing ImageList.
+        return children.All(child => child.Container is not null && child.Class is not (null or ToolbarComponentClass)
+            && (child.Container is not ToolbarComponentClass || child.Class is ImageListComponentClass
+                || child.Class is ComponentBaseClass { IsVisual: true, IsWindowless: false, RunTimeIssue: null }
+                && (child.Class is not UserControlComponentClass userControl
+                    || !userControl.Setting("Windowless") && !userControl.Setting("InvisibleAtRuntime"))));
     }
 
     public override bool TryGetChildHost(Control control, [NotNullWhen(true)] out Canvas? host)

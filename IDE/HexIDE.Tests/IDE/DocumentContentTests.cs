@@ -14,8 +14,8 @@ namespace HexIDE.Tests.IDE;
 /// and <c>set_file_content</c> (hexide-io/HexIDE#273 task 3.18).
 /// </summary>
 /// <remarks>
-/// The tools themselves are compiled into an executable no test references, so these prove the rule they
-/// relay. Which text a tool reads, and the save that follows a write, are the live check's (task 3.22).
+/// These prove the rule the tools relay. Which text a tool reads, and the save that follows a write,
+/// are the live check's (task 3.22).
 /// </remarks>
 public class DocumentContentTests : IDisposable
 {
