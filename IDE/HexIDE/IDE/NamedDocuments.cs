@@ -55,9 +55,9 @@ public readonly record struct NamedDesigner(FormDefinition? Form, DocumentIdenti
 /// over. The search itself is <see cref="DocumentLookup.Find"/>; what lives here is what a tool replies.
 /// </para>
 /// <para>
-/// The automation tools are compiled into an executable nothing else references, so the rule lives here, where
-/// a test can reach it, as <see cref="MarkLineRules"/> and <see cref="DocumentContent"/> do. Its refusals are
-/// English by design: they are automation replies, not IDE chrome.
+/// The rule lives here, where <c>NamedDocumentsTests</c> test it, as <see cref="MarkLineRules"/> and
+/// <see cref="DocumentContent"/> do. Its refusals are English by design: they are automation replies,
+/// not IDE chrome.
 /// </para>
 /// </remarks>
 public static class NamedDocuments

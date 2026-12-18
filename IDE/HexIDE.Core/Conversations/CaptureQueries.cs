@@ -131,9 +131,9 @@ public sealed record PayloadView(
 /// <remarks>
 /// <b>This lives here rather than in the automation server, and that is a requirement rather than a
 /// preference.</b> The server is compiled out of distributed builds and the capture is not, so anything
-/// the capture needs in order to be readable belongs on this side of that line. It also makes the
-/// behaviour testable: nothing references the desktop executable, so logic left inside a tool body cannot
-/// be reached by any test in the tree. The same split the interface automation driver already uses.
+/// the capture needs in order to be readable belongs on this side of that line. It also lets
+/// <c>CaptureQueriesTests</c> drive the behaviour without a tool. The same split the interface automation
+/// driver already uses.
 ///
 /// <para>
 /// <b>Every entry point drains first, and that is the bug this type exists to prevent.</b> The tap hands

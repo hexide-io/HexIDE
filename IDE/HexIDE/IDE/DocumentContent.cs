@@ -18,8 +18,8 @@ namespace HexIDE.IDE;
 /// alone when the prefix holds a read-only region.
 /// </para>
 /// <para>
-/// The automation tools are compiled into an executable nothing else references, so the rule lives here,
-/// where a test can reach it, and the tools only relay its answer, as they do <see cref="MarkLineRules"/>.
+/// The rule lives here, where <c>DocumentContentTests</c> test it, and the automation tools only relay its
+/// answer, as they do <see cref="MarkLineRules"/>.
 /// </para>
 /// </remarks>
 public static class DocumentContent
