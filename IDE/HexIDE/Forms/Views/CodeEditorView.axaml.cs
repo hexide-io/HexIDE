@@ -25,6 +25,7 @@ using HexIDE.Controls;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Lsp.Messages;
 using HexIDE.Language;
+using HexIDE.Runtime.Debugging;
 using HexIDE.Themes;
 using HexIDE.Tools.ObjectBrowser;
 using HexIDE.Utils;
@@ -101,6 +102,8 @@ public partial class CodeEditorView : UserControl
     private EventHandler? _editorSelectionSync;
     private bool _syncingSelection;
     private bool _resetPromptOpen;
+    // The primary pane owns the anchors shared by both views of the document.
+    private (TextAnchor First, TextAnchor Last, bool LineCountMayChange)? _editableLines;
     private string? _preEditBody;       // the code as it stood before the first edit while running (for Cancel→revert)
     private bool _resetPromptArmed;     // developer input is being handled; the next change it makes asks to reset
     private TextDocument? _watchedDocument;
@@ -643,14 +646,18 @@ public partial class CodeEditorView : UserControl
                 _externalDebugger.Changed += _onExternalDebugChanged;
                 _onExternalDebugChanged();
             }
-            _onDebugStopped = info => ShowCurrentStatement(vm, info.Module, info.Line);
-            _onDebugContinued = () => _currentLineRenderer?.SetLine(null);
+            _onDebugStopped = info => ShowCurrentStatement(vm, info);
+            _onDebugContinued = () =>
+            {
+                _editableLines = null;
+                _currentLineRenderer?.SetLine(null);
+            };
             _debugController.Stopped += _onDebugStopped;
             _debugController.Continued += _onDebugContinued;
             // If the interpreter is already paused (this tab was opened by the Stopped bridge after the break),
             // show the current statement immediately rather than waiting for the next event.
             if (_debugController.CurrentStop is { } stop)
-                ShowCurrentStatement(vm, stop.Module, stop.Line);
+                ShowCurrentStatement(vm, stop);
 
             _callStack = vm.CallStack;
             if (_callStack is not null)
@@ -757,19 +764,20 @@ public partial class CodeEditorView : UserControl
     /// again in that editor.
     /// </para>
     /// </remarks>
-    private void ShowCurrentStatement(CodeEditorViewModel vm, string module, int line)
+    private void ShowCurrentStatement(CodeEditorViewModel vm, StoppedInfo stop)
     {
+        var executingHere = vm.IsExecutingHere(stop.Module);
+        if (_splitOwner is null)
+            TrackEditableLines(executingHere ? stop.EditableLines : null);
         if (_currentLineRenderer is null)
             return;
 
-        var executingHere = vm.RunningProject is { } running
-                            && vm.Identity.IsIn(running)
-                            && vm.Identity.IsNamed(module);
         if (!executingHere)
         {
             _currentLineRenderer.SetLine(null);
             return;
         }
+        var line = stop.Line;
         _currentLineRenderer.SetLine(line);
         if (IsActivePane && line >= 1 && line <= TextEditor.Document.LineCount)
         {
@@ -777,6 +785,20 @@ public partial class CodeEditorView : UserControl
             vm.NavigateToOffset(docLine.Offset);
             TextEditor.ScrollToLine(line);
         }
+    }
+
+    private void TrackEditableLines(EditableLineRange? range)
+    {
+        _editableLines = null;
+        var document = TextEditor.Document;
+        if (range is not { First: > 0 } lines || lines.Last < lines.First || lines.Last > document.LineCount)
+            return;
+
+        var first = document.CreateAnchor(document.GetLineByNumber(lines.First).Offset);
+        first.MovementType = AnchorMovementType.BeforeInsertion;
+        var last = document.CreateAnchor(document.GetLineByNumber(lines.Last).EndOffset);
+        last.MovementType = AnchorMovementType.AfterInsertion;
+        _editableLines = (first, last, lines.LineCountMayChange);
     }
 
     private void OnMarkersChanged(IReadOnlyList<LspMarker> markers)
@@ -944,6 +966,7 @@ public partial class CodeEditorView : UserControl
             _debugController = null;
             _onDebugStopped = null;
             _onDebugContinued = null;
+            _editableLines = null;
         }
 
         _foldCts?.Cancel();
@@ -1979,8 +2002,21 @@ public partial class CodeEditorView : UserControl
     {
         if (!_resetPromptArmed)
             return;
+        // One key can make several changes. Leave the arm set until a change needs the prompt.
+        if (IsWithinEditableLines(e.Offset, e.RemovalLength, out var mayChangeLineCount)
+            && (mayChangeLineCount
+                || CodeBufferText.LineBreaks(e.RemovedText.Text) == CodeBufferText.LineBreaks(e.InsertedText.Text)))
+            return;
         _resetPromptArmed = false;
         StartResetPrompt();
+    }
+
+    private bool IsWithinEditableLines(int offset, int length, out bool mayChangeLineCount)
+    {
+        var editable = (_splitOwner ?? this)._editableLines;
+        mayChangeLineCount = editable?.LineCountMayChange == true;
+        return editable is { First.IsDeleted: false, Last.IsDeleted: false } lines
+            && offset >= lines.First.Offset && offset + length <= lines.Last.Offset;
     }
 
     /// <summary>
@@ -2010,8 +2046,21 @@ public partial class CodeEditorView : UserControl
     private void AskBeforeClipboardEdit(bool paste)
     {
         ArmTypedEdit();
-        if (ClipboardEditWouldWrite(paste))
-            StartResetPrompt();
+        if (!ClipboardEditWouldWrite(paste))
+            return;
+
+        var area = TextEditor.TextArea;
+        var selection = area.Selection.SurroundingSegment;
+        var wholeLine = !paste && selection is not { Length: > 0 }
+            ? area.Document.GetLineByOffset(area.Caret.Offset)
+            : null;
+        var offset = wholeLine?.Offset ?? selection?.Offset ?? area.Caret.Offset;
+        var length = wholeLine?.TotalLength ?? selection?.Length ?? 0;
+        if (IsWithinEditableLines(offset, length, out var mayChangeLineCount)
+            && (mayChangeLineCount
+                || !paste && CodeBufferText.LineBreaks(area.Document.GetText(offset, length)) == 0))
+            return;
+        StartResetPrompt();
     }
 
     /// <summary>
@@ -2034,6 +2083,11 @@ public partial class CodeEditorView : UserControl
 
     private async Task ShowResetPromptAsync(CodeEditorViewModel vm)
     {
+        var owner = _splitOwner ?? this;
+        var anchors = owner._editableLines;
+        var range = anchors is { First.IsDeleted: false, Last.IsDeleted: false } lines
+            ? new EditableLineRange(lines.First.Line, lines.Last.Line, lines.LineCountMayChange)
+            : (EditableLineRange?)null;
         try
         {
             // Over a minimized window, an owned window does not show, and the prompt could not be answered.
@@ -2045,6 +2099,8 @@ public partial class CodeEditorView : UserControl
             if (!reset && _preEditBody is { } body)
             {
                 vm.RevertBodyTo(body);
+                if (owner._editableLines == anchors && range is not null)
+                    owner.TrackEditableLines(range);
                 TextEditor.CaretOffset = System.Math.Clamp(
                     vm.BufferPrefixLength + _preEditCaret, 0, TextEditor.Document.TextLength);
             }

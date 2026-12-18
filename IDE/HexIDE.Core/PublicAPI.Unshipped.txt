@@ -704,6 +704,17 @@ HexIDE.Runtime.Debugging.DebugState
 HexIDE.Runtime.Debugging.DebugState.Paused = 1 -> HexIDE.Runtime.Debugging.DebugState
 HexIDE.Runtime.Debugging.DebugState.Running = 0 -> HexIDE.Runtime.Debugging.DebugState
 HexIDE.Runtime.Debugging.DebugState.Stopped = 2 -> HexIDE.Runtime.Debugging.DebugState
+HexIDE.Runtime.Debugging.EditableLineRange
+HexIDE.Runtime.Debugging.EditableLineRange.Deconstruct(out int First, out int Last, out bool LineCountMayChange) -> void
+HexIDE.Runtime.Debugging.EditableLineRange.EditableLineRange() -> void
+HexIDE.Runtime.Debugging.EditableLineRange.EditableLineRange(int First, int Last, bool LineCountMayChange) -> void
+HexIDE.Runtime.Debugging.EditableLineRange.Equals(HexIDE.Runtime.Debugging.EditableLineRange other) -> bool
+HexIDE.Runtime.Debugging.EditableLineRange.First.get -> int
+HexIDE.Runtime.Debugging.EditableLineRange.First.init -> void
+HexIDE.Runtime.Debugging.EditableLineRange.Last.get -> int
+HexIDE.Runtime.Debugging.EditableLineRange.Last.init -> void
+HexIDE.Runtime.Debugging.EditableLineRange.LineCountMayChange.get -> bool
+HexIDE.Runtime.Debugging.EditableLineRange.LineCountMayChange.init -> void
 HexIDE.Runtime.Debugging.ErrorTrapping
 HexIDE.Runtime.Debugging.ErrorTrapping.BreakInClassModule = 1 -> HexIDE.Runtime.Debugging.ErrorTrapping
 HexIDE.Runtime.Debugging.ErrorTrapping.BreakOnAllErrors = 0 -> HexIDE.Runtime.Debugging.ErrorTrapping
@@ -746,6 +757,8 @@ HexIDE.Runtime.Debugging.StoppedInfo.ConditionError.init -> void
 HexIDE.Runtime.Debugging.StoppedInfo.ConditionExpression.get -> string?
 HexIDE.Runtime.Debugging.StoppedInfo.ConditionExpression.init -> void
 HexIDE.Runtime.Debugging.StoppedInfo.Deconstruct(out HexIDE.Runtime.Debugging.StopReason Reason, out string! Module, out int Line, out string? ConditionExpression, out string? ConditionError) -> void
+HexIDE.Runtime.Debugging.StoppedInfo.EditableLines.get -> HexIDE.Runtime.Debugging.EditableLineRange?
+HexIDE.Runtime.Debugging.StoppedInfo.EditableLines.init -> void
 HexIDE.Runtime.Debugging.StoppedInfo.Equals(HexIDE.Runtime.Debugging.StoppedInfo other) -> bool
 HexIDE.Runtime.Debugging.StoppedInfo.HasStatement.get -> bool
 HexIDE.Runtime.Debugging.StoppedInfo.Line.get -> int
@@ -850,6 +863,7 @@ override HexIDE.Runtime.Debugging.DebugEvalResult.ToString() -> string!
 override HexIDE.Runtime.Debugging.DebugScope.Equals(object? obj) -> bool
 override HexIDE.Runtime.Debugging.DebugScope.GetHashCode() -> int
 override HexIDE.Runtime.Debugging.DebugScope.ToString() -> string!
+override HexIDE.Runtime.Debugging.EditableLineRange.GetHashCode() -> int
 override HexIDE.Runtime.Debugging.StoppedInfo.GetHashCode() -> int
 override HexIDE.Runtime.Debugging.WatchBreakSpec.GetHashCode() -> int
 static HexIDE.Addins.LibraryMember.operator !=(HexIDE.Addins.LibraryMember? left, HexIDE.Addins.LibraryMember? right) -> bool
@@ -921,6 +935,8 @@ static HexIDE.Runtime.Debugging.DebugEvalResult.operator ==(HexIDE.Runtime.Debug
 static HexIDE.Runtime.Debugging.DebugNode.Truncation(int remaining) -> HexIDE.Runtime.Debugging.DebugNode!
 static HexIDE.Runtime.Debugging.DebugScope.operator !=(HexIDE.Runtime.Debugging.DebugScope? left, HexIDE.Runtime.Debugging.DebugScope? right) -> bool
 static HexIDE.Runtime.Debugging.DebugScope.operator ==(HexIDE.Runtime.Debugging.DebugScope? left, HexIDE.Runtime.Debugging.DebugScope? right) -> bool
+static HexIDE.Runtime.Debugging.EditableLineRange.operator !=(HexIDE.Runtime.Debugging.EditableLineRange left, HexIDE.Runtime.Debugging.EditableLineRange right) -> bool
+static HexIDE.Runtime.Debugging.EditableLineRange.operator ==(HexIDE.Runtime.Debugging.EditableLineRange left, HexIDE.Runtime.Debugging.EditableLineRange right) -> bool
 static HexIDE.Runtime.Debugging.StoppedInfo.operator !=(HexIDE.Runtime.Debugging.StoppedInfo left, HexIDE.Runtime.Debugging.StoppedInfo right) -> bool
 static HexIDE.Runtime.Debugging.StoppedInfo.operator ==(HexIDE.Runtime.Debugging.StoppedInfo left, HexIDE.Runtime.Debugging.StoppedInfo right) -> bool
 static HexIDE.Runtime.Debugging.WatchBreakSpec.operator !=(HexIDE.Runtime.Debugging.WatchBreakSpec left, HexIDE.Runtime.Debugging.WatchBreakSpec right) -> bool
@@ -954,6 +970,8 @@ virtual HexIDE.Lsp.Messages.DocumentSymbol.PrintMembers(System.Text.StringBuilde
 ~override HexIDE.Runtime.Components.DesignerDrawRequest.ToString() -> string
 ~override HexIDE.Runtime.Components.DesignerInset.Equals(object obj) -> bool
 ~override HexIDE.Runtime.Components.DesignerInset.ToString() -> string
+~override HexIDE.Runtime.Debugging.EditableLineRange.Equals(object obj) -> bool
+~override HexIDE.Runtime.Debugging.EditableLineRange.ToString() -> string
 ~override HexIDE.Runtime.Debugging.StoppedInfo.Equals(object obj) -> bool
 ~override HexIDE.Runtime.Debugging.StoppedInfo.ToString() -> string
 ~override HexIDE.Runtime.Debugging.WatchBreakSpec.Equals(object obj) -> bool

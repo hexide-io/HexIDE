@@ -4,13 +4,18 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using HexIDE.Debugging;
 using HexIDE.Events;
+using HexIDE.Forms.ViewModels;
+using HexIDE.Forms.Views;
 using HexIDE.IDE;
 using HexIDE.Localization;
+using HexIDE.Lsp;
+using HexIDE.Projects;
 using HexIDE.Runtime;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Debugging;
@@ -502,7 +507,10 @@ public class HaltOnErrorTests
         if (run.Pending.Count > 0)
             run.Answer(debug: true);
         var declaration = LineOf(code, "Sub Timer1_Timer");
-        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Form1", declaration));
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Form1", declaration)
+        {
+            EditableLines = new EditableLineRange(declaration + 1, declaration + 2, true),
+        });
         run.Halts.Should().ContainSingle().Which.ReplaceLineEndings("\n").Should().Be(StrayEndIf);
         run.Places.Should().Equal(new ErrorLocation("Form1", LineOf(code, "End If")));
         run.Printed.Should().Equal("load", "goodform");
@@ -549,7 +557,10 @@ public class HaltOnErrorTests
         run.Halts.Should().ContainSingle().Which.ReplaceLineEndings("\n").Should().Be(StrayEndIf);
         run.Printed.Should().Equal("load", "goodmod", "tick before");
         run.Answer(debug: true);
-        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Helpers", 5));
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Helpers", 5)
+        {
+            EditableLines = new EditableLineRange(6, 7, true),
+        });
     }
 
     // #7204, cases C and D, same oracle page. Continue and Step Into revisit the halt without repeating argument evaluation.
@@ -623,8 +634,11 @@ public class HaltOnErrorTests
         run.Printed.Should().Equal("arg x");
         run.Answer(debug: true);
         var module = run.Project.Modules.Single();
-        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Helpers",
-            LineOfFile(FormCodeText.WholeFile(module), "Sub BadArg")));
+        var declaration = LineOfFile(FormCodeText.WholeFile(module), "Sub BadArg");
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Helpers", declaration)
+        {
+            EditableLines = new EditableLineRange(declaration + 1, declaration + 3, true),
+        });
 
         BlankStrayEndIf(module);
         run.Controller.Continue();
@@ -633,6 +647,52 @@ public class HaltOnErrorTests
         run.Halts.Should().ContainSingle();
         run.Printed.Should().Equal("arg x", "in bad x", "after", "tick after");
         run.Failed.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public async Task Deleting_the_bad_line_in_the_code_window_fixes_the_paused_call()
+    {
+        using var run = StartBadArg();
+        await TickFromTimer(run);
+        run.Answer(debug: true);
+        var module = run.Project.Modules.Single();
+        var windowManager = Substitute.For<IWindowManager>();
+        windowManager.TaskModalMessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.OkCancel,
+            Arg.Any<MessageBoxIcon>(), Arg.Any<Window?>()).Returns(Task.FromResult(MessageBoxResult.Cancel));
+        var settings = Substitute.For<ISettingsService>();
+        settings.TabWidth.Returns(4);
+        using var vm = new CodeEditorViewModel(windowManager, Substitute.For<IEditorService>(),
+            Substitute.For<IProjectService>(), new EventBus(), Substitute.For<ILspClient>(),
+            settings, Substitute.For<IStatusBarService>(), new HexIDE.Bookmarks.BookmarkService(),
+            new BreakpointService(), run.Controller, new RunScope { RunningProject = run.Project },
+            Substitute.For<ILocalizationService>()).Initialize(module);
+        var view = new CodeEditorView { DataContext = vm };
+        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var editor = view.FindControl<AvaloniaEdit.TextEditor>("TextEditor")!;
+            editor.TextArea.Focus();
+            var badLine = vm.Document.GetLineByNumber(LineOfFile(vm.Document.Text, "End If"));
+            editor.Select(badLine.Offset, badLine.TotalLength);
+            editor.TextArea.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Delete });
+            Dispatcher.UIThread.RunJobs();
+
+            windowManager.ReceivedCalls().Should().NotContain(call =>
+                call.GetMethodInfo().Name == nameof(IWindowManager.TaskModalMessageBox));
+            module.Code.Should().NotContain("End If");
+            run.Controller.Continue();
+            Pump();
+
+            run.Halts.Should().ContainSingle();
+            run.Printed.Should().Equal("arg x", "in bad x", "after", "tick after");
+            run.Failed.Should().BeEmpty();
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
@@ -684,8 +744,11 @@ public class HaltOnErrorTests
         run.Halts[1].ReplaceLineEndings("\n").Should().Be("Compile error:\n\nLoop without Do");
         run.Places[1].Should().Be(new ErrorLocation("Helpers", LineOfFile(FormCodeText.WholeFile(module), "Loop")));
         run.Answer(debug: true);
-        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Helpers",
-            LineOfFile(FormCodeText.WholeFile(module), "Sub BadArg")));
+        var declaration = LineOfFile(FormCodeText.WholeFile(module), "Sub BadArg");
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Helpers", declaration)
+        {
+            EditableLines = new EditableLineRange(declaration + 1, declaration + 3, true),
+        });
         module.UpdateCode(module.Code.Replace("    Loop", ""));
         run.Controller.Continue();
         Pump();
@@ -840,8 +903,11 @@ public class HaltOnErrorTests
 
         run.Printed.Should().Equal("one");
         run.Answer(debug: true);
-        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Helpers",
-            LineOfFile(FormCodeText.WholeFile(module), "Sub BadTwo")));
+        var declaration = LineOfFile(FormCodeText.WholeFile(module), "Sub BadTwo");
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Helpers", declaration)
+        {
+            EditableLines = new EditableLineRange(declaration + 1, declaration + 2, true),
+        });
         module.UpdateCode(module.Code.Replace("End If ' two", ""));
         run.Controller.Continue();
         Pump();
@@ -890,7 +956,11 @@ public class HaltOnErrorTests
         run.Places.Should().Equal(new ErrorLocation("Form1", LineOf(code, statement)));
         run.Printed.Should().BeEmpty();
         run.Answer(debug: true);
-        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Form1", LineOf(code, "Sub " + handler)));
+        var declaration = LineOf(code, "Sub " + handler);
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Form1", declaration)
+        {
+            EditableLines = new EditableLineRange(declaration + 1, declaration + 2, true),
+        });
         run.Controller.Continue();
         Pump();
         run.Halts.Should().HaveCount(2);
@@ -914,7 +984,10 @@ public class HaltOnErrorTests
         run.Halts.Should().ContainSingle().Which.ReplaceLineEndings("\n").Should().Be("Compile error:\n\nSyntax error");
         run.Printed.Should().BeEmpty();
         run.Answer(debug: true);
-        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Module1", 2));
+        run.Controller.CurrentStop.Should().Be(new StoppedInfo(StopReason.RuntimeError, "Module1", 2)
+        {
+            EditableLines = new EditableLineRange(3, 4, true),
+        });
         run.Controller.Continue();
         Pump();
         run.Answer(debug: false);

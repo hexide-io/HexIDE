@@ -129,10 +129,16 @@ public enum StopReason { Breakpoint, Step, Pause, StopStatement, Watch, RuntimeE
 /// breaks on CHANGE (Break When Value Has Changed) rather than on TRUE (Break When Value Is True).</summary>
 public readonly record struct WatchBreakSpec(string Expression, bool BreakOnChange);
 
+/// <summary>Inclusive, 1-based whole-file lines an edit may change without ending the run.</summary>
+public readonly record struct EditableLineRange(int First, int Last, bool LineCountMayChange);
+
 /// <summary>Where and why execution is paused (line is 1-based, or zero with no current statement).</summary>
 public readonly record struct StoppedInfo(StopReason Reason, string Module, int Line,
     string? ConditionExpression = null, string? ConditionError = null)
 {
+    /// <summary>Lines an edit may change without ending the run, or null on stops that allow no such edits.</summary>
+    public EditableLineRange? EditableLines { get; init; }
+
     /// <summary>Idle Break has no statement: an empty module and line zero.</summary>
     public bool HasStatement => Line > 0 && !string.IsNullOrEmpty(Module);
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -9,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using AvaloniaEdit;
+using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
 using HexIDE.Bookmarks;
 using HexIDE.Debugging;
@@ -41,6 +43,7 @@ public class ResetPromptTests : IDisposable
     private readonly List<CodeEditorViewModel> made = [];
     private readonly IWindowManager windowManager = Substitute.For<IWindowManager>();
     private readonly IDebugController debugController = Substitute.For<IDebugController>();
+    private readonly RunScope runScope = new();
     private TaskCompletionSource<MessageBoxResult> answer = new();
 
     public ResetPromptTests()
@@ -81,7 +84,7 @@ public class ResetPromptTests : IDisposable
         "    Unload Me\r\n" +
         "End Sub\r\n";
 
-    private CodeEditorViewModel OpenForm()
+    private CodeEditorViewModel OpenForm(bool startsWithOptionExplicit = false)
     {
         var eventBus = Substitute.For<IEventBus>();
         eventBus.Subscribe<CreateOrNavigateToSubEvent>(Arg.Any<Action<CreateOrNavigateToSubEvent>>()).Returns(Substitute.For<IDisposable>());
@@ -98,10 +101,13 @@ public class ResetPromptTests : IDisposable
         var vm = new CodeEditorViewModel(
             windowManager, Substitute.For<IEditorService>(), Substitute.For<IProjectService>(),
             eventBus, lsp, settings, Substitute.For<IStatusBarService>(), new BookmarkService(), new BreakpointService(),
-            debugController, new RunScope(), Substitute.For<ILocalizationService>());
+            debugController, runScope, Substitute.For<ILocalizationService>());
         made.Add(vm);
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        return vm.Initialize(new FormDeserializer().Deserialize(project, Frm, NullSink.Instance)!);
+        var form = new FormDeserializer().Deserialize(project, Frm, NullSink.Instance)!;
+        if (startsWithOptionExplicit)
+            form.UpdateCode(form.Code[form.Code.IndexOf("Option Explicit", StringComparison.Ordinal)..]);
+        return vm.Initialize(form);
     }
 
     private TextEditor Show(CodeEditorViewModel vm)
@@ -151,6 +157,25 @@ public class ResetPromptTests : IDisposable
 
     private static int InCode(CodeEditorViewModel vm) =>
         vm.Document.Text.IndexOf("Unload Me", StringComparison.Ordinal);
+
+    private StoppedInfo Halt(CodeEditorViewModel vm, bool mayChange = true)
+    {
+        runScope.RunningProject = vm.FormDefinition!.Owner;
+        var line = vm.Document.GetLineByOffset(InCode(vm)).LineNumber;
+        var stop = new StoppedInfo(StopReason.RuntimeError, vm.FormDefinition.Name, line - 1)
+        {
+            EditableLines = new EditableLineRange(line, line, mayChange),
+        };
+        StopAt(stop);
+        return stop;
+    }
+
+    private void StopAt(StoppedInfo stop)
+    {
+        debugController.CurrentStop.Returns(stop);
+        debugController.Stopped += Raise.Event<Action<StoppedInfo>>(stop);
+        Dispatcher.UIThread.RunJobs();
+    }
 
     // ── Only an edit that lands asks ────────────────────────────────────────────────────────────────────
 
@@ -590,5 +615,255 @@ public class ResetPromptTests : IDisposable
 
         vm.Document.Text.Should().Be(shrunk + code);
         vm.BufferBody.Should().Be(code);
+    }
+
+    [AvaloniaFact]
+    public void Typing_in_the_editable_lines_updates_the_definition_without_prompting()
+    {
+        var vm = OpenForm();
+        var editor = Show(vm);
+        Halt(vm);
+        editor.CaretOffset = InCode(vm);
+
+        Type(editor, "x");
+
+        Prompts().Should().Be(0);
+        vm.FormDefinition!.Code.Should().Contain("xUnload Me").And.Be(vm.BufferBody);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Private Sub cmdOK_Click")]
+    [InlineData("End Sub")]
+    public void Typing_on_the_declaration_or_end_line_prompts(string text)
+    {
+        var vm = OpenForm();
+        var editor = Show(vm);
+        Halt(vm);
+        editor.CaretOffset = vm.Document.Text.IndexOf(text, StringComparison.Ordinal);
+
+        Type(editor, "x");
+
+        vm.Document.Text.Should().Contain("x" + text);
+        Prompts().Should().Be(1);
+        Answer(MessageBoxResult.Cancel);
+    }
+
+    [AvaloniaFact]
+    public void Adding_a_line_prompts_when_the_line_count_is_fixed()
+    {
+        var vm = OpenForm();
+        var editor = Show(vm);
+        Halt(vm, mayChange: false);
+        editor.CaretOffset = InCode(vm);
+        var lines = vm.Document.LineCount;
+
+        Press(editor, Key.Enter);
+
+        vm.Document.LineCount.Should().Be(lines + 1);
+        Prompts().Should().Be(1);
+        Answer(MessageBoxResult.Cancel);
+    }
+
+    [AvaloniaFact]
+    public void Adding_a_line_moves_the_end_of_the_editable_range()
+    {
+        var vm = OpenForm();
+        var editor = Show(vm);
+        var stop = Halt(vm);
+        editor.CaretOffset = InCode(vm);
+        var lines = vm.Document.LineCount;
+
+        Press(editor, Key.Enter);
+        vm.Document.LineCount.Should().Be(lines + 1);
+        Prompts().Should().Be(0);
+        vm.Document.GetLineByOffset(InCode(vm)).LineNumber.Should().Be(stop.EditableLines!.Value.Last + 1);
+        editor.CaretOffset = InCode(vm);
+        Type(editor, "x");
+
+        Prompts().Should().Be(0);
+        vm.FormDefinition!.Code.Should().Contain("xUnload Me").And.Be(vm.BufferBody);
+    }
+
+    [AvaloniaFact]
+    public void Indenting_the_body_and_end_line_still_prompts()
+    {
+        var vm = OpenForm();
+        var editor = Show(vm);
+        Halt(vm);
+        var body = vm.Document.GetLineByOffset(InCode(vm));
+        var end = body.NextLine!;
+        editor.Select(body.Offset, end.EndOffset - body.Offset);
+        var changedLines = new List<int>();
+        void Changing(object? sender, DocumentChangeEventArgs e) =>
+            changedLines.Add(vm.Document.GetLineByOffset(e.Offset).LineNumber);
+        vm.Document.Changing += Changing;
+
+        var window = windows[0];
+        window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        vm.Document.Changing -= Changing;
+        changedLines.Should().Equal(body.LineNumber, end.LineNumber);
+        Prompts().Should().Be(1);
+        Answer(MessageBoxResult.Cancel);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, false)]
+    public async Task Clipboard_edits_respect_the_range(bool paste, bool mayChange, bool editEndLine)
+    {
+        var vm = OpenForm();
+        var editor = Show(vm);
+        Halt(vm, mayChange);
+        var offset = editEndLine ? vm.Document.Text.IndexOf("End Sub", StringComparison.Ordinal) : InCode(vm);
+        if (paste)
+        {
+            await TopLevel.GetTopLevel(editor)!.Clipboard!.SetTextAsync("Pasted ");
+            editor.CaretOffset = offset;
+        }
+        else
+            editor.Select(offset, "Unload ".Length);
+        var before = vm.Document.Text;
+        var gesture = (paste ? ApplicationCommands.PasteCommand : ApplicationCommands.CutCommand).Gestures[0];
+
+        Press(editor, gesture.Key, gesture.KeyModifiers);
+        for (var i = 0; i < 50 && vm.Document.Text == before; i++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        vm.Document.Text.Should().NotBe(before);
+        var prompts = editEndLine || (paste && !mayChange) ? 1 : 0;
+        Prompts().Should().Be(prompts);
+        if (prompts != 0)
+            Answer(MessageBoxResult.Cancel);
+        vm.FormDefinition!.Code.Should().Be(vm.BufferBody);
+    }
+
+    [AvaloniaFact]
+    public void Undo_and_redo_of_an_edit_update_the_definition_without_prompting()
+    {
+        var vm = OpenForm();
+        var editor = Show(vm);
+        Halt(vm);
+        var before = vm.BufferBody;
+        editor.CaretOffset = InCode(vm);
+        Type(editor, "x");
+        var typed = vm.BufferBody;
+        vm.FormDefinition!.Code.Should().Be(typed);
+
+        var undo = ApplicationCommands.UndoCommand.Gestures[0];
+        Press(editor, undo.Key, undo.KeyModifiers);
+        vm.BufferBody.Should().Be(before);
+        vm.FormDefinition.Code.Should().Be(before);
+
+        var redo = ApplicationCommands.RedoCommand.Gestures[0];
+        Press(editor, redo.Key, redo.KeyModifiers);
+        vm.BufferBody.Should().Be(typed);
+        vm.FormDefinition.Code.Should().Be(typed);
+        Prompts().Should().Be(0);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Cancel_restores_the_editable_range_after_a_change_across_its_boundary(bool split)
+    {
+        var vm = OpenForm();
+        var editor = Show(vm);
+        Halt(vm);
+        var view = (CodeEditorView)windows[^1].Content!;
+        if (split)
+        {
+            view.ToggleSplit();
+            Dispatcher.UIThread.RunJobs();
+        }
+        var before = vm.BufferBody;
+        var start = vm.Document.Text.IndexOf("cmdOK_Click", StringComparison.Ordinal);
+        editor.Select(start, InCode(vm) - start + 1);
+        Press(editor, Key.Delete);
+        Prompts().Should().Be(1);
+
+        Answer(MessageBoxResult.Cancel);
+        vm.FormDefinition!.Code.Should().Be(before);
+        if (split)
+        {
+            var pane = view.FindControl<Grid>("SplitHost")!.Children.OfType<CodeEditorView>().Single();
+            editor = pane.FindControl<TextEditor>("TextEditor")!;
+            editor.TextArea.Focus();
+        }
+        editor.CaretOffset = InCode(vm);
+        Type(editor, "x");
+
+        Prompts().Should().Be(1);
+        vm.FormDefinition.Code.Should().Contain("xUnload Me").And.Be(vm.BufferBody);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("other document")]
+    [InlineData("no range")]
+    [InlineData("continued")]
+    public void Leaving_an_editable_stop_restores_the_prompt(string next)
+    {
+        var vm = OpenForm();
+        var editor = Show(vm);
+        var stop = Halt(vm);
+        if (next == "continued")
+        {
+            debugController.CurrentStop.Returns((StoppedInfo?)null);
+            debugController.Continued += Raise.Event<Action>();
+        }
+        else
+            StopAt(next == "no range" ? stop with { EditableLines = null } : stop with { Module = "Other" });
+        editor.CaretOffset = InCode(vm);
+
+        Type(editor, "x");
+
+        vm.Document.Text.Should().Contain("xUnload Me");
+        Prompts().Should().Be(1);
+        Answer(MessageBoxResult.Cancel);
+    }
+
+    [AvaloniaFact]
+    public void Replacing_content_without_a_view_updates_the_definition_at_the_halt()
+    {
+        var vm = OpenForm();
+        Halt(vm);
+
+        vm.ReplaceContent(vm.Document.Text.Replace("Unload Me", "' fixed")).Refusal.Should().BeNull();
+
+        vm.FormDefinition!.Code.Should().Contain("' fixed").And.Be(vm.BufferBody);
+    }
+
+    [AvaloniaFact]
+    public void Undo_of_a_header_write_does_not_publish_code_with_a_stale_prefix()
+    {
+        var vm = OpenForm(startsWithOptionExplicit: true);
+        var editor = Show(vm);
+        Halt(vm);
+        var published = new List<string>();
+        var form = vm.FormDefinition!;
+        form.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FormDefinition.Code))
+                published.Add(form.Code);
+        };
+        vm.RefreshPrefix(FormCodeText.Prefix(form).Replace("\"Orders\"", "\"Orders more\""));
+        editor.CaretOffset = InCode(vm);
+        Type(editor, "x");
+        var undo = ApplicationCommands.UndoCommand.Gestures[0];
+
+        Press(editor, undo.Key, undo.KeyModifiers);
+        form.Code.Should().StartWith("Option Explicit").And.Be(vm.BufferBody);
+        Press(editor, undo.Key, undo.KeyModifiers);
+        form.Code.Should().StartWith("Option Explicit").And.Be(vm.BufferBody);
+
+        published.Should().NotBeEmpty().And.OnlyContain(code => code.StartsWith("Option Explicit", StringComparison.Ordinal));
     }
 }

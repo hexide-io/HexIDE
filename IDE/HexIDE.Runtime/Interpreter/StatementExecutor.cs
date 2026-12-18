@@ -7431,10 +7431,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     }
 
     internal async Task<ProcedureInfo> HaltOnDeferredCompileError(DeferredCompile deferred, int declarationLine,
-        Func<ProcedureInfo?> rebuild)
+        Func<ProcedureInfo?> rebuild, Func<EditableLineRange?> editableLines)
     {
         // Keep the same activation at the declaration so a retry cannot reevaluate the caller's arguments (#7204).
-        while (CompileHaltsHere() && await HaltOnCompileError(deferred.Error, declarationLine))
+        while (CompileHaltsHere() && await HaltOnCompileError(deferred.Error, declarationLine, editableLines()))
         {
             if ((deferred.Fixed ?? rebuild()) is { } fixedProcedure)
                 return fixedProcedure;
@@ -7442,12 +7442,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         throw deferred.Error;
     }
 
-    private async Task<bool> HaltOnCompileError(VBCompileErrorException error, int line)
+    private async Task<bool> HaltOnCompileError(VBCompileErrorException error, int line, EditableLineRange? editable = null)
     {
         currentLine = line;
         ErrorLocation.Note(error, currentModule.Name, line);
         var halt = interpreter.ObserveDebugGate(
-            interpreter.DebugController!.HaltOnCompileErrorAsync(error, line, currentModule.Name, this)).AsTask();
+            interpreter.DebugController!.HaltOnCompileErrorAsync(error, line, currentModule.Name, this, editable)).AsTask();
         return interpreter.Events is { } events ? await events.WhileWaitingOnWindow(halt) : await halt;
     }
 

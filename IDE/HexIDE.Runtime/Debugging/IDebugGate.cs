@@ -100,7 +100,8 @@ public interface IDebugGate : IDebugController
     Func<VBCompileErrorException, Task<bool>>? CompileHaltHost { get; set; }
 
     /// <summary>Halt at a compile error met by the walk; Debug breaks and retries, End resets the run.</summary>
-    ValueTask<bool> HaltOnCompileErrorAsync(VBCompileErrorException error, int line, string module, IDebugFrame? frame);
+    ValueTask<bool> HaltOnCompileErrorAsync(VBCompileErrorException error, int line, string module, IDebugFrame? frame,
+        EditableLineRange? editable = null);
 }
 
 /// <summary>

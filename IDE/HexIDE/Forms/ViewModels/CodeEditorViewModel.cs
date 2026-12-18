@@ -169,6 +169,9 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     /// <summary>The project currently running, or null. Read live, never captured.</summary>
     public ProjectDefinition? RunningProject => runScope.RunningProject;
 
+    internal bool IsExecutingHere(string module) =>
+        identity is { } document && RunningProject is { } running && document.IsIn(running) && document.IsNamed(module);
+
     /// <summary>
     /// True when the underlying file cannot be written back faithfully, so a code edit would be discarded
     /// at save time.
@@ -321,6 +324,9 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             RefreshBufferModified();
             if (identity is { } document && DocumentContent.CodeAheadOfModel(document, this))
                 runScope.RecordEdit(document);
+            // TextChanged runs after the undo group has replayed, including any HeaderWrite that restores bufferPrefix.
+            if (debugController.CurrentStop is { EditableLines: not null } stop && IsExecutingHere(stop.Module))
+                FlushCodeToDefinition(onlyWhereAhead: true);
         };
 
         // Refresh the tab title (its "(Code)" suffix is localized) when the language changes. Unsubscribe on Dispose
@@ -375,25 +381,9 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             // so a flush that has merely been queued is a flush that did not happen. Inlines when already
             // on the UI thread, which every in-app caller is.
             if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
-                Flush();
+                FlushCodeToDefinition(e.OnlyWhereAhead);
             else
-                Avalonia.Threading.Dispatcher.UIThread.Invoke(Flush);
-
-            void Flush()
-            {
-                // Split at the prefix, not the whole buffer: the model keeps holding the code section, and
-                // writing the composed text back would put the designer block into Code, where the
-                // interpreter compiles it as VB.
-                var body = BufferBody;
-                var ahead = formDefinition is { } form && !string.Equals(body, form.Code, StringComparison.Ordinal)
-                    || moduleDefinition is { } module && !string.Equals(body, module.Code, StringComparison.Ordinal);
-                if (e.OnlyWhereAhead && !ahead)
-                    return;
-                formDefinition?.UpdateCode(body);
-                if (moduleDefinition is not null)
-                    moduleDefinition.UpdateCode(body);
-                RefreshModelModified();
-            }
+                Avalonia.Threading.Dispatcher.UIThread.Invoke(() => FlushCodeToDefinition(e.OnlyWhereAhead));
         }));
         AutoDispose(this.eventBus.Subscribe<DocumentSavedEvent>(e =>
         {
@@ -478,6 +468,22 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             if (session is { } closing)
                 ProjectLspDocument.CloseWindow(lspClient, Identity, closing, eventBus, IsModified && !unloading);
         }));
+    }
+
+    private void FlushCodeToDefinition(bool onlyWhereAhead)
+    {
+        // Split at the prefix, not the whole buffer: the model keeps holding the code section, and
+        // writing the composed text back would put the designer block into Code, where the
+        // interpreter compiles it as VB.
+        var body = BufferBody;
+        var ahead = formDefinition is { } form && !string.Equals(body, form.Code, StringComparison.Ordinal)
+            || moduleDefinition is { } module && !string.Equals(body, module.Code, StringComparison.Ordinal);
+        if (onlyWhereAhead && !ahead)
+            return;
+        formDefinition?.UpdateCode(body);
+        if (moduleDefinition is not null)
+            moduleDefinition.UpdateCode(body);
+        RefreshModelModified();
     }
 
     private void FollowMarks(object? sender, DocumentChangeEventArgs change)

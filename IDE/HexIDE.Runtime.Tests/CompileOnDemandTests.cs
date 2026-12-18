@@ -455,7 +455,12 @@ public class CompileOnDemandTests : BaseVBTestFixture
             #End If
             """;
         var edit = source.Replace("Changed = False", "Changed = True").Replace("    End If", "");
-        await ResumeWithEdit(Build(source), "Module1", source, edit, nextError: ("End If without block If", 7));
+        await ResumeWithEdit(Build(source), "Module1", source, edit, nextError: ("End If without block If", 7),
+            checkStops: (first, next) =>
+            {
+                first.EditableLines.Should().Be(new EditableLineRange(6, 7, false));
+                next?.EditableLines.Should().Be(first.EditableLines);
+            });
         AssertDebugLog([]);
     }
 
@@ -463,12 +468,124 @@ public class CompileOnDemandTests : BaseVBTestFixture
     public async Task With_no_text_host_the_same_compile_error_halts_again()
     {
         await ResumeWithEdit(Build(BrokenSibling), "Module1", BrokenSibling, BrokenSibling.Replace("End If", ""),
-            nextError: ("End If without block If", 10), hosted: false);
+            nextError: ("End If without block If", 10), hosted: false,
+            checkStops: (first, next) =>
+            {
+                first.EditableLines.Should().BeNull();
+                next?.EditableLines.Should().BeNull();
+            });
         AssertDebugLog(["good"]);
     }
 
+    [Theory]
+    [InlineData(5, true, false)]
+    [InlineData(6, true, true)]
+    [InlineData(7, false, true)]
+    [InlineData(8, false, false)]
+    public async Task The_editable_range_follows_the_edges_of_a_continued_declaration(int changedLine,
+        bool errorIsFirst, bool accepted)
+    {
+        var lines = new[]
+        {
+            "Sub Main()", "    Bad 1", "End Sub", "Sub Bad( _", "    ByVal v As Long)",
+            errorIsFirst ? "    End If" : "    Debug.Print \"fixed\"",
+            errorIsFirst ? "    Debug.Print \"fixed\"" : "    End If",
+            "End Sub",
+        };
+        var source = string.Join("\n", lines);
+        lines[errorIsFirst ? 5 : 6] = "";
+        lines[changedLine - 1] += " ' x";
+        await ResumeWithEdit(Build(source), "Module1", source, string.Join("\n", lines),
+            nextError: accepted ? null : ("End If without block If", errorIsFirst ? 6 : 7),
+            checkStops: (first, next) =>
+            {
+                first.EditableLines.Should().Be(new EditableLineRange(6, 7, true));
+                if (!accepted)
+                    next?.EditableLines.Should().BeNull();
+            });
+        AssertDebugLog(accepted ? ["fixed"] : []);
+    }
+
+    [Fact]
+    public async Task A_still_broken_edit_updates_the_range_to_its_current_line_count()
+    {
+        var edit = BrokenSibling.Replace("End If", "Loop\n    x = 1");
+        await ResumeWithEdit(Build(BrokenSibling), "Module1", BrokenSibling, edit, nextError: ("Loop without Do", 10),
+            checkStops: (first, next) =>
+            {
+                first.EditableLines.Should().Be(new EditableLineRange(9, 10, true));
+                next?.EditableLines.Should().Be(new EditableLineRange(9, 11, true));
+            });
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("\nSub Later()\nEnd Sub", false)]
+    [InlineData("\nPrivate Declare Sub Later Lib \"later.dll\" ()", false)]
+    public async Task The_range_allows_line_count_changes_only_below_all_other_callable_declarations(
+        string following, bool mayChange)
+    {
+        var source = BrokenSibling + following;
+        await ResumeWithEdit(Build(source), "Module1", source, source, nextError: ("End If without block If", 10),
+            checkStops: (first, next) =>
+            {
+                first.EditableLines.Should().Be(new EditableLineRange(9, 10, mayChange));
+                next?.EditableLines.Should().Be(first.EditableLines);
+            });
+    }
+
+    [Theory]
+    [InlineData("Err.Raise 5")]
+    [InlineData("NoSuchSub")]
+    public async Task Breakpoints_steps_and_statement_error_halts_have_no_editable_range(string statement)
+    {
+        var source = $$"""
+            Sub Main()
+                Debug.Print "first"
+                Debug.Print "second"
+                {{statement}}
+            End Sub
+            """;
+        var debugger = new DebugController
+        {
+            CompileHaltHost = _ => Task.FromResult(true),
+            HaltHost = _ => Task.FromResult(true),
+            ErrorTrapping = ErrorTrapping.BreakOnAllErrors,
+        };
+        var vb = Build(source);
+        vb.DebugController = debugger;
+        vb.ModuleText = _ => source;
+        debugger.SetBreakpoints("Module1", [2]);
+        var stopped = new TaskCompletionSource<StoppedInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        debugger.Stopped += info => stopped.TrySetResult(info);
+        var run = vb.RunStartupSubMain();
+        try
+        {
+            await CheckStop(StopReason.Breakpoint);
+            debugger.StepInto();
+            await CheckStop(StopReason.Step);
+            debugger.Continue();
+            await CheckStop(StopReason.RuntimeError);
+        }
+        finally
+        {
+            debugger.Stop();
+            try { await run.Guarded(); }
+            catch (StopExecutionSignal) { }
+        }
+
+        async Task CheckStop(StopReason reason)
+        {
+            var info = await stopped.Task.Guarded();
+            info.Reason.Should().Be(reason);
+            info.EditableLines.Should().BeNull();
+            stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+    }
+
     private static async Task ResumeWithEdit(BasicInterpreter vb, string module, string source, string edit,
-        (string Message, int Line)? nextError = null, Func<Func<Task>, Task>? afterRun = null, bool hosted = true)
+        (string Message, int Line)? nextError = null, Func<Func<Task>, Task>? afterRun = null, bool hosted = true,
+        Action<StoppedInfo, StoppedInfo?>? checkStops = null)
     {
         var errors = new List<VBCompileErrorException>();
         var debugger = new DebugController
@@ -503,11 +620,13 @@ public class CompileOnDemandTests : BaseVBTestFixture
                 Check(errors[1], expected.Message, module, expected.Line);
                 if (!hosted)
                     errors[1].Should().BeSameAs(errors[0]);
+                checkStops?.Invoke(stopped, await resumedStop);
             }
             else
             {
                 result.Should().BeSameAs(run, "the fixed body should run without another compile halt");
                 errors.Should().ContainSingle();
+                checkStops?.Invoke(stopped, null);
                 if (afterRun is null)
                     await run;
                 else
