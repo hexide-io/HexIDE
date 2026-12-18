@@ -380,6 +380,12 @@ or activating it SHALL NOT load, edit or discard the preserved item.
 - **THEN** its entry appears with the missing-file marker, and nothing asks the file system about that path
 - **AND** a preserved line on the share or network drive the project was opened from is looked for, as a member there is
 
+#### Scenario: A preserved line in a network folder mounted on Linux or macOS
+- **WHEN** on Linux or macOS, a preserved line leads into a network folder that is mounted or automounted there
+- **THEN** it is judged local, since off Windows any path from `/` is, and asking about a path under an automount
+  point contacts its host
+- **AND** so this rule keeps preserved lines off other computers on Windows only, for now (#7190)
+
 ### Requirement: Preserved items show distinct missing-file and unsupported markers
 Missing files SHALL have a missing-file overlay and localized label; unsupported UserDocuments SHALL have
 a distinct unsupported overlay and localized label. Both markers SHALL appear when an unsupported item's file
