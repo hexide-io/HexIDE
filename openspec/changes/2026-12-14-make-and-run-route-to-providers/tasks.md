@@ -2,13 +2,13 @@
 
 - [x] Jen chooses a shape on `q-6812-make-run-shape-1214` (design.md section 1), or its default, A, applies from
   2026-12-15 at 06:05Z. A applied by default; the Run recommendation stays hers to confirm.
-- [ ] Jen has seen the deltas, or 24 hours have passed since the note on her card (the retro's card-default rule).
-  Nothing is briefed before then.
+- [x] Jen has seen the deltas, or 24 hours have passed since the note on her card (the retro's card-default rule).
+  Nothing is briefed before then. The 24 hours passed on 2026-12-16 at 12:04Z; the card stays open for her answer.
 - [x] #7000 (#6805's change) merged in batch 695.
 - [x] hexide-frm reviews sections 4 and 8 (2026-12-14, folded in).
 - [x] rdcore checks section 8 against RDCore's tree (2026-12-14, folded in).
 - [x] hexide-mcp reviews section 6 (2026-12-14, folded in).
-- [ ] The supervisor's security review of the four items design.md lists.
+- [x] The supervisor's security review of the four items design.md lists (passed 2026-12-16, at `347d2d4a3`).
 - [ ] A VB6 probe (hexide-int): does `VB6.EXE /make` run a project's UserControl code, and does the `.vbp` store the
   Debugging tab's start program? Record both in the oracle.
 - [x] A VB6 probe (hexide-frm, measured for oracle PR #7038): does VB6's own Save Project keep a `.vbp`'s
