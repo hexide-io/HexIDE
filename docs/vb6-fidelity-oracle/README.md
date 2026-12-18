@@ -1157,6 +1157,7 @@ added afterwards.
 - [Toolbar: controls held by a bar, and a bar control array, on an ordinary form (2026-12-17, #7309, #7310, SP6)](in-box-controls-the-toolbar.md#controls-held-by-a-bar-and-a-bar-control-array-on-an-ordinary-form-2026-12-17-7309-7310-make-native-and-p-code-sp6)
 - [Toolbar: bars that hold nothing, on an ordinary form: the form's width, a button's Left, and wrapping (2026-12-17, #7344, #7345, SP6)](in-box-controls-the-toolbar.md#bars-that-hold-nothing-on-an-ordinary-form-the-forms-width-a-buttons-left-and-wrapping-2026-12-17-7344-7345-make-native-and-p-code-sp6)
 - [Toolbar: where a wrapping bar breaks its rows, and its Height (2026-12-18, #7356, SP6)](in-box-controls-the-toolbar.md#where-a-wrapping-bar-breaks-its-rows-and-its-height-2026-12-18-7356-make-native-and-p-code-sp6)
+- [Toolbar: a bar at Align 0, 3 or 4 on an ordinary form (2026-12-18, #7378, SP6)](in-box-controls-the-toolbar.md#a-bar-at-align-0-3-or-4-on-an-ordinary-form-2026-12-18-7378-make-native-and-p-code-sp6)
 - [In-box controls: the ListView (2026-10-26, #1085)](in-box-controls-the-listview.md#in-box-controls-the-listview-2026-10-26-1085)
 - [The ListView's font: items, sub-items, headers and the label editor (2026-11-21, #2895, SP6)](in-box-controls-the-listview.md#the-font-items-sub-items-headers-and-the-label-editor-2026-11-21-2895-sp6)
 - [In-box controls: the TreeView (2026-10-27, #1086)](in-box-controls-the-treeview.md#in-box-controls-the-treeview-2026-10-27-1086)

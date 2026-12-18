@@ -1298,3 +1298,63 @@ its row was at `Left` 0.
 (`IDE/HexIDE.Runtime/BuiltinControls/ToolbarItems.cs:173-189`) breaks a row before whichever button overflows, and
 treats a separator like any other button. That gives w1's, w6's and w9's rows. At every break at a separator or
 placeholder (w0, w2 to w5, w7 and w8), it would place the buttons differently (#7356).
+
+### A bar at Align 0, 3 or 4 on an ordinary form (2026-12-18, #7378, `/make`, native and p-code, SP6)
+
+**The question.** Every row above is for a bar on the top or bottom edge. Where does a bar at `Align` 0 (none), 3
+(left) or 4 (right) sit, and how big is it? Where are its buttons, and where are the controls it holds? Each is read at
+Show, after the form changes size, and after a placeholder's width changes.
+
+**The probe.** VB6 SP6 `/make`, native code and p-code, run on the guest's console at 96 dpi. **Native and p-code logged
+the same lines.** Each form's client is 4560 by 3015, with no menu. Every bar is th1's, and pb1's top bar (above),
+with only `Align` changed. It's saved at 0, 0, 4560 by 420, with two buttons: a placeholder (`Style = 4`, `Object.Width = 1500`), then a
+plain button with no caption.
+- **n0, n3 and n4:** the bar at `Align` 0, 3 or 4, holding nothing.
+- **h0, h3 and h4:** the same bar holding th1's two controls. Combo1 is at 60, 30, 1500 by 315, and Text1 at 3000, 30,
+  900 by 285.
+
+Each step's reads came after the statement, and every `Err.Number` was 0. Each project holding controls gave the same
+bar and button reads as the project at its `Align` holding nothing.
+
+**The bar's `Left`, `Top`, `Width` and `Height`, in twips:**
+
+| Step | Client | `Align` 0 | `Align` 3 | `Align` 4 |
+|---|---|---|---|---|
+| `Form1.Show` | 4560 by 3015 | 0, 0, 4560, 420 | 0, 0, 4560, 3015 | 0, 0, 4560, 3015 |
+| `Form1.Width = Form1.Width + 1500` | 6060 by 3015 | 0, 0, 4560, 420 | 0, 0, 4560, 3015 | **1500**, 0, 4560, 3015 |
+| `Form1.Height = Form1.Height + 900` | 6060 by 3915 | 0, 0, 4560, 420 | 0, 0, 4560, **3915** | 1500, 0, 4560, **3915** |
+| `Toolbar1.Buttons(1).Width = 2400` | 6060 by 3915 | unchanged | unchanged | unchanged |
+
+**The buttons' `Left`, `Top`, `Width` and `Height`, the same at every `Align`.** `ButtonWidth` read 345.2599 and
+`ButtonHeight` 329.9528 throughout.
+
+| Step | `Buttons(1)` | `Buttons(2)` |
+|---|---|---|
+| `Form1.Show`, and after both resizes | 0, 30.04725, 1500, 329.9528 | 1500.095, 30.04725, 345.2599, 329.9528 |
+| `Toolbar1.Buttons(1).Width = 2400` | 0, 30.04725, 2400, 329.9528 | 2399.811, 30.04725, 345.2599, 329.9528 |
+
+**The held controls (h0, h3 and h4).** They read the same at every step and every `Align`. Combo1: `Container`
+Toolbar1, at 60, 30, 1500 by 315. Text1: `Container` Toolbar1, at 3000, 30, 900 by 285. Both read `Visible` True.
+
+**What the rows show:**
+- **At `Align` 0 the bar kept its saved place and size** through both resizes. pb1's and th1's top bars widened with
+  their forms, to 6060.
+- **At `Align` 3 and 4 the bar kept its saved `Width` of 4560 and took the client's height,** following it to 3915. It
+  didn't follow the form's width.
+- **At `Align` 4 the bar's right edge stayed on the client's right edge.** Its `Left` was the client's width less its
+  own 4560: 0, then 1500.
+- **The buttons read as pb1's top bar's did, at every `Align`:** one row along the bar's top, with the same `Left`,
+  `Top`, `Width` and `Height` before and after the placeholder's change.
+- **The held controls stayed where they were saved, inside the bar,** at every `Align`, as th1's did on top.
+
+**Not measured:**
+- a left or right bar saved narrower than its buttons, or with more buttons than fit;
+- captioned buttons, a flat bar, and `Wrappable = False`;
+- a left or right bar beside another aligned control;
+- hiding the bar;
+- an MDI form;
+- session 0, and any scaling but 96 dpi.
+
+**HexIDE on main at `de03870c1`, read, not run:** the runtime's reader refuses every `Align` but 1 and 2 for a Toolbar
+(`IDE/HexIDE.Runtime/Components/InBox/ToolbarComponentClass.cs:105`), so all six of these forms stop before
+`Form_Load`. #7378 saw that refusal in the running IDE for th1's form at `Align` 0 and 3.
