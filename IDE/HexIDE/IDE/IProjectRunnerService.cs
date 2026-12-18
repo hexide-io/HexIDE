@@ -9,7 +9,11 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     /// <summary>A new run has been claimed, before interpreter code can execute; also raised when an external session starts.</summary>
     event Action? RunStarting;
 
-    void RunProject(ProjectDefinition projectDefinition, bool stepInto = false);
+    /// <summary>
+    /// Runs a project in the IDE. With <paramref name="fullCompile"/>, the engine is asked to compile all of the project's
+    /// code before any of it runs, as VB6's Start With Full Compile does (#7311).
+    /// </summary>
+    void RunProject(ProjectDefinition projectDefinition, bool stepInto = false, bool fullCompile = false);
 
     /// <summary>
     /// Whether an external debug session may start from <paramref name="launchFile"/>. Asks first, in one question, when
@@ -24,8 +28,11 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     /// until it is answered Yes, and then starts by itself.
     /// </summary>
     IReadOnlyList<UntrustedFile>? AskingToRun { get; }
-    /// <summary>Runs the startup project in the IDE, as Run To Cursor, Restart, a full compile and F8 from idle do.</summary>
-    void RunStartupProject(bool stepInto = false);
+    /// <summary>
+    /// Runs the startup project in the IDE, as Run To Cursor, Restart, Start With Full Compile and F8 from idle do. Only
+    /// Start With Full Compile passes <paramref name="fullCompile"/>: VB6's other starts weren't measured (#7311).
+    /// </summary>
+    void RunStartupProject(bool stepInto = false, bool fullCompile = false);
 
     /// <summary>
     /// What F5 and Run &gt; Start do from idle: the startup project with the add-in launch its user chose for it, or in
