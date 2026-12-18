@@ -4349,7 +4349,9 @@ public static partial class UiAutomationDriver
                 && before is not null && InAttachedPopupOver(control, before);
             var retained = before is not null && (ReferenceEquals(before, control) || IsUnderInView(control, before)
                 || dismissingAncestorPopup);
-            var target = retained ? before : FindKeyTarget(control);
+            // Avalonia raises a key with nothing focused on the window itself (#7389).
+            var windowWithoutFocus = before is null && control is Window;
+            var target = retained ? before : windowWithoutFocus ? control : FindKeyTarget(control);
             var windowFallback = target is null && control is Window;
             if (windowFallback)
                 target = control;
@@ -4414,7 +4416,7 @@ public static partial class UiAutomationDriver
             var where = ReferenceEquals(target, control)
                 ? string.Empty
                 : $" on {Describe(target)}{receiverAddress}";
-            var focused = target.IsFocused || target.Focus();
+            var focused = !windowWithoutFocus && (target.IsFocused || target.Focus());
             var after = top?.FocusManager?.GetFocusedElement() as Control;
             var focusMove = !ReferenceEquals(before, after)
                 ? $"moved focus from {beforePath} to {(after is null ? "nothing" : PathWithin(top!, "Window", after) ?? Describe(after))}; "
@@ -4445,9 +4447,11 @@ public static partial class UiAutomationDriver
                     : "; ") + partial.Left + SelectionState(deletionArea, reportCaret)
                 : string.Empty;
             if (chordRead.Length > 0) changed = changed.TrimEnd('.');
-            var windowNote = windowFallback
-                ? ". The key went to the window itself, as a person's does when nothing on it that shows can take focus."
-                : string.Empty;
+            var windowNote = windowWithoutFocus
+                ? ". The key went to the window itself, as a person's does when nothing in it has focus. To press it on a control, address that control."
+                : windowFallback
+                    ? ". The key went to the window itself, as a person's does when nothing on it that shows can take focus."
+                    : string.Empty;
             return new InteractOutcome(true, mechanism,
                 $"{focusMove}pressed {chord}{parsedKey}{where}{HeldNote(parsedKey, mods)}"
                 + (typedText is null ? "" : $"; it typed \"{typedText}\", as the key does") + $"{changed}{chordRead}{windowNote}", null);

@@ -2871,6 +2871,7 @@ public class UiAutomationDriverTests
         AutomationProperties.SetAutomationId(first, "First");
         AutomationProperties.SetAutomationId(second, "Second");
         var host = new StackPanel();
+        AutomationProperties.SetAutomationId(host, "Editors");
         host.Children.Add(first);
         host.Children.Add(second);
         var window = Show(host);
@@ -2884,7 +2885,8 @@ public class UiAutomationDriverTests
                     RoutingStrategies.Tunnel);
             }
 
-            var outcome = UiAutomationDriver.PressKey(window, "F12", null, "Window");
+            var hostPath = UiAutomationDriver.PathWithin(window, "Window", host);
+            var outcome = UiAutomationDriver.PressKey(host, "F12", null, hostPath);
 
             outcome.Success.Should().BeTrue(outcome.Error);
             got.Should().NotBeNull();
