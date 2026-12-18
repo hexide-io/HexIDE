@@ -378,3 +378,59 @@ cannot get past that:
 - Alt+Space, Alt+F4, Alt+Tab, Alt+Esc, Ctrl+Esc and Shift+F10.
 
 Ctrl+Alt and AltGr chords and Alt with the numeric keypad were not run either.
+
+### A form whose controls can't take the focus (2026-12-18, #7352, `/make`, native and p-code, SP6)
+
+**The question.** "A form with no controls", above, raised its own KeyDown, KeyPress and KeyUp. Does a form that
+holds controls, none of which can take the focus, do the same?
+
+**The probe.** VB6 SP6 `/make`, native code and p-code, run on the guest's console. **Native and p-code logged the
+same lines in all seven projects.**
+- **Form1, the case:**
+  - kh0: no controls, as this harness's check against the section above.
+  - kh1: Text1, saved with `Visible = False`.
+  - kh2: th1's form (in-box-controls-the-toolbar.md, "Controls held by a bar"): a top Toolbar holding Combo1 and
+    Text1. After Show, with the focus on Combo1, `Toolbar1.Visible = False`.
+  - kh3: Label1 and Line1 only.
+  - kh4: Text1 and Command1, both saved with `Enabled = False`.
+  - kh5: Text1 only, focused at Show, then `Text1.Visible = False`.
+  - kh6: Timer1 only, disabled.
+- **The input:** `Sub Main` pressed `k`, Enter and F2 with `keybd_event`, each key down then up, and ran DoEvents
+  for 300 ms after each. KeyPreview was set at run time: False for the first round, True for the second.
+- **The reads:** after each key, `Screen.ActiveControl`, the window `GetFocus` returned, and whether
+  `GetForegroundWindow` returned Form1.
+- **The checks that the keys arrived:** Form1 was the foreground window throughout. In every project, Form2, holding
+  Text1, was shown last, and its Text1 raised `k`'s events. Where Form1's control could take the focus again (kh1,
+  kh2, kh4, kh5), it was shown or enabled and focused, and it raised `k`'s events. In kh5, Text1 raised them before
+  it was hidden, too.
+
+**The rows.** Form1 raised the same events in all seven projects, with KeyPreview False and True:
+
+| Key | Form1's events |
+|---|---|
+| `k` | KeyDown 75 0, KeyPress 107, KeyUp 75 0 |
+| Enter | KeyDown 13 0, KeyPress 13, KeyUp 13 0 |
+| F2 | KeyDown 113 0, KeyUp 113 0 |
+
+Each time, `Screen.ActiveControl` raised 91, and `GetFocus` returned Form1's own window.
+
+**What the rows show:**
+- **A form raises its own key events whenever no control has the focus,** whatever it holds: hidden controls,
+  disabled ones, a Label and a Line, or a Timer. Hiding the control that had the focus (kh2, kh5) left the focus on
+  the form.
+- **KeyPreview True raised each event once,** not twice.
+- **Showing the bar again in kh2 put the focus back on Combo1,** as th1 recorded. `GetFocus` returned Combo1's edit
+  box. Combo1 raised `k`'s events then, and the form raised none.
+
+**Not measured:** Tab, Esc and arrows on such a form; a form holding only a Frame, an Image or a Shape; a modal form;
+an MDI child.
+
+**A trap in the harness.** The first runs delivered no key at all, not even to Form2's Text1. A "New notification"
+window of the guest's ShellExperienceHost, open since 2026-11-18, held the foreground, and `SetForegroundWindow`
+returned 0. Neither an Alt press nor Esc dismissed it, whether the probe sent them or Hyper-V's keyboard did.
+Stopping that process by its PID cleared it. The probe now logs which window has the foreground before it sends a
+key. A probe that reads no key event should check this first.
+
+**HexIDE on main at `13d4f7f7e`, read, not run:** `ControlKeyEvents.AttachEmptyForm` raises the form's key events
+only while its `Controls.Count` is 0 (`IDE/HexIDE.Runtime/BuiltinControls/ControlKeyEvents.cs:147`). So kh0 is the
+only one of these forms that raises them (#7352).
