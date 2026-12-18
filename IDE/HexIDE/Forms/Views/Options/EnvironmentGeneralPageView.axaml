@@ -28,6 +28,32 @@
                 <controls:IdeRadioButton GroupName="ErrorTrapping" IsChecked="{CompiledBinding IsBreakOnUnhandledErrors, Mode=TwoWay}" Content="{DynamicResource Str.Options.Environment.ErrorTrapping.BreakOnUnhandledErrors}" />
             </StackPanel>
         </HeaderedContentControl>
+        <!-- #7107, task 3.6b: where a running program's printed documents are saved. Local drives only: the setting is a
+             tightening the maintainer would have to loosen, since even checking a network folder contacts its computer. -->
+        <HeaderedContentControl Header="{DynamicResource Str.Options.Environment.PrintedDocuments.Header}" Padding="10">
+            <StackPanel Orientation="Vertical" Spacing="6">
+                <TextBlock Text="{DynamicResource Str.Options.Environment.PrintedDocuments.Folder}" TextWrapping="Wrap" />
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="6,0,0,0">
+                        <Button Name="BrowsePrintedDocumentsFolder" Content="{DynamicResource Str.Options.Environment.PrintedDocuments.Browse}"
+                                Command="{CompiledBinding BrowsePrintedDocumentsFolderCommand}" />
+                        <Button Name="UseDefaultPrintedDocumentsFolder" Content="{DynamicResource Str.Options.Environment.PrintedDocuments.UseDefault}"
+                                Command="{CompiledBinding UseDefaultPrintedDocumentsFolderCommand}"
+                                IsEnabled="{CompiledBinding !UsesDefaultPrintedDocumentsFolder}" />
+                    </StackPanel>
+                    <Panel VerticalAlignment="Center">
+                        <TextBlock Name="PrintedDocumentsFolder" Text="{CompiledBinding PrintedDocumentsFolder}"
+                                   IsVisible="{CompiledBinding !UsesDefaultPrintedDocumentsFolder}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Name="PrintedDocumentsDefaultFolder" Text="{DynamicResource Str.Options.Environment.PrintedDocuments.Default}"
+                                   IsVisible="{CompiledBinding UsesDefaultPrintedDocumentsFolder}" TextTrimming="CharacterEllipsis" />
+                    </Panel>
+                </DockPanel>
+                <TextBlock Name="PrintedDocumentsFolderRefusal" Text="{CompiledBinding PrintedDocumentsFolderRefusal}" TextWrapping="Wrap"
+                           IsVisible="{CompiledBinding PrintedDocumentsFolderRefusal, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Foreground="{DynamicResource WarningBannerForegroundBrush}" />
+                <TextBlock Text="{DynamicResource Str.Options.Environment.PrintedDocuments.LocalOnly}" TextWrapping="Wrap" />
+            </StackPanel>
+        </HeaderedContentControl>
         <CheckBox IsChecked="{CompiledBinding RDCoreWin64OnlySetOnWindows}" Content="{DynamicResource Str.Options.Environment.RDCoreWin64OnlySetOnWindows}" />
     </StackPanel>
 </UserControl>

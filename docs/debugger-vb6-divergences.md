@@ -835,13 +835,14 @@ child-control tree (P8 + D7 residual-1/3, D7 now RESOLVED).)*
   Explicit header refreshes still shift marks in closed documents.
 - **Scope:** other edit shapes use the #1053 rule and have no additional VB6 measurements.
 
-### D40. Start With Full Compile defers procedure body parse errors (#7311)
+### D40. Start With Full Compile finds a missing Sub only when it runs (#7311)
 - **VB6:** Start With Full Compile compiles the whole project before any code runs, with Compile On Demand on,
   including a form nothing shows and a class nothing creates. A procedure that doesn't compile, or calls a Sub that
   doesn't exist, is reported at once, and after OK the IDE is in design mode.
   [SP6, measured 2026-12-18](vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md#start-with-full-compile-ctrlf5-2026-12-18-7311)
-- **HexIDE:** Ctrl+F5 uses the same run command as F5. An isolated procedure body parse error waits for its
-  first call.
+- **HexIDE:** Ctrl+F5 parses every module of the project before any code runs, so a syntax or block error anywhere
+  refuses the start, names its module, and opens it at the line. A call to a Sub that doesn't exist is still found
+  only when it runs, because telling it before running needs binding.
 
 ### D41. A fix during a deferred compile halt is taken only inside the procedure's body (#7312)
 - **VB6:** removing the bad line during the break and pressing F5 ran the fixed procedure from its first

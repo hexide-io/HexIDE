@@ -2086,7 +2086,7 @@ public partial class MainViewViewModel : ObservableObject
                     projectRunnerService.StartDefaultProject();
             },
             () => projectRunnerService.CanStartDefaultProject || projectRunnerService.CanContinueProject);
-        StartDefaultProjectWithFullCompileCommand = new DelegateCommand(() => projectRunnerService.RunStartupProject(),
+        StartDefaultProjectWithFullCompileCommand = new DelegateCommand(() => projectRunnerService.RunStartupProject(fullCompile: true),
             () => projectRunnerService.CanStartDefaultProjectWithFullCompile);
         BreakProjectCommand = new DelegateCommand(projectRunnerService.BreakCurrentProject,
             () => projectRunnerService.CanBreakProject);

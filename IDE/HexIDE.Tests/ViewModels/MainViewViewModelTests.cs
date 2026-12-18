@@ -678,7 +678,7 @@ public class MainViewViewModelTests : IDisposable
             new RecentEditsToolViewModel(new RecentEditHistory(_eventBus), () => editorService, loc),
             logFolderOpener: logFolderOpener, recoveryOffers: recoveryOffers, externalDebugger: external, findReferences: references, callHierarchy: hierarchy, typeHierarchy: typeHierarchy,
             runWith: null, projectTemplates: new AddinProjectTemplateService(),
-            printedDocuments: new HexIDE.Printing.PrintedDocumentsViewModel(loc, statusBar ?? _statusBarService));
+            printedDocuments: new HexIDE.Printing.PrintedDocumentsViewModel(loc, statusBar ?? _statusBarService, _settingsService));
     }
 
     private sealed class RequeryProbe : IDisposable
@@ -1749,6 +1749,17 @@ public class MainViewViewModelTests : IDisposable
         _runnerService.CanStartDefaultProjectWithFullCompile.Returns(allowed);
 
         _sut.StartDefaultProjectWithFullCompileCommand.CanExecute(null).Should().Be(allowed);
+    }
+
+    // #7311: Ctrl+F5 asks for a full compile. VB6 compiles the whole project before any code runs.
+    [AvaloniaFact]
+    public void StartDefaultProjectWithFullCompileCommand_asks_for_a_full_compile()
+    {
+        _runnerService.CanStartDefaultProjectWithFullCompile.Returns(true);
+
+        _sut.StartDefaultProjectWithFullCompileCommand.Execute(null);
+
+        _runnerService.Received(1).RunStartupProject(stepInto: false, fullCompile: true);
     }
 
     [AvaloniaTheory]

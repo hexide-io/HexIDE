@@ -205,6 +205,14 @@ public interface ISettingsService : INotifyPropertyChanged
     [SecurityGrant]
     string? RevocationListUrl { get; set; }
 
+    /// <summary>
+    /// The folder a program run in the IDE saves its printed documents in, or null for <c>Printouts</c> in the Documents
+    /// folder (#7107). It must be on this computer's own drives: a network folder is refused at the run's first
+    /// <c>EndDoc</c>, before anything touches it, since even checking one contacts the computer it names. So is a folder
+    /// in HexIDE's profile folder. Nothing here is checked when the setting is stored or loaded.
+    /// </summary>
+    string? PrintedDocumentsFolder { get; set; }
+
     // ── Persistence ─────────────────────────────────────────────
 
     /// <summary>

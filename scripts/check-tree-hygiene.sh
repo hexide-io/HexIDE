@@ -357,15 +357,18 @@ done < <(LC_ALL=C git grep --untracked -nIP '(*UTF)[\x{01}-\x{08}\x{0B}\x{0C}\x{
 #      a capitalised .MD through (admin's review). It asks git itself, so it judges exactly as the content checks do.
 #      On main at faf21f836, git grep -I skipped 99 files, all on these lists.
 BINARY_EXTENSIONS=(png jpg gif bmp ico cur icns ttf ttc frx cfb twinproj twinpack doc docm xls xlsm xlsb pptm zip gz)
-# SavePicture's expected outputs: pictures, named for what they were saved from.
-BINARY_PATHS=('IDE/HexIDE.Runtime.Integration.Tests/TestData/SavePicture/*.out')
+# SavePicture's expected outputs: pictures, named for what they were saved from. Folder and extension, matched
+# exactly, so a subfolder of it is not exempt (admin's review of #7433).
+BINARY_IN_FOLDER=('IDE/HexIDE.Runtime.Integration.Tests/TestData/SavePicture:out')
 declare -A binary_extension=()
 for ext in "${BINARY_EXTENSIONS[@]}"; do binary_extension[$ext]=1; done
 is_binary_format() {
-  local base="${1##*/}" ext= pattern
+  local base="${1##*/}" ext= entry
   [[ "$base" == *.* ]] && ext="${base##*.}" && ext="${ext,,}"
   [ -n "$ext" ] && [ -n "${binary_extension[$ext]:-}" ] && return 0
-  for pattern in "${BINARY_PATHS[@]}"; do [[ "$1" == $pattern ]] && return 0; done
+  for entry in "${BINARY_IN_FOLDER[@]}"; do
+    [[ "$1" == */* && "${1%/*}" == "${entry%:*}" && "$ext" == "${entry##*:}" ]] && return 0
+  done
   return 1
 }
 # A tracked file an ignore rule matches is left to check 12, which fails on it: `git grep --untracked` doesn't read it

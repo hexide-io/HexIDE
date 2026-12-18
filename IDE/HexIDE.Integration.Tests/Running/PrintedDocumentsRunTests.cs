@@ -23,7 +23,10 @@ public sealed class PrintedDocumentsRunTests : IDisposable
     {
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
-        bar = new PrintedDocumentsViewModel(localization, Substitute.For<IStatusBarService>()) { DocumentsFolder = () => documents };
+        bar = new PrintedDocumentsViewModel(localization, Substitute.For<IStatusBarService>(), Substitute.For<ISettingsService>())
+        {
+            DocumentsFolder = () => documents,
+        };
     }
 
     public void Dispose()

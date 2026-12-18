@@ -136,7 +136,9 @@ internal static class ProfileBundleLoader
             ["editorColorOverrides"] = "Per-theme user edits; profiles supply colours through their theme payload.",
             ["serverChatTools"] = "The user's consent for each server's AI Chat tools, never a profile's decision.",
             ["window"] = "The user's window position, size and state, not a portable starting setting.",
-            ["startAutomation"] = "Security: only the user turns on automation at startup, never a profile (#6844)."
+            ["startAutomation"] = "Security: only the user turns on automation at startup, never a profile (#6844).",
+            ["printedDocumentsFolder"] = "Security: a path on this machine. A profile, which may come from anyone, "
+                + "must not choose where a program's output is written (#7107)."
         }.ToImmutableDictionary(StringComparer.Ordinal);
 
     private static void ValidateSettings(JsonElement json, string file)

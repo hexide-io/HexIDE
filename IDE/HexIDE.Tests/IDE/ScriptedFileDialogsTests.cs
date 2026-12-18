@@ -408,6 +408,113 @@ public class ScriptedFileDialogsTests : IDisposable
         watch.After("Kept.").Should().Be("Kept.");
     }
 
+    // #7107, task 3.6b: a path answers only the kind of picker it names, so an answer meant for a later Save As can't become
+    // a folder setting, and a folder meant for Options can't become a file.
+    [Fact]
+    public void A_folder_picker_takes_one_existing_folder_in_the_order_armed()
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-picker-").FullName;
+        try
+        {
+            ScriptedFileDialogs.AnswerNextWith(@"C:\x\a.frm");
+            ScriptedFileDialogs.AnswerNextWith(folder);
+
+            ScriptedFileDialogs.TryTake(out var file).Should().BeTrue();
+            ScriptedFileDialogs.TryTakeFolder(out var taken).Should().BeTrue();
+
+            file.Should().Be(@"C:\x\a.frm");
+            taken.Should().Be(folder);
+            ScriptedFileDialogs.TakeUnreportedRefusal().Should().BeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(folder);
+        }
+    }
+
+    [Theory]
+    [InlineData("file", "which isn't an existing folder")]
+    [InlineData("missing", "which isn't an existing folder")]
+    [InlineData("several", "an answer of 2 paths, which it cannot take")]
+    public void A_folder_picker_answers_anything_but_one_existing_folder_as_cancelled_and_says_so_once(string armed,
+        string says)
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-picker-").FullName;
+        try
+        {
+            var file = Path.Combine(folder, "a.frm");
+            File.WriteAllText(file, "");
+            if (armed == "several")
+                ScriptedFileDialogs.AnswerNextWithMany([folder, folder]);
+            else
+                ScriptedFileDialogs.AnswerNextWith(armed == "file" ? file : Path.Combine(folder, "missing"));
+
+            ScriptedFileDialogs.TryTakeFolder(out var taken).Should().BeTrue();
+
+            taken.Should().BeNull("an answer it can't take is spent and answers as cancelled");
+            ScriptedFileDialogs.Pending.Should().Be(0);
+            ScriptedFileDialogs.TakeUnreportedRefusal().Should().StartWith(" Earlier, a folder picker took ")
+                .And.Contain(says).And.EndWith(", so it answered as cancelled.");
+            ScriptedFileDialogs.TakeUnreportedRefusal().Should().BeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_file_picker_answers_an_existing_folder_as_cancelled_and_says_so_once()
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-picker-").FullName;
+        try
+        {
+            ScriptedFileDialogs.AnswerNextWith(folder);
+
+            ScriptedFileDialogs.TryTake(out var taken).Should().BeTrue();
+
+            taken.Should().BeNull();
+            ScriptedFileDialogs.TakeUnreportedRefusal().Should().Contain("which a file picker cannot return");
+            ScriptedFileDialogs.TakeUnreportedRefusal().Should().BeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(folder);
+        }
+    }
+
+    [Fact]
+    public void A_save_answered_with_a_folder_says_so_rather_than_several_files()
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-picker-").FullName;
+        try
+        {
+            ScriptedFileDialogs.AnswerNextWith(folder);
+            var watch = ScriptedFileDialogs.WatchForCancel(absolutePath: null);
+
+            ScriptedFileDialogs.TryTake(takesSeveral: false, out _, "a save picker");
+
+            watch.Refused.Should().BeTrue();
+            watch.HowAnswered.Should().Be("the save picker answered as cancelled, because the armed answer named a folder, "
+                + "which a file picker cannot return");
+        }
+        finally
+        {
+            Directory.Delete(folder);
+        }
+    }
+
+    [Fact]
+    public void A_cancel_armed_for_a_folder_picker_is_a_cancel()
+    {
+        ScriptedFileDialogs.AnswerNextWith(null);
+
+        ScriptedFileDialogs.TryTakeFolder(out var taken).Should().BeTrue();
+
+        taken.Should().BeNull();
+        ScriptedFileDialogs.TakeUnreportedRefusal().Should().BeEmpty("a cancel is an answer, not a refusal");
+    }
+
     /// <summary>Each reply that does not go through After, with the code that builds it.</summary>
     private static IEnumerable<string> Unsaid(string body, string pattern) =>
         Regex.Matches(body, pattern).Select(m => body.Substring(m.Index, Math.Min(120, body.Length - m.Index)));

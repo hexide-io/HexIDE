@@ -134,7 +134,8 @@ Read at `cf9e7bf42`.
   - A run that ends with a document open, through `End`, Sub Main returning or the last form unloading, writes it as
     `EndDoc` would. The IDE's Stop wasn't measured, and does the same until it is.
 - **The default folder:** if `Printouts` already exists as a link, the runtime refuses to write there, naming #7107,
-  rather than follow it. A folder the person chose in Options is used as they chose it.
+  rather than follow it. A folder the person chose in Options is used as they chose it, on this computer's own drives
+  (below).
 - **A link is a name-surrogate reparse point** on Windows: a symbolic link, a junction or any other tag with the
   name-surrogate bit, which names another place (the supervisor, 2026-12-17). A cloud placeholder, a deduplicated file
   or any other reparse point holds its own content and is the file or folder itself. Refusing those would stop printing
@@ -179,6 +180,26 @@ Read at `cf9e7bf42`.
      - A folder the person chose in Options is used as they chose it, a link included. Its identity is read at the
        run's start, without making or holding it, and at the first `EndDoc` it must still be that folder, so a swap in
        between is refused. One that didn't exist at the start mustn't be a link at the first `EndDoc`.
+     - **A chosen folder must be on this computer's own drives** (a tightening, the supervisor, 2026-12-17). Whether it
+       is, is asked of its path alone, touching nothing, with `LocalPath.IsLocal`, the rule #5920 and #6001 set for
+       projects: not a UNC path, a namespace path or a drive mapped to another computer. A folder that isn't local is
+       refused at the first `EndDoc`, and nothing reads its identity at the run's start. Locality is asked again at the
+       first `EndDoc`, before the profile check walks the path: a folder above the chosen one swapped for a symbolic link
+       to a share since the start made that walk contact the share (measured, #7357). The walk follows links as text, so
+       a link to a share is refused without being asked; Windows won't make a junction to a share at all. What remains is
+       the instant between that check and the walk. The reason: reading an identity,
+       or checking the profile folders below, touches the path, so a network folder that a hand-edited settings file
+       named would contact that computer, and hand it the person's credentials, on every run, printing or not. A
+       network folder with every contact deferred to the first `EndDoc` was considered and rejected, since that check
+       would still reach what it judges. Loosening this for office shares is the maintainer's call.
+     - **A chosen folder in HexIDE's profile folder is refused** at the first `EndDoc`, with the rule the automation
+       server's file-dialog answers use (#6996, #7265). It moved, unchanged, out of the DEBUG-only `ScriptedFileDialogs`
+       into `ProfileFolder`, so a shipped build enforces it. It follows links and short names, so it touches the path, and
+       it's asked only of a local folder, only where a document is about to be written: never when the setting loads,
+       Options opens or the folder is shown.
+     - **The Options page** takes a folder the picker returns only if it's local, asked of the path alone, and shows the
+       refusal beside the setting. It doesn't check the profile folders. That's asked where the folder is used, because a
+       settings file can set the folder without the page.
      - On Windows the IDE holds the folder open from then on, without `FILE_SHARE_DELETE`, so it can't be renamed or
        replaced by a link. Measured on 2026-12-17: nor can a folder above it.
      - **On Linux and macOS the folder is pinned as a descriptor** (the supervisor, 2026-12-17). `O_NOFOLLOW` guards

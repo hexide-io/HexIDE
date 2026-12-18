@@ -256,6 +256,59 @@ public sealed class RunEngineRegistrationTests : IDisposable
         engines.Current.Should().BeSameAs(registration);
     }
 
+    // #7311: Start With Full Compile's request goes through the forwarder to the registered engine. Were the forwarder to
+    // take IRunEngine's default for the overload, the request would end there and the engine would build as F5 does.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Start_With_Full_Compile_reaches_the_registered_engine(bool fullCompile)
+    {
+        var engines = Service(Grant("a"));
+        var engine = Engine();
+        var run = new HeldRun([]);
+        engine.Prepare(default!).ReturnsForAnyArgs(RunStart.Started(run));
+        engine.Prepare(default!, default!).ReturnsForAnyArgs(RunStart.Started(run));
+        var debugger = new DebuggerForwarder(engines);
+        var runner = Runner(new RunEngineForwarder(engines, debugger), debugger);
+        using var registration = engines.Register(_ => engine, Owner("a"));
+
+        runner.RunProject(Project(), fullCompile: fullCompile);
+
+        runner.IsRunning.Should().BeTrue();
+        if (fullCompile)
+        {
+            engine.Received(1).Prepare(Arg.Any<ProjectDefinition>(), new RunPreparation(CompileEverythingFirst: true));
+            engine.DidNotReceive().Prepare(Arg.Any<ProjectDefinition>());
+        }
+        else
+        {
+            engine.Received(1).Prepare(Arg.Any<ProjectDefinition>());
+            engine.DidNotReceiveWithAnyArgs().Prepare(default!, default!);
+        }
+        runner.EndProject();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // #7311's fail direction: an engine with no separate compile step leaves the overload to IRunEngine's default, and
+    // Start With Full Compile then starts the program as F5 would.
+    [AvaloniaFact]
+    public void An_engine_without_a_full_compile_starts_as_F5_does()
+    {
+        var engines = Service(Grant("a"));
+        var engine = new StandInRunEngine { RunsIt = true };
+        var debugger = new DebuggerForwarder(engines);
+        var runner = Runner(new RunEngineForwarder(engines, debugger), debugger);
+        using var registration = engines.Register(_ => engine, Owner("a"));
+
+        runner.RunProject(Project(), fullCompile: true);
+
+        engine.Prepared.Should().Be(1);
+        runner.IsRunning.Should().BeTrue();
+        runner.EndProject();
+        Dispatcher.UIThread.RunJobs();
+        engine.Run.Ends.Should().Be(1);
+    }
+
     [AvaloniaFact]
     public void How_the_IDE_is_wired_reaches_an_engine_that_registers_later()
     {
