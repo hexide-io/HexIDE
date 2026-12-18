@@ -487,10 +487,14 @@ internal sealed class RuntimeDrawing
 
     private void EnsureSurface()
     {
-        var clientWidth = owner is VBPictureBox picture ? picture.Width - picture.ClientInset.Left - picture.ClientInset.Right
-            : ControlPositions.ClientPixels((Window)owner, false);
-        var clientHeight = owner is VBPictureBox box ? box.Height - box.ClientInset.Top - box.ClientInset.Bottom
-            : ControlPositions.ClientPixels((Window)owner, true);
+        var (clientWidth, clientHeight) = owner switch
+        {
+            VBPictureBox box => (box.Width - box.ClientInset.Left - box.ClientInset.Right,
+                box.Height - box.ClientInset.Top - box.ClientInset.Bottom),
+            Window window => (ControlPositions.ClientPixels(window, false), ControlPositions.ClientPixels(window, true)),
+            MdiChildFrame { DrawingClientSize: var client } => (Math.Floor(client.Width), Math.Floor(client.Height)),
+            _ => throw new InvalidOperationException($"Unsupported owner type {owner.GetType().FullName} for a drawing surface."),
+        };
         // The oracle reads a drawn row just outside the client area. Its actual backing-store edge is unmeasured;
         // keep that extra row/column, without asserting a VB6 boundary for any other off-surface point.
         var w = Math.Max(1, (int)Math.Ceiling(clientWidth) + 1);
