@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+             xmlns:printing="clr-namespace:HexIDE.Printing"
+             x:Class="HexIDE.Printing.PrintedDocumentsBar"
+             x:DataType="printing:PrintedDocumentsViewModel"
+             IsVisible="{CompiledBinding IsVisible}">
+    <!-- #7107, task 3.6: the documents a run printed. It's part of the IDE's own window, so showing it activates nothing
+         and a running form gets no Deactivate. Its buttons are in the window's tab order, and each has an automation id. -->
+    <Border Background="{DynamicResource {x:Static commonControls:SystemColors.InfoBrushKey}}"
+            BorderBrush="{DynamicResource {x:Static commonControls:SystemColors.ControlDarkBrushKey}}"
+            BorderThickness="0,1,0,0"
+            Padding="6,3"
+            AutomationProperties.AutomationId="PrintedDocuments"
+            AutomationProperties.Name="{DynamicResource Str.PrintedDocuments.Heading}">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" LastChildFill="True">
+                <Button DockPanel.Dock="Right" Padding="6,1"
+                        Content="{DynamicResource Str.PrintedDocuments.DismissAll}"
+                        Command="{CompiledBinding DismissAllCommand}"
+                        AutomationProperties.AutomationId="PrintedDocumentsDismissAll" />
+                <TextBlock Text="{DynamicResource Str.PrintedDocuments.Heading}" FontWeight="SemiBold"
+                           VerticalAlignment="Center" IsVisible="{CompiledBinding HasDocuments}"
+                           Foreground="{DynamicResource {x:Static commonControls:SystemColors.InfoTextBrushKey}}" />
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Top" Margin="0,2,0,0" TextWrapping="Wrap"
+                       Text="{CompiledBinding Refusal}"
+                       IsVisible="{CompiledBinding Refusal, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       AutomationProperties.AutomationId="PrintedDocumentsRefusal"
+                       Foreground="{DynamicResource {x:Static commonControls:SystemColors.InfoTextBrushKey}}" />
+            <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{CompiledBinding Documents}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="printing:PrintedDocumentEntry">
+                            <DockPanel Margin="0,2,0,0"
+                                       AutomationProperties.AutomationId="PrintedDocument"
+                                       AutomationProperties.Name="{CompiledBinding Name}">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0">
+                                    <Button Padding="6,1" Content="{DynamicResource Str.PrintedDocuments.Open}"
+                                            Command="{CompiledBinding OpenCommand}"
+                                            AutomationProperties.AutomationId="PrintedDocumentOpen" />
+                                    <Button Padding="6,1" Content="{DynamicResource Str.PrintedDocuments.ShowInFolder}"
+                                            Command="{CompiledBinding ShowInFolderCommand}"
+                                            AutomationProperties.AutomationId="PrintedDocumentShowInFolder" />
+                                    <Button Padding="6,1" Content="{DynamicResource Str.PrintedDocuments.Dismiss}"
+                                            Command="{CompiledBinding DismissCommand}"
+                                            AutomationProperties.AutomationId="PrintedDocumentDismiss" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                    <TextBlock Text="{CompiledBinding Name}" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource {x:Static commonControls:SystemColors.InfoTextBrushKey}}" />
+                                    <TextBlock Text="{CompiledBinding Details}"
+                                               Foreground="{DynamicResource {x:Static commonControls:SystemColors.InfoTextBrushKey}}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

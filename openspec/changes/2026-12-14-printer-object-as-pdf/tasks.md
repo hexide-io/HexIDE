@@ -56,7 +56,17 @@
 - [ ] 3.6 The IDE's notice, its Options folder and its localized keys in every shipped pack. A made program's notice,
       and headless standard error. Both notices are checked live for taking no activation. Open is run live against
       the default PDF handler while the IDE holds the file with read sharing only, on a VM if the machine's own handler
-      is in use (the supervisor, 2026-12-17).
+      is in use (the supervisor, 2026-12-17). In three parts (the supervisor, 2026-12-17):
+  - [x] 3.6a The IDE with the default folder: `PrintedDocumentsViewModel` answers the host's two operations, pinning
+        `Printouts` once a run at its first `EndDoc` and checking each report with `PrintedDocumentList`. The bar above
+        the status bar lists the run's documents with Open, Show in folder and Dismiss, and the status bar names the
+        latest. Its keys are in every shipped pack. Tests: the view model's, and a run through the IDE's host from the
+        writer to the bar, on Windows and Linux.
+  - [ ] 3.6b The folder chosen in Options. The IDE has no folder picker yet. Its automation answer is agreed with
+        hexide-mcp first, so `answer_next_file_dialog` can answer it; then `Identify` at the run's start and
+        `PinChosen` at the first `EndDoc`.
+  - [ ] 3.6c A made program's window and the headless runner's line on standard error, with no Core grant (design
+        decision 3).
 
 ## 4. Graphics
 

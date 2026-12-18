@@ -82,7 +82,7 @@ public class PrinterRunTests
 
         var failure = await completion.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
         failure.Should().NotBeNull();
-        failure!.Text.Should().Contain("saving a printed document").And.Contain("#7107");
+        failure!.Text.Should().Contain("the IDE has no printed-documents folder for this run").And.Contain("#7107");
     }
 
     // #7107, task 3.5: the IDE's run engine hands a run's printed documents to the folder its program host offers, asked
@@ -142,7 +142,7 @@ public class PrinterRunTests
         var failure = await RunUntilStopped(host, project);
 
         failure.Should().NotBeNull();
-        failure!.Text.Should().Contain("saving a printed document").And.Contain("#7107");
+        failure!.Text.Should().Contain("the IDE has no printed-documents folder for this run").And.Contain("#7107");
         host.DidNotReceive().DocumentPrinted(Arg.Any<PrintedDocumentReport>());
         if (offered is { Length: > 0 })
             Directory.Exists(Path.GetFullPath(offered)).Should().BeFalse();
