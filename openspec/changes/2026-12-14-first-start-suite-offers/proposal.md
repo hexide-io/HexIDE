@@ -36,6 +36,8 @@ All are Jen's, recorded on the Team Desk:
 - **2026-12-18** (`q-2904-runtime-1214`, option 4): accept the .NET 11 step for now. On the Windows installer, a first
   RDCore install meets one named step outside HexIDE, with a fixed link and a Retry. A self-contained RDCore build is
   suggested to RDCore separately, and nothing here waits on it.
+- **2026-12-18** (`q-2904-profile-source-1214`, A): hexide.io offers the core and a separate HexIDE for VB6 download.
+  The VB6 download starts in the `vb6` profile, and `vb6` names RDCore at the version our release pins.
 
 ## What changes
 
@@ -54,9 +56,10 @@ The package-format change's two profiles requirements stay where they are (bound
 
 ## Open, and not decided here
 
-- **What selects a profile that names RDCore at first start** (`q-2904-profile-source-1214`, for Jen). Omitting
-  `--profile` selects `neutral`, and the selection isn't remembered. The mechanism here works for whichever profile
-  is selected. The card decides which profile names RDCore, and how a first-time user comes to run under it.
+- **How the HexIDE for VB6 download comes to start in `vb6`.** That's #6396's recipe format, not this change.
+  `brand.json` can name a default profile, but it refuses HexIDE's own id, because a build under that id shares
+  HexIDE's settings, logs and recovery files (`IDE/HexIDE/IDE/DistributionDescriptor.cs:128-130`). The offer works
+  for whichever profile the download starts in.
 
 ## Impact
 
