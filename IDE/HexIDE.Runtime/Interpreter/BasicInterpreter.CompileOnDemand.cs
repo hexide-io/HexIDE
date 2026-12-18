@@ -3,6 +3,7 @@ using Antlr4.Runtime.Misc;
 using Antlr4.Runtime.Tree;
 using HexIDE.IDE;
 using HexIDE.Language;
+using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.Interpreter.ConditionalCompilation;
 
 namespace HexIDE.Runtime.Interpreter;
@@ -176,7 +177,7 @@ public partial class BasicInterpreter
         try
         {
             return await executor.HaltOnDeferredCompileError(deferred, procedure.Declaration!.Start.Line,
-                () => RebuildDeferredProcedure(owner, procedure, deferred));
+                () => RebuildDeferredProcedure(owner, procedure, deferred), () => EditableLines(owner, procedure));
         }
         finally
         {
@@ -184,29 +185,50 @@ public partial class BasicInterpreter
         }
     }
 
-    private ProcedureInfo? RebuildDeferredProcedure(ModuleInfo module, ProcedureInfo procedure, DeferredCompile deferred)
+    private EditableLineRange? EditableLines(ModuleInfo module, ProcedureInfo procedure)
     {
-        if (module.ParsedText is not { } kept || ModuleText?.Invoke(module.Name) is not { } text || text == kept)
+        if (ModuleText is not { } host || module.ParsedText is not { } kept)
             return null;
+        var edit = ConfinedEdit(module, procedure, kept, host(module.Name) ?? kept);
+        return edit is { Range: var range } && range.First <= range.Last ? range : null;
+    }
 
+    private static (string[] OldLines, string[] NewLines, EditableLineRange Range)? ConfinedEdit(
+        ModuleInfo module, ProcedureInfo procedure, string kept, string text)
+    {
         var declaration = procedure.Declaration!;
-        var first = declaration.Start.Line - 1;
         var body = declaration.GetRuleContext<VB6Parser.BlockSepContext>(0).Start.Line;
         var end = declaration.Stop.Line - 1;
         var oldLines = SourceLines.Split(kept);
         var newLines = SourceLines.Split(text);
         var newEnd = end + newLines.Length - oldLines.Length;
+        var mayChangeLineCount = module.PrePass.LastProcedureDeclarationLine <= end + 1;
         if (end >= oldLines.Length || body > end || newEnd < body ||
             !oldLines.AsSpan(0, body).SequenceEqual(newLines.AsSpan(0, body)) ||
             !oldLines.AsSpan(end).SequenceEqual(newLines.AsSpan(newEnd)) ||
-            (newEnd != end && module.PrePass.LastProcedureDeclarationLine > end + 1))
+            (newEnd != end && !mayChangeLineCount))
             return null;
+        return (oldLines, newLines, new EditableLineRange(body + 1, newEnd, mayChangeLineCount));
+    }
+
+    private ProcedureInfo? RebuildDeferredProcedure(ModuleInfo module, ProcedureInfo procedure, DeferredCompile deferred)
+    {
+        if (module.ParsedText is not { } kept || ModuleText?.Invoke(module.Name) is not { } text || text == kept)
+            return null;
+        if (ConfinedEdit(module, procedure, kept, text) is not { } edit)
+            return null;
+
+        var declaration = procedure.Declaration!;
+        var first = declaration.Start.Line - 1;
+        var body = edit.Range.First - 1;
+        var end = declaration.Stop.Line - 1;
+        var newEnd = edit.Range.Last;
 
         try
         {
             var fixedProcedure = ParseStack.Run(() =>
             {
-                if (!MemberAttributes(oldLines, body, end).SequenceEqual(MemberAttributes(newLines, body, newEnd)))
+                if (!MemberAttributes(edit.OldLines, body, end).SequenceEqual(MemberAttributes(edit.NewLines, body, newEnd)))
                     return null;
 
                 var source = ConditionalCompiler.Preprocess(text, compilationConstants, module.Name).Text;

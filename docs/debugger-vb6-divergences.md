@@ -68,7 +68,8 @@ HexIDE → Why → Status**.
 
 ### D1. True E&C is a permanent wall
 - **VB6:** edit the paused line, press F5, keep running with all state intact (many edits apply live).
-- **HexIDE:** cannot hot-patch a running program at all.
+- **HexIDE:** cannot hot-patch a procedure that is already executing.
+  D41 records the one edit applied to a run in progress, a fix to a deferred procedure before its body runs.
 - **Why:** the tree-walker's execution position IS the live C# async call stack (parked mid-`VisitBlock`), not a
   re-pointable program counter; continuing after a re-parse would need an explicit-stack / continuation VM.
 - **Status:** **permanent wall** (true E&C is a compiling debug backend's lane). Softened
@@ -95,9 +96,9 @@ HexIDE → Why → Status**.
     verification on the running IDE remains required.
   - **Remaining differences:** ownership still differs from VB6, and the program isn't paused for the prompt in
     run mode, so Timers keep firing. Code windows no longer float at all, so they stay in the IDE as VB6's did (#1361).
-- **HexIDE:** the interpreter can apply *no* edit live, so keyboard edits while running/paused pop that same
-  prompt (OK = reset + keep the edit; Cancel = revert). So HexIDE over-prompts relative to VB6 (it resets even for a
-  comment).
+- **HexIDE:** keyboard edits while running or paused pop that same prompt (OK = reset + keep the edit;
+  Cancel = revert). D41 records the one exception, a confined edit during a deferred compile halt.
+  Outside that halt HexIDE over-prompts relative to VB6, even for a comment.
 - **Why:** honest + muscle-memory-recognisable — VB6's own dialog, surfaced for the whole edit set the interpreter
   can't hot-patch. Reframes the wall as a familiar behaviour.
 - **Status:** **shipped** (commit 1e52d8f, 2026-08-09), live-verified. A genuine live-apply subset (edits to
@@ -125,9 +126,9 @@ HexIDE → Why → Status**.
 - **Automation edits (#3191, 2026-11-06):** measured in
   [the issue](https://github.com/hexide-io/HexIDE/issues/3191), `set_file_content` and document-mode
   `type_text` do not prompt and leave the run using its starting code, including modules and forms not
-  loaded yet. This is intentional for preparing the next run. Their replies now explain when the edits
-  take effect, and that breakpoints, and while paused the break location, keep the running code's line
-  numbers. Debug-state and breakpoint replies name documents
+  loaded yet, with the deferred-halt exception in D41. This is intentional for preparing the next run.
+  Their replies explain when the edits take effect, and that breakpoints, and while paused the break
+  location, keep the running code's line numbers. Debug-state and breakpoint replies name documents
   changed since start until the run ends. Keyboard-mode typing keeps the reset prompt.
 
 ### D3. E&C prompt fires per-keystroke, not on line-leave
@@ -840,7 +841,12 @@ child-control tree (P8 + D7 residual-1/3, D7 now RESOLVED).)*
 - **HexIDE:** Ctrl+F5 uses the same run command as F5. An isolated procedure body parse error waits for its
   first call.
 
-### D41. Editing during a deferred compile halt offers to reset the run (#7312)
+### D41. A fix during a deferred compile halt is taken only inside the procedure's body (#7312)
 - **VB6:** removing the bad line during the break and pressing F5 ran the fixed procedure from its first
   statement with the arguments already evaluated. [SP6 case C](vb6-fidelity-oracle/a-compile-error-met-while-a-program-runs.md#a-syntax-error-beside-procedures-that-compile-2026-12-17-7204)
-- **HexIDE:** the reset prompt for edits during a run applies here too (D2).
+- **HexIDE:** a code-window edit within the deferred procedure's body lands without the reset prompt, and
+  Continue runs a confined fix. The declaration, its `End` line, another procedure or module, and a
+  line-count change above another procedure, accessor or `Declare` still prompt. Paste also prompts
+  when the body has a fixed line count. VB6 applies many edits outside this range live in break mode (D2).
+- **Refused fixes:** if a body edit changes which code a `#Const` makes active outside the procedure, or
+  changes a member's `Attribute` lines, Continue repeats the previous error at the declaration.

@@ -232,7 +232,8 @@ public sealed class DebugController : IDebugGate
 
     public Func<VBCompileErrorException, Task<bool>>? CompileHaltHost { get; set; }
 
-    public async ValueTask<bool> HaltOnCompileErrorAsync(VBCompileErrorException error, int line, string module, IDebugFrame? frame)
+    public async ValueTask<bool> HaltOnCompileErrorAsync(VBCompileErrorException error, int line, string module, IDebugFrame? frame,
+        EditableLineRange? editable = null)
     {
         if (_isAborting)
             throw new StopExecutionSignal();
@@ -243,7 +244,7 @@ public sealed class DebugController : IDebugGate
         // End, or the run ended some other way while the dialog was up: stop_project and shutdown_ide close it.
         if (!debug || _isAborting || _session != session)
             throw new StopExecutionSignal();
-        await SuspendAtBreakAsync(StopReason.RuntimeError, line, module, frame);
+        await SuspendAtBreakAsync(StopReason.RuntimeError, line, module, frame, editable: editable);
         return true;
     }
 
@@ -323,10 +324,10 @@ public sealed class DebugController : IDebugGate
     }
 
     private async ValueTask SuspendAtBreakAsync(StopReason reason, int line, string module, IDebugFrame? frame,
-        string? conditionExpression = null, string? conditionError = null)
+        string? conditionExpression = null, string? conditionError = null, EditableLineRange? editable = null)
     {
         _state = DebugState.Paused;
-        _currentStop = new StoppedInfo(reason, module, line, conditionExpression, conditionError);
+        _currentStop = new StoppedInfo(reason, module, line, conditionExpression, conditionError) with { EditableLines = editable };
         // Capture the DECIDING activation's frame for Locals. Only this activation reaches here (newcomers freeze on
         // the resume gate above), so there is never a clobber; cleared when the break ends (Continue/Step/Stop/Reset).
         _currentFrame = frame;

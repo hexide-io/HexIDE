@@ -508,7 +508,7 @@ public class RunningCodeEditTests : IAsyncDisposable
             output.Clear();
             await runningWindow.Context.ExecuteControlEventAsync("Form_Click", [])
                 .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-            output.ToString().Trim().Should().Be("1", "the running module keeps its starting code (#3191)");
+            output.ToString().Trim().Should().Be("1", "a run without an editable stop still executes its original code (#3191)");
             Phase("stop");
             await tools.StopProjectAsync(TestContext.Current.CancellationToken);
             state = JsonSerializer.Serialize(await tools.GetDebugStateAsync(TestContext.Current.CancellationToken));
@@ -523,6 +523,98 @@ public class RunningCodeEditTests : IAsyncDisposable
             window.Close();
             Directory.Delete(directory, true);
             Phase("cleanup complete");
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Edit_and_debug_state_replies_name_the_deferred_halt_range_and_continue_runs_the_fix(bool hasLaterProcedure)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-deferred-edit-");
+        var project = new ProjectDefinition(VBProjectType.EXE, "P")
+        {
+            StartsAtSubMain = true,
+            AbsolutePath = Path.Combine(directory.FullName, "P.vbp"),
+        };
+        var module = new ModuleDefinition(project, "Helpers", ModuleKind.StandardModule)
+        {
+            AbsolutePath = Path.Combine(directory.FullName, "Helpers.bas"),
+        };
+        var code = """
+            Public Sub Main()
+                Bad
+            End Sub
+            Public Sub Bad()
+                End If
+                Debug.Print "fixed"
+            End Sub
+            """;
+        if (hasLaterProcedure)
+            code += "\nPublic Sub Later()\nEnd Sub";
+        module.UpdateCode(code.ReplaceLineEndings("\r\n"));
+        project.AddModule(module);
+        var projects = Substitute.For<IProjectManager>();
+        projects.LoadedProjects.Returns([project]);
+        var save = Substitute.For<IProjectService>();
+        save.SaveModule(module, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>()).Returns(true);
+        var controller = new DebugController();
+        var marks = new BreakpointService();
+        var scope = new RunScope();
+        var bus = new EventBus();
+        var windowManager = Substitute.For<IWindowManager>();
+        var runner = TestRunners.WithInterpreter(bus, windowManager, projects, Composition.LocalizationService,
+            controller, marks, new WatchService(), scope);
+        runner.HaltHost = _ => Task.FromResult(true);
+        var dock = Substitute.For<IDocumentDockService>();
+        using var editor = new CodeEditorViewModel(windowManager, Substitute.For<IEditorService>(), save, bus,
+            Substitute.For<ILspClient>(), Substitute.For<ISettingsService>(), Substitute.For<IStatusBarService>(),
+            new HexIDE.Bookmarks.BookmarkService(), marks, controller, scope, Composition.LocalizationService)
+            .Initialize(module);
+        dock.OpenDocuments.Returns([editor]);
+        using var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(),
+            null!, runner, save, null!, null!, marks, controller, Composition.Root, null!, null!, null!, null!,
+            null!, null!, Composition.LocalizationService, null!);
+        var tools = new HexIdeTools(context);
+        var stop = new TaskCompletionSource<StoppedInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.Stopped += info => stop.TrySetResult(info);
+        var printed = new List<string>();
+        VBDebugConsole.Output += printed.Add;
+        var ct = TestContext.Current.CancellationToken;
+
+        try
+        {
+            runner.RunProject(project);
+            await stop.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            var first = editor.Document.GetLineByOffset(editor.Document.Text.IndexOf("End If", StringComparison.Ordinal)).LineNumber;
+            var reply = await tools.SetFileContentAsync("Helpers", FormCodeText.WholeFile(module).Replace("End If", ""), ct: ct);
+            reply.Success.Should().BeTrue(reply.Error);
+            var state = await tools.GetDebugStateAsync(ct);
+            CheckNote(reply.Note);
+            CheckNote(state.Note);
+            var resumed = await tools.ContinueProgramAsync(ct);
+            resumed.Success.Should().BeTrue(resumed.Error);
+            printed.Should().Equal("fixed");
+
+            void CheckNote(string? note)
+            {
+                note.Should().Contain("The project is paused at a compile error in Helpers.")
+                    .And.Contain($"A change to lines {first} to {first + 1} of Helpers only")
+                    .And.Contain("the run halts at the same error again")
+                    .And.Contain("P.Helpers");
+                if (hasLaterProcedure)
+                    note.Should().Contain("whose line count stays the same")
+                        .And.NotContain("Lines added or removed there move the end of that range.");
+                else
+                    note.Should().NotContain("whose line count stays the same")
+                        .And.Contain("Lines added or removed there move the end of that range.");
+            }
+        }
+        finally
+        {
+            VBDebugConsole.Output -= printed.Add;
+            runner.EndProject();
+            directory.Delete(recursive: true);
         }
     }
 }

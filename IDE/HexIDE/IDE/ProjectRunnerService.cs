@@ -272,9 +272,10 @@ public partial class ProjectRunnerService : IProjectRunnerService
 
     private bool externalRunTracked;
 
-    public string? CodeEditNote(bool edit = false) => runScope.Note(
-        externalDebugger?.IsActive == true ? externalDebugger.State == HexIDE.Dap.DapSessionState.Stopped
-            : debugController.State == DebugState.Paused, edit);
+    public string? CodeEditNote(bool edit = false) =>
+        externalDebugger?.IsActive == true
+            ? runScope.Note(externalDebugger.State == HexIDE.Dap.DapSessionState.Stopped, edit)
+            : runScope.Note(debugController.State == DebugState.Paused, edit, debugController.CurrentStop);
 
     private void PushBreakpoints(DocumentIdentity document)
     {
