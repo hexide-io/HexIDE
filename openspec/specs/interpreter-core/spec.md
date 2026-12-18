@@ -4166,6 +4166,14 @@ coordinate system, with the state, syntax, pixels and refusals measured for
 - **AND** neighbouring bitmap pixels retain their own colours without smoothing
 - **AND** the surface covers the client area while retained pixels keep their positions; Point's pixel rules are unchanged
 
+#### Scenario: Draw on an MDI child
+- **WHEN** the program draws on an MDI child during `Form_Load` or after `Show`
+- **THEN** drawing SHALL use the child's client area in whole pixels
+- **AND** while the child is minimized, drawing SHALL still use its restored client size and keep its `AutoRedraw` picture
+
+[#7435](https://github.com/hexide-io/HexIDE/issues/7435) applies ordinary-form drawing to the child's
+[measured client geometry](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md) by inference.
+
 #### Scenario: Graphics syntax and unsuitable receivers
 - **WHEN** either grammar parses graphics statements
 - **THEN** Line, PSet and Circle accept qualified or bare receivers, Step coordinates, short Line, B/BF boxes

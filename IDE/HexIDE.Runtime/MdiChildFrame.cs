@@ -185,7 +185,15 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
 
     internal Size ClientSize => State == WindowState.Minimized
         ? default
-        : new Size(Math.Max(0, Width - 2 * Side), Math.Max(0, Height - 2 * Side - CaptionHeight));
+        : ClientSizeOf(Width, Height);
+
+    // #7435 infers from ordinary forms that minimizing a child preserves its AutoRedraw surface.
+    internal Size DrawingClientSize => State == WindowState.Minimized
+        ? ClientSizeOf(normal.Width, normal.Height)
+        : ClientSize;
+
+    private static Size ClientSizeOf(double width, double height) =>
+        new(Math.Max(0, width - 2 * Side), Math.Max(0, height - 2 * Side - CaptionHeight));
 
     public (Size Size, WindowState State) Extent
     {

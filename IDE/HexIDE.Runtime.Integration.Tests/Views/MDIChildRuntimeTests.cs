@@ -7,10 +7,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.IDE;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.Dialogs;
 using HexIDE.Runtime.Interpreter;
@@ -58,6 +61,126 @@ public class MDIChildRuntimeTests
 
         Printed(run, "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "MDIForm1 Activate",
             "True", "before", "Form1 Initialize", "Form1 Load", "Form1 Resize", "after", "Form1 Activate", "Form1|True");
+    }
+
+    // #7435 applies the ordinary-form rows in docs/vb6-fidelity-oracle/
+    // the-drawing-methods-line-pset-circle-cls-and-point.md to a child's client area by inference.
+    private const string DrawRedBox = """
+        Private Sub DrawRedBox()
+            AutoRedraw = True
+            ScaleMode = vbPixels
+            Line (0, 0)-(20, 20), vbRed, BF
+            Debug.Print CStr(Point(10, 10))
+        End Sub
+        """;
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Child_drawing_runs_during_Load(bool savedAutoRedraw)
+    {
+        var run = Run("Form1.Show", designerLines: savedAutoRedraw ? "   AutoRedraw = -1" : "",
+            form1Load: "DrawRedBox", form1Events: DrawRedBox);
+
+        Printed(run, [.. InitialShow[..4], "255", .. InitialShow[4..]]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Child_drawing_covers_the_client(double scaling)
+    {
+        var run = Run("""
+            Form1.Show
+            Form1.ScaleMode = vbPixels
+            Form1.Line (0, 0)-(Form1.ScaleWidth + 10, Form1.ScaleHeight + 10), vbRed, BF
+            Debug.Print CStr(Form1.Point(Form1.ScaleWidth - 1, Form1.ScaleHeight - 1))
+            """, scaling: scaling);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainSingle(line => line == "255");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1.PSet (10, 10), vbRed: Debug.Print CStr(Form1.Point(10, 10))", "255")]
+    [InlineData("Form1.Circle (5, 10), 5, vbRed: Debug.Print CStr(Form1.Point(10, 10))", "255")]
+    [InlineData("Form1.PSet (10, 10), vbRed: Form1.Cls: Debug.Print Form1.Point(10, 10) = Form1.BackColor", "True")]
+    [InlineData("Debug.Print Form1.Point(10, 10) = Form1.BackColor", "True")]
+    [InlineData("Form1.PSet (10, 10), vbRed: Form1.Refresh: Debug.Print Form1.Point(10, 10) = Form1.BackColor", "True")]
+    [InlineData("Debug.Print TypeName(Form1.hDC) & \"|\" & (Form1.hDC <> 0)", "Long|True")]
+    [InlineData("Form1.AutoRedraw = True: Debug.Print Form1.AutoRedraw", "True")]
+    public void Child_drawing_members_run_after_Show(string statement, string expected)
+    {
+        var run = Run($"""
+            Form1.Show
+            Form1.ScaleMode = vbPixels
+            Form1.BackColor = vbYellow
+            {statement}
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainSingle(line => line == expected);
+    }
+
+    // #7435 applies the ordinary-form hDC and Draw rows in docs/vb6-fidelity-oracle/in-box-controls-the-imagelist.md.
+    [AvaloniaFact]
+    public void Child_drawing_accepts_ListImage_Draw_through_its_handle()
+    {
+        var source = ToolbarImageListTests.Images().Images.Values.First().Value.Should().BeOfType<ImageListImage>().Which;
+        source.TryGetProperty("Picture", out var picture).Should().BeTrue();
+        var run = Run("""
+            Form1.Show
+            Debug.Print "Add image"
+            Form1.DrawImage
+            """, designerLines: """
+               Begin MSComctlLib.ImageList Images
+                  Left = 0
+                  Top = 0
+               End
+            """, form1Events: """
+            Public Sub DrawImage()
+                Images.ListImages(1).Draw hDC, 150, 150
+                ScaleMode = vbPixels
+                Debug.Print CStr(Point(18, 18))
+            End Sub
+            """, onOutput: (window, line) =>
+            {
+                if (line != "Add image") return;
+                var images = window.GetLogicalDescendants().OfType<VBImageList>().Should().ContainSingle().Which;
+                images.Images.CallAsync("Add", [Vb6Value.Missing, Vb6Value.Missing, picture]).GetAwaiter().GetResult();
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainSingle(line => line == "255");
+    }
+
+    [AvaloniaFact]
+    public void Child_drawing_survives_minimize_and_restore()
+    {
+        var run = Run("""
+            Form1.Show
+            Form1.WindowState = vbMinimized
+            DoEvents
+            Debug.Print Form1.ScaleWidth & "|" & Form1.ScaleHeight
+            Form1.PSet (5, 5), vbBlue
+            Form1.WindowState = vbNormal
+            DoEvents
+            Debug.Print Form1.Point(10, 10) & "|" & Form1.Point(5, 5)
+            """, form1Load: "DrawRedBox", form1Events: DrawRedBox);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainInOrder("255", "0|0", "255|16711680");
+    }
+
+    [AvaloniaFact]
+    public void Drawing_names_an_unsupported_surface_owner()
+    {
+        var owner = new Border();
+        var form = new ComponentInstance(FormComponentClass.Instance, "Form1");
+        RuntimeDrawing.Initialize(owner, new Canvas(), form, new DrawingHandles());
+
+        Action readHandle = () => RuntimeDrawing.TryGet(owner, "hDC", out _);
+        readHandle.Should().Throw<InvalidOperationException>().WithMessage("*Avalonia.Controls.Border*");
     }
 
     [AvaloniaFact]
@@ -698,11 +821,12 @@ public class MDIChildRuntimeTests
         Action<VBProgram>? afterInput = null, string mdiBlocks = "", string mdiResize = "", string mdiEvents = "",
         bool childLoadVisible = false, string mdiLoad = "", string form1Resize = "", string form1Events = "",
         IDeserializeErrorSink? errorSink = null, Action<VBFormRuntime, string>? onOutput = null, int clientHeight = 2000,
-        int? clientWidth = null)
+        int? clientWidth = null, string form1Load = "")
     {
         var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
             mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible, form1Resize: form1Resize,
-            form1Events: form1Events, errorSink: errorSink, clientHeight: clientHeight, clientWidth: clientWidth);
+            form1Events: form1Events, errorSink: errorSink, clientHeight: clientHeight, clientWidth: clientWidth,
+            form1Load: form1Load);
 
         var run = new Result([], []);
         var owner = new Window();
@@ -766,7 +890,7 @@ public class MDIChildRuntimeTests
         bool ordinaryForm = false, bool otherClientSize = false, string mdiBlocks = "", string mdiResize = "",
         string mdiEvents = "", string mdiLoad = "", string mdiActivate = "", string childActivate = "",
         bool childLoadVisible = false, string form1Resize = "", string form1Events = "", IDeserializeErrorSink? errorSink = null,
-        int clientHeight = 2000, int? clientWidth = null)
+        int clientHeight = 2000, int? clientWidth = null, string form1Load = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
         AddForm($"""
@@ -815,7 +939,7 @@ public class MDIChildRuntimeTests
             var cancel = cancelChild && name == "Form1" ? "Cancel = 1" : "";
             var resize = name == "Form1" ? form1Resize : prefix == "MDIForm" ? mdiResize : "";
             var extraEvents = prefix == "MDIForm" ? mdiEvents : name == "Form1" ? form1Events : "";
-            var loadBody = prefix == "MDIForm" ? mdiLoad : "";
+            var loadBody = prefix == "MDIForm" ? mdiLoad : name == "Form1" ? form1Load : "";
             var activateBody = prefix == "MDIForm" ? mdiActivate : childActivate;
             var source = header + "\r\n" + $"""
                 Private Sub {prefix}_Initialize()
