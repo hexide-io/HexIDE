@@ -413,13 +413,18 @@ So, for any tool added here:
 **Record every shortcoming in `docs/mcp-gaps/open/` AND file it**, exactly as a human-facing defect
 would be. An entry that lives only in that folder is a note to self; the surface ships either way.
 
-**A relaunch keeps the tools a session already has. A new tool needs `/mcp`; a changed one that this session
-has already loaded needs a new session.** The server is stateless (#763), so there is no session to go stale
-and no stream to drop. `shutdown_ide`, rebuild and relaunch leave an attached session's tools callable: measured 2026-10-12 across three cycles, one with a rebuild and one
-holding the IDE down for 40 seconds. Nothing re-lists the tools, though, and a tool added in that rebuild did
-not appear. After a rebuild that adds a tool, ask the user to run **`/mcp` and reconnect `hexide`**, not for
-a session restart. A session that started with no IDE running has no attachment at all: relaunch, wait for
-`/health`, then ask for the same reconnect.
+**A relaunch keeps the tools a session already has. A tool the rebuild added arrives at the next call on Claude
+Code 2.1.346, the newest measured; 2.1.339 and earlier need `/mcp`, and versions between weren't measured. A changed
+one that this session has already loaded needs a new session.** The server is stateless (#763), so there is no session
+to go stale and no stream to drop. `shutdown_ide`, rebuild and relaunch leave an attached session's tools callable:
+measured 2026-10-12 across three cycles, one with a rebuild and one holding the IDE down for 40 seconds, and again on
+2026-12-18 with about 18 and 48 seconds down. Since #7324 the IDE sends `notifications/tools/list_changed` without
+declaring the capability (#7336), on each tool call's response until the session lists the tools again. On 2026-12-18
+a fresh Claude Code 2.1.346 session re-listed on it and called a tool the rebuild added, with no `/mcp`; fresh 2.1.339
+and 2.1.336 sessions never saw that tool. So after a rebuild that adds a tool, make one call, then look for the tool
+with ToolSearch. If it isn't there, ask the user to run **`/mcp` and reconnect `hexide`**, not for a session restart. A
+session that started with no IDE running has no attachment at all: relaunch, wait for `/health`, then ask for the
+same reconnect.
 
 **A tool's schema, once a session has loaded it, stays as loaded: through `/mcp`, through compaction, and in
 the session's subagents.** Measured 2026-10-12: after a rebuild and `/mcp`, a tool whose description changed
@@ -598,8 +603,9 @@ When you need to rebuild while HexIDE is running, always follow this cycle — d
    IDE exits early it says why. Arguments after its own go to HexIDE in place of `--newproject`, so name it again
    when you still want it, as in `pwsh scripts/dev-ide.ps1 --capture-lsp --newproject`.
 4. **Continue**: the session's existing MCP tools are usable once `/health` returns 200. A tool this build
-   added needs a `/mcp` reconnect first; one it changed keeps its old schema in this session if the session
-   has loaded it (see the restart note above).
+   added arrives at the next call on Claude Code 2.1.346, the newest measured; 2.1.339 and earlier need `/mcp`. If
+   ToolSearch doesn't find it after that call, ask for a `/mcp` reconnect. One it changed keeps its old schema in this
+   session if the session has loaded it (see the restart note above).
 
 If `shutdown_ide` is unavailable (MCP disconnected), run `pwsh scripts/dev-ide.ps1 -Stop`, then proceed from step 2.
 It finds the HexIDE started for your port by the `--server-port` on its command line, so it finds a hung IDE and
@@ -616,8 +622,9 @@ line is this session's, and leaves running another session's IDE, and anything e
 
 **MCP session note:** MCP tools are discovered at session start. If HexIDE is not running when a Claude
 Code session starts, the tools will not appear until it is running and `/mcp` reconnects `hexide`. If it *was*
-running, a relaunch keeps the session's existing tools (#763). A new one needs that reconnect, and a changed
-one reads fresh only in a session that has not loaded it yet. See the restart note above.
+running, a relaunch keeps the session's existing tools (#763). A new one arrives at the next call on Claude Code
+2.1.346, the newest measured, and needs that reconnect on 2.1.339 and earlier. A changed one reads fresh only in a
+session that has not loaded it yet. See the restart note above.
 
 ## Architecture
 

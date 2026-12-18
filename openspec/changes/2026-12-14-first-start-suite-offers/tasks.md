@@ -4,10 +4,10 @@
   design.md's built-in folder index and the proposal to match.
 - [x] The supervisor accepts the §8 reconciliation (design.md section 2), then ticks package-format's §8 task
   (2026-12-17).
-- [ ] The supervisor's security review of section 5: the first grant's revocation fetch, closed for downloads and
-  against the newest held list for local files.
-- [ ] The supervisor's security review of section 6: the consent dialog's disclosure wording.
-  Sections 5 and 6 each come to the supervisor as a design-only PR before their slice is built (2026-12-17).
+- [x] The supervisor's security review of section 5: the first grant's revocation fetch, closed for downloads and
+  against the newest held list for local files (#7340, 2026-12-17).
+- [x] The supervisor's security review of section 6: the consent dialog's disclosure wording (#7337, 2026-12-17).
+  Sections 5 and 6 each came to the supervisor as a design-only PR before their slice is built.
 - [x] The supervisor's security review of section 8's items 3 to 5 (passed 2026-12-14): how HexIDE's consent and RDCore's add-in's own
   platform consent compose, the plain code-tier wording, and what revocation covers under shapes (a) and (b).
 - [x] Jen chooses the pilot's shape on `q-2904-pilot-shape-1214` (section 8): (a) for the pilot, (b) the target
@@ -26,7 +26,7 @@
 - [ ] `openspec validate 2026-12-14-first-start-suite-offers --type change --strict` passes, and so do
   `DesignRecordTests`.
 
-## Implementation (not started; each slice briefed separately)
+## Implementation (each slice briefed separately)
 
 - [x] The `suites` member: shape validation and envelope byte capture (S).
 - [ ] The built-in folder index, once a built-in first names a suite. Until then, a built-in that names one is refused

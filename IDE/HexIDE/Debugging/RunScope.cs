@@ -1,4 +1,5 @@
 using HexIDE.IDE;
+using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
 using System;
 using System.Collections.Generic;
@@ -111,15 +112,25 @@ public sealed class RunScope : IRunScope
         changed.Clear();
     }
 
-    internal string? Note(bool paused, bool edit)
+    internal string? Note(bool paused, bool edit, StoppedInfo? stop = null)
     {
         if (!active || (!edit && changed.Count == 0)) return null;
         // Breakpoints are stale while running too, not only while paused: one set on the new text's line 42 never
         // fired, because the running code's line 42 is another procedure (#3191).
-        var note = " The project is " + (paused ? "paused" : "running")
-            + ". It keeps the code it started with; " + (edit ? "this change takes" : "a change made during the run takes")
-            + " effect at the next run: stop_project ends this run, then start it again the same way. "
-            + (paused ? "The break location and breakpoints keep" : "Breakpoints keep")
+        var note = stop is { EditableLines: { } lines } at
+            ? $" The project is paused at a compile error in {at.Module}."
+                + $" A change to lines {lines.First} to {lines.Last} of {at.Module} only"
+                + (lines.LineCountMayChange ? "" : ", whose line count stays the same,")
+                + " is compiled when the run continues."
+                // The range is the halt's. Only where the line count may change can it move before the next halt.
+                + (lines.LineCountMayChange ? " Lines added or removed there move the end of that range." : "")
+                + " If the runtime refuses it, as it does a change that alters code"
+                + " outside those lines, the run halts at the same error again."
+                + " Any other change takes effect at the next run: stop_project ends this run, then start it again the same way. "
+            : " The project is " + (paused ? "paused" : "running")
+                + ". It keeps the code it started with; " + (edit ? "this change takes" : "a change made during the run takes")
+                + " effect at the next run: stop_project ends this run, then start it again the same way. ";
+        note += (paused ? "The break location and breakpoints keep" : "Breakpoints keep")
             + " the running code's line numbers, so they may not match the new text until the next run.";
         if (changed.Count > 0)
             note += " Documents changed since the run started: "
