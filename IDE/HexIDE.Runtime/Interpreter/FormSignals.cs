@@ -41,7 +41,7 @@ public sealed record AutoNew(string ClassName, string Name);
 /// default instance; anywhere else this is refused.
 /// </summary>
 public sealed class AutoInstanceNeeded(int location, AutoNew autoNew)
-    : NotImplementedException($"{autoNew.Name} is declared As New, and is used where HexIDE can't yet make its object (#435).")
+    : NotImplementedException($"{autoNew.Name} is declared As New, and is used where HexIDE can't yet make its object (#7121).")
 {
     public AutoInstanceNeeded(VbUdt bag, string field, AutoNew autoNew) : this(-1, autoNew)
     {

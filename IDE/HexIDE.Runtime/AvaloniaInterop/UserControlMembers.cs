@@ -126,7 +126,7 @@ internal static class UserControlMembers
             case "align":
                 var align = Convert.ToInt16(VB6BuiltIns.NarrowNum(value, Vb6Value.ValueType.Integer).Value);
                 if (align != 2)
-                    throw new NotImplementedException("Only assignment of Align 2 is measured (#1631)");
+                    throw new NotImplementedException("Only assignment of Align 2 is measured (#7123)");
                 settings.Align = align;
                 Align(control);
                 return true;

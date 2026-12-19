@@ -396,9 +396,18 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// </summary>
     internal async Task<Vb6Value?> CallBuiltIn(string name, List<Vb6Value> args, bool compareText)
     {
-        if (name.Equals("CreateObject", StringComparison.OrdinalIgnoreCase) && args.Count == 1
-            && args[0].WithoutOddBytes("CreateObject").Value is string progId && progId.Contains('.') && LibraryClassFor(progId) is { } cls)
-            return NewLibraryObject(cls);
+        if (name.Equals("CreateObject", StringComparison.OrdinalIgnoreCase) && args.Count is 1 or 2)
+        {
+            var classArg = args[0];
+            if (args.Count == 1)
+                classArg.RefuseOddBytes("CreateObject");
+            if (classArg.Value is string progId && progId.IndexOf('.') is >= 0 and var dot)
+            {
+                var cls = LibraryClassFor(progId) ?? throw LibraryClassUnavailable(progId, progId[..dot]);
+                if (args.Count == 1)
+                    return NewLibraryObject(cls);
+            }
+        }
         if (Events is not { } events)
             return await BuiltIns.EvaluateBuiltInFunction(name, args, compareText);
         if (args.Count == 0 && string.Equals(name, "DoEvents", StringComparison.OrdinalIgnoreCase))
@@ -610,9 +619,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         if (qualifier is null && (ProjectFormNames.Contains(typeName)
                                   || Modules.TryGet(typeName, out var m) && m.Kind == InterpreterModuleKind.Form))
             return true;
-        if (qualifier is not null)
-            return !Modules.Contains(qualifier) && !VB6InBoxLibraries.IsLibrary(qualifier);
-        return ReferencesOtherLibraries;
+        return MayBeFromUnreadLibrary(qualifier);
     }
 
     /// <summary>Instantiate a UDT resolved from a specific module's point of view — so `Module2.Point`
@@ -2161,10 +2168,26 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             return;
         }
 
+        var className = need.AutoNew.ClassName;
+        if (!Modules.TryGet(className, out var module) || module.Kind is not (InterpreterModuleKind.Class or InterpreterModuleKind.Form))
+        {
+            if (LibraryClassFor(className) is { } cls)
+            {
+                var value = NewLibraryObject(cls);
+                AddRef(value);
+                Store(value);
+                return;
+            }
+
+            var dot = className.IndexOf('.');
+            if (dot >= 0 || ReferencesOtherLibraries)
+                throw LibraryClassUnavailable(className, dot < 0 ? null : className[..dot]);
+        }
+
         VbObject? published = null;
         try
         {
-            await NewObject(need.AutoNew.ClassName, instance =>
+            await NewObject(className, instance =>
             {
                 var value = Vb6Value.NewObject(instance);
                 AddRef(value);

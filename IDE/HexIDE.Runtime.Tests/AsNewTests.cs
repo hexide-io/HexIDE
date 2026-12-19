@@ -516,6 +516,13 @@ public class AsNewTests : BaseVBTestFixture
         (await run.Should().ThrowAsync<VBCompileErrorException>()).WithMessage(message);
     }
 
+    [Fact]
+    public async Task An_undeclared_As_New_type_with_no_references_keeps_the_existing_diagnostic()
+    {
+        var run = () => Run("Dim x As New UnknownClass\n");
+        await run.Should().ThrowAsync<VBCompileErrorException>().WithMessage("*User-defined type not defined: UnknownClass");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

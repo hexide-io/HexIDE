@@ -23,7 +23,7 @@ internal static class VB6ControlMembers
         if (!members.Value.TryGetValue(className, out var names)) return;
         // #6607: VB6 has hWnd on Frame and TextBox, including through a typed parameter.
         if (names.Contains(name))
-            throw new NotImplementedException($"{className}.{name} is not implemented (#1433)");
+            throw new NotImplementedException($"{className}.{name} is not implemented (#7123)");
         if (lateBound)
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         throw new VBMethodOrDataMemberNotFoundException(propertySpelling ?? name, receiver.Type);

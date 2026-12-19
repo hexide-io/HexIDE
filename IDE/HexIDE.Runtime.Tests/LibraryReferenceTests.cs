@@ -172,6 +172,93 @@ public class LibraryReferenceTests
         log.Should().Equal("LibA+", "1", "LibA+", "1", "2", "LibA-", "LibA-");
     }
 
+    // #7120, and docs/vb6-fidelity-oracle/as-new.md for when As New makes its object.
+    [Theory]
+    [InlineData("Counter")]
+    [InlineData("LibA.Counter")]
+    public async Task As_New_creates_the_supplied_class_on_first_read(string type)
+    {
+        var log = new List<string>();
+        await Run($"""
+            Dim c As New {type}
+            Sub Main()
+                Debug.Print "before first read"
+                Debug.Print c.Bump()
+                Debug.Print c.Bump()
+                Set c = Nothing
+                Debug.Print "before next read"
+                Debug.Print c.Bump()
+                Set c = Nothing
+            End Sub
+            """, log, Library("LibA", log));
+        log.Should().Equal("before first read", "LibA+", "1", "2", "LibA-", "before next read", "LibA+", "1", "LibA-");
+    }
+
+    private static Task RunWithAdoReference(string body, List<string> log)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "Probe");
+        project.SetReferences([new("{2A75196C-D9EB-4129-B803-931327F72D5C}", "2.8", 0, null, "Microsoft ActiveX Data Objects 2.8 Library")]);
+        var vb = new BasicInterpreter(new Output(log), new ModuleExecutionContext(), new ExecutionEnvironment(), body);
+        VBLoader.DescribeProject(vb, project);
+        return vb.RunStartupSubMain();
+    }
+
+    // #7120 reports that VB6 can make ADODB.Connection. Its As New declaration makes nothing until a read (#435).
+    [Fact]
+    public async Task An_unread_As_New_variable_needs_no_library_object()
+    {
+        var log = new List<string>();
+        await RunWithAdoReference("""
+            Dim c As New ADODB.Connection
+            Sub Main()
+                Debug.Print "finished"
+            End Sub
+            """, log);
+        log.Should().Equal("finished");
+    }
+
+    [Theory]
+    [InlineData("Dim c As New ADODB.Connection", "Debug.Print c.State", "ADODB.Connection", "ADODB")]
+    [InlineData("Dim c As New Connection", "Debug.Print c.State", "Connection", "an unread referenced library")]
+    [InlineData("Dim c As Object", "Set c = New ADODB.Connection", "ADODB.Connection", "ADODB")]
+    [InlineData("Dim c As Object", "Set c = CreateObject(\"ADODB.Connection\")", "ADODB.Connection", "ADODB")]
+    [InlineData("Dim c As Object", "Set c = CreateObject(\"ADODB.Connection\", \"\")", "ADODB.Connection", "ADODB")]
+    [InlineData("", "CreateObject \"ADODB.Connection\"", "ADODB.Connection", "ADODB")]
+    public async Task An_unavailable_class_refuses_at_construction(string declaration, string statement, string type, string library)
+    {
+        var log = new List<string>();
+        var run = () => RunWithAdoReference($"""
+            {declaration}
+            Sub Main()
+                On Error Resume Next
+                Debug.Print "before construction"
+                {statement}
+                Debug.Print "after construction"
+            End Sub
+            """, log);
+        await run.Should().ThrowAsync<NotImplementedException>()
+            .WithMessage($"{type} can't be made yet: HexIDE doesn't create objects from {library} (#7120)");
+        log.Should().Equal("before construction");
+    }
+
+    // The VB6 diagnostic for these qualified names is unmeasured (#7120).
+    [Theory]
+    [InlineData("VBA.NoSuchClass")]
+    [InlineData("Module1.NoSuchClass")]
+    public async Task New_with_an_unmeasured_qualified_name_refuses(string type)
+    {
+        var run = () => Run($"Sub Main()\nDim c As Object\nSet c = New {type}\nEnd Sub", []);
+        await run.Should().ThrowAsync<NotImplementedException>()
+            .WithMessage($"New {type} is not implemented: VB6's message for this expression is unmeasured (#7120)");
+    }
+
+    [Fact]
+    public async Task As_New_of_an_in_box_type_keeps_its_declaration_refusal()
+    {
+        var run = () => Run("Dim c As New VB.TextBox\nSub Main()\nEnd Sub", []);
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("As New VB.TextBox*#7121*");
+    }
+
     [Fact]
     public async Task A_referenced_library_exposes_its_enums()
     {
