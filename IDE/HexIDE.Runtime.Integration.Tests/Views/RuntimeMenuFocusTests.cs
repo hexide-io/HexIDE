@@ -10,8 +10,17 @@ using HexIDE.Runtime.BuiltinControls;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
 
-public class RuntimeMenuFocusTests
+public sealed class RuntimeMenuFocusTests : IDisposable
 {
+    // These tests drive the in-window menu bar with Alt and Escape. On macOS a running form's menu is the system menu bar
+    // (FormNativeMenu.UseSystemMenuBar), where the in-window bar isn't the live menu and Alt+F opens nothing, so both
+    // Escape tests failed there before reaching Escape (#7460). Pin the in-window bar on every OS, as ClassicRenderTests does.
+    private readonly bool systemMenuBar = FormNativeMenu.UseSystemMenuBar;
+
+    public RuntimeMenuFocusTests() => FormNativeMenu.UseSystemMenuBar = false;
+
+    public void Dispose() => FormNativeMenu.UseSystemMenuBar = systemMenuBar;
+
     private const string Menu = """
            Begin VB.Menu mnuFile
               Caption = "&File"
