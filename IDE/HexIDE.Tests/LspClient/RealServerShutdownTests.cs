@@ -25,6 +25,35 @@ public class RealServerShutdownTests
     [ForeignServerFact("python")]
     public Task PythonClosesAndExits() => Check(ForeignServer.Python, "main.py", "import os\n\n\ndef greet(name):\n    return name\n", 0);
 
+    [ForeignServerFact("go")]
+    public async Task GoClosesAndExits()
+    {
+        await using var session = new GoplsWireSession();
+        await session.StartAsync();
+        await session.OpenAsync();
+
+        await session.Client.CloseDocumentAsync(session.DocumentUri, TestContext.Current.CancellationToken);
+        var close = await session.MessageAsync("textDocument/didClose", ConversationDirection.Sent);
+        session.Frame(close).GetProperty("params").GetProperty("textDocument").GetProperty("uri")
+            .GetString().Should().Be(session.DocumentUri);
+        // gopls retains the on-disk error and republishes it without an open document version.
+        var publication = await session.MessageAsync("textDocument/publishDiagnostics", ConversationDirection.Received,
+            frame => !frame.GetProperty("params").TryGetProperty("version", out _), afterSequence: close.Sequence);
+        var diagnostics = session.Frame(publication).GetProperty("params");
+        diagnostics.GetProperty("uri").GetString().Should().Be(session.DocumentUri);
+        diagnostics.GetProperty("diagnostics").EnumerateArray().Should().ContainSingle().Which
+            .GetProperty("code").GetString().Should().Be("IncompatibleAssign");
+
+        await session.Client.StopAsync();
+        var shutdown = await session.MessageAsync("shutdown", ConversationDirection.Sent);
+        shutdown.Sequence.Should().BeGreaterThan(close.Sequence);
+        session.Result(shutdown).ValueKind.Should().Be(JsonValueKind.Null);
+        var exit = await session.MessageAsync("exit", ConversationDirection.Sent);
+        exit.Sequence.Should().BeGreaterThan(shutdown.AnswerSequence!.Value);
+        (await session.LifecycleAsync()).Should().Contain("process exited with code 0")
+            .And.NotContain("process killed after waiting for exit");
+    }
+
     [BundledServerFact]
     public Task BundledClosesAndExits() => Check(null, "Module1.bas", "Sub Main()\n    Dim x As\nEnd Sub\n", 0);
 

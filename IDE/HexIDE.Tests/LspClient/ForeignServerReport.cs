@@ -22,7 +22,7 @@ internal static class ForeignServerReport
 
         var version = path is null ? "unavailable" : server.HostedOnNode && origin == "pinned download"
             ? ReadPackageVersion(ForeignServerAcquisition.EnsureNodeServerAvailable()!)
-            : ReadVersion(path);
+            : ReadVersion(path, server == ForeignServer.Go ? "version" : "--version");
         var script = server.HostedOnNode && origin == "pinned download"
             ? $"; script={ForeignServerAcquisition.EnsureNodeServerAvailable()}" : "";
         File.AppendAllText(reportPath,
@@ -36,11 +36,13 @@ internal static class ForeignServerReport
         return json.RootElement.GetProperty("version").GetString()!;
     }
 
-    internal static string ReadVersion(string executable)
+    internal static string ReadVersion(string executable) => ReadVersion(executable, "--version");
+
+    private static string ReadVersion(string executable, string argument)
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(executable, "--version")
+            using var process = Process.Start(new ProcessStartInfo(executable, argument)
             {
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
@@ -53,10 +55,10 @@ internal static class ForeignServerReport
             if (!process.WaitForExit(10_000))
             {
                 process.Kill(entireProcessTree: true);
-                return "unavailable (--version timed out)";
+                return $"unavailable ({argument} timed out)";
             }
             var output = (stdout.GetAwaiter().GetResult() + " " + stderr.GetAwaiter().GetResult()).Trim();
-            return output.Length == 0 ? $"unavailable (--version exited {process.ExitCode})"
+            return output.Length == 0 ? $"unavailable ({argument} exited {process.ExitCode})"
                 : string.Join(" ", output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries));
         }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)

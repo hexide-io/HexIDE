@@ -29,6 +29,7 @@ would prove nothing.
 | clangd | C/C++ | Apache-2.0 WITH LLVM-exception | **LLVM's own** | The only server here that answers `textDocument/declaration` **differently** from `definition` — C++ separates a header's declaration from its definition, so the two return different lines and the difference is assertable rather than assumed. Also declares **incremental** sync and a nested `save` inside `textDocumentSync`, a shape the bundled server never sends, and it is the only one that **refuses a non-`file:` URI outright** — and says so, which is what makes a refusal assertable. |
 | ruff | Python | MIT | `lsp-server` *(shared with texlab)* | The server that gives a client which never asks **nothing at all**. It is not the only one advertising `diagnosticProvider` — rumdl and the JSON server do too, and rumdl publishes as well — but it is the only one whose silence is total. It also switches model on what the client declares: told nothing it publishes, told the client can ask it publishes **nothing at all** — which makes a half-shipped negotiation fail loudly instead of quietly. |
 | PowerShell Editor Services | PowerShell | MIT | **OmniSharp** (C#) | The first real server over a named pipe or Unix domain socket. It advertises `textDocumentSync.save.includeText: true`, so the client sends the saved document text on the wire. |
+| gopls | Go | BSD-3-Clause | Go's own JSON-RPC stack | Registers both plain and workspace-relative file watches, requests configuration scoped to each module folder, and advertises folder-change support with a string registration ID. The tests also pin the UTF-16 default on a definition request after an emoji. |
 
 **Framework diversity matters more than language diversity.** Interop bugs come from the server's LSP
 library, not from the language being analysed — five servers on the same crate mostly re-test the same
@@ -102,10 +103,11 @@ label on the wire and the documentation through the client.
 
 ## Normal teardown and document close (2026-11-04, #491)
 
-`RealServerShutdownTests` drives the normal HexIDE client over stdio on Linux, with the pinned
-versions unchanged and Node installed. Each test opens a real temporary file containing a defect,
+`RealServerShutdownTests` drives the normal HexIDE client over stdio on Linux. Each test opens a real
+temporary file containing a defect,
 reads non-empty diagnostics from a recorded publication or pull response, sends `didClose`, and
-observes incoming wire frames for three seconds. It then calls `StopAsync`, checks the recorded
+observes incoming wire frames. The five original foreign servers and the bundled server are observed
+for three seconds. The gopls test waits for the versionless publication. Each test then calls `StopAsync`, checks the recorded
 `shutdown` reply (`result:null`) and subsequent `exit`, and reads the process lifecycle record.
 
 | Server | Exit code after normal teardown | `publishDiagnostics` after `didClose` |
@@ -115,6 +117,7 @@ observes incoming wire frames for three seconds. It then calls `StopAsync`, chec
 | vscode-json-language-server 4.10.0 | 0 | No publication in the three-second window |
 | clangd 22.1.6 | 0 | Empty diagnostics for the closed URI |
 | ruff 0.16.7 | 0 | Empty diagnostics for the closed URI, version 1 |
+| gopls v0.25.0 (2026-12-13, #6948) | 0 | Retains the on-disk `IncompatibleAssign` error for the closed URI, with no document version |
 | Bundled VB6 server | 0 | Empty diagnostics for the closed URI |
 
 None needed the transport's kill fallback. The older #491 measurement found rumdl **0.2.64**
@@ -130,6 +133,26 @@ server's silence is bounded evidence, not a claim that it can never publish afte
 silence described above concerns diagnostics while a document is open under pull negotiation;
 it does publish an empty set on close. No locally synthesised diagnostics event is counted as a
 server publication.
+
+## Go workspace and server requests (2026-12-13, #6948)
+
+`GoplsWireTests` starts gopls v0.25.0 over stdio against a temporary Go module. It records
+`client/registerCapability` with a string glob for module and workspace files and a relative glob
+whose `baseUri` is the workspace folder's escaped file URI. HexIDE returns `result: null` with the
+same ID. The same reply shape acknowledges `window/workDoneProgress/create`, and gopls then uses
+the token in a `$/progress` begin notification.
+
+gopls sends a `workspace/configuration` request with section `gopls` and a `scopeUri` for the
+folder. HexIDE returns a one-element array with the configured settings object. gopls advertises
+`changeNotifications: "workspace/didChangeWorkspaceFolders"` and requests configuration for the
+replacement folder after HexIDE sends the added and removed folder URIs. It sends
+`client/unregisterCapability` with the old watch registration ID under `unregisterations`, the
+protocol's field spelling, and receives a null result.
+
+HexIDE omits `general.positionEncodings` and gopls omits `positionEncoding`, leaving the protocol's
+UTF-16 default. A definition request on a reference after an emoji sends character 22 (UTF-8 byte
+24) and gopls locates its declaration. A separate stdio probe offering `["utf-8","utf-16"]` still
+received no `positionEncoding` from this release.
 
 ## What they do with a document that has no file (2026-09-20)
 
@@ -180,7 +203,8 @@ ambiguous, what that library does is what server authors treat as correct — so
 defect here regardless of what a permissive reading allows. No number of servers built on other frameworks
 substitutes for it.
 
-Its published package will not run from its own tarball — verified: it fails on a missing dependency
+The JSON server is distributed as a Node package. Its published package will not run from its own
+tarball — verified: it fails on a missing dependency
 — so the tree is reproduced with `npm ci` against `tools/node-lsp/package-lock.json`, which pins all
 thirty-odd packages by a registry-attested integrity hash. The lockfile is a text manifest and lives in
 the repository; the installed tree does not, and is put under `artifacts/` rather than beside the
@@ -249,8 +273,8 @@ contains no GPL code at all, and this is test tooling that is fetched, run, and 
 
 ## How they are obtained
 
-Downloaded on demand, once, at a pinned version, with a SHA-256 verified before anything is executed, into
-`artifacts/foreign-lsp/`. Not committed: several megabytes per platform against a repository whose whole
+Acquired on demand at pinned versions into `artifacts/foreign-lsp/`. Downloaded archives have their
+SHA-256 verified before extraction. Not committed: several megabytes per platform against a repository whose whole
 history is a fraction of that, and every version bump would add the same again permanently.
 
 Release and specification-model downloads make up to three attempts for HTTP 5xx responses, timeouts
@@ -262,18 +286,31 @@ reuses the local install only when both cached manifests match the repository co
 A change to either manifest triggers a reinstall on the next run. With downloads disabled, a stale
 install leaves the JSON server unavailable.
 
+gopls v0.25.0 publishes a Go module tag. The harness checks `go mod download -json` against the
+pinned module digest, then runs `go install golang.org/x/tools/gopls@v0.25.0`. The Go checksum database
+is enabled, `GOFLAGS=-mod=mod` selects module mode, and `GOTOOLCHAIN=local` requires the installed
+toolchain. `GOBIN` stages the executable under `artifacts/foreign-lsp/gopls/v0.25.0/` before the harness
+publishes it to the cache for that platform and digest. Go is needed on PATH both to build gopls and
+to load the test module. Without Go the gopls tests skip visibly and the required-server guard fails
+when `HEXIDE_REQUIRE_FOREIGN_LSP=1`. CI installs Go 1.27.5 with `actions/setup-go` and includes the
+toolchain version in the cache key. The BSD-3-Clause server stays in the test cache and out of the MIT
+release.
+
 Linux uses musl builds where offered, so one binary runs on any distribution.
 
 The advisory `build-ide (windows-arm, advisory)` job runs on `windows-11-arm` (#3139).
 For rumdl, texlab, clangd and ruff, `win-arm64` deliberately selects the existing Windows x64
 archive under Windows' emulation, retaining its digest and provenance. The JSON server uses the
-Node runtime installed by `actions/setup-node` and the same npm lockfile. The leg keeps
+Node runtime installed by `actions/setup-node` and the same npm lockfile. gopls builds using the
+Arm64 Go toolchain installed by `actions/setup-go`. The leg keeps
 `HEXIDE_REQUIRE_FOREIGN_LSP=1`; an unavailable server fails visibly. The leg has run on main
 (it passed on 2026-11-07); the Linux asset tests check the pin choices, not emulation.
 
-A checksum mismatch deletes the download and records the expected and actual digests. The affected
-foreign-server tests skip with a checksum-specific reason; an ordinary test in `RequiredServersTests`
-fails even when `HEXIDE_REQUIRE_FOREIGN_LSP` is unset. Discovery never throws for a mismatch (#487).
+An archive checksum mismatch deletes the download. A mismatch against the pinned gopls module
+digest stops acquisition before the build. Both record the expected and actual digests. The
+affected foreign-server tests skip with a checksum-specific reason and an ordinary test in
+`RequiredServersTests` fails even when `HEXIDE_REQUIRE_FOREIGN_LSP` is unset. Discovery never
+throws for a mismatch (#487).
 
 ### Digest provenance is recorded, because it differs
 
@@ -293,6 +330,10 @@ fails even when `HEXIDE_REQUIRE_FOREIGN_LSP` is unset. Discovery never throws fo
   GitHub records it for the bytes the publisher uploaded, so it catches a corrupted transfer or a
   replaced asset, as a checksum file does. It is GitHub's record rather than a checksum the publisher
   published, and the code names it `ReleaseAssetDigest` so the two aren't mistaken for each other.
+- **gopls** pins `h1:BF5h3/yaq+++w+mMRlp1Iggdt7sgCRrCIXoWAcgises=` from
+  [the Go checksum database record for v0.25.0](https://sum.golang.org/lookup/golang.org/x/tools/gopls@v0.25.0).
+  Go verifies the module content against that database and checks dependencies using module checksums.
+  The pin attests the module source. The executable is the local Go toolchain's build output.
 
 That distinction is trust-on-first-use versus attestation, and the code names it per server rather than
 letting a row of hex imply they are the same thing.
@@ -305,11 +346,11 @@ server instead resolves its pinned script and Node after checking its variable.
 
 | Variable | Effect |
 |---|---|
-| `HEXIDE_MARKDOWN_LSP`, `HEXIDE_LATEX_LSP`, `HEXIDE_JSON_LSP`, `HEXIDE_CPP_LSP`, `HEXIDE_PYTHON_LSP` | Point at your own build. Checked before the download, so an explicit choice is never silently replaced. |
+| `HEXIDE_MARKDOWN_LSP`, `HEXIDE_LATEX_LSP`, `HEXIDE_JSON_LSP`, `HEXIDE_CPP_LSP`, `HEXIDE_PYTHON_LSP`, `HEXIDE_GO_LSP` | Point at your own build. Checked before automatic acquisition, so an explicit choice is never silently replaced. |
 | `HEXIDE_POWERSHELL_LSP` | Point at your own module's `Start-EditorServices.ps1`. Checked before the pinned archive, and an explicit missing script fails resolution. Both sources require `pwsh` on PATH. |
-| `HEXIDE_FOREIGN_LSP_NO_PATH=1` | Skip PATH copies of servers, while keeping the per-server variables above first. **CI sets this** so a runner image’s preinstalled server cannot replace the pinned, digest-verified download (#3211). Node and PowerShell remain harness runtimes found on PATH. |
-| `HEXIDE_FOREIGN_LSP_REPORT` | Write the resolved servers to this file. CI prints it after the tests, even on failure: server name, source (variable, PATH or pinned download), executable path and version. The JSON entry also names the script and reads its installed package version. The PowerShell entry reports the script, pinned release if used, and `pwsh` version. A failed version probe is reported as unavailable. |
-| `HEXIDE_FOREIGN_LSP_DOWNLOAD=0` | Stay off the network. The affected tests then skip, visibly. |
+| `HEXIDE_FOREIGN_LSP_NO_PATH=1` | Skip PATH copies of servers, while keeping the per-server variables above first. **CI sets this** so a runner image’s preinstalled server cannot replace a verified pin (#3211). Node, Go and PowerShell are harness runtimes found on PATH. |
+| `HEXIDE_FOREIGN_LSP_REPORT` | Write the resolved servers to this file. CI prints it after the tests, even on failure: server name, source (variable, PATH, pinned download or pinned build), executable path and version. The JSON entry also names the script and reads its installed package version. The PowerShell entry reports the script, pinned release if used, and `pwsh` version. A failed version probe is reported as unavailable. |
+| `HEXIDE_FOREIGN_LSP_DOWNLOAD=0` | Disable network acquisition. Cached servers remain eligible. An unavailable server skips its protocol tests and fails its required-server guard when enabled. |
 | `HEXIDE_REQUIRE_FOREIGN_LSP=1` | Turn "unavailable" into a failure. **CI sets this**, because a silently skipped proof is the failure mode this whole fixture exists to prevent. |
 
 ## Bumping a version
@@ -319,3 +360,7 @@ Take each digest from the publisher's own checksum file where one exists, or els
 asset's `digest` field, read from GitHub's API and marked as such — never from a file you downloaded yourself,
 which verifies nothing beyond that the download completed. Where neither exists, compute it and leave the
 provenance marked as computed here.
+
+For gopls, update the release tag and the module's `h1:` sum together using a checksum-database-verified
+`go mod download -json golang.org/x/tools/gopls@<version>`. Check the release's Go version requirement
+before updating the CI toolchain pin.

@@ -164,6 +164,15 @@ internal sealed class ForeignServer
     // Keep below the macOS pipe-name budget (#694). PowerShell and .NET use the same bare name.
     internal static string PowerShellPipeName() => $"hexide-{Guid.NewGuid():N}"[..19];
 
+    /// <summary>The Go team's server, built from its verified module by the Go toolchain.</summary>
+    public static readonly ForeignServer Go = new(
+        ForeignServerAcquisition.Go,
+        pathVariable: "HEXIDE_GO_LSP",
+        onPath: "gopls",
+        serverArguments: "serve",
+        languageId: "go",
+        extensions: [".go"]);
+
     internal ForeignServer(
         ForeignServerSource source,
         string pathVariable,
@@ -237,11 +246,15 @@ internal sealed class ForeignServer
         if (Source.IsPowerShellModule && FindPowerShell() is null)
             return (null, "PowerShell 7 (pwsh) is missing from PATH");
 
-        return Resolve(Environment.GetEnvironmentVariable, FindOnPath,
+        var resolved = Resolve(Environment.GetEnvironmentVariable, FindOnPath,
             () => HostedOnNode
                 ? ForeignServerAcquisition.EnsureNodeServerAvailable() is null
                     ? null : ForeignServerAcquisition.FindNode()
                 : ForeignServerAcquisition.EnsureAvailable(Source));
+        // Even a prebuilt gopls invokes Go to load a module.
+        return Source.Provenance == DigestProvenance.GoChecksumDatabase && FindOnPath("go") is null
+            ? (null, resolved.Origin)
+            : resolved;
     }
 
     internal (string? Path, string Origin) Resolve(
@@ -255,7 +268,7 @@ internal sealed class ForeignServer
             && onPath(OnPath) is { } installed)
             return (installed, "PATH");
 
-        return (pinned(), "pinned download");
+        return (pinned(), Source.Provenance == DigestProvenance.GoChecksumDatabase ? "pinned build" : "pinned download");
     }
 
     /// <summary>
@@ -267,7 +280,7 @@ internal sealed class ForeignServer
     public static bool IsRequired =>
         Environment.GetEnvironmentVariable(RequiredVariable) is "1" or "true" or "yes";
 
-    private static string? FindOnPath(string command)
+    internal static string? FindOnPath(string command)
     {
         var exeName = OperatingSystem.IsWindows() ? command + ".exe" : command;
         var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
@@ -313,6 +326,7 @@ public sealed class ForeignServerFactAttribute : FactAttribute
     {
         var needed = server switch
         {
+            "go" => ForeignServer.Go,
             "latex" => ForeignServer.Latex,
             "cpp" => ForeignServer.Cpp,
             "json" => ForeignServer.Json,
@@ -344,6 +358,10 @@ public sealed class ForeignServerFactAttribute : FactAttribute
                 ? "PowerShell Editor Services requires PowerShell 7 (pwsh) on PATH."
                 : "PowerShell Editor Services is unavailable. Enable the pinned download or set "
                   + "HEXIDE_POWERSHELL_LSP to your Start-EditorServices.ps1.";
+
+        if (needed == ForeignServer.Go)
+            return $"No usable gopls. Go must be on PATH to build gopls and load its workspace. "
+                 + $"Set {needed.PathVariable} or put gopls on PATH to use your own build.";
 
         return $"No '{server}' language server available. It is normally downloaded on demand; set "
              + $"{needed.PathVariable} to an executable, or put `{needed.OnPath}` on PATH, to choose your "
