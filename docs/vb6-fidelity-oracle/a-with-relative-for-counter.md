@@ -402,3 +402,32 @@ Each compile error was on the `Next` line.
   - `For .In1.X … Next r.X` is accepted, so the `Type` compared is the one that owns the member, not the root's.
 
 **Not measured:** a name on `Next` after a counter whose `With` target is an object, or one that names a Variant.
+
+### A bang member with an index (2026-12-14, #6965, `/make`, native and p-code, SP6)
+
+**The question.** VB6 builds `!Text1.Top` inside `With` (#6604). A program in the corpus also writes `!Text1(0).Top`
+inside `With p`, with `p As Form` and `Text1` a control array, and HexIDE refused the module as a syntax error.
+
+**The probe.** `Form1` holds `Text1`, a control array of one TextBox, Index 0, with Top 120 and Text `t`. `Sub Main`
+loads `Form1`, passes it to `Probe(p As <type>)`, which runs the row under `On Error GoTo` and logs, then unloads it.
+`x` is a Variant. One project per row.
+
+**Every row built, and gave the same answer in native code and p-code.**
+
+| `p` declared | Row | Logged | vb6.exe |
+|---|---|---|---|
+| `As Form` | `TypeName(p!Text1)` | it | `Object` |
+| `As Form` | `TypeName(p!Text1(0))` | it | `TextBox` |
+| `As Form` | `With p` / `!Text1(0).Top = 300` / `End With` | `Form1.Text1(0).Top` | 300 |
+| `As Form` | `With p` / `x = !Text1(0).Top` / `End With` | `x` and its type | 120, Single |
+| `As Form` | `p!Text1(0).Top = 300` | `Form1.Text1(0).Top` | 300 |
+| `As Form` | `x = p!Text1(0).Top` | `x` and its type | 120, Single |
+| `As Form` | `With p` / `!Text1(0) = "a"` / `End With` | `Form1.Text1(0).Text` | `a` |
+| `As Form1` | `With p` / `!Text1(0).Top = 300` / `End With` | `Form1.Text1(0).Top` | 300 |
+| `As Form1` | `With p` / `x = !Text1(0).Top` / `End With` | `x` and its type | 120, Single |
+| `As Form1` | `With p` / `!Text1(0) = "a"` / `End With` | `Form1.Text1(0).Text` | `a` |
+| `As Object` | `With p` / `!Text1(0).Top = 300` / `End With` | `Form1.Text1(0).Top` | 300 |
+
+**So `!Text1(0)` is the control array's element, inside `With` or after the object.** A member after it, or the
+element's default member, reaches the TextBox. `!Text1` alone is the control array, whose `TypeName` is `Object`. The
+parameter's type makes no difference: `Form`, the form's own class and `Object` alike.
