@@ -29,7 +29,7 @@ public sealed class ManifestCompatibilityTests : IDisposable
         Directory.CreateDirectory(package);
         var verifier = Substitute.For<IPackageVerifier>();
         verifier.Verify(package).Returns(new PackageVerificationResult(PackageVerdict.Incompatible,
-            new AddinManifest { Entry = "never-load.dll", Schema = 3, MinHexideVersion = "999.0" },
+            new AddinManifest { Entry = "never-load.dll", Schema = AddinManifest.CurrentSchema + 1, MinHexideVersion = "999.0" },
             null, null, "requires a newer host") { ManifestHash = "hash" });
         var settings = Substitute.For<ISettingsService>();
         settings.LoadUnsignedAddins.Returns(unsigned);
@@ -47,7 +47,8 @@ public sealed class ManifestCompatibilityTests : IDisposable
         registry.GetStatus(package).Should().Be(AddinStatus.Incompatible);
         var info = registry.GetAll().Should().ContainSingle().Which;
         var page = new AddinOptionsPageViewModel(registry, info, localization: localization);
-        page.StatusText.Should().Be($"Required schema 3, HexIDE 999.0; supported schema 2, HexIDE {PackageVerification.RunningVersion.ToString(3)}");
+        page.StatusText.Should().Be($"Required schema {AddinManifest.CurrentSchema + 1}, HexIDE 999.0; "
+            + $"supported schema {AddinManifest.CurrentSchema}, HexIDE {PackageVerification.RunningVersion.ToString(3)}");
         page.CanRevokeConsent.Should().BeFalse();
         page.ToggleEnabledCommand.Execute(null);
         page.Status.Should().Be(AddinStatus.Disabled);
@@ -143,7 +144,7 @@ public sealed class ManifestCompatibilityTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Packer_emits_schema_two_and_stable_explicit_declarations(bool commandLine)
+    public async Task Packer_emits_the_current_schema_and_stable_explicit_declarations(bool commandLine)
     {
         var trust = Path.Combine(_root, "trust");
         PackageSigner.GenerateDevTrust(trust);
@@ -172,7 +173,7 @@ public sealed class ManifestCompatibilityTests : IDisposable
             });
         }
         using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "addin.json")));
-        json.RootElement.GetProperty("schema").GetInt32().Should().Be(2);
+        json.RootElement.GetProperty("schema").GetInt32().Should().Be(AddinManifest.CurrentSchema);
         json.RootElement.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString())
             .Should().Equal(commandLine ? new[] { "project.read", "ui.contribute" } : Array.Empty<string>());
         PackageVerification.Verify(output, File.ReadAllText(Path.Combine(trust, "hexide-root.pub"))).IsVerified.Should().BeTrue();

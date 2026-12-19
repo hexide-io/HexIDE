@@ -134,7 +134,7 @@ public sealed class PackageVerificationTests : IDisposable
     }
 
     [Theory]
-    [InlineData(3, null)]
+    [InlineData(AddinManifest.CurrentSchema + 1, null)]
     [InlineData(1, "999.0")]
     [InlineData(1, "garbage")]
     [InlineData(1, "")]

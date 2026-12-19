@@ -285,7 +285,7 @@ root and TRUST.md; chain identifiers, versions and fingerprints SHALL remain dat
 ### Requirement: Manifest compatibility precedes trust
 
 After guarding the entry path, verification SHALL refuse a manifest whose `schema` exceeds the current
-schema (2), whose `minHexideVersion` exceeds the running assembly version, or whose non-null minimum
+schema (3, raised from 2 with the v1 root, #4109), whose `minHexideVersion` exceeds the running assembly version, or whose non-null minimum
 version cannot be parsed as a numeric `major.minor[.build[.revision]]` version. Missing components compare
 as zero. Older schemas and an absent minimum SHALL retain their existing behavior. The verdict SHALL be
 `Incompatible`, independent of signature trust, developer mode, unsigned loading and recorded consent.
@@ -308,7 +308,7 @@ minimum SHALL be rejected before changing the output directory.
 #### Scenario: Package declares a minimum host version
 
 - **WHEN** a publisher packs with `--min-hexide-version 1.4`
-- **THEN** the signed manifest records schema 2 and minimum HexIDE version `1.4`
+- **THEN** the signed manifest records the current schema, 3, and minimum HexIDE version `1.4`
 
 ### Requirement: Signing generators preserve existing output
 
