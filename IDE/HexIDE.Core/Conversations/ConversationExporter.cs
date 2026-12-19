@@ -111,7 +111,8 @@ public static class ConversationExporter
         var reserialized = 0;
 
         // Read against its own method, or for a reply, the request's. A reply names none of its own, and the
-        // client's reply to workspace/configuration is one of the places a server's settings go (#7114).
+        // client's reply to workspace/configuration is one of the places a server's settings go (#7114). A debug
+        // session's launch configuration rides in a request, under arguments (#7118).
         string LineFor(StoredBody? body, string? method, bool isAnswer)
         {
             if (body is null)
@@ -127,8 +128,8 @@ public static class ConversationExporter
 
             if (halves is not { } shared)
             {
-                // A server's configured settings that can't be read whole don't leave at all: a token in them
-                // would pass the text rule untouched. Counted as absent, as a truncated body is.
+                // Configuration a user wrote that can't be read whole doesn't leave at all: a token in it would
+                // pass the text rule untouched. Counted as absent, as a truncated body is.
                 absent++;
                 return ConversationRedactor.WithheldBody;
             }

@@ -153,9 +153,9 @@ public sealed record PayloadView(
 /// </remarks>
 public static class CaptureQueries
 {
-    /// <summary>What a redacted fetch returns for a body whose envelope has left the record (#7114).</summary>
+    /// <summary>What a redacted fetch returns for a body whose envelope has left the record (#7114, #7118).</summary>
     public const string WithheldUndescribed =
-        """{"hexide":"withheld","reason":"its envelope has left the record, so nothing says whether it carries a server's configured settings"}""";
+        """{"hexide":"withheld","reason":"its envelope has left the record, so nothing says whether it carries configuration a user wrote"}""";
 
     /// <summary>
     /// Envelopes matching a filter. When there are more than asked for, the newest are kept, except in a poll, which
@@ -250,9 +250,9 @@ public static class CaptureQueries
         var tail = body.Tail is null ? null : Encoding.UTF8.GetString(body.Tail);
         if (redactor is not null)
         {
-            // A server's settings that can't be read whole are withheld rather than half-redacted (#7114). So is a
-            // body that has outlived its envelope: the ring drops envelopes by count and the store drops bodies by
-            // size, and with no envelope nothing says whether the body carries settings.
+            // Configuration a user wrote that can't be read whole is withheld rather than half-redacted (#7114,
+            // #7118). So is a body that has outlived its envelope: the ring drops envelopes by count and the store
+            // drops bodies by size, and with no envelope nothing says whether the body carries configuration.
             (head, tail) = describing is null && redactor.IsPseudonymising
                 ? (WithheldUndescribed, null)
                 : redactor.Message(head, tail, describing?.Method, isAnswer: answered is not null)

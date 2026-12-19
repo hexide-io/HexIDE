@@ -108,8 +108,25 @@ does not record executable arguments or environment values.
 
 Raw local inspection preserves paths. Pseudonymised exports rewrite complete JSON `path` string fields,
 including plain DAP source paths, through the existing path policy. URI paths retain the existing URI rule.
-This does not anonymise arbitrary launch fields, evaluated values, expressions, source text or free-form
-output/diagnostics; review those before sharing, as with other protocol captures.
+
+**A launch configuration is replaced value by value** (#7118), as a language server's configured settings
+are (#7114). The `launch` request's `arguments` are the object the user wrote in a launch file, where an
+adapter's `env`, `args` or a token sits. In an export, the inspector's copy and a redacted fetch, each string
+or number under them is replaced whole by a pseudonym, the same one wherever that value appears. The keys, the
+nesting, `true`, `false` and `null` are kept, so a reader can still see which fields were set; the rest of the
+message is the bytes that crossed the wire. A `launch` the frame limit cut short is withheld, since the text
+rule alone would let a value through. The same rule covers `attach` and `restart`, and the adapter's
+`runInTerminal` and `startDebugging`, which carry the same configuration by specification; HexIDE sends only
+`launch` today and advertises neither reverse request.
+
+- **No field is exempt, DAP's own included.** `noDebug` survives because it is a boolean. `program` and `cwd`
+  become whole-value names, so they no longer line up with the per-segment names a source path gets in later
+  frames. A reader loses that alignment; an exempted field would have been one more place a secret could sit.
+- **The rows are keyed on the command alone.** A language server's message has `params` and no top-level
+  `arguments`, so one that happens to be called `launch` has nothing found in it and keeps its bytes.
+
+This does not anonymise evaluated values, expressions, source text or free-form output/diagnostics, nor a
+value the adapter echoes back in them; review those before sharing, as with other protocol captures.
 
 ## Asynchronous sessions
 
@@ -314,6 +331,8 @@ preservation, reverse requests, bounds, late replies, EOF, disposal and cancella
 stderr pressure, exit codes, final responses, pending requests and process-tree cleanup.
 `DapCaptureTests` checks correlation, exact bodies, retention, local outcomes, capture overflow, process
 diagnostics and path pseudonymisation through the shared exporter.
+`LaunchConfigurationRedactionTests` sends a `launch` through the same writer and checks that an export and a
+redacted fetch carry none of its values, and that one cut short is withheld (#7118).
 `DapSessionTests` checks handshake ordering, capability gating, breakpoint replies, stale inspections,
 fast stops, refused/cancelled resumes, startup deadlines, terminal state, output floods, ordered backpressure and disposal while
 queues are full.
