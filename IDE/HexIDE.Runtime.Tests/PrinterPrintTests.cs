@@ -1023,14 +1023,21 @@ public partial class PrinterPrintTests : BaseVBTestFixture
 
     private async Task RunWithDevice(string code, RecordingOutput? output = null, bool metric = true, FixtureSource? source = null)
     {
+        var interpreter = InterpreterWithDevice(code, output, metric, source);
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-US"));
+        try { await interpreter.Execute(); }
+        finally { interpreter.DiscardPrinting(); }
+    }
+
+    private BasicInterpreter InterpreterWithDevice(string code, RecordingOutput? output, bool metric = true,
+        FixtureSource? source = null)
+    {
         var interpreter = new BasicInterpreter(new MockStdLib(debug), context, rootEnv, code)
         {
             PrinterRegion = new RegionInfo(metric ? "DE" : "US"),
         };
         SetupDevice(interpreter, output, source);
-        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-US"));
-        try { await interpreter.Execute(); }
-        finally { interpreter.DiscardPrinting(); }
+        return interpreter;
     }
 
     private static void SetupDevice(BasicInterpreter interpreter, RecordingOutput? output, FixtureSource? source = null)
