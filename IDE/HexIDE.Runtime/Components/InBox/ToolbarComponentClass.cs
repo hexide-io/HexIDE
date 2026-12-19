@@ -92,7 +92,13 @@ public sealed class ToolbarComponentClass : InBoxComponentClass
         return host is not null;
     }
 
-    protected override Control InstantiateInternal(ComponentInstance instance)
+    protected override Control InstantiateInternal(ComponentInstance instance) => ReadToolbar(instance, ordinaryForm: false);
+
+    internal Control InstantiateForRuntime(ComponentInstance instance, FormDefinition form) =>
+        ApplyInstanceProperties(instance, ReadToolbar(instance,
+            form.RootVBTypeName == "VB.Form" && !AvaloniaInterop.MenuMembers.IsMdiChild(form)), forRun: true);
+
+    private static VBToolbar ReadToolbar(ComponentInstance instance, bool ordinaryForm)
     {
         var toolbar = new VBToolbar { Focusable = false };
         if (instance.ContainedControls.Count > 0 || instance.PreservedChildSubtrees.Count > 0)
@@ -106,7 +112,9 @@ public sealed class ToolbarComponentClass : InBoxComponentClass
             {
                 case "align":
                     var align = ToolbarItems.FileInteger(value);
-                    if (align is not (1 or 2)) throw ToolbarItems.Unmeasured();
+                    if (align is not (1 or 2)
+                        && (!ordinaryForm || instance.IsControlArrayElement || align is not (0 or 3 or 4)))
+                        throw ToolbarItems.Unmeasured();
                     toolbar.LoadedAlign = align;
                     break;
                 case "buttons": toolbar.Buttons.Load(value as Dictionary<string, object> ?? throw ToolbarItems.Unmeasured()); break;
@@ -129,6 +137,8 @@ public sealed class ToolbarComponentClass : InBoxComponentClass
                 default: VBToolbar.RefusePending(name); break;
             }
         }
+        // #7378, SP6 n0/n3/n4 and h0/h3/h4. Enable the runtime restrictions after applying the saved properties.
+        toolbar.KeepsLoadedGeometry = toolbar.LoadedAlign is 0 or 3 or 4;
         toolbar.RefreshButtons();
         return toolbar;
     }

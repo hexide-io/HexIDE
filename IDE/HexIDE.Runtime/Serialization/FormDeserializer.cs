@@ -1759,10 +1759,10 @@ public class FormDeserializer
             return true;
 
         var align = component.PropertyAssignments.Find(p => p.Key.Equals("Align", StringComparison.OrdinalIgnoreCase)).Value;
-        // F5 runs a held bar only when it's directly on the form or MDI form (VBLoader reads only the root's carried blocks),
-        // and only at the top: one at Align 0 or 3 failed to load with "Toolbar item conversions or geometry are not
-        // implemented", which ReadForRuntime doesn't decide (checked in the running IDE, 2026-12-18; Align 4 is taken to
-        // fail as 3 does). Align 2 is refused below.
+        // F5 runs a held bar only when it's directly on the form or MDI form (VBLoader reads only the root's carried blocks).
+        // Align 2 is refused below. Since #7378, F5 also runs a held bar at Align 0, 3 or 4 on an ordinary form, in the
+        // measured shapes, but this still warns for it: it can't tell an MDI child here, and #7432's shapes still refuse at
+        // F5. Deciding the warning as F5 does is #7467.
         return directlyOnRoot && align is null or 1 or 2
             && ToolbarComponentClass.CanHostControls(align as int?, rootType, holdsControls,
                 Children(component, ToolbarComponentClass.Instance));

@@ -190,8 +190,8 @@ public class VBLoader
                         && !AvaloniaInterop.MenuMembers.IsMdiChild(element)))
                     {
                         toolbar.SetLoadedEmptyHeight();
-                        // pb1 measured top and bottom bars. The reader refuses any other Align today (#7378), and a bar at
-                        // Align 0, 3 or 4 mustn't be stretched to the form's width once one runs.
+                        // pb1 measured top and bottom bars. The reader refused any other Align before #7378, and a bar at
+                        // Align 0, 3 or 4 mustn't be stretched to the form's width.
                         if (!mdi && toolbar.LoadedAlign is 1 or 2 && windowContext?.Window is Window toolbarWindow)
                             TrackToolbarWidth(toolbar, toolbarWindow, menu);
                     }
@@ -345,6 +345,27 @@ public class VBLoader
             }
             toolbar.TrySetProperty("ImageList", new Vb6Value((Control)images));
         }
+
+        foreach (var (component, control) in placed)
+        {
+            if (control is not VBToolbar { KeepsLoadedGeometry: true } toolbar)
+                continue;
+            if (VBProps.GetIndex(toolbar) is not null)
+                throw ToolbarItems.Unmeasured();
+            toolbar.CheckLoadedGeometry();
+            if (!toolbar.KeepsLoadedSideGeometry)
+                continue;
+            if (runtimeComponents.Any(other => other != component && HasAlignment(other))
+                || carried.Any(block => !runtimeBlocks.ContainsKey(block.Text)
+                    && block.Text.Split('\n').Any(FormPictureBoxLayout.HasSavedAlignment)))
+                throw ToolbarItems.Unmeasured(7432);
+            TrackSideToolbar(toolbar, windowContext?.Window as Window, menu, canvas, FormComponentOf(element));
+        }
+
+        static bool HasAlignment(ComponentInstance component) => component.BaseClass is Components.InBox.ToolbarComponentClass
+            ? (RawNumber(component, "Align") ?? 1) != 0
+            : component.GetPropertyOrDefault(VBProperties.AlignProperty) != VBAlign.vbNone
+                || component.UnknownRawProperties.Any(property => property.Lines.Any(FormPictureBoxLayout.HasSavedAlignment));
 
         foreach (var (block, host) in carried)
             if (ImageComboBlock(block) is { } comboBlock)
@@ -556,6 +577,35 @@ public class VBLoader
         {
             if (e.Property == Layoutable.WidthProperty || e.Property == TopLevel.ClientSizeProperty)
                 UpdateWidth();
+        };
+    }
+
+    private static void TrackSideToolbar(VBToolbar toolbar, Window? window, Menu menu, Canvas canvas, ComponentInstance form)
+    {
+        // #7378 measured a lone side bar spanning the client height at its saved width.
+        var savedWidth = toolbar.Width;
+        // A height change during arrange can leave the old desired height in the Canvas until the next measure.
+        toolbar.VerticalAlignment = VerticalAlignment.Top;
+        void Place(double clientWidth, double clientHeight)
+        {
+            Canvas.SetLeft(toolbar, toolbar.LoadedAlign == 3 ? 0 : clientWidth - savedWidth);
+            Canvas.SetTop(toolbar, 0);
+            toolbar.Height = clientHeight;
+        }
+        if (window is null)
+        {
+            Place(form.GetPropertyOrDefault(VBProperties.WidthProperty), form.GetPropertyOrDefault(VBProperties.HeightProperty));
+            canvas.SizeChanged += (_, e) => Place(e.NewSize.Width, e.NewSize.Height);
+            return;
+        }
+        void PlaceInWindow() => Place(ControlPositions.ClientPixels(window, vertical: false, menu),
+            ControlPositions.ClientPixels(window, vertical: true, menu));
+        PlaceInWindow();
+        window.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Layoutable.WidthProperty || e.Property == Layoutable.HeightProperty
+                || e.Property == TopLevel.ClientSizeProperty)
+                PlaceInWindow();
         };
     }
 
@@ -1034,6 +1084,7 @@ public class VBLoader
         var control = componentClass switch
         {
             FileSystemListBoxComponentClass list when files is not null => list.InstantiateForRuntime(component, files),
+            Components.InBox.ToolbarComponentClass toolbar when forRun => toolbar.InstantiateForRuntime(component, form),
             UserControlComponentClass userControl when program is not null && program.Interpreter.Modules.TryGet(userControl.ClassName, out _) =>
                 userControl.InstantiateForRuntime(component),
             _ => forRun ? componentClass.InstantiateForRun(component) : componentClass.Instantiate(component),

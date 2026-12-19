@@ -46,7 +46,7 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureB
             : new FormPictureBoxLayout(window, menu, pictures.Select(picture => (picture.Value, picture.Key.Edge)).ToArray());
     }
 
-    private static bool HasSavedAlignment(string line)
+    internal static bool HasSavedAlignment(string line)
     {
         var equals = line.IndexOf('=');
         return equals >= 0 && line.AsSpan(0, equals).Trim().Equals("Align", StringComparison.OrdinalIgnoreCase)
