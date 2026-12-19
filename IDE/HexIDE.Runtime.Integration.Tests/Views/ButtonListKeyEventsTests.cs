@@ -2,15 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Running;
 using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
@@ -409,8 +413,9 @@ public class ButtonListKeyEventsTests
 
     // #7352, kh1 and kh3–kh6: docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md,
     // "A form whose controls can't take the focus" (VB6 SP6 native and p-code).
+    // #7386, row 1 (kf, ki, ks): "Modal forms, MDI children, more keys, and a form's menu", on the same page.
     public static IEnumerable<TheoryDataRow<string, bool, Key, string?, int, int>> FormKeysWithoutControlFocus =>
-        from form in new[] { "kh1", "kh3", "kh4", "kh5", "kh6" }
+        from form in new[] { "kh1", "kh3", "kh4", "kh5", "kh6", "kf", "ki", "ks" }
         from preview in new[] { false, true }
         from key in new (Key Key, string? Text, int Code, int Ascii)[] { (Key.K, "k", 75, 107), (Key.Enter, null, 13, 13), (Key.F2, null, 113, 0) }
         select new TheoryDataRow<string, bool, Key, string?, int, int>(form, preview, key.Key, key.Text, key.Code, key.Ascii);
@@ -426,10 +431,32 @@ public class ButtonListKeyEventsTests
         run.Call("ReadActiveControl");
 
         run.Log[^1].Should().Be("ActiveControl=91");
-        var expected = new List<string> { $"FD{code}/0" };
-        if (ascii != 0) expected.Add($"FP{ascii}");
-        expected.Add($"FU{code}/0");
-        run.Log.Take(run.Log.Count - 1).Should().Equal(expected);
+        run.Log.Take(run.Log.Count - 1).Should().Equal(OwnKeyEvents(key, code, ascii));
+    }
+
+    // #7386, row 1: docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md,
+    // "Modal forms, MDI children, more keys, and a form's menu" (VB6 SP6 native and p-code).
+    public static IEnumerable<TheoryDataRow<bool, bool, Key, string?, int, int>> HostedFormKeyCases =>
+        from hiddenText in new[] { false, true }
+        from preview in new[] { false, true }
+        from key in new (Key Key, string? Text, int Code, int Ascii)[] { (Key.K, "k", 75, 107), (Key.Enter, null, 13, 13), (Key.F2, null, 113, 0) }
+        select new TheoryDataRow<bool, bool, Key, string?, int, int>(hiddenText, preview, key.Key, key.Text, key.Code, key.Ascii);
+
+    // km0 and km1 send input from the first Timer tick with Sub Main still waiting in Show vbModal.
+    [AvaloniaTheory]
+    [MemberData(nameof(HostedFormKeyCases))]
+    public async Task A_modal_form_without_a_focused_control_receives_its_own_keys(bool hiddenText, bool preview, Key key, string? text, int code, int ascii)
+    {
+        var log = await ModalFormKeys(hiddenText, preview, key, text);
+        log.Should().Equal(["timer tick", .. OwnKeyEvents(key, code, ascii), "ActiveControl=91", "after Show"]);
+    }
+
+    // kc0 and kc1 have keyboard focus on the child frame in an otherwise empty MDI parent.
+    [AvaloniaTheory]
+    [MemberData(nameof(HostedFormKeyCases))]
+    public void An_MDI_child_without_a_focused_control_receives_its_own_keys(bool hiddenText, bool preview, Key key, string? text, int code, int ascii)
+    {
+        MdiChildKeys(hiddenText, preview, key, text).Should().Equal([.. OwnKeyEvents(key, code, ascii), "ActiveControl=91"]);
     }
 
     [AvaloniaTheory]
@@ -455,13 +482,189 @@ public class ButtonListKeyEventsTests
         run.Log.Should().Equal(run.Events(75, 107, "Change"));
     }
 
-    [AvaloniaFact]
-    public void Tab_on_a_form_with_hidden_controls_remains_silent()
+    // #7386, row 2 (kt1 and kt6), on the same oracle page as row 1.
+    public static IEnumerable<TheoryDataRow<string, bool, Key, string?, int, int>> FormNavigationKeysWithoutControlFocus =>
+        from form in new[] { "kh1", "kh6" }
+        from preview in new[] { false, true }
+        from key in new (Key Key, string? Text, int Code, int Ascii)[]
+        {
+            (Key.Tab, null, 9, 9), (Key.Escape, null, 27, 27), (Key.Space, " ", 32, 32),
+            (Key.Left, null, 37, 0), (Key.Up, null, 38, 0), (Key.Right, null, 39, 0), (Key.Down, null, 40, 0),
+        }
+        select new TheoryDataRow<string, bool, Key, string?, int, int>(form, preview, key.Key, key.Text, key.Code, key.Ascii);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(FormNavigationKeysWithoutControlFocus))]
+    public void A_form_without_eligible_controls_receives_navigation_keys(string form, bool preview, Key key, string? text, int code, int ascii)
     {
-        using var run = FormWithoutControlFocus("kh1", false);
+        using var run = FormWithoutControlFocus(form, preview);
+        var focus = run.Window.FocusManager!.GetFocusedElement();
+        run.Key(key, text);
+        run.Log.Should().Equal(OwnKeyEvents(key, code, ascii));
+        if (key == Key.Tab)
+            ReferenceEquals(run.Window.FocusManager.GetFocusedElement(), focus).Should().BeTrue();
+    }
+
+    // #7386 left this VB6 case unmeasured. Keep main's Tab navigation when a control can take focus.
+    [AvaloniaFact]
+    public void Tab_moves_focus_to_an_eligible_control_without_form_key_events()
+    {
+        using var run = FormWithoutControlFocus("kh5", false);
+        var focusManager = run.Window.FocusManager!;
+        focusManager.Focus(null, NavigationMethod.Unspecified, KeyModifiers.None);
+        focusManager.GetFocusedElement().Should().BeNull();
+        run.Log.Clear();
+
         run.Key(Key.Tab);
+
+        focusManager.GetFocusedElement().Should().BeSameAs(run.Control);
         run.Log.Should().BeEmpty();
     }
+
+    private static IEnumerable<string> OwnKeyEvents(Key key, int code, int ascii)
+    {
+        yield return $"FD{code}/0";
+        if (ascii != 0) yield return $"FP{ascii}";
+        if (key != Key.Tab) yield return $"FU{code}/0";
+    }
+
+    private const string OwnFormKeyHandlers = """
+        Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+            Debug.Print "FD" & KeyCode & "/" & Shift
+        End Sub
+        Private Sub Form_KeyPress(KeyAscii As Integer)
+            Debug.Print "FP" & KeyAscii
+        End Sub
+        Private Sub Form_KeyUp(KeyCode As Integer, Shift As Integer)
+            Debug.Print "FU" & KeyCode & "/" & Shift
+        End Sub
+
+        """;
+
+    private const string ReadActiveControl = """
+        Public Sub ReadActiveControl()
+            On Error Resume Next
+            Dim controlName As String
+            controlName = Screen.ActiveControl.Name
+            Debug.Print "ActiveControl=" & Err.Number
+        End Sub
+
+        """;
+
+    private const string HiddenTextBox = """
+        Begin VB.TextBox Target
+            Height = 315
+            Width = 1800
+            TabIndex = 0
+            Visible = 0
+        End
+        """;
+
+    private static void TypeKey(VBFormRuntime window, Key key, string? text)
+    {
+        window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+        if (text is not null) window.KeyTextInput(text);
+        window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+    }
+
+    private static IEnumerable<string> MdiChildKeys(bool hiddenText, bool preview, Key key, string? text)
+    {
+        var run = MDIChildRuntimeTests.Run("Form1.Show", designerLines:
+            $"   KeyPreview = {(preview ? -1 : 0)}\r\n{(hiddenText ? HiddenTextBox : "")}",
+            form1Events: OwnFormKeyHandlers + ReadActiveControl, mdiEvents: OwnFormKeyHandlers, input: window =>
+            {
+                var child = window.GetVisualDescendants().OfType<MdiChildFrame>().Single();
+                window.FocusManager!.GetFocusedElement().Should().BeSameAs(child);
+                var handledByParent = new List<bool>();
+                foreach (var input in new RoutedEvent[] { InputElement.KeyDownEvent, InputElement.TextInputEvent, InputElement.KeyUpEvent })
+                    window.AddHandler(input, new EventHandler<RoutedEventArgs>((_, e) => handledByParent.Add(e.Handled)),
+                        RoutingStrategies.Tunnel, handledEventsToo: true);
+
+                TypeKey(window, key, text);
+                child.ExecuteSub("ReadActiveControl");
+                Dispatcher.UIThread.RunJobs();
+
+                handledByParent.Should().HaveCount(text is null ? 2 : 3).And.OnlyContain(handled => !handled);
+            });
+        run.Errors.Should().BeEmpty();
+        return run.Log.Where(IsOwnKeyOrFocusLog);
+    }
+
+    private static async Task<IEnumerable<string>> ModalFormKeys(bool hiddenText, bool preview, Key key, string? text)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true };
+        var source = $"""
+            VERSION 5.00
+            Begin VB.Form Form1
+                ClientHeight = 1800
+                ClientWidth = 3000
+                KeyPreview = {(preview ? -1 : 0)}
+                Begin VB.Timer Timer1
+                    Interval = 300
+                End
+                {(hiddenText ? HiddenTextBox : "")}
+            End
+            Attribute VB_Name = "Form1"
+            {OwnFormKeyHandlers}
+            {ReadActiveControl}
+            Private Sub Timer1_Timer()
+                Timer1.Enabled = False
+                Debug.Print "timer tick"
+            End Sub
+            Public Sub Finish()
+                ReadActiveControl
+                Unload Me
+            End Sub
+            """;
+        project.AddForm(new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"), new Sink())!);
+        var main = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        main.UpdateCode("""
+            Sub Main()
+                Form1.Show vbModal
+                Debug.Print "after Show"
+            End Sub
+            """.ReplaceLineEndings("\r\n"));
+        project.AddModule(main);
+
+        var owner = new Window();
+        VBFormRuntime? modal = null;
+        var program = new VBProgram(project, new VBWindowContext(new StandaloneStandardLib(owner, "")), null,
+            definition => modal = (VBFormRuntime)VBLoader.OpenWindow(definition));
+        var log = new List<string>();
+        var faults = new List<Exception>();
+        var tickWhileModal = false;
+        void Faulted(VBWindowContext _, Exception error) => faults.Add(error);
+        void Output(string line)
+        {
+            log.Add(line);
+            if (line != "timer tick" || modal is not { } window)
+                return;
+
+            tickWhileModal = program.IsShowingModal(window.Context);
+            TypeKey(window, key, text);
+            Dispatcher.UIThread.Post(() => window.ExecuteSub("Finish"));
+        }
+        VBDebugConsole.Output += Output;
+        VBWindowContext.Faulted += Faulted;
+        try
+        {
+            await program.RunMainAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            faults.Should().BeEmpty();
+            tickWhileModal.Should().BeTrue();
+            return log.Where(line => line is "timer tick" or "after Show" || IsOwnKeyOrFocusLog(line));
+        }
+        finally
+        {
+            program.Abandon();
+            owner.Close();
+            VBDebugConsole.Output -= Output;
+            VBWindowContext.Faulted -= Faulted;
+        }
+    }
+
+    private static bool IsOwnKeyOrFocusLog(string line) => line.StartsWith("FD", StringComparison.Ordinal)
+        || line.StartsWith("FP", StringComparison.Ordinal) || line.StartsWith("FU", StringComparison.Ordinal)
+        || line.StartsWith("ActiveControl=", StringComparison.Ordinal);
 
     private static Run FormWithoutControlFocus(string form, bool preview)
     {
@@ -494,6 +697,9 @@ public class ButtonListKeyEventsTests
                     Enabled = 0
                 End
                 """,
+            "kf" => "Begin VB.Frame Frame1\r\n    Width = 1200\r\n    Height = 600\r\nEnd",
+            "ki" => "Begin VB.Image Image1\r\n    Width = 1200\r\n    Height = 600\r\nEnd",
+            "ks" => "Begin VB.Shape Shape1\r\n    Width = 1200\r\n    Height = 600\r\nEnd",
             _ => textBox,
         };
         return new Run("TextBox", preview, blocks: blocks, formCode: """
@@ -505,13 +711,7 @@ public class ButtonListKeyEventsTests
                 Target.Enabled = True
                 Target.SetFocus
             End Sub
-            Public Sub ReadActiveControl()
-                On Error Resume Next
-                Dim controlName As String
-                controlName = Screen.ActiveControl.Name
-                Debug.Print "ActiveControl=" & Err.Number
-            End Sub
-            """);
+            """ + "\r\n" + ReadActiveControl);
     }
 
     private sealed class Sink : IDeserializeErrorSink

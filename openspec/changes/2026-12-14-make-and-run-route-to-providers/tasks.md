@@ -1,8 +1,8 @@
 ## Design acceptance
 
 - [x] Jen chooses a shape on `q-6812-make-run-shape-1214` (design.md section 1), or its default, A, applies from
-  2026-12-15 at 06:05Z. A applied by default, and Jen chose A herself on 2026-12-18. Her answer doesn't cover the
-  Run recommendation, which stays hers to confirm.
+  2026-12-15 at 06:05Z. A applied by default, and Jen chose A herself on 2026-12-18. She confirmed the Run
+  recommendation the same day, in the card's thread.
 - [x] Jen has seen the deltas, or 24 hours have passed since the note on her card (the retro's card-default rule).
   Nothing is briefed before then. The 24 hours passed on 2026-12-16 at 12:04Z; the card stays open for her answer.
 - [x] #7000 (#6805's change) merged in batch 695.

@@ -187,15 +187,15 @@ public class ServerSettingsRedactionTests : IAsyncDisposable
     [Fact]
     public void Only_the_three_carriers_count_as_server_settings()
     {
-        ConversationRedactor.CarriesServerSettings("initialize", isAnswer: false).Should().BeTrue();
-        ConversationRedactor.CarriesServerSettings("workspace/didChangeConfiguration", isAnswer: false).Should().BeTrue();
-        ConversationRedactor.CarriesServerSettings("workspace/configuration", isAnswer: true).Should().BeTrue();
+        ConversationRedactor.CarriesConfiguration("initialize", isAnswer: false).Should().BeTrue();
+        ConversationRedactor.CarriesConfiguration("workspace/didChangeConfiguration", isAnswer: false).Should().BeTrue();
+        ConversationRedactor.CarriesConfiguration("workspace/configuration", isAnswer: true).Should().BeTrue();
 
-        ConversationRedactor.CarriesServerSettings("workspace/configuration", isAnswer: false).Should().BeFalse(
+        ConversationRedactor.CarriesConfiguration("workspace/configuration", isAnswer: false).Should().BeFalse(
             "the server's question names sections, and the answer is ours");
-        ConversationRedactor.CarriesServerSettings("initialize", isAnswer: true).Should().BeFalse(
+        ConversationRedactor.CarriesConfiguration("initialize", isAnswer: true).Should().BeFalse(
             "the reply to initialize is the server's capabilities");
-        ConversationRedactor.CarriesServerSettings("textDocument/didOpen", isAnswer: false).Should().BeFalse();
+        ConversationRedactor.CarriesConfiguration("textDocument/didOpen", isAnswer: false).Should().BeFalse();
     }
 
     [Fact]

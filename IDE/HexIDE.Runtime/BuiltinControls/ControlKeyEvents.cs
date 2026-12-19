@@ -143,26 +143,25 @@ internal static class ControlKeyEvents
             throw new NotImplementedException("Non-ASCII KeyAscii conversion is not implemented (#2325)");
     }
 
-    internal static void AttachFormKeys(VBFormRuntime form)
+    internal static void AttachFormKeys(Control form, VBWindowContext context)
     {
-        bool Empty() => form.Context.FormInstance?.Controls is { Count: 0 };
         // #7352, kh0–kh6: the form raises its own keys when no control has focus, with either KeyPreview setting.
         // Read live focus because the form's ActiveControl remembers the last control (#2437). A focused menu item is one of
         // the form's controls too, so keys that move through an open menu stay off the form.
-        // Modal forms keep their empty-form path for now. VB6 raises their keys too (oracle 1218c, km0 and km1): #7386.
-        bool ReceivesOwnKeys() => form.Context.Program?.IsShowingModal(form.Context) == true
-            ? Empty()
-            : VBFormRuntime.FindControl(form, form.FocusManager?.GetFocusedElement() as ILogical) is null;
+        // Oracle 1218c (km0, km1, kc0, kc1) measured the same rule on modal forms and MDI children.
+        // An MDI parent has no form key events and lets input tunnel to the child.
+        bool ReceivesOwnKeys() => !context.IsMdiForm
+            && VBFormRuntime.FindControl(form, TopLevel.GetTopLevel(form)?.FocusManager?.GetFocusedElement() as ILogical) is null;
         void Deliver(EventClass ev, int code, int? shift = null)
         {
             IReadOnlyList<Vb6Value> args = shift is { } mask
                 ? [new Vb6Value(code), new Vb6Value(mask)] : [new Vb6Value(code)];
-            form.ExecuteKeyboardEvent($"Form_{ev.Name}", args, 0, _ => { });
+            context.ExecuteKeyboardEvent($"Form_{ev.Name}", args, 0, _ => { });
         }
         form.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
-            // Tab with controls is left to focus navigation for now. VB6 raises KeyDown and KeyPress 9 there (1218c, kt1, kt6): #7386.
-            if (e.Handled || !ReceivesOwnKeys() || e.Key == Key.Tab && !Empty()) return;
+            // Oracle 1218c (kt1, kt6) measured Tab down and press without a tab stop. Keep navigation if a control can take focus.
+            if (e.Handled || !ReceivesOwnKeys() || e.Key == Key.Tab && context.FirstFocusableControl() is not null) return;
             var code = e.Key switch
             {
                 Key.Enter when e.KeyModifiers == KeyModifiers.None => 13,

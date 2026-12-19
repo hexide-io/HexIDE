@@ -3701,6 +3701,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         {
             UiAutomationDriver.ProgramWatch? menuWatch = null;
             var barNote = "";
+            // Read before the action so a refusal it reaches can be reported in this reply (#7358).
+            var menuRefusalsBefore = ScriptedFileDialogs.RefusalsTaken;
             var native = await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (ScriptedFileDialogs.NativePickerNote is { } picker)
@@ -3717,9 +3719,12 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             native = await WaitForProgramAsync(menuWatch, native, ct);
             var state = await Dispatcher.UIThread.InvokeAsync(() => new NativeMenuBar().StateOf(target));
             var said = native.Detail ?? "";
-            return native with { Detail = said + (said.EndsWith('.') ? " " : ". ") + state + " " + barNote.TrimEnd() };
+            var detail = said + (said.EndsWith('.') ? " " : ". ") + state + " " + barNote.TrimEnd();
+            return native with { Detail = WithFileDialogRefusal(detail, menuRefusalsBefore) };
         }
         using var documentSave = UiSaveFeedback.BeginDocumentSave();
+        // Read before the action so a refusal it reaches can be reported in this reply (#7358).
+        var refusalsBefore = ScriptedFileDialogs.RefusalsTaken;
         if (ScriptedFileDialogs.NativePickerNote is { } blocking)
             return new InteractOutcome(false, "peer", null, blocking);
         Control? acted = null;
@@ -3765,7 +3770,17 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             outcome = await Dispatcher.UIThread.InvokeAsync(() => UiAutomationDriver.AfterClose(acted, outcome, watch));
         if (outcome.Success && await MakeReply.AfterAnswerAsync(asking, ct) is { } made)
             outcome = outcome with { Detail = outcome.Detail is null ? made : outcome.Detail.TrimEnd('.') + ". " + made };
+        outcome = outcome with { Detail = WithFileDialogRefusal(outcome.Detail, refusalsBefore) };
         return outcome with { Detail = ScriptedFileDialogs.WithNativePickerNote(outcome.Detail) };
+    }
+
+    private static string? WithFileDialogRefusal(string? text, long refusalsBefore)
+    {
+        var refusal = ScriptedFileDialogs.TakeUnreportedRefusal(refusalsBefore);
+        if (refusal.Length == 0) return text;
+        if (string.IsNullOrWhiteSpace(text)) return refusal.TrimStart();
+        var said = text.TrimEnd();
+        return (said.EndsWith('.') ? said : said + ".") + refusal;
     }
 
     [McpServerTool(Name = "type_text")]
@@ -4152,7 +4167,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     private static string? TipOn(Control c) =>
         ToolTip.GetIsOpen(c) && UiAutomationDriver.TipText(ToolTip.GetTip(c)) is { } text ? text : null;
     [McpServerTool(Name = "press_key")]
-    [Description("Presses a key on 'target' through window input: access keys (Alt+letter), menus and key bindings see it. 'modifiers' surround the key; it types its character. 'window' selects the window. Retains focus inside target. Unmodified Escape stays in a focused attached menu or flyout placed on target's ancestor; the reply names its path. Otherwise focuses the DEEPEST input surface under 'target' (a code editor's TextArea); falls back to the first showing focusable descendant. If none, a window target gets the key itself and other containers fail. A focus move reports both paths and raises focus events. The mechanism is 'window-input', or 'routed-key' when focus or platform input was unavailable and KeyDown/KeyUp were raised on the surface instead, which skips access keys; refusals before delivery read 'keyboard'. In a code window, Delete/Back, Delete Line, Cut, Paste and Tab/Shift+Tab over a selection that takes in protected text (the header or a member's Attribute lines) edit its editable parts and say what was left. Keys also reach protected text. When it writes nothing there, the reply says 'refused by the code window', reports the caret and quotes any status bar message that key set, or says it gave no message; the header and Attribute lines stay protected. Deleting a declaration's whole line deletes its Attribute lines too, and is not refused. Navigation is never refused. Document saves wait up to 2 s and report completion or still running, and any answer still armed. Waits up to 2 s for completion, parameter info and on-type formatting, including applied edits, then reports the caret; a budget expiry says so. Refuses disabled controls or a blocking modal dialog. " + ProgramWaitNote)]
+    [Description("Presses a key on 'target' through window input: access keys (Alt+letter), menus and key bindings see it. 'modifiers' surround the key; it types its character. 'window' selects the window. Retains focus inside target. Unmodified Escape stays in a focused attached menu or flyout placed on target's ancestor; the reply names its path. A window with nothing focused gets the key itself. Otherwise focuses the DEEPEST input surface under 'target' (a code editor's TextArea), else its first showing focusable descendant; if none, it fails. A focus move reports both paths and raises focus events. The mechanism is 'window-input', or 'routed-key' when focus or platform input was unavailable and KeyDown/KeyUp were raised on the surface instead, which skips access keys; refusals before delivery read 'keyboard'. In a code window, Delete/Back, Delete Line, Cut, Paste and Tab/Shift+Tab over a selection that takes in protected text (the header or a member's Attribute lines) edit its editable parts and say what was left. Keys also reach protected text. When it writes nothing there, the reply says 'refused by the code window', reports the caret and quotes any status bar message that key set, or says it gave no message; the header and Attribute lines stay protected. Deleting a declaration's whole line deletes its Attribute lines too, and is not refused. Navigation is never refused. Document saves wait up to 2 s and report completion or still running, and any answer still armed. Waits up to 2 s for completion, parameter info and on-type formatting, including applied edits, then reports the caret; a budget expiry says so. Refuses disabled controls or a blocking modal dialog. " + ProgramWaitNote)]
     public async Task<InteractOutcome> PressKeyAsync(
         [Description("A control's path from dump_visual_tree, including ContextMenu/Flyout segments for attached popups.")] string target,
         [Description("An Avalonia Key name: Enter, Tab, Back, Delete, Escape, Down, S, ... A chord written as one, such as 'Ctrl+H', is read as key 'H' with modifiers 'Ctrl', and the reply says so.")] string key,
@@ -4165,6 +4180,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     {
         if (NativeMenuBar.IsScope(window)) return new InteractOutcome(false, "native-menu", null, NativeMenuBar.Unsupported);
         using var documentSave = UiSaveFeedback.BeginDocumentSave();
+        // Read before the action so a refusal it reaches can be reported in this reply (#7358).
+        var refusalsBefore = ScriptedFileDialogs.RefusalsTaken;
         UiAutomationDriver.ProgramWatch? watch = null;
         var outcome = await Dispatcher.UIThread.InvokeAsync(async () =>
         {
@@ -4181,7 +4198,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             return await UiAutomationDriver.PressKeyAsync(control, key, modifiers, target, ct);
         });
         outcome = outcome with { Detail = await documentSave.AfterAsync(outcome.Detail, ct) };
-        return await WaitForProgramAsync(watch, outcome, ct);
+        outcome = await WaitForProgramAsync(watch, outcome, ct);
+        return outcome with { Detail = WithFileDialogRefusal(outcome.Detail, refusalsBefore) };
     }
 
     // Active window for the automation tools: any visible window over the main window, modal or not, such as Find
@@ -4434,6 +4452,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     public async Task<MutateResult> InvokeMenuItemAsync(string path, CancellationToken ct)
     {
         using var documentSave = UiSaveFeedback.BeginDocumentSave();
+        // Read before the action so a refusal it reaches can be reported in this reply (#7358).
+        var refusalsBefore = ScriptedFileDialogs.RefusalsTaken;
         if (ScriptedFileDialogs.NativePickerNote is { } blocking)
             return new MutateResult(false, blocking);
         var makes = HexIDE.Projects.MakeOutcomes.Started;
@@ -4490,6 +4510,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         // Make runs on after its command returns, and said how it ended only in its own message box (#2671).
         if (invoked.Success && HexIDE.Projects.MakeOutcomes.Latest is { } make && make.Number > makes)
             invoked = invoked with { Note = invoked.Note + " " + await MakeReply.AwaitAsync(make, ct) };
+        invoked = invoked with { Note = WithFileDialogRefusal(invoked.Note, refusalsBefore) };
         return invoked with { Note = ScriptedFileDialogs.WithNativePickerNote(invoked.Note) };
     }
 

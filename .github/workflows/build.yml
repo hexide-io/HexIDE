@@ -30,6 +30,7 @@ env:
   MIN_TESTS_INTEGRATION: 4336  # 4565 measured (CI Linux at 2c46e5662, 2026-12-01); raise to 95% of a new full total.
   MIN_TESTS_RUNTIME_INTEGRATION: 7047  # 7418 measured (CI Linux at 2c46e5662, 2026-12-01); raise to 95% of a new full total.
   MIN_TESTS_LSP_SERVER: 894  # 942 measured (CI Linux at 2c46e5662, 2026-12-01); raise to 95% of a new full total.
+  GOPLS_GO_VERSION: '1.27.5'
 
 jobs:
   # ── May the build jobs be skipped for this pull request? ──────────────────────────────────────────
@@ -135,6 +136,13 @@ jobs:
         with:
           node-version: '22'
 
+      # gopls is built from its pinned Go module and uses Go to load the test workspace.
+      - name: Setup Go for gopls
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GOPLS_GO_VERSION }}
+          cache: false
+
       # debugpy is a test-only process; the portable pinned wheel needs a Python runtime.
       - name: Setup Python for the foreign debug adapter
         uses: actions/setup-python@v6
@@ -163,7 +171,7 @@ jobs:
           key: >-
             foreign-lsp-${{ runner.os }}-${{ hashFiles(
               'IDE/HexIDE.Tests/LspClient/ForeignServerAcquisition.cs',
-              'tools/node-lsp/package-lock.json') }}
+              'tools/node-lsp/package-lock.json') }}-go-${{ env.GOPLS_GO_VERSION }}
 
       # Reuse the mock-debug build and pinned adapter archives. Archives are still verified before use.
       # Match debugpy and netcoredbg entries one level down so ! can exclude their rebuilt folders.
@@ -506,6 +514,13 @@ jobs:
         with:
           node-version: '22'
 
+      # setup-go uses the runner architecture, including native Go on Windows on Arm.
+      - name: Setup Go for gopls
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GOPLS_GO_VERSION }}
+          cache: false
+
       # debugpy is a test-only process; the portable pinned wheel needs a Python runtime.
       - name: Setup Python for the foreign debug adapter
         uses: actions/setup-python@v6
@@ -527,7 +542,7 @@ jobs:
           key: >-
             foreign-lsp-${{ matrix.name }}-${{ hashFiles(
               'IDE/HexIDE.Tests/LspClient/ForeignServerAcquisition.cs',
-              'tools/node-lsp/package-lock.json') }}
+              'tools/node-lsp/package-lock.json') }}-go-${{ env.GOPLS_GO_VERSION }}
 
       # Reuse the mock-debug build and pinned adapter archives. Archives are still verified before use.
       # Match debugpy and netcoredbg entries one level down so ! can exclude their rebuilt folders.

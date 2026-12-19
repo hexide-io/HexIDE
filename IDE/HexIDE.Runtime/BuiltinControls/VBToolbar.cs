@@ -23,7 +23,9 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
 {
     protected override Type StyleKeyOverride => typeof(UserControl);
 
-    private readonly Canvas strip = new();
+    // The buttons sit along the bar's top. A bar at Align 3 or 4 is taller than its row (#7378), and a stretched strip of
+    // fixed height would be centred in it; at Align 1 and 2 the bar is the row's height, so this changes nothing there.
+    private readonly Canvas strip = new() { VerticalAlignment = VerticalAlignment.Top };
     internal Canvas? ChildHost { get; private set; }
     Canvas? IVBContainerControl.ChildHost => ChildHost;
 
@@ -275,7 +277,8 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
         if (HasHadButtons || emptyHeight.HasValue)
         {
             strip.Height = LayoutHeight / 15;
-            Height = strip.Height;
+            if (!KeepsLoadedGeometry)
+                Height = strip.Height;
         }
     }
 
@@ -367,6 +370,8 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
     public ToolbarItems Buttons => buttons ??= new(this);
     internal bool HasHadButtons;
     internal int LoadedAlign = 1;
+    internal bool KeepsLoadedGeometry;
+    internal bool KeepsLoadedSideGeometry => KeepsLoadedGeometry && LoadedAlign is 3 or 4;
     internal int? SavedButtonHeight;
 
     internal bool Flat => style == 1;
@@ -377,8 +382,8 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
     internal bool Wrappable => wrappable;
     internal float DropdownWidth => 225;
     internal float ButtonTop => style == 1 ? 0 : 30;
-    internal bool ReadsSpecialGeometry => LoadedAlign == 1 && !Flat && TextBelow && ChildHost is null &&
-        RuntimePaint.Form(this) is VBFormRuntime { Context.IsMdiForm: false };
+    internal bool ReadsSpecialGeometry => !Flat && TextBelow && (KeepsLoadedGeometry ||
+        LoadedAlign == 1 && ChildHost is null && RuntimePaint.Form(this) is VBFormRuntime { Context.IsMdiForm: false });
     internal bool ReadsWrappedRows => resizedAfterShow && Wrappable && ButtonHeight == 570 &&
         double.IsFinite(Width) && ReadsSpecialGeometry;
     internal float LayoutHeight => Buttons.Items.Count == 0 ? emptyHeight ?? lastHeight
@@ -387,6 +392,14 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
     private float lastHeight = 660;
     private float? emptyHeight;
     private bool unmeasuredEmptyHeight;
+
+    internal void CheckLoadedGeometry()
+    {
+        if (Buttons.Items.Count == 0 || !Buttons.FitsOneRow()
+            || KeepsLoadedSideGeometry && (Flat || !Wrappable || Buttons.Items.Any(item => item.Caption.Length != 0))
+            || LoadedAlign == 0 && Math.Round(Height * 15, 6) < LayoutHeight)
+            throw ToolbarItems.Unmeasured(7432);
+    }
 
     internal void SetFormWidth(double width, bool shown)
     {
@@ -517,6 +530,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             // pb3: once sized by buttons, the bar's reads match its buttons' HIMETRIC sizes.
             "buttonwidth" => new(HasHadButtons ? ToolbarItems.ReadHimetricTwips(ButtonWidth) : ButtonWidth),
             "buttonheight" => new(ReadButtonHeight()),
+            "height" when KeepsLoadedGeometry => ControlPositions.Read(this, VBProperties.HeightProperty, Height),
             "height" => new(ReadHeight()),
             "align" => new(LoadedAlign),
             "helpcontextid" => new(helpContextId),
@@ -578,6 +592,8 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
                 alternate?.BoundToolbars.Add(new WeakReference<VBToolbar>(this));
                 return true;
             case "style":
+                // Style moves the buttons and their row height; a loaded bar at 0, 3 or 4 holds its height (#7432).
+                if (KeepsLoadedGeometry) throw ToolbarItems.Unmeasured(7432);
                 style = Choice(value, 1);
                 // #7233: applying the measured resize when the assignment repeats the current Style is inferred.
                 // A negative saved button size has no measured Style transition.
@@ -600,7 +616,10 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             case "oledropmode": oleDropMode = MeasuredChoice(value, 0); return true;
             case "allowcustomize": allowCustomize = Boolean(value); return true;
             case "showtips": showTips = Boolean(value); return true;
-            case "wrappable": wrappable = Boolean(value); return true;
+            case "wrappable":
+                var wrap = Boolean(value);
+                if (!wrap && KeepsLoadedSideGeometry) throw ToolbarItems.Unmeasured(7432);
+                wrappable = wrap; return true;
             case "enabled": IsEnabled = Boolean(value); return true;
             // VB6 accepts these assignments without changing the size, even negative ButtonWidth (measured).
             case "buttonwidth": case "buttonheight": case "height":

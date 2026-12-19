@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using HexIDE.Pdf;
+using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.Printing;
 using SkiaSharp;
 
 namespace HexIDE.Tests.Pdf;
@@ -52,6 +54,36 @@ public class PdfPathTests
         content.Should().Contain("72 71.8125 m\n74.25 71.8125 l\n")
             .And.Contain("h\n75 71.8125 m\n77.25 71.8125 l\n").And.Contain("h\nf\n");
         content.Should().NotBe(Content(Write(Page(line))));
+    }
+
+    [Fact]
+    public async Task PrinterBoxDashesLeftFromItsTopRightCorner()
+    {
+        // The dash starts at (144, 252) points and runs left (#7107 round 2 and oracle PR #7328).
+        var output = new RecordingOutput();
+        var interpreter = new BasicInterpreter(Substitute.For<IBasicStandardLibrary>(), new ModuleExecutionContext(),
+            new ExecutionEnvironment(), """
+                Printer.DrawStyle = 1
+                Printer.Line (1440, 5040)-(2880, 5760), , B
+                Printer.EndDoc
+                """)
+        {
+            PrinterRegion = new RegionInfo("DE"),
+            PrinterOutput = output,
+        };
+
+        await interpreter.Execute();
+
+        // Skia expands the dashes into filled outlines and can emit another dash first.
+        output.Pages.Should().ContainSingle();
+        Content(Write(output.Pages.Single())).Should().Contain("144 252.1875 m\n141.75 252.1875 l\n");
+    }
+
+    private sealed class RecordingOutput : IPrinterOutput
+    {
+        internal List<PdfPage> Pages { get; } = [];
+
+        public void Deliver(string title, IReadOnlyList<PdfPage> pages, int copies = 1) => Pages.AddRange(pages);
     }
 
     [Theory]

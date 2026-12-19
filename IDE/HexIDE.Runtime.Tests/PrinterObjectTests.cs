@@ -186,8 +186,6 @@ public class PrinterObjectTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("Printer.PSet (1, 2)", "PSet", 7107)]
-    [InlineData("Printer.Line (1, 2)-(3, 4)", "Line", 7107)]
     [InlineData("Printer.Circle (1, 2), 3", "Circle", 7107)]
     [InlineData("Printer.PaintPicture Nothing, 0, 0", "PaintPicture", 7107)]
     [InlineData("Debug.Print Printer.ScaleX(1)", "ScaleX", 7107)]

@@ -895,7 +895,8 @@ answered after opening by arming an answer. Clearing answers SHALL NOT close the
 The server SHALL let a client arm one answer that names several files, in order, as a person selects them in an
 Open dialog that allows several. Only such a dialog SHALL take all of them. A save dialog, or an Open that takes one
 file, SHALL answer it as cancelled rather than with its first file, which no person could have chosen there, and
-a reply SHALL say so: the reply of the save that took it, or else the next reply that arms or discards an answer.
+a reply SHALL say so: the reply of the save, `interact`, `invoke_menu_item` or `press_key` call whose action opened
+the dialog, or else the next reply that arms or discards an answer.
 
 #### Scenario: Adding two files at once
 - **WHEN** a client arms two module paths as one answer and invokes Add File
@@ -904,6 +905,10 @@ a reply SHALL say so: the reply of the save that took it, or else the next reply
 #### Scenario: Several files reach a save
 - **WHEN** a client arms two paths as one answer and a document without a file is saved
 - **THEN** nothing is written, and the save's reply fails, saying its picker answered as cancelled and why
+
+#### Scenario: A refused answer reaches a dialog an action opened
+- **WHEN** a client arms a path that isn't a folder and invokes a button that opens a folder picker
+- **THEN** the folder picker answers as cancelled, and that invoke's reply says why, once
 
 ### Requirement: open_file SHALL put the caret at a line and column in the editor it opens
 Given a line, and a column if wanted, `open_file` SHALL put the caret there in the editor it opens, a code window's or

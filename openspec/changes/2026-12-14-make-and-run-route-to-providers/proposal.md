@@ -7,8 +7,8 @@ VB6..." on the File menu and "Start with VB6" on the Run menu came with the upst
 routes analysis, debugging and compilation to providers. [#6812](https://github.com/hexide-io/HexIDE/issues/6812) asks
 for a design pass that comes back with options. This is it. Jen hadn't chosen a shape by `q-6812-make-run-shape-1214`'s
 default time, 2026-12-15 at 06:05Z, so its default, A, applied: one Make, plus a "Make With" submenu. The Run
-recommendation came with it. The deltas specify A. On 2026-12-18 Jen chose A herself. Her answer doesn't cover the
-Run recommendation, which stays hers to confirm.
+recommendation came with it. The deltas specify A. On 2026-12-18 Jen chose A herself, and confirmed the Run
+recommendation in the card's thread.
 
 ## What this covers
 

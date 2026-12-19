@@ -9,7 +9,7 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     public string TypeName => parent is null ? "IButtons" : "IButtonMenus";
 
     internal static NotImplementedException Unmeasured() => Unmeasured(1088);
-    private static NotImplementedException Unmeasured(int issue) =>
+    internal static NotImplementedException Unmeasured(int issue) =>
         new($"Toolbar item conversions or geometry are not implemented (#{issue})");
     internal static VBRunTimeException Error(int number) => number switch
     {
@@ -79,11 +79,14 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     void ICSharpProxy.Call(string method, List<Vb6Value> args) => throw Unmeasured();
     public Task<Vb6Value?> CallAsync(string method, List<Vb6Value> args)
     {
-        var maximum = method.ToLowerInvariant() switch { "add" => parent is null ? 5 : 3, "item" or "remove" => 1, _ => 0 };
-        if (args.Count > maximum || (method.ToLowerInvariant() is "item" or "remove" && (args.Count != 1 || args[0].IsMissing)))
+        var name = method.ToLowerInvariant();
+        var maximum = name switch { "add" => parent is null ? 5 : 3, "item" or "remove" => 1, _ => 0 };
+        if (args.Count > maximum || (name is "item" or "remove" && (args.Count != 1 || args[0].IsMissing)))
             throw Unmeasured();
+        if (parent is null && toolbar.KeepsLoadedGeometry && name is "add" or "remove" or "clear")
+            throw Unmeasured(7432);
         Vb6Value? result = null;
-        switch (method.ToLowerInvariant())
+        switch (name)
         {
             case "count": result = new Vb6Value((int)Items.Count); break;
             case "item": result = Item(args); break;
@@ -106,7 +109,7 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
                 break;
             default: throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         }
-        if (parent is null && method.ToLowerInvariant() is "add" or "remove" or "clear") Refresh();
+        if (parent is null && name is "add" or "remove" or "clear") Refresh();
         return Task.FromResult(result);
     }
 
@@ -173,6 +176,18 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     internal float ButtonWidth => toolbar.ButtonWidth;
     internal float DropdownWidth => toolbar.DropdownWidth;
     internal float ButtonHeight => toolbar.ButtonHeight;
+    internal bool KeepsLoadedGeometry => toolbar.KeepsLoadedGeometry;
+
+    internal bool FitsOneRow(ToolbarItem? resized = null, float width = 0) =>
+        Items.Where(button => button.IsVisible).Sum(button => (double)(button == resized ? width : button.LayoutWidth))
+            <= Math.Round(toolbar.Width * 15, 6);
+
+    internal void CheckWidthChange(ToolbarItem item, float width)
+    {
+        if (toolbar.KeepsLoadedGeometry && !FitsOneRow(item, width))
+            throw Unmeasured(7432);
+    }
+
     private (float Left, float Top, float Height) DrawingPosition(ToolbarItem? item)
     {
         float left = 0, top = toolbar.ButtonTop;
@@ -374,12 +389,16 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
                 tag = ToolbarItems.Text(next); return true;
             case "text" when parent is not null: text = ToolbarItems.Text(next); return true;
             case "caption" when parent is null:
+                // A caption or style changes the shared button width. A loaded bar at Align 0 keeps its saved height, so a
+                // second row there is unmeasured too (#7432).
+                if (owner.KeepsLoadedGeometry) throw ToolbarItems.Unmeasured(7432);
                 text = next.Type == Vb6Value.ValueType.Integer || next.Type == Vb6Value.ValueType.Long
                     ? ToolbarItems.Number(next).ToString(CultureInfo.InvariantCulture) : ToolbarItems.Text(next); return true;
             case "description" when parent is null: description = ToolbarItems.Text(next); return true;
             case "tooltiptext" when parent is null: toolTip = ToolbarItems.Text(next); return true;
             case "mixedstate" when parent is null: mixedState = ToolbarItems.Boolean(next); return true;
             case "style" when parent is null:
+                if (owner.KeepsLoadedGeometry) throw ToolbarItems.Unmeasured(7432);
                 var newStyle = ToolbarItems.Number(next);
                 if (newStyle is < 0 or > 5) throw ToolbarItems.Error(380);
                 style = newStyle; return true;
@@ -398,7 +417,9 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
                 return true;
             case "width" when parent is null:
                 if (style != 4) throw ToolbarItems.Error(383);
-                width = ToolbarItems.Number(next); return true;
+                var newWidth = (float)ToolbarItems.Number(next);
+                owner.CheckWidthChange(this, newWidth);
+                width = newWidth; return true;
         }
         return false;
     }

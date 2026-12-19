@@ -658,6 +658,24 @@ public class ProtocolInspectorToolViewModelTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task WhatIsCopiedHasADebugLaunchsValuesReplaced()
+    {
+        // A debug session's launch arguments are the object a user wrote in their launch file, where an adapter's
+        // environment and a token can sit. The copy replaces each value (#7118).
+        _capture.Arm("dap:session", true);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(
+            """{"seq":3,"type":"request","command":"launch","arguments":{"env":{"API_TOKEN":"LAUNCHTOKEN"},"noDebug":false}}""");
+        _capture.Record("dap:session", ConversationDirection.Sent, ConversationEntryKind.Request, "launch", "3",
+            bytes.Length, bytes);
+        await _capture.DrainAsync();
+
+        var vm = Sut();
+        vm.SelectedRow = vm.Rows.Single(r => r.Method == "launch");
+        vm.SelectedBody.Should().Contain("LAUNCHTOKEN", "the live pane is the bytes that crossed the wire");
+        vm.SelectedTrace.Should().NotContain("LAUNCHTOKEN").And.Contain("API_TOKEN");
+    }
+
+    [Fact]
     public async Task ACancelledExportWritesNothingAndSaysNothing()
     {
         PreviewAccepted();

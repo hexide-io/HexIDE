@@ -99,8 +99,8 @@ direction, profiles and grants. Where this design differs, it says so. Two of it
 
 ## 1. The shape (Jen's)
 
-**Jen chose A on 2026-12-18** (`q-6812-make-run-shape-1214`). Her answer doesn't cover the Run recommendation below,
-which stays hers to confirm.
+**Jen chose A on 2026-12-18** (`q-6812-make-run-shape-1214`), and confirmed the Run recommendation below the same
+day, in the card's thread.
 
 **Make.**
 - **A (recommended): one Make, plus a "Make With" submenu.** File > Make makes the focused project with its toolchain.
@@ -120,7 +120,7 @@ which stays hers to confirm.
   - Every toolchain is a menu item.
   - It needs add-in menu contributions on the main menu, a new security surface, and the menu grows per toolchain.
 
-**Run (recommended under every option, and Jen's to confirm).** "Start with VB6" folds into the existing pattern. A
+**Run (recommended under every option; Jen confirmed it on 2026-12-18).** "Start with VB6" folds into the existing pattern. A
 toolchain that can start what it made is listed in Start Once With and F5 Runs as "Make and start with {toolchain}",
 beside the engine and the launches.
 - **The consequence:** F5's stored choice can then name it, so F5 itself can make a program with that toolchain and

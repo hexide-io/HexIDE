@@ -1076,11 +1076,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return true;
     }
 
-    private async Task<Control> DrawingTarget(VB6Parser.ImplicitCallStmt_InStmtContext? qualifier, string method)
-    {
-        var target = qualifier is not null
+    private async ValueTask<Vb6Value> DrawingReceiver(VB6Parser.ImplicitCallStmt_InStmtContext? qualifier) =>
+        qualifier is not null
             ? await expressionExecutor.EvaluateValueFast(qualifier)
             : interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var me) ? me : Vb6Value.Nothing;
+
+    private async Task<Control> DrawingTarget(VB6Parser.ImplicitCallStmt_InStmtContext? qualifier, string method) =>
+        await DrawingTarget(await DrawingReceiver(qualifier), method);
+
+    private async Task<Control> DrawingTarget(Vb6Value target, string method)
+    {
         if (target.Value is VbPrinter)
             throw VbPrinter.Refused(method);
         RefuseMdiFormStatement(target, method);
@@ -1095,7 +1100,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitLineStmt(VB6Parser.LineStmtContext context)
     {
-        var target = await DrawingTarget(context.receiver, "Line");
+        var receiver = await DrawingReceiver(context.receiver);
+        var printer = receiver.Value as VbPrinter;
+        if (printer is not null && RuntimeScale.IsLateBound(receiver))
+            throw VbPrinter.Refused("Line through an Object");
+        var target = printer is null ? await DrawingTarget(receiver, "Line") : null;
         var args = new List<Vb6Value>();
         if (context.startPoint is { } start)
             foreach (var value in start.graphicsValue())
@@ -1104,20 +1113,34 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             args.Add(await expressionExecutor.EvaluateScalarFast(value.valueStmt()));
         if (context.colour is { } colour)
             args.Add(await expressionExecutor.EvaluateScalarFast(colour.valueStmt()));
-        RuntimeDrawing.Statement(target, "Line", args, context.startPoint?.STEP() is not null,
-            context.endPoint.STEP() is not null, context.startPoint is null, context.graphicsBox()?.GetText());
+        var firstStep = context.startPoint?.STEP() is not null;
+        var secondStep = context.endPoint.STEP() is not null;
+        var shortLine = context.startPoint is null;
+        var box = context.graphicsBox()?.GetText();
+        if (printer is not null)
+            printer.Line(args, firstStep, secondStep, shortLine, box);
+        else
+            RuntimeDrawing.Statement(target!, "Line", args, firstStep, secondStep, shortLine, box);
         return ControlFlow.Nothing;
     }
 
     public override async Task<ControlFlow> VisitPsetStmt(VB6Parser.PsetStmtContext context)
     {
-        var target = await DrawingTarget(context.receiver, "PSet");
+        var receiver = await DrawingReceiver(context.receiver);
+        var printer = receiver.Value as VbPrinter;
+        if (printer is not null && RuntimeScale.IsLateBound(receiver))
+            throw VbPrinter.Refused("PSet through an Object");
+        var target = printer is null ? await DrawingTarget(receiver, "PSet") : null;
         var args = new List<Vb6Value>();
         foreach (var value in context.graphicsPoint().graphicsValue())
             args.Add(await expressionExecutor.EvaluateScalarFast(value.valueStmt()));
         if (context.graphicsValue() is { } colour)
             args.Add(await expressionExecutor.EvaluateScalarFast(colour.valueStmt()));
-        RuntimeDrawing.Statement(target, "PSet", args, context.graphicsPoint().STEP() is not null);
+        var step = context.graphicsPoint().STEP() is not null;
+        if (printer is not null)
+            printer.PSet(args, step);
+        else
+            RuntimeDrawing.Statement(target!, "PSet", args, step);
         return ControlFlow.Nothing;
     }
 

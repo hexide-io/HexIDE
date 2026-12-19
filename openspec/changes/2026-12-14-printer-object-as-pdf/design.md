@@ -315,7 +315,8 @@ Rows 16 and 17, and the rest of what this section needs, were measured in the Pr
   - **The pen:** from `DrawWidth = 2` up, `DrawWidth` device pixels wide. At `DrawWidth = 1` it's 0.5/96 inch. Caps
     and joins are round, except that a box above `DrawWidth = 1` has mitred joins.
   - **`DrawStyle`:** 1 to 4 are the measured dash arrays at `DrawWidth = 1`, and solid above it. 5 draws nothing and
-    sets `DrawWidth` to 1. 6 draws a box inside its bounds.
+    sets `DrawWidth` to 1. 6 draws a box inside its bounds, by half the pen, at `DrawWidth = 10`, and as 0 at 1. Other
+    widths, and a box no wider than the pen, weren't measured.
   - **Fills:** `BF`, and `B` with `FillStyle = 0`, fill from one device pixel inside the first corner to the second. A
     filled circle is one path, filled and stroked.
   - **Circles:** four Bézier curves filling a box of whole device pixels, with arcs, pies, aspects and radius 0 as
