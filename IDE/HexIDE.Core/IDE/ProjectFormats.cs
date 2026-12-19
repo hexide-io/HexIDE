@@ -28,9 +28,11 @@ public static class ProjectFormats
     internal static IProjectFileFormat? TestFixturesOnlyFallback { get; set; }
 
     public static IProjectFileFormat Of(ProjectDefinition project) =>
-        project.Format ?? TestFixturesOnlyFallback ?? throw new InvalidOperationException(
+        Find(project) ?? throw new InvalidOperationException(
             $"Project '{project.Name}' has no file format: nothing that opened or made it set one, and no registered project type "
             + "reads its members.");
+
+    internal static IProjectFileFormat? Find(ProjectDefinition project) => project.Format ?? TestFixturesOnlyFallback;
 
     // The format of the project, or for no project, the test fixtures' fallback: in the product every code window shows a
     // document a project owns, and only a test's bare window has none.

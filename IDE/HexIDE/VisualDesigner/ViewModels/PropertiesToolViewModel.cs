@@ -74,7 +74,7 @@ public partial class PropertiesToolViewModel : Tool
     {
         var matches = allProperties.Where(p => p.Name.Contains(FilterText ?? "", StringComparison.OrdinalIgnoreCase)).ToHashSet();
         foreach (var category in allCategorizedProperties.OfType<PropertyCategoryViewModel>())
-            foreach (var property in allProperties.OfType<PropertyViewModel>().Where(p => p.PropertyClass.Category == category.Category))
+            foreach (var property in allProperties.Where(p => p.ModelledProperty?.Category == category.Category))
                 property.IsVisible = category.IsExpanded;
         Properties.Clear();
         foreach (var property in allProperties.Where(matches.Contains))
@@ -83,7 +83,7 @@ public partial class PropertiesToolViewModel : Tool
         foreach (var row in allCategorizedProperties)
         {
             if (row is not PropertyCategoryViewModel && matches.Contains(row) ||
-                row is PropertyCategoryViewModel category && matches.OfType<PropertyViewModel>().Any(p => p.PropertyClass.Category == category.Category))
+                row is PropertyCategoryViewModel category && matches.Any(p => p.ModelledProperty?.Category == category.Category))
                 CategorizedProperties.Add(row);
         }
         if (SelectedProperty != null && !matches.Contains(SelectedProperty))
@@ -117,10 +117,8 @@ public partial class PropertiesToolViewModel : Tool
         localization.BindTitle(this, "Str.Tool.Properties.Title");
         localization.LanguageChanged += () =>
         {
-            foreach (var property in allProperties.Concat(Properties).OfType<PropertyViewModel>().Distinct())
-                property.RefreshDescription();
-            foreach (var raw in allProperties.Concat(Properties).OfType<RawPropertyViewModel>().Distinct())
-                raw.RefreshValue();
+            foreach (var property in allProperties.Concat(Properties).Distinct())
+                property.RefreshLocalization();
             foreach (var category in allCategorizedProperties.Concat(CategorizedProperties).OfType<PropertyCategoryViewModel>().Distinct())
                 category.RefreshHeader();
         };
@@ -179,10 +177,17 @@ public partial class PropertiesToolViewModel : Tool
                     if (component != null)
                     {
                         currentComponent = component;
-                        Dictionary<PropertyClass, PropertyViewModel> properties = new();
+                        var project = formEditViewModel.FormDefinition?.Owner;
+                        // A raw line is read by the format of the project the form is in; a designer showing no form has none.
+                        var rawFormat = project is null ? null : ProjectFormats.Find(project);
+                        var unreadable = ((project?.FormFormat ?? rawFormat) as IUnreadableDesignerProperties)?
+                            .UnreadableProperties(component.Instance).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+                        Dictionary<PropertyClass, BasePropertyViewModel> properties = new();
                         foreach (var propertyClass in PropertyText.InWindowOrder(component.Instance.BaseClass))
                         {
-                            var prop = properties[propertyClass] = new PropertyViewModel(this, propertyClass, Displayed(component.Instance, propertyClass));
+                            var prop = properties[propertyClass] = unreadable.Contains(propertyClass.Name)
+                                ? new UnreadablePropertyViewModel(this, propertyClass, localization)
+                                : new PropertyViewModel(this, propertyClass, Displayed(component.Instance, propertyClass));
                             Properties.Add(prop);
                         }
                         foreach (var categoryGroup in PropertyText.InWindowOrder(component.Instance.BaseClass).GroupBy(p => p.Category))
@@ -195,23 +200,22 @@ public partial class PropertiesToolViewModel : Tool
                             }
                         }
 
-                        // A raw line is read by the format of the project the form is in; a designer showing no form has none.
-                        var rawFormat = formEditViewModel.FormDefinition is { } shown ? ProjectFormats.Of(shown.Owner) : null;
                         foreach (var raw in rawFormat is null ? [] : component.Instance.UnknownRawProperties.Where(raw =>
-                                     !properties.ContainsKey(VBProperties.DesignIndexProperty)
-                                     || !raw.Name.Equals("Index", StringComparison.OrdinalIgnoreCase)))
+                                     !unreadable.Contains(raw.Name) &&
+                                     (!properties.ContainsKey(VBProperties.DesignIndexProperty)
+                                      || !raw.Name.Equals("Index", StringComparison.OrdinalIgnoreCase))))
                         {
                             var row = new RawPropertyViewModel(raw, localization, rawFormat!);
                             Properties.Add(row);
                             CategorizedProperties.Add(row);
                         }
 
-                        SelectedProperty = Properties.OfType<PropertyViewModel>().FirstOrDefault(x => x.PropertyClass == lastSelectedPropertyClass) ??
+                        SelectedProperty = (lastSelectedPropertyClass is { } last ? properties.GetValueOrDefault(last) : null) ??
                                            /* hardcoded default properties */
-                                           Properties.OfType<PropertyViewModel>().FirstOrDefault(x => x.PropertyClass == VBProperties.CaptionProperty) ??
-                                           Properties.OfType<PropertyViewModel>().FirstOrDefault(x => x.PropertyClass == VBProperties.IntervalProperty) ??
-                                           Properties.OfType<PropertyViewModel>().FirstOrDefault(x => x.PropertyClass == VBProperties.ShapeProperty) ??
-                                           Properties.OfType<PropertyViewModel>().FirstOrDefault(x => x.PropertyClass == VBProperties.NameProperty);
+                                           properties.GetValueOrDefault(VBProperties.CaptionProperty) ??
+                                           properties.GetValueOrDefault(VBProperties.IntervalProperty) ??
+                                           properties.GetValueOrDefault(VBProperties.ShapeProperty) ??
+                                           properties.GetValueOrDefault(VBProperties.NameProperty);
 
                         currentComponent.Instance.OnComponentPropertyChanged += OnComponentValueChanged;
                     }
@@ -308,9 +312,9 @@ public partial class PropertiesToolViewModel : Tool
 
     private void OnSelectedPropertyChanged()
     {
-        if (selectedProperty is PropertyViewModel property)
+        if (selectedProperty?.ModelledProperty is { } property)
         {
-            lastSelectedPropertyClass = property.PropertyClass;
+            lastSelectedPropertyClass = property;
         }
     }
 
@@ -578,6 +582,16 @@ public abstract partial class BasePropertyViewModel : ObservableObject
     public virtual string Name => AccessibleName;
     public virtual string Description => "";
 
+    internal virtual PropertyClass? ModelledProperty => null;
+
+    internal void RefreshLocalization()
+    {
+        if (ModelledProperty != null)
+            OnPropertyChanged(nameof(Description));
+        if (this is IReadOnlyPropertyRow)
+            OnPropertyChanged(nameof(IReadOnlyPropertyRow.Value));
+    }
+
     [Notify] private bool isVisible = true;
 }
 
@@ -595,9 +609,9 @@ public partial class PropertyCategoryViewModel : BasePropertyViewModel
 
     private void OnIsExpandedChanged()
     {
-        foreach (var property in parent.Properties.OfType<PropertyViewModel>())
+        foreach (var property in parent.Properties)
         {
-            if (property.PropertyClass.Category == category)
+            if (property.ModelledProperty?.Category == category)
                 property.IsVisible = IsExpanded;
         }
     }
@@ -659,8 +673,8 @@ public partial class PropertyViewModel : BasePropertyViewModel
     [Notify] private object? value;
     public override string Description => parent.ResolvePropertyDescription(PropertyClass);
 
-    internal void RefreshDescription() => OnPropertyChanged(nameof(Description));
     public PropertyClass PropertyClass { get; }
+    internal override PropertyClass ModelledProperty => PropertyClass;
 
     public void UpdateValueNoRaise(object? newValue)
     {
@@ -671,7 +685,22 @@ public partial class PropertyViewModel : BasePropertyViewModel
     }
 }
 
-public sealed class RawPropertyViewModel : BasePropertyViewModel
+internal interface IReadOnlyPropertyRow
+{
+    string Name { get; }
+    string Value { get; }
+}
+
+internal sealed class UnreadablePropertyViewModel(PropertiesToolViewModel parent, PropertyClass property, ILocalizationService localization)
+    : BasePropertyViewModel, IReadOnlyPropertyRow
+{
+    internal override PropertyClass ModelledProperty => property;
+    public override string AccessibleName => property.Name;
+    public override string Description => parent.ResolvePropertyDescription(property);
+    public string Value => localization.GetString("Str.Tool.Properties.Binary");
+}
+
+public sealed class RawPropertyViewModel : BasePropertyViewModel, IReadOnlyPropertyRow
 {
     private readonly ComponentInstance.UnknownRawProperty raw;
     private readonly IProjectFileFormat format;
@@ -690,6 +719,4 @@ public sealed class RawPropertyViewModel : BasePropertyViewModel
         ? localization.GetString("Str.Tool.Properties.Binary")
         : string.Join(Environment.NewLine, raw.Lines.Select((line, index) =>
             index == 0 && line.IndexOf('=') is var split && split >= 0 ? line[(split + 1)..].Trim() : line));
-
-    internal void RefreshValue() => OnPropertyChanged(nameof(Value));
 }
