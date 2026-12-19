@@ -508,6 +508,10 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
             throw Refused("An empty box");
         if ((fill || dashed || inset != 0) && (last.X < first.X || last.Y < first.Y))
             throw Refused("A box whose first point isn't its top left corner");
+        // The measured inset box was 96 by 48 units. One no wider than the pen would turn its outline inside out, and what
+        // VB6 draws there wasn't measured.
+        if (inset != 0 && (last.X - first.X <= 2 * inset || last.Y - first.Y <= 2 * inset))
+            throw Refused("A DrawStyle 6 box no wider than its pen");
     }
 
     private (int X, int Y) DrawingPosition => (pendingX ?? (int)ToTwips(X), pendingY ?? (int)ToTwips(y));

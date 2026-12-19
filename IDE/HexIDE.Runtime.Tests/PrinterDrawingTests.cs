@@ -311,6 +311,8 @@ public partial class PrinterPrintTests
     [InlineData("Printer.Line (240, 120)-(120, 240), , BF", "A box whose first point isn't its top left corner")]
     [InlineData("Printer.DrawStyle = 1\nPrinter.Line (120, 240)-(240, 120), , B", "A box whose first point isn't its top left corner")]
     [InlineData("Printer.DrawWidth = 10\nPrinter.DrawStyle = 6\nPrinter.Line (240, 120)-(120, 240), , B", "A box whose first point isn't its top left corner")]
+    [InlineData("Printer.DrawWidth = 10\nPrinter.DrawStyle = 6\nPrinter.Line (120, 120)-(144, 240), , B", "A DrawStyle 6 box no wider than its pen")]
+    [InlineData("Printer.DrawWidth = 10\nPrinter.DrawStyle = 6\nPrinter.Line (120, 120)-(240, 144), , B", "A DrawStyle 6 box no wider than its pen")]
     [InlineData("Printer.Line (120, 120)-(121, 240), , B", "An empty box")]
     [InlineData("Printer.Line (120, 120)-(240, 121), , B", "An empty box")]
     [InlineData("Printer.Line (120, 120)-(121, 121)", "A line of no length")]
