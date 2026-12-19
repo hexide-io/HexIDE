@@ -23,8 +23,10 @@ internal static class PlacedUserControlMembers
     internal static VbObject? Instance(Vb6Value receiver) =>
         (receiver.Value as VBUserControl)?.Context?.FormInstance;
 
+    internal static bool IsExtenderName(string name) => ExtenderNames.Contains(name);
+
     private static VbObject? LookupInstance(Vb6Value receiver, string name) =>
-        Instance(receiver) is { } instance && !ExtenderNames.Contains(name) ? instance : null;
+        Instance(receiver) is { } instance && !IsExtenderName(name) ? instance : null;
 
     internal static Vb6Value Resolve(Vb6Value receiver, string name, Access access)
     {
@@ -72,7 +74,7 @@ internal static class PlacedUserControlMembers
             : IsPublic(procedure);
     }
 
-    private static ProcedureInfo? FindProcedure(VbObject instance, string name, Access access)
+    internal static ProcedureInfo? FindProcedure(VbObject instance, string name, Access access)
     {
         var module = instance.ClassDef.PrePass;
         module.Properties.TryGetValue(name, out var property);
@@ -96,5 +98,5 @@ internal static class PlacedUserControlMembers
             && !IsPublic(property?.Get) && !IsPublic(property?.Let) && !IsPublic(property?.Set);
     }
 
-    private static bool IsPublic(ProcedureInfo? procedure) => procedure is { IsPrivate: false, IsFriend: false };
+    internal static bool IsPublic(ProcedureInfo? procedure) => procedure is { IsPrivate: false, IsFriend: false };
 }

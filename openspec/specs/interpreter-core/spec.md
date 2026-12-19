@@ -1793,8 +1793,20 @@ This is a host safety bound, not a claim about VB6's acceptance of long physical
 
 The interpreter SHALL share one library model for controls and managed classes, carrying a GUID, version,
 enums and ICSharpProxy factories. Only known project references SHALL activate class libraries, in project
-reference order; unknown libraries SHALL retain existing behaviour. New and CreateObject SHALL call the
-class factories for separate instances.
+reference order. `New`, `CreateObject` and the first read of an `As New` variable SHALL call the supplied
+class factory for separate instances. The declaration itself SHALL leave the slot at Nothing, following
+the [measured As New timing](../../../docs/vb6-fidelity-oracle/as-new.md).
+
+#### Scenario: The runtime lacks a referenced class
+- **GIVEN** a project refers to a class from a library the interpreter cannot read, such as `ADODB.Connection`
+- **WHEN** an `As New` variable is declared
+- **THEN** the declaration succeeds without creating an object
+- **WHEN** the program first reads that variable or attempts to construct the class with qualified `New` or `CreateObject`
+- **THEN** the interpreter raises an untrappable not-implemented refusal naming the class and [#7120](https://github.com/hexide-io/HexIDE/issues/7120)
+
+#### Scenario: A qualified New has an unmeasured diagnostic
+- **WHEN** a qualified `New` names no class and its qualifier is a project module or an in-box library
+- **THEN** the interpreter refuses with the expression and cites [#7120](https://github.com/hexide-io/HexIDE/issues/7120) for the unmeasured VB6 diagnostic
 
 #### Scenario: Lazy shared GlobalMultiUse instance
 - **GIVEN** a referenced managed library with two GlobalMultiUse classes

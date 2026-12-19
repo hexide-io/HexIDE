@@ -155,8 +155,13 @@ options {
             || TokenStream.LA(2) != DOT || TokenStream.LA(3) != PRINT) return false;
         if (TokenStream.LA(4) == WS)
             return TokenStream.LA(5) != LPAREN;
-        return TokenStream.LA(4) is not (DOT or LPAREN);
+        return TokenStream.LA(4) != LPAREN;
     }
+
+    // A dot adjacent to Print starts the output list even after a dotted receiver (#6926).
+    private bool AtAdjacentPrintOutputDot(ICS_S_MembersCallContext context) =>
+        TokenStream.LA(1) == DOT && TokenStream.LA(2) == PRINT && TokenStream.LA(3) == DOT
+        && context.Parent is ImplicitCallStmt_InStmtContext { Parent: ICS_B_MemberProcedureCallContext };
 
     // In a With block, keep the space in `M.F .A(i).B` as the argument boundary (#5832, #5866).
     // Without this preference, the receiver consumes `.F .A(i)` and the call takes `B` as its name.
@@ -1013,7 +1018,7 @@ outputList_Expression
 printStmt
     // A form's Print shares the output list; keep file Print first (#993).
     : PRINT WS fileNumber WS? COMMA (WS? outputList)?
-    | PRINT (WS outputList)?
+    | PRINT ((WS | {TokenStream.LA(1) == DOT}?) outputList)?
     ;
 
 propertyGetStmt
@@ -1333,7 +1338,8 @@ iCS_S_NestedProcedureCall
     ;
 
 iCS_S_MembersCall
-    : (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall)? ({!AtIndexedWithCallCalleeDot($ctx)}? iCS_S_MemberCall)+ dictionaryCallStmt?
+    : (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall)?
+        ({!AtAdjacentPrintOutputDot($ctx) && !AtIndexedWithCallCalleeDot($ctx)}? iCS_S_MemberCall)+ dictionaryCallStmt?
     | {WithBangMemberAhead($ctx)}? iCS_S_DictionaryCall {TokenStream.LA(1) == DOT}? iCS_S_MemberCall+
     ;
 

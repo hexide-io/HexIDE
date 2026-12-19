@@ -156,6 +156,11 @@ its receiver and keeps `Hour(d)` together in #2038's concatenation workload. A f
 dictionary selector stays attached; the original alternatives remain as fallbacks. `ParserPredictionTests`
 and the server's `OutputListTests` guard the forty-line workload in SLL.
 
+In a `Print` statement, a dot immediately after `Print` begins a With-relative output item. Both grammars
+recognise it after simple and dotted receivers and after bare `Print` in a form's code. The SP6 builds gave
+the same answer in native code and p-code ([#6926](https://github.com/hexide-io/HexIDE/issues/6926),
+[oracle PR #7035](https://github.com/hexide-io/HexIDE/pull/7035)).
+
 **Fix 12 is measured, and `5..5` stays refused (2026-10-23).** `vb6.exe` compiles a literal with no digit after its
 point wherever a literal goes, as the literal it would be with one (the oracle's "A numeric literal ending in its
 point", hexide-io/HexIDE#1615). With the fraction optional, `5..5` lexes as two literals side by side, which the

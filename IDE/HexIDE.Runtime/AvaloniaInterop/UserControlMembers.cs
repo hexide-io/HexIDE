@@ -30,6 +30,7 @@ internal static class UserControlMembers
     internal static bool IsContainer(Control c) => Controls.TryGetValue(c, out var s) && s.Container && !s.Invisible;
     internal static bool Windowless(Control c) => Controls.TryGetValue(c, out var s) && s.Windowless;
     internal static bool Invisible(Control c) => Controls.TryGetValue(c, out var s) && s.Invisible;
+    internal static bool HasDefaultCancel(Control c) => Controls.TryGetValue(c, out var s) && s.DefaultCancel;
     internal static bool IsDefault(Control c) => Controls.TryGetValue(c, out var s) && !s.Invisible && s.DefaultCancel && s.Default;
     internal static bool IsCancel(Control c) => Controls.TryGetValue(c, out var s) && !s.Invisible && s.DefaultCancel && s.Cancel;
 
@@ -125,7 +126,7 @@ internal static class UserControlMembers
             case "align":
                 var align = Convert.ToInt16(VB6BuiltIns.NarrowNum(value, Vb6Value.ValueType.Integer).Value);
                 if (align != 2)
-                    throw new NotImplementedException("Only assignment of Align 2 is measured (#1631)");
+                    throw new NotImplementedException("Only assignment of Align 2 is measured (#7123)");
                 settings.Align = align;
                 Align(control);
                 return true;

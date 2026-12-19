@@ -2343,6 +2343,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             return await AsBound(variable, MemberName(member), async () =>
                 await interpreter.CallProxy(proxy, MemberName(member), await EvaluateMemberArgs(variable, MemberName(member), MemberArgs(member)))
                     ?? throw new VBSubOrFunctionNotDefinedException(MemberName(member)));
+        if (variable.Value is VBUserControl.Extender extender)
+        {
+            if (extender.ResolveOwnMember(MemberName(member), PlacedUserControlMembers.Access.Read) is { } instance)
+                variable = instance;
+            else if (MemberArgs(member) is not null)
+                throw VBUserControl.Extender.Refused($"Extender.{MemberName(member)}");
+        }
         if (variable.Value is VBUserControl)
             variable = PlacedUserControlMembers.Resolve(variable, MemberName(member), PlacedUserControlMembers.Access.Read);
         // A class instance member (`obj.Method(args)` or `obj.Field`) — method dispatch wins over a field of
@@ -3185,8 +3192,21 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (call?.iCS_S_MembersCall() is { } qualified && IsCollectionType(qualified.GetText()))
             return interpreter.AdoptNewTemp(new Vb6Value(interpreter.NewCollection()), stmtFrames);
         var className = call?.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier()?.GetText()
-            ?? ProjectQualifiedClassName(call?.iCS_S_MembersCall())
-            ?? throw new VBCompileErrorException("Expected a class name after New");
+            ?? ProjectQualifiedClassName(call?.iCS_S_MembersCall());
+        if (className is null)
+        {
+            if (call?.iCS_S_MembersCall() is { } members
+                && members.iCS_S_VariableOrProcedureCall()?.GetText() is { } library
+                && members.dictionaryCallStmt() is null
+                && members.iCS_S_MemberCall() is [{ } member]
+                && member.iCS_S_VariableOrProcedureCall() is not null
+                && !library.Equals(interpreter.ProjectName, StringComparison.OrdinalIgnoreCase)
+                && interpreter.MayBeFromUnreadLibrary(library))
+                throw BasicInterpreter.LibraryClassUnavailable(members.GetText(), library);
+
+            var expression = call?.GetText() ?? (context as VB6Parser.VsNewContext)?.valueStmt().GetText();
+            throw new NotImplementedException($"New {expression} is not implemented: VB6's message for this expression is unmeasured (#7120)");
+        }
         if (IsCollectionType(className) && !interpreter.Modules.TryGet(className, out _))
             return interpreter.AdoptNewTemp(new Vb6Value(interpreter.NewCollection()), stmtFrames);
         if (className.Equals("PropertyBag", StringComparison.OrdinalIgnoreCase) && !interpreter.Modules.TryGet(className, out _))

@@ -3,13 +3,16 @@ using System.Linq;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Classic.CommonControls;
+using HexIDE.Controls;
 using HexIDE.Events;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Projects;
+using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 using HexIDE.VisualDesigner;
@@ -22,6 +25,56 @@ public class RawPropertyRowsTests
     private sealed class Sink : IDeserializeErrorSink
     {
         public void LogError(string message) => throw new InvalidOperationException(message);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("AlphabeticPropertiesTab", "AlphabeticProperties")]
+    [InlineData("CategorizedPropertiesTab", "CategorizedProperties")]
+    public void Unreadable_caption_uses_grey_text_and_does_not_accept_typing(string tab, string listName)
+    {
+        // #6731's carried Caption has a malformed dollar-prefixed companion record.
+        const string source = "VERSION 5.00\r\nBegin VB.Form Form1\r\n   ClientHeight = 3300\r\n   ClientWidth = 4000\r\n"
+            + "   Begin VB.Label Label1\r\n      Caption = $\"Form1.frx\":0000\r\n   End\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n";
+        var format = new Vb6ProjectFileFormat();
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = format };
+        var form = format.ReadForm(project, source, Convert.FromHexString("02000000E9"), Substitute.For<IDeserializeErrorSink>())!;
+        var instance = form.Components[1];
+        var bus = new EventBus();
+        var loc = Substitute.For<ILocalizationService>();
+        loc.GetString("Str.Tool.Properties.Binary").Returns("(binary)");
+        using var designer = new FormEditViewModel(null!, bus, Substitute.For<IProjectService>(),
+            Substitute.For<IEditorService>(), Substitute.For<IWindowManager>(), Substitute.For<ISettingsService>(), loc)
+            .Initialize(form);
+        designer.SelectedComponent = designer.AllComponents.Single(c => c.Instance == instance);
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.ActiveDocument.Returns(designer);
+        var grid = new PropertiesToolViewModel(dock, bus, Substitute.For<IWindowManager>(), loc) { FilterText = "Caption" };
+        var view = new PropertiesToolView { DataContext = grid };
+        var window = new Window { Content = view, Width = 400, Height = 400 };
+        try
+        {
+            window.Show();
+            view.FindControl<TabItem>(tab)!.IsSelected = true;
+            window.UpdateLayout();
+            var list = view.FindControl<ListBox>(listName)!;
+            var row = grid.Properties.Should().ContainSingle().Which;
+            list.SelectedItem.Should().BeSameAs(row);
+            var item = list.ContainerFromIndex(list.SelectedIndex)!;
+            item.GetVisualDescendants().Should().NotContain(c => c is PropertyBox || c is TextBox || c is ComboBox || c is Button);
+            var texts = item.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).ToArray();
+            texts.Select(t => t.Text).Should().Equal("Caption", "(binary)");
+            view.TryFindResource(SystemColors.GrayTextBrushKey, out var grey).Should().BeTrue();
+            texts.Should().OnlyContain(t => Equals(t.Foreground, grey));
+
+            item.Focus().Should().BeTrue();
+            window.KeyTextInput("replacement");
+            bus.Publish(new TextInputForPropertyEvent("replacement"));
+
+            instance.TryGetBoxedProperty(VBProperties.CaptionProperty, out _).Should().BeFalse();
+            instance.UnknownRawProperties.Should().ContainSingle(r => r.Name == "Caption").Which.Records![0]
+                .Should().Equal(Convert.FromHexString("02000000E9"));
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaTheory]

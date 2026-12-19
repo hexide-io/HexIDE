@@ -35,6 +35,13 @@ public partial class BasicInterpreter
         return null;
     }
 
+    internal bool MayBeFromUnreadLibrary(string? qualifier) => qualifier is null
+        ? ReferencesOtherLibraries
+        : !Modules.Contains(qualifier) && !VB6InBoxLibraries.IsLibrary(qualifier);
+
+    internal static NotImplementedException LibraryClassUnavailable(string name, string? library) =>
+        new($"{name} can't be made yet: HexIDE doesn't create objects from {library ?? "an unread referenced library"} (#7120)");
+
     internal LibraryClass? GlobalMember(string name, RuntimeLibrary? only = null)
     {
         foreach (var library in BuiltIns.ControlLibraries)
