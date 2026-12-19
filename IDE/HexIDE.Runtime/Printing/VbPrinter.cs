@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using HexIDE.Pdf;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Interpreter;
@@ -393,6 +394,185 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     {
         if (program is null)
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+    }
+
+    // Rows 16 and 17 of the Printer oracle's fifth sitting (#7328) measured drawing.
+    // At DrawWidth 1, lines and boxes use a stroke 0.5 units of 1/96 inch wide (oracle lines 874–886).
+    private const float ThinStrokePoints = 0.375f;
+    // The four dash arrays at DrawWidth 1, converted from 1/96 inch to points (oracle lines 887–910).
+    private static readonly IReadOnlyList<float>[] ThinStrokeDashes =
+        [[], [2.25f, 0.75f], [0.375f, 0.375f], [1.125f, 0.75f], [1.125f, 0.375f], [], []];
+
+    internal void Line(IReadOnlyList<Vb6Value> args, bool firstStep, bool secondStep, bool shortLine, string? box)
+    {
+        RequireOutputDevice();
+        CheckDrawingMode();
+        var state = drawing!;
+        var isBox = box is not null;
+        var bf = string.Equals(box, "BF", StringComparison.OrdinalIgnoreCase);
+        var fill = isBox && (bf || state.FillStyle == 0);
+        var end = shortLine ? 0 : 2;
+        SKColor? argumentColor = args.Count > end + 2 ? DrawingColor(args[end + 2]) : null;
+        var first = shortLine ? DrawingPosition : DrawingPoint(args, 0, firstStep, DrawingPosition);
+        var last = DrawingPoint(args, end, secondStep, first);
+        var startPixel = (X: DrawingPixel(first.X), Y: DrawingPixel(first.Y));
+        var endPixel = (X: DrawingPixel(last.X), Y: DrawingPixel(last.Y));
+        var inset = isBox && state.DrawWidth == 10 && state.DrawStyle == 6 ? state.DrawWidth / 2 : 0;
+        if (isBox)
+            CheckBox(bf, fill, argumentColor.HasValue, inset, startPixel, endPixel);
+        else if (startPixel == endPixel)
+            throw Refused("A line of no length");
+
+        // Even an invisible pen opens a page, following the measured blank Print (oracle lines 424–437).
+        BeginDrawingPage();
+        if (state.DrawStyle != 5)
+        {
+            // The omitted colour is black for a line and ForeColor for a box (oracle lines 926–953).
+            var color = argumentColor ?? (isBox ? RgbColor(foreColor) : SKColors.Black);
+            var stroke = DrawingStroke(color, isBox);
+            if (isBox)
+            {
+                var (x1, y1) = startPixel;
+                var (x2, y2) = endPixel;
+                // Fill starts one pixel inside the first corner (oracle lines 955–961).
+                if (fill)
+                    document!.Draw(FilledRectangle(x1 + 1, y1 + 1, x2, y2, bf ? color : RgbColor(state.FillColor.ToOle())));
+                // The outline starts at (x2, y1). Style 6 at width 10 insets it by half the pen (lines 902–920).
+                x1 += inset;
+                y1 += inset;
+                x2 -= inset;
+                y2 -= inset;
+                document!.Draw(new PdfPath([MoveTo(x2, y1), LineTo(x1, y1), LineTo(x1, y2), LineTo(x2, y2), new PdfClose()])
+                {
+                    Stroke = stroke,
+                });
+            }
+            else
+                document!.Draw(new PdfPath([MoveTo(startPixel.X, startPixel.Y), LineTo(endPixel.X, endPixel.Y)]) { Stroke = stroke });
+        }
+        (pendingX, pendingY) = (last.X, last.Y);
+    }
+
+    internal void PSet(IReadOnlyList<Vb6Value> args, bool step)
+    {
+        RequireOutputDevice();
+        CheckDrawingMode();
+        if (args.Count > 2)
+            throw Refused("PSet with a colour argument");
+        var state = drawing!;
+        if (state.DrawStyle != 0)
+            throw Refused("PSet with DrawStyle other than 0");
+        if (state.DrawWidth is not (1 or 10) && foreColor != 0)
+            throw Refused("A thick PSet in a ForeColor other than black");
+
+        var point = DrawingPoint(args, 0, step, DrawingPosition);
+        var x = DrawingPixel(point.X);
+        var top = DrawingPixel(point.Y);
+        BeginDrawingPage();
+        // A square at width 1, a round stroke one pixel long above that (oracle lines 874–886, 935–936).
+        document!.Draw(state.DrawWidth == 1
+            ? FilledRectangle(x, top, x + 1, top + 1, RgbColor(foreColor))
+            : new PdfPath([MoveTo(x, top), LineTo(x, top + 1)]) { Stroke = DrawingStroke(SKColors.Black, box: false) });
+        (pendingX, pendingY) = (point.X, point.Y);
+    }
+
+    private void CheckDrawingMode()
+    {
+        // Invert and Xor produced the same paths as Copy Pen (oracle lines 965–973).
+        if (drawing!.DrawMode is not (6 or 7 or 13))
+            throw Refused("Drawing with DrawMode other than 6, 7 or 13");
+    }
+
+    private void CheckBox(bool bf, bool fill, bool hasColor, int inset, (int X, int Y) first, (int X, int Y) last)
+    {
+        var state = drawing!;
+        if (!bf && hasColor)
+            throw Refused("A B box with a colour argument");
+        if (state.DrawWidth is not (1 or 10))
+            throw Refused("A box at DrawWidth other than 1 or 10");
+        var dashed = state.DrawStyle is >= 1 and <= 4;
+        if (state.DrawWidth == 10 && dashed)
+            throw Refused("A dashed box above DrawWidth 1");
+        if (state.DrawWidth == 10 && !hasColor && foreColor != 0)
+            throw Refused("A box above DrawWidth 1 in a ForeColor other than black");
+        if (bf && state.FillStyle != 1)
+            throw Refused("BF with FillStyle other than 1");
+        if (!bf && state.FillStyle > 1)
+            throw Refused("Drawing with FillStyle 2 to 7");
+        if (fill && (state.DrawWidth != 1 || state.DrawStyle != 0))
+            throw Refused("A filled box above DrawWidth 1 or with DrawStyle");
+        // Palette and system FillColor fills are unmeasured in the sixth sitting (oracle line 1285).
+        if (fill && !bf && state.FillColor.Type != VBColor.ColorType.Raw)
+            throw Refused("Drawing with this FillColor");
+        if (first.X == last.X || first.Y == last.Y)
+            throw Refused("An empty box");
+        if ((fill || dashed || inset != 0) && (last.X < first.X || last.Y < first.Y))
+            throw Refused("A box whose first point isn't its top left corner");
+    }
+
+    private (int X, int Y) DrawingPosition => (pendingX ?? (int)ToTwips(X), pendingY ?? (int)ToTwips(y));
+
+    private (int X, int Y) DrawingPoint(IReadOnlyList<Vb6Value> args, int index, bool step, (int X, int Y) from)
+    {
+        try
+        {
+            return (drawing!.Twips(args[index], false, step, from.X), drawing.Twips(args[index + 1], true, step, from.Y));
+        }
+        catch (VBRunTimeException error) when (error.Error.ErrNo == VBStandardError.Overflow.ErrNo)
+        {
+            throw Refused("Drawing more than 2^31 twips from the page");
+        }
+    }
+
+    // Nearest pixel from whole twips (oracle lines 850–854). Half-up follows text's measured ties.
+    // Negative half-pixel ties use the same rule by inference.
+    private static int DrawingPixel(int twips) => (int)Math.Floor(twips * 5.0 / 12.0 + 0.5);
+
+    private static SKColor DrawingColor(Vb6Value value)
+    {
+        long rgb;
+        try
+        {
+            rgb = (long)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Long, null).Value!;
+        }
+        catch (VBRunTimeException error) when (error.Error.ErrNo == VBStandardError.Overflow.ErrNo)
+        {
+            throw Refused("Drawing with this colour");
+        }
+        if (rgb is < 0 or > 0xFFFFFF)
+            throw Refused("Drawing with this colour");
+        return RgbColor(rgb);
+    }
+
+    private static SKColor RgbColor(long rgb) => new((byte)rgb, (byte)(rgb >> 8), (byte)(rgb >> 16));
+
+    private PdfStroke DrawingStroke(SKColor color, bool box)
+    {
+        var state = drawing!;
+        var thin = state.DrawWidth == 1;
+        // The thicker pen's width is in device pixels. A width-10 box has mitred joins (oracle lines 876–883).
+        return new PdfStroke(thin ? ThinStrokePoints : PrintDocument.Points(state.DrawWidth), color,
+            SKStrokeCap.Round, box && !thin ? SKStrokeJoin.Miter : SKStrokeJoin.Round)
+        {
+            Dashes = thin ? ThinStrokeDashes[state.DrawStyle] : [],
+        };
+    }
+
+    private static PdfMoveTo MoveTo(int x, int y) => new(PrintDocument.Points(x), PrintDocument.Points(y));
+    private static PdfLineTo LineTo(int x, int y) => new(PrintDocument.Points(x), PrintDocument.Points(y));
+
+    private static PdfPath FilledRectangle(int x1, int y1, int x2, int y2, SKColor color) =>
+        new([MoveTo(x1, y1), LineTo(x2, y1), LineTo(x2, y2), LineTo(x1, y2), new PdfClose()])
+        {
+            Fill = new PdfFill(color, EvenOdd: false),
+        };
+
+    private void BeginDrawingPage()
+    {
+        // Drawing keeps the whole-twip position and permits points off the page (oracle lines 858–872).
+        UseDeviceContext();
+        document ??= new PrintDocument(program!.PrinterFontSource);
+        document.BeginPage(PageSize);
     }
 
     internal VbPrint.ITarget BeginPrint()
