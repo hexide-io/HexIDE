@@ -257,7 +257,7 @@ public class MenuRendererTests
         {
             host.Show();
             var menus = renderer.Menu.Items.Cast<MenuItem>().ToArray();
-            foreach (var (parent, index, radio, header) in new[] { (0, 20, false, "Recent"), (9, 1, false, "Closed"), (6, 3, false, "Launch"), (6, 4, true, "Choice") })
+            foreach (var (parent, index, radio, header) in new[] { (0, menus[0].Items.Count - 3, false, "Recent"), (9, 1, false, "Closed"), (6, 3, false, "Launch"), (6, 4, true, "Choice") })
             {
                 var provider = (MenuItem)menus[parent].Items[index]!;
                 var data = provider.ItemsSource!.Cast<object>().Single(item =>

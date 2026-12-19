@@ -160,6 +160,8 @@ internal static class MenuHostRegistry
             ["recent-projects"] = "{CompiledBinding RecentProjects}",
             ["run-choices"] = "{CompiledBinding RunWith.Choices}",
             ["run-starts"] = "{CompiledBinding RunWith.Starts}",
+            ["make-with"] = "{CompiledBinding MakeWith.Makes}",
+            ["make-uses"] = "{CompiledBinding MakeWith.Choices}",
         };
 
     internal static readonly IReadOnlyDictionary<string, string> ToolbarProviders =

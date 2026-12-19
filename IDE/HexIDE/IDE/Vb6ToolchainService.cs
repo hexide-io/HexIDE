@@ -66,6 +66,9 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
     public async Task<bool> MakeWithVb6Async(ProjectDefinition project) => await BuildAsync(project, forRun: false) is not null;
 
+    public async Task<bool> MakeInPlaceAsync(ProjectDefinition project, IProjectToolchain toolchain) =>
+        await BuildAsync(project, forRun: false, toolchain) is not null;
+
     /// <summary>
     /// What was at the program's path just before VB6 started. Run with VB6 starts the program only if the build changed it,
     /// so a file left there earlier, or planted, is never started on the strength of a build that didn't write it (#6666).
@@ -75,16 +78,20 @@ public class Vb6ToolchainService : IVb6ToolchainService
     /// <summary>A build that succeeded: the program's path, and what was there before it.</summary>
     private sealed record Built(string Program, ProgramBefore Before);
 
-    private async Task<Built?> BuildAsync(ProjectDefinition project, bool forRun)
+    private async Task<Built?> BuildAsync(ProjectDefinition project, bool forRun, IProjectToolchain? selected = null)
     {
         // Found once, so the toolchain whose declaration decides the trust question below is the one that builds.
-        if (makers.For(project) is not { } maker || toolchains.StartingToolchainFor(project) is not { } toolchain)
+        if (makers.For(project) is not { } maker
+            || (selected ?? toolchains.StartingToolchainFor(project)) is not { } toolchain)
         {
             await windowManager.MessageBox(
                 _localization.GetString("Str.Vb6Toolchain.Vb6NotFound"),
                 _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Error);
             return null;
         }
+
+        if (selected is not null && ProjectToolchains.BuildsPackagedCopy(toolchain))
+            throw new ArgumentException("The selected toolchain cannot build the project in place.", nameof(selected));
 
         if (project.AbsolutePath is not { } projectFile)
         {

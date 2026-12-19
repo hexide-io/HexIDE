@@ -58,6 +58,7 @@ public partial class MainViewViewModel : ObservableObject
 
     /// <summary>The Run menu's F5 Runs and Start Once With, for the launches add-ins contribute; null when none can be.</summary>
     public RunWithMenuViewModel? RunWith { get; }
+    internal MakeWithMenuViewModel? MakeWith { get; }
     private readonly DockFactory dockFactory;
     private readonly IProjectRunnerService projectRunnerService;
     private readonly IEventBus eventBus;
@@ -1715,7 +1716,7 @@ public partial class MainViewViewModel : ObservableObject
         dockFactory.FocusDockable((IDock)tool.Owner!, tool);
     }
 
-    public MainViewViewModel(IWindowManager windowManager,
+    internal MainViewViewModel(IWindowManager windowManager,
         ToolBoxToolViewModel toolBox,
         PropertiesToolViewModel properties,
         ImmediateToolViewModel immediate,
@@ -1766,6 +1767,8 @@ public partial class MainViewViewModel : ObservableObject
         HexIDE.Debugging.ExternalDebugService? externalDebugger,
         HexIDE.Recovery.IRecoveryOffers? recoveryOffers,
         RunWithMenuViewModel? runWith,
+        MakeWithMenuViewModel? makeWith,
+        ProjectToolchainMakes? toolchainMakes,
         ILogFolderOpener? logFolderOpener,
         AddinProjectTemplateService projectTemplates,
         HexIDE.Printing.PrintedDocumentsViewModel printedDocuments)
@@ -1775,6 +1778,7 @@ public partial class MainViewViewModel : ObservableObject
         logFolderOpener ??= new PlatformLogFolderOpener();
         OpenLogFolderCommand = new DelegateCommand(() => OpenLogFolderAsync(windowManager, localization, logFolderOpener).ListenErrors());
         RunWith = runWith;
+        MakeWith = makeWith;
         if (findReferences is not null)
         {
             eventBus.Subscribe<NavigationLocationsEvent>(e => findReferences.ShowLocations(e.Locations));
@@ -2105,13 +2109,11 @@ public partial class MainViewViewModel : ObservableObject
                     projectService.EditProjectProperties(project).ListenErrors();
             },
             () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.SetsProperties: true });
-        MakeProjectCommand = new DelegateCommand(() =>
-            {
-                if (FocusedProjectUtil.FocusedOrStartupProject is { } project)
-                    projectService.MakeProject(project).ListenErrors();
-            },
+        MakeProjectCommand = new DelegateCommand(() => FocusedProjectUtil.FocusedOrStartupProject is { } project
+            && toolchainMakes is not null ? toolchainMakes.MakeAsync(project) : Task.CompletedTask,
             // Offered only while the project's type has a maker, which its provider registers (#5621).
-            () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.Makes: true } project && projectService.CanMake(project));
+            () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.Makes: true } project
+                && projectService.CanMake(project) && toolchainMakes?.Offered(project).Count > 0);
         RemoveProjectCommand = new DelegateCommand(() => projectService.UnloadProject(FocusedProjectUtil.FocusedOrStartupProject!).ListenErrors(),
             () => FocusedProjectUtil.FocusedOrStartupProject != null);
         // Offered only with a group open, as VB6 offers it (measured, #746). Two projects loaded are a group, even before
