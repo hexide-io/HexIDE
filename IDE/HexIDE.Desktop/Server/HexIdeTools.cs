@@ -3701,6 +3701,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         {
             UiAutomationDriver.ProgramWatch? menuWatch = null;
             var barNote = "";
+            // Read before the action so a refusal it reaches can be reported in this reply (#7358).
+            var menuRefusalsBefore = ScriptedFileDialogs.RefusalsTaken;
             var native = await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (ScriptedFileDialogs.NativePickerNote is { } picker)
@@ -3717,9 +3719,12 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             native = await WaitForProgramAsync(menuWatch, native, ct);
             var state = await Dispatcher.UIThread.InvokeAsync(() => new NativeMenuBar().StateOf(target));
             var said = native.Detail ?? "";
-            return native with { Detail = said + (said.EndsWith('.') ? " " : ". ") + state + " " + barNote.TrimEnd() };
+            var detail = said + (said.EndsWith('.') ? " " : ". ") + state + " " + barNote.TrimEnd();
+            return native with { Detail = WithFileDialogRefusal(detail, menuRefusalsBefore) };
         }
         using var documentSave = UiSaveFeedback.BeginDocumentSave();
+        // Read before the action so a refusal it reaches can be reported in this reply (#7358).
+        var refusalsBefore = ScriptedFileDialogs.RefusalsTaken;
         if (ScriptedFileDialogs.NativePickerNote is { } blocking)
             return new InteractOutcome(false, "peer", null, blocking);
         Control? acted = null;
@@ -3765,7 +3770,17 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             outcome = await Dispatcher.UIThread.InvokeAsync(() => UiAutomationDriver.AfterClose(acted, outcome, watch));
         if (outcome.Success && await MakeReply.AfterAnswerAsync(asking, ct) is { } made)
             outcome = outcome with { Detail = outcome.Detail is null ? made : outcome.Detail.TrimEnd('.') + ". " + made };
+        outcome = outcome with { Detail = WithFileDialogRefusal(outcome.Detail, refusalsBefore) };
         return outcome with { Detail = ScriptedFileDialogs.WithNativePickerNote(outcome.Detail) };
+    }
+
+    private static string? WithFileDialogRefusal(string? text, long refusalsBefore)
+    {
+        var refusal = ScriptedFileDialogs.TakeUnreportedRefusal(refusalsBefore);
+        if (refusal.Length == 0) return text;
+        if (string.IsNullOrWhiteSpace(text)) return refusal.TrimStart();
+        var said = text.TrimEnd();
+        return (said.EndsWith('.') ? said : said + ".") + refusal;
     }
 
     [McpServerTool(Name = "type_text")]
@@ -4165,6 +4180,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     {
         if (NativeMenuBar.IsScope(window)) return new InteractOutcome(false, "native-menu", null, NativeMenuBar.Unsupported);
         using var documentSave = UiSaveFeedback.BeginDocumentSave();
+        // Read before the action so a refusal it reaches can be reported in this reply (#7358).
+        var refusalsBefore = ScriptedFileDialogs.RefusalsTaken;
         UiAutomationDriver.ProgramWatch? watch = null;
         var outcome = await Dispatcher.UIThread.InvokeAsync(async () =>
         {
@@ -4181,7 +4198,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             return await UiAutomationDriver.PressKeyAsync(control, key, modifiers, target, ct);
         });
         outcome = outcome with { Detail = await documentSave.AfterAsync(outcome.Detail, ct) };
-        return await WaitForProgramAsync(watch, outcome, ct);
+        outcome = await WaitForProgramAsync(watch, outcome, ct);
+        return outcome with { Detail = WithFileDialogRefusal(outcome.Detail, refusalsBefore) };
     }
 
     // Active window for the automation tools: any visible window over the main window, modal or not, such as Find
@@ -4434,6 +4452,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     public async Task<MutateResult> InvokeMenuItemAsync(string path, CancellationToken ct)
     {
         using var documentSave = UiSaveFeedback.BeginDocumentSave();
+        // Read before the action so a refusal it reaches can be reported in this reply (#7358).
+        var refusalsBefore = ScriptedFileDialogs.RefusalsTaken;
         if (ScriptedFileDialogs.NativePickerNote is { } blocking)
             return new MutateResult(false, blocking);
         var makes = HexIDE.Projects.MakeOutcomes.Started;
@@ -4490,6 +4510,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         // Make runs on after its command returns, and said how it ended only in its own message box (#2671).
         if (invoked.Success && HexIDE.Projects.MakeOutcomes.Latest is { } make && make.Number > makes)
             invoked = invoked with { Note = invoked.Note + " " + await MakeReply.AwaitAsync(make, ct) };
+        invoked = invoked with { Note = WithFileDialogRefusal(invoked.Note, refusalsBefore) };
         return invoked with { Note = ScriptedFileDialogs.WithNativePickerNote(invoked.Note) };
     }
 

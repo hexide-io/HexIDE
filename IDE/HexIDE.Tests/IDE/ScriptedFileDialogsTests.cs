@@ -397,6 +397,32 @@ public class ScriptedFileDialogsTests : IDisposable
     }
 
     [Fact]
+    public void Several_refusals_of_different_kinds_are_counted_as_armed_answers()
+    {
+        ScriptedFileDialogs.AnswerNextWithMany(["a", "b"]);
+        ScriptedFileDialogs.AnswerNextWith(Path.Combine(Path.GetTempPath(), $"hexide-picker-{Guid.NewGuid():N}"));
+
+        ScriptedFileDialogs.TryTake(takesSeveral: false, out _, "a save picker");
+        ScriptedFileDialogs.TryTakeFolder(out _);
+
+        ScriptedFileDialogs.TakeUnreportedRefusal().Should().StartWith(" Earlier, 2 armed answers were refused by "
+            + "pickers that couldn't take them; the last time, a folder picker took ")
+            .And.NotContain("of several paths were refused");
+    }
+
+    [Fact]
+    public void A_refusal_taken_since_a_reading_is_reported_without_earlier()
+    {
+        var before = ScriptedFileDialogs.RefusalsTaken;
+        ScriptedFileDialogs.AnswerNextWith(Path.Combine(Path.GetTempPath(), $"hexide-picker-{Guid.NewGuid():N}"));
+
+        ScriptedFileDialogs.TryTakeFolder(out _);
+
+        ScriptedFileDialogs.TakeUnreportedRefusal(before).Should().StartWith(" A folder picker took ");
+        ScriptedFileDialogs.TakeUnreportedRefusal(before).Should().BeEmpty();
+    }
+
+    [Fact]
     public void A_save_does_not_claim_a_refusal_from_before_it()
     {
         ScriptedFileDialogs.AnswerNextWithMany(["a", "b"]);
