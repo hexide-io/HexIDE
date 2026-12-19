@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using HexIDE.Integration.Tests;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -183,14 +184,27 @@ public class FormAlignedPictureBoxesTests
     [InlineData(1.5)]
     public void Native_resize_dispatches_form_Resize_before_picture_box_Resizes(double scaling)
     {
-        var run = Run(Form1(savedAtLayout: true), Form5Steps + "\nDebug.Print \"before native resize\"", scaling: scaling, input: window =>
+        // The window size below counts the 20-DIP menu bar inside the window. On macOS a running form's menu is the system
+        // menu bar (FormNativeMenu.UseSystemMenuBar), so the same size gives the client 300 twips more (#7459). Pin the
+        // in-window bar; what the macOS path should read is #7463.
+        var systemMenuBar = FormNativeMenu.UseSystemMenuBar;
+        FormNativeMenu.UseSystemMenuBar = false;
+        MDIChildRuntimeTests.Result run;
+        try
         {
-            // Form5 step 10, with 41 DIPs of height growth so 342 DIPs including the menu is whole at either scale.
-            typeof(IWindowImpl).GetMethod("Resize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
-                .Invoke(window.PlatformImpl, [new Size(504, 342), WindowResizeReason.User]);
-            Dispatcher.UIThread.RunJobs();
-            window.ExecuteSub("ReadBoxes");
-        });
+            run = Run(Form1(savedAtLayout: true), Form5Steps + "\nDebug.Print \"before native resize\"", scaling: scaling, input: window =>
+            {
+                // Form5 step 10, with 41 DIPs of height growth so 342 DIPs including the menu is whole at either scale.
+                typeof(IWindowImpl).GetMethod("Resize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+                    .Invoke(window.PlatformImpl, [new Size(504, 342), WindowResizeReason.User]);
+                Dispatcher.UIThread.RunJobs();
+                window.ExecuteSub("ReadBoxes");
+            });
+        }
+        finally
+        {
+            FormNativeMenu.UseSystemMenuBar = systemMenuBar;
+        }
 
         var beforeResize = run.Log.IndexOf("before native resize");
         beforeResize.Should().BeGreaterThanOrEqualTo(0);
