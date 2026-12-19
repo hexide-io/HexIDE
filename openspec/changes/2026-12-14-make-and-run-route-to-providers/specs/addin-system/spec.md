@@ -29,6 +29,21 @@ return structured diagnostics, each with a document, range, severity and message
 - **WHEN** the IDE asks the Basic provider's VB6 toolchain what it is
 - **THEN** it reports building 32-bit programs, building that runs the project's code, and that it can start what it made
 
+### Requirement: A make SHALL hand its request only to a toolchain that builds from what it gives
+A toolchain SHALL say whether it builds from the project in place or from a copy the IDE packages. Only exactly the
+packaged copy SHALL count as one: a toolchain that says nothing, says something the IDE doesn't know, or throws SHALL
+count as building in place, where the IDE checks the program's name and folder first (#5622, #5930). A make SHALL hand
+its request only to a toolchain that builds from what that make gives.
+
+#### Scenario: A toolchain that says nothing
+- **WHEN** a toolchain doesn't say what it builds from
+- **THEN** the IDE hands it only a make of the project in place, and never File > Make's packaged copy
+
+#### Scenario: The Basic provider's toolchains
+- **WHEN** the IDE asks the Basic provider's toolchains what they build from
+- **THEN** HexIDE's runner builds from the copy File > Make packages, and VB6's compiler builds the project in place,
+  where it writes AutoIncrementVer back and registers an ActiveX output
+
 ### Requirement: A toolchain SHALL run from its provider's install, and SHALL name a packaged project from its type
 Where a toolchain is installed SHALL come from the machine, never from a project, and a step it declares SHALL run from
 its provider's own install, never from whatever is first on `PATH` (#6448). A make that packages the project beside the

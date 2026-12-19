@@ -24,6 +24,7 @@
 ## Implementation (each slice briefed separately once the deltas are accepted)
 
 - [x] The toolchain interface, its `BuildsProjectTypes` grant, and the Basic provider's two toolchains (M).
+- [x] What a toolchain builds from, so each make reaches only a toolchain that takes its request (#7448, S).
 - [ ] Make and Make With, with the per-user default (M).
 - [ ] Make-and-start in Start Once With and F5 Runs (M).
 - [ ] Caption and consent templates, in every shipped pack (S).

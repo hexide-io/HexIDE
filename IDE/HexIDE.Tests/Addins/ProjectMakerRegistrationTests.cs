@@ -101,6 +101,8 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
         public System.Runtime.InteropServices.Architecture TargetArchitecture(ProjectDefinition project) =>
             System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
         public BuildRunsProjectCode RunsProjectCode => BuildRunsProjectCode.RunsNone;
+        // It stands in for HexIDE's runner, which File > Make hands the copy it packaged.
+        public ToolchainBuildInput BuildInput => ToolchainBuildInput.PackagedCopy;
         public Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request) => throw thrown;
     }
 

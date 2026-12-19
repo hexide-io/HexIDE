@@ -48,6 +48,9 @@ internal sealed class RunnerToolchain(Vb6ProjectMaker maker) : IProjectToolchain
     // Make and start comes with Start Once With (#6812, slice 3).
     public bool CanStartWhatItMade => false;
 
+    // It makes the program only from the sources the IDE packaged for it (BuildAsync throws without them).
+    public ToolchainBuildInput BuildInput => ToolchainBuildInput.PackagedCopy;
+
     /// <summary>
     /// Makes the program from the sources the IDE wrote into <see cref="ToolchainBuildRequest.Sources"/>, and reports it and
     /// the archive beside it as written. It throws when it can't, as the maker does.

@@ -43,8 +43,10 @@ public sealed class MakeBuildsWithToolchainTests : IDisposable
 
     public void Dispose() => Directory.Delete(ide, true);
 
-    // A toolchain that records what it was asked to build, and what the folder it was given held then.
-    private sealed class RecordingToolchain(BuildRunsProjectCode declares) : IProjectToolchain
+    // A toolchain that records what it was asked to build, and what the folder it was given held then. It builds from the copy
+    // File > Make packages unless a test says otherwise.
+    private sealed class RecordingToolchain(BuildRunsProjectCode declares,
+        ToolchainBuildInput input = ToolchainBuildInput.PackagedCopy, string id = "recording") : IProjectToolchain
     {
         public List<ToolchainBuildRequest> Requests { get; } = [];
         public List<string[]> SourcesHeld { get; } = [];
@@ -54,11 +56,12 @@ public sealed class MakeBuildsWithToolchainTests : IDisposable
             return new ToolchainResult(true, "", [], [request.Program]);
         };
 
-        public string Id => "recording";
+        public string Id => id;
         public string CaptionKey => RunnerToolchain.Caption;
         public ToolchainAvailability Availability => ToolchainAvailability.Installed;
         public Architecture TargetArchitecture(ProjectDefinition project) => Architecture.X64;
         public BuildRunsProjectCode RunsProjectCode => declares;
+        public ToolchainBuildInput BuildInput => input;
 
         public Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request)
         {
@@ -133,6 +136,40 @@ public sealed class MakeBuildsWithToolchainTests : IDisposable
         outcome.WhyNot.Should().Be("Make failed: nothing loaded builds hexide.vb6 projects, so Project1 wasn't made.");
         outcome.ProgramPath.Should().BeNull();
         await windows.Received(1).MessageBox("Str.MakeProject.Failed", icon: MessageBoxIcon.Error);
+        await windows.DidNotReceiveWithAnyArgs().SaveFilePickerAsync(default!);
+        File.Exists(Program).Should().BeFalse();
+    }
+
+    // A toolchain that builds in place skips the checks that make makes of the program's name and folder, so File > Make never
+    // hands it the packaged request, even registered first (#6812).
+    [Vb6Format]
+    [Fact]
+    public async Task File_Make_passes_over_a_toolchain_that_builds_in_place_for_the_first_that_builds_a_packaged_copy()
+    {
+        var inPlace = new RecordingToolchain(BuildRunsProjectCode.RunsNone, ToolchainBuildInput.ProjectInPlace, "in-place");
+        var packaged = new RecordingToolchain(BuildRunsProjectCode.RunsNone);
+        var service = Service(null, inPlace, packaged);
+
+        await service.MakeProject(project);
+
+        inPlace.Requests.Should().BeEmpty();
+        packaged.Requests.Should().ContainSingle().Which.Sources.Should().NotBeNull();
+        (await Ended()).ProgramPath.Should().Be(Program);
+    }
+
+    [Vb6Format]
+    [Fact]
+    public async Task With_only_toolchains_that_build_in_place_File_Make_fails_before_the_picker_and_writes_nothing()
+    {
+        var inPlace = new RecordingToolchain(BuildRunsProjectCode.RunsNone, ToolchainBuildInput.ProjectInPlace);
+        var service = Service(null, inPlace);
+
+        var make = () => service.MakeProject(project);
+
+        await make.Should().ThrowAsync<InvalidOperationException>();
+        (await Ended()).WhyNot.Should().Be(
+            "Make failed: nothing loaded builds hexide.vb6 projects from a copy File > Make packages, so Project1 wasn't made.");
+        inPlace.Requests.Should().BeEmpty();
         await windows.DidNotReceiveWithAnyArgs().SaveFilePickerAsync(default!);
         File.Exists(Program).Should().BeFalse();
     }
