@@ -221,6 +221,9 @@ single-line TextBox's `Text`.
 - a NUL in a long text or in a menu's `Caption`;
 - a menu's other string properties.
 
+**Measured since,** in [the section below](#text-outside-ascii-with-a-line-break-and-a-menus-caption-past-235-bytes-2026-12-14-6771-ide-and-make-sp6): text outside ASCII together with a line break,
+at code pages 1252 and 932, and a menu's `Caption` past 235 bytes.
+
 **In HexIDE,** read at main `2084d2ca2`, not run:
 - **Text outside ASCII.** `TextBoxTextPersistence.Decode` refuses a record holding a byte above 127
   (`IDE/HexIDE.Runtime/Serialization/TextBoxTextPersistence.cs:41`). `Encode` declines text outside ASCII and counts
@@ -232,3 +235,68 @@ single-line TextBox's `Text`.
   is written quoted, where VB6 writes a record. One holding a line break refuses the save (#6774).
 - **A short text holding a NUL** is left unset at load and stops a run (#6783), and refuses the save (#6774), where
   VB6's save drops the text after the NUL.
+
+## Text outside ASCII with a line break, and a menu's Caption past 235 bytes (2026-12-14, #6771, IDE and make, SP6)
+
+**Asked because** the section above left text outside ASCII together with a line break unmeasured. HexIDE refuses
+such a value, at a run and at a save, until it is.
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in the Win10 oracle guest, as above: each case was one form written byte for
+byte by a script and loaded in a fresh vb6.exe, then Shift+F7 and Ctrl+S. No dialog appeared.
+- **The controls** were the section above's, plus a menu. A quoted value can't hold a line break, so each property
+  cited a record of its own holding the value:
+  - a `$` record with a four-byte length, for every property but one;
+  - the multi-line TextBox's `Text`, a record with a one-byte length, or `FF` and two bytes.
+- **The guest's code page:**
+  - 1252 first, with system locale en-US and user locale en-GB;
+  - then 932, after `Set-WinSystemLocale ja-JP` and a restart from inside the guest. A restart from the host's side
+    lost the setting.
+
+  The guest was restored to its checkpoint afterwards, and a boot read 1252 again.
+- **What a run reads back:** each saved form, and for k5 the original files as well, was built with `/make` as p-code
+  and as native code. Its `Form_Load` logged each property's `Len` and its characters as `AscW` code points. The two
+  builds logged the same lines every time.
+
+| Case | Code page | The value | VB6's save | A run reads |
+|---|---|---|---|---|
+| k1 | 1252 | é, CR, LF, `x`: 4 bytes | every property a record of the same 4 bytes: `$` records, and the multi-line TextBox's one-byte length | 4 characters, U+00E9, CR, LF and `x`, in every property |
+| k2 | 1252 | é, a lone LF, `x`: 3 bytes | records of the same 3 bytes, the LF left alone | 3 characters, the LF alone |
+| k3 | 1252 | 130 `A`, é, CR, LF, `x`: 134 bytes | records of 134 bytes, the multi-line TextBox's length in one byte | 134 characters |
+| k4 | 932 | あ (`82 A0`), CR, LF, `x`: 4 characters, 5 bytes | records of 5 bytes | 4 characters, U+3042, CR, LF and `x` |
+| k5 | 932 | 130 あ, CR, LF, `x`: 133 characters, 263 bytes | `$` records of 263, and `FF` and 263 for the multi-line TextBox. **The menu's `Caption` was a `$` record of 234 bytes: 117 あ, the rest dropped** | 133 characters, except the menu's `Caption`: **117** |
+
+**So text outside ASCII with a line break follows the rule ASCII and the section above follow.** A line break puts the
+value in a record, whatever its length. The record holds the code page's bytes, line break included, and its lengths
+count bytes. A single-line TextBox keeps the line break too, and so does every property here but a long menu `Caption`.
+
+**A menu's `Caption` is cut to 235 bytes,** at a run as well as at a save. These rows were built with `/make` from the
+original `$` record, a menu's only line, as p-code. The 300 `A` row at 932 was built as native code too, with the same
+result:
+
+| Code page | The record | A run reads | VB6's save |
+|---|---|---|---|
+| 932 | 130 あ, CR, LF, `x`: 263 bytes (k5) | 117 あ: 234 bytes | a record of the same 234 bytes |
+| 932 | 300 `A` | 235 `A` | not saved |
+| 932 | 233 `A`, あ, `A`: 236 bytes | 233 `A` and あ: 235 bytes | not saved |
+| 932 | 235 `A` | 235 `A` | not saved |
+| 1252 | 300 `A` | 235 `A` | a `$` record of 235 `A` |
+| 1252 | 235 `A` | 235 `A` | not saved |
+
+- **So a menu's `Caption` keeps the longest start of it that fits in 235 bytes of the code page,** and doesn't split a
+  character. 117 あ is 234 bytes, and a 118th would make 236.
+- **The other properties here kept all 263 bytes,** both in the save and at a run.
+
+**Not measured:**
+- a menu's `Caption` set past 235 bytes from code, or typed in the Menu Editor;
+- a menu's other string properties;
+- the length at which every other property is cut, if one is;
+- a record whose bytes aren't valid in the reading machine's code page, and code pages other than 1252 and 932;
+- a NUL with any of these.
+
+**In HexIDE,** read at main `01e6fc9a1`, not run:
+- **Text outside ASCII with a line break.** `TextBoxTextPersistence.Decode` returns decoded text only when it holds no
+  NUL, CR or LF (`IDE/HexIDE.Runtime/Serialization/TextBoxTextPersistence.cs:55`), and refuses it otherwise (`:65`).
+  `Encode` declines it (`:84-85`). So such a value stops a run (#6783) and refuses the save (#6774). #6771 tracks
+  building this rule.
+- **A menu's `Caption`** is read from a record and written to one by the rule of the section above
+  (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:1429`). Nothing cuts it to 235 bytes.
