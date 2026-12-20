@@ -413,18 +413,19 @@ So, for any tool added here:
 **Record every shortcoming in `docs/mcp-gaps/open/` AND file it**, exactly as a human-facing defect
 would be. An entry that lives only in that folder is a note to self; the surface ships either way.
 
-**A relaunch keeps the tools a session already has. A tool the rebuild added arrives at the next call on Claude
-Code 2.1.346, the newest measured; 2.1.339 and earlier need `/mcp`, and versions between weren't measured. A changed
-one that this session has already loaded needs a new session.** The server is stateless (#763), so there is no session
-to go stale and no stream to drop. `shutdown_ide`, rebuild and relaunch leave an attached session's tools callable:
-measured 2026-10-12 across three cycles, one with a rebuild and one holding the IDE down for 40 seconds, and again on
-2026-12-18 with about 18 and 48 seconds down. Since #7324 the IDE sends `notifications/tools/list_changed` without
-declaring the capability (#7336), on each tool call's response until the session lists the tools again. On 2026-12-18
-a fresh Claude Code 2.1.346 session re-listed on it and called a tool the rebuild added, with no `/mcp`; fresh 2.1.339
-and 2.1.336 sessions never saw that tool. So after a rebuild that adds a tool, make one call, then look for the tool
-with ToolSearch. If it isn't there, ask the user to run **`/mcp` and reconnect `hexide`**, not for a session restart. A
-session that started with no IDE running has no attachment at all: relaunch, wait for `/health`, then ask for the
-same reconnect.
+**A relaunch keeps the tools a session already has. A tool the rebuild added arrives at the next call on Claude Code
+2.1.346 and 2.1.352, the newest measured; 2.1.339 and earlier need `/mcp`, and versions between weren't measured. A
+changed one that this session has already loaded needs a new session.** The server is stateless (#763), so there is
+no session to go stale and no stream to drop. `shutdown_ide`, rebuild and relaunch leave an attached session's tools
+callable: measured 2026-10-12 across three cycles, one with a rebuild and one holding the IDE down for 40 seconds,
+and again on 2026-12-18 with about 18 and 48 seconds down. Since #7324 the IDE sends
+`notifications/tools/list_changed` without declaring the capability (#7336), on each tool call's response until the
+session lists the tools again. On 2026-12-18 a fresh Claude Code 2.1.346 session re-listed on it and called a tool
+the rebuild added, with no `/mcp`; fresh 2.1.339 and 2.1.336 sessions never saw that tool. A fresh 2.1.352 session,
+with the IDE down about 48 seconds, re-listed its tools on that notice and found the added tool at its next turn
+(#7336's control). So after a rebuild that adds a tool, make one call, then look for the tool with ToolSearch. If it
+isn't there, ask the user to run **`/mcp` and reconnect `hexide`**, not for a session restart. A session that started
+with no IDE running has no attachment at all: relaunch, wait for `/health`, then ask for the same reconnect.
 
 **A tool's schema, once a session has loaded it, stays as loaded: through `/mcp`, through compaction, and in
 the session's subagents.** Measured 2026-10-12: after a rebuild and `/mcp`, a tool whose description changed
@@ -475,7 +476,7 @@ HexIDE exposes an embedded MCP server (opt-in via `--server-port <port>`). **The
 | `clear_lsp_capture(connectionId?)` | Discards the record and keeps the arming, so the next thing exercised is the only thing in it. |
 | `export_lsp_conversation(connectionId?)` | Writes the conversation as JSON-lines plus a manifest and returns both paths. **Always pseudonymised** — this is the shareable form; `get_lsp_message` is the raw one and is not. |
 | `get_lsp_capture_state()` | What is being recorded: every known connection, whether its bodies are kept, and what it has discarded. Read-only — ask this rather than arming something to find out what is armed. |
-| `answer_next_file_dialog(path?, paths?)` | Pre-answers the next file dialog, so a Save As / Open / Export flow can be driven end to end. `paths` answers an Open that allows several files with all of them. A native picker is outside the control tree and no other tool can reach it. Omit `path` to answer as cancelled. Single-shot: arm it immediately before the action.  |
+| `answer_next_file_dialog(path?, paths?)` | Pre-answers the next file dialog, so a Save As / Open / Export flow can be driven end to end. `paths` answers an Open that allows several files with all of them. A folder picker takes a `path` naming an existing folder. An answer a picker can't take answers as cancelled, and the reply of the tool whose action opened the picker says why, or else the next arm or clear does. A native picker is outside the control tree and no other tool can reach it. Omit `path` to answer as cancelled. Single-shot: arm it immediately before the action.  |
 | `clear_file_dialog_answers()` | Discards armed answers, and reports how many there were — which is how you find out a step you thought opened a picker did not. |
 | `set_lock_key(key?, state?)` | Sets Caps Lock, Num Lock, Insert or Scroll Lock `On` or `Off` as programs running in HexIDE read it, or back to `Keyboard`, so a StatusBar key panel's on state can be checked: `press_key` can't change the toggle Windows keeps. The machine's keyboard is untouched. Every reply lists all four keys with their `source`. DEBUG-only, like the server |
 | `interact(target, action, value?, window?)` | Drive a control. Provider actions: `invoke`/`select`/`add_to_selection`/`remove_from_selection`/`double_click`/`set_value`/`set_range_value`/`toggle`/`expand`/`collapse`/`scroll`. Reflection actions (DataContext VM): `invoke_command`/`set_property`. Pointer actions: `wheel`, which turns the mouse wheel over the target through the window's input, as a person does, and says what scrolled; and `click`, which presses and releases a real pointer at a point on the target (`value` is an optional `x,y`, a button and any of shift/ctrl/alt, as in `10,5 right shift`; append `to x,y` or `to <path>:x,y` to drag with held moves and release coordinates relative to the target or named control; `to` cannot accompany `double`). Add `hold` to a drag, as in `20,20 to 100,60 hold`, to stop before the release with the button still down: every reply then carries a `heldButton` note, `take_snapshot` and `dump_visual_tree` see the drag in progress, `click`, `double_click` and `hover` are refused, and `release` lets it go, at an optional `x,y` or `<path>:x,y` it moves to first. After 120 s with no call a hold is abandoned: Escape, then a release where it was pressed; a designer draw or resize can still change the form then, and the note names the undo step. `click` is the only verb that presses: `invoke` goes through the automation peer and raises a Button's Click with no pointer events, so a running form's MouseDown and MouseUp need `click`. `select` also reaches a **DataGrid row**, whose own peer offers no provider — clicking a row is how every master-detail window here is used. `expand` and `collapse` open and close a dropdown, tree node, expander or menu, or else the context menu or flyout the control owns, whose items then appear under it in `dump_visual_tree`; with the popup already open or closed the reply says so. `close` closes the target's window as its title-bar close box does (`IsProgrammatic` false), so a Yes/No or Abort/Retry/Ignore MsgBox refuses it, and a form's QueryUnload, or a modal form over it, may refuse it; the reply says whether it is still open, or hidden rather than closed. Every verb except `invoke_command` and `set_property` refuses disabled targets, naming a disabling container or a blocking modal dialog to answer first. Every verb except `invoke_command` and `set_property` is refused on a control that is not showing (`isHidden`), and `toggle`, `expand`, `collapse` and `set_value` reply with the state read back. Pass the same `window` as the dump the path came from: while a program runs, `auto` usually picks its form. The generic substitute for per-interaction tools. |
@@ -602,10 +603,10 @@ When you need to rebuild while HexIDE is running, always follow this cycle — d
    (#53). The script refuses to launch while the port already answers and names the PID that does, and when the
    IDE exits early it says why. Arguments after its own go to HexIDE in place of `--newproject`, so name it again
    when you still want it, as in `pwsh scripts/dev-ide.ps1 --capture-lsp --newproject`.
-4. **Continue**: the session's existing MCP tools are usable once `/health` returns 200. A tool this build
-   added arrives at the next call on Claude Code 2.1.346, the newest measured; 2.1.339 and earlier need `/mcp`. If
-   ToolSearch doesn't find it after that call, ask for a `/mcp` reconnect. One it changed keeps its old schema in this
-   session if the session has loaded it (see the restart note above).
+4. **Continue**: the session's existing MCP tools are usable once `/health` returns 200. A tool this build added
+   arrives at the next call on Claude Code 2.1.346 and 2.1.352, the newest measured; 2.1.339 and earlier need `/mcp`.
+   If ToolSearch doesn't find it after that call, ask for a `/mcp` reconnect. One it changed keeps its old schema in
+   this session if the session has loaded it (see the restart note above).
 
 If `shutdown_ide` is unavailable (MCP disconnected), run `pwsh scripts/dev-ide.ps1 -Stop`, then proceed from step 2.
 It finds the HexIDE started for your port by the `--server-port` on its command line, so it finds a hung IDE and
@@ -620,11 +621,11 @@ line is this session's, and leaves running another session's IDE, and anything e
 2. Launch and wait for ready: `pwsh scripts/dev-ide.ps1` from the repo root, as in the rebuild cycle
 3. Use MCP tools to inspect and interact with the running IDE
 
-**MCP session note:** MCP tools are discovered at session start. If HexIDE is not running when a Claude
-Code session starts, the tools will not appear until it is running and `/mcp` reconnects `hexide`. If it *was*
-running, a relaunch keeps the session's existing tools (#763). A new one arrives at the next call on Claude Code
-2.1.346, the newest measured, and needs that reconnect on 2.1.339 and earlier. A changed one reads fresh only in a
-session that has not loaded it yet. See the restart note above.
+**MCP session note:** MCP tools are discovered at session start. If HexIDE is not running when a Claude Code session
+starts, the tools will not appear until it is running and `/mcp` reconnects `hexide`. If it *was* running, a relaunch
+keeps the session's existing tools (#763). A new one arrives at the next call on Claude Code 2.1.346 and 2.1.352, the
+newest measured, and needs that reconnect on 2.1.339 and earlier. A changed one reads fresh only in a session that
+has not loaded it yet. See the restart note above.
 
 ## Architecture
 
