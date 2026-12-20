@@ -393,12 +393,26 @@ Measured in [VB6 SP6](../../../docs/vb6-fidelity-oracle/a-usercontrols-extender-
 - **WHEN** a placed UserControl reads or assigns a public property or reads a public function through Extender
 - **THEN** the matching Property Get, function or Property Let runs on the instance
 - **AND** Extender.Object gives that instance and TypeName gives its class
-- **AND** a missing member raises 438, including Enabled without a public Enabled and Default with DefaultCancel off
+- **AND** a public Enabled Property Get or Let runs once per access, including with the Enabled procedure ID
+- **AND** the form can read that getter through CallByName
+- **AND** both reading and assigning Enabled raise 438 when the control exposes no Enabled
+
+#### Scenario: Reading the other measured extender members
+- **WHEN** Show reads the Extender of a control saved with no DragIcon and with DefaultCancel off
+- **THEN** DragIcon gives a Picture
+- **AND** Cancel, Default, DataField, DataMember, DataChanged, DataSource and DataBindings raise 438
+- **AND** other missing names continue to raise 438
 
 #### Scenario: Assigning to the placement from Show
 - **WHEN** Show assigns Left, Top, Width, Height or a String Tag through Extender
 - **THEN** the placement has the new value
 - **AND** a change in Width or Height runs Resize inside the assignment
+
+#### Scenario: Calling the measured extender methods
+- **WHEN** Show calls Extender.Move with Left and Top, or with Left, Top, Width and Height
+- **THEN** the control's Move applies the supplied coordinates and preserves omitted dimensions
+- **AND** ZOrder with no argument or with 0 uses the control's ZOrder
+- **AND** ShowWhatsThis and Drag 0 return successfully
 
 ### Requirement: Form ambient changes reach placed UserControls
 

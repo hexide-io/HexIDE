@@ -277,15 +277,35 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     {
         internal const string BeforeSiting = "Extender before the UserControl is sited is not implemented (#6898)";
         internal static NotImplementedException Refused(string use) => new($"{use} is not implemented (#6899)");
+        private PanelPicture? dragIcon;
         private VbObject Instance => owner.Context!.FormInstance!;
         internal string ClassName => Instance.ClassName;
 
-        public void Call(string method, List<Vb6Value> args) => throw Refused($"Extender.{method}");
+        public void Call(string method, List<Vb6Value> args)
+        {
+            VBProps.RefuseIfRemoved(owner);
+            // #6899 measured Move, ZOrder with 0 or no argument, ShowWhatsThis and Drag 0.
+            switch (method.ToLowerInvariant())
+            {
+                case "move":
+                case "zorder" when args is [] or [{ Value: 0 }]:
+                    AvaloniaMethodsInteroperability.Call(owner, method, args);
+                    return;
+                case "showwhatsthis" when args.Count == 0:
+                case "drag" when args is [{ Value: 0 }]:
+                    return;
+                default:
+                    throw Refused($"Extender.{method}");
+            }
+        }
 
         internal Vb6Value? ResolveOwnMember(string name, PlacedUserControlMembers.Access access)
         {
             VBProps.RefuseIfRemoved(owner);
-            if (name.Equals("Enabled", StringComparison.OrdinalIgnoreCase) || PlacedUserControlMembers.IsExtenderName(name))
+            if (name.Equals("Enabled", StringComparison.OrdinalIgnoreCase))
+                return PlacedUserControlMembers.HasPublicEnabledAccessor(Instance, access)
+                    ? Vb6Value.NewObject(Instance) : (Vb6Value?)null;
+            if (PlacedUserControlMembers.IsExtenderName(name))
                 return null;
             if (!PlacedUserControlMembers.IsPublic(PlacedUserControlMembers.FindProcedure(Instance, name, access)))
                 return null;
@@ -314,8 +334,11 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
                 "helpcontextid" when UserControlMembers.HasTabStop(owner) && HasDefaultSavedValue(name, "0") => new Vb6Value(0L),
                 "whatsthishelpid" when HasDefaultSavedValue(name, "0") => new Vb6Value(0L),
                 "dragmode" when HasDefaultSavedValue(name, "0") => new Vb6Value(0),
+                // #6899 measured the default icon's TypeName, without a saved icon or a native handle read.
+                "dragicon" when !owner.SavedProperties.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                    => new Vb6Value(dragIcon ??= new PanelPicture([])),
                 "enabled" when PlacedUserControlMembers.IsUnexposed(new Vb6Value(owner), name) => throw MissingMember(),
-                "default" when !UserControlMembers.HasDefaultCancel(owner) => throw MissingMember(),
+                "default" or "cancel" when !UserControlMembers.HasDefaultCancel(owner) => throw MissingMember(),
                 "enabled" => throw Refused($"Extender.{name}"),
                 _ when PlacedUserControlMembers.IsExtenderName(name) => throw Refused($"Extender.{name}"),
                 _ => throw MissingMember(),
@@ -326,6 +349,8 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         public bool TrySetProperty(string name, Vb6Value value)
         {
             var member = name.ToLowerInvariant();
+            if (member == "enabled" && PlacedUserControlMembers.IsUnexposed(new Vb6Value(owner), name))
+                throw MissingMember();
             var height = owner.Height;
             if (PlacementProperty(member) is not { } property
                 || member == "tag" && value.Type != Vb6Value.ValueType.String
