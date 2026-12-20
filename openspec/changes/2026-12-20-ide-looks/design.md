@@ -1,0 +1,243 @@
+# Design: IDE looks (#7491)
+
+Status: draft for review, 2026-12-20. Read at main `edccd6ba9`, not built or run. Where a line says "reasoned", the
+spike in tasks.md §1 checks it. hexide-gen advised on packaging and signing (§2, §6, §7, §11), from the package-format
+change and `RegistrationGrants.cs`.
+
+## 1. What a look is
+
+A look is a set of control themes and an optional icon set that restyles HexIDE's chrome. It has an id, such as
+`hexide.basic/retro`, and a display name taken from its owner's text.
+
+- **It's code.** Its control themes are compiled AXAML in its owner's assembly, loaded through an `avares://`
+  address.
+- **Colour stays the theme's.** Its templates take their colours from the active colour theme's keys, as the core's
+  chrome does, never from literals. A look and a colour theme are chosen separately.
+- **One look at a time.** With no look selected, the core look applies: SimpleTheme and the colour theme, as now.
+
+## 2. The grant
+
+`RegistrationGrants` (`IDE/HexIDE/Addins/RegistrationGrants.cs:149`) is HexIDE's own list of what each owner may
+register. It denies by default, and a package can't grant itself anything. Looks get a family of their own.
+
+- **`Looks`:** a new grant member listing the look ids an owner may register. Only a first-party signed package can
+  hold it, as with every non-composed grant ("Grants SHALL be held only by the owners HexIDE names").
+- **What a look's dictionary may key:**
+  - control themes keyed on the types in one allowlist that HexIDE's source keeps, `LookThemeTypes`: the chrome's
+    own controls, the Avalonia, Dock and AvaloniaEdit types the chrome uses, and HexIDE's chrome controls (§10);
+  - icon images keyed on the core's icon keys (§12).
+  A look gets no string keys other than those, no `Str.*` key, and no key the trust and consent views read.
+- **Don't widen `ResourceTypeAssemblies`** (`:28`). That member lets an owner theme its own types, and a look themes
+  core and framework types, so the two stay apart and `RegistrationGrantsTests` keeps checking each.
+- **The look grant's exception** to "A registered dictionary SHALL NOT change what the IDE shows": a look's
+  dictionary is the one registration that may hold keys the IDE holds, and only those in `LookThemeTypes`. It is
+  never merged into the application's resources (§4).
+
+## 3. The registration seam
+
+The owned host gains `RegisterLook(id, nameKey, dictionaryAddress, iconsAddress?)`, returning a disposable
+registration as `RegisterResources` does. The IDE's own host refuses it, as it refuses `RegisterResources`. The
+call records the look, and it activates nothing: activation happens at start-up, from the setting (§6, §7).
+
+Registering checks the grant, reads every key in the dictionary and its merged dictionaries, and refuses the whole
+look on one refused key, logging the key. That's the same reading as `RegisterResources`, against the look's
+allowlist.
+
+## 4. Where a look applies
+
+**Not the application's resources.** VB6's controls set `StyleKeyOverride` to their base Avalonia type, so a
+type-keyed `Button` theme at application level would also restyle:
+- a running program's controls;
+- the designer's pictures of controls, which are real controls rendered inside the IDE's tree;
+- the runtime's own `MsgBox` and `InputBox`.
+
+That would break theme-packs' "The form design surface SHALL NOT follow the IDE theme" and "A program's system colours
+SHALL be its own". Reasoned, not checked: those requirements govern colours, and a template would change shapes too.
+
+**Allowlisted roots instead.** The IDE merges the active look's dictionary into the resources of:
+- the main window;
+- each IDE dialog `WindowManager` opens, from an allowlist of dialog kinds, the Options window included.
+
+A running program's windows aren't IDE dialogs, so they never get it, and neither does the standalone runner, which
+loads no look. The runtime's `MsgBox` and `InputBox` are opened by the runtime, so they never get it either.
+
+**Inside an allowlisted root, a core-look scope.** A `CoreLookScope` control re-supplies the core's control themes
+for its subtree, so the subtree draws as with no look. It wraps:
+- the form design surface, beside its `ThemeVariantScope`, which stays (CLAUDE.md);
+- every pinned surface inside a window that gets the look (§5).
+
+Reasoned, not checked: that a subtree can re-supply the core's type-keyed themes and win over an ancestor's. The
+spike checks it first (tasks.md §1), because the design depends on it. If it fails, the fallback is a look that
+reaches only named control instances, never type keys, which is a much smaller look.
+
+## 5. What a look never reaches
+
+A look must not be able to restyle or hide Allow and Block, nor hide its own off switch. These keep the core look,
+whatever look is active:
+- **every security prompt:** a dialog whose view model is an `ISecurityPrompt`
+  (`IDE/HexIDE.Core/IDE/ISecurityPrompt.cs:12`), such as add-in consent, code trust and workspace-file consent. Such a
+  dialog is never on the allowlist of §4, and the allowlist is checked against the `ISecurityPrompt` types by a test;
+- **the trust and consent views** that `RegistrationGrantsTests` reads (`IDE/HexIDE.Integration.Tests/Addins/RegistrationGrantsTests.cs:101`),
+  wherever they're shown;
+- **inside Options,** the Add-Ins page, where a package is disabled or its consent revoked, and the look setting
+  itself, each in a `CoreLookScope`.
+
+The test for this renders each pinned surface with a look active, and checks that each of its controls resolved the
+core's theme. It fails when a new security prompt or trust view appears without being pinned, because it lists them
+from the code, as `RegistrationGrantsTests` lists the views from their markup.
+
+## 6. Selection
+
+- **The setting:** `activeLook`, a look id, or none for the core look. It's chosen in Options → Environment, and it
+  lists the core look and each look a loaded owner registered.
+- **Profiles:** a profile may name a look id as a setting default. It is an allowed profile setting, unlike
+  `printedDocumentsFolder`, because an id can only select a look a trusted package already registered. The
+  classification test (`ProfileBundleTests.EverySettableSettingIsAllowedOrExcludedWithAReason`) gets the row.
+- **Packaging, per hexide-gen:** the look rides the suite that carries its owner. A profile names that suite through
+  #2904's `suites` member and selects the look by id. An id whose owner isn't installed, trusted and loaded selects
+  nothing, and the core look applies.
+- **Today's limit:** a built-in profile can't name a suite yet (`IDE/HexIDE/IDE/Profiles/ProfileCatalog.cs:72-73`),
+  until built-ins become indexed resource folders (#2904, its design §1). Until then, the vb6 profile can name the
+  look id but not the suite that brings it.
+
+## 7. Activation, checks and fallback
+
+**At start-up only.** Add-ins load and register, the setting is read, and the selected look activates before the
+main window first shows. A change in Options applies at the next start, and the page says so. Switching looks live
+is out of scope: it would re-template every open control, a larger and less certain change.
+
+**The checks,** in order, each one falling back to the core look with a notice in Options and a log line naming
+the look and the reason:
+1. Its owner holds the grant, is installed, trusted and enabled, and registered the look this run.
+2. **The framework version:** the owner's assembly was built against the Avalonia version the IDE runs. A look built
+   against another version can kill the process on the render thread, where nothing can catch it (CLAUDE.md, under
+   "Anything compiled against Avalonia 11 fails only at render time"). The check reads the owner's referenced
+   assembly versions and refuses on any mismatch.
+3. **Classic.Avalonia's theme package isn't carried by the owner.** The load context shares only `HexIDE*`,
+   `Avalonia*` and the framework (`IDE/HexIDE/Addins/AddinLoadContext.cs:108-116`). A package carrying its own copy
+   would load a second assembly under the core's `avares://` name. So a look binds to the core's pinned copy, the
+   one `ClassicBorderDecorator` already comes from, and the packer and loader refuse a look package that carries one.
+
+**Recovery:** `--profile none` (`Static.IsRecoveryMode`, `IDE/HexIDE.Desktop/DesktopStartup.cs:25`) loads no look,
+so a broken look can't lock anyone out. Disabling the owner, or revoking its consent, also leaves the core look at
+the next start.
+
+## 8. High contrast
+
+When a high-contrast palette is active, whether the user chose it or it follows the platform, the look is suspended
+and the core look applies. theme-packs' high-contrast requirements (its `:19-191`) were met on the core look's
+templates, and a look's bevels and grey surfaces are what high contrast replaces. The Options page says the look is
+suspended and why.
+
+## 9. CLAUDE.md, under two keys
+
+This branch doesn't edit CLAUDE.md. When the design is approved, admin and the supervisor change the Avalonia
+section's `Classic.Avalonia.Theme` paragraph. Proposed wording:
+
+> `Classic.Avalonia.Theme 12.0.1-beta1` is kept as a **controls-only** dependency of the core (`ClassicBorderDecorator`,
+> `ClassicBorderStyle`). **The core never loads `<ClassicTheme />`.** Its chrome is SimpleTheme with the colour
+> packs, as decided in 2026. A *look* registered by a first-party package under the look grant may restyle the
+> IDE's chrome with Classic.Avalonia's control themes (#7491). The first is `hexide.basic`'s retro look, and its
+> rules are in `openspec/specs/ide-looks`. A look never reaches the form canvas, a running program or a trust
+> surface. Do not pin the package back to 11.3.0.3: that build was compiled against Avalonia 11, …
+
+The rest of that paragraph stays as it is.
+
+## 10. Coverage
+
+**Inventory:** the element types in the IDE's 95 AXAML files on `edccd6ba9`, by count. These are the types a look
+must theme, or deliberately leave in the core look:
+
+| Group | Types |
+|---|---|
+| Common | `Button` (201), `MenuItem` (91), `CheckBox` (55), `TextBox` (40), `Separator` (35), `ComboBox` and `ComboBoxItem` (47), `ListBox` (21), `TabControl` and `TabItem` (20), `ScrollViewer` (12) and its scroll bars, `TreeView` (7), `RadioButton` (6), `Expander` (5), `ToggleButton` (4), `NumericUpDown` (4), `GridSplitter` (4), `ProgressBar` (2), `ContextMenu` and `MenuFlyout` (11), `HeaderedContentControl` (20), tool tips |
+| No Classic theme to borrow | Dock's controls (the dock layout, tool and document tabs), `DataGrid` (4), `ColorPicker` (2), AvaloniaEdit's `TextEditor` (6) |
+| HexIDE's own | `IdeRadioButton` (18), `MDICaptionButtons`, `MDIHostPanel`, `PropertyFontBox`, `PropertyEnumBox`, `MenuEditorButton`, `MenuEditorCheckBox`, `ProcedureAttributesCheckBox` |
+
+**What the second and third groups mean.** Classic.Avalonia's Dock, DataGrid and ColorPicker sub-packages were
+removed from the core. So the retro look draws those in its own templates, or leaves them in the core look. A look
+that leaves some in the core look is a mixed look. The first look's tasks list each type, with which way it goes.
+
+**Tests:** under each shipped look, every type the look themes gets a case in `ClassicRenderTests` that renders it
+for real under Skia, at 100%, 125% and 150% scaling.
+- **The 1-pixel bevels:** at 125% and 150% a 1-pixel line falls between device pixels. The test samples each bevel
+  edge's pixels and fails on a blended colour, so layout rounding and pixel snapping must hold.
+- **Text:** the same tests render the chrome's small text with the look's font settings.
+
+## 11. Where the code lives
+
+Recommended: an MIT assembly of its own, `HexIDE.Basic.Look`, inside the `hexide.basic` package, registered by the
+provider at start-up. It holds no reference to the interpreter.
+
+hexide-gen's licence point applies: the look runs in-process, and HexIDE releases don't bundle non-MIT code. So
+the look assembly is MIT whatever else the bundle holds, and so is its Classic.Avalonia dependency, which is MIT.
+
+The alternative is a separate first-party add-in that the bundle pins. That's cleaner to disable alone, but it's a
+second package and a second grant holder. **Open: the maintainer's call** (§15).
+
+## 12. Icons and fonts
+
+**Icons.** An original period-style set (16x16 and 32x32, low colour), drawn from written descriptions under the
+era-skins note's clean-room checklist (#1138), with each drawing's provenance recorded. Nothing is traced or extracted
+from Microsoft's art. The set ships as a data `icons` contribution in the same package (the package-format change's
+data contributions), keyed on the core's icon keys. A key the set lacks keeps the core icon. Under high contrast the
+core icons apply (§8). icon-system's vector rule (`:13`) and its "without per-theme artwork" rule (`:45`) both need
+revising (§13). **Open:** raster images per scale, or vector paths drawn on the pixel grid, and who draws them.
+
+**Fonts.** No Microsoft font is shipped. The look names the system's own fonts, with fallbacks. Bundling an
+OFL-licensed font needs a licence-policy decision, since OFL isn't in `scripts/package-licences.tsv`'s allowlist.
+**Open: the maintainer's call.**
+
+## 13. Live specs to revise once approved
+
+| Spec | Requirement | Revision |
+|---|---|---|
+| `addin-system` | A registered dictionary SHALL NOT change what the IDE shows | The look grant's exception, §2 |
+| `addin-system` | Grants SHALL be held only by the owners HexIDE names | Name the look grant, first-party only |
+| `icon-system` | IDE icons SHALL be keyed vector geometries; Icons SHALL follow the active theme without per-theme artwork | A look's icon set replaces icons by key |
+| `theme-packs` | Changing theme SHALL take effect immediately | A look applies at the next start; colour themes still apply at once |
+| `profiles` | Every setting has an explicit profile-default policy | `activeLook` joins the allowed names |
+
+## 14. Alternatives considered
+
+- **Load Classic.Avalonia's whole theme app-wide behind a switch.** Rejected. It would restyle running programs, the
+  designer's pictures and the trust dialogs (§4, §5), and it would make the core load a VB-era look, which would
+  make one language special in the core.
+- **A data-tier "look" pack kind,** per the era-skins note. Rejected, per hexide-gen. The package format's kinds are
+  a closed set with fixed tiers, and its `theme` and `icons` kinds are data whose parsers refuse templates. A
+  code-tier look kind would need a schema change and a parser that can't make AXAML safe. Under an add-in, trust,
+  consent, revocation and lifecycle are what the add-in already has.
+- **The era-skins note's parameterised skins** (bevel styles, metrics and colour tables as data). Deferred. One
+  look comes first, and parameters can be drawn from what two looks share. #1137 stays the epic for that.
+
+## 15. Open questions for the maintainer
+
+These go to one follow-up round on the Desk.
+1. **The VB6 build's default:** is the retro look on by default under the vb6 profile, or offered at first start? Or
+   is it only in Options?
+2. **Where the look's code lives:** in `hexide.basic`, or in its own first-party add-in (§11)?
+3. **Icons:** raster or vector, and who draws them (§12)?
+4. **A bundled OFL font,** or the system's fonts only (§12)?
+
+## 16. Risks
+
+- **Classic.Avalonia's only Avalonia 12 build is a prerelease.** Its Avalonia 11 build once killed the process on
+  render. Mitigated by §7's version check and §10's render tests, and fixes go out to Classic.Avalonia, never in.
+- **The core-look scope** (§4) is the design's load-bearing assumption. The spike comes first.
+- **Automation paths.** hexide-mcp's reading (reasoned, not checked): most paths survive a swapped template.
+  - **Why they hold:** the control view collapses template parts that have no name, id, focus or scrolling. Chrome's
+    names and ids come from styles in `IDE/HexIDE/Automation/AccessKeyNames.axaml`, which outrank a control
+    theme's setters.
+  - **Three ways they break:**
+    1. A template adds, drops or reorders a part with its own automation peer, such as a scroll viewer, a
+       ComboBox's drop-down button, or Dock's close and pin buttons. Every path below it moves.
+    2. That file localises the base theme's scroll bar buttons by their template part names (`:38` on). A look
+       that renames those parts loses the names, silently.
+    3. A kept part with no automation name shows its `x:Name` in its path segment, so renaming the part
+       changes the path.
+  - **What the design does about it:** a look changes no control-view path. The `ide-looks` delta makes that a
+    requirement, and a test compares dumps of the main window, a Dock tool and Options under the core look and
+    under each shipped look.
+  - **Not yet known:** how many of today's chrome paths run through template parts at all.
+- **A mixed look** where Dock, DataGrid, ColorPicker or the editor stay in the core look could look unfinished. §10's
+  task list makes that a decision for each type, not an accident.

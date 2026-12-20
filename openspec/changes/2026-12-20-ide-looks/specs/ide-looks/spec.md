@@ -1,0 +1,114 @@
+## Purpose
+
+How HexIDE's chrome can take a look: a set of control themes and icons that a trusted first-party package registers,
+beyond what a colour theme can change. The core look stays the default, and a look never reaches a program, the form
+design surface or a trust surface. Tracked by [#7491](https://github.com/hexide-io/HexIDE/issues/7491).
+
+## ADDED Requirements
+
+### Requirement: A look SHALL be registered only by an owner granted it
+An owner SHALL register a look only when HexIDE's own grant table names that look id for it, and only a package signed
+by the first-party key SHALL hold such a grant. A look's dictionary SHALL hold only control themes keyed on the types
+in HexIDE's look allowlist, and icon images keyed on the IDE's icon keys. One key outside those SHALL refuse the whole
+look, and the refusal SHALL be logged naming the key.
+
+#### Scenario: A signed third-party package registers a look
+- **WHEN** a package not signed by the first-party key registers a look
+- **THEN** it is refused, and no look is listed for it
+
+#### Scenario: A look holds a text key
+- **WHEN** a granted owner's look dictionary holds a `Str.*` key, at its top or in a merged dictionary
+- **THEN** the whole look is refused, the log names the key, and the IDE's text is unchanged
+
+### Requirement: A look SHALL restyle only the IDE's chrome
+A look SHALL apply to the main window and to the IDE dialogs on HexIDE's allowlist. It SHALL NOT change how the form
+design surface, a running program's windows, the runtime's own message and input boxes, or the standalone runner draw.
+
+#### Scenario: A program runs under a look
+- **WHEN** a look is active and a program shows a form with a command button
+- **THEN** the button draws as it does with no look active
+
+#### Scenario: The form design surface under a look
+- **WHEN** a look is active and a form is open in the designer
+- **THEN** the designer's pictures of its controls are the ones drawn with no look active
+
+### Requirement: Trust surfaces SHALL keep the core look
+Every security prompt, the trust and consent views, the page where an add-in is disabled or its consent revoked, and
+the setting that selects a look SHALL draw with the core look whatever look is active. A test SHALL list these surfaces
+from the code, and SHALL fail when one draws a control with a look's theme.
+
+#### Scenario: An add-in asks for consent under a look
+- **WHEN** a look is active and an add-in's consent prompt opens
+- **THEN** its buttons and text draw with the core look's themes
+
+#### Scenario: A new security prompt without a pin
+- **WHEN** a dialog whose view model is a security prompt is added and isn't kept to the core look
+- **THEN** the trust-surface test fails, naming the dialog
+
+### Requirement: A look SHALL be selected by its id and SHALL take effect at the next start
+The active look SHALL be a setting holding a look id, or none for the core look, and a profile MAY name it as a default.
+A look SHALL activate at start-up only when its owner is installed, trusted and enabled, and registered that id this run.
+Otherwise the core look SHALL apply. Changing the setting SHALL take effect at the next start, and the setting SHALL say so.
+
+#### Scenario: A profile names a look whose package isn't installed
+- **WHEN** the profile's default names a look id and no installed, trusted package registers it
+- **THEN** the core look applies, and nothing is downloaded or asked because of the look
+
+#### Scenario: A look is chosen in Options
+- **WHEN** the person selects a look and confirms
+- **THEN** the chrome keeps its current look until the next start, and the page says the change applies then
+
+### Requirement: A look SHALL fall back to the core look on any failure, and recovery SHALL load none
+A look SHALL NOT activate when its owner's assemblies were built against another version of the UI framework than the
+IDE runs, or when its owner carries its own copy of a UI theme package that the IDE shares. The core look SHALL apply
+instead, and Options and the log SHALL name the look and the reason. Recovery mode SHALL load no look, and disabling a
+look's owner or revoking its consent SHALL leave the core look at the next start.
+
+#### Scenario: A look built against another framework version
+- **WHEN** the selected look's owner references a different UI framework version from the IDE's
+- **THEN** the core look applies, and Options says why the look didn't load
+
+#### Scenario: Recovery mode
+- **WHEN** the IDE starts in recovery mode with a look selected
+- **THEN** no look is loaded and the core look applies
+
+### Requirement: High contrast SHALL suspend a look
+While a high-contrast palette is active, chosen by the person or followed from the platform, the core look SHALL apply,
+with its icons, and the look setting SHALL say the look is suspended.
+
+#### Scenario: The platform switches to high contrast
+- **WHEN** a look is active and the IDE starts with a high-contrast palette followed from the platform
+- **THEN** the chrome draws with the core look and the high-contrast palette
+
+### Requirement: A look SHALL take its colours from the active theme
+A look's control themes SHALL take every colour from the active colour theme's keys, and SHALL NOT name a colour
+literal, except Transparent.
+
+#### Scenario: A colour theme under a look
+- **WHEN** a look is active and the person changes the colour theme
+- **THEN** the chrome's colours change as they do with no look active
+
+### Requirement: A look SHALL change no automation path
+A control reached by an automation path with no look active SHALL be reached by the same path under each shipped look,
+and its automation name SHALL be unchanged. A test SHALL compare the main window, a docked tool and the Options window
+under the core look and under each shipped look.
+
+#### Scenario: A look renames a scroll bar's button part
+- **WHEN** a look's scroll bar template renames a button part whose automation name the IDE supplies
+- **THEN** the path test fails, naming the control whose name changed
+
+### Requirement: Every control a look themes SHALL render at 100%, 125% and 150% scaling
+For each shipped look, every control type it themes SHALL have a render test that draws it under that look at 100%,
+125% and 150% display scaling. Each one-pixel edge SHALL land on whole device pixels with no blended colour.
+
+#### Scenario: A bevel at 150%
+- **WHEN** a themed button is rendered under a look at 150% scaling
+- **THEN** each pixel of its bevel edges is the edge's own colour
+
+### Requirement: A look's icons SHALL replace the core's by key
+A look MAY supply icons keyed on the IDE's icon keys. An icon the look supplies SHALL be drawn in place of the core's
+icon for that key while the look is active, and a key the look doesn't supply SHALL keep the core icon.
+
+#### Scenario: A look without an icon for a command
+- **WHEN** a look is active and supplies no icon for a toolbar command's key
+- **THEN** that command shows the core icon

@@ -1,0 +1,76 @@
+# Tasks: IDE looks (#7491)
+
+Security work: each slice is a Claude security draft, reviewed by the supervisor. None goes to a Codex lane. hexide-gen
+reviews the trust slices (§2, §3).
+
+## 0. Decisions before building
+
+- [ ] 0.1 The maintainer answers design.md §15: the VB6 build's default, where the look's code lives, the icon route,
+      and a bundled font.
+- [ ] 0.2 Admin and the supervisor change CLAUDE.md's `Classic.Avalonia.Theme` paragraph (design.md §9), under the
+      two-key rule.
+
+## 1. The spike, before anything else
+
+- [ ] 1.1 In a scratch branch, merge a dictionary holding one Classic.Avalonia control theme (`Button`) into a
+      window's resources. Inside a `CoreLookScope` that re-supplies the core's `Button` theme, check whether the subtree
+      draws with the core theme. If it can't, stop and revise design.md §4 before any other task.
+- [ ] 1.2 Render that button under the look in `ClassicRenderTests` at 100%, 125% and 150%. Sample its bevel pixels,
+      and record whether one-pixel edges stay unblended. Find what it takes: layout rounding, snapping, or the
+      decorator's own drawing.
+- [ ] 1.3 Dump the main window's paths with and without the spike's look, and record how many differ (design.md §16).
+
+## 2. The grant
+
+- [ ] 2.1 Add the `Looks` family to `RegistrationGrant`, first-party only, and `LookThemeTypes`, the allowlist
+      (design.md §2). Don't widen `ResourceTypeAssemblies`.
+- [ ] 2.2 Extend `RegistrationGrantsTests`: no look grant reaches a key the trust and consent views read, and only a
+      first-party signed package matches a look grant.
+
+## 3. The seam and activation
+
+- [ ] 3.1 Add `RegisterLook` to the owned host, with its PublicAPI entries. It reads every key against the look
+      allowlist and records the look without activating it.
+- [ ] 3.2 Add the `activeLook` setting, and classify it as an allowed profile setting (`ProfileBundle.cs`,
+      `docs/white-label.md`, `openspec/specs/profiles`).
+- [ ] 3.3 Activate at start-up after add-ins register. Apply the checks in order (design.md §7): the owner's state,
+      the framework version, and no carried Classic.Avalonia theme package. Fall back to the core look with a notice
+      and a log line on any failure. Load nothing in recovery mode.
+- [ ] 3.4 Apply the look to the main window and to the allowlisted IDE dialogs (design.md §4). A test checks that no
+      `ISecurityPrompt` dialog is on the allowlist.
+- [ ] 3.5 Add `CoreLookScope`. Wrap the form design surface, the Add-Ins page and the look setting in it, and any
+      trust view shown inside a window that gets the look.
+- [ ] 3.6 Add Options → Environment → Look: the core look and each registered look, with the next-start note, the
+      suspended note under high contrast, and the reason a look didn't load.
+- [ ] 3.7 Suspend the look under high contrast (design.md §8).
+- [ ] 3.8 Make a look's icons replace the core's by key, through the icon factory.
+
+## 4. The guards
+
+- [ ] 4.1 The trust-surface test: with a test look active, every pinned surface draws with the core themes. It
+      lists the surfaces from the code.
+- [ ] 4.2 The path test: dumps of the main window, a docked tool and Options are the same under the core look and
+      under each shipped look.
+- [ ] 4.3 The scope test: a running program's form, the runtime's `MsgBox` and the designer's pictures draw the same
+      with a look active.
+
+## 5. The retro look (in `hexide.basic`, or its own package, per 0.1)
+
+- [ ] 5.1 `HexIDE.Basic.Look`, MIT, binding to the core's copy of Classic.Avalonia's theme package. The packer
+      refuses a look package that carries its own copy.
+- [ ] 5.2 Theme the common controls in design.md §10's first group, each with a `ClassicRenderTests` case at 100%,
+      125% and 150%.
+- [ ] 5.3 For each control in §10's second and third groups (Dock, `DataGrid`, `ColorPicker`, the editor, and
+      HexIDE's own controls), decide whether to draw it in the look or leave it in the core look. Record each
+      decision in design.md, with its test.
+- [ ] 5.4 The icon set, under the clean-room checklist, with provenance for each drawing (design.md §12).
+- [ ] 5.5 Fonts: the system's, per 0.1.
+- [ ] 5.6 A live check in the Debug IDE at 150% scaling: the main window, a docked tool, Options, and a running
+      program under the look. A person presses Allow at the add-in's first load, since automation can't answer that
+      prompt.
+
+## 6. Specs and docs
+
+- [ ] 6.1 Revise the live requirements in design.md §13 as MODIFIED deltas in this change.
+- [ ] 6.2 `docs/MISSING_FEATURES.md` and a changelog fragment, when the retro look ships.
+- [ ] 6.3 `openspec validate --strict`, then archive.
