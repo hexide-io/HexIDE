@@ -266,6 +266,8 @@ VB6's save of the hand-written form:
 
 **Measured since:** `MousePointer`, an explicit Font and `OLEDropMode` follow the Panels block, in that order; see [where VB6 writes a StatusBar's MousePointer](where-vb6-writes-a-richtextboxs-filename-a-statusbars-mousepointer-and-a-pictureboxs-visible.md#where-vb6-writes-a-richtextboxs-filename-a-statusbars-mousepointer-font-and-oledropmode-and-a-pictureboxs-visible-2026-12-12-6860-6861-6862-ide-sp6).
 
+**Measured since:** `Enabled` and `MouseIcon` take their places in that run, as `MousePointer`, `Enabled`, Font, `MouseIcon`, `OLEDropMode`; see [a StatusBar's MouseIcon and Enabled](where-vb6-writes-a-richtextboxs-filename-a-statusbars-mousepointer-and-a-pictureboxs-visible.md#a-statusbars-mouseicon-and-enabled-2026-12-14-6861-ide-sp6).
+
 ### The Properties window
 
 Twenty-five rows:
