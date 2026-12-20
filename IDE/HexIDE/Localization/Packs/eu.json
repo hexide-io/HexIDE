@@ -1189,7 +1189,7 @@
     "Str.Menu.File.MakeWithVb6Format": "Eraiki {0} VB6rekin...",
     "Str.Menu.File.MakeWithVb6Fallback": "Eraiki proiektua VB6rekin",
     "Str.Menu.File.MakeWith": "Eraiki _honekin",
-    "Str.Menu.File.MakeUses": "Eraikitzeko _tresna-katea",
+    "Str.Menu.File.MakeUses": "_Eraikitzeko tresna-katea",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32 bit",
     "Str.Menu.File.MakeWith.Bits64": "64 bit",
