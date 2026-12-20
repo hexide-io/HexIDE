@@ -7,7 +7,7 @@ namespace HexIDE.Runtime.Components;
 
 public class TextBoxComponentClass : ComponentBaseClass
 {
-    public TextBoxComponentClass() : base([TextProperty, EnabledProperty, AppearanceProperty,
+    public TextBoxComponentClass() : base([TextProperty, EnabledProperty, MultiLineProperty, AppearanceProperty,
         BackColorProperty, ForeColorProperty, FontProperty,
         TabStopProperty,
         MousePointerProperty,
@@ -44,13 +44,22 @@ public class TextBoxComponentClass : ComponentBaseClass
             // modelled, so the box drew in the IDE's font at design time and the form's at run time.
             [AttachedProperties.FontProperty] = instance.GetPropertyOrDefault(FontProperty),
         };
-        // Kept as the file's own lines rather than modelled, as a form's WindowState is: they are read here and nowhere
-        // else, since neither can change once the box exists (#1340). MultiLine is -1 for True, which RawNumber, reading
-        // digits only, would miss.
-        box.ApplyLayout(VBLoader.RawDouble(instance, "MultiLine") is { } multiLine && multiLine != 0,
-            VBLoader.RawNumber(instance, "ScrollBars") ?? 0);
+        // ScrollBars is kept as the file's own line rather than modelled, as a form's WindowState is: it is read here and
+        // nowhere else, since it can't change once the box exists (#1340).
+        box.ApplyLayout(IsMultiLine(instance), VBLoader.RawNumber(instance, "ScrollBars") ?? 0);
         return box;
     }
+
+    /// <summary>
+    /// Whether the box is multi-line: the modelled property once it is set, by the reader or the designer (#6775), and
+    /// otherwise the file's own line, read as main always read it: any number but 0 is True. The reader models only a
+    /// line both readings agree on, so a spelling VB6 doesn't write, such as <c>0.5</c>, <c>1&amp;</c> or <c>True</c>,
+    /// keeps its line and this reading. MultiLine is -1 for True, which RawNumber, reading digits only, would miss.
+    /// </summary>
+    internal static bool IsMultiLine(ComponentInstance instance) =>
+        instance.TryGetProperty(MultiLineProperty, out var multiLine)
+            ? multiLine
+            : VBLoader.RawDouble(instance, "MultiLine") is { } number && number != 0;
 
     public static readonly EventClass ChangeEvent = new EventClass("Change");
 

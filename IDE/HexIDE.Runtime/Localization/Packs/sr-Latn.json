@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Proizvoljna vrednost za pridruživanje sopstvenih podataka objektu.",
     "Str.PropDesc.Visible": "Da li je objekat prikazan ili skriven tokom izvršavanja.",
     "Str.PropDesc.Enabled": "Da li objekat može da reaguje na korisnički unos.",
+    "Str.PropDesc.MultiLine": "Da li okvir za tekst može da sadrži više od jednog reda teksta.",
     "Str.PropDesc.CausesValidation": "Da li premeštanje fokusa sa ove kontrole proverava ispravnost kontrole koja je izgubila fokus.",
     "Str.PropDesc.MousePointer": "Oblik pokazivača kada je miš iznad objekta.",
     "Str.PropDesc.RightToLeft": "Da li su tekst i raspored preslikani za jezike koji se pišu zdesna nalevo.",

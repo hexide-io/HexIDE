@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Giá trị tự do để gắn dữ liệu của riêng bạn vào đối tượng.",
     "Str.PropDesc.Visible": "Đối tượng được hiển thị hay ẩn khi chạy.",
     "Str.PropDesc.Enabled": "Đối tượng có thể phản hồi thao tác của người dùng hay không.",
+    "Str.PropDesc.MultiLine": "Hộp văn bản có thể chứa nhiều hơn một dòng văn bản hay không.",
     "Str.PropDesc.CausesValidation": "Việc rời tiêu điểm khỏi điều khiển này có kiểm tra hợp lệ điều khiển vừa mất tiêu điểm hay không.",
     "Str.PropDesc.MousePointer": "Hình dạng con trỏ hiển thị khi chuột ở trên đối tượng.",
     "Str.PropDesc.RightToLeft": "Văn bản và bố cục có được đảo chiều cho ngôn ngữ viết từ phải sang trái hay không.",

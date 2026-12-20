@@ -753,6 +753,17 @@ public class FormDeserializer
                     continue;
                 }
 
+                // A TextBox's MultiLine is modelled only from a single line whose number is a whole one, as VB6's -1 is,
+                // where the Boolean reading below and the raw reading that came before it agree (#6775). Any other
+                // spelling, such as 0.5, 1&, True or NaN, which the two read differently, keeps its line and the raw
+                // reading (TextBoxComponentClass.IsMultiLine), so no file changes meaning.
+                if (propertyClass == VBProperties.MultiLineProperty
+                    && (isDuplicate || val is not int whole || VBLoader.ParseRawDouble(rawText ?? "") != whole))
+                {
+                    unparsedKnownNames.Add(propertyName);
+                    continue;
+                }
+
                 // VB6 IDE load errors recover the size as zero, requiring Save As (#4179, PR #4350; #4422).
                 var recoveredSize = rootComponent.Type == "VB.Form" && parent is not null && TryReadNumber(val, out var size)
                     && (DesignerSizeValidation.Refuses(propertyClass, size)
@@ -1525,7 +1536,8 @@ public class FormDeserializer
                 && component is (FormComponentClass { VBTypeName: "VB.Form" } or LabelComponentClass
                     or CommandButtonComponentClass or FrameComponentClass or CheckBoxComponentClass or OptionButtonComponentClass);
 
-    // MultiLine's raw lines are attached after the property loop. Use the same number the writer reads.
+    // MultiLine's property and raw lines are set after the Text line may be read. Use the number the file holds: it is
+    // what TextBoxComponentClass.IsMultiLine reads, from the property the reader models from it or from its raw line.
     private static bool HasSavedMultiLine(VBSerializedComponent component)
     {
         foreach (var (name, lines) in component.OrderedRawProperties)

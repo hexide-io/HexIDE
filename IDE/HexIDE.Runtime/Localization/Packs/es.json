@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Un valor libre para adjuntar tus propios datos al objeto.",
     "Str.PropDesc.Visible": "Si el objeto se muestra u oculta en tiempo de ejecución.",
     "Str.PropDesc.Enabled": "Si el objeto puede responder a la entrada del usuario.",
+    "Str.PropDesc.MultiLine": "Si el cuadro de texto puede contener más de una línea de texto.",
     "Str.PropDesc.CausesValidation": "Si al quitar el foco de este control se valida el control que lo perdió.",
     "Str.PropDesc.MousePointer": "La forma del puntero mostrada cuando el ratón está sobre el objeto.",
     "Str.PropDesc.RightToLeft": "Si el texto y la disposición se reflejan para idiomas de derecha a izquierda.",

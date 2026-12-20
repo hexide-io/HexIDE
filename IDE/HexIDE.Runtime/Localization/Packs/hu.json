@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Szabadon megadható érték saját adatok objektumhoz kapcsolására.",
     "Str.PropDesc.Visible": "Az objektum futás közben látható vagy rejtett legyen-e.",
     "Str.PropDesc.Enabled": "Az objektum reagálhat-e a felhasználói bevitelre.",
+    "Str.PropDesc.MultiLine": "Tartalmazhat-e a szövegmező egynél több sort.",
     "Str.PropDesc.CausesValidation": "A fókusz elvétele erről a vezérlőről érvényesíti-e a fókuszt elvesztő vezérlőt.",
     "Str.PropDesc.MousePointer": "Az objektum fölött megjelenő egérmutató alakja.",
     "Str.PropDesc.RightToLeft": "A szöveg és az elrendezés tükrözése jobbról balra író nyelvekhez.",

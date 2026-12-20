@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Um valor livre para associar os seus próprios dados ao objeto.",
     "Str.PropDesc.Visible": "Se o objeto é mostrado ou ocultado em tempo de execução.",
     "Str.PropDesc.Enabled": "Se o objeto pode responder à interação do utilizador.",
+    "Str.PropDesc.MultiLine": "Se a caixa de texto pode conter mais do que uma linha de texto.",
     "Str.PropDesc.CausesValidation": "Se retirar o foco deste controlo valida o controlo que perdeu o foco.",
     "Str.PropDesc.MousePointer": "A forma do ponteiro mostrada quando o rato está sobre o objeto.",
     "Str.PropDesc.RightToLeft": "Se o texto e o esquema são espelhados para idiomas da direita para a esquerda.",
