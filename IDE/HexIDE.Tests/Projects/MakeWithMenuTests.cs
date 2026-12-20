@@ -230,6 +230,33 @@ public sealed class MakeWithMenuTests : IDisposable
         await windows.DidNotReceiveWithAnyArgs().SaveFilePickerAsync(default!);
     }
 
+    // With nothing kept, a packaged-copy toolchain goes to File > Make's own make, which says exactly what's missing: HexIDE's
+    // runner names the folder it looked in, as the README's "Making a program" promises. A generic refusal would hide that.
+    [AvaloniaFact]
+    public async Task With_nothing_kept_a_packager_that_isnt_installed_goes_to_File_Makes_own_make()
+    {
+        var packager = Register("package", ToolchainBuildInput.PackagedCopy, Architecture.X64, ToolchainAvailability.NotInstalled);
+
+        await makes.MakeAsync(project);
+
+        await windows.DidNotReceive().MessageBox(Arg.Is<string>(text => text.Contains("is not installed")),
+            icon: MessageBoxIcon.Warning);
+        packager.Builds.Should().ContainSingle("File > Make's own make, not a refusal, decides what happens");
+    }
+
+    // An in-place make assumes its tools are there, so Make With refuses one that isn't installed before anything runs.
+    [AvaloniaFact]
+    public async Task Make_With_refuses_an_in_place_toolchain_that_isnt_installed()
+    {
+        var compiler = Compiler(ToolchainAvailability.NotInstalled);
+        var message = "Cannot make Ledger with Compiler because it is not installed. Choose a toolchain under File > Make With.";
+
+        await makes.MakeOnceAsync(project, makes.Offered(project).Single());
+
+        await windows.Received(1).MessageBox(message, icon: MessageBoxIcon.Warning);
+        compiler.Builds.Should().BeEmpty();
+    }
+
     [AvaloniaTheory]
     [InlineData(Architecture.X86, Architecture.Arm, "Packager", "Compiler")]
     [InlineData(Architecture.X64, Architecture.Arm64, "Packager", "Compiler")]
