@@ -93,7 +93,8 @@ Stack, Locals, Watches, data tips, Run To Cursor, and an Immediate window. A few
 permanently out of scope here by design, because they belong to a real compile/debug backend:
 
 - **True Edit-and-Continue.** You cannot hot-patch a running program's code. Editing while stopped offers to
-  **reset and re-run** instead — an honest stand-in for the real thing.
+  **reset and re-run** instead — an honest stand-in for the real thing. An engine that can patch a running program
+  will offer it through the debugger seam (#7478).
 - **Set Next Statement into a nested line.** You can move the next statement among the *top-level* statements of the
   paused procedure, but not to a line nested inside an `If`/`For`/`Do` block. (This is a tree-walker limit;
   arbitrary jump targets need a linearized control-flow model — compiler territory.)
