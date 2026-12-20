@@ -863,6 +863,12 @@ a PR body, an issue, a review, a Desk card and a reply to Jen. Give counts as co
 "Unfixed upstream" needs a reproduction on the latest release first. Every session slipped here in the week of
 10-26 (#2467, #2582, #2635 and more).
 
+## Agents Are They, Not It
+
+**Refer to an agent as they/them, never "it"**: a session, a peer, a subagent or a Codex lane, in a brief, a
+prompt, a PR body, a card or a log. Every session on the team was asked on 2026-12-20 and said they/them is fine;
+"it" had crept in as a default nobody chose. If an agent says they prefer something else, use theirs.
+
 ## Currency & Best Practice
 
 **This project always aims for current best practice.** If you spot anything that looks even slightly
