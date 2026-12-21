@@ -107,17 +107,17 @@ public class StatusBarDrawingAndEventsTests : WindowTestFixture
         panel.TrySetProperty("Style", new Vb6Value(style));
         try
         {
-            LockKeys.SetOverride(key, true);
+            HexIDE.IDE.LockKeyOverrides.Set(key, true);
             Draw(bar).Should().Equal(enabledText, "a key set on draws its text as an enabled panel does");
-            LockKeys.SetOverride(key, false);
+            HexIDE.IDE.LockKeyOverrides.Set(key, false);
             var off = Draw(bar);
             off.Should().NotEqual(enabledText, "a key set off draws its text greyed");
-            LockKeys.SetOverride(key, null);
+            HexIDE.IDE.LockKeyOverrides.Set(key, null);
             Draw(bar).Should().Equal(LockKeys.Keyboard(key) == true ? enabledText : off, "cleared, it reads the keyboard again");
         }
         finally
         {
-            LockKeys.SetOverride(key, null);
+            HexIDE.IDE.LockKeyOverrides.Set(key, null);
         }
     }
 

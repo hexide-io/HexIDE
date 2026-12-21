@@ -37,17 +37,6 @@ public class EmptyRunningProgramTests
     }
 
     [Fact]
-    public void Setting_a_lock_key_does_nothing()
-    {
-        foreach (var key in Enum.GetValues<LockKey>())
-            foreach (var on in new bool?[] { true, false, null })
-            {
-                program.SetLockKey(key, on);
-                program.ReadLockKey(key).Should().Be(((bool?)null, LockKeySource.Window));
-            }
-    }
-
-    [Fact]
     public void Cursors_have_no_program_pointer() => program.PointerOf(new object()).Should().BeNull();
 
     [Fact]

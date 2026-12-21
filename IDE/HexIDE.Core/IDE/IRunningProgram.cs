@@ -32,9 +32,6 @@ public interface IRunningProgram
     /// <summary>A lock key's reading and where it comes from; null when each window follows its own presses.</summary>
     (bool? On, LockKeySource Source) ReadLockKey(LockKey key);
 
-    /// <summary>Sets a lock key's reading, or returns it to the keyboard with null, in DEBUG builds only.</summary>
-    void SetLockKey(LockKey key, bool? on);
-
     /// <summary>The MousePointer a program's cursor was made from, and what it shows, or null for any other cursor.</summary>
     ProgramPointer? PointerOf(object cursor);
 
