@@ -711,11 +711,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             return null;
 
         var qualifiedName = MemberName(qualified);
-        var args = MemberArgs(qualified);
         var ownModule = ReferenceEquals(module, currentModule);
         if (!ownModule && !module.PrePass.PublicVariables.Contains(qualifiedName)
-            || BasicInterpreter.TryGetModuleProcedure(module, qualifiedName, out var procedure, own: false,
-                includeParameterlessDeclares: args is null) && (!procedure.IsPrivate || ownModule))
+            || BasicInterpreter.TryGetModuleProcedure(module, qualifiedName, out var procedure, own: false)
+                && (!procedure.IsPrivate || ownModule))
             return null;
         if (qualified.iCS_S_ProcedureOrArrayCall() is { } qualifiedIndex)
             return module.PrePass.PublicVariables.Contains(qualifiedName) ? LenArrayElementType(module.ModuleEnv, qualifiedIndex) : null;
@@ -1381,7 +1380,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (await BareFormMember(identifier) is { } formMember)
             return formMember;
         // A Property Get by its name: a standard module's, or the class's or form's own, which is implicit Me (#977).
-        if (interpreter.TryResolveProcedure(identifier, currentModule, out var owner, out var function, includeParameterlessDeclares: true)
+        if (interpreter.TryResolveProcedure(identifier, currentModule, out var owner, out var function)
             && function.IsFunction
             && await interpreter.RunNamed(owner, function, [], env, stmtFrames) is { } functionResult)
             return functionResult;
@@ -1513,7 +1512,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     return builtInConst;
                 // A bare name in an expression may be a zero-argument (or all-optional) Function call — this
                 // module's, or another module's Public Function (via the cross-module resolver).
-                if (interpreter.TryResolveProcedure(identifier, currentModule, out var owner, out var proc, includeParameterlessDeclares: true)
+                if (interpreter.TryResolveProcedure(identifier, currentModule, out var owner, out var proc)
                     && proc.IsFunction
                     && await interpreter.RunNamed(owner, proc, [], env, stmtFrames) is { } fnResult)
                     return fnResult;
@@ -2162,8 +2161,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 return dollar ? DollarResult(vbaResult, procOrArrayCall) : vbaResult;
             throw new NotImplementedException($"{form.ClassName}'s {name} with arguments is not implemented{FormMembers.TrackedBy(name)}");
         }
-        if (interpreter.TryResolveProcedure(name, currentModule, out var owner, out var procedure,
-                includeParameterlessDeclares: argsCtx is null && procOrArrayCall.typeHint() is null))
+        if (interpreter.TryResolveProcedure(name, currentModule, out var owner, out var procedure))
         {
             // The program's own Trim answers Trim$, and only a String Function matches the `$`: a Variant one, declared
             // with no As clause, is the mismatch (measured, TU_01 and TV_01).
@@ -2205,7 +2203,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (await EvaluateFunction(name, args) is { } builtInResult)
             return dollar && DollarForms.Contains(name) ? DollarResult(builtInResult, procOrArrayCall) : builtInResult;
 
-        throw new VBSubOrFunctionNotDefinedException(name);
+        throw interpreter.UnqualifiedProcedureNotFound(name);
     }
 
     // A `$` form is its plain form with the result made a String, so where the plain form passes a Null through, the `$`
@@ -2642,8 +2640,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         // A character on the member, `Module2.pS$`, is checked as it is on the bare name (measured, #742).
         var module = qualifier.Module!;
         var memberHint = member.iCS_S_VariableOrProcedureCall()?.typeHint() ?? member.iCS_S_ProcedureOrArrayCall()?.typeHint();
-        if (BasicInterpreter.TryGetModuleProcedure(module, memberName, out var proc, own: false,
-                includeParameterlessDeclares: argsCtx is null && memberHint is null)
+        if (BasicInterpreter.TryGetModuleProcedure(module, memberName, out var proc, own: false)
             && (!proc.IsPrivate || ReferenceEquals(module, currentModule)))
         {
             if (memberHint is not null)
