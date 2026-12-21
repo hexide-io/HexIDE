@@ -33,7 +33,7 @@ public sealed class LanguageServerReachTests : IDisposable
             "Str.CodeTrust.Prompt" => "Run {0}? {1}",
             "Str.CodeTrust.ServerPrompt" => "Start {0} for {1}? {2}",
             "Str.CodeTrust.Downloaded" => "{0} (downloaded)",
-            "Str.ProjectLoad.MemberRefused" => "refused: {0}",
+            "Str.ContributedProject.MemberRefused" => "refused: {0}",
             "Str.Lsp.WaitingForTrust" => "Waiting",
             var key => key,
         });

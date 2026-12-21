@@ -235,7 +235,7 @@ public sealed class CodeTrust
 
     private string Listed(UntrustedFile file) => "  • " + (file.Origin switch
     {
-        CodeOrigin.Refused => string.Format(localization.GetString("Str.ProjectLoad.MemberRefused"), Shown(file.Path)),
+        CodeOrigin.Refused => string.Format(localization.GetString("Str.ContributedProject.MemberRefused"), Shown(file.Path)),
         CodeOrigin.OfficeDocument => string.Format(localization.GetString("Str.CodeTrust.Office"), Shown(Path.GetFileName(file.Path))),
         _ => string.Format(localization.GetString("Str.CodeTrust.Downloaded"), Shown(Path.GetFileName(file.Path))),
     });

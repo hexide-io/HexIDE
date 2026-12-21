@@ -27,6 +27,27 @@ A project you created, or whose files you saved yourself in an earlier session, 
 which carries no mark. Within one session, though, the mark HexIDE read when it opened a file stands. Saving a
 downloaded module, or saving it under a new name, doesn't stop the question.
 
+## Language servers
+
+A language server reads a project's files itself, with your rights, and follows the paths they name, which can lead to
+other computers. So a server you've attached, one that isn't HexIDE's own, waits too (#7484):
+
+- **A project waits** while any file of its code came from outside this computer and hasn't been allowed, or while its
+  project file names a member HexIDE didn't open because it names another computer, a device or a file stream.
+- **Until you answer, that server isn't started for the project and is told nothing about it**: not its documents, not
+  its folders or any folder holding one, not the files watched for it, and not the project a workspace file is made
+  for. The Language Servers window shows it as waiting for the project's code-trust answer.
+- **HexIDE's own VB6 server serves the project throughout.** It reads the project file's entries as text and opens none
+  of the paths they name. An entry in `lsp-servers.json` that reuses its name with a command of its own is treated as
+  someone else's server.
+- **HexIDE asks once, as a document of the project opens**, naming the servers, the project and the files that hold it.
+  **No** is the default button.
+- **The two questions grant different things, so a downloaded project can be asked twice**: about its language servers
+  when it opens, and about running its code at F5. A Yes to a server never lets the code run. A Yes to running the code
+  also lets servers be told about those files, so after it you aren't asked about servers.
+- **A No to a server holds for the session**, until another file comes to hold the project. Nothing is remembered
+  between sessions.
+
 ## What counts as "from outside this computer"
 
 | Where it came from | What HexIDE reads |
