@@ -1,10 +1,9 @@
 using HexIDE.IDE;
-using HexIDE.Runtime.BuiltinControls;
 
 namespace HexIDE.Desktop.Server;
 
 /// <summary>
-/// The Debug automation server's <see cref="IProgramAutomation"/>, over the in-process run engine's lock-key override.
+/// The Debug automation server's <see cref="IProgramAutomation"/>, over Core's lock-key overrides, which the run engine reads.
 /// </summary>
 /// <remarks>
 /// Internal, and made only by <see cref="IdeContext"/>, so no add-in can obtain one (#7001). The runner design replaces it
@@ -12,5 +11,5 @@ namespace HexIDE.Desktop.Server;
 /// </remarks>
 internal sealed class DebugProgramAutomation : IProgramAutomation
 {
-    public void SetLockKey(LockKey key, bool? on) => LockKeys.SetOverride(key, on);
+    public void SetLockKey(LockKey key, bool? on) => LockKeyOverrides.Set(key, on);
 }

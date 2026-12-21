@@ -48,7 +48,7 @@ public sealed class InterpreterRunningProgram : IRunningProgram
     public (bool? On, LockKeySource Source) ReadLockKey(LockKey key)
     {
 #if DEBUG
-        if (LockKeys.Override(key) is { } set)
+        if (HexIDE.IDE.LockKeyOverrides.Get(key) is { } set)
             return (set, LockKeySource.Set);
 #endif
         return LockKeys.Keyboard(key) is { } keyboard

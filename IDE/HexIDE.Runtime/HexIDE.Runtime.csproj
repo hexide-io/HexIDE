@@ -40,9 +40,6 @@
              into HexIDE.Core across #3411's boundary. The runner also sets the user's locale here, as VbLocale.Default,
              since only the IDE writes Core's UserRegion.Culture (#6214). -->
         <InternalsVisibleTo Include="HexIDE.Standalone" />
-        <!-- The Debug automation server sets the lock keys a running program reads, which add-ins, sharing this assembly,
-             must not (#7001). Debug only, as the server is. -->
-        <InternalsVisibleTo Include="HexIDE.Desktop" Condition="'$(Configuration)' == 'Debug'" />
     </ItemGroup>
 
     <ItemGroup>

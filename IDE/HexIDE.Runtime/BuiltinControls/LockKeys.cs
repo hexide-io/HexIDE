@@ -13,7 +13,8 @@ namespace HexIDE.Runtime.BuiltinControls;
 /// other hosts follow the presses a window has seen, and that part stays with the StatusBar that sees them.
 /// </para>
 /// <para>
-/// <b>In a DEBUG build, automation can set a key's state</b>, and a StatusBar prefers that to the keyboard's (#2296). A
+/// <b>In a DEBUG build, automation can set a key's state</b> (<see cref="LockKeyOverrides"/>, in Core since #7001), and a
+/// StatusBar prefers that to the keyboard's (#2296). A
 /// key panel's "on" state could not otherwise be live-checked on Windows: <c>press_key</c> raises Avalonia's key events
 /// and never touches the operating system's keyboard state, and toggling the real keyboard would change the machine
 /// for everything else on it. A shipped build has nothing that could set one, as the automation server it exists for
@@ -56,32 +57,4 @@ public static partial class LockKeys
     /// The keyboard's own toggle for <paramref name="key"/> on Windows, or null on a host that offers none to read.
     /// </summary>
     public static bool? Keyboard(LockKey key) => OperatingSystem.IsWindows() ? (GetKeyState(VirtualKey(key)) & 1) != 0 : null;
-
-#if DEBUG
-    private static readonly Lock Gate = new();
-    private static readonly Dictionary<LockKey, bool> Overrides = [];
-
-    /// <summary>Raised after a key's state is set or cleared, so a StatusBar on screen repaints at once.</summary>
-    public static event Action? Changed;
-
-    /// <summary>The state automation set for <paramref name="key"/>, or null when it set none.</summary>
-    public static bool? Override(LockKey key)
-    {
-        lock (Gate) return Overrides.TryGetValue(key, out var on) ? on : null;
-    }
-
-    /// <summary>Sets <paramref name="key"/>'s state as a running program reads it, or with null returns it to the keyboard.</summary>
-    /// <remarks>Internal: add-ins share this assembly, so only the Debug automation server may set one (#7001).</remarks>
-    internal static void SetOverride(LockKey key, bool? on)
-    {
-        lock (Gate)
-        {
-            if (on is { } state)
-                Overrides[key] = state;
-            else
-                Overrides.Remove(key);
-        }
-        Changed?.Invoke();
-    }
-#endif
 }

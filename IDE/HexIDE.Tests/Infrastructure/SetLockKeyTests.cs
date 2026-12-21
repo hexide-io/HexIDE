@@ -30,7 +30,7 @@ public sealed class SetLockKeyTests : IDisposable
     public void Dispose()
     {
         foreach (var key in Enum.GetValues<LockKey>())
-            LockKeys.SetOverride(key, null);
+            LockKeyOverrides.Set(key, null);
         context.Dispose();
         RunningProgram.Current = previous;
     }
@@ -48,7 +48,7 @@ public sealed class SetLockKeyTests : IDisposable
         foreach (var row in reply.Keys.Skip(1))
             row.Should().Be(new LockKeyRow(row.Key, LockKeys.Keyboard(row.Key), Unset));
         reply.Note.Should().StartWith("CapsLock now reads on to a running program");
-        LockKeys.Override(LockKey.CapsLock).Should().BeTrue();
+        LockKeyOverrides.Get(LockKey.CapsLock).Should().BeTrue();
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class SetLockKeyTests : IDisposable
         reply.Success.Should().BeTrue();
         reply.Keys[1].Should().Be(new LockKeyRow(LockKey.NumLock, LockKeys.Keyboard(LockKey.NumLock), Unset));
         reply.Note.Should().Be("NumLock now follows the keyboard again.");
-        LockKeys.Override(LockKey.NumLock).Should().BeNull();
+        LockKeyOverrides.Get(LockKey.NumLock).Should().BeNull();
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public sealed class SetLockKeyTests : IDisposable
             .ToList();
 
         setters.Should().BeEmpty("only the automation context sets a lock key (#7001)");
-        typeof(LockKeys).GetMethod(nameof(LockKeys.SetOverride), BindingFlags.Public | BindingFlags.Static).Should().BeNull();
+        typeof(LockKeyOverrides).GetMethod(nameof(LockKeyOverrides.Set), BindingFlags.Public | BindingFlags.Static).Should().BeNull();
     }
 
     private static bool Hands(Type type) => typeof(IProgramAutomation).IsAssignableFrom(type)
