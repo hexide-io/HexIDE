@@ -84,6 +84,7 @@
     "Str.Tool.FindReferences.Empty": "Nema referenci",
     "Str.Tool.FindReferences.Unavailable": "Nijedan jezički server pokrenut za {0} ne nudi „Pronađi reference”",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Ponovo su pokrenute procedure da bi se primenile izmene: {0}.",
     "Str.Debug.External.EndTimeout": "Adapter za otklanjanje grešaka {0} nije odgovorio na naredbu Završi i zaustavljen je nakon čekanja od {1} sekundi.",
     "Str.Debug.External.BreakpointOptionNotText": "Unos tačke prekida {2} u '{1}': '{0}' mora biti niska.",
     "Str.Debug.RunWith.Unavailable": "F5 je podešen da ovaj projekat pokreće sa {0}, koji sada nije dostupan, pa se pokreće u IDE-u. Da biste ga odsad pokretali u IDE-u, izaberite U IDE-u pod Pokretanje > F5 pokreće.",

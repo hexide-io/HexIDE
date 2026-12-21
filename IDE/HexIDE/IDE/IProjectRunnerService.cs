@@ -66,6 +66,8 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     void StepOverProject();
     void StepOutProject();
     void RunToCursorProject(DocumentIdentity document, int line);
+    /// <summary>Move the execution point and report whether the engine refused to take edits.</summary>
+    (bool Moved, bool EditRefused) SetNextStatementProject(DocumentIdentity document, int line);
     void EndProject();
     void RestartProject();
     /// <summary>

@@ -121,6 +121,7 @@
     "Str.Tool.FindReferences.Empty": "Nessun riferimento",
     "Str.Tool.FindReferences.Unavailable": "Nessun server di linguaggio in esecuzione per {0} offre «Trova riferimenti»",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Procedure riavviate per applicare le modifiche: {0}.",
     "Str.Debug.External.EndTimeout": "L’adattatore di debug {0} non ha risposto a Termina ed è stato arrestato dopo un’attesa di {1} secondi.",
     "Str.Debug.External.BreakpointOptionNotText": "Voce del punto di interruzione {2} in '{1}': '{0}' deve essere una stringa.",
     "Str.Debug.RunWith.Unavailable": "F5 è impostato per eseguire questo progetto con {0}, che ora non è disponibile, quindi viene eseguito nell'IDE. Per eseguirlo nell'IDE d'ora in poi, scegli Nell'IDE in Esegui > F5 esegue.",

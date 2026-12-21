@@ -154,6 +154,7 @@
     "Str.Tool.FindReferences.Empty": "参照がありません",
     "Str.Tool.FindReferences.Unavailable": "{0} で実行中の言語サーバーは参照の検索を提供していません",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "編集内容を適用するため、次のプロシージャを先頭から実行し直しました: {0}。",
     "Str.Debug.External.EndTimeout": "デバッグ アダプター {0} が終了コマンドに応答しなかったため、{1} 秒待機した後に停止しました。",
     "Str.Debug.External.BreakpointOptionNotText": "'{1}' のブレークポイント エントリ {2}: '{0}' は文字列である必要があります。",
     "Str.Debug.RunWith.Unavailable": "F5 はこのプロジェクトを {0} で実行するよう設定されていますが、現在使用できないため IDE 内で実行します。今後 IDE 内で実行するには、[実行] > [F5 の実行先] > [IDE 内] を選択してください。",

@@ -121,6 +121,7 @@
     "Str.Tool.FindReferences.Empty": "No references",
     "Str.Tool.FindReferences.Unavailable": "No language server running for {0} offers Find References",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Restarted procedures to apply edits: {0}.",
     "Str.Debug.External.EndTimeout": "Debug adapter {0} did not respond to End and was stopped after waiting {1} seconds.",
     "Str.Debug.External.BreakpointOptionNotText": "Breakpoint entry {2} in '{1}': '{0}' must be a string.",
     "Str.Debug.RunWith.Unavailable": "F5 is set to run this project with {0}, which isn't available now, so it runs in the IDE. To run it in the IDE from now on, choose In the IDE under Run > F5 Runs.",

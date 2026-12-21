@@ -146,6 +146,7 @@ public sealed record ProcedureInfo(
 
 internal sealed class DeferredCompile(VBCompileErrorException error)
 {
+    internal VBCompileErrorException OriginalError { get; } = error;
     internal VBCompileErrorException Error { get; set; } = error;
     internal ProcedureInfo? Fixed { get; set; }
 }

@@ -538,9 +538,11 @@ public class RunningCodeEditTests : IAsyncDisposable
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Edit_and_debug_state_replies_name_the_deferred_halt_range_and_continue_runs_the_fix(bool hasLaterProcedure)
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    [InlineData(false, "continue")]
+    [InlineData(false, "step out")]
+    public async Task Tools_report_the_deferred_halt_and_the_resume_outcome(bool hasLaterProcedure, string? refusedAction)
     {
         var directory = Directory.CreateTempSubdirectory("hexide-deferred-edit-");
         var project = new ProjectDefinition(VBProjectType.EXE, "P")
@@ -596,22 +598,35 @@ public class RunningCodeEditTests : IAsyncDisposable
         try
         {
             runner.RunProject(project);
-            await stop.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            var halted = await stop.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
             var first = editor.Document.GetLineByOffset(editor.Document.Text.IndexOf("End If", StringComparison.Ordinal)).LineNumber;
-            var reply = await tools.SetFileContentAsync("Helpers", FormCodeText.WholeFile(module).Replace("End If", ""), ct: ct);
+            var reply = await tools.SetFileContentAsync("Helpers",
+                FormCodeText.WholeFile(module).Replace("End If", refusedAction is null ? "" : "Loop"), ct: ct);
             reply.Success.Should().BeTrue(reply.Error);
             var state = await tools.GetDebugStateAsync(ct);
             CheckNote(reply.Note);
             CheckNote(state.Note);
-            var resumed = await tools.ContinueProgramAsync(ct);
-            resumed.Success.Should().BeTrue(resumed.Error);
-            printed.Should().Equal("fixed");
+            var resumed = refusedAction == "step out" ? await tools.StepOutAsync(ct) : await tools.ContinueProgramAsync(ct);
+            if (refusedAction is null)
+            {
+                resumed.Success.Should().BeTrue(resumed.Error);
+                printed.Should().Equal("fixed");
+            }
+            else
+            {
+                controller.State.Should().Be(DebugState.Paused);
+                controller.CurrentStop.Should().Be(halted);
+                resumed.Success.Should().BeFalse($"the program is still paused, but the tool replied '{resumed.Note}'");
+                resumed.Error.Should().Contain("Loop without Do");
+                resumed.Note.Should().Contain("still paused").And.Contain($"Helpers line {halted.Line}");
+                printed.Should().BeEmpty();
+            }
 
             void CheckNote(string? note)
             {
                 note.Should().Contain("The project is paused at a compile error in Helpers.")
                     .And.Contain($"A change to lines {first} to {first + 1} of Helpers only")
-                    .And.Contain("the run halts at the same error again")
+                    .And.Contain("the run stays paused and reports why it refused the edit")
                     .And.Contain("P.Helpers");
                 if (hasLaterProcedure)
                     note.Should().Contain("whose line count stays the same")

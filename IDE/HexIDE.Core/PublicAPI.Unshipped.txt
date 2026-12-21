@@ -781,6 +781,7 @@ HexIDE.Runtime.Debugging.IDebugController.ClearBreakpoints() -> void
 HexIDE.Runtime.Debugging.IDebugController.Continue() -> void
 HexIDE.Runtime.Debugging.IDebugController.Continued -> System.Action?
 HexIDE.Runtime.Debugging.IDebugController.CurrentStop.get -> HexIDE.Runtime.Debugging.StoppedInfo?
+HexIDE.Runtime.Debugging.IDebugController.EditsApplied -> System.Action<System.Collections.Generic.IReadOnlyList<string!>!>?
 HexIDE.Runtime.Debugging.IDebugController.EvaluateAsync(string! expression) -> System.Threading.Tasks.Task<string?>!
 HexIDE.Runtime.Debugging.IDebugController.EvaluateScopedWatchAsync(string! expression, string! context) -> System.Threading.Tasks.Task<HexIDE.Runtime.Debugging.DebugEvalResult?>!
 HexIDE.Runtime.Debugging.IDebugController.EvaluateWatchAsync(string! expression) -> System.Threading.Tasks.Task<HexIDE.Runtime.Debugging.DebugEvalResult?>!
@@ -789,6 +790,7 @@ HexIDE.Runtime.Debugging.IDebugController.GetLocals() -> HexIDE.Runtime.Debuggin
 HexIDE.Runtime.Debugging.IDebugController.IsSessionActive.get -> bool
 HexIDE.Runtime.Debugging.IDebugController.Pause() -> void
 HexIDE.Runtime.Debugging.IDebugController.Reset() -> void
+HexIDE.Runtime.Debugging.IDebugController.ResumeRefused -> System.Action<HexIDE.Runtime.Debugging.ResumeRefusal!>?
 HexIDE.Runtime.Debugging.IDebugController.RunToCursor(string! module, int line) -> void
 HexIDE.Runtime.Debugging.IDebugController.SetBreakpointConditions(string! module, System.Collections.Generic.IReadOnlyDictionary<int, string!>! conditions) -> void
 HexIDE.Runtime.Debugging.IDebugController.SetBreakpoints(string! module, System.Collections.Generic.IReadOnlyCollection<int>! lines) -> void
@@ -800,6 +802,17 @@ HexIDE.Runtime.Debugging.IDebugController.StepOut() -> void
 HexIDE.Runtime.Debugging.IDebugController.StepOver() -> void
 HexIDE.Runtime.Debugging.IDebugController.Stop() -> void
 HexIDE.Runtime.Debugging.IDebugController.Stopped -> System.Action<HexIDE.Runtime.Debugging.StoppedInfo>?
+HexIDE.Runtime.Debugging.ResumeRefusal
+HexIDE.Runtime.Debugging.ResumeRefusal.<Clone>$() -> HexIDE.Runtime.Debugging.ResumeRefusal!
+HexIDE.Runtime.Debugging.ResumeRefusal.Deconstruct(out string! Reason, out string? Module, out int Line) -> void
+HexIDE.Runtime.Debugging.ResumeRefusal.Equals(HexIDE.Runtime.Debugging.ResumeRefusal? other) -> bool
+HexIDE.Runtime.Debugging.ResumeRefusal.Line.get -> int
+HexIDE.Runtime.Debugging.ResumeRefusal.Line.init -> void
+HexIDE.Runtime.Debugging.ResumeRefusal.Module.get -> string?
+HexIDE.Runtime.Debugging.ResumeRefusal.Module.init -> void
+HexIDE.Runtime.Debugging.ResumeRefusal.Reason.get -> string!
+HexIDE.Runtime.Debugging.ResumeRefusal.Reason.init -> void
+HexIDE.Runtime.Debugging.ResumeRefusal.ResumeRefusal(string! Reason, string? Module, int Line) -> void
 HexIDE.Runtime.Debugging.StopReason
 HexIDE.Runtime.Debugging.StopReason.Assertion = 6 -> HexIDE.Runtime.Debugging.StopReason
 HexIDE.Runtime.Debugging.StopReason.Breakpoint = 0 -> HexIDE.Runtime.Debugging.StopReason
@@ -826,6 +839,8 @@ HexIDE.Runtime.Debugging.StoppedInfo.Reason.get -> HexIDE.Runtime.Debugging.Stop
 HexIDE.Runtime.Debugging.StoppedInfo.Reason.init -> void
 HexIDE.Runtime.Debugging.StoppedInfo.StoppedInfo() -> void
 HexIDE.Runtime.Debugging.StoppedInfo.StoppedInfo(HexIDE.Runtime.Debugging.StopReason Reason, string! Module, int Line, string? ConditionExpression = null, string? ConditionError = null) -> void
+HexIDE.Runtime.Debugging.StoppedInfo.TakesEditsOnResume.get -> bool
+HexIDE.Runtime.Debugging.StoppedInfo.TakesEditsOnResume.init -> void
 HexIDE.Runtime.Debugging.WatchBreakSpec
 HexIDE.Runtime.Debugging.WatchBreakSpec.BreakOnChange.get -> bool
 HexIDE.Runtime.Debugging.WatchBreakSpec.BreakOnChange.init -> void
@@ -941,6 +956,9 @@ override HexIDE.Runtime.Debugging.DebugScope.Equals(object? obj) -> bool
 override HexIDE.Runtime.Debugging.DebugScope.GetHashCode() -> int
 override HexIDE.Runtime.Debugging.DebugScope.ToString() -> string!
 override HexIDE.Runtime.Debugging.EditableLineRange.GetHashCode() -> int
+override HexIDE.Runtime.Debugging.ResumeRefusal.Equals(object? obj) -> bool
+override HexIDE.Runtime.Debugging.ResumeRefusal.GetHashCode() -> int
+override HexIDE.Runtime.Debugging.ResumeRefusal.ToString() -> string!
 override HexIDE.Runtime.Debugging.StoppedInfo.GetHashCode() -> int
 override HexIDE.Runtime.Debugging.WatchBreakSpec.GetHashCode() -> int
 override HexIDE.Runtime.ProjectElements.RefusedPath.Equals(object? obj) -> bool
@@ -1028,6 +1046,8 @@ static HexIDE.Runtime.Debugging.DebugScope.operator !=(HexIDE.Runtime.Debugging.
 static HexIDE.Runtime.Debugging.DebugScope.operator ==(HexIDE.Runtime.Debugging.DebugScope? left, HexIDE.Runtime.Debugging.DebugScope? right) -> bool
 static HexIDE.Runtime.Debugging.EditableLineRange.operator !=(HexIDE.Runtime.Debugging.EditableLineRange left, HexIDE.Runtime.Debugging.EditableLineRange right) -> bool
 static HexIDE.Runtime.Debugging.EditableLineRange.operator ==(HexIDE.Runtime.Debugging.EditableLineRange left, HexIDE.Runtime.Debugging.EditableLineRange right) -> bool
+static HexIDE.Runtime.Debugging.ResumeRefusal.operator !=(HexIDE.Runtime.Debugging.ResumeRefusal? left, HexIDE.Runtime.Debugging.ResumeRefusal? right) -> bool
+static HexIDE.Runtime.Debugging.ResumeRefusal.operator ==(HexIDE.Runtime.Debugging.ResumeRefusal? left, HexIDE.Runtime.Debugging.ResumeRefusal? right) -> bool
 static HexIDE.Runtime.Debugging.StoppedInfo.operator !=(HexIDE.Runtime.Debugging.StoppedInfo left, HexIDE.Runtime.Debugging.StoppedInfo right) -> bool
 static HexIDE.Runtime.Debugging.StoppedInfo.operator ==(HexIDE.Runtime.Debugging.StoppedInfo left, HexIDE.Runtime.Debugging.StoppedInfo right) -> bool
 static HexIDE.Runtime.Debugging.WatchBreakSpec.operator !=(HexIDE.Runtime.Debugging.WatchBreakSpec left, HexIDE.Runtime.Debugging.WatchBreakSpec right) -> bool

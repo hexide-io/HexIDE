@@ -154,6 +154,7 @@
     "Str.Tool.FindReferences.Empty": "אין הפניות",
     "Str.Tool.FindReferences.Unavailable": "אף שרת שפה שפועל עבור {0} אינו מציע חיפוש הפניות",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "הפרוצדורות הבאות הופעלו מחדש כדי להחיל את השינויים: {0}.",
     "Str.Debug.External.EndTimeout": "מתאם ניפוי הבאגים {0} לא הגיב לפקודת הסיום ונעצר לאחר המתנה של {1} שניות.",
     "Str.Debug.External.BreakpointOptionNotText": "רשומת נקודת עצירה {2} ב-'{1}': '{0}' חייב להיות מחרוזת.",
     "Str.Debug.RunWith.Unavailable": "F5 מוגדר להריץ את הפרויקט הזה עם {0}, שאינו זמין כעת, ולכן הוא רץ בסביבת הפיתוח. כדי להריץ אותו בסביבת הפיתוח מעכשיו, בחר בסביבת הפיתוח תחת הרצה > F5 מריץ.",

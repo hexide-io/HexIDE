@@ -87,6 +87,7 @@
     "Str.Tool.FindReferences.Empty": "Ingen referencer",
     "Str.Tool.FindReferences.Unavailable": "Ingen kørende sprogserver for {0} tilbyder Find referencer",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Følgende procedurer blev genstartet for at anvende ændringerne: {0}.",
     "Str.Debug.External.EndTimeout": "Fejlfindingsadapteren {0} svarede ikke på Afslut og blev stoppet efter {1} sekunders ventetid.",
     "Str.Debug.External.BreakpointOptionNotText": "Pausepunktpost {2} i '{1}': '{0}' skal være en streng.",
     "Str.Debug.RunWith.Unavailable": "F5 er sat til at køre dette projekt med {0}, som ikke er tilgængelig nu, så det kører i IDE'en. Vælg I IDE'en under Kør > F5 kører for fremover at køre det i IDE'en.",

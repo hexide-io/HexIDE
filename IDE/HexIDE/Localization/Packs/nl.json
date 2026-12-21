@@ -121,6 +121,7 @@
     "Str.Tool.FindReferences.Empty": "Geen verwijzingen",
     "Str.Tool.FindReferences.Unavailable": "Geen actieve taalserver voor {0} biedt ‘Verwijzingen zoeken’ aan",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "De volgende procedures zijn opnieuw gestart om de wijzigingen toe te passen: {0}.",
     "Str.Debug.External.EndTimeout": "Debugadapter {0} reageerde niet op Beëindigen en is na {1} seconden wachten gestopt.",
     "Str.Debug.External.BreakpointOptionNotText": "Onderbrekingspuntvermelding {2} in '{1}': '{0}' moet een tekenreeks zijn.",
     "Str.Debug.RunWith.Unavailable": "F5 is ingesteld om dit project uit te voeren met {0}, dat nu niet beschikbaar is, dus het wordt in de IDE uitgevoerd. Kies In de IDE onder Uitvoeren > F5 voert uit om het voortaan in de IDE uit te voeren.",

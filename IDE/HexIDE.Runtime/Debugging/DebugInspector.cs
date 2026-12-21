@@ -41,6 +41,8 @@ public interface IDebugFrame
     /// Returns false if refused: not paused at a top-level statement (e.g. inside a nested If/For/Do block), or the
     /// target isn't a top-level statement of this procedure. Takes effect on the next resume.</summary>
     bool SetNextStatement(int line);
+
+    internal (ResumeRefusal Refusal, EditableLineRange? EditableLines)? CheckResume() => null;
 }
 
 /// <summary>

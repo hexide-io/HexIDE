@@ -121,6 +121,7 @@
     "Str.Tool.FindReferences.Empty": "Nincsenek hivatkozások",
     "Str.Tool.FindReferences.Unavailable": "A(z) {0} dokumentumhoz futó nyelvi kiszolgálók egyike sem kínálja a „Hivatkozások keresése” parancsot",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "A módosítások alkalmazásához újraindult eljárások: {0}.",
     "Str.Debug.External.EndTimeout": "A(z) {0} hibakeresési adapter nem válaszolt a Befejezés parancsra, és {1} másodperc várakozás után leállt.",
     "Str.Debug.External.BreakpointOptionNotText": "A(z) '{1}' fájl {2}. töréspont-bejegyzése: a(z) '{0}' értéke csak karakterlánc lehet.",
     "Str.Debug.RunWith.Unavailable": "Az F5 úgy van beállítva, hogy ezt a projektet ezzel futtassa: {0}, ez azonban most nem érhető el, ezért az IDE-ben fut. Ha mostantól az IDE-ben szeretné futtatni, válassza a Futtatás > F5 futtatja > Az IDE-ben elemet.",

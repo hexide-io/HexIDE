@@ -38,6 +38,12 @@ internal sealed class DebuggerForwarder : IDebugController
     public event Action? Continued;
 
     /// <inheritdoc />
+    public event Action<ResumeRefusal>? ResumeRefused;
+
+    /// <inheritdoc />
+    public event Action<IReadOnlyList<string>>? EditsApplied;
+
+    /// <inheritdoc />
     public DebugState State => Ask(d => d.State, DebugState.Running);
 
     /// <inheritdoc />
@@ -134,6 +140,8 @@ internal sealed class DebuggerForwarder : IDebugController
         {
             registered.Engine.Debugger.Stopped += RelayStopped;
             registered.Engine.Debugger.Continued += RelayContinued;
+            registered.Engine.Debugger.ResumeRefused += RelayResumeRefused;
+            registered.Engine.Debugger.EditsApplied += RelayEditsApplied;
         }, nameof(Stopped));
 
     private void Detach(AddinRunEngineService.Registration registered) =>
@@ -141,9 +149,15 @@ internal sealed class DebuggerForwarder : IDebugController
         {
             registered.Engine.Debugger.Stopped -= RelayStopped;
             registered.Engine.Debugger.Continued -= RelayContinued;
+            registered.Engine.Debugger.ResumeRefused -= RelayResumeRefused;
+            registered.Engine.Debugger.EditsApplied -= RelayEditsApplied;
         }, nameof(Stopped));
 
     private void RelayStopped(StoppedInfo stop) => Stopped?.Invoke(stop);
 
     private void RelayContinued() => Continued?.Invoke();
+
+    private void RelayResumeRefused(ResumeRefusal refusal) => ResumeRefused?.Invoke(refusal);
+
+    private void RelayEditsApplied(IReadOnlyList<string> procedures) => EditsApplied?.Invoke(procedures);
 }

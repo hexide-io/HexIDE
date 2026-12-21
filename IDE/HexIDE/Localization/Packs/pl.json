@@ -121,6 +121,7 @@
     "Str.Tool.FindReferences.Empty": "Brak odwołań",
     "Str.Tool.FindReferences.Unavailable": "Żaden serwer językowy uruchomiony dla {0} nie oferuje polecenia „Znajdź odwołania”",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Aby zastosować zmiany, ponownie uruchomiono procedury: {0}.",
     "Str.Debug.External.EndTimeout": "Adapter debugowania {0} nie odpowiedział na polecenie Zakończ i został zatrzymany po {1} sekundach oczekiwania.",
     "Str.Debug.External.BreakpointOptionNotText": "Wpis punktu przerwania {2} w '{1}': '{0}' musi być ciągiem znaków.",
     "Str.Debug.RunWith.Unavailable": "F5 jest ustawione na uruchamianie tego projektu za pomocą {0}, które jest teraz niedostępne, więc projekt uruchamia się w IDE. Aby od teraz uruchamiać go w IDE, wybierz W IDE w menu Uruchom > F5 uruchamia.",

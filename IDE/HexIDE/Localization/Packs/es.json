@@ -120,6 +120,7 @@
     "Str.Tool.FindReferences.Empty": "No hay referencias",
     "Str.Tool.FindReferences.Unavailable": "Ningún servidor de lenguaje en ejecución para {0} ofrece «Buscar referencias»",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Se reiniciaron los procedimientos para aplicar los cambios: {0}.",
     "Str.Debug.External.EndTimeout": "El adaptador de depuración {0} no respondió a Finalizar y se detuvo tras esperar {1} segundos.",
     "Str.Debug.External.BreakpointOptionNotText": "Entrada de punto de interrupción {2} en '{1}': '{0}' debe ser una cadena.",
     "Str.Debug.RunWith.Unavailable": "F5 está configurado para ejecutar este proyecto con {0}, que ahora no está disponible, así que se ejecuta en el IDE. Para ejecutarlo en el IDE de ahora en adelante, elija En el IDE en Ejecutar > F5 ejecuta.",

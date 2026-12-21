@@ -33,6 +33,13 @@ public interface IDebugController
     /// Front-ends clear the current-statement indicator and re-query run commands on this.</summary>
     event Action? Continued;
 
+    /// <summary>A resume was refused. The session stays paused at its current stop. A <see cref="SetNextStatement"/>
+    /// that refuses an edit raises this before returning false.</summary>
+    event Action<ResumeRefusal>? ResumeRefused { add { } remove { } }
+
+    /// <summary>Edits were applied by restarting the named procedures from their first statement.</summary>
+    event Action<IReadOnlyList<string>>? EditsApplied { add { } remove { } }
+
     /// <summary>Prepare for a fresh run: back to Running, clearing paused/aborting state. Breakpoints persist. The
     /// IDE calls this at the start of every run (a freshly-constructed controller already starts reset).</summary>
     void Reset();
@@ -132,12 +139,18 @@ public readonly record struct WatchBreakSpec(string Expression, bool BreakOnChan
 /// <summary>Inclusive, 1-based whole-file lines an edit may change without ending the run.</summary>
 public readonly record struct EditableLineRange(int First, int Last, bool LineCountMayChange);
 
+/// <summary>Why a resume was refused, with the module if known and a 1-based line (zero when absent).</summary>
+public sealed record ResumeRefusal(string Reason, string? Module, int Line);
+
 /// <summary>Where and why execution is paused (line is 1-based, or zero with no current statement).</summary>
 public readonly record struct StoppedInfo(StopReason Reason, string Module, int Line,
     string? ConditionExpression = null, string? ConditionError = null)
 {
     /// <summary>Lines an edit may change without ending the run, or null on stops that allow no such edits.</summary>
     public EditableLineRange? EditableLines { get; init; }
+
+    /// <summary>The engine takes edits made at this stop on resume. Takes precedence over <see cref="EditableLines"/>.</summary>
+    public bool TakesEditsOnResume { get; init; }
 
     /// <summary>Idle Break has no statement: an empty module and line zero.</summary>
     public bool HasStatement => Line > 0 && !string.IsNullOrEmpty(Module);
