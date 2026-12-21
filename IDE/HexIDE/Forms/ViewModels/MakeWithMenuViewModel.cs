@@ -30,7 +30,7 @@ internal sealed class MakeWithMenuViewModel(ProjectToolchainMakes makes, IMakeCh
         {
             var offered = makes.Offered(project);
             var kept = choices.Get(project);
-            var chosen = kept ?? offered.FirstOrDefault()?.Id;
+            var chosen = kept is { } choice ? makes.FindChoice(offered, choice) : offered.FirstOrDefault();
             var bitnesses = offered.Select(toolchain => Is32Bit(toolchain, project)).ToArray();
             var showBitness = bitnesses.Contains(true) && bitnesses.Contains(false);
             for (var i = 0; i < offered.Count; i++)
@@ -49,13 +49,13 @@ internal sealed class MakeWithMenuViewModel(ProjectToolchainMakes makes, IMakeCh
                 Choices.Add(new MakeMenuItemViewModel(header, new DelegateCommand(() =>
                 {
                     if (ReferenceEquals(focus.FocusedOrStartupProject, project))
-                        choices.Set(project, toolchain.Id);
-                }), chosen == toolchain.Id));
+                        makes.Choose(project, toolchain);
+                }), ReferenceEquals(chosen, toolchain)));
             }
 
-            if (kept is not null && offered.All(toolchain => toolchain.Id != kept))
+            if (kept is { } unavailable && chosen is null)
                 Choices.Add(new MakeMenuItemViewModel(
-                    string.Format(localization.GetString("Str.Menu.File.MakeWith.Unavailable"), kept),
+                    string.Format(localization.GetString("Str.Menu.File.MakeWith.Unavailable"), unavailable.Toolchain),
                     new DelegateCommand(() => { }, () => false), IsChecked: true));
         }
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasMakes)));

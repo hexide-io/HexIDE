@@ -1,0 +1,363 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using HexIDE.IDE;
+using HexIDE.Localization;
+using HexIDE.Lsp;
+using HexIDE.Projects;
+using HexIDE.Runtime.ProjectElements;
+
+namespace HexIDE.Tests.Projects;
+
+/// <summary>
+/// What a language server not HexIDE's own may be told about (#7484, #6907): a project holding files from outside this
+/// computer, or naming a member its load refused, is held until a code-trust answer clears it. The server question's
+/// answers are kept apart from code trust's own, so a Yes to a server never lets the code run.
+/// </summary>
+public sealed class LanguageServerReachTests : IDisposable
+{
+    private readonly string directory = Path.Combine(Path.GetTempPath(), "hexide-reach-" + Guid.NewGuid().ToString("N"));
+    private readonly HashSet<string> marked = new(StringComparer.OrdinalIgnoreCase);
+    private readonly IWindowManager windows = Substitute.For<IWindowManager>();
+    private readonly ILocalizationService localization = Substitute.For<ILocalizationService>();
+    private readonly IProjectManager manager = Substitute.For<IProjectManager>();
+    private readonly List<ProjectDefinition> loaded = [];
+    private readonly List<string> asked = [];
+    private TaskCompletionSource<MessageBoxResult> answer = new();
+    private readonly CodeTrust trust;
+
+    public LanguageServerReachTests()
+    {
+        Directory.CreateDirectory(directory);
+        localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>() switch
+        {
+            "Str.CodeTrust.Prompt" => "Run {0}? {1}",
+            "Str.CodeTrust.ReaderPrompt" => "Start {0} for {1}? {2}",
+            "Str.CodeTrust.Downloaded" => "{0} (downloaded)",
+            "Str.ContributedProject.MemberRefused" => "refused: {0}",
+            "Str.Lsp.WaitingForTrust" => "Waiting",
+            var key => key,
+        });
+        windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(),
+                Arg.Any<Window?>(), Arg.Any<MessageBoxLayout>())
+            .Returns(call =>
+            {
+                asked.Add(call.ArgAt<string>(0));
+                return answer.Task;
+            });
+        manager.LoadedProjects.Returns(_ => loaded.ToList());
+        trust = new CodeTrust(windows, localization, path => marked.Contains(Path.GetFullPath(path)));
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(directory, true); } catch (IOException) { }
+    }
+
+    private LanguageServerReach Reach() => new(() => manager, trust, localization);
+
+    private string Folder(string name)
+    {
+        var path = Path.Combine(directory, name);
+        Directory.CreateDirectory(path);
+        return Path.GetFullPath(path);
+    }
+
+    private ProjectDefinition Project(string name, string folder, bool downloaded = false)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, name) { AbsolutePath = Path.Combine(folder, name + ".vbp") };
+        File.WriteAllText(project.AbsolutePath, "x");
+        var module = Path.Combine(folder, "Module1.bas");
+        File.WriteAllText(module, "x");
+        project.AddModule(new ModuleDefinition(project, "Module1", ModuleKind.StandardModule) { AbsolutePath = module });
+        if (downloaded)
+            marked.Add(module);
+        loaded.Add(project);
+        return project;
+    }
+
+    private static string Uri(string path) => new Uri(path).AbsoluteUri;
+
+    [AvaloniaFact]
+    public void A_project_with_a_downloaded_file_is_held_and_so_is_every_folder_holding_or_inside_it()
+    {
+        var held = Folder("Downloaded");
+        var other = Folder("Mine");
+        Project("Sample", held, downloaded: true);
+        Project("Mine", other);
+        var reach = Reach();
+
+        reach.MayTell(Uri(Path.Combine(held, "Module1.bas"))).Should().BeFalse("a member");
+        reach.MayTell(held).Should().BeFalse("its folder");
+        reach.MayTell(directory).Should().BeFalse("a folder holding it");
+        reach.MayTell(Path.Combine(held, "Sub")).Should().BeFalse("a folder inside it");
+        reach.MayTell(Uri(Path.Combine(held, "Notes.txt"))).Should().BeFalse("a file beside it");
+        reach.MayTell(other).Should().BeTrue("another project, with nothing from outside");
+        reach.MayTell(Uri(Path.Combine(other, "Module1.bas"))).Should().BeTrue();
+        reach.MayTell("untitled:Project1/Module1.bas").Should().BeTrue("a document with no file names no folder");
+    }
+
+    [AvaloniaFact]
+    public void A_refused_member_or_a_refused_group_project_holds_the_project_with_nothing_downloaded()
+    {
+        var folder = Folder("Refused");
+        var project = Project("Sample", folder);
+        var reach = Reach();
+        reach.MayTell(folder).Should().BeTrue();
+
+        // Recorded on a project already loaded, as a contributed member's refusal is, with nothing said about it.
+        project.RecordRefusedMember(@"\\192.0.2.1\hexide\Remote.bas", @"\\192.0.2.1\hexide\Remote.bas");
+        reach.MayTell(folder).Should().BeFalse();
+
+        var grouped = Folder("Grouped");
+        loaded.Clear();
+        Project("Local", grouped);
+        var group = new ProjectGroupDefinition("Group") { AbsolutePath = Path.Combine(grouped, "Group.vbg") };
+        manager.CurrentGroup.Returns(group);
+        var groupReach = Reach();
+        groupReach.MayTell(grouped).Should().BeTrue();
+        group.RecordRefusedProject(@"\\192.0.2.1\hexide\Remote.vbp", @"\\192.0.2.1\hexide\Remote.vbp");
+        groupReach.MayTell(grouped).Should().BeFalse("the group's refusal is read whenever the group's refusals change");
+    }
+
+    [AvaloniaFact]
+    public async Task A_yes_about_one_projects_refused_member_leaves_another_writing_the_same_text_held()
+    {
+        var first = Folder("First");
+        var second = Folder("Second");
+        var a = Project("A", first);
+        var b = Project("B", second);
+        // Both files write the same relative text; it leads to two places.
+        a.RecordRefusedMember(@"Common\Shared.bas", Path.Combine(first, "Common", "Shared.bas"));
+        b.RecordRefusedMember(@"Common\Shared.bas", Path.Combine(second, "Common", "Shared.bas"));
+        var reach = Reach();
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await reach.AskAsync("Some Server", Uri(Path.Combine(first, "Module1.bas")), TestContext.Current.CancellationToken))
+            .Should().BeTrue();
+
+        reach.MayTell(first).Should().BeTrue();
+        reach.MayTell(second).Should().BeFalse("the Yes was about A's place, not B's");
+        asked.Should().ContainSingle().Which.Should().Contain(@"Common\Shared.bas", "the question shows the text the file wrote");
+    }
+
+    private const string ShortName = @"C:\PROGRA~1";
+
+    public static bool HasShortName => OperatingSystem.IsWindows() && Directory.Exists(ShortName)
+        && !string.Equals(Path.GetFullPath(ShortName), ShortName, StringComparison.OrdinalIgnoreCase);
+
+    [AvaloniaFact(Skip = @"Needs Windows and a short name GetFullPath expands, C:\PROGRA~1", SkipUnless = nameof(HasShortName))]
+    public void A_file_beside_a_held_project_is_held_whichever_spelling_reaches_it()
+    {
+        // Nothing is written: the project is only on the model, and the place is asked about by its text.
+        var folder = Path.Combine(Path.GetFullPath(ShortName), "HexIDE-7484-" + Guid.NewGuid().ToString("N"));
+        var project = new ProjectDefinition(VBProjectType.EXE, "Sample") { AbsolutePath = Path.Combine(folder, "Sample.vbp") };
+        var module = Path.Combine(folder, "Module1.bas");
+        project.AddModule(new ModuleDefinition(project, "Module1", ModuleKind.StandardModule) { AbsolutePath = module });
+        marked.Add(module);
+        loaded.Add(project);
+        var reach = Reach();
+        var shortFolder = ShortName + folder[Path.GetFullPath(ShortName).Length..];
+
+        reach.MayTell(Path.Combine(shortFolder, "Notes.txt")).Should().BeFalse("a file beside it, by its short name");
+        reach.MayTell(new Uri(Path.Combine(shortFolder, "Notes.txt")).AbsoluteUri).Should().BeFalse("and by a URI that keeps it");
+        reach.MayTell(Uri(Path.Combine(folder, "Notes.txt"))).Should().BeFalse("and by its long name");
+    }
+
+    [AvaloniaFact]
+    public void A_held_projects_unsaved_module_is_held_by_its_name()
+    {
+        var folder = Folder("Downloaded");
+        var project = Project("Sample", folder, downloaded: true);
+        var unsaved = new ModuleDefinition(project, "Module2", ModuleKind.StandardModule);
+        project.AddModule(unsaved);
+        var mine = Project("Mine", Folder("Mine"));
+        var unsavedOfMine = new ModuleDefinition(mine, "Module2", ModuleKind.StandardModule);
+        mine.AddModule(unsavedOfMine);
+        var reach = Reach();
+
+        reach.MayTell(DocumentWireName.For(unsaved)).Should().BeFalse();
+        reach.MayTell(DocumentWireName.For(unsavedOfMine)).Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public void A_held_project_is_left_out_of_the_projects_an_artefact_is_made_for()
+    {
+        var held = Folder("Downloaded");
+        var mine = Folder("Mine");
+        Project("Sample", held, downloaded: true);
+        Project("Mine", mine);
+        var inner = Substitute.For<IWorkspaceArtifactWorkspace>();
+        inner.Projects.Returns(
+        [
+            new WorkspaceArtifactContext(held, new WorkspaceProjectSnapshot("Sample", Path.Combine(held, "Sample.vbp"), [], [])),
+            new WorkspaceArtifactContext(mine, new WorkspaceProjectSnapshot("Mine", Path.Combine(mine, "Mine.vbp"), [], [])),
+            // A project whose own folder may be told about, but whose file is in a held one.
+            new WorkspaceArtifactContext(mine, new WorkspaceProjectSnapshot("Odd", Path.Combine(held, "Odd.vbp"), [], [])),
+        ]);
+
+        new ReachWorkspace(inner, Reach()).Projects.Select(project => project.Project.Name).Should().Equal("Mine");
+    }
+
+    [AvaloniaFact]
+    public async Task Each_change_and_each_answer_is_reported_once_and_after_the_reach_has_caught_up()
+    {
+        var folder = Folder("Mine");
+        var project = Project("Sample", folder);
+        var inner = Substitute.For<IWorkspaceArtifactWorkspace>();
+        inner.Folders.Returns([new LspWorkspaceFolder("Sample", folder)]);
+        IReadOnlyList<WorkspaceArtifactContext> projects = new List<WorkspaceArtifactContext>();
+        inner.Projects.Returns(_ => projects);
+        LanguageServerReach? reach = null;
+        // A reader that hears the workspace before the reach does still reads the new answer.
+        var early = new List<bool>();
+        inner.ProjectChanged += () => early.Add(reach!.MayTell(folder));
+        reach = new LanguageServerReach(() => manager, trust, localization, inner);
+        var told = new ReachWorkspace(inner, reach);
+        told.Folders.Should().ContainSingle("nothing holds the project yet");
+        var heard = new List<int>();
+        told.ProjectChanged += () => heard.Add(told.Folders.Count);
+
+        // A downloaded module joins, and the workspace replaces its list of projects before it says so.
+        var downloaded = Path.Combine(folder, "Module2.bas");
+        File.WriteAllText(downloaded, "x");
+        marked.Add(downloaded);
+        project.AddModule(new ModuleDefinition(project, "Module2", ModuleKind.StandardModule) { AbsolutePath = downloaded });
+        projects = new List<WorkspaceArtifactContext>();
+        inner.ProjectChanged += Raise.Event<Action>();
+
+        early.Should().Equal([false]);
+        heard.Should().Equal([0], "one report, read after the reach saw the downloaded module");
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await trust.AskAsync(project.Name, trust.Unapproved(project))).Should().BeTrue();
+        heard.Should().Equal([0, 1], "the answer is reported once, and clears the project");
+    }
+
+    [AvaloniaFact]
+    public async Task Asking_about_a_document_no_project_holds_asks_nothing_and_reports_nothing()
+    {
+        Project("Mine", Folder("Mine"));
+        var reach = Reach();
+        var changed = 0;
+        reach.Changed += () => changed++;
+
+        (await reach.AskAsync("Some Server", Uri(Path.Combine(directory, "Mine", "Module1.bas")),
+            TestContext.Current.CancellationToken)).Should().BeTrue();
+
+        asked.Should().BeEmpty();
+        changed.Should().Be(0);
+    }
+
+    [AvaloniaFact]
+    public async Task A_yes_to_running_the_code_leaves_a_refused_member_holding_the_project()
+    {
+        var folder = Folder("Downloaded");
+        var project = Project("Sample", folder, downloaded: true);
+        project.RecordRefusedMember(@"\\192.0.2.1\hexide\Remote.bas", @"\\192.0.2.1\hexide\Remote.bas");
+        var reach = Reach();
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await trust.AskAsync(project.Name, trust.Unapproved(project))).Should().BeTrue();
+
+        reach.MayTell(folder).Should().BeFalse("running the code allowed its files, not the paths it names elsewhere");
+        trust.ReachEvidence(project).Should().ContainSingle().Which.Origin.Should().Be(CodeOrigin.Refused);
+    }
+
+    [AvaloniaFact]
+    public async Task A_yes_tells_servers_about_the_project_but_never_lets_its_code_run()
+    {
+        var folder = Folder("Downloaded");
+        var project = Project("Sample", folder, downloaded: true);
+        var reach = Reach();
+        var changed = 0;
+        reach.Changed += () => changed++;
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await reach.AskAsync("Some Server", Uri(Path.Combine(folder, "Module1.bas")), TestContext.Current.CancellationToken)).Should().BeTrue();
+
+        asked.Should().ContainSingle().Which.Should().Be("Start Some Server for Sample?   • Module1.bas (downloaded)");
+        reach.MayTell(folder).Should().BeTrue();
+        changed.Should().BeGreaterThan(0);
+        trust.Unapproved(project).Should().ContainSingle("a Yes to a server is no Yes to running the code");
+    }
+
+    [AvaloniaFact]
+    public async Task A_yes_to_running_the_code_also_lets_servers_be_told()
+    {
+        var folder = Folder("Downloaded");
+        var project = Project("Sample", folder, downloaded: true);
+        var reach = Reach();
+        reach.MayTell(folder).Should().BeFalse();
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await trust.AskAsync(project.Name, trust.Unapproved(project))).Should().BeTrue();
+
+        reach.MayTell(folder).Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public async Task A_no_holds_for_the_session_and_isnt_asked_again()
+    {
+        var folder = Folder("Downloaded");
+        Project("Sample", folder, downloaded: true);
+        var reach = Reach();
+        var document = Uri(Path.Combine(folder, "Module1.bas"));
+
+        answer.SetResult(MessageBoxResult.No);
+        (await reach.AskAsync("Some Server", document, TestContext.Current.CancellationToken)).Should().BeFalse();
+        (await reach.AskAsync("Another Server", document, TestContext.Current.CancellationToken)).Should().BeFalse();
+
+        asked.Should().ContainSingle();
+        reach.MayTell(document).Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public async Task Two_servers_asking_together_share_one_question()
+    {
+        var folder = Folder("Downloaded");
+        Project("Sample", folder, downloaded: true);
+        var reach = Reach();
+        var document = Uri(Path.Combine(folder, "Module1.bas"));
+
+        var first = reach.AskAsync("One", document, TestContext.Current.CancellationToken);
+        var second = reach.AskAsync("Two", document, TestContext.Current.CancellationToken);
+        answer.SetResult(MessageBoxResult.Yes);
+
+        (await first).Should().BeTrue();
+        (await second).Should().BeTrue();
+        asked.Should().ContainSingle();
+    }
+
+    [AvaloniaFact]
+    public async Task While_another_trust_question_is_up_a_server_stays_held_without_a_no_being_recorded()
+    {
+        var folder = Folder("Downloaded");
+        var project = Project("Sample", folder, downloaded: true);
+        var reach = Reach();
+        var running = trust.AskAsync(project.Name, trust.Unapproved(project));
+
+        (await reach.AskAsync("Some Server", Uri(Path.Combine(folder, "Module1.bas")), TestContext.Current.CancellationToken)).Should().BeFalse();
+
+        asked.Should().ContainSingle("only code trust's own question was shown");
+        trust.NotTold(trust.ReachEvidence(project)).Should().BeFalse("nobody answered No");
+        answer.SetResult(MessageBoxResult.No);
+        await running;
+    }
+
+    [AvaloniaFact]
+    public void The_told_workspace_leaves_out_a_held_project_and_any_folder_holding_it()
+    {
+        var held = Folder("Downloaded");
+        var mine = Folder("Mine");
+        Project("Sample", held, downloaded: true);
+        Project("Mine", mine);
+        var inner = Substitute.For<IWorkspaceArtifactWorkspace>();
+        inner.Directory.Returns(held);
+        inner.Folders.Returns([new LspWorkspaceFolder("Sample", held), new LspWorkspaceFolder("Mine", mine),
+            new LspWorkspaceFolder("Above", directory)]);
+        var told = new ReachWorkspace(inner, Reach());
+
+        told.Directory.Should().BeNull("the startup project is held");
+        told.Folders.Select(folder => folder.Name).Should().Equal("Mine");
+    }
+}

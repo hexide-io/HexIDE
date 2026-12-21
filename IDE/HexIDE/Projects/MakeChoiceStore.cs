@@ -7,38 +7,38 @@ namespace HexIDE.Projects;
 /// <summary>The toolchain the user chose for File > Make, kept in their profile by project path (#5922, #7448).</summary>
 internal interface IMakeChoiceStore
 {
-    string? Get(ProjectDefinition project);
-    void Set(ProjectDefinition project, string toolchain);
+    (string? Owner, string Toolchain)? Get(ProjectDefinition project);
+    void Set(ProjectDefinition project, string owner, string toolchain);
 }
 
 internal sealed class MakeChoiceStore(ProjectRunRecords records) : IMakeChoiceStore
 {
-    private sealed record Choice(string Toolchain);
+    private sealed record Choice(string? Owner, string Toolchain);
 
     // A choice belongs to the open project in this session, including one that hasn't been saved yet.
     private readonly ConditionalWeakTable<ProjectDefinition, Choice> choices = new();
     private readonly object gate = new();
 
-    public string? Get(ProjectDefinition project)
+    public (string? Owner, string Toolchain)? Get(ProjectDefinition project)
     {
         lock (gate)
         {
             if (choices.TryGetValue(project, out var choice))
-                return choice.Toolchain;
+                return (choice.Owner, choice.Toolchain);
             if (project.AbsolutePath is not { } path || records.MakeWith(path) is not { } kept)
                 return null;
-            choices.Add(project, new Choice(kept));
+            choices.Add(project, new Choice(kept.Owner, kept.Toolchain));
             return kept;
         }
     }
 
-    public void Set(ProjectDefinition project, string toolchain)
+    public void Set(ProjectDefinition project, string owner, string toolchain)
     {
         lock (gate)
         {
-            choices.AddOrUpdate(project, new Choice(toolchain));
+            choices.AddOrUpdate(project, new Choice(owner, toolchain));
             if (project.AbsolutePath is { } path)
-                records.SetMakeWith(path, toolchain);
+                records.SetMakeWith(path, owner, toolchain);
         }
     }
 
@@ -47,7 +47,7 @@ internal sealed class MakeChoiceStore(ProjectRunRecords records) : IMakeChoiceSt
     {
         lock (gate)
             if (choices.TryGetValue(project, out var choice) && project.AbsolutePath is { } path
-                && records.MakeWith(path) != choice.Toolchain)
-                records.SetMakeWith(path, choice.Toolchain);
+                && records.MakeWith(path) != (choice.Owner, choice.Toolchain))
+                records.SetMakeWith(path, choice.Owner, choice.Toolchain);
     }
 }

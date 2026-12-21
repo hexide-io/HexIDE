@@ -176,6 +176,8 @@ internal sealed class ProjectToolchains
                 .Select(registration => (IProjectToolchain)new ContainedToolchain(registration))];
     }
 
+    internal string? OwnerIdOf(IProjectToolchain toolchain) => (toolchain as ContainedToolchain)?.OwnerId;
+
     /// <summary>
     /// The first toolchain for <paramref name="project"/>'s type that builds the project in place, can start what it made and is
     /// installed here, or null. Make with VB6 and Run with VB6 build with it until Make With replaces them (#6812). They build
@@ -271,6 +273,8 @@ internal sealed class ProjectToolchains
     private sealed class ContainedToolchain(Registration registration) : IProjectToolchain
     {
         private IProjectToolchain Inner => registration.Toolchain;
+
+        internal string OwnerId => registration.Owner.Id;
 
         public string Id => registration.Id;
 

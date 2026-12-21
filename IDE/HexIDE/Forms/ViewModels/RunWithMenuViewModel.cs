@@ -4,6 +4,7 @@ using System.Windows.Input;
 using HexIDE.Debugging;
 using HexIDE.IDE;
 using HexIDE.Localization;
+using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Utils;
 
@@ -26,9 +27,29 @@ public sealed class RunMenuItemViewModel(string header, ICommand command, bool i
 /// when a project loads or the startup project changes. F5 Runs is shown while a launch runs the project, or while the
 /// project has a choice, a gone launch's included, so the user can always set it back.
 /// </remarks>
-public sealed class RunWithMenuViewModel(DebugLaunchService launches, IRunChoiceStore choices, IProjectManager projects,
-    IProjectRunnerService runner, ILocalizationService localization) : INotifyPropertyChanged
+public sealed class RunWithMenuViewModel : INotifyPropertyChanged
 {
+    private readonly DebugLaunchService launches;
+    private readonly IRunChoiceStore choices;
+    private readonly IProjectManager projects;
+    private readonly IProjectRunnerService runner;
+    private readonly ILocalizationService localization;
+    private readonly ContributedProjects contributed;
+    private readonly IVb6ToolchainService builder;
+
+    public RunWithMenuViewModel(DebugLaunchService launches, IRunChoiceStore choices, IProjectManager projects,
+        IProjectRunnerService runner, ILocalizationService localization, ContributedProjects contributed, IVb6ToolchainService builder)
+    {
+        this.launches = launches;
+        this.choices = choices;
+        this.projects = projects;
+        this.runner = runner;
+        this.localization = localization;
+        this.contributed = contributed;
+        this.builder = builder;
+        builder.IsBuildingChanged += RequeryStarts;
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>The F5 choices for the startup project, with the IDE first when offered.</summary>
@@ -51,12 +72,17 @@ public sealed class RunWithMenuViewModel(DebugLaunchService launches, IRunChoice
         if (projects.StartupProject is { } project)
         {
             var offered = launches.For(project);
-            var chosen = launches.ChoiceFor(project, choices, offered.Contains, out _);
-            if (offered.Count > 0 || chosen is not null)
+            var makeAndStart = choices.GetMakeAndStart(project);
+            var chosen = makeAndStart is null ? launches.ChoiceFor(project, choices, offered.Contains, out _) : null;
+            var toolchains = contributed.Toolchains;
+            var registered = toolchains.For(project);
+            var buildOptions = registered.Where(MakeAndStartToolchains.CanMakeAndStart).ToArray();
+            if (offered.Count > 0 || buildOptions.Length > 0 || chosen is not null || choices.HasChoice(project))
             {
-                if (project.Offers.Runs || (choices.HasChoice(project) && chosen is null))
+                var inIdeChosen = chosen is null && makeAndStart is null;
+                if (project.Offers.Runs || (choices.HasChoice(project) && inIdeChosen))
                     Choices.Add(new RunMenuItemViewModel(localization.GetString("Str.Menu.Run.RunWith.Interpreter"),
-                        new DelegateCommand(() => choices.Set(project, null)), chosen is null));
+                        new DelegateCommand(() => choices.Set(project, null)), inIdeChosen));
                 foreach (var launch in offered)
                 {
                     var header = string.Format(localization.GetString("Str.Menu.Run.RunWith.Launch"), launch.Title, launch.Origin);
@@ -71,10 +97,44 @@ public sealed class RunWithMenuViewModel(DebugLaunchService launches, IRunChoice
                     Choices.Add(new RunMenuItemViewModel(
                         string.Format(localization.GetString("Str.Menu.Run.RunWith.Unavailable"), ContributedDebugLaunch.TitleOf(chosen)),
                         new DelegateCommand(() => { }, () => false), isChecked: true));
+
+                var chosenToolchain = makeAndStart is { } stored ? MakeAndStartToolchains.Find(toolchains, registered, stored) : null;
+                var chosenToolchainShown = false;
+                foreach (var toolchain in buildOptions)
+                {
+                    var owner = toolchains.OwnerIdOf(toolchain)!;
+                    var header = MakeAndStartToolchains.Header(localization, toolchain.CaptionKey);
+                    var installed = toolchain.Availability == ToolchainAvailability.Installed;
+                    var isChosen = ReferenceEquals(toolchain, chosenToolchain);
+                    if (!isChosen || installed)
+                    {
+                        Choices.Add(new RunMenuItemViewModel(header,
+                            new DelegateCommand(() => choices.SetMakeAndStart(project, owner, toolchain.Id), () => installed), isChosen));
+                        chosenToolchainShown |= isChosen;
+                    }
+                    Starts.Add(new RunMenuItemViewModel(header,
+                        new DelegateCommand(() =>
+                        {
+                            if (ReferenceEquals(projects.StartupProject, project)) runner.StartMakeAndStart(toolchain, project);
+                        }, () => installed && !runner.IsRunning && !builder.IsBuilding)));
+                }
+
+                if (makeAndStart is { } missing && !chosenToolchainShown)
+                    Choices.Add(new RunMenuItemViewModel(
+                        string.Format(localization.GetString("Str.Menu.Run.RunWith.Unavailable"),
+                            MakeAndStartToolchains.Caption(localization, chosenToolchain, missing.Toolchain)),
+                        new DelegateCommand(() => { }, () => false), isChecked: true));
             }
         }
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasChoices)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasLaunches)));
+    }
+
+    private void RequeryStarts()
+    {
+        foreach (var start in Starts)
+            if (start.Command is DelegateCommand command)
+                command.RaiseCanExecutedChanged();
     }
 
     // For the project the menu was built for, if it is still the startup project: the menu may be older than a change.

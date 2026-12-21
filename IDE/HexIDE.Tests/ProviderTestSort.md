@@ -72,6 +72,7 @@ A test that reaches the provider only at run time, through the application's com
 | `LspClient/BundledServerOverlayCompositionTests.cs` | split |
 | `LspClient/BundledServerRespectsTheIdesRegionsTests.cs` | split |
 | `LspClient/LspClientRegistryTests.cs` | split |
+| `LspClient/ServerReachCompositionTests.cs` | split |
 | `LspClient/WorkspaceAndPriorityTests.cs` | split |
 | `Pdf/PdfPathTests.cs` | split |
 | `Printing/PrintedDocumentsViewModelTests.cs` | split |

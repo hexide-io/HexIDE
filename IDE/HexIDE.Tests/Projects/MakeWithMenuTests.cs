@@ -142,7 +142,7 @@ public sealed class MakeWithMenuTests : IDisposable
 
         var reloaded = new ProjectRunRecords(Profile);
         new MakeChoiceStore(reloaded).Get(new ProjectDefinition(VBProjectType.EXE, project.Name) { AbsolutePath = projectFile })
-            .Should().Be(compiler.Id);
+            .Should().Be((Owner.Id, compiler.Id));
         reloaded.RunWith(projectFile).Should().Be("run choice");
         File.ReadAllBytes(projectFile).Should().Equal(projectBytes);
         File.ReadAllBytes(sidecar).Should().Equal(sidecarBytes);
@@ -153,7 +153,7 @@ public sealed class MakeWithMenuTests : IDisposable
     {
         var first = Packager();
         var kept = Packager("second-package");
-        choices.Set(project, kept.Id);
+        choices.Set(project, Owner.Id, kept.Id);
 
         await makes.MakeAsync(project);
 
@@ -161,6 +161,42 @@ public sealed class MakeWithMenuTests : IDisposable
         first.Builds.Should().BeEmpty();
         File.ReadAllText(PackagedOutput).Should().Be(kept.Id);
         File.Exists(InPlaceOutput).Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public async Task Make_refuses_a_replacement_owners_toolchain_with_the_same_id()
+    {
+        var former = Compiler();
+        menu.Refresh();
+        menu.Choices.Single().Command.Execute(null);
+
+        var replacementOwner = new AddinOrigin("replacement", "Replacement") { IsComposed = true };
+        var replacementType = new ContributedProjects
+        {
+            Toolchains = new ProjectToolchains { Grants = [Grant with { OwnerId = replacementOwner.Id }] },
+        };
+        var replacement = new Toolchain(former.Id, "Str.Acme.Compile", ToolchainBuildInput.ProjectInPlace,
+            Architecture.X86, ToolchainAvailability.Installed);
+        using var registration = replacementType.Toolchains.Register(replacement, Type, replacementOwner, replacementOwner.Id);
+        var inPlace = Substitute.For<IVb6ToolchainService>();
+        var strings = Substitute.For<ILocalizationService>();
+        strings.GetString("Str.Acme.Compile").Returns("Compiler");
+        strings.GetString("Str.Menu.File.MakeWith.Unavailable").Returns("{0} (not available)");
+        strings.GetString("Str.Menu.File.MakeWith.NoLongerOffered").Returns("Cannot make {0} with {1} because it is no longer offered for this project.");
+        var reopened = new MakeChoiceStore(new ProjectRunRecords(Profile));
+        var next = new ProjectToolchainMakes(replacementType, reopened, Substitute.For<IProjectService>(), inPlace, windows, strings);
+        var focus = Substitute.For<IFocusedProjectUtil>();
+        focus.FocusedOrStartupProject.Returns(project);
+        var nextMenu = new MakeWithMenuViewModel(next, reopened, focus, strings);
+
+        await next.MakeAsync(project);
+        nextMenu.Refresh();
+
+        await inPlace.DidNotReceiveWithAnyArgs().MakeInPlaceAsync(default!, default!);
+        await windows.Received(1).MessageBox("Cannot make Ledger with compile because it is no longer offered for this project.",
+            icon: MessageBoxIcon.Warning);
+        nextMenu.Choices.Select(item => (item.Header, item.IsChecked, item.Command.CanExecute(null))).Should().Equal(
+            ("Compiler", false, true), ("compile (not available)", true, false));
     }
 
     [AvaloniaTheory]
@@ -173,7 +209,7 @@ public sealed class MakeWithMenuTests : IDisposable
         if (kept)
         {
             compiler = Compiler();
-            choices.Set(project, compiler.Id);
+            choices.Set(project, Owner.Id, compiler.Id);
         }
         File.WriteAllText(project.AbsolutePath!, "project");
 
@@ -215,7 +251,7 @@ public sealed class MakeWithMenuTests : IDisposable
     {
         var first = Packager();
         var kept = availability is { } state ? Compiler(state) : null;
-        choices.Set(project, kept?.Id ?? "gone");
+        choices.Set(project, Owner.Id, kept?.Id ?? "gone");
         var message = $"Cannot make Ledger with {caption} because it {reason}. Choose a toolchain under File > Make With.";
 
         await makes.MakeAsync(project);
@@ -274,7 +310,7 @@ public sealed class MakeWithMenuTests : IDisposable
         menu.Makes.Select(item => item.Header).Should().Equal(packageHeader, compileHeader, "Compiler");
         menu.Choices.Select(item => (item.Header, item.IsChecked)).Should().Equal(
             (packageHeader, true), (compileHeader, false), ("Compiler", false));
-        choices.Set(project, compiler.Id);
+        choices.Set(project, Owner.Id, compiler.Id);
         menu.Refresh();
         menu.Choices.Select(item => item.IsChecked).Should().Equal(false, true, false);
     }
@@ -283,7 +319,7 @@ public sealed class MakeWithMenuTests : IDisposable
     public void Make_Uses_shows_a_gone_choice_checked_and_disabled()
     {
         Packager();
-        choices.Set(project, "gone");
+        choices.Set(project, Owner.Id, "gone");
 
         menu.Refresh();
 

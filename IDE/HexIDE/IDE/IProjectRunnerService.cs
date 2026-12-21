@@ -57,6 +57,9 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     /// </summary>
     void StartContributedLaunch(HexIDE.Debugging.ContributedDebugLaunch launch, ProjectDefinition project);
 
+    /// <summary>Makes and starts the project once with the given toolchain while the IDE is idle.</summary>
+    void StartMakeAndStart(IProjectToolchain toolchain, ProjectDefinition project);
+
     void BreakCurrentProject();
     void ContinueProject();
     void StepIntoProject();
@@ -140,4 +143,7 @@ public interface IProjectRunnerService : INotifyPropertyChanged
 /// <summary>A startup project no run engine runs, and what can run it instead.</summary>
 /// <param name="Project">The project.</param>
 /// <param name="Launches">The launches add-ins offer for it, in the order the Run menu lists them. Empty when none does.</param>
-public sealed record NoEngineStartup(ProjectDefinition Project, IReadOnlyList<HexIDE.Debugging.ContributedDebugLaunch> Launches);
+public sealed record NoEngineStartup(ProjectDefinition Project, IReadOnlyList<HexIDE.Debugging.ContributedDebugLaunch> Launches)
+{
+    internal IReadOnlyList<string> MakeAndStartCaptionKeys { get; init; } = [];
+}

@@ -168,7 +168,7 @@
 | Break | Ctrl+Break | Done | Breaks on the waiting `Show` line during a quiet modal wait (#4708, measured rows c/d); otherwise requests a pause at the next statement gate while the interpreter is running; Ctrl+Break also reaches the IDE from a focused desktop running form and brings the IDE forward on entering break mode (#1297); the toolbar buttons remain available (#2179) |
 | End | — | Done | Standard and Debug toolbar buttons remain available while a running form has focus (#2319) |
 | Restart | Shift+F5 | Done | |
-| Start with VB6 | Alt+F5 | Done | Shells out to VB6.EXE if installed; a build stopped after 180 seconds reports the timeout and a possible waiting dialog (#979); shortcut appears only in the live keymap's gesture column, not the localized label (#897) |
+| Start with VB6 | Alt+F5 | Done | Shells out to VB6.EXE if installed; a build stopped after 180 seconds reports the timeout and a possible waiting dialog (#979); shortcut appears only in the live keymap's gesture column, not the localized label (#897). F5 Runs and Start Once With also offer Make and start with the toolchain (#7482). The dedicated item stays until #6812 slice 5. |
 
 ---
 
@@ -560,7 +560,7 @@ The former Add-In Manager dialog has been replaced by Options → Add-Ins, which
 | Ctrl+Shift+F9 | Clear All Breakpoints | Done | |
 | Ctrl+E | Menu Editor | Done | |
 | Ctrl+T | Components | Done | Factory gesture in Default; uses the platform command key (#3397) |
-| Alt+F5 | Run with VB6 | Done | Asks before replacing an output unless its filename and SHA-256 match the last successful Run build, kept in the user's profile, never beside the project (#4504, #5922); Make and Run use the `Path32` output folder when `ExeName32` is also set, otherwise the `.vbp` folder (#4538, measured in [oracle PR #4756](https://github.com/hexide-io/HexIDE/pull/4756)); working directory remains HexIDE's own. Without `ExeName32`, the program is named after the `.vbp` file, not the project's `Name` (#6647). Starts the program only if its build changed it, and asks the project maker before choosing an output path. The Basic provider refuses ActiveX DLL and control projects before building, with a message pointing to Make with VB6 (#6666, #6654) |
+| Alt+F5 | Run with VB6 | Done | Asks before replacing an output unless its filename and SHA-256 match the last successful Run build by the same provider and toolchain, kept in the user's profile, never beside the project (#4504, #5922, #7482); Make and Run use the `Path32` output folder when `ExeName32` is also set, otherwise the `.vbp` folder (#4538, measured in [oracle PR #4756](https://github.com/hexide-io/HexIDE/pull/4756)); working directory remains HexIDE's own. Without `ExeName32`, the program is named after the `.vbp` file, not the project's `Name` (#6647). Starts the program only if its build changed it, and asks the project maker before choosing an output path. The Basic provider refuses ActiveX DLL and control projects before building, with a message pointing to Make with VB6 (#6666, #6654). F5 Runs and Start Once With offer Make and start with the toolchain (#7482). Alt+F5 keeps its dedicated item until #6812 slice 5. |
 | Shift+F2 | View Definition | Done | Routed GoToDefinitionCommand; F12 also remains available (#3) |
 | F2 | Object Browser | Done | OpenObjectBrowserCommand on F2; next and previous bookmark have no default gesture, so nothing else takes it |
 | Ctrl+Shift+F2 | Last Position | Done | View > Last Position; Clear All Bookmarks has no default key (#69) |

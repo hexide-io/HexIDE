@@ -640,6 +640,9 @@ public sealed partial class ContributedProjects
             {
                 omitted = true;
                 problems.Add(ex.Message);
+                // One left out for where it leads, not for its name, is evidence a language server waits on (#7484).
+                if (ex is not MemberNameTakenException)
+                    project.RecordRefusedMember(member.Path, member.Path);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
@@ -737,6 +740,7 @@ public sealed partial class ContributedProjects
         if (companionPath is not null && !MayOpen(project, companionPath))
         {
             readProblems?.Add(Refusal(localization, companionPath));
+            project.RecordRefusedMember(companionPath, companionPath);
             companionPath = null;
         }
         var companion = companionPath is not null && File.Exists(companionPath) ? await ReadFile(companionPath) : null;
