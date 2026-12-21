@@ -4703,9 +4703,16 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 - **WHEN** the program sets a CommandButton's Value to True, checks an unchecked CheckBox with Value = 1, or selects a previously unselected OptionButton with Value = True
 - **THEN** the control SHALL raise Click during the assignment without taking focus, as measured in [oracle PR #7241](https://github.com/hexide-io/HexIDE/pull/7241)
 
+#### Scenario: Load a carried control saved without alignment directly on the MDI form
+
+- **WHEN** the MDI form has a carried, unmodelled control directly on the form whose saved `Align` is absent or `0`
+- **THEN** the runtime SHALL use the ordinary-form control loader for that block, including its control-specific refusal before Initialize if the loader cannot create it
+
+VB6 allows a control directly on an MDI form if it aligns or is invisible at run time ([#7500](https://github.com/hexide-io/HexIDE/issues/7500)).
+
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a StatusBar sharing the top or right edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a StatusBar sharing the top or right edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form
