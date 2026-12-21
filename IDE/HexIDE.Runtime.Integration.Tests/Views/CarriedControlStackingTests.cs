@@ -86,6 +86,55 @@ public class CarriedControlStackingTests
         Named(run, "Label1").ZIndex.Should().BeLessThan(Named(run, "UpDown1").ZIndex);
     }
 
+    // #7536 round 2 applies the plane rule in docs/vb6-fidelity-oracle/how-a-running-form-stacks-its-controls.md
+    // to project UserControls, whose Windowless setting is recorded in usercontrol-files.md.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public async Task A_windowless_UserControl_saved_first_is_below_the_carried_UpDown(double scaling)
+    {
+        using var run = new UserControlKeyTests.Run("Windowless = -1",
+            blocks: Block("P.Dial", "uc1") + Block("MSComCtl2.UpDown", "UpDown1"), formCode: """
+            Private Sub UpDown1_Change()
+                Debug.Print "UpDown1_Change"
+            End Sub
+            """);
+
+        ClickOverlap(run, scaling);
+        await run.Code("Debug.Print UpDown1.Value");
+
+        run.Lib.Printed.Should().Equal(new Vb6Value("UpDown1_Change"), new Vb6Value(1L));
+    }
+
+    [AvaloniaFact]
+    public void A_windowless_UserControl_saved_first_is_below_the_CommandButton()
+    {
+        using var run = new UserControlKeyTests.Run("Windowless = -1",
+            blocks: Block("P.Dial", "uc1") + Block("VB.CommandButton", "Command1"), formCode: """
+            Private Sub Command1_Click()
+                Debug.Print "Command1_Click"
+            End Sub
+            """);
+
+        ClickOverlap(run, 1.5, "Command1");
+
+        run.Lib.Printed.Should().Equal(new Vb6Value("Command1_Click"));
+    }
+
+    [AvaloniaFact]
+    public async Task A_windowed_UserControl_saved_first_receives_the_click()
+    {
+        using var run = new UserControlKeyTests.Run("", blocks: Block("P.Dial", "uc1") + Block("MSComCtl2.UpDown", "UpDown1"));
+        var pressed = 0;
+        Named(run, "uc1").PointerPressed += (_, _) => pressed++;
+
+        ClickOverlap(run, 1.5);
+        await run.Code("Debug.Print UpDown1.Value");
+
+        pressed.Should().Be(1);
+        run.Lib.Printed.Should().Equal(new Vb6Value(0L));
+    }
+
     [AvaloniaFact]
     public void The_first_saved_button_is_on_top_with_only_modelled_controls()
     {
@@ -112,12 +161,12 @@ public class CarriedControlStackingTests
     private static Control Named(UserControlKeyTests.Run run, string name) =>
         run.Window.GetVisualDescendants().OfType<Control>().Single(control => VBProps.GetName(control) == name);
 
-    private static void ClickOverlap(UserControlKeyTests.Run run, double scaling)
+    private static void ClickOverlap(UserControlKeyTests.Run run, double scaling, string target = "UpDown1")
     {
         run.Window.SetRenderScaling(scaling);
         Dispatcher.UIThread.RunJobs();
         run.Window.UpdateLayout();
-        var point = Named(run, "UpDown1").TranslatePoint(new Point(5, 3), run.Window)!.Value;
+        var point = Named(run, target).TranslatePoint(new Point(5, 3), run.Window)!.Value;
         run.Window.MouseDown(point, MouseButton.Left);
         run.Window.MouseUp(point, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();

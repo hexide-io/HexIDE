@@ -1175,7 +1175,8 @@ public class VBLoader
 
         // Under what its plane already holds there, so the first block in a container is drawn on top, and a windowless
         // control under every windowed one, as VB6 runs a form (measured, #1497).
-        ControlStacking.PlaceUnder(control, componentClass.IsWindowless, target);
+        var windowless = componentClass.IsWindowless || (forRun && UserControlMembers.Windowless(control));
+        ControlStacking.PlaceUnder(control, windowless, target);
         target.Children.Add(control);
         onPlaced?.Invoke(component, control, target);
 
