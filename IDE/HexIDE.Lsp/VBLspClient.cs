@@ -948,7 +948,8 @@ public sealed class VBLspClient : ILspClient
         return wire.Count > 0 ? [.. wire] : null;
     }
 
-    private string? WorkspaceRootUri()
+    // Internal for the test that a server not HexIDE's own is rooted in the workspace it may be told about (#7484).
+    internal string? WorkspaceRootUri()
     {
         var directory = _workspace?.Directory;
         if (string.IsNullOrWhiteSpace(directory)) return null;

@@ -42,6 +42,18 @@ public sealed class LanguageServerRegistrationFactory(
     public IReadOnlySet<string> BundledIds { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>
+    /// Whether an entry starts HexIDE's own server as located (<see cref="LanguageServerDefaults.IsOwnServer"/>). Null treats
+    /// none as its own.
+    /// </summary>
+    public Func<LanguageServerEntry, bool>? IsOwnServer { get; init; }
+
+    /// <summary>
+    /// The workspace every server but HexIDE's own is told about: one that leaves out the projects still waiting for their
+    /// code-trust answer (#7484). Null gives every server the same workspace.
+    /// </summary>
+    public ILspWorkspace? ExternalWorkspace { get; init; }
+
+    /// <summary>
     /// The registrations for these entries, skipping the ones that are switched off.
     ///
     /// <para>
@@ -61,7 +73,11 @@ public sealed class LanguageServerRegistrationFactory(
         foreach (var entry in entries)
         {
             if (entry.Enabled == false && !includeDisabled || entry.Id is not { } id) continue;
-            if (TransportFor(entry) is not { } transport) continue;
+            var own = IsOwnServer?.Invoke(entry) == true;
+            // Its root, folders, watched files and the working directory its process starts in all come from here, so a
+            // server not HexIDE's own is told only about the projects it may be (#7484).
+            var told = own ? workspace : ExternalWorkspace ?? workspace;
+            if (TransportFor(entry, told) is not { } transport) continue;
 
             var languageId = entry.LanguageId ?? "";
 
@@ -76,7 +92,7 @@ public sealed class LanguageServerRegistrationFactory(
                 Extensions: entry.Extensions ?? [],
                 LanguageId: languageId,
                 CreateClient: () => new VBLspClient(
-                    transport.Create(), loggerFactory.CreateLogger<VBLspClient>(), languageId, workspace,
+                    transport.Create(), loggerFactory.CreateLogger<VBLspClient>(), languageId, told,
                     trace: trace,
                     // The id, not the language: two servers can serve one language, and a record that
                     // could not tell them apart would be worse than no record.
@@ -107,6 +123,7 @@ public sealed class LanguageServerRegistrationFactory(
                 // By the grants' reserved ids, not by any one name: an owner without the grant is refused the id before its
                 // entry reaches here (#6215).
                 Bundled = BundledIds.Contains(id),
+                OwnServer = own,
             });
         }
 
@@ -134,9 +151,9 @@ public sealed class LanguageServerRegistrationFactory(
     private sealed record TransportChoice(
         Func<ILspTransport> Create, LanguageConnectionTransport Kind, string? Endpoint);
 
-    private TransportChoice? TransportFor(LanguageServerEntry entry)
+    private TransportChoice? TransportFor(LanguageServerEntry entry, ILspWorkspace? told)
     {
-        if (TransportFactoryFor(entry) is not { } create) return null;
+        if (TransportFactoryFor(entry, told) is not { } create) return null;
 
         return entry.Transport?.Trim().ToLowerInvariant() switch
         {
@@ -189,7 +206,7 @@ public sealed class LanguageServerRegistrationFactory(
                 string.IsNullOrWhiteSpace(entry.WorkingDirectory) ? null : entry.WorkingDirectory.Trim(),
                 entry.Arguments?.List, entry.Environment);
 
-    private Func<ILspTransport>? TransportFactoryFor(LanguageServerEntry entry) =>
+    private Func<ILspTransport>? TransportFactoryFor(LanguageServerEntry entry, ILspWorkspace? told) =>
         entry.Transport?.Trim().ToLowerInvariant() switch
         {
             "stdio" when !string.IsNullOrWhiteSpace(entry.Command) => () => new StdioProcessLspTransport(
@@ -202,14 +219,14 @@ public sealed class LanguageServerRegistrationFactory(
                     entry.WorkingDirectory?.Trim() ?? "",
                     entry.Arguments?.List, entry.Environment),
                 loggerFactory.CreateLogger<StdioProcessLspTransport>(),
-                workspace,
+                told,
                 serverId: entry.Id),
 
             "tcp" when !string.IsNullOrWhiteSpace(entry.Endpoint) => () => new TcpLspTransport(
                 entry.Endpoint!.Trim(),
                 string.Equals(entry.TcpRole?.Trim(), "listen", StringComparison.OrdinalIgnoreCase)
                     ? TcpRole.Listen : TcpRole.Connect,
-                loggerFactory.CreateLogger<TcpLspTransport>(), LaunchFor(entry), workspace),
+                loggerFactory.CreateLogger<TcpLspTransport>(), LaunchFor(entry), told),
 
             "websocket" when !string.IsNullOrWhiteSpace(entry.Endpoint) => () => new WebSocketLspTransport(
                 entry.Endpoint!.Trim(), loggerFactory.CreateLogger<WebSocketLspTransport>(),
@@ -232,7 +249,7 @@ public sealed class LanguageServerRegistrationFactory(
                 // The workspace, which the stdio arm has always had and this one never did. Without it a
                 // pipe entry needing the workspace on its command line could only hard-code one absolute
                 // path, so it served exactly one project on exactly one machine.
-                workspace),
+                told),
 
             _ => null,
         };

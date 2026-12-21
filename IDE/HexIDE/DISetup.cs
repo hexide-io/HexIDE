@@ -481,6 +481,21 @@ public partial class DISetup
             })
             .Bind<ILspServerLocator>().As(Singleton).To<LspServerLocator>()
             .Bind<ILspWorkspace>().As(Singleton).To<ProjectLspWorkspace>()
+            // What a language server not HexIDE's own may be told about, and the workspace it is told (#7484).
+            .Bind<LanguageServerReach>().As(Singleton).To(ctx =>
+            {
+                ctx.Inject<Func<IProjectManager>>(out var projects);
+                ctx.Inject<CodeTrust>(out var trust);
+                ctx.Inject<ILocalizationService>(out var localization);
+                ctx.Inject<ILspWorkspace>(out var workspace);
+                return new LanguageServerReach(() => projects(), trust, localization, workspace as ProjectLspWorkspace);
+            })
+            .Bind<ReachWorkspace>().As(Singleton).To(ctx =>
+            {
+                ctx.Inject<ILspWorkspace>(out var workspace);
+                ctx.Inject<LanguageServerReach>(out var reach);
+                return new ReachWorkspace((IWorkspaceArtifactWorkspace)workspace, reach);
+            })
             .Bind<IWorkspaceArtifactProviderRegistry>().As(Singleton).To(_ =>
                 CreateArtifactProviders())
             // ILspClient is the ROUTER, not one connection. It implements the same interface a single
@@ -496,7 +511,10 @@ public partial class DISetup
                 ctx.Inject<IWorkspaceArtifactProviderRegistry>(out var providers);
                 ctx.Inject<IWindowManager>(out var windows);
                 ctx.Inject<ILocalizationService>(out var localization);
-                var artifacts = CreateArtifacts(workspace, providers, windows, localization, loggerFactory, capture);
+                ctx.Inject<LanguageServerReach>(out var reach);
+                ctx.Inject<ReachWorkspace>(out var told);
+                // Only servers not HexIDE's own have artefacts, so theirs are generated for the projects they may be told about.
+                var artifacts = CreateArtifacts(told, providers, windows, localization, loggerFactory, capture);
                 ctx.Inject<LanguageServerConfigResult>(out var configuration);
 
                 // The whole of #255 meets here. Defaults are contributed in code, the user's file is
@@ -529,7 +547,8 @@ public partial class DISetup
                 }
 
                 return new LspClientRegistry(
-                    registrations, loggerFactory.CreateLogger<LspClientRegistry>(), workspace, problems, artifacts, capture: capture);
+                    registrations, loggerFactory.CreateLogger<LspClientRegistry>(), workspace, problems, artifacts, capture: capture,
+                    reach: reach);
             })
             .Bind<ILanguageServerLaunchConfirmation>().As(Singleton).To<LanguageServerLaunchConfirmation>()
             .Bind<LanguageServerTrial>().As(Singleton).To(ctx =>
@@ -537,7 +556,8 @@ public partial class DISetup
                 ctx.Inject<ILoggerFactory>(out var loggerFactory);
                 ctx.Inject<LanguageServerEditorStore>(out var editorStore);
                 ctx.Inject<ILanguageServerLaunchConfirmation>(out var confirmation);
-                ctx.Inject<ILspWorkspace>(out var workspace);
+                // A trial starts a server too, so it is told only what such a server may be (#7484).
+                ctx.Inject<ReachWorkspace>(out var workspace);
                 ctx.Inject<ConversationLog>(out var capture);
                 ctx.Inject<IWorkspaceArtifactProviderRegistry>(out var providers);
                 ctx.Inject<HexIDE.Redaction.Pseudonymiser>(out var pseudonyms);
@@ -560,6 +580,9 @@ public partial class DISetup
                 ctx.Inject<Func<IEditorService>>(out var editors);
                 ctx.Inject<Func<IProjectRunnerService>>(out var runners);
                 ctx.Inject<IWindowManager>(out var windows);
+                ctx.Inject<ReachWorkspace>(out var told);
+                ctx.Inject<ILspServerLocator>(out var locator);
+                var located = new Lazy<LspServerInfo?>(locator.FindLspServer);
                 var serverPrompts = new ServerMessagePrompt(() => runners().IsRunning || windows.IsNativeDialogOpen);
                 // Taken when the composition builds this factory, not when a request arrives. A server's
                 // showDocument and applyEdit arrive on the JSON-RPC thread, and asking Dispatcher.UIThread there
@@ -582,6 +605,9 @@ public partial class DISetup
                 {
                     // The servers HexIDE bundles, by the ids the grants reserve for them (#6215).
                     BundledIds = HexIDE.Addins.RegistrationGrants.BundledLanguageServerIds,
+                    // HexIDE's own server is the located binary, not the id, which a user's entry may reuse (#7484).
+                    IsOwnServer = entry => LanguageServerDefaults.IsOwnServer(entry, located.Value),
+                    ExternalWorkspace = told,
                 };
             })
             // The servers add-ins contribute (#2760), added to the router above while the IDE runs. The ids the

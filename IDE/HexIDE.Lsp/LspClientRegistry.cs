@@ -42,6 +42,9 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
     private readonly TimeProvider _timeProvider;
     private readonly ILspWorkspace? _workspace;
     private readonly IWorkspaceArtifactService? _artifacts;
+
+    /// <summary>What a server not HexIDE's own may be told about (#7484); null tells every server everything.</summary>
+    private readonly ILanguageServerReach? _reach;
     private readonly ConversationLog? _capture;
 
     // Each connection is a source of its own, and so is anything injecting through this router. Without
@@ -94,10 +97,14 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         IReadOnlyList<LanguageServerConfigProblem>? configurationProblems = null,
         IWorkspaceArtifactService? artifacts = null,
         TimeProvider? timeProvider = null,
-        ConversationLog? capture = null)
+        ConversationLog? capture = null,
+        ILanguageServerReach? reach = null)
     {
         _logger = logger;
         _capture = capture;
+        _reach = reach;
+        if (reach is not null)
+            reach.Changed += OnReachChanged;
         _diagnosticLifecycle = new(logger);
         _timeProvider = timeProvider ?? TimeProvider.System;
         _workspace = workspace;
@@ -345,6 +352,7 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         // about it waits rather than reaching a server that has not been told it is open (#2909). A code window
         // asks as soon as it is shown, and this method has a server's start, its workspace folders and its
         // project import to get through first.
+        await AskBeforeTellingAsync(uri, isProjectMember, cancellationToken);
         var claimants = ClaimantsFor(uri, isProjectMember);
         foreach (var e in claimants) HoldOpen(e, uri);
         try
@@ -1145,12 +1153,16 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
     /// spelling of one.
     /// </para>
     /// </summary>
-    private List<Entry> ClaimantsFor(string? uri, bool isProjectMember)
+    private List<Entry> ClaimantsFor(string? uri, bool isProjectMember, bool includeHeld = false)
     {
         if (DocumentLanguage.ExtensionOf(uri) is not { } extension) return [];
 
+        // A server not HexIDE's own is no claimant of a document it may not be told about (#7484): no open, change, close or
+        // request reaches it. Left out before the choices below, so HexIDE's own server keeps a document such a server would
+        // otherwise have displaced.
         var matching = _entries
             .Where(e => e.Registration.Extensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+            .Where(e => includeHeld || !Held(e, uri))
             .ToList();
         if (uri is not null && _open.TryGetValue(uri, out var labelled) && labelled.LanguageId is { } language)
             return matching.Where(e => string.Equals(e.Registration.LanguageId, language, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -1895,6 +1907,77 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
     //
     // A workspace move reopens an add-in's gated server this way too, for the same reason (ReopenKnownDocumentsAsync);
     // `skip` is then the document whose open moved it, which that open sends itself.
+    // Whether e may not be told about uri now: a server not HexIDE's own, and a document of a project still waiting for its
+    // code-trust answer, or whose answer was No (#7484).
+    private bool Held(Entry e, string? uri) =>
+        _reach is not null && uri is not null && !e.Registration.OwnServer && !_reach.MayTell(uri);
+
+    /// <summary>
+    /// Asks, as a document opens, whether the servers not HexIDE's own that claim it may be told about its project, when that
+    /// project is still waiting for its code-trust answer (#7484). A No, or a question already up, leaves them held: each shows
+    /// why in the Language Servers window, and is opened on the document once an answer clears its project.
+    /// </summary>
+    private async Task AskBeforeTellingAsync(string uri, bool isProjectMember, CancellationToken cancellationToken)
+    {
+        if (_reach is null) return;
+        var held = ClaimantsFor(uri, isProjectMember, includeHeld: true).Where(e => Held(e, uri)).ToList();
+        if (held.Count == 0) return;
+        var cleared = false;
+        try
+        {
+            cleared = await _reach.AskAsync(string.Join(", ", held.Select(e => e.Registration.DisplayName)), uri, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Asking whether {Uri}'s project may be told about failed; its servers stay held.", uri);
+        }
+        if (cleared) return;
+        foreach (var e in held) ShowHeld(e);
+    }
+
+    // The row of a server held before it started says why, where a failed one says what stopped it.
+    private void ShowHeld(Entry e)
+    {
+        if (e.Client is not null || e.State != LanguageConnectionState.NotStarted || _reach is null) return;
+        e.LastAttempt = new LanguageConnectionAttempt(LanguageConnectionStage.NotAttempted,
+            [new LanguageConnectionStep(LanguageConnectionStage.NotAttempted, LanguageConnectionStepOutcome.NotAttempted, null,
+                _reach.HeldReason)],
+            DateTimeOffset.UtcNow);
+        ConnectionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // An answer, or a project loaded or unloaded, can change what a server may be told about (#7484). A running one is told
+    // its folders again, which now hold a cleared project's or leave out a held one's. One running, or never started, is
+    // opened on the documents it may now be told about, which starts it if it hasn't, as a gate's answer does (#2760). One a
+    // person stopped, or that failed, is left as it is.
+    private void OnReachChanged()
+    {
+        List<Entry> entries;
+        lock (_entriesGate) entries = [.. _entries];
+        foreach (var e in entries)
+        {
+            if (e.Registration.OwnServer || e.Removed
+                || e.State is not (LanguageConnectionState.Running or LanguageConnectionState.NotStarted)) continue;
+            if (e.Client is { IsRunning: true } client)
+                _ = UpdateFoldersAsync(e, client);
+            if (_open.Any(document => ClaimantsFor(document.Key, document.Value.IsProjectMember).Contains(e)))
+                _ = OpenKnownDocumentsOnAsync(e);
+        }
+    }
+
+    private async Task UpdateFoldersAsync(Entry e, ILspClient client)
+    {
+        try
+        {
+            if (ReferenceEquals(e.Client, client) && client.IsRunning)
+                await client.UpdateWorkspaceFoldersAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Telling '{Id}' its workspace folders again failed.", e.Registration.Id);
+        }
+    }
+
     private async Task OpenKnownDocumentsOnAsync(Entry entry, string? skip = null)
     {
         // Held before the first await, as an open holds them, so a request about one waits for its open here (#2909).

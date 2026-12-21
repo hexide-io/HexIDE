@@ -16,6 +16,13 @@ public enum CodeOrigin
 
     /// <summary>The project was read from an Office document, whose macros Office itself would not run unasked.</summary>
     OfficeDocument,
+
+    /// <summary>
+    /// The project names it, but its load refused it for naming another computer, a device or a file stream (#5920). It never
+    /// runs, so only what a language server may be told about waits on it (#7484); <see cref="UntrustedFile.Path"/> is the
+    /// path as the project's file wrote it.
+    /// </summary>
+    Refused,
 }
 
 /// <summary>A file whose code came from outside this computer.</summary>
@@ -49,6 +56,10 @@ public sealed class CodeTrust
     private readonly Func<string, bool> isDownloaded;
     private readonly HashSet<string> marked = new(HostFilePath.Comparer);
     private readonly HashSet<string> approved = new(HostFilePath.Comparer);
+    // What a language server may be told about, and what it may not, this session (#7484). Kept apart from what may run: a
+    // Yes to a server is consent to a reader, never to running code, while a Yes to running clears the server question too.
+    private readonly HashSet<string> told = new(HostFilePath.Comparer);
+    private readonly HashSet<string> notTold = new(HostFilePath.Comparer);
     // A file's mark is recorded from the loader's read callback, which can run off the UI thread.
     private readonly Lock gate = new();
 
@@ -61,6 +72,9 @@ public sealed class CodeTrust
 
     /// <summary>The files being asked about while the question is up, for automation to report; null otherwise.</summary>
     public IReadOnlyList<UntrustedFile>? Asking { get; private set; }
+
+    /// <summary>Raised once a question this asked is closed, whatever the answer: to run code, or to tell a language server.</summary>
+    public event Action? Answered;
 
     /// <summary>Records the mark of a file HexIDE has just read.</summary>
     public void Observe(string path) => IsMarked(path);
@@ -80,8 +94,12 @@ public sealed class CodeTrust
             lock (gate)
                 marked.Add(Full(to));
         lock (gate)
+        {
             if (approved.Contains(Full(from)))
                 approved.Add(Full(to));
+            if (told.Contains(Full(from)))
+                told.Add(Full(to));
+        }
     }
 
     /// <summary>The files of <paramref name="project"/>'s code that came from outside this computer and haven't been allowed to run.</summary>
@@ -145,8 +163,82 @@ public sealed class CodeTrust
         finally
         {
             Asking = null;
+            Answered?.Invoke();
         }
     }
+
+    /// <summary>
+    /// What a language server not HexIDE's own waits on before it is told about <paramref name="project"/>, and what a
+    /// provider's prepare-on-open step will wait on too (#7484, #6907, #6448): its code from outside this computer that
+    /// hasn't been allowed to run, the members its load refused, and the projects its group's file refused. Each is left out
+    /// once a language server may be told about it. Empty when the project may be told about.
+    /// </summary>
+    /// <remarks>
+    /// Read as <see cref="Unapproved(ProjectDefinition)"/> reads, with no more: a refused member is listed as the project's file
+    /// wrote it, and nothing here touches it.
+    /// </remarks>
+    public IReadOnlyList<UntrustedFile> ReachEvidence(ProjectDefinition project, ProjectGroupDefinition? group = null)
+    {
+        var found = new List<UntrustedFile>(Unapproved(project));
+        found.AddRange(project.RefusedMembers.Select(written => new UntrustedFile(written, CodeOrigin.Refused)));
+        if (group is not null)
+            found.AddRange(group.RefusedProjects.Select(written => new UntrustedFile(written, CodeOrigin.Refused)));
+        lock (gate)
+            return found.Where(file => !told.Contains(file.Path)).DistinctBy(file => file.Path, HostFilePath.Comparer).ToList();
+    }
+
+    /// <summary>Whether every one of <paramref name="evidence"/> was answered No this session, so it isn't asked again.</summary>
+    public bool NotTold(IReadOnlyList<UntrustedFile> evidence)
+    {
+        lock (gate)
+            return evidence.Count > 0 && evidence.All(file => notTold.Contains(file.Path));
+    }
+
+    /// <summary>
+    /// Asks whether the language server <paramref name="serverName"/> may start for <paramref name="projectName"/>, while
+    /// <paramref name="evidence"/> waits on the answer (#7484). True for Yes, false for No, and null without asking while another
+    /// question is up. Either answer holds for the session and no longer. A Yes lets language servers be told about the
+    /// project; it never lets its code run, which <see cref="AskAsync"/> still asks about.
+    /// </summary>
+    public async Task<bool?> AskBeforeTellingAsync(string serverName, string projectName, IReadOnlyList<UntrustedFile> evidence)
+    {
+        if (Asking is not null)
+            return null;
+        Asking = evidence;
+        try
+        {
+            var lines = evidence.Take(MostListed).Select(Listed).ToList();
+            if (evidence.Count > MostListed)
+                lines.Add("  • …");
+            // HexIDE's own words come first, and the names only after them, quoted, as AskAsync's do.
+            var answer = await windows.MessageBox(string.Format(localization.GetString("Str.CodeTrust.ServerPrompt"),
+                    Shown(serverName, MostOfAName), Shown(projectName, MostOfAName), string.Join("\n", lines)),
+                localization.GetString("Str.CodeTrust.Caption"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
+            var yes = answer == MessageBoxResult.Yes;
+            lock (gate)
+                foreach (var file in evidence)
+                    (yes ? told : notTold).Add(file.Path);
+            Serilog.Log.Information("A language server for {Name}, which holds files from outside this computer or names them, was {Answer}",
+                projectName, yes ? "allowed" : "declined");
+            return yes;
+        }
+        finally
+        {
+            Asking = null;
+            Answered?.Invoke();
+        }
+    }
+
+    /// <summary>The most files the language-server question lists; more are shown as an ellipsis.</summary>
+    internal const int MostListed = 10;
+
+    private string Listed(UntrustedFile file) => "  • " + (file.Origin switch
+    {
+        CodeOrigin.Refused => string.Format(localization.GetString("Str.ProjectLoad.MemberRefused"), Shown(file.Path)),
+        CodeOrigin.OfficeDocument => string.Format(localization.GetString("Str.CodeTrust.Office"), Shown(Path.GetFileName(file.Path))),
+        _ => string.Format(localization.GetString("Str.CodeTrust.Downloaded"), Shown(Path.GetFileName(file.Path))),
+    });
 
     private bool IsMarked(string path)
     {
