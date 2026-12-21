@@ -71,7 +71,8 @@ public static partial class LockKeys
     }
 
     /// <summary>Sets <paramref name="key"/>'s state as a running program reads it, or with null returns it to the keyboard.</summary>
-    public static void SetOverride(LockKey key, bool? on)
+    /// <remarks>Internal: add-ins share this assembly, so only the Debug automation server may set one (#7001).</remarks>
+    internal static void SetOverride(LockKey key, bool? on)
     {
         lock (Gate)
         {

@@ -131,6 +131,24 @@ public sealed class SetLockKeyTests : IDisposable
         leaks.Should().BeEmpty("only the automation grant's context may hold an IProgramAutomation (#7001)");
     }
 
+    // An add-in shares these assemblies, so a public setter anywhere in them would be the same reach by another route
+    // (the supervisor's review of #7001).
+    [Fact]
+    public void No_public_member_of_an_add_in_reachable_assembly_sets_a_lock_key()
+    {
+        const BindingFlags Reachable = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var assemblies = new[] { typeof(IRunningProgram).Assembly, typeof(ScriptedFileDialogs).Assembly, typeof(LockKeys).Assembly };
+        var setters = assemblies.Distinct().SelectMany(a => a.GetExportedTypes())
+            .Where(type => type != typeof(IProgramAutomation))
+            .SelectMany(type => type.GetMethods(Reachable)
+                .Where(m => m.GetParameters().Select(p => p.ParameterType).SequenceEqual([typeof(LockKey), typeof(bool?)]))
+                .Select(m => $"{type.FullName}.{m.Name}"))
+            .ToList();
+
+        setters.Should().BeEmpty("only the automation context sets a lock key (#7001)");
+        typeof(LockKeys).GetMethod(nameof(LockKeys.SetOverride), BindingFlags.Public | BindingFlags.Static).Should().BeNull();
+    }
+
     private static bool Hands(Type type) => typeof(IProgramAutomation).IsAssignableFrom(type)
         || (type.IsGenericType && type.GetGenericArguments().Any(Hands))
         || (type.IsArray && Hands(type.GetElementType()!));
