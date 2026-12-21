@@ -4745,9 +4745,17 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 VB6 allows a control directly on an MDI form if it aligns or is invisible at run time ([#7500](https://github.com/hexide-io/HexIDE/issues/7500)).
 
+#### Scenario: An aligned PictureBox contains a modelled common control
+
+- **WHEN** the MDI form loads an aligned PictureBox containing an unaligned modelled control such as an MSComctlLib ProgressBar or ListView
+- **THEN** the runtime SHALL use ordinary-form hosting, keep the saved Left and Top relative to the PictureBox, and return the PictureBox from `Container`
+- **AND** clicking the control SHALL run its Click handler on the MDI form
+
+This extends the intrinsic-control measurements by inference in [#7494](https://github.com/hexide-io/HexIDE/issues/7494).
+
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a StatusBar sharing the top or right edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a project UserControl, carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a StatusBar sharing the top or right edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form

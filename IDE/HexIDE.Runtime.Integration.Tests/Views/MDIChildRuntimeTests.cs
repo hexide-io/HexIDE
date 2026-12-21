@@ -20,6 +20,7 @@ using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Running;
 using HexIDE.Runtime.Serialization;
+using HexIDE.Runtime.Tests;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
 
@@ -814,12 +815,13 @@ public class MDIChildRuntimeTests
         bool childLoadVisible = false, string mdiLoad = "", string form1Resize = "", string form1Events = "",
         IDeserializeErrorSink? errorSink = null, Action<VBFormRuntime, string>? onOutput = null, int clientHeight = 2000,
         int? clientWidth = null, string form1Load = "", string form2Blocks = "", int mdiClientWidth = 4560,
-        int mdiClientHeight = 3015)
+        int mdiClientHeight = 3015, string? userControlName = null, bool userControlPlaceholder = false)
     {
         var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
             mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible, form1Resize: form1Resize,
             form1Events: form1Events, errorSink: errorSink, clientHeight: clientHeight, clientWidth: clientWidth,
-            form1Load: form1Load, form2Blocks: form2Blocks, mdiClientWidth: mdiClientWidth, mdiClientHeight: mdiClientHeight);
+            form1Load: form1Load, form2Blocks: form2Blocks, mdiClientWidth: mdiClientWidth, mdiClientHeight: mdiClientHeight,
+            userControlName: userControlName, userControlPlaceholder: userControlPlaceholder);
 
         var run = new Result([], []);
         var owner = new Window();
@@ -884,9 +886,27 @@ public class MDIChildRuntimeTests
         string mdiEvents = "", string mdiLoad = "", string mdiActivate = "", string childActivate = "",
         bool childLoadVisible = false, string form1Resize = "", string form1Events = "", IDeserializeErrorSink? errorSink = null,
         int clientHeight = 2000, int? clientWidth = null, string form1Load = "", string form2Blocks = "",
-        int mdiClientWidth = 4560, int mdiClientHeight = 3015)
+        int mdiClientWidth = 4560, int mdiClientHeight = 3015, string? userControlName = null,
+        bool userControlPlaceholder = false)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
+        var components = new Dictionary<string, ComponentBaseClass>(StringComparer.OrdinalIgnoreCase);
+        if (userControlName is not null && userControlPlaceholder)
+        {
+            // ProjectLoader registers a placeholder for a .ctl whose form part didn't load.
+            components.Add($"P.{userControlName}", PlaceholderComponentClass.ForType($"P.{userControlName}"));
+        }
+        else if (userControlName is not null)
+        {
+            var module = new ModuleDefinition(project, userControlName, ModuleKind.UserControl);
+            var source = NestedUserControlProject.Control(userControlName).ReplaceLineEndings("\r\n");
+            var definition = new FormDeserializer().Deserialize(project, source, new Sink())!;
+            module.UpdateFormPart(definition);
+            module.UpdateCode(definition.Code);
+            project.AddModule(module);
+            var type = $"P.{userControlName}";
+            components.Add(type, UserControlComponentClass.ForModule(type, definition, components));
+        }
         AddForm($"""
             VERSION 5.00
             Begin VB.MDIForm MDIForm1
@@ -966,7 +986,8 @@ public class MDIChildRuntimeTests
                 End Sub
                 {extraEvents}
                 """;
-            project.AddForm(new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"), errorSink ?? new Sink())!);
+            project.AddForm(new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"),
+                errorSink ?? new Sink(), extraComponents: components)!);
         }
     }
 
