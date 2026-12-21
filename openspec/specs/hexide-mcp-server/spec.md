@@ -1782,7 +1782,7 @@ error and a report in its `note`. No tool SHALL report such a project as already
 take this from the run engine.
 
 #### Scenario: An add-in's project with a launch
-- **WHEN** `run_project` is called with an add-in's project at startup, and an add-in offers a launch for it
+- **WHEN** `run_project` is called without `runner` for an add-in's project that F5 cannot start, and an add-in offers a launch for it
 - **THEN** the reply is an error naming the project and the add-in, and the launch's path under Run > Start Once With
 
 #### Scenario: An add-in's project with no launch
@@ -1791,7 +1791,8 @@ take this from the run engine.
 
 #### Scenario: A tool that reads a paused program
 - **WHEN** `get_locals` is called with an add-in's project at startup and nothing running
-- **THEN** the refusal says no run engine runs it, and does not send the caller to `run_project`
+- **THEN** the refusal says no run engine runs it, and sends the caller to `run_project` only with a `runner` that an
+  add-in offers for the project
 
 #### Scenario: A tool that reports on a run
 - **WHEN** `get_debug_state`, `get_watches`, `add_watch` or `get_last_runtime_error` is called with an add-in's project at startup and nothing running
@@ -1800,6 +1801,25 @@ take this from the run engine.
 #### Scenario: A project the engine runs
 - **WHEN** `get_locals` is called with nothing running and a project the engine runs at startup
 - **THEN** the refusal says to set a breakpoint and call `run_project`, and `get_debug_state` has no note about an engine
+
+### Requirement: run_project SHALL follow F5's runner choice
+`run_project` SHALL use the startup project's effective F5 runner. If F5 would ask, the tool SHALL refuse without
+opening the chooser. It SHALL list the choices in the same order and by the same names as the chooser. The optional
+`runner` argument SHALL select an offered name case-insensitively for this start only. A blank argument SHALL follow
+F5's choice, and an unknown name SHALL be refused with the available names.
+
+#### Scenario: F5 has no choice yet
+- **WHEN** F5 would ask which runner to use and `run_project` is called without `runner`
+- **THEN** the reply lists the runners and explains how to pass one as `runner`, and nothing starts or is saved
+
+#### Scenario: A named runner for one start
+- **WHEN** `run_project` is called with an offered runner name
+- **THEN** it starts that runner through the usual code-trust checks and leaves the stored F5 choice alone
+
+#### Scenario: Reporting the run
+- **WHEN** `run_project` starts a runner
+- **THEN** the reply names it and reports the observed state, and a fallback from an unavailable F5 choice says which choice was unavailable
+- **AND** a launch reply points to `get_debug_state` for later state, or says when no session became active within the wait
 
 ### Requirement: Run-control replies SHALL say what the program printed
 For interpreter sessions, a successful reply from `run_project`, `stop_project`, `continue_program`,

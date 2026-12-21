@@ -21,9 +21,9 @@ internal sealed partial class ChooseRunnerViewModel : IDialog
     {
         Title = localization.GetString("Str.Debug.ChooseRunner.Title");
         Prompt = string.Format(localization.GetString("Str.Debug.ChooseRunner.Prompt"), projectName);
-        var runners = new List<RunnerItem> { new(localization.GetString("Str.Menu.Run.RunWith.Interpreter"), null) };
+        var runners = new List<RunnerItem> { new(RunnerQuestion.NameOf(null, localization), null) };
         foreach (var launch in launches)
-            runners.Add(new RunnerItem(string.Format(localization.GetString("Str.Menu.Run.RunWith.Launch"), launch.Title, launch.Origin), launch));
+            runners.Add(new RunnerItem(RunnerQuestion.NameOf(launch, localization), launch));
         Runners = runners;
         selectedRunner = runners[0];
         RunCommand = new DelegateCommand(() => CloseRequested?.Invoke(true));

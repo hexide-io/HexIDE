@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using HexIDE.Debugging;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Debugging;
 
@@ -40,6 +41,15 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     /// the status bar says so.
     /// </summary>
     void StartDefaultProject();
+
+    /// <summary>The startup project's runner names in chooser order and whether F5 would ask, or null when a start is blocked.</summary>
+    (ProjectDefinition Project, IReadOnlyList<(string Name, ContributedDebugLaunch? Launch)> Runners, bool Asks)? GetStartupRunners();
+
+    /// <summary>F5's launch without asking, null for the IDE, with the key of an unavailable choice if any.</summary>
+    (ContributedDebugLaunch? Launch, string? UnavailableKey) GetDefaultRunner(ProjectDefinition project);
+
+    /// <summary>Starts a project with the given launch or, with null, in the IDE, without saving a choice.</summary>
+    void StartWithRunner(ProjectDefinition project, ContributedDebugLaunch? launch);
 
     /// <summary>
     /// Runs a project under the External Debug Session with a launch an add-in contributed, once, whatever F5 runs for
