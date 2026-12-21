@@ -6,7 +6,8 @@ using HexIDE.IDE;
 namespace HexIDE.Runtime.Serialization;
 
 // VB6 SP6 designer saves, #5843 and oracle PRs #5848 and #5856. Only ASCII was measured.
-// Oracle PR #6794 (#6771) measured ANSI payloads and byte lengths at code pages 1252 and 932.
+// Oracle PR #6794 (#6771) measured ANSI payloads and byte lengths at code pages 1252 and 932. #6771's 2026-12-14 oracle
+// section measured text outside ASCII with a line break at both.
 internal static class TextBoxTextPersistence
 {
     private const byte ExtendedLengthMarker = 0xFF;
@@ -51,8 +52,9 @@ internal static class TextBoxTextPersistence
             try
             {
                 var text = encoding.GetEncoding().GetString(payload);
-                // #6771 left NUL handling and the unmeasured combination of non-ASCII text and line breaks alone.
-                if (!text.AsSpan().ContainsAny('\0', '\r', '\n'))
+                // A line break is the code page's bytes, as VB6 SP6 saves and reads it (#6771). A NUL with text outside
+                // ASCII stays unmeasured, and refused.
+                if (!text.Contains('\0'))
                     return text;
             }
             catch (DecoderFallbackException)
@@ -82,8 +84,8 @@ internal static class TextBoxTextPersistence
         var codec = ascii ? Encoding.ASCII : encoding!.GetEncoding();
         var length = codec.GetByteCount(text);
         var lineBreak = text.AsSpan().ContainsAny('\r', '\n');
-        if (length > ushort.MaxValue || !ascii && lineBreak
-            || !multiLine && length < SingleLineCompanionThreshold && !lineBreak)
+        // A line break puts text outside ASCII in a record too, whatever its length (#6771).
+        if (length > ushort.MaxValue || !multiLine && length < SingleLineCompanionThreshold && !lineBreak)
             return null;
 
         var prefixLength = !multiLine ? 4 : length < ExtendedLengthMarker ? 1 : 3;
