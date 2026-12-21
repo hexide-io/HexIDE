@@ -784,6 +784,7 @@ added afterwards.
 - [A control's minimum size (2026-11-16, #4071)](a-controls-minimum-size.md#a-controls-minimum-size-2026-11-16-4071)
 - [Visible before a form is shown, by kind of control (2026-11-19, #4829)](visible-before-a-form-is-shown.md#visible-before-a-form-is-shown-by-kind-of-control-2026-11-19-4829)
 - [Visible inside a hidden Frame or PictureBox on a shown form (2026-12-16, #7243, SP6)](visible-before-a-form-is-shown.md#visible-inside-a-hidden-frame-or-picturebox-on-a-shown-form-2026-12-16-7243-make-native-and-p-code-sp6)
+- [Visible inside a Frame or PictureBox during Form_Load (2026-12-21, #7504, SP6)](visible-before-a-form-is-shown.md#visible-inside-a-frame-or-picturebox-during-form_load-2026-12-21-7504-make-native-and-p-code-sp6)
 - [Menus at run time, and the menu bar (2026-10-17, #1126, #1127)](menus-at-run-time-and-the-menu-bar.md#menus-at-run-time-and-the-menu-bar-2026-10-17-1126-1127)
 - [Changing the bar twice before it lands, and a bar that wraps (2026-11-19, #4946)](menus-at-run-time-and-the-menu-bar.md#changing-the-bar-twice-before-it-lands-and-a-bar-that-wraps-2026-11-19-4946)
 - [An MDI child's menu bar (2026-11-21, #4946, SP6)](menus-at-run-time-and-the-menu-bar.md#an-mdi-childs-menu-bar-2026-11-21-4946-sp6)

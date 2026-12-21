@@ -904,6 +904,11 @@ it's a mitigation.**
   origin's namespaces.
   Facts are not code: a protocol's method names, wire shapes and semantics are free to read and implement.
   It is *expression* that must not cross — the same line already drawn for the VBA documentation.
+- **RDCore's published behaviour may be stated in public text, with its public source.** Name the file and the tag,
+  such as `RELEASING.md` at `v0.4.1-alpha`, or the release asset the fact comes from. Two things stay out: anything a
+  session learned through a private channel with RDCore's maintainers, and any security weakness found in RDCore, which
+  goes to them privately first. Don't state RDCore's plans either way, since an absence has no public source. The line
+  above still holds: its facts may be stated, and its text is not copied.
 - **Anything Jen marks confidential stays out of this repository.** That means a Team Desk card with the
   Confidential flag (`confidential: true`), and anything else she says is private. None of it goes into
   issues, PRs, commits, code comments, docs, test data or Codex briefs, whether quoted or summarised. Refer

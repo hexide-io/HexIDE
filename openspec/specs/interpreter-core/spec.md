@@ -2931,6 +2931,18 @@ Conditions, loop bounds, Select Case and conversion functions are outside this c
 - **WHEN** a PictureBox holding a picture is added to 2 under On Error Resume Next
 - **THEN** execution refuses with NotImplementedException naming #790
 
+### Requirement: A running form reads its saved Tag
+
+A form, MDI child or MDIForm SHALL expose its own saved `Tag` as a String during its load event and
+after `Load`. An ordinary form with no saved `Tag` SHALL read an empty String. See “A form's own saved
+`Tag`” in [oracle PR #7561](https://github.com/hexide-io/HexIDE/pull/7561).
+
+#### Scenario: Reading a Tag from the form file
+
+- **WHEN** a form saved with `Tag = "saved"` runs `Form_Load`
+- **THEN** `Me.Tag` reads as the String `saved`
+- **AND** the caller reads the same String from the form after `Load` returns
+
 ### Requirement: New on a form creates a separate instance
 
 Explicit `New Form2` SHALL create an instance distinct from the form's default instance, from any executing
@@ -4733,9 +4745,17 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 VB6 allows a control directly on an MDI form if it aligns or is invisible at run time ([#7500](https://github.com/hexide-io/HexIDE/issues/7500)).
 
+#### Scenario: An aligned PictureBox contains a modelled common control
+
+- **WHEN** the MDI form loads an aligned PictureBox containing an unaligned modelled control such as an MSComctlLib ProgressBar or ListView
+- **THEN** the runtime SHALL use ordinary-form hosting, keep the saved Left and Top relative to the PictureBox, and return the PictureBox from `Container`
+- **AND** clicking the control SHALL run its Click handler on the MDI form
+
+This extends the intrinsic-control measurements by inference in [#7494](https://github.com/hexide-io/HexIDE/issues/7494).
+
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a StatusBar sharing the top or right edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a project UserControl, carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a StatusBar sharing the top or right edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form

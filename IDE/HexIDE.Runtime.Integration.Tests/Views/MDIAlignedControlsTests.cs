@@ -237,7 +237,7 @@ public class MDIAlignedControlsTests
     public void An_ordinary_form_refuses_a_carried_Winsock_at_Load() =>
         LoadWithCarriedControl("Begin MSWinsockLib.Winsock Winsock1\r\n   Tag = \"\"\r\nEnd", ordinaryForm: true)
             .Should().BeOfType<NotImplementedException>().Which.Message.Should()
-            .Be("HexIDE cannot create Winsock1 (MSWinsockLib.Winsock).");
+            .Be("HexIDE cannot create Winsock1 (MSWinsockLib.Winsock), which isn't implemented yet (#6394).");
 
     // #7500 records the VB6 rule for an unaligned control saved directly on an MDI form.
     [AvaloniaTheory]

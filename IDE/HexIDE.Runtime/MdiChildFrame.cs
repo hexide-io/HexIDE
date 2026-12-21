@@ -55,6 +55,8 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         Context = new VBWindowContext(library) { Window = this };
         Name = form.GetPropertyOrDefault(VBProperties.NameProperty);
         VBProps.SetName(this, Name);
+        if (form.GetPropertyOrDefault(VBProperties.TagProperty) is {} tag)
+            Tag = tag;
         AttachedProperties.SetBackColor(this, form.GetPropertyOrDefault(VBProperties.BackColorProperty));
         AttachedProperties.SetForeColor(this, form.GetPropertyOrDefault(VBProperties.ForeColorProperty));
         AttachedProperties.SetFont(this, form.GetPropertyOrDefault(VBProperties.FontProperty));

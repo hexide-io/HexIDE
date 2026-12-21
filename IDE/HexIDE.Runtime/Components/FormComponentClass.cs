@@ -261,6 +261,8 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
             IsEnabled = instance.GetPropertyOrDefault(EnabledProperty),
             Position = new PixelPoint((int)instance.GetPropertyOrDefault(LeftProperty), (int)instance.GetPropertyOrDefault(TopProperty))
         };
+        if (instance.GetPropertyOrDefault(TagProperty) is {} tag)
+            form.Tag = tag;
         AttachedProperties.SetKeyPreview(form, instance.GetPropertyOrDefault(KeyPreviewProperty));
         VBProps.SetName(form, instance.GetPropertyOrDefault(NameProperty));
         // The frame its Width and Height include at run time (#1072).
