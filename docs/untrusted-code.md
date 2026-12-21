@@ -44,7 +44,8 @@ other computers. So a server you've attached, one that isn't HexIDE's own, waits
   **No** is the default button.
 - **The two questions grant different things, so a downloaded project can be asked twice**: about its language servers
   when it opens, and about running its code at F5. A Yes to a server never lets the code run. A Yes to running the code
-  also lets servers be told about those files, so after it you aren't asked about servers.
+  also lets servers be told about those files, so after it you aren't asked about servers, unless the project also names
+  a member HexIDE didn't open: running the code allowed its files, not the paths it names elsewhere.
 - **A No to a server holds for the session**, until another file comes to hold the project. Nothing is remembered
   between sessions.
 

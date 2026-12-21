@@ -488,7 +488,7 @@ public partial class DISetup
                 ctx.Inject<CodeTrust>(out var trust);
                 ctx.Inject<ILocalizationService>(out var localization);
                 ctx.Inject<ILspWorkspace>(out var workspace);
-                return new LanguageServerReach(() => projects(), trust, localization, workspace as ProjectLspWorkspace);
+                return new LanguageServerReach(() => projects(), trust, localization, (IWorkspaceArtifactWorkspace)workspace);
             })
             .Bind<ReachWorkspace>().As(Singleton).To(ctx =>
             {
@@ -766,6 +766,11 @@ public partial class DISetup
             // building the language client. It closes a dependency cycle, and a cycle's back edge is
             // exactly what Pure.DI leaves unguarded — see ProjectLspWorkspace.
             .Root<ILspWorkspace>("LspWorkspace")
+            // Roots so a test can check what a language server not HexIDE's own is told, and through which parts (#7484).
+            .Root<LanguageServerReach>("LanguageServerReach")
+            .Root<ReachWorkspace>("ReachWorkspace")
+            .Root<LanguageServerRegistrationFactory>("LanguageServerRegistrations")
+            .Root<LanguageServerTrial>("LanguageServerTrial")
             .Root<IEditorService>("EditorService")
             .Root<IDocumentDockService>("DocumentDockService")
             .Root<IProjectRunnerService>("ProjectRunnerService")

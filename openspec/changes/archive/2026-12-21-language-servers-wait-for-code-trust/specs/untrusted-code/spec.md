@@ -68,8 +68,13 @@ rest of the session, until another file holds the project. Nothing SHALL be reme
 - **THEN** HexIDE asks whether to run its code
 
 #### Scenario: Run allowed first
-- **WHEN** the developer allows a downloaded project's code to run before any language-server question
+- **WHEN** the developer allows a downloaded project's code to run before any language-server question, and its load
+  refused no member
 - **THEN** language servers are told about the project without asking
+
+#### Scenario: Run allowed, with a refused member
+- **WHEN** the developer allows a project's code to run, and its load refused a member
+- **THEN** the project stays held for language servers until the developer answers their question
 
 #### Scenario: No
 - **WHEN** the developer answers No to the language-server question

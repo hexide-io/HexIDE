@@ -14,6 +14,8 @@ public sealed class WorkspaceArtifactService : IWorkspaceArtifactService, IDispo
     public event Action? ConfigurationProblemsChanged;
 
     private readonly IWorkspaceArtifactWorkspace _workspace;
+    // For the test that the composition makes artefacts only for projects a server may be told about (#7484).
+    internal IWorkspaceArtifactWorkspace Workspace => _workspace;
     private readonly IWorkspaceArtifactProviderRegistry _providers;
     private readonly IWorkspaceArtifactConsent _consent;
     private readonly ILogger<WorkspaceArtifactService> _log;

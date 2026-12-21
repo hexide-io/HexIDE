@@ -21,17 +21,14 @@ public sealed class ReachWorkspace(IWorkspaceArtifactWorkspace inner, ILanguageS
         inner.Projects.Where(context => reach.MayTell(context.WorkspaceRoot)
             && (context.Project.DefinitionPath is not { } definition || reach.MayTell(definition))).ToList();
 
+    /// <summary>
+    /// The reach's <see cref="ILanguageServerReach.Changed"/>, which it raises once for each change to the inner workspace and
+    /// each answer, after it has caught up. Forwarding the inner workspace's own event as well would tell a reader twice, and
+    /// the first time before the reach knew what had changed.
+    /// </summary>
     public event Action? ProjectChanged
     {
-        add
-        {
-            inner.ProjectChanged += value;
-            reach.Changed += value;
-        }
-        remove
-        {
-            inner.ProjectChanged -= value;
-            reach.Changed -= value;
-        }
+        add => reach.Changed += value;
+        remove => reach.Changed -= value;
     }
 }

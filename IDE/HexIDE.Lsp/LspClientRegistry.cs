@@ -45,6 +45,9 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
 
     /// <summary>What a server not HexIDE's own may be told about (#7484); null tells every server everything.</summary>
     private readonly ILanguageServerReach? _reach;
+    // For the test that the composition hands the registry the reach, and artefacts made over the told workspace (#7484).
+    internal ILanguageServerReach? Reach => _reach;
+    internal IWorkspaceArtifactService? Artifacts => _artifacts;
     private readonly ConversationLog? _capture;
 
     // Each connection is a source of its own, and so is anything injecting through this router. Without
@@ -352,7 +355,6 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         // about it waits rather than reaching a server that has not been told it is open (#2909). A code window
         // asks as soon as it is shown, and this method has a server's start, its workspace folders and its
         // project import to get through first.
-        await AskBeforeTellingAsync(uri, isProjectMember, cancellationToken);
         var claimants = ClaimantsFor(uri, isProjectMember);
         foreach (var e in claimants) HoldOpen(e, uri);
         try
@@ -387,6 +389,10 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         }
         // Startup was announced before the document was tracked. Refresh the card's count too (#2485).
         ConnectionsChanged?.Invoke(this, EventArgs.Empty);
+
+        // Only now, so the servers that may be told about the document, HexIDE's own among them, aren't kept waiting
+        // behind a question that isn't about them (#7484). A Yes opens it on the rest through the reach's Changed.
+        await AskBeforeTellingAsync(uri, isProjectMember, cancellationToken);
     }
 
     /// <summary>
@@ -1922,17 +1928,16 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         if (_reach is null) return;
         var held = ClaimantsFor(uri, isProjectMember, includeHeld: true).Where(e => Held(e, uri)).ToList();
         if (held.Count == 0) return;
-        var cleared = false;
+        // Said while the question is up, as well as after a No: a Yes starts the server, which writes its own steps over it.
+        foreach (var e in held) ShowHeld(e);
         try
         {
-            cleared = await _reach.AskAsync(string.Join(", ", held.Select(e => e.Registration.DisplayName)), uri, cancellationToken);
+            await _reach.AskAsync(string.Join(", ", held.Select(e => e.Registration.DisplayName)), uri, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "Asking whether {Uri}'s project may be told about failed; its servers stay held.", uri);
         }
-        if (cleared) return;
-        foreach (var e in held) ShowHeld(e);
     }
 
     // The row of a server held before it started says why, where a failed one says what stopped it.

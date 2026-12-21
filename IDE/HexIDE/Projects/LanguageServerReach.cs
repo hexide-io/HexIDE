@@ -22,8 +22,19 @@ namespace HexIDE.Projects;
 /// <remarks>
 /// <para>
 /// <b>Cached, because it is asked on every request.</b> Every notice and request about a document asks whether it may be told,
-/// and reading a project's evidence reads each code file's download mark. So each project's evidence is read once, again
-/// after an answer, a project loading or unloading, a change to its members, or a change to the group.
+/// and reading a project's evidence reads each code file's download mark. So each project's evidence is read once, and again
+/// once anything it depends on has changed: an answer, the workspace's projects, a refusal recorded on a loaded project, or
+/// the group. The cache is checked against all of these as it is read, so a reader that hears of a change before this does
+/// still gets the new answer.
+/// </para>
+/// <para>
+/// <b>A held project's documents are held by what they are, not only by where they are.</b> A module added and not yet
+/// saved has an <c>untitled:</c> name and no folder, and it is still the held project's.
+/// </para>
+/// <para>
+/// <b><see cref="Changed"/> is raised once for each change</b>, after the cache is dropped: for each answer, and for each
+/// change the workspace reports. <see cref="ReachWorkspace"/> forwards it alone, so whatever reads the told workspace on a
+/// change reads it once, and fresh.
 /// </para>
 /// <para>
 /// <b>One question per project at a time.</b> Two servers claiming one document, or two documents of one project opening
@@ -36,20 +47,26 @@ public sealed class LanguageServerReach : ILanguageServerReach
     private readonly Func<IProjectManager?> projects;
     private readonly CodeTrust trust;
     private readonly ILocalizationService localization;
-    private readonly ProjectLspWorkspace? workspace;
+    private readonly IWorkspaceArtifactWorkspace? workspace;
     private readonly Lock gate = new();
     private readonly Dictionary<ProjectDefinition, Task<bool?>> asking = new(ReferenceEqualityComparer.Instance);
     private IProjectManager? observed;
     private Snapshot? snapshot;
 
+    /// <param name="workspace">
+    /// The IDE's workspace, whose <see cref="IWorkspaceArtifactWorkspace.ProjectChanged"/> this re-raises as <see cref="Changed"/>.
+    /// With none, a project loading or unloading is heard from <paramref name="projects"/> instead.
+    /// </param>
     public LanguageServerReach(Func<IProjectManager?> projects, CodeTrust trust, ILocalizationService localization,
-        ProjectLspWorkspace? workspace = null)
+        IWorkspaceArtifactWorkspace? workspace = null)
     {
         this.projects = projects;
         this.trust = trust;
         this.localization = localization;
         this.workspace = workspace;
         trust.Answered += Invalidate;
+        // The workspace reports a project loading or unloading as well as a change to one, so with it there is nothing more
+        // to hear from the project manager.
         if (workspace is not null)
             workspace.ProjectChanged += Invalidate;
     }
@@ -58,14 +75,11 @@ public sealed class LanguageServerReach : ILanguageServerReach
 
     public string HeldReason => localization.GetString("Str.Lsp.WaitingForTrust");
 
-    public bool MayTell(string uriOrPath) =>
-        PathOf(uriOrPath) is not { } path || !Current().Held.Any(held => Relates(held, path));
+    public bool MayTell(string uriOrPath) => !Current().Held.Any(held => Relates(held, uriOrPath));
 
     public async Task<bool> AskAsync(string serverName, string uriOrPath, CancellationToken cancellationToken = default)
     {
-        if (PathOf(uriOrPath) is not { } path)
-            return true;
-        foreach (var held in Current().Held.Where(held => Relates(held, path)).ToList())
+        foreach (var held in Current().Held.Where(held => Relates(held, uriOrPath)).ToList())
         {
             // A No holds for the session: the project isn't asked again until something new waits on it.
             if (trust.NotTold(held.Evidence))
@@ -81,10 +95,10 @@ public sealed class LanguageServerReach : ILanguageServerReach
                     _ = answer.ContinueWith(_ => { lock (gate) asking.Remove(held.Project); }, TaskScheduler.Default);
                 }
             }
+            // The answer has already dropped the cache and said so, through CodeTrust.Answered.
             if (await answer.WaitAsync(cancellationToken) != true)
                 return false;
         }
-        Invalidate();
         return true;
     }
 
@@ -105,10 +119,11 @@ public sealed class LanguageServerReach : ILanguageServerReach
             observed.ProjectUnloaded -= ProjectChanged;
         }
         observed = manager;
-        manager.ProjectLoaded += ProjectChanged;
-        manager.ProjectUnloaded += ProjectChanged;
-        // The workspace hears a project's members change only once something has asked it for its projects.
-        _ = workspace?.Projects;
+        if (workspace is null)
+        {
+            manager.ProjectLoaded += ProjectChanged;
+            manager.ProjectUnloaded += ProjectChanged;
+        }
     }
 
     private void ProjectChanged(ProjectDefinition _) => Invalidate();
@@ -116,26 +131,44 @@ public sealed class LanguageServerReach : ILanguageServerReach
     private Snapshot Current()
     {
         var manager = projects();
-        var group = manager?.CurrentGroup;
-        var refusedInGroup = group?.RefusedProjects.Count ?? 0;
+        var loaded = manager?.LoadedProjects ?? [];
+        // The workspace replaces its list of projects whenever one loads, unloads or changes, before it tells anyone. So the
+        // list itself says whether the cache is current, whichever reader hears of the change first. It also starts the
+        // workspace watching, which it does only once something has asked it for its projects.
+        var key = new Key(manager?.CurrentGroup, manager?.CurrentGroup?.RefusedProjects.Count ?? 0,
+            loaded.Sum(project => project.RefusedMembers.Count), loaded.Count, workspace?.Projects);
         lock (gate)
         {
-            if (snapshot is { } known && ReferenceEquals(known.Group, group) && known.RefusedInGroup == refusedInGroup)
+            if (snapshot is { } known && known.Key == key)
                 return known;
         }
         if (manager is not null)
             Observe(manager);
         var held = new List<Held>();
-        foreach (var project in manager?.LoadedProjects ?? [])
+        foreach (var project in loaded)
         {
-            var evidence = trust.ReachEvidence(project, group);
+            var evidence = trust.ReachEvidence(project, key.Group);
             if (evidence.Count > 0)
-                held.Add(new Held(project, evidence, PlacesOf(project, group), MembersOf(project)));
+                held.Add(new Held(project, evidence, PlacesOf(project, key.Group), MembersOf(project), DocumentsOf(project)));
         }
-        var fresh = new Snapshot(held, group, refusedInGroup);
+        var fresh = new Snapshot(held, key);
         lock (gate)
             snapshot = fresh;
         return fresh;
+    }
+
+    // The names the editor gives the project's documents as it opens them, an unsaved one's untitled: name included.
+    private static IReadOnlySet<string> DocumentsOf(ProjectDefinition project)
+    {
+        var documents = new HashSet<string>(LspDocumentUri.Comparer);
+        foreach (var form in project.Forms)
+            documents.Add(DocumentWireName.For(form));
+        foreach (var module in project.Modules)
+            documents.Add(DocumentWireName.For(module));
+        foreach (var path in new[] { project.AbsolutePath }.Concat(project.RelatedDocuments.Select(document => document.AbsolutePath)))
+            if (path is { Length: > 0 })
+                documents.Add(LspDocumentUri.ForFile(path));
+        return documents;
     }
 
     // Where a server told about the project could read it: its chosen folder, each member's folder, and the group file's.
@@ -164,9 +197,13 @@ public sealed class LanguageServerReach : ILanguageServerReach
         return members;
     }
 
-    // A path is held when it is a held project's member, or is, holds or is inside one of its places.
-    private static bool Relates(Held held, string path) =>
-        held.Members.Contains(path) || held.Places.Any(place => Same(place, path) || Inside(path, place) || Inside(place, path));
+    // A document is held when it is one of a held project's; a path, or a file a URI names, when it is a member or is, holds
+    // or is inside one of its places.
+    private static bool Relates(Held held, string uriOrPath) =>
+        held.Documents.Contains(uriOrPath)
+        || (PathOf(uriOrPath) is { } path
+            && (held.Members.Contains(path)
+                || held.Places.Any(place => Same(place, path) || Inside(path, place) || Inside(place, path))));
 
     private static bool Same(string a, string b) => HexIDE.IO.HostFilePath.Comparer.Equals(a.TrimEnd('\\', '/'), b.TrimEnd('\\', '/'));
 
@@ -187,7 +224,10 @@ public sealed class LanguageServerReach : ILanguageServerReach
     private static string Full(string path) => HexIDE.IO.LocalPath.FullPath(path);
 
     private sealed record Held(ProjectDefinition Project, IReadOnlyList<UntrustedFile> Evidence, IReadOnlyList<string> Places,
-        IReadOnlySet<string> Members);
+        IReadOnlySet<string> Members, IReadOnlySet<string> Documents);
 
-    private sealed record Snapshot(IReadOnlyList<Held> Held, ProjectGroupDefinition? Group, int RefusedInGroup);
+    private sealed record Key(ProjectGroupDefinition? Group, int RefusedInGroup, int RefusedInProjects, int Loaded,
+        IReadOnlyList<WorkspaceArtifactContext>? Projects);
+
+    private sealed record Snapshot(IReadOnlyList<Held> Held, Key Key);
 }

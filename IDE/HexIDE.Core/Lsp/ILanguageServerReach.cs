@@ -33,7 +33,10 @@ public interface ILanguageServerReach
     /// </summary>
     Task<bool> AskAsync(string serverName, string uriOrPath, CancellationToken cancellationToken = default);
 
-    /// <summary>Raised when an answer, or the projects loaded, may have changed what <see cref="MayTell"/> answers.</summary>
+    /// <summary>
+    /// Raised when an answer, or the projects loaded, may have changed what <see cref="MayTell"/> answers. It is the only way a
+    /// Yes from <see cref="AskAsync"/> reaches the servers that waited on it, so an answer that clears anything raises it.
+    /// </summary>
     event Action? Changed;
 
     /// <summary>Why a server is held back, as the Language Servers window shows it beside one that hasn't started.</summary>

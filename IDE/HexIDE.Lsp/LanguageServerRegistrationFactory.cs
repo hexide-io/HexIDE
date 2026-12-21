@@ -35,6 +35,9 @@ public sealed class LanguageServerRegistrationFactory(
     Func<string, ShowMessageRequestParams, CancellationToken, Task<MessageActionItem?>>? showMessageRequest = null,
     Func<WorkspaceEdit, Func<string, RenameDocumentSnapshot?>, CancellationToken, Task<string?>>? applyEdit = null)
 {
+    // The workspace HexIDE's own server is told, for the composition's test (#7484).
+    internal ILspWorkspace? Workspace => workspace;
+
     /// <summary>
     /// The ids registration grants reserve for the servers HexIDE bundles (#6215). A registration for one of them is
     /// <see cref="LanguageServerRegistration.Bundled"/>. Empty unless the composition supplies them.

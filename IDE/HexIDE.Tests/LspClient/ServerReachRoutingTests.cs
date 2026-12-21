@@ -24,6 +24,8 @@ public sealed class ServerReachRoutingTests
     {
         public readonly HashSet<string> Waiting = new(StringComparer.Ordinal);
         public int Asked;
+        // When set, the question stays up until the test answers it.
+        public TaskCompletionSource<bool>? Question;
 
         public bool MayTell(string uriOrPath) => !Waiting.Contains(uriOrPath);
 
@@ -31,7 +33,7 @@ public sealed class ServerReachRoutingTests
         {
             // Every question here is answered No, or left open: the server stays held until Clear.
             Asked++;
-            return Task.FromResult(false);
+            return Question?.Task ?? Task.FromResult(false);
         }
 
         public event Action? Changed;
@@ -89,6 +91,27 @@ public sealed class ServerReachRoutingTests
         await own.Received(1).OpenDocumentAsync(Held, Arg.Any<string>(), Arg.Any<CancellationToken>());
         registry.Connections.Single(c => c.Id == "theirs").Attempt!.Steps.Single().Detail
             .Should().Be("Waiting for the project's code-trust answer");
+    }
+
+    [Fact]
+    public async Task HexIDEs_own_server_is_opened_on_a_held_document_while_the_question_is_still_up()
+    {
+        var reach = new FakeReach { Waiting = { Held }, Question = new TaskCompletionSource<bool>() };
+        var external = Server();
+        var own = Server();
+        var (registry, made, _) = Registry(reach, external, own);
+        await using var _r = registry;
+
+        var opening = registry.OpenDocumentAsync(Held, "text", isProjectMember: true, TestContext.Current.CancellationToken);
+
+        await WaitFor(() => reach.Asked == 1);
+        await own.Received(1).OpenDocumentAsync(Held, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        registry.Connections.Single(c => c.Id == "theirs").Attempt!.Steps.Single().Detail
+            .Should().Be("Waiting for the project's code-trust answer", "the row says so while the question is up");
+        made().Should().Be(0);
+        reach.Question.SetResult(false);
+        await opening;
+        made().Should().Be(0);
     }
 
     [Fact]
@@ -204,6 +227,38 @@ public sealed class ServerReachRoutingTests
         await registry.OpenDocumentAsync(Held, "", isProjectMember: true, TestContext.Current.CancellationToken);
 
         reach.Asked.Should().Be(1);
+    }
+
+    private sealed class MovingWorkspace : ILspWorkspace
+    {
+        public string? Directory { get; set; }
+        public IReadOnlyList<LspWorkspaceFolder> Folders => Directory is null ? [] : [new("P", Directory)];
+    }
+
+    [Fact]
+    public async Task A_workspace_move_reopens_no_held_document_on_an_external_server()
+    {
+        var reach = new FakeReach { Waiting = { Held } };
+        var first = Server();
+        var replacement = Server();
+        var made = 0;
+        var workspace = new MovingWorkspace { Directory = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "Mine")) };
+        await using var registry = new LspClientRegistry(
+        [
+            new LanguageServerRegistration("theirs", "Their Server", DocumentLanguage.Vb6Extensions, DocumentLanguage.Vb6,
+                () => ++made == 1 ? first : replacement),
+        ], Substitute.For<ILogger<LspClientRegistry>>(), workspace, reach: reach);
+        await registry.OpenDocumentAsync(Mine, "", isProjectMember: true, TestContext.Current.CancellationToken);
+        await registry.OpenDocumentAsync(Held, "", isProjectMember: true, TestContext.Current.CancellationToken);
+        made.Should().Be(1);
+
+        workspace.Directory = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "Elsewhere"));
+        await registry.WorkspaceChangedAsync(TestContext.Current.CancellationToken);
+
+        await WaitFor(() => replacement.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(ILspClient.OpenDocumentAsync)));
+        await replacement.Received(1).OpenDocumentAsync(Mine, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await replacement.DidNotReceive().OpenDocumentAsync(Held, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await first.DidNotReceive().OpenDocumentAsync(Held, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     private static async Task WaitFor(Func<bool> condition)

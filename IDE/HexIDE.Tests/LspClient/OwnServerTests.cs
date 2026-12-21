@@ -70,7 +70,12 @@ public sealed class OwnServerTests
         var theirs = registrations.Single(r => r.Id == "theirs");
         own.OwnServer.Should().BeTrue();
         theirs.OwnServer.Should().BeFalse();
-        ((VBLspClient)own.CreateClient()).WorkspaceRootUri().Should().NotBeNull();
-        ((VBLspClient)theirs.CreateClient()).WorkspaceRootUri().Should().BeNull("its workspace leaves the held project out");
+        var ownClient = (VBLspClient)own.CreateClient();
+        var theirClient = (VBLspClient)theirs.CreateClient();
+        ownClient.WorkspaceRootUri().Should().NotBeNull();
+        ownClient.WorkspaceFolders().Should().ContainSingle();
+        // The folders are what the files watched for a server are registered under, too.
+        theirClient.WorkspaceRootUri().Should().BeNull("its workspace leaves the held project out");
+        theirClient.WorkspaceFolders().Should().BeNull();
     }
 }
