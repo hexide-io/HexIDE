@@ -329,3 +329,66 @@ reads back `02/01/2003` under en-GB, as measured above. It was refused until the
 - the display's colour depth. The guest's display wasn't read, and a 256-colour display may well resolve indexes against a palette. That's reasoned, not checked.
 - a Label's painting, because `Point` reads a form or PictureBox;
 - `PaletteMode` and `Palette`.
+
+### Reading `Tag` back: a typed String early-bound, a Variant late-bound (2026-12-21, #7539, SP6)
+
+**The question.** `Tag` stores a String, as measured above. Read back, does it compare as a typed String or as a
+Variant? `Select Case` and the comparison operators answer differently for the two, as the oracle pages on typed
+selectors and on comparing a String with a number record. #7539's first-pass review derived the answers from those
+rules, and they were measured here before HexIDE's tests pinned them.
+
+**The probe.** One `Sub Main` project with a form holding `Label1`, loaded but never shown, built with `/make` on
+vb6.exe 6.00.9782 (SP6) as native code and as p-code, both under `On Error Resume Next`. It wrote 231 lines each,
+the two runs were identical, and `Err` was 0 on every line. Each row read the property three ways:
+- early-bound, as `Form1.Label1.Tag`;
+- through `Dim o As Object`;
+- through `Dim ov As Variant`, both `Set` to `Form1.Label1`.
+
+The comparisons used `Dim v`, with `v = 9`, an Integer. The same rows ran for `Caption`, for `Dim s As String` and
+for a Variant holding the same String, as controls.
+
+`TypeName` was `String` all three ways in every row.
+
+`Select Case`, after `Label1.Tag = 5`:
+
+| Case | early-bound | through `As Object` or `As Variant` |
+|---|---|---|
+| `5 To 5` | matches | matches |
+| `Is > 1` | matches | matches |
+| `Is < 10` | **Case Else** | matches |
+
+`Select Case`, after `Label1.Tag = "10"`, and the same after `Label1.Tag = 10`:
+
+| Case | early-bound | through `As Object` or `As Variant` |
+|---|---|---|
+| `10 To 10` | matches | matches |
+| `Is > 9` | **Case Else** | matches |
+| `9 To 11` | **Case Else** | matches |
+| `Is > 1` | matches | matches |
+
+Comparisons, with `X` the property read each way:
+
+| Expression | `Tag = 5`, early-bound | `Tag = 5`, late-bound | `Tag = "10"`, early-bound | `Tag = "10"`, late-bound |
+|---|---|---|---|---|
+| `X < v` | True | **False** | True | **False** |
+| `X > v` | False | **True** | False | **True** |
+| `X = v` | False | False | False | False |
+| `X < 9` | True | True | False | False |
+| `X > 9` | False | False | True | True |
+| `X = 10` | False | False | True | True |
+| `X = 5` | True | True | False | False |
+
+"Late-bound" is `o.Tag` and `ov.Tag`, which agreed in every row. `Tag = 10` gave the same rows as `Tag = "10"`.
+
+**What it shows.**
+- **Early-bound, `Tag` reads as a typed String,** exactly as `Caption` and `Dim s As String` did in every row.
+  - `Select Case` converts each Case value to a String and compares text, so `"10"` isn't `Is > 9`.
+  - Compared with a Variant number, it compares as text, so `"10" < v` is True with `v` 9.
+- **Through `As Object` or `As Variant`, it reads as a Variant holding a String,** exactly as `o.Caption` and a
+  Variant holding the String did.
+  - `Select Case` compares numerically.
+  - Against a Variant number, the number is the smaller, so `o.Tag < v` is False.
+  - Against a typed number, it compares numerically.
+
+**Nothing overturned.** Every row agrees with the typed-selector and String-against-number rules, and with the
+review's derivation. Recorded so that HexIDE's tests pin measured rows, not derived ones.
