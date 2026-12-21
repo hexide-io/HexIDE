@@ -49,7 +49,7 @@ HexIDE → Why → Status**.
 
 ## Break during a modal wait
 
-### D37. Stepping and nested modal waits remain unmeasured (#4708)
+### D37. Stepping and nested modal waits remain unmeasured (#7552)
 - **VB6:** Ctrl+Break while a handler waits in `Show vbModal`, with no other code running, breaks
   immediately on that Show line in the calling procedure. F5 resumes the wait with the form still modal
   and in front. Measured for a one-shot Timer and a click with an explicit owner in
@@ -61,7 +61,7 @@ HexIDE → Why → Status**.
 - **Status:** single-wait Pause/Continue covered headlessly, and live-checked on Windows (hexide-mcp, 2026-11-18,
   Win10 VM, row d's shape): a real Ctrl+Break gave `[break]` with `Form2.Show vbModal` current, F5 resumed the wait, and a
   second Ctrl+Break in the same wait stopped there again. VB6 stepping
-  from this stop and nested modal pauses are **unmeasured**. Nesting is an explicit #4708 design choice,
+  from this stop and nested modal pauses are **unmeasured** ([#7552](https://github.com/hexide-io/HexIDE/issues/7552)). Nesting is an explicit #4708 design choice,
   not a fidelity claim. Set Next Statement is refused while Show's call is already executing.
 
 ## Edit-and-Continue
@@ -262,7 +262,7 @@ property expansion remains unimplemented; the object is currently a leaf labelle
   gives its element type and bounds in its header, `Class1(1 to 2)`, since #2700 (see D30), where it used to read
   `Variant()`. Whether a UDT-typed array's header still reads `Variant()` has not been re-checked. Locals and
   Watches show a Date outside the calendar range as its invariant serial between `#` signs. VB6's Watch display for
-  these Dates is unmeasured ([#5951](https://github.com/hexide-io/HexIDE/issues/5951)).
+  these Dates is unmeasured ([#7555](https://github.com/hexide-io/HexIDE/issues/7555)).
 - **Why:** matching VB6's display format exactly is costly, and a display difference changes no value the program computes.
 - **Status:** **by design** (approximation). Arrays are capped at 500 shown elements with a "… N more" marker (a
   visible, non-silent cap).
