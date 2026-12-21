@@ -55,9 +55,20 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 var end = begin.IndexOfAny('\r', '\n');
                 var type = (end < 0 ? begin : begin[..end]).ToString().Split((char[]?)null,
                     StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1) ?? component.BaseClass.VBTypeName;
-                if (!ReferenceEquals(component, root)
-                    || !type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
+                if (!ReferenceEquals(component, root))
                     throw MDIFormRunRefusal.For(RefusedShape(type, component));
+
+                if (!type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
+                {
+                    var (carried, _) = new VbFrmFormatDeserializer().Deserialize(block.Text);
+                    var align = carried.PropertyAssignments.LastOrDefault(property =>
+                        property.Key.Equals("Align", StringComparison.OrdinalIgnoreCase)).Value;
+                    // VB6 allows only aligned controls and controls invisible at run time directly on an MDI form.
+                    // A VB6-saved block with no alignment there is invisible at run time (#7500).
+                    if (align is null or 0)
+                        continue;
+                    throw MDIFormRunRefusal.For(RefusedShape(type, component));
+                }
 
                 var (toolbar, _) = new VbFrmFormatDeserializer().Deserialize(block.Text);
                 var properties = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);

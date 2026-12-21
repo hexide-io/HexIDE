@@ -212,6 +212,7 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
     {
         if (!elements.TryGetValue(templateIndex, out var first) || !menuHosts.TryGetValue(templateIndex, out var menu))
             throw new VBRunTimeException(VBStandardError.CantLoadOrUnloadThisObject);      // 361 (defensive)
+        menu = first.Parent as ItemsControl ?? menu;
         var item = newMenuLike!(first);
         VBProps.SetName(item, Name);
         VBProps.SetIndex(item, index);
@@ -238,15 +239,16 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
             throw new VBRunTimeException(VBStandardError.ControlArrayElementIsMissing(index));       // 340
         if (designTimeIndices.Contains(index))
             throw new VBRunTimeException(VBStandardError.CantUnloadControlsCreatedAtDesignTime);      // 362
-        if (menuHosts.TryGetValue(index, out var rowHost) && rowHost is VBMenuBar rowBar)
+        var menu = menuHosts.TryGetValue(index, out var savedMenu) ? control.Parent as ItemsControl ?? savedMenu : null;
+        if (menu is VBMenuBar rowBar)
             AvaloniaInterop.MenuMembers.ChangeRows(rowBar, control, visible: false);
         // A bar that isn't a VBMenuBar counts no rows: it goes when its last visible menu is unloaded (#1140).
-        else if (rowHost is Menu plainBar && control.IsVisible
+        else if (menu is Menu plainBar && control.IsVisible
             && !plainBar.Items.OfType<Control>().Any(other => !ReferenceEquals(other, control) && other.IsVisible))
             AvaloniaInterop.MenuMembers.ChangeBar(plainBar, 0);
         if (hosts.TryGetValue(index, out var host))
             host.Children.Remove(control);
-        if (menuHosts.TryGetValue(index, out var menu))
+        if (menu is not null)
         {
             menu.Items.Remove(control);
         }

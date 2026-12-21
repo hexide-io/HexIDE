@@ -10,6 +10,9 @@ public static class Program
     public static async Task<int> Main(string[] args)
     {
         var mode = args[0];
+        var startRunning = mode == "start-running";
+        var startEnded = mode == "start-ended";
+        if (startRunning || startEnded) mode = "session";
         // Started as an engine's adapter is, with `--dap --workspace <dir>`, the fixture takes its mode from the environment.
         if (mode == "--dap") mode = Environment.GetEnvironmentVariable("HEXIDE_DAP_FIXTURE_MODE") ?? mode;
         var holdStartupThreads = mode.EndsWith("-startup", StringComparison.Ordinal);
@@ -289,7 +292,9 @@ public static class Program
                         for (var i = 0; i < 20; i++)
                             await Send(new { seq = 45, type = "event", @event = "output", body = new { output = $"chatter {i}\n" } });
                 }
-                if (command is "configurationDone" or "next" || mode.StartsWith("run-control", StringComparison.Ordinal) && command is "stepIn" or "stepOut" or "pause" || mode == "run-control" && command == "continue")
+                if (command == "configurationDone" && startEnded)
+                    await Send(new { seq = 4, type = "event", @event = "terminated" });
+                if (command == "configurationDone" && !startRunning && !startEnded || command == "next" || mode.StartsWith("run-control", StringComparison.Ordinal) && command is "stepIn" or "stepOut" or "pause" || mode == "run-control" && command == "continue")
                     await Send(new { seq = 4, type = "event", @event = "stopped", body = new { threadId = 1, reason = "breakpoint" } });
                 if (command == "next" && mode.StartsWith("breakpoints", StringComparison.Ordinal))
                 {

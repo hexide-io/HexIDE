@@ -4634,8 +4634,8 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 The measured child lifecycle, activation and frame values come from the [SP6 oracle](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md)
 and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). The fitted cascade wraps and applies to other saved
 `Client` values by design. Pointer activation and the minimize and restore buttons use the same transitions as the
-corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line or a visible top-level menu SHALL
-refuse with #5313 before Initialize. Maximizing, hiding or showing a child modally, assigning its `Left`, `Top`, `Width` or
+corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line SHALL refuse with #5313 before
+Initialize. Maximizing, hiding or showing a child modally, assigning its `Left`, `Top`, `Width` or
 `Height`, calling `Move` or `Arrange`, and a child's cancellation of a parent unload SHALL refuse with #5313.
 
 #### Scenario: Use a member a plain Form has and an MDI form lacks
@@ -4667,6 +4667,29 @@ refuse with #5313 before Initialize. Maximizing, hiding or showing a child modal
 - **WHEN** the program assigns `ScaleHeight` through an `Object` or `Variant` holding the MDI form, or uses `CallByName` with `VbLet`
 - **THEN** the assignment SHALL raise run-time error 383 and preserve the previous value
 - **AND** an early-bound assignment SHALL report the restricted-function compile error when the statement executes, as measured in [#6734](https://github.com/hexide-io/HexIDE/issues/6734)
+
+### Requirement: The MDI menu bar shows the active child's menus
+
+An active MDI child with saved menus SHALL supply the MDI form's in-window menu bar. A child whose menus are
+all hidden SHALL leave the bar empty. A child without menus, or the absence of an active child, SHALL leave
+the MDI form's own menus on the bar. Clicks and shortcuts SHALL run in the module that owns the displayed
+menus. Child frames SHALL have no menu bar of their own.
+[VB6 SP6 menu measurements](../../../docs/vb6-fidelity-oracle/menus-at-run-time-and-the-menu-bar.md#an-mdi-childs-menu-bar-2026-11-21-4946-sp6).
+
+#### Scenario: Hide or show the active child's only top-level menu
+
+- **WHEN** a program changes the menu's `Visible` while the child is active
+- **THEN** the bar's items SHALL change immediately
+- **AND** at the next message the bar's appearance or disappearance SHALL change the MDI form's `ScaleHeight` by 300 twips, with one MDI form Resize
+- **AND** hiding the last visible item under a menu SHALL still raise 387
+
+#### Scenario: Change the MDI form's own menus while the child's menus are on the bar
+
+- **WHEN** a program changes the `Visible` of the MDI form's own top-level menus
+- **THEN** the displayed items and client area SHALL stay as they were, with no MDI form Resize
+
+Child `WindowList`, saved `NegotiateMenus`, a maximized child's bar and child menus on the system menu bar
+path SHALL refuse with #5313.
 
 ### Requirement: An MDI menu bar and aligned PictureBoxes share the client area
 
@@ -4703,9 +4726,16 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 - **WHEN** the program sets a CommandButton's Value to True, checks an unchecked CheckBox with Value = 1, or selects a previously unselected OptionButton with Value = True
 - **THEN** the control SHALL raise Click during the assignment without taking focus, as measured in [oracle PR #7241](https://github.com/hexide-io/HexIDE/pull/7241)
 
+#### Scenario: Load a carried control saved without alignment directly on the MDI form
+
+- **WHEN** the MDI form has a carried, unmodelled control directly on the form whose saved `Align` is absent or `0`
+- **THEN** the runtime SHALL use the ordinary-form control loader for that block, including its control-specific refusal before Initialize if the loader cannot create it
+
+VB6 allows a control directly on an MDI form if it aligns or is invisible at run time ([#7500](https://github.com/hexide-io/HexIDE/issues/7500)).
+
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a StatusBar sharing the top or right edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a StatusBar sharing the top or right edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form

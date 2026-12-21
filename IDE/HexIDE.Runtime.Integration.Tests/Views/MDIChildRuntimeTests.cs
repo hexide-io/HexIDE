@@ -440,8 +440,6 @@ public class MDIChildRuntimeTests
     [InlineData("Form1.Width = 1000", "Form.Width assignment (MDI child)")]
     [InlineData("Form1.Move 100, 100", "Form.Move (MDI child)")]
     [InlineData("MDIForm1.Arrange 0", "MDIForm.Arrange")]
-    [InlineData("Form1.mnuFile.WindowList = True", "Menu.WindowList (MDI child)")]
-    [InlineData("Debug.Print Form1.mnuFile.WindowList", "Menu.WindowList (MDI child)")]
     public void Unimplemented_members_refuse_at_the_statement(string statement, string feature)
     {
         var run = Run($"""
@@ -450,7 +448,7 @@ public class MDIChildRuntimeTests
             Debug.Print "before"
             {statement}
             Debug.Print "after"
-            """, designerLines: statement.Contains("WindowList", StringComparison.Ordinal) ? HiddenMenu : "");
+            """);
 
         Refusal(run, feature);
         run.Log[^1].Should().Be("before");
@@ -460,7 +458,8 @@ public class MDIChildRuntimeTests
     [InlineData("StartUpPosition = 0", "Form.StartUpPosition (MDI child)")]
     [InlineData("Left = 100", "Form.StartUpPosition (MDI child)")]
     [InlineData("Top = 100", "Form.StartUpPosition (MDI child)")]
-    [InlineData("   Begin VB.Menu mnuFile\r\n      Caption = \"File\"\r\n   End", "Form.Menu (MDI child)")]
+    [InlineData("   Begin VB.Menu mnuFile\r\n      Caption = \"File\"\r\n      WindowList = -1\r\n   End", "Menu.WindowList (MDI child)")]
+    [InlineData("NegotiateMenus = -1", "Form.NegotiateMenus (MDI child)")]
     public void Unimplemented_saved_child_shapes_refuse_before_Initialize(string lines, string feature)
     {
         var run = Run("Form1.Show", designerLines: lines);
@@ -706,13 +705,6 @@ public class MDIChildRuntimeTests
             "Form1 QueryUnload|1", "Form1 Unload", "Form1 Terminate");
     }
 
-    private const string HiddenMenu = """
-           Begin VB.Menu mnuFile
-              Caption = "File"
-              Visible = 0
-           End
-        """;
-
     private static readonly string[] InitialShow =
     [
         "Form1 Initialize", "MDIForm1 Initialize", "MDIForm1 Load|False", "Form1 Load", "MDIForm1 Resize",
@@ -821,12 +813,13 @@ public class MDIChildRuntimeTests
         Action<VBProgram>? afterInput = null, string mdiBlocks = "", string mdiResize = "", string mdiEvents = "",
         bool childLoadVisible = false, string mdiLoad = "", string form1Resize = "", string form1Events = "",
         IDeserializeErrorSink? errorSink = null, Action<VBFormRuntime, string>? onOutput = null, int clientHeight = 2000,
-        int? clientWidth = null, string form1Load = "")
+        int? clientWidth = null, string form1Load = "", string form2Blocks = "", int mdiClientWidth = 4560,
+        int mdiClientHeight = 3015)
     {
         var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
             mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible, form1Resize: form1Resize,
             form1Events: form1Events, errorSink: errorSink, clientHeight: clientHeight, clientWidth: clientWidth,
-            form1Load: form1Load);
+            form1Load: form1Load, form2Blocks: form2Blocks, mdiClientWidth: mdiClientWidth, mdiClientHeight: mdiClientHeight);
 
         var run = new Result([], []);
         var owner = new Window();
@@ -890,7 +883,8 @@ public class MDIChildRuntimeTests
         bool ordinaryForm = false, bool otherClientSize = false, string mdiBlocks = "", string mdiResize = "",
         string mdiEvents = "", string mdiLoad = "", string mdiActivate = "", string childActivate = "",
         bool childLoadVisible = false, string form1Resize = "", string form1Events = "", IDeserializeErrorSink? errorSink = null,
-        int clientHeight = 2000, int? clientWidth = null, string form1Load = "")
+        int clientHeight = 2000, int? clientWidth = null, string form1Load = "", string form2Blocks = "",
+        int mdiClientWidth = 4560, int mdiClientHeight = 3015)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
         AddForm($"""
@@ -900,15 +894,15 @@ public class MDIChildRuntimeTests
                Caption = "MDIForm1"
                ClientLeft = 120
                ClientTop = 465
-               ClientWidth = 4560
-               ClientHeight = 3015
+               ClientWidth = {mdiClientWidth}
+               ClientHeight = {mdiClientHeight}
                StartUpPosition = 3
             {mdiBlocks}
             End
             Attribute VB_Name = "MDIForm1"
             """, "MDIForm1", "MDIForm");
         AddChild("Form1", designerLines);
-        AddChild("Form2", "");
+        AddChild("Form2", form2Blocks);
         if (main is not null)
         {
             var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);

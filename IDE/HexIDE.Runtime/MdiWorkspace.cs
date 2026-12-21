@@ -8,6 +8,8 @@ using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using HexIDE.Runtime.AvaloniaInterop;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime;
@@ -23,6 +25,9 @@ internal sealed class MdiWorkspace : Canvas
     private readonly List<MdiChildFrame> activationOrder = [];
     private readonly List<MdiChildFrame> windowListOrder = [];
     private readonly MdiWindowListMenu? windowListMenu;
+    private readonly VBMenuBar menuBar;
+    private readonly Menu ownMenus = new();
+    private Menu displayedMenus;
     private readonly bool scrollBarsEnabled;
     private bool horizontalBar;
     private bool verticalBar;
@@ -31,11 +36,13 @@ internal sealed class MdiWorkspace : Canvas
     private int created;
     private int zOrder;
 
-    internal MdiWorkspace(VBFormRuntime parent, bool scrollBarsEnabled, MdiWindowListMenu? windowListMenu)
+    internal MdiWorkspace(VBFormRuntime parent, bool scrollBarsEnabled, MdiWindowListMenu? windowListMenu, VBMenuBar menuBar)
     {
         ParentForm = parent;
         this.scrollBarsEnabled = scrollBarsEnabled;
         this.windowListMenu = windowListMenu;
+        this.menuBar = menuBar;
+        displayedMenus = ownMenus;
         UseLayoutRounding = false;
         ClipToBounds = true;
         Background = Avalonia.Media.Brushes.Transparent;
@@ -231,6 +238,7 @@ internal sealed class MdiWorkspace : Canvas
         if (ReferenceEquals(ActiveChild, child))
         {
             ActiveChild = null;
+            UpdateMenuBar();
             removed = true;
         }
         if (removed)
@@ -254,6 +262,7 @@ internal sealed class MdiWorkspace : Canvas
         if (index > ninth)
             (windowListOrder[ninth], windowListOrder[index]) = (windowListOrder[index], windowListOrder[ninth]);
         UpdateWindowList();
+        UpdateMenuBar();
         if (Unloading)
             return;
         using var posting = (next ?? previous)?.Context.Events.Posting();
@@ -271,5 +280,30 @@ internal sealed class MdiWorkspace : Canvas
             next.RestoreControlFocus();
             next.Context.FocusFormWithoutControl();
         }
+    }
+
+    private void UpdateMenuBar()
+    {
+        var next = ActiveChild?.Menus ?? ownMenus;
+        if (ReferenceEquals(displayedMenus, next))
+            return;
+
+        menuBar.Close();
+        MoveItems(menuBar, displayedMenus);
+        MoveItems(next, menuBar);
+        displayedMenus = next;
+
+        // Swapping one visible row for another needs layout of the new items, with no change in client size.
+        foreach (var item in menuBar.Items.OfType<Control>())
+            menuBar.PrepareItem(item);
+        MenuMembers.ChangeRows(menuBar);
+    }
+
+    private static void MoveItems(Menu from, Menu to)
+    {
+        var items = from.Items.ToArray();
+        from.Items.Clear();
+        foreach (var item in items)
+            to.Items.Add(item);
     }
 }
