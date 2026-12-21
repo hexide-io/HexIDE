@@ -66,7 +66,7 @@ public sealed class MakeWithMenuTests : IDisposable
             Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(), new FileBaselineStore(),
             strings, Substitute.For<IHeaderRefresher>(), Substitute.For<IComponentRegistry>(), contributed: types, trust: trust);
         var inPlace = new Vb6ToolchainService(Substitute.For<ILspClient>(), events, windows, strings, trust, records,
-            types, new NetworkOutputConsent());
+            types, new NetworkOutputConsent(), new BuildGuard());
         makes = new ProjectToolchainMakes(types, choices, packaged, inPlace, windows, strings);
         menu = new MakeWithMenuViewModel(makes, choices, focus, strings);
     }

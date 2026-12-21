@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
-using System.Threading;
 using System.Threading.Tasks;
 using HexIDE.Events;
 using HexIDE.Localization;
@@ -42,14 +41,22 @@ public class Vb6ToolchainService : IVb6ToolchainService
     private readonly ProjectMakers makers;
     private readonly ProjectToolchains toolchains;
     private readonly NetworkOutputConsent networkOutput;
-    private int building;
+    private readonly BuildGuard builds;
 
-    public bool IsBuilding => Volatile.Read(ref building) != 0;
-    public event Action? IsBuildingChanged;
+    /// <summary>Whether a build of any kind holds the IDE's <see cref="BuildGuard"/>, a packaged Make's included (#7549).</summary>
+    public bool IsBuilding => builds.IsHeld;
+
+    public event Action? IsBuildingChanged
+    {
+        add => builds.Changed += value;
+        remove => builds.Changed -= value;
+    }
 
     public Vb6ToolchainService(ILspClient lspClient, IEventBus eventBus, IWindowManager windowManager, ILocalizationService localization,
-        CodeTrust trust, ProjectRunRecords runRecords, ContributedProjects contributed, NetworkOutputConsent networkOutput)
+        CodeTrust trust, ProjectRunRecords runRecords, ContributedProjects contributed, NetworkOutputConsent networkOutput,
+        BuildGuard builds)
     {
+        this.builds = builds;
         this.trust = trust;
         this.networkOutput = networkOutput;
         this.runRecords = runRecords;
@@ -75,24 +82,12 @@ public class Vb6ToolchainService : IVb6ToolchainService
     public Task<bool> MakeInPlaceAsync(ProjectDefinition project, IProjectToolchain toolchain) =>
         WithBuildGuardAsync(async () => (await BuildAsync(project, forRun: false, toolchain)).Built is not null, false);
 
-    private async Task<T> WithBuildGuardAsync<T>(Func<Task<T>> build, T busy)
-    {
-        if (Interlocked.CompareExchange(ref building, 1, 0) != 0)
+    private Task<T> WithBuildGuardAsync<T>(Func<Task<T>> build, T busy) =>
+        builds.RunAsync(build, () =>
         {
             eventBus.Publish(new StatusMessageEvent(_localization.GetString("Str.StatusBar.BuildInProgress")));
             return busy;
-        }
-        try
-        {
-            IsBuildingChanged?.Invoke();
-            return await build();
-        }
-        finally
-        {
-            Volatile.Write(ref building, 0);
-            IsBuildingChanged?.Invoke();
-        }
-    }
+        });
 
     /// <summary>
     /// What was at the program's path just before VB6 started. Run with VB6 starts the program only if the build changed it,
@@ -100,8 +95,12 @@ public class Vb6ToolchainService : IVb6ToolchainService
     /// </summary>
     private sealed record ProgramBefore(bool Existed, string? Hash);
 
-    /// <summary>A build that succeeded: the program's path, and what was there before it.</summary>
-    private sealed record Built(string Program, ProgramBefore Before, IProjectToolchain Toolchain);
+    /// <summary>
+    /// A build that succeeded: the program's path, what was there before it, and the project file it was built from, read
+    /// when the build began. The project can be saved under another name while it builds; its record stays with the file that
+    /// was built (#7549).
+    /// </summary>
+    private sealed record Built(string Program, ProgramBefore Before, IProjectToolchain Toolchain, string ProjectFile);
 
     private async Task<(Built? Built, bool Unavailable)> BuildAsync(ProjectDefinition project, bool forRun, IProjectToolchain? selected = null)
     {
@@ -160,7 +159,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
                 forRun ? NetworkOutputUse.Run : NetworkOutputUse.Make))
             return default;
 
-        if (FileExists(exePath) && !(forRun && IsLastRunExe(project, exePath, toolchain)))
+        if (FileExists(exePath) && !(forRun && IsLastRunExe(projectFile, exePath, toolchain)))
         {
             if (await windowManager.MessageBox(
                     string.Format(_localization.GetString("Str.FilePicker.ReplaceExisting"), Path.GetFileName(exePath)),
@@ -236,7 +235,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
         }
 
         await ReportRecoveryAsync();
-        return (outcome.Succeeded ? new Built(exePath, before, toolchain) : null, false);
+        return (outcome.Succeeded ? new Built(exePath, before, toolchain, projectFile) : null, false);
 
         async Task ReportRecoveryAsync()
         {
@@ -343,8 +342,8 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
         // Recorded only now, once the build is known to have written it, so the exemption from the replace question is
         // never earned by a file this build didn't make (#6666).
-        if (project.AbsolutePath is { } projectFile && toolchains.OwnerIdOf(built.Toolchain) is { } owner)
-            runRecords.RecordLastRunExe(projectFile, new LastRunExe(Path.GetFileName(exePath), hash)
+        if (toolchains.OwnerIdOf(built.Toolchain) is { } owner)
+            runRecords.RecordLastRunExe(built.ProjectFile, new LastRunExe(Path.GetFileName(exePath), hash)
             {
                 Owner = owner,
                 Toolchain = built.Toolchain.Id,
@@ -358,8 +357,8 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
     // The record is the user's profile's, never the sidecar's: a download can carry a sidecar naming the program it ships,
     // which would let the first Run with VB6 replace it unasked (#5922).
-    private bool IsLastRunExe(ProjectDefinition project, string exePath, IProjectToolchain toolchain) =>
-        project.AbsolutePath is { } projectFile && toolchains.OwnerIdOf(toolchain) is { } owner &&
+    private bool IsLastRunExe(string projectFile, string exePath, IProjectToolchain toolchain) =>
+        toolchains.OwnerIdOf(toolchain) is { } owner &&
         runRecords.LastRunExes(projectFile).FirstOrDefault(previous => previous.Owner == owner && previous.Toolchain == toolchain.Id)
             is { } previous &&
         HexIDE.IO.HostFilePath.Comparer.Equals(previous.FileName, Path.GetFileName(exePath)) &&

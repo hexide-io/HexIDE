@@ -109,9 +109,10 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         private readonly string exePath;
 
         public Build(IWindowManager windows, IEventBus events, ILocalizationService strings, ProjectRunRecords records,
-            string exePath, Compiler compiler, ContributedProjects? contributed = null)
+            string exePath, Compiler compiler, ContributedProjects? contributed = null, BuildGuard? builds = null)
             : base(Substitute.For<ILspClient>(), events, windows, strings, new CodeTrust(windows, strings, _ => false), records,
-                contributed ?? TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler), new HexIDE.Projects.NetworkOutputConsent())
+                contributed ?? TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler), new HexIDE.Projects.NetworkOutputConsent(),
+                builds ?? new BuildGuard())
         {
             this.compiler = compiler;
             this.exePath = exePath;
@@ -135,7 +136,11 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
         {
             path.Should().Be(exePath);
             Starts++;
+            StartedText.Add(File.ReadAllText(path));
         }
+
+        /// <summary>What each program it started held when it started it.</summary>
+        public List<string> StartedText { get; } = [];
     }
 
     [Fact]
@@ -1004,6 +1009,109 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
             kept.Should().BeEmpty();
             File.ReadAllText(ExePath).Should().Be("original");
         }
+    }
+
+    // A packaged Make of another project, aimed at this project's program while Run with VB6 built it, wrote over it. Run
+    // then started that program and recorded it as its own last run (#7549, measured on main at a4c94acf9). With one guard
+    // for every build, the Make is refused while Run holds it, and says why.
+    [AvaloniaFact]
+    public async Task A_packaged_Make_is_refused_while_Run_with_VB6_builds_and_starts_its_program()
+    {
+        var builds = new BuildGuard();
+        var (service, packaged, native) = Overlapping(builds);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        native.BuildAsync(Arg.Any<ToolchainBuildRequest>()).Returns(async call =>
+        {
+            var output = call.Arg<ToolchainBuildRequest>().Program;
+            File.WriteAllText(output, "native bytes");
+            entered.SetResult();
+            await finish.Task;
+            return (ToolchainResult?)new ToolchainResult(true, "", [], [output]);
+        });
+        var other = new ProjectDefinition(VBProjectType.EXE, "Other")
+            { Format = new StandInFormat(), AbsolutePath = Path.Join(directory, "Other.vbp") };
+
+        var run = service.RunWithVb6Async(project);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await FluentActions.Awaiting(() => packaged.MakeProject(other)).Should().ThrowAsync<OperationCanceledException>();
+        }
+        finally
+        {
+            finish.SetResult();
+            await run;
+        }
+
+        var outcome = await MakeOutcomes.Latest!.Ended.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        outcome.WhyNot.Should().Be("another build is running, so Other wasn't made and nothing was written");
+        events.Received(1).Publish(new StatusMessageEvent("Str.StatusBar.BuildInProgress"));
+        await windows.DidNotReceiveWithAnyArgs().SaveFilePickerAsync(default!, default);
+        service.StartedText.Should().Equal("native bytes");
+        records.LastRunExes(project.AbsolutePath!).Should().ContainSingle()
+            .Which.Hash.Should().Be(Convert.ToHexString(SHA256.HashData("native bytes"u8)));
+        builds.IsHeld.Should().BeFalse();
+    }
+
+    // The other way round: a packaged Make holds the guard from its start, so Run with VB6 asked while its save dialog is open
+    // builds nothing, and F5 and Start Once With see a build running (#7549).
+    [AvaloniaFact]
+    public async Task Run_with_VB6_is_refused_while_a_packaged_Make_runs()
+    {
+        var builds = new BuildGuard();
+        var (service, packaged, native) = Overlapping(builds);
+        var picker = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        windows.SaveFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerSaveOptions>(), Arg.Any<string?>())
+            .Returns(_ => picker.Task);
+        var other = new ProjectDefinition(VBProjectType.EXE, "Other")
+            { Format = new StandInFormat(), AbsolutePath = Path.Join(directory, "Other.vbp") };
+
+        var make = packaged.MakeProject(other);
+        service.IsBuilding.Should().BeTrue();
+        await service.RunWithVb6Async(project);
+        picker.SetResult(null);
+        await FluentActions.Awaiting(() => make).Should().ThrowAsync<OperationCanceledException>();
+
+        await native.DidNotReceiveWithAnyArgs().BuildAsync(default!);
+        service.Starts.Should().Be(0);
+        events.Received(1).Publish(new StatusMessageEvent("Str.StatusBar.BuildInProgress"));
+        builds.IsHeld.Should().BeFalse();
+        service.IsBuilding.Should().BeFalse();
+    }
+
+    // Saved under another name in its folder while it built: the record stays with the project file that was built, so the
+    // renamed project's first Run asks before replacing a program its own file never built (#7549).
+    [Fact]
+    public async Task A_project_saved_under_another_name_while_it_builds_is_credited_under_the_file_that_was_built()
+    {
+        var built = project.AbsolutePath!;
+        var renamed = Path.Combine(directory, "Another.vbp");
+        build.DuringBuild = _ => project.AbsolutePath = renamed;
+
+        await build.RunWithVb6Async(project);
+
+        build.Starts.Should().Be(1);
+        records.LastRunExes(built).Should().ContainSingle();
+        records.LastRunExes(renamed).Should().BeEmpty();
+    }
+
+    // Run with VB6 over a stand-in toolchain that builds in place, and a ProjectService whose packaged Make writes HexIDE's
+    // runner, here a file holding "packaged bytes", sharing one guard as the IDE's do.
+    private (Build Service, ProjectService Packaged, IProjectToolchain Native) Overlapping(BuildGuard builds)
+    {
+        var native = StandInToolchain("in-place");
+        var types = TestMakers.Vb6WithMaker(directory, native);
+        var standalone = Directory.CreateDirectory(Path.Join(directory, "standalone")).FullName;
+        File.WriteAllText(Path.Join(standalone, Vb6ProjectMaker.StandaloneRunnerName()!), "packaged bytes");
+        windows.SaveFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerSaveOptions>(), Arg.Any<string?>())
+            .Returns(ExePath);
+        var service = new Build(windows, events, strings, records, ExePath, new Compiler(ExePath), types, builds);
+        var packaged = new ProjectService(null!, windows, events, projects, Substitute.For<IRecentProjectsService>(),
+            Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(), new FileBaselineStore(),
+            strings, Substitute.For<IHeaderRefresher>(), Substitute.For<IComponentRegistry>(), contributed: types,
+            trust: new CodeTrust(windows, strings, _ => false), builds: builds);
+        return (service, packaged, native);
     }
 
     // Run with VB6 starts only a program its build wrote (#6666). An ActiveX DLL's or control's build writes no .exe at all:

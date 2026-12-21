@@ -302,8 +302,9 @@ public partial class DISetup
                 ctx.Inject<AddinProjectTemplateService>(out var templates);
                 ctx.Inject<CodeTrust>(out var trust);
                 ctx.Inject<HexIDE.Projects.NetworkOutputConsent>(out var networkOutput);
+                ctx.Inject<HexIDE.Projects.BuildGuard>(out var builds);
                 return new ProjectService(newProjectVm, windowManager, eventBus, projectManager, recentProjects, referenceLibraryService, sidecar, baselineStore, localization, headerRefresher, componentRegistry, archives, lspClient,
-                    contributed, documents, templates, trust, HexIDE.Projects.OutsideSaveConsent.Profile, networkOutput);
+                    contributed, documents, templates, trust, HexIDE.Projects.OutsideSaveConsent.Profile, networkOutput, builds);
             })
             .Bind().As(Singleton).To(ctx =>
             {
@@ -416,6 +417,7 @@ public partial class DISetup
                 return new FocusedProjectUtil(documentDockService, projectManager, archives);
             })
             .Bind<HexIDE.Projects.NetworkOutputConsent>().As(Singleton).To(_ => HexIDE.Projects.NetworkOutputConsent.Profile)
+            .Bind<HexIDE.Projects.BuildGuard>().As(Singleton).To<HexIDE.Projects.BuildGuard>()
             .Bind<IVb6ToolchainService>().As(Singleton).To<Vb6ToolchainService>()
             .Bind<IReferenceLibraryService>().As(Singleton).To<ReferenceLibraryService>()
             .Bind<ITypeLibraryService>().As(Singleton).To<TypeLibraryService>()
