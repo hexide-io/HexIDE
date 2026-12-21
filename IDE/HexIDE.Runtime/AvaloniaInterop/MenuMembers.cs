@@ -208,11 +208,15 @@ internal static class MenuMembers
         {
             if (!property.Name.Equals("MDIChild", StringComparison.OrdinalIgnoreCase) || property.Lines.Count == 0)
                 continue;
-            var line = property.Lines[0];
-            var value = line[(line.IndexOf('=') + 1)..].Split('\'')[0].Trim();
-            return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var child) && child != 0;
+            return IsMdiChildLine(property.Lines[0]);
         }
         return false;
+    }
+
+    internal static bool IsMdiChildLine(string line)
+    {
+        var value = line[(line.IndexOf('=') + 1)..].Split('\'')[0].Trim();
+        return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var child) && child != 0;
     }
 
     private static bool IsShared(PropertyClass property) =>

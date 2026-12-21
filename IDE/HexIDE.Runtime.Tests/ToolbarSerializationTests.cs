@@ -32,13 +32,100 @@ public class ToolbarSerializationTests
     }
 
     // #7309, th1 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md.
-    [Fact]
-    public void A_toolbar_and_its_held_controls_are_carried_verbatim_through_a_save()
+    // #7378's h0/h3/h4 on the same page also load without the warning (#7467).
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void A_toolbar_and_its_held_controls_are_carried_verbatim_through_a_save(int align)
+    {
+        var toolbar = HeldToolbar(align);
+        var sink = new Sink();
+        var form = LoadHeldToolbar(toolbar, sink);
+        sink.UnknownControls.Should().BeEmpty("HexIDE runs this held Toolbar (#7467)");
+        form.CanSaveFaithfully.Should().BeTrue();
+        var root = form.Components.Should().ContainSingle().Which;
+        root.BaseClass.Should().BeOfType<FormComponentClass>();
+        root.GetPropertyOrDefault(FormDeserializer.CarriedRuntimeControlCountProperty).Should().Be(1);
+        form.UnknownChildSubtreeTexts.Should().ContainSingle().Which.ReplaceLineEndings().Should().Be(toolbar.ReplaceLineEndings());
+
+        var (saved, _) = new FormSerializer().Serialize(form, "Form1.frm");
+        saved.ReplaceLineEndings().Should().Contain(toolbar.ReplaceLineEndings());
+    }
+
+    // #7467 keeps the load warning when the saved MDIChild line rules out #7378's ordinary-form layouts.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void A_held_toolbar_at_other_alignment_still_warns_on_an_mdi_child(int align)
+    {
+        var sink = new Sink();
+        var form = LoadHeldToolbar(HeldToolbar(align), sink, rootProperties: "   mdiChild = -1  'True");
+        sink.UnknownControls.Should().Equal("Toolbar1");
+        form.Components[0].GetPropertyOrDefault(FormDeserializer.CarriedRuntimeControlCountProperty).Should().Be(0);
+    }
+
+    // #7467, saved properties that trigger the existing #7432 refusal before Form_Load.
+    [Theory]
+    [InlineData(0, "Align = 0", "Align = 0\n      Visible = 0")]
+    [InlineData(3, "Align = 3", "Align = 3\n      Visible = 0")]
+    [InlineData(4, "Align = 4", "Align = 4\n      Visible = 0")]
+    [InlineData(0, "NumButtons = 2", "NumButtons = 0")]
+    [InlineData(3, "NumButtons = 2", "NumButtons = 0")]
+    [InlineData(4, "NumButtons = 2", "NumButtons = 0")]
+    [InlineData(3, "BeginProperty Button2", "BeginProperty Button2\n            Caption = \"Alpha\"")]
+    [InlineData(4, "BeginProperty Button2", "BeginProperty Button2\n            Caption = \"Alpha\"")]
+    [InlineData(3, "Align = 3", "Align = 3\n      Style = 1")]
+    [InlineData(4, "Align = 4", "Align = 4\n      Wrappable = 0")]
+    public void A_held_toolbar_with_a_saved_layout_refusal_still_warns(int align, string before, string after)
+    {
+        var sink = new Sink();
+        var form = LoadHeldToolbar(HeldToolbar(align).Replace(before, after, StringComparison.Ordinal), sink);
+        sink.UnknownControls.Should().Equal("Toolbar1");
+        form.Components[0].GetPropertyOrDefault(FormDeserializer.CarriedRuntimeControlCountProperty).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(3, "VB.PictureBox", "Align = 1", true, 0)]
+    [InlineData(4, "MSComctlLib.Toolbar", "", true, 1)]
+    [InlineData(4, "MSComctlLib.StatusBar", "", true, 0)]
+    [InlineData(3, "MSComctlLib.Toolbar", "Align = 0", false, 2)]
+    [InlineData(4, "VB.PictureBox", "Align = 0", false, 1)]
+    [InlineData(4, "MSComctlLib.StatusBar", "Align = 0", false, 1)]
+    public void A_held_side_toolbar_warns_if_another_control_is_aligned(
+        int align, string otherType, string otherProperty, bool warns, int carriedCount)
+    {
+        var other = $"""
+               Begin {otherType} Other1
+                  {otherProperty}
+               End
+            """;
+        var sink = new Sink();
+        var form = LoadHeldToolbar(HeldToolbar(align), sink, otherControls: other);
+        sink.UnknownControls.Should().Equal(warns ? ["Toolbar1"] : Array.Empty<string>());
+        form.Components[0].GetPropertyOrDefault(FormDeserializer.CarriedRuntimeControlCountProperty).Should().Be(carriedCount);
+    }
+
+    // #7467 leaves the button-width and row-height checks to F5.
+    [Theory]
+    [InlineData(0, "Height = 420", "Height = 375")]
+    [InlineData(3, "Width = 4560", "Width = 1700")]
+    public void A_held_toolbar_needing_a_layout_check_defers_the_refusal_to_f5(int align, string before, string after)
+    {
+        var sink = new Sink();
+        var form = LoadHeldToolbar(HeldToolbar(align).Replace(before, after, StringComparison.Ordinal), sink);
+        sink.UnknownControls.Should().BeEmpty();
+        form.Components[0].GetPropertyOrDefault(FormDeserializer.CarriedRuntimeControlCountProperty).Should().Be(1);
+    }
+
+    private static string HeldToolbar(int align)
     {
         const string space = " ";
-        const string toolbar = $$"""
+        return $$"""
                Begin MSComctlLib.Toolbar Toolbar1{{space}}
-                  Align = 1
+                  Align = {{align}}
                   Left = 0
                   Top = 0
                   Width = 4560
@@ -69,24 +156,22 @@ public class ToolbarSerializationTests
                   End
                End
             """;
+    }
+
+    private static FormDefinition LoadHeldToolbar(string toolbar, Sink sink, string rootProperties = "", string otherControls = "")
+    {
         var source = $$"""
             VERSION 5.00
             Begin VB.Form Form1
                ClientHeight = 3015
                ClientWidth = 4560
+            {{rootProperties}}
             {{toolbar}}
+            {{otherControls}}
             End
             Attribute VB_Name = "Form1"
             """;
-        var sink = new Sink();
-        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink)!;
-        sink.UnknownControls.Should().BeEmpty("HexIDE runs th1's Toolbar (#7342)");
-        form.CanSaveFaithfully.Should().BeTrue();
-        form.Components.Should().ContainSingle().Which.BaseClass.Should().BeOfType<FormComponentClass>();
-        form.UnknownChildSubtreeTexts.Should().ContainSingle().Which.ReplaceLineEndings().Should().Be(toolbar.ReplaceLineEndings());
-
-        var (saved, _) = new FormSerializer().Serialize(form, "Form1.frm");
-        saved.ReplaceLineEndings().Should().Contain(toolbar.ReplaceLineEndings());
+        return new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink)!;
     }
 
     // #7310, ta1 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md and se2 in

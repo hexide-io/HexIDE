@@ -350,13 +350,15 @@ public class FormDeserializer
         // own order for the flat view.
         var preservedSubtreesSeen = 0;
         var tabIndexes = new List<(int Saved, Action<int>? Write)>();
+        var mdiChildLines = rootComponent.OrderedRawProperties.Find(p => p.Name.Equals("MDIChild", StringComparison.OrdinalIgnoreCase)).RawLines;
+        var isMdiChild = mdiChildLines is { Count: > 0 } && MenuMembers.IsMdiChildLine(mdiChildLines[0]);
         var expansion = projectControlExpansion;
         var limits = expansionLimits ?? UserControlExpansion.DefaultLimits(rootType);
         var remainingControls = limits.Controls;
         var expandedCopyBlocked = false;
         if (limits.RereadCopyControls is { } copyBudget)
         {
-            var ownControls = CountLocalControls(rootComponent, extraComponents);
+            var ownControls = CountLocalControls(rootComponent, extraComponents, isMdiChild);
             expandedCopyBlocked = ownControls > copyBudget;
             remainingControls = Math.Min(remainingControls, copyBudget - ownControls);
         }
@@ -456,7 +458,8 @@ public class FormDeserializer
                 // warning used to tell the user, as the project opened, that a control which works did not (#1084, #2327).
                 if (exceededLimit is { } limit)
                     new UserControlExpansion.Refusal(serializedComponent.Name, serializedComponent.Type, limit).Log(errorSink);
-                else if (RunsWhenCarried(serializedComponent, rootType, extraComponents, parent.BaseClass is FormComponentClass))
+                else if (RunsWhenCarried(serializedComponent, rootComponent, extraComponents,
+                    parent.BaseClass is FormComponentClass, isMdiChild))
                     parent.SetProperty(CarriedRuntimeControlCountProperty,
                         UserControlExpansion.AddControls(parent.GetPropertyOrDefault(CarriedRuntimeControlCountProperty), 1));
                 else
@@ -1746,9 +1749,10 @@ public class FormDeserializer
         && component.PropertyAssignments.FindLast(p => p.Key.Equals("Align", StringComparison.OrdinalIgnoreCase)).Value is 1 or 2
         && component.PropertyAssignments.FindLast(p => p.Key.Equals("Index", StringComparison.OrdinalIgnoreCase)).Value is int;
 
-    private static bool RunsWhenCarried(VBSerializedComponent component, string rootType,
-        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool directlyOnRoot)
+    private static bool RunsWhenCarried(VBSerializedComponent component, VBSerializedComponent root,
+        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool directlyOnRoot, bool isMdiChild)
     {
+        var rootType = root.Type;
         var holdsControls = component.SubComponents.Count != 0;
         var inArray = component.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase));
         if (inArray && component.Type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
@@ -1758,12 +1762,22 @@ public class FormDeserializer
         if (!holdsControls)
             return true;
 
-        var align = component.PropertyAssignments.Find(p => p.Key.Equals("Align", StringComparison.OrdinalIgnoreCase)).Value;
         // F5 runs a held bar only when it's directly on the form or MDI form (VBLoader reads only the root's carried blocks).
-        // Align 2 is refused below. Since #7378, F5 also runs a held bar at Align 0, 3 or 4 on an ordinary form, in the
-        // measured shapes, but this still warns for it: it can't tell an MDI child here, and #7432's shapes still refuse at
-        // F5. Deciding the warning as F5 does is #7467.
-        return directlyOnRoot && align is null or 1 or 2
+        if (!directlyOnRoot)
+            return false;
+
+        var align = component.PropertyAssignments.Find(p => p.Key.Equals("Align", StringComparison.OrdinalIgnoreCase)).Value;
+        // Align 2 is refused below. #7378's measured Align 0, 3 and 4 shapes run on ordinary forms.
+        // Check the saved #7432 restrictions here (#7467). Buttons needing a second row or an Align 0 bar
+        // shorter than its laid-out row still get their named refusal at F5.
+        var canRunAtAlignment = align switch
+        {
+            null or 1 or 2 => true,
+            int edge and (0 or 3 or 4) => rootType == "VB.Form" && !isMdiChild
+                && CanRunSavedHeldToolbar(component, root, edge, extraComponents),
+            _ => false,
+        };
+        return canRunAtAlignment
             && ToolbarComponentClass.CanHostControls(align as int?, rootType, holdsControls,
                 Children(component, ToolbarComponentClass.Instance));
 
@@ -1789,7 +1803,52 @@ public class FormDeserializer
         }
     }
 
-    private static int CountLocalControls(VBSerializedComponent root, IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents)
+    private static bool CanRunSavedHeldToolbar(VBSerializedComponent toolbar, VBSerializedComponent root, int align,
+        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents)
+    {
+        object? Saved(string name) => toolbar.PropertyAssignments.FindLast(p => p.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
+        if (Saved("Visible") is 0
+            || Saved("Buttons") is not Dictionary<string, object> buttons
+            || buttons.GetValueOrDefault("NumButtons") is not int count || count <= 0)
+            return false;
+        if (align == 0)
+            return true;
+        if (Saved("Style") is 1 || Saved("Wrappable") is 0 || root.SubComponents.Any(HasAlignedControl))
+            return false;
+
+        for (var index = 1; index <= count; index++)
+            if (buttons.GetValueOrDefault("Button" + index) is not Dictionary<string, object> button
+                || button.GetValueOrDefault("Caption") is not (null or ""))
+                return false;
+        return true;
+
+        bool HasAlignedControl(VBSerializedComponent other) =>
+            other != toolbar && HasAlignment(other) || other.SubComponents.Any(HasAlignedControl);
+
+        bool HasAlignment(VBSerializedComponent other)
+        {
+            if (other.Type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var (name, lines) in other.OrderedRawProperties)
+                    if (name.Equals("Align", StringComparison.OrdinalIgnoreCase) && lines.Count > 0
+                        && VBLoader.RawNumberFromLine(lines[0]) is { } saved)
+                        return saved != 0;
+                return true; // The runtime reads an omitted Toolbar Align as 1.
+            }
+            if (ModelledClass(other, extraComponents) is { } known && known.Properties.Contains(VBProperties.AlignProperty))
+            {
+                var index = other.PropertyAssignments.FindLastIndex(p => p.Key.Equals("Align", StringComparison.OrdinalIgnoreCase));
+                if (index < 0)
+                    return VBProperties.AlignProperty.DefaultValue(known) != VBAlign.vbNone;
+                if (TryReadEnumValue(other.PropertyAssignments[index].Value, other.PropertyValueTexts[index].Value, out var saved))
+                    return saved != 0;
+            }
+            return other.OrderedRawProperties.Any(p => p.RawLines.Any(FormPictureBoxLayout.HasSavedAlignment));
+        }
+    }
+
+    private static int CountLocalControls(VBSerializedComponent root,
+        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool isMdiChild)
     {
         // Reserve space for the reread definition's own controls before spending any ancestor's budget on placements.
         var count = 0;
@@ -1801,7 +1860,7 @@ public class FormDeserializer
             var componentClass = ModelledClass(component, extraComponents);
             if (componentClass is null)
             {
-                if (RunsWhenCarried(component, root.Type, extraComponents, directlyOnRoot))
+                if (RunsWhenCarried(component, root, extraComponents, directlyOnRoot, isMdiChild))
                     count = UserControlExpansion.AddControls(count, 1);
                 continue;
             }
