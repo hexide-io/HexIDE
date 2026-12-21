@@ -472,12 +472,17 @@ on `c.Tag = 1` with an empty `Tag`. VB6 gives False there.
 **The probe.** A `Sub Main` project, built and run as above, native code and p-code, with identical output and `Err`
 0 on every line. `Form1` was saved with `Tag = "saved"` on its own `Begin VB.Form` block, and `Form2` with no `Tag`
 line. Each form's `Form_Load` wrote `TypeName(Me.Tag)` and the value, and `Sub Main` wrote the same after `Load`.
-Neither form was shown.
+Neither form was shown. A second project, built and run the same way with the same result in both builds, held an
+`MDIForm` saved with `Tag = "parent"` and an MDI child saved with `Tag = "child"`. `Sub Main` loaded the child, which
+loaded the `MDIForm` first: its `MDIForm_Load` line came out first.
 
 | Form | In `Form_Load` | In `Sub Main` after `Load` |
 |---|---|---|
 | `Form1`, saved `Tag = "saved"` | `String`, `saved` | `String`, `saved` |
 | `Form2`, no saved `Tag` | `String`, empty | `String`, empty |
+| an MDI child, saved `Tag = "child"` | `String`, `child` | `String`, `child` |
+| the `MDIForm`, saved `Tag = "parent"` | `String`, `parent`, in `MDIForm_Load` | `String`, `parent` |
 
-**What it shows.** A form's saved `Tag` is in place by the time its `Form_Load` runs, as a String. With none saved,
-it reads as an empty String, as the Locals window's `Me` rows record for an unset form.
+**What it shows.** A form's saved `Tag`, an MDI child's and an `MDIForm`'s included, is in place by the time its
+load event runs, as a String. With none saved, it reads as an empty String, as the Locals window's `Me` rows record
+for an unset form.
