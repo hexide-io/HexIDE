@@ -226,6 +226,19 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             return;
         }
 
+        // An entry named after an assembly a host HexIDE assembly grants its internals to would compile against them
+        // (#7526). Refused here, so it's never offered for consent, and again on the assembly as loaded, which is the name
+        // the runtime's friend check reads. A package the first-party key signed may: the automation add-in keeps such a
+        // grant (openspec/changes/2026-12-12-automation-as-an-addin).
+        if (!result.IsFirstParty && ReservedEntryName(Path.Combine(packageDir, manifest.Entry)) is { } reservedName)
+        {
+            var message = string.Format(_localization.GetString("Str.Addins.ReservedAssemblyName"), reservedName);
+            info = info with { LoadError = new AddinMessage("Str.Addins.ReservedAssemblyName", reservedName) };
+            _contexts.Add(new AddinContext(info) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = message, PackageDirectory = packageDir });
+            Log.Warning("AddinRegistry: {Message}", message);
+            return;
+        }
+
         owners.Add(manifest.Id, packageDir);
 
         var status = result.IsVerified ? AddinStatus.Loaded : AddinStatus.DeveloperUnsigned;
@@ -278,6 +291,24 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         LoadEntry(ctx, result, status, host);
     }
 
+    /// <summary>
+    /// The entry's assembly name when a host assembly grants its internals to that name, read from the file's metadata
+    /// without loading it. Null when it's free, or when the file can't be read as an assembly: loading it then reports why.
+    /// </summary>
+    private static string? ReservedEntryName(string entryPath)
+    {
+        string? name;
+        try
+        {
+            name = AssemblyName.GetAssemblyName(entryPath).Name;
+        }
+        catch (Exception ex) when (ex is IOException or BadImageFormatException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+        return name is not null && HostFriendAssemblies.Names.Contains(name) ? name : null;
+    }
+
     /// <summary>Loads + initializes the entry assembly into <paramref name="ctx"/> (used both at startup
     /// for consented add-ins and later, after consent is granted).</summary>
     private void LoadEntry(AddinContext ctx, PackageVerificationResult result, AddinStatus status, IHexIdeHost host)
@@ -302,6 +333,15 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             var alc = new AddinLoadContext(ctx.PackageDirectory, manifest);
             ctx.LoadContext = alc;
             var assembly = alc.LoadFromAssemblyPath(entryPath);
+            if (!result.IsFirstParty && assembly.GetName().Name is { } loadedName && HostFriendAssemblies.Names.Contains(loadedName))
+            {
+                var message = string.Format(_localization.GetString("Str.Addins.ReservedAssemblyName"), loadedName);
+                ctx.Status = AddinStatus.Error;
+                ctx.ErrorMessage = message;
+                ctx.Info = ctx.Info with { LoadError = new AddinMessage("Str.Addins.ReservedAssemblyName", loadedName) };
+                Log.Warning("AddinRegistry: {Title}: {Message}", ctx.Info.Title, message);
+                return;
+            }
 
             var addinType = assembly.GetExportedTypes()
                 .FirstOrDefault(t => typeof(IAddin).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface);
