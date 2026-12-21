@@ -17,6 +17,8 @@ file.printsetup
 file.separator15
 file.makeprojectfallback
 file.makewithvb6fallback
+file.makewith
+file.makeuses
 file.makeprojectgroup
 file.separator19
 file.recentprojects

@@ -78,7 +78,8 @@ internal static class VBVisibility
         // reads False while its form isn't shown (#4829, oracle page visible-before-a-form-is-shown.md). A top-level menu's
         // own value is what decides the menu bar (#1140).
         if (control is not (VBLine or VBLabel or VBImage or VBShape or VBMenu or VBMenuSeparator) && FormRoot.View(control) is null
-            && control.GetLogicalAncestors().OfType<IFormView>().FirstOrDefault() is { IsShown: false })
+            && (FormRoot.View((ControlEvents.DeclaringRoot(control) as VBWindowContext)?.Window)
+                ?? control.GetLogicalAncestors().OfType<IFormView>().FirstOrDefault()) is { IsShown: false })
             return false;
 
         return GetOwn(control);

@@ -1880,7 +1880,7 @@ ambiguousKeyword
 // character EARLY, at the space in `Dim RemX`, and match " Rem" — four characters, which beats the WS
 // token's one and re-creates the exact vanishing-assignment this rule exists to prevent. The REMTAIL
 // guard cannot save it, because the guard only decides how far the match runs, not where it starts.
-// Nothing is lost: NEWLINE already ends `WS? '\r'? '\n' WS?`, so a comment's indentation has been eaten
+// Nothing is lost: NEWLINE already ends in `WS?`, so a comment's indentation has been eaten
 // before this rule is ever reached, and a space before a trailing comment is a WS token that blockSep
 // and the `WS?` in every statement rule already tolerate.
 COMMENT
@@ -3103,7 +3103,7 @@ GUID
 // here — the malformed continuation becomes an addition against a variable named `_`.
 //
 // Excluding it was tried and REVERTED, because it is not a self-contained fix. `_` on its own line, as
-// ` _` between two statements, is legal VB6, and NEWLINE (`WS? '\r'? '\n' WS?`) has already eaten the
+// ` _` between two statements, is legal VB6, and NEWLINE (ending in `WS?`) has already eaten the
 // space by the time LINE_CONTINUATION (`[ \t]+ '_' …`) would need it — so with `_` no longer an
 // identifier those lines stop parsing. The trade was one false acceptance bought for two false
 // rejections, which is the wrong direction. Fixing it properly means settling how NEWLINE and

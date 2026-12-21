@@ -31,12 +31,13 @@ public class MDIAlignedBarsTests
            End
         """;
 
-    private static string StatusBar(int align = 2, string extra = "", string name = "StatusBar1", int top = 2640) => $"""
+    private static string StatusBar(int? align = 2, string extra = "", string name = "StatusBar1", int top = 2640,
+        int width = 4560) => $"""
            Begin MSComctlLib.StatusBar {name}
-              Align = {align}
+              {(align is { } saved ? $"Align = {saved}" : "")}
               Left = 0
               Top = {top}
-              Width = 4560
+              Width = {width}
               Height = 375
               BeginProperty Panels
                  NumPanels = 1
@@ -324,14 +325,70 @@ public class MDIAlignedBarsTests
         run.Log.GetRange(start, run.Log.Count - start).Should().Equal("hide", "420", "widen", "MDIForm1 Resize", "6060");
     }
 
+    // #7495, st1/st3/st4/st0: an-mdi-form-with-a-menu-and-aligned-pictureboxes.md, VB6 SP6 native and p-code.
+    [AvaloniaTheory]
+    [InlineData(1, "0|0|4560|375", "4500|2580", "0|0|6060|375")]
+    [InlineData(3, "0|0|1200|3015", "3300|2955", "0|0|1200|3615")]
+    [InlineData(4, "3360|0|1200|3015", "3300|2955", "4860|0|1200|3615")]
+    [InlineData(null, "0|0|4560|375", "4500|2580", "0|0|6060|375")]
+    public void A_status_bar_alone_on_its_edge_follows_the_MDI_client(int? align, string atShow, string area, string resized)
+    {
+        var arranged = new List<string>();
+        var run = Run($"""
+            MDIForm1.Show
+            DoEvents
+            With MDIForm1
+                Debug.Print "bar|" & {Bounds(".StatusBar1")}
+                Debug.Print .StatusBar1.Align & "|" & .ScaleWidth & "|" & .ScaleHeight
+                .Width = .Width + 1500
+                DoEvents
+                .Height = .Height + 600
+                DoEvents
+                Debug.Print "bar|" & {Bounds(".StatusBar1")}
+            End With
+            """, mdiBlocks: StatusBar(align, top: align is null ? 1200 : 0, width: align is 3 or 4 ? 1200 : 4560),
+            scaling: 1.5, onOutput: (window, line) =>
+            {
+                if (!line.StartsWith("bar|", System.StringComparison.Ordinal)) return;
+                window.UpdateLayout();
+                var bounds = window.GetVisualDescendants().OfType<VBStatusBar>().Single().Bounds;
+                arranged.Add($"{bounds.X * 15}|{bounds.Y * 15}|{bounds.Width * 15}|{bounds.Height * 15}");
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal("MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "MDIForm1 Activate",
+            $"bar|{atShow}", $"{align ?? 1}|{area}", "MDIForm1 Resize", "MDIForm1 Resize", $"bar|{resized}");
+        arranged.Should().Equal(atShow, resized);
+    }
+
+    // #7495 only admits a top or side StatusBar alone on its saved edge.
+    [AvaloniaTheory]
+    [InlineData(1, true, "top")]
+    [InlineData(1, false, "top")]
+    [InlineData(3, true, "left")]
+    [InlineData(3, false, "left")]
+    [InlineData(4, true, "right")]
+    public void A_top_or_side_status_bar_on_a_shared_edge_refuses_before_Initialize(int align, bool statusFirst, string edge)
+    {
+        var status = StatusBar(align);
+        var other = align == 4 ? StatusBar(align, name: "StatusBar2") : $"""
+               Begin VB.PictureBox Picture1
+                  Align = {align}
+                  Width = 900
+                  Height = 300
+               End
+            """;
+        var run = Run("MDIForm1.Show", mdiBlocks: statusFirst ? Blocks(status, other) : Blocks(other, status));
+
+        Refusal(run, $"MDIForm (StatusBar sharing the {edge} edge)");
+        run.Log.Should().BeEmpty();
+    }
+
     [AvaloniaTheory]
     [InlineData("Toolbar", 0)]
     [InlineData("Toolbar", 3)]
     [InlineData("Toolbar", 4)]
     [InlineData("StatusBar", 0)]
-    [InlineData("StatusBar", 1)]
-    [InlineData("StatusBar", 3)]
-    [InlineData("StatusBar", 4)]
     public void Unsupported_bar_alignments_refuse_before_Initialize(string control, int align)
     {
         var run = Run("MDIForm1.Show", mdiBlocks: control == "Toolbar" ? Toolbar(align: align) : StatusBar(align));

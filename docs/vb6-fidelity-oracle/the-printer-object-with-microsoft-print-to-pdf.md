@@ -910,6 +910,16 @@ At `DrawWidth = 1`, each line and box stroked 0.5 wide with round caps and joins
   - Read again on 2026-12-18 from the same runs' PDFs.
 - **Above `DrawWidth = 1`, `DrawStyle` 1 to 4 draw solid,** and `DrawWidth` keeps its value. Measured at 2 and 10.
 - **`DrawStyle = 5` set `DrawWidth` back to 1** when it was 10, read back straight after the write, and drew nothing.
+- **At `DrawStyle = 5`, a line and a box still move `CurrentX` and `CurrentY` to the second point,** natively and as
+  p-code alike. Nothing is drawn, but the position moves as it does for a visible pen:
+  - `Line (1440, 3840)-(7200, 3840)` on the second page logged `CurrentX=7200 CurrentY=3840`;
+  - `Line (1440, 7200)-(2880, 7920), , B`, after `DrawWidth = 10` then `DrawStyle = 5`, logged `CurrentX=2880
+    CurrentY=7920`. Its log calls it "ds5 dw10", but `DrawStyle = 5` had already set `DrawWidth` back to 1;
+  - in another program, `Line (3600, 1440)-(5040, 2160), , B` logged `CurrentX=5040 CurrentY=2160`, straight after
+    `DrawStyle = 5` read back `DrawWidth=1 DrawStyle=5`.
+
+  None raised an error. Written down on 2026-12-21 from the same runs' logs. HexIDE's printer follows them, since
+  #7472.
 - **`DrawStyle = 6` at `DrawWidth = 10` draws a box inside its bounds.** `Line (3600, 2880)-(5040, 3600), , B`, from
   (240, 192) to (336, 240) units, was stroked along (240.8, 192.8) to (335.2, 239.2): half the 1.6 width inside, with
   mitred joins. A line at `DrawStyle = 6` was drawn as at 0.
@@ -1037,6 +1047,9 @@ With `ForeColor` red, and no colour argument:
 - A box whose first point isn't its top left corner.
 - `DrawStyle = 6` boxes at `DrawWidth` 2 to 9. Only 1 (no inset) and 10 (an inset of 0.8 units, five device pixels)
   were measured.
+- Whether a `DrawStyle = 5` line or box opens a page when it is a document's first output. Each one measured ran with
+  a page already open: on the second page after `NewPage`, or after a visible box. HexIDE opens one, following the
+  blank `Print` under "Documents whose first output draws nothing", which is reasoned, not measured.
 - Any of this on a form in the same program, or in the IDE.
 
 ## The Printer object, sixth sitting: the scale, positions and text under it, and the pen members' stored values (2026-12-18, #7107, `/make`, native and p-code, SP6)

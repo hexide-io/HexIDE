@@ -1,4 +1,13 @@
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.Running;
+using HexIDE.Runtime.Serialization;
 using static HexIDE.Runtime.Integration.Tests.Views.MDIChildRuntimeTests;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
@@ -297,6 +306,67 @@ public class MDIPictureBoxControlsTests
             "60|420|Picture1", "1860|60|Picture1", "60|240|Frame1", "60|480|Frame1", "3000|60|Picture1",
             "60|60|Picture2", "3900|360|Picture1", "60|810|Picture1", "3900|60|Picture1");
     }
+
+    // Inferred in #7494 from ordinary-form containment. Oracle PR #7241's ra measured only intrinsic controls.
+    [AvaloniaTheory]
+    [InlineData("ProgressBar", 1)]
+    [InlineData("ProgressBar", 1.5)]
+    [InlineData("ListView", 1)]
+    [InlineData("ListView", 1.5)]
+    public void Modelled_common_controls_keep_their_container_and_click_handler(string type, double scaling)
+    {
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            With MDIForm1.Control1
+                Debug.Print .Left & "|" & .Top & "|" & .Container.Name
+            End With
+            """, scaling: scaling, mdiBlocks: WithControl($"MSComctlLib.{type}"), mdiEvents: """
+            Private Sub Control1_Click()
+                Debug.Print "Control1 Click"
+            End Sub
+            """, input: window =>
+        {
+            var control = window.GetVisualDescendants().OfType<Control>().Single(c => VBProps.GetName(c) == "Control1");
+            VBProps.GetName(control.GetVisualAncestors().OfType<VBPictureBox>().Single()).Should().Be("Picture1");
+            var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainInOrder("900|405|Picture1", "Control1 Click");
+        run.Log.Count(line => line == "Control1 Click").Should().Be(1);
+    }
+
+    // #7494 keeps both of HexIDE's existing refusals. These are runtime guards for HexIDE.
+    // The placeholder row is a project control whose .ctl didn't load (Astra's first-pass review of #7494's result).
+    [AvaloniaTheory]
+    [InlineData("P.Gauge", "Gauge", "Gauge", false)]
+    [InlineData("P.Gauge", "Gauge", "Gauge", true)]
+    [InlineData("MSWinsockLib.Winsock", "MSWinsockLib.Winsock", null, false)]
+    public void Project_UserControls_and_carried_controls_still_refuse(string type, string feature, string? userControlName,
+        bool placeholder)
+    {
+        var run = Run("Load MDIForm1", mdiBlocks: WithControl(type), userControlName: userControlName,
+            userControlPlaceholder: placeholder, errorSink: Substitute.For<IDeserializeErrorSink>());
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<MDIFormRunRefusal>().Which.Message.Should()
+            .Be($"MDIForm ({feature} inside PictureBox) is not implemented (#5313).");
+        run.Log.Should().BeEmpty();
+    }
+
+    private static string WithControl(string type) => ParentControls.Replace("Begin VB.Image Image1", $"""
+        Begin {type} Control1
+                 Left = 900
+                 Top = 405
+                 Width = 900
+                 Height = 330
+                 TabIndex = 10
+              End
+              Begin VB.Image Image1
+        """);
 
     // Inferred: ra measured Screen.ActiveForm reading the focused child with Picture1 on the MDI form, not without it.
     [AvaloniaFact]

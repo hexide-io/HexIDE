@@ -488,6 +488,8 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         var window = (Control)hosted.Window;
         window[AttachedProperties.BackColorProperty] = instance.GetPropertyOrDefault(VBProperties.BackColorProperty);
         VBProps.SetName(window, instance.GetPropertyOrDefault(VBProperties.NameProperty));
+        if (instance.GetPropertyOrDefault(VBProperties.TagProperty) is {} tag)
+            window.Tag = tag;
         return new HostedFormRoot(hosted, new MDIStandaloneStandardLib(services));
     }
 

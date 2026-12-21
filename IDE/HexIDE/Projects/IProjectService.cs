@@ -199,7 +199,7 @@ public interface IProjectService
     Task<ProjectDefinition?> RestoreUnsavedProject(HexIDE.Recovery.UnsavedProject backup);
 
     Task MakeProject();
-    Task MakeProject(ProjectDefinition project, string? exePath = null, string? startIn = null);
+    Task MakeProject(ProjectDefinition project, string? exePath = null, string? startIn = null, IProjectToolchain? toolchain = null);
     Task MakeProjectGroup();
 
     /// <summary>

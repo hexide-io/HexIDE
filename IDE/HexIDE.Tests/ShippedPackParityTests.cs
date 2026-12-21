@@ -535,6 +535,7 @@ public class ShippedPackParityTests
             .Select(pair => pair.Key).Should().BeEquivalentTo(new[]
             {
                 "Str.Office.ProjectCaption", // Project and file placeholders only.
+                "Str.Menu.File.MakeWith.Bitness", // Caption and bitness placeholders only.
                 "Str.Options.Keymap.Break", // The keyboard key label.
                 "Str.Tool.FindReferences.Error",
                 "Str.Options.Addin.Status.Incompatible",

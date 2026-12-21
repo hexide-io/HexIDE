@@ -101,3 +101,35 @@ False.
 **HexIDE, on main at `0c1ee857c` (2026-12-16).** `VBVisibility.Get`
 (`IDE/HexIDE.Runtime/BuiltinControls/VBVisibility.cs:67-77`) reads False only while the control's form isn't shown.
 A hidden container keeps its controls realised at zero opacity (`:9-21`), so they read their own value. That's #7243.
+
+## Visible inside a Frame or PictureBox during Form_Load (2026-12-21, #7504, `/make`, native and p-code, SP6)
+
+**Asked because** #7504 makes a control inside a container read its form's visibility during `Form_Load`. HexIDE's main
+read True there for a TextBox inside a Frame or a PictureBox, before the form was shown. The section above measured the
+same controls after `Load` returns, but not inside `Form_Load`, and no OCX control inside a container.
+
+**The probe.** rl, VB6 SP6 `/make`, native code and p-code, each EXE run on the Win10 guest's console. Form1 holds:
+- Text0, a TextBox on the form;
+- Frame1, holding Text1, Command1 and UpDown1, an `MSComCtl2.UpDown` (MSCOMCT2.OCX);
+- Picture1, an unaligned PictureBox, holding Text2 and UpDown2;
+- Frame2, holding Picture2, which holds Text3.
+
+`Sub Main` ran `Load Form1`, `Form1.Show`, `DoEvents`, `Form1.Hide` and `DoEvents`, and read every control's `Visible`
+after each. `Form_Load` and `Form_Activate` read them too. **Native and p-code logged the same lines,** and `Err.Number`
+was 0.
+
+| Read | Every control |
+|---|---|
+| in `Form_Load` | False |
+| after `Load Form1` | False |
+| straight after `Form1.Show` | True |
+| in `Form_Activate`, which ran after `Show` returned | True |
+| after `DoEvents` | True |
+| after `Form1.Hide` and `DoEvents` | False |
+
+**So a control inside a container follows its form, from inside `Form_Load` onwards,** at any depth and for the UpDown as
+for the intrinsic controls. No control in this probe is hidden in its own right, and none is a Label, Image, Shape or Line.
+
+**HexIDE.** On main at `01ea0991c`, `VBVisibility.Get` finds the form through the control's logical ancestors
+(`IDE/HexIDE.Runtime/BuiltinControls/VBVisibility.cs:80-82`). A container's child canvas isn't among them during
+`Form_Load`, so a TextBox inside a Frame or PictureBox read True there. #7504 finds the form the control was declared in.

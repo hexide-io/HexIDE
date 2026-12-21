@@ -36,6 +36,8 @@ internal sealed class MenuRenderer : IDisposable
             ["{CompiledBinding IsAutomationOptedIn}"] = () => Bind(vm => vm.IsAutomationOptedIn),
             ["{CompiledBinding RunWith.HasLaunches, FallbackValue=False}"] = () => Bind(vm => vm.RunWith!.HasLaunches, false),
             ["{CompiledBinding RunWith.HasChoices, FallbackValue=False}"] = () => Bind(vm => vm.RunWith!.HasChoices, false),
+            ["{CompiledBinding MakeWith.HasMakes, FallbackValue=False}"] = () => Bind(vm => vm.MakeWith!.HasMakes, false),
+            ["{CompiledBinding MakeWith.HasChoices, FallbackValue=False}"] = () => Bind(vm => vm.MakeWith!.HasChoices, false),
             ["{x:Static vb:Static.IsBrowser}"] = () => new CompiledBinding { Source = Static.IsBrowser },
             ["{x:Static vb:Static.IsNotMacOS}"] = () => new CompiledBinding { Source = Static.IsNotMacOS },
         };
@@ -116,6 +118,8 @@ internal sealed class MenuRenderer : IDisposable
             if (declaration.Provider is { } provider) Populate(item, provider, vm);
             if (declaration.Id == "run")
                 item.SubmenuOpened += (_, e) => { if (ReferenceEquals(e.Source, item)) vm.RunWith?.Refresh(); };
+            if (declaration.Id == "file")
+                item.SubmenuOpened += (_, e) => { if (ReferenceEquals(e.Source, item)) vm.MakeWith?.Refresh(); };
         }
         if (declaration.VisibilityBinding is { } hostVisibility)
             control.Bind(Visual.IsVisibleProperty, hostVisibility switch
@@ -185,6 +189,21 @@ internal sealed class MenuRenderer : IDisposable
                         CompiledBinding.Create((RunMenuItemViewModel v) => v.IsChecked, mode: BindingMode.OneWay)));
                 }
                 item.ItemContainerTheme = theme;
+                break;
+            case "make-with":
+            case "make-uses":
+                item.Bind(ItemsControl.ItemsSourceProperty, provider == "make-with"
+                    ? Bind(v => v.MakeWith!.Makes) : Bind(v => v.MakeWith!.Choices));
+                var makeTheme = Theme();
+                makeTheme.Setters.Add(new Setter(MenuItem.HeaderProperty, CompiledBinding.Create((MakeMenuItemViewModel v) => v.Header)));
+                makeTheme.Setters.Add(new Setter(MenuItem.CommandProperty, CompiledBinding.Create((MakeMenuItemViewModel v) => v.Command)));
+                if (provider == "make-uses")
+                {
+                    makeTheme.Setters.Add(new Setter(MenuItem.ToggleTypeProperty, MenuItemToggleType.Radio));
+                    makeTheme.Setters.Add(new Setter(MenuItem.IsCheckedProperty,
+                        CompiledBinding.Create((MakeMenuItemViewModel v) => v.IsChecked, mode: BindingMode.OneWay)));
+                }
+                item.ItemContainerTheme = makeTheme;
                 break;
             case "panel-layouts":
                 item.Bind(AutomationProperties.NameProperty, item.GetResourceObservable("Str.Layout.Layouts"));

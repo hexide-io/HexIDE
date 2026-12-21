@@ -64,9 +64,10 @@ public class VBLoader
                 : Components.InBox.MonthViewComponentClass.ReadForRuntime(block.Text))))
             .Where(pair => pair.Component is not null).ToDictionary(pair => pair.Text, pair => pair.Component!);
         var runtimeComponents = element.Components.Concat(toolbarForms.Values.SelectMany(definition => definition.Components.Skip(1))).ToArray();
-        RefuseUnsupportedControls(element, runtimeBlocks.Keys, runtimeComponents);
         var mdi = MDIFormRootClass.IsRoot(element.RootVBTypeName);
-        if (element.RootVBTypeName == "VB.Form" && !AvaloniaInterop.MenuMembers.IsMdiChild(element))
+        var ordinaryForm = element.RootVBTypeName == "VB.Form" && !AvaloniaInterop.MenuMembers.IsMdiChild(element);
+        RefuseUnsupportedControls(element, runtimeBlocks.Keys, runtimeComponents, ordinaryForm);
+        if (ordinaryForm)
             FormToolbarArrayLayout.CheckControls(runtimeComponents);
         var mdiWindow = mdi ? windowContext?.Window as Window : null;
         if (mdi && mdiWindow is null && (element.Components.Count > 1 || runtimeBlocks.Count > 0))
@@ -90,12 +91,15 @@ public class VBLoader
             AttachedEvents.AttachFormMouse(canvas, windowContext);
         if (form is not null)
             AvaloniaInterop.ContainerMembers.Register(canvas, Vb6Value.NewObject(form));
-        Menu menu = form?.FormWindow is Control ? new VBMenuBar() : new Menu();
+        var mdiChild = form?.FormWindow as MdiChildFrame;
+        Menu menu = mdiChild is null && (form?.FormWindow is Control || mdiWindow is not null) ? new VBMenuBar() : new Menu();
         DockPanel.SetDock(menu, Avalonia.Controls.Dock.Top);
         var shortcuts = new List<(KeyGesture Gesture, Action<Action> Invoke)>();
         var menus = new List<(ComponentInstance Component, Control Control, ItemsControl Parent)>();
         var nativeMenus = form?.FormWindow is Window menuWindow && FormNativeMenu.ForWindow(menuWindow);
         BuildMenuBar(element, menu, shortcuts, menus, nativeMenus);
+        if (mdiChild is not null && menu.ItemCount > 0)
+            mdiChild.Menus = menu;
         if (nativeMenus)
             FormNativeMenu.Attach((Window)form!.FormWindow!, menu, item =>
             {
@@ -126,6 +130,13 @@ public class VBLoader
         var placed = new Dictionary<ComponentInstance, Control>();
         var dialogs = new Dictionary<string, Control>(StringComparer.Ordinal);
 
+        void RegisterSavedOwner(Control control, Control? owner)
+        {
+            AvaloniaInterop.UserControlContainers.Register(control, owner);
+            if (ordinaryForm && windowContext is not null)
+                ControlEvents.RegisterDeclaringRoot(control, windowContext);
+        }
+
         void OnPlaced(ComponentInstance component, Control control, Canvas host)
         {
             if (control is VBCommonDialog dialog)
@@ -133,7 +144,7 @@ public class VBLoader
             placed[component] = control;
             if (control is IVBContainerControl { ChildHost: { } childHost })
                 AvaloniaInterop.ContainerMembers.Register(childHost, new Vb6Value(control));
-            AvaloniaInterop.UserControlContainers.Register(control, component.Container is { } owner ? placed.GetValueOrDefault(owner) : null);
+            RegisterSavedOwner(control, component.Container is { } owner ? placed.GetValueOrDefault(owner) : null);
             if (AvaloniaInterop.UserControlMembers.IsUserControl(control))
             {
                 // The extender's file properties are carried raw until the designer models them (group 2).
@@ -201,15 +212,39 @@ public class VBLoader
             }
         }
 
+        (Canvas Host, Control? Owner) CarriedHost(ComponentInstance component)
+        {
+            if (!ordinaryForm || component.BaseClass is FormComponentClass)
+                return (canvas, null);
+            var container = placed[component];
+            ((ComponentBaseClass)component.BaseClass).TryGetChildHost(container, out var host);
+            return (host!, container);
+        }
+
+        void PlaceCarriedControl((Canvas Host, Control? Owner) placement, Control control, string block, string name)
+        {
+            if (ordinaryForm)
+                RegisterSavedOwner(control, placement.Owner);
+            placement.Host.Children.Add(control);
+            executionContext.AllocVariable(environment, name, new Vb6Value(control));
+            dialogs[block] = control;
+        }
+
         // Create the hosts before the other carried controls that use them.
         PlaceRuntimeBlocks(holdsControls: true);
-        var carried = element.UnknownChildSubtreeTexts.Select(text => (Text: text, Host: canvas))
+        var carried = element.Components.SelectMany(component => component.PreservedChildSubtrees.Select(block => (component, block)))
+            .OrderBy(entry => entry.block.DocumentOrder)
+            .Select(entry => (entry.block.Text, Placement: CarriedHost(entry.component)))
             .Concat(toolbarForms.Values.SelectMany(definition => definition.Components.Skip(1))
                 .SelectMany(component => component.PreservedChildSubtrees.Select(block =>
-                    (block.Text, ((ComponentBaseClass)component.BaseClass).TryGetChildHost(placed[component], out var host)
-                        ? host : canvas))))
+                {
+                    var owner = placed[component];
+                    var host = ((ComponentBaseClass)component.BaseClass).TryGetChildHost(owner, out var childHost)
+                        ? childHost : canvas;
+                    return (block.Text, Placement: (Host: host, Owner: ordinaryForm ? owner : null));
+                })))
             .ToArray();
-        foreach (var (block, host) in carried)
+        foreach (var (block, placement) in carried)
             if (RuntimeControlBlock(block, "MSComCtl2.UpDown") is { } upDownBlock)
             {
                 var upDown = (VBUpDown)Components.InBox.UpDownComponentClass.Instance.Instantiate(
@@ -237,25 +272,21 @@ public class VBLoader
                 upDown.LoadProperties(upDownBlock.Properties);
                 VBProps.SetName(upDown, upDownBlock.Name);
                 VBProps.SetRunTimeId(upDown);
-                host.Children.Add(upDown);
-                executionContext.AllocVariable(environment, upDownBlock.Name, new Vb6Value(upDown));
-                dialogs[block] = upDown;
+                PlaceCarriedControl(placement, upDown, block, upDownBlock.Name);
             }
 
         // Runtime-only until the Animation file slice (#1096); the designer keeps its block verbatim.
-        foreach (var (block, host) in carried)
+        foreach (var (block, placement) in carried)
             if (RuntimeControlBlock(block, "MSComCtl2.Animation") is { } animationBlock)
             {
                 var animation = new VBAnimation();
                 animation.LoadProperties(animationBlock.Properties);
                 VBProps.SetName(animation, animationBlock.Name);
                 VBProps.SetRunTimeId(animation);
-                host.Children.Add(animation);
-                executionContext.AllocVariable(environment, animationBlock.Name, new Vb6Value(animation));
-                dialogs[block] = animation;
+                PlaceCarriedControl(placement, animation, block, animationBlock.Name);
             }
 
-        foreach (var (block, host) in carried)
+        foreach (var (block, placement) in carried)
             if (RawRuntimeControlBlock(block, "MSComCtl2.FlatScrollBar") is { } savedFlat)
             {
                 var bar = (VBFlatScrollBar)Components.InBox.FlatScrollBarComponentClass.Instance.Instantiate(
@@ -294,12 +325,10 @@ public class VBLoader
                 if (unreadable is { Count: > 0 })
                     AttachedProperties.SetUnreadableCompanionProperties(bar, unreadable);
                 VBProps.SetRunTimeId(bar);
-                host.Children.Add(bar);
-                executionContext.AllocVariable(environment, savedFlat.Name, new Vb6Value(bar));
-                dialogs[block] = bar;
+                PlaceCarriedControl(placement, bar, block, savedFlat.Name);
             }
 
-        foreach (var (block, host) in carried)
+        foreach (var (block, placement) in carried)
             if (RuntimeControlBlock(block, "MSComCtl2.DTPicker") is { } pickerBlock)
             {
                 var picker = (VBDTPicker)Components.InBox.DTPickerComponentClass.Instance.Instantiate(
@@ -326,9 +355,7 @@ public class VBLoader
                 }
                 VBProps.SetName(picker, pickerBlock.Name);
                 VBProps.SetRunTimeId(picker);
-                host.Children.Add(picker);
-                executionContext.AllocVariable(environment, pickerBlock.Name, new Vb6Value(picker));
-                dialogs[block] = picker;
+                PlaceCarriedControl(placement, picker, block, pickerBlock.Name);
             }
 
         PlaceRuntimeBlocks(holdsControls: false);
@@ -367,7 +394,7 @@ public class VBLoader
             : component.GetPropertyOrDefault(VBProperties.AlignProperty) != VBAlign.vbNone
                 || component.UnknownRawProperties.Any(property => property.Lines.Any(FormPictureBoxLayout.HasSavedAlignment));
 
-        foreach (var (block, host) in carried)
+        foreach (var (block, placement) in carried)
             if (ImageComboBlock(block) is { } comboBlock)
             {
                 var combo = new VBImageCombo(windowContext?.Events ?? new EventPump(), () =>
@@ -377,9 +404,7 @@ public class VBLoader
                 });
                 combo.Load(comboBlock);
                 VBProps.SetRunTimeId(combo);
-                host.Children.Add(combo);
-                executionContext.AllocVariable(environment, comboBlock.Name, new Vb6Value((Control)combo));
-                dialogs[block] = combo;
+                PlaceCarriedControl(placement, combo, block, comboBlock.Name);
             }
 
         foreach (var list in placed.Values.OfType<VBListView>())
@@ -401,6 +426,8 @@ public class VBLoader
         foreach (var (component, control, parent) in menus)
         {
             placed[component] = control;
+            if (ordinaryForm)
+                RegisterSavedOwner(control, component.Container is { } owner ? placed.GetValueOrDefault(owner) : null);
             if (component.GetPropertyOrDefault(VBProperties.NameProperty) is not { } name)
                 continue;
             VBProps.SetName(control, name);
@@ -449,22 +476,18 @@ public class VBLoader
             }
         }
 
-        var root = new DockPanel()
-        {
-            Children =
-            {
-                menu,
-                canvas
-            }
-        };
+        var root = new DockPanel();
+        if (mdiChild is null)
+            root.Children.Add(menu);
+        root.Children.Add(canvas);
 
         // Menu shortcuts are matched on the form's content, and in the TUNNEL phase, so they beat whatever
         // has focus. That is VB6's behaviour — Ctrl+S saves from inside a text box — and it is also the only
         // thing that works: KeyBindings on an ancestor are not evaluated for a key event raised on a
         // descendant, so binding them here and letting them bubble fires nothing at all.
-        if (shortcuts.Count > 0)
+        if (shortcuts.Count > 0 || mdiWindow is not null)
         {
-            root.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+            void HandleShortcut(KeyEventArgs e)
             {
                 if (e.Handled)
                     return;
@@ -504,7 +527,21 @@ public class VBLoader
                         invoke(Disabled);
                     return;
                 }
-            }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+            }
+
+            if (mdiChild is not null)
+                mdiChild.MenuShortcut = HandleShortcut;
+            else
+            {
+                InputElement shortcutHost = mdiWindow is null ? root : mdiWindow;
+                shortcutHost.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+                {
+                    if (windowContext?.MdiWorkspace?.ActiveChild is { Menus: not null } child)
+                        child.MenuShortcut?.Invoke(e);
+                    else
+                        HandleShortcut(e);
+                }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+            }
         }
 
         if (form?.FormWindow is Control menuHost)
@@ -516,20 +553,26 @@ public class VBLoader
                 entry.Component.GetPropertyOrDefault(VBProperties.WindowListProperty)).Control as MenuItem;
             var workspace = windowContext.MdiWorkspace = new MdiWorkspace(parentWindow,
                 MdiFormLayout.ScrollBarsEnabled(FormComponentOf(element)),
-                windowList is null ? null : new MdiWindowListMenu(windowList, NewMenuSeparator<Separator>()));
+                windowList is null ? null : new MdiWindowListMenu(windowList, NewMenuSeparator<Separator>()),
+                (VBMenuBar)menu);
             AttachedEvents.AttachFormMouse(workspace, windowContext);
             canvas.UseLayoutRounding = false;
             canvas.Children.Insert(0, workspace.Viewport);
             windowContext.MdiLayout = new MdiFormLayout(mdiWindow, menu, workspace, TopLevelComponents(element).Reverse()
                 .Where(component => component.BaseClass is PictureBoxComponentClass or Components.InBox.StatusBarComponentClass)
-                .Select(component => LayoutEntry(component, component.GetPropertyOrDefault(VBProperties.AlignProperty)))
+                .Select(component => LayoutEntry(component, MdiFormLayout.SavedEdge(component)))
                 .Concat(runtimeBlocks.Values.Where(component => placed[component] is VBToolbar)
                     .Select(component => LayoutEntry(component, (VBAlign)((VBToolbar)placed[component]).LoadedAlign)))
                 .ToArray());
             windowContext.MdiLayout.ResizeClient();
 
-            (Control Control, VBAlign Edge, double Position) LayoutEntry(ComponentInstance component, VBAlign edge) =>
-                (placed[component], edge, AlignedControlLayout.SavedPosition(component, edge));
+            (Control Control, VBAlign Edge, double Position) LayoutEntry(ComponentInstance component, VBAlign edge)
+            {
+                var control = placed[component];
+                if (control is VBStatusBar bar)
+                    bar.Align = (short)edge;
+                return (control, edge, AlignedControlLayout.SavedPosition(component, edge));
+            }
         }
         else if (windowContext?.Window is Window ordinaryWindow && element.RootVBTypeName == "VB.Form"
             && !AvaloniaInterop.MenuMembers.IsMdiChild(element))
@@ -689,8 +732,15 @@ public class VBLoader
                 property.Name.Equals("StartUpPosition", StringComparison.OrdinalIgnoreCase))
             || root.GetPropertyOrDefault(FormDeserializer.SavedOuterPositionProperty))
             throw MDIFormRunRefusal.For("Form.StartUpPosition (MDI child)");
-        if (HasMenuBar(definition))
-            throw MDIFormRunRefusal.For("Form.Menu (MDI child)");
+        if (root.UnknownRawProperties.Any(property => property.Name.Equals("NegotiateMenus", StringComparison.OrdinalIgnoreCase)))
+            throw MDIFormRunRefusal.For("Form.NegotiateMenus (MDI child)");
+        if (definition.Components.Any(component => component.BaseClass is MenuComponentClass
+            && component.GetPropertyOrDefault(VBProperties.WindowListProperty)))
+            throw MDIFormRunRefusal.For("Menu.WindowList (MDI child)");
+        // The MDI window uses an in-window bar even where ordinary forms use a native mirror. The mirror
+        // does not support the generated WindowList entries, so leave that MDI window's menu path intact.
+        if (FormNativeMenu.UseSystemMenuBar && TopLevelMenus(definition).Any())
+            throw MDIFormRunRefusal.For("Form.Menu (MDI child, system menu bar)");
         return new MdiChildFrame(root, standardLibrary);
     }
 
@@ -846,7 +896,7 @@ public class VBLoader
     // The item's Click, with its Index first when it is an element of a menu control array: `mnuLevel_Click(Index As
     // Integer)` (#1126).
     private static void RaiseMenuClick(Control item, string name, Menu menu) =>
-        menu.FindAncestorOfType<IModuleExecutionRoot>()?.ExecuteSub($"{name}_Click", MenuArgs(item));
+        (MenuMembers.MdiOwner(item) ?? menu.FindAncestorOfType<IModuleExecutionRoot>())?.ExecuteSub($"{name}_Click", MenuArgs(item));
 
     private static Vb6Value[]? MenuArgs(Control item) => VBProps.GetIndex(item) is { } index ? [new Vb6Value(index)] : null;
 
@@ -861,7 +911,9 @@ public class VBLoader
     /// </remarks>
     private static void RaiseShortcut(VBMenu item, string name, Menu menu, Action disabled)
     {
-        if (menu.FindAncestorOfType<IModuleExecutionRoot>() is not { } root)
+        var owner = MenuMembers.MdiOwner(item);
+        if (owner?.Window is MdiChildFrame { IsActive: false }
+            || (owner ?? menu.FindAncestorOfType<IModuleExecutionRoot>()) is not { } root)
             return;
         var chain = new List<VBMenu> { item };
         for (var parent = item.Parent as VBMenu; parent is not null; parent = parent.Parent as VBMenu)
@@ -1257,7 +1309,7 @@ public class VBLoader
     /// so no On Error in the program can trap it. A form the designer opens is not refused: it shows what it holds.
     /// </summary>
     private static void RefuseUnsupportedControls(FormDefinition element, ICollection<string> runtimeBlocks,
-        IReadOnlyList<ComponentInstance> runtimeComponents)
+        IReadOnlyList<ComponentInstance> runtimeComponents, bool ordinaryForm)
     {
         var lines = new List<(string Text, UserControlExpansion.Refusal? Expansion)>();
         // The lines that name a control HexIDE leaves out by design (#7025).
@@ -1267,16 +1319,31 @@ public class VBLoader
         var carried = runtimeComponents.SelectMany(component =>
         {
             var blocked = component.GetPropertyOrDefault(FormDeserializer.OverLimitUserControlBlocksProperty);
-            return component.PreservedChildSubtrees.Select(block => (Block: block,
+            return component.PreservedChildSubtrees.Select(block => (Owner: component, Block: block,
                 Limit: blocked is not null && blocked.TryGetValue(block.DocumentOrder, out var reason) ? (UserControlExpansion.Limit?)reason : null));
         }).OrderBy(item => item.Block.DocumentOrder);
-        foreach (var (block, limit) in carried)
+        HashSet<ComponentInstance>? savedComponents = null;
+        HashSet<ComponentInstance>? placeable = null;
+        foreach (var (owner, block, limit) in carried)
+        {
+            // The owner's type as its file spells it: a ComctlLib.ProgressBar isn't named as MSComctlLib's (#824).
+            (string Type, string Name)? savedOwner = ordinaryForm && owner.BaseClass is not FormComponentClass
+                ? (owner.BaseClass is Components.InBox.InBoxComponentClass inBox ? inBox.TypeNameOf(owner) : owner.BaseClass.VBTypeName,
+                    owner.GetPropertyOrDefault(VBProperties.NameProperty) ?? "")
+                : null;
             // An over-limit project control is refused even when its type name matches an in-box runtime reader.
             if (limit is not null || !runtimeBlocks.Contains(block.Text) && RuntimeControlBlock(block.Text, "MSComCtl2.UpDown") is null
                 && RuntimeControlBlock(block.Text, "MSComCtl2.FlatScrollBar") is null
                 && RuntimeControlBlock(block.Text, "MSComCtl2.Animation") is null
                 && RuntimeControlBlock(block.Text, "MSComCtl2.DTPicker") is null)
-                DescribeUncreatable(block.Text, lines, limit, excluded);
+                DescribeUncreatable(block.Text, lines, limit, excluded, savedOwner);
+            else if (savedOwner is not null && (savedComponents ??= element.Components.ToHashSet()).Contains(owner)
+                && (!owner.BaseClass.IsContainer || !(placeable ??= CanvasComponents(element)).Contains(owner)))
+            {
+                var (control, _) = new VbFrmFormatDeserializer().Deserialize(block.Text);
+                lines.Add((UncreatableControl(control.Type, control.Name, null, savedOwner), null));
+            }
+        }
         // A loaded .ctl can change in place. Recheck the current graph once at the form, before any recursive instantiation.
         if (element.RootVBTypeName != "VB.UserControl"
             && new UserControlExpansion().FirstOverLimitPlacement(element, runtimeComponents) is { } refusal)
@@ -1292,6 +1359,11 @@ public class VBLoader
                     continue;
                 var name = component.GetPropertyOrDefault(VBProperties.NameProperty);
                 lines.Add((FormDeserializer.UnreadableCompanionMessage(name, property, cause), null));
+            }
+            if (component.BaseClass is PlaceholderComponentClass placeholder)
+            {
+                var name = component.GetPropertyOrDefault(VBProperties.NameProperty);
+                lines.Add(($"HexIDE cannot create {name} ({placeholder.VBTypeName}), because its UserControl didn't load.", null));
             }
             if (component.BaseClass is ComponentBaseClass { RunTimeIssue: { } issue })
             {
@@ -1319,6 +1391,18 @@ public class VBLoader
                 ? new ExcludedControlRefusal(message)
                 : new NotImplementedException(message);
         }
+    }
+
+    // The same tree PlaceComponentTree walks. A component in the flat list can have an unavailable owner.
+    private static HashSet<ComponentInstance> CanvasComponents(FormDefinition element)
+    {
+        var components = new HashSet<ComponentInstance>();
+        var pending = new Stack<ComponentInstance>(TopLevelComponents(element));
+        while (pending.TryPop(out var component))
+            if (components.Add(component))
+                foreach (var child in component.ContainedControls)
+                    pending.Push(child);
+        return components;
     }
 
     private static VBSerializedComponent? ImageComboBlock(string block)
@@ -1393,31 +1477,37 @@ public class VBLoader
     // one can't be created either, even one HexIDE models, because the block is carried as text and nothing in it is read.
     // A control array's elements share a name, so they are named once.
     private static void DescribeUncreatable(string block, List<(string Text, UserControlExpansion.Refusal? Expansion)> lines,
-        UserControlExpansion.Limit? limit, ISet<string> excluded)
+        UserControlExpansion.Limit? limit, ISet<string> excluded, (string Type, string Name)? savedOwner)
     {
-        (string Type, string Name)? outer = null;
+        var containers = new Stack<(string Type, string Name)>();
         foreach (var raw in block.Split('\n'))
         {
             var line = raw.Trim();
+            if (line.Equals("End", StringComparison.OrdinalIgnoreCase) || line.StartsWith("End ", StringComparison.OrdinalIgnoreCase))
+            {
+                containers.TryPop(out _);
+                continue;
+            }
             // BeginProperty opens a property block, not a control.
             if (!line.StartsWith("Begin ", StringComparison.OrdinalIgnoreCase))
                 continue;
             var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 3)
                 continue;
-            if (outer is null && limit is { } reason)
+            var hasParent = containers.TryPeek(out var parent);
+            if (!hasParent && limit is { } reason)
             {
                 var refusal = new UserControlExpansion.Refusal(parts[2], parts[1], reason);
                 lines.Add((refusal.English, refusal));
             }
             else
             {
-                var text = UncreatableControl(parts[1], parts[2], TrackingIssue(parts[1]), outer);
+                var text = UncreatableControl(parts[1], parts[2], TrackingIssue(parts[1]), hasParent ? parent : savedOwner);
                 lines.Add((text, null));
                 if (ExcludedControls.ContainsKey(parts[1]))
                     excluded.Add(text);
             }
-            outer ??= (parts[1], parts[2]);
+            containers.Push((parts[1], parts[2]));
         }
     }
 
@@ -1425,12 +1515,18 @@ public class VBLoader
     // in-box ActiveX control's (#1082); or the run time of a class it models only at design time, such as a FileListBox
     // carried inside a block it can't create (#164).
     // Since #164's runtime slice, a carried FileListBox still names its container but no longer names the issue.
-    private static int? TrackingIssue(string typeName) =>
-        typeName.Equals("SHDocVwCtl.WebBrowser", StringComparison.OrdinalIgnoreCase)
-            ? 6995
-            : Components.InBox.InBoxComponentClass.IssueFor(typeName)
-              ?? BasicProvider.Components.OfType<ComponentBaseClass>()
-                  .FirstOrDefault(c => c.VBTypeName.Equals(typeName, StringComparison.OrdinalIgnoreCase))?.RunTimeIssue;
+    private static int? TrackingIssue(string typeName)
+    {
+        if (typeName.Equals("SHDocVwCtl.WebBrowser", StringComparison.OrdinalIgnoreCase))
+            return 6995;
+        if (typeName.Equals("MSWinsockLib.Winsock", StringComparison.OrdinalIgnoreCase))
+            return 6394;
+        if (typeName.Equals("InetCtlsObjects.Inet", StringComparison.OrdinalIgnoreCase))
+            return 6395;
+        return Components.InBox.InBoxComponentClass.IssueFor(typeName)
+               ?? BasicProvider.Components.OfType<ComponentBaseClass>()
+                   .FirstOrDefault(c => c.VBTypeName.Equals(typeName, StringComparison.OrdinalIgnoreCase))?.RunTimeIssue;
+    }
 
     // No control is left out by design now (#7446).
     private static readonly Dictionary<string, (string Reason, int Issue)> ExcludedControls = new(StringComparer.OrdinalIgnoreCase);

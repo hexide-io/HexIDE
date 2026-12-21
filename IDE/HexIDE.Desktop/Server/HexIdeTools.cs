@@ -8,6 +8,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Automation;
 using HexIDE.Conversations;
+using HexIDE.Dap;
+using HexIDE.Debugging;
 using HexIDE.Lsp;
 using HexIDE.Redaction;
 using HexIDE.Forms.ViewModels;
@@ -1302,24 +1304,127 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "run_project")]
-    [Description("Starts running the current VB6 project in the IDE. Returns an error if no project is loaded, if it is already running, if no run engine runs it (the error says what can), or if the start never becomes a run: a syntax error in the startup form or in any standard or class module (the error names the module; many inside a procedure's body instead let the run start, each raised at its procedure's first call in the error dialog, whose Debug pauses on the procedure's declaration line, so a run that never calls the procedure never meets its error), no startup form, a Sub Main project with no usable or with two Sub Mains, a startup form that cannot be built, or a declaration that cannot be loaded — in those cases nothing is running, the IDE has opened a runtime-error dialog, and get_last_runtime_error returns the same text. step_into, step_over, step_out and run_to_cursor report a failed start from idle the same way. The reply's 'note' says, after up to 2 s, whether it paused (at a breakpoint or Stop, with the module and the line, counted from the top of the file as the code window numbers it), is running, or ended, and names any run-time error it raised, including reaching a construct HexIDE does not implement, which ends the run. It also says how much Debug.Print wrote, which 'printed' holds. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed.")]
-    public async Task<MutateResult> RunProjectAsync(CancellationToken ct)
+    [Description("Starts the startup project as F5 does. Where F5 would ask which runner, it lists them and starts nothing, and 'runner' picks one for this start only. The reply names the runner. Returns an error if no project is loaded, if it is already running, or if no run engine runs it (the error says what can). In the IDE, it also reports a start that never becomes a run: a syntax error in the startup form or in any standard or class module (the error names the module; many inside a procedure's body instead let the run start, each raised at its procedure's first call in the error dialog, whose Debug pauses on the procedure's declaration line, so a run that never calls the procedure never meets its error), no startup form, a Sub Main project with no usable or with two Sub Mains, a startup form that cannot be built, or a declaration that cannot be loaded — in those cases nothing is running, the IDE has opened a runtime-error dialog, and get_last_runtime_error returns the same text. step_into, step_over, step_out and run_to_cursor report a failed start from idle the same way. The reply's 'note' says, after up to 2 s, whether it paused, is running, or ended. For runs in the IDE, a pause names the module and the line, counted from the top of the file as the code window numbers it. The note also names any run-time error it raised, including reaching a construct HexIDE does not implement, which ends the run, and says how much Debug.Print wrote, which 'printed' holds. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed. For an add-in launch, the reply says if no session became active, and get_debug_state reports its state afterwards.")]
+    public Task<MutateResult> RunProjectAsync(CancellationToken ct,
+        [Description("Optional runner name as listed in the reply when F5 would ask, ignoring case unless two names differ only in case. Applies to this start only. Omit it or leave it blank to follow F5's choice.")] string? runner = null) =>
+        Dispatcher.UIThread.InvokeAsync(() => RunProjectOnUiAsync(runner, ct));
+
+    private async Task<MutateResult> RunProjectOnUiAsync(string? runner, CancellationToken ct)
     {
+        var service = ctx.ProjectRunnerService;
+        if (service.GetStartupRunners() is not { } startup)
+            return new MutateResult(false, WhyNoStart("No project loaded"));
+
+        var (project, runners, asks) = startup;
+        ContributedDebugLaunch? launch;
+        string? unavailableKey = null;
+        if (!string.IsNullOrWhiteSpace(runner))
+        {
+            // The name as written wins; without regard to case only when that picks one. Two launches may differ only
+            // in case, or share a name outright, and a first match would then start another adapter than the one named.
+            var named = runners.Where(candidate => string.Equals(candidate.Name, runner, StringComparison.Ordinal)).ToArray();
+            if (named.Length == 0)
+                named = runners.Where(candidate => string.Equals(candidate.Name, runner, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (named.Length == 0)
+                return RefuseRunner($"'{runner}' is not an offered runner for this project.");
+            if (named.Length > 1)
+                return RefuseRunner(named.Select(candidate => candidate.Name).Distinct(StringComparer.Ordinal).Count() > 1
+                    ? $"'{runner}' matches {named.Length} offered runners without regard to case, so it doesn't say which. Pass one exactly as listed."
+                    : $"{named.Length} offered runners are named '{runner}', so 'runner' can't tell them apart.");
+            launch = named[0].Launch;
+        }
+        else
+        {
+            if (asks)
+                return RefuseRunner("This project runs more than one way, and F5 would ask which.");
+            (launch, unavailableKey) = service.GetDefaultRunner(project);
+        }
+
+        var unavailable = unavailableKey is null ? ""
+            : $" F5's chosen runner '{ContributedDebugLaunch.TitleOf(unavailableKey)}' was unavailable for this project.";
+        if (launch is not null)
+        {
+            ctx.RootViewModel.RuntimeErrors.Clear();
+            return await StartAndAwaitLaunchAsync(project, launch, unavailable, ct);
+        }
+
         var (refused, outcome) = await StartAndAwaitStopAsync(() =>
         {
-            if (!ctx.ProjectRunnerService.CanRunStartupProject)
-                return new MutateResult(false, WhyNoStart("No project loaded"));
+            // The start runs in a later UI job than the choice, so the startup project may have changed in between.
+            if (ctx.ProjectManager.StartupProject is { } current && !ReferenceEquals(current, project))
+                return new MutateResult(false, $"The startup project changed from '{project.Name}' to '{current.Name}' "
+                    + "before the start. Nothing was started; call run_project again." + unavailable);
+            if (!service.CanRunStartupProject)
+                return new MutateResult(false, WhyNoStart("No project loaded") + unavailable);
             // So get_last_runtime_error answers "did THIS run raise" rather than "has anything ever".
             // The sequence survives, so a caller holding an older one can still tell something happened.
             ctx.RootViewModel.RuntimeErrors.Clear();
-            return StartFailure(() => ctx.ProjectRunnerService.RunStartupProject());
+            return StartFailure(() => service.StartWithRunner(project, null)) is { } failed
+                ? failed with { Error = failed.Error + unavailable }
+                : null;
         }, RunReplyWait, ct);
         if (refused is not null)
             return refused;
 
-        return WithPrinted(new MutateResult(true, null, (outcome.Stop is { } at
+        var reply = WithPrinted(new MutateResult(true, null, (outcome.Stop is { } at
             ? PausedAt(at)
-            : outcome.Running ? $"Running; no pause within {RunReplyWait.TotalSeconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture)} s." : "The program ran and ended.") + RaisedNote(outcome)));
+            : outcome.Running ? $"Running; no pause within {RunReplyWait.TotalSeconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture)} s." : "The program ran and ended.")
+            + RaisedNote(outcome)));
+        return reply with { Note = reply.Note + " Ran in the IDE." + unavailable };
+
+        MutateResult RefuseRunner(string reason) => new(false, reason + (runners.Count == 0 ? " This project offers no runners."
+            : $" Available runners: {string.Join("; ", runners.Select(candidate => candidate.Name))}. Pass one as 'runner'.")
+            + " Nothing was started.");
+    }
+
+    private async Task<MutateResult> StartAndAwaitLaunchAsync(ProjectDefinition project, ContributedDebugLaunch launch,
+        string unavailable, CancellationToken ct)
+    {
+        var name = RunnerQuestion.NameOf(launch, ctx.Localization);
+        var external = ctx.RootViewModel.ExternalDebugger;
+        if (external is null)
+            return new MutateResult(false, $"'{name}' could not start because external debugging is unavailable." + unavailable);
+
+        var stopped = new TaskCompletionSource<DapSessionState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var wasActive = false;
+        string? failure = null;
+        void Changed()
+        {
+            wasActive |= external.IsActive;
+            if (wasActive && external.State is DapSessionState.Stopped or DapSessionState.Ended or DapSessionState.Faulted)
+                stopped.TrySetResult(external.State);
+        }
+        void Failed(string message) { failure = message; Changed(); }
+        external.Changed += Changed;
+        external.Failed += Failed;
+        try
+        {
+            if (StartFailure(() => ctx.ProjectRunnerService.StartWithRunner(project, launch)) is { } refused)
+                return refused with { Error = refused.Error + unavailable };
+            Changed();
+            var completed = await Task.WhenAny(stopped.Task, Task.Delay(RunReplyWait, ct));
+            ct.ThrowIfCancellationRequested();
+            var status = " Use get_debug_state for its current state." + unavailable;
+            if (!wasActive)
+                return new MutateResult(false, $"'{name}' did not become active within the wait." + status);
+            var state = completed == stopped.Task ? await stopped.Task : external.State;
+            if (state == DapSessionState.Faulted)
+                return new MutateResult(false, $"'{name}' failed to run. {failure ?? "The debug session faulted."}" + status);
+
+            var observed = state switch
+            {
+                DapSessionState.Stopped => "paused",
+                DapSessionState.Ended => "ended",
+                DapSessionState.Running => "started and is running",
+                _ => "is still starting",
+            };
+            return new MutateResult(true, null, $"'{name}' {observed}." + status);
+        }
+        finally
+        {
+            external.Changed -= Changed;
+            external.Failed -= Failed;
+        }
     }
 
 
@@ -4863,7 +4968,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 return Task.FromResult(Reply(false, $"Nothing was changed: '{state}' is not a state; {Vocabulary}.", "The keys are as before."));
         }
 
-        RunningProgram.Current.SetLockKey(lockKey, on);
+        // Through the automation context, not the running program, which any add-in can reach (#7001).
+        ctx.ProgramAutomation.SetLockKey(lockKey, on);
         return Task.FromResult(Reply(true, null, on is { } set
             ? $"{lockKey} now reads {(set ? "on" : "off")} to a running program, whatever the keyboard says, until it is set to Keyboard or the IDE exits. The machine's own keyboard is unchanged."
             : $"{lockKey} now follows the keyboard again."));

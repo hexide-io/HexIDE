@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -229,14 +230,47 @@ public class MDIAlignedControlsTests
     [AvaloniaTheory]
     [InlineData("VB.Label", "Label")]
     [InlineData("MSComctlLib.Toolbar", "Toolbar Align 0")]
-    [InlineData("MSComctlLib.StatusBar", "StatusBar Align 0")]
     public void Other_controls_refuse_before_Initialize(string type, string name) =>
         Refuses($"   Begin {type} Control1\r\n      Tag = \"\"\r\n   End", $"MDIForm ({name})");
+
+    [AvaloniaFact]
+    public void An_ordinary_form_refuses_a_carried_Winsock_at_Load() =>
+        LoadWithCarriedControl("Begin MSWinsockLib.Winsock Winsock1\r\n   Tag = \"\"\r\nEnd", ordinaryForm: true)
+            .Should().BeOfType<NotImplementedException>().Which.Message.Should()
+            .Be("HexIDE cannot create Winsock1 (MSWinsockLib.Winsock), which isn't implemented yet (#6394).");
+
+    // #7500 records the VB6 rule for an unaligned control saved directly on an MDI form.
+    [AvaloniaTheory]
+    [InlineData("MSWinsockLib.Winsock", "Winsock1", "")]
+    [InlineData("InetCtlsObjects.Inet", "Inet1", "")]
+    [InlineData("ThirdParty.Widget", "Widget1", "")]
+    [InlineData("ThirdParty.Widget", "Widget1", "\r\n   Align = 0")]
+    [InlineData("ComctlLib.ImageList", "ImageList1", "")]
+    public void An_unaligned_carried_control_refuses_as_on_an_ordinary_form(string type, string name, string alignLine)
+    {
+        var block = $"Begin {type} {name}\r\n   Tag = \"\"{alignLine}\r\nEnd";
+        var ordinaryRefusal = LoadWithCarriedControl(block, ordinaryForm: true);
+        ordinaryRefusal.Should().BeOfType<NotImplementedException>();
+        var mdiRefusal = LoadWithCarriedControl(block, ordinaryForm: false);
+        mdiRefusal.Message.Should().Be(ordinaryRefusal.Message);
+        mdiRefusal.Should().BeOfType<NotImplementedException>();
+    }
+
+    private static Exception LoadWithCarriedControl(string block, bool ordinaryForm)
+    {
+        var form = ordinaryForm ? "Form1" : "MDIForm1";
+        var run = Run($"Debug.Print \"before Load\"\r\nLoad {form}\r\nDebug.Print \"after Load\"",
+            designerLines: ordinaryForm ? block : "", mdiBlocks: ordinaryForm ? "" : block,
+            ordinaryForm: ordinaryForm, errorSink: Substitute.For<IDeserializeErrorSink>());
+        run.Log.Should().Equal("before Load");
+        return run.Errors.Should().ContainSingle().Which;
+    }
 
     // #7242 names the saved shape in the refusal, including which class holds a nested control.
     [AvaloniaTheory]
     [InlineData("Begin ComctlLib.Toolbar Toolbar1\r\n   Align = 1\r\nEnd", "ComctlLib.Toolbar")]
     [InlineData("Begin VB.Data Data1\r\n   Align = 2\r\nEnd", "VB.Data")]
+    [InlineData("Begin ThirdParty.Widget Widget1\r\n   Align = 1\r\nEnd", "ThirdParty.Widget")]
     [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Index = 0\r\n   Align = 1\r\n   Begin VB.ComboBox Combo1\r\n      Tag = \"\"\r\n   End\r\nEnd", "Toolbar in a control array")]
     [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Align = 1\r\n   Begin VB.Label Label1\r\n      Tag = \"\"\r\n   End\r\nEnd", "Toolbar hosting controls")]
     public void Refusals_name_the_carried_control_shape(string block, string feature) =>

@@ -71,9 +71,9 @@ public class UncreatableControlTests
       + "      Width           =   1215\r\n"
       + "   End\r\n";
 
-    private static string Form(string name, string controls, string code = "") =>
+    private static string Form(string name, string controls, string code = "", string type = "VB.Form") =>
         ("VERSION 5.00\r\n"
-       + $"Begin VB.Form {name} \r\n"
+       + $"Begin {type} {name} \r\n"
        + $"   Caption         =   \"{name}\"\r\n"
        + "   ClientHeight    =   3300\r\n"
        + "   ClientWidth     =   4000\r\n"
@@ -535,6 +535,119 @@ public class UncreatableControlTests
         {
             output.Errors.Should().BeEmpty();
             output.Printed.Should().Equal("loaded", "x");
+        }
+    }
+
+    // VB6 SP6 native and p-code measurements are in "A form's own saved Tag" (oracle PR #7561).
+    private const string PrintFormTag = "Debug.Print TypeName(Me.Tag) & \"=[\" & Me.Tag & \"]\"";
+
+    [AvaloniaTheory]
+    [InlineData("   Tag = \"saved\"\n", "String=[saved]")]
+    [InlineData("", "String=[]")]
+    public void The_forms_Tag_reads_as_a_string_in_Form_Load_and_after_Load(string properties, string expected)
+    {
+        var project = Project(Form("Form1", properties, $"Private Sub Form_Load()\n{PrintFormTag}\nEnd Sub"));
+        using var output = new RunOutput();
+        ReadTagFromSubMain(output, project, "Form1");
+
+        output.Errors.Should().BeEmpty();
+        output.Printed.Should().Equal(expected, expected);
+    }
+
+    [AvaloniaFact]
+    public void An_assignment_in_Form_Load_replaces_the_forms_saved_Tag()
+    {
+        using var output = new RunOutput();
+        output.Start(Project(Form("Form1", "   Tag = \"saved\"\n", $"""
+            Private Sub Form_Load()
+                {PrintFormTag}
+                Me.Tag = "new"
+                {PrintFormTag}
+            End Sub
+            """)));
+
+        output.Errors.Should().BeEmpty();
+        output.Printed.Should().Equal("String=[saved]", "String=[new]");
+    }
+
+    [AvaloniaFact]
+    public void An_MDI_child_reads_its_saved_Tag_in_Form_Load_and_after_Load()
+    {
+        var project = Project(Form("MDIForm1", "", type: "VB.MDIForm"),
+            Form("Form1", "   MDIChild = -1\n   Tag = \"child\"\n", $"Private Sub Form_Load()\n{PrintFormTag}\nEnd Sub"));
+        using var output = new RunOutput();
+        ReadTagFromSubMain(output, project, "Form1");
+
+        output.Errors.Should().BeEmpty();
+        output.Printed.Should().Equal("String=[child]", "String=[child]");
+    }
+
+    [AvaloniaFact]
+    public void An_MDIForm_reads_its_saved_Tag_in_MDIForm_Load_and_after_Load()
+    {
+        var project = Project(Form("MDIForm1", "   Tag = \"parent\"\n",
+            $"Private Sub MDIForm_Load()\n{PrintFormTag}\nEnd Sub", "VB.MDIForm"));
+        using var output = new RunOutput();
+        ReadTagFromSubMain(output, project, "MDIForm1");
+
+        output.Errors.Should().BeEmpty();
+        output.Printed.Should().Equal("String=[parent]", "String=[parent]");
+    }
+
+    private static void ReadTagFromSubMain(RunOutput output, ProjectDefinition project, string formName)
+    {
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode($"""
+            Sub Main()
+                Load {formName}
+                Debug.Print TypeName({formName}.Tag) & "=[" & {formName}.Tag & "]"
+            End Sub
+            """.ReplaceLineEndings("\r\n"));
+        project.AddModule(module);
+        project.StartsAtSubMain = true;
+        output.Start(project);
+    }
+
+    [AvaloniaFact]
+    public async Task A_hosted_form_reads_its_saved_Tag_in_Form_Load()
+    {
+        var window = new ContentControl();
+        var closed = new TaskCompletionSource();
+        var hosted = Substitute.For<IHostedForm>();
+        hosted.Window.Returns(window);
+        hosted.When(h => h.SetContent(Arg.Any<object>())).Do(call => window.Content = call.Arg<object>());
+        hosted.Show(true).Returns(closed.Task);
+        hosted.When(h => h.Close()).Do(_ => closed.TrySetResult());
+        var host = Substitute.For<IProgramHost>();
+        host.CreateForm(Arg.Any<HostedFormRequest>()).Returns(hosted);
+        using var engine = new InterpreterRunEngine(new RunEngineServices(host, Substitute.For<IProgramDialogWindows>(),
+            rdcoreWin64OnlySetOnWindows: () => false, singleView: () => true));
+        using var output = new RunOutput();
+        // Prepare sets the process-wide default form icon; put it back so later tests see what they would have.
+        var previousIcon = VBLoader.DefaultFormIcon;
+        try
+        {
+            var start = engine.Prepare(Project(Form("Form1", "   Tag = \"saved\"\n", $"Private Sub Form_Load()\n{PrintFormTag}\nEnd Sub")));
+            start.Failure.Should().BeNull();
+            var run = start.Run!;
+            try
+            {
+                Pump();
+                host.Received(1).CreateForm(Arg.Any<HostedFormRequest>());
+                output.Errors.Should().BeEmpty();
+                output.Printed.Should().Equal("String=[saved]");
+            }
+            finally
+            {
+                run.End();
+                Pump();
+                (await run.RunToEndAsync().WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken))
+                    .Should().BeNull();
+            }
+        }
+        finally
+        {
+            VBLoader.DefaultFormIcon = previousIcon;
         }
     }
 

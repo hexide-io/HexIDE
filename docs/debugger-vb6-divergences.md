@@ -49,7 +49,7 @@ HexIDE → Why → Status**.
 
 ## Break during a modal wait
 
-### D37. Stepping and nested modal waits remain unmeasured (#4708)
+### D37. Stepping and nested modal waits remain unmeasured (#7552)
 - **VB6:** Ctrl+Break while a handler waits in `Show vbModal`, with no other code running, breaks
   immediately on that Show line in the calling procedure. F5 resumes the wait with the form still modal
   and in front. Measured for a one-shot Timer and a click with an explicit owner in
@@ -61,7 +61,7 @@ HexIDE → Why → Status**.
 - **Status:** single-wait Pause/Continue covered headlessly, and live-checked on Windows (hexide-mcp, 2026-11-18,
   Win10 VM, row d's shape): a real Ctrl+Break gave `[break]` with `Form2.Show vbModal` current, F5 resumed the wait, and a
   second Ctrl+Break in the same wait stopped there again. VB6 stepping
-  from this stop and nested modal pauses are **unmeasured**. Nesting is an explicit #4708 design choice,
+  from this stop and nested modal pauses are **unmeasured** ([#7552](https://github.com/hexide-io/HexIDE/issues/7552)). Nesting is an explicit #4708 design choice,
   not a fidelity claim. Set Next Statement is refused while Show's call is already executing.
 
 ## Edit-and-Continue
@@ -223,7 +223,7 @@ HexIDE → Why → Status**.
   than walking the containment tree the model records. Same symptom, smaller and purely-Locals-side cause; an
   *unloaded* form's **synthetic `Me` root** (D8 — no backing
   control) has no property surface; and `ICSharpProxy` wrappers do not expand. Font is now a visible object (#934), and its member expansion
-  remains outstanding. Value formatting is the inspector's approximate `FormatValue` — the D9 approximation.
+  remains outstanding (#7571). Value formatting is the inspector's approximate `FormatValue` — the D9 approximation.
 - **Status:** **RESOLVED for the ordinary case** — form/control property surface + the child-control tree all render
   (P8 + residual-1/3, 2026-08-10). The lazy child-provider model made each surface purely additive. The
   `Me.Tag`-leaked-`TaskCompletionSource` defect this surfaced is FIXED (see interpreter-gaps). The remaining items
@@ -249,7 +249,7 @@ HexIDE → Why → Status**.
   under `Me`. The labelling question above is still unmeasured.
 
 Font reads on the supported intrinsic controls now return the shared Font object (#934), rather than a String or Null. Its Locals
-property expansion remains unimplemented; the object is currently a leaf labelled Font.
+property expansion remains unimplemented; the object is currently a leaf labelled Font (#7571).
 
 ### D9. Locals value formatting is approximate
 - **VB6:** the Locals window lists **every** declared local from procedure entry (unset ones show as `Empty`/0/""),
@@ -262,7 +262,7 @@ property expansion remains unimplemented; the object is currently a leaf labelle
   gives its element type and bounds in its header, `Class1(1 to 2)`, since #2700 (see D30), where it used to read
   `Variant()`. Whether a UDT-typed array's header still reads `Variant()` has not been re-checked. Locals and
   Watches show a Date outside the calendar range as its invariant serial between `#` signs. VB6's Watch display for
-  these Dates is unmeasured ([#5951](https://github.com/hexide-io/HexIDE/issues/5951)).
+  these Dates is unmeasured ([#7555](https://github.com/hexide-io/HexIDE/issues/7555)).
 - **Why:** matching VB6's display format exactly is costly, and a display difference changes no value the program computes.
 - **Status:** **by design** (approximation). Arrays are capped at 500 shown elements with a "… N more" marker (a
   visible, non-silent cap).
@@ -740,11 +740,11 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
   change what it asks. The pre-pass's tables can't answer it either: a procedure's locals aren't collected until it
   runs, so a lookup there would confidently call a local undefined, which is worse than today's text. A language
   engine over the LSP seam, such as RDCore, is where that answer would come from. Ruled on #2290, 2026-11-16.
-- **Why, the stored context:** the all-procedures placeholder still lacks a stored module at design time and uses
-  the paused module. Explicit module contexts are supported within that module. This part is in bounds and is
-  [#4354](https://github.com/hexide-io/HexIDE/issues/4354): Add Watch offers a Module and a Procedure, as VB6's does.
-- **Status:** **partial by design** for design-time and after-End name resolution (above). Context selection and
-  storage remain, as #4354. Cross-module contexts are measured and followed since #4481: a procedure's or class's watch
+- **Stored context:** Add Watch and Edit Watch let the user choose a Module and a Procedure and store the
+  resulting context ([#4354](https://github.com/hexide-io/HexIDE/issues/4354)). The Module list also offers
+  (All Modules), as measured in #4452.
+- **Status:** **partial by design** for design-time and after-End name resolution (above). Cross-module
+  contexts are measured and followed since #4481: a procedure's or class's watch
   reads its frame below the paused one in any module, and a standard module's watch is live wherever the program is
   paused. Recursion, frames more than one level down across modules and running-state refresh were not measured and
   keep their previous behavior. *Break When Value Is True* has since been measured for each kind of value (2026-11-21,

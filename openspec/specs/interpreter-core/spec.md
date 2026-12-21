@@ -253,7 +253,7 @@ The interpreter SHALL refuse Let into a variable declared As Collection, or as a
 - **THEN** Let raises 91
 - **WHEN** a Variant getter returns a non-object
 - **THEN** Let raises 424
-- **AND** a Variant getter returning an object remains unmeasured and refused as not implemented (#4675)
+- **AND** a Variant getter returning an object remains unmeasured and refused as not implemented (#7567)
 
 ### Requirement: Set through an undeclared member receiver
 
@@ -1862,7 +1862,7 @@ except early-bound TabIndex and ToolTipText reads SHALL retain the missing-membe
 
 TabIndex and ToolTipText reads through Object references SHALL raise trappable 438, as measured in
 [the Timer oracle](../../../docs/vb6-fidelity-oracle/what-a-timer-has-at-run-time.md) (#3431).
-Unmeasured members and scroll-bar BackColor/ForeColor SHALL refuse as not implemented (#801).
+Unmeasured members and scroll-bar BackColor/ForeColor SHALL refuse as not implemented (#7568).
 
 #### Scenario: Timer size is absent
 - **WHEN** code reads Timer1.Width or assigns o.Width with o holding a Timer
@@ -2136,8 +2136,9 @@ TypeName is `Font`, whose default member is Name, and whose Size reads as Curren
 SHALL share that reference and propagate supported mutations to every owning control. Independent form
 and control fonts SHALL start as distinct references. `Set Font = Nothing` SHALL raise 380 without
 replacing the font. Font access on scroll bars, Timer, Shape, Line and Image SHALL raise 438.
-Unmeasured object-member conversions and writes SHALL refuse as not implemented. The file controls and
-Data, and Locals expansion remain outside this implementation slice (#934).
+`DriveListBox`, `DirListBox` and `FileListBox` SHALL use the same `Font` reference semantics.
+Unmeasured object-member conversions and writes SHALL refuse as not implemented.
+The Data control is out of scope ([OUT_OF_SCOPE.md](../../../docs/OUT_OF_SCOPE.md)), and a Font's Locals expansion is #7571.
 
 Standalone `New StdFont` and `New stdole.StdFont`, including auto-instancing, SHALL create an ownerless
 Font with the initial members and supported assignments measured in [#4781](https://github.com/hexide-io/HexIDE/issues/4781).
@@ -2929,6 +2930,18 @@ Conditions, loop bounds, Select Case and conversion functions are outside this c
 #### Scenario: A PictureBox holding a picture refuses the unmodeled handle
 - **WHEN** a PictureBox holding a picture is added to 2 under On Error Resume Next
 - **THEN** execution refuses with NotImplementedException naming #790
+
+### Requirement: A running form reads its saved Tag
+
+A form, MDI child or MDIForm SHALL expose its own saved `Tag` as a String during its load event and
+after `Load`. An ordinary form with no saved `Tag` SHALL read an empty String. See “A form's own saved
+`Tag`” in [oracle PR #7561](https://github.com/hexide-io/HexIDE/pull/7561).
+
+#### Scenario: Reading a Tag from the form file
+
+- **WHEN** a form saved with `Tag = "saved"` runs `Form_Load`
+- **THEN** `Me.Tag` reads as the String `saved`
+- **AND** the caller reads the same String from the form after `Load` returns
 
 ### Requirement: New on a form creates a separate instance
 
@@ -4131,7 +4144,7 @@ The centimetre precision and binding rows are measured in [#4693](https://github
 ScaleMode, User included, adding the container's ScaleLeft and ScaleTop. A write SHALL take the origin off and
 store whole twips. The saved scale SHALL be used to convert the saved ends to twips at load. These rows are
 measured in [#5530](https://github.com/hexide-io/HexIDE/issues/5530).
-Loading Lines saved in User-scale PictureBoxes and other unmeasured Line modes SHALL remain refused naming #4693.
+Loading Lines saved in User-scale PictureBoxes and other unmeasured Line modes SHALL remain refused (#7556).
 
 #### Scenario: A pixel-saved UserControl
 - **WHEN** a 2400 by 1800 twip UserControl is saved in pixel mode with a Label at 10, 20, 40 by 17
@@ -4319,7 +4332,7 @@ serious use case). Measurements: #4681 and
 - **THEN** it raises error 91
 - **WHEN** a class default member returns a Date, including through an As Object variable
 - **THEN** the member is read and the statement raises error 70
-- **AND** an object with no default member or a default returning anything other than Date or String explicitly refuses as not implemented, citing #4733, pending measurement
+- **AND** an object with no default member or a default returning anything other than Date or String explicitly refuses as not implemented, pending measurement (#7557)
 
 ### Requirement: Running menu bars wrap in the host menu font
 A running form's in-window menu bar SHALL measure displayed captions in the host menu font, adding 14 pixels per item,
@@ -4541,7 +4554,7 @@ paint the button-face system colour regardless of stored BackColor; Graphical SH
 - **THEN** it keeps painting the button face and reads back the assigned BackColor
 - **AND** this follows #913’s decision to share the loaded-colour paint rule, rather than a measurement of that assignment
 
-CallByName remains outside this requirement (#4520). Authority:
+CallByName remains outside this requirement (#7569). Authority:
 [Style measurements](../../../docs/vb6-fidelity-oracle/a-commandbuttons-style-assigned-from-code-and-painted-in-the-designer.md)
 and [loaded runtime paint](../../../docs/vb6-fidelity-oracle/a-form-based-games-runtime-surface.md).
 
@@ -4633,8 +4646,8 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 The measured child lifecycle, activation and frame values come from the [SP6 oracle](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md)
 and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). The fitted cascade wraps and applies to other saved
 `Client` values by design. Pointer activation and the minimize and restore buttons use the same transitions as the
-corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line or a visible top-level menu SHALL
-refuse with #5313 before Initialize. Maximizing, hiding or showing a child modally, assigning its `Left`, `Top`, `Width` or
+corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line SHALL refuse with #5313 before
+Initialize. Maximizing, hiding or showing a child modally, assigning its `Left`, `Top`, `Width` or
 `Height`, calling `Move` or `Arrange`, and a child's cancellation of a parent unload SHALL refuse with #5313.
 
 #### Scenario: Use a member a plain Form has and an MDI form lacks
@@ -4666,6 +4679,29 @@ refuse with #5313 before Initialize. Maximizing, hiding or showing a child modal
 - **WHEN** the program assigns `ScaleHeight` through an `Object` or `Variant` holding the MDI form, or uses `CallByName` with `VbLet`
 - **THEN** the assignment SHALL raise run-time error 383 and preserve the previous value
 - **AND** an early-bound assignment SHALL report the restricted-function compile error when the statement executes, as measured in [#6734](https://github.com/hexide-io/HexIDE/issues/6734)
+
+### Requirement: The MDI menu bar shows the active child's menus
+
+An active MDI child with saved menus SHALL supply the MDI form's in-window menu bar. A child whose menus are
+all hidden SHALL leave the bar empty. A child without menus, or the absence of an active child, SHALL leave
+the MDI form's own menus on the bar. Clicks and shortcuts SHALL run in the module that owns the displayed
+menus. Child frames SHALL have no menu bar of their own.
+[VB6 SP6 menu measurements](../../../docs/vb6-fidelity-oracle/menus-at-run-time-and-the-menu-bar.md#an-mdi-childs-menu-bar-2026-11-21-4946-sp6).
+
+#### Scenario: Hide or show the active child's only top-level menu
+
+- **WHEN** a program changes the menu's `Visible` while the child is active
+- **THEN** the bar's items SHALL change immediately
+- **AND** at the next message the bar's appearance or disappearance SHALL change the MDI form's `ScaleHeight` by 300 twips, with one MDI form Resize
+- **AND** hiding the last visible item under a menu SHALL still raise 387
+
+#### Scenario: Change the MDI form's own menus while the child's menus are on the bar
+
+- **WHEN** a program changes the `Visible` of the MDI form's own top-level menus
+- **THEN** the displayed items and client area SHALL stay as they were, with no MDI form Resize
+
+Child `WindowList`, saved `NegotiateMenus`, a maximized child's bar and child menus on the system menu bar
+path SHALL refuse with #5313.
 
 ### Requirement: An MDI menu bar and aligned PictureBoxes share the client area
 
@@ -4702,9 +4738,24 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 - **WHEN** the program sets a CommandButton's Value to True, checks an unchecked CheckBox with Value = 1, or selects a previously unselected OptionButton with Value = True
 - **THEN** the control SHALL raise Click during the assignment without taking focus, as measured in [oracle PR #7241](https://github.com/hexide-io/HexIDE/pull/7241)
 
+#### Scenario: Load a carried control saved without alignment directly on the MDI form
+
+- **WHEN** the MDI form has a carried, unmodelled control directly on the form whose saved `Align` is absent or `0`
+- **THEN** the runtime SHALL use the ordinary-form control loader for that block, including its control-specific refusal before Initialize if the loader cannot create it
+
+VB6 allows a control directly on an MDI form if it aligns or is invisible at run time ([#7500](https://github.com/hexide-io/HexIDE/issues/7500)).
+
+#### Scenario: An aligned PictureBox contains a modelled common control
+
+- **WHEN** the MDI form loads an aligned PictureBox containing an unaligned modelled control such as an MSComctlLib ProgressBar or ListView
+- **THEN** the runtime SHALL use ordinary-form hosting, keep the saved Left and Top relative to the PictureBox, and return the PictureBox from `Container`
+- **AND** clicking the control SHALL run its Click handler on the MDI form
+
+This extends the intrinsic-control measurements by inference in [#7494](https://github.com/hexide-io/HexIDE/issues/7494).
+
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a project UserControl, carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a StatusBar sharing the top or right edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form
@@ -4755,12 +4806,25 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 #### Scenario: Lay out aligned Toolbars and StatusBars
 
-- **WHEN** a running MDI form has a top- or bottom-aligned Toolbar or a bottom-aligned StatusBar
+- **WHEN** a running MDI form has a top- or bottom-aligned Toolbar or a horizontal StatusBar, alone when top-aligned
 - **THEN** the runtime SHALL span the client below the menu with each bar and subtract its height from the workspace
 - **AND** a StatusBar keeps its own height and a Toolbar with buttons uses the existing contents-based height
 - **AND** on load, an empty Toolbar saved with Style 0 SHALL use the larger of its saved Height and its saved HIMETRIC ButtonHeight rounded to whole pixels plus six pixels, as measured by [oracle PR #7197](https://github.com/hexide-io/HexIDE/pull/7197)
 - **AND** on load, an empty Toolbar saved with Style 1 SHALL be 570 twips high for a saved ButtonHeight of 582 HIMETRIC and 600 twips for 1005 HIMETRIC, as measured in [#7233](https://github.com/hexide-io/HexIDE/issues/7233)
-- **AND** hidden bars track the client width through form resizes
+- **AND** hidden horizontal bars track the client width through form resizes
+
+#### Scenario: Lay out a side StatusBar
+
+- **WHEN** the saved MDI form has a StatusBar alone on its left or right edge
+- **THEN** the StatusBar SHALL keep its saved width, span the remaining client height and track that edge through form resizes
+- **AND** the workspace SHALL exclude the StatusBar's width
+
+#### Scenario: Load a StatusBar with no saved Align
+
+- **WHEN** a StatusBar is saved without an Align line
+- **THEN** it SHALL be treated as top-aligned and Align SHALL read 1
+
+[#7495](https://github.com/hexide-io/HexIDE/issues/7495), [VB6 SP6 st1, st3, st4 and st0](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#toolbars-and-statusbars-on-every-edge-their-geometry-at-run-time-and-a-re-show-that-no-reading-fits-2026-12-17-5313-7210-7168-make-native-and-p-code-sp6).
 
 #### Scenario: Assign Style on an empty Toolbar
 

@@ -19,6 +19,11 @@ relocates the control rather than complaining. So a file with the structure flat
 cleanly, and is quietly a different form — a failure the developer discovers weeks later, in the other
 product, with no way back. That asymmetry is why the last requirement here refuses rather than repairs: a
 refused save is recoverable, and a plausible-looking wrong file is not.
+
+> **Known divergence.** "Carried controls cannot be placed on an ordinary form" is still not met inside a Toolbar. A
+> carried control saved there inside a class with no child host, such as a CommandButton, runs on the form's canvas
+> rather than refusing. Only a file VB6 didn't write reaches it. Tracked in [#7594](https://github.com/hexide-io/HexIDE/issues/7594).
+
 ## Requirements
 ### Requirement: A control's position SHALL be measured from its container
 Where a control is held by a container, the IDE SHALL treat its position as measured from that container's
@@ -28,6 +33,28 @@ automation surface.
 #### Scenario: A contained control is drawn where its container puts it
 - **WHEN** a form holding a control inside a container is shown
 - **THEN** the control appears at its stored offset from that container, not from the form
+
+#### Scenario: A carried control on an ordinary form uses its saved host
+- **WHEN** an ordinary form loads a carried block for a control the runtime can create ([#7504](https://github.com/hexide-io/HexIDE/issues/7504))
+- **THEN** it uses the saved owner's child host, or the form's canvas for a block saved directly on the form
+- **AND** a carried control inside a container exposes its saved owner through `Container`
+
+#### Scenario: A saved control raises an event on an ordinary form
+- **WHEN** a control declared in the form raises an event, including during `Form_Load`, inside a Toolbar's
+  container, or after `Set Container` moves it into a project UserControl
+- **THEN** the named handler runs in the declaring form's module
+
+[UpDown Change in Form_Load](../../../docs/vb6-fidelity-oracle/in-box-controls-the-updown.md#the-buddys-change-comes-first-wherever-value-is-assigned-2026-11-21-2458-sp6),
+[UserControl containment](../../../docs/vb6-fidelity-oracle/usercontrol-containers-drawing-and-events.md),
+[#7504](https://github.com/hexide-io/HexIDE/issues/7504).
+
+#### Scenario: Carried controls cannot be placed on an ordinary form
+- **WHEN** the saved owner of a carried control is unavailable or has no child host
+- **THEN** form load refuses before placing any controls and names every uncreatable control and its saved container where applicable
+
+#### Scenario: An unsupported carried control has a saved container
+- **WHEN** the ordinary form's preflight refuses an unsupported carried control saved inside another control
+- **THEN** the refusal names its immediate saved container, including within a carried subtree
 
 #### Scenario: A container moves
 - **WHEN** a container's position changes
@@ -469,7 +496,7 @@ current tab's picture. Shrinking Tabs SHALL discard pictures beyond the new coun
 - **THEN** Picture and TabPicture(2) return that same object
 - **AND** reducing Tabs to 2 and increasing it to 3 leaves TabPicture(2) empty
 
-Native handles (#2626), live PictureBox.Image references and saved `.frx` pictures (#2696) remain outside
+Native handles (#2626), live PictureBox.Image references and saved `.frx` pictures (#7566) remain outside
 this requirement.
 
 ### Requirement: SSTab accepts measured assignments to tab pictures
@@ -496,7 +523,7 @@ a tab without a picture SHALL retain its existing rendering.
 ### Requirement: SSTab previews its saved strip in the designer
 The designer SHALL apply the implemented saved strip properties and select the saved Tab, without
 running the runtime-only ControlEnabled tab-zero load quirk. The initial preview SHALL leave saved child
-positions and page metadata unchanged. Design-time `.frx` TabPicture binding remains a later slice (#2696).
+positions and page metadata unchanged. Design-time `.frx` TabPicture binding remains a later slice (#7566).
 
 #### Scenario: Preview a saved nonzero page
 - **GIVEN** an SSTab saved with tab one showing and custom captions

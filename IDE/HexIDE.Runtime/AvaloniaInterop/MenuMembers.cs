@@ -35,6 +35,12 @@ internal static class MenuMembers
 
     private static readonly VBStandardError SeparatorAsName = new(395, "Cannot use separator bar as menu name for this control");
 
+    // An MDI menu can be on the shared bar or off the visual tree, while its members still belong to its own form.
+    internal static VBWindowContext? MdiOwner(Control menu) =>
+        FormControls.TryOf(menu, out var controls)
+        && FormRoot.View(controls.Form?.FormWindow)?.Context is { } owner
+        && (owner.IsMdiForm || owner.Window is MdiChildFrame) ? owner : null;
+
     public static bool IsMenu(Control control) => control is VBMenu or VBMenuSeparator;
 
     /// <summary>
@@ -52,10 +58,7 @@ internal static class MenuMembers
             value = new Vb6Value(true);
         else if (ReferenceEquals(property, VBProperties.WindowListProperty))
         {
-            if (menu.FindLogicalAncestorOfType<MdiChildFrame>() is not null)
-                throw MDIFormRunRefusal.For("Menu.WindowList (MDI child)");
-            if (RuntimePaint.Form(menu)?.Context.IsMdiForm == true)
-                throw MDIFormRunRefusal.For("Menu.WindowList (MDI form)");
+            CheckWindowListOwner(menu);
             value = new Vb6Value(false);
         }
         else if (IsShared(property))
@@ -107,10 +110,7 @@ internal static class MenuMembers
         }
         if (ReferenceEquals(property, VBProperties.WindowListProperty))
         {
-            if (menu.FindLogicalAncestorOfType<MdiChildFrame>() is not null)
-                throw MDIFormRunRefusal.For("Menu.WindowList (MDI child)");
-            if (RuntimePaint.Form(menu)?.Context.IsMdiForm == true)
-                throw MDIFormRunRefusal.For("Menu.WindowList (MDI form)");
+            CheckWindowListOwner(menu);
             throw new System.NotImplementedException("Setting a menu's WindowList at run time is not implemented (#1126)");
         }
         if (IsShared(property))
@@ -120,6 +120,15 @@ internal static class MenuMembers
 
     private static bool AnyOtherVisible(ItemsControl parent, Control menu) =>
         parent.Items.OfType<Control>().Any(other => !ReferenceEquals(other, menu) && other.IsVisible);
+
+    private static void CheckWindowListOwner(Control menu)
+    {
+        var owner = MdiOwner(menu) ?? RuntimePaint.Form(menu)?.Context;
+        if (owner?.Window is MdiChildFrame)
+            throw MDIFormRunRefusal.For("Menu.WindowList (MDI child)");
+        if (owner?.IsMdiForm == true)
+            throw MDIFormRunRefusal.For("Menu.WindowList (MDI form)");
+    }
 
     private sealed class BarChange
     {
@@ -148,13 +157,12 @@ internal static class MenuMembers
             HostedFormRoot hosted => hosted.Context,
             _ => null
         };
-        if (context?.FormDefinition is { } definition && IsMdiChild(definition))
-            throw new System.NotImplementedException("Changing an MDI child's menu bar is not implemented (#4946)");
-
         Task Apply()
         {
             var target = bar is VBMenuBar wrapped ? wrapped.RowCount() : change.Pending ?? rows;
             change.Pending = null;
+            if (context?.MdiLayout is not null && context.Program?.ClosingForms == true)
+                return Task.CompletedTask;
             var before = AppliedRows(bar);
             if (before == target)
                 return Task.CompletedTask;

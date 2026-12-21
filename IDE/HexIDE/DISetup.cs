@@ -7,6 +7,7 @@ using Pure.DI;
 using System.Diagnostics;
 using HexIDE.Addins;
 using HexIDE.Bookmarks;
+using HexIDE.Events;
 using HexIDE.IDE;
 using HexIDE.Sidecar;
 using HexIDE.Infrastructure;
@@ -14,6 +15,7 @@ using HexIDE.Lsp;
 using HexIDE.Projects;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
+using HexIDE.Runtime.ProjectElements;
 using HexIDE.Themes;
 using HexIDE.Tools;
 using HexIDE.Tools.ObjectBrowser;
@@ -363,6 +365,20 @@ public partial class DISetup
             })
             // Bound, so the main view's optional parameter is given it rather than its default.
             .Bind().As(Singleton).To<HexIDE.Forms.ViewModels.RunWithMenuViewModel>()
+            .Bind<HexIDE.Projects.IMakeChoiceStore>().As(Singleton).To(ctx =>
+            {
+                ctx.Inject<HexIDE.Debugging.ProjectRunRecords>(out var records);
+                ctx.Inject<IEventBus>(out var events);
+                var choices = new HexIDE.Projects.MakeChoiceStore(records);
+                events.Subscribe<ProjectFileSavedEvent>(saved =>
+                {
+                    if (saved.Owner is ProjectDefinition project)
+                        choices.Keep(project);
+                });
+                return choices;
+            })
+            .Bind().As(Singleton).To<HexIDE.Projects.ProjectToolchainMakes>()
+            .Bind<HexIDE.Forms.ViewModels.MakeWithMenuViewModel>().As(Singleton).To<HexIDE.Forms.ViewModels.MakeWithMenuViewModel>()
             // The launches add-ins contribute for that session; F5 runs one only for a project whose user chose it.
             .Bind().As(Singleton).To(ctx =>
             {

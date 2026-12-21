@@ -344,6 +344,98 @@ public class ContainerHierarchyLoadTests
         Find(form, "txtTwo").Container.Should().BeSameAs(frames[1]);
     }
 
+    // The provider half of ArrayElementRenameTests, measured on HexIDE main in #7538.
+    [Fact]
+    public void ArrayElementsKeepTheirRawIndexesAlongsideCarriedControls()
+    {
+        const string frm = """
+            VERSION 5.00
+            Begin VB.Form Form1
+               Caption         =   "Form1"
+               Begin VB.OptionButton optSize
+                  Caption         =   "Small"
+                  Index           =   0
+               End
+               Begin VB.OptionButton optSize
+                  Caption         =   "Medium"
+                  Index           =   1
+               End
+               Begin VB.OptionButton optSize
+                  Caption         =   "Large"
+                  Index           =   2
+               End
+               Begin VB.CommandButton cmdGo
+                  Caption         =   "Go"
+               End
+               Begin VB.OptionButton optPlain
+               End
+               Begin VB.OptionButton optLone
+                  Caption         =   "Lone"
+                  Index           =   1
+               End
+               Begin VB.Data datArr
+                  Caption         =   "Data"
+                  Index           =   0
+               End
+               Begin VB.OptionButton optPlace
+                  Caption         =   "Here"
+                  Index           =   0
+               End
+               Begin VB.Data optPlace
+                  Caption         =   "There"
+                  Index           =   1
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """;
+
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = new Vb6ProjectFileFormat().ReadForm(project, frm, null, new Sink())!;
+        form.Code.ReplaceLineEndings("\n").Should().Be("Attribute VB_Name = \"Form1\"");
+
+        var components = form.Components;
+        components.Select(c => (c.BaseClass.VBTypeName, NameOf(c))).Should().Equal(
+            ("VB.Form", "Form1"),
+            ("VB.OptionButton", "optSize"), ("VB.OptionButton", "optSize"), ("VB.OptionButton", "optSize"),
+            ("VB.CommandButton", "cmdGo"), ("VB.OptionButton", "optPlain"),
+            ("VB.OptionButton", "optLone"), ("VB.OptionButton", "optPlace"));
+        components.Where(c => c.BaseClass.VBTypeName == "VB.OptionButton")
+            .Should().OnlyContain(c => ReferenceEquals(c.BaseClass, components[1].BaseClass));
+
+        string?[] indexLines =
+        [
+            null, "      Index           =   0", "      Index           =   1", "      Index           =   2",
+            null, null, "      Index           =   1", "      Index           =   0",
+        ];
+        foreach (var (component, line) in components.Zip(indexLines))
+        {
+            if (line is null)
+            {
+                component.UnknownRawProperties.Should().BeEmpty();
+                continue;
+            }
+
+            var raw = component.UnknownRawProperties.Should().ContainSingle().Subject;
+            raw.Name.Should().Be("Index");
+            raw.Lines.Should().Equal(line);
+        }
+
+        components.Skip(1).Should().OnlyContain(c => c.PreservedChildSubtrees.Count == 0);
+        // Compared as read, CRLF included, so a reader that joined the lines any other way would fail here. The IDE's
+        // stand-in form in ArrayElementRenameTests supplies these same strings.
+        components[0].PreservedChildSubtrees.Should().Equal(
+            new ComponentInstance.PreservedSubtree(6, 0,
+                "   Begin VB.Data datArr \r\n"
+                + "      Caption         =   \"Data\"\r\n"
+                + "      Index           =   0\r\n"
+                + "   End"),
+            new ComponentInstance.PreservedSubtree(8, 1,
+                "   Begin VB.Data optPlace \r\n"
+                + "      Caption         =   \"There\"\r\n"
+                + "      Index           =   1\r\n"
+                + "   End"));
+    }
+
     [Fact]
     public void AMenu_IsNeverRecordedAsContainedByTheForm()
     {

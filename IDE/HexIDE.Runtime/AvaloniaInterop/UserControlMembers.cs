@@ -105,7 +105,7 @@ internal static class UserControlMembers
             case "object":
                 value = PlacedUserControlMembers.Instance(new Vb6Value(control)) is { } instance
                     ? Vb6Value.NewObject(instance).ViewedAs("Object")
-                    : throw new NotImplementedException("The UserControl extender's Object is not implemented without a control instance (#6561)");
+                    : throw new NotImplementedException("The UserControl extender's Object is not implemented without a control instance (#6916)");
                 return true;
             case "visible": value = new Vb6Value(control.IsVisible && TopLevel.GetTopLevel(control) is Window { IsVisible: true }); return true;
             case "align": value = new Vb6Value(settings.Align); return true;
