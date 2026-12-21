@@ -172,7 +172,7 @@ public class FormPreparationCleanupTests
                 Action run = () => { _ = VBLoader.RunForm(form, cancel.Token, out window); };
 
                 run.Should().ThrowExactly<NotImplementedException>().Which.Message.Should()
-                    .Contain($"Form1.StartUpPosition = {position}");
+                    .Contain(FormattableString.Invariant($"Form1.StartUpPosition = {position}"));
                 window.Should().BeNull();
             }
             windows.Should().BeEmpty();
@@ -316,7 +316,8 @@ public class FormPreparationCleanupTests
     private static FormDefinition AddSavedForm(ProjectDefinition project, string name, int position, string code = "",
         int clientWidth = 3000)
     {
-        var source = $"""
+        // Invariant, so a culture whose minus sign isn't "-" writes the line VB6 would (sv-SE writes U+2212).
+        var source = FormattableString.Invariant($"""
             VERSION 5.00
             Begin VB.Form {name}
                Caption = "{name}"
@@ -326,7 +327,7 @@ public class FormPreparationCleanupTests
             End
             Attribute VB_Name = "{name}"
             {code}
-            """;
+            """);
         var form = new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"),
             Substitute.For<IDeserializeErrorSink>())!;
         project.AddForm(form);
