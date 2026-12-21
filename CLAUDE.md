@@ -922,7 +922,9 @@ it's a mitigation.**
   **Review and polish only** comes from the review limit: finish or park what's in flight, push it, and start
   nothing new. **Red** (`pause`, from the pause limit): the team is paused, and nothing new starts. Jen may still
   contact a session about a specific item. If she does, keep the reply short and token-light, and don't wake
-  other sessions unless it's urgent. Only Jen lifts the pause; the weekly reset doesn't. Codex lanes keep running
+  other sessions unless it's urgent. Only Jen lifts the pause; the weekly reset doesn't. **The supervisor runs a
+  weekend cut window under the pause**, by Jen's rule of 12-20: they finish in-flight PRs for Monday's cut,
+  start nothing new, and stop directing work at the cut-window limit in the same file. Codex lanes keep running
   what's queued. **A docs-only oracle PR is outside a pause**, and is queued as usual: oracle pages once sat
   unqueued for nine days because of one, while main was already citing them.
 
