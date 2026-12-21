@@ -184,6 +184,25 @@ public sealed class MarkThroughSaveTests : IDisposable
     }
 
     [AvaloniaFact(Skip = NeedsStreams, SkipUnless = nameof(OnWindows))]
+    public async Task A_mark_a_Yes_couldnt_remove_is_kept_by_a_later_save_so_the_next_session_asks()
+    {
+        var trust = new CodeTrust(windows, localization, baselines: baselines) { RemoveMark = _ => false };
+        var (service, opened) = Service(trust);
+        await service.OpenProject(WriteProject());
+        answer = Task.FromResult(MessageBoxResult.Yes);
+        (await trust.AskAsync("Probe", trust.Unapproved(opened()!))).Should().BeTrue();
+        MarkOn(Module1).Should().Be(Zone, "the removal failed");
+
+        var module = opened()!.Modules.Single();
+        Edit(module);
+        (await service.SaveModule(module, saveAs: false, interactive: false)).Should().BeTrue();
+
+        File.ReadAllText(Module1).Should().Contain("Debug.Print 1");
+        MarkOn(Module1).Should().Be(Zone, "a mark the Yes didn't remove isn't dropped by a save either");
+        new CodeTrust(windows, localization).Unapproved(opened()!).Should().ContainSingle("the next session asks");
+    }
+
+    [AvaloniaFact(Skip = NeedsStreams, SkipUnless = nameof(OnWindows))]
     public async Task A_No_and_a_language_server_Yes_each_leave_the_mark()
     {
         var trust = Trust();
@@ -230,6 +249,8 @@ public sealed class MarkThroughSaveTests : IDisposable
 
         asked.Single().Should().NotContain("UNBLOCKS");
         MarkOn(book).Should().Be(Zone, "an Office document's mark is Office's own macro gate");
+        // HexIDE writes no Office document itself, but a writer that did would be handed the mark to keep.
+        trust.MarkToKeep(book).Should().Equal(Encoding.UTF8.GetBytes(Zone));
     }
 
     [Fact(Skip = NeedsStreams, SkipUnless = nameof(OnWindows))]

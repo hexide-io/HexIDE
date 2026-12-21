@@ -138,17 +138,23 @@ public sealed class CodeTrust
 
     /// <summary>
     /// The mark a save of <paramref name="from"/>'s code is to write onto the new file, whether to the same name or another
-    /// (#7511): the one HexIDE read, or <see cref="DownloadMark.Fallback"/> for one taken as marked without being read. Null
-    /// once the code has been allowed to run, whose Yes removed the mark, and for a file nothing marks.
+    /// (#7511): the one HexIDE read, for as long as it is still recorded, or <see cref="DownloadMark.Fallback"/> for one
+    /// taken as marked without being read, until its code is allowed to run. Null for a file nothing marks, and for one
+    /// whose mark a Yes removed.
     /// </summary>
+    /// <remarks>
+    /// A Yes drops the record only once it has removed the mark. One it left, because the file had changed on disk, the
+    /// removal failed, or it is an Office document's, goes on being written, so a later save can't drop a mark the Yes
+    /// didn't remove, and the next session asks.
+    /// </remarks>
     internal byte[]? MarkToKeep(string from)
     {
         var full = Full(from);
         lock (gate)
         {
-            if (approved.Contains(full) || !marked.Contains(full))
-                return null;
-            return readMarks.TryGetValue(full, out var mark) ? mark : DownloadMark.Fallback;
+            if (readMarks.TryGetValue(full, out var mark))
+                return mark;
+            return approved.Contains(full) || !marked.Contains(full) ? null : DownloadMark.Fallback;
         }
     }
 
