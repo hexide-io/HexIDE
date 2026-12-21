@@ -1,4 +1,8 @@
+using System.ComponentModel;
+using System.Reflection;
 using System.Text.RegularExpressions;
+using HexIDE.Desktop.Server;
+using ModelContextProtocol.Server;
 
 namespace HexIDE.Tests.Infrastructure;
 
@@ -48,6 +52,71 @@ public class ToolSourceTests
         var credited = ToolSource.Tools.Count + ToolSource.Tools.Sum(t => t.Parameters.Count(p => p.Description.Length > 0));
         credited.Should().Be(Count(@"\[\s*(?:[\w.]+\.)?Description(?:Attribute)?\s*\("),
             "a description the parser cannot credit is one no guard checks");
+    }
+
+    [Fact]
+    public void The_parsed_tools_match_the_tools_as_compiled()
+    {
+        var compiledTools = typeof(HexIdeTools)
+            .GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)
+            .Select(method => (Method: method, Attribute: method.GetCustomAttribute<McpServerToolAttribute>()))
+            .Where(tool => tool.Attribute is not null)
+            .OrderBy(tool => tool.Attribute!.Name, StringComparer.Ordinal)
+            .ToArray();
+        var parsedTools = ToolSource.Tools.OrderBy(tool => tool.Name, StringComparer.Ordinal).ToArray();
+
+        var compiledNames = compiledTools.Select(tool => tool.Attribute!.Name).ToArray();
+        compiledNames.Should().OnlyHaveUniqueItems("each compiled tool should have its own name");
+        parsedTools.Select(tool => tool.Name).Should().Equal(compiledNames,
+            "the parsed tool names should match the compiled tool names exactly once each");
+
+        foreach (var (parsed, compiled) in parsedTools.Zip(compiledTools))
+        {
+            var method = compiled.Method;
+            parsed.Description.Should().Be(method.GetCustomAttribute<DescriptionAttribute>()?.Description,
+                $"{parsed.Name}.Description should match the compiled tool");
+
+            var parameters = method.GetParameters()
+                .Where(parameter => parameter.ParameterType != typeof(CancellationToken)).ToArray();
+            parsed.Parameters.Should().HaveCount(parameters.Length,
+                $"{parsed.Name}.Parameters should match the compiled tool");
+            for (var i = 0; i < parameters.Length; i++)
+            {
+                var parameter = parameters[i];
+                var parsedParameter = parsed.Parameters[i];
+                var field = $"{parsed.Name}.Parameters[{i}] ({parameter.Name})";
+                parsedParameter.Name.Should().Be(parameter.Name, $"{field}.Name should match the compiled tool");
+                parsedParameter.Optional.Should().Be(parameter.HasDefaultValue,
+                    $"{field}.Optional should match the compiled tool");
+                parsedParameter.Description.Should().Be(parameter.GetCustomAttribute<DescriptionAttribute>()?.Description ?? "",
+                    $"{field}.Description should match the compiled tool");
+                // Parameter.Type keeps C# spelling such as string?, which reflection renders differently.
+            }
+
+            var enums = method.GetCustomAttributes<DescribesEnumAttribute>().ToArray();
+            parsed.Enums.Should().HaveCount(enums.Length, $"{parsed.Name}.Enums should match the compiled tool");
+            for (var i = 0; i < enums.Length; i++)
+            {
+                parsed.Enums[i].Enum.Should().Be(enums[i].EnumType.Name,
+                    $"{parsed.Name}.Enums[{i}].Enum should match the compiled tool");
+                parsed.Enums[i].NotRendered.Should().Equal(enums[i].NotRendered,
+                    $"{parsed.Name}.Enums[{i}].NotRendered should match the compiled tool");
+            }
+
+            parsed.ReplyType.Should().Be(ReplyTypeName(method.ReturnType),
+                $"{parsed.Name}.ReplyType should match the compiled tool");
+        }
+    }
+
+    private static string ReplyTypeName(Type type)
+    {
+        if (type.IsGenericType)
+        {
+            var definition = type.GetGenericTypeDefinition();
+            if (definition == typeof(Task<>) || definition == typeof(ValueTask<>))
+                type = type.GetGenericArguments()[0];
+        }
+        return type.Name.Split('`')[0];
     }
 
     [Fact]
