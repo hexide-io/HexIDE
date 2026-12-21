@@ -124,6 +124,24 @@ The official schema at the commit HexIDE pins (`d2387e875a1ec4c2ed9964edea22617c
   - **(b):** saving stays the developer's step. A resume with unsaved edits in the session's sources is held back with a
     message saying what to save.
   - **Either way:** a resume never goes ahead while an edit the developer believes is live is unsaved.
+- **Under (a): what triggers the save, and where it writes.** The supervisor raised this ahead of review, 2026-12-21.
+  - **The trigger** is all three together:
+    - a resume (Continue, a step, Run To Cursor, Set Next Statement);
+    - in a session whose launch says `appliesSavedEditsOnResume`;
+    - with a module edited since the program stopped.
+    Nothing else saves: not the edit itself, and not a session whose launch says nothing.
+  - **What it writes:** only those modules, each to the file it was loaded from, through Ctrl+S's own save path.
+    - No other file and no other folder is written.
+    - Every check Ctrl+S makes applies unchanged, including a module that can't be saved faithfully and a save outside
+      the project's folder.
+    - There's no second write path to keep in step.
+  - **A save that would ask or refuse holds the resume.** That covers a module Ctrl+S would ask about, refuse, or fail to
+    write. The resume is held, as under (b), and Immediate names the module. A resume never opens a question of its own.
+  - **A project from outside this computer** gets what Ctrl+S gives it today. The run started only after code trust was
+    asked, and the edits saved are the developer's own typing.
+    - **To check before building:** whether Ctrl+S keeps a downloaded file's mark. If it drops it, the save path drops it
+      too, which is Ctrl+S's question rather than a new one here. If the build can't keep the two the same, a downloaded
+      module's save holds the resume, as above.
 - **Refusal:** RDCore's -32000 refusal becomes `ResumeRefused` with its message (section 3). An adapter that refuses
   with any other error is treated the same, because the program is stopped either way.
 - **Applied:** `invalidated`, where the adapter sends it, confirms the edit was applied; nothing else does. An adapter
