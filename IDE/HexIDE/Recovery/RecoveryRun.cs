@@ -118,7 +118,8 @@ public sealed class RecoveryRun
                             companion = WriteBytes(documentFolder, SafeName(companionName, "companion"), bytes);
                     }
                     documents.Add(new(document.Name, document.Kind, document.Path,
-                        document.Encoding.CodePage, document.Encoding.Utf8Bom, text, companion, document.DiskHash));
+                        document.Encoding.CodePage, document.Encoding.Utf8Bom, text, companion, document.DiskHash,
+                        document.ReadByteForByte));
                 }
 
                 records.Add(new(project.Name, project.Path, project.ProjectFileHash,
@@ -194,6 +195,8 @@ public sealed class RecoveryRun
                 Add(document.Path);
                 Add(document.Encoding.ToString());
                 Add(document.DiskHash);
+                // Whether a restore may decode the companion (#6953): a capture differing only here is written again.
+                Add(document.ReadByteForByte switch { false => "read", true => "byte for byte", null => null });
                 AddFile(document.Content);
             }
         }
@@ -266,5 +269,5 @@ public sealed class RecoveryRun
     /// <summary>A form or module in <see cref="ProjectRecord"/>; <see cref="File"/> is null when it had nothing unsaved.</summary>
     internal sealed record DocumentRecord(
         string Name, string Kind, string? Path, int CodePage, bool Utf8Bom, string? File, string? Companion,
-        string? DiskHash = null);
+        string? DiskHash = null, bool? ReadByteForByte = null);
 }

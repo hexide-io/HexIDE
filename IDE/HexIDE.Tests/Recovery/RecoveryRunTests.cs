@@ -133,4 +133,21 @@ public sealed class RecoveryRunTests : IDisposable
         RecoveryRun.Fingerprint([Project("same", [1])]).Should().NotBe(RecoveryRun.Fingerprint([Project("same", [2])]));
         RecoveryRun.Fingerprint([]).Should().NotBe(RecoveryRun.Fingerprint([Project("same")]));
     }
+
+    // A capture differing only in its read outcome must be written again: a stale false on disk would let a restore
+    // decode a companion that the member no longer vouches for (#6953).
+    [Fact]
+    public void A_documents_read_outcome_alters_the_fingerprint()
+    {
+        UnsavedProject With(bool? readByteForByte)
+        {
+            var project = Project("same", [1]);
+            return project with { Documents = [project.Documents[0] with { ReadByteForByte = readByteForByte }, .. project.Documents.Skip(1)] };
+        }
+
+        string?[] fingerprints = [RecoveryRun.Fingerprint([With(false)]), RecoveryRun.Fingerprint([With(true)]), RecoveryRun.Fingerprint([With(null)])];
+
+        fingerprints.Should().OnlyHaveUniqueItems();
+        RecoveryRun.Fingerprint([With(null)]).Should().Be(RecoveryRun.Fingerprint([Project("same", [1])]));
+    }
 }

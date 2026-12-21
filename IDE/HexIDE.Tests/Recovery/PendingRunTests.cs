@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using HexIDE.Recovery;
 
 namespace HexIDE.Tests.Recovery;
@@ -55,6 +56,29 @@ public sealed class PendingRunTests : IDisposable
         run.SavedAt.Should().Be(Started.AddMinutes(5));
         run.Projects.Select(p => p.Name).Should().Equal("Alpha", "Beta");
         run.Read(run.Projects[0]).Documents.Single().Content!.Text.Should().Be("Sub A()\r\nEnd Sub\r\n");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [InlineData(null)]
+    public void A_documents_read_outcome_survives_recovery(bool? readByteForByte)
+    {
+        var project = Project("Alpha");
+        var folder = Crashed(101, project with
+        {
+            Documents = [project.Documents.Single() with { ReadByteForByte = readByteForByte }],
+        });
+
+        var run = Find().Should().ContainSingle().Subject;
+
+        run.Read(run.Projects.Single()).Documents.Single().ReadByteForByte.Should().Be(readByteForByte);
+        if (readByteForByte is null)
+        {
+            using var json = JsonDocument.Parse(File.ReadAllText(Path.Join(folder, "run.json")));
+            json.RootElement.GetProperty("projects")[0].GetProperty("documents")[0]
+                .TryGetProperty("readByteForByte", out _).Should().BeFalse("an older record has no such field");
+        }
     }
 
     [Fact]

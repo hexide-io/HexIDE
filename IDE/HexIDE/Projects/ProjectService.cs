@@ -1974,6 +1974,12 @@ public partial class ProjectService : IProjectService
     // opened never has a form read or written as a VB6 file.
     private IFormFileFormat FormFormatOf(ProjectDefinition project) => project.FormFormat ?? FormatOf(project);
 
+    // Only VB6's own format, as its project type registered it, is known to decode a companion in the code page the source
+    // was read in. Any other format, a project's own form format included, records no outcome, as opening a contributed
+    // project records none (#7554).
+    private bool? MemberReadOutcome(ProjectDefinition project, bool byteForByte) =>
+        project.FormFormat is null && Vb6Type?.Type.Format is { } vb6 && ReferenceEquals(project.Format, vb6) ? byteForByte : null;
+
     // The format a project's file and members go through: its own, set by whatever opened or made it (#4053), or the IDE's
     // for a project nothing opened. A group, and a file not yet opened, still go through the IDE's until #3411's slice 10b.
     private IProjectFileFormat FormatOf(ProjectDefinition project) => ProjectFormats.Of(project);
@@ -2041,6 +2047,7 @@ public partial class ProjectService : IProjectService
             return false;
 
         form.TextEncoding = sourceEncoding;
+        form.ReadByteForByte = MemberReadOutcome(project, byteForByte);
         form.UpdateCode(fresh.Code);
         form.UpdateComponents(fresh.Components);
         // The verdict comes from the file too. Adopting only code and components left the banner describing
@@ -2067,11 +2074,15 @@ public partial class ProjectService : IProjectService
         var (preservedHeader, reloadedBody) = FormatOf(module.Owner).SplitModule(source, module.Kind);
 
         module.TextEncoding = sourceEncoding;
+        // A designer's outcome speaks for its companion text, so it is recorded only once its half is replaced below. A half
+        // the reader refuses keeps what an earlier read decoded, which this read's code page says nothing about (#6953).
+        var designer = module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage;
+        module.ReadByteForByte = designer ? null : MemberReadOutcome(module.Owner, byteForByte);
         module.RecordOriginalHeader(preservedHeader);
 
         module.UpdateCode(reloadedBody);
 
-        if (module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage)
+        if (designer)
         {
             var errorSink = new DeserializeErrorSink(localization);
             var reader = FormFormatOf(module.Owner);
@@ -2081,6 +2092,7 @@ public partial class ProjectService : IProjectService
             var fresh = reader.ReadDesignerPart(module, source, companion?.Bytes, sourceEncoding, byteForByte, errorSink);
             if (fresh != null)
             {
+                module.ReadByteForByte = MemberReadOutcome(module.Owner, byteForByte);
                 // StripHeader above is a no-op for these kinds, so Code still holds the whole file.
                 module.UpdateCode(fresh.Code);
                 if (module.FormPart is { } existing)
@@ -2887,6 +2899,7 @@ public partial class ProjectService : IProjectService
             RecordRead(readCompanion.Path, readCompanion.Bytes);
         form.AbsolutePath = absolutePath;
         form.TextEncoding = sourceEncoding;
+        form.ReadByteForByte = MemberReadOutcome(project, byteForByte);
         project.AddForm(form);
         SnapshotRenderBaseline(form);
         ForgetKeptLineFor(project, absolutePath);
@@ -2913,6 +2926,7 @@ public partial class ProjectService : IProjectService
         {
             AbsolutePath = absolutePath,
             TextEncoding = sourceEncoding,
+            ReadByteForByte = MemberReadOutcome(project, byteForByte),
         };
         module.RecordOriginalHeader(preservedHeader);
         module.UpdateCode(body);
@@ -3636,7 +3650,8 @@ public partial class ProjectService : IProjectService
             {
                 var fileName = form.AbsolutePath is { } path ? Path.GetFileName(path) : form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension;
                 documents.Add(new(form.Name, "Form", form.AbsolutePath, form.TextEncoding,
-                    CopyOf(form, form.Owner, fileName, () => IsDirty(form), () => RenderForm(form, fileName)), DiskHashOf(form.AbsolutePath)));
+                    CopyOf(form, form.Owner, fileName, () => IsDirty(form), () => RenderForm(form, fileName)),
+                    DiskHashOf(form.AbsolutePath), form.ReadByteForByte));
             }
             foreach (var module in project.Modules)
             {
@@ -3644,7 +3659,8 @@ public partial class ProjectService : IProjectService
                     ? Path.GetFileName(path)
                     : module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind);
                 documents.Add(new(module.Name, module.Kind.ToString(), module.AbsolutePath, module.TextEncoding,
-                    CopyOf(module, module.Owner, fileName, () => IsDirty(module), () => RenderModule(module, fileName)), DiskHashOf(module.AbsolutePath)));
+                    CopyOf(module, module.Owner, fileName, () => IsDirty(module), () => RenderModule(module, fileName)),
+                    DiskHashOf(module.AbsolutePath), module.ReadByteForByte));
             }
 
             // A project with no file has no project-file tab to capture.

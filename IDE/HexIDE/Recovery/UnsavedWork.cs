@@ -42,8 +42,10 @@ public sealed record UnsavedProject(
 /// The hash of its file as this run last read or wrote it, so a restore can say when the file has changed since.
 /// Null when it has no file.
 /// </param>
+/// <param name="ReadByteForByte">Whether the source read fell back to byte for byte, or null when unknown.</param>
 public sealed record UnsavedDocument(
-    string Name, string Kind, string? Path, Vb6TextEncoding Encoding, UnsavedFile? Content, string? DiskHash = null);
+    string Name, string Kind, string? Path, Vb6TextEncoding Encoding, UnsavedFile? Content, string? DiskHash = null,
+    bool? ReadByteForByte = null);
 
 /// <summary>
 /// A file as a save would write it: its text under the file name it would have, and its binary companion when it has

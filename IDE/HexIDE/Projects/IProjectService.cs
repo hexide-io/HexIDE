@@ -174,6 +174,12 @@ public interface IProjectService
     /// <summary>The module counterpart of <see cref="ApplyRecovered(FormDefinition, HexIDE.Recovery.UnsavedFile)"/>.</summary>
     bool ApplyRecovered(ModuleDefinition module, HexIDE.Recovery.UnsavedFile content);
 
+    /// <summary>Applies a recovered form using the snapshot's encoding and source read outcome.</summary>
+    bool ApplyRecovered(FormDefinition form, HexIDE.Recovery.UnsavedDocument document);
+
+    /// <summary>Applies a recovered module using the snapshot's encoding and source read outcome.</summary>
+    bool ApplyRecovered(ModuleDefinition module, HexIDE.Recovery.UnsavedDocument document);
+
     /// <summary>Whether <paramref name="form"/> already renders as <paramref name="content"/>, so restoring it would change nothing.</summary>
     bool RecoveredMatches(FormDefinition form, HexIDE.Recovery.UnsavedFile content);
 

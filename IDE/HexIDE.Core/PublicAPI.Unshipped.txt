@@ -840,6 +840,10 @@ HexIDE.Runtime.ProjectElements.FormDefinition.HeldOuterLines.set -> void
 HexIDE.Runtime.ProjectElements.FormDefinition.IsOuterAxisUntouched(HexIDE.Runtime.Components.PropertyClass<double>! axis) -> bool
 HexIDE.Runtime.ProjectElements.FormDefinition.OuterSizeUnmeasuredReason.get -> string?
 HexIDE.Runtime.ProjectElements.FormDefinition.OuterSizeUnmeasuredReason.set -> void
+HexIDE.Runtime.ProjectElements.FormDefinition.ReadByteForByte.get -> bool?
+HexIDE.Runtime.ProjectElements.FormDefinition.ReadByteForByte.set -> void
+HexIDE.Runtime.ProjectElements.ModuleDefinition.ReadByteForByte.get -> bool?
+HexIDE.Runtime.ProjectElements.ModuleDefinition.ReadByteForByte.set -> void
 HexIDE.Runtime.ProjectElements.ProjectDefinition.ReferencesRead.get -> bool
 HexIDE.Runtime.ProjectElements.ProjectDefinition.ReferencesRead.set -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
