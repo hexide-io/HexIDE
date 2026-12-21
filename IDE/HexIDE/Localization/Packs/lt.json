@@ -354,7 +354,7 @@
     "Str.CodeTrust.Prompt": "Bus vykdomas kodas iš interneto arba kito kompiuterio.\n\n„{0}“\n{1}\n\nKodas vykdomas jūsų teisėmis. Jis gali skaityti, keisti ir naikinti jūsų failus bei paleisti kitas programas. Vykdykite jį tik tada, jei pasitikite jo kilme.\n\nVykdyti?",
     "Str.CodeTrust.Downloaded": "{0}, pažymėtas kaip atsisiųstas",
     "Str.CodeTrust.Office": "{0}, iš „Office“ dokumento",
-    "Str.CodeTrust.ServerPrompt": "Šiam projektui bus paleistas kalbos serveris {0}.\n\n„{1}“\n{2}\n\nKalbos serveris pats skaito projekto failus ir gali sekti juose nurodytus kelius į kitus kompiuterius. Paleiskite jį tik tada, jei pasitikite projekto kilme.\n\nPaleisti?",
+    "Str.CodeTrust.ReaderPrompt": "Šio projekto failus netrukus skaitys {0}.\n\n„{1}“\n{2}\n\nKalbos serveris arba žingsnis, kurį priedas vykdo atidarant projektą, pats skaito projekto failus ir gali sekti juose nurodytus kelius į kitus kompiuterius. Tai neleidžia vykdyti projekto kodo. HexIDE apie tai klausia atskirai. Leiskite tai tik tada, jei pasitikite projekto kilme.\n\nLeisti tai iki šios sesijos pabaigos?",
     "Str.Menu.Run.StartWithFullCompile": "Pradėti su _visu kompiliavimu",
     "Str.Menu.Run.Break": "_Pristabdyti",
     "Str.Menu.Run.End": "_Baigti",

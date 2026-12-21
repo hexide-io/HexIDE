@@ -511,6 +511,11 @@ In order of likelihood:
    in path fields and shows the likely intended path, leaving the legal value unchanged.
 3. **Have you opened a file it claims?** Servers start lazily, so a server for a language you have not
    opened is *expected* to be absent.
+   **Or is it waiting for the project's code-trust answer?** A server that isn't HexIDE's own waits while the
+   project holds code from outside this computer, or names a member HexIDE didn't open, and its row says so. Answer
+   the question HexIDE asks, or allow the project's code to run. A Restart doesn't start it. An entry that reuses
+   the bundled server's id with a command of its own waits too, as any other server does. See
+   [untrusted-code.md](untrusted-code.md).
 4. **Does it defer its analysis to save?** HexIDE tells a server about a save only if the server asked to
    be told, which it does through its own capabilities. Nothing to configure — but it explains a server
    that seems to answer nothing until you save.

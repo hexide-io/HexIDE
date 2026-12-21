@@ -354,7 +354,7 @@
     "Str.CodeTrust.Prompt": "Az internetről vagy egy másik számítógépről származó kód futtatására kerül sor.\n\n„{0}”\n{1}\n\nA kód az Ön jogosultságaival fut. Olvashatja, módosíthatja és törölheti a fájljait, és más programokat indíthat. Csak akkor futtassa, ha megbízik a forrásában.\n\nFuttatja?",
     "Str.CodeTrust.Downloaded": "{0}, letöltöttként megjelölve",
     "Str.CodeTrust.Office": "{0}, Office-dokumentumból",
-    "Str.CodeTrust.ServerPrompt": "A(z) {0} nyelvi kiszolgáló indítására kerül sor ehhez a projekthez.\n\n„{1}”\n{2}\n\nA nyelvi kiszolgáló maga olvassa a projekt fájljait, és követheti a bennük megnevezett elérési utakat más számítógépekre. Csak akkor indítsa el, ha megbízik a projekt forrásában.\n\nElindítja?",
+    "Str.CodeTrust.ReaderPrompt": "A projekt fájljait hamarosan beolvassa: {0}.\n\n„{1}”\n{2}\n\nEgy nyelvi kiszolgáló vagy egy lépés, amelyet egy bővítmény a projekt megnyitásakor futtat, maga olvassa a projekt fájljait, és követheti a bennük megnevezett elérési utakat más számítógépekre. Ez nem engedi a projekt kódjának futtatását. A HexIDE erről külön kérdez. Csak akkor engedélyezze, ha megbízik a projekt forrásában.\n\nEngedélyezi ezt a munkamenet hátralevő részére?",
     "Str.Menu.Run.StartWithFullCompile": "Indítás _teljes fordítással",
     "Str.Menu.Run.Break": "_Megszakítás",
     "Str.Menu.Run.End": "_Befejezés",

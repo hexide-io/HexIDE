@@ -315,7 +315,7 @@
     "Str.CodeTrust.Prompt": "Urmează să ruleze cod provenit de pe internet sau de pe alt computer.\n\n„{0}”\n{1}\n\nCodul rulează cu drepturile dvs. Poate citi, modifica și șterge fișierele dvs. și poate porni alte programe. Rulați-l doar dacă aveți încredere în proveniența lui.\n\nÎl rulați?",
     "Str.CodeTrust.Downloaded": "{0}, marcat ca descărcat",
     "Str.CodeTrust.Office": "{0}, dintr-un document Office",
-    "Str.CodeTrust.ServerPrompt": "Urmează să pornească serverul de limbaj {0} pentru acest proiect.\n\n„{1}”\n{2}\n\nUn server de limbaj citește singur fișierele proiectului și poate urma căile pe care acestea le indică spre alte computere. Porniți-l doar dacă aveți încredere în proveniența proiectului.\n\nÎl porniți?",
+    "Str.CodeTrust.ReaderPrompt": "Fișierele acestui proiect urmează să fie citite de {0}.\n\n„{1}”\n{2}\n\nUn server de limbaj, sau un pas pe care un supliment îl rulează când se deschide un proiect, citește singur fișierele proiectului și poate urma căile pe care acestea le indică spre alte computere. Aceasta nu permite rularea codului proiectului. HexIDE întreabă despre asta separat. Permiteți acest lucru doar dacă aveți încredere în proveniența proiectului.\n\nÎl permiteți pentru restul acestei sesiuni?",
     "Str.Menu.Run.StartWithFullCompile": "Pornește cu compilare _completă",
     "Str.Menu.Run.Break": "_Întrerupe",
     "Str.Menu.Run.End": "_Încheie",

@@ -816,7 +816,7 @@ public sealed class ContributedFormTests : IDisposable
         _forms.Reads.Single().Companion.Should().BeNull();
         form.Name.Should().Be("Main");
         await ToldOf("Not opened: " + CompanionFile);
-        form.Owner.RefusedMembers.Should().Equal(CompanionFile);
+        form.Owner.RefusedMembers.Select(r => r.Written).Should().Equal(CompanionFile);
     }
 
     [AvaloniaFact]

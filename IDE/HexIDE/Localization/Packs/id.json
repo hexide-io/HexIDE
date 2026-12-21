@@ -393,7 +393,7 @@
     "Str.CodeTrust.Prompt": "Kode dari internet atau komputer lain akan dijalankan.\n\n“{0}”\n{1}\n\nKode berjalan dengan hak Anda. Kode dapat membaca, mengubah, dan menghapus file Anda, serta memulai program lain. Jalankan hanya jika Anda memercayai asalnya.\n\nJalankan?",
     "Str.CodeTrust.Downloaded": "{0}, ditandai sebagai unduhan",
     "Str.CodeTrust.Office": "{0}, dari dokumen Office",
-    "Str.CodeTrust.ServerPrompt": "Server bahasa {0} akan dimulai untuk proyek ini.\n\n“{1}”\n{2}\n\nServer bahasa membaca sendiri file proyek, dan dapat mengikuti jalur yang disebutkan file tersebut ke komputer lain. Mulai hanya jika Anda memercayai asal proyek.\n\nMulai?",
+    "Str.CodeTrust.ReaderPrompt": "File proyek ini akan dibaca oleh {0}.\n\n“{1}”\n{2}\n\nServer bahasa, atau langkah yang dijalankan add-in saat proyek dibuka, membaca sendiri file proyek, dan dapat mengikuti jalur yang disebutkan file tersebut ke komputer lain. Ini tidak mengizinkan kode proyek berjalan. HexIDE menanyakannya secara terpisah. Izinkan hanya jika Anda memercayai asal proyek.\n\nIzinkan untuk sisa sesi ini?",
     "Str.Menu.Run.StartWithFullCompile": "Mulai dengan Kompilasi _Penuh",
     "Str.Menu.Run.Break": "_Jeda",
     "Str.Menu.Run.End": "_Akhiri",

@@ -26,7 +26,14 @@ public enum CodeOrigin
 }
 
 /// <summary>A file whose code came from outside this computer.</summary>
-public sealed record UntrustedFile(string Path, CodeOrigin Origin);
+public sealed record UntrustedFile(string Path, CodeOrigin Origin)
+{
+    /// <summary>
+    /// For a refused path, the text its file wrote, which the question shows; <see cref="Path"/> is where that leads, which an
+    /// answer is kept against (#7484).
+    /// </summary>
+    public string? Written { get; init; }
+}
 
 /// <summary>
 /// Asks before running code that came from outside this computer: a file the operating system marks as downloaded, or a
@@ -180,9 +187,12 @@ public sealed class CodeTrust
     public IReadOnlyList<UntrustedFile> ReachEvidence(ProjectDefinition project, ProjectGroupDefinition? group = null)
     {
         var found = new List<UntrustedFile>(Unapproved(project));
-        found.AddRange(project.RefusedMembers.Select(written => new UntrustedFile(written, CodeOrigin.Refused)));
+        // Kept against where each leads, never the text alone: two projects writing the same relative path name two places.
+        found.AddRange(project.RefusedMembers.Select(refused => new UntrustedFile(refused.Where, CodeOrigin.Refused)
+            { Written = refused.Written }));
         if (group is not null)
-            found.AddRange(group.RefusedProjects.Select(written => new UntrustedFile(written, CodeOrigin.Refused)));
+            found.AddRange(group.RefusedProjects.Select(refused => new UntrustedFile(refused.Where, CodeOrigin.Refused)
+                { Written = refused.Written }));
         lock (gate)
             return found.Where(file => !told.Contains(file.Path)).DistinctBy(file => file.Path, HostFilePath.Comparer).ToList();
     }
@@ -211,7 +221,7 @@ public sealed class CodeTrust
             if (evidence.Count > MostListed)
                 lines.Add("  • …");
             // HexIDE's own words come first, and the names only after them, quoted, as AskAsync's do.
-            var answer = await windows.MessageBox(string.Format(localization.GetString("Str.CodeTrust.ServerPrompt"),
+            var answer = await windows.MessageBox(string.Format(localization.GetString("Str.CodeTrust.ReaderPrompt"),
                     Shown(serverName, MostOfAName), Shown(projectName, MostOfAName), string.Join("\n", lines)),
                 localization.GetString("Str.CodeTrust.Caption"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
@@ -235,7 +245,7 @@ public sealed class CodeTrust
 
     private string Listed(UntrustedFile file) => "  • " + (file.Origin switch
     {
-        CodeOrigin.Refused => string.Format(localization.GetString("Str.ContributedProject.MemberRefused"), Shown(file.Path)),
+        CodeOrigin.Refused => string.Format(localization.GetString("Str.ContributedProject.MemberRefused"), Shown(file.Written ?? file.Path)),
         CodeOrigin.OfficeDocument => string.Format(localization.GetString("Str.CodeTrust.Office"), Shown(Path.GetFileName(file.Path))),
         _ => string.Format(localization.GetString("Str.CodeTrust.Downloaded"), Shown(Path.GetFileName(file.Path))),
     });

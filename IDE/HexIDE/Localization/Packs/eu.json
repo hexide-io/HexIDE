@@ -320,7 +320,7 @@
     "Str.CodeTrust.Prompt": "Internetetik edo beste ordenagailu batetik datorren kodea exekutatzear dago.\n\n«{0}»\n{1}\n\nKodea zure eskubideekin exekutatzen da. Zure fitxategiak irakurri, aldatu eta ezabatu ditzake, eta beste programa batzuk abiarazi. Exekutatu jatorriaz fidatzen bazara soilik.\n\nExekutatu?",
     "Str.CodeTrust.Downloaded": "{0}, deskargatutzat markatuta",
     "Str.CodeTrust.Office": "{0}, Office dokumentu batetik",
-    "Str.CodeTrust.ServerPrompt": "{0} hizkuntza-zerbitzaria proiektu honetarako abiaraztear dago.\n\n«{1}»\n{2}\n\nHizkuntza-zerbitzari batek berak irakurtzen ditu proiektuaren fitxategiak, eta haiek adierazten dituzten bideei jarrai diezaieke beste ordenagailuetaraino. Abiarazi proiektuaren jatorriaz fidatzen bazara soilik.\n\nAbiarazi?",
+    "Str.CodeTrust.ReaderPrompt": "Proiektu honetako fitxategiak irakurtzear dago: {0}.\n\n«{1}»\n{2}\n\nHizkuntza-zerbitzari batek, edo gehigarri batek proiektu bat irekitzean exekutatzen duen urrats batek, berak irakurtzen ditu proiektuaren fitxategiak, eta haiek adierazten dituzten bideei jarrai diezaieke beste ordenagailuetaraino. Horrek ez du proiektuaren kodea exekutatzen uzten. HexIDEk aparte galdetzen du horri buruz. Baimendu proiektuaren jatorriaz fidatzen bazara soilik.\n\nSaio honen gainerakoan baimendu?",
     "Str.Menu.Run.StartWithFullCompile": "Hasi konpilazio _osoarekin",
     "Str.Menu.Run.Break": "_Eten",
     "Str.Menu.Run.End": "A_maitu",

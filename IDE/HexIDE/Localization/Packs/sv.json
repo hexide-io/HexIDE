@@ -354,7 +354,7 @@
     "Str.CodeTrust.Prompt": "Kod från internet eller en annan dator håller på att köras.\n\n”{0}”\n{1}\n\nKoden körs med dina behörigheter. Den kan läsa, ändra och ta bort dina filer och starta andra program. Kör den bara om du litar på varifrån den kommer.\n\nVill du köra den?",
     "Str.CodeTrust.Downloaded": "{0}, markerad som hämtad",
     "Str.CodeTrust.Office": "{0}, från ett Office-dokument",
-    "Str.CodeTrust.ServerPrompt": "Språkservern {0} håller på att startas för det här projektet.\n\n”{1}”\n{2}\n\nEn språkserver läser projektets filer själv och kan följa sökvägarna de anger till andra datorer. Starta den bara om du litar på varifrån projektet kommer.\n\nVill du starta den?",
+    "Str.CodeTrust.ReaderPrompt": "Projektets filer håller på att läsas av {0}.\n\n”{1}”\n{2}\n\nEn språkserver, eller ett steg som ett tillägg kör när ett projekt öppnas, läser projektets filer själv och kan följa sökvägarna de anger till andra datorer. Det låter inte projektets kod köras. HexIDE frågar om det separat. Tillåt detta bara om du litar på varifrån projektet kommer.\n\nVill du tillåta detta under resten av den här sessionen?",
     "Str.Menu.Run.StartWithFullCompile": "Starta med _fullständig kompilering",
     "Str.Menu.Run.Break": "Bry_t",
     "Str.Menu.Run.End": "_Avsluta",

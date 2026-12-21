@@ -353,7 +353,7 @@
     "Str.CodeTrust.Prompt": "S'executarà codi que prové d'Internet o d'un altre ordinador.\n\n«{0}»\n{1}\n\nEl codi s'executa amb els vostres drets. Pot llegir, canviar i suprimir els vostres fitxers i iniciar altres programes. Executeu-lo només si confieu en la seva procedència.\n\nVoleu executar-lo?",
     "Str.CodeTrust.Downloaded": "{0}, marcat com a baixat",
     "Str.CodeTrust.Office": "{0}, d'un document de l'Office",
-    "Str.CodeTrust.ServerPrompt": "El servidor de llenguatge {0} s'iniciarà per a aquest projecte.\n\n«{1}»\n{2}\n\nUn servidor de llenguatge llegeix ell mateix els fitxers del projecte i pot seguir els camins que indiquen cap a altres ordinadors. Inicieu-lo només si confieu en la procedència del projecte.\n\nVoleu iniciar-lo?",
+    "Str.CodeTrust.ReaderPrompt": "Els fitxers d'aquest projecte seran llegits per {0}.\n\n«{1}»\n{2}\n\nUn servidor de llenguatge, o un pas que un complement executa quan s'obre un projecte, llegeix ell mateix els fitxers del projecte i pot seguir els camins que indiquen cap a altres ordinadors. Això no permet que s'executi el codi del projecte. HexIDE ho pregunta per separat. Permeteu-ho només si confieu en la procedència del projecte.\n\nVoleu permetre-ho durant la resta d'aquesta sessió?",
     "Str.Menu.Run.StartWithFullCompile": "Inicia amb compilació _completa",
     "Str.Menu.Run.Break": "_Interromp",
     "Str.Menu.Run.End": "_Finalitza",

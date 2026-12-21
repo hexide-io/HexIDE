@@ -31,7 +31,7 @@ public sealed class LanguageServerReachTests : IDisposable
         localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>() switch
         {
             "Str.CodeTrust.Prompt" => "Run {0}? {1}",
-            "Str.CodeTrust.ServerPrompt" => "Start {0} for {1}? {2}",
+            "Str.CodeTrust.ReaderPrompt" => "Start {0} for {1}? {2}",
             "Str.CodeTrust.Downloaded" => "{0} (downloaded)",
             "Str.ContributedProject.MemberRefused" => "refused: {0}",
             "Str.Lsp.WaitingForTrust" => "Waiting",
@@ -105,7 +105,7 @@ public sealed class LanguageServerReachTests : IDisposable
         reach.MayTell(folder).Should().BeTrue();
 
         // Recorded on a project already loaded, as a contributed member's refusal is, with nothing said about it.
-        project.RecordRefusedMember(@"\\192.0.2.1\hexide\Remote.bas");
+        project.RecordRefusedMember(@"\\192.0.2.1\hexide\Remote.bas", @"\\192.0.2.1\hexide\Remote.bas");
         reach.MayTell(folder).Should().BeFalse();
 
         var grouped = Folder("Grouped");
@@ -115,8 +115,41 @@ public sealed class LanguageServerReachTests : IDisposable
         manager.CurrentGroup.Returns(group);
         var groupReach = Reach();
         groupReach.MayTell(grouped).Should().BeTrue();
-        group.RefusedProjects.Add(@"\\192.0.2.1\hexide\Remote.vbp");
+        group.RecordRefusedProject(@"\\192.0.2.1\hexide\Remote.vbp", @"\\192.0.2.1\hexide\Remote.vbp");
         groupReach.MayTell(grouped).Should().BeFalse("the group's refusal is read whenever the group's refusals change");
+    }
+
+    [AvaloniaFact]
+    public async Task A_yes_about_one_projects_refused_member_leaves_another_writing_the_same_text_held()
+    {
+        var first = Folder("First");
+        var second = Folder("Second");
+        var a = Project("A", first);
+        var b = Project("B", second);
+        // Both files write the same relative text; it leads to two places.
+        a.RecordRefusedMember(@"Common\Shared.bas", Path.Combine(first, "Common", "Shared.bas"));
+        b.RecordRefusedMember(@"Common\Shared.bas", Path.Combine(second, "Common", "Shared.bas"));
+        var reach = Reach();
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await reach.AskAsync("Some Server", Uri(Path.Combine(first, "Module1.bas")), TestContext.Current.CancellationToken))
+            .Should().BeTrue();
+
+        reach.MayTell(first).Should().BeTrue();
+        reach.MayTell(second).Should().BeFalse("the Yes was about A's place, not B's");
+        asked.Should().ContainSingle().Which.Should().Contain(@"Common\Shared.bas", "the question shows the text the file wrote");
+    }
+
+    [AvaloniaFact]
+    public void A_file_beside_a_held_project_is_held_whichever_spelling_reaches_it()
+    {
+        // Built as the editor names a file, which expands a short name: this machine's temporary folder is one.
+        var held = Folder("Downloaded");
+        Project("Sample", held, downloaded: true);
+        var reach = Reach();
+
+        reach.MayTell(LspDocumentUri.ForFile(Path.Combine(held, "Notes.txt"))).Should().BeFalse();
+        reach.MayTell(new Uri(Path.Combine(held, "Notes.txt")).AbsoluteUri).Should().BeFalse();
     }
 
     [AvaloniaFact]
@@ -209,7 +242,7 @@ public sealed class LanguageServerReachTests : IDisposable
     {
         var folder = Folder("Downloaded");
         var project = Project("Sample", folder, downloaded: true);
-        project.RecordRefusedMember(@"\\192.0.2.1\hexide\Remote.bas");
+        project.RecordRefusedMember(@"\\192.0.2.1\hexide\Remote.bas", @"\\192.0.2.1\hexide\Remote.bas");
         var reach = Reach();
 
         answer.SetResult(MessageBoxResult.Yes);

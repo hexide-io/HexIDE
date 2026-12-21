@@ -349,7 +349,7 @@
     "Str.CodeTrust.Prompt": "Code that came from the internet or another computer is about to run.\n\n“{0}”\n{1}\n\nIts code runs with your rights. It can read, change and delete your files, and start other programs. Run it only if you trust where it came from.\n\nRun it?",
     "Str.CodeTrust.Downloaded": "{0}, marked as downloaded",
     "Str.CodeTrust.Office": "{0}, from an Office document",
-    "Str.CodeTrust.ServerPrompt": "The language server {0} is about to start for this project.\n\n“{1}”\n{2}\n\nA language server reads the project's files itself, and can follow the paths they name to other computers. Start it only if you trust where the project came from.\n\nStart it?",
+    "Str.CodeTrust.ReaderPrompt": "This project's files are about to be read by {0}.\n\n“{1}”\n{2}\n\nA language server, or a step an add-in runs when a project opens, reads the project's files itself and can follow the paths they name to other computers. This doesn't let the project's code run. HexIDE asks about that separately. Allow this only if you trust where the project came from.\n\nAllow this for the rest of this session?",
     "Str.Menu.Run.StartWithFullCompile": "Start With _Full Compile",
     "Str.Menu.Run.Break": "Brea_k",
     "Str.Menu.Run.End": "_End",

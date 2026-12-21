@@ -84,7 +84,7 @@ public sealed class GroupProjectReachTests : IDisposable
         manager.LoadedProjects.Select(p => p.Name).Should().Equal("First");
         messages.Should().ContainSingle().Which.Should().StartWith("Refused:").And.Contain(Remote);
         // Recorded as written, for the code-trust question a language server waits on (#7484).
-        manager.CurrentGroup!.RefusedProjects.Should().Equal(Remote);
+        manager.CurrentGroup!.RefusedProjects.Select(r => r.Written).Should().Equal(Remote);
         await service.SaveAllProjects(saveAs: false);
         // The one project loaded becomes the startup project when the group is written, as with any group of one.
         File.ReadAllText(group).Split("\r\n").Should().Contain("StartupProject=First.vbp").And.Contain("Project=" + Remote);
@@ -147,7 +147,7 @@ public sealed class GroupProjectReachTests : IDisposable
 
         opened.Should().Equal(Path.Join(directory, "First.vbp"));
         messages.Should().ContainSingle().Which.Should().Contain(written);
-        manager.CurrentGroup!.RefusedProjects.Should().Equal(written);
+        manager.CurrentGroup!.RefusedProjects.Select(r => r.Written).Should().Equal(written);
     }
 
     // .NET takes \??\UNC\host\share\x as fully qualified, with that whole prefix as its root, so the text check passes it and

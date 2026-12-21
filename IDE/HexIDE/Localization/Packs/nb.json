@@ -393,7 +393,7 @@
     "Str.CodeTrust.Prompt": "Kode fra Internett eller en annen datamaskin er i ferd med å kjøres.\n\n«{0}»\n{1}\n\nKoden kjører med dine rettigheter. Den kan lese, endre og slette filene dine og starte andre programmer. Kjør den bare hvis du stoler på hvor den kommer fra.\n\nVil du kjøre den?",
     "Str.CodeTrust.Downloaded": "{0}, merket som nedlastet",
     "Str.CodeTrust.Office": "{0}, fra et Office-dokument",
-    "Str.CodeTrust.ServerPrompt": "Språkserveren {0} er i ferd med å startes for dette prosjektet.\n\n«{1}»\n{2}\n\nEn språkserver leser prosjektets filer selv, og kan følge banene de angir, til andre datamaskiner. Start den bare hvis du stoler på hvor prosjektet kommer fra.\n\nVil du starte den?",
+    "Str.CodeTrust.ReaderPrompt": "Prosjektets filer er i ferd med å bli lest av {0}.\n\n«{1}»\n{2}\n\nEn språkserver, eller et trinn et tillegg kjører når et prosjekt åpnes, leser prosjektets filer selv og kan følge banene de angir, til andre datamaskiner. Dette lar ikke prosjektets kode kjøre. HexIDE spør om det separat. Tillat dette bare hvis du stoler på hvor prosjektet kommer fra.\n\nVil du tillate dette resten av denne økten?",
     "Str.Menu.Run.StartWithFullCompile": "Start med _full kompilering",
     "Str.Menu.Run.Break": "Stan_s",
     "Str.Menu.Run.End": "_Avslutt",

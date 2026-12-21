@@ -221,7 +221,9 @@ public sealed class LanguageServerReach : ILanguageServerReach
         return Path.IsPathFullyQualified(uriOrPath) ? Full(uriOrPath) : null;
     }
 
-    private static string Full(string path) => HexIDE.IO.LocalPath.FullPath(path);
+    // Made full and expanded as a document's file: name is (LspDocumentUri.ForFile), so a place matches the documents in it
+    // whichever spelling, a short name or a long one, it was reached by. Expanded only where it stays on this computer (#6906).
+    private static string Full(string path) => HexIDE.IO.LocalPath.ExpandedIfLocal(HexIDE.IO.LocalPath.FullPath(path));
 
     private sealed record Held(ProjectDefinition Project, IReadOnlyList<UntrustedFile> Evidence, IReadOnlyList<string> Places,
         IReadOnlySet<string> Members, IReadOnlySet<string> Documents);

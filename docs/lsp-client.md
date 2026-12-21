@@ -1348,6 +1348,24 @@ revocation list before launch, including after its own asynchronous gate returns
 names the add-in in the connection attempt. Disabling an add-in or revoking its consent unregisters
 its servers immediately; already loaded in-process add-in code still requires a restart to unload.
 
+### Projects waiting for their code-trust answer
+
+A project holding code from outside this computer that hasn't been allowed, or naming a member its load refused, is
+held until a code-trust answer clears it (#7484, #6907; `untrusted-code`'s spec and
+[untrusted-code.md](untrusted-code.md)). The registry asks `ILanguageServerReach` before it tells a server anything:
+- **Claimants leave out held servers.** `ClaimantsFor` drops a server not HexIDE's own from a held project's document,
+  so no open, change, save, close or request reaches it. File operations and the IDE's watched-file notices are
+  filtered the same way.
+- **The workspace a server is given is the told one.** The factory hands a server not HexIDE's own `ReachWorkspace`,
+  which leaves held projects and any folder holding one out of its root, folders, working directory and artefacts.
+- **HexIDE's own server is the located binary,** with HexIDE's arguments, stdio, no environment and no working
+  directory, not whatever entry uses the bundled id.
+- **The question comes after the open.** A document goes to the servers it may reach first, so HexIDE's own server
+  never waits on the question, which the opener doesn't wait on either.
+- **An answer is heard through `Changed`.** On it, cleared documents are opened, folders are sent again, a question
+  passed over is asked, and a server already told about a project that has since come to wait is restarted on the
+  told workspace.
+
 ## Reading the conversation
 
 Conversation exports ask before replacing any existing messages or derived manifest file, naming both

@@ -387,7 +387,7 @@
     "Str.CodeTrust.Prompt": "即将运行来自 Internet 或其他计算机的代码。\n\n“{0}”\n{1}\n\n这些代码以你的权限运行。它可以读取、更改和删除你的文件，并启动其他程序。仅当你信任其来源时才运行。\n\n是否运行？",
     "Str.CodeTrust.Downloaded": "{0}，标记为已下载",
     "Str.CodeTrust.Office": "{0}，来自 Office 文档",
-    "Str.CodeTrust.ServerPrompt": "即将为此项目启动语言服务器 {0}。\n\n“{1}”\n{2}\n\n语言服务器会自行读取项目的文件，并可能沿着其中指定的路径访问其他计算机。仅当你信任项目的来源时才启动。\n\n是否启动？",
+    "Str.CodeTrust.ReaderPrompt": "此项目的文件即将由 {0} 读取。\n\n“{1}”\n{2}\n\n语言服务器，或加载项在打开项目时运行的步骤，会自行读取项目的文件，并可能沿着其中指定的路径访问其他计算机。这不会让项目的代码运行。HexIDE 会另行询问此事。仅当你信任项目的来源时才允许。\n\n是否在本次会话的剩余时间内允许？",
     "Str.Menu.Run.StartWithFullCompile": "完全编译后启动(_F)",
     "Str.Menu.Run.Break": "中断(_K)",
     "Str.Menu.Run.End": "结束(_E)",

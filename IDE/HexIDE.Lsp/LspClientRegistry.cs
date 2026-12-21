@@ -378,7 +378,7 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
                 // enough for the developer to type, and a change made meanwhile is newer than `text`: sending
                 // `text` would undo it on every server that had not yet recorded it for itself (#719).
                 var current = _open.TryGetValue(uri, out var known) ? known.Text : text;
-                if (e.Client is { } client) await client.OpenDocumentAsync(uri, current, cancellationToken);
+                if (e.Client is { } client) await OpenOnAsync(e, client, uri, current, cancellationToken);
                 ReleaseOpen(e, uri);
             }
         }
@@ -391,8 +391,9 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         ConnectionsChanged?.Invoke(this, EventArgs.Empty);
 
         // Only now, so the servers that may be told about the document, HexIDE's own among them, aren't kept waiting
-        // behind a question that isn't about them (#7484). A Yes opens it on the rest through the reach's Changed.
-        await AskBeforeTellingAsync(uri, isProjectMember, cancellationToken);
+        // behind a question that isn't about them (#7484). Not awaited: the opener, a code window among them, isn't parked
+        // while the question is up. A Yes opens it on the rest through the reach's Changed.
+        _ = AskBeforeTellingAsync(uri, isProjectMember, CancellationToken.None);
     }
 
     /// <summary>
@@ -471,7 +472,12 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
     {
         // Routed BEFORE the record is dropped, or the close would be offered to a different set of servers
         // than the open was -- the exact asymmetry that leaves a server holding a document forever.
-        var closing = Task.WhenAll(StartedClaimantsFor(uri).Select(c => c.CloseDocumentAsync(uri, cancellationToken)));
+        // And to a server it was opened on before its project came to wait for a code-trust answer, which no longer claims it
+        // (#7484): told nothing new, and left holding nothing.
+        var toldBefore = _entries.Select(e => e.Told.TryRemove(uri, out var told) && ReferenceEquals(told, e.Client)
+            && told.IsRunning ? told : null).OfType<ILspClient>();
+        var closing = Task.WhenAll(StartedClaimantsFor(uri).Concat(toldBefore).Distinct(ReferenceEqualityComparer.Instance)
+            .Cast<ILspClient>().Select(c => c.CloseDocumentAsync(uri, cancellationToken)));
         _open.TryRemove(uri, out _);
         // A request still waiting for this document's open has nothing left to wait for.
         ReleaseOpens(uri);
@@ -481,8 +487,9 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
 
     public void NotifyWatchedFile(string path, int type)
     {
+        // Not to a server waiting on the code-trust answer of the project the file is in (#7484).
         foreach (var entry in _entries)
-            if (entry.Client is { IsRunning: true } client) client.NotifyWatchedFile(path, type);
+            if (entry.Client is { IsRunning: true } client && !Held(entry, path)) client.NotifyWatchedFile(path, type);
     }
 
     public Task SaveDocumentAsync(string uri, CancellationToken cancellationToken = default) =>
@@ -512,9 +519,12 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
             && e.Client is { IsRunning: true }).Select(e =>
         {
             var client = e.Client!;
+            // A file of a project still waiting for its code-trust answer, at either end of a rename, is told to no server
+            // not HexIDE's own (#7484).
             var matching = files.Where(file =>
-                FileOperationFilters.Matches(client.AdvertisedCapabilities, operation, uri(file))
-                || newUri is not null && FileOperationFilters.Matches(client.AdvertisedCapabilities, operation, newUri(file)))
+                (FileOperationFilters.Matches(client.AdvertisedCapabilities, operation, uri(file))
+                    || newUri is not null && FileOperationFilters.Matches(client.AdvertisedCapabilities, operation, newUri(file)))
+                && !Held(e, uri(file)) && (newUri is null || !Held(e, newUri(file))))
                 .ToArray();
             return matching.Length == 0 ? Task.CompletedTask : send(client, matching);
         }));
@@ -1434,7 +1444,10 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         entry.StateSince = DateTimeOffset.UtcNow;
         try
         {
-            if (startWithoutDocuments) await EnsureStartedAsync(entry, cancellationToken);
+            // A person's Restart isn't an answer to the code-trust question: a server that only a held project's documents
+            // claim goes on waiting, and its row says why (#7484).
+            if (startWithoutDocuments && WaitsOnlyOnHeld(entry)) ShowHeld(entry);
+            else if (startWithoutDocuments) await EnsureStartedAsync(entry, cancellationToken);
             await ReopenKnownDocumentsAsync(null, cancellationToken, only: entry);
         }
         finally
@@ -1523,7 +1536,7 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
 
                     // Read again after the start: the text may have changed, or the document closed.
                     if (e.Client is { } client && _open.TryGetValue(uri, out var current))
-                        await client.OpenDocumentAsync(uri, current.Text, cancellationToken);
+                        await OpenOnAsync(e, client, uri, current.Text, cancellationToken);
                     ReleaseOpen(e, uri);
                 }
             }
@@ -1873,6 +1886,9 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         /// with what a request about it waits on (hexide-io/HexIDE#2909).
         /// </summary>
         public readonly ConcurrentDictionary<string, TaskCompletionSource> PendingOpens = new(StringComparer.Ordinal);
+
+        /// <summary>The documents opened on this entry's server, and the client each was opened on (#7484).</summary>
+        public readonly ConcurrentDictionary<string, ILspClient> Told = new(StringComparer.Ordinal);
     }
 
     // ── Servers that arrive while the IDE runs (#457, #2760) ─────────────────────────────────────────
@@ -1963,10 +1979,59 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         {
             if (e.Registration.OwnServer || e.Removed
                 || e.State is not (LanguageConnectionState.Running or LanguageConnectionState.NotStarted)) continue;
-            if (e.Client is { IsRunning: true } client)
-                _ = UpdateFoldersAsync(e, client);
+            if (e.Client is { IsRunning: true } client && ToldAboutHeld(e, client))
+            {
+                // Its project came to wait after the server was told about it, as when a downloaded module is added: start it
+                // again on only what it may be told, so it holds nothing of that project.
+                _ = RestartForHoldAsync(e);
+                continue;
+            }
+            if (e.Client is { IsRunning: true } running)
+                _ = UpdateFoldersAsync(e, running);
             if (_open.Any(document => ClaimantsFor(document.Key, document.Value.IsProjectMember).Contains(e)))
                 _ = OpenKnownDocumentsOnAsync(e);
+        }
+        // A question passed over while another was up is asked once that one is answered. One already asked and answered No
+        // isn't asked again, and the reach shares one question between a project's documents.
+        foreach (var (uri, known) in _open.ToArray())
+            if (ClaimantsFor(uri, known.IsProjectMember, includeHeld: true).Any(e => Held(e, uri)))
+                _ = AskBeforeTellingAsync(uri, known.IsProjectMember, CancellationToken.None);
+    }
+
+    private async Task OpenOnAsync(Entry e, ILspClient client, string uri, string text, CancellationToken cancellationToken)
+    {
+        await client.OpenDocumentAsync(uri, text, cancellationToken);
+        e.Told[uri] = client;
+    }
+
+    // Whether a server was told about a project that now waits: one of its documents, or the root it started in.
+    private bool ToldAboutHeld(Entry e, ILspClient client) =>
+        e.Told.Any(told => ReferenceEquals(told.Value, client) && Held(e, told.Key))
+        || (client as VBLspClient)?.SentWorkspaceRootUri is { } root && Held(e, root);
+
+    // Whether only documents of projects waiting on their code-trust answer claim this entry.
+    private bool WaitsOnlyOnHeld(Entry e) =>
+        _reach is not null && !e.Registration.OwnServer
+        && _open.Any(document => ClaimantsFor(document.Key, document.Value.IsProjectMember, includeHeld: true).Contains(e))
+        && !_open.Any(document => ClaimantsFor(document.Key, document.Value.IsProjectMember).Contains(e));
+
+    private async Task RestartForHoldAsync(Entry e)
+    {
+        try
+        {
+            await _restartGate.WaitAsync();
+            try
+            {
+                if (e.Client is not { IsRunning: true } client || !ToldAboutHeld(e, client)) return;
+                _logger.LogInformation("'{Id}' was told about a project that now waits for its code-trust answer; restarting it "
+                    + "on what it may be told.", e.Registration.Id);
+                await RestartEntryAsync(e, CancellationToken.None);
+            }
+            finally { _restartGate.Release(); }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Restarting '{Id}' without a project that now waits failed.", e.Registration.Id);
         }
     }
 
@@ -2003,7 +2068,7 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
 
                 // Read again after the start, which can take a while: the text may have changed, or the document closed.
                 if (entry.Client is { } client && _open.TryGetValue(uri, out var current))
-                    await client.OpenDocumentAsync(uri, current.Text);
+                    await OpenOnAsync(entry, client, uri, current.Text, CancellationToken.None);
                 ReleaseOpen(entry, uri);
             }
         }

@@ -14,10 +14,16 @@ namespace HexIDE.Tests.LspClient;
 public sealed class ServerReachRoutingTests
 {
     private const string Held = "file:///C:/Downloaded/Module1.bas";
+    private const string HeldPath = @"C:\Downloaded\Module1.bas";
+    private const string HeldToo = "file:///C:/Downloaded/Module2.bas";
     private const string Mine = "file:///C:/Mine/Module1.bas";
 
     private const string Capabilities = """
-        {"textDocumentSync":{"openClose":true,"change":1},"hoverProvider":true}
+        {"textDocumentSync":{"openClose":true,"change":1},"hoverProvider":true,
+         "workspace":{"fileOperations":{
+           "didCreate":{"filters":[{"pattern":{"glob":"**/*"}}]},
+           "didRename":{"filters":[{"pattern":{"glob":"**/*"}}]},
+           "didDelete":{"filters":[{"pattern":{"glob":"**/*"}}]}}}}
         """;
 
     private sealed class FakeReach : ILanguageServerReach
@@ -45,6 +51,14 @@ public sealed class ServerReachRoutingTests
             Waiting.Remove(uri);
             Changed?.Invoke();
         }
+
+        public void Hold(string uri)
+        {
+            Waiting.Add(uri);
+            Changed?.Invoke();
+        }
+
+        public void RaiseChanged() => Changed?.Invoke();
     }
 
     private static ILspClient Server()
@@ -104,13 +118,14 @@ public sealed class ServerReachRoutingTests
 
         var opening = registry.OpenDocumentAsync(Held, "text", isProjectMember: true, TestContext.Current.CancellationToken);
 
-        await WaitFor(() => reach.Asked == 1);
+        // The open finishes while the question is still up: its caller, a code window, isn't parked behind it.
+        await opening.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        reach.Asked.Should().Be(1);
         await own.Received(1).OpenDocumentAsync(Held, Arg.Any<string>(), Arg.Any<CancellationToken>());
         registry.Connections.Single(c => c.Id == "theirs").Attempt!.Steps.Single().Detail
             .Should().Be("Waiting for the project's code-trust answer", "the row says so while the question is up");
         made().Should().Be(0);
         reach.Question.SetResult(false);
-        await opening;
         made().Should().Be(0);
     }
 
@@ -227,6 +242,118 @@ public sealed class ServerReachRoutingTests
         await registry.OpenDocumentAsync(Held, "", isProjectMember: true, TestContext.Current.CancellationToken);
 
         reach.Asked.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task File_operations_on_a_held_projects_files_reach_no_external_server()
+    {
+        var reach = new FakeReach { Waiting = { Held } };
+        var external = Server();
+        var (registry, _, _) = Registry(reach, external, Server());
+        await using var _r = registry;
+        await registry.OpenDocumentAsync(Mine, "", isProjectMember: true, TestContext.Current.CancellationToken);
+
+        await registry.DidCreateFilesAsync([Held, Mine], TestContext.Current.CancellationToken);
+        await registry.DidDeleteFilesAsync([Held], TestContext.Current.CancellationToken);
+        await registry.DidRenameFilesAsync([new FileRename(Mine, Held), new FileRename(Held, Mine)],
+            TestContext.Current.CancellationToken);
+
+        await external.Received(1).DidCreateFilesAsync(Arg.Is<string[]>(files => files.SequenceEqual(new[] { Mine })),
+            Arg.Any<CancellationToken>());
+        await external.DidNotReceive().DidDeleteFilesAsync(Arg.Any<string[]>(), Arg.Any<CancellationToken>());
+        await external.DidNotReceive().DidRenameFilesAsync(Arg.Any<FileRename[]>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_change_on_disk_in_a_held_project_reaches_no_external_server()
+    {
+        var reach = new FakeReach { Waiting = { Held, HeldPath } };
+        var external = Server();
+        var own = Server();
+        var (registry, _, _) = Registry(reach, external, own);
+        await using var _r = registry;
+        await registry.OpenDocumentAsync(Mine, "", isProjectMember: true, TestContext.Current.CancellationToken);
+        // HexIDE's own server serves the held document, the other server holding it back.
+        await registry.OpenDocumentAsync(Held, "", isProjectMember: true, TestContext.Current.CancellationToken);
+
+        registry.NotifyWatchedFile(HeldPath, 2);
+        registry.NotifyWatchedFile(@"C:\Mine\Module1.bas", 2);
+
+        external.DidNotReceive().NotifyWatchedFile(HeldPath, Arg.Any<int>());
+        external.Received(1).NotifyWatchedFile(@"C:\Mine\Module1.bas", 2);
+        own.Received(1).NotifyWatchedFile(HeldPath, 2);
+    }
+
+    [Fact]
+    public async Task A_person_restarting_a_waiting_server_leaves_it_waiting()
+    {
+        var reach = new FakeReach { Waiting = { Held } };
+        var (registry, made, launched) = Registry(reach, Server(), Server());
+        await using var _r = registry;
+        await registry.OpenDocumentAsync(Held, "", isProjectMember: true, TestContext.Current.CancellationToken);
+
+        await registry.RestartAsync("theirs", TestContext.Current.CancellationToken);
+
+        made().Should().Be(0);
+        launched().Should().Be(0);
+        registry.Connections.Single(c => c.Id == "theirs").Attempt!.Steps.Single().Detail
+            .Should().Be("Waiting for the project's code-trust answer");
+    }
+
+    [Fact]
+    public async Task A_server_told_about_a_project_that_then_comes_to_wait_starts_again_without_it()
+    {
+        var reach = new FakeReach { Waiting = { Held } };
+        var first = Server();
+        var replacement = Server();
+        var made = 0;
+        await using var registry = new LspClientRegistry(
+        [
+            new LanguageServerRegistration("theirs", "Their Server", DocumentLanguage.Vb6Extensions, DocumentLanguage.Vb6,
+                () => ++made == 1 ? first : replacement),
+        ], Substitute.For<ILogger<LspClientRegistry>>(), reach: reach);
+        await registry.OpenDocumentAsync(Mine, "", isProjectMember: true, TestContext.Current.CancellationToken);
+        await registry.OpenDocumentAsync(HeldToo, "", isProjectMember: true, TestContext.Current.CancellationToken);
+        await first.Received(1).OpenDocumentAsync(HeldToo, Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+        // A downloaded module joins the project HeldToo is in.
+        reach.Hold(HeldToo);
+
+        await WaitFor(() => made == 2);
+        await WaitFor(() => replacement.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(ILspClient.OpenDocumentAsync)));
+        await replacement.Received(1).OpenDocumentAsync(Mine, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await replacement.DidNotReceive().OpenDocumentAsync(HeldToo, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await first.Received().StopAsync();
+    }
+
+    [Fact]
+    public async Task Closing_a_document_its_server_was_told_before_its_project_came_to_wait_closes_it_there()
+    {
+        var reach = new FakeReach();
+        var external = Server();
+        var (registry, _, _) = Registry(reach, external, Server());
+        await using var _r = registry;
+        await registry.OpenDocumentAsync(HeldToo, "", isProjectMember: true, TestContext.Current.CancellationToken);
+        reach.Waiting.Add(HeldToo);
+
+        await registry.CloseDocumentAsync(HeldToo, TestContext.Current.CancellationToken);
+
+        await external.Received(1).CloseDocumentAsync(HeldToo, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_question_passed_over_is_asked_again_once_anything_changes()
+    {
+        var reach = new FakeReach { Waiting = { Held } };
+        var (registry, _, _) = Registry(reach, Server(), Server());
+        await using var _r = registry;
+        await registry.OpenDocumentAsync(Held, "", isProjectMember: true, TestContext.Current.CancellationToken);
+        reach.Asked.Should().Be(1);
+
+        // As when the run question that was up is answered.
+        reach.RaiseChanged();
+
+        await WaitFor(() => reach.Asked == 2);
     }
 
     private sealed class MovingWorkspace : ILspWorkspace

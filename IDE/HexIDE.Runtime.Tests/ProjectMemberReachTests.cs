@@ -97,7 +97,7 @@ public sealed class ProjectMemberReachTests : IDisposable
         asked.Should().Equal(Path.Join(dir, "Module1.bas"));
         project.PreservedItemLines.Should().Equal(line);
         // Recorded as written, for the code-trust question a language server waits on (#7484).
-        project.RefusedMembers.Should().Equal(written);
+        project.RefusedMembers.Select(r => r.Written).Should().Equal(written);
         project.Modules.Select(m => m.Name).Should().Equal("Module1");
         project.RelatedDocuments.Should().BeEmpty();
     }
@@ -117,7 +117,7 @@ public sealed class ProjectMemberReachTests : IDisposable
         project.Modules.Select(m => m.Name).Should().Equal("Module1");
         sink.Keyed.Select(e => e.Key).Should().Contain("Str.ProjectLoad.MemberRefused");
         asked.Should().NotContain(path => path.EndsWith(":secret", StringComparison.Ordinal));
-        project.RefusedMembers.Should().Equal("Hidden.bas:secret");
+        project.RefusedMembers.Select(r => r.Written).Should().Equal("Hidden.bas:secret");
     }
 
     // As before: a member the project may reach loads, and one that isn't there is reported missing, not refused.

@@ -468,7 +468,7 @@ public sealed class ProjectLoader
             return false;
         errorSink.LogError("Str.ProjectLoad.MemberRefused",
             "Not opened, because it names another computer, a device or a file stream: {0}", written);
-        project.RecordRefusedMember(written);
+        project.RecordRefusedMember(written, joined);
         return true;
     }
 

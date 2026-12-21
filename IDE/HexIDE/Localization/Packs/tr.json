@@ -354,7 +354,7 @@
     "Str.CodeTrust.Prompt": "İnternetten veya başka bir bilgisayardan gelen kod çalıştırılmak üzere.\n\n“{0}”\n{1}\n\nKod sizin haklarınızla çalışır. Dosyalarınızı okuyabilir, değiştirebilir ve silebilir, başka programlar başlatabilir. Yalnızca kaynağına güveniyorsanız çalıştırın.\n\nÇalıştırılsın mı?",
     "Str.CodeTrust.Downloaded": "{0}, indirilmiş olarak işaretli",
     "Str.CodeTrust.Office": "{0}, bir Office belgesinden",
-    "Str.CodeTrust.ServerPrompt": "Bu proje için {0} dil sunucusu başlatılmak üzere.\n\n“{1}”\n{2}\n\nBir dil sunucusu projenin dosyalarını kendisi okur ve bu dosyaların belirttiği yolları izleyerek başka bilgisayarlara ulaşabilir. Yalnızca projenin kaynağına güveniyorsanız başlatın.\n\nBaşlatılsın mı?",
+    "Str.CodeTrust.ReaderPrompt": "Bu projenin dosyaları {0} tarafından okunmak üzere.\n\n“{1}”\n{2}\n\nBir dil sunucusu ya da bir eklentinin proje açılırken çalıştırdığı bir adım, projenin dosyalarını kendisi okur ve bu dosyaların belirttiği yolları izleyerek başka bilgisayarlara ulaşabilir. Bu, projenin kodunun çalışmasına izin vermez. HexIDE bunu ayrıca sorar. Yalnızca projenin kaynağına güveniyorsanız buna izin verin.\n\nBu oturumun geri kalanı için izin verilsin mi?",
     "Str.Menu.Run.StartWithFullCompile": "_Tam Derleme ile Başlat",
     "Str.Menu.Run.Break": "Dura_klat",
     "Str.Menu.Run.End": "_Bitir",

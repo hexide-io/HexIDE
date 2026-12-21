@@ -392,7 +392,7 @@
     "Str.CodeTrust.Prompt": "Chystá se spuštění kódu z internetu nebo z jiného počítače.\n\n„{0}“\n{1}\n\nKód běží s vašimi oprávněními. Může číst, měnit a odstraňovat vaše soubory a spouštět jiné programy. Spusťte ho, jen pokud důvěřujete jeho původu.\n\nSpustit?",
     "Str.CodeTrust.Downloaded": "{0}, označeno jako stažené",
     "Str.CodeTrust.Office": "{0}, z dokumentu Office",
-    "Str.CodeTrust.ServerPrompt": "Pro tento projekt se chystá spuštění jazykového serveru {0}.\n\n„{1}“\n{2}\n\nJazykový server čte soubory projektu sám a může sledovat cesty, které uvádějí, k jiným počítačům. Spusťte ho, jen pokud důvěřujete původu projektu.\n\nSpustit?",
+    "Str.CodeTrust.ReaderPrompt": "Soubory tohoto projektu se chystá číst {0}.\n\n„{1}“\n{2}\n\nJazykový server nebo krok, který doplněk spouští při otevření projektu, čte soubory projektu sám a může sledovat cesty, které uvádějí, k jiným počítačům. Tím se kód projektu nespustí. HexIDE se na to ptá zvlášť. Povolte to, jen pokud důvěřujete původu projektu.\n\nPovolit to po zbytek této relace?",
     "Str.Menu.Run.StartWithFullCompile": "Spustit s _úplnou kompilací",
     "Str.Menu.Run.Break": "Přeruši_t",
     "Str.Menu.Run.End": "_Ukončit",

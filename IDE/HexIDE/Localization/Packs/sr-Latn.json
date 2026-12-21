@@ -315,7 +315,7 @@
     "Str.CodeTrust.Prompt": "Pokrenuće se kôd sa interneta ili sa drugog računara.\n\n„{0}”\n{1}\n\nKôd se izvršava sa vašim pravima. Može da čita, menja i briše vaše datoteke i da pokreće druge programe. Pokrenite ga samo ako verujete njegovom poreklu.\n\nPokrenuti?",
     "Str.CodeTrust.Downloaded": "{0}, označeno kao preuzeto",
     "Str.CodeTrust.Office": "{0}, iz Office dokumenta",
-    "Str.CodeTrust.ServerPrompt": "Za ovaj projekat pokrenuće se jezički server {0}.\n\n„{1}”\n{2}\n\nJezički server sam čita datoteke projekta i može da prati putanje koje one navode do drugih računara. Pokrenite ga samo ako verujete poreklu projekta.\n\nPokrenuti?",
+    "Str.CodeTrust.ReaderPrompt": "Datoteke ovog projekta uskoro će čitati {0}.\n\n„{1}”\n{2}\n\nJezički server ili korak koji dodatak pokreće pri otvaranju projekta sam čita datoteke projekta i može da prati putanje koje one navode do drugih računara. Time se ne dozvoljava pokretanje koda projekta. HexIDE to pita posebno. Dozvolite to samo ako verujete poreklu projekta.\n\nDozvoliti to do kraja ove sesije?",
     "Str.Menu.Run.StartWithFullCompile": "Pokreni sa _potpunim prevođenjem",
     "Str.Menu.Run.Break": "_Prekini",
     "Str.Menu.Run.End": "_Završi",

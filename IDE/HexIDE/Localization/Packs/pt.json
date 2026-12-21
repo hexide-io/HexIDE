@@ -359,7 +359,7 @@
     "Str.CodeTrust.Prompt": "Vai ser executado código proveniente da Internet ou de outro computador.\n\n«{0}»\n{1}\n\nO código é executado com os seus direitos. Pode ler, alterar e eliminar os seus ficheiros e iniciar outros programas. Execute-o apenas se confiar na sua origem.\n\nExecutá-lo?",
     "Str.CodeTrust.Downloaded": "{0}, marcado como transferido",
     "Str.CodeTrust.Office": "{0}, de um documento do Office",
-    "Str.CodeTrust.ServerPrompt": "Vai ser iniciado o servidor de linguagem {0} para este projeto.\n\n«{1}»\n{2}\n\nUm servidor de linguagem lê ele próprio os ficheiros do projeto e pode seguir os caminhos que estes indicam para outros computadores. Inicie-o apenas se confiar na origem do projeto.\n\nIniciá-lo?",
+    "Str.CodeTrust.ReaderPrompt": "Os ficheiros deste projeto vão ser lidos por {0}.\n\n«{1}»\n{2}\n\nUm servidor de linguagem, ou um passo que um suplemento executa quando um projeto é aberto, lê ele próprio os ficheiros do projeto e pode seguir os caminhos que estes indicam para outros computadores. Isto não permite que o código do projeto seja executado. O HexIDE pergunta sobre isso em separado. Permita-o apenas se confiar na origem do projeto.\n\nPermitir durante o resto desta sessão?",
     "Str.Menu.Run.StartWithFullCompile": "Iniciar com Compilação _Completa",
     "Str.Menu.Run.Break": "Inte_rromper",
     "Str.Menu.Run.End": "_Terminar",
