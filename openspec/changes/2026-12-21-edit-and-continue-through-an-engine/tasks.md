@@ -4,8 +4,10 @@
   default time passes.
 - [ ] Jen answers `q-enc-save-1221` (open question 2), or its recommended option, (a), applies once its default time
   passes.
-- [ ] The supervisor reviews the design. It touches no trust decision, so no security review is needed: no consent,
-  signing or package verification is involved.
+- [x] The supervisor reviews the design (passed 2026-12-21, at `32da46293`).
+  - **Slice 3 is a security row.** A launch-supplied field triggers saves, and those meet the untrusted-code mark
+    (#7511). It opens as a security draft, and the supervisor reviews it.
+  - **Slices 1, 2 and 4** hand no add-in new reach, so they take the ordinary review.
 - [ ] #7502's live check: with an RDCore launch stopped at a breakpoint, typing in the module raises the reset prompt.
   Recorded on #7502 before slice 3 starts.
 
@@ -25,7 +27,7 @@
 - [ ] `EditsApplied`: one Immediate line naming the restarted procedures.
 - [ ] The run's changed-documents note drops the documents an applied resume took.
 
-## 3. External sessions (M, fixes #7502)
+## 3. External sessions (M, fixes #7502; security: a draft for the supervisor's review)
 
 - [ ] `appliesSavedEditsOnResume` on `AddinLaunchConfiguration` and in the launch file, false by default.
 - [ ] While such a session is stopped, an edit lands without the prompt.

@@ -196,6 +196,7 @@ revisit when the slices land:
 - **Core:** `TakesEditsOnResume`, `ResumeRefused` and `EditsApplied`: S.
 - **The code window:** no prompt at such a stop, and the prompt on refusal: M. That includes Cancel keeping the edits
   and resending breakpoints.
-- **External:** the launch field, saving or holding per question 2, and mapping the refusal: M. That fixes #7502.
+- **External:** the launch field, saving or holding per question 2, and mapping the refusal: M. That fixes #7502. It's
+  security work, since a launch-supplied field triggers saves, so it opens as a draft for the supervisor's review.
 - **D41's refusal onto `ResumeRefused`:** S.
 - **The docs rows:** S, after #7479.
