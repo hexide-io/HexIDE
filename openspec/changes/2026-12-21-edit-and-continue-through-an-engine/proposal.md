@@ -24,6 +24,9 @@ The issue's five questions, each answered in design.md against main at `edccd6ba
 
 - **Jen, 2026-12-20** (`q-edit-continue-stance-1219`, A): through an engine, with fast restarts meanwhile. Option C,
   making the tree-walking interpreter resume after an edit, wasn't chosen.
+- **Jen, 2026-12-21** (`q-enc-advertise-1221`, A): an external session's launch says whether its adapter applies saved
+  edits, as `appliesSavedEditsOnResume`.
+- **Jen, 2026-12-21** (`q-enc-save-1221`, A): before such a resume, the IDE saves the modules edited since the stop.
 - **The language-analysis boundary** (CLAUDE.md): HexIDE doesn't judge whether an edit can be applied. That needs a
   bound model of the program, which is the engine's.
 - **The run-engine spec:** the debugger's contract in Core names nothing of any one engine's.

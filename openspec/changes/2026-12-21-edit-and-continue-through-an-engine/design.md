@@ -75,8 +75,8 @@ The official schema at the commit HexIDE pins (`d2387e875a1ec4c2ed9964edea22617c
     false).
   - **Who writes it:** whoever writes the launch states it, as they already state the adapter and its arguments. That
     is the add-in that contributes the launch, or the user's own launch file.
-  - **An adapter field later:** if an adapter later sends a field of its own in `initialize`'s reply, that can count
-    too. That's for Jen to decide, since it's a request to a neighbour (open question 1).
+  - **Only the launch says it.** Jen chose this on open question 1 (A, 2026-12-21). A field an adapter sends in
+    `initialize`'s reply doesn't count; taking one would be a later change, and a request to a neighbour.
 - **Per edit:** nothing is asked per keystroke. That's the same eagerness gap D3 records, and asking an engine at every
   keystroke would ask for a bound model mid-edit.
 - **While running, not stopped:** the prompt stays for every engine. VB6's code window takes no typing in run mode,
@@ -118,11 +118,11 @@ The official schema at the commit HexIDE pins (`d2387e875a1ec4c2ed9964edea22617c
 - **#7502 is fixed by section 1.** While stopped in a session whose launch says `appliesSavedEditsOnResume`, an edit
   lands without the prompt. Every other session keeps the prompt.
 - **Getting the edit to the adapter.** The adapter reads saved files, so an unsaved edit would run as the old code and
-  break rule 2. Open question 2 decides how:
-  - **(a), recommended:** the IDE saves the modules edited since the stop, as Ctrl+S would, just before the resume, and
-    says so in Immediate.
-  - **(b):** saving stays the developer's step. A resume with unsaved edits in the session's sources is held back with a
-    message saying what to save.
+  break rule 2. Open question 2 decided how (Jen, 2026-12-21):
+  - **(a), chosen:** the IDE saves the modules edited since the stop, as Ctrl+S would, just before the resume, and says
+    so in Immediate.
+  - **(b), not chosen:** saving stays the developer's step. A resume with unsaved edits in the session's sources is held
+    back with a message saying what to save.
   - **Either way:** a resume never goes ahead while an edit the developer believes is live is unsaved.
 - **Under (a): what triggers the save, and where it writes.** The supervisor raised this ahead of review, 2026-12-21.
   - **The trigger** is all three together:
@@ -171,7 +171,7 @@ revisit when the slices land:
 | D3 | Per keystroke, not line leave | Unchanged for D2. An engine that takes edits judges them at resume, later than VB6's line leave. |
 | New row | (none) | Cancel after a refusal keeps the edits, where D2's Cancel puts the line back (section 3). |
 | D41 | Refused fix repeats the halt | Refused fix is reported as a refusal (section 5). |
-| `debug-launch.md`, "Edits reach the program only through the adapter" | "Save before you step" | What `appliesSavedEditsOnResume` does, and open question 2's answer. |
+| `debug-launch.md`, "Edits reach the program only through the adapter" | "Save before you step" | What `appliesSavedEditsOnResume` does, and that the IDE saves the edited modules before a resume (open question 2). |
 | `MISSING_FEATURES.md`'s Edit-and-Continue row | Per #7479 | Names the seam and the engines that use it. |
 
 ## 7. Not in scope
@@ -179,24 +179,23 @@ revisit when the slices land:
 - Making the tree-walking interpreter resume after an edit (option C, not chosen).
 - Edits while the program runs rather than stops (section 1).
 - Design-surface edits, such as a form's layout during a run (D26 stays).
-- Asking RDCore, or the DAP maintainers, for a capability field. That's open question 1, and it's Jen's.
+- Asking RDCore, or the DAP maintainers, for a capability field. Jen chose the launch field instead (open question 1).
 
-## Open questions for Jen
+## Questions Jen decided (2026-12-21)
 
-1. **How an external adapter says it applies edits** (`q-enc-advertise-1221`):
-   - **A, recommended:** the launch says so, `appliesSavedEditsOnResume`. It needs nothing from RDCore, and RDCore's
-     launch entries could set it today.
-   - **B:** HexIDE also accepts a field an adapter sends in `initialize`'s reply, and asks RDCore to send one.
-   - **C:** only the adapter's own field.
-2. **Who saves before the resume** (`q-enc-save-1221`): (a) the IDE saves the edited modules (recommended), or (b) the
-   developer does, with the resume held until they have.
+1. **How an external adapter says it applies edits** (`q-enc-advertise-1221`). **Decided: A**, the launch says so,
+   `appliesSavedEditsOnResume`. It needs nothing from RDCore, and RDCore's launch entries could set it today.
+   - **Not chosen:** B, HexIDE also accepts a field an adapter sends in `initialize`'s reply and asks RDCore to send one;
+     and C, only the adapter's own field.
+2. **Who saves before the resume** (`q-enc-save-1221`). **Decided: (a)**, the IDE saves the edited modules, then
+   resumes. Not chosen: (b), the developer saves, with the resume held until they have.
 
 ## Sizes (T-shirt), once agreed
 
 - **Core:** `TakesEditsOnResume`, `ResumeRefused` and `EditsApplied`: S.
 - **The code window:** no prompt at such a stop, and the prompt on refusal: M. That includes Cancel keeping the edits
   and resending breakpoints.
-- **External:** the launch field, saving or holding per question 2, and mapping the refusal: M. That fixes #7502. It's
+- **External:** the launch field, the save before a resume (question 2, (a)), and mapping the refusal: M. That fixes #7502. It's
   security work, since a launch-supplied field triggers saves, so it opens as a draft for the supervisor's review.
 - **D41's refusal onto `ResumeRefused`:** S.
 - **The docs rows:** S, after #7479.

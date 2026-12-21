@@ -1,9 +1,9 @@
 ## Design acceptance
 
-- [ ] Jen answers `q-enc-advertise-1221` (design.md open question 1), or its recommended option, A, applies once its
-  default time passes.
-- [ ] Jen answers `q-enc-save-1221` (open question 2), or its recommended option, (a), applies once its default time
-  passes.
+- [x] Jen answers `q-enc-advertise-1221` (design.md open question 1), or its recommended option, A, applies once its
+  default time passes. Jen chose A, 2026-12-21.
+- [x] Jen answers `q-enc-save-1221` (open question 2), or its recommended option, (a), applies once its default time
+  passes. Jen chose A, the IDE saves the edited modules, 2026-12-21.
 - [x] The supervisor reviews the design (passed 2026-12-21, at `32da46293`).
   - **Slice 3 is a security row.** A launch-supplied field triggers saves, and those meet the untrusted-code mark
     (#7511). It opens as a security draft, and the supervisor reviews it.
@@ -31,7 +31,8 @@
 
 - [ ] `appliesSavedEditsOnResume` on `AddinLaunchConfiguration` and in the launch file, false by default.
 - [ ] While such a session is stopped, an edit lands without the prompt.
-- [ ] Before a resume, the edited modules are saved, or the resume is held, per `q-enc-save-1221`'s answer.
+- [ ] Before a resume, the IDE saves the modules edited since the stop (`q-enc-save-1221`, A). A save that would ask or
+  refuse holds the resume, and Immediate names the module.
 - [ ] A refused resume raises `ResumeRefused` with the adapter's message.
 
 ## 4. The in-box interpreter (S)
