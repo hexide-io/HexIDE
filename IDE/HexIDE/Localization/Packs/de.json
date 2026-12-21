@@ -120,6 +120,7 @@
     "Str.Tool.FindReferences.Empty": "Keine Verweise",
     "Str.Tool.FindReferences.Unavailable": "Kein für {0} laufender Sprachserver bietet „Verweise suchen“ an",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Zum Übernehmen der Änderungen wurden folgende Prozeduren neu gestartet: {0}.",
     "Str.Debug.External.EndTimeout": "Der Debugadapter {0} hat auf Beenden nicht geantwortet und wurde nach {1} Sekunden Wartezeit gestoppt.",
     "Str.Debug.External.BreakpointOptionNotText": "Haltepunkteintrag {2} in '{1}': '{0}' muss eine Zeichenfolge sein.",
     "Str.Debug.RunWith.Unavailable": "F5 ist so eingestellt, dass dieses Projekt mit {0} ausgeführt wird, das gerade nicht verfügbar ist; daher läuft es in der IDE. Um es künftig in der IDE auszuführen, wählen Sie In der IDE unter Ausführen > F5 führt aus.",

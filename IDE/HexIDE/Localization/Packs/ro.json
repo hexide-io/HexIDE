@@ -84,6 +84,7 @@
     "Str.Tool.FindReferences.Empty": "Nicio referință",
     "Str.Tool.FindReferences.Unavailable": "Niciun server de limbaj care rulează pentru {0} nu oferă „Găsește referințe”",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Proceduri repornite pentru a aplica modificările: {0}.",
     "Str.Debug.External.EndTimeout": "Adaptorul de depanare {0} nu a răspuns la comanda de încheiere și a fost oprit după {1} secunde de așteptare.",
     "Str.Debug.External.BreakpointOptionNotText": "Intrarea punctului de întrerupere {2} din '{1}': '{0}' trebuie să fie un șir.",
     "Str.Debug.RunWith.Unavailable": "F5 este setat să ruleze acest proiect cu {0}, care nu este disponibil acum, așa că rulează în IDE. Pentru a-l rula de acum în IDE, alegeți În IDE din Executare > F5 execută.",

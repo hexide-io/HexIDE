@@ -84,6 +84,7 @@
     "Str.Tool.FindReferences.Empty": "Žiadne odkazy",
     "Str.Tool.FindReferences.Unavailable": "Žiadny jazykový server spustený pre {0} neponúka „Nájsť odkazy“",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Na použitie zmien sa znova spustili procedúry: {0}.",
     "Str.Debug.External.EndTimeout": "Ladiaci adaptér {0} neodpovedal na príkaz Ukončiť a bol zastavený po čakaní {1} sekúnd.",
     "Str.Debug.External.BreakpointOptionNotText": "Položka bodu prerušenia {2} v '{1}': '{0}' musí byť reťazec.",
     "Str.Debug.RunWith.Unavailable": "F5 je nastavené spúšťať tento projekt pomocou {0}, ktoré teraz nie je k dispozícii, takže sa spustí v IDE. Ak ho chcete odteraz spúšťať v IDE, vyberte V IDE v ponuke Spustiť > F5 spúšťa.",

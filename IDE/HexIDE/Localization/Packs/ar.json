@@ -120,6 +120,7 @@
     "Str.Tool.FindReferences.Empty": "لا توجد مراجع",
     "Str.Tool.FindReferences.Unavailable": "لا يوفر أي خادم لغة يعمل للمستند {0} ميزة البحث عن المراجع",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "أُعيد تشغيل الإجراءات لتطبيق التعديلات: {0}.",
     "Str.Debug.External.EndTimeout": "لم يستجب محول التصحيح {0} لأمر الإنهاء، وتم إيقافه بعد انتظار {1} ثانية.",
     "Str.Debug.External.BreakpointOptionNotText": "إدخال نقطة التوقف {2} في '{1}': يجب أن تكون '{0}' سلسلة نصية.",
     "Str.Debug.RunWith.Unavailable": "تم ضبط F5 لتشغيل هذا المشروع باستخدام {0}، وهو غير متاح الآن، لذا يعمل المشروع في بيئة التطوير. لتشغيله في بيئة التطوير من الآن فصاعدًا، اختر في بيئة التطوير ضمن تشغيل > F5 يشغّل.",

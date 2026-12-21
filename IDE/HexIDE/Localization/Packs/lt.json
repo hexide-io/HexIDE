@@ -121,6 +121,7 @@
     "Str.Tool.FindReferences.Empty": "Nuorodų nėra",
     "Str.Tool.FindReferences.Unavailable": "Nė vienas dokumentui {0} veikiantis kalbos serveris neteikia komandos „Rasti nuorodas“",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Kad pakeitimai įsigaliotų, iš naujo paleistos procedūros: {0}.",
     "Str.Debug.External.EndTimeout": "Derinimo adapteris {0} neatsakė į baigimo komandą ir buvo sustabdytas palaukus {1} sekundžių.",
     "Str.Debug.External.BreakpointOptionNotText": "Stabdos taško įrašas {2} faile '{1}': '{0}' turi būti eilutė.",
     "Str.Debug.RunWith.Unavailable": "F5 nustatytas vykdyti šį projektą su {0}, kuris dabar nepasiekiamas, todėl projektas vykdomas IDE aplinkoje. Kad nuo šiol jis būtų vykdomas IDE aplinkoje, pasirinkite Vykdymas > F5 vykdo > IDE aplinkoje.",

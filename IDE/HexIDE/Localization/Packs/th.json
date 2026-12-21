@@ -84,6 +84,7 @@
     "Str.Tool.FindReferences.Empty": "ไม่มีการอ้างอิง",
     "Str.Tool.FindReferences.Unavailable": "ไม่มีเซิร์ฟเวอร์ภาษาที่ทำงานสำหรับ {0} ที่รองรับการค้นหาการอ้างอิง",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "เริ่มกระบวนงานต่อไปนี้ใหม่เพื่อนำการแก้ไขไปใช้: {0}",
     "Str.Debug.External.EndTimeout": "อะแดปเตอร์ดีบัก {0} ไม่ตอบสนองต่อคำสั่งจบ และถูกหยุดหลังจากรอ {1} วินาที",
     "Str.Debug.External.BreakpointOptionNotText": "รายการจุดพัก {2} ใน '{1}': '{0}' ต้องเป็นสตริง",
     "Str.Debug.RunWith.Unavailable": "F5 ถูกตั้งให้เรียกใช้โปรเจกต์นี้ด้วย {0} ซึ่งขณะนี้ไม่พร้อมใช้งาน จึงเรียกใช้ใน IDE หากต้องการเรียกใช้ใน IDE ต่อจากนี้ ให้เลือก ใน IDE ที่ เรียกใช้ > F5 เรียกใช้",

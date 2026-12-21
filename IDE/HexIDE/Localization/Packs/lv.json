@@ -121,6 +121,7 @@
     "Str.Tool.FindReferences.Empty": "Nav atsauču",
     "Str.Tool.FindReferences.Unavailable": "Neviens dokumentam {0} palaistais valodas serveris nepiedāvā komandu „Atrast atsauces”",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Lai lietotu izmaiņas, no jauna tika palaistas šādas procedūras: {0}.",
     "Str.Debug.External.EndTimeout": "Atkļūdošanas adapteris {0} neatbildēja uz beigšanas komandu un tika apturēts pēc {1} sekunžu gaidīšanas.",
     "Str.Debug.External.BreakpointOptionNotText": "Pārtraukumpunkta ieraksts {2} failā '{1}': '{0}' jābūt virknei.",
     "Str.Debug.RunWith.Unavailable": "F5 ir iestatīts izpildīt šo projektu ar {0}, kas tagad nav pieejams, tāpēc tas tiek izpildīts IDE vidē. Lai turpmāk to izpildītu IDE vidē, izvēlieties Izpilde > F5 izpilda > IDE vidē.",

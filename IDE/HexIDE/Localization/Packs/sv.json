@@ -84,6 +84,7 @@
     "Str.Tool.FindReferences.Empty": "Inga referenser",
     "Str.Tool.FindReferences.Unavailable": "Ingen språkserver som körs för {0} erbjuder Sök referenser",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Procedurerna startades om för att tillämpa ändringarna: {0}.",
     "Str.Debug.External.EndTimeout": "Felsökningsadaptern {0} svarade inte på Avsluta och stoppades efter {1} sekunders väntan.",
     "Str.Debug.External.BreakpointOptionNotText": "Brytpunktspost {2} i '{1}': '{0}' måste vara en sträng.",
     "Str.Debug.RunWith.Unavailable": "F5 är inställd på att köra projektet med {0}, som inte är tillgänglig nu, så det körs i IDE:n. Välj I IDE:n under Kör > F5 kör för att köra det i IDE:n från och med nu.",

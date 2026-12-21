@@ -120,6 +120,7 @@
     "Str.Tool.FindReferences.Empty": "Žádné odkazy",
     "Str.Tool.FindReferences.Unavailable": "Žádný jazykový server spuštěný pro {0} nenabízí „Najít odkazy“",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Kvůli použití úprav byly znovu spuštěny procedury: {0}.",
     "Str.Debug.External.EndTimeout": "Ladicí adaptér {0} neodpověděl na příkaz Ukončit a byl zastaven po čekání {1} sekund.",
     "Str.Debug.External.BreakpointOptionNotText": "Položka zarážky {2} v '{1}': '{0}' musí být řetězec.",
     "Str.Debug.RunWith.Unavailable": "F5 je nastaveno spouštět tento projekt pomocí {0}, které teď není k dispozici, takže se spustí v IDE. Chcete-li ho od teď spouštět v IDE, zvolte V IDE v nabídce Spustit > F5 spouští.",

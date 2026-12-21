@@ -2626,14 +2626,12 @@ public class MainViewViewModelTests : IDisposable
         var dock = Substitute.For<IDocumentDockService>();
         dock.ActiveDocument.Returns(otherCode);
         _runnerService.RunningProject.Returns(noRun ? null : running);
-        var debug = Substitute.For<HexIDE.Runtime.Debugging.IDebugController>();
-        debug.SetNextStatement(Arg.Any<string>(), Arg.Any<int>()).Returns(true);
-        var sut = Build(_runnerService, dock, debug: debug);
+        var sut = Build(_runnerService, dock);
         _localization.GetString("Str.Debug.SetNextStatement.Refused").Returns("localized refusal");
 
         sut.SetNextStatement();
 
-        debug.DidNotReceive().SetNextStatement(Arg.Any<string>(), Arg.Any<int>());
+        _runnerService.DidNotReceive().SetNextStatementProject(Arg.Any<DocumentIdentity>(), Arg.Any<int>());
         _windowManager.Received(1).MessageBox("localized refusal", Arg.Any<string?>(),
             Arg.Any<MessageBoxButtons>(), MessageBoxIcon.Information);
     }
@@ -2647,14 +2645,13 @@ public class MainViewViewModelTests : IDisposable
         var dock = Substitute.For<IDocumentDockService>();
         dock.ActiveDocument.Returns(code);
         _runnerService.RunningProject.Returns(running);
-        var debug = Substitute.For<HexIDE.Runtime.Debugging.IDebugController>();
-        debug.SetNextStatement(Arg.Any<string>(), Arg.Any<int>()).Returns(true);
-        var sut = Build(_runnerService, dock, debug: debug);
+        _runnerService.SetNextStatementProject(Arg.Any<DocumentIdentity>(), Arg.Any<int>()).Returns((true, false));
+        var sut = Build(_runnerService, dock);
         code.CaretOffset = code.Document.Text.IndexOf("Debug.Print", StringComparison.Ordinal);
 
         sut.SetNextStatement();
 
-        debug.Received(1).SetNextStatement("Utilities", code.Document.GetLineByOffset(code.CaretOffset).LineNumber);
+        _runnerService.Received(1).SetNextStatementProject(code.Identity, code.Document.GetLineByOffset(code.CaretOffset).LineNumber);
         _windowManager.DidNotReceiveWithAnyArgs().MessageBox(default!, default, default, default);
     }
 

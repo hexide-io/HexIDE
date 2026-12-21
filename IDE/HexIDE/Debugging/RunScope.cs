@@ -47,6 +47,7 @@ public interface IRunScope
     /// <paramref name="code"/> differs from its code when the run started, and dropped when they match again.
     /// A document with no starting code, added during the run, stays named once reported. The last report
     /// wins, whether it came from the code window's buffer or the model.
+    /// A resume that takes a document's edits advances the comparison to the text the engine took.
     /// </summary>
     void RecordEdit(DocumentIdentity document, string code);
 }
@@ -80,9 +81,13 @@ public sealed class RunScope : IRunScope
     }
 
     private readonly Dictionary<DocumentIdentity, string> startingCode = [];
-    private readonly HashSet<DocumentIdentity> changed = [];
+    private readonly Dictionary<DocumentIdentity, string> changed = [];
+    private readonly Dictionary<DocumentIdentity, string> changedAtStop = [];
+    private string? editableModuleAtStop;
+    private KeyValuePair<DocumentIdentity, string>[] offeredEdits = [];
     private readonly List<Action> unsubscribe = [];
     private bool active;
+    private bool appliedEdits;
 
     internal void Begin(IEnumerable<ProjectDefinition> projects)
     {
@@ -114,16 +119,54 @@ public sealed class RunScope : IRunScope
         if (startingCode.TryGetValue(document, out var start) && string.Equals(start, code, StringComparison.Ordinal))
             changed.Remove(document);
         else
-            changed.Add(document);
+            changed[document] = code;
+    }
+
+    internal void RememberStop(StoppedInfo stop)
+    {
+        changedAtStop.Clear();
+        // A refusal can clear the current range without leaving this stop or changing which module it can take.
+        editableModuleAtStop = stop.EditableLines is not null ? stop.Module : null;
+        if (stop.TakesEditsOnResume)
+            foreach (var entry in changed)
+                changedAtStop.Add(entry.Key, entry.Value);
+    }
+
+    internal IEnumerable<DocumentIdentity> OfferEdits(ProjectDefinition project, StoppedInfo stop)
+    {
+        offeredEdits = changed.Where(entry => entry.Key.IsIn(project) &&
+            (stop.TakesEditsOnResume
+                ? !changedAtStop.TryGetValue(entry.Key, out var before) || before != entry.Value
+                : editableModuleAtStop is { } module && entry.Key.IsNamed(module))).ToArray();
+        return offeredEdits.Select(entry => entry.Key);
+    }
+
+    internal void FinishResume(bool applied)
+    {
+        var offered = offeredEdits;
+        offeredEdits = [];
+        if (!applied) return;
+        foreach (var (document, code) in offered)
+        {
+            appliedEdits = true;
+            var current = changed.GetValueOrDefault(document, startingCode.GetValueOrDefault(document, code));
+            startingCode[document] = code;
+            changedAtStop.Remove(document);
+            RecordEdit(document, current);
+        }
     }
 
     internal void End()
     {
         active = false;
+        appliedEdits = false;
         foreach (var detach in unsubscribe) detach();
         unsubscribe.Clear();
         startingCode.Clear();
         changed.Clear();
+        changedAtStop.Clear();
+        editableModuleAtStop = null;
+        offeredEdits = [];
     }
 
     internal string? Note(bool paused, bool edit, StoppedInfo? stop = null)
@@ -131,7 +174,9 @@ public sealed class RunScope : IRunScope
         if (!active || (!edit && changed.Count == 0)) return null;
         // Breakpoints are stale while running too, not only while paused: one set on the new text's line 42 never
         // fired, because the running code's line 42 is another procedure (#3191).
-        var note = stop is { EditableLines: { } lines } at
+        var note = stop is { TakesEditsOnResume: true } && paused
+            ? " The project is paused. The engine takes edits made at this stop on resume. "
+            : stop is { EditableLines: { } lines } at
             ? $" The project is paused at a compile error in {at.Module}."
                 + $" A change to lines {lines.First} to {lines.Last} of {at.Module} only"
                 + (lines.LineCountMayChange ? "" : ", whose line count stays the same,")
@@ -139,16 +184,18 @@ public sealed class RunScope : IRunScope
                 // The range is the halt's. Only where the line count may change can it move before the next halt.
                 + (lines.LineCountMayChange ? " Lines added or removed there move the end of that range." : "")
                 + " If the runtime refuses it, as it does a change that alters code"
-                + " outside those lines, the run halts at the same error again."
+                + " outside those lines, the run stays paused and reports why it refused the edit."
                 + " Any other change takes effect at the next run: stop_project ends this run, then start it again the same way. "
             : " The project is " + (paused ? "paused" : "running")
-                + ". It keeps the code it started with; " + (edit ? "this change takes" : "a change made during the run takes")
+                + (appliedEdits ? ". It keeps its loaded code; " : ". It keeps the code it started with; ")
+                + (edit ? "this change takes" : "a change made during the run takes")
                 + " effect at the next run: stop_project ends this run, then start it again the same way. ";
-        note += (paused ? "The break location and breakpoints keep" : "Breakpoints keep")
-            + " the running code's line numbers, so they may not match the new text until the next run.";
+        if (stop is not { TakesEditsOnResume: true } || !paused)
+            note += (paused ? "The break location and breakpoints keep" : "Breakpoints keep")
+                + " the running code's line numbers, so they may not match the new text until the next run.";
         if (changed.Count > 0)
             note += " Documents changed since the run started: "
-                + string.Join(", ", changed.Select(d => d.Project.Name + "." + d.Name).OrderBy(n => n, StringComparer.Ordinal)) + ".";
+                + string.Join(", ", changed.Keys.Select(d => d.Project.Name + "." + d.Name).OrderBy(n => n, StringComparer.Ordinal)) + ".";
         return note;
     }
 }

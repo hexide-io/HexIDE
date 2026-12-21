@@ -117,6 +117,7 @@
     "Str.Tool.FindReferences.Empty": "没有引用",
     "Str.Tool.FindReferences.Unavailable": "为 {0} 运行的语言服务器均不提供查找引用功能",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "已从头执行以下过程以应用编辑：{0}。",
     "Str.Debug.External.EndTimeout": "调试适配器 {0} 未响应结束命令，已在等待 {1} 秒后停止。",
     "Str.Debug.External.BreakpointOptionNotText": "'{1}' 中的断点条目 {2}：'{0}' 必须是字符串。",
     "Str.Debug.RunWith.Unavailable": "F5 设置为使用 {0} 运行此项目，但它现在不可用，因此在 IDE 中运行。若今后要在 IDE 中运行，请选择“运行”>“F5 运行方式”>“在 IDE 中”。",

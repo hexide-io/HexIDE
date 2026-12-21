@@ -84,6 +84,7 @@
     "Str.Tool.FindReferences.Empty": "Ni sklicev",
     "Str.Tool.FindReferences.Unavailable": "Noben jezikovni strežnik, ki se izvaja za {0}, ne ponuja ukaza »Poišči sklice«",
     "Str.Tool.FindReferences.Error": "{0}: {1}",
+    "Str.Debug.EditsApplied": "Za uveljavitev sprememb so se znova zagnale procedure: {0}.",
     "Str.Debug.External.EndTimeout": "Razhroščevalni vmesnik {0} se ni odzval na ukaz za konec in je bil ustavljen po {1} sekundah čakanja.",
     "Str.Debug.External.BreakpointOptionNotText": "Vnos prekinitvene točke {2} v '{1}': '{0}' mora biti niz.",
     "Str.Debug.RunWith.Unavailable": "F5 je nastavljen, da ta projekt zažene z {0}, ki zdaj ni na voljo, zato se izvaja v IDE. Če ga želite odslej izvajati v IDE, izberite V IDE pod Zagon > F5 izvaja.",
