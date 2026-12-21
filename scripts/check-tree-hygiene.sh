@@ -425,13 +425,25 @@ while IFS= read -r -d '' f; do
 done < <(git ls-files --cached --ignored --exclude-standard -z)
 
 # 12b. An ignored source file would be left out of a commit. Warn because it may be local scratch.
-while IFS= read -r -d '' f; do
-  case "/$f" in
-    */bin/*|*/obj/*|*/artifacts/*|*/TestResults/*|*/node_modules/*|*/.vs/*) ;;
-    *.cs|*.axaml|*.g4|*.csproj|*.props|*.targets|*.ps1|*.sh|*.py)
-      warned "ignored source file (a commit would leave it out): $(shown_name "$f")" ;;
-  esac
-done < <(git ls-files --others --ignored --exclude-standard -z)
+#      On 2026-12-21, in a busy built Windows checkout at c25d0feef (#7507), the flat listing took 10.2 s
+#      for 39,688 entries. The whole check took 40.2 s with no matches. --directory took 0.84 s for
+#      134 entries. Only expand the ignored directories whose files we check.
+scan_ignored_sources() {
+  local f
+  while IFS= read -r -d '' f; do
+    case "/$f" in
+      */bin/*|*/obj/*|*/artifacts/*|*/TestResults/*|*/node_modules/*|*/.vs/*) ;;
+      */)
+        # A flat listing can still return a nested Git repository as a directory.
+        if [ "$1" = directories ]; then
+          scan_ignored_sources files < <(git ls-files --others --ignored --exclude-standard -z -- ":(literal)$f")
+        fi ;;
+      *.cs|*.axaml|*.g4|*.csproj|*.props|*.targets|*.ps1|*.sh|*.py)
+        warned "ignored source file (a commit would leave it out): $(shown_name "$f")" ;;
+    esac
+  done
+}
+scan_ignored_sources directories < <(git ls-files --others --ignored --exclude-standard --directory -z)
 
 echo
 if [ "$fails" -eq 0 ]; then
