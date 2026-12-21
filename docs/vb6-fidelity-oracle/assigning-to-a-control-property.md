@@ -486,3 +486,61 @@ loaded the `MDIForm` first: its `MDIForm_Load` line came out first.
 **What it shows.** A form's saved `Tag`, an MDI child's and an `MDIForm`'s included, is in place by the time its
 load event runs, as a String. With none saved, it reads as an empty String, as the Locals window's `Me` rows record
 for an unset form.
+
+#### Fields, array elements, `CallByName`, and other String getters (2026-12-21, #7539, SP6)
+
+**The question.** #7539's first-pass reviews found more paths whose binding the rows above don't settle: a read
+through a UDT field or an array element, `CallByName`, and String getters other than `Tag` and `Caption`.
+
+**The probes.** Two more `Sub Main` projects, built and run as above, native code and p-code, with identical output:
+67 lines at 12:53Z and 18 lines at 14:31Z. Each line records `Err`, which was 0 except where a table says otherwise.
+`Label1.Tag` was `"10"`, or `""` where a row says so, and `v` was a Variant holding 9.
+
+**Reads that were Variants.** For `Tag = "10"`, `Select Case X` with `Case Is > 9` matched and `X < v` was False. For
+`Tag = ""`, `X = 1` was False with no error. `TypeName` was `String` throughout.
+
+| Read | Declared |
+|---|---|
+| `CallByName(Form1.Label1, "Tag", VbGet)` | |
+| `h.obj.Tag` and `h.va.Tag`, and `.Tag` inside `With h.obj` | a `Private Type` with `obj As Object` and `va As Variant` |
+| `ao(0).Tag`, `av(0).Tag` and `ac(0).Tag` | `Dim ao(0) As Object`, `av(0) As Variant`, `ac(0) As Control` |
+| `ha.ac(0).Tag`, directly and inside `With ha.ac(0)`; `Tag = "10"` only, and `Select Case` directly only | a `Private Type` with `ac(0) As Control` |
+| `CallByName(Form1.Combo1, "List", VbGet, 0)` and `CallByName(Form1.List1, "List", VbGet, 0)`, each list holding `"10"`; `X < v` only, and `TypeName` for the ComboBox | |
+
+**Reads that were typed Strings,** each holding `"10"`: `Case Is > 9` took Case Else and `X < v` was True. Holding
+`""`, `X = 1` raised **error 13**.
+
+| Read | Declared or set |
+|---|---|
+| `Form1.Text1.Text`, `Form1.Text1.SelText`, `Form1.Combo1.Text`, `Form1.List1.Text`, `Form1.List1.List(0)` | the form's own controls |
+| `Form1.Combo1.List(0)` (`X < v` only) | the form's own control |
+| `al(0).Tag`, `Tag = "10"` only | `Dim al(0) As Label`, `Set` from `Form1.Controls("Label1")` (both rows) and, separately, from `Form1.Label1` (`X < v`) |
+
+With `Text1.Text = "T1"` and `Dim at(0) As TextBox` set from `Form1.Controls("Text1")`, `at(0) = 2` and `at(0).Text = 2`
+both raised **error 13**.
+
+**A class member through a typed UDT field.** A `Private Type` with `cl As Class1`; `Set ov = New Class1`, with
+`Dim ov As Variant`; `Set hc.cl = ov`; `hc.cl.N = 5`. Then `hc.cl.N * 7000` and `hc.cl.P * 7000`, with `P` a
+`Property Get` returning the Integer 5, both raised **error 6**.
+
+**A form into an `As Control` reference.**
+
+| Statements | Result |
+|---|---|
+| `Dim acs(0) As Control`, `Set acs(0) = Form1.Label1`, then `Set acs(0) = Form1` | **error 13**; `TypeName(acs(0))` still `Label` |
+| `Dim c As Control`, `Set c = Form1.Label1`, then `Set c = Form1` | **error 13**; `TypeName(c)` still `Label` |
+| `Dim aob(0) As Object`, `Set aob(0) = Form1` | no error; `TypeName(aob(0))` `Form1` |
+
+**What it shows.**
+- **A read's binding came from the declaration it was read through, not from where the object came from.** A
+  control taken from `Controls(...)` read early-bound once stored in an `As Label` or `As TextBox` array. An object
+  taken from a Variant read early-bound through an `As Class1` field: its Integer product overflowed.
+- **UDT fields and array elements declared `Object`, `Variant` or `Control` read late-bound,** directly and through
+  `With` alike.
+- **`CallByName`'s result was a Variant** for each control and property tried.
+- **TextBox `Text` and `SelText`, ComboBox `Text` and `List(i)`, and ListBox `Text` and `List(i)` read as typed
+  Strings early-bound,** as `Tag` and `Caption` do.
+- **A form can't be `Set` into an `As Control` reference:** error 13, and the old reference stays. `As Object` takes it.
+
+**What it overturned.** A first-pass review of HexIDE's round 4 suspected that `Set acs(0) = Form1` raising 13 was a
+regression. VB6 raises the same 13, so it's right.
