@@ -195,7 +195,8 @@ HexIDE.IDE.IRunningProgram.IsMenuItem(object! element) -> bool
 HexIDE.IDE.IRunningProgram.NeverShows(object! element) -> bool
 HexIDE.IDE.IRunningProgram.PointerOf(object! cursor) -> HexIDE.IDE.ProgramPointer?
 HexIDE.IDE.IRunningProgram.ReadLockKey(HexIDE.IDE.LockKey key) -> (bool? On, HexIDE.IDE.LockKeySource Source)
-HexIDE.IDE.IRunningProgram.SetLockKey(HexIDE.IDE.LockKey key, bool? on) -> void
+HexIDE.IDE.IProgramAutomation
+HexIDE.IDE.IProgramAutomation.SetLockKey(HexIDE.IDE.LockKey key, bool? on) -> void
 HexIDE.IDE.IRunningProgram.ShownWindows(object! window) -> System.Collections.Generic.IReadOnlyList<object!>!
 HexIDE.IDE.IRunningProgram.Written -> System.Action<string!>?
 HexIDE.IDE.IUnreadableDesignerProperties

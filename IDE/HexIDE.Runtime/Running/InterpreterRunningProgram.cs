@@ -55,13 +55,6 @@ public sealed class InterpreterRunningProgram : IRunningProgram
             ? (keyboard, LockKeySource.Keyboard) : (null, LockKeySource.Window);
     }
 
-    public void SetLockKey(LockKey key, bool? on)
-    {
-#if DEBUG
-        LockKeys.SetOverride(key, on);
-#endif
-    }
-
     public ProgramPointer? PointerOf(object cursor) => VBCursorTypeExtensions.PointerOf(cursor as Cursor) is { } pointer
         ? new(pointer, pointer.ToStandardCursorType().ToString()) : null;
 

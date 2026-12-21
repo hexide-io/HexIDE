@@ -1,3 +1,4 @@
+using System.Reflection;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Desktop.Server;
 using HexIDE.IDE;
@@ -92,4 +93,45 @@ public sealed class SetLockKeyTests : IDisposable
             + "'key' is CapsLock, NumLock, Insert or ScrollLock, and 'state' is On, Off or Keyboard.");
         reply.Keys.Should().HaveCount(4).And.OnlyContain(k => k.Source == Unset);
     }
+
+    // #7001: a running program is public, so it offers no way to change what the program reads. Only the automation
+    // context holds an IProgramAutomation.
+    [Fact]
+    public void A_running_program_offers_no_way_to_set_a_lock_key()
+    {
+        typeof(IRunningProgram).GetMethods()
+            .Where(m => m.GetParameters().Any(p => p.ParameterType == typeof(LockKey)))
+            .Select(m => m.Name)
+            .Should().Equal(nameof(IRunningProgram.ReadLockKey));
+    }
+
+    [Fact]
+    public void The_automation_context_holds_the_only_program_automation()
+    {
+        context.ProgramAutomation.Should().BeOfType<DebugProgramAutomation>();
+        typeof(DebugProgramAutomation).IsVisible.Should().BeFalse("an add-in could otherwise make one of its own");
+    }
+
+    [Fact]
+    public void No_public_member_hands_out_program_automation()
+    {
+        const BindingFlags Reachable = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var assemblies = new[] { typeof(IRunningProgram).Assembly, typeof(ScriptedFileDialogs).Assembly, typeof(LockKeys).Assembly };
+        var leaks = assemblies.Distinct().SelectMany(a => a.GetExportedTypes()).SelectMany(type =>
+            (typeof(IProgramAutomation).IsAssignableFrom(type) && type != typeof(IProgramAutomation)
+                ? [$"{type.FullName} implements it"] : Array.Empty<string>())
+            .Concat(type.GetProperties(Reachable).Where(p => Hands(p.PropertyType)).Select(p => $"{type.FullName}.{p.Name}"))
+            .Concat(type.GetFields(Reachable).Where(f => Hands(f.FieldType)).Select(f => $"{type.FullName}.{f.Name}"))
+            .Concat(type.GetMethods(Reachable)
+                .Where(m => !m.IsSpecialName && (Hands(m.ReturnType)
+                    || m.GetParameters().Any(p => p.ParameterType.IsByRef && Hands(p.ParameterType.GetElementType()!))))
+                .Select(m => $"{type.FullName}.{m.Name}")))
+            .ToList();
+
+        leaks.Should().BeEmpty("only the automation grant's context may hold an IProgramAutomation (#7001)");
+    }
+
+    private static bool Hands(Type type) => typeof(IProgramAutomation).IsAssignableFrom(type)
+        || (type.IsGenericType && type.GetGenericArguments().Any(Hands))
+        || (type.IsArray && Hands(type.GetElementType()!));
 }
