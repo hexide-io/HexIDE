@@ -1,8 +1,10 @@
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using HexIDE.Addins;
 using HexIDE.Bookmarks;
 using HexIDE.Conversations;
 using HexIDE.Debugging;
+using HexIDE.Desktop.Server;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
@@ -116,15 +118,17 @@ public class RunWithTests : IdeCompositionTestBase
     }
 
     // A runner whose F5 can ask which runner to use (#5917), as the IDE's composed one can.
-    private ProjectRunnerService AskingRunner(IWindowManager windows, DebugLaunchService? launches = null, CodeTrust? trust = null)
+    private ProjectRunnerService AskingRunner(IWindowManager windows, DebugLaunchService? launches = null, CodeTrust? trust = null,
+        ExternalDebugService? debugger = null)
     {
         var strings = Substitute.For<ILocalizationService>();
         strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
         strings.GetString("Str.Menu.Run.RunWith.Interpreter").Returns("In the IDE");
         strings.GetString("Str.Menu.Run.RunWith.Launch").Returns("{0} (from {1})");
+        strings.GetString("Str.Debug.RunWith.Unavailable").Returns("{0} isn't available");
         var runner = TestRunners.WithEngine(_engine, Substitute.For<IEventBus>(), _projects, strings,
             Substitute.For<IDebugController>(), Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(),
-            new ExternalDebugService(_log), debugLaunches: launches ?? _launches, runChoices: _choices, statusBar: _status,
+            debugger ?? new ExternalDebugService(_log), debugLaunches: launches ?? _launches, runChoices: _choices, statusBar: _status,
             trust: trust, runnerQuestion: new RunnerQuestion(windows, strings));
         runner.StartFailed += _interpreterStarts.Add;
         return runner;
@@ -149,6 +153,162 @@ public class RunWithTests : IdeCompositionTestBase
     [Fact]
     public void The_IDE_s_F5_can_ask_which_runner_to_use() =>
         Composition.ProjectRunnerService.Should().BeOfType<ProjectRunnerService>().Which.AsksWhichRunner.Should().BeTrue("a runner composed without the question never asks");
+
+    // The two-runner setup measured in https://github.com/hexide-io/HexIDE/issues/7492, using a stand-in launch.
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData(" \t ")]
+    [InlineData("Other runner")]
+    public async Task Run_project_refuses_to_pick_a_runner_and_lists_the_F5_chooser_names(string? name)
+    {
+        List<(string[] Runners, string Chosen)> asked = [];
+        var runner = AskingRunner(Answering(-1, asked));
+        Contribute();
+        var tools = NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects);
+
+        var reply = await tools.RunProjectAsync(TestContext.Current.CancellationToken, name);
+
+        reply.Success.Should().BeFalse();
+        reply.Error.Should().Contain("Pass one as 'runner'.").And.Contain("Nothing was started.")
+            .And.Contain(string.IsNullOrWhiteSpace(name) ? "F5 would ask" : "'Other runner'");
+        asked.Should().BeEmpty();
+        runner.IsRunning.Should().BeFalse();
+        _engine.Prepared.Should().Be(0);
+        _asked.Task.IsCompleted.Should().BeFalse();
+        _choices.HasChoice(_project).Should().BeFalse();
+
+        runner.StartDefaultProject();
+        reply.Error.Should().Contain(string.Join("; ", asked.Should().ContainSingle().Which.Runners));
+    }
+
+    [AvaloniaFact]
+    public async Task Run_project_can_start_in_the_IDE_by_name_without_choosing_for_F5()
+    {
+        List<(string[] Runners, string Chosen)> asked = [];
+        var runner = AskingRunner(Answering(-1, asked));
+        Contribute();
+        _engine.StartFailure = null;
+        _engine.Run.Ended.SetResult(null);
+        var tools = NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects);
+
+        var reply = await tools.RunProjectAsync(TestContext.Current.CancellationToken, "in the ide");
+
+        reply.Success.Should().BeTrue(reply.Error);
+        reply.Note.Should().Contain("The program ran and ended.").And.Contain("Ran in the IDE.");
+        _engine.Prepared.Should().Be(1);
+        _asked.Task.IsCompleted.Should().BeFalse();
+        _choices.HasChoice(_project).Should().BeFalse();
+        asked.Should().BeEmpty();
+        runner.StartDefaultProject();
+        asked.Should().ContainSingle();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("named", "session", "paused", "Paused")]
+    [InlineData("stored", "start-ended", "ended", "Ended")]
+    [InlineData("add-in default", "start-running", "started and is running", "Running")]
+    [InlineData("profile default", "session", "paused", "Paused")]
+    [InlineData("stored", "exit", "failed to run", "Faulted")]
+    public async Task Run_project_starts_the_launch_and_reports_its_state(string choice, string mode, string observed, string state)
+    {
+        var debugger = Composition.ExternalDebugger;
+        var launches = new DebugLaunchService(debugger, choice == "profile default" ? Key : null, null);
+        using var registration = launches.Register(new AddinDebugLaunch("RDCore")
+        {
+            CreateConfigurationAsync = (project, _) =>
+            {
+                Dispatcher.UIThread.CheckAccess().Should().BeTrue();
+                _asked.TrySetResult(project);
+                return Task.FromResult(ExternalDebugServiceTests.Contributed(mode));
+            },
+        }, "com.rdcore.hexide", "RDCore for HexIDE");
+        var project = choice == "add-in default"
+            ? new ProjectDefinition(VBProjectType.EXE, "Ledger") { ContributedBy = "com.rdcore.hexide", Offers = ProjectOffers.Nothing }
+            : _project;
+        _projects.StartupProject.Returns(project);
+        if (choice == "stored") _choices.Set(project, Key);
+        List<(string[] Runners, string Chosen)> asked = [];
+        var runner = AskingRunner(Answering(-1, asked), launches, debugger: debugger);
+        var tools = NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects);
+        var ct = TestContext.Current.CancellationToken;
+        try
+        {
+            var name = choice == "named" ? "rdcore (from rdcore for hexide)" : null;
+            var reply = await Task.Run(() => tools.RunProjectAsync(ct, name), ct);
+
+            var succeeded = state != "Faulted";
+            reply.Success.Should().Be(succeeded, reply.Error);
+            (succeeded ? reply.Note : reply.Error).Should().Contain($"'RDCore (from RDCore for HexIDE)' {observed}.")
+                .And.Contain("get_debug_state");
+            (await tools.GetDebugStateAsync(ct)).State.Should().Be(state);
+            _asked.Task.IsCompletedSuccessfully.Should().BeTrue();
+            (await _asked.Task).ProjectName.Should().Be(project.Name);
+            _engine.Prepared.Should().Be(0);
+            asked.Should().BeEmpty();
+            _choices.Get(project).Should().Be(choice == "stored" ? Key : null);
+            _choices.HasChoice(project).Should().Be(choice == "stored");
+        }
+        finally
+        {
+            await debugger.StopAsync();
+            await ExternalDebugServiceTests.WaitFor(debugger, () => !debugger.IsActive);
+        }
+        if (choice == "named")
+        {
+            runner.StartDefaultProject();
+            asked.Should().ContainSingle();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Run_project_names_the_unavailable_F5_runner_when_it_falls_back(bool profile)
+    {
+        var windows = Substitute.For<IWindowManager>();
+        if (!profile) _choices.Set(_project, Key);
+        var launches = new DebugLaunchService(Composition.ExternalDebugger, profile ? Key : null, null);
+        var runner = AskingRunner(windows, launches);
+        _engine.StartFailure = null;
+        _engine.Run.Ended.SetResult(null);
+        var tools = NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects);
+
+        var reply = await tools.RunProjectAsync(TestContext.Current.CancellationToken);
+
+        reply.Success.Should().BeTrue(reply.Error);
+        reply.Note.Should().Contain("Ran in the IDE.").And.Contain("'RDCore' was unavailable");
+        _choices.Get(_project).Should().Be(profile ? null : Key);
+    }
+
+    [AvaloniaFact]
+    public async Task Run_project_reports_a_launch_waiting_on_the_person_s_security_decision()
+    {
+        _project.AbsolutePath = Path.Combine(Path.GetTempPath(), "Invoices.vbp");
+        var windows = Substitute.For<IWindowManager>();
+        var answer = new TaskCompletionSource<MessageBoxResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(),
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(answer.Task);
+        var trust = new CodeTrust(windows, Composition.LocalizationService, path => path == _project.AbsolutePath);
+        var runner = AskingRunner(windows, trust: trust);
+        Contribute();
+        var tools = NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects);
+        var ct = TestContext.Current.CancellationToken;
+        try
+        {
+            var reply = await tools.RunProjectAsync(ct, "RDCore (from RDCore for HexIDE)");
+
+            reply.Success.Should().BeFalse();
+            reply.Error.Should().StartWith("Not started: a security prompt is open").And.Contain("their security decision");
+            _engine.Prepared.Should().Be(0);
+            _asked.Task.IsCompleted.Should().BeFalse();
+            _choices.HasChoice(_project).Should().BeFalse();
+
+            answer.SetResult(MessageBoxResult.Yes);
+            (await _asked.Task.WaitAsync(TimeSpan.FromSeconds(20), ct)).ProjectName.Should().Be(_project.Name);
+            _engine.Prepared.Should().Be(0);
+        }
+        finally { answer.TrySetResult(MessageBoxResult.No); }
+    }
 
     // #696's decision: the first F5 in a project two runners can run asks which to use, and keeps the answer as Run > F5
     // Runs keeps a choice, outside the project's files (#5917). Built where the interpreter would run it otherwise.

@@ -1286,7 +1286,7 @@ public class ExternalDebugServiceTests
         finally { Directory.Delete(directory, true); }
     }
 
-    private static HexIDE.Addins.AddinLaunchConfiguration Contributed(string mode) => new()
+    internal static HexIDE.Addins.AddinLaunchConfiguration Contributed(string mode) => new()
     {
         Executable = Path.GetFullPath("../../../dotnet" + (OperatingSystem.IsWindows() ? ".exe" : ""), RuntimeEnvironment.GetRuntimeDirectory()),
         Arguments = [typeof(Dap.TestAdapter.Program).Assembly.Location, mode],
