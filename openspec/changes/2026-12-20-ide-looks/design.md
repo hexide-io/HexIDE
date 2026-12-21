@@ -185,10 +185,13 @@ the look and the reason:
    **How it binds, named for review.** `MustShareWithHost` doesn't list `Classic.Avalonia.Theme`, and this design
    doesn't add it. A name a package doesn't carry falls to default resolution (`AddinLoadContext.cs:133-135`, "Not in
    the package ⇒ default resolution"), which finds the copy the host has loaded. So refusing a carried copy is enough
-   to bind every look to the core's copy, without widening what's shared with every add-in. Reasoned from that code,
-   not run: task 1.4 loads a test look through an `AddinLoadContext` and checks that its `ClassicBorderDecorator`
-   type is the host's. If it isn't, the alternative is to add `Classic.Avalonia.Theme` to `MustShareWithHost`, for
-   a look's owner only. That widens the trust boundary, so it would come back for the supervisor's review.
+   to bind every look to the core's copy. Nothing about the trust boundary changes, because any add-in can already
+   resolve a host assembly that way (hexide-gen concurs, 2026-12-21). The default context won't bind a request for a
+   newer version than the host has, and check 2's "not newer" refuses that case first, so it surfaces as a refusal
+   with a reason rather than a load failure. Reasoned from that code, not run: task 1.4 loads a test look through an
+   `AddinLoadContext` and checks that its `ClassicBorderDecorator` type is the host's. If it isn't, the alternative is
+   to add `Classic.Avalonia.Theme` to `MustShareWithHost` for a look's owner only, which would widen the boundary and
+   come back for the supervisor's review.
 
 **A crash-loop guard.** A look that passes every check can still crash on the render thread, and then the IDE would
 die at every start. Someone who just installed a bundle won't know about `--profile none`. So the IDE writes
