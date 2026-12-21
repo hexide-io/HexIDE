@@ -130,7 +130,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 case StatusBarComponentClass when ReferenceEquals(component.Container, root) || component.Container is null:
                     break;
                 default:
-                    if (component.BaseClass is not UserControlComponentClass
+                    // A project control whose .ctl didn't load is a placeholder for the same type (#7534).
+                    if (component.BaseClass is not (UserControlComponentClass or PlaceholderComponentClass)
                         && component.GetPropertyOrDefault(VBProperties.AlignProperty) == VBAlign.vbNone
                         && VBLoader.RawNumber(component, "Align") is null or 0
                         && IsInsideAlignedPictureBox(component))

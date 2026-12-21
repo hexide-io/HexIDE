@@ -341,13 +341,16 @@ public class MDIPictureBoxControlsTests
     }
 
     // #7494 keeps both of HexIDE's existing refusals. These are runtime guards for HexIDE.
+    // The placeholder row is a project control whose .ctl didn't load (Astra's first-pass review of #7494's result).
     [AvaloniaTheory]
-    [InlineData("P.Gauge", "Gauge", "Gauge")]
-    [InlineData("MSWinsockLib.Winsock", "MSWinsockLib.Winsock", null)]
-    public void Project_UserControls_and_carried_controls_still_refuse(string type, string feature, string? userControlName)
+    [InlineData("P.Gauge", "Gauge", "Gauge", false)]
+    [InlineData("P.Gauge", "Gauge", "Gauge", true)]
+    [InlineData("MSWinsockLib.Winsock", "MSWinsockLib.Winsock", null, false)]
+    public void Project_UserControls_and_carried_controls_still_refuse(string type, string feature, string? userControlName,
+        bool placeholder)
     {
         var run = Run("Load MDIForm1", mdiBlocks: WithControl(type), userControlName: userControlName,
-            errorSink: Substitute.For<IDeserializeErrorSink>());
+            userControlPlaceholder: placeholder, errorSink: Substitute.For<IDeserializeErrorSink>());
 
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<MDIFormRunRefusal>().Which.Message.Should()
             .Be($"MDIForm ({feature} inside PictureBox) is not implemented (#5313).");
