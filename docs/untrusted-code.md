@@ -27,6 +27,36 @@ A project you created, or whose files you saved yourself in an earlier session, 
 which carries no mark. Within one session, though, the mark HexIDE read when it opened a file stands. Saving a
 downloaded module, or saving it under a new name, doesn't stop the question.
 
+## Language servers
+
+A language server reads a project's files itself, with your rights, and follows the paths they name, which can lead to
+other computers. So a server you've attached, one that isn't HexIDE's own, waits too (#7484):
+
+- **A project waits** while any file of its code came from outside this computer and hasn't been allowed, or while its
+  project file names a member HexIDE didn't open because it names another computer, a device or a file stream. An
+  answer about such a member is kept against where it leads, so two projects that write the same relative path are
+  asked about separately.
+- **Until you answer, that server isn't started for the project and is told nothing about it**: not its documents, not
+  its folders or any folder holding one, not a file of it being created, renamed, deleted or changed, and not the
+  project a workspace file is made for. The Language Servers window shows it as waiting for the project's code-trust
+  answer, and its Restart button doesn't start it: a restart isn't an answer.
+- **A server already told about a project that comes to wait is stopped**, and started again only for what it may still
+  be told. That happens when you add a downloaded module to a project the server has open, for instance. If that project
+  was all it served, it waits with the project.
+- **HexIDE's own VB6 server serves the project throughout.** It reads the project file's entries as text and opens none
+  of the paths they name. An entry in `lsp-servers.json` that reuses its name with a command of its own is treated as
+  someone else's server.
+- **HexIDE asks once, as a document of the project opens**, naming the servers, the project and the files that hold it,
+  and saying that a Yes doesn't let the code run. **No** is the default button. The document has already gone to
+  HexIDE's own server by then. If another code-trust question is up at that moment, HexIDE waits and asks when that one
+  is answered.
+- **The two questions grant different things, so a downloaded project can be asked twice**: about its language servers
+  when it opens, and about running its code at F5. A Yes to a server never lets the code run. A Yes to running the code
+  also lets servers be told about those files, so after it you aren't asked about servers, unless the project also names
+  a member HexIDE didn't open: running the code allowed its files, not the paths it names elsewhere.
+- **A No to a server holds for the session**, until another file comes to hold the project. Nothing is remembered
+  between sessions.
+
 ## What counts as "from outside this computer"
 
 | Where it came from | What HexIDE reads |
@@ -48,6 +78,11 @@ file wrote that.
 
 These are gaps, not guarantees. Code that reaches HexIDE without a mark runs without asking.
 
+- **A language server's own watch.** HexIDE reports a held project's file changes to no server not its own. But a
+  server that registered a watch of its own for an absolute place keeps its own change notices there: it chose that
+  place, so a notice tells it only a path it could list itself.
+- **Lines a project's file keeps but HexIDE never opens** (`Designer=`, `ResFile32=`, `Path32=`, and a `Reference=` line's
+  library path) aren't checked, so a path to another computer there doesn't hold a server (#7607).
 - **Linux has no download mark.** The system writes none, so nothing is asked about there except an Office document.
 - **A mark lost before HexIDE sees the file.** An archive tool that doesn't carry the mark onto what it extracts, a
   copy through a volume that can't hold one (FAT or exFAT on Windows), a `git clone`, or a copy made by a tool that

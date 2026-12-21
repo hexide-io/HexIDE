@@ -55,17 +55,49 @@ public sealed class ProjectRunRecords
     public string? RunWith(string projectFile) => Read(projectFile)?.RunWith;
 
     /// <summary>Remembers what F5 runs for the project at <paramref name="projectFile"/>; empty is the interpreter.</summary>
-    public void SetRunWith(string projectFile, string runWith) => Change(projectFile, record => record.RunWith = runWith);
+    public void SetRunWith(string projectFile, string runWith) => Change(projectFile, record =>
+    {
+        record.RunWith = runWith;
+        record.RunWithToolchain = null;
+    });
 
-    internal string? MakeWith(string projectFile) => Read(projectFile)?.MakeWith;
+    internal (string? Launch, RunWithToolchain? Toolchain) RunChoice(string projectFile)
+    {
+        var record = Read(projectFile);
+        if (record?.RunWith is { } launch) return (launch, null);
+        return record?.RunWithToolchain is { } toolchain &&
+            !string.IsNullOrWhiteSpace(toolchain.Owner) && !string.IsNullOrWhiteSpace(toolchain.Toolchain)
+            ? (null, toolchain) : default;
+    }
 
-    internal void SetMakeWith(string projectFile, string toolchain) => Change(projectFile, record => record.MakeWith = toolchain);
+    internal void SetRunWithToolchain(string projectFile, RunWithToolchain toolchain) => Change(projectFile, record =>
+    {
+        record.RunWith = null;
+        record.RunWithToolchain = toolchain;
+    });
 
-    /// <summary>The program Run with VB6 last made and started for the project at <paramref name="projectFile"/>.</summary>
-    public LastRunExe? LastRunExe(string projectFile) => Read(projectFile)?.LastRunExe;
+    internal (string? Owner, string Toolchain)? MakeWith(string projectFile)
+    {
+        var record = Read(projectFile);
+        return record?.MakeWith is { } toolchain ? (record.MakeWithOwner, toolchain) : null;
+    }
 
-    /// <summary>Remembers the program Run with VB6 has just made and started.</summary>
-    public void RecordLastRunExe(string projectFile, LastRunExe exe) => Change(projectFile, record => record.LastRunExe = exe);
+    internal void SetMakeWith(string projectFile, string? owner, string toolchain) => Change(projectFile, record =>
+    {
+        record.MakeWithOwner = owner;
+        record.MakeWith = toolchain;
+    });
+
+    /// <summary>The last program each toolchain made and started for the project at <paramref name="projectFile"/>.</summary>
+    internal IReadOnlyList<LastRunExe> LastRunExes(string projectFile) =>
+        Read(projectFile)?.LastRunExes ?? [];
+
+    /// <summary>Remembers the program the toolchain has just made and started.</summary>
+    internal void RecordLastRunExe(string projectFile, LastRunExe exe) => Change(projectFile, record =>
+    {
+        record.LastRunExes = [.. (record.LastRunExes ?? [])
+            .Where(previous => previous.Owner != exe.Owner || previous.Toolchain != exe.Toolchain), exe];
+    });
 
     /// <summary>The project file's path as a key: full, and in one case on Windows, where its file system ignores case.</summary>
     internal static string Key(string projectFile)
@@ -97,6 +129,7 @@ public sealed class ProjectRunRecords
             var record = Load(file, projectFile) ?? new Record();
             record.Project = Path.GetFullPath(projectFile);
             change(record);
+            record.LegacyLastRunExe = null;
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
@@ -115,7 +148,13 @@ public sealed class ProjectRunRecords
     {
         try
         {
-            return File.Exists(file) ? JsonSerializer.Deserialize<Record>(File.ReadAllText(file), s_json) : null;
+            if (!File.Exists(file)) return null;
+            var record = JsonSerializer.Deserialize<Record>(File.ReadAllText(file), s_json);
+            if (record?.LastRunExes is { } exes)
+                record.LastRunExes = [.. exes.Where(exe => exe is not null &&
+                    !string.IsNullOrWhiteSpace(exe.FileName) && !string.IsNullOrWhiteSpace(exe.Hash) &&
+                    !string.IsNullOrWhiteSpace(exe.Owner) && !string.IsNullOrWhiteSpace(exe.Toolchain))];
+            return record;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -133,11 +172,20 @@ public sealed class ProjectRunRecords
         [JsonPropertyName("runWith")]
         public string? RunWith { get; set; }
 
+        [JsonPropertyName("runWithToolchain")]
+        public RunWithToolchain? RunWithToolchain { get; set; }
+
         [JsonPropertyName("makeWith")]
         public string? MakeWith { get; set; }
 
+        [JsonPropertyName("makeWithOwner")]
+        public string? MakeWithOwner { get; set; }
+
         [JsonPropertyName("lastRunExe")]
-        public LastRunExe? LastRunExe { get; set; }
+        public LastRunExe? LegacyLastRunExe { get; set; }
+
+        [JsonPropertyName("lastRunExes")]
+        public IReadOnlyList<LastRunExe>? LastRunExes { get; set; }
 
         /// <summary>What a later build added, written back as it was read.</summary>
         [JsonExtensionData]
@@ -145,7 +193,18 @@ public sealed class ProjectRunRecords
     }
 }
 
+internal sealed record RunWithToolchain(
+    [property: JsonPropertyName("owner")] string Owner,
+    [property: JsonPropertyName("toolchain")] string Toolchain);
+
 /// <summary>The program Run with VB6 last made and started: its file name and the SHA-256 of its bytes.</summary>
 public sealed record LastRunExe(
     [property: JsonPropertyName("fileName")] string FileName,
-    [property: JsonPropertyName("hash")] string Hash);
+    [property: JsonPropertyName("hash")] string Hash)
+{
+    [JsonPropertyName("owner")]
+    public string? Owner { get; init; }
+
+    [JsonPropertyName("toolchain")]
+    public string? Toolchain { get; init; }
+}

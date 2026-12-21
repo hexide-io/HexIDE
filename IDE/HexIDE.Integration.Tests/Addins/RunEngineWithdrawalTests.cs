@@ -37,7 +37,7 @@ public sealed class RunEngineWithdrawalTests : IDisposable
         breakpoints.GetBreakpoints(default!).ReturnsForAnyArgs(Array.Empty<int>());
         forwarder = new RunEngineForwarder(engines, debugger);
         runner = new ProjectRunnerService(Substitute.For<IEventBus>(), Substitute.For<IProjectManager>(), localization, debugger,
-            breakpoints, new WatchService(), new RunScope(), forwarder);
+            breakpoints, new WatchService(), new RunScope(), forwarder, null, null);
     }
 
     public void Dispose() => RunningProgram.Current = programBefore;

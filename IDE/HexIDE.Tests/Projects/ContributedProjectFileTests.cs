@@ -627,6 +627,8 @@ public sealed class ContributedProjectFileTests : IDisposable
         project.Modules.Select(module => module.AbsolutePath).Should().Equal(CodeFile);
         project.Forms.Should().BeEmpty();
         project.RelatedDocuments.Should().BeEmpty();
+        // Recorded as listed, for the code-trust question a language server waits on (#7484).
+        project.RefusedMembers.Select(r => r.Written).Should().Equal(member);
         // Left out, as a member that can't be read is, so a save can't write the project file without its line.
         project.Offers.WritesProjectFile.Should().BeFalse();
         await _service.SaveProject(project, saveAs: false);
@@ -651,6 +653,7 @@ public sealed class ContributedProjectFileTests : IDisposable
         project.Modules.Select(module => module.Name).Should().Equal("Code", "Aux");
         project.RelatedDocuments.Select(document => document.Name).Should().Equal("aux.c", "Notes:1.txt");
         project.Offers.WritesProjectFile.Should().BeTrue("nothing was left out");
+        project.RefusedMembers.Should().BeEmpty();
     }
 
     [AvaloniaFact]
@@ -670,6 +673,7 @@ public sealed class ContributedProjectFileTests : IDisposable
         await ToldOf("Not opened: " + remote);
         asked.Should().Contain(CodeFile).And.OnlyContain(path => OwnFile(path));
         project.Modules.Single().AbsolutePath.Should().Be(CodeFile, "a move to another computer is ignored, as one onto the project file is");
+        project.RefusedMembers.Should().NotBeEmpty().And.OnlyContain(refused => refused.Written == remote && refused.Where == remote);
     }
 
     // ── A writer that refuses ──────────────────────────────────────────────────────────────────

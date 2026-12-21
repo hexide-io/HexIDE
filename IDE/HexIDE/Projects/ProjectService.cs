@@ -715,6 +715,9 @@ public partial class ProjectService : IProjectService
         }
         catch (ContributedProjects.MemberLeftOutException ex)
         {
+            // The add-in lists it, so one left out for where it leads is evidence a language server waits on (#7484).
+            if (ex is not ContributedProjects.MemberNameTakenException)
+                project.RecordRefusedMember(member.Path, member.Path);
             await windowManager.MessageBox(ex.Message, icon: MessageBoxIcon.Warning);
             return;
         }
@@ -833,6 +836,7 @@ public partial class ProjectService : IProjectService
         // had Windows connect to that host, offering the user's credentials, as the group opened (#5920). So each is
         // judged before anything touches it. A refused project's line is kept, so a save leaves the group's file naming it.
         var refused = new List<string>();
+        var refusedWhere = new List<string>();
         foreach (var relPath in serializedGroup.ProjectRelativePaths)
         {
             // By text alone until it is judged: GetFullPath expanding a short name would go through any link on the way to
@@ -842,6 +846,7 @@ public partial class ProjectService : IProjectService
             {
                 Log.Warning("ProjectService: refused group project {Path} in {GroupPath}", relPath, groupPath);
                 refused.Add(relPath);
+                refusedWhere.Add(absPath);
                 continue;
             }
             absPath = Path.GetFullPath(absPath);
@@ -868,6 +873,8 @@ public partial class ProjectService : IProjectService
 
         var group = new ProjectGroupDefinition(groupName) { AbsolutePath = groupPath, TextEncoding = groupEncoding };
         group.UnknownLines.AddRange(serializedGroup.UnknownLines);
+        for (var i = 0; i < refused.Count; i++)
+            group.RecordRefusedProject(refused[i], refusedWhere[i]);
         // In VB6's own words, which only a .vbg has: another format's group file gets no line it didn't write.
         if (Path.GetExtension(groupPath).Equals(".vbg", StringComparison.OrdinalIgnoreCase))
             group.UnknownLines.AddRange(refused.Select(path =>

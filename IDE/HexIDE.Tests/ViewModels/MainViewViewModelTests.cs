@@ -6,8 +6,11 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using AwesomeAssertions.Execution;
+using HexIDE.Debugging;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Menus;
@@ -1765,6 +1768,40 @@ public class MainViewViewModelTests : IDisposable
         _runnerService.CanStartDefaultProject.Returns(allowed);
 
         _sut.StartDefaultProjectCommand.CanExecute(null).Should().Be(allowed);
+    }
+
+    [AvaloniaFact]
+    public async Task F5_key_starts_the_chosen_toolchain_even_without_a_run_engine()
+    {
+        var project = TestHelpers.CreateProject("Invoices");
+        _projectManager.StartupProject.Returns(project);
+        var contributed = new ContributedProjects();
+        var owner = TestMakers.BasicProvider;
+        var compiler = TestMakers.InstalledCompiler();
+        using var registration = contributed.Toolchains.Register(compiler, Vb6ProjectType.Id, owner, owner.Id);
+        var choices = new RunChoiceStore();
+        choices.SetMakeAndStart(project, owner.Id, compiler.Id);
+        var engine = Substitute.For<IRunEngine>();
+        var runner = new ProjectRunnerService(_eventBus, _projectManager, _localization, _debugController,
+            Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(), engine,
+            contributed, _vb6Toolchain, runChoices: choices);
+        using var theme = MenuTheme();
+        var view = new MainView { DataContext = Build(runner, buildTypes: contributed), Focusable = true };
+        var window = new Window { Content = view };
+        try
+        {
+            window.Show();
+            view.Focus().Should().BeTrue();
+            window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+            window.KeyRelease(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+
+            await _vb6Toolchain.Received(1).MakeAndStartAsync(project, Arg.Is<IProjectToolchain>(tool => tool.Id == compiler.Id));
+            engine.DidNotReceive().Prepare(project);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // --- StartDefaultProjectWithFullCompileCommand ---

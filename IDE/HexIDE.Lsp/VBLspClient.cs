@@ -918,7 +918,8 @@ public sealed class VBLspClient : ILspClient
     /// silently un-scopes whichever servers read the other, and there is no way to tell from this side.
     /// </para>
     /// </remarks>
-    private WorkspaceFolder[]? WorkspaceFolders()
+    // Internal, as WorkspaceRootUri is, for the test that a server not HexIDE's own is told only the folders it may be (#7484).
+    internal WorkspaceFolder[]? WorkspaceFolders()
     {
         if (_workspace?.Folders is not { Count: > 0 } folders) return null;
 
@@ -948,7 +949,8 @@ public sealed class VBLspClient : ILspClient
         return wire.Count > 0 ? [.. wire] : null;
     }
 
-    private string? WorkspaceRootUri()
+    // Internal for the test that a server not HexIDE's own is rooted in the workspace it may be told about (#7484).
+    internal string? WorkspaceRootUri()
     {
         var directory = _workspace?.Directory;
         if (string.IsNullOrWhiteSpace(directory)) return null;

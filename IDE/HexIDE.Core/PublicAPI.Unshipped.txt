@@ -846,8 +846,19 @@ HexIDE.Runtime.ProjectElements.FormDefinition.ReadByteForByte.get -> bool?
 HexIDE.Runtime.ProjectElements.FormDefinition.ReadByteForByte.set -> void
 HexIDE.Runtime.ProjectElements.ModuleDefinition.ReadByteForByte.get -> bool?
 HexIDE.Runtime.ProjectElements.ModuleDefinition.ReadByteForByte.set -> void
+HexIDE.Runtime.ProjectElements.ProjectDefinition.RecordRefusedMember(string! written, string! where) -> void
 HexIDE.Runtime.ProjectElements.ProjectDefinition.ReferencesRead.get -> bool
 HexIDE.Runtime.ProjectElements.ProjectDefinition.ReferencesRead.set -> void
+HexIDE.Runtime.ProjectElements.ProjectDefinition.RefusedMembers.get -> System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.ProjectElements.RefusedPath!>!
+HexIDE.Runtime.ProjectElements.RefusedPath
+HexIDE.Runtime.ProjectElements.RefusedPath.<Clone>$() -> HexIDE.Runtime.ProjectElements.RefusedPath!
+HexIDE.Runtime.ProjectElements.RefusedPath.Deconstruct(out string! Written, out string! Where) -> void
+HexIDE.Runtime.ProjectElements.RefusedPath.Equals(HexIDE.Runtime.ProjectElements.RefusedPath? other) -> bool
+HexIDE.Runtime.ProjectElements.RefusedPath.RefusedPath(string! Written, string! Where) -> void
+HexIDE.Runtime.ProjectElements.RefusedPath.Where.get -> string!
+HexIDE.Runtime.ProjectElements.RefusedPath.Where.init -> void
+HexIDE.Runtime.ProjectElements.RefusedPath.Written.get -> string!
+HexIDE.Runtime.ProjectElements.RefusedPath.Written.init -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
 override HexIDE.Addins.LibraryMember.Equals(object? obj) -> bool
 override HexIDE.Addins.LibraryMember.GetHashCode() -> int
@@ -936,6 +947,9 @@ override HexIDE.Runtime.Debugging.DebugScope.ToString() -> string!
 override HexIDE.Runtime.Debugging.EditableLineRange.GetHashCode() -> int
 override HexIDE.Runtime.Debugging.StoppedInfo.GetHashCode() -> int
 override HexIDE.Runtime.Debugging.WatchBreakSpec.GetHashCode() -> int
+override HexIDE.Runtime.ProjectElements.RefusedPath.Equals(object? obj) -> bool
+override HexIDE.Runtime.ProjectElements.RefusedPath.GetHashCode() -> int
+override HexIDE.Runtime.ProjectElements.RefusedPath.ToString() -> string!
 static HexIDE.Addins.LibraryMember.operator !=(HexIDE.Addins.LibraryMember? left, HexIDE.Addins.LibraryMember? right) -> bool
 static HexIDE.Addins.LibraryMember.operator ==(HexIDE.Addins.LibraryMember? left, HexIDE.Addins.LibraryMember? right) -> bool
 static HexIDE.Addins.ObjectBrowserLibrary.operator !=(HexIDE.Addins.ObjectBrowserLibrary? left, HexIDE.Addins.ObjectBrowserLibrary? right) -> bool
@@ -1022,6 +1036,8 @@ static HexIDE.Runtime.Debugging.StoppedInfo.operator !=(HexIDE.Runtime.Debugging
 static HexIDE.Runtime.Debugging.StoppedInfo.operator ==(HexIDE.Runtime.Debugging.StoppedInfo left, HexIDE.Runtime.Debugging.StoppedInfo right) -> bool
 static HexIDE.Runtime.Debugging.WatchBreakSpec.operator !=(HexIDE.Runtime.Debugging.WatchBreakSpec left, HexIDE.Runtime.Debugging.WatchBreakSpec right) -> bool
 static HexIDE.Runtime.Debugging.WatchBreakSpec.operator ==(HexIDE.Runtime.Debugging.WatchBreakSpec left, HexIDE.Runtime.Debugging.WatchBreakSpec right) -> bool
+static HexIDE.Runtime.ProjectElements.RefusedPath.operator !=(HexIDE.Runtime.ProjectElements.RefusedPath? left, HexIDE.Runtime.ProjectElements.RefusedPath? right) -> bool
+static HexIDE.Runtime.ProjectElements.RefusedPath.operator ==(HexIDE.Runtime.ProjectElements.RefusedPath? left, HexIDE.Runtime.ProjectElements.RefusedPath? right) -> bool
 static readonly HexIDE.Language.ConditionalConstants.NoArguments -> System.Collections.Generic.IReadOnlyDictionary<string!, short>!
 virtual HexIDE.Lsp.Messages.CodeDescription.<Clone>$() -> HexIDE.Lsp.Messages.CodeDescription!
 virtual HexIDE.Lsp.Messages.CodeDescription.EqualityContract.get -> System.Type!
