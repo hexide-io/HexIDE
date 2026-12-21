@@ -8,11 +8,14 @@ using HexIDE.Desktop.Server;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
+using HexIDE.Projects;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Sidecar;
 using HexIDE.Tests.Infrastructure;
+using HexIDE.Tests.Localization;
+using HexIDE.Tests.Projects;
 
 namespace HexIDE.Tests.DebugAdapter;
 
@@ -278,6 +281,104 @@ public class RunWithTests : IdeCompositionTestBase
         reply.Success.Should().BeTrue(reply.Error);
         reply.Note.Should().Contain("Ran in the IDE.").And.Contain("'RDCore' was unavailable");
         _choices.Get(_project).Should().Be(profile ? null : Key);
+    }
+
+    private const string CompilerId = "compiler";
+
+    private IDisposable ChooseMakeAndStart(ToolchainAvailability availability = ToolchainAvailability.Installed)
+    {
+        var provider = TestMakers.BasicProvider;
+        var toolchain = Substitute.For<IProjectToolchain>();
+        toolchain.Id.Returns(CompilerId);
+        toolchain.CaptionKey.Returns("Str.Vb6Toolchain.ToolchainCaption");
+        toolchain.CanStartWhatItMade.Returns(true);
+        toolchain.Availability.Returns(availability);
+        _choices.SetMakeAndStart(_project, provider.Id, CompilerId);
+        return Composition.ContributedProjects.Toolchains.Register(toolchain, Vb6ProjectType.Id, provider, provider.Id);
+    }
+
+    private HexIdeTools MakeAndStartTools(IVb6ToolchainService builder)
+    {
+        var strings = InTreeLanguagePacks.Service();
+        var runner = new ProjectRunnerService(Substitute.For<IEventBus>(), _projects, strings,
+            Substitute.For<IDebugController>(), Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(),
+            _engine, Composition.ContributedProjects, builder, debugLaunches: _launches, runChoices: _choices,
+            runnerQuestion: new RunnerQuestion(Substitute.For<IWindowManager>(), strings));
+        _engine.StartFailure = null;
+        _engine.Run.Ended.SetResult(null);
+        return NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects, strings);
+    }
+
+    [AvaloniaFact]
+    public async Task Run_project_refuses_an_installed_F5_make_and_start_choice()
+    {
+        using var registration = ChooseMakeAndStart();
+        var builder = Substitute.For<IVb6ToolchainService>();
+        var tools = MakeAndStartTools(builder);
+
+        var reply = await tools.RunProjectAsync(TestContext.Current.CancellationToken);
+
+        _engine.Prepared.Should().Be(0, "the refusal must leave the IDE's engine idle");
+        await builder.DidNotReceiveWithAnyArgs().MakeAndStartAsync(default!, default!);
+        reply.Success.Should().BeFalse();
+        reply.Error.Should().Contain("'Invoices'").And.Contain("'VB6 compiler'").And.Contain("F5 makes and starts")
+            .And.Contain("step tools").And.Contain("get_debug_state")
+            .And.Contain("invoke_menu_item").And.Contain("'Run/Start Once With/Make and start with VB6 compiler'")
+            .And.Contain("Available runners: In the IDE. Pass one as 'runner'.").And.Contain("Nothing was started.");
+    }
+
+    // While a build runs, F5 is held back and the menu path is disabled, so the reply says to wait (#7614).
+    [AvaloniaFact]
+    public async Task Run_project_says_to_wait_while_a_build_holds_F5s_make_and_start_choice()
+    {
+        using var registration = ChooseMakeAndStart();
+        var builder = Substitute.For<IVb6ToolchainService>();
+        builder.IsBuilding.Returns(true);
+        var tools = MakeAndStartTools(builder);
+
+        var reply = await tools.RunProjectAsync(TestContext.Current.CancellationToken);
+
+        _engine.Prepared.Should().Be(0);
+        reply.Success.Should().BeFalse();
+        reply.Error.Should().Contain("a build is already running").And.Contain("Wait for the build to finish")
+            .And.NotContain("invoke_menu_item");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ToolchainAvailability.NotInstalled, "VB6 compiler")]
+    [InlineData(null, CompilerId)]
+    public async Task Run_project_names_the_unavailable_F5_make_and_start_choice_when_it_falls_back(
+        ToolchainAvailability? availability, string caption)
+    {
+        using var registration = ChooseMakeAndStart(availability ?? ToolchainAvailability.Installed);
+        if (availability is null) registration.Dispose();
+        var builder = Substitute.For<IVb6ToolchainService>();
+        var tools = MakeAndStartTools(builder);
+
+        var reply = await tools.RunProjectAsync(TestContext.Current.CancellationToken);
+
+        reply.Success.Should().BeTrue(reply.Error);
+        reply.Note.Should().Contain("Ran in the IDE.")
+            .And.Contain($"F5's chosen runner '{caption}' was unavailable for this project.");
+        _engine.Prepared.Should().Be(1);
+        await builder.DidNotReceiveWithAnyArgs().MakeAndStartAsync(default!, default!);
+        _choices.GetMakeAndStart(_project).Should().Be((TestMakers.BasicProvider.Id, CompilerId));
+    }
+
+    [AvaloniaFact]
+    public async Task Run_project_can_run_in_the_IDE_by_name_and_keep_the_F5_make_and_start_choice()
+    {
+        using var registration = ChooseMakeAndStart();
+        var builder = Substitute.For<IVb6ToolchainService>();
+        var tools = MakeAndStartTools(builder);
+
+        var reply = await tools.RunProjectAsync(TestContext.Current.CancellationToken, "In the IDE");
+
+        reply.Success.Should().BeTrue(reply.Error);
+        reply.Note.Should().Contain("Ran in the IDE.");
+        _engine.Prepared.Should().Be(1);
+        await builder.DidNotReceiveWithAnyArgs().MakeAndStartAsync(default!, default!);
+        _choices.GetMakeAndStart(_project).Should().Be((TestMakers.BasicProvider.Id, CompilerId));
     }
 
     [AvaloniaFact]

@@ -1821,7 +1821,7 @@ take this from the run engine.
 - **THEN** the refusal says to set a breakpoint and call `run_project`, and `get_debug_state` has no note about an engine
 
 ### Requirement: run_project SHALL follow F5's runner choice
-`run_project` SHALL use the startup project's effective F5 runner. If F5 would ask, the tool SHALL refuse without
+`run_project` SHALL follow the startup project's effective F5 choice. If F5 would ask, the tool SHALL refuse without
 opening the chooser. It SHALL list the choices in the same order and by the same names as the chooser. The optional
 `runner` argument SHALL select an offered name case-insensitively for this start only. A blank argument SHALL follow
 F5's choice, and an unknown name SHALL be refused with the available names.
@@ -1829,6 +1829,16 @@ F5's choice, and an unknown name SHALL be refused with the available names.
 #### Scenario: F5 has no choice yet
 - **WHEN** F5 would ask which runner to use and `run_project` is called without `runner`
 - **THEN** the reply lists the runners and explains how to pass one as `runner`, and nothing starts or is saved
+
+#### Scenario: F5 makes and starts with an installed toolchain
+- **WHEN** `run_project` is called without `runner` and F5 is set to make and start with an installed toolchain
+- **THEN** the tool SHALL refuse without starting anything and name the project, the toolchain and the localized
+  `invoke_menu_item` path under Run > Start Once With
+- **AND** the reply SHALL explain that the step tools cannot follow the built program and list the offered runners
+
+#### Scenario: F5's make-and-start choice is unavailable
+- **WHEN** `run_project` is called without `runner` and F5's chosen toolchain is unavailable
+- **THEN** the tool SHALL fall back to the IDE's engine where available and name the unavailable choice in the reply
 
 #### Scenario: A named runner for one start
 - **WHEN** `run_project` is called with an offered runner name

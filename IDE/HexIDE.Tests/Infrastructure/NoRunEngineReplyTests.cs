@@ -16,10 +16,11 @@ internal static class NoRunEngineReplySteps
 
     public static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static HexIdeTools ToolsOver(DISetup composition, IProjectRunnerService runner, IProjectManager projects) =>
+    public static HexIdeTools ToolsOver(DISetup composition, IProjectRunnerService runner, IProjectManager projects,
+        HexIDE.Localization.ILocalizationService? strings = null) =>
         new(new IdeContext(projects, Substitute.For<IDocumentDockService>(), Substitute.For<ILspClient>(), null!, runner, null!,
             null!, null!, null!, composition.DebugController, composition.Root, null!, null!, null!, null!, composition.Capture,
-            null!, composition.LocalizationService, null!));
+            null!, strings ?? composition.LocalizationService, null!));
 
     public static HexIdeTools Tools(DISetup composition) =>
         ToolsOver(composition, composition.ProjectRunnerService, composition.ProjectManager);
