@@ -181,6 +181,47 @@ public class MDICarriedControlContainerTests
         run.Log.Should().ContainSingle(line => line == "text change");
     }
 
+    // The declaring-form registration also gives a contained control the Visible its form gives it during Load: False,
+    // as VB6 reads it inside a Frame or PictureBox on an ordinary form (visible-before-a-form-is-shown.md, #7504). On an
+    // MDI form or child that is applied by inference. Main read True there (Astra's review of #7528, round 3).
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_contained_control_reads_Visible_False_during_Load_and_True_once_shown(bool mdiForm)
+    {
+        const string load = """Debug.Print "load " & Text1.Visible & " " & UpDown1.Visible""";
+        var form = mdiForm ? "MDIForm1" : "Form1";
+        var main = $"""
+            {form}.Show
+            DoEvents
+            Debug.Print "shown " & {form}.Text1.Visible & " " & {form}.UpDown1.Visible
+            """;
+        var errorSink = Substitute.For<IDeserializeErrorSink>();
+        var run = mdiForm
+            ? Run(main, mdiBlocks: InAlignedPictureBox("Begin VB.Image Image1", UpDown), mdiLoad: load, errorSink: errorSink)
+            : Run(main, designerLines: Holder("VB.PictureBox", TextBox + "\n" + UpDown), form1Load: load, errorSink: errorSink);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.StartsWith("load ", StringComparison.Ordinal) || line.StartsWith("shown ", StringComparison.Ordinal))
+            .Should().Equal("load False False", "shown True True");
+    }
+
+    // Only a carried block in an aligned PictureBox, or in a container inside one, takes the ordinary preflight. Anywhere
+    // else on an MDI form the MDI refusal stands (MdiFormLayout.CheckControls).
+    [AvaloniaFact]
+    public void A_carried_UpDown_in_a_StatusBar_keeps_the_MDI_refusal()
+    {
+        var run = Run("MDIForm1.Show", mdiBlocks: $"""
+               Begin MSComctlLib.StatusBar StatusBar1
+                  Align = 2
+            {UpDown}
+               End
+            """, errorSink: Substitute.For<IDeserializeErrorSink>());
+
+        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>().Which.Message.Should()
+            .Be("MDIForm (MSComCtl2.UpDown inside StatusBar) is not implemented (#5313).");
+    }
+
     // #7504 routes the hosted control's event to its declaring form. #7528 covers the same route on an MDI child.
     [AvaloniaFact]
     public void A_saved_control_hosted_by_a_UserControl_raises_its_event_in_the_MDI_child()
