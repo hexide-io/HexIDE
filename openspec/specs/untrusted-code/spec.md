@@ -170,10 +170,10 @@ the project's file wrote it, and nothing SHALL be read from where it points to d
 - **THEN** the project is held, and nothing is read from that computer
 
 ### Requirement: An answer about a refused member SHALL be kept against where its path leads
-An answer about a member a project file names and its load refused SHALL be kept against where its path leads, never
-resolved. A relative path SHALL be joined to the project file's folder by text alone. A path naming another computer
-leads there from any folder, so it SHALL be kept as it is written, in the host's separators, and one answer SHALL cover
-every project that writes it.
+An answer about a member a project file names, or a project a group file names, that its load refused SHALL be kept
+against where its path leads, never resolved. A relative path SHALL be joined to that file's folder by text alone.
+A path naming another computer leads there from any folder, so it SHALL be kept as it is written, in the host's
+separators, and one answer SHALL cover every file that writes it.
 
 #### Scenario: Two projects writing the same refused path
 - **WHEN** two projects in different folders each write `Common\Shared.bas`, refused, and the developer allows one
@@ -182,13 +182,20 @@ every project that writes it.
 #### Scenario: Two projects naming the same module on another computer
 - **WHEN** two projects in different folders each write `\\host\share\Shared.bas`, refused, and the developer allows one
 - **THEN** the other is no longer held
+- **AND** so is a project writing it with forward slashes, as `//host/share/Shared.bas`
 - **AND** a project writing that path another way, such as through `..` or a `\\?\` prefix, is still asked about
 
 ### Requirement: A language server not HexIDE's own SHALL NOT start for, or be told about, a held project
 While a project is held, a language server not HexIDE's own SHALL NOT start for it, and nothing its registration runs
 before launch SHALL run for it. HexIDE SHALL NOT tell the server about the project's documents, its folders or any folder
-holding or inside one, its files' creation, renaming, deletion or changes, or the project a workspace artefact is made or
-imported for, and its process SHALL NOT start in the project's folder.
+holding or inside one, a path its load refused or any folder holding it, its files' creation, renaming, deletion or
+changes, or the project a workspace artefact is made or imported for, and its process SHALL NOT start in the project's
+folder.
+
+#### Scenario: The module on another computer that held the project
+- **WHEN** a held project's file names `\\host\share\Remote.bas`, refused, or its group's file names a project there,
+  and that file or its folder changes while an attached server runs
+- **THEN** that server hears nothing of it until the developer allows the project, and still hears of a file beside it
 
 #### Scenario: Another VB6 server attached
 - **WHEN** a held project's module opens, and an attached server claims `.bas`
