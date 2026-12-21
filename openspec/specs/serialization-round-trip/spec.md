@@ -1249,8 +1249,9 @@ If either font differs from the inherited copy, the block SHALL record the Statu
 [#6554](https://github.com/hexide-io/HexIDE/issues/6554) and
 [oracle PR #6560](https://github.com/hexide-io/HexIDE/pull/6560).
 
-On a StatusBar, the writer SHALL emit `MousePointer`, `Font` and `OLEDropMode` in that order after
-`Panels`, whenever those properties are written. [#6861](https://github.com/hexide-io/HexIDE/issues/6861).
+On a StatusBar, the writer SHALL emit `MousePointer`, `Enabled`, `Font`, `MouseIcon` and `OLEDropMode` in that order
+after `Panels`, whenever those properties are written. A carried `MouseIcon` SHALL keep its line and picture record.
+[#6861](https://github.com/hexide-io/HexIDE/issues/6861), [oracle PR #7019](https://github.com/hexide-io/HexIDE/pull/7019).
 
 #### Scenario: A form is saved with unchanged inherited fonts
 
@@ -1270,6 +1271,11 @@ On a StatusBar, the writer SHALL emit `MousePointer`, `Font` and `OLEDropMode` i
 - **WHEN** the form is saved and reloaded
 - **THEN** the StatusBar's Font block keeps its GUID and fields after `Panels`
 - **AND** the StatusBar reloads with MS Sans Serif 8.25
+
+#### Scenario: A StatusBar saves its own run after Panels in VB6's order
+- **GIVEN** a StatusBar whose file puts `OLEDropMode`, `Enabled = 0` and a Font block before `_Version`, and `MousePointer = 99` and a `MouseIcon` citation after `Panels`
+- **WHEN** the form is saved
+- **THEN** the block reads `_Version`, `Panels`, `MousePointer`, `Enabled`, the Font block, `MouseIcon` and `OLEDropMode`, and the icon's record is unchanged
 
 ### Requirement: Make SHALL ask the project maker whether the type builds a program
 
