@@ -452,11 +452,20 @@ public sealed class VBProgram : IFormProgram
         if (isMdiChild && !definitions.Values.Any(item => Components.MDIFormRootClass.IsRoot(item.RootVBTypeName)))
             throw Running.MDIFormRunRefusal.For("Form.MDIChild without an MDI form");
         var view = VBLoader.OpenWindow(definition, StandardLibrary, openForm);
-        var context = view.Context;
-        context.Attach(this, form, FormCodeText.WholeFile(definition), existing, defaultInstance);
-        var instance = context.FormInstance!;
-        view.SetContent(VBLoader.SpawnComponents(definition, ExecutionContext, instance.InstanceEnv, context.StandardLibrary, instance, this, context));
-        context.HoldControlsUntilLoad();
+        VBWindowContext context;
+        try
+        {
+            context = view.Context;
+            context.Attach(this, form, FormCodeText.WholeFile(definition), existing, defaultInstance);
+            var instance = context.FormInstance!;
+            view.SetContent(VBLoader.SpawnComponents(definition, ExecutionContext, instance.InstanceEnv, context.StandardLibrary, instance, this, context));
+            context.HoldControlsUntilLoad();
+        }
+        catch
+        {
+            view.CloseForm();
+            throw;
+        }
         context.CloseWindow = view.CloseForm;
         Register(context);
         return context;

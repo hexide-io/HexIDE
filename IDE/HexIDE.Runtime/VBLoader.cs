@@ -1608,9 +1608,18 @@ public class VBLoader
         bool compileOnDemand = false)
     {
         var shown = window = DesktopWindow(element);
-        // Another form of the program gets a window of its own the same way (#822).
-        var program = PrepareForm(element, shown.Context, content => shown.Content = content, debugController, OpenWindow,
-            win64OnlySetOnWindows, host, compileOnDemand);
+        VBProgram program;
+        try
+        {
+            // Another form of the program gets a window of its own the same way (#822).
+            program = PrepareForm(element, shown.Context, content => shown.Content = content, debugController, OpenWindow,
+                win64OnlySetOnWindows, host, compileOnDemand);
+        }
+        catch
+        {
+            shown.Close();
+            throw;
+        }
         // A made program's own command line, in place of the project's Command32 (#6391). Set before the form's Initialize.
         if (commandLine is not null)
             program.Interpreter.BuiltIns.CommandLine = commandLine;
