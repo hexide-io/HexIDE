@@ -1,8 +1,9 @@
 # Design: IDE looks (#7491)
 
-Status: draft for review, 2026-12-20. Read at main `edccd6ba9`, not built or run. Where a line says "reasoned", the
-spike in tasks.md §1 checks it. hexide-gen advised on packaging and signing (§2, §6, §7, §11), from the package-format
-change and `RegistrationGrants.cs`.
+Status: draft for review, 2026-12-20. Read at main `edccd6ba9`. The spike in tasks.md 1.1 ran on 2026-12-21 (§4);
+everything else is reasoned, not built, and where a line says so, a later spike task checks it. hexide-gen advised on
+packaging and signing (§2, §6, §7, §11), from the package-format change and `RegistrationGrants.cs`. The supervisor's
+security review (2026-12-21) added the setter allowlist (§2) and the security indicators (§5).
 
 ## 1. What a look is
 
@@ -32,6 +33,25 @@ register. It denies by default, and a package can't grant itself anything. Looks
 - **The look grant's exception** to "A registered dictionary SHALL NOT change what the IDE shows": a look's
   dictionary is the one registration that may hold keys the IDE holds, and only those in `LookThemeTypes`. It is
   never merged into the application's resources (§4).
+- **What a look's themes may set: presentational properties only.** A control theme keyed on `Button` could set
+  `Command`, `IsEnabled`, `IsVisible`, `Content` or `DataContext` on every IDE button the look reaches, not just its
+  shape. First-party-only makes that an accident rather than an attack, but an accident that disables Stop or blanks
+  a dialog is still a security outcome. So:
+  - **Every setter is read at registration,** in each theme and under each nested selector (`^:pointerover`,
+    `/template/ …`), and its property must be on `LookSetterProperties`, an allowlist HexIDE's source keeps. It starts
+    small: `Template`, the brushes, `BorderThickness`, `CornerRadius`, `Padding`, the font properties, the content
+    alignments, `MinWidth` and `MinHeight`. Anything that can hide, disable, retarget or replace content is left off:
+    `IsVisible`, `IsEnabled`, `Opacity`, `Width`, `Height`, the maximum sizes, the command and content properties,
+    `DataContext`, `ToolTip`, `ContextMenu`, `Focusable`, `IsHitTestVisible`, transforms and `ZIndex`. Task 2.1
+    settles the list.
+  - **A setter's value** is a constant or a reference to a colour theme key. Any other binding is refused, so a setter
+    can't reach a view model.
+  - **One refused setter refuses the whole look,** and the log names the selector and the property, as a refused key
+    does. A test registers a look that sets `Command` on `Button`.
+  - **The limit, stated plainly:** a template is compiled code, and what its parts do can't be read at registration.
+    A template can still drop a part or leave its content unpresented. The setter check catches the easy accident.
+    The guarantee is §5, which keeps the trust surfaces and security indicators out of a look's reach altogether, with
+    first-party trust and §10's render and path tests behind it.
 
 ## 3. The registration seam
 
@@ -39,9 +59,9 @@ The owned host gains `RegisterLook(id, nameKey, dictionaryAddress, iconsAddress?
 registration as `RegisterResources` does. The IDE's own host refuses it, as it refuses `RegisterResources`. The
 call records the look, and it activates nothing: activation happens at start-up, from the setting (§6, §7).
 
-Registering checks the grant, reads every key in the dictionary and its merged dictionaries, and refuses the whole
-look on one refused key, logging the key. That's the same reading as `RegisterResources`, against the look's
-allowlist.
+Registering checks the grant, reads every key in the dictionary and its merged dictionaries, and every setter in
+every theme (§2). It refuses the whole look on one refused key or setter, and logs which. The key reading is the same
+as `RegisterResources`', against the look's allowlist.
 
 ## 4. Where a look applies
 
@@ -66,9 +86,23 @@ for its subtree, so the subtree draws as with no look. It wraps:
 - the form design surface, beside its `ThemeVariantScope`, which stays (CLAUDE.md);
 - every pinned surface inside a window that gets the look (§5).
 
-Reasoned, not checked: that a subtree can re-supply the core's type-keyed themes and win over an ancestor's. The
-spike checks it first (tasks.md §1), because the design depends on it. If it fails, the fallback is a look that
-reaches only named control instances, never type keys, which is a much smaller look.
+**Checked by the spike** (tasks.md 1.1, 2026-12-21): four headless tests on Avalonia 12.1.6, all passing,
+`LookScopeSpikeTests` on branch `spike/7491-scope`. They use a stand-in look theme for `Button`, not Classic.Avalonia's,
+because the question is precedence, not drawing. Classic.Avalonia's own theme is task 1.2's. Three of the tests show:
+1. a look theme in a window's resources reaches that window's buttons;
+2. a scope holding the core's own `Button` theme keeps it for its subtree;
+3. the same holds for a control keyed on its base type, as VB6's controls are;
+4. another window, as a running program's is, is untouched.
+
+Deleting the scope's core theme fails the two tests behind 2 and 3, so they have teeth. The fourth test pins a
+finding: a look added to a window after its content attached isn't picked up. Implicit themes are resolved when a control attaches and are
+not looked up again. Two rules follow:
+- the look is merged into a root's resources before its content attaches, and `CoreLookScope` sets its themes in its
+  constructor, before its child;
+- a look can't switch live without re-attaching the chrome, which §7 already rules out.
+
+Not yet checked: a scope around a control whose menu or flyout opens in a popup. The automation indicator's Stop is
+one (§5). Reasoned: a popup resolves resources through its logical parent, so the scope covers it. Task 1.1b checks it.
 
 ## 5. What a look never reaches
 
@@ -80,11 +114,22 @@ whatever look is active:
 - **the trust and consent views** that `RegistrationGrantsTests` reads (`IDE/HexIDE.Integration.Tests/Addins/RegistrationGrantsTests.cs:101`),
   wherever they're shown;
 - **inside Options,** the Add-Ins page, where a package is disabled or its consent revoked, and the look setting
-  itself, each in a `CoreLookScope`.
+  itself, each in a `CoreLookScope`;
+- **every security indicator:** what tells the person that something is driving the IDE. Today that's two:
+  - the status bar's automation section with its Stop (`IDE/HexIDE/Automation/AutomationPipeSection.cs:28`, #6941),
+    whose Stop is in a context menu;
+  - Tools → Stop Automation (`IDE/HexIDE/Menus/MenuRenderer.cs:84`, #6971).
+  A look that restyles the status bar or the menus could hide or disguise them. Each carries a new `ISecurityIndicator`
+  marker. The status bar section sits in a `CoreLookScope`. A single menu item can't be wrapped, so it is pinned by
+  setting its `Theme` to the core's, which outranks an implicit theme. Task 1.1b checks that for the item and its
+  popup.
 
-The test for this renders each pinned surface with a look active, and checks that each of its controls resolved the
-core's theme. It fails when a new security prompt or trust view appears without being pinned, because it lists them
-from the code, as `RegistrationGrantsTests` lists the views from their markup.
+The test for this renders each pinned surface with a look active. It checks that each of its controls resolved the
+core's theme, and that each indicator is effectively visible with non-zero bounds once its parent is open. A look's
+template for a parent, such as `Menu` or the status bar's panel, could otherwise hide a pinned child. It fails when a
+new security prompt, trust view or indicator appears without being pinned, because it lists them from the code: the
+prompts by `ISecurityPrompt`, the indicators by `ISecurityIndicator`, and the views from their markup, as
+`RegistrationGrantsTests` does.
 
 ## 6. Selection
 
@@ -223,7 +268,8 @@ These go to one follow-up round on the Desk.
 
 - **Classic.Avalonia's only Avalonia 12 build is a prerelease.** Its Avalonia 11 build once killed the process on
   render. Mitigated by §7's version check and §10's render tests, and fixes go out to Classic.Avalonia, never in.
-- **The core-look scope** (§4) is the design's load-bearing assumption. The spike comes first.
+- **The core-look scope** (§4) is the design's load-bearing assumption. The spike confirmed it with a stand-in theme
+  (tasks.md 1.1). Popups and a pinned menu item (1.1b), and Classic.Avalonia's own theme (1.2), are still to check.
 - **Automation paths.** hexide-mcp's reading (reasoned, not checked): most paths survive a swapped template.
   - **Why they hold:** the control view collapses template parts that have no name, id, focus or scrolling. Chrome's
     names and ids come from styles in `IDE/HexIDE/Automation/AccessKeyNames.axaml`, which outrank a control

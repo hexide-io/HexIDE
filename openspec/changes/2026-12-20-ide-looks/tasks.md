@@ -12,9 +12,12 @@ reviews the trust slices (§2, §3).
 
 ## 1. The spike, before anything else
 
-- [ ] 1.1 In a scratch branch, merge a dictionary holding one Classic.Avalonia control theme (`Button`) into a
-      window's resources. Inside a `CoreLookScope` that re-supplies the core's `Button` theme, check whether the subtree
-      draws with the core theme. If it can't, stop and revise design.md §4 before any other task.
+- [x] 1.1 In a scratch branch, merge a look's `Button` theme into a window's resources. Inside a scope that
+      re-supplies the core's `Button` theme, check whether the subtree draws with the core theme. If it can't, stop and
+      revise design.md §4 before any other task. Done 2026-12-21 with a stand-in theme, on branch `spike/7491-scope`:
+      it can, if the themes are in place before the content attaches (design.md §4).
+- [ ] 1.1b Extend the spike: a control in a scope whose context menu opens in a popup, and a menu item pinned by
+      setting its `Theme` to the core's, with its submenu. Check that both keep the core theme (design.md §5).
 - [ ] 1.2 Render that button under the look in `ClassicRenderTests` at 100%, 125% and 150%. Sample its bevel pixels,
       and record whether one-pixel edges stay unblended. Find what it takes: layout rounding, snapping, or the
       decorator's own drawing.
@@ -22,15 +25,17 @@ reviews the trust slices (§2, §3).
 
 ## 2. The grant
 
-- [ ] 2.1 Add the `Looks` family to `RegistrationGrant`, first-party only, and `LookThemeTypes`, the allowlist
-      (design.md §2). Don't widen `ResourceTypeAssemblies`.
+- [ ] 2.1 Add the `Looks` family to `RegistrationGrant`, first-party only, with two allowlists: `LookThemeTypes`
+      and `LookSetterProperties` (design.md §2). Don't widen `ResourceTypeAssemblies`.
 - [ ] 2.2 Extend `RegistrationGrantsTests`: no look grant reaches a key the trust and consent views read, and only a
       first-party signed package matches a look grant.
+- [ ] 2.3 Tests for the setter check: a look setting `Command` on `Button` is refused, so is one setting `IsVisible`
+      under a nested selector, and so is a setter bound to anything but a colour theme key.
 
 ## 3. The seam and activation
 
-- [ ] 3.1 Add `RegisterLook` to the owned host, with its PublicAPI entries. It reads every key against the look
-      allowlist and records the look without activating it.
+- [ ] 3.1 Add `RegisterLook` to the owned host, with its PublicAPI entries. It reads every key and every setter
+      against the look's allowlists and records the look without activating it.
 - [ ] 3.2 Add the `activeLook` setting, and classify it as an allowed profile setting (`ProfileBundle.cs`,
       `docs/white-label.md`, `openspec/specs/profiles`).
 - [ ] 3.3 Activate at start-up after add-ins register. Apply the checks in order (design.md §7): the owner's state,
@@ -38,8 +43,10 @@ reviews the trust slices (§2, §3).
       and a log line on any failure. Load nothing in recovery mode.
 - [ ] 3.4 Apply the look to the main window and to the allowlisted IDE dialogs (design.md §4). A test checks that no
       `ISecurityPrompt` dialog is on the allowlist.
-- [ ] 3.5 Add `CoreLookScope`. Wrap the form design surface, the Add-Ins page and the look setting in it, and any
-      trust view shown inside a window that gets the look.
+- [ ] 3.5 Add `CoreLookScope`, which sets its themes before its child attaches. Wrap the form design surface, the
+      Add-Ins page, the look setting and the status bar's automation section in it, and any trust view shown inside
+      a window that gets the look. Pin Tools → Stop Automation by setting its `Theme` to the core's.
+- [ ] 3.5b Add the `ISecurityIndicator` marker, and mark the automation section and Tools → Stop Automation with it.
 - [ ] 3.6 Add Options → Environment → Look: the core look and each registered look, with the next-start note, the
       suspended note under high contrast, and the reason a look didn't load.
 - [ ] 3.7 Suspend the look under high contrast (design.md §8).
@@ -47,8 +54,9 @@ reviews the trust slices (§2, §3).
 
 ## 4. The guards
 
-- [ ] 4.1 The trust-surface test: with a test look active, every pinned surface draws with the core themes. It
-      lists the surfaces from the code.
+- [ ] 4.1 The trust-surface test: with a test look active, every pinned surface draws with the core themes, and each
+      indicator is shown once its parent is open. It lists the prompts by `ISecurityPrompt`, the indicators by
+      `ISecurityIndicator`, and the trust views from their markup.
 - [ ] 4.2 The path test: dumps of the main window, a docked tool and Options are the same under the core look and
       under each shipped look.
 - [ ] 4.3 The scope test: a running program's form, the runtime's `MsgBox` and the designer's pictures draw the same

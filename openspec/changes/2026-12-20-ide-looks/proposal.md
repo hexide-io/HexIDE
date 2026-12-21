@@ -22,8 +22,11 @@ own source names. So this is security work.
   display name, a dictionary of control themes and an optional icon set (design.md §1-§3).
 - **Where a look applies:** the IDE's chrome only. The form design surface, a running program, the runtime's own
   dialogs and the standalone runner draw as they do now (§4).
-- **What a look never reaches:** every security prompt, the trust and consent views, the add-in rows that disable
-  a package, and the setting that turns a look off. These stay in the core look (§5).
+- **What a look may set:** presentational properties only. A theme that sets a command, visibility, enablement or
+  content is refused at registration (§2).
+- **What a look never reaches:** every security prompt, every security indicator (the automation status and its
+  Stop), the trust and consent views, the add-in rows that disable a package, and the setting that turns a look
+  off. These stay in the core look (§5).
 - **Selection:** a setting holding a look id. A profile may name it. It takes effect at the next start, and only
   when the owner is installed, trusted and passes the checks (§6, §7).
 - **Failure and recovery:** a look that fails its framework check, fails to load, or whose owner is disabled or

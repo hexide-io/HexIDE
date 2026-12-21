@@ -20,6 +20,20 @@ look, and the refusal SHALL be logged naming the key.
 - **WHEN** a granted owner's look dictionary holds a `Str.*` key, at its top or in a merged dictionary
 - **THEN** the whole look is refused, the log names the key, and the IDE's text is unchanged
 
+### Requirement: A look's themes SHALL set only presentational properties
+Every setter in a look's control themes, including those under nested selectors, SHALL set a property on HexIDE's
+allowlist of presentational properties, with a constant value or a reference to a colour theme key. A setter of any
+other property, or with any other binding, SHALL refuse the whole look, and the refusal SHALL be logged naming the
+selector and the property.
+
+#### Scenario: A look sets a button's command
+- **WHEN** a granted owner's look holds a theme for buttons that sets `Command`
+- **THEN** the whole look is refused, the log names the setter, and every button keeps its command
+
+#### Scenario: A look hides controls on hover
+- **WHEN** a granted owner's look sets `IsVisible` under a pointer-over selector
+- **THEN** the whole look is refused, and the log names the selector and the property
+
 ### Requirement: A look SHALL restyle only the IDE's chrome
 A look SHALL apply to the main window and to the IDE dialogs on HexIDE's allowlist. It SHALL NOT change how the form
 design surface, a running program's windows, the runtime's own message and input boxes, or the standalone runner draw.
@@ -33,13 +47,20 @@ design surface, a running program's windows, the runtime's own message and input
 - **THEN** the designer's pictures of its controls are the ones drawn with no look active
 
 ### Requirement: Trust surfaces SHALL keep the core look
-Every security prompt, the trust and consent views, the page where an add-in is disabled or its consent revoked, and
-the setting that selects a look SHALL draw with the core look whatever look is active. A test SHALL list these surfaces
-from the code, and SHALL fail when one draws a control with a look's theme.
+Every security prompt, every security indicator, the trust and consent views, the page where an add-in is disabled or
+its consent revoked, and the setting that selects a look SHALL draw with the core look whatever look is active. A
+security indicator is what tells the person that something is driving the IDE, and its stop command. A test SHALL
+list these surfaces from the code. It SHALL fail when one draws a control with a look's theme, or when an indicator
+isn't shown once its parent is open.
 
 #### Scenario: An add-in asks for consent under a look
 - **WHEN** a look is active and an add-in's consent prompt opens
 - **THEN** its buttons and text draw with the core look's themes
+
+#### Scenario: The automation indicator under a look
+- **WHEN** a look that themes the status bar and menus is active and automation is on
+- **THEN** the status bar's automation section and its Stop, and Tools → Stop Automation, draw with the core look and
+  are shown
 
 #### Scenario: A new security prompt without a pin
 - **WHEN** a dialog whose view model is a security prompt is added and isn't kept to the core look
