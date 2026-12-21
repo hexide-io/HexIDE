@@ -62,6 +62,32 @@ public class MDICarriedControlContainerTests
         states[2].Position.Should().Be(states[0].Position!.Value + new Vector(40, 20));
     }
 
+    // #7528 covers saved-owner registration. See usercontrol-containers-drawing-and-events.md for Container reads.
+    [AvaloniaFact]
+    public void A_carried_UpDown_reads_its_saved_UserControl_as_Container_on_an_MDI_child()
+    {
+        const string userControlSource = """
+            VERSION 5.00
+            Begin VB.UserControl UserControl1
+               ClientHeight = 1500
+               ClientWidth = 3000
+               ScaleHeight = 1500
+               ScaleWidth = 3000
+               ControlContainer = -1
+            End
+            Attribute VB_Name = "UserControl1"
+            """;
+        var run = Run("""
+            Form1.Show
+            DoEvents
+            Debug.Print Form1.UpDown1.Container Is Form1.Holder
+            """, designerLines: Holder("P.UserControl1"), userControlName: "UserControl1", userControlSource: userControlSource,
+            errorSink: Substitute.For<IDeserializeErrorSink>(), input: window => AssertPlacement(window, "Holder"));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainSingle(line => line == "True");
+    }
+
     // #2458 measures UpDown Change during Form_Load. The child already dispatches it before #7528.
     [AvaloniaFact]
     public void A_carried_UpDown_raises_Change_in_the_MDI_child_during_Load()
@@ -130,7 +156,9 @@ public class MDICarriedControlContainerTests
     {
         var upDown = window.GetVisualDescendants().OfType<VBUpDown>().Single();
         var container = window.GetVisualDescendants().OfType<Control>().Single(control => VBProps.GetName(control) == owner);
-        var host = container.Should().BeAssignableTo<IVBContainerControl>().Which.ChildHost;
+        var host = container is VBUserControl userControl
+            ? userControl.ContainerHost
+            : container.Should().BeAssignableTo<IVBContainerControl>().Which.ChildHost;
         host.Should().NotBeNull();
         upDown.GetVisualAncestors().Should().Contain(host);
         upDown.TranslatePoint(default, host!).Should().Be(new Point(10, 10));
