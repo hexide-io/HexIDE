@@ -139,9 +139,11 @@ The official schema at the commit HexIDE pins (`d2387e875a1ec4c2ed9964edea22617c
     write. The resume is held, as under (b), and Immediate names the module. A resume never opens a question of its own.
   - **A project from outside this computer** gets what Ctrl+S gives it today. The run started only after code trust was
     asked, and the edits saved are the developer's own typing.
-    - **To check before building:** whether Ctrl+S keeps a downloaded file's mark. If it drops it, the save path drops it
-      too, which is Ctrl+S's question rather than a new one here. If the build can't keep the two the same, a downloaded
-      module's save holds the resume, as above.
+    - **Ctrl+S drops the mark today.** `untrusted-code` says a save "writes a new file that carries no mark", and the
+      next session takes the file as it finds it. Read from the spec and the code, not measured. That launders a
+      downloaded module into local code, and it's filed as #7511 (security).
+    - **So until #7511 keeps the mark,** a resume that would save a module whose mark was seen is held, as above. Once
+      #7511 keeps it, the save keeps it too, since it is Ctrl+S's own path.
 - **Refusal:** RDCore's -32000 refusal becomes `ResumeRefused` with its message (section 3). An adapter that refuses
   with any other error is treated the same, because the program is stopped either way.
 - **Applied:** `invalidated`, where the adapter sends it, confirms the edit was applied; nothing else does. An adapter
