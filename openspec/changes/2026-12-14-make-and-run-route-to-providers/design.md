@@ -105,8 +105,8 @@ day, in the card's thread.
 **Make.**
 - **A (recommended): one Make, plus a "Make With" submenu.** File > Make makes the focused project with its toolchain.
   "Make With ▸" lists every toolchain offered for that project, each captioned from its provider's pack. Choosing one
-  makes with it once. A per-project default is kept in the user's profile, as F5's choice is. It's set from a group
-  inside Make With, "File > Make Uses", which checks the toolchain File > Make uses, as F5 Runs does for F5 (filled in
+  makes with it once. A per-project default is kept in the user's profile, as F5's choice is. Make Uses sits beside
+  Make With, as F5 Runs sits beside Start Once With, and checks the toolchain File > Make uses (filled in
   for the deltas, 2026-12-15).
   - It mirrors Run's Start Once With and F5 Runs, which already work this way for launches.
   - It needs no new add-in menu API.

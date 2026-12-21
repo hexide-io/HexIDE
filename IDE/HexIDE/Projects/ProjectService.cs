@@ -2236,8 +2236,12 @@ public partial class ProjectService : IProjectService
         }
     }
 
-    public async Task MakeProject(ProjectDefinition projectDefinition, string? exePath = null, string? startIn = null)
+    public async Task MakeProject(ProjectDefinition projectDefinition, string? exePath = null, string? startIn = null,
+        IProjectToolchain? toolchain = null)
     {
+        if (toolchain is not null && !ProjectToolchains.BuildsPackagedCopy(toolchain))
+            throw new ArgumentException("The selected toolchain cannot build a packaged copy of the project.", nameof(toolchain));
+
         // Begun before the first await, so an automation caller that ran the menu command knows a Make started (#2671).
         var make = MakeOutcomes.Begin();
         try
@@ -2245,7 +2249,7 @@ public partial class ProjectService : IProjectService
             // The warning every other save shows. The refusal is an OperationCanceledException, so it then leaves
             // through the cancellation arm below. A form or the project file used to reach the fatal-error box
             // instead, with .NET's message in place of the document and the code page.
-            await WithSaveRefusals(() => MakeProjectInternal(projectDefinition, make, exePath, startIn), refusing: make.NotMade);
+            await WithSaveRefusals(() => MakeProjectInternal(projectDefinition, make, exePath, startIn, toolchain), refusing: make.NotMade);
         }
         catch (OperationCanceledException)
         {
@@ -2275,7 +2279,8 @@ public partial class ProjectService : IProjectService
             icon: MessageBoxIcon.Information);
     }
 
-    private async Task MakeProjectInternal(ProjectDefinition projectDefinition, MakeOutcomes.Make make, string? exePath, string? startIn)
+    private async Task MakeProjectInternal(ProjectDefinition projectDefinition, MakeOutcomes.Make make, string? exePath,
+        string? startIn, IProjectToolchain? toolchain)
     {
         // Make writes the project's own file into the package, which for a project an add-in read would be a .vbp
         // in place of the file the add-in owns.
@@ -2314,7 +2319,7 @@ public partial class ProjectService : IProjectService
         // (#6812): for VB6's, HexIDE's runner. One that builds the project in place is never handed this request, since it
         // skips that make's checks of the program's name and folder. With none, the make fails as a build that throws does.
         var typeId = projectDefinition.ContributedBy ?? Vb6ProjectType.Id;
-        var toolchain = contributed.Toolchains.PackagingToolchainFor(projectDefinition)
+        toolchain ??= contributed.Toolchains.PackagingToolchainFor(projectDefinition)
             ?? throw new InvalidOperationException(contributed.Toolchains.For(projectDefinition).Count == 0
                 ? $"nothing loaded builds {typeId} projects, so {projectDefinition.Name} wasn't made."
                 : $"nothing loaded builds {typeId} projects from a copy File > Make packages, so {projectDefinition.Name} wasn't made.");

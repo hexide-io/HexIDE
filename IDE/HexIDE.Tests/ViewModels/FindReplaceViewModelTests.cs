@@ -1581,7 +1581,8 @@ public partial class FindReplaceViewModelTests
             Substitute.For<HexIDE.Debugging.IBreakpointService>(),
             Substitute.For<HexIDE.Runtime.Debugging.IDebugController>(),
             new RecentEditsToolViewModel(new RecentEditHistory(eventBus), () => editorService, loc), findReferences: null, callHierarchy: null, typeHierarchy: null,
-            externalDebugger: null, recoveryOffers: null, runWith: null, logFolderOpener: null, projectTemplates: new AddinProjectTemplateService(),
+            externalDebugger: null, recoveryOffers: null, runWith: null, makeWith: null, toolchainMakes: null,
+            logFolderOpener: null, projectTemplates: new AddinProjectTemplateService(),
             printedDocuments: new HexIDE.Printing.PrintedDocumentsViewModel(loc, Substitute.For<IStatusBarService>(),
                 Substitute.For<ISettingsService>()));
     }

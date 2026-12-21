@@ -576,7 +576,7 @@ public class MainViewViewModelTests : IDisposable
         IWindowStateService? windowState = null, AddinToolWindowService? tools = null,
         HexIDE.Runtime.Debugging.IDebugController? debug = null, IFocusedProjectUtil? focus = null,
         ILogFolderOpener? logFolderOpener = null, TypeHierarchyToolViewModel? typeHierarchy = null,
-        IEventBus? placementEvents = null, IStatusBarService? statusBar = null)
+        IEventBus? placementEvents = null, IStatusBarService? statusBar = null, ContributedProjects? buildTypes = null)
     {
         projects ??= _projectService;
         var mockDocDock = dock ?? Substitute.For<IDocumentDockService>();
@@ -631,6 +631,19 @@ public class MainViewViewModelTests : IDisposable
         languageSwitch.AvailableLanguages.Returns([new LanguageInfo("en", "English", "ltr")]);
         languageSwitch.RegionsFor(Arg.Any<string>()).Returns([]);
 
+        if (buildTypes is null)
+        {
+            buildTypes = new ContributedProjects();
+            var toolchain = Substitute.For<IProjectToolchain>();
+            toolchain.Id.Returns("test-maker");
+            toolchain.CaptionKey.Returns("Str.MakeProject.TestToolchain");
+            var owner = TestMakers.BasicProvider;
+            buildTypes.Toolchains.Register(toolchain, Vb6ProjectType.Id, owner, owner.Id);
+        }
+        var makeChoices = new MakeChoiceStore(new HexIDE.Debugging.ProjectRunRecords());
+        var makes = new ProjectToolchainMakes(buildTypes, makeChoices, projects, _vb6Toolchain, _windowManager, loc);
+        var makeWith = new MakeWithMenuViewModel(makes, makeChoices, focus ?? _focusedProjectUtil, loc);
+
         return new MainViewViewModel(
             _windowManager,
             toolBox,
@@ -677,7 +690,7 @@ public class MainViewViewModelTests : IDisposable
             debug ?? _debugController,
             new RecentEditsToolViewModel(new RecentEditHistory(_eventBus), () => editorService, loc),
             logFolderOpener: logFolderOpener, recoveryOffers: recoveryOffers, externalDebugger: external, findReferences: references, callHierarchy: hierarchy, typeHierarchy: typeHierarchy,
-            runWith: null, projectTemplates: new AddinProjectTemplateService(),
+            runWith: null, makeWith: makeWith, toolchainMakes: makes, projectTemplates: new AddinProjectTemplateService(),
             printedDocuments: new HexIDE.Printing.PrintedDocumentsViewModel(loc, statusBar ?? _statusBarService, _settingsService));
     }
 
@@ -1683,14 +1696,29 @@ public class MainViewViewModelTests : IDisposable
     [InlineData(true)]
     public void What_a_project_is_offered_follows_its_type_whoever_opened_it(bool offersEverything)
     {
+        const string type = "RDCore projects";
+        var owner = new AddinOrigin("example", "Example") { IsComposed = true };
+        var types = new ContributedProjects
+        {
+            Toolchains = new ProjectToolchains
+            {
+                Grants = [new RegistrationGrant(owner.Id, Composed: true)
+                    { BuildsProjectTypes = [type], LanguagePackKeys = ["Str.Example.*"] }],
+            },
+        };
+        var toolchain = Substitute.For<IProjectToolchain>();
+        toolchain.Id.Returns("example.builder");
+        toolchain.CaptionKey.Returns("Str.Example.Builder");
+        using var registration = types.Toolchains.Register(toolchain, type, owner, owner.Id);
         _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(true);
         _focusedProjectUtil.FocusedOrStartupProject.Returns(new ProjectDefinition(VBProjectType.EXE, "Ledger")
         {
-            ContributedBy = offersEverything ? "RDCore projects" : null,
+            ContributedBy = offersEverything ? type : null,
             Offers = offersEverything ? ProjectOffers.Everything : ProjectOffers.Nothing,
         });
 
-        OfferedCommands().Select(entry => entry.Command.CanExecute(null)).Should().AllBeEquivalentTo(offersEverything);
+        var shell = Build(_runnerService, buildTypes: types);
+        OfferedCommands(shell).Select(entry => entry.Command.CanExecute(null)).Should().AllBeEquivalentTo(offersEverything);
     }
 
     [AvaloniaTheory]
@@ -1707,24 +1735,24 @@ public class MainViewViewModelTests : IDisposable
             Offers = HexIDE.Tests.Projects.ProjectOffersTests.Without(denied),
         });
 
-        foreach (var (command, offer) in OfferedCommands())
+        foreach (var (command, offer) in OfferedCommands(_sut))
             command.CanExecute(null).Should().Be(offer != denied, $"this command needs {offer}");
     }
 
-    private (System.Windows.Input.ICommand Command, string Offer)[] OfferedCommands() =>
+    private static (System.Windows.Input.ICommand Command, string Offer)[] OfferedCommands(MainViewViewModel shell) =>
     [
-        (_sut.AddFormCommand, nameof(ProjectOffers.ChangesMembership)),
-        (_sut.AddModuleCommand, nameof(ProjectOffers.ChangesMembership)),
-        (_sut.AddClassModuleCommand, nameof(ProjectOffers.ChangesMembership)),
-        (_sut.AddUserControlCommand, nameof(ProjectOffers.ChangesMembership)),
-        (_sut.AddPropertyPageCommand, nameof(ProjectOffers.ChangesMembership)),
-        (_sut.AddFileCommand, nameof(ProjectOffers.ChangesMembership)),
-        (_sut.RunWithVb6Command, nameof(ProjectOffers.Makes)),
-        (_sut.MakeWithVb6Command, nameof(ProjectOffers.Makes)),
-        (_sut.MakeProjectCommand, nameof(ProjectOffers.Makes)),
-        (_sut.ProjectPropertiesCommand, nameof(ProjectOffers.SetsProperties)),
-        (_sut.ProjectReferencesCommand, nameof(ProjectOffers.SetsReferences)),
-        (_sut.ProjectComponentsCommand, nameof(ProjectOffers.SetsComponents)),
+        (shell.AddFormCommand, nameof(ProjectOffers.ChangesMembership)),
+        (shell.AddModuleCommand, nameof(ProjectOffers.ChangesMembership)),
+        (shell.AddClassModuleCommand, nameof(ProjectOffers.ChangesMembership)),
+        (shell.AddUserControlCommand, nameof(ProjectOffers.ChangesMembership)),
+        (shell.AddPropertyPageCommand, nameof(ProjectOffers.ChangesMembership)),
+        (shell.AddFileCommand, nameof(ProjectOffers.ChangesMembership)),
+        (shell.RunWithVb6Command, nameof(ProjectOffers.Makes)),
+        (shell.MakeWithVb6Command, nameof(ProjectOffers.Makes)),
+        (shell.MakeProjectCommand, nameof(ProjectOffers.Makes)),
+        (shell.ProjectPropertiesCommand, nameof(ProjectOffers.SetsProperties)),
+        (shell.ProjectReferencesCommand, nameof(ProjectOffers.SetsReferences)),
+        (shell.ProjectComponentsCommand, nameof(ProjectOffers.SetsComponents)),
     ];
 
     // --- StartDefaultProjectCommand ---
@@ -1961,6 +1989,62 @@ public class MainViewViewModelTests : IDisposable
         _focusedProjectUtil.FocusedOrStartupProject.Returns((ProjectDefinition?)null);
 
         _sut.MakeProjectCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public void File_Make_is_disabled_and_its_submenus_are_hidden_when_no_toolchain_is_offered()
+    {
+        var project = TestHelpers.CreateProject();
+        _focusedProjectUtil.FocusedOrStartupProject.Returns(project);
+        var shell = Build(_runnerService, buildTypes: new ContributedProjects());
+
+        shell.MakeProjectCommand.CanExecute(null).Should().BeFalse();
+        using var theme = MenuTheme();
+        var declaration = MainMenuDeclaration.Load().Single(item => item.Id == "file");
+        using var renderer = new MenuRenderer(shell, [declaration]);
+        var file = (MenuItem)renderer.Menu.Items.Single()!;
+        file.IsSubMenuOpen = true;
+        var ids = declaration.Children!.Select(item => item.Id).ToList();
+        ((MenuItem)file.Items[ids.IndexOf("file.makewith")]!).IsVisible.Should().BeFalse();
+        ((MenuItem)file.Items[ids.IndexOf("file.makeuses")]!).IsVisible.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public async Task Opening_File_shows_the_focused_projects_toolchains_and_Make_Uses_sets_its_Make_command()
+    {
+        var focused = TestHelpers.CreateProject("Focused");
+        _projectManager.StartupProject.Returns(TestHelpers.CreateProject("Startup"));
+        _focusedProjectUtil.FocusedOrStartupProject.Returns(focused);
+        var compiler = TestMakers.InstalledCompiler();
+        _localization.GetString(compiler.CaptionKey).Returns("Compiler");
+        _localization.GetString("Str.Menu.File.MakeWith.Bitness").Returns("{0} ({1})");
+        var shell = Build(_runnerService, buildTypes: TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler));
+
+        using var theme = MenuTheme();
+        var declaration = MainMenuDeclaration.Load().Single(item => item.Id == "file");
+        using var renderer = new MenuRenderer(shell, [declaration]);
+        var file = (MenuItem)renderer.Menu.Items.Single()!;
+        var ids = declaration.Children!.Select(item => item.Id).ToList();
+        var makeWith = (MenuItem)file.Items[ids.IndexOf("file.makewith")]!;
+        var makeUses = (MenuItem)file.Items[ids.IndexOf("file.makeuses")]!;
+        makeWith.IsVisible.Should().BeFalse();
+        makeUses.IsVisible.Should().BeFalse();
+
+        file.IsSubMenuOpen = true;
+
+        makeWith.IsVisible.Should().BeTrue();
+        makeUses.IsVisible.Should().BeTrue();
+        var items = makeUses.Items.OfType<MakeMenuItemViewModel>().ToArray();
+        items.Should().HaveCount(2);
+        items[1].Header.Should().StartWith("Compiler");
+        items[0].IsChecked.Should().BeTrue();
+        items[1].Command.Execute(null);
+        shell.MakeProjectCommand.CanExecute(null).Should().BeTrue();
+        shell.MakeProjectCommand.Execute(null);
+        await shell.MakeProjectCommand.ExecutionTask!;
+
+        await _vb6Toolchain.Received(1).MakeInPlaceAsync(focused, Arg.Is<IProjectToolchain>(toolchain => toolchain.Id == compiler.Id));
+        await _projectService.DidNotReceiveWithAnyArgs().MakeProject(default!, default, default, default);
     }
 
     // Decision 2 on #3411 (11-22): File > Make, Make Project Group, Make with VB6 and Start with VB6 come from the project
