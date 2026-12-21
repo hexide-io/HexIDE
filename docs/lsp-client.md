@@ -1986,7 +1986,7 @@ specification's own [`metaModel.json`](https://raw.githubusercontent.com/microso
 the canonical machine-readable list, so the method names and directions are the specification's rather than
 this document's recollection of them.
 
-**HexIDE implements 68 of the 93.** That is not a deficiency in itself — no client implements them all, and
+**HexIDE implements 69 of the 93.** That is not a deficiency in itself — no client implements them all, and
 most of the remainder are features no VB6 IDE needs. It is here so the shape of the gap is visible rather
 than inferred.
 
@@ -1994,9 +1994,9 @@ than inferred.
 ↔ either.
 
 > **○ on a ← row is not neutral.** Those are messages a server may *initiate*, and an unhandled one is
-> refused or ignored — which looks, from the far side, like a client that does not work. A server that
-> registers its capabilities dynamically is still refused — correctly, since this client never claims to
-> support it — but now audibly ([#288](https://github.com/hexide-io/HexIDE/issues/288)). A server reporting its own problems is heard
+> refused or ignored — which looks, from the far side, like a client that does not work. Watched-file
+> registrations are supported (#456). Other dynamic registrations are logged and refused
+> ([#288](https://github.com/hexide-io/HexIDE/issues/288)). A server reporting its own problems is heard
 > ([#289](https://github.com/hexide-io/HexIDE/issues/289)).
 
 ### `Lifecycle` — 4 of 4
@@ -2098,11 +2098,11 @@ than inferred.
 | ◐ | `client/registerCapability` | ← | Watched files only; unsupported methods logged and refused (#288, #456) |
 | ◐ | `client/unregisterCapability` | ← | Removes watched-file registrations per connection (#456) |
 
-### `$/*` — 3 of 4
+### `$/*` — 4 of 4
 
 | | Method | Dir | Notes |
 |---|---|---|---|
-| ○ | `$/cancelRequest` | ↔ | Cancelling a token sends `$/cancelRequest` with the original request’s bare numeric or string `id` (#944), so a server can stop abandoned work. **Cancelling does not unblock the client’s await**: it still waits for the server to answer, as measured in [#231](https://github.com/hexide-io/HexIDE/issues/231) / [PR #291](https://github.com/hexide-io/HexIDE/pull/291). |
+| ✅ | `$/cancelRequest` | ↔ | Sends the original numeric or string request ID (#944) and honours cancellations from the server. The local wait ends on cancellation even if the server never answers. [#231](https://github.com/hexide-io/HexIDE/issues/231) and [PR #291](https://github.com/hexide-io/HexIDE/pull/291) measured the earlier wait. |
 | ✅ | `$/logTrace` | ← | Raised as an event and logged. A server's own account of its reasoning, which a wire capture cannot reconstruct |
 | ◐ | `$/progress` | ↔ | Work-done begin/report/end in the status bar; no partial results |
 | ✅ | `$/setTrace` | → | Changes the level on a running server. A notification, so **no server ever confirms it**, and the protocol defines no capability for asking |
@@ -2244,7 +2244,7 @@ Three clusters account for nearly all of the gap:
 - **Server-to-client courtesy** — `window/*` and `client/*` are 7 of 8 between them. Alongside work-done progress (#360), the messages that landed
   are the ones that cost no analysis depth and buy diagnosability: a server can now explain its own
   problems instead of appearing broken ([#289](https://github.com/hexide-io/HexIDE/issues/289)). Dynamic registration is honoured for
-  `workspace/didChangeWatchedFiles` (#456) and `textDocument/linkedEditingRange` (#5015); other methods remain logged and refused (#288).
+  `workspace/didChangeWatchedFiles` (#456). Other registration methods are logged and refused (#288).
   Registrations belong to one connection and are discarded on disconnect. Both string globs and relative
   patterns (URI or WorkspaceFolder bases) support create/change/delete masks. String globs follow workspace
   folder additions and removals; relative patterns retain their registered base. Registrations that would

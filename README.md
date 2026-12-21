@@ -109,7 +109,7 @@ No language gets special treatment in the IDE itself. See **[PHILOSOPHY.md](PHIL
 
 ### Form designer & project
 - 🎨 **Visual form designer** — drag-and-drop controls on a Win98-style canvas
-- 📦 **Built-in controls** — CommandButton, TextBox, Label, CheckBox, OptionButton, ComboBox, ListBox, Frame, PictureBox, Timer, Shape, Menu, HScrollBar, VScrollBar, and Image, which loads and runs but is not yet in the toolbox ([#860](https://github.com/hexide-io/HexIDE/issues/860)); a project that references an in-box OCX library adds its implemented controls to the toolbox
+- 📦 **Built-in controls** — CommandButton, TextBox, Label, CheckBox, OptionButton, ComboBox, ListBox, Frame, PictureBox, Timer, Shape, Menu, HScrollBar, VScrollBar, and Image. The toolbox includes Image ([#860](https://github.com/hexide-io/HexIDE/issues/860)). A project that references an in-box OCX library adds its implemented controls to the toolbox
 - 💾 **Native VB6 project format** — reads `.vbp`, `.frm`, `.frx`, `.bas`, `.cls`; writes `.vbp`,
   `.frm`, `.bas`, `.cls` (`.frx` companions are preserved as-is, not regenerated — see
   [Opening real VB6 projects](#real-projects))

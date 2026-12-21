@@ -133,7 +133,8 @@ the first procedure. A syntax error there failed the whole module decision and l
 tree. Choosing between an options-only module and a body commits before the procedure's statements.
 The issue records identical diagnostics and procedure counts across 49 real VB6 files, and acceptance
 of options-only text with trailing colons. `moduleOptions` stays to preserve those trailing separators.
-The interpreter's copy is unchanged; statement recovery remains the separate #938 work.
+This fix leaves the interpreter's copy as it was. The bundled server's statement recovery stops at the next
+newline, colon or end of file (#938).
 
 **Fix 9 is narrow on purpose (2026-10-22).** `argsCall` needs at least one argument, and widening it would have been
 the one-line fix. It would also have accepted `Foo ,` for an ordinary procedure, which `vb6.exe` refuses as "Syntax
@@ -177,8 +178,9 @@ statement, a continuation and a comment alike, measured with `vb6.exe /make` on 
 CR or LF in VB6 source", hexide-io/HexIDE#1020). The rule took only the first two, so a form whose code section has a
 lone CR, which reaches the interpreter as it was read, was a syntax error to F5 (hexide-io/HexIDE#1426). `COMMENT`
 already stopped at a lone CR and continues through `LINE_CONTINUATION`, so it needed nothing of its own. The bundled
-server's `NEWLINE` still takes only CRLF and LF, and belongs with hexide-io/HexIDE#1052, where its whole position model
-is LF-only. `GrammarParityTests` compares rule inventories, not bodies, so it doesn't see the two disagree.
+server gained lone CR support separately in hexide-io/HexIDE#1052. Its lexer and position model now count CR,
+LF and CRLF as line endings, including mixed endings. `GrammarParityTests` compares rule inventories, so it
+didn't catch the earlier difference in the lexer rules.
 
 ## Open gaps (found, not yet fixed)
 
