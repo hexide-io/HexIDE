@@ -31,6 +31,24 @@ public static class LanguageServerDefaults
     public const string BundledVb6Id = "hexide.vb6";
 
     /// <summary>
+    /// Whether <paramref name="entry"/> starts HexIDE's own server exactly as <see cref="For"/> describes it: the located
+    /// command and arguments over standard I/O, with nothing in its environment or working directory. A user's entry that
+    /// reuses the bundled id with anything else is someone else's server (#7484), whatever its id says.
+    /// </summary>
+    public static bool IsOwnServer(LanguageServerEntry entry, LspServerInfo? located)
+    {
+        if (located is null || entry.Id != BundledVb6Id || entry.Command is not { } command)
+            return false;
+        if (!string.Equals(entry.Transport ?? "stdio", "stdio", StringComparison.OrdinalIgnoreCase)
+            || entry.Environment is { Count: > 0 } || !string.IsNullOrEmpty(entry.WorkingDirectory))
+            return false;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return string.Equals(command, located.FileName, comparison)
+            && string.Equals(entry.Arguments?.ToString() ?? "",
+                BundledArguments(located.Arguments, Distribution.Current).Trim(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The default entries for this installation.
     ///
     /// <para>

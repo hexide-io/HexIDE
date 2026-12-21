@@ -33,6 +33,19 @@ public class ProjectGroupDefinition : INotifyPropertyChanged
     // Unknown lines from the .vbg file, preserved verbatim for round-trip fidelity.
     public List<string> UnknownLines { get; } = [];
 
+    /// <summary>
+    /// The projects the group's file names that its opening refused, as the file wrote them: each named another computer, a
+    /// device or a file stream (#5920). A language server reading the group's file itself could reach them (#7484).
+    /// Append-only, since a security gate reads it.
+    /// </summary>
+    public IReadOnlyList<RefusedPath> RefusedProjects => refusedProjectsView ??= refusedProjects.AsReadOnly();
+
+    /// <summary>Records a project the group's opening refused, as its file wrote it and where that leads, joined by text alone.</summary>
+    public void RecordRefusedProject(string written, string where) => refusedProjects.Add(new RefusedPath(written, where));
+
+    private readonly List<RefusedPath> refusedProjects = [];
+    private System.Collections.ObjectModel.ReadOnlyCollection<RefusedPath>? refusedProjectsView;
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private bool SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)

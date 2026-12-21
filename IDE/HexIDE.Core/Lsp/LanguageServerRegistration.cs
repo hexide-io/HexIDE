@@ -125,4 +125,15 @@ public sealed record LanguageServerRegistration(
     /// user may replace, or the granted owner's, since any other owner is refused the id.
     /// </summary>
     public bool Bundled { get; init; }
+
+    /// <summary>
+    /// Whether this starts HexIDE's own server, as located, with its own arguments and nothing in its environment: not just
+    /// under the bundled id, which a user's entry may reuse with a command of its own (#7484). Only such a server is told
+    /// about a project still waiting for its code-trust answer (<see cref="ILanguageServerReach"/>).
+    /// </summary>
+    /// <remarks>
+    /// <c>LanguageServerRegistrationFactory</c> is its only setter, and it is a security gate: setting it anywhere else, an
+    /// add-in's registration route included, needs a security review first.
+    /// </remarks>
+    public bool OwnServer { get; init; }
 }
