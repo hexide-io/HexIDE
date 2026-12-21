@@ -125,11 +125,10 @@ public partial class UserControlKeyTests
     [InlineData("ReadProperties", "Set Extender = Nothing", "#6899")]
     [InlineData("ReadProperties", "Set Extender.Object = Nothing", "#6899")]
     [InlineData("ReadProperties", "Set UserControl.Extender = Nothing", "#6899")]
-    [InlineData("ReadProperties", "UserControl.Extender.Move 0, 0", "#6899")]
     [InlineData("ReadProperties", "CallByName Extender, \"Move\", VbMethod, 0, 0", "#6899")]
     [InlineData("ReadProperties", "Extender.Visible = False", "#6899")]
-    [InlineData("ReadProperties", "Debug.Print Extender.DragIcon", "#6899")]
-    [InlineData("ReadProperties", "Debug.Print Extender.Cancel", "#6899")]
+    [InlineData("ReadProperties", "Extender.SetFocus", "#6899")]
+    [InlineData("ReadProperties", "Extender.Drag 1", "#6899")]
     [InlineData("ReadProperties", "Extender.OwnMethod", "#6899")]
     public void Instance_extender_refuses_unimplemented_uses(string eventName, string statement, string issue)
     {
@@ -152,7 +151,6 @@ public partial class UserControlKeyTests
 
     // #6899: these reads were only measured without a public Enabled or with DefaultCancel left off.
     [AvaloniaTheory]
-    [InlineData("Enabled", "")]
     [InlineData("Default", "DefaultCancel = -1")]
     [InlineData("Cancel", "DefaultCancel = -1")]
     public void Instance_extender_refuses_unmeasured_member_configurations(string member, string settings)
@@ -168,6 +166,160 @@ public partial class UserControlKeyTests
 
         run.Faults.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
             .Which.Message.Should().Contain("#6899");
+    }
+
+    // #6899, docs/vb6-fidelity-oracle/a-usercontrols-extender-read-from-inside-it.md.
+    private static string EnabledProbe(string attribute, string show = "") => $$"""
+        Public Property Get Enabled() As Boolean
+            {{attribute}}
+            Debug.Print "get"
+            Enabled = False
+        End Property
+        Public Property Let Enabled(ByVal NewValue As Boolean)
+            Debug.Print "let"
+            Debug.Print NewValue
+        End Property
+        Private Sub UserControl_Show()
+            {{show}}
+        End Sub
+        """;
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("Attribute Enabled.VB_UserMemId = -514")]
+    public void Instance_extender_Enabled_calls_the_controls_getter_once(string attribute)
+    {
+        using var run = new Run("", blocks: Block("P.Dial", "Badge1", 0),
+            controlCode: EnabledProbe(attribute, "Debug.Print Extender.Enabled"));
+
+        run.Faults.Should().BeEmpty();
+        run.CompileErrors.Should().BeEmpty();
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("get", false);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("Attribute Enabled.VB_UserMemId = -514")]
+    public void Instance_extender_Enabled_calls_the_controls_setter_once(string attribute)
+    {
+        using var run = new Run("", blocks: Block("P.Dial", "Badge1", 0),
+            controlCode: EnabledProbe(attribute, "Extender.Enabled = True"));
+
+        run.Faults.Should().BeEmpty();
+        run.CompileErrors.Should().BeEmpty();
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("let", true);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("Attribute Enabled.VB_UserMemId = -514")]
+    public async Task Placed_control_Enabled_calls_its_getter_once_through_CallByName(string attribute)
+    {
+        using var run = new Run("", blocks: Block("P.Dial", "Badge1", 0), controlCode: EnabledProbe(attribute));
+
+        await run.Code("Debug.Print CallByName(Form1.Badge1, \"Enabled\", VbGet)");
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("get", false);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("Attribute Enabled.VB_UserMemId = -514")]
+    public async Task Placed_control_Enabled_uses_its_own_property_from_the_form(string attribute)
+    {
+        using var run = new Run("", blocks: Block("P.Dial", "Badge1", 0), controlCode: EnabledProbe(attribute));
+
+        await run.Code("Debug.Print Form1.Badge1.Enabled\nForm1.Badge1.Enabled = True");
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("get", false, "let", true);
+    }
+
+    [AvaloniaFact]
+    public void Instance_extender_Enabled_assignment_without_its_own_property_is_438()
+    {
+        using var run = new Run("", blocks: Block("P.Dial", "Badge1", 0), controlCode: """
+            Private Sub UserControl_Show()
+                On Error Resume Next
+                Extender.Enabled = False
+                Debug.Print Err.Number
+            End Sub
+            """);
+
+        run.Faults.Should().BeEmpty();
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(438L);
+    }
+
+    [AvaloniaFact]
+    public void Instance_extender_DragIcon_is_a_Picture()
+    {
+        using var run = new Run("", blocks: Block("P.UcX", "Badge1", 0), controlName: "UcX", controlCode: """
+            Private Sub UserControl_Show()
+                Debug.Print TypeName(Extender.DragIcon)
+            End Sub
+            """);
+
+        run.Faults.Should().BeEmpty();
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("Picture");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Cancel")]
+    [InlineData("Default")]
+    [InlineData("DataField")]
+    [InlineData("DataMember")]
+    [InlineData("DataChanged")]
+    [InlineData("DataSource")]
+    [InlineData("DataBindings")]
+    public void Instance_extender_returns_438_for_the_measured_missing_members(string member)
+    {
+        using var run = new Run("", blocks: Block("P.UcX", "Badge1", 0), controlName: "UcX", controlCode: $$"""
+            Private Sub UserControl_Show()
+                On Error Resume Next
+                Dim Result
+                Result = Extender.{{member}}
+                Debug.Print Err.Number
+            End Sub
+            """);
+
+        run.Faults.Should().BeEmpty();
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(438L);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Extender.Move 300, 400", 300f, 400f, 1200f, 900f)]
+    [InlineData("UserControl.Extender.Move 500, 600, 1500, 700", 500f, 600f, 1500f, 700f)]
+    public async Task Instance_extender_Move_updates_the_placement(string call, float left, float top, float width, float height)
+    {
+        using var run = new Run("", controlName: "UcX", blocks: ExtenderProbeBlocks, controlCode: $$"""
+            Private Sub UserControl_Show()
+                If Extender.Name <> "Badge1" Then Exit Sub
+                {{call}}
+                Debug.Print Extender.Left
+                Debug.Print Extender.Top
+                Debug.Print Extender.Width
+                Debug.Print Extender.Height
+            End Sub
+            """);
+
+        run.Faults.Should().BeEmpty();
+        await run.Code("Debug.Print Badge1.Left\nDebug.Print Badge1.Top\nDebug.Print Badge1.Width\nDebug.Print Badge1.Height");
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(left, top, width, height, left, top, width, height);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Extender.ZOrder 0")]
+    [InlineData("Extender.ZOrder")]
+    public void Instance_extender_ZOrder_returns(string call)
+    {
+        using var run = new Run("", blocks: Block("P.Dial", "Badge1", 0), controlCode: $$"""
+            Private Sub UserControl_Show()
+                {{call}}
+                Debug.Print "returned"
+            End Sub
+            """);
+
+        run.Faults.Should().BeEmpty();
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("returned");
     }
 
     // #6584 runs a later Resize synchronously when the outer control sets Width. #6608 leaves its extender Width unmeasured.

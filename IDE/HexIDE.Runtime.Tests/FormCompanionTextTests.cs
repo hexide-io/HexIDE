@@ -166,6 +166,55 @@ public class FormCompanionTextTests
         Component(loaded, "TextBox").GetPropertyOrDefault(VBProperties.TextProperty).Should().Be(value);
     }
 
+    // VB6 SP6 at 1252 and 932, #6771's 2026-12-14 oracle section: text outside ASCII with a line break goes to a record
+    // whatever its length, holding the code page's bytes, the break included, and a run reads it back whole.
+    [Theory]
+    [InlineData(1252, "TextBox", "Text", false, "é\r\nx", "04000000E90D0A78")]
+    [InlineData(1252, "TextBox", "Text", true, "é\r\nx", "04E90D0A78")]
+    [InlineData(1252, "TextBox", "Text", false, "é\nx", "03000000E90A78")]
+    [InlineData(1252, "TextBox", "Text", true, "é\nx", "03E90A78")]
+    [InlineData(1252, "Label", "Caption", false, "é\r\nx", "04000000E90D0A78")]
+    [InlineData(1252, "Menu", "Caption", false, "é\r\nx", "04000000E90D0A78")]
+    [InlineData(932, "TextBox", "Text", false, "あ\r\nx", "0500000082A00D0A78")]
+    [InlineData(932, "TextBox", "Text", true, "あ\r\nx", "0582A00D0A78")]
+    [InlineData(932, "Label", "Caption", false, "あ\r\nx", "0500000082A00D0A78")]
+    public async Task Text_outside_ASCII_with_a_line_break_goes_to_a_record_of_the_code_pages_bytes(int codePage,
+        string type, string property, bool multiLine, string value, string record)
+    {
+        var multilineLine = multiLine ? "      MultiLine       =   -1  'True\r\n" : "";
+        var form = Load(Source(type, $"{property} = \"\"", multilineLine), new Sink());
+        form.TextEncoding = new Vb6TextEncoding(codePage);
+        Component(form, type).SetUntypedProperty(Component(form, type).BaseClass.PropertiesByName[property], value);
+        var citedLine = PropertyLine(type, property, (multiLine ? "" : "$") + Citation);
+        var bytes = Convert.FromHexString(record);
+        var loaded = await LoadFromDisk(Source(type, citedLine.TrimStart(), multilineLine), bytes, form.TextEncoding);
+
+        using var scope = new AssertionScope();
+        CheckSave(form, citedLine, bytes);
+        Component(loaded, type).GetBoxedPropertyOrDefault(Component(loaded, type).BaseClass.PropertiesByName[property])
+            .Should().Be(value);
+    }
+
+    // 130 あ, CR, LF and x: 263 bytes, past a one-byte length, measured at 932 in the same section.
+    [Theory]
+    [InlineData(false, "07010000")]
+    [InlineData(true, "FF0701")]
+    public async Task A_long_932_value_with_a_line_break_counts_its_bytes(bool multiLine, string prefix)
+    {
+        var value = new string('あ', 130) + "\r\nx";
+        var multilineLine = multiLine ? "      MultiLine       =   -1  'True\r\n" : "";
+        var form = Load(Source("TextBox", "Text = \"\"", multilineLine), new Sink());
+        form.TextEncoding = new Vb6TextEncoding(932);
+        Component(form, "TextBox").SetProperty(VBProperties.TextProperty, value);
+        byte[] record = [.. Convert.FromHexString(prefix), .. JapaneseBytes(130), 0x0D, 0x0A, (byte)'x'];
+        var citedLine = PropertyLine("TextBox", "Text", (multiLine ? "" : "$") + Citation);
+        var loaded = await LoadFromDisk(Source("TextBox", citedLine.TrimStart(), multilineLine), record, form.TextEncoding);
+
+        using var scope = new AssertionScope();
+        CheckSave(form, citedLine, record);
+        Component(loaded, "TextBox").GetPropertyOrDefault(VBProperties.TextProperty).Should().Be(value);
+    }
+
     private static byte[] JapaneseBytes(int count) => Convert.FromHexString(string.Concat(Enumerable.Repeat("82A0", count)));
 
     private static async Task<FormDefinition> LoadFromDisk(string source, byte[] record, Vb6TextEncoding hostEncoding,
@@ -284,6 +333,22 @@ public class FormCompanionTextTests
         Component(form, "TextBox").SetProperty(VBProperties.TextProperty, value);
 
         CheckSave(form, PropertyLine("TextBox", "Text", $"\"{value}\""), null);
+    }
+
+    // With no ANSI code page, text outside ASCII stays quoted, so a line break in it still refuses the save (#6771).
+    [Theory]
+    [InlineData(65001)]
+    [InlineData(28591)]
+    public void UTF8_and_byte_for_byte_forms_refuse_a_line_break_outside_ASCII(int codePage)
+    {
+        var form = Load(Source("TextBox", "Text = \"\""), new Sink());
+        form.TextEncoding = new Vb6TextEncoding(codePage);
+        Component(form, "TextBox").SetProperty(VBProperties.TextProperty, "é\r\nx");
+        var serializer = new FormSerializer();
+
+        using var scope = new AssertionScope();
+        serializer.UnwritableQuotedProperties(form, "Form1.frm").Should().ContainSingle().Which.Should().EndWith(".Text");
+        serializer.Serialize(form, "Form1.frm").Item2.Should().BeNull();
     }
 
     // #6771 applies HexIDE's 65,535-byte limit to ANSI text.

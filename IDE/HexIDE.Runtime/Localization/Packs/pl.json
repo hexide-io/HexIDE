@@ -148,6 +148,7 @@
     "Str.PropDesc.MaskColor": "Kolor przezroczystych pikseli.",
     "Str.PropDesc.UseMaskColor": "Czy używać koloru maski.",
     "Str.PropDesc.Index": "Indeks elementu tablicy kontrolek lub pusty dla pojedynczej kontrolki.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland wymagał natywnego Wayland, ale nie można połączyć się z żadnym wyświetlaczem Wayland: {0}. Ustaw HEXIDE_PLATFORM na x11 lub auto albo usuń tę zmienną."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland wymagał natywnego Wayland, ale nie można połączyć się z żadnym wyświetlaczem Wayland: {0}. Ustaw HEXIDE_PLATFORM na x11 lub auto albo usuń tę zmienną.",
+    "Str.Standalone.DownloadedCodeRefused": "Kod tego projektu pochodzi spoza tego komputera, dlatego nie jest tutaj uruchamiany: {0}. Aby mimo to go uruchomić, uruchom HexIDE.Standalone z opcją --allow-downloaded."
   }
 }

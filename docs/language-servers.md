@@ -681,7 +681,7 @@ imports the project with `rdcore.importProject`:
   "pipeName": "RDCore.HexIDE",
   "pipeRole": "connect",
   "command": "path/to/RDCore.LanguageServer.exe",
-  "arguments": "--pipe-name {pipe} --workspace {workspaceUri}",
+  "arguments": "--pipe-name {pipe} --workspace {workspaceUri} --platform-root path/to/rdcore",
   "priority": 10,
   "restartOnProjectChange": true,
   "workspaceArtifact": { "path": ".rdproj", "provider": "rdcore" },
@@ -700,7 +700,11 @@ which responds to changed generated file bytes; adding an outside source folder 
 Membership here uses the workspace's project snapshots: a project without a chosen folder gives a server no
 folder to load, so it counts from when its folder is chosen.
 
-Give `command` the absolute path of your build. The import needs a saved project: an unsaved one is reported
+Give `command` the absolute path of your build.
+`--platform-root` takes the absolute path of the unpacked RDCore folder that contains `rdcore.json` and
+the `RDCore.LanguageServer` folder. If neither the option nor `RDCORE_PLATFORM_ROOT` is set, RDCore's
+language server stops at once with "The platform root is not given", and HexIDE reports that the process exited.
+The import needs a saved project: an unsaved one is reported
 in Tools → Language Servers rather than given an invented URI. If your build doesn't advertise
 `rdcore.importProject`, the same window reports the command as unavailable: use the
 [`rdcore` workspace-artefact provider](#generated-workspace-files) in place of `projectImport`.

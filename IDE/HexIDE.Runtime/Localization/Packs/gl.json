@@ -148,6 +148,7 @@
     "Str.PropDesc.MaskColor": "A cor empregada para os píxeles transparentes.",
     "Str.PropDesc.UseMaskColor": "Indica se se usa a cor da máscara.",
     "Str.PropDesc.Index": "Índice do elemento da matriz de controis, ou baleiro para un control simple.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland requiría Wayland nativo, pero non se puido acceder a ningunha pantalla Wayland: {0}. Estableza HEXIDE_PLATFORM en x11 ou auto, ou elimine a variable."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland requiría Wayland nativo, pero non se puido acceder a ningunha pantalla Wayland: {0}. Estableza HEXIDE_PLATFORM en x11 ou auto, ou elimine a variable.",
+    "Str.Standalone.DownloadedCodeRefused": "O código deste proxecto procede de fóra deste ordenador, así que non se executa aquí: {0}. Para executalo igualmente, inicie HexIDE.Standalone con --allow-downloaded."
   }
 }

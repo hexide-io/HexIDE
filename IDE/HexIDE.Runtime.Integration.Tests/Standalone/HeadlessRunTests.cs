@@ -58,10 +58,18 @@ public sealed class HeadlessRunTests : IDisposable
     [Fact]
     public async Task A_compile_error_at_execution_reports_the_compile_diagnostic()
     {
-        // A host-library Declare keeps the interpreter's compile refusal on Linux as well as Windows (#4820).
+        WriteProject("x = MissingProcedure()");
+
+        await CheckExit(2, "compile: Sub or Function not defined (MissingProcedure)");
+    }
+
+    [Fact]
+    public async Task A_native_declare_reports_the_refusal()
+    {
+        // A host-library Declare reaches the same refusal on Linux as on Windows (#7132).
         WriteProject("x = NativeCall()", declarations: "Private Declare Function NativeCall Lib \"native.so\" () As Long");
 
-        await CheckExit(2, "compile: Sub or Function not defined (NativeCall)");
+        await CheckExit(5, "internal: NotImplementedException: Calling NativeCall in native.so isn't implemented yet: HexIDE doesn't call native code (#6383)");
     }
 
     [Fact]
@@ -123,6 +131,70 @@ public sealed class HeadlessRunTests : IDisposable
         await CheckExit(exitCode, diagnostic);
     }
 
+    public static bool OnWindows => OperatingSystem.IsWindows();
+
+    private const string Usage =
+        "load: usage: HexIDE.Standalone --headless <project.vbp> [--command <text>] [--allow-downloaded]";
+
+    // #7015: the IDE asks before running code from outside this computer (#1121), and a headless run can't ask.
+    [Fact(Skip = "The Mark of the Web is an NTFS stream.", SkipUnless = nameof(OnWindows))]
+    public async Task A_downloaded_module_is_refused_before_any_code_runs()
+    {
+        WriteProject("Open \"ran.txt\" For Output As #1\r\nClose #1");
+        var module = MarkDownloaded(Path.Combine(directory, "Source", "Module1.bas"));
+
+        await CheckExit(6, $"trust: code from outside this computer: {module}; run with --allow-downloaded to run it anyway");
+        File.Exists(Path.Combine(directory, "ran.txt")).Should().BeFalse();
+    }
+
+    [Fact(Skip = "The Mark of the Web is an NTFS stream.", SkipUnless = nameof(OnWindows))]
+    public async Task A_downloaded_startup_forms_file_is_refused_before_the_window_check()
+    {
+        WriteProject("", startup: "Form1", formCode: "");
+        var form = MarkDownloaded(Path.Combine(directory, "Source", "Form1.frm"));
+
+        await CheckExit(6, $"trust: code from outside this computer: {form}; run with --allow-downloaded to run it anyway");
+    }
+
+    [Theory(Skip = "The Mark of the Web is an NTFS stream.", SkipUnless = nameof(OnWindows))]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Allow_downloaded_runs_a_downloaded_module(bool withCommand)
+    {
+        WriteProject("Open \"ran.txt\" For Output As #1\r\nPrint #1, Command$;\r\nClose #1");
+        MarkDownloaded(Path.Combine(directory, "Source", "Module1.bas"));
+
+        await CheckExit(0, "", withCommand ? "c" : null, "--allow-downloaded");
+        File.ReadAllText(Path.Combine(directory, "ran.txt")).Should().Be(withCommand ? "c" : "from project");
+    }
+
+    [Fact]
+    public async Task An_unmarked_project_runs_without_the_flag()
+    {
+        WriteProject("Open \"ran.txt\" For Output As #1\r\nClose #1");
+
+        await CheckExit(0, "");
+        File.Exists(Path.Combine(directory, "ran.txt")).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("--allow-downloaded", "--allow-downloaded")]
+    [InlineData("--unknown")]
+    [InlineData("--command")]
+    public async Task A_repeated_unknown_or_incomplete_option_is_a_usage_error(params string[] extra)
+    {
+        WriteProject("");
+
+        await CheckExit(3, Usage, null, extra);
+    }
+
+    // As a browser or Explorer's unzipping writes it: zone 3 is the Internet.
+    private static string MarkDownloaded(string path)
+    {
+        File.WriteAllText(path + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n");
+        return HexIDE.IO.LocalPath.Comparable(path);
+    }
+
     private string ProjectPath => Path.Combine(directory, "Test.vbp");
 
     private void WriteProject(string main, string startup = "Sub Main", string declarations = "", string? formCode = null)
@@ -139,7 +211,7 @@ public sealed class HeadlessRunTests : IDisposable
                 formCode.ReplaceLineEndings("\r\n") + "\r\n");
     }
 
-    private async Task CheckExit(int code, string diagnostic, string? command = null)
+    private async Task CheckExit(int code, string diagnostic, string? command = null, params string[] extra)
     {
         var info = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {
@@ -156,6 +228,8 @@ public sealed class HeadlessRunTests : IDisposable
             info.ArgumentList.Add("--command");
             info.ArgumentList.Add(command);
         }
+        foreach (var argument in extra)
+            info.ArgumentList.Add(argument);
         info.Environment.Remove("DISPLAY");
         info.Environment.Remove("WAYLAND_DISPLAY");
 

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
@@ -66,6 +67,19 @@ public sealed class RuntimeMenuFocusTests : IDisposable
         End Sub
         """;
 
+    private const string ReportNoControl = """
+        Public Sub ReportFocus()
+            On Error Resume Next
+            Dim controlName As String
+            controlName = Screen.ActiveControl.Name
+            Debug.Print "screen.Name|" & Err.Number
+            Err.Clear
+            Debug.Print "form nothing|" & (Form1.ActiveControl Is Nothing)
+            controlName = Form1.ActiveControl.Name
+            Debug.Print "form.Name|" & Err.Number
+        End Sub
+        """;
+
     // VB6 SP6, native and p-code, sitting 1218c (kmt): https://github.com/hexide-io/HexIDE/pull/7396.
     [AvaloniaFact]
     public void Escape_returns_focus_and_keyboard_input_to_the_text_box()
@@ -97,21 +111,9 @@ public sealed class RuntimeMenuFocusTests : IDisposable
     [AvaloniaFact]
     public void Escape_leaves_a_menu_only_form_without_a_focused_control()
     {
-        const string report = """
-            Public Sub ReportFocus()
-                On Error Resume Next
-                Dim controlName As String
-                controlName = Screen.ActiveControl.Name
-                Debug.Print "screen.Name|" & Err.Number
-                Err.Clear
-                Debug.Print "form nothing|" & (Form1.ActiveControl Is Nothing)
-                controlName = Form1.ActiveControl.Name
-                Debug.Print "form.Name|" & Err.Number
-            End Sub
-            """;
         using var assertions = new AssertionScope();
         var run = MDIChildRuntimeTests.Run("Form1.Show", designerLines: Menu, ordinaryForm: true,
-            form1Events: KeyEvents + Environment.NewLine + report,
+            form1Events: KeyEvents + Environment.NewLine + ReportNoControl,
             input: window =>
             {
                 window.FocusManager!.GetFocusedElement().Should().BeNull();
@@ -128,6 +130,75 @@ public sealed class RuntimeMenuFocusTests : IDisposable
             "key|Form1 KeyDown 75 0", "key|Form1 KeyPress 107", "key|Form1 KeyUp 75 0");
         run.Log.Should().Contain("screen.Name|91");
         run.Log.Should().ContainInOrder("form nothing|True", "form.Name|91");
+    }
+
+    // #7463 applies the 1218c kmt and kmn post-dismissal rows to the system menu: https://github.com/hexide-io/HexIDE/pull/7396.
+    [AvaloniaFact]
+    public void Closing_the_system_menu_preserves_text_box_focus_and_keyboard_input()
+    {
+        using var assertions = new AssertionScope();
+        var run = RunWithSystemMenuBar(TextBox + Environment.NewLine + Menu, ReportTextFocus, window =>
+        {
+            var text = window.GetVisualDescendants().OfType<VBTextBox>().Single();
+            window.FocusManager!.GetFocusedElement().Should().BeSameAs(text);
+            TypeK(window);
+            OpenAndCloseSystemMenu(window);
+            window.FocusManager.GetFocusedElement().Should().BeSameAs(text);
+            window.ExecuteSub("ReportFocus");
+            Dispatcher.UIThread.RunJobs();
+            TypeK(window);
+        });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.Contains('|')).Should().Equal(
+            "key|Text1 KeyDown 75 0", "key|Text1 KeyPress 107", "key|Text1 KeyUp 75 0",
+            "screen|Text1", "form|Text1",
+            "key|Text1 KeyDown 75 0", "key|Text1 KeyPress 107", "key|Text1 KeyUp 75 0");
+    }
+
+    [AvaloniaFact]
+    public void Closing_the_system_menu_leaves_a_menu_only_form_without_a_focused_control()
+    {
+        using var assertions = new AssertionScope();
+        var run = RunWithSystemMenuBar(Menu, ReportNoControl, window =>
+        {
+            window.FocusManager!.GetFocusedElement().Should().BeNull();
+            OpenAndCloseSystemMenu(window);
+            window.FocusManager.GetFocusedElement().Should().BeNull();
+            window.ExecuteSub("ReportFocus");
+            Dispatcher.UIThread.RunJobs();
+            TypeK(window);
+        });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.Contains('|')).Should().Equal("screen.Name|91", "form nothing|True", "form.Name|91",
+            "key|Form1 KeyDown 75 0", "key|Form1 KeyPress 107", "key|Form1 KeyUp 75 0");
+    }
+
+    private static MDIChildRuntimeTests.Result RunWithSystemMenuBar(string designerLines, string reportFocus,
+        Action<VBFormRuntime> input)
+    {
+        var previous = FormNativeMenu.UseSystemMenuBar;
+        FormNativeMenu.UseSystemMenuBar = true;
+        try
+        {
+            return MDIChildRuntimeTests.Run("Form1.Show", designerLines: designerLines, ordinaryForm: true,
+                form1Events: KeyEvents + Environment.NewLine + reportFocus, input: input);
+        }
+        finally
+        {
+            FormNativeMenu.UseSystemMenuBar = previous;
+        }
+    }
+
+    private static void OpenAndCloseSystemMenu(VBFormRuntime window)
+    {
+        var submenu = NativeMenu.GetMenu(window)!.Items.OfType<NativeMenuItem>().Single().Menu!;
+        FormNativeMenuTests.OpeningBridge().Invoke(submenu, null);
+        // An open and close before the dispatcher runs is treated as a menu read (#5379).
+        Dispatcher.UIThread.RunJobs();
+        FormNativeMenuTests.ClosedBridge().Invoke(submenu, null);
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static void OpenAndDismissMenu(VBFormRuntime window)

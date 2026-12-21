@@ -63,7 +63,7 @@ public class ProviderPackOwnershipTests
             .Where(key => key.StartsWith("Str.", StringComparison.Ordinal)).ToHashSet();
         // NotRunByDesign frames a refusal of a control left out by design (#7025).
         keys.Should().BeEquivalentTo(["Str.Standalone.WaylandUnavailableEnvironment", "Str.ProjectRunner.NotImplementedYet",
-            "Str.ProjectRunner.NotRunByDesign"]);
+            "Str.ProjectRunner.NotRunByDesign", "Str.Standalone.DownloadedCodeRefused"]);
         ProviderKeys().Should().Contain(keys);
     }
 

@@ -166,8 +166,8 @@ public class FormNativeMenuTests
         return method;
     }
 
-    private static MethodInfo OpeningBridge() => MenuBridge("RaiseOpening");
-    private static MethodInfo ClosedBridge() => MenuBridge("RaiseClosed");
+    internal static MethodInfo OpeningBridge() => MenuBridge("RaiseOpening");
+    internal static MethodInfo ClosedBridge() => MenuBridge("RaiseClosed");
     private static MethodInfo NeedsUpdateBridge() => MenuBridge("RaiseNeedsUpdate");
 
     [Fact]

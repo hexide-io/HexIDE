@@ -148,6 +148,7 @@
     "Str.PropDesc.MaskColor": "Boja za providne piksele.",
     "Str.PropDesc.UseMaskColor": "Da li se koristi boja maske.",
     "Str.PropDesc.Index": "Indeks elementa niza kontrola ili prazno za samostalnu kontrolu.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland zahteva izvorni Wayland, ali nije moguće pristupiti Wayland ekranu: {0}. Postavite HEXIDE_PLATFORM na x11 ili auto, ili uklonite promenljivu."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland zahteva izvorni Wayland, ali nije moguće pristupiti Wayland ekranu: {0}. Postavite HEXIDE_PLATFORM na x11 ili auto, ili uklonite promenljivu.",
+    "Str.Standalone.DownloadedCodeRefused": "Kod ovog projekta potiče izvan ovog računara, pa se ovde ne pokreće: {0}. Da biste ga ipak pokrenuli, pokrenite HexIDE.Standalone sa --allow-downloaded."
   }
 }

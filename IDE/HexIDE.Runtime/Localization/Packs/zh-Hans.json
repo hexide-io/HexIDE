@@ -148,6 +148,7 @@
     "Str.PropDesc.MaskColor": "透明像素使用的颜色。",
     "Str.PropDesc.UseMaskColor": "是否使用遮罩颜色。",
     "Str.PropDesc.Index": "控件数组元素的索引；独立控件则为空。",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland 要求使用原生 Wayland，但无法连接到 Wayland 显示：{0}。 请将 HEXIDE_PLATFORM 设为 x11 或 auto，或取消设置该变量。"
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland 要求使用原生 Wayland，但无法连接到 Wayland 显示：{0}。 请将 HEXIDE_PLATFORM 设为 x11 或 auto，或取消设置该变量。",
+    "Str.Standalone.DownloadedCodeRefused": "此项目的代码来自这台计算机之外，因此不会在此运行：{0}。若仍要运行，请使用 --allow-downloaded 启动 HexIDE.Standalone。"
   }
 }

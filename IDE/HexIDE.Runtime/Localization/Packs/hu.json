@@ -148,6 +148,7 @@
     "Str.PropDesc.MaskColor": "Az átlátszó képpontokhoz használt szín.",
     "Str.PropDesc.UseMaskColor": "Használja-e a maszkszínt.",
     "Str.PropDesc.Index": "A vezérlőtömb elemének indexe, vagy üres önálló vezérlő esetén.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "A HEXIDE_PLATFORM=wayland natív Wayland használatát követelte meg, de nem érhető el Wayland-kijelző: {0}. Állítsa a HEXIDE_PLATFORM értékét x11 vagy auto értékre, vagy törölje a változót."
+    "Str.Standalone.WaylandUnavailableEnvironment": "A HEXIDE_PLATFORM=wayland natív Wayland használatát követelte meg, de nem érhető el Wayland-kijelző: {0}. Állítsa a HEXIDE_PLATFORM értékét x11 vagy auto értékre, vagy törölje a változót.",
+    "Str.Standalone.DownloadedCodeRefused": "A projekt kódja ezen a számítógépen kívülről származik, ezért itt nem fut: {0}. Ha mégis futtatni szeretné, indítsa a HexIDE.Standalone programot a --allow-downloaded kapcsolóval."
   }
 }

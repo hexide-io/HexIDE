@@ -77,7 +77,7 @@ public class ProjectSmokeRunnerTests
 
             var result = await ProjectSmokeRunner.Run(project);
             result.Status.Should().Be("refused", result.Detail);
-            result.Detail.Should().Contain("Sub or Function not defined (GetCurrentProcessId)");
+            result.Detail.Should().Be("Calling GetCurrentProcessId in native.so isn't implemented yet: HexIDE doesn't call native code (#6383)");
         }
         finally { Directory.Delete(directory, true); }
     }

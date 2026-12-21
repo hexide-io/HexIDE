@@ -148,6 +148,7 @@
     "Str.PropDesc.MaskColor": "Läpinäkyvien pikselien väri.",
     "Str.PropDesc.UseMaskColor": "Käytetäänkö maskin väriä.",
     "Str.PropDesc.Index": "Ohjausobjektitaulukon alkion indeksi tai tyhjä yksittäiselle ohjausobjektille.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland vaati natiivia Waylandia, mutta Wayland-näyttöön ei saatu yhteyttä: {0}. Aseta HEXIDE_PLATFORM arvoon x11 tai auto tai poista muuttuja."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland vaati natiivia Waylandia, mutta Wayland-näyttöön ei saatu yhteyttä: {0}. Aseta HEXIDE_PLATFORM arvoon x11 tai auto tai poista muuttuja.",
+    "Str.Standalone.DownloadedCodeRefused": "Tämän projektin koodi on peräisin tämän tietokoneen ulkopuolelta, joten sitä ei suoriteta tässä: {0}. Jos haluat suorittaa sen silti, käynnistä HexIDE.Standalone valitsimella --allow-downloaded."
   }
 }
