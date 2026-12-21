@@ -735,11 +735,11 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
   change what it asks. The pre-pass's tables can't answer it either: a procedure's locals aren't collected until it
   runs, so a lookup there would confidently call a local undefined, which is worse than today's text. A language
   engine over the LSP seam, such as RDCore, is where that answer would come from. Ruled on #2290, 2026-11-16.
-- **Why, the stored context:** the all-procedures placeholder still lacks a stored module at design time and uses
-  the paused module. Explicit module contexts are supported within that module. This part is in bounds and is
-  [#4354](https://github.com/hexide-io/HexIDE/issues/4354): Add Watch offers a Module and a Procedure, as VB6's does.
-- **Status:** **partial by design** for design-time and after-End name resolution (above). Context selection and
-  storage remain, as #4354. Cross-module contexts are measured and followed since #4481: a procedure's or class's watch
+- **Stored context:** Add Watch and Edit Watch let the user choose a Module and a Procedure and store the
+  resulting context ([#4354](https://github.com/hexide-io/HexIDE/issues/4354)). The Module list also offers
+  (All Modules), as measured in #4452.
+- **Status:** **partial by design** for design-time and after-End name resolution (above). Cross-module
+  contexts are measured and followed since #4481: a procedure's or class's watch
   reads its frame below the paused one in any module, and a standard module's watch is live wherever the program is
   paused. Recursion, frames more than one level down across modules and running-state refresh were not measured and
   keep their previous behavior. *Break When Value Is True* has since been measured for each kind of value (2026-11-21,
