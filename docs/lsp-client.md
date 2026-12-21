@@ -56,7 +56,7 @@ path; `#L<n>` and `#<n>` fragments select a one-based target line, and `,<column
 one-based column, as vscode-json-language-server writes a `$ref`'s. Other targets go through
 the unchanged external-document policy: http, https and mailto ask every time; other schemes,
 including unloaded file URIs, are refused. A status message identifies a target not open in
-HexIDE. Links without targets do nothing; `documentLink/resolve` remains unsupported (#5446).
+HexIDE. Links without targets do nothing; `documentLink/resolve` remains unsupported ([#7559](https://github.com/hexide-io/HexIDE/issues/7559)).
 
 ## The design claim this document is accountable to
 
