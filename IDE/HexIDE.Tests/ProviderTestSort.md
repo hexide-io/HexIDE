@@ -99,6 +99,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/GroupSaveOutsideFolderTests.cs` | split |
 | `Projects/HeldOuterLineFormSaveTests.cs` | split |
 | `Projects/KeptLinesAfterSaveAsTests.cs` | split |
+| `Projects/LanguageServerReachTests.cs` | split |
 | `Projects/LoneCrModuleSaveTests.cs` | split |
 | `Projects/MDIFormFileTests.cs` | split |
 | `Projects/MadeNamesStayInsideTests.cs` | split |

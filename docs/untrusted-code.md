@@ -35,7 +35,8 @@ other computers. So a server you've attached, one that isn't HexIDE's own, waits
 - **A project waits** while any file of its code came from outside this computer and hasn't been allowed, or while its
   project file names a member HexIDE didn't open because it names another computer, a device or a file stream. An
   answer about such a member is kept against where it leads, so two projects that write the same relative path are
-  asked about separately.
+  asked about separately. A path naming another computer leads to the same place from any project, so one answer
+  covers every project that writes it the same way.
 - **Until you answer, that server isn't started for the project and is told nothing about it**: not its documents, not
   its folders or any folder holding one, not a file of it being created, renamed, deleted or changed, and not the
   project a workspace file is made for. The Language Servers window shows it as waiting for the project's code-trust

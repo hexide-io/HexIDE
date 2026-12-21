@@ -468,9 +468,21 @@ public sealed class ProjectLoader
             return false;
         errorSink.LogError("Str.ProjectLoad.MemberRefused",
             "Not opened, because it names another computer, a device or a file stream: {0}", written);
-        project.RecordRefusedMember(written, joined);
+        project.RecordRefusedMember(written, RefusedWhere(written, joined));
         return true;
     }
+
+    /// <summary>
+    /// Where a refused member leads, which a code-trust answer about it is kept against (#7484). A path starting with two
+    /// separators names another computer, or a device, from whatever folder the project is in. So it's kept as it is written,
+    /// in this host's separators, and one answer covers every project that writes it (#7618). Anything else is kept as the
+    /// load joined it to the project's folder. Neither is resolved (#6120), so <c>..</c> and a <c>\\?\</c> or <c>\\.\</c>
+    /// prefix stay as written, and each spelling is asked about separately.
+    /// </summary>
+    private static string RefusedWhere(string written, string joined) =>
+        written.Length >= 2 && written[0] is '\\' or '/' && written[1] is '\\' or '/'
+            ? Vb6ProjectPaths.ToHostPath(written)
+            : joined;
 
     /// <summary>
     /// The host path a member path the project file wrote resolves to, or null when it can't resolve on this host
