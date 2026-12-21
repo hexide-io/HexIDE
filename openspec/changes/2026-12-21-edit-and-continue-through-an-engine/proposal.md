@@ -50,7 +50,7 @@ The issue's five questions, each answered in design.md against main at `edccd6ba
   - the code window's reset prompt;
   - `ExternalDebugService`;
   - the launch-file reader.
-- **Docs, once built:** the rows design.md section 6 lists. #7479 has the wording of D1 and MISSING_FEATURES.md:624 in
-  flight, so this change leaves those files alone.
+- **Docs, once built:** the rows design.md section 6 lists. #7479 has the wording of D1 and
+  `MISSING_FEATURES.md`'s Edit-and-Continue row in flight, so this change leaves those files alone.
 - **Risk:** low. Nothing changes until an engine or a launch says it takes edits, and none does today. RDCore's
   adapter applies saved edits, but its launch entries don't say so yet.

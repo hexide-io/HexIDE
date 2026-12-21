@@ -10,11 +10,12 @@ Read on main at `edccd6ba9` (2026-12-20). Where a line says "reasoned", it was n
   carries the lines an edit may change without ending the run. Only a deferred compile halt sets it
   (`IDE/HexIDE.Runtime/Interpreter/BasicInterpreter.CompileOnDemand.cs:188`).
 - **The engine takes the text itself on Continue.** The interpreter reads the module's current text through its
-  `ModuleText` host and rebuilds the procedure (`BasicInterpreter.CompileOnDemand.cs:179-180`). That is D41
-  (`docs/debugger-vb6-divergences.md:847`).
+  `ModuleText` host and rebuilds the procedure (`BasicInterpreter.CompileOnDemand.cs:179-180`). That is D41 in
+  `docs/debugger-vb6-divergences.md`.
 - **A refused fix shows up as a repeated halt.** "Continue repeats the previous error at the declaration" (D41). There
   is no channel in Core for "your edit was refused", so a refusal looks like the same stop again.
-- **The contract names no engine** (`openspec/specs/run-engine/spec.md:58`), and this design keeps it that way.
+- **The contract names no engine** (`run-engine`'s "The debugger's front end SHALL use a contract in Core"), and
+  this design keeps it that way.
 
 ### The reset prompt fires for every other edit, external sessions included
 
@@ -25,13 +26,14 @@ Read on main at `edccd6ba9` (2026-12-20). Where a line says "reasoned", it was n
   (`IDE/HexIDE/Forms/ViewModels/CodeEditorViewModel.cs:130`). `EndProject` stops the external session
   (`IDE/HexIDE/IDE/ProjectRunnerService.cs:634`).
 - **So typing can't reach an adapter's Edit and Continue.** OK ends the session, and Cancel takes the edit back. This
-  is reasoned from the code, not yet checked live, and filed as #7502. `docs/debug-launch.md:119-125` tells the reader
-  to edit while stopped, save and step. #2914's measured edit probably reached RDCore by a route that doesn't prompt,
+  is reasoned from the code, not yet checked live, and filed as #7502. `docs/debug-launch.md`'s "Edits reach the program only through the adapter"
+  tells the reader to edit while stopped, save and step. #2914's measured edit probably reached RDCore by a route that doesn't prompt,
   such as an automation edit (#3191); #2914 doesn't say which.
 
 ### The external route: RDCore's adapter already does it, on its own terms
 
-Measured against RDCore `84278aea` on 2026-11-02 and 11-03 (#2910, #2914; `docs/debug-launch.md:119-130`):
+Measured against RDCore `84278aea` on 2026-11-02 and 11-03 (#2910, #2914; `docs/debug-launch.md`'s "Edits reach the
+program only through the adapter"):
 - **When:** it reads the saved sources as the program resumes, before `continue`, `next`, `stepIn`, `stepOut` and
   `goto`. An unsaved edit doesn't reach it.
 - **Refusal:** an edit it can't apply refuses the resume with error -32000, and the program stays stopped. HexIDE
@@ -139,8 +141,8 @@ The official schema at the commit HexIDE pins (`d2387e875a1ec4c2ed9964edea22617c
 
 ## 6. Docs that change once this is built
 
-`#7479` has D1 and `MISSING_FEATURES.md:624` in flight, so this change edits neither. The rows to revisit when the
-slices land:
+#7479 has D1 and `MISSING_FEATURES.md`'s Edit-and-Continue row in flight, so this change edits neither. The rows to
+revisit when the slices land:
 
 | Where | Today | After |
 |---|---|---|
@@ -149,8 +151,8 @@ slices land:
 | D3 | Per keystroke, not line leave | Unchanged for D2. An engine that takes edits judges them at resume, later than VB6's line leave. |
 | New row | (none) | Cancel after a refusal keeps the edits, where D2's Cancel puts the line back (section 3). |
 | D41 | Refused fix repeats the halt | Refused fix is reported as a refusal (section 5). |
-| `debug-launch.md:119-125` | "Save before you step" | What `appliesSavedEditsOnResume` does, and open question 2's answer. |
-| `MISSING_FEATURES.md:624` | Per #7479 | Names the seam and the engines that use it. |
+| `debug-launch.md`, "Edits reach the program only through the adapter" | "Save before you step" | What `appliesSavedEditsOnResume` does, and open question 2's answer. |
+| `MISSING_FEATURES.md`'s Edit-and-Continue row | Per #7479 | Names the seam and the engines that use it. |
 
 ## 7. Not in scope
 

@@ -39,5 +39,5 @@
 
 ## 5. Docs (S, after #7479)
 
-- [ ] The rows in design.md section 6: D1, D2, D3, a new row for Cancel after a refusal, D41, `debug-launch.md:119-125`
-  and `MISSING_FEATURES.md:624`.
+- [ ] The rows in design.md section 6: D1, D2, D3, a new row for Cancel after a refusal, D41, `debug-launch.md`'s
+  "Edits reach the program only through the adapter", and `MISSING_FEATURES.md`'s Edit-and-Continue row.
