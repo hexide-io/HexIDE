@@ -48,18 +48,11 @@ public sealed class InterpreterRunningProgram : IRunningProgram
     public (bool? On, LockKeySource Source) ReadLockKey(LockKey key)
     {
 #if DEBUG
-        if (LockKeys.Override(key) is { } set)
+        if (HexIDE.IDE.LockKeyOverrides.Get(key) is { } set)
             return (set, LockKeySource.Set);
 #endif
         return LockKeys.Keyboard(key) is { } keyboard
             ? (keyboard, LockKeySource.Keyboard) : (null, LockKeySource.Window);
-    }
-
-    public void SetLockKey(LockKey key, bool? on)
-    {
-#if DEBUG
-        LockKeys.SetOverride(key, on);
-#endif
     }
 
     public ProgramPointer? PointerOf(object cursor) => VBCursorTypeExtensions.PointerOf(cursor as Cursor) is { } pointer

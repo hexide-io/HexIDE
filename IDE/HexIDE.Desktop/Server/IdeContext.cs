@@ -10,6 +10,12 @@ namespace HexIDE.Desktop.Server;
 internal sealed class IdeContext : IDisposable
 {
     public ArchiveProjectService? Archives { get; }
+
+    /// <summary>
+    /// What the automation tools do to a running program, held here and nowhere an add-in can reach (#7001): the context is
+    /// what the automation grant hands over.
+    /// </summary>
+    public IProgramAutomation ProgramAutomation { get; }
     public IProjectManager ProjectManager { get; }
     public IDocumentDockService DocumentDockService { get; }
     public ILspClient LspClient { get; }
@@ -59,9 +65,11 @@ internal sealed class IdeContext : IDisposable
         HexIDE.Redaction.Pseudonymiser pseudonyms,
         HexIDE.Localization.ILocalizationService localization,
         ISettingsService settings,
-        ArchiveProjectService? archives = null)
+        ArchiveProjectService? archives = null,
+        IProgramAutomation? programAutomation = null)
     {
         Archives = archives;
+        ProgramAutomation = programAutomation ?? new DebugProgramAutomation();
         ProjectManager = projectManager;
         DocumentDockService = documentDockService;
         LspClient = lspClient;

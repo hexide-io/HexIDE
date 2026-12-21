@@ -57,6 +57,10 @@ public sealed class ProjectRunRecords
     /// <summary>Remembers what F5 runs for the project at <paramref name="projectFile"/>; empty is the interpreter.</summary>
     public void SetRunWith(string projectFile, string runWith) => Change(projectFile, record => record.RunWith = runWith);
 
+    internal string? MakeWith(string projectFile) => Read(projectFile)?.MakeWith;
+
+    internal void SetMakeWith(string projectFile, string toolchain) => Change(projectFile, record => record.MakeWith = toolchain);
+
     /// <summary>The program Run with VB6 last made and started for the project at <paramref name="projectFile"/>.</summary>
     public LastRunExe? LastRunExe(string projectFile) => Read(projectFile)?.LastRunExe;
 
@@ -128,6 +132,9 @@ public sealed class ProjectRunRecords
 
         [JsonPropertyName("runWith")]
         public string? RunWith { get; set; }
+
+        [JsonPropertyName("makeWith")]
+        public string? MakeWith { get; set; }
 
         [JsonPropertyName("lastRunExe")]
         public LastRunExe? LastRunExe { get; set; }

@@ -17,7 +17,7 @@ different bitnesses, Make With SHALL show each one's bitness.
 - **THEN** Make With shows each entry's bitness
 
 ### Requirement: A project's toolchain for Make SHALL be the user's choice, and SHALL NOT switch on its own
-File > Make With SHALL hold a group, File > Make Uses, that lists the same toolchains with the one File > Make uses
+File > Make Uses SHALL list the same toolchains with the one File > Make uses
 checked, and choosing one there SHALL keep it for the project. It SHALL be kept for that user, in the user's profile by
 the project file's path, never in the project file or its sidecar, which a download can carry (#5922). Where the kept
 toolchain isn't available, File > Make SHALL refuse, name it and why, and point to Make With, never making with another.

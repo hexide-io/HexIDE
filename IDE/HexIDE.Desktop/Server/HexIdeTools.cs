@@ -4863,7 +4863,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 return Task.FromResult(Reply(false, $"Nothing was changed: '{state}' is not a state; {Vocabulary}.", "The keys are as before."));
         }
 
-        RunningProgram.Current.SetLockKey(lockKey, on);
+        // Through the automation context, not the running program, which any add-in can reach (#7001).
+        ctx.ProgramAutomation.SetLockKey(lockKey, on);
         return Task.FromResult(Reply(true, null, on is { } set
             ? $"{lockKey} now reads {(set ? "on" : "off")} to a running program, whatever the keyboard says, until it is set to Keyboard or the IDE exits. The machine's own keyboard is unchanged."
             : $"{lockKey} now follows the keyboard again."));

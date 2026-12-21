@@ -57,7 +57,6 @@ public sealed class EmptyRunningProgram : IRunningProgram
     public bool IsMenuItem(object element) => false;
     public bool NeverShows(object element) => false;
     public (bool? On, LockKeySource Source) ReadLockKey(LockKey key) => (null, LockKeySource.Window);
-    public void SetLockKey(LockKey key, bool? on) { }
     public ProgramPointer? PointerOf(object cursor) => null;
     public bool CanNameFont(string? family) => false;
     public event Action<string>? Written { add { } remove { } }

@@ -70,7 +70,7 @@ checks=0
 # Staging `planted.key` and `planted.pfx` moves them from the warn branch to the fail branch, because
 # git has stopped standing between them and a push. Scan 12 (#7364) also fails on both keys and on the
 # staged .user probe once they are tracked, since an ignore rule matches all three.
-EXPECTED_CHECKS=177
+EXPECTED_CHECKS=180
 FAILURES_UNTRACKED=29   # #2071 let twinBASIC and RDCore be named anywhere (23 to 21); the two line-number probes (#3478) made it 23 again, #7338's bidirectional probe 24, #7353's name probe 26, and #7408's C0 probe 27, and #7420's two NUL probes 29
 FAILURES_STAGED=34
 
@@ -357,7 +357,11 @@ echo "B. only material that should WARN"
 # The warn half of the split, which no assertion in a failing run can reach: once anything fails, the exit
 # status is 1 whatever the key scan decided. A maintainer legitimately holds the dev signing key on disk
 # (HexIDE.Desktop.csproj gates on it), so an IGNORED key must warn and still pass.
-mkdir -p "$PROBE/bin" "$PROBE/Log" "$PROBE/obj"
+mkdir -p "$PROBE/bin" "$PROBE/Log" "$PROBE/obj" "$PROBE/scratch"
+printf '%s\n' '/ignored.cs' '/scratch/' '/bin/' > "$PROBE/.gitignore"
+printf '// source\n' > "$PROBE/ignored.cs"
+printf '// source\n' > "$PROBE/scratch/source.cs"
+printf '// generated\n' > "$PROBE/bin/generated.cs"
 printf 'MZ not a real binary\n' > "$PROBE/bin/ignored.exe"
 printf '# planted\n\nSee [nothing](./no-such-file.md).\n' > "$PROBE/bin/ignored.md"
 # [Ll]og/ hides the source file. [Oo]bj/ hides the generated one.
@@ -389,6 +393,9 @@ seen   "the upstream attribution is seen and WARNS" "$WARNMARK $UPSTREAM mention
 absent "gitignored build output stays outside artefact and Markdown scans" "$PROBE/bin/"
 seen   "12b. ignored source outside build output WARNS" "$WARNMARK ignored source file (a commit would leave it out): $PROBE/Log/$ACCENTED.cs"
 absent "12b. ignored source under obj does not warn" "$PROBE/obj/generated.cs"
+seen   "12b. an individually ignored source file WARNS" "$WARNMARK ignored source file (a commit would leave it out): $PROBE/ignored.cs"
+seen   "12b. a source file inside an ignored directory WARNS" "$WARNMARK ignored source file (a commit would leave it out): $PROBE/scratch/source.cs"
+absent "12b. ignored source under bin does not warn" "$PROBE/bin/generated.cs"
 absent "nothing in a warn-only tree is reported as a failure" "$FAILMARK"
 absent "a setext heading underline is not taken for a conflict marker" "unresolved merge-conflict marker"
 absent "11. a scenario by name, a source line and a port all pass" "cited by line number"

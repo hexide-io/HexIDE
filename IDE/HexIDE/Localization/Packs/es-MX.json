@@ -3,6 +3,9 @@
   "direction": "ltr",
   "strings": {
     "Str.Designer.PasteAddedComponents": "Se agregó {0} a los componentes del proyecto {1}.",
+    "Str.Menu.File.MakeWith.NotInstalled": "No se puede generar {0} con {1} porque la cadena de herramientas no está instalada. Elige una cadena de herramientas en Archivo > Generar con.",
+    "Str.Menu.File.MakeWith.UnsupportedPlatform": "No se puede generar {0} con {1} porque la cadena de herramientas no es compatible con esta plataforma. Elige una cadena de herramientas en Archivo > Generar con.",
+    "Str.Menu.File.MakeWith.NoLongerOffered": "No se puede generar {0} con {1} porque la cadena de herramientas ya no se ofrece para este proyecto. Elige una cadena de herramientas en Archivo > Generar con.",
     "Str.Dialog.ProcedureAttributes.Refused.ProcedureId": "ID de procedimiento: ingresa un nombre de la lista o un número entero entre -2147483648 y 0, sin espacios ni signo más.",
     "Str.Print.InvalidSetup": "Ingresa una fuente y un tamaño de fuente positivo. Los márgenes no pueden ser negativos y deben dejar espacio suficiente para el texto.",
     "Str.Print.FontReplacement": "En el PDF se reemplazará «{0}» por «{1}». Motivo: {2}",

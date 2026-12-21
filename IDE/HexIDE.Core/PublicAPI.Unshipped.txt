@@ -133,6 +133,8 @@ HexIDE.IDE.IProgramActivity.IsWaitingOnWindow.get -> bool
 HexIDE.IDE.IProgramActivity.Live.get -> System.Collections.Generic.IReadOnlyCollection<object!>!
 HexIDE.IDE.IProgramActivity.Loops.get -> System.Collections.Generic.IReadOnlyCollection<object!>!
 HexIDE.IDE.IProgramActivity.WaitingHandlers.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HexIDE.IDE.IProgramAutomation
+HexIDE.IDE.IProgramAutomation.SetLockKey(HexIDE.IDE.LockKey key, bool? on) -> void
 HexIDE.IDE.IProgramDialogWindows
 HexIDE.IDE.IProgramDialogWindows.MakeWindow(string! caption, object! content, HexIDE.IDE.ProgramBox kind) -> object!
 HexIDE.IDE.IProgramDialogWindows.Owner.get -> object?
@@ -195,7 +197,6 @@ HexIDE.IDE.IRunningProgram.IsMenuItem(object! element) -> bool
 HexIDE.IDE.IRunningProgram.NeverShows(object! element) -> bool
 HexIDE.IDE.IRunningProgram.PointerOf(object! cursor) -> HexIDE.IDE.ProgramPointer?
 HexIDE.IDE.IRunningProgram.ReadLockKey(HexIDE.IDE.LockKey key) -> (bool? On, HexIDE.IDE.LockKeySource Source)
-HexIDE.IDE.IRunningProgram.SetLockKey(HexIDE.IDE.LockKey key, bool? on) -> void
 HexIDE.IDE.IRunningProgram.ShownWindows(object! window) -> System.Collections.Generic.IReadOnlyList<object!>!
 HexIDE.IDE.IRunningProgram.Written -> System.Action<string!>?
 HexIDE.IDE.IUnreadableDesignerProperties
@@ -205,6 +206,7 @@ HexIDE.IDE.LockKey.CapsLock = 0 -> HexIDE.IDE.LockKey
 HexIDE.IDE.LockKey.Insert = 2 -> HexIDE.IDE.LockKey
 HexIDE.IDE.LockKey.NumLock = 1 -> HexIDE.IDE.LockKey
 HexIDE.IDE.LockKey.ScrollLock = 3 -> HexIDE.IDE.LockKey
+HexIDE.IDE.LockKeyOverrides
 HexIDE.IDE.LockKeySource
 HexIDE.IDE.LockKeySource.Keyboard = 1 -> HexIDE.IDE.LockKeySource
 HexIDE.IDE.LockKeySource.Set = 0 -> HexIDE.IDE.LockKeySource
@@ -944,6 +946,8 @@ static HexIDE.IDE.ErrorLocation.operator !=(HexIDE.IDE.ErrorLocation left, HexID
 static HexIDE.IDE.ErrorLocation.operator ==(HexIDE.IDE.ErrorLocation left, HexIDE.IDE.ErrorLocation right) -> bool
 static HexIDE.IDE.HostedFormRequest.operator !=(HexIDE.IDE.HostedFormRequest? left, HexIDE.IDE.HostedFormRequest? right) -> bool
 static HexIDE.IDE.HostedFormRequest.operator ==(HexIDE.IDE.HostedFormRequest? left, HexIDE.IDE.HostedFormRequest? right) -> bool
+static HexIDE.IDE.LockKeyOverrides.Changed -> System.Action?
+static HexIDE.IDE.LockKeyOverrides.Get(HexIDE.IDE.LockKey key) -> bool?
 static HexIDE.IDE.MakeRefusal.operator !=(HexIDE.IDE.MakeRefusal? left, HexIDE.IDE.MakeRefusal? right) -> bool
 static HexIDE.IDE.MakeRefusal.operator ==(HexIDE.IDE.MakeRefusal? left, HexIDE.IDE.MakeRefusal? right) -> bool
 static HexIDE.IDE.PrintedDocumentReport.operator !=(HexIDE.IDE.PrintedDocumentReport? left, HexIDE.IDE.PrintedDocumentReport? right) -> bool

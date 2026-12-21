@@ -31,7 +31,7 @@ public sealed partial class VBStatusBar
         clock.Tick += Tick;
         clock.Start();
 #if DEBUG
-        LockKeys.Changed += LockKeysChanged;
+        HexIDE.IDE.LockKeyOverrides.Changed += LockKeysChanged;
 #endif
     }
 
@@ -40,7 +40,7 @@ public sealed partial class VBStatusBar
         clock.Stop();
         clock.Tick -= Tick;
 #if DEBUG
-        LockKeys.Changed -= LockKeysChanged;
+        HexIDE.IDE.LockKeyOverrides.Changed -= LockKeysChanged;
 #endif
         keyboardRoot?.RemoveHandler(KeyDownEvent, KeyPressed);
         keyboardRoot?.RemoveHandler(KeyUpEvent, KeyReleased);
@@ -71,7 +71,7 @@ public sealed partial class VBStatusBar
         if (LockKeys.OfPanelStyle(style) is not { } key) return false;
 #if DEBUG
         // Set by automation, which can't reach the keyboard's own toggle (#2296).
-        if (LockKeys.Override(key) is { } set) return set;
+        if (HexIDE.IDE.LockKeyOverrides.Get(key) is { } set) return set;
 #endif
         // Avalonia exposes no initial lock state. Other hosts follow keys seen in this window;
         // Windows can also read toggles that were already on before the form opened.

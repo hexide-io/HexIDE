@@ -1,3 +1,4 @@
+using System.Reflection;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Desktop.Server;
 using HexIDE.IDE;
@@ -29,7 +30,7 @@ public sealed class SetLockKeyTests : IDisposable
     public void Dispose()
     {
         foreach (var key in Enum.GetValues<LockKey>())
-            LockKeys.SetOverride(key, null);
+            LockKeyOverrides.Set(key, null);
         context.Dispose();
         RunningProgram.Current = previous;
     }
@@ -47,7 +48,7 @@ public sealed class SetLockKeyTests : IDisposable
         foreach (var row in reply.Keys.Skip(1))
             row.Should().Be(new LockKeyRow(row.Key, LockKeys.Keyboard(row.Key), Unset));
         reply.Note.Should().StartWith("CapsLock now reads on to a running program");
-        LockKeys.Override(LockKey.CapsLock).Should().BeTrue();
+        LockKeyOverrides.Get(LockKey.CapsLock).Should().BeTrue();
     }
 
     [Fact]
@@ -60,7 +61,7 @@ public sealed class SetLockKeyTests : IDisposable
         reply.Success.Should().BeTrue();
         reply.Keys[1].Should().Be(new LockKeyRow(LockKey.NumLock, LockKeys.Keyboard(LockKey.NumLock), Unset));
         reply.Note.Should().Be("NumLock now follows the keyboard again.");
-        LockKeys.Override(LockKey.NumLock).Should().BeNull();
+        LockKeyOverrides.Get(LockKey.NumLock).Should().BeNull();
     }
 
     [Fact]
@@ -92,4 +93,63 @@ public sealed class SetLockKeyTests : IDisposable
             + "'key' is CapsLock, NumLock, Insert or ScrollLock, and 'state' is On, Off or Keyboard.");
         reply.Keys.Should().HaveCount(4).And.OnlyContain(k => k.Source == Unset);
     }
+
+    // #7001: a running program is public, so it offers no way to change what the program reads. Only the automation
+    // context holds an IProgramAutomation.
+    [Fact]
+    public void A_running_program_offers_no_way_to_set_a_lock_key()
+    {
+        typeof(IRunningProgram).GetMethods()
+            .Where(m => m.GetParameters().Any(p => p.ParameterType == typeof(LockKey)))
+            .Select(m => m.Name)
+            .Should().Equal(nameof(IRunningProgram.ReadLockKey));
+    }
+
+    [Fact]
+    public void The_automation_context_holds_the_only_program_automation()
+    {
+        context.ProgramAutomation.Should().BeOfType<DebugProgramAutomation>();
+        typeof(DebugProgramAutomation).IsVisible.Should().BeFalse("an add-in could otherwise make one of its own");
+    }
+
+    [Fact]
+    public void No_public_member_hands_out_program_automation()
+    {
+        const BindingFlags Reachable = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var assemblies = new[] { typeof(IRunningProgram).Assembly, typeof(ScriptedFileDialogs).Assembly, typeof(LockKeys).Assembly };
+        var leaks = assemblies.Distinct().SelectMany(a => a.GetExportedTypes()).SelectMany(type =>
+            (typeof(IProgramAutomation).IsAssignableFrom(type) && type != typeof(IProgramAutomation)
+                ? [$"{type.FullName} implements it"] : Array.Empty<string>())
+            .Concat(type.GetProperties(Reachable).Where(p => Hands(p.PropertyType)).Select(p => $"{type.FullName}.{p.Name}"))
+            .Concat(type.GetFields(Reachable).Where(f => Hands(f.FieldType)).Select(f => $"{type.FullName}.{f.Name}"))
+            .Concat(type.GetMethods(Reachable)
+                .Where(m => !m.IsSpecialName && (Hands(m.ReturnType)
+                    || m.GetParameters().Any(p => p.ParameterType.IsByRef && Hands(p.ParameterType.GetElementType()!))))
+                .Select(m => $"{type.FullName}.{m.Name}")))
+            .ToList();
+
+        leaks.Should().BeEmpty("only the automation grant's context may hold an IProgramAutomation (#7001)");
+    }
+
+    // An add-in shares these assemblies, so a public setter anywhere in them would be the same reach by another route
+    // (the supervisor's review of #7001).
+    [Fact]
+    public void No_public_member_of_an_add_in_reachable_assembly_sets_a_lock_key()
+    {
+        const BindingFlags Reachable = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var assemblies = new[] { typeof(IRunningProgram).Assembly, typeof(ScriptedFileDialogs).Assembly, typeof(LockKeys).Assembly };
+        var setters = assemblies.Distinct().SelectMany(a => a.GetExportedTypes())
+            .Where(type => type != typeof(IProgramAutomation))
+            .SelectMany(type => type.GetMethods(Reachable)
+                .Where(m => m.GetParameters().Select(p => p.ParameterType).SequenceEqual([typeof(LockKey), typeof(bool?)]))
+                .Select(m => $"{type.FullName}.{m.Name}"))
+            .ToList();
+
+        setters.Should().BeEmpty("only the automation context sets a lock key (#7001)");
+        typeof(LockKeyOverrides).GetMethod(nameof(LockKeyOverrides.Set), BindingFlags.Public | BindingFlags.Static).Should().BeNull();
+    }
+
+    private static bool Hands(Type type) => typeof(IProgramAutomation).IsAssignableFrom(type)
+        || (type.IsGenericType && type.GetGenericArguments().Any(Hands))
+        || (type.IsArray && Hands(type.GetElementType()!));
 }

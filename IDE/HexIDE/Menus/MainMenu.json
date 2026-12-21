@@ -113,6 +113,20 @@
         "command": "application.MakeWithVb6Command"
       },
       {
+        "kind": "Provider",
+        "id": "file.makewith",
+        "labelKey": "Str.Menu.File.MakeWith",
+        "provider": "make-with",
+        "visibility": "{CompiledBinding MakeWith.HasMakes, FallbackValue=False}"
+      },
+      {
+        "kind": "Provider",
+        "id": "file.makeuses",
+        "labelKey": "Str.Menu.File.MakeUses",
+        "provider": "make-uses",
+        "visibility": "{CompiledBinding MakeWith.HasChoices, FallbackValue=False}"
+      },
+      {
         "kind": "Command",
         "id": "file.makeprojectgroup",
         "labelKey": "Str.Menu.File.MakeProjectGroup",
