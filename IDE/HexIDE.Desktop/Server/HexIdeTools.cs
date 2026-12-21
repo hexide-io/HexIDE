@@ -533,8 +533,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                      + "not the summary's pixels: in the container's ScaleMode, twips on a form unless it says otherwise, "
                      + "twips inside a Frame, and a form's own Width and Height with its frame; the row's 'note' names the "
                      + "unit. 'settable' says whether set_control_property takes that text back; a "
-                     + "picture is loaded with its row's ... button in the Properties window (arm answer_next_file_dialog first), and '(None)' clears one. Properties the file holds that HexIDE does not model, or "
-                     + "could not read, are rows too, with the file's text, not settable, and a 'note' saying which. "
+                     + "picture is loaded with its row's ... button in the Properties window (arm answer_next_file_dialog first), and '(None)' clears one. Properties the file holds that the IDE does not model "
+                     + "are read-only rows with the file's text. If the IDE couldn't read a property from the form's companion file, "
+                     + "its read-only row gives the file's text when carried, or the Properties window's '(binary)' text, with a note explaining why. "
                      + "A control array named without an index is its first element, and the reply's 'note' says so.")]
         string? controlName = null,
         CancellationToken ct = default)
@@ -706,24 +707,78 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                     && DesignerClassCalls.ShownPosition(form, control, property, pixels) is { } shown
                     ? (shown.Value, shown.Unit)
                     : null);
-                // A container with pages shows the page the designer shows, and how many there are (#5742).
+                var unreadable = UnreadablePropertyNames(document, control);
+                // A container with pages shows the page the designer shows, and how many there are (#5742). A page row
+                // the format couldn't read keeps the file's row, marked below.
                 if (DesignerClassCalls.ShownPage(control) is { } shownPage && DesignerClassCalls.PageCount(control) is { } pageCount)
                 {
-                    properties = [.. properties.Where(p => p.Name is not ("Tab" or "Tabs")),
+                    PropertyRow[] pageRows =
+                    [
                         new("Tab", PropertyText.Display(shownPage), true,
                             "Selected designer page; set_control_property switches it without an undo entry."),
-                        new("Tabs", PropertyText.Display(pageCount), false, "Saved page count.")];
+                        new("Tabs", PropertyText.Display(pageCount), false, "Saved page count."),
+                    ];
+                    properties = [.. properties.Where(p => p.Name is not ("Tab" or "Tabs") || unreadable.Contains(p.Name)),
+                        .. pageRows.Where(p => !unreadable.Contains(p.Name))];
                     properties = [.. properties.OrderBy(p => p.Name)];
+                }
+                if (unreadable.Count != 0)
+                {
+                    var binary = ctx.Localization.GetString("Str.Tool.Properties.Binary");
+                    for (var i = 0; i < properties.Length; i++)
+                    {
+                        var row = properties[i];
+                        if (!unreadable.Contains(row.Name))
+                            continue;
+                        var carriedText = !row.Settable && control.UnknownRawProperties.Any(raw =>
+                            raw.Name.Equals(row.Name, StringComparison.OrdinalIgnoreCase));
+                        properties[i] = row with
+                        {
+                            Value = carriedText ? row.Value : binary, Settable = false,
+                            Note = UnreadableNoteFor(control, row.Name, binary),
+                        };
+                    }
+                    // A name no row shows, as on an MDI form, whose designer isn't implemented, gets a row of its own, so
+                    // the whole-form note's pointer to it holds.
+                    var unlisted = unreadable.Where(name => !properties.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                        .Select(name => new PropertyRow(name, binary, false, UnreadableNoteFor(control, name, binary))).ToArray();
+                    if (unlisted.Length != 0)
+                        properties = [.. properties.Concat(unlisted).OrderBy(p => p.Name)];
                 }
                 return new FormControlsResult(null, [summaries.TryGetValue(control, out var summary) ? summary : Info(control)], document.Project.Name, document.Name,
                     properties, note);
             }
-            return new FormControlsResult(null, rows.ToArray(), document.Project.Name, document.Name);
+            var result = new FormControlsResult(null, rows.ToArray(), document.Project.Name, document.Name);
+            var affected = components.SelectMany(control => UnreadablePropertyNames(document, control)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .Select(name => $"{PropertyText.AddressedName(control)}.{name}")).ToArray();
+            if (affected.Length == 0)
+                return result;
+
+            var companionNote = $"{HexIDE.IDE.Distribution.DisplayName} couldn't read these properties from the form's companion file: "
+                + $"{string.Join(", ", affected)}. Any corresponding caption or text in this summary is the model's value. "
+                + "Pass controlName for the property's read-only row.";
+            return result with { Note = result.Note is null ? companionNote : result.Note + " " + companionNote };
         });
     }
 
+    private static HashSet<string> UnreadablePropertyNames(DocumentIdentity document, ComponentInstance control) =>
+        ((document.Project.FormFormat ?? ProjectFormats.Find(document.Project)) as IUnreadableDesignerProperties)?
+            .UnreadableProperties(control).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+
+    private static string UnreadablePropertyNote(string binary) =>
+        $"{HexIDE.IDE.Distribution.DisplayName} couldn't read this property from the form's companion file, "
+        + $"so the Properties window shows {binary} and it can't be set here.";
+
+    // The Properties window lists only what the control's class shows there; an MDI form's designer isn't implemented.
+    private static string UnreadableNoteFor(ComponentInstance control, string name, string binary) =>
+        PropertyText.InWindowOrder(control.BaseClass).Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            ? UnreadablePropertyNote(binary)
+            : $"{HexIDE.IDE.Distribution.DisplayName} couldn't read this property from the form's companion file, "
+              + "and the Properties window doesn't list it, so it can't be set here.";
+
     [McpServerTool(Name = "set_control_property")]
-    [Description("Refused during an in-box run; use stop_project first. Sets a form or UserControl control property and saves it. SSTab Tab selects a page (0 to Tabs - 1) without undo; a page naming an unmodelled control is refused unchanged. Searches loaded projects without regard to case; pass `project` for duplicate document names, otherwise ambiguity is refused and the reply lists them. 'value' uses Properties window notation; its description lists the forms. get_form_controls lists controls and, with 'controlName', each property and value. Properties match without regard to case, ignoring parentheses: 'Name' reaches '(Name)'. Names must be valid VB6 names, unique by name and Index; a form's must also be free among the project's forms and modules. An unindexed control joins an array of its type at highest Index + 1 without asking. Creating an array from two unindexed controls of one type is refused: set the holder's Index to 0 first, then rename the other. Refused renames change nothing. The save writes the whole file, including earlier unsaved text. If its code page cannot hold a character, the value changes in the IDE but nothing is written and no dialog appears; the reply names the document, code page, character and line. A project started with --newproject has a form working copy in the temp folder, written without a picker. Pathless writes need a folder and answer_next_file_dialog; the refusal gives the save route. The reply's note gives the stored value; project and document name the form as the IDE spells them. Refuses writes outside the project's folder or through links, including armed destinations. Before replacing source or companion bytes, preserves a recovery file; the reply names it and how to restore it.")]
+    [Description("Refused during an in-box run; use stop_project first. Sets a form or UserControl control property and saves it. SSTab Tab selects a page (0 to Tabs - 1) without undo; a page naming an unmodelled control is refused unchanged. Searches loaded projects without regard to case; pass `project` for duplicate document names, otherwise ambiguity is refused and the reply lists them. 'value' uses Properties window notation; its description lists the forms. get_form_controls lists controls and, with 'controlName', each property and value. Properties match without regard to case, ignoring parentheses: 'Name' reaches '(Name)'. Names must be valid VB6 names, unique by name and Index; a form's must also be free among the project's forms and modules. An unindexed control joins an array of its type at highest Index + 1 without asking. Creating an array from two unindexed controls of one type is refused: set the holder's Index to 0 first, then rename the other. Refused renames change nothing. The save writes the whole file, including earlier unsaved text. If its code page cannot hold a character, the value changes in the IDE but nothing is written and no dialog appears; the reply names the document, code page, character and line. A project started with --newproject has a form working copy in the temp folder, written without a picker. Pathless writes need a folder and answer_next_file_dialog; the refusal gives the save route. The reply's note gives the stored value; project and document name the form as the IDE spells them. Refuses writes outside the project's folder or through links, including armed destinations. Before replacing source or companion bytes, preserves a recovery file; the reply names it and how to restore it. Refuses properties the IDE could not read from the form's companion file.")]
     public async Task<MutateResult> SetControlPropertyAsync(
         string formName,
         [Description("The control: its name, or for an element of a control array name(index), such as lblTitle(1), "
@@ -786,6 +841,18 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                         : ""));
             if (control is null)
                 return (null, null, $"No control named '{controlName}' on {document.Display}");
+
+            // A property the format couldn't read from the companion file is refused before anything that writes, the
+            // page switch included, and whether or not the class lists it.
+            if (UnreadablePropertyNames(document, control).FirstOrDefault(name => string.Equals(name.Trim('(', ')'),
+                    property.Trim('(', ')'), StringComparison.OrdinalIgnoreCase)) is { } unreadableName)
+            {
+                var listed = PropertyText.InWindowOrder(control.BaseClass)
+                    .FirstOrDefault(p => p.Name.Equals(unreadableName, StringComparison.OrdinalIgnoreCase));
+                return (null, null, $"Cannot set '{PropertyText.AddressedName(control)}.{listed?.Name ?? unreadableName}'. "
+                    + UnreadableNoteFor(control, unreadableName, ctx.Localization.GetString("Str.Tool.Properties.Binary"))
+                    + " Nothing was changed.");
+            }
 
             // A container with pages switches the page the designer shows (#5742). Its class is asked first whether it
             // can, and a class that can't answer is refused rather than switched without its check.
@@ -1304,7 +1371,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "run_project")]
-    [Description("Starts the startup project as F5 does. Where F5 would ask which runner, it lists them and starts nothing, and 'runner' picks one for this start only. The reply names the runner. Returns an error if no project is loaded, if it is already running, or if no run engine runs it (the error says what can). In the IDE, it also reports a start that never becomes a run: a syntax error in the startup form or in any standard or class module (the error names the module; many inside a procedure's body instead let the run start, each raised at its procedure's first call in the error dialog, whose Debug pauses on the procedure's declaration line, so a run that never calls the procedure never meets its error), no startup form, a Sub Main project with no usable or with two Sub Mains, a startup form that cannot be built, or a declaration that cannot be loaded — in those cases nothing is running, the IDE has opened a runtime-error dialog, and get_last_runtime_error returns the same text. step_into, step_over, step_out and run_to_cursor report a failed start from idle the same way. The reply's 'note' says, after up to 2 s, whether it paused, is running, or ended. For runs in the IDE, a pause names the module and the line, counted from the top of the file as the code window numbers it. The note also names any run-time error it raised, including reaching a construct HexIDE does not implement, which ends the run, and says how much Debug.Print wrote, which 'printed' holds. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed. For an add-in launch, the reply says if no session became active, and get_debug_state reports its state afterwards.")]
+    [Description("Starts the startup project as F5 does. Where F5 would ask which runner, it lists them and starts nothing, and 'runner' picks one for this start only. The reply names the runner. Returns an error if no project is loaded, if it is already running, or if no run engine runs it (the error says what can). In the IDE, it also reports a start that never becomes a run: a syntax error in the startup form or in any standard or class module (the error names the module; many inside a procedure's body instead let the run start, each raised at its procedure's first call in the error dialog, whose Debug pauses on the procedure's declaration line, so a run that never calls the procedure never meets its error), no startup form, a Sub Main project with no usable or with two Sub Mains, a startup form that cannot be built, or a declaration that cannot be loaded — in those cases nothing is running, the IDE has opened a runtime-error dialog, and get_last_runtime_error returns the same text. step_into, step_over, step_out and run_to_cursor report a failed start from idle the same way. The reply's 'note' says, after up to 2 s, whether it paused, is running, or ended. For runs in the IDE, a pause names the module and the line, counted from the top of the file as the code window numbers it. The note also names any run-time error it raised, including reaching a construct HexIDE does not implement, which ends the run, and says how much Debug.Print wrote, which 'printed' holds. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed. For an add-in launch, the note can also say it is still starting (its debugger hasn't answered within the 2 s), and the reply says if no session became active; get_debug_state reports its state afterwards.")]
     public Task<MutateResult> RunProjectAsync(CancellationToken ct,
         [Description("Optional runner name as listed in the reply when F5 would ask, ignoring case unless two names differ only in case. Applies to this start only. Omit it or leave it blank to follow F5's choice.")] string? runner = null) =>
         Dispatcher.UIThread.InvokeAsync(() => RunProjectOnUiAsync(runner, ct));

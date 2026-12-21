@@ -63,6 +63,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Infrastructure/ProjectWriteSafetyTests.cs` | split |
 | `Infrastructure/RegionStandInFormat.cs` | provider |
 | `Infrastructure/SetLockKeyTests.cs` | split |
+| `Infrastructure/UnreadableFormControlPropertiesTests.cs` | split |
 | `Infrastructure/Vb6FormatAttribute.cs` | provider |
 | `Infrastructure/Vb6FormatFixture.cs` | provider |
 | `Infrastructure/Vb6Types.cs` | split |

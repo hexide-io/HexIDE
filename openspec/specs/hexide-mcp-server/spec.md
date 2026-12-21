@@ -263,6 +263,24 @@ explaining that HexIDE draws but does not model them, so they cannot be moved, s
 - **WHEN** a caller names a carried control with `controlName`
 - **THEN** the reply contains that row and its read-only note rather than a missing-control error
 
+### Requirement: Automation identifies unreadable designer properties
+
+Automation SHALL ask the form's format which properties it could not read from the companion file.
+For each affected property, `get_form_controls` with `controlName` SHALL keep its row in order with
+`settable: false`. The row SHALL retain any carried file text and otherwise use the Properties window's
+localized `(binary)` value. Its note SHALL explain why the window shows that value and the property
+cannot be set. A whole-form reply SHALL name the affected controls and properties in its note so the
+caller can distinguish summary values from companion-file values.
+
+#### Scenario: Set an unreadable property
+- **WHEN** `set_control_property` resolves a property the format reports as unreadable
+- **THEN** the reply names the addressed control and property and explains why the property is read-only
+- **AND** the form is not changed or saved
+
+#### Scenario: Inspect a form with no reported unreadable properties
+- **WHEN** the format reports no unreadable properties or does not provide unreadable property names
+- **THEN** `get_form_controls` returns the ordinary property rows and notes
+
 ### Requirement: A running form without menus omits its empty menu bar from discovery
 `dump_visual_tree` SHALL omit a running form's empty internal menu bar when the form declares no menus,
 with either value of `interactiveOnly`. A form with declared menus SHALL retain its menu bar under the
