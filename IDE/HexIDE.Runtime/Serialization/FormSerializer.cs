@@ -738,7 +738,8 @@ public class FormSerializer
         || name.Equals("_Version", StringComparison.OrdinalIgnoreCase)
         || (inBox is TabStripComponentClass && TabStripPersistence.OwnLine(name))
         || (inBox is MaskedEdBoxComponentClass && MaskedEdBoxPersistence.OwnLine(name))
-        || (inBox is StatusBarComponentClass && name.Equals("Panels", StringComparison.OrdinalIgnoreCase))
+        || (inBox is StatusBarComponentClass && (name.Equals("Panels", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("MouseIcon", StringComparison.OrdinalIgnoreCase)))
         || inBox is ImageListComponentClass && name.Equals("Images", StringComparison.OrdinalIgnoreCase)
         || inBox.CarriedOwnProperties.Any(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
         || inBox.CarriedPropertyOrder.Contains(name, StringComparer.OrdinalIgnoreCase)
@@ -872,8 +873,8 @@ public class FormSerializer
         {
             if (inBox is StatusBarComponentClass && (property == StatusBarComponentClass.StyleProperty
                 || property == StatusBarComponentClass.SimpleTextProperty || property == StatusBarComponentClass.ShowTipsProperty
-                || property == VBProperties.MousePointerProperty || property == VBProperties.FontProperty
-                || property == VBProperties.OLEDropModeProperty))
+                || property == VBProperties.MousePointerProperty || property == VBProperties.EnabledProperty
+                || property == VBProperties.FontProperty || property == VBProperties.OLEDropModeProperty))
                 continue;
             WriteOwnProperty(property);
         }
@@ -884,8 +885,10 @@ public class FormSerializer
             if (Carried("Panels") is { } panels)
                 WriteCarried(panels);
 
-            // VB6 SP6 writes MousePointer, Font and OLEDropMode after Panels, in that order (#6861).
+            // VB6 SP6 writes MousePointer, Enabled, Font, MouseIcon and OLEDropMode after Panels, in that order (#6861,
+            // oracle PRs #6876 and #7019).
             WriteOwnProperty(VBProperties.MousePointerProperty);
+            WriteOwnProperty(VBProperties.EnabledProperty);
             // VB6 writes an explicit StatusBar Font after Panels, even at the default (#6554, oracle PR #6560).
             if (instance.GetPropertyOrDefault(InBoxComponentClass.LoadedTypeNameProperty) is not null
                 && instance.TryGetBoxedProperty(VBProperties.FontProperty, out var boxedFont)
@@ -896,6 +899,9 @@ public class FormSerializer
             }
             else
                 WriteOwnProperty(VBProperties.FontProperty);
+            // MouseIcon isn't modelled: its line and picture record are carried, in VB6's place.
+            if (Carried("MouseIcon") is { } mouseIcon)
+                WriteCarried(mouseIcon);
             WriteOwnProperty(VBProperties.OLEDropModeProperty);
         }
         if (inBox is ImageListComponentClass)
