@@ -1321,6 +1321,11 @@ public class VBLoader
                 var name = component.GetPropertyOrDefault(VBProperties.NameProperty);
                 lines.Add((FormDeserializer.UnreadableCompanionMessage(name, property, cause), null));
             }
+            if (component.BaseClass is PlaceholderComponentClass placeholder)
+            {
+                var name = component.GetPropertyOrDefault(VBProperties.NameProperty);
+                lines.Add(($"HexIDE cannot create {name} ({placeholder.VBTypeName}), because its UserControl didn't load.", null));
+            }
             if (component.BaseClass is ComponentBaseClass { RunTimeIssue: { } issue })
             {
                 var text = UncreatableControl(component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty), issue);
