@@ -18,8 +18,8 @@
   `openspec validate --strict`.
 - [ ] Section 5's delta (the library start program, in `RunRequest`), once the VB6 probe says whether the `.vbp` stores
   the Debugging tab's start program.
-- [ ] Section 8's delta (the claim grant and prepare-on-open), once #6907 decides when a step may run over files from
-  outside this computer.
+- [ ] Section 8's delta (the claim grant and prepare-on-open), under #6448: a step over files from outside this computer
+  waits for the code-trust answer, as #7605 made language servers wait (#6907).
 
 ## Implementation (each slice briefed separately once the deltas are accepted)
 
