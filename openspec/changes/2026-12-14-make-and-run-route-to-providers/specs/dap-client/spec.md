@@ -33,7 +33,7 @@ Runs as not available so the user can set it back.
 #### Scenario: F5 set to make and start
 - **WHEN** the user chooses a toolchain's "Make and start with" entry under F5 Runs, and presses F5
 - **THEN** F5 makes the program with that toolchain and starts it, for that project and user, across restarts
-- **AND** the project file and its sidecar are unchanged
+- **AND** the choice is written to neither the project file nor its sidecar
 
 ### Requirement: Scope of the F5 launch choice
 Run > Start Once With SHALL run a contributed launch, or a toolchain's make and start, once without changing what F5

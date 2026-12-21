@@ -5,7 +5,10 @@ using HexIDE.Debugging;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
+using HexIDE.Projects;
+using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Tests.Projects;
 
 namespace HexIDE.Tests.DebugAdapter;
 
@@ -44,24 +47,312 @@ public class RunWithMenuTests : IdeCompositionTestBase
     {
         public readonly ConversationLog Log = new();
         public readonly DebugLaunchService Launches;
-        public readonly RunChoiceStore Choices = new();
+        public readonly RunChoiceStore Choices;
         public readonly IProjectManager Projects = Substitute.For<IProjectManager>();
         public readonly IProjectRunnerService Runner = Substitute.For<IProjectRunnerService>();
         public readonly ProjectDefinition Project = TestHelpers.CreateProject("Invoices");
         public readonly RunWithMenuViewModel Menu;
+        public readonly IVb6ToolchainService Builder = Substitute.For<IVb6ToolchainService>();
+        public readonly IStatusBarService Status = Substitute.For<IStatusBarService>();
+        public readonly StandInRunEngine Engine = new() { StartFailure = new RunFailure("Stopped at the engine", null) };
+        private readonly ContributedProjects contributed = new();
+        private readonly ILocalizationService strings = Substitute.For<ILocalizationService>();
 
-        public Fixture(string? defaultRunner = null)
+        public Fixture(string? defaultRunner = null, string? profile = null)
         {
+            Choices = profile is null ? new RunChoiceStore() : new RunChoiceStore(new ProjectRunRecords(profile));
             Launches = new DebugLaunchService(new ExternalDebugService(Log), defaultRunner, null);
             Projects.StartupProject.Returns(Project);
-            var strings = Substitute.For<ILocalizationService>();
             strings.GetString("Str.Menu.Run.RunWith.Interpreter").Returns("In the IDE");
             strings.GetString("Str.Menu.Run.RunWith.Launch").Returns("{0} (from {1})");
             strings.GetString("Str.Menu.Run.RunWith.Unavailable").Returns("{0} (not available)");
-            Menu = new RunWithMenuViewModel(Launches, Choices, Projects, Runner, strings);
+            strings.GetString("Str.Menu.Run.RunWith.MakeAndStart").Returns("Make and start with {0}");
+            strings.GetString("Str.Debug.RunWith.Unavailable").Returns("{0} isn't available");
+            strings.GetString("Str.MakeProject.TestToolchain").Returns("Compiler");
+            Builder.MakeAndStartAsync(Arg.Any<ProjectDefinition>(), Arg.Any<IProjectToolchain>()).Returns(MakeAndStartOutcome.Accepted);
+            Menu = NewMenu(Runner);
         }
 
+        public IDisposable Register(string id = "compiler", bool starts = true, bool packaged = false,
+            ToolchainAvailability availability = ToolchainAvailability.Installed,
+            Func<ToolchainAvailability>? readAvailability = null)
+        {
+            var owner = TestMakers.BasicProvider;
+            var toolchain = Substitute.For<IProjectToolchain>();
+            toolchain.Id.Returns(id);
+            toolchain.CaptionKey.Returns("Str.MakeProject.TestToolchain");
+            toolchain.BuildInput.Returns(packaged ? ToolchainBuildInput.PackagedCopy : ToolchainBuildInput.ProjectInPlace);
+            toolchain.CanStartWhatItMade.Returns(starts);
+            toolchain.Availability.Returns(_ => readAvailability?.Invoke() ?? availability);
+            return contributed.Toolchains.Register(toolchain, Vb6ProjectType.Id, owner, owner.Id);
+        }
+
+        public RunWithMenuViewModel NewMenu(IProjectRunnerService runner) =>
+            new(Launches, Choices, Projects, runner, strings, contributed, Builder);
+
+        public ProjectRunnerService NewRunner() => new(Substitute.For<IEventBus>(), Projects, strings,
+            Substitute.For<IDebugController>(), Substitute.For<IBreakpointService>(), new WatchService(),
+            new RunScope(), Engine, contributed, Builder, debugLaunches: Launches, runChoices: Choices, statusBar: Status,
+            runnerQuestion: new RunnerQuestion(Substitute.For<IWindowManager>(), strings));
+
         public ValueTask DisposeAsync() => Log.DisposeAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task Both_Run_lists_offer_only_toolchains_that_can_make_in_place_and_start()
+    {
+        await using var fixture = new Fixture();
+        using var compiler = fixture.Register();
+        using var packaged = fixture.Register("packaged", packaged: true);
+        using var cannotStart = fixture.Register("cannot-start", starts: false);
+
+        fixture.Menu.Refresh();
+
+        fixture.Menu.Choices.Select(item => (item.Header, item.IsChecked)).Should().Equal(
+            ("In the IDE", true), ("Make and start with Compiler", false));
+        fixture.Menu.Starts.Select(item => item.Header).Should().Equal("Make and start with Compiler");
+    }
+
+    [AvaloniaFact]
+    public async Task The_F5_menu_choice_runs_the_toolchain_and_is_kept_only_in_the_profile()
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-make-and-start-");
+        try
+        {
+            var profile = Path.Join(directory.FullName, "profile");
+            await using var fixture = new Fixture(profile: profile);
+            using var compiler = fixture.Register();
+            var project = fixture.Project;
+            var file = Path.Join(directory.FullName, "Invoices.vbp");
+            var sidecar = Path.ChangeExtension(file, ".user.hexproj");
+            project.AbsolutePath = file;
+            var projectBytes = "project bytes"u8.ToArray();
+            var sidecarBytes = """{"version":3,"runWith":"other/Launch"}"""u8.ToArray();
+            File.WriteAllBytes(file, projectBytes);
+            File.WriteAllBytes(sidecar, sidecarBytes);
+            var launchOrigin = $"make-and-start:{TestMakers.BasicProvider.Id}";
+            using var launch = fixture.Launches.Register(Launch("compiler"), launchOrigin, "Another add-in");
+            fixture.Choices.Set(project, launchOrigin + "/compiler");
+            fixture.Menu.Refresh();
+
+            fixture.Menu.Choices.Should().ContainSingle(item => item.Header == "Make and start with Compiler")
+                .Which.Command.Execute(null);
+
+            // The choice is separate from building: /make with AutoIncrementVer=1 writes the new revision back
+            // (docs/vb6-fidelity-oracle/a-name-in-another-case-in-a-vbp-or-a-frm.md).
+            File.ReadAllBytes(file).Should().Equal(projectBytes);
+            File.ReadAllBytes(sidecar).Should().Equal(sidecarBytes);
+            var records = new ProjectRunRecords(profile);
+            var reopened = new ProjectDefinition(VBProjectType.EXE, "Invoices") { AbsolutePath = file };
+            var reloaded = new RunChoiceStore(records);
+            reloaded.GetMakeAndStart(reopened).Should().Be((TestMakers.BasicProvider.Id, "compiler"));
+            records.RunWith(file).Should().BeNull();
+            fixture.Launches.ChoiceFor(project, fixture.Choices).Should().BeNull();
+            fixture.Menu.Refresh();
+            fixture.Menu.Choices.Where(item => item.IsChecked).Select(item => item.Header)
+                .Should().Equal("Make and start with Compiler");
+
+            fixture.NewRunner().StartDefaultProject();
+
+            await fixture.Builder.Received(1).MakeAndStartAsync(project, Arg.Is<IProjectToolchain>(tool => tool.Id == "compiler"));
+            fixture.Engine.Prepared.Should().Be(0);
+
+            var moved = Path.Join(directory.FullName, "Moved.vbp");
+            project.AbsolutePath = moved;
+            fixture.Choices.Keep(project);
+            fixture.Choices.ClearProject(project);
+            new RunChoiceStore(records).GetMakeAndStart(project).Should().Be((TestMakers.BasicProvider.Id, "compiler"));
+            fixture.Choices.GetMakeAndStart(project).Should().Be((TestMakers.BasicProvider.Id, "compiler"));
+
+            fixture.Choices.Set(project, launchOrigin + "/compiler");
+            reloaded.GetMakeAndStart(project).Should().BeNull();
+            reloaded.Get(project).Should().Be(launchOrigin + "/compiler");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Make_and_start_once_preserves_the_F5_choice_and_refuses_while_running()
+    {
+        await using var fixture = new Fixture();
+        using var compiler = fixture.Register();
+        var runner = fixture.NewRunner();
+        var menu = fixture.NewMenu(runner);
+        fixture.Choices.Set(fixture.Project, "other/Launch");
+        menu.Refresh();
+        var once = menu.Starts.Should().ContainSingle().Which.Command;
+
+        once.Execute(null);
+
+        await fixture.Builder.Received(1).MakeAndStartAsync(fixture.Project, Arg.Is<IProjectToolchain>(tool => tool.Id == "compiler"));
+        fixture.Choices.Get(fixture.Project).Should().Be("other/Launch");
+        fixture.Engine.Prepared.Should().Be(0);
+
+        fixture.Engine.StartFailure = null;
+        runner.RunStartupProject();
+        try
+        {
+            runner.IsRunning.Should().BeTrue();
+            once.CanExecute(null).Should().BeFalse();
+            once.Execute(null);
+            await fixture.Builder.Received(1).MakeAndStartAsync(fixture.Project, Arg.Any<IProjectToolchain>());
+        }
+        finally
+        {
+            runner.EndProject();
+            fixture.Engine.Run.Ended.TrySetResult(null);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_build_requeries_F5_and_Start_Once_With_and_disables_their_build_commands()
+    {
+        await using var fixture = new Fixture();
+        using var compiler = fixture.Register();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        fixture.Choices.SetMakeAndStart(fixture.Project, TestMakers.BasicProvider.Id, "compiler");
+        var runner = fixture.NewRunner();
+        var menu = fixture.NewMenu(runner);
+        menu.Refresh();
+        var once = menu.Starts.Should().ContainSingle().Which.Command;
+        var f5States = new List<bool>();
+        var onceStates = new List<bool>();
+        runner.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(runner.CanStartDefaultProject))
+                f5States.Add(runner.CanStartDefaultProject);
+        };
+        once.CanExecuteChanged += (_, _) => onceStates.Add(once.CanExecute(null));
+
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            fixture.Builder.IsBuilding.Returns(true);
+            fixture.Builder.IsBuildingChanged += Raise.Event<Action>();
+            runner.StartDefaultProject();
+            once.Execute(null);
+            fixture.Builder.IsBuilding.Returns(false);
+            fixture.Builder.IsBuildingChanged += Raise.Event<Action>();
+        });
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        f5States.Should().Equal(false, true);
+        onceStates.Should().Equal(false, true);
+        await fixture.Builder.DidNotReceiveWithAnyArgs().MakeAndStartAsync(default!, default!);
+        fixture.Engine.Prepared.Should().Be(0);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null, "compiler")]
+    [InlineData(ToolchainAvailability.NotInstalled, "Compiler")]
+    [InlineData(ToolchainAvailability.UnsupportedPlatform, "Compiler")]
+    public async Task An_unavailable_toolchain_stays_chosen_and_F5_runs_in_the_IDE(
+        ToolchainAvailability? availability, string caption)
+    {
+        await using var fixture = new Fixture();
+        using var registration = fixture.Register(availability: availability ?? ToolchainAvailability.Installed);
+        if (availability is null) registration.Dispose();
+        fixture.Choices.SetMakeAndStart(fixture.Project, TestMakers.BasicProvider.Id, "compiler");
+
+        fixture.NewRunner().StartDefaultProject();
+        fixture.Menu.Refresh();
+
+        fixture.Engine.Prepared.Should().Be(1);
+        fixture.Status.Received(1).SetTemporaryMessage(caption + " isn't available", TimeSpan.FromSeconds(10));
+        fixture.Choices.GetMakeAndStart(fixture.Project).Should().Be((TestMakers.BasicProvider.Id, "compiler"));
+        fixture.Menu.Choices.Select(item => (item.Header, item.IsChecked, item.Command.CanExecute(null))).Should().Equal(
+            ("In the IDE", false, true), ($"{caption} (not available)", true, false));
+        await fixture.Builder.DidNotReceiveWithAnyArgs().MakeAndStartAsync(default!, default!);
+    }
+
+    [AvaloniaFact]
+    public async Task F5_reads_availability_once_and_falls_back_when_the_next_start_finds_it_unavailable()
+    {
+        await using var fixture = new Fixture();
+        var reads = 0;
+        using var compiler = fixture.Register(readAvailability: () => ++reads == 1
+            ? ToolchainAvailability.Installed : ToolchainAvailability.NotInstalled);
+        fixture.Choices.SetMakeAndStart(fixture.Project, TestMakers.BasicProvider.Id, "compiler");
+        var runner = fixture.NewRunner();
+
+        runner.StartDefaultProject();
+
+        reads.Should().Be(1);
+        await fixture.Builder.Received(1).MakeAndStartAsync(fixture.Project, Arg.Any<IProjectToolchain>());
+        fixture.Engine.Prepared.Should().Be(0);
+
+        runner.StartDefaultProject();
+
+        reads.Should().Be(2);
+        fixture.Engine.Prepared.Should().Be(1);
+        fixture.Status.Received(1).SetTemporaryMessage("Compiler isn't available", TimeSpan.FromSeconds(10));
+        await fixture.Builder.Received(1).MakeAndStartAsync(fixture.Project, Arg.Any<IProjectToolchain>());
+    }
+
+    [AvaloniaFact]
+    public async Task F5_falls_back_when_the_builder_finds_the_toolchain_unavailable_after_the_availability_check()
+    {
+        await using var fixture = new Fixture();
+        using var compiler = fixture.Register();
+        fixture.Choices.SetMakeAndStart(fixture.Project, TestMakers.BasicProvider.Id, "compiler");
+        fixture.Builder.MakeAndStartAsync(fixture.Project, Arg.Any<IProjectToolchain>()).Returns(MakeAndStartOutcome.Unavailable);
+
+        fixture.NewRunner().StartDefaultProject();
+
+        fixture.Engine.Prepared.Should().Be(1);
+        fixture.Status.Received(1).SetTemporaryMessage("Compiler isn't available", TimeSpan.FromSeconds(10));
+        fixture.Choices.GetMakeAndStart(fixture.Project).Should().Be((TestMakers.BasicProvider.Id, "compiler"));
+    }
+
+    [AvaloniaFact]
+    public async Task A_replacement_owner_with_the_same_toolchain_id_cannot_inherit_the_F5_choice()
+    {
+        await using var fixture = new Fixture();
+        using var replacement = fixture.Register();
+        fixture.Choices.SetMakeAndStart(fixture.Project, "former-owner", "compiler");
+
+        fixture.Menu.Refresh();
+        fixture.NewRunner().StartDefaultProject();
+
+        fixture.Menu.Choices.Where(item => item.IsChecked).Should().ContainSingle().Which.Header
+            .Should().Be("compiler (not available)");
+        fixture.Menu.Choices.Single(item => item.IsChecked).Command.CanExecute(null).Should().BeFalse();
+        fixture.Engine.Prepared.Should().Be(1);
+        fixture.Status.Received(1).SetTemporaryMessage("compiler isn't available", TimeSpan.FromSeconds(10));
+        await fixture.Builder.DidNotReceiveWithAnyArgs().MakeAndStartAsync(default!, default!);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Step Into")]
+    [InlineData("Run To Cursor")]
+    [InlineData("Restart")]
+    [InlineData("Start With Full Compile")]
+    public async Task Other_starts_still_use_the_engine_with_a_make_and_start_choice(string command)
+    {
+        await using var fixture = new Fixture();
+        using var compiler = fixture.Register();
+        fixture.Choices.SetMakeAndStart(fixture.Project, TestMakers.BasicProvider.Id, "compiler");
+        var runner = fixture.NewRunner();
+        switch (command)
+        {
+            case "Step Into": runner.StepIntoProject(); break;
+            case "Run To Cursor":
+                runner.RunToCursorProject(DocumentIdentity.For(new ModuleDefinition(fixture.Project, "Module1", ModuleKind.StandardModule)), 1);
+                break;
+            case "Restart": runner.RestartProject(); break;
+            case "Start With Full Compile": runner.RunStartupProject(fullCompile: true); break;
+        }
+
+        fixture.Engine.Prepared.Should().Be(1);
+        await fixture.Builder.DidNotReceiveWithAnyArgs().MakeAndStartAsync(default!, default!);
+        fixture.Choices.GetMakeAndStart(fixture.Project).Should().Be((TestMakers.BasicProvider.Id, "compiler"));
+
+        runner.StartDefaultProject();
+
+        await fixture.Builder.Received(1).MakeAndStartAsync(fixture.Project, Arg.Any<IProjectToolchain>());
+        fixture.Engine.Prepared.Should().Be(1);
     }
 
     [AvaloniaFact]

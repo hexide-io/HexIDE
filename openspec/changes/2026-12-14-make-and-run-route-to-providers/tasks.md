@@ -26,7 +26,7 @@
 - [x] The toolchain interface, its `BuildsProjectTypes` grant, and the Basic provider's two toolchains (M).
 - [x] What a toolchain builds from, so each make reaches only a toolchain that takes its request (#7448, S).
 - [x] Make and Make With, with the per-user default (M).
-- [ ] Make-and-start in Start Once With and F5 Runs (M).
+- [x] Make-and-start in Start Once With and F5 Runs (M).
 - [ ] Caption and consent templates, in every shipped pack (S).
 - [ ] Retire `MakeWithVb6Command` and `RunWithVb6Command`, with keymap migration (S).
 - [ ] The library start program, carried in `RunRequest`, after #6805 (S).

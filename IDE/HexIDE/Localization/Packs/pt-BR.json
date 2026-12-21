@@ -89,6 +89,7 @@
     "Str.Menu.File.MakeWith.NotInstalled": "Não é possível criar {0} com {1} porque a cadeia de ferramentas não está instalada. Selecione uma cadeia de ferramentas em Arquivo > Criar com.",
     "Str.Menu.File.MakeWith.UnsupportedPlatform": "Não é possível criar {0} com {1} porque a cadeia de ferramentas não é compatível com esta plataforma. Selecione uma cadeia de ferramentas em Arquivo > Criar com.",
     "Str.Menu.File.MakeWith.NoLongerOffered": "Não é possível criar {0} com {1} porque a cadeia de ferramentas deixou de ser oferecida para este projeto. Selecione uma cadeia de ferramentas em Arquivo > Criar com.",
+    "Str.StatusBar.BuildInProgress": "Já há uma compilação em andamento. Aguarde a conclusão.",
     "Str.Menu.File.SaveProjectAs": "Salvar Projeto Como...",
     "Str.Menu.Edit.InsertFile": "Inserir _Arquivo...",
     "Str.Menu.Project.AddUserControl": "Adicionar Controle de _Usuário",

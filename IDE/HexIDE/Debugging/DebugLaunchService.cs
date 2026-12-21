@@ -108,7 +108,8 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
         out string? unavailableProfileRunner)
     {
         unavailableProfileRunner = null;
-        if (choices.HasChoice(project)) return choices.Get(project);
+        if (choices.HasChoice(project))
+            return choices.GetMakeAndStart(project) is null ? choices.Get(project) : null;
         if (_defaultRunner is { } key)
         {
             if (Find(key) is { } launch && claims(launch)) return key;

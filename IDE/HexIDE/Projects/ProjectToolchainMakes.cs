@@ -23,15 +23,21 @@ internal sealed class ProjectToolchainMakes(ContributedProjects contributed, IMa
 {
     internal IReadOnlyList<IProjectToolchain> Offered(ProjectDefinition project) => contributed.Toolchains.For(project);
 
+    internal IProjectToolchain? FindChoice(IReadOnlyList<IProjectToolchain> offered, (string? Owner, string Toolchain) choice) =>
+        choice.Owner is null ? null : offered.FirstOrDefault(toolchain =>
+            toolchain.Id == choice.Toolchain && contributed.Toolchains.OwnerIdOf(toolchain) == choice.Owner);
+
+    internal void Choose(ProjectDefinition project, IProjectToolchain toolchain) =>
+        choices.Set(project, contributed.Toolchains.OwnerIdOf(toolchain)!, toolchain.Id);
+
     internal Task MakeAsync(ProjectDefinition project)
     {
         var offered = Offered(project);
-        var kept = choices.Get(project);
-        if (kept is null)
+        if (choices.Get(project) is not { } kept)
             return offered.FirstOrDefault() is { } first ? MakeOnceAsync(project, first) : Task.CompletedTask;
 
-        if (offered.FirstOrDefault(toolchain => toolchain.Id == kept) is not { } chosen)
-            return RefuseAsync(project, kept, "Str.Menu.File.MakeWith.NoLongerOffered", "is no longer offered for this project");
+        if (FindChoice(offered, kept) is not { } chosen)
+            return RefuseAsync(project, kept.Toolchain, "Str.Menu.File.MakeWith.NoLongerOffered", "is no longer offered for this project");
         return RefuseUnavailableAsync(project, chosen) ?? Route(project, chosen);
     }
 

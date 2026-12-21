@@ -1,5 +1,6 @@
 using System.Linq;
 using HexIDE.Automation;
+using HexIDE.Debugging;
 using HexIDE.IDE;
 using HexIDE.Localization;
 
@@ -20,7 +21,14 @@ internal static class NoRunEngine
     {
         var who = none.Project.ContributorTitle is { } title ? $", which the add-in {title} read" : "";
         var cannot = $"No run engine in this IDE runs '{none.Project.Name}'{who} directly, so the step tools can't start it.";
-        return $"{cannot} {(none.Launches.Count > 0 ? WithLaunches(none, strings) : WithNoLaunch(strings))}";
+        var alternatives = none.Launches.Count > 0 ? WithLaunches(none, strings) : WithNoLaunch(strings);
+        if (none.MakeAndStartCaptionKeys.Count == 0)
+            return $"{cannot} {alternatives}";
+
+        var menu = MenuPathOf(strings, "Str.Menu.Run", "Str.Menu.Run.StartWith");
+        var paths = none.MakeAndStartCaptionKeys.Select(key =>
+            $"'{menu}/{MenuPath.StripAccessKey(MakeAndStartToolchains.Header(strings, key))}'");
+        return $"{cannot} To make and start it with a toolchain, invoke_menu_item with {string.Join(" or ", paths)}. {alternatives}";
     }
 
     private static string WithLaunches(NoEngineStartup none, ILocalizationService strings)
