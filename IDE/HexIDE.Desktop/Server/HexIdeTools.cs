@@ -4854,8 +4854,16 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             CompletedSequence: e.CompletedSequence,
             Fault: e.Fault ? true : null)).ToArray();
 
+        var note = page.Reason is CaptureEmptyReason.NoConnections or CaptureEmptyReason.NoSuchConnection
+            ? LspCaptureServerNote.Describe(CaptureServerRows(), page.Reason, connectionId)
+            : null;
+
+        // A cursor from an earlier run is still explained when the server note replaces the capture's own.
+        if (note is not null && afterSequence is { } after && page.LatestSequence is { } latest && after > latest)
+            note = CaptureQueries.StaleCursorNote(after, latest) + " " + note;
+
         return new LspMessagesResult(
-            rows, page.Matched, page.Truncated, ctx.Capture.QueueDropped, page.Note, page.LatestSequence,
+            rows, page.Matched, page.Truncated, ctx.Capture.QueueDropped, note ?? page.Note, page.LatestSequence,
             RowsNote: rows.Length > 0 ? LspRowsNote : null);
     }
 
@@ -4887,7 +4895,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "arm_lsp_capture")]
-    [Description("Arms or disarms retention of message BODIES for one language-server connection, or for every connection when `connectionId` is omitted. Pass `armed` false to disarm; it defaults to true. Envelopes are always recorded whatever this says; arming decides only whether CONTENT is kept, which is the entire privacy boundary — so if you only need to know what was sent and what came back, you do not need this at all.\n\nConnection ids come from list_lsp_messages or get_lsp_capture_state; the reply lists every connection it knows with its new state, so a misspelled id is visible rather than silent.\n\nArming is session-scoped and is lost when the IDE restarts — launch with --capture-lsp to arm before the first connection is made, which is what the rebuild-and-relaunch loop needs. It cannot reach a handshake that has already happened, so a server already running keeps only what follows.")]
+    [DescribesEnum(typeof(LanguageConnectionState))]
+    [Description("Arms or disarms retention of message BODIES for one language-server connection, or for every connection when `connectionId` is omitted. Pass `armed` false to disarm; it defaults to true. Envelopes are always recorded whatever this says; arming decides only whether CONTENT is kept, which is the entire privacy boundary — so if you only need to know what was sent and what came back, you do not need this at all.\n\nConnection ids come from list_lsp_messages or get_lsp_capture_state; the reply lists every connection it knows with its new state, so a misspelled id is visible rather than silent.\n\nArming is session-scoped and is lost when the IDE restarts — launch with --capture-lsp to arm before the first connection is made, which is what the rebuild-and-relaunch loop needs. It cannot reach a handshake that has already happened, so a server already running keeps only what follows.\n\nThe reply's 'servers' lists every configured language server with its 'state' (NotStarted, Starting, Running, Failed or Stopped) and its 'detail', as get_lsp_capture_state's does.")]
     public async Task<LspCaptureStateResult> ArmLspCaptureAsync(
         string? connectionId = null, bool armed = true, CancellationToken ct = default)
     {
@@ -4904,12 +4913,14 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "get_lsp_capture_state")]
-    [Description("Reports what is being recorded: every known language-server connection, whether its message bodies are being kept, how many envelopes it holds, and what it has had to discard. Read-only — ask this rather than arming something to find out what is armed. 'armsEveryConnection' is true when the IDE was launched with --capture-lsp, which arms connections as they appear rather than waiting to be asked.")]
+    [DescribesEnum(typeof(LanguageConnectionState))]
+    [Description("Reports what is being recorded: every known language-server connection, whether its message bodies are being kept, how many envelopes it holds, and what it has had to discard. Read-only — ask this rather than arming something to find out what is armed. 'armsEveryConnection' is true when the IDE was launched with --capture-lsp, which arms connections as they appear rather than waiting to be asked.\n\n'servers' lists every configured language server, connected or not, with its 'state' (NotStarted, Starting, Running, Failed or Stopped) and its 'detail' (the last step's detail from the Language & Debug Servers window, or null).")]
     public async Task<LspCaptureStateResult> GetLspCaptureStateAsync(CancellationToken ct = default) =>
         await CaptureStateAsync();
 
     [McpServerTool(Name = "clear_lsp_capture")]
-    [Description("Discards the recorded conversation for one connection, or for every connection when `connectionId` is omitted, and reports how many envelopes went. Whatever was armed stays armed: this throws away what has been watched, not the decision to watch. Use it between iterations so the next thing you exercise is the only thing in the record. It does not hand a connection a fresh opening allowance — a server that has been running for an hour is not new because its record is empty.")]
+    [DescribesEnum(typeof(LanguageConnectionState))]
+    [Description("Discards the recorded conversation for one connection, or for every connection when `connectionId` is omitted, and reports how many envelopes went. Whatever was armed stays armed: this throws away what has been watched, not the decision to watch. Use it between iterations so the next thing you exercise is the only thing in the record. It does not hand a connection a fresh opening allowance — a server that has been running for an hour is not new because its record is empty. Its reply's capture state includes 'servers', every configured language server with its 'state' (NotStarted, Starting, Running, Failed or Stopped) and its 'detail', as get_lsp_capture_state reports them.")]
     public async Task<LspCaptureClearedResult> ClearLspCaptureAsync(
         string? connectionId = null, CancellationToken ct = default)
     {
@@ -5108,8 +5119,11 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             })
             .ToArray();
 
-        return new LspCaptureStateResult(ctx.Capture.ArmsEveryConnection, connections);
+        return new LspCaptureStateResult(ctx.Capture.ArmsEveryConnection, connections, CaptureServerRows());
     }
+
+    private LspCaptureServerRow[] CaptureServerRows() =>
+        LspCaptureServerNote.Rows((ctx.LspClient as ILanguageConnectionRegistry)?.Connections ?? []);
 }
 
 internal record LspExportResult(
@@ -5187,7 +5201,8 @@ internal record LspMessageBodyResult(
 
 internal record LspCaptureStateResult(
     bool ArmsEveryConnection,
-    LspCaptureConnectionState[] Connections);
+    LspCaptureConnectionState[] Connections,
+    LspCaptureServerRow[] Servers);
 
 internal record LspCaptureConnectionState(
     string ConnectionId,

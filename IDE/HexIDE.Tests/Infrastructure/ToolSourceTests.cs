@@ -145,5 +145,8 @@ public class ToolSourceTests
         ToolSource.FieldOf("[property: System.Text.Json.Serialization.JsonIgnore] FormDefinition? Form = null")
             .Should().BeNull("an ignored property never reaches a caller");
         ToolSource.FieldsOf("AddControlResult")!.Select(f => f.Name).Should().NotContain("form");
+        ToolSource.FieldOf("[property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Detail")!.Name
+            .Should().Be("detail", "an ignore that never applies writes the property every time, null included");
+        ToolSource.FieldsOf("LspCaptureServerRow")!.Select(f => f.Name).Should().Contain("detail");
     }
 }
