@@ -53,7 +53,20 @@ public class UnloadedUserControlTests
         printed.Should().StartWith("Initialize");
     }
 
-    private static async Task<ProjectDefinition> LoadProject(bool insidePictureBox, bool mdi = false, bool validControl = false)
+    // A loaded .ctl must still run on an MDI child, beside #7494's own MDI exclusion of the placeholder.
+    [AvaloniaFact]
+    public async Task A_loaded_UserControl_runs_on_an_MDI_child()
+    {
+        var project = await LoadProject(insidePictureBox: false, validControl: true, mdiChild: true);
+
+        var (printed, refusal) = Run(project);
+
+        refusal.Should().BeNull();
+        printed.Should().Equal("Initialize", "Gauge");
+    }
+
+    private static async Task<ProjectDefinition> LoadProject(bool insidePictureBox, bool mdi = false, bool validControl = false,
+        bool mdiChild = false)
     {
         const string gauge = """
             Begin P.Gauge Gauge1
@@ -86,6 +99,7 @@ public class UnloadedUserControlTests
             Write("Form1.frm", $"""
                 VERSION 5.00
                 Begin VB.{formType} Form1
+                   {(mdiChild ? "MDIChild = -1" : "")}
                    ClientHeight = 1500
                    ClientWidth = 3000
                    {placement}
@@ -98,11 +112,24 @@ public class UnloadedUserControlTests
                     Debug.Print TypeName(Gauge1)
                 End Sub
                 """);
-            Write("P.vbp", """
+            if (mdiChild)
+                Write("MDIForm1.frm", """
+                    VERSION 5.00
+                    Begin VB.MDIForm MDIForm1
+                       ClientHeight = 3000
+                       ClientWidth = 4000
+                    End
+                    Attribute VB_Name = "MDIForm1"
+                    Private Sub MDIForm_Load()
+                        Form1.Show
+                    End Sub
+                    """);
+            Write("P.vbp", $"""
                 Type=Exe
                 Form=Form1.frm
+                {(mdiChild ? "Form=MDIForm1.frm" : "")}
                 UserControl=Gauge.ctl
-                Startup="Form1"
+                Startup="{(mdiChild ? "MDIForm1" : "Form1")}"
                 Name="P"
                 """);
 
@@ -110,7 +137,8 @@ public class UnloadedUserControlTests
             var project = loaded.Project;
             var expectedClass = validControl ? typeof(UserControlComponentClass) : typeof(PlaceholderComponentClass);
             ProjectLoader.BuildUserControlRegistry(project)["P.Gauge"].Should().BeOfType(expectedClass);
-            var component = project.StartupForm!.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Gauge1");
+            var form1 = project.Forms.Single(form => form.Name == "Form1");
+            var component = form1.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Gauge1");
             component.BaseClass.Should().BeOfType(expectedClass);
             component.Container!.GetPropertyOrDefault(VBProperties.NameProperty).Should().Be(insidePictureBox ? "Picture1" : "Form1");
             return project;
