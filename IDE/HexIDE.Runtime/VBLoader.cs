@@ -448,7 +448,8 @@ public class VBLoader
 
         var fileOrder = InFileOrder(element, placed, dialogs, runtimeBlocks).ToList();
         // Preserved Animation blocks share the file's stacking order with ordinary controls (#1096).
-        if (dialogs.Values.Any(control => control is VBAnimation))
+        // The same restack is needed for every control placed from a carried block (#7536).
+        if (dialogs.Count > 0)
             foreach (var control in fileOrder.AsEnumerable().Reverse())
                 if (control.Parent is Panel parent)
                     ControlStacking.PlaceOver(control, ControlStacking.IsWindowless(control), parent);

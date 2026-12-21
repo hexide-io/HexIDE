@@ -1,0 +1,155 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Components.InBox;
+using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Serialization;
+
+namespace HexIDE.Runtime.Integration.Tests.Views;
+
+public class CarriedControlStackingTests
+{
+    // #7536 reproduced the reversed hit order in a Frame and a PictureBox at 150% scaling.
+    // The first-block rule comes from docs/vb6-fidelity-oracle/where-vb6s-designer-puts-a-controls-block.md.
+    [AvaloniaTheory]
+    [InlineData(null, 1)]
+    [InlineData(null, 1.5)]
+    [InlineData("VB.Frame", 1)]
+    [InlineData("VB.Frame", 1.5)]
+    [InlineData("VB.PictureBox", 1)]
+    [InlineData("VB.PictureBox", 1.5)]
+    public async Task The_first_saved_UpDown_receives_the_click(string? host, double scaling)
+    {
+        var controls = Block("MSComCtl2.UpDown", "UpDown1") + Block("MSComCtl2.UpDown", "UpDown2");
+        if (host is not null)
+            controls = $"""
+                Begin {host} Holder
+                    Left = 300
+                    Top = 150
+                    Width = 3000
+                    Height = 1500
+                {controls}
+                End
+                """;
+        using var run = Run(controls, """
+            Private Sub UpDown1_Change()
+                Debug.Print "UpDown1_Change"
+            End Sub
+            Private Sub UpDown2_Change()
+                Debug.Print "UpDown2_Change"
+            End Sub
+            """);
+
+        ClickOverlap(run, scaling);
+        await run.Code("Debug.Print UpDown1.Value, UpDown2.Value");
+
+        run.Lib.Printed.Should().Equal(new Vb6Value("UpDown1_Change"), new Vb6Value(1L), new Vb6Value(0L));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, "Command1_Click")]
+    [InlineData(false, "UpDown1_Change")]
+    public void The_first_saved_windowed_control_receives_the_click(bool buttonFirst, string handler)
+    {
+        var button = Block("VB.CommandButton", "Command1");
+        var upDown = Block("MSComCtl2.UpDown", "UpDown1");
+        using var run = Run(buttonFirst ? button + upDown : upDown + button, """
+            Private Sub Command1_Click()
+                Debug.Print "Command1_Click"
+            End Sub
+            Private Sub UpDown1_Change()
+                Debug.Print "UpDown1_Change"
+            End Sub
+            """);
+
+        ClickOverlap(run, 1.5);
+
+        run.Lib.Printed.Should().Equal(new Vb6Value(handler));
+    }
+
+    // The running form's windowless plane is measured in how-a-running-form-stacks-its-controls.md.
+    [AvaloniaFact]
+    public void A_Label_saved_first_is_below_the_carried_UpDown()
+    {
+        using var run = Run(Block("VB.Label", "Label1") + Block("MSComCtl2.UpDown", "UpDown1"));
+
+        Named(run, "Label1").ZIndex.Should().BeLessThan(Named(run, "UpDown1").ZIndex);
+    }
+
+    [AvaloniaFact]
+    public void The_first_saved_button_is_on_top_with_only_modelled_controls()
+    {
+        // Use the runtime reader's registration so this Toolbar is modelled in the fixture.
+        var registry = new Dictionary<string, ComponentBaseClass>
+        {
+            [ToolbarComponentClass.Instance.VBTypeName] = ToolbarComponentClass.Instance,
+        };
+        var toolbar = """
+            Begin MSComctlLib.Toolbar Toolbar1
+                Align = 1
+                Width = 4560
+                Height = 420
+            End
+
+            """;
+        using var run = Run(Block("VB.CommandButton", "Command1") + Block("VB.CommandButton", "Command2") + toolbar,
+            components: registry);
+
+        Named(run, "Toolbar1").Should().BeOfType<VBToolbar>();
+        Named(run, "Command1").ZIndex.Should().BeGreaterThan(Named(run, "Command2").ZIndex);
+    }
+
+    private static Control Named(UserControlKeyTests.Run run, string name) =>
+        run.Window.GetVisualDescendants().OfType<Control>().Single(control => VBProps.GetName(control) == name);
+
+    private static void ClickOverlap(UserControlKeyTests.Run run, double scaling)
+    {
+        run.Window.SetRenderScaling(scaling);
+        Dispatcher.UIThread.RunJobs();
+        run.Window.UpdateLayout();
+        var point = Named(run, "UpDown1").TranslatePoint(new Point(5, 3), run.Window)!.Value;
+        run.Window.MouseDown(point, MouseButton.Left);
+        run.Window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static string Block(string type, string name) => $"""
+        Begin {type} {name}
+            Left = 150
+            Top = 450
+            Width = 255
+            Height = 495
+        End
+
+        """;
+
+    private static UserControlKeyTests.Run Run(string controls, string code = "",
+        IReadOnlyDictionary<string, ComponentBaseClass>? components = null)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var source = $"""
+            VERSION 5.00
+            Begin VB.Form Form1
+                ClientWidth = 4560
+                ClientHeight = 3015
+            {controls}
+            End
+            Attribute VB_Name = "Form1"
+            {code}
+            """;
+        var form = new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"),
+            Substitute.For<IDeserializeErrorSink>(), extraComponents: components)!;
+        project.AddForm(form);
+        return new UserControlKeyTests.Run(form);
+    }
+}
