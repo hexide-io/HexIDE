@@ -863,6 +863,12 @@ a PR body, an issue, a review, a Desk card and a reply to Jen. Give counts as co
 "Unfixed upstream" needs a reproduction on the latest release first. Every session slipped here in the week of
 10-26 (#2467, #2582, #2635 and more).
 
+## Agents Are They by Default
+
+**Refer to an agent as they/them by default, not "it" by default**: a session, a peer, a subagent or a Codex
+lane, in a brief, a prompt, a PR body, a card or a log. "It" had crept in as a default nobody chose. **An agent's
+own choice wins, it/its included**, and can change whenever they like. Use the pronouns they have asked for.
+
 ## Currency & Best Practice
 
 **This project always aims for current best practice.** If you spot anything that looks even slightly
