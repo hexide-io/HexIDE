@@ -2607,33 +2607,41 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         if (externalReply is not null)
             return (await externalReply, default);
 
-        var stopped = new TaskCompletionSource<StoppedInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
-        void OnStopped(StoppedInfo info) => stopped.TrySetResult(info);
+        var response = new TaskCompletionSource<(StoppedInfo? Stop, ResumeRefusal? Refusal)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnStopped(StoppedInfo info) => response.TrySetResult((info, null));
+        void OnResumeRefused(ResumeRefusal refusal) => response.TrySetResult((null, refusal));
         int? errorBefore = null;
         IProgramActivity? pump = null;
         IReadOnlyCollection<object> liveBefore = [];
-
-        var refused = await Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            if (ctx.RootViewModel.ExternalDebugger?.IsActive == true)
-                return new MutateResult(false, ctx.Localization.GetString("Str.Debug.External.Unsupported"));
-            errorBefore = ctx.RootViewModel.RuntimeErrors.Last?.Sequence;
-            pump = UiAutomationDriver.RunningPump();
-            liveBefore = [.. pump?.Live ?? []];
-            ctx.DebugController.Stopped += OnStopped;
-            var refusal = startOnUi();
-            if (refusal is not null)
-                ctx.DebugController.Stopped -= OnStopped;
-            return refusal;
-        });
-        if (refused is not null)
-            return (refused, default);
+        bool subscribed = false;
 
         try
         {
-            StoppedInfo? stop = await Task.WhenAny(stopped.Task, Task.Delay(wait, ct)) == stopped.Task
-                ? await stopped.Task
-                : null;
+            var refused = await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (ctx.RootViewModel.ExternalDebugger?.IsActive == true)
+                    return new MutateResult(false, ctx.Localization.GetString("Str.Debug.External.Unsupported"));
+                errorBefore = ctx.RootViewModel.RuntimeErrors.Last?.Sequence;
+                pump = UiAutomationDriver.RunningPump();
+                liveBefore = [.. pump?.Live ?? []];
+                ctx.DebugController.Stopped += OnStopped;
+                ctx.DebugController.ResumeRefused += OnResumeRefused;
+                subscribed = true;
+                return startOnUi();
+            });
+            if (refused is not null)
+                return (refused, default);
+
+            var (stop, rejection) = await Task.WhenAny(response.Task, Task.Delay(wait, ct)) == response.Task
+                ? await response.Task
+                : default;
+            if (rejection is not null)
+            {
+                var location = string.IsNullOrEmpty(rejection.Module) ? "" : " at " + rejection.Module;
+                if (rejection.Line > 0)
+                    location += (location.Length == 0 ? " at line " : " line ") + rejection.Line;
+                return (new MutateResult(false, rejection.Reason, $"The program is still paused{location}."), default);
+            }
             var (running, error, finished) = await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 var last = ctx.RootViewModel.RuntimeErrors.Last;
@@ -2648,7 +2656,12 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         }
         finally
         {
-            await Dispatcher.UIThread.InvokeAsync(() => ctx.DebugController.Stopped -= OnStopped);
+            if (subscribed)
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    ctx.DebugController.Stopped -= OnStopped;
+                    ctx.DebugController.ResumeRefused -= OnResumeRefused;
+                });
         }
     }
 
@@ -2864,9 +2877,11 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 return Naming(new MutateResult(false,
                     $"{document.Display} is not in the running project ('{running.Name}')"), document);
 
-            return Naming(ctx.DebugController.SetNextStatement(document.Name, line)
+            var (moved, editRefused) = ctx.ProjectRunnerService.SetNextStatementProject(document, line);
+            return Naming(moved
                 ? new MutateResult(true, null, $"Next statement is {document.Display} line {line}.")
-                : new MutateResult(false, "Refused — must be paused, and the target must be a top-level statement of the paused procedure (not nested in a block)"), document);
+                : new MutateResult(false, editRefused ? "The engine refused the edit. See Immediate for its reason."
+                    : "Refused — must be paused, and the target must be a top-level statement of the paused procedure (not nested in a block)"), document);
         });
     }
 

@@ -411,8 +411,8 @@ public sealed class RecoveryOffers : IRecoveryOffers
             await reloader.ReplaceAsync(
                 WatchedFileTarget.For(form?.AbsolutePath ?? module?.AbsolutePath ?? document.Name, form, module, dock.OpenDocuments),
                 () => Task.FromResult(replaced = form is not null
-                    ? projects.ApplyRecovered(form, content)
-                    : projects.ApplyRecovered(module!, content)),
+                    ? projects.ApplyRecovered(form, document)
+                    : projects.ApplyRecovered(module!, document)),
                 announce: false);
             whole &= replaced;
         }

@@ -267,7 +267,10 @@ project has more than one toolchain.
 - **Trust before the step runs** (security review). Opening a project runs none of its code. But prepare-on-open hands a
   project's files to the provider's tool before anyone has been asked. That's #6907's shape for language servers.
   Recommended: a project holding files from outside this computer waits for its code-trust answer before its step
-  runs. #6907 (open) asks the same question for language servers, so the two are decided together.
+  runs. #6907 asked the same question for language servers, and #7605 answered it with this rule: a language server
+  not HexIDE's own waits for the code-trust answer (`untrusted-code`, "A language server not HexIDE's own SHALL NOT
+  start for, or be told about, a held project"). Section 8's delta takes the same rule under #6448, after security
+  review.
 - **Consent:** the first time a step would write into a project's folder, the IDE says which file it'll write, and asks.
   The answer is kept per project, in the user's profile. The step itself is the add-in's code, already under its
   consent (package-format A3's scope).

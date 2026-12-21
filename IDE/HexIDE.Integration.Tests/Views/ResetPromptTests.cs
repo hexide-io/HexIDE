@@ -172,6 +172,7 @@ public class ResetPromptTests : IDisposable
 
     private void StopAt(StoppedInfo stop)
     {
+        debugController.State.Returns(DebugState.Paused);
         debugController.CurrentStop.Returns(stop);
         debugController.Stopped += Raise.Event<Action<StoppedInfo>>(stop);
         Dispatcher.UIThread.RunJobs();
@@ -816,6 +817,7 @@ public class ResetPromptTests : IDisposable
         var stop = Halt(vm);
         if (next == "continued")
         {
+            debugController.State.Returns(DebugState.Running);
             debugController.CurrentStop.Returns((StoppedInfo?)null);
             debugController.Continued += Raise.Event<Action>();
         }

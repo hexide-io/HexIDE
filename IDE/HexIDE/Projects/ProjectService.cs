@@ -118,7 +118,8 @@ public partial class ProjectService : IProjectService
 
     /// <summary>
     /// What reading a file of a project records: its bytes, for the save-changes prompt and the file watcher, and its
-    /// download mark, which a save would drop (#1121). Every read goes through here, a companion's too, though CodeTrust
+    /// download mark, which a save keeps until the code is allowed to run (#1121, #7511). Every read goes through here, a
+    /// companion's too, though CodeTrust
     /// only asks about the files whose code runs (#4432).
     /// </summary>
     private void RecordRead(string path, byte[] bytes)
@@ -1126,6 +1127,18 @@ public partial class ProjectService : IProjectService
                     HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             throw;
         }
+        catch (MarkSaveRefusal refusal)
+        {
+            Log.Warning("Not saving {Path}: its download mark couldn't be kept on it, as {Reason}", refusal.Path, refusal.Reason);
+            refusing?.Invoke(refusal.Message, interactive);
+            // The document stays as it was, unsaved, so nothing is lost; Save As elsewhere is the way on.
+            if (interactive)
+                await windowManager.MessageBox(
+                    string.Format(localization.GetString("Str.Dialog.Save.MarkRefused"), System.IO.Path.GetFileName(refusal.Path),
+                        refusal.Reason),
+                    HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            throw;
+        }
         catch (MemberOverProjectFileRefusal refusal)
         {
             Log.Warning("Not saving: {Member} would be written over its project's own file, {File}", refusal.Member, refusal.ProjectFile);
@@ -1985,6 +1998,12 @@ public partial class ProjectService : IProjectService
     // opened never has a form read or written as a VB6 file.
     private IFormFileFormat FormFormatOf(ProjectDefinition project) => project.FormFormat ?? FormatOf(project);
 
+    // Only VB6's own format, as its project type registered it, is known to decode a companion in the code page the source
+    // was read in. Any other format, a project's own form format included, records no outcome, as opening a contributed
+    // project records none (#7554).
+    private bool? MemberReadOutcome(ProjectDefinition project, bool byteForByte) =>
+        project.FormFormat is null && Vb6Type?.Type.Format is { } vb6 && ReferenceEquals(project.Format, vb6) ? byteForByte : null;
+
     // The format a project's file and members go through: its own, set by whatever opened or made it (#4053), or the IDE's
     // for a project nothing opened. A group, and a file not yet opened, still go through the IDE's until #3411's slice 10b.
     private IProjectFileFormat FormatOf(ProjectDefinition project) => ProjectFormats.Of(project);
@@ -2052,6 +2071,7 @@ public partial class ProjectService : IProjectService
             return false;
 
         form.TextEncoding = sourceEncoding;
+        form.ReadByteForByte = MemberReadOutcome(project, byteForByte);
         form.UpdateCode(fresh.Code);
         form.UpdateComponents(fresh.Components);
         // The verdict comes from the file too. Adopting only code and components left the banner describing
@@ -2078,11 +2098,15 @@ public partial class ProjectService : IProjectService
         var (preservedHeader, reloadedBody) = FormatOf(module.Owner).SplitModule(source, module.Kind);
 
         module.TextEncoding = sourceEncoding;
+        // A designer's outcome speaks for its companion text, so it is recorded only once its half is replaced below. A half
+        // the reader refuses keeps what an earlier read decoded, which this read's code page says nothing about (#6953).
+        var designer = module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage;
+        module.ReadByteForByte = designer ? null : MemberReadOutcome(module.Owner, byteForByte);
         module.RecordOriginalHeader(preservedHeader);
 
         module.UpdateCode(reloadedBody);
 
-        if (module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage)
+        if (designer)
         {
             var errorSink = new DeserializeErrorSink(localization);
             var reader = FormFormatOf(module.Owner);
@@ -2092,6 +2116,7 @@ public partial class ProjectService : IProjectService
             var fresh = reader.ReadDesignerPart(module, source, companion?.Bytes, sourceEncoding, byteForByte, errorSink);
             if (fresh != null)
             {
+                module.ReadByteForByte = MemberReadOutcome(module.Owner, byteForByte);
                 // StripHeader above is a no-op for these kinds, so Code still holds the whole file.
                 module.UpdateCode(fresh.Code);
                 if (module.FormPart is { } existing)
@@ -2916,6 +2941,7 @@ public partial class ProjectService : IProjectService
             RecordRead(readCompanion.Path, readCompanion.Bytes);
         form.AbsolutePath = absolutePath;
         form.TextEncoding = sourceEncoding;
+        form.ReadByteForByte = MemberReadOutcome(project, byteForByte);
         project.AddForm(form);
         SnapshotRenderBaseline(form);
         ForgetKeptLineFor(project, absolutePath);
@@ -2942,6 +2968,7 @@ public partial class ProjectService : IProjectService
         {
             AbsolutePath = absolutePath,
             TextEncoding = sourceEncoding,
+            ReadByteForByte = MemberReadOutcome(project, byteForByte),
         };
         module.RecordOriginalHeader(preservedHeader);
         module.UpdateCode(body);
@@ -3260,7 +3287,7 @@ public partial class ProjectService : IProjectService
         //
         // Neither is correct, but a crash should fail towards the one the developer is told about.
         WriteCompanionBinary(formPath, frxContent, form);
-        AtomicWriteText(formPath, frmText, encodedText);
+        AtomicWriteText(formPath, frmText, encodedText, markFrom: form.AbsolutePath);
         if (adoptHeader) RememberCopy(form, formPath, frmText, frxContent);
         Saved(form.AbsolutePath, formPath);
         form.AbsolutePath = formPath;
@@ -3429,13 +3456,54 @@ public partial class ProjectService : IProjectService
     //
     // Takes the encoded bytes rather than encoding them itself, so no write can encode without naming its
     // document (Vb6TextFile.EncodeDocument) and every refusal names it.
-    private void AtomicWriteText(string targetPath, string content, byte[] bytes)
+    //
+    // markFrom names the file whose code this is, the same file for a save and the old one for a Save As, so a file from
+    // outside this computer keeps its mark until its code is allowed to run (#7511).
+    private void AtomicWriteText(string targetPath, string content, byte[] bytes, string? markFrom = null)
     {
         var existed = File.Exists(targetPath);
-        AtomicFileWriter.WriteAllBytes(targetPath, bytes);
+        AtomicFileWriter.WriteAllBytes(targetPath, bytes, KeepMark(markFrom, targetPath));
         lspClient?.Invoke().NotifyWatchedFile(targetPath, existed ? 2 : 1);
         baselineStore.Record(targetPath, bytes);
         renderBaselines[targetPath] = FileHasher.Hash(content);
+    }
+
+    /// <summary>
+    /// What puts <paramref name="from"/>'s mark on the temporary file a save writes for <paramref name="target"/>, before it
+    /// replaces anything, while CodeTrust says the mark is to be kept (#7511); null when there is none to keep. Without it, a
+    /// save would write a new file with no mark, and the next session would run the downloaded code without asking.
+    /// </summary>
+    /// <remarks>
+    /// A volume that can't hold a mark at all, as FAT32 and exFAT can't, gets the file without one and a warning in the log,
+    /// as a copy there would. Any other failure refuses the save, and the file is left as it was (<see cref="MarkSaveRefusal"/>).
+    /// </remarks>
+    private Action<string>? KeepMark(string? from, string target)
+    {
+        if (from is null || trust?.MarkToKeep(from) is not { } mark)
+            return null;
+        return temporary =>
+        {
+            bool written;
+            try
+            {
+                written = trust.WriteMark(temporary, mark);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new MarkSaveRefusal(target, e.Message);
+            }
+            if (!written)
+                Log.Warning("{Path} came from outside this computer, but its volume can't hold a download mark, so the saved file "
+                    + "carries none", target);
+        };
+    }
+
+    /// <summary>A save refused because the file's download mark couldn't be kept on it (#7511).</summary>
+    private sealed class MarkSaveRefusal(string path, string reason)
+        : InvalidOperationException($"{path} wasn't saved: its download mark couldn't be kept on it ({reason})")
+    {
+        public string Path { get; } = path;
+        public string Reason { get; } = reason;
     }
 
     private void AtomicWriteBytes(string targetPath, byte[] content)
@@ -3531,7 +3599,7 @@ public partial class ProjectService : IProjectService
         // leaving a laundered file and a crash leaving a refused one.
         if (designerPart is not null)
             WriteCompanionBinary(modulePath, companion, designerPart);
-        AtomicWriteText(modulePath, text, encodedText);
+        AtomicWriteText(modulePath, text, encodedText, markFrom: module.AbsolutePath);
         if (adoptHeader) RememberCopy(module, modulePath, text, companion);
         Saved(module.AbsolutePath, modulePath);
         module.AbsolutePath = modulePath;
@@ -3575,7 +3643,7 @@ public partial class ProjectService : IProjectService
         // An add-in's writer refuses any path but the one its project was opened from, here at the write, whichever route
         // reaches it.
         var serialized = RenderProjectFile(definition, projectPath, includeRelatedDocuments: includeRelatedDocuments);
-        AtomicWriteText(projectPath, serialized,
+        AtomicWriteText(projectPath, markFrom: definition.AbsolutePath, content: serialized, bytes:
             Vb6TextFile.EncodeDocument(definition.Name, serialized, definition.TextEncoding));
         // A kept line names its file from the folder it was read in. A project the loader did not read has that folder
         // pinned here, before its own path moves, or the next save would read its kept lines from the new one (#737).
@@ -3665,7 +3733,8 @@ public partial class ProjectService : IProjectService
             {
                 var fileName = form.AbsolutePath is { } path ? Path.GetFileName(path) : form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension;
                 documents.Add(new(form.Name, "Form", form.AbsolutePath, form.TextEncoding,
-                    CopyOf(form, form.Owner, fileName, () => IsDirty(form), () => RenderForm(form, fileName)), DiskHashOf(form.AbsolutePath)));
+                    CopyOf(form, form.Owner, fileName, () => IsDirty(form), () => RenderForm(form, fileName)),
+                    DiskHashOf(form.AbsolutePath), form.ReadByteForByte));
             }
             foreach (var module in project.Modules)
             {
@@ -3673,7 +3742,8 @@ public partial class ProjectService : IProjectService
                     ? Path.GetFileName(path)
                     : module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind);
                 documents.Add(new(module.Name, module.Kind.ToString(), module.AbsolutePath, module.TextEncoding,
-                    CopyOf(module, module.Owner, fileName, () => IsDirty(module), () => RenderModule(module, fileName)), DiskHashOf(module.AbsolutePath)));
+                    CopyOf(module, module.Owner, fileName, () => IsDirty(module), () => RenderModule(module, fileName)),
+                    DiskHashOf(module.AbsolutePath), module.ReadByteForByte));
             }
 
             // A project with no file has no project-file tab to capture.

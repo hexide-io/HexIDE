@@ -7492,14 +7492,47 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return false;
     }
 
+    private Func<(ResumeRefusal Refusal, EditableLineRange? EditableLines)?>? checkResume;
+
+    (ResumeRefusal Refusal, EditableLineRange? EditableLines)? IDebugFrame.CheckResume() => checkResume?.Invoke();
+
     internal async Task<ProcedureInfo> HaltOnDeferredCompileError(DeferredCompile deferred, int declarationLine,
-        Func<ProcedureInfo?> rebuild, Func<EditableLineRange?> editableLines)
+        Func<(ProcedureInfo? Fixed, string? RefusalReason)> rebuild, Func<EditableLineRange?> editableLines)
     {
         // Keep the same activation at the declaration so a retry cannot reevaluate the caller's arguments (#7204).
-        while (CompileHaltsHere() && await HaltOnCompileError(deferred.Error, declarationLine, editableLines()))
+        ProcedureInfo? fixedProcedure = null;
+        var checkedResume = false;
+        checkResume = () =>
         {
-            if ((deferred.Fixed ?? rebuild()) is { } fixedProcedure)
-                return fixedProcedure;
+            checkedResume = true;
+            if (deferred.Fixed is { } alreadyFixed)
+            {
+                fixedProcedure = alreadyFixed;
+                return null;
+            }
+            var attempt = rebuild();
+            fixedProcedure = attempt.Fixed;
+            return attempt.RefusalReason is { } reason
+                ? (new ResumeRefusal(reason, currentModule.Name, declarationLine), editableLines())
+                : null;
+        };
+        try
+        {
+            while (CompileHaltsHere())
+            {
+                checkedResume = false;
+                if (!await HaltOnCompileError(deferred.Error, declarationLine, editableLines()))
+                    break;
+                // A host's own gate can resume without consulting the frame.
+                if (!checkedResume)
+                    fixedProcedure = deferred.Fixed ?? rebuild().Fixed;
+                if (fixedProcedure is not null)
+                    return fixedProcedure;
+            }
+        }
+        finally
+        {
+            checkResume = null;
         }
         throw deferred.Error;
     }
