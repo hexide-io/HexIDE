@@ -21,15 +21,22 @@ internal sealed class WatchedFileRegistrations : IDisposable
     private readonly bool _correctDiskCreates;
     private readonly Func<string[]> _roots;
     private readonly Func<DidChangeWatchedFilesParams, Task> _send;
+    private readonly Func<string, bool>? _mayTell;
     private readonly ILogger _log;
     private readonly Timer _timer;
     private bool _disposed;
 
-    public WatchedFileRegistrations(Func<string[]> roots, Func<DidChangeWatchedFilesParams, Task> send, ILogger log, bool? correctDiskCreates = null)
+    /// <param name="mayTell">
+    /// Whether the server may be told about a path, asked of each event as its batch is sent (#7632). Null tells it
+    /// everything.
+    /// </param>
+    public WatchedFileRegistrations(Func<string[]> roots, Func<DidChangeWatchedFilesParams, Task> send, ILogger log,
+        bool? correctDiskCreates = null, Func<string, bool>? mayTell = null)
     {
         _correctDiskCreates = correctDiskCreates ?? OperatingSystem.IsMacOS();
         _roots = roots;
         _send = send;
+        _mayTell = mayTell;
         _log = log;
         _timer = new Timer(_ => Flush(), null, Timeout.Infinite, Timeout.Infinite);
     }
@@ -274,6 +281,10 @@ internal sealed class WatchedFileRegistrations : IDisposable
                         catch (UnauthorizedAccessException) { /* Keep the reported type when metadata cannot be read. */ }
                     }
                     if (!Matches(path, type)) continue;
+                    // A server can watch any folder it names, and what this connection's own watchers see comes here without
+                    // passing the registry's gate on HexIDE's notices. So a path of a project still waiting for its code-trust
+                    // answer is dropped here too, as it is sent, and isn't counted as reported (#7632).
+                    if (_mayTell?.Invoke(path) == false) continue;
                     changes.Add(new WatchedFileEvent(pending.Uri, type));
                     if (type == 3) _reported.Remove(path);
                     else _reported.Add(path);

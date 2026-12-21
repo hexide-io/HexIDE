@@ -183,7 +183,13 @@ imported for, and its process SHALL NOT start in the project's folder.
 
 #### Scenario: A place the server chose to watch
 - **WHEN** a running server registered a watch for an absolute place of its own, and a held project's file there changes
-- **THEN** the server's own watch may report it: the server chose that place, and HexIDE reports nothing to it itself
+- **THEN** that server isn't told of it, and HexIDE's own server is
+
+#### Scenario: A server's trial launch
+- **WHEN** the Language Servers window starts a server to test it, and the server registers a watch of its own before the
+  test stops it
+- **THEN** that watch may report a held project's file changing there: a test runs only while it reads what the server
+  supports, and no registry holds its connection
 
 ### Requirement: A server told about a project that comes to be held SHALL be started again without it
 When a running server not HexIDE's own was told about a project that then comes to be held, by one of its documents or

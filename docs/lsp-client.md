@@ -1356,6 +1356,12 @@ held until a code-trust answer clears it (#7484, #6907; `untrusted-code`'s spec 
 - **Claimants leave out held servers.** `ClaimantsFor` drops a server not HexIDE's own from a held project's document,
   so no open, change, save, close or request reaches it. File operations and the IDE's watched-file notices are
   filtered the same way.
+- **So are the connection's own watches** (#7632). A server can register a watch on any folder it names, and what the
+  connection's disk watcher sees there goes to the server without coming back through the registry. So the registry
+  hands each connection it makes its own held check, and the watcher asks it as each batch is sent. An event held back
+  isn't replayed once an answer clears the project: the server hears of later changes only, and may have to rescan.
+  A trial launch from the Language Servers window has no registry, so its watches aren't held back for the seconds it
+  runs.
 - **The workspace a server is given is the told one.** The factory hands a server not HexIDE's own `ReachWorkspace`,
   which leaves held projects and any folder holding one out of its root, folders, working directory and artefacts.
 - **HexIDE's own server is the located binary,** with HexIDE's arguments, stdio, no environment and no working

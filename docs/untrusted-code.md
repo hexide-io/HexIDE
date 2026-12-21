@@ -78,9 +78,9 @@ file wrote that.
 
 These are gaps, not guarantees. Code that reaches HexIDE without a mark runs without asking.
 
-- **A language server's own watch.** HexIDE reports a held project's file changes to no server not its own. But a
-  server that registered a watch of its own for an absolute place keeps its own change notices there: it chose that
-  place, so a notice tells it only a path it could list itself.
+- **A server's trial launch.** The Language Servers window's test of a server starts it, reads what it supports and
+  stops it. A watch the server registers in those seconds isn't held back, so it could hear of a held project's file
+  changing at a place it named itself.
 - **Lines a project's file keeps but HexIDE never opens** (`Designer=`, `ResFile32=`, `Path32=`, and a `Reference=` line's
   library path) aren't checked, so a path to another computer there doesn't hold a server (#7607).
 - **Linux has no download mark.** The system writes none, so nothing is asked about there except an Office document.

@@ -137,6 +137,30 @@ public sealed class WatchedFileBatchTests : IDisposable
     }
 
     [Fact]
+    public async Task AnEventHeldBackIsSentNothingOfAndNotCountedAsReported()
+    {
+        // #7632: a path the server may not be told about is dropped as its batch is sent. Once it may be told, a file made
+        // after the watch began is still reported Created: the held event wasn't counted as one the server had heard.
+        var mayTell = false;
+        using var watcher = new WatchedFileRegistrations(() => [_root], p => { _sent.Enqueue(p); return Task.CompletedTask; },
+            NullLogger.Instance, correctDiskCreates: true, mayTell: path => mayTell || path != Path.GetFullPath(_path));
+        File.Delete(_path);
+        await Settle();
+        watcher.Register(JsonSerializer.SerializeToElement(new { registrations = new[] { new { id = "held",
+            method = "workspace/didChangeWatchedFiles", registerOptions = new { watchers = new[] { new { globPattern = "*.txt" } } } } } }));
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        File.WriteAllText(_path, "new");
+        File.SetCreationTimeUtc(_path, DateTime.UtcNow);
+        Disk(1, watcher);
+        watcher.Notify(_path, 1);
+        (await NoBatch()).Should().BeEmpty("nothing about a held path is sent, the disk's event or HexIDE's");
+
+        mayTell = true;
+        Disk(2, watcher); Disk(1, watcher);
+        (await Batch()).Should().Equal(1);
+    }
+
+    [Fact]
     public async Task MissingFileRetainsReportedType()
     {
         File.Delete(_path);
