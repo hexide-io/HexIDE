@@ -2125,8 +2125,9 @@ TypeName is `Font`, whose default member is Name, and whose Size reads as Curren
 SHALL share that reference and propagate supported mutations to every owning control. Independent form
 and control fonts SHALL start as distinct references. `Set Font = Nothing` SHALL raise 380 without
 replacing the font. Font access on scroll bars, Timer, Shape, Line and Image SHALL raise 438.
-Unmeasured object-member conversions and writes SHALL refuse as not implemented. The file controls and
-Data, and Locals expansion remain outside this implementation slice (#934).
+`DriveListBox`, `DirListBox` and `FileListBox` SHALL use the same `Font` reference semantics.
+Unmeasured object-member conversions and writes SHALL refuse as not implemented.
+Data and Locals expansion remain outside this implementation slice (#934).
 
 Standalone `New StdFont` and `New stdole.StdFont`, including auto-instancing, SHALL create an ownerless
 Font with the initial members and supported assignments measured in [#4781](https://github.com/hexide-io/HexIDE/issues/4781).
