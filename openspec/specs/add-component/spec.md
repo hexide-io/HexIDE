@@ -23,7 +23,7 @@ SHALL be absent rather than disabled: offering a command that cannot work is wor
 
 ### Requirement: Add MDI Form SHALL be shown disabled until MDI forms are built
 Add MDI Form SHALL be shown, disabled, on the Project menu and the toolbar's Add flyout until MDI forms are built,
-because that is unbuilt work and not a technology HexIDE refuses (#902).
+because that is unbuilt work and not a technology HexIDE refuses (#7565).
 
 #### Scenario: MDI forms are unbuilt
 - **WHEN** MDI forms are unbuilt
