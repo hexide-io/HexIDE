@@ -253,7 +253,7 @@ The interpreter SHALL refuse Let into a variable declared As Collection, or as a
 - **THEN** Let raises 91
 - **WHEN** a Variant getter returns a non-object
 - **THEN** Let raises 424
-- **AND** a Variant getter returning an object remains unmeasured and refused as not implemented (#4675)
+- **AND** a Variant getter returning an object remains unmeasured and refused as not implemented (#7567)
 
 ### Requirement: Set through an undeclared member receiver
 
@@ -1862,7 +1862,7 @@ except early-bound TabIndex and ToolTipText reads SHALL retain the missing-membe
 
 TabIndex and ToolTipText reads through Object references SHALL raise trappable 438, as measured in
 [the Timer oracle](../../../docs/vb6-fidelity-oracle/what-a-timer-has-at-run-time.md) (#3431).
-Unmeasured members and scroll-bar BackColor/ForeColor SHALL refuse as not implemented (#801).
+Unmeasured members and scroll-bar BackColor/ForeColor SHALL refuse as not implemented (#7568).
 
 #### Scenario: Timer size is absent
 - **WHEN** code reads Timer1.Width or assigns o.Width with o holding a Timer
@@ -2138,7 +2138,7 @@ and control fonts SHALL start as distinct references. `Set Font = Nothing` SHALL
 replacing the font. Font access on scroll bars, Timer, Shape, Line and Image SHALL raise 438.
 `DriveListBox`, `DirListBox` and `FileListBox` SHALL use the same `Font` reference semantics.
 Unmeasured object-member conversions and writes SHALL refuse as not implemented.
-Data and Locals expansion remain outside this implementation slice (#934).
+The Data control is out of scope ([OUT_OF_SCOPE.md](../../../docs/OUT_OF_SCOPE.md)), and a Font's Locals expansion is #7571.
 
 Standalone `New StdFont` and `New stdole.StdFont`, including auto-instancing, SHALL create an ownerless
 Font with the initial members and supported assignments measured in [#4781](https://github.com/hexide-io/HexIDE/issues/4781).
@@ -4132,7 +4132,7 @@ The centimetre precision and binding rows are measured in [#4693](https://github
 ScaleMode, User included, adding the container's ScaleLeft and ScaleTop. A write SHALL take the origin off and
 store whole twips. The saved scale SHALL be used to convert the saved ends to twips at load. These rows are
 measured in [#5530](https://github.com/hexide-io/HexIDE/issues/5530).
-Loading Lines saved in User-scale PictureBoxes and other unmeasured Line modes SHALL remain refused naming #4693.
+Loading Lines saved in User-scale PictureBoxes and other unmeasured Line modes SHALL remain refused (#7556).
 
 #### Scenario: A pixel-saved UserControl
 - **WHEN** a 2400 by 1800 twip UserControl is saved in pixel mode with a Label at 10, 20, 40 by 17
@@ -4320,7 +4320,7 @@ serious use case). Measurements: #4681 and
 - **THEN** it raises error 91
 - **WHEN** a class default member returns a Date, including through an As Object variable
 - **THEN** the member is read and the statement raises error 70
-- **AND** an object with no default member or a default returning anything other than Date or String explicitly refuses as not implemented, citing #4733, pending measurement
+- **AND** an object with no default member or a default returning anything other than Date or String explicitly refuses as not implemented, pending measurement (#7557)
 
 ### Requirement: Running menu bars wrap in the host menu font
 A running form's in-window menu bar SHALL measure displayed captions in the host menu font, adding 14 pixels per item,
@@ -4542,7 +4542,7 @@ paint the button-face system colour regardless of stored BackColor; Graphical SH
 - **THEN** it keeps painting the button face and reads back the assigned BackColor
 - **AND** this follows #913’s decision to share the loaded-colour paint rule, rather than a measurement of that assignment
 
-CallByName remains outside this requirement (#4520). Authority:
+CallByName remains outside this requirement (#7569). Authority:
 [Style measurements](../../../docs/vb6-fidelity-oracle/a-commandbuttons-style-assigned-from-code-and-painted-in-the-designer.md)
 and [loaded runtime paint](../../../docs/vb6-fidelity-oracle/a-form-based-games-runtime-surface.md).
 

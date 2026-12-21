@@ -298,7 +298,8 @@ allow the operation to proceed. This requirement describes a HexIDE addition, no
 A save picker for a pathless form or module SHALL suggest its owning saved project's directory.
 For an unsaved project (including internal scratch persistence), subsequent pickers in the same save
 SHALL suggest the directory chosen by the previous picker. The first picker SHALL retain its platform
-default; the normally launched VB6 default is unmeasured (#498).
+default. Where that picker opens is IDE interaction, which needn't follow VB6 (decided 2026-12-08), so VB6's own
+default isn't measured.
 
 Measured source: [document save oracle](../../../docs/vb6-fidelity-oracle/when-a-document-gets-a-file-and-what-a-dangling-startup-does.md).
 

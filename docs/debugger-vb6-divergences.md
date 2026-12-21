@@ -223,7 +223,7 @@ HexIDE → Why → Status**.
   than walking the containment tree the model records. Same symptom, smaller and purely-Locals-side cause; an
   *unloaded* form's **synthetic `Me` root** (D8 — no backing
   control) has no property surface; and `ICSharpProxy` wrappers do not expand. Font is now a visible object (#934), and its member expansion
-  remains outstanding. Value formatting is the inspector's approximate `FormatValue` — the D9 approximation.
+  remains outstanding (#7571). Value formatting is the inspector's approximate `FormatValue` — the D9 approximation.
 - **Status:** **RESOLVED for the ordinary case** — form/control property surface + the child-control tree all render
   (P8 + residual-1/3, 2026-08-10). The lazy child-provider model made each surface purely additive. The
   `Me.Tag`-leaked-`TaskCompletionSource` defect this surfaced is FIXED (see interpreter-gaps). The remaining items
@@ -249,7 +249,7 @@ HexIDE → Why → Status**.
   under `Me`. The labelling question above is still unmeasured.
 
 Font reads on the supported intrinsic controls now return the shared Font object (#934), rather than a String or Null. Its Locals
-property expansion remains unimplemented; the object is currently a leaf labelled Font.
+property expansion remains unimplemented; the object is currently a leaf labelled Font (#7571).
 
 ### D9. Locals value formatting is approximate
 - **VB6:** the Locals window lists **every** declared local from procedure entry (unset ones show as `Empty`/0/""),
