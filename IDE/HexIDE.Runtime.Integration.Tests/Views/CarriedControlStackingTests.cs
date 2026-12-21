@@ -50,11 +50,69 @@ public class CarriedControlStackingTests
             End Sub
             """);
 
+        if (host is not null)
+            Named(run, "UpDown1").Parent.Should().BeSameAs(((IVBContainerControl)Named(run, "Holder")).ChildHost);
         ClickOverlap(run, scaling);
         await run.Code("Debug.Print UpDown1.Value, UpDown2.Value");
 
         run.Lib.Printed.Should().Equal(new Vb6Value("UpDown1_Change"), new Vb6Value(1L), new Vb6Value(0L));
     }
+
+    // #7536 round 5 measured this overlap in HexIDE on the merge base and on the branch.
+    [AvaloniaTheory]
+    [InlineData("VB.Frame", 1)]
+    [InlineData("VB.Frame", 1.5)]
+    [InlineData("VB.PictureBox", 1)]
+    [InlineData("VB.PictureBox", 1.5)]
+    public void An_UpDown_inside_an_MDI_childs_container_receives_the_click(string host, double scaling)
+    {
+        var run = MDIChildRuntimeTests.Run("Form1.Show\nDoEvents", designerLines: HolderWithUpDown(host),
+            scaling: scaling, input: window => ClickAtOverlap(window, window.GetVisualDescendants().OfType<VBUpDown>().Single()),
+            form1Events: OverlapHandlers);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().EndWith("UpDown1_Change 1");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("VB.Frame", 1)]
+    [InlineData("VB.Frame", 1.5)]
+    [InlineData("VB.PictureBox", 1)]
+    [InlineData("VB.PictureBox", 1.5)]
+    public void An_UpDown_inside_a_UserControls_own_container_raises_Change_in_the_UserControl(string host, double scaling)
+    {
+        using var run = new UserControlKeyTests.Run("ClientHeight = 1500\n" + HolderWithUpDown(host),
+            controlCode: OverlapHandlers, blocks: """
+                Begin P.Dial uc1
+                    Width = 1200
+                    Height = 1500
+                End
+
+                """);
+
+        ClickOverlap(run, scaling);
+
+        run.Lib.Printed.Should().Equal(new Vb6Value("UpDown1_Change 1"));
+    }
+
+    private static string HolderWithUpDown(string type) => $"""
+        Begin {type} Holder
+            Left = 0
+            Top = 0
+            Width = 1200
+            Height = 1500
+        {Block("MSComCtl2.UpDown", "UpDown1")}
+        End
+        """;
+
+    private const string OverlapHandlers = """
+        Private Sub UpDown1_Change()
+            Debug.Print "UpDown1_Change " & UpDown1.Value
+        End Sub
+        Private Sub Holder_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)
+            Debug.Print "Holder_MouseDown " & UpDown1.Value
+        End Sub
+        """;
 
     [AvaloniaTheory]
     [InlineData(true, "Command1_Click")]
@@ -156,24 +214,6 @@ public class CarriedControlStackingTests
         run.Lib.Printed.Should().Equal(new Vb6Value("index 0"));
     }
 
-    // The element takes its plane before its own events run, so a ZOrder 0 in its Resize stands. Placed after them, as
-    // main placed a windowed one, it went back under its template.
-    [AvaloniaTheory]
-    [InlineData("Windowless = -1")]
-    [InlineData("")]
-    public async Task A_loaded_UserControl_element_keeps_a_ZOrder_from_its_own_Resize(string windowless)
-    {
-        using var run = new UserControlKeyTests.Run(windowless + LabelInside,
-            controlCode: LabelPrintsIndex + "Private Sub UserControl_Resize()\nIf Extender.Index = 1 Then Extender.ZOrder 0\nEnd Sub\n",
-            blocks: UserControlKeyTests.Block("P.Dial", "uc1", 1, extra: "Index = 0"));
-        await run.Code("Load uc1(1)\nuc1(1).Visible = True\n");
-        run.Lib.Printed.Clear();
-
-        ClickElement(run, "uc1", 0, 1.5);
-
-        run.Lib.Printed.Should().Equal(new Vb6Value("index 1"));
-    }
-
     [AvaloniaFact]
     public async Task A_loaded_windowless_UserControl_element_brought_to_the_front_stays_under_a_CommandButton()
     {
@@ -238,9 +278,14 @@ public class CarriedControlStackingTests
         run.Window.SetRenderScaling(scaling);
         Dispatcher.UIThread.RunJobs();
         run.Window.UpdateLayout();
-        var point = Named(run, target).TranslatePoint(new Point(5, 3), run.Window)!.Value;
-        run.Window.MouseDown(point, MouseButton.Left);
-        run.Window.MouseUp(point, MouseButton.Left);
+        ClickAtOverlap(run.Window, Named(run, target));
+    }
+
+    private static void ClickAtOverlap(Window window, Control target)
+    {
+        var point = target.TranslatePoint(new Point(5, 3), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
     }
 

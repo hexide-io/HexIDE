@@ -450,9 +450,27 @@ public class VBLoader
         // Preserved Animation blocks share the file's stacking order with ordinary controls (#1096).
         // The same restack is needed for every control placed from a carried block (#7536).
         if (dialogs.Count > 0)
+        {
+            var childrenOnContainerPanel = new HashSet<Control>();
+            foreach (var (component, control) in placed)
+            {
+                if (control.Parent is not Panel panel)
+                    continue;
+                if (component.Container is { } container && placed.GetValueOrDefault(container)?.Parent == panel)
+                    childrenOnContainerPanel.Add(control);
+                foreach (var block in component.PreservedChildSubtrees)
+                    if (dialogs.TryGetValue(block.Text, out var carriedControl) && carriedControl.Parent == panel)
+                        childrenOnContainerPanel.Add(carriedControl);
+            }
+
             foreach (var control in fileOrder.AsEnumerable().Reverse())
-                if (control.Parent is Panel parent)
+                if (!childrenOnContainerPanel.Contains(control) && control.Parent is Panel parent)
                     ControlStacking.PlaceOver(control, ControlStacking.IsWindowless(control), parent);
+            // A child on its saved container's panel goes above the container, as it did when added last (#7536).
+            foreach (var control in fileOrder)
+                if (childrenOnContainerPanel.Contains(control) && control.Parent is Panel parent)
+                    ControlStacking.PlaceOver(control, ControlStacking.IsWindowless(control), parent);
+        }
         var controls = new FormControls(fileOrder.OrderBy(AvaloniaInterop.UserControlMembers.Windowless), arrayGroups) { Form = form };
         // #4371 / oracle PR #4376: the last holder in file order wins, independently for each role.
         var defaultButton = fileOrder.OfType<VBCommandButton>().LastOrDefault(button => button.Default);
