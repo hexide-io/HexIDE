@@ -100,7 +100,7 @@ public sealed class ProjectLoader
 
             try
             {
-                if (formAbsolutePath is not null && Refused(formPath, formAbsolutePath, projectDir, errorSink))
+                if (formAbsolutePath is not null && Refused(project, formPath, formAbsolutePath, projectDir, errorSink))
                 {
                     project.PreserveItemLine($"{SerializedProject.FormKey}={formPath}", serializedProject.FormLineSlots[index]);
                     continue;
@@ -167,7 +167,7 @@ public sealed class ProjectLoader
                         serializedProject.RelatedDocumentLineSlots[index]);
                     continue;
                 }
-                if (Refused(docPath, absolute, projectDir, errorSink))
+                if (Refused(project, docPath, absolute, projectDir, errorSink))
                 {
                     project.PreserveItemLine(originalItemLine ?? $"{SerializedProject.RelatedDocKey}={docPath}",
                         serializedProject.RelatedDocumentLineSlots[index]);
@@ -197,7 +197,7 @@ public sealed class ProjectLoader
             try
             {
                 var moduleAbsolutePath = Vb6ProjectPaths.ResolveMemberPath(projectDir, modulePath);
-                if (moduleAbsolutePath is not null && Refused(modulePath, moduleAbsolutePath, projectDir, errorSink))
+                if (moduleAbsolutePath is not null && Refused(project, modulePath, moduleAbsolutePath, projectDir, errorSink))
                 {
                     project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
                     continue;
@@ -329,7 +329,7 @@ public sealed class ProjectLoader
             try
             {
                 var moduleAbsolutePath = Vb6ProjectPaths.ResolveMemberPath(projectDir, modulePath);
-                if (moduleAbsolutePath is not null && Refused(modulePath, moduleAbsolutePath, projectDir, errorSink))
+                if (moduleAbsolutePath is not null && Refused(project, modulePath, moduleAbsolutePath, projectDir, errorSink))
                 {
                     project.PreserveItemLine(ItemLineFor(moduleKind, moduleName, modulePath), serializedProject.ModuleLineSlots[index]);
                     continue;
@@ -461,12 +461,14 @@ public sealed class ProjectLoader
     /// chooses these paths, and even asking whether a network path exists has Windows connect to the host, offering it
     /// the signed-in account's credentials. The caller keeps the member's line, as it does a missing file's.
     /// </summary>
-    private bool Refused(string written, string joined, string projectDir, IDeserializeErrorSink errorSink)
+    // A refusal is recorded on the project too, as written, for the code-trust question a language server waits on (#7484).
+    private bool Refused(ProjectDefinition project, string written, string joined, string projectDir, IDeserializeErrorSink errorSink)
     {
         if (MayOpenMember(written, joined, projectDir, DriveTypeOf))
             return false;
         errorSink.LogError("Str.ProjectLoad.MemberRefused",
             "Not opened, because it names another computer, a device or a file stream: {0}", written);
+        project.RecordRefusedMember(written);
         return true;
     }
 

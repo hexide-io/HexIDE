@@ -273,6 +273,22 @@ public partial class ProjectDefinition : INotifyPropertyChanged
         PreservedItemLines.Add(line);
     }
 
+    private readonly List<string> refusedMembers = [];
+
+    /// <summary>
+    /// The members the project's file names that its load refused, as the file wrote them: each named another computer, a
+    /// device or a file stream, or led through a link off this computer (#5920). Their lines are kept among
+    /// <see cref="PreservedItemLines"/>, beside members that are only missing.
+    /// </summary>
+    /// <remarks>
+    /// The load never reached them, but a language server reading the project's file itself could, so they are evidence
+    /// the project names places off this computer (#7484). Recorded as text only: nothing here touches them.
+    /// </remarks>
+    public IReadOnlyList<string> RefusedMembers => refusedMembers;
+
+    /// <summary>Records a member the load refused, as the project's file wrote it.</summary>
+    public void RecordRefusedMember(string written) => refusedMembers.Add(written);
+
     // The folder those lines, and each related document's original line, name their files relative to: the folder of
     // the project file they were read from. It stays put when the project file moves, so a Save As to another folder
     // writes each line relative to the new one rather than leaving it naming a file beside the new project file

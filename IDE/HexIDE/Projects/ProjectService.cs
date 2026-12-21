@@ -715,6 +715,9 @@ public partial class ProjectService : IProjectService
         }
         catch (ContributedProjects.MemberLeftOutException ex)
         {
+            // The add-in lists it, so one left out for where it leads is evidence a language server waits on (#7484).
+            if (ex is not ContributedProjects.MemberNameTakenException)
+                project.RecordRefusedMember(member.Path);
             await windowManager.MessageBox(ex.Message, icon: MessageBoxIcon.Warning);
             return;
         }
@@ -868,6 +871,7 @@ public partial class ProjectService : IProjectService
 
         var group = new ProjectGroupDefinition(groupName) { AbsolutePath = groupPath, TextEncoding = groupEncoding };
         group.UnknownLines.AddRange(serializedGroup.UnknownLines);
+        group.RefusedProjects.AddRange(refused);
         // In VB6's own words, which only a .vbg has: another format's group file gets no line it didn't write.
         if (Path.GetExtension(groupPath).Equals(".vbg", StringComparison.OrdinalIgnoreCase))
             group.UnknownLines.AddRange(refused.Select(path =>

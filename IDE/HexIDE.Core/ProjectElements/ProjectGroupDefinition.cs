@@ -33,6 +33,12 @@ public class ProjectGroupDefinition : INotifyPropertyChanged
     // Unknown lines from the .vbg file, preserved verbatim for round-trip fidelity.
     public List<string> UnknownLines { get; } = [];
 
+    /// <summary>
+    /// The projects the group's file names that its opening refused, as the file wrote them: each named another computer, a
+    /// device or a file stream (#5920). A language server reading the group's file itself could reach them (#7484).
+    /// </summary>
+    public List<string> RefusedProjects { get; } = [];
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private bool SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
