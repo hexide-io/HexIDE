@@ -1,11 +1,14 @@
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace HexIDE.IDE;
+namespace HexIDE.IO;
 
 /// <summary>
-/// Whether the operating system marks a file as downloaded: the evidence <see cref="CodeTrust"/> asks on (#1121).
+/// Whether the operating system marks a file as downloaded: the evidence the IDE's <c>CodeTrust</c> asks on (#1121), and
+/// that <c>HexIDE.Standalone</c> refuses a run of a project's sources on without <c>--allow-downloaded</c> (#7015). It is
+/// in Core so both reach it; the IDE's trace listener carries its warnings into the IDE's log.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -25,7 +28,7 @@ namespace HexIDE.IDE;
 /// The stream's other lines, such as <c>HostUrl</c>, are written by whoever supplied the file, so nothing here reads them.
 /// </para>
 /// </remarks>
-internal static partial class DownloadMark
+public static partial class DownloadMark
 {
     /// <summary>Whether <paramref name="path"/> carries its platform's download mark.</summary>
     public static bool IsDownloaded(string path)
@@ -58,7 +61,7 @@ internal static partial class DownloadMark
         catch (IOException e) when (e.HResult == InvalidName) { return false; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Serilog.Log.Warning(e, "The download mark on {Path} could not be read, so it is taken as downloaded", path);
+            Trace.TraceWarning("The download mark on {0} could not be read, so it is taken as downloaded: {1}", path, e.Message);
             return true;
         }
         return ZoneIsDownloaded(Encoding.UTF8.GetString(read));
@@ -100,12 +103,12 @@ internal static partial class DownloadMark
             var error = Marshal.GetLastPInvokeError();
             if (error is NoAttribute or NotSupported or NoSuchFile)
                 return false;
-            Serilog.Log.Warning("The quarantine mark on {Path} could not be read (errno {Error}), so it is taken as downloaded", path, error);
+            Trace.TraceWarning("The quarantine mark on {0} could not be read (errno {1}), so it is taken as downloaded", path, error);
             return true;
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
         {
-            Serilog.Log.Warning(e, "The quarantine mark could not be read, so {Path} is taken as downloaded", path);
+            Trace.TraceWarning("The quarantine mark could not be read, so {0} is taken as downloaded: {1}", path, e.Message);
             return true;
         }
     }

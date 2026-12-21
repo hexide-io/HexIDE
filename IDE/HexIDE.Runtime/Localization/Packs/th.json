@@ -148,6 +148,7 @@
     "Str.PropDesc.MaskColor": "สีที่ใช้สำหรับพิกเซลโปร่งใส",
     "Str.PropDesc.UseMaskColor": "ระบุว่าจะใช้สีมาสก์หรือไม่",
     "Str.PropDesc.Index": "ดัชนีของสมาชิกอาร์เรย์ตัวควบคุม หรือเว้นว่างสำหรับตัวควบคุมเดี่ยว",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland กำหนดให้ใช้ Wayland แบบเนทีฟ แต่ไม่สามารถเชื่อมต่อจอแสดงผล Wayland ได้: {0}. ตั้งค่า HEXIDE_PLATFORM เป็น x11 หรือ auto หรือยกเลิกการตั้งค่า"
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland กำหนดให้ใช้ Wayland แบบเนทีฟ แต่ไม่สามารถเชื่อมต่อจอแสดงผล Wayland ได้: {0}. ตั้งค่า HEXIDE_PLATFORM เป็น x11 หรือ auto หรือยกเลิกการตั้งค่า",
+    "Str.Standalone.DownloadedCodeRefused": "โค้ดของโปรเจกต์นี้มาจากภายนอกคอมพิวเตอร์เครื่องนี้ จึงไม่ถูกเรียกใช้ที่นี่: {0} หากต้องการเรียกใช้ต่อไป ให้เริ่ม HexIDE.Standalone ด้วย --allow-downloaded"
   }
 }

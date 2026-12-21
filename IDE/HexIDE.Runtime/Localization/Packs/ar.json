@@ -148,6 +148,7 @@
     "Str.PropDesc.MaskColor": "اللون المستخدم للبكسلات الشفافة.",
     "Str.PropDesc.UseMaskColor": "ما إذا كان لون القناع مستخدمًا.",
     "Str.PropDesc.Index": "فهرس عنصر مصفوفة عناصر التحكم، أو فارغ لعنصر تحكم منفرد.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "كان Wayland الأصلي مطلوبًا بواسطة HEXIDE_PLATFORM=wayland، ولكن تعذّر الوصول إلى أي شاشة Wayland: {0}. اضبط HEXIDE_PLATFORM على x11 أو auto، أو ألغِ تعيينه."
+    "Str.Standalone.WaylandUnavailableEnvironment": "كان Wayland الأصلي مطلوبًا بواسطة HEXIDE_PLATFORM=wayland، ولكن تعذّر الوصول إلى أي شاشة Wayland: {0}. اضبط HEXIDE_PLATFORM على x11 أو auto، أو ألغِ تعيينه.",
+    "Str.Standalone.DownloadedCodeRefused": "جاءت شيفرة هذا المشروع من خارج هذا الكمبيوتر، لذا لا تُشغَّل هنا: {0}. لتشغيلها على أي حال، ابدأ HexIDE.Standalone مع --allow-downloaded."
   }
 }

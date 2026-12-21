@@ -148,6 +148,7 @@
     "Str.PropDesc.MaskColor": "Farba používaná pre priehľadné pixely.",
     "Str.PropDesc.UseMaskColor": "Určuje, či sa používa farba masky.",
     "Str.PropDesc.Index": "Index prvku poľa ovládacích prvkov alebo prázdny pre samostatný prvok.",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland vyžaduje natívny Wayland, ale nebolo možné pripojiť sa k displeju Wayland: {0}. Nastavte HEXIDE_PLATFORM na x11 alebo auto, alebo premennú odstráňte."
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland vyžaduje natívny Wayland, ale nebolo možné pripojiť sa k displeju Wayland: {0}. Nastavte HEXIDE_PLATFORM na x11 alebo auto, alebo premennú odstráňte.",
+    "Str.Standalone.DownloadedCodeRefused": "Kód tohto projektu pochádza mimo tohto počítača, preto sa tu nespustí: {0}. Ak ho chcete aj tak spustiť, spustite HexIDE.Standalone s parametrom --allow-downloaded."
   }
 }

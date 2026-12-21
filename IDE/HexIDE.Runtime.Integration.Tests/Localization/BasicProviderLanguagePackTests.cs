@@ -17,7 +17,8 @@ public class BasicProviderLanguagePackTests
         // so a key added there needs no change here. A literal did, and two PRs each adding a key failed at merge.
         strings.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(RuntimeEnglishKeys());
         foreach (var key in new[] { "Str.Standalone.WaylandUnavailableEnvironment", "Str.ProjectRunner.NotImplementedYet",
-                     "Str.ProjectRunner.NotRunByDesign" })
+                     "Str.ProjectRunner.NotRunByDesign",
+                     "Str.Standalone.DownloadedCodeRefused" })
             strings.GetProperty(key).GetString().Should().NotBeNullOrWhiteSpace();
     }
 
