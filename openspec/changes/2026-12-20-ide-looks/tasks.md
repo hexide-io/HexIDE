@@ -19,12 +19,13 @@ reviews the trust slices (§2, §3).
 - [x] 1.1b Extend the spike: a control in a scope whose context menu opens in a popup, and a menu item pinned to the
       core look, with its submenu. Check that both keep the core theme (design.md §5). Done 2026-12-21 on the same
       branch. The popup is covered, and an item is pinned by its own resources, not its `Theme` (design.md §4).
-- [ ] 1.2 Render that button under the look in `ClassicRenderTests` at 100%, 125% and 150%. Sample its bevel pixels,
-      and record whether one-pixel edges stay unblended. Find what it takes: layout rounding, snapping, or the
-      decorator's own drawing.
+- [x] 1.2 Render a button under Classic.Avalonia's theme at 100%, 125% and 150%. Sample its bevel pixels, and record
+      whether one-pixel edges stay unblended. Find what it takes: layout rounding, snapping, or the decorator's own
+      drawing. Done 2026-12-21: unblended at both scales with nothing added (design.md §10).
 - [ ] 1.3 Dump the main window's paths with and without the spike's look, and record how many differ (design.md §16).
-- [ ] 1.4 Load a test look assembly through an `AddinLoadContext`, without its own `Classic.Avalonia.Theme`, and check
-      that the `ClassicBorderDecorator` type it resolves is the host's (design.md §7, check 3).
+- [x] 1.4 Load `Classic.Avalonia.Theme` through an `AddinLoadContext` for a package without its own copy, and check
+      that it resolves to the host's (design.md §7, check 3). Done 2026-12-21: it does, an older request does too, and
+      a newer one throws.
 
 ## 2. The grant
 

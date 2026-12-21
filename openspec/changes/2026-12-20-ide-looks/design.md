@@ -1,7 +1,8 @@
 # Design: IDE looks (#7491)
 
-Status: draft for review, 2026-12-20. Read at main `edccd6ba9`. The spike in tasks.md 1.1 ran on 2026-12-21 (§4);
-everything else is reasoned, not built, and where a line says so, a later spike task checks it. hexide-gen advised on
+Status: draft for review, 2026-12-20. Read at main `edccd6ba9`. The spikes in tasks.md 1.1, 1.1b, 1.2 and 1.4 ran
+on 2026-12-21, on the scratch branch `spike/7491-scope` (§4, §7, §10). Everything else is reasoned, not built, and
+where a line says so, a later task checks it. hexide-gen advised on
 packaging and signing (§2, §6, §7, §11), from the package-format change and `RegistrationGrants.cs`. The supervisor's
 security review (2026-12-21) added the setter allowlist (§2) and the security indicators (§5). hexide-gen's review of
 §2, §5 and §7 (on the PR, 2026-12-21) added the per-dialog prompt rule and the icon re-supply (§5), the version rule,
@@ -197,10 +198,15 @@ the look and the reason:
    to bind every look to the core's copy. Nothing about the trust boundary changes, because any add-in can already
    resolve a host assembly that way (hexide-gen concurs, 2026-12-21). The default context won't bind a request for a
    newer version than the host has, and check 2's "not newer" refuses that case first, so it surfaces as a refusal
-   with a reason rather than a load failure. Reasoned from that code, not run: task 1.4 loads a test look through an
-   `AddinLoadContext` and checks that its `ClassicBorderDecorator` type is the host's. If it isn't, the alternative is
-   to add `Classic.Avalonia.Theme` to `MustShareWithHost` for a look's owner only, which would widen the boundary and
-   come back for the supervisor's review.
+   with a reason rather than a load failure.
+
+   **Checked by the spike** (tasks.md 1.4, 2026-12-21): four tests, all passing. They use an `AddinLoadContext` for a
+   package that doesn't carry `Classic.Avalonia.Theme`, with `MustShareWithHost` unchanged:
+   - a request for `Classic.Avalonia.Theme` binds to the host's assembly;
+   - so does a request for an older version;
+   - a request for a newer version throws, as hexide-gen expected;
+   - a package that carries its own copy gets a second assembly of the same name, which is why the packer and loader
+     refuse one.
 
 **A crash-loop guard.** A look that passes every check can still crash on the render thread, and then the IDE would
 die at every start. Someone who just installed a bundle won't know about `--profile none`. So the IDE writes
@@ -258,6 +264,15 @@ checks only if that theme passes them too. Task 5.2's list says which parents th
 for real under Skia, at 100%, 125% and 150% scaling.
 - **The 1-pixel bevels:** at 125% and 150% a 1-pixel line falls between device pixels. The test samples each bevel
   edge's pixels and fails on a blended colour, so layout rounding and pixel snapping must hold.
+
+  **Checked for a button by the spike** (tasks.md 1.2, 2026-12-21). Classic.Avalonia's own theme was rendered for
+  real under Skia, with the window's render scaling set, and captured as the compositor draws it:
+  - at 100%, a 75 by 23 button's box holds four colours: the bevel's FFFFFF, 808080 and 404040, and the D4D0C8 face;
+  - at 125% and 150%, placed both at a whole and at a fractional left edge, it holds no other colour;
+  - an unsnapped one-pixel `Border` at 150% does show blended colours, so the check can fail.
+
+  So Classic.Avalonia's decorator already draws its bevels on whole device pixels at those scales. That shows they're
+  unblended, not that each edge is the same width. Text wasn't sampled, and other controls are task 5.2's.
 - **Text:** the same tests render the chrome's small text with the look's font settings.
 
 ## 11. Where the code lives
@@ -321,7 +336,8 @@ These go to one follow-up round on the Desk.
 - **Classic.Avalonia's only Avalonia 12 build is a prerelease.** Its Avalonia 11 build once killed the process on
   render. Mitigated by §7's version check and §10's render tests, and fixes go out to Classic.Avalonia, never in.
 - **The core-look scope** (§4) is the design's load-bearing assumption. The spike confirmed it with a stand-in theme
-  (tasks.md 1.1), and for popups and a pinned menu item (1.1b). Classic.Avalonia's own theme (1.2) is still to check.
+  (tasks.md 1.1), and for popups and a pinned menu item (1.1b). Classic.Avalonia's own button kept unblended bevels
+  at 125% and 150% (1.2). The other controls, and text, are still to measure.
 - **Automation paths.** hexide-mcp's reading (reasoned, not checked): most paths survive a swapped template.
   - **Why they hold:** the control view collapses template parts that have no name, id, focus or scrolling. Chrome's
     names and ids come from styles in `IDE/HexIDE/Automation/AccessKeyNames.axaml`, which outrank a control
