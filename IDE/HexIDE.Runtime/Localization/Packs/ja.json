@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "独自のデータをオブジェクトに関連付けるための自由な値。",
     "Str.PropDesc.Visible": "実行時にオブジェクトを表示するか非表示にするか。",
     "Str.PropDesc.Enabled": "オブジェクトがユーザー入力に応答できるかどうか。",
+    "Str.PropDesc.MultiLine": "テキスト ボックスに複数行のテキストを入れられるかどうか。",
     "Str.PropDesc.CausesValidation": "このコントロールからフォーカスが移る際に、フォーカスを失ったコントロールを検証するかどうか。",
     "Str.PropDesc.MousePointer": "マウスがオブジェクト上にあるときに表示されるポインターの形状。",
     "Str.PropDesc.RightToLeft": "右から左に記述する言語向けに文字列とレイアウトを反転するかどうか。",

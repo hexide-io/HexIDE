@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Ľubovoľná hodnota na pripojenie vlastných údajov k objektu.",
     "Str.PropDesc.Visible": "Určuje, či sa objekt za behu zobrazuje alebo skrýva.",
     "Str.PropDesc.Enabled": "Určuje, či objekt môže reagovať na vstup používateľa.",
+    "Str.PropDesc.MultiLine": "Určuje, či textové pole môže obsahovať viac ako jeden riadok textu.",
     "Str.PropDesc.CausesValidation": "Určuje, či presun zamerania z tohto prvku overí platnosť prvku, ktorý stratil zameranie.",
     "Str.PropDesc.MousePointer": "Tvar ukazovateľa zobrazený pri umiestnení myši nad objekt.",
     "Str.PropDesc.RightToLeft": "Určuje, či sa text a rozloženie zrkadlia pre jazyky písané sprava doľava.",

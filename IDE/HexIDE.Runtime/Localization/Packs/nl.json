@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Een vrij te gebruiken waarde om eigen gegevens aan het object te koppelen.",
     "Str.PropDesc.Visible": "Of het object tijdens uitvoering zichtbaar of verborgen is.",
     "Str.PropDesc.Enabled": "Of het object op gebruikersinvoer kan reageren.",
+    "Str.PropDesc.MultiLine": "Of het tekstvak meer dan één regel tekst kan bevatten.",
     "Str.PropDesc.CausesValidation": "Of het weghalen van de focus van dit besturingselement het element valideert dat de focus verloor.",
     "Str.PropDesc.MousePointer": "De vorm van de aanwijzer wanneer de muis boven het object staat.",
     "Str.PropDesc.RightToLeft": "Of tekst en indeling worden gespiegeld voor talen die van rechts naar links lopen.",

@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Vabavormiline väärtus objektile oma andmete lisamiseks.",
     "Str.PropDesc.Visible": "Kas objekt on käitusajal nähtav või peidetud.",
     "Str.PropDesc.Enabled": "Kas objekt saab kasutaja sisendile reageerida.",
+    "Str.PropDesc.MultiLine": "Kas tekstiväli võib sisaldada rohkem kui ühte tekstirida.",
     "Str.PropDesc.CausesValidation": "Kas fookuse sellelt juhtelemendilt ära viimine valideerib fookuse kaotanud juhtelemendi.",
     "Str.PropDesc.MousePointer": "Kursori kuju, mida näidatakse hiirega objekti kohal olles.",
     "Str.PropDesc.RightToLeft": "Kas tekst ja paigutus peegeldatakse paremalt vasakule kirjutatavate keelte jaoks.",

@@ -90,12 +90,12 @@ public class PropertyTextTests
     [Fact]
     public void A_property_HexIDE_does_not_model_is_a_row_with_the_file_s_text()
     {
-        var box = Control(Load("   Begin VB.TextBox Text1\r\n      MultiLine       =   -1  'True\r\n      Text            =   \"a\"\r\n   End\r\n"), "Text1");
+        var box = Control(Load("   Begin VB.TextBox Text1\r\n      ScrollBars      =   2  'Vertical\r\n      Text            =   \"a\"\r\n   End\r\n"), "Text1");
 
         var rows = PropertyText.Rows(box);
 
-        rows.Should().ContainSingle(r => r.Name == "MultiLine").Which.Should().Match<PropertyRow>(r =>
-            r.Value == "-1  'True" && !r.Settable && r.Note!.Contains("not modelled"));
+        rows.Should().ContainSingle(r => r.Name == "ScrollBars").Which.Should().Match<PropertyRow>(r =>
+            r.Value == "2  'Vertical" && !r.Settable && r.Note!.Contains("not modelled"));
         rows.Select(r => r.Name).Should().BeInAscendingOrder(StringComparer.CurrentCulture, "as the window lists them, by name");
     }
 

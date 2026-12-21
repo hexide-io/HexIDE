@@ -21,6 +21,7 @@
     "Str.PropDesc.Tag": "Vapaamuotoinen arvo omien tietojen liittämiseen objektiin.",
     "Str.PropDesc.Visible": "Näytetäänkö objekti vai piilotetaanko se suoritettaessa.",
     "Str.PropDesc.Enabled": "Voiko objekti vastata käyttäjän syötteeseen.",
+    "Str.PropDesc.MultiLine": "Voiko tekstiruutu sisältää useamman kuin yhden tekstirivin.",
     "Str.PropDesc.CausesValidation": "Vahvistetaanko kohdistuksen menettänyt ohjausobjekti, kun kohdistus siirtyy pois tästä.",
     "Str.PropDesc.MousePointer": "Osoittimen muoto, kun hiiri on objektin päällä.",
     "Str.PropDesc.RightToLeft": "Peilataanko teksti ja asettelu oikealta vasemmalle luettaville kielille.",
