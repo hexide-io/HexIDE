@@ -35,12 +35,12 @@ public class QuotedFormTextTests
         component.SetUntypedProperty(component.BaseClass.PropertiesByName[property], value);
 
     [Theory]
-    [InlineData("CommandButton", "Caption", "", "é\r\nx", "Control1.Caption")]
-    [InlineData("TextBox", "Text", "      MultiLine = -1\r\n", "é\r\nx", "Control1.Text")]
+    [InlineData("CommandButton", "Caption", "", "é\0x", "Control1.Caption")]
+    [InlineData("TextBox", "Text", "      MultiLine = -1\r\n", "é\0x", "Control1.Text")]
     [InlineData("Menu", "Caption", "", "a\0b", "Control1.Caption")]
     [InlineData("CommandButton", "Caption", "", "a\0b", "Control1.Caption")]
     [InlineData("TextBox", "Text", "", "a\0b", "Control1.Text")]
-    [InlineData("CommandButton", "Caption", "      Index = 2\r\n", "é\r\nx", "Control1(2).Caption")]
+    [InlineData("CommandButton", "Caption", "      Index = 2\r\n", "é\0x", "Control1(2).Caption")]
     public void The_writer_reports_the_place_and_preserves_quoted_text(
         string type, string property, string settings, string value, string place)
     {
@@ -59,8 +59,9 @@ public class QuotedFormTextTests
         string value, string place, string fileName)
     {
         var serializer = new FormSerializer();
-        // A multi-line TextBox would place an ASCII sentinel in the companion.
-        const string sentinel = "référence\r\n";
+        // A multi-line TextBox would place an ASCII sentinel in the companion, and text outside ASCII with a line break now
+        // goes there too, as VB6 saves it (#6771). Text outside ASCII holding a NUL is quoted by every rule.
+        const string sentinel = "réf\0rence";
         SetText(component, property, sentinel);
         var (before, beforeCompanion) = serializer.Serialize(form, fileName);
         before.ReplaceLineEndings("\n").Should().Contain("\"" + sentinel.ReplaceLineEndings("\n") + "\"");

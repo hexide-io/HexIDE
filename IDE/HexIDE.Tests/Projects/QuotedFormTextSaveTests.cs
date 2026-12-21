@@ -15,7 +15,8 @@ public sealed class QuotedFormTextSaveTests : IDisposable
 {
     private const string Key = "Str.Dialog.Save.QuotedTextRefused";
     private const string Message = "Nothing was saved. A line break or a NUL character in {0} can't be written to the form file. Change the text before saving (#6771).";
-    private const string InvalidCaption = "é\r\nx";
+    // Text outside ASCII holding a NUL. With a line break instead it now saves to a record, as VB6 does (#6771).
+    private const string InvalidCaption = "é\0x";
     private const string FormSource = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n"
         + "   ClientHeight = 3015\r\n   ClientWidth = 4560\r\n"
         + "   Begin VB.CommandButton Command1 \r\n      Caption = \"Before\"\r\n   End\r\n";
@@ -182,6 +183,21 @@ public sealed class QuotedFormTextSaveTests : IDisposable
         File.ReadAllText(form.AbsolutePath!).Should().Contain("Caption         =   $\"Form1.frx\":0000");
         File.ReadAllText(form.AbsolutePath!).Should().Contain("ToolTipText     =   \"Safe\"");
         File.ReadAllBytes(Path.Join(directory, "Form1.frx")).Should().Equal(Convert.FromHexString("0600000061620D0A6364"));
+        await windows.DidNotReceiveWithAnyArgs().MessageBox(default!);
+    }
+
+    // VB6 SP6 at 1252, #6771's 2026-12-14 oracle section: a record of the code page's bytes, the line break included.
+    [Fact]
+    public async Task A_caption_outside_ASCII_with_a_line_break_saves_its_record()
+    {
+        var (service, project, form) = await Open();
+        form.TextEncoding = new Vb6TextEncoding(1252);
+        EditCaption(form, "é\r\nx");
+
+        await service.SaveProject(project, false);
+
+        File.ReadAllText(form.AbsolutePath!).Should().Contain("Caption         =   $\"Form1.frx\":0000");
+        File.ReadAllBytes(Path.Join(directory, "Form1.frx")).Should().Equal(Convert.FromHexString("04000000E90D0A78"));
         await windows.DidNotReceiveWithAnyArgs().MessageBox(default!);
     }
 
