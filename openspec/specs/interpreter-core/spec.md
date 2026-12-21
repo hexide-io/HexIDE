@@ -2931,6 +2931,18 @@ Conditions, loop bounds, Select Case and conversion functions are outside this c
 - **WHEN** a PictureBox holding a picture is added to 2 under On Error Resume Next
 - **THEN** execution refuses with NotImplementedException naming #790
 
+### Requirement: A running form reads its saved Tag
+
+A form, MDI child or MDIForm SHALL expose its own saved `Tag` as a String during its load event and
+after `Load`. An ordinary form with no saved `Tag` SHALL read an empty String. See “A form's own saved
+`Tag`” in [oracle PR #7561](https://github.com/hexide-io/HexIDE/pull/7561).
+
+#### Scenario: Reading a Tag from the form file
+
+- **WHEN** a form saved with `Tag = "saved"` runs `Form_Load`
+- **THEN** `Me.Tag` reads as the String `saved`
+- **AND** the caller reads the same String from the form after `Load` returns
+
 ### Requirement: New on a form creates a separate instance
 
 Explicit `New Form2` SHALL create an instance distinct from the form's default instance, from any executing
