@@ -36,9 +36,11 @@ public sealed class RunWithMenuViewModel : INotifyPropertyChanged
     private readonly ILocalizationService localization;
     private readonly ContributedProjects contributed;
     private readonly IVb6ToolchainService builder;
+    private readonly IRunEngine runEngine;
 
     public RunWithMenuViewModel(DebugLaunchService launches, IRunChoiceStore choices, IProjectManager projects,
-        IProjectRunnerService runner, ILocalizationService localization, ContributedProjects contributed, IVb6ToolchainService builder)
+        IProjectRunnerService runner, ILocalizationService localization, ContributedProjects contributed, IVb6ToolchainService builder,
+        IRunEngine runEngine)
     {
         this.launches = launches;
         this.choices = choices;
@@ -47,6 +49,7 @@ public sealed class RunWithMenuViewModel : INotifyPropertyChanged
         this.localization = localization;
         this.contributed = contributed;
         this.builder = builder;
+        this.runEngine = runEngine;
         builder.IsBuildingChanged += RequeryStarts;
     }
 
@@ -80,7 +83,7 @@ public sealed class RunWithMenuViewModel : INotifyPropertyChanged
             if (offered.Count > 0 || buildOptions.Length > 0 || chosen is not null || choices.HasChoice(project))
             {
                 var inIdeChosen = chosen is null && makeAndStart is null;
-                if (project.Offers.Runs || (choices.HasChoice(project) && inIdeChosen))
+                if (runEngine.Runs(project) || (choices.HasChoice(project) && inIdeChosen))
                     Choices.Add(new RunMenuItemViewModel(localization.GetString("Str.Menu.Run.RunWith.Interpreter"),
                         new DelegateCommand(() => choices.Set(project, null)), inIdeChosen));
                 foreach (var launch in offered)
