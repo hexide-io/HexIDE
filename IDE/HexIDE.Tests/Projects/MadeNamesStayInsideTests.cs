@@ -263,12 +263,17 @@ public class MadeNamesStayInsideTests : IDisposable
     {
         var project = SavedProject(exeName32: "..\\" + leaf + ".exe");
         var vb6 = Vb6();
+        var before = MakeOutcomes.Started;
 
         (await vb6.MakeWithVb6Async(project)).Should().BeFalse();
 
         vb6.Builds.Should().Be(0);
         await windows.Received(1).MessageBox($"P | ExeName32 | ..\\{leaf}.exe", "Str.Vb6Toolchain.BuildFailedTitle",
             MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        MakeOutcomes.Started.Should().Be(before + 1);
+        var outcome = await Ended(MakeOutcomes.Latest!);
+        outcome.WhyNot.Should().Be($"ExeName32 is '..\\{leaf}.exe', which is not a file name and could put the program outside its folder");
+        outcome.BoxOpen.Should().BeTrue();
     }
 
     [Fact]
