@@ -40,11 +40,103 @@ public static partial class DownloadMark
         return false;
     }
 
+    /// <summary>
+    /// The mark <paramref name="path"/> carries, as its platform keeps it, so a save can write it onto the new file (#7511):
+    /// the <c>Zone.Identifier</c> stream's bytes on Windows, the <c>com.apple.quarantine</c> attribute's value on macOS. Null
+    /// when nothing marks the file, and always on Linux. A mark that is there but can't be read is given as
+    /// <see cref="Fallback"/>, since <see cref="IsDownloaded"/> takes it as a mark.
+    /// </summary>
+    internal static byte[]? Read(string path)
+    {
+        if (OperatingSystem.IsWindows())
+            return WindowsMarkBytes(path);
+        if (OperatingSystem.IsMacOS())
+            return QuarantineBytes(path);
+        return null;
+    }
+
+    /// <summary>
+    /// The mark written where one was seen but couldn't be read: zone 3, the Internet, on Windows, and a quarantine value
+    /// naming HexIDE as the agent on macOS. Both mark a file as <see cref="IsDownloaded"/> reads it.
+    /// </summary>
+    internal static byte[] Fallback => OperatingSystem.IsMacOS()
+        ? Encoding.UTF8.GetBytes("0081;00000000;HexIDE;")
+        : Encoding.UTF8.GetBytes("[ZoneTransfer]\r\nZoneId=3\r\n");
+
+    /// <summary>
+    /// Writes <paramref name="mark"/> onto <paramref name="path"/>, as <see cref="Read"/> gave it. False where the volume
+    /// can't hold a mark at all: on Windows ERROR_INVALID_NAME (123), which FAT32 and exFAT give for a stream (measured
+    /// 2026-12-21), or ERROR_NOT_SUPPORTED (50); on macOS ENOTSUP; and always on Linux, which has none. Any other failure
+    /// throws, so a save can refuse rather than write a file that has lost its mark (#7511).
+    /// </summary>
+    internal static bool Write(string path, byte[] mark)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var stream = new FileStream(path + ":Zone.Identifier", FileMode.Create, FileAccess.Write, FileShare.None);
+                stream.Write(mark);
+                stream.Flush(flushToDisk: true);
+                return true;
+            }
+            catch (IOException e) when (e.HResult is InvalidName or NotSupportedHere) { return false; }
+        }
+        if (OperatingSystem.IsMacOS())
+        {
+            if (SetAttribute(path, Quarantine, mark, (nuint)mark.Length, 0, 0) == 0)
+                return true;
+            var error = Marshal.GetLastPInvokeError();
+            if (error == NotSupported)
+                return false;
+            throw new IOException($"The quarantine mark could not be written on {path} (errno {error})");
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Removes <paramref name="path"/>'s mark, as Windows' Unblock and <c>xattr -d</c> do (#7511). True once the file carries
+    /// none, including where it carried none to begin with or its volume can't hold one; false, with a warning, when the
+    /// mark is still there.
+    /// </summary>
+    internal static bool Remove(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                File.Delete(path + ":Zone.Identifier");
+                return true;
+            }
+            catch (IOException e) when (e.HResult is InvalidName or NotSupportedHere) { return true; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Trace.TraceWarning("The download mark on {0} could not be removed, so it is asked about again: {1}", path, e.Message);
+                return false;
+            }
+        }
+        if (OperatingSystem.IsMacOS())
+        {
+            if (RemoveAttribute(path, Quarantine, 0) == 0)
+                return true;
+            var error = Marshal.GetLastPInvokeError();
+            if (error is NoAttribute or NotSupported)
+                return true;
+            Trace.TraceWarning("The quarantine mark on {0} could not be removed (errno {1}), so it is asked about again", path, error);
+            return false;
+        }
+        return true;
+    }
+
     /// <summary>The most of a <c>Zone.Identifier</c> stream read: a real one is a few hundred bytes.</summary>
     private const int MostRead = 64 * 1024;
 
-    // ERROR_INVALID_NAME: a volume with no alternate streams, such as FAT, can't name one.
+    // ERROR_INVALID_NAME: a volume with no alternate streams, such as FAT, can't name one. ERROR_NOT_SUPPORTED: a share whose
+    // server keeps none.
     private const int InvalidName = unchecked((int)0x8007007B);
+    private const int NotSupportedHere = unchecked((int)0x80070032);
+
+    private const string Quarantine = "com.apple.quarantine";
 
     private static bool WindowsMark(string path)
     {
@@ -65,6 +157,24 @@ public static partial class DownloadMark
             return true;
         }
         return ZoneIsDownloaded(Encoding.UTF8.GetString(read));
+    }
+
+    // As WindowsMark, giving the stream itself.
+    private static byte[]? WindowsMarkBytes(string path)
+    {
+        if (!File.Exists(path))
+            return null;
+        byte[] read;
+        try
+        {
+            using var stream = new FileStream(path + ":Zone.Identifier", FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            read = new byte[(int)Math.Min(stream.Length, MostRead)];
+            stream.ReadExactly(read);
+        }
+        catch (FileNotFoundException) { return null; }
+        catch (IOException e) when (e.HResult == InvalidName) { return null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Fallback; }
+        return ZoneIsDownloaded(Encoding.UTF8.GetString(read)) ? read : null;
     }
 
     /// <summary>
@@ -98,7 +208,7 @@ public static partial class DownloadMark
     {
         try
         {
-            if (GetAttribute(path, "com.apple.quarantine", 0, 0, 0, 0) >= 0)
+            if (GetAttribute(path, Quarantine, 0, 0, 0, 0) >= 0)
                 return true;
             var error = Marshal.GetLastPInvokeError();
             if (error is NoAttribute or NotSupported or NoSuchFile)
@@ -113,7 +223,35 @@ public static partial class DownloadMark
         }
     }
 
+    // As QuarantineMark, giving the attribute's value.
+    private static byte[]? QuarantineBytes(string path)
+    {
+        try
+        {
+            var size = GetAttribute(path, Quarantine, 0, 0, 0, 0);
+            if (size < 0)
+                return Marshal.GetLastPInvokeError() is NoAttribute or NotSupported or NoSuchFile ? null : Fallback;
+            var value = new byte[(int)Math.Min(size, MostRead)];
+            var read = GetAttributeValue(path, Quarantine, value, (nuint)value.Length, 0, 0);
+            return read < 0 ? Fallback : value[..(int)read];
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return Fallback;
+        }
+    }
+
     // macOS's getxattr, which takes a position and options that Linux's does not; called on macOS only.
     [LibraryImport("libc", EntryPoint = "getxattr", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint GetAttribute(string path, string name, nint value, nuint size, uint position, int options);
+
+    [LibraryImport("libc", EntryPoint = "getxattr", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint GetAttributeValue(string path, string name, [Out] byte[] value, nuint size, uint position, int options);
+
+    // macOS's setxattr and removexattr, likewise; called on macOS only.
+    [LibraryImport("libc", EntryPoint = "setxattr", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int SetAttribute(string path, string name, byte[] value, nuint size, uint position, int options);
+
+    [LibraryImport("libc", EntryPoint = "removexattr", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int RemoveAttribute(string path, string name, int options);
 }

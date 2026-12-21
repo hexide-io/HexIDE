@@ -118,7 +118,8 @@ public partial class ProjectService : IProjectService
 
     /// <summary>
     /// What reading a file of a project records: its bytes, for the save-changes prompt and the file watcher, and its
-    /// download mark, which a save would drop (#1121). Every read goes through here, a companion's too, though CodeTrust
+    /// download mark, which a save keeps until the code is allowed to run (#1121, #7511). Every read goes through here, a
+    /// companion's too, though CodeTrust
     /// only asks about the files whose code runs (#4432).
     /// </summary>
     private void RecordRead(string path, byte[] bytes)
@@ -1123,6 +1124,18 @@ public partial class ProjectService : IProjectService
                 await windowManager.MessageBox(
                     string.Format(localization.GetString("Str.ContributedProject.RenderRefused"), refusal.Document, refusal.Addin)
                     + (refusal.AddinWords is { Length: > 0 } words ? "\n\n" + words : ""),
+                    HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            throw;
+        }
+        catch (MarkSaveRefusal refusal)
+        {
+            Log.Warning("Not saving {Path}: its download mark couldn't be kept on it, as {Reason}", refusal.Path, refusal.Reason);
+            refusing?.Invoke(refusal.Message, interactive);
+            // The document stays as it was, unsaved, so nothing is lost; Save As elsewhere is the way on.
+            if (interactive)
+                await windowManager.MessageBox(
+                    string.Format(localization.GetString("Str.Dialog.Save.MarkRefused"), System.IO.Path.GetFileName(refusal.Path),
+                        refusal.Reason),
                     HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             throw;
         }
@@ -3260,7 +3273,7 @@ public partial class ProjectService : IProjectService
         //
         // Neither is correct, but a crash should fail towards the one the developer is told about.
         WriteCompanionBinary(formPath, frxContent, form);
-        AtomicWriteText(formPath, frmText, encodedText);
+        AtomicWriteText(formPath, frmText, encodedText, markFrom: form.AbsolutePath);
         if (adoptHeader) RememberCopy(form, formPath, frmText, frxContent);
         Saved(form.AbsolutePath, formPath);
         form.AbsolutePath = formPath;
@@ -3429,13 +3442,54 @@ public partial class ProjectService : IProjectService
     //
     // Takes the encoded bytes rather than encoding them itself, so no write can encode without naming its
     // document (Vb6TextFile.EncodeDocument) and every refusal names it.
-    private void AtomicWriteText(string targetPath, string content, byte[] bytes)
+    //
+    // markFrom names the file whose code this is, the same file for a save and the old one for a Save As, so a file from
+    // outside this computer keeps its mark until its code is allowed to run (#7511).
+    private void AtomicWriteText(string targetPath, string content, byte[] bytes, string? markFrom = null)
     {
         var existed = File.Exists(targetPath);
-        AtomicFileWriter.WriteAllBytes(targetPath, bytes);
+        AtomicFileWriter.WriteAllBytes(targetPath, bytes, KeepMark(markFrom, targetPath));
         lspClient?.Invoke().NotifyWatchedFile(targetPath, existed ? 2 : 1);
         baselineStore.Record(targetPath, bytes);
         renderBaselines[targetPath] = FileHasher.Hash(content);
+    }
+
+    /// <summary>
+    /// What puts <paramref name="from"/>'s mark on the temporary file a save writes for <paramref name="target"/>, before it
+    /// replaces anything, while CodeTrust says the mark is to be kept (#7511); null when there is none to keep. Without it, a
+    /// save would write a new file with no mark, and the next session would run the downloaded code without asking.
+    /// </summary>
+    /// <remarks>
+    /// A volume that can't hold a mark at all, as FAT32 and exFAT can't, gets the file without one and a warning in the log,
+    /// as a copy there would. Any other failure refuses the save, and the file is left as it was (<see cref="MarkSaveRefusal"/>).
+    /// </remarks>
+    private Action<string>? KeepMark(string? from, string target)
+    {
+        if (from is null || trust?.MarkToKeep(from) is not { } mark)
+            return null;
+        return temporary =>
+        {
+            bool written;
+            try
+            {
+                written = trust.WriteMark(temporary, mark);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new MarkSaveRefusal(target, e.Message);
+            }
+            if (!written)
+                Log.Warning("{Path} came from outside this computer, but its volume can't hold a download mark, so the saved file "
+                    + "carries none", target);
+        };
+    }
+
+    /// <summary>A save refused because the file's download mark couldn't be kept on it (#7511).</summary>
+    private sealed class MarkSaveRefusal(string path, string reason)
+        : InvalidOperationException($"{path} wasn't saved: its download mark couldn't be kept on it ({reason})")
+    {
+        public string Path { get; } = path;
+        public string Reason { get; } = reason;
     }
 
     private void AtomicWriteBytes(string targetPath, byte[] content)
@@ -3531,7 +3585,7 @@ public partial class ProjectService : IProjectService
         // leaving a laundered file and a crash leaving a refused one.
         if (designerPart is not null)
             WriteCompanionBinary(modulePath, companion, designerPart);
-        AtomicWriteText(modulePath, text, encodedText);
+        AtomicWriteText(modulePath, text, encodedText, markFrom: module.AbsolutePath);
         if (adoptHeader) RememberCopy(module, modulePath, text, companion);
         Saved(module.AbsolutePath, modulePath);
         module.AbsolutePath = modulePath;
@@ -3575,7 +3629,7 @@ public partial class ProjectService : IProjectService
         // An add-in's writer refuses any path but the one its project was opened from, here at the write, whichever route
         // reaches it.
         var serialized = RenderProjectFile(definition, projectPath, includeRelatedDocuments: includeRelatedDocuments);
-        AtomicWriteText(projectPath, serialized,
+        AtomicWriteText(projectPath, markFrom: definition.AbsolutePath, content: serialized, bytes:
             Vb6TextFile.EncodeDocument(definition.Name, serialized, definition.TextEncoding));
         // A kept line names its file from the folder it was read in. A project the loader did not read has that folder
         // pinned here, before its own path moves, or the next save would read its kept lines from the new one (#737).

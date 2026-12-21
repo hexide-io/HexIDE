@@ -53,7 +53,7 @@ public partial class ProjectService
             if (!StillMayWrite(project, path))
                 throw new OperationCanceledException();
             var written = Vb6TextFile.Decode(proposed.ProjectFileBytes, proposed.Project.TextEncoding);
-            AtomicWriteText(path, written, proposed.ProjectFileBytes);
+            AtomicWriteText(path, written, proposed.ProjectFileBytes, markFrom: path);
         });
         return true;
     });
