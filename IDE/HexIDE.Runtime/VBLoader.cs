@@ -1603,6 +1603,22 @@ public class VBLoader
         Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows, OSPlatform? host, bool compileOnDemand) =>
         RunForm(element, token, out window, debugController, win64OnlySetOnWindows, host, commandLine: null, compileOnDemand);
 
+    /// <summary>
+    /// Close the window made for a form whose preparation threw, before the caller rethrows (#7544). The preparation's
+    /// exception is what the run reports, so a failure to close is logged rather than put in its place.
+    /// </summary>
+    internal static void CloseRefusedWindow(Action close)
+    {
+        try
+        {
+            close();
+        }
+        catch (Exception e)
+        {
+            Serilog.Log.Warning(e, "A refused form's window didn't close");
+        }
+    }
+
     private static Task RunForm(FormDefinition element, CancellationToken token, out VBFormRuntime window,
         Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows, OSPlatform? host, string? commandLine,
         bool compileOnDemand = false)
@@ -1617,7 +1633,7 @@ public class VBLoader
         }
         catch
         {
-            shown.Close();
+            CloseRefusedWindow(shown.Close);
             throw;
         }
         // A made program's own command line, in place of the project's Command32 (#6391). Set before the form's Initialize.

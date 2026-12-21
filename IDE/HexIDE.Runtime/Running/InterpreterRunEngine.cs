@@ -505,7 +505,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         }
         catch
         {
-            shown.CloseForm();
+            VBLoader.CloseRefusedWindow(shown.CloseForm);
             throw;
         }
         return VBLoader.StartAndShow(shown.Context, token, close: shown.CloseForm,

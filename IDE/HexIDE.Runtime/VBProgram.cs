@@ -463,7 +463,7 @@ public sealed class VBProgram : IFormProgram
         }
         catch
         {
-            view.CloseForm();
+            VBLoader.CloseRefusedWindow(view.CloseForm);
             throw;
         }
         context.CloseWindow = view.CloseForm;

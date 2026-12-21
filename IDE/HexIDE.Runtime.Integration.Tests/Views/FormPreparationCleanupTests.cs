@@ -108,21 +108,40 @@ public class FormPreparationCleanupTests
         }
     }
 
-    [AvaloniaFact]
-    public async Task A_refused_single_view_startup_closes_its_hosted_form()
+    // The failure is the refusal itself, also when closing the hosted form throws (Astra's first-pass review of #7544).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_refused_single_view_startup_closes_its_hosted_form(bool closeThrows)
     {
         var project = await UnloadedUserControlTests.LoadProject(insidePictureBox: false);
         var hosted = Substitute.For<IHostedForm>();
         hosted.Window.Returns(new ContentControl());
+        if (closeThrows)
+            hosted.When(form => form.Close()).Do(_ => throw new InvalidOperationException("The close failed."));
         var host = Substitute.For<IProgramHost>();
         host.CreateForm(Arg.Any<HostedFormRequest>()).Returns(hosted);
-        host.NotImplementedYet.Returns("Not implemented yet: {0}");
+        // Formats of the test's own, so the failure reads as a refusal without pinning the refusal's wording.
+        host.NotImplementedYet.Returns("refused<{0}>");
+        host.StartupFormFailedToLoad(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(call => $"{call.ArgAt<string>(0)}|{call.ArgAt<string>(1)}");
         var services = new RunEngineServices(host, Substitute.For<IProgramDialogWindows>(), () => false, () => true);
         using var engine = new InterpreterRunEngine(services);
 
-        var start = engine.Prepare(project);
+        // Prepare sets the process-wide default form icon (#5707).
+        var previousIcon = VBLoader.DefaultFormIcon;
+        RunStart start;
+        try
+        {
+            start = engine.Prepare(project);
+        }
+        finally
+        {
+            VBLoader.DefaultFormIcon = previousIcon;
+        }
 
         start.Failure.Should().NotBeNull();
+        start.Failure!.Text.Should().StartWith("Form1|refused<");
         host.Received(1).CreateForm(Arg.Any<HostedFormRequest>());
         hosted.Received(1).Close();
         _ = hosted.DidNotReceive().Show(Arg.Any<bool>());
