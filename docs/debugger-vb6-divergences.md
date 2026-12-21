@@ -66,14 +66,19 @@ HexIDE → Why → Status**.
 
 ## Edit-and-Continue
 
-### D1. True E&C is a permanent wall
+### D1. True E&C waits for an engine that can patch a running program (#7478)
 - **VB6:** edit the paused line, press F5, keep running with all state intact (many edits apply live).
 - **HexIDE:** cannot hot-patch a procedure that is already executing.
   D41 records the one edit applied to a run in progress, a fix to a deferred procedure before its body runs.
 - **Why:** the tree-walker's execution position IS the live C# async call stack (parked mid-`VisitBlock`), not a
   re-pointable program counter; continuing after a re-parse would need an explicit-stack / continuation VM.
-- **Status:** **permanent wall** (true E&C is a compiling debug backend's lane). Softened
-  by D2.
+- **Status:** **walled for the in-box interpreter, and answered through an engine** (decided 2026-12-20).
+  - **The engine:** one that can patch a running program offers true E&C through the debugger seam, and the IDE shows
+    it. The candidates are RDCore's compiler or a later HexIDE.Basic machine with an explicit stack. The seam's design
+    is #7478.
+  - **Until then, fast restarts:** F5 compiles on demand (#7204), Ctrl+F5 compiles everything first (#7311), and a
+    fix during a deferred halt carries on without a reset (D41).
+  - Softened by D2.
 
 ### D2. Reset-project prompt stands in for E&C — for EVERY edit
 - **VB6:** applies most edits live. A comment, a body line, even a new module-level `Dim` apply with no prompt. For an
