@@ -421,19 +421,19 @@ public class ContainerHierarchyLoadTests
         }
 
         components.Skip(1).Should().OnlyContain(c => c.PreservedChildSubtrees.Count == 0);
-        components[0].PreservedChildSubtrees
-            .Select(block => block with { Text = block.Text.ReplaceLineEndings("\n") })
-            .Should().Equal(
-                new ComponentInstance.PreservedSubtree(6, 0,
-                    "   Begin VB.Data datArr \n"
-                    + "      Caption         =   \"Data\"\n"
-                    + "      Index           =   0\n"
-                    + "   End"),
-                new ComponentInstance.PreservedSubtree(8, 1,
-                    "   Begin VB.Data optPlace \n"
-                    + "      Caption         =   \"There\"\n"
-                    + "      Index           =   1\n"
-                    + "   End"));
+        // Compared as read, CRLF included, so a reader that joined the lines any other way would fail here. The IDE's
+        // stand-in form in ArrayElementRenameTests supplies these same strings.
+        components[0].PreservedChildSubtrees.Should().Equal(
+            new ComponentInstance.PreservedSubtree(6, 0,
+                "   Begin VB.Data datArr \r\n"
+                + "      Caption         =   \"Data\"\r\n"
+                + "      Index           =   0\r\n"
+                + "   End"),
+            new ComponentInstance.PreservedSubtree(8, 1,
+                "   Begin VB.Data optPlace \r\n"
+                + "      Caption         =   \"There\"\r\n"
+                + "      Index           =   1\r\n"
+                + "   End"));
     }
 
     [Fact]
