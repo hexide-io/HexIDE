@@ -544,3 +544,107 @@ both raised **error 13**.
 
 **What it overturned.** A first-pass review of HexIDE's round 4 suspected that `Set acs(0) = Form1` raising 13 was a
 regression. VB6 raises the same 13, so it's right.
+
+#### Slots of any class, `Controls` lookups, `As Form`, parameters and results (2026-12-21, #7539, SP6)
+
+**The question.** Two more first-pass reviews of #7539 (lane g, on rounds 5 and 6) found paths the rows above don't
+settle:
+- typed slots of other classes and other shapes;
+- other spellings of a `Controls` lookup;
+- a control array reached through `Controls` or a generic `As Form`;
+- a form held in an array;
+- parameters and Function results;
+- `CallByName`'s call type 3;
+- control-class fields in a Type.
+
+**The probes.** Three more `Sub Main` projects, built and run as above, native code and p-code, with identical output:
+26 lines at 16:03Z, then 70 and 16 at 18:07Z. The third held only Type fields, so that a compile error there couldn't
+take the others' rows with it. It compiled. Each line records `Err`, which was 0 except where a table says otherwise.
+
+The form held:
+- `Label1`, its `Tag` `"10"`;
+- a control array `Label2(0)`, its `Tag` `"10"`;
+- `Label3`, with no `Tag` saved;
+- `Text1`, `Combo1` and `List1`, each list holding `"10"`.
+
+`v` was a Variant holding 9. `Class1` had `Public N As Integer`, set to 5, and a `Property Get P() As Integer`
+returning 5.
+
+**Late** below means `X < v` was False and `Select Case X` matched `Case Is > 9`: a Variant. **Early** means True and
+Case Else: a typed String.
+
+**Typed slots, filled from a late-bound source.** Every Type below is a `Private Type` in a standard module.
+
+| Slot | `Set` from | Read | Result |
+|---|---|---|---|
+| a Type field `cls(0) As Class1` | `ov`, a Variant holding `New Class1` | `ha.cls(0).P * 7000`, `ha.cls(0).N * 7000` | **error 6**, both |
+| a Type field `lab(0) As Label` | `Form1.Controls("Label1")` | `ha.lab(0).Tag` | early |
+| a Type field `tb As TextBox`, with `Text1.Text = "T1"` | `Form1.Controls("Text1")` | `ht.tb = 2`, `ht.tb.Text = 2` | **error 13**, both |
+| `ReDim rl(0) As Label` | `Form1.Controls("Label1")` | `rl(0).Tag` | early |
+| `Dim acb(0) As ComboBox` | `Form1.Controls("Combo1")` | `acb(0).List(0)` | early |
+| Type fields `lb As Label` and `cb As ComboBox` | `Form1.Controls("Label1")` and `("Combo1")` | `hl.lb.Tag`, `hl.cb.List(0)` | early; `TypeName` `Label` and `ComboBox` |
+| a Type field `vl(0) As VB.Label` | `Form1.Controls("Label1")` | `hl.vl(0).Tag` | early |
+| Type fields `c As Control` and `vc(0) As VB.Control` | `Form1.Label1` | `hl.c.Tag`, `hl.vc(0).Tag` | late |
+
+**Forms held in arrays.** `Set ov = Form1`, with `ov` a Variant.
+
+| Declared, and filled with | `X(0).Label1.Tag` |
+|---|---|
+| `Dim fa(0) As Form` with `Form1`, `Dim fb(0) As Form` with `ov`, `ReDim rfa(0) As Form` with `Form1` | late |
+| `Dim f1a(0) As Form1` with `Form1`, `Dim f1b(0) As Form1` with `ov`, `ReDim rf1a(0) As Form1` with `ov` | early |
+
+**`Controls` lookups and control arrays.** `Dim co As Object` with `Set co = Form1.Controls`; `Dim fm As Form` with
+`Set fm = Form1`.
+
+| Read | Result |
+|---|---|
+| `Form1.Controls.Item("Label1").Tag`, `Form1.Controls!Label1.Tag`, `co("Label1").Tag`, `co.Item("Label1").Tag` | late |
+| `co("Label2").Item(0).Tag`, `co.Item("Label2").Item(0).Tag`, `co("Label2")(0).Tag`, `Form1.Controls("Label2").Item(0).Tag` | late |
+| `fm.Label1.Tag`, `fm.Label2(0).Tag`, `fm.Label2.Item(0).Tag` | late |
+| `Form1.Label2.Item(0).Tag` | early |
+
+**Parameters and Function results.** Each `Sub` or `Function` is `Public`, in a standard module. Each argument or
+result is `Form1.Label1`, or `Form1` for a form.
+
+| Declared | Read | Result |
+|---|---|---|
+| `ByVal c As Control`, passed an `As Control` variable and, separately, `Form1.Label1`; `c As Control` (ByRef); `ByVal c As Object` | `c.Tag` | late |
+| `ByVal c As Label` | `c.Tag` | early |
+| `ByVal fp As Form`; `ByVal fp As Form1` | `fp.Label1.Tag` | late; early |
+| a Function `As Control` or `As Object`; `As Label` | `F().Tag` | late; early |
+| a Function `As Form`; `As Form1` | `F().Label1.Tag` | late; early |
+
+**`CallByName`.** With `Dim typed As Class1`, `CallByName(typed, "P", VbGet) * 7000` and the same for `N` were each a
+**Long 35000**, and `TypeName(CallByName(typed, "P", VbGet))` was `Integer`. Call type 3, `VbMethod Or VbGet`, read
+late each time: `CallByName(Form1.List1, "List", 3, 0)`, the same on `Combo1`, and `CallByName(Form1.Label1, "Tag", 3)`.
+
+**An empty `Tag`.** `X = 1` read `Label3.Tag`.
+- It raised **error 13** through `Form1.Label3.Tag`, an `As Label` array element, `With Form1.Label3`, and `With` an
+  `As Label` element.
+- It was **False with no error** through a Type field `As Object`, an `As Object` array element, an `As Control` array
+  element, `CallByName(Form1.Label3, "Tag", VbGet)`, and `With` an `As Object` variable.
+
+**What it shows.**
+- **The declaration decided, for every class and every shape of slot tried:** a scalar, an array by `Dim` or `ReDim`,
+  a Type field, and a Type's array field. A specific class read early, however the object arrived, whether a project
+  class or a control class, `VB.`-qualified or not. `Object`, `Variant`, `Control` and a generic `Form` read late.
+- **A parameter and a Function result are slots too.** Their own declared type decided, not the argument's binding.
+- **A generic `Form` made its controls late-bound,** named, indexed, or through a control array's `.Item`. That held
+  for a form in a variable, an array, a parameter or a Function result. `As Form1` kept them early.
+- **Every lookup on the `Controls` collection was late-bound,** whatever the spelling, and whether the name was a
+  control or a control array. The form's own names read early, `Form1.Label2.Item(0)` among them.
+- **`CallByName`'s result was a Variant whatever the call type,** holding the member's own type: an Integer property
+  gave an Integer.
+
+**What it overturned.**
+- HexIDE's fifth round of #7539 applied the declaration rule to Label and TextBox arrays only. VB6 applies it to
+  every class tried, ComboBox and `Class1` included, and to every slot shape tried.
+- HexIDE's sixth round read a `ByVal c As Control` parameter and an `As Control` Function result early-bound, because
+  it carried the argument's binding in. VB6 reads both late, as it reads an `As Control` variable. An `As Label`
+  parameter reads early: the parameter's own declaration decides.
+- #3924 refused Type fields declared as a control class other than TextBox, their behaviour unmeasured. VB6 compiles
+  `As Label` and `As ComboBox` fields and reads them early, and takes a `Set` into a `VB.Control` or `VB.Label` array
+  field.
+
+**HexIDE:** #7539 pins the rows it reproduces. #7617 (`Controls!Name` in a dotted chain) and #7624 (form arrays, call
+type 3 on a ComboBox, and control-class Type fields) hold the rest.
