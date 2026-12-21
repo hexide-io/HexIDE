@@ -135,6 +135,60 @@ public class CarriedControlStackingTests
         run.Lib.Printed.Should().Equal(new Vb6Value(0L));
     }
 
+    // #7631: an element loaded into a UserControl array takes its .ctl's plane, so it goes under its template as a loaded
+    // CommandButton goes under its own (#1497). With only the template's plane read from the .ctl, a windowless element
+    // landed in the windowed plane, above its template even after the template's ZOrder 0.
+    [AvaloniaTheory]
+    [InlineData("Windowless = -1", 1, "")]
+    [InlineData("Windowless = -1", 1.5, "")]
+    [InlineData("Windowless = -1", 1, "uc1(0).ZOrder 0")]
+    [InlineData("Windowless = -1", 1.5, "uc1(0).ZOrder 0")]
+    [InlineData("", 1.5, "uc1(0).ZOrder 0")]
+    public async Task A_loaded_UserControl_element_goes_under_its_template(string windowless, double scaling, string then)
+    {
+        using var run = new UserControlKeyTests.Run(windowless + LabelInside, controlCode: LabelPrintsIndex,
+            blocks: UserControlKeyTests.Block("P.Dial", "uc1", 1, extra: "Index = 0"));
+        await run.Code($"Load uc1(1)\nuc1(1).Visible = True\n{then}\n");
+        run.Lib.Printed.Clear();
+
+        ClickElement(run, "uc1", 0, scaling);
+
+        run.Lib.Printed.Select(value => Convert.ToInt32(value.Value)).Should().Equal(0);
+    }
+
+    [AvaloniaFact]
+    public async Task A_loaded_windowless_UserControl_element_brought_to_the_front_stays_under_a_CommandButton()
+    {
+        using var run = new UserControlKeyTests.Run("Windowless = -1" + LabelInside, controlCode: LabelPrintsIndex, formCode: """
+            Private Sub Command1_Click()
+                Debug.Print "Command1_Click"
+            End Sub
+            """, blocks: UserControlKeyTests.Block("P.Dial", "uc1", 1, extra: "Index = 0")
+                + UserControlKeyTests.Block("VB.CommandButton", "Command1", 1));
+        await run.Code("Load uc1(1)\nuc1(1).Visible = True\nuc1(1).ZOrder 0\n");
+        run.Lib.Printed.Clear();
+
+        ClickElement(run, "uc1", 1, 1.5);
+
+        run.Lib.Printed.Should().Equal(new Vb6Value("Command1_Click"));
+    }
+
+    private const string LabelInside = "\nBegin VB.Label Label1\nWidth = 1200\nHeight = 375\nEnd\n";
+    private const string LabelPrintsIndex = "Private Sub Label1_Click()\nDebug.Print Extender.Index\nEnd Sub\n";
+
+    private static void ClickElement(UserControlKeyTests.Run run, string name, int index, double scaling)
+    {
+        run.Window.SetRenderScaling(scaling);
+        Dispatcher.UIThread.RunJobs();
+        run.Window.UpdateLayout();
+        var element = run.Window.GetVisualDescendants().OfType<Control>()
+            .Single(control => VBProps.GetName(control) == name && VBProps.GetIndex(control) == index);
+        var point = element.TranslatePoint(new Point(5, 3), run.Window)!.Value;
+        run.Window.MouseDown(point, MouseButton.Left);
+        run.Window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
     [AvaloniaFact]
     public void The_first_saved_button_is_on_top_with_only_modelled_controls()
     {
