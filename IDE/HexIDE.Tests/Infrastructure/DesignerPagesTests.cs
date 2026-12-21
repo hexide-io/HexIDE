@@ -152,14 +152,14 @@ public class DesignerPagesTests : IDisposable
         designer = new FormEditViewModel(null!, new EventBus(), null!, null!, null!, Substitute.For<ISettingsService>(),
             Substitute.For<HexIDE.Localization.ILocalizationService>()).Initialize(form);
 
-    private HexIdeTools Tools()
+    private HexIdeTools Tools(HexIDE.Localization.ILocalizationService? localization = null)
     {
         var projects = Substitute.For<IProjectManager>();
         projects.LoadedProjects.Returns([form.Owner]);
         var dock = Substitute.For<IDocumentDockService>();
         dock.OpenDocuments.Returns(designer is null ? [] : [designer]);
         var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(),
-            null!, Substitute.For<IProjectRunnerService>(), writer, new EventBus(), null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+            null!, Substitute.For<IProjectRunnerService>(), writer, new EventBus(), null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, localization!, null!);
         contexts.Add(context);
         return new HexIdeTools(context);
     }
@@ -210,6 +210,42 @@ public class DesignerPagesTests : IDisposable
         vm.FlushComponentsToModel();
         vm.SwitchDesignerPage(new Avalonia.Point(60, 30)).Should().BeFalse();
         paged.Calls.Should().BeEmpty();
+    }
+
+    // A page row the form's format couldn't read from the companion file keeps the file's text rather than the page the
+    // designer shows, and setting it is refused before the class is asked to switch (#6798 review).
+    [AvaloniaFact]
+    public async Task An_unreadable_page_row_keeps_the_file_s_text_and_is_refused_before_any_switch()
+    {
+        var frame = form.Components.Single(c => ReferenceEquals(c.BaseClass, paged));
+        frame.UnknownRawProperties.Add(new("Tab", ["Tab = $\"Form1.frx\":0000"]));
+        frame.UnknownRawProperties.Add(new("Tabs", ["Tabs = $\"Form1.frx\":0004"]));
+        var format = Substitute.For<IProjectFileFormat, IUnreadableDesignerProperties>();
+        ((IUnreadableDesignerProperties)format).UnreadableProperties(Arg.Any<ComponentInstance>())
+            .Returns(call => ReferenceEquals(call.Arg<ComponentInstance>(), frame) ? ["Tab", "Tabs"] : []);
+        form.Owner.Format = format;
+        var vm = Open();
+        vm.FlushComponentsToModel();
+        var strings = Substitute.For<HexIDE.Localization.ILocalizationService>();
+        strings.GetString("Str.Tool.Properties.Binary").Returns("(binary)");
+        var tools = Tools(strings);
+        paged.Calls.Clear();
+
+        var properties = (await tools.GetFormControlsAsync("Form1", controlName: "Frame1")).Properties!;
+        var reply = await tools.SetControlPropertyAsync("Form1", "Frame1", "tab", "3");
+
+        properties.Single(p => p.Name == "Tab").Value.Should().Be("$\"Form1.frx\":0000");
+        properties.Single(p => p.Name == "Tabs").Value.Should().Be("$\"Form1.frx\":0004");
+        properties.Where(p => p.Name is "Tab" or "Tabs").Should().AllSatisfy(p =>
+        {
+            p.Settable.Should().BeFalse();
+            p.Note.Should().Contain("couldn't read this property from the form's companion file");
+        });
+        reply.Success.Should().BeFalse();
+        reply.Error.Should().StartWith("Cannot set 'Frame1.Tab'.").And.EndWith("Nothing was changed.");
+        paged.Calls.Should().NotContain(call => call == "Refusal" || call.StartsWith("Show ", StringComparison.Ordinal));
+        paged.Shown.Should().Be(1);
+        await writer.DidNotReceive().SaveForm(form, false, interactive: false, rewrites: Arg.Any<HexIDE.Projects.SaveRewriteReport>());
     }
 
     // Registering a container needs the provider's grant and a plain control doesn't, so a class that isn't a container

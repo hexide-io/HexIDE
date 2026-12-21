@@ -82,13 +82,15 @@ public class UnreadableFormControlPropertiesTests : IDisposable
         var tools = new HexIdeTools(context);
         var control = form.Components.Single(c => PropertyText.AddressedName(c) == controlName);
         var propClass = control.BaseClass.PropertiesByName[property];
+        // Every control's every row, so an edit to anything, not only this property, fails the test (#6798 review).
+        var before = Snapshot(form);
 
         var reply = await tools.SetControlPropertyAsync("Form1", controlName.ToLowerInvariant(), property.ToLowerInvariant(), "replacement");
 
         reply.Success.Should().BeFalse();
         reply.Error.Should().Be($"Cannot set '{controlName}.{property}'. {UnreadableNote} Nothing was changed.");
         control.TryGetBoxedProperty(propClass, out _).Should().BeFalse();
-        designer.IsModified.Should().BeFalse();
+        Snapshot(form).Should().Equal(before);
         designer.UndoStack.CanUndo.Should().BeFalse();
         await context.ProjectService.DidNotReceive().SaveForm(form, false, interactive: false,
             rewrites: Arg.Any<HexIDE.Projects.SaveRewriteReport>());
@@ -119,6 +121,52 @@ public class UnreadableFormControlPropertiesTests : IDisposable
         form.Components.Single(c => PropertyText.AddressedName(c) == "Command1")
             .GetPropertyOrDefault(VBProperties.ToolTipTextProperty).Should().Be("replacement");
     }
+
+    // An MDI form's designer isn't implemented, so the Properties window lists none of its properties; a Caption the reader
+    // couldn't read still has a row, and setting it gets the same cause (#6798 review). Without the companion file, and with
+    // a record it can't decode.
+    [AvaloniaTheory]
+    [InlineData(null, "(binaire)")]
+    [InlineData(UnreadableRecord, "$\"MDIForm1.frx\":0000")]
+    public async Task An_MDI_form_s_unreadable_caption_has_a_row_and_its_own_refusal(string? record, string value)
+    {
+        const string source = """
+            VERSION 5.00
+            Begin VB.MDIForm MDIForm1
+               Caption = $"MDIForm1.frx":0000
+               ClientHeight = 3300
+               ClientWidth = 4000
+            End
+            Attribute VB_Name = "MDIForm1"
+            """;
+        var format = new Vb6ProjectFileFormat();
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = format, WorkingDirectory = directory };
+        var form = format.ReadForm(project, source.ReplaceLineEndings("\r\n"), record is null ? null : Convert.FromHexString(record),
+            Substitute.For<IDeserializeErrorSink>())!;
+        form.AbsolutePath = Path.Combine(directory, "MDIForm1.frm");
+        project.AddForm(form);
+        using var context = Context(form);
+        var tools = new HexIdeTools(context);
+        const string note = "couldn't read this property from the form's companion file, and the Properties window doesn't list it, "
+            + "so it can't be set here.";
+
+        var summary = await tools.GetFormControlsAsync("MDIForm1");
+        var detail = await tools.GetFormControlsAsync("MDIForm1", controlName: "MDIForm1");
+        var reply = await tools.SetControlPropertyAsync("MDIForm1", "MDIForm1", "caption", "Ledger");
+
+        summary.Note.Should().Contain("MDIForm1.Caption").And.Contain("Pass controlName");
+        var caption = detail.Properties!.Should().ContainSingle(row => row.Name == "Caption").Which;
+        caption.Value.Should().Be(value);
+        caption.Settable.Should().BeFalse();
+        caption.Note.Should().EndWith(note);
+        reply.Success.Should().BeFalse();
+        reply.Error.Should().Be($"Cannot set 'MDIForm1.Caption'. {Distribution.DisplayName} {note} Nothing was changed.");
+        await context.ProjectService.DidNotReceive().SaveForm(form, false, interactive: false,
+            rewrites: Arg.Any<HexIDE.Projects.SaveRewriteReport>());
+    }
+
+    private static (string Control, PropertyRow Row)[] Snapshot(FormDefinition form) =>
+        [.. form.Components.SelectMany(c => PropertyText.Rows(c).Select(row => (PropertyText.AddressedName(c), row)))];
 
     private static string UnreadableNote => $"{Distribution.DisplayName} couldn't read this property from the form's companion file, "
         + "so the Properties window shows (binaire) and it can't be set here.";
