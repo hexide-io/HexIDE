@@ -633,7 +633,8 @@ IDENTIFIER: LETTER LETTERORDIGIT*;
 
 // whitespace, line breaks, comments, ...
 
-// Unlike the interpreter, the LSP server also accepts lone CR boundaries in externally edited files (#1052).
+// A lone CR ends a line, as it does in the interpreter's grammar and in VB6 (measured, #1426). The server took it
+// first, for externally edited files (#1052).
 fragment LINE_END: '\r' '\n'? | '\n';
 
 // A continuation between word fragments must separate names rather than concatenate them (#224).
