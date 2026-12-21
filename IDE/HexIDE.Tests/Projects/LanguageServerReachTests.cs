@@ -140,16 +140,27 @@ public sealed class LanguageServerReachTests : IDisposable
         asked.Should().ContainSingle().Which.Should().Contain(@"Common\Shared.bas", "the question shows the text the file wrote");
     }
 
-    [AvaloniaFact]
+    private const string ShortName = @"C:\PROGRA~1";
+
+    public static bool HasShortName => OperatingSystem.IsWindows() && Directory.Exists(ShortName)
+        && !string.Equals(Path.GetFullPath(ShortName), ShortName, StringComparison.OrdinalIgnoreCase);
+
+    [AvaloniaFact(Skip = @"Needs Windows and a short name GetFullPath expands, C:\PROGRA~1", SkipUnless = nameof(HasShortName))]
     public void A_file_beside_a_held_project_is_held_whichever_spelling_reaches_it()
     {
-        // Built as the editor names a file, which expands a short name: this machine's temporary folder is one.
-        var held = Folder("Downloaded");
-        Project("Sample", held, downloaded: true);
+        // Nothing is written: the project is only on the model, and the place is asked about by its text.
+        var folder = Path.Combine(Path.GetFullPath(ShortName), "HexIDE-7484-" + Guid.NewGuid().ToString("N"));
+        var project = new ProjectDefinition(VBProjectType.EXE, "Sample") { AbsolutePath = Path.Combine(folder, "Sample.vbp") };
+        var module = Path.Combine(folder, "Module1.bas");
+        project.AddModule(new ModuleDefinition(project, "Module1", ModuleKind.StandardModule) { AbsolutePath = module });
+        marked.Add(module);
+        loaded.Add(project);
         var reach = Reach();
+        var shortFolder = ShortName + folder[Path.GetFullPath(ShortName).Length..];
 
-        reach.MayTell(LspDocumentUri.ForFile(Path.Combine(held, "Notes.txt"))).Should().BeFalse();
-        reach.MayTell(new Uri(Path.Combine(held, "Notes.txt")).AbsoluteUri).Should().BeFalse();
+        reach.MayTell(Path.Combine(shortFolder, "Notes.txt")).Should().BeFalse("a file beside it, by its short name");
+        reach.MayTell(new Uri(Path.Combine(shortFolder, "Notes.txt")).AbsoluteUri).Should().BeFalse("and by a URI that keeps it");
+        reach.MayTell(Uri(Path.Combine(folder, "Notes.txt"))).Should().BeFalse("and by its long name");
     }
 
     [AvaloniaFact]

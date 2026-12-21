@@ -42,12 +42,16 @@ imported for, and its process SHALL NOT start in the project's folder.
 
 ### Requirement: A server told about a project that comes to be held SHALL be started again without it
 When a running server not HexIDE's own was told about a project that then comes to be held, by one of its documents or
-by the folder it started in, HexIDE SHALL start that server again, telling it only what it may be told. A person's
-Restart SHALL NOT start a server that only a held project's documents claim: it goes on waiting.
+by the folder it started in, HexIDE SHALL stop that server and start it again only for what it may be told. A server
+that only a held project's documents claim SHALL then wait. A person's Restart SHALL NOT start such a server either.
 
 #### Scenario: A downloaded module joins
-- **WHEN** a downloaded module is added to a project whose module an attached server has open
-- **THEN** that server is started again, and is sent none of the project's documents
+- **WHEN** a downloaded module is added to the only project whose modules an attached server has open
+- **THEN** that server is stopped, and waits for the project's code-trust answer
+
+#### Scenario: The server serves another project too
+- **WHEN** a downloaded module is added to one project while an attached server also has another project's module open
+- **THEN** that server is started again, and is sent only the other project's module
 
 #### Scenario: Restart on a waiting server
 - **WHEN** the developer chooses Restart on a server waiting for a project's code-trust answer

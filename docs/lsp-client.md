@@ -1364,7 +1364,7 @@ held until a code-trust answer clears it (#7484, #6907; `untrusted-code`'s spec 
   never waits on the question, which the opener doesn't wait on either.
 - **An answer is heard through `Changed`.** On it, cleared documents are opened, folders are sent again, a question
   passed over is asked, and a server already told about a project that has since come to wait is restarted on the
-  told workspace.
+  told workspace, or left waiting when only held documents claim it.
 
 ## Reading the conversation
 

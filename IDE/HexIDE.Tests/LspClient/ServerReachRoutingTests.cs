@@ -327,6 +327,30 @@ public sealed class ServerReachRoutingTests
     }
 
     [Fact]
+    public async Task A_server_told_only_about_a_project_that_comes_to_wait_is_stopped_and_waits_with_it()
+    {
+        var reach = new FakeReach();
+        var first = Server();
+        var made = 0;
+        await using var registry = new LspClientRegistry(
+        [
+            new LanguageServerRegistration("theirs", "Their Server", DocumentLanguage.Vb6Extensions, DocumentLanguage.Vb6,
+                () => { made++; return first; }),
+        ], Substitute.For<ILogger<LspClientRegistry>>(), reach: reach);
+        await registry.OpenDocumentAsync(HeldToo, "", isProjectMember: true, TestContext.Current.CancellationToken);
+        made.Should().Be(1);
+
+        // A downloaded module joins the only project the server was serving.
+        reach.Hold(HeldToo);
+
+        await WaitFor(() => first.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(ILspClient.StopAsync)));
+        await WaitFor(() => reach.Asked >= 1);
+        made.Should().Be(1, "nothing it may be told about is left, so it waits rather than starting again");
+        registry.Connections.Single(c => c.Id == "theirs").Attempt!.Steps.Single().Detail
+            .Should().Be("Waiting for the project's code-trust answer");
+    }
+
+    [Fact]
     public async Task Closing_a_document_its_server_was_told_before_its_project_came_to_wait_closes_it_there()
     {
         var reach = new FakeReach();
