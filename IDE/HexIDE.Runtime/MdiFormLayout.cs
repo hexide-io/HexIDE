@@ -31,6 +31,17 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             && property.Lines.Any(line => line[(line.IndexOf('=') + 1)..].Split('\'')[0].Trim()
                 .Equals("False", StringComparison.OrdinalIgnoreCase)));
 
+    internal static VBAlign SavedEdge(ComponentInstance component)
+    {
+        if (component.BaseClass is not StatusBarComponentClass)
+            return component.GetPropertyOrDefault(VBProperties.AlignProperty);
+        if (component.TryGetProperty(VBProperties.AlignProperty, out var edge))
+            return edge;
+        // st0 in the MDI alignment oracle loads on top. An unreadable saved Align still refuses.
+        return component.UnknownRawProperties.Any(property => property.Name.Equals("Align", StringComparison.OrdinalIgnoreCase))
+            ? VBAlign.vbNone : VBAlign.vbAlignTop;
+    }
+
     // VB6 SP6, native and p-code: docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
     internal static void CheckControls(FormDefinition definition, ComponentInstance root)
     {
@@ -117,12 +128,10 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                     throw MDIFormRunRefusal.For(RefusedShape(name, component.Container));
             }
 
-            var edge = component.GetPropertyOrDefault(VBProperties.AlignProperty);
+            var edge = SavedEdge(component);
             if (component.BaseClass is StatusBarComponentClass)
             {
-                if (!component.TryGetProperty(VBProperties.AlignProperty, out edge))
-                    edge = VBAlign.vbNone;
-                if (edge != VBAlign.vbAlignBottom)
+                if (edge is not (VBAlign.vbAlignTop or VBAlign.vbAlignBottom or VBAlign.vbAlignLeft or VBAlign.vbAlignRight))
                     throw MDIFormRunRefusal.For($"MDIForm (StatusBar Align {(int)edge})");
             }
             else if (edge is not (VBAlign.vbAlignTop or VBAlign.vbAlignBottom or VBAlign.vbAlignLeft))
@@ -165,6 +174,17 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 edges.Add(edge, stack = []);
             if (stack.Count > 0)
             {
+                if (edge != VBAlign.vbAlignBottom
+                    && (type is StatusBarComponentClass || stack.Any(entry => entry.Type is StatusBarComponentClass)))
+                {
+                    var side = edge switch
+                    {
+                        VBAlign.vbAlignTop => "top",
+                        VBAlign.vbAlignLeft => "left",
+                        _ => "right",
+                    };
+                    throw MDIFormRunRefusal.For($"MDIForm (StatusBar sharing the {side} edge)");
+                }
                 if (edge == VBAlign.vbAlignLeft)
                     throw MDIFormRunRefusal.For("MDIForm (two aligned controls on the left edge)");
                 if (edge == VBAlign.vbAlignBottom
@@ -287,7 +307,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             entry.Control == changed && visibility is { } visible ? visible : VBVisibility.GetOwn(entry.Control),
             entry.Control == changed && thickness is { } size ? size
                 : entry.Control is VBToolbar toolbar ? toolbar.LayoutHeight / 15d
-                : entry.Edge == VBAlign.vbAlignLeft ? entry.Control.Width : entry.Control.Height)).ToArray();
+                : entry.Edge is VBAlign.vbAlignLeft or VBAlign.vbAlignRight ? entry.Control.Width : entry.Control.Height)).ToArray();
         var bounds = new Rect[entries.Length];
         var remaining = AlignedControlLayout.Place(client, entries, bounds, resizeHidden, stackHiddenOnEdges: sharedEdges);
         var resized = new List<VBPictureBox>();

@@ -4705,7 +4705,7 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control or alignment, a carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a StatusBar sharing the top or right edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form
@@ -4756,12 +4756,25 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 #### Scenario: Lay out aligned Toolbars and StatusBars
 
-- **WHEN** a running MDI form has a top- or bottom-aligned Toolbar or a bottom-aligned StatusBar
+- **WHEN** a running MDI form has a top- or bottom-aligned Toolbar or a horizontal StatusBar, alone when top-aligned
 - **THEN** the runtime SHALL span the client below the menu with each bar and subtract its height from the workspace
 - **AND** a StatusBar keeps its own height and a Toolbar with buttons uses the existing contents-based height
 - **AND** on load, an empty Toolbar saved with Style 0 SHALL use the larger of its saved Height and its saved HIMETRIC ButtonHeight rounded to whole pixels plus six pixels, as measured by [oracle PR #7197](https://github.com/hexide-io/HexIDE/pull/7197)
 - **AND** on load, an empty Toolbar saved with Style 1 SHALL be 570 twips high for a saved ButtonHeight of 582 HIMETRIC and 600 twips for 1005 HIMETRIC, as measured in [#7233](https://github.com/hexide-io/HexIDE/issues/7233)
-- **AND** hidden bars track the client width through form resizes
+- **AND** hidden horizontal bars track the client width through form resizes
+
+#### Scenario: Lay out a side StatusBar
+
+- **WHEN** the saved MDI form has a StatusBar alone on its left or right edge
+- **THEN** the StatusBar SHALL keep its saved width, span the remaining client height and track that edge through form resizes
+- **AND** the workspace SHALL exclude the StatusBar's width
+
+#### Scenario: Load a StatusBar with no saved Align
+
+- **WHEN** a StatusBar is saved without an Align line
+- **THEN** it SHALL be treated as top-aligned and Align SHALL read 1
+
+[#7495](https://github.com/hexide-io/HexIDE/issues/7495), [VB6 SP6 st1, st3, st4 and st0](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#toolbars-and-statusbars-on-every-edge-their-geometry-at-run-time-and-a-re-show-that-no-reading-fits-2026-12-17-5313-7210-7168-make-native-and-p-code-sp6).
 
 #### Scenario: Assign Style on an empty Toolbar
 
