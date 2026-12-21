@@ -1232,13 +1232,17 @@ public class VBLoader
                 continue;
             if (property.EditedValue is { } edited && int.TryParse(edited, out var editedNumber))
                 return editedNumber;
-            var line = property.Lines[0];
-            var value = line[(line.IndexOf('=') + 1)..].TrimStart();
-            var digits = value.Length - value.TrimStart("0123456789".ToCharArray()).Length;
-            if (digits > 0 && int.TryParse(value[..digits], out var number))
+            if (RawNumberFromLine(property.Lines[0]) is { } number)
                 return number;
         }
         return null;
+    }
+
+    internal static int? RawNumberFromLine(string line)
+    {
+        var value = line[(line.IndexOf('=') + 1)..].TrimStart();
+        var digits = value.Length - value.TrimStart("0123456789".ToCharArray()).Length;
+        return digits > 0 && int.TryParse(value[..digits], out var number) ? number : null;
     }
 
     private static string? UnknownClientSize(FormDefinition form) =>

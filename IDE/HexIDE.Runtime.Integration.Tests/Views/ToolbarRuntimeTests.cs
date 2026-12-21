@@ -99,7 +99,7 @@ public class ToolbarRuntimeTests
                 {{reads}}
             End With
             """, designerLines: ToolbarAt(align, held), ordinaryForm: true, clientHeight: 3015, clientWidth: 4560,
-            errorSink: new NullSink(), onOutput: (window, line) =>
+            onOutput: (window, line) =>
             {
                 if (!line.StartsWith("bar|", StringComparison.Ordinal)) return;
                 window.UpdateLayout();
@@ -138,9 +138,8 @@ public class ToolbarRuntimeTests
     public void A_loaded_bar_draws_its_buttons_along_its_top(int align, bool held)
     {
         double? top = null;
-        // A held bar at 0, 3 or 4 still logs the load warning that #7467 reconciles.
         var run = MDIChildRuntimeTests.Run("Form1.Show\nDebug.Print \"shown\"", designerLines: ToolbarAt(align, held),
-            ordinaryForm: true, clientHeight: 3015, clientWidth: 4560, errorSink: held ? new NullSink() : null, onOutput: (window, line) =>
+            ordinaryForm: true, clientHeight: 3015, clientWidth: 4560, onOutput: (window, line) =>
             {
                 if (line != "shown") return;
                 window.UpdateLayout();
@@ -226,7 +225,7 @@ public class ToolbarRuntimeTests
             Form1.Toolbar1.{{statement}}
             Debug.Print "after"
             """, designerLines: ToolbarAt(align, held: true), ordinaryForm: true, clientHeight: 3015, clientWidth: 4560,
-            errorSink: new NullSink(), onOutput: (window, line) =>
+            onOutput: (window, line) =>
             {
                 if (line != "before") return;
                 window.UpdateLayout();
