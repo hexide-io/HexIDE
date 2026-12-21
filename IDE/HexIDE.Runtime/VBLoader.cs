@@ -712,11 +712,15 @@ public class VBLoader
 
     internal static void CheckFormCanRun(FormDefinition definition)
     {
-        if (AvaloniaInterop.MenuMembers.IsMdiChild(definition))
+        var root = FormComponentOf(definition);
+        if (AvaloniaInterop.MenuMembers.IsMdiChild(root))
             throw MDIFormRunRefusal.Child();
+        var position = root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty);
+        if (position is < VBStartupPosition.StartUpManual or > VBStartupPosition.StartUpWindowsDefault)
+            throw new NotImplementedException(FormattableString.Invariant(
+                $"{definition.Name}.StartUpPosition = {(int)position} isn't a value VB6 saves (0 to 3)."));
         if (!MDIFormRootClass.IsRoot(definition.RootVBTypeName))
             return;
-        var root = FormComponentOf(definition);
         MdiFormLayout.CheckControls(definition, root);
     }
 
