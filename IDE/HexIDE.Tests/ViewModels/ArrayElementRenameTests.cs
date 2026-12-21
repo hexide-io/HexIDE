@@ -1,6 +1,5 @@
 using HexIDE.Localization;
 using HexIDE.Runtime.Components;
-using HexIDE.Runtime.Serialization;
 using HexIDE.VisualDesigner;
 
 namespace HexIDE.Tests.ViewModels;
@@ -10,50 +9,21 @@ namespace HexIDE.Tests.ViewModels;
 /// VB6 allows: its names are unique by name and Index together (#1276). The rule refused every name already held, so
 /// <c>optSize(0)</c> renamed to <c>optBoard</c> could never become <c>optSize(0)</c> again.
 /// </summary>
-public class ArrayElementRenameTests : IClassFixture<Vb6FormatFixture>
+public class ArrayElementRenameTests
 {
-    private const string Frm = """
-        VERSION 5.00
-        Begin VB.Form Form1
-           Caption         =   "Form1"
-           Begin VB.OptionButton optSize
-              Caption         =   "Small"
-              Index           =   0
-           End
-           Begin VB.OptionButton optSize
-              Caption         =   "Medium"
-              Index           =   1
-           End
-           Begin VB.OptionButton optSize
-              Caption         =   "Large"
-              Index           =   2
-           End
-           Begin VB.CommandButton cmdGo
-              Caption         =   "Go"
-           End
-           Begin VB.OptionButton optPlain
-           End
-           Begin VB.OptionButton optLone
-              Caption         =   "Lone"
-              Index           =   1
-           End
-           Begin VB.Data datArr
-              Caption         =   "Data"
-              Index           =   0
-           End
-           Begin VB.OptionButton optPlace
-              Caption         =   "Here"
-              Index           =   0
-           End
-           Begin VB.Data optPlace
-              Caption         =   "There"
-              Index           =   1
-           End
-        End
-        Attribute VB_Name = "Form1"
-        """;
-
-    private sealed class NullSink : IDeserializeErrorSink { public void LogError(string _) { } }
+    private sealed class StandInOptionButtonClass : IComponentClass
+    {
+        public static readonly StandInOptionButtonClass Instance = new();
+        public string Name => "OptionButton";
+        public string VBTypeName => "VB.OptionButton";
+        public string ClassName => "OptionButton";
+        public ComponentRole Role => ComponentRole.Control;
+        public bool IsVisual => true;
+        public IReadOnlyList<PropertyClass> Properties => [];
+        public IReadOnlyDictionary<string, PropertyClass> PropertiesByName => new Dictionary<string, PropertyClass>();
+        public IReadOnlyList<EventClass> Events => [];
+        public IReadOnlyList<PropertyChange> ApplyDesignerConsequences(ComponentInstance instance, PropertyClass property) => [];
+    }
 
     private readonly ILocalizationService _loc = Substitute.For<ILocalizationService>();
     private readonly FormDefinition _form;
@@ -63,8 +33,41 @@ public class ArrayElementRenameTests : IClassFixture<Vb6FormatFixture>
         _loc.GetString("Str.Naming.Msg.NameNotUniqueInForm").Returns("Name must be unique in form");
         _loc.GetString("Str.Naming.Msg.NotAVb6Name").Returns("'{0}' is not a VB6 name");
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        _form = ProjectFormats.Of(project).ReadForm(project, Frm, null, new NullSink())!;
+        // The provider read of this fixture is pinned in ContainerHierarchyLoadTests (#7538).
+        var root = new ComponentInstance(StandInFormClass.Instance, "Form1");
+        root.AddPreservedChildSubtree(6, 0,
+            "   Begin VB.Data datArr \r\n"
+            + "      Caption         =   \"Data\"\r\n"
+            + "      Index           =   0\r\n"
+            + "   End");
+        root.AddPreservedChildSubtree(8, 1,
+            "   Begin VB.Data optPlace \r\n"
+            + "      Caption         =   \"There\"\r\n"
+            + "      Index           =   1\r\n"
+            + "   End");
+
+        _form = new FormDefinition(project,
+            [
+                root,
+                OptionButton("optSize", "      Index           =   0"),
+                OptionButton("optSize", "      Index           =   1"),
+                OptionButton("optSize", "      Index           =   2"),
+                new ComponentInstance(StandInControlClass.Instance, "cmdGo"),
+                OptionButton("optPlain"),
+                OptionButton("optLone", "      Index           =   1"),
+                OptionButton("optPlace", "      Index           =   0"),
+            ], "Attribute VB_Name = \"Form1\"");
+        foreach (var control in _form.Components.Skip(1))
+            control.SetContainer(root);
         project.AddForm(_form);
+    }
+
+    private static ComponentInstance OptionButton(string name, string? indexLine = null)
+    {
+        var button = new ComponentInstance(StandInOptionButtonClass.Instance, name);
+        if (indexLine is not null)
+            button.UnknownRawProperties.Add(new("Index", [indexLine]));
+        return button;
     }
 
     private ComponentInstance Element(string name, int? index = null) =>
