@@ -469,7 +469,7 @@ current tab's picture. Shrinking Tabs SHALL discard pictures beyond the new coun
 - **THEN** Picture and TabPicture(2) return that same object
 - **AND** reducing Tabs to 2 and increasing it to 3 leaves TabPicture(2) empty
 
-Native handles (#2626), live PictureBox.Image references and saved `.frx` pictures (#2696) remain outside
+Native handles (#2626), live PictureBox.Image references and saved `.frx` pictures (#7566) remain outside
 this requirement.
 
 ### Requirement: SSTab accepts measured assignments to tab pictures
@@ -496,7 +496,7 @@ a tab without a picture SHALL retain its existing rendering.
 ### Requirement: SSTab previews its saved strip in the designer
 The designer SHALL apply the implemented saved strip properties and select the saved Tab, without
 running the runtime-only ControlEnabled tab-zero load quirk. The initial preview SHALL leave saved child
-positions and page metadata unchanged. Design-time `.frx` TabPicture binding remains a later slice (#2696).
+positions and page metadata unchanged. Design-time `.frx` TabPicture binding remains a later slice (#7566).
 
 #### Scenario: Preview a saved nonzero page
 - **GIVEN** an SSTab saved with tab one showing and custom captions

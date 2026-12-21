@@ -272,7 +272,7 @@ Measured in VB6 SP6 native and p-code in [#6584](https://github.com/hexide-io/He
 - **AND** each placement beyond either limit SHALL be carried for save and refused at run time
 - **AND** when a reread's ordinary controls alone exceed the budget of an existing ancestor, the reread SHALL keep those controls and the runtime SHALL refuse the oversized expansion
 
-These are HexIDE's limits. VB6's limits across files are unmeasured ([#6584](https://github.com/hexide-io/HexIDE/issues/6584)).
+These are HexIDE's limits. VB6's limits across files are unmeasured ([#7570](https://github.com/hexide-io/HexIDE/issues/7570)).
 
 #### Scenario: The outer control loads and shows
 - **WHEN** the outer control calls an inner control from ReadProperties
