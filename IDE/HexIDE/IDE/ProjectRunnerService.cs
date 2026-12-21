@@ -473,6 +473,38 @@ public partial class ProjectRunnerService : IProjectRunnerService
         NoticeProfileRunnerUnavailable(startupProject, unavailableProfileRunner);
     }
 
+    /// <inheritdoc />
+    public (ProjectDefinition Project, IReadOnlyList<(string Name, ContributedDebugLaunch? Launch)> Runners, bool Asks)? GetStartupRunners()
+    {
+        if (archives?.IsActive == true || IsRunning || projectManager.StartupProject is not { } project) return null;
+        var question = runnerQuestion is not null && runChoices is not null
+            ? debugLaunches?.RunnersToAsk(project, runChoices, out _) : null;
+        var launches = question ?? debugLaunches?.For(project) ?? [];
+        var runners = new List<(string, ContributedDebugLaunch?)>();
+        if (question is not null || runEngine.Runs(project))
+            runners.Add((RunnerQuestion.NameOf(null, localization), null));
+        foreach (var launch in launches)
+            runners.Add((RunnerQuestion.NameOf(launch, localization), launch));
+        return (project, runners, runnerQuestion?.IsAsking == true || question is not null);
+    }
+
+    /// <inheritdoc />
+    public (ContributedDebugLaunch? Launch, string? UnavailableKey) GetDefaultRunner(ProjectDefinition project)
+    {
+        var launch = LaunchChosenFor(project, out var unavailableProfileRunner, out var unavailableChoice);
+        return (launch, unavailableProfileRunner ?? unavailableChoice);
+    }
+
+    /// <inheritdoc />
+    public void StartWithRunner(ProjectDefinition project, ContributedDebugLaunch? launch)
+    {
+        if (archives?.IsActive == true || IsRunning) return;
+        if (launch is null)
+            RunProject(project);
+        else
+            StartContributedLaunch(launch, project);
+    }
+
     // The first F5 in a project the interpreter runs and a launch runs too asks which to use, and keeps the answer as
     // Run > F5 Runs does (#5917). Cancel keeps nothing, so the next F5 asks again. The start that follows is F5's with a
     // stored choice, so the project, the launch's answer and the code's trust are checked again then.
@@ -516,8 +548,12 @@ public partial class ProjectRunnerService : IProjectRunnerService
     // or no longer runs this project, falls back to the interpreter and says so; it stays chosen, for when the add-in
     // is back. The launch is asked now, whatever F5's state kept of its last answer.
     private ContributedDebugLaunch? LaunchChosenFor(ProjectDefinition project, out string? unavailableProfileRunner)
+        => LaunchChosenFor(project, out unavailableProfileRunner, out _);
+
+    private ContributedDebugLaunch? LaunchChosenFor(ProjectDefinition project, out string? unavailableProfileRunner, out string? unavailableChoice)
     {
         unavailableProfileRunner = null;
+        unavailableChoice = null;
         if (chosenLaunch is null) return null;
         if (chosenLaunch.Ask(project, out var key, out unavailableProfileRunner) is { } launch)
         {
@@ -525,9 +561,12 @@ public partial class ProjectRunnerService : IProjectRunnerService
             return launch;
         }
         if (key is not null)
+        {
+            unavailableChoice = key;
             statusBar?.SetTemporaryMessage(
                 string.Format(localization.GetString("Str.Debug.RunWith.Unavailable"), ContributedDebugLaunch.TitleOf(key)),
                 TimeSpan.FromSeconds(10));
+        }
         return null;
     }
 

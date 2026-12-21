@@ -19,17 +19,17 @@ internal static class NoRunEngine
     public static string Explain(NoEngineStartup none, ILocalizationService strings)
     {
         var who = none.Project.ContributorTitle is { } title ? $", which the add-in {title} read" : "";
-        var cannot = $"No run engine in this IDE runs '{none.Project.Name}'{who}, so run_project and the step tools can't start it.";
+        var cannot = $"No run engine in this IDE runs '{none.Project.Name}'{who} directly, so the step tools can't start it.";
         return $"{cannot} {(none.Launches.Count > 0 ? WithLaunches(none, strings) : WithNoLaunch(strings))}";
     }
 
     private static string WithLaunches(NoEngineStartup none, ILocalizationService strings)
     {
-        var format = strings.GetString("Str.Menu.Run.RunWith.Launch");
-        var paths = none.Launches.Select(launch =>
-            $"'{MenuPathOf(strings, "Str.Menu.Run", "Str.Menu.Run.StartWith")}/{MenuPath.StripAccessKey(string.Format(format, launch.Title, launch.Origin))}'");
-        return $"A launch add-ins offer for it can: invoke_menu_item with {string.Join(" or ", paths)}, and get_debug_state then "
-               + "follows that session.";
+        var names = none.Launches.Select(launch => HexIDE.Debugging.RunnerQuestion.NameOf(launch, strings)).ToArray();
+        var menu = MenuPathOf(strings, "Str.Menu.Run", "Str.Menu.Run.StartWith");
+        var paths = names.Select(name => $"'{menu}/{MenuPath.StripAccessKey(name)}'");
+        return $"Pass {string.Join(" or ", names.Select(name => $"'{name}'"))} as 'runner' to run_project, or call "
+               + $"invoke_menu_item with {string.Join(" or ", paths)}. get_debug_state then follows that session.";
     }
 
     private static string WithNoLaunch(ILocalizationService strings) =>
