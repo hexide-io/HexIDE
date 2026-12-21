@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
@@ -22,6 +23,21 @@ public class UserControlExtenderTests : BaseVBTestFixture
         var type = UserControlComponentClass.ForModule("probe.Dial", definition, new Dictionary<string, ComponentBaseClass>());
         var control = type.Instantiate(new ComponentInstance(type, "uc1"));
         context.AllocVariable(rootEnv, "uc1", new Vb6Value(control), declaredClass: late ? "Object" : "Dial");
+    }
+
+    // #6899, docs/vb6-fidelity-oracle/a-usercontrols-extender-read-from-inside-it.md.
+    [Theory]
+    [InlineData("ShowWhatsThis")]
+    [InlineData("Drag 0")]
+    public async Task Measured_extender_calls_without_a_host_operation_return(string call)
+    {
+        Place("", false);
+        context.TryGetVariable(rootEnv, "uc1", out var placed).Should().BeTrue();
+        context.AllocVariable(rootEnv, "site", new Vb6Value(new VBUserControl.Extender((VBUserControl)placed.Value!)));
+
+        await Run($"site.{call}\nDebug.Print \"returned\"\n");
+
+        AssertDebugLog([new Vb6Value("returned")]);
     }
 
     public static TheoryData<string, string> Missing => new()

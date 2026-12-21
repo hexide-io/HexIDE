@@ -37,6 +37,11 @@ public partial class BasicInterpreter
             throw new NotImplementedException("CallByName name/call-type conversion is not implemented (#4520)");
         var name = (string)callArgs[1].Value.Value!;
         var kind = Convert.ToInt64(callArgs[2].Value.Value);
+        // #6899: VbGet on the form's placed control reaches its public Enabled getter once.
+        if (kind == 2 && callArgs.Count == 3 && name.Equals("Enabled", StringComparison.OrdinalIgnoreCase)
+            && PlacedUserControlMembers.Instance(receiver) is { } placed
+            && PlacedUserControlMembers.HasPublicEnabledAccessor(placed, PlacedUserControlMembers.Access.Read))
+            receiver = PlacedUserControlMembers.Resolve(receiver, name, PlacedUserControlMembers.Access.Read);
         if (receiver.Value is VbObject obj && obj.ClassDef.Kind == InterpreterModuleKind.Class)
         {
             if (kind is 0 or 16 || name.Length == 0)

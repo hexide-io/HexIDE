@@ -74,6 +74,12 @@ internal static class PlacedUserControlMembers
             : IsPublic(procedure);
     }
 
+    internal static bool HasPublicEnabledAccessor(VbObject instance, Access access)
+    {
+        var property = instance.ClassDef.PrePass.Properties.GetValueOrDefault("Enabled");
+        return IsPublic(access switch { Access.Read => property?.Get, Access.Let => property?.Let, _ => null });
+    }
+
     internal static ProcedureInfo? FindProcedure(VbObject instance, string name, Access access)
     {
         var module = instance.ClassDef.PrePass;
