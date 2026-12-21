@@ -22,6 +22,28 @@ public class MDICarriedControlContainerTests
         End
         """;
 
+    private const string TextBox = """
+        Begin VB.TextBox Text1
+            Left = 450
+            Top = 150
+            Width = 1200
+            Height = 315
+            Text = "2"
+        End
+        """;
+
+    private const string UserControlSource = """
+        VERSION 5.00
+        Begin VB.UserControl UserControl1
+           ClientHeight = 1500
+           ClientWidth = 3000
+           ScaleHeight = 1500
+           ScaleWidth = 3000
+           ControlContainer = -1
+        End
+        Attribute VB_Name = "UserControl1"
+        """;
+
     // #7528 applies the ordinary-form container rule from #7504 to MDI children.
     [AvaloniaTheory]
     [InlineData("VB.PictureBox", 1)]
@@ -66,22 +88,11 @@ public class MDICarriedControlContainerTests
     [AvaloniaFact]
     public void A_carried_UpDown_reads_its_saved_UserControl_as_Container_on_an_MDI_child()
     {
-        const string userControlSource = """
-            VERSION 5.00
-            Begin VB.UserControl UserControl1
-               ClientHeight = 1500
-               ClientWidth = 3000
-               ScaleHeight = 1500
-               ScaleWidth = 3000
-               ControlContainer = -1
-            End
-            Attribute VB_Name = "UserControl1"
-            """;
         var run = Run("""
             Form1.Show
             DoEvents
             Debug.Print Form1.UpDown1.Container Is Form1.Holder
-            """, designerLines: Holder("P.UserControl1"), userControlName: "UserControl1", userControlSource: userControlSource,
+            """, designerLines: Holder("P.UserControl1"), userControlName: "UserControl1", userControlSource: UserControlSource,
             errorSink: Substitute.For<IDeserializeErrorSink>(), input: window => AssertPlacement(window, "Holder"));
 
         run.Errors.Should().BeEmpty();
@@ -105,6 +116,94 @@ public class MDICarriedControlContainerTests
         run.Errors.Should().BeEmpty();
         run.Log.Should().ContainInOrder("Form1 Load", "change", "after assignment");
         run.Log.Should().ContainSingle(line => line == "change");
+    }
+
+    // #7528 applies the Form_Load order measured in in-box-controls-the-updown.md (#2458) to MDI forms and children.
+    [AvaloniaTheory]
+    [InlineData("Form1", true)]
+    [InlineData("MDIForm1", false)]
+    [InlineData("Form1", false)]
+    public void A_saved_UpDown_raises_its_buddys_Change_first_during_Load(string form, bool ordinaryForm)
+    {
+        const string load = """
+            Set UpDown1.BuddyControl = Text1
+            UpDown1.SyncBuddy = True
+            UpDown1.Min = 0
+            UpDown1.Max = 10
+            UpDown1.Value = 4
+            Debug.Print "Tag=" & Me.Tag
+            """;
+        const string events = """
+            Private Sub Text1_Change()
+                Dim text As String
+                text = Text1.Text
+                Debug.Print "T[" & text & "]"
+                Me.Tag = "changed"
+            End Sub
+            Private Sub UpDown1_Change()
+                Debug.Print "U" & CStr(UpDown1.Value)
+            End Sub
+            """;
+        var main = $"{form}.Show";
+        var errorSink = Substitute.For<IDeserializeErrorSink>();
+        var run = form == "MDIForm1"
+            ? Run(main, mdiBlocks: InAlignedPictureBox("Begin VB.Image Image1", UpDown),
+                mdiLoad: load, mdiEvents: events, errorSink: errorSink)
+            : Run(main, designerLines: Holder("VB.PictureBox", TextBox + "\n" + UpDown), ordinaryForm: ordinaryForm,
+                form1Load: load, form1Events: events, errorSink: errorSink);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.StartsWith("T[", StringComparison.Ordinal) || line.StartsWith('U')
+            || line.StartsWith("Tag=", StringComparison.Ordinal)).Should().Equal("T[4]", "U4", "Tag=changed");
+    }
+
+    // #7528 covers the TextBox's Change dispatch during Load independently of UpDown's buddy binding.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_saved_TextBox_in_a_PictureBox_raises_Change_during_Load(bool mdiForm)
+    {
+        const string load = """
+            Text1.Text = "x"
+            Debug.Print "after assignment"
+            """;
+        const string events = """
+            Private Sub Text1_Change()
+                Debug.Print "text change"
+            End Sub
+            """;
+        var run = mdiForm
+            ? Run("MDIForm1.Show", mdiBlocks: MDIPictureBoxControlsTests.ParentControls, mdiLoad: load, mdiEvents: events)
+            : Run("Form1.Show", designerLines: Holder("VB.PictureBox", TextBox), form1Load: load, form1Events: events);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainInOrder(mdiForm ? "MDIForm1 Load|False" : "Form1 Load", "text change", "after assignment");
+        run.Log.Should().ContainSingle(line => line == "text change");
+    }
+
+    // #7504 routes the hosted control's event to its declaring form. #7528 covers the same route on an MDI child.
+    [AvaloniaFact]
+    public void A_saved_control_hosted_by_a_UserControl_raises_its_event_in_the_MDI_child()
+    {
+        const string formEvents = """
+            Private Sub Command1_Click()
+                Debug.Print "form click"
+            End Sub
+            """;
+        const string userControlEvents = """
+            Private Sub Command1_Click()
+                Debug.Print "user control click"
+            End Sub
+            """;
+        var run = Run("""
+            Form1.Show
+            DoEvents
+            Form1.Command1.Value = True
+            """, designerLines: Holder("P.UserControl1", UserControlKeyTests.Block("VB.CommandButton", "Command1", 1)),
+            form1Events: formEvents, userControlName: "UserControl1", userControlSource: UserControlSource + "\n" + userControlEvents);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line is "form click" or "user control click").Should().Equal("form click");
     }
 
     [AvaloniaFact]
@@ -164,13 +263,13 @@ public class MDICarriedControlContainerTests
         upDown.TranslatePoint(default, host!).Should().Be(new Point(10, 10));
     }
 
-    private static string Holder(string type) => $"""
+    private static string Holder(string type, string contents = UpDown) => $"""
         Begin {type} Holder
             Left = 300
             Top = 150
             Width = 2400
             Height = 1500
-        {UpDown}
+        {contents}
         End
         """;
 

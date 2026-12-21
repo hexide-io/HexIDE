@@ -48,6 +48,15 @@ automation surface.
 [UserControl containment](../../../docs/vb6-fidelity-oracle/usercontrol-containers-drawing-and-events.md),
 [#7504](https://github.com/hexide-io/HexIDE/issues/7504).
 
+#### Scenario: A saved control raises an event on an MDI form or child
+- **WHEN** a control declared by an MDI form or child raises an event during that form's Load
+- **THEN** the runtime SHALL dispatch the event to the declaring form, including for a control inside a PictureBox
+- **AND** when assigning an UpDown's Value changes its bound TextBox buddy, the buddy's Change SHALL run before the UpDown's Change
+
+[#7528](https://github.com/hexide-io/HexIDE/issues/7528) applies the
+[VB6 SP6 buddy event order](../../../docs/vb6-fidelity-oracle/in-box-controls-the-updown.md#the-buddys-change-comes-first-wherever-value-is-assigned-2026-11-21-2458-sp6)
+to MDI forms and children.
+
 #### Scenario: Carried controls cannot be placed on a form or MDI child
 - **WHEN** the saved owner of a carried control on an ordinary form or MDI child is unavailable or has no child host
 - **THEN** form load refuses before placing any controls and names every uncreatable control and its saved container where applicable

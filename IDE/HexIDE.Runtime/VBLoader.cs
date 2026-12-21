@@ -134,7 +134,8 @@ public class VBLoader
         void RegisterSavedOwner(Control control, Control? owner)
         {
             AvaloniaInterop.UserControlContainers.Register(control, owner);
-            if (ordinaryForm && windowContext is not null)
+            // During Load the nested host may not have joined the form's logical tree yet (#7528).
+            if (useSavedCarriedContainers && windowContext is not null)
                 ControlEvents.RegisterDeclaringRoot(control, windowContext);
         }
 
@@ -225,12 +226,7 @@ public class VBLoader
         void PlaceCarriedControl((Canvas Host, Control? Owner) placement, Control control, string block, string name)
         {
             if (useSavedCarriedContainers)
-            {
                 RegisterSavedOwner(control, placement.Owner);
-                // During Load the nested host may not have joined the form's logical tree yet (#7528).
-                if (!ordinaryForm && placement.Owner is not null && windowContext is not null)
-                    ControlEvents.RegisterDeclaringRoot(control, windowContext);
-            }
             placement.Host.Children.Add(control);
             executionContext.AllocVariable(environment, name, new Vb6Value(control));
             dialogs[block] = control;
