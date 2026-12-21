@@ -51,6 +51,24 @@ computer and hasn't been allowed, each file once, in one question.
 - **WHEN** an external session starts from a launch file nothing marks, while a loaded project has a downloaded module
 - **THEN** HexIDE asks, naming that module, before the session starts
 
+### Requirement: The standalone runner SHALL refuse a project's sources from outside this computer
+When `HexIDE.Standalone` is given a project's sources to run, in a window or with `--headless`, it SHALL read the same
+marks the IDE asks on, for the same files. When any of them came from outside this computer, it SHALL run none of the
+project's code, and SHALL name the files and the `--allow-downloaded` option, unless it was given that option. A made
+program, the runner under its program's name running its own archive, SHALL NOT be refused (#7015).
+
+#### Scenario: A headless run of a downloaded module
+- **WHEN** `HexIDE.Standalone --headless` is given a project whose `Module1.bas` is marked as downloaded
+- **THEN** it exits with 6 before any code runs, naming `Module1.bas` and `--allow-downloaded`
+
+#### Scenario: The caller allows it
+- **WHEN** the same run is also given `--allow-downloaded`
+- **THEN** the project runs
+
+#### Scenario: A made program
+- **WHEN** a program made with File > Make, whose archive is marked as downloaded, is started
+- **THEN** it runs, as any downloaded program the system lets start does
+
 ### Requirement: An answer SHALL hold for the session and no longer
 A Yes SHALL let those files run for the rest of the session without asking again, in any project that includes them. A
 No SHALL start nothing, claim nothing and leave no idle Run To Cursor armed, and the next start SHALL ask again. A

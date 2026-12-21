@@ -76,8 +76,8 @@ SHALL be ignored.
 
 ### Requirement: Standalone can run a Sub Main project without a display
 
-Standalone SHALL accept `--headless <project.vbp> [--command <text>]` and run the project on Avalonia's
-headless platform. `Command$` SHALL return the option's value verbatim if supplied and the project's
+Standalone SHALL accept `--headless <project.vbp> [--command <text>] [--allow-downloaded]`, the options in either
+order and each at most once, and run the project on Avalonia's headless platform. `Command$` SHALL return the option's value verbatim if supplied and the project's
 `Command32` otherwise. Stdout SHALL stay empty, including when the program uses `Debug.Print`. The runner
 SHALL write one line to stderr for a failure and no stderr for success. [#6390](https://github.com/hexide-io/HexIDE/issues/6390)
 
@@ -95,6 +95,11 @@ SHALL write one line to stderr for a failure and no stderr for success. [#6390](
 - **THEN** the runner reports `load: <reason>` and exits 3, `compile: <message>` and exits 2,
   `run-time <n>: <description>` and exits 1, or `internal: <exception type>: <message>` and exits 5, respectively
 - **AND** the run-time error's number is the number exposed by `Err.Number`
+
+#### Scenario: The project's code came from outside this computer
+- **WHEN** any of the project's code files is marked as downloaded and `--allow-downloaded` isn't given
+- **THEN** the runner exits 6 with `trust: code from outside this computer: <files>; run with --allow-downloaded to run it
+  anyway` on stderr, before any of the project's code runs (#7015, `untrusted-code`)
 
 ### Requirement: A made program's arguments are its own
 

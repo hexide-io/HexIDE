@@ -148,6 +148,7 @@
     "Str.PropDesc.MaskColor": "透明ピクセルに使用する色。",
     "Str.PropDesc.UseMaskColor": "マスク色を使用するかどうか。",
     "Str.PropDesc.Index": "コントロール配列要素のインデックス。単独のコントロールは空欄です。",
-    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland によりネイティブ Wayland が要求されましたが、Wayland ディスプレイに接続できませんでした: {0}。 HEXIDE_PLATFORM を x11 または auto に設定するか、設定を解除してください。"
+    "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland によりネイティブ Wayland が要求されましたが、Wayland ディスプレイに接続できませんでした: {0}。 HEXIDE_PLATFORM を x11 または auto に設定するか、設定を解除してください。",
+    "Str.Standalone.DownloadedCodeRefused": "このプロジェクトのコードはこのコンピューターの外部から来たものなので、ここでは実行されません: {0}。それでも実行するには、HexIDE.Standalone を --allow-downloaded 付きで起動してください。"
   }
 }
