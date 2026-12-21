@@ -203,9 +203,9 @@ the next start.
 ## 8. High contrast
 
 When a high-contrast palette is active, whether the user chose it or it follows the platform, the look is suspended
-and the core look applies. theme-packs' high-contrast requirements (its `:19-191`) were met on the core look's
-templates, and a look's bevels and grey surfaces are what high contrast replaces. The Options page says the look is
-suspended and why.
+and the core look applies. theme-packs' high-contrast requirements, from "Selectable high-contrast palettes" to
+"Disabled radio button captions use GrayText", were met on the core look's templates, and a look's bevels and grey
+surfaces are what high contrast replaces. The Options page says the look is suspended and why.
 
 ## 9. CLAUDE.md, under two keys
 
@@ -259,7 +259,8 @@ second package and a second grant holder. **Open: the maintainer's call** (§15)
 era-skins note's clean-room checklist (#1138), with each drawing's provenance recorded. Nothing is traced or extracted
 from Microsoft's art. The set ships as a data `icons` contribution in the same package (the package-format change's
 data contributions), keyed on the core's icon keys. A key the set lacks keeps the core icon. Under high contrast the
-core icons apply (§8). icon-system's vector rule (`:13`) and its "without per-theme artwork" rule (`:45`) both need
+core icons apply (§8). icon-system's "IDE icons SHALL be keyed vector geometries" and "Icons SHALL follow the active theme without
+per-theme artwork" both need
 revising (§13). **Open:** raster images per scale, or vector paths drawn on the pixel grid, and who draws them.
 
 **Fonts.** No Microsoft font is shipped. The look names the system's own fonts, with fallbacks. Bundling an
