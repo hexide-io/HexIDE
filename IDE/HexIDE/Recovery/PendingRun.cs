@@ -154,7 +154,7 @@ internal sealed class PendingRun : IDisposable
                         document.Companion is { } companion ? Path.GetFileName(companion) : null,
                         document.Companion is { } bytes ? File.ReadAllBytes(Inside(bytes)) : null)
                     : null,
-                document.DiskHash)),
+                document.DiskHash, document.ReadByteForByte)),
         ],
         project.RenderedAt,
         project.Scratch,

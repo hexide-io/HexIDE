@@ -16,11 +16,24 @@ namespace HexIDE.Projects;
 public partial class ProjectService
 {
     /// <inheritdoc/>
-    public bool ApplyRecovered(FormDefinition form, UnsavedFile content)
+    public bool ApplyRecovered(FormDefinition form, UnsavedDocument document) =>
+        document.Content is { } content && ApplyRecovered(form, content, document.Encoding, document.ReadByteForByte);
+
+    /// <inheritdoc/>
+    public bool ApplyRecovered(ModuleDefinition module, UnsavedDocument document) =>
+        document.Content is { } content && ApplyRecovered(module, content, document.Encoding, document.ReadByteForByte);
+
+    /// <inheritdoc/>
+    public bool ApplyRecovered(FormDefinition form, UnsavedFile content) => ApplyRecovered(form, content, null, null);
+
+    private bool ApplyRecovered(FormDefinition form, UnsavedFile content, Vb6TextEncoding? encoding, bool? readByteForByte)
     {
-        var fresh = FormFormatOf(form.Owner).ReadForm(form.Owner, content.Text, CompanionOf(content), new DeserializeErrorSink(localization));
+        var fresh = ReadRecoveredForm(form.Owner, content, encoding, readByteForByte);
         if (fresh is null)
             return false;
+        if (DecodeIn(encoding, readByteForByte) is { } codePage)
+            form.TextEncoding = codePage;
+        form.ReadByteForByte = readByteForByte;
         form.UpdateCode(fresh.Code);
         form.UpdateComponents(fresh.Components);
         var loadedWithErrors = form.LoadedWithErrors;
@@ -31,11 +44,18 @@ public partial class ProjectService
     }
 
     /// <inheritdoc/>
-    public bool ApplyRecovered(ModuleDefinition module, UnsavedFile content)
+    public bool ApplyRecovered(ModuleDefinition module, UnsavedFile content) => ApplyRecovered(module, content, null, null);
+
+    private bool ApplyRecovered(ModuleDefinition module, UnsavedFile content, Vb6TextEncoding? encoding, bool? readByteForByte)
     {
         if (module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage)
         {
-            var fresh = FormFormatOf(module.Owner).ReadDesignerPart(module, content.Text, CompanionOf(content), new DeserializeErrorSink(localization));
+            var reader = FormFormatOf(module.Owner);
+            var companion = CompanionOf(content);
+            var problems = new DeserializeErrorSink(localization);
+            var fresh = DecodeIn(encoding, readByteForByte) is { } partCodePage
+                ? reader.ReadDesignerPart(module, content.Text, companion, partCodePage, byteForByte: false, problems)
+                : reader.ReadDesignerPart(module, content.Text, companion, problems);
             if (fresh is null)
                 return false;
             module.UpdateCode(fresh.Code);
@@ -53,14 +73,36 @@ public partial class ProjectService
                 fresh.AbsolutePath = module.AbsolutePath;
                 module.UpdateFormPart(fresh);
             }
-            return true;
+        }
+        else
+        {
+            var (header, body) = FormatOf(module.Owner).SplitModule(content.Text, module.Kind);
+            module.RecordOriginalHeader(header);
+            module.UpdateCode(body);
         }
 
-        var (header, body) = FormatOf(module.Owner).SplitModule(content.Text, module.Kind);
-        module.RecordOriginalHeader(header);
-        module.UpdateCode(body);
+        if (DecodeIn(encoding, readByteForByte) is { } codePage)
+            module.TextEncoding = codePage;
+        module.ReadByteForByte = readByteForByte;
         return true;
     }
+
+    private FormDefinition? ReadRecoveredForm(ProjectDefinition project, UnsavedFile content,
+        Vb6TextEncoding? encoding, bool? readByteForByte)
+    {
+        var reader = FormFormatOf(project);
+        var companion = CompanionOf(content);
+        var problems = new DeserializeErrorSink(localization);
+        return DecodeIn(encoding, readByteForByte) is { } codePage
+            ? reader.ReadForm(project, content.Text, companion, codePage, byteForByte: false, problems)
+            : reader.ReadForm(project, content.Text, companion, problems);
+    }
+
+    // Only a backup recording that its source was read in its code page, not byte for byte, has its companion text
+    // decoded in that code page (#6953). The member then takes the code page, so a save writes the text in the one it
+    // was decoded in. With any other outcome it keeps the code page it has, as a restore did before.
+    private static Vb6TextEncoding? DecodeIn(Vb6TextEncoding? encoding, bool? readByteForByte) =>
+        readByteForByte == false ? encoding : null;
 
     /// <inheritdoc/>
     public bool RecoveredMatches(FormDefinition form, UnsavedFile content) => RendersAs(() => RenderForm(form, content.FileName), content);
@@ -92,10 +134,11 @@ public partial class ProjectService
 
         if (document.Kind == "Form")
         {
-            var form = FormFormatOf(project).ReadForm(project, content.Text, CompanionOf(content), new DeserializeErrorSink(localization));
+            var form = ReadRecoveredForm(project, content, document.Encoding, document.ReadByteForByte);
             if (form is null)
                 return null;
             form.TextEncoding = document.Encoding;
+            form.ReadByteForByte = document.ReadByteForByte;
             project.AddForm(form);
             return form;
         }
@@ -103,7 +146,7 @@ public partial class ProjectService
         if (!Enum.TryParse<ModuleKind>(document.Kind, out var kind))
             return null;
         var module = new ModuleDefinition(project, document.Name, kind) { TextEncoding = document.Encoding };
-        if (!ApplyRecovered(module, content))
+        if (!ApplyRecovered(module, document))
             return null;
         project.AddModule(module);
         return module;
@@ -179,18 +222,35 @@ public partial class ProjectService
             project.ItemLinesDirectory = null;
             project.WorkingDirectory = null;
             project.TextEncoding = backup.Encoding;
-            var encodings = backup.Documents.ToDictionary(d => d.Name, d => d.Encoding, StringComparer.OrdinalIgnoreCase);
+            Adopt(project, type, own);
+
+            var documents = backup.Documents.ToDictionary(d => d.Name, StringComparer.OrdinalIgnoreCase);
             foreach (var form in project.Forms)
-                Unsave(form.AbsolutePath, () => form.AbsolutePath = null, encoding => form.TextEncoding = encoding, form.Name);
+                Unsave(form.AbsolutePath, () => form.AbsolutePath = null, form.Name, document =>
+                {
+                    var reread = RereadCompanion(document);
+                    if (reread && ApplyRecovered(form, document))
+                        return;
+                    form.TextEncoding = document.Encoding;
+                    // A reread that failed leaves what the UTF-8 copy gave it, which the backup's outcome doesn't describe.
+                    form.ReadByteForByte = reread ? null : document.ReadByteForByte;
+                });
             foreach (var module in project.Modules)
                 Unsave(module.AbsolutePath, () =>
                 {
                     module.AbsolutePath = null;
                     if (module.FormPart is { } part)
                         part.AbsolutePath = null;
-                }, encoding => module.TextEncoding = encoding, module.Name);
+                }, module.Name, document =>
+                {
+                    var reread = RereadCompanion(document);
+                    if (reread && ApplyRecovered(module, document))
+                        return;
+                    module.TextEncoding = document.Encoding;
+                    // A reread that failed leaves what the UTF-8 copy gave it, which the backup's outcome doesn't describe.
+                    module.ReadByteForByte = reread ? null : document.ReadByteForByte;
+                });
 
-            Adopt(project, type, own);
             SnapshotRenderBaselines(project);
             projectManager.AddProject(project);
             EnsureGroupIfMultiple();
@@ -198,12 +258,12 @@ public partial class ProjectService
             // A member with a file of its own was read from it, so it takes its backup now, after its baseline.
             foreach (var document in backup.Documents)
             {
-                if (document is not { Content: { } content, Path: { } path } || !OnDisk(path))
+                if (document is not { Content: not null, Path: { } path } || !OnDisk(path))
                     continue;
                 if (project.Forms.FirstOrDefault(f => Same(f.Name, document.Name)) is { } form)
-                    ApplyRecovered(form, content);
+                    ApplyRecovered(form, document);
                 else if (project.Modules.FirstOrDefault(m => Same(m.Name, document.Name)) is { } module)
-                    ApplyRecovered(module, content);
+                    ApplyRecovered(module, document);
             }
             return project;
 
@@ -213,14 +273,18 @@ public partial class ProjectService
             bool OnDisk(string path) =>
                 HexIDE.IO.ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(path), directory) && FileExists(path);
 
-            void Unsave(string? path, Action clearPath, Action<Vb6TextEncoding> setEncoding, string name)
+            void Unsave(string? path, Action clearPath, string name, Action<UnsavedDocument> restoreReadOutcome)
             {
                 if (path is null || !put.Contains(Path.GetFullPath(path)))
                     return;
                 clearPath();
-                if (encodings.TryGetValue(name, out var encoding))
-                    setEncoding(encoding);
+                if (documents.TryGetValue(name, out var document))
+                    restoreReadOutcome(document);
             }
+
+            // The loader saw UTF-8 in the temporary file. Only the snapshot can supply a code page for its companion.
+            static bool RereadCompanion(UnsavedDocument document) =>
+                document is { ReadByteForByte: false, Content.Companion.Length: > 0 };
         }
         finally
         {

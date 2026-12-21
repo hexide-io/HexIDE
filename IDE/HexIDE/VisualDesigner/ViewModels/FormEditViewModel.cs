@@ -1906,6 +1906,13 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         // VB6's selection after pasting several top-level controls is unmeasured (#6075).
         SelectedComponent = entries.Count == 1 ? lastTopLevel : pasted[^1];
 
+        // A control carrying a companion record its source couldn't read brings bytes this form's own read never decoded,
+        // so the form stops vouching for its companion's code page if a crash leaves it to recovery (#6953).
+        if (formDefinition is { } pastedInto
+            && (pastedInto.Owner.FormFormat ?? ProjectFormats.Find(pastedInto.Owner)) is IUnreadableDesignerProperties format
+            && pasted.Any(vm => format.UnreadableProperties(vm.Instance).Count > 0))
+            pastedInto.ReadByteForByte = null;
+
         var pastedEntries = pasted.Select(vm => (Vm: vm, ComponentsIdx: Components.IndexOf(vm), AllComponentsIdx: AllComponents.IndexOf(vm))).ToList();
         if (pastedEntries.Count > 0)
         {
