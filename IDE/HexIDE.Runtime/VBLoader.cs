@@ -90,12 +90,15 @@ public class VBLoader
             AttachedEvents.AttachFormMouse(canvas, windowContext);
         if (form is not null)
             AvaloniaInterop.ContainerMembers.Register(canvas, Vb6Value.NewObject(form));
-        Menu menu = form?.FormWindow is Control ? new VBMenuBar() : new Menu();
+        var mdiChild = form?.FormWindow as MdiChildFrame;
+        Menu menu = mdiChild is null && (form?.FormWindow is Control || mdiWindow is not null) ? new VBMenuBar() : new Menu();
         DockPanel.SetDock(menu, Avalonia.Controls.Dock.Top);
         var shortcuts = new List<(KeyGesture Gesture, Action<Action> Invoke)>();
         var menus = new List<(ComponentInstance Component, Control Control, ItemsControl Parent)>();
         var nativeMenus = form?.FormWindow is Window menuWindow && FormNativeMenu.ForWindow(menuWindow);
         BuildMenuBar(element, menu, shortcuts, menus, nativeMenus);
+        if (mdiChild is not null && menu.ItemCount > 0)
+            mdiChild.Menus = menu;
         if (nativeMenus)
             FormNativeMenu.Attach((Window)form!.FormWindow!, menu, item =>
             {
@@ -449,22 +452,18 @@ public class VBLoader
             }
         }
 
-        var root = new DockPanel()
-        {
-            Children =
-            {
-                menu,
-                canvas
-            }
-        };
+        var root = new DockPanel();
+        if (mdiChild is null)
+            root.Children.Add(menu);
+        root.Children.Add(canvas);
 
         // Menu shortcuts are matched on the form's content, and in the TUNNEL phase, so they beat whatever
         // has focus. That is VB6's behaviour — Ctrl+S saves from inside a text box — and it is also the only
         // thing that works: KeyBindings on an ancestor are not evaluated for a key event raised on a
         // descendant, so binding them here and letting them bubble fires nothing at all.
-        if (shortcuts.Count > 0)
+        if (shortcuts.Count > 0 || mdiWindow is not null)
         {
-            root.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+            void HandleShortcut(KeyEventArgs e)
             {
                 if (e.Handled)
                     return;
@@ -504,7 +503,21 @@ public class VBLoader
                         invoke(Disabled);
                     return;
                 }
-            }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+            }
+
+            if (mdiChild is not null)
+                mdiChild.MenuShortcut = HandleShortcut;
+            else
+            {
+                InputElement shortcutHost = mdiWindow is null ? root : mdiWindow;
+                shortcutHost.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+                {
+                    if (windowContext?.MdiWorkspace?.ActiveChild is { Menus: not null } child)
+                        child.MenuShortcut?.Invoke(e);
+                    else
+                        HandleShortcut(e);
+                }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+            }
         }
 
         if (form?.FormWindow is Control menuHost)
@@ -516,7 +529,8 @@ public class VBLoader
                 entry.Component.GetPropertyOrDefault(VBProperties.WindowListProperty)).Control as MenuItem;
             var workspace = windowContext.MdiWorkspace = new MdiWorkspace(parentWindow,
                 MdiFormLayout.ScrollBarsEnabled(FormComponentOf(element)),
-                windowList is null ? null : new MdiWindowListMenu(windowList, NewMenuSeparator<Separator>()));
+                windowList is null ? null : new MdiWindowListMenu(windowList, NewMenuSeparator<Separator>()),
+                (VBMenuBar)menu);
             AttachedEvents.AttachFormMouse(workspace, windowContext);
             canvas.UseLayoutRounding = false;
             canvas.Children.Insert(0, workspace.Viewport);
@@ -694,8 +708,15 @@ public class VBLoader
                 property.Name.Equals("StartUpPosition", StringComparison.OrdinalIgnoreCase))
             || root.GetPropertyOrDefault(FormDeserializer.SavedOuterPositionProperty))
             throw MDIFormRunRefusal.For("Form.StartUpPosition (MDI child)");
-        if (HasMenuBar(definition))
-            throw MDIFormRunRefusal.For("Form.Menu (MDI child)");
+        if (root.UnknownRawProperties.Any(property => property.Name.Equals("NegotiateMenus", StringComparison.OrdinalIgnoreCase)))
+            throw MDIFormRunRefusal.For("Form.NegotiateMenus (MDI child)");
+        if (definition.Components.Any(component => component.BaseClass is MenuComponentClass
+            && component.GetPropertyOrDefault(VBProperties.WindowListProperty)))
+            throw MDIFormRunRefusal.For("Menu.WindowList (MDI child)");
+        // The MDI window uses an in-window bar even where ordinary forms use a native mirror. The mirror
+        // does not support the generated WindowList entries, so leave that MDI window's menu path intact.
+        if (FormNativeMenu.UseSystemMenuBar && TopLevelMenus(definition).Any())
+            throw MDIFormRunRefusal.For("Form.Menu (MDI child, system menu bar)");
         return new MdiChildFrame(root, standardLibrary);
     }
 
@@ -851,7 +872,7 @@ public class VBLoader
     // The item's Click, with its Index first when it is an element of a menu control array: `mnuLevel_Click(Index As
     // Integer)` (#1126).
     private static void RaiseMenuClick(Control item, string name, Menu menu) =>
-        menu.FindAncestorOfType<IModuleExecutionRoot>()?.ExecuteSub($"{name}_Click", MenuArgs(item));
+        (MenuMembers.MdiOwner(item) ?? menu.FindAncestorOfType<IModuleExecutionRoot>())?.ExecuteSub($"{name}_Click", MenuArgs(item));
 
     private static Vb6Value[]? MenuArgs(Control item) => VBProps.GetIndex(item) is { } index ? [new Vb6Value(index)] : null;
 
@@ -866,7 +887,9 @@ public class VBLoader
     /// </remarks>
     private static void RaiseShortcut(VBMenu item, string name, Menu menu, Action disabled)
     {
-        if (menu.FindAncestorOfType<IModuleExecutionRoot>() is not { } root)
+        var owner = MenuMembers.MdiOwner(item);
+        if (owner?.Window is MdiChildFrame { IsActive: false }
+            || (owner ?? menu.FindAncestorOfType<IModuleExecutionRoot>()) is not { } root)
             return;
         var chain = new List<VBMenu> { item };
         for (var parent = item.Parent as VBMenu; parent is not null; parent = parent.Parent as VBMenu)

@@ -77,6 +77,7 @@ public sealed class VBProgram : IFormProgram
     private VBWindowContext? active;
     private readonly TaskCompletionSource ended = new();
     private bool finishing;
+    internal bool ClosingForms { get; private set; }
 
     /// <summary>The program's state, every module's and form's slots in one.</summary>
     public ModuleExecutionContext ExecutionContext { get; }
@@ -721,6 +722,7 @@ public sealed class VBProgram : IFormProgram
     /// <summary>Close every form's window, as the program does when the run is ended from outside it.</summary>
     public void CloseAll()
     {
+        ClosingForms = true;
         foreach (var context in contexts.Values.ToList())
             context.CloseOnce();
     }
