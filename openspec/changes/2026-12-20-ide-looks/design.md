@@ -100,14 +100,23 @@ because the question is precedence, not drawing. Classic.Avalonia's own theme is
 4. another window, as a running program's is, is untouched.
 
 Deleting the scope's core theme fails the two tests behind 2 and 3, so they have teeth. The fourth test pins a
-finding: a look added to a window after its content attached isn't picked up. Implicit themes are resolved when a control attaches and are
-not looked up again. Two rules follow:
+finding: a look added to a window after its content attached isn't picked up. Implicit themes are resolved when a
+control attaches and are not looked up again. Two rules follow:
 - the look is merged into a root's resources before its content attaches, and `CoreLookScope` sets its themes in its
   constructor, before its child;
 - a look can't switch live without re-attaching the chrome, which §7 already rules out.
 
-Not yet checked: a scope around a control whose menu or flyout opens in a popup. The automation indicator's Stop is
-one (§5). Reasoned: a popup resolves resources through its logical parent, so the scope covers it. Task 1.1b checks it.
+**Popups and menus, checked too** (tasks.md 1.1b, 2026-12-21): three more headless tests, all passing. Here the stand-in
+look is the core theme plus a marker setter, so menus still open under it:
+- a context menu opened from a control inside a scope keeps the core theme, both the menu and its items, while one
+  outside the scope takes the look;
+- a menu item that holds the core's `MenuItem` theme in its own resources keeps it, and so does its submenu;
+- a menu item pinned only by setting its `Theme` keeps the core theme itself, but its submenu takes the look.
+
+Removing the scope or the item's resources fails the first two. One more finding, which bears on coverage (§10): a
+top-level menu item takes the `Menu`'s `ItemContainerTheme`, not the implicit `MenuItem` theme. So a look that themes
+`MenuItem` alone doesn't reach the menu bar, and a scope that re-supplies `MenuItem` alone doesn't pin it. Containers
+themed through a parent's `ItemContainerTheme` need the parent's theme too, in a look and in a scope.
 
 ## 5. What a look never reaches
 
@@ -127,9 +136,9 @@ whatever look is active:
     whose Stop is in a context menu;
   - Tools → Stop Automation (`IDE/HexIDE/Menus/MenuRenderer.cs:84`, #6971).
   A look that restyles the status bar or the menus could hide or disguise them. Each carries a new `ISecurityIndicator`
-  marker. The status bar section sits in a `CoreLookScope`. A single menu item can't be wrapped, so it is pinned by
-  setting its `Theme` to the core's, which outranks an implicit theme. Task 1.1b checks that for the item and its
-  popup.
+  marker. The status bar section sits in a `CoreLookScope`, which reaches its Stop's context menu (§4). A single menu
+  item can't be wrapped, so it is pinned by holding the core's themes in its own resources, which covers its
+  submenu too. Setting its `Theme` alone wouldn't (§4).
 
 **What a scope re-supplies: themes and icons.** A look may replace icons by key (§12), so `CoreLookScope` re-supplies
 the core's icon keys as well as its control themes. Otherwise the Add-Ins page and the look setting would draw the
@@ -239,6 +248,12 @@ must theme, or deliberately leave in the core look:
 removed from the core. So the retro look draws those in its own templates, or leaves them in the core look. A look
 that leaves some in the core look is a mixed look. The first look's tasks list each type, with which way it goes.
 
+**Container themes.** Some controls take their theme from a parent's `ItemContainerTheme` rather than by their own
+type. A top-level menu item takes the `Menu`'s (§4), and other item containers may do the same. So the inventory is
+made by parent as well as by type. For each parent with an `ItemContainerTheme`, the look themes the parent, and its
+`ItemContainerTheme` setter names the look's own container theme. A setter whose value is a control theme passes §2's
+checks only if that theme passes them too. Task 5.2's list says which parents these are, measured, not assumed.
+
 **Tests:** under each shipped look, every type the look themes gets a case in `ClassicRenderTests` that renders it
 for real under Skia, at 100%, 125% and 150% scaling.
 - **The 1-pixel bevels:** at 125% and 150% a 1-pixel line falls between device pixels. The test samples each bevel
@@ -306,7 +321,7 @@ These go to one follow-up round on the Desk.
 - **Classic.Avalonia's only Avalonia 12 build is a prerelease.** Its Avalonia 11 build once killed the process on
   render. Mitigated by §7's version check and §10's render tests, and fixes go out to Classic.Avalonia, never in.
 - **The core-look scope** (§4) is the design's load-bearing assumption. The spike confirmed it with a stand-in theme
-  (tasks.md 1.1). Popups and a pinned menu item (1.1b), and Classic.Avalonia's own theme (1.2), are still to check.
+  (tasks.md 1.1), and for popups and a pinned menu item (1.1b). Classic.Avalonia's own theme (1.2) is still to check.
 - **Automation paths.** hexide-mcp's reading (reasoned, not checked): most paths survive a swapped template.
   - **Why they hold:** the control view collapses template parts that have no name, id, focus or scrolling. Chrome's
     names and ids come from styles in `IDE/HexIDE/Automation/AccessKeyNames.axaml`, which outrank a control

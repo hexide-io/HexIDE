@@ -16,8 +16,9 @@ reviews the trust slices (§2, §3).
       re-supplies the core's `Button` theme, check whether the subtree draws with the core theme. If it can't, stop and
       revise design.md §4 before any other task. Done 2026-12-21 with a stand-in theme, on branch `spike/7491-scope`:
       it can, if the themes are in place before the content attaches (design.md §4).
-- [ ] 1.1b Extend the spike: a control in a scope whose context menu opens in a popup, and a menu item pinned by
-      setting its `Theme` to the core's, with its submenu. Check that both keep the core theme (design.md §5).
+- [x] 1.1b Extend the spike: a control in a scope whose context menu opens in a popup, and a menu item pinned to the
+      core look, with its submenu. Check that both keep the core theme (design.md §5). Done 2026-12-21 on the same
+      branch. The popup is covered, and an item is pinned by its own resources, not its `Theme` (design.md §4).
 - [ ] 1.2 Render that button under the look in `ClassicRenderTests` at 100%, 125% and 150%. Sample its bevel pixels,
       and record whether one-pixel edges stay unblended. Find what it takes: layout rounding, snapping, or the
       decorator's own drawing.
@@ -49,9 +50,9 @@ reviews the trust slices (§2, §3).
 - [ ] 3.4 Apply the look to the main window and to the allowlisted IDE dialogs (design.md §4), deciding as each dialog
       opens: a view model whose `IsSecurityPrompt` is true gets no look, whatever its type. A test opens a message box
       with `MessageBoxLayout.SecurityPrompt` and checks it.
-- [ ] 3.5 Add `CoreLookScope`, which sets the core's themes and icon keys before its child attaches. Wrap the form design surface, the
-      Add-Ins page, the look setting and the status bar's automation section in it, and any trust view shown inside
-      a window that gets the look. Pin Tools → Stop Automation by setting its `Theme` to the core's.
+- [ ] 3.5 Add `CoreLookScope`, which sets the core's themes and icon keys before its child attaches. Wrap the form
+      design surface, the Add-Ins page, the look setting and the status bar's automation section in it, and any trust
+      view shown inside a window that gets the look. Pin Tools → Stop Automation by holding the core's themes in its own resources.
 - [ ] 3.5b Add the `ISecurityIndicator` marker, and mark the automation section and Tools → Stop Automation with it.
 - [ ] 3.6 Add Options → Environment → Look: the core look and each registered look, with the next-start note, the
       suspended note under high contrast, and the reason a look didn't load.
@@ -73,7 +74,8 @@ reviews the trust slices (§2, §3).
 - [ ] 5.1 `HexIDE.Basic.Look`, MIT, binding to the core's copy of Classic.Avalonia's theme package. The packer
       refuses a look package that carries its own copy.
 - [ ] 5.2 Theme the common controls in design.md §10's first group, each with a `ClassicRenderTests` case at 100%,
-      125% and 150%.
+      125% and 150%. First list, by reading the core themes, which parents give their item containers a theme through
+      `ItemContainerTheme`, and theme those parents too (design.md §10).
 - [ ] 5.3 For each control in §10's second and third groups (Dock, `DataGrid`, `ColorPicker`, the editor, and
       HexIDE's own controls), decide whether to draw it in the look or leave it in the core look. Record each
       decision in design.md, with its test.
