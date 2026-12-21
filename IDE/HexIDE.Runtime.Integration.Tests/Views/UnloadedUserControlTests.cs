@@ -65,8 +65,8 @@ public class UnloadedUserControlTests
         printed.Should().Equal("Initialize", "Gauge");
     }
 
-    private static async Task<ProjectDefinition> LoadProject(bool insidePictureBox, bool mdi = false, bool validControl = false,
-        bool mdiChild = false)
+    internal static async Task<ProjectDefinition> LoadProject(bool insidePictureBox, bool mdi = false, bool validControl = false,
+        bool mdiChild = false, string gaugeFormName = "Form1")
     {
         const string gauge = """
             Begin P.Gauge Gauge1
@@ -96,15 +96,15 @@ public class UnloadedUserControlTests
                 End
                 Attribute VB_Name = "Gauge"
                 """ : "Attribute VB_Name = \"Gauge\"");
-            Write("Form1.frm", $"""
+            Write(gaugeFormName + ".frm", $"""
                 VERSION 5.00
-                Begin VB.{formType} Form1
+                Begin VB.{formType} {gaugeFormName}
                    {(mdiChild ? "MDIChild = -1" : "")}
                    ClientHeight = 1500
                    ClientWidth = 3000
                    {placement}
                 End
-                Attribute VB_Name = "Form1"
+                Attribute VB_Name = "{gaugeFormName}"
                 Private Sub {formType}_Initialize()
                     Debug.Print "Initialize"
                 End Sub
@@ -113,7 +113,7 @@ public class UnloadedUserControlTests
                 End Sub
                 """);
             if (mdiChild)
-                Write("MDIForm1.frm", """
+                Write("MDIForm1.frm", $"""
                     VERSION 5.00
                     Begin VB.MDIForm MDIForm1
                        ClientHeight = 3000
@@ -121,15 +121,15 @@ public class UnloadedUserControlTests
                     End
                     Attribute VB_Name = "MDIForm1"
                     Private Sub MDIForm_Load()
-                        Form1.Show
+                        {gaugeFormName}.Show
                     End Sub
                     """);
             Write("P.vbp", $"""
                 Type=Exe
-                Form=Form1.frm
+                Form={gaugeFormName}.frm
                 {(mdiChild ? "Form=MDIForm1.frm" : "")}
                 UserControl=Gauge.ctl
-                Startup="{(mdiChild ? "MDIForm1" : "Form1")}"
+                Startup="{(mdiChild ? "MDIForm1" : gaugeFormName)}"
                 Name="P"
                 """);
 
@@ -137,10 +137,10 @@ public class UnloadedUserControlTests
             var project = loaded.Project;
             var expectedClass = validControl ? typeof(UserControlComponentClass) : typeof(PlaceholderComponentClass);
             ProjectLoader.BuildUserControlRegistry(project)["P.Gauge"].Should().BeOfType(expectedClass);
-            var form1 = project.Forms.Single(form => form.Name == "Form1");
-            var component = form1.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Gauge1");
+            var gaugeForm = project.Forms.Single(form => form.Name == gaugeFormName);
+            var component = gaugeForm.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Gauge1");
             component.BaseClass.Should().BeOfType(expectedClass);
-            component.Container!.GetPropertyOrDefault(VBProperties.NameProperty).Should().Be(insidePictureBox ? "Picture1" : "Form1");
+            component.Container!.GetPropertyOrDefault(VBProperties.NameProperty).Should().Be(insidePictureBox ? "Picture1" : gaugeFormName);
             return project;
         }
         finally

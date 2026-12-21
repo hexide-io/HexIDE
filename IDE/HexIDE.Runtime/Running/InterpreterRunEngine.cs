@@ -496,11 +496,18 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
     private Task RunFormInBrowser(FormDefinition element, CancellationToken token, out HostedFormRoot window,
         IDebugGate? debugController = null)
     {
-        // The same build, start and show as VBLoader.RunForm, in an MDI window (#822). Parsed before anything is shown, so
-        // a syntax error fails the start without leaving a window behind that nothing would close. The program's other
-        // forms get MDI windows of their own.
+        // The same build, start and show as VBLoader.RunForm, in an MDI window (#822). Close the unshown window if
+        // preparation fails. The program's other forms get MDI windows of their own.
         var shown = window = InstantiateWindow(VBLoader.FormComponentOf(element), VBLoader.HasMenuBar(element));
-        VBLoader.PrepareForm(element, shown.Context, shown.SetContent, debugController, OpenInBrowser, services.RDCoreWin64OnlySetOnWindows, Host);
+        try
+        {
+            VBLoader.PrepareForm(element, shown.Context, shown.SetContent, debugController, OpenInBrowser, services.RDCoreWin64OnlySetOnWindows, Host);
+        }
+        catch
+        {
+            VBLoader.CloseRefusedWindow(shown.CloseForm);
+            throw;
+        }
         return VBLoader.StartAndShow(shown.Context, token, close: shown.CloseForm,
             showUntilClosed: () => shown.ShowInHost(blockBehind: true));
     }

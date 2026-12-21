@@ -1603,14 +1603,39 @@ public class VBLoader
         Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows, OSPlatform? host, bool compileOnDemand) =>
         RunForm(element, token, out window, debugController, win64OnlySetOnWindows, host, commandLine: null, compileOnDemand);
 
+    /// <summary>
+    /// Close the window made for a form whose preparation threw, before the caller rethrows (#7544). The preparation's
+    /// exception is what the run reports, so a failure to close is logged rather than put in its place.
+    /// </summary>
+    internal static void CloseRefusedWindow(Action close)
+    {
+        try
+        {
+            close();
+        }
+        catch (Exception e)
+        {
+            Serilog.Log.Warning(e, "A refused form's window didn't close");
+        }
+    }
+
     private static Task RunForm(FormDefinition element, CancellationToken token, out VBFormRuntime window,
         Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows, OSPlatform? host, string? commandLine,
         bool compileOnDemand = false)
     {
         var shown = window = DesktopWindow(element);
-        // Another form of the program gets a window of its own the same way (#822).
-        var program = PrepareForm(element, shown.Context, content => shown.Content = content, debugController, OpenWindow,
-            win64OnlySetOnWindows, host, compileOnDemand);
+        VBProgram program;
+        try
+        {
+            // Another form of the program gets a window of its own the same way (#822).
+            program = PrepareForm(element, shown.Context, content => shown.Content = content, debugController, OpenWindow,
+                win64OnlySetOnWindows, host, compileOnDemand);
+        }
+        catch
+        {
+            CloseRefusedWindow(shown.Close);
+            throw;
+        }
         // A made program's own command line, in place of the project's Command32 (#6391). Set before the form's Initialize.
         if (commandLine is not null)
             program.Interpreter.BuiltIns.CommandLine = commandLine;
