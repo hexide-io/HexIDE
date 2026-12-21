@@ -153,7 +153,25 @@ public class CarriedControlStackingTests
 
         ClickElement(run, "uc1", 0, scaling);
 
-        run.Lib.Printed.Select(value => Convert.ToInt32(value.Value)).Should().Equal(0);
+        run.Lib.Printed.Should().Equal(new Vb6Value("index 0"));
+    }
+
+    // The element takes its plane before its own events run, so a ZOrder 0 in its Resize stands. Placed after them, as
+    // main placed a windowed one, it went back under its template.
+    [AvaloniaTheory]
+    [InlineData("Windowless = -1")]
+    [InlineData("")]
+    public async Task A_loaded_UserControl_element_keeps_a_ZOrder_from_its_own_Resize(string windowless)
+    {
+        using var run = new UserControlKeyTests.Run(windowless + LabelInside,
+            controlCode: LabelPrintsIndex + "Private Sub UserControl_Resize()\nIf Extender.Index = 1 Then Extender.ZOrder 0\nEnd Sub\n",
+            blocks: UserControlKeyTests.Block("P.Dial", "uc1", 1, extra: "Index = 0"));
+        await run.Code("Load uc1(1)\nuc1(1).Visible = True\n");
+        run.Lib.Printed.Clear();
+
+        ClickElement(run, "uc1", 0, 1.5);
+
+        run.Lib.Printed.Should().Equal(new Vb6Value("index 1"));
     }
 
     [AvaloniaFact]
@@ -174,7 +192,7 @@ public class CarriedControlStackingTests
     }
 
     private const string LabelInside = "\nBegin VB.Label Label1\nWidth = 1200\nHeight = 375\nEnd\n";
-    private const string LabelPrintsIndex = "Private Sub Label1_Click()\nDebug.Print Extender.Index\nEnd Sub\n";
+    private const string LabelPrintsIndex = "Private Sub Label1_Click()\nDebug.Print \"index \" & Extender.Index\nEnd Sub\n";
 
     private static void ClickElement(UserControlKeyTests.Run run, string name, int index, double scaling)
     {

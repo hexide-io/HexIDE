@@ -174,7 +174,8 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
                 if (FormControls is { } form && AvaloniaInterop.TabOrder.HasTabIndex(control))
                     AvaloniaInterop.TabOrder.Append(control, form);
                 userControl.AttachLike(attachedTemplate, program, tmpl.BaseClass.ClassName);
-                parent.Children.Add(control);
+                // In its plane before its own events run, so a ZOrder in its Resize stands (#7631).
+                PlaceLoaded(control, componentClass, parent);
                 await userControl.StartLoaded(attachedTemplate, bag);
             }
             catch
@@ -194,16 +195,21 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         // A Line lays itself out from the template's endpoints, in the template's container's scale (#163).
         if (control is VBLine line && elements.TryGetValue(templateIndex, out var first) && first is VBLine { TwipsPerUnit: { } scale })
             line.Resolve(scale);
-        // Under every control of its plane already there, where VB6 puts a loaded CommandButton (measured, #1497). A
-        // project UserControl's plane is its .ctl's Windowless setting, as when the form placed its template (#7631).
-        ControlStacking.PlaceUnder(control, componentClass.IsWindowless || AvaloniaInterop.UserControlMembers.Windowless(control), parent);
         if (control.Parent is null)
-            parent.Children.Add(control);
+            PlaceLoaded(control, componentClass, parent);
         if (control is VBUserControl loaded)
         {
             loaded.WatchLoadedVisibility();
             loaded.ConnectContainerEvents();
         }
+    }
+
+    // Under every control of its plane already there, where VB6 puts a loaded CommandButton (measured, #1497). A project
+    // UserControl's plane is its .ctl's Windowless setting, as when the form placed its template (#7631).
+    private static void PlaceLoaded(Control control, ComponentBaseClass componentClass, Panel parent)
+    {
+        ControlStacking.PlaceUnder(control, componentClass.IsWindowless || AvaloniaInterop.UserControlMembers.Windowless(control), parent);
+        parent.Children.Add(control);
     }
 
     // A new element of a menu control array, copied from the first as it stands, and placed in its menu after the
