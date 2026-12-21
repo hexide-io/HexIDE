@@ -130,7 +130,8 @@ land code in it. "This touches everything" is not a third area.
   the project-type list — are `ui`; `project-system` covers a project once it exists.
 - **`interpreter` applies only when the change lands inside the interpreter.** A debugger or UI surface
   that merely *consumes* interpreter semantics — resumability, `Err` state — stays in its own area.
-- **A construct that is refused rather than mis-executed is `grammar`, not `interpreter`.**
+- **A construct the parser refuses is `grammar`, not `interpreter`. One the interpreter refuses as it runs is
+  `interpreter`,** since that is where the change lands, as #4675, #4693 and #4733 were labelled.
 - **`ci` is for `.github/` itself.** A test that fails intermittently but whose fault lies in product
   or fixture code takes `flaky` plus the area of the code at fault. An issue about what CI does or does
   not exercise is `ci` alone, even when the thing left unexercised is the Release configuration.
