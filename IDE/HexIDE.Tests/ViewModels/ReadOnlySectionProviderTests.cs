@@ -4,11 +4,12 @@ using HexIDE.Bookmarks;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
+using HexIDE.Language;
 using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
-using HexIDE.Runtime.Serialization;
+using HexIDE.Tests.Projects;
 
 namespace HexIDE.Tests.ViewModels;
 
@@ -21,7 +22,7 @@ namespace HexIDE.Tests.ViewModels;
 /// whole</em>, which refuses typing but must leave breakpoints and Find working, so it never makes a line
 /// part of a region.
 /// </remarks>
-public class ReadOnlySectionProviderTests : IDisposable, IClassFixture<Vb6FormatFixture>
+public class ReadOnlySectionProviderTests : IDisposable
 {
     private readonly List<CodeEditorViewModel> made = [];
 
@@ -31,19 +32,38 @@ public class ReadOnlySectionProviderTests : IDisposable, IClassFixture<Vb6Format
         GC.SuppressFinalize(this);
     }
 
-    private static readonly ProjectDefinition Project = new(VBProjectType.EXE, "P");
-
-    private sealed class NullSink : IDeserializeErrorSink
+    private static readonly ProjectDefinition Project = new(VBProjectType.EXE, "P")
     {
-        public static readonly NullSink Instance = new();
-        public void LogError(string _) { }
-    }
+        Format = new StandInFormat
+        {
+            Prefix = ClassPrefix,
+            FormPrefix = FormPrefix,
+            Regions = StandInFormat.HeaderRegions with { Reader = new LiteralReader() }
+        }
+    };
 
-    private const string Frm =
+    private const string ClassPrefix =
+        "VERSION 1.0 CLASS\r\n" +
+        "BEGIN\r\n" +
+        "  MultiUse = -1  'True\r\n" +
+        "  Persistable = 0  'NotPersistable\r\n" +
+        "  DataBindingBehavior = 0  'vbNone\r\n" +
+        "  DataSourceBehavior  = 0  'vbNone\r\n" +
+        "  MTSTransactionMode  = 0  'NotAnMTSObject\r\n" +
+        "END\r\n" +
+        "Attribute VB_Name = \"Order\"\r\n" +
+        "Attribute VB_GlobalNameSpace = False\r\n" +
+        "Attribute VB_Creatable = True\r\n" +
+        "Attribute VB_PredeclaredId = False\r\n" +
+        "Attribute VB_Exposed = False\r\n";
+
+    private const string FormPrefix =
         "VERSION 5.00\r\n" +
         "Begin VB.Form frmOrders \r\n" +
         "   Caption         =   \"Orders\"\r\n" +
-        "End\r\n" +
+        "End\r\n";
+
+    private const string FormCode =
         "Attribute VB_Name = \"frmOrders\"\r\n" +
         "Attribute VB_PredeclaredId = True\r\n" +
         "Option Explicit\r\n" +
@@ -52,9 +72,9 @@ public class ReadOnlySectionProviderTests : IDisposable, IClassFixture<Vb6Format
         "    Caption = \"Ready\"\r\n" +
         "End Sub\r\n";
 
-    private const string ClassCode =
-        "Option Explicit\r\n" +
-        "\r\n" +
+    private const string ClassStart = "Option Explicit\r\n\r\n";
+    private const string ClassCode = ClassStart + Members;
+    private const string Members =
         "Public Function Total() As Currency\r\n" +
         "Attribute Total.VB_Description = \"The order total\"\r\n" +
         "Attribute Total.VB_UserMemId = 0\r\n" +
@@ -63,6 +83,28 @@ public class ReadOnlySectionProviderTests : IDisposable, IClassFixture<Vb6Format
         "\r\n" +
         "Public Sub Clear()\r\n" +
         "End Sub\r\n";
+
+    // Both Regions overloads gave these same spans for the three buffers (#7501).
+    // Vb6HangingRegionsTests and CodeWindowTextTests cover the VB6 reader.
+    private sealed class LiteralReader : IReadOnlyRegionReader
+    {
+        private static readonly HangingRegion Total = new(new TextRegion(427, 513, Anchor: 425),
+            390, 425, 511, new HangingRegionKey("TOTAL", 0), "Total");
+        private static readonly HangingRegion EditedTotal = new(new TextRegion(440, 526, Anchor: 438),
+            403, 438, 524, new HangingRegionKey("TOTAL", 0), "Total");
+
+        private static (IReadOnlyList<TextRegion> Regions, IReadOnlyList<HangingRegion> Hanging) Read(string text) =>
+            text switch
+            {
+                ClassPrefix + ClassCode => ([new(0, 371), Total.Region], [Total]),
+                ClassPrefix + ClassStart + "' a comment\r\n" + Members => ([new(0, 371), EditedTotal.Region], [EditedTotal]),
+                FormPrefix + FormCode => ([new(0, 146)], []),
+                _ => throw new InvalidOperationException($"No regions recorded for '{text.Split(['\r', '\n'], 2)[0]}'")
+            };
+
+        public IReadOnlyList<TextRegion> Regions(string text, int prefixLength) => Read(text).Regions;
+        public IReadOnlyList<HangingRegion> HangingRegions(string text, int prefixLength) => Read(text).Hanging;
+    }
 
     private CodeEditorViewModel NewEditor()
     {
@@ -81,11 +123,16 @@ public class ReadOnlySectionProviderTests : IDisposable, IClassFixture<Vb6Format
         return vm;
     }
 
-    private static FormDefinition AForm() => ProjectFormats.Of(Project).ReadForm(Project, Frm, null, NullSink.Instance)!;
+    private static FormDefinition AForm()
+    {
+        var form = new FormDefinition(Project, StandInFormClass.Instance, "frmOrders");
+        form.UpdateCode(FormCode);
+        return form;
+    }
 
     private CodeEditorViewModel OpenClass()
     {
-        var module = TestHelpers.CreateModule(name: "Order", kind: ModuleKind.ClassModule);
+        var module = TestHelpers.CreateModule(owner: Project, name: "Order", kind: ModuleKind.ClassModule);
         module.UpdateCode(ClassCode);
         return NewEditor().Initialize(module);
     }
