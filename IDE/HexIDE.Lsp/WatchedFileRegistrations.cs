@@ -259,42 +259,77 @@ internal sealed class WatchedFileRegistrations : IDisposable
             lock (_gate)
             {
                 if (_disposed) return;
-                var changes = new List<WatchedFileEvent>();
-                foreach (var (path, pending) in _pending)
+                try
                 {
-                    var type = pending.Type;
-                    if (_correctDiskCreates && type == 1 && pending.DiskRoot is { } root)
-                    {
-                        // #3650: FSEvents reports Created after Changed on edits. A file moved in from
-                        // outside the watched folders retains its birth time, so macOS reports it Changed.
-                        try
-                        {
-                            var file = new FileInfo(path);
-                            if (file.Exists)
-                            {
-                                var birth = file.CreationTimeUtc;
-                                if (_reported.Contains(path) || (_watchStarts.TryGetValue(root, out var start) && birth < start))
-                                    type = 2;
-                            }
-                        }
-                        catch (IOException) { /* Keep the reported type when metadata cannot be read. */ }
-                        catch (UnauthorizedAccessException) { /* Keep the reported type when metadata cannot be read. */ }
-                    }
-                    if (!Matches(path, type)) continue;
-                    // A server can watch any folder it names, and what this connection's own watchers see comes here without
-                    // passing the registry's gate on HexIDE's notices. So a path of a project still waiting for its code-trust
-                    // answer is dropped here too, as it is sent, and isn't counted as reported (#7632).
-                    if (_mayTell?.Invoke(path) == false) continue;
-                    changes.Add(new WatchedFileEvent(pending.Uri, type));
-                    if (type == 3) _reported.Remove(path);
-                    else _reported.Add(path);
+                    FlushPending();
                 }
-                _pending.Clear();
-                // Queue while holding the lifetime lock so disposal cannot replace this connection.
-                if (changes.Count > 0) _ = SendAsync(new DidChangeWatchedFilesParams(changes.ToArray()));
+                catch
+                {
+                    // Emptied whatever failed, or Queue would go on thinking a flush is already due and never arm the timer
+                    // again, and every later event of this connection would wait for ever (#7632).
+                    _pending.Clear();
+                    throw;
+                }
             }
         }
         catch (Exception ex) { _log.LogWarning(ex, "Could not batch LSP watched-file changes"); }
+    }
+
+    // Under _gate.
+    private void FlushPending()
+    {
+        var changes = new List<WatchedFileEvent>();
+        var checkFailed = false;
+        foreach (var (path, pending) in _pending)
+        {
+            var type = pending.Type;
+            if (_correctDiskCreates && type == 1 && pending.DiskRoot is { } root)
+            {
+                // #3650: FSEvents reports Created after Changed on edits. A file moved in from
+                // outside the watched folders retains its birth time, so macOS reports it Changed.
+                try
+                {
+                    var file = new FileInfo(path);
+                    if (file.Exists)
+                    {
+                        var birth = file.CreationTimeUtc;
+                        if (_reported.Contains(path) || (_watchStarts.TryGetValue(root, out var start) && birth < start))
+                            type = 2;
+                    }
+                }
+                catch (IOException) { /* Keep the reported type when metadata cannot be read. */ }
+                catch (UnauthorizedAccessException) { /* Keep the reported type when metadata cannot be read. */ }
+            }
+            if (!Matches(path, type)) continue;
+            // A server can watch any folder it names, and what this connection's own watchers see comes here without
+            // passing the registry's gate on HexIDE's notices. So a path of a project still waiting for its code-trust
+            // answer is dropped here too, as it is sent, and isn't counted as reported (#7632).
+            if (!MayTell(path, ref checkFailed)) continue;
+            changes.Add(new WatchedFileEvent(pending.Uri, type));
+            if (type == 3) _reported.Remove(path);
+            else _reported.Add(path);
+        }
+        _pending.Clear();
+        // Queue while holding the lifetime lock so disposal cannot replace this connection.
+        if (changes.Count > 0) _ = SendAsync(new DidChangeWatchedFilesParams(changes.ToArray()));
+    }
+
+    // The check runs on the timer's thread, and may read the projects while they change. One that throws holds back that
+    // event alone, as a No would, and the rest of the batch is sent. It's logged once a batch, not once an event (#7632).
+    private bool MayTell(string path, ref bool failed)
+    {
+        if (_mayTell is null) return true;
+        try
+        {
+            return _mayTell(path);
+        }
+        catch (Exception ex)
+        {
+            if (!failed)
+                _log.LogWarning(ex, "Could not tell whether a watched-file change may be sent to the server; holding it back");
+            failed = true;
+            return false;
+        }
     }
 
     private async Task SendAsync(DidChangeWatchedFilesParams p)

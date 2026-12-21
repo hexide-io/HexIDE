@@ -161,6 +161,39 @@ public sealed class WatchedFileBatchTests : IDisposable
     }
 
     [Fact]
+    public async Task A_held_check_that_throws_holds_back_that_event_alone_and_later_events_still_flow()
+    {
+        // #7632: the check runs on the timer's thread and may read the projects while they change. A throw is a No for that
+        // event: the rest of its batch is sent, and the connection's later events aren't stuck behind it.
+        var other = Path.Combine(_root, "other.txt");
+        File.WriteAllText(other, "x");
+        var throws = true;
+        using var watcher = new WatchedFileRegistrations(() => [_root], p => { _sent.Enqueue(p); return Task.CompletedTask; },
+            NullLogger.Instance, correctDiskCreates: false,
+            mayTell: path => throws && path == Path.GetFullPath(_path) ? throw new InvalidOperationException("Collection was modified") : true);
+        await Settle();
+        watcher.Register(JsonSerializer.SerializeToElement(new { registrations = new[] { new { id = "throws",
+            method = "workspace/didChangeWatchedFiles", registerOptions = new { watchers = new[] { new { globPattern = "*.txt" } } } } } }));
+
+        watcher.Notify(_path, 2);
+        watcher.Notify(other, 2);
+        (await Uris()).Should().Equal(new Uri(other).AbsoluteUri);
+
+        throws = false;
+        watcher.Notify(_path, 2);
+        (await Uris()).Should().Equal(new Uri(_path).AbsoluteUri);
+    }
+
+    private async Task<string[]> Uris()
+    {
+        SpinWait.SpinUntil(() => !_sent.IsEmpty, 5000);
+        await Task.Delay(250, TestContext.Current.CancellationToken);
+        var uris = new List<string>();
+        while (_sent.TryDequeue(out var sent)) uris.AddRange(sent.Changes.Select(change => change.Uri));
+        return uris.ToArray();
+    }
+
+    [Fact]
     public async Task MissingFileRetainsReportedType()
     {
         File.Delete(_path);
