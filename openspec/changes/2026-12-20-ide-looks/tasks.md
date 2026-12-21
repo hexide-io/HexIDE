@@ -22,6 +22,8 @@ reviews the trust slices (§2, §3).
       and record whether one-pixel edges stay unblended. Find what it takes: layout rounding, snapping, or the
       decorator's own drawing.
 - [ ] 1.3 Dump the main window's paths with and without the spike's look, and record how many differ (design.md §16).
+- [ ] 1.4 Load a test look assembly through an `AddinLoadContext`, without its own `Classic.Avalonia.Theme`, and check
+      that the `ClassicBorderDecorator` type it resolves is the host's (design.md §7, check 3).
 
 ## 2. The grant
 
@@ -39,11 +41,15 @@ reviews the trust slices (§2, §3).
 - [ ] 3.2 Add the `activeLook` setting, and classify it as an allowed profile setting (`ProfileBundle.cs`,
       `docs/white-label.md`, `openspec/specs/profiles`).
 - [ ] 3.3 Activate at start-up after add-ins register. Apply the checks in order (design.md §7): the owner's state,
-      the framework version, and no carried Classic.Avalonia theme package. Fall back to the core look with a notice
-      and a log line on any failure. Load nothing in recovery mode.
-- [ ] 3.4 Apply the look to the main window and to the allowlisted IDE dialogs (design.md §4). A test checks that no
-      `ISecurityPrompt` dialog is on the allowlist.
-- [ ] 3.5 Add `CoreLookScope`, which sets its themes before its child attaches. Wrap the form design surface, the
+      the framework version (same major, not newer, for `Avalonia*` and `Classic.Avalonia.Theme`), and no carried
+      Classic.Avalonia theme package. Fall back to the core look with a notice and a log line on any failure. Load
+      nothing in recovery mode.
+- [ ] 3.3b The crash-loop guard: mark the look in the profile before the first frame, clear it after, and skip a look
+      whose mark survived the last start, with a notice in Options.
+- [ ] 3.4 Apply the look to the main window and to the allowlisted IDE dialogs (design.md §4), deciding as each dialog
+      opens: a view model whose `IsSecurityPrompt` is true gets no look, whatever its type. A test opens a message box
+      with `MessageBoxLayout.SecurityPrompt` and checks it.
+- [ ] 3.5 Add `CoreLookScope`, which sets the core's themes and icon keys before its child attaches. Wrap the form design surface, the
       Add-Ins page, the look setting and the status bar's automation section in it, and any trust view shown inside
       a window that gets the look. Pin Tools → Stop Automation by setting its `Theme` to the core's.
 - [ ] 3.5b Add the `ISecurityIndicator` marker, and mark the automation section and Tools → Stop Automation with it.

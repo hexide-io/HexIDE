@@ -62,6 +62,10 @@ isn't shown once its parent is open.
 - **THEN** the status bar's automation section and its Stop, and Tools → Stop Automation, draw with the core look and
   are shown
 
+#### Scenario: A message box opened as a security prompt
+- **WHEN** a look that themes message boxes is active and a message box opens as a security prompt
+- **THEN** it draws with the core look, and so do its icons
+
 #### Scenario: A new security prompt without a pin
 - **WHEN** a dialog whose view model is a security prompt is added and isn't kept to the core look
 - **THEN** the trust-surface test fails, naming the dialog
@@ -92,6 +96,15 @@ look's owner or revoking its consent SHALL leave the core look at the next start
 #### Scenario: Recovery mode
 - **WHEN** the IDE starts in recovery mode with a look selected
 - **THEN** no look is loaded and the core look applies
+
+### Requirement: A look that ended the last start before its first frame SHALL be skipped
+The IDE SHALL record that a look is activating before the first frame and clear the record once the first frame has
+rendered. When the record is still there at the next start, the IDE SHALL skip that look, apply the core look, and
+say so in the look setting until the person selects a look again.
+
+#### Scenario: A look crashed the last start
+- **WHEN** the IDE starts and the last start ended before its first frame with a look activating
+- **THEN** the core look applies, and Options says the look was skipped because the last start with it failed
 
 ### Requirement: High contrast SHALL suspend a look
 While a high-contrast palette is active, chosen by the person or followed from the platform, the core look SHALL apply,

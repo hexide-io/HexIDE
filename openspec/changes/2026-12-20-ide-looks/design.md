@@ -3,7 +3,9 @@
 Status: draft for review, 2026-12-20. Read at main `edccd6ba9`. The spike in tasks.md 1.1 ran on 2026-12-21 (§4);
 everything else is reasoned, not built, and where a line says so, a later spike task checks it. hexide-gen advised on
 packaging and signing (§2, §6, §7, §11), from the package-format change and `RegistrationGrants.cs`. The supervisor's
-security review (2026-12-21) added the setter allowlist (§2) and the security indicators (§5).
+security review (2026-12-21) added the setter allowlist (§2) and the security indicators (§5). hexide-gen's review of
+§2, §5 and §7 (on the PR, 2026-12-21) added the per-dialog prompt rule and the icon re-supply (§5), the version rule,
+the shared-assembly note and the crash-loop guard (§7).
 
 ## 1. What a look is
 
@@ -23,6 +25,9 @@ register. It denies by default, and a package can't grant itself anything. Looks
 
 - **`Looks`:** a new grant member listing the look ids an owner may register. Only a first-party signed package can
   hold it, as with every non-composed grant ("Grants SHALL be held only by the owners HexIDE names").
+- **Until #3411's phase 3,** the Basic provider's grant is a composed owner's, not a signed package's
+  (`IDE/HexIDE/Addins/RegistrationGrants.cs:20-24`). So "first-party signed" is the target, and the look grant moves
+  with that grant when the provider becomes the `hexide.basic` package.
 - **What a look's dictionary may key:**
   - control themes keyed on the types in one allowlist that HexIDE's source keeps, `LookThemeTypes`: the chrome's
     own controls, the Avalonia, Dock and AvaloniaEdit types the chrome uses, and HexIDE's chrome controls (§10);
@@ -108,9 +113,11 @@ one (§5). Reasoned: a popup resolves resources through its logical parent, so t
 
 A look must not be able to restyle or hide Allow and Block, nor hide its own off switch. These keep the core look,
 whatever look is active:
-- **every security prompt:** a dialog whose view model is an `ISecurityPrompt`
-  (`IDE/HexIDE.Core/IDE/ISecurityPrompt.cs:12`), such as add-in consent, code trust and workspace-file consent. Such a
-  dialog is never on the allowlist of §4, and the allowlist is checked against the `ISecurityPrompt` types by a test;
+- **every security prompt,** decided per dialog as it opens, not by type. A prompt is marked per instance:
+  `ISecurityPrompt.IsSecurityPrompt` (`IDE/HexIDE.Core/IDE/ISecurityPrompt.cs:12`), and an ordinary message box
+  opened with `MessageBoxLayout.SecurityPrompt` (`IDE/HexIDE/IDE/WindowManager.cs:268`, `:285`), as the network-folder
+  consent is. So the message box can be on §4's allowlist for the look, and still any one whose view model reports
+  `IsSecurityPrompt` gets no look. The test opens a `SecurityPrompt`-layout message box and checks it;
 - **the trust and consent views** that `RegistrationGrantsTests` reads (`IDE/HexIDE.Integration.Tests/Addins/RegistrationGrantsTests.cs:101`),
   wherever they're shown;
 - **inside Options,** the Add-Ins page, where a package is disabled or its consent revoked, and the look setting
@@ -123,6 +130,10 @@ whatever look is active:
   marker. The status bar section sits in a `CoreLookScope`. A single menu item can't be wrapped, so it is pinned by
   setting its `Theme` to the core's, which outranks an implicit theme. Task 1.1b checks that for the item and its
   popup.
+
+**What a scope re-supplies: themes and icons.** A look may replace icons by key (§12), so `CoreLookScope` re-supplies
+the core's icon keys as well as its control themes. Otherwise the Add-Ins page and the look setting would draw the
+look's warning and shield images.
 
 The test for this renders each pinned surface with a look active. It checks that each of its controls resolved the
 core's theme, and that each indicator is effectively visible with non-zero bounds once its parent is open. A look's
@@ -154,14 +165,36 @@ is out of scope: it would re-template every open control, a larger and less cert
 **The checks,** in order, each one falling back to the core look with a notice in Options and a log line naming
 the look and the reason:
 1. Its owner holds the grant, is installed, trusted and enabled, and registered the look this run.
-2. **The framework version:** the owner's assembly was built against the Avalonia version the IDE runs. A look built
-   against another version can kill the process on the render thread, where nothing can catch it (CLAUDE.md, under
-   "Anything compiled against Avalonia 11 fails only at render time"). The check reads the owner's referenced
-   assembly versions and refuses on any mismatch.
+2. **The framework version.** A look built against another major version of Avalonia can kill the process on the
+   render thread, where nothing can catch it (CLAUDE.md, under "Anything compiled against Avalonia 11 fails only at
+   render time"). What to compare was measured on 2026-12-21 in a Debug build of the integration tests:
+   - Avalonia 12.1.6 stamps its full version as the assembly version: `Avalonia.Base` and `Avalonia.Controls` are
+     12.1.6.0;
+   - the core's own `Classic.Avalonia.Theme` 12.0.1-beta1 references `Avalonia.Base`, `Avalonia.Controls`,
+     `Avalonia.Markup.Xaml` and `Avalonia.Dialogs` at 12.0.1.0, and runs on 12.1.6.
+
+   So an exact match would refuse the core's own dependency. The rule: for every assembly the look's owner ships,
+   every reference to an `Avalonia*` assembly has the host's major version and isn't newer than the host's. The
+   same rule applies to its reference to `Classic.Avalonia.Theme` against the core's copy, since that's what
+   crashed before. A reference to a newer version is refused because it can call members the host lacks.
 3. **Classic.Avalonia's theme package isn't carried by the owner.** The load context shares only `HexIDE*`,
    `Avalonia*` and the framework (`IDE/HexIDE/Addins/AddinLoadContext.cs:108-116`). A package carrying its own copy
    would load a second assembly under the core's `avares://` name. So a look binds to the core's pinned copy, the
    one `ClassicBorderDecorator` already comes from, and the packer and loader refuse a look package that carries one.
+
+   **How it binds, named for review.** `MustShareWithHost` doesn't list `Classic.Avalonia.Theme`, and this design
+   doesn't add it. A name a package doesn't carry falls to default resolution (`AddinLoadContext.cs:133-135`, "Not in
+   the package ⇒ default resolution"), which finds the copy the host has loaded. So refusing a carried copy is enough
+   to bind every look to the core's copy, without widening what's shared with every add-in. Reasoned from that code,
+   not run: task 1.4 loads a test look through an `AddinLoadContext` and checks that its `ClassicBorderDecorator`
+   type is the host's. If it isn't, the alternative is to add `Classic.Avalonia.Theme` to `MustShareWithHost`, for
+   a look's owner only. That widens the trust boundary, so it would come back for the supervisor's review.
+
+**A crash-loop guard.** A look that passes every check can still crash on the render thread, and then the IDE would
+die at every start. Someone who just installed a bundle won't know about `--profile none`. So the IDE writes
+"activating look X" to the profile before the first frame, and clears it once the first frame has rendered. At the
+next start, a mark still there means the look crashed the last start. The IDE skips it, starts with the core look,
+and says so in Options until the person picks a look again.
 
 **Recovery:** `--profile none` (`Static.IsRecoveryMode`, `IDE/HexIDE.Desktop/DesktopStartup.cs:25`) loads no look,
 so a broken look can't lock anyone out. Disabling the owner, or revoking its consent, also leaves the core look at
