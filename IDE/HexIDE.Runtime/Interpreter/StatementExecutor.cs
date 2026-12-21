@@ -5068,7 +5068,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     throw new NotImplementedException($"Set on {form.ClassName}'s own {id} is not implemented");
                 }
                 if (id.Equals("Printer", StringComparison.OrdinalIgnoreCase)
-                    && !interpreter.TryResolveProcedure(id, currentModule, out _, out _, includeParameterlessDeclares: true)
+                    && !interpreter.TryResolveProcedure(id, currentModule, out _, out _)
                     && !interpreter.TryResolveQualifier(id, out _))
                 {
                     interpreter.SelectPrinter(value);
@@ -6959,7 +6959,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
         var module = qualifier.Module!;
         if ((module.PrePass.Procedures.TryGetValue(memberName, out var proc)
-                || module.PrePass.Declares.TryGetValue(memberName, out proc) && proc.HasMissingDeclareLibrary)
+                || module.PrePass.Declares.TryGetValue(memberName, out proc))
             && (!proc.IsPrivate || ReferenceEquals(module, currentModule)))
         {
             var callArgs = await expressionExecutor.ResolveCallArgs(argsCall);
@@ -7014,7 +7014,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (await expressionExecutor.EvaluateFunction(subName, builtinArgs) is null)
                 throw VbIntrinsicNames.IsIntrinsic(subName)
                     ? new NotImplementedException(subName + " is a VB6 intrinsic that HexIDE does not implement yet")
-                    : new VBSubOrFunctionNotDefinedException(subName);
+                    : interpreter.UnqualifiedProcedureNotFound(subName);
         }
         return ControlFlow.Nothing;
     }

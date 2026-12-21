@@ -33,9 +33,9 @@ internal sealed partial record SmokeStage(string Status, string? Detail = null)
         // Two evidence projects under corpus/member-attributes keep a Public Const in a class, which vb6.exe's
         // IDE saves and its compiler refuses (#3335, #3350). Refusing them is the right answer, not a crash.
         || exception is VBCompileErrorException && exception.Message.Contains(PrePass.PublicMemberOfObjectModule)
-        // HexIDE calls no native code. On Windows a call to a Declare'd procedure is "Sub or Function not defined" by
-        // design, a refusal and not a crash. NeonAurora's Form_Load makes one, which the longer startup watch of
-        // #4774 reaches.
+        // Calls to visible Declares now give the NotImplementedException refusal (#7132). NeonAurora's Form_Load makes
+        // one, which the longer startup watch of #4774 reaches. A same-named Declare outside the caller's scope can
+        // still give "Sub or Function not defined" and reach the existing name-based classification.
         || exception is VBSubOrFunctionNotDefinedException && declared is not null
             && NotDefinedName().Match(exception.Message) is { Success: true } name && declared.Contains(name.Groups[1].Value)
         // Off Windows the same call raises 53, "File not found: " plus its Lib string, as VBA on a Mac does (#4820).
