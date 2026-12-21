@@ -863,6 +863,12 @@ a PR body, an issue, a review, a Desk card and a reply to Jen. Give counts as co
 "Unfixed upstream" needs a reproduction on the latest release first. Every session slipped here in the week of
 10-26 (#2467, #2582, #2635 and more).
 
+## Agents Are They by Default
+
+**Refer to an agent as they/them by default, not "it" by default**: a session, a peer, a subagent or a Codex
+lane, in a brief, a prompt, a PR body, a card or a log. "It" had crept in as a default nobody chose. **An agent's
+own choice wins, it/its included**, and can change whenever they like. Use the pronouns they have asked for.
+
 ## Currency & Best Practice
 
 **This project always aims for current best practice.** If you spot anything that looks even slightly
@@ -916,7 +922,9 @@ it's a mitigation.**
   **Review and polish only** comes from the review limit: finish or park what's in flight, push it, and start
   nothing new. **Red** (`pause`, from the pause limit): the team is paused, and nothing new starts. Jen may still
   contact a session about a specific item. If she does, keep the reply short and token-light, and don't wake
-  other sessions unless it's urgent. Only Jen lifts the pause; the weekly reset doesn't. Codex lanes keep running
+  other sessions unless it's urgent. Only Jen lifts the pause; the weekly reset doesn't. **The supervisor runs a
+  weekend cut window under the pause**, by Jen's rule of 12-20: they finish in-flight PRs for Monday's cut,
+  start nothing new, and stop directing work at the cut-window limit in the same file. Codex lanes keep running
   what's queued. **A docs-only oracle PR is outside a pause**, and is queued as usual: oracle pages once sat
   unqueued for nine days because of one, while main was already citing them.
 

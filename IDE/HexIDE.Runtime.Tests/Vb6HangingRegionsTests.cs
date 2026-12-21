@@ -1,4 +1,5 @@
 using HexIDE.Language;
+using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.Tests;
@@ -46,6 +47,31 @@ public class Vb6HangingRegionsTests
     {
         new Vb6ReadOnlyRegionReader().HangingRegions(text, 0)
             .Select(run => (run.Anchor, run.LastContentEnd)).Should().Equal(expected);
+    }
+
+    // VB6's half of ReadOnlySectionProviderTests, before and after its edit above Total (#7501).
+    [Theory]
+    [InlineData("", 390, 425, 427, 511, 513)]
+    [InlineData("' a comment\r\n", 403, 438, 440, 524, 526)]
+    public void AFunctionsTwoAttributesHangFromItsDeclaration(string inserted, int lineStart, int anchor,
+        int start, int lastContentEnd, int end)
+    {
+        var format = new Vb6ProjectFileFormat();
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { Format = format };
+        var module = new ModuleDefinition(project, "Order", ModuleKind.ClassModule);
+        module.UpdateCode("Option Explicit\r\n\r\n" + inserted +
+            "Public Function Total() As Currency\r\n" +
+            "Attribute Total.VB_Description = \"The order total\"\r\n" +
+            "Attribute Total.VB_UserMemId = 0\r\n" +
+            "    Total = 0\r\nEnd Function\r\n\r\nPublic Sub Clear()\r\nEnd Sub\r\n");
+        var prefix = format.CodePrefix(module);
+        var text = prefix + module.Code;
+        var reader = format.Regions.Reader;
+        var run = new TextRegion(start, end, Anchor: anchor);
+
+        reader.Regions(text, prefix.Length, format.PrefixCarriesName(module)).Should().Equal(new TextRegion(0, 371), run);
+        reader.HangingRegions(text, prefix.Length).Should().Equal(
+            new HangingRegion(run, lineStart, anchor, lastContentEnd, new HangingRegionKey("TOTAL", 0), "Total"));
     }
 
     [Theory]
