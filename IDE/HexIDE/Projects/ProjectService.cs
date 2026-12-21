@@ -62,9 +62,12 @@ public partial class ProjectService : IProjectService
         HexIDE.Addins.AddinProjectTemplateService? templates = null,
         CodeTrust? trust = null,
         OutsideSaveConsent? outsideSaves = null,
-        NetworkOutputConsent? networkOutput = null)
+        NetworkOutputConsent? networkOutput = null,
+        BuildGuard? builds = null)
     {
         this.templates = templates;
+        // The IDE's one guard, shared with the builds that build in place. A test that makes its own has a guard of its own.
+        this.builds = builds ?? new BuildGuard();
         this.trust = trust;
         // Made without one only by a test, which then keeps consent for its own run and never touches a real profile.
         this.outsideSaves = outsideSaves ?? new OutsideSaveConsent();
@@ -98,6 +101,7 @@ public partial class ProjectService : IProjectService
     private readonly CodeTrust? trust;
     private readonly OutsideSaveConsent outsideSaves;
     private readonly NetworkOutputConsent networkOutput;
+    private readonly BuildGuard builds;
 
     /// <summary>The consents this service asks, which Options forgets in place (#5984, #6486). For the composition's test.</summary>
     internal OutsideSaveConsent OutsideSaves => outsideSaves;
@@ -2251,6 +2255,15 @@ public partial class ProjectService : IProjectService
 
         // Begun before the first await, so an automation caller that ran the menu command knows a Make started (#2671).
         var make = MakeOutcomes.Begin();
+
+        // One build at a time (#7549). A Make while another build runs could write over the program that build is about to
+        // start, which it would then start and record as its own. Refused as a cancel is, so a group build ends here too.
+        if (!builds.TryEnter())
+        {
+            make.NotMade($"another build is running, so {projectDefinition.Name} wasn't made and nothing was written", false);
+            eventBus.Publish(new StatusMessageEvent(localization.GetString("Str.StatusBar.BuildInProgress")));
+            throw new OperationCanceledException();
+        }
         try
         {
             // The warning every other save shows. The refusal is an OperationCanceledException, so it then leaves
@@ -2269,6 +2282,10 @@ public partial class ProjectService : IProjectService
             make.NotMade($"Make failed: {e.Message}", true);
             await windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.Failed"), e.Message), icon: MessageBoxIcon.Error);
             throw;
+        }
+        finally
+        {
+            builds.Exit();
         }
     }
 
