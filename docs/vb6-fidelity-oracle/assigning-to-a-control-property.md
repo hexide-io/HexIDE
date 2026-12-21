@@ -392,3 +392,92 @@ Comparisons, with `X` the property read each way:
 
 **Nothing overturned.** Every row agrees with the typed-selector and String-against-number rules, and with the
 review's derivation. Recorded so that HexIDE's tests pin measured rows, not derived ones.
+
+#### Which reads are early-bound, empty and non-numeric Strings, and a class's members (2026-12-21, #7539, SP6)
+
+**The question.** The rows above read `Tag` by name and through `As Object` or `As Variant`. Which other paths to a
+control read it as a typed String, and which as a Variant? And what do the two give for an empty or non-numeric
+String compared with a number? #7539's third brief treated only `As Object` and `As Variant` as late-bound. These
+rows were measured before its result was judged.
+
+**The probes.** Two more `Sub Main` projects, built and run as above, native code and p-code. Their outputs were
+identical: 226 lines and 106 lines. Each line records `Err`, which was 0 except where a table says otherwise. The
+comparisons again used `v = 9`, a Variant holding an Integer.
+- The first set `Label1.Tag` and `Label1.Caption` to `"10"`, `""` and `"abc"`, and read them back through more paths.
+- The second added `Label2`, a control array with one element (`Index` 0), and read both labels from `Sub Main` and
+  from a `Public Sub` in the form's own code.
+
+**Which paths read early-bound.** The deciding rows were `"10"`, where `Case Is > 9` gives Case Else early-bound and
+matches late-bound, and `X < v` is True early-bound and False late-bound; and `""`, where `X = 1` raises 13
+early-bound and is False late-bound. Every path gave one column or the other in all three rows:
+
+| Read | From | Reads as |
+|---|---|---|
+| `Form1.Label1.Tag` | `Sub Main` | typed String |
+| `lb.Tag`, with `Dim lb As Label` | `Sub Main` | typed String |
+| `lv.Tag`, with `Dim lv As VB.Label` | `Sub Main` | typed String |
+| `Form1!Label1.Tag` | `Sub Main` | typed String |
+| `Form1.Label2(0).Tag`, a control-array element | `Sub Main` | typed String |
+| `f1.Label1.Tag`, with `Dim f1 As Form1` | `Sub Main` | typed String |
+| `.Tag` inside `With Form1.Label1` | `Sub Main` | typed String |
+| `Label1.Tag`, `Me.Label1.Tag`, `Me!Label1.Tag`, `Label2(0).Tag` | the form's code | typed String |
+| `o.Tag`, with `Dim o As Object` | `Sub Main` | Variant |
+| `c.Tag`, with `Dim c As Control` | `Sub Main` | Variant |
+| `Form1.Controls("Label1").Tag` | `Sub Main` | Variant |
+| a `For Each` variable over `Form1.Controls`, declared `As Control` or `As Variant` | `Sub Main` | Variant |
+| `fm.Label1.Tag`, with `Dim fm As Form` | `Sub Main` | Variant |
+| `Controls("Label1").Tag`, `Me.Controls("Label1").Tag` | the form's code | Variant |
+
+`Caption` split the same way by name, through `As Object`, through `As Control` and through `Controls("Label1")`, the
+four paths it was read through. `TypeName` was `String` on every path.
+
+**Empty and non-numeric Strings.** "Early-bound" is `Form1.Label1.Tag`; "late-bound" is every Variant path above,
+which agreed in every row:
+
+| Expression | `Tag = ""`, early-bound | `Tag = ""`, late-bound | `Tag = "abc"`, early-bound | `Tag = "abc"`, late-bound |
+|---|---|---|---|---|
+| `X = 1` | **error 13** | False | **error 13** | False |
+| `X < 9` | **error 13** | False | **error 13** | False |
+| `X = 10` | **error 13** | False | **error 13** | False |
+| `X < v` | True | False | False | False |
+| `X > v` | False | True | True | True |
+| `Select Case X`, `Case Is > 9` | Case Else | matches | matches | matches |
+
+**A class's members through `As Object`.** A class with `Public N As Integer`, set to 5 in `Class_Initialize`, and
+`Public Property Get P() As Integer`, returning 5, read as `X * 7000`:
+
+| Read | `X * 7000` |
+|---|---|
+| `typed.P` and `typed.N`, with `Dim typed As Class1` | **error 6** |
+| `ob.P` and `ob.N`, with `Dim ob As Object` | Long, 35000 |
+| `va.P` and `va.N`, with `Dim va As Variant` | Long, 35000 |
+
+**What it shows.**
+- **In these rows, a read was early-bound wherever the control's own class was known where it was written.** That
+  covers a variable declared as the class, a control named on a form whose class is known (`Form1`, `Me`, a variable
+  `As Form1`), with `.` or `!`, and a control-array element.
+- **It was late-bound wherever the receiver was typed `Object`, `Variant`, `Control` or the generic `Form`, or came
+  from the `Controls` collection.** Those reads were Variants.
+- **Early-bound, an empty or non-numeric String compared with a number raises 13,** as a typed String does. Late-bound
+  it raises nothing: `<` was False and `>` against `v` True, so the String came out as the greater.
+- **A class's Integer members are Variants through `As Object` or `As Variant` too.** Their product widened to Long
+  as Variant arithmetic does, where the typed product overflowed.
+
+**What it overturned.** #7539's third brief took only a Variant or an `As Object` variable as late-bound. So
+`As Control`, `As Form`, and a `For Each` variable declared `As Control` would have read as typed Strings, raising 13
+on `c.Tag = 1` with an empty `Tag`. VB6 gives False there.
+
+#### A form's own saved `Tag` (2026-12-21, #7551, SP6)
+
+**The probe.** A `Sub Main` project, built and run as above, native code and p-code, with identical output and `Err`
+0 on every line. `Form1` was saved with `Tag = "saved"` on its own `Begin VB.Form` block, and `Form2` with no `Tag`
+line. Each form's `Form_Load` wrote `TypeName(Me.Tag)` and the value, and `Sub Main` wrote the same after `Load`.
+Neither form was shown.
+
+| Form | In `Form_Load` | In `Sub Main` after `Load` |
+|---|---|---|
+| `Form1`, saved `Tag = "saved"` | `String`, `saved` | `String`, `saved` |
+| `Form2`, no saved `Tag` | `String`, empty | `String`, empty |
+
+**What it shows.** A form's saved `Tag` is in place by the time its `Form_Load` runs, as a String. With none saved,
+it reads as an empty String, as the Locals window's `Me` rows record for an unset form.

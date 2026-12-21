@@ -603,6 +603,7 @@ added afterwards.
 - [Assigning to a control property (2026-10-12, #768)](assigning-to-a-control-property.md#assigning-to-a-control-property-2026-10-12-768)
 - [What a palette colour paints as (2026-11-21, #786, SP6)](assigning-to-a-control-property.md#what-a-palette-colour-paints-as-2026-11-21-786-sp6)
 - [Reading `Tag` back: a typed String early-bound, a Variant late-bound (2026-12-21, #7539, SP6)](assigning-to-a-control-property.md#reading-tag-back-a-typed-string-early-bound-a-variant-late-bound-2026-12-21-7539-sp6)
+- [A form's own saved `Tag` (2026-12-21, #7551, SP6)](assigning-to-a-control-property.md#a-forms-own-saved-tag-2026-12-21-7551-sp6)
 - [A list's members: ListCount, List(i), AddItem's index and RemoveItem (2026-10-22, #821)](a-lists-members-listcount-list.md#a-lists-members-listcount-listi-additems-index-and-removeitem-2026-10-22-821)
 - [The order a Sorted ListBox or ComboBox keeps (2026-11-20, #5059, SP6)](the-order-a-sorted-listbox-or-combobox-keeps.md#the-order-a-sorted-listbox-or-combobox-keeps-2026-11-20-5059-sp6)
 - [A list's NewIndex and ItemData, and the List and ItemData records a form saves (2026-11-20, #5106, #5114, SP6)](a-lists-newindex-itemdata-and-saved-records.md#a-lists-newindex-and-itemdata-and-the-list-and-itemdata-records-a-form-saves-2026-11-20-5106-5114-sp6)
