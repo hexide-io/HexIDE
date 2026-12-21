@@ -17,7 +17,7 @@ internal static class TestRunners
         new(eventBus, projectManager, localization, debugController, breakpointService, watchService, runScope,
             new InterpreterRunEngine(Services(new ProgramHost(windowManager, localization),
                 // The IDE always gives the engine its real window-maker (#5616), even where a test substitutes the rest.
-                windows: windowManager as WindowManager ?? new WindowManager(localization)), debugController), externalDebugger, archives, debugLaunches,
+                windows: windowManager as WindowManager ?? new WindowManager(localization)), debugController), null, null, externalDebugger, archives, debugLaunches,
             runChoices, statusBar);
 
     /// <summary>
@@ -30,7 +30,7 @@ internal static class TestRunners
         ArchiveProjectService? archives = null, DebugLaunchService? debugLaunches = null, IRunChoiceStore? runChoices = null,
         IStatusBarService? statusBar = null, CodeTrust? trust = null, RunnerQuestion? runnerQuestion = null) =>
         new(eventBus, projectManager, localization, debugController, breakpointService, watchService, runScope, engine,
-            externalDebugger, archives, debugLaunches, runChoices, statusBar, trust, runnerQuestion);
+            null, null, externalDebugger, archives, debugLaunches, runChoices, statusBar, trust, runnerQuestion);
 
     /// <summary>What an engine a test makes directly is given (#5616), with the IDE's setting read from <paramref name="settings"/>.</summary>
     public static RunEngineServices Services(IProgramHost host, ISettingsService? settings = null,

@@ -4,6 +4,7 @@ using HexIDE.Addins;
 using HexIDE.Desktop.Server;
 using HexIDE.IDE;
 using HexIDE.Lsp;
+using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Tests.Infrastructure;
@@ -125,6 +126,28 @@ public class NoRunEngineReplyTests : IdeCompositionTestBase
             reply.Error.Should().Contain($"'Run/Start Once With/{item.Header}'");
         reply.Error.Should().Contain("as 'runner' to run_project");
         reply.Error.Should().NotContain("No add-in offers a launch");
+    }
+
+    [AvaloniaFact]
+    public async Task With_no_engine_the_reply_names_the_menu_path_for_an_installed_make_and_start()
+    {
+        var project = TestHelpers.CreateProject("Invoices");
+        Composition.ProjectManager.AddProject(project);
+        var owner = new AddinOrigin(RegistrationGrants.BasicProvider, "Compiler provider") { IsComposed = true };
+        var toolchain = Substitute.For<IProjectToolchain>();
+        toolchain.Id.Returns("test-compiler");
+        toolchain.CaptionKey.Returns("Str.MakeProject.TestCompiler");
+        toolchain.Availability.Returns(ToolchainAvailability.Installed);
+        toolchain.CanStartWhatItMade.Returns(true);
+        using var registration = Composition.ContributedProjects.Toolchains.Register(toolchain, Vb6ProjectType.Id, owner, owner.Id);
+        var menu = Composition.Root.RunWith!;
+        menu.Refresh();
+
+        var reply = await Tools().RunProjectAsync(Ct);
+
+        var header = menu.Starts.Should().ContainSingle().Which.Header;
+        reply.Error.Should().StartWith("No run engine in this IDE runs 'Invoices'")
+            .And.Contain($"'Run/Start Once With/{header}'");
     }
 
     [AvaloniaFact]

@@ -263,7 +263,7 @@ public class CodeTrustTests : IDisposable
         var engine = new StandInRunEngine();
         var debugger = Substitute.For<IDebugGate>();
         var runner = new ProjectRunnerService(Substitute.For<IEventBus>(), projects, localization, debugger,
-            Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(), engine, trust: Trust());
+            Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(), engine, null, null, trust: Trust());
         return (runner, engine, debugger, project);
     }
 

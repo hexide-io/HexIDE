@@ -29,7 +29,7 @@ public class RunEngineSeamTests
     {
         _projects.StartupProject.Returns(_project);
         _runner = new ProjectRunnerService(Substitute.For<IEventBus>(), _projects, Substitute.For<ILocalizationService>(), _debugger,
-            Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(), _engine);
+            Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(), _engine, null, null);
         _runner.StartFailed += _startFailures.Add;
         _runner.RunFailed += _runFailures.Add;
         _runner.RunStarting += () => _runStarts++;
