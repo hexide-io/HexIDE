@@ -1608,7 +1608,12 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
 
             var client = e.Registration.CreateClient();
             if (client is VBLspClient configured)
+            {
+                // The connection's own disk watchers send what they see without coming back here, so they are handed this
+                // gate, as NotifyWatchedFile applies it to HexIDE's notices (#7632).
+                configured.MayTellWatchedFile = path => !Held(e, path);
                 await configured.UpdateServerSettingsAsync(e.Registration.Settings);
+            }
 
             // Heard only while it is listed. A removal takes the server out of the list and stops hearing its client under
             // the same lock, so a client made after that, by a start the removal has not yet called off, is let go unheard.

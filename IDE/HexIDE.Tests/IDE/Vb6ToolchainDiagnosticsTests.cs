@@ -3,6 +3,7 @@ using HexIDE.IDE;
 using HexIDE.Lsp;
 using HexIDE.Runtime.Components;
 using HexIDE.Lsp.Messages;
+using HexIDE.Projects;
 using HexIDE.Runtime.Making;
 using HexIDE.Tests.Projects;
 using Microsoft.Extensions.Logging;
@@ -148,12 +149,16 @@ public class Vb6ToolchainDiagnosticsTests
     public async Task Make_with_VB6_asks_before_making_downloaded_code_and_a_No_makes_nothing()
     {
         var build = BuildAsking(MessageBoxResult.No);
+        var before = MakeOutcomes.Started;
 
         (await build.MakeWithVb6Async(ProjectWithTwoForms())).Should().BeFalse();
 
         build.Builds.Should().Be(0);
         await _windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
+        var outcome = await ReportedMake(before);
+        outcome.WhyNot.Should().Be("permission to build code from outside this computer was declined");
+        outcome.BoxOpen.Should().BeFalse();
     }
 
     [Fact]
@@ -277,6 +282,7 @@ public class Vb6ToolchainDiagnosticsTests
         var project = ProjectWithTwoForms();
         using var seen = new AddinDiagnosticsService(_lsp, NoProjects());
         await GivenTheServerReportedAsyntaxErrorInForm1();
+        var before = MakeOutcomes.Started;
 
         var output = CompileErrorIn(Form1Path);
         (await Build(exitCode: 1, output).MakeWithVb6Async(project)).Should().BeFalse();
@@ -293,6 +299,15 @@ public class Vb6ToolchainDiagnosticsTests
         // name IS its file URI, the two agree and the claim is testable.
         seen.GetAll().Select(d => d.FileName).Distinct().Should().ContainSingle(
             "a build's errors and a server's belong to the same document, not to two that look alike");
+        var outcome = await ReportedMake(before);
+        outcome.WhyNot.Should().Be("the toolchain reported a build failure. See the build diagnostics in the editor");
+        outcome.BoxOpen.Should().BeFalse();
+    }
+
+    private static Task<MakeOutcomes.Outcome> ReportedMake(int before)
+    {
+        MakeOutcomes.Started.Should().Be(before + 1);
+        return MakeOutcomes.Latest!.Ended.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
 
     [Fact]

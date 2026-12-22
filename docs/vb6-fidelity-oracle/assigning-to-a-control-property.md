@@ -646,5 +646,142 @@ late each time: `CallByName(Form1.List1, "List", 3, 0)`, the same on `Combo1`, a
   `As Label` and `As ComboBox` fields and reads them early, and takes a `Set` into a `VB.Control` or `VB.Label` array
   field.
 
-**HexIDE:** #7539 pins the rows it reproduces. #7617 (`Controls!Name` in a dotted chain) and #7624 (form arrays, call
-type 3 on a ComboBox, and control-class Type fields) hold the rest.
+**HexIDE:** #7539 pins the rows it reproduces, form arrays included (they moved back from #7624; see the next
+section). #7617 (`Controls!Name` in a dotted chain) and #7624 (call type 3 on a ComboBox, and control-class Type
+fields) hold the rest.
+
+#### A numeric or Boolean `Tag` through every slot, and whole arrays of objects through a Variant (2026-12-21, #7539, SP6)
+
+**The question.** Lane g's review of #7539's round 7b found that every comparison above had set `Tag = "10"`. Does a
+numeric or Boolean `Tag` read any differently through those slots? And can a whole array of controls be copied through a
+Variant into an array declared as another control class?
+
+**The probe.** One `Sub Main` project, built and run as above, native code and p-code, with identical output: 144 lines
+at 20:12Z, 154 at 20:18Z and 202 at 20:20Z, each run adding rows to the one before. `Form1` held `Label1` and a control
+array `Label2(0)`. `v` was a Variant holding 9. Every path was read three times, after `Form1.Label1.Tag` and
+`Form1.Label2(0).Tag` were set to `10`, to `"10"`, and to `True`. Every `Err` was 0.
+
+**Late** below means `X < v` was False and `Select Case X` matched `Case Is > 9`. **Early** means True and Case Else.
+
+| Read | `Tag = 10` | `Tag = "10"` | `Tag = True` |
+|---|---|---|---|
+| `TypeName(Form1.Label1.Tag)` | `String` | `String` | `String` |
+| `Form1.Label1.Tag`, `Form1.Label2.Item(0).Tag` | early | early | False, matches |
+| `o.Tag` with `o As Object`; `Form1.Controls("Label2").Item(0).Tag`; with `co As Object` set to `Form1.Controls`: `co("Label2").Item(0).Tag`, `co("Label2")(0).Tag`, `co.Item("Label2").Item(0).Tag` | late | late | False, matches |
+| with `fm As Form` set to `Form1`: `fm.Label2.Item(0).Tag`, `fm.Label2(0).Tag` | late | late | False, matches |
+| `c.Tag` in a `Sub` taking `ByVal c As Control`, passed an `As Control` variable and, separately, `Form1.Label1` | late | late | False, matches |
+| `fp.Label1.Tag` in a `Sub` taking `ByVal fp As Form`, passed `Form1` | late | late | False, matches |
+| a Function `As Control` read as `GetCtl().Tag`; one `As Form` read as `GetFrm().Label1.Tag` | late | late | False, matches |
+| `c.Tag` in a `Sub` taking `c As Control` (ByRef), passed an element of `Dim ac(0) As Control`, a Type field declared `c As Control`, and an `As Control` variable | late | late | False, matches |
+| `X(0).Label1.Tag` for `Dim X(0) As Form` and `ReDim X(0) As Form`, each `Set` to `Form1` and, separately, to a Variant holding `Form1` | late | late | False, matches |
+| the same for `Dim X(0) As Form1` and `ReDim X(0) As Form1` | early | early | False, matches |
+
+**More slots** (22:09Z, the same `Form1`, `Tag = "10"`; native code and p-code identical, every `Err` 0), from lane g's
+review of #7539's round 8:
+
+| Read | VB6 |
+|---|---|
+| with `g As Object` and, separately, `gv As Variant`, each `Set` to `Form1.Controls("Label2")`: `g(0).Tag`, `g.Item(0).Tag`, `gv(0).Tag` (`g(0) Is Form1.Label2(0)` was True) | late |
+| `z.Tag` in a `Sub` taking `z As Control` (ByRef), passed a Type field declared `c As Control` that was still `Nothing`, after `Set z = Form1.Label1` inside the `Sub`; and the field itself afterwards | late |
+| `fp.Label1.Tag` and `fp.Label2(0).Tag` in a `Sub` taking `fp As Form` (ByRef), passed an element of `Dim a(0) As Form` set to `Form1`; and `a(0).Label1.Tag` itself | late |
+
+**Whole arrays through a Variant.** `Dim s(0) As A, d() As B, x As Variant`, `Set s(0) = Form1.Label1`, `x = s`,
+`d = x`, with `Tag = "10"`:
+
+| A | B | `TypeName(x)` | `d = x` | `TypeName(d(0))`, `UBound(d)` | `d(0).Tag` |
+|---|---|---|---|---|---|
+| `Label` | `Control` | `Object()` | no error | `Label`, 0 | late |
+| `Control` | `Label` | `Object()` | no error | `Label`, 0 | early |
+| `Label` | `Object` | `Object()` | no error | `Label`, 0 | late |
+| `Label` | `Label` | `Object()` | no error | `Label`, 0 | early |
+| `Control` | `Control` | `Object()` | no error | `Label`, 0 | late |
+
+**`TypeName` and `VarType` of a Variant holding an object array** (20:28Z, a second project with a class `Class1`;
+native code and p-code identical, no errors). `Dim s(0) As T, x As Variant`, `Set s(0)` to an object of that type,
+`x = s`:
+
+| `T` | `TypeName(x)` | `VarType(x)` |
+|---|---|---|
+| `Class1`, `Object`, `Label`, `Control`, `Collection`, `Form`, `Form1`; and `Label` with no element set | `Object()` | 8201 |
+| `Variant`, its element `Set` to `Form1.Label1` | `Variant()` | 8204 |
+
+**Whole arrays of other classes through a Variant** (22:00Z and 22:01Z, two more projects whose `Form1` held `Label1`,
+`Text1` and `Command1`, each with `Tag = "10"`; native code and p-code identical). The same
+`Dim s(0) As A, d() As B, x As Variant`, `x = s`, `d = x`:
+
+| A, element | B | `d = x` | `TypeName(d(0))` | `d(0).Tag` |
+|---|---|---|---|---|
+| `TextBox`, `Text1` | `Control` | no error | `TextBox` | late |
+| `Control`, `Text1` | `TextBox` | no error | `TextBox` | early |
+| `TextBox`, `Text1` | `Object` | no error | `TextBox` | late |
+| `CommandButton`, `Command1` | `Control` | no error | `CommandButton` | late |
+| `Control`, `Command1` | `CommandButton` | no error | `CommandButton` | early |
+| `Control`, `Text1` | `Label` | no error | `TextBox` | early |
+| `TextBox`, `Text1` | `Label` | no error | `TextBox` | early |
+| `Label`, `Label1` | `TextBox` | no error | `Label` | early |
+| `Control`, `Label1` | `Object` | no error | `Label` | late |
+| `Object`, `Label1` | `Label` | no error | `Label` | early |
+| `Object`, `Label1` | `Control` | no error | `Label` | late |
+| `Label`, none set | `Control` | no error | `Nothing` | error 91 |
+| `Collection`, `New Collection` | `Control` | no error | `Collection` | error 438 |
+| `Collection`, `New Collection` | `Label` | no error | `Collection` | **crashed the process** (see below) |
+| `Label`, `Label1` | `Collection` | no error | `Label` | not read |
+| `Integer`, 7 | `Label` | **error 13**; `d` left unallocated (`UBound` raises 9) | | |
+| `Variant`, `Label1` | `Label`, and separately `Control` | **error 13**; `d` left unallocated | | |
+
+**Form and class arrays** (22:06Z, another project with a class module `Class1`; native code and p-code identical).
+Copy and `TypeName` only, with no member read after the crash below. Every copy raised no error:
+
+| A, element | B | `TypeName(d(0))` |
+|---|---|---|
+| `Label`, `Label1` | `Form1` | `Label` |
+| `Form1`, `Form1` | `Label` | `Form1` |
+| `Form`, `Form1` | `Form1` | `Form1` |
+| `Form1`, `Form1` | `Form` | `Form1` |
+| `Class1`, `New Class1` | `Label` | `Class1` |
+| `Label`, `Label1` | `Class1` | `Label` |
+| `Class1`, `New Class1` | `Collection` | `Class1` |
+| `Object`, `New Class1` | `Class1` | `Class1` |
+| `Class1`, `New Class1` | `Object` | `Class1` |
+| `Form1`, `Form1` | `Control` | `Form1` |
+
+**Unset elements** (22:09Z). `Dim s(2) As Label`, `s(0)` set to `Label1`, `s(1)` never set and `s(2)` `Set` to
+`Nothing`, copied through a Variant into an `Object()` and, separately, a `Control()`. In both, `d(1)` and `d(2)` each
+gave `TypeName` `Nothing`, `IsObject` True, `VarType` 9 and `Is Nothing` True: an element never set and one set to
+`Nothing` read the same.
+
+`UBound(d)` was 0 after every copy that succeeded. The one row native code and p-code answered differently was
+`Select Case` on a selector that raised an error under `On Error Resume Next`: native code took Case Else and p-code
+neither, as [an object used as a value](an-object-used-as-a-value.md) records.
+
+**The crash.** With a `Collection` copied into a `Label()`, reading `d(0).Tag` ended both builds' process with no error
+raised and no further output: an early-bound `Label` member read on an object that isn't a control. The probe was rerun
+without that read, and without the same read on the `Collection()` destination, to measure the rest. That is a defect,
+not behaviour to reproduce.
+
+**What it shows.**
+- **A numeric `Tag` is a String `Tag`.** `Tag = 10` stores `"10"`, and every path read it exactly as it read
+  `Tag = "10"`.
+- **A Boolean `Tag` doesn't tell the bindings apart.** `"True"` compared False with a Variant 9 and matched
+  `Case Is > 9` through early and late paths alike, so those rows check only that `Tag` holds a String.
+- **The declaration decided for form arrays,** `Dim` or `ReDim`, set directly or through a Variant: `As Form` late,
+  `As Form1` early.
+- **An array of objects in a Variant is an `Object()`,** 8201, whatever its element class.
+- **A Variant carries an array of objects into any object array.** VB6 copied an `Object()` held in a Variant whatever
+  the source and destination classes, forms, `Collection` and class modules included, without checking the elements. The
+  destination's own declaration decided how its elements read, even when an element was of another class. Only a source
+  that isn't an array of objects, `Integer()` or `Variant()`, raised 13.
+
+**What it overturned.** HexIDE's own premise. #7539's round 7 compared main's runtime with the branch's using
+`Tag = "10"` only, and found main read the paths above early, as the branch did. With `Tag = 10`, main stored the
+number, so it gave VB6's late answer on those paths where the branch didn't. Only the numeric row showed it. Round 8
+then copied whole arrays through a Variant only between the Label pairings measured first, as though VB6 checked the
+classes. It doesn't check them at all.
+
+**HexIDE:** #7539 pins these rows. `TypeName` of an object array held in a Variant (`Variant()` in HexIDE, `Object()` in
+VB6) is #7633.
+
+**Where HexIDE knowingly differs: the crash.** Reading an early-bound control member on an element that isn't a control,
+such as `d(0).Tag` with a `Collection` in a `Label()`, raises error 438, "Object doesn't support this property or
+method", where VB6 crashed. VB6's crash is a defect, and HexIDE reproduces intended behaviour rather than defects. 438
+is what a late-bound read of a missing member gives, here and in VB6 (the `Collection` in a `Control()` row above).

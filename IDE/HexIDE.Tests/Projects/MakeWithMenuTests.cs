@@ -30,6 +30,7 @@ public sealed class MakeWithMenuTests : IDisposable
         Makers = new ProjectMakers { Grants = [Grant] },
     };
     private readonly MakeChoiceStore choices;
+    private readonly Vb6ToolchainService inPlace;
     private readonly ProjectToolchainMakes makes;
     private readonly MakeWithMenuViewModel menu;
     private string Profile => Path.Join(directory, "profile");
@@ -65,7 +66,7 @@ public sealed class MakeWithMenuTests : IDisposable
         var packaged = new ProjectService(null!, windows, events, projects, Substitute.For<IRecentProjectsService>(),
             Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(), new FileBaselineStore(),
             strings, Substitute.For<IHeaderRefresher>(), Substitute.For<IComponentRegistry>(), contributed: types, trust: trust);
-        var inPlace = new Vb6ToolchainService(Substitute.For<ILspClient>(), events, windows, strings, trust, records,
+        inPlace = new Vb6ToolchainService(Substitute.For<ILspClient>(), events, windows, strings, trust, records,
             types, new NetworkOutputConsent(), new BuildGuard());
         makes = new ProjectToolchainMakes(types, choices, packaged, inPlace, windows, strings);
         menu = new MakeWithMenuViewModel(makes, choices, focus, strings);
@@ -240,6 +241,30 @@ public sealed class MakeWithMenuTests : IDisposable
         await makes.MakeAsync(project);
         first.Builds.Should().ContainSingle();
         compiler.Builds.Should().ContainSingle();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, "no toolchain could be used to build this project")]
+    [InlineData(true, "the project has not been saved")]
+    public async Task The_in_place_make_reports_why_it_cannot_build_the_project(bool unsaved, string reason)
+    {
+        var before = MakeOutcomes.Started;
+        if (unsaved)
+        {
+            var compiler = Compiler();
+            project.AbsolutePath = null;
+
+            (await inPlace.MakeInPlaceAsync(project, compiler)).Should().BeFalse();
+
+            compiler.Builds.Should().BeEmpty();
+        }
+        else
+            (await inPlace.MakeWithVb6Async(project)).Should().BeFalse();
+
+        MakeOutcomes.Started.Should().Be(before + 1);
+        var outcome = await MakeOutcomes.Latest!.Ended.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        outcome.WhyNot.Should().Be(reason);
+        outcome.BoxOpen.Should().BeTrue();
     }
 
     [AvaloniaTheory]

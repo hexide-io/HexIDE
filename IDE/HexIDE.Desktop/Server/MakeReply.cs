@@ -43,7 +43,7 @@ internal static class MakeReply
                 return $"Make hasn't finished after {wait.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s, and "
                        + (make.Current == MakeOutcomes.Stage.Writing
                            ? "is still writing the program."
-                           : "is still checking the project, before its save dialog.")
+                           : "is still checking the project.")
                        + " A message box it opens appears in dump_visual_tree.";
             await Task.WhenAny(make.Ended, Task.Delay(100, ct));
         }
@@ -69,14 +69,21 @@ internal static class MakeReply
             make.Current == MakeOutcomes.Stage.Asking && !make.Ended.IsCompleted;
     }
 
-    internal static string Describe(MakeOutcomes.Outcome outcome) => outcome.WhyNot is { } why
-        ? $"No program was made: {why}."
-          + (outcome.BoxOpen ? " A message box saying so is open, and Make waits on it: answer it with interact." : "")
-        : $"Made {outcome.ProgramPath} ({Bytes(outcome.ProgramSize)})"
-          + (outcome.Replaced ? ", writing over the file that was there" : "")
-          // What the two files are, which a first-contact caller couldn't tell from their names.
-          + $". It is the standalone runner, which carries .NET, and it runs the project zipped beside it in "
-          + $"{outcome.ProjectPath} ({Bytes(outcome.ProjectSize)}).";
+    internal static string Describe(MakeOutcomes.Outcome outcome)
+    {
+        if (outcome.WhyNot is { } why)
+            return $"No program was made: {why}."
+                   + (outcome.BoxOpen ? " A message box saying so is open, and Make waits on it: answer it with interact." : "");
+
+        var made = $"Made {outcome.ProgramPath} ({Bytes(outcome.ProgramSize)})"
+                   + (outcome.Replaced ? ", writing over the file that was there" : "");
+        if (outcome.InPlace)
+            return made + $". The toolchain built in place from {outcome.ProjectPath} ({Bytes(outcome.ProjectSize)}).";
+
+        // What the two files are, which a first-contact caller couldn't tell from their names.
+        return made + $". It is the standalone runner, which carries .NET, and it runs the project zipped beside it in "
+                    + $"{outcome.ProjectPath} ({Bytes(outcome.ProjectSize)}).";
+    }
 
     private static string Bytes(long n) => n.ToString("N0", CultureInfo.InvariantCulture) + " bytes";
 }
