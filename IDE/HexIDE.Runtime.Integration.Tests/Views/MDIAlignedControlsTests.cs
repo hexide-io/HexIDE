@@ -127,6 +127,110 @@ public class MDIAlignedControlsTests
         End Sub
         """;
 
+    // #7495, ta: VB6 SP6 native and p-code, oracle PR #7659.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_right_box_between_top_and_bottom_boxes_follows_the_measured_layout(double scaling)
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            Debug.Print "Show returned"
+            DoEvents
+            Debug.Print {Geometry("MDIForm1.Picture3")}
+            Debug.Print MDIForm1.Picture2.Left & "|" & MDIForm1.Picture2.Top
+            Debug.Print MDIForm1.Picture1.Left & "|" & MDIForm1.Picture1.Top
+            Form1.Show
+            DoEvents
+            Debug.Print {Geometry("Form1", child: true)}
+            With MDIForm1
+                Debug.Print "before Picture1.Height"
+                .Picture1.Height = 1200
+                Debug.Print "assignment returned"
+                DoEvents
+                Debug.Print .ScaleWidth & "|" & .ScaleHeight
+                Debug.Print {Geometry(".Picture3")}
+                Debug.Print "before Width"
+                .Width = .Width + 1500
+                Debug.Print "assignment returned"
+                DoEvents
+                Debug.Print .Width & "|" & .Height
+                Debug.Print {Geometry(".Picture3")}
+                Debug.Print "before Height"
+                .Height = .Height + 900
+                Debug.Print "assignment returned"
+                DoEvents
+                Debug.Print .Width & "|" & .Height & "|" & .ScaleWidth & "|" & .ScaleHeight
+                Debug.Print {Geometry(".Picture3")}
+                Debug.Print .Picture2.Left & "|" & .Picture2.Top
+                Debug.Print "before Picture3.Width"
+                .Picture3.Width = 1200
+                Debug.Print "assignment returned"
+                DoEvents
+                Debug.Print {Geometry(".Picture3")}
+                Debug.Print "area|" & .ScaleWidth
+            End With
+            """, scaling: scaling,
+            mdiBlocks: Blocks(Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""",
+            mdiEvents: Blocks(PictureResize(1), PictureResize(2), PictureResize(3)));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(
+            "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "3600|1755",
+            "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|1815", "Show returned", "MDIForm1 Activate",
+            "3660|600|900|1815", "0|2415", "0|0",
+            "Form1 Initialize", "Form1 Load", "Form1 Resize", "Form1 Activate", "0|0|3210|1365|2970|780",
+            "before Picture1.Height", "P3 Resize|900|1215", "P1 Resize|4560|1200", "assignment returned",
+            "3345|1155", "3660|1200|900|1215",
+            "before Width", "MDIForm1 Resize", "4845|1155", "P1 Resize|6060|1200", "P2 Resize|6060|300",
+            "assignment returned", "6300|3600", "5160|1200|900|1215",
+            "before Height", "MDIForm1 Resize", "4845|2055", "P3 Resize|900|2115", "assignment returned",
+            "6300|4500|5100|2055", "5160|1200|900|2115", "0|3315",
+            "before Picture3.Width", "P3 Resize|1200|2115", "assignment returned", "4860|1200|1200|2115", "area|4800");
+    }
+
+    // #7495, tb: VB6 SP6 native and p-code, oracle PR #7659.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_right_box_alone_follows_the_measured_layout(double scaling)
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            Debug.Print "Show returned"
+            DoEvents
+            With MDIForm1
+                Debug.Print {Geometry(".Picture3")}
+                Debug.Print "before Width"
+                .Width = .Width + 1500
+                Debug.Print "assignment returned"
+                DoEvents
+                Debug.Print {Geometry(".Picture3")}
+                Debug.Print "before Height"
+                .Height = .Height + 900
+                Debug.Print "assignment returned"
+                DoEvents
+                Debug.Print {Geometry(".Picture3")}
+                Debug.Print "before Picture3.Width"
+                .Picture3.Width = 1200
+                Debug.Print "assignment returned"
+                DoEvents
+                Debug.Print {Geometry(".Picture3")}
+                Debug.Print "area|" & .ScaleWidth
+            End With
+            """, scaling: scaling, mdiBlocks: Blocks(Picture("Picture3", 4, 0), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""", mdiEvents: PictureResize(3));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(
+            "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "3600|2655",
+            "P3 Resize|900|2715", "Show returned", "MDIForm1 Activate", "3660|0|900|2715",
+            "before Width", "MDIForm1 Resize", "5100|2655", "assignment returned", "5160|0|900|2715",
+            "before Height", "MDIForm1 Resize", "5100|3555", "P3 Resize|900|3615", "assignment returned", "5160|0|900|3615",
+            "before Picture3.Width", "P3 Resize|1200|3615", "assignment returned", "4860|0|1200|3615", "area|4800");
+    }
+
     // #7090 step 6, with the window system's 301-device-pixel height for 201 DIPs at 150%.
     [AvaloniaFact]
     public void The_platform_report_after_a_width_assignment_does_not_raise_a_second_MDI_Resize()
@@ -346,7 +450,6 @@ public class MDIAlignedControlsTests
 
     [AvaloniaTheory]
     [InlineData(0)]
-    [InlineData(4)]
     public void Unmeasured_Align_values_refuse_before_Initialize(int align) =>
         Refuses(Picture("Picture1", align, 0), $"MDIForm (PictureBox Align {align})");
 
@@ -354,6 +457,16 @@ public class MDIAlignedControlsTests
     public void Two_controls_on_the_left_edge_refuse_before_Initialize() =>
         Refuses(Blocks(Picture("Picture2", 3, 1, "Left = 900"), Picture("Picture1", 3, 0)),
             "MDIForm (two aligned controls on the left edge)");
+
+    [AvaloniaFact]
+    public void Two_boxes_on_the_right_edge_refuse_before_Initialize() =>
+        Refuses(Blocks(Picture("Picture2", 4, 1, "Left = 2760"), Picture("Picture1", 4, 0, "Left = 3660")),
+            "MDIForm (two aligned controls on the right edge)");
+
+    [AvaloniaFact]
+    public void A_box_on_each_side_refuses_before_Initialize() =>
+        Refuses(Blocks(Picture("Picture2", 4, 1), Picture("Picture1", 3, 0)),
+            "MDIForm (aligned controls on the left and right edges)");
 
     [AvaloniaFact]
     public void Two_bottom_boxes_with_the_same_saved_outside_position_refuse_before_Initialize() =>
@@ -433,13 +546,17 @@ public class MDIAlignedControlsTests
 
     [AvaloniaTheory]
     [InlineData("Picture2.Height = 600", "Height")]
-    [InlineData("Picture3.Width = 1200", "Width")]
     [InlineData("Picture1.Width = 1200", "Width")]
     public void Unmeasured_assignments_refuse_at_the_statement(string assignment, string member)
     {
         Refuses(Blocks(Picture("Picture3", 3, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0)),
             $"MDIForm (PictureBox {member} assignment)", $"MDIForm1.Show\r\nMDIForm1.{assignment}");
     }
+
+    [AvaloniaFact]
+    public void A_left_box_still_refuses_Width_assignment_at_the_statement() =>
+        Refuses(Picture("Picture3", 3, 0), "MDIForm (PictureBox Width assignment)",
+            "MDIForm1.Show\r\nMDIForm1.Picture3.Width = 1200");
 
     [AvaloniaFact]
     public void Top_height_with_a_left_neighbour_later_in_the_file_refuses() =>

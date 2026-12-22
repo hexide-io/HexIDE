@@ -4707,7 +4707,7 @@ path SHALL refuse with #5313.
 
 The MDI form SHALL use its saved client size for the menu bar, controls and workspace. A visible menu bar occupies
 the top of the client area and uses the same white brush as an ordinary form, inferred in [#7154](https://github.com/hexide-io/HexIDE/issues/7154).
-The runtime SHALL support PictureBoxes on the top, bottom and left edges, Toolbars on the top or bottom edge
+The runtime SHALL support PictureBoxes on the top, bottom, left and right edges, Toolbars on the top or bottom edge
 and a StatusBar on the bottom edge. The top edge can stack PictureBoxes and Toolbars, and the bottom edge
 can stack PictureBoxes and one StatusBar. The form also supports Timer, CommonDialog and ImageList.
 [VB6 SP6 client-area measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md).
@@ -4755,7 +4755,7 @@ This extends the intrinsic-control measurements by inference in [#7494](https://
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a project UserControl, carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a StatusBar sharing the top or right edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a project UserControl, carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left or right edge, a right PictureBox with an aligned control on the left edge, a StatusBar sharing the top edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form
@@ -4776,7 +4776,15 @@ This extends the intrinsic-control measurements by inference in [#7494](https://
 #### Scenario: Resize the MDI form's client area
 
 - **WHEN** the program resizes the loaded MDI form's client area or the window system resizes it after its first Show
-- **THEN** the MDI form's Resize SHALL run first, then each aligned PictureBox whose dimensions changed SHALL raise Resize in top, bottom, left order and from the outside in along each edge
+- **THEN** the MDI form's Resize SHALL run first, then each aligned PictureBox whose dimensions changed SHALL raise Resize in top, bottom, left, right order and from the outside in along each edge
+
+#### Scenario: Lay out a right-aligned PictureBox
+
+- **WHEN** the program shows or resizes an MDI form with one right-aligned PictureBox, with or without top and bottom PictureBoxes
+- **THEN** the box SHALL keep its width, track the right edge and span the height left by the horizontal controls
+- **AND** the workspace SHALL exclude its width and a form resize that only moves the box SHALL raise no Resize for it
+
+[#7495](https://github.com/hexide-io/HexIDE/issues/7495), [VB6 SP6 ta and tb, oracle PR #7659](https://github.com/hexide-io/HexIDE/pull/7659).
 
 #### Scenario: Stack controls on the top and bottom edges
 
@@ -4790,9 +4798,10 @@ This extends the intrinsic-control measurements by inference in [#7494](https://
 
 #### Scenario: Resize the aligned controls and workspace
 
-- **WHEN** a PictureBox alone on the top edge changes Height, only that control and the left PictureBox change size, and the left box precedes the top box in the saved form
-- **THEN** the runtime SHALL raise Resize on the left PictureBox first and the top PictureBox second
+- **WHEN** a PictureBox alone on the top edge changes Height, only that control and a side PictureBox change size, and the side box precedes the top box in the saved form
+- **THEN** the runtime SHALL raise Resize on the side PictureBox first and the top PictureBox second
 - **AND** a Height assignment to a PictureBox on a shared edge SHALL succeed when no other PictureBox changes size, with Resize only if the assigned box changes size
+- **AND** a Width assignment to a right PictureBox SHALL succeed when only that box changes size, raising its Resize without an MDI Resize
 - **AND** other PictureBox Width and Height assignments SHALL refuse naming #5313
 - **AND** changing a PictureBox's visibility raises Resize only on PictureBoxes whose size changes, refusing if several would resize
 
