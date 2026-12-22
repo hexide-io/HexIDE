@@ -42,6 +42,18 @@ naming the selector and the property.
 - **WHEN** a granted owner's look sets `IsVisible` under a pointer-over selector
 - **THEN** the whole look is refused, and the log names the selector and the property
 
+### Requirement: A look's theme for the chrome's frames SHALL set only their edges' colours
+`Bevel` frames the menu, the toolbars and the status bar. A theme for it SHALL set only the colours of its edges, and one
+that sets anything else, its shape included, SHALL refuse the whole look. A template MAY use one and set what it likes on it.
+
+#### Scenario: A look gives every frame a thick border
+- **WHEN** a granted owner's look holds a theme for `Bevel` that sets its thickness
+- **THEN** the whole look is refused, the log names the setter, and the status bar keeps its room
+
+#### Scenario: A button drawn with a bevel
+- **WHEN** a granted owner's theme for buttons has a template with a `Bevel` that has a shape and a thickness
+- **THEN** it is accepted
+
 ### Requirement: A look's theme MAY be based on the core's own theme for the same type
 A theme MAY be based on the core look's own theme for the same control type, known by being that very theme. What the
 core's theme sets SHALL NOT be checked, since the core look sets it already; what the look's theme sets over it SHALL be.
@@ -58,7 +70,8 @@ the whole look.
 
 ### Requirement: A look's theme SHALL NOT leave a control drawing nothing
 A theme with no template, its own or its base's, set whatever the control's state, SHALL refuse the whole look, since a
-theme for a type replaces the core's. So SHALL a theme that makes a control's text colour transparent or unset.
+theme for a type replaces the core's. So SHALL a theme that makes a control's text colour transparent or unset. `Bevel` has
+no template to leave out, since it draws itself.
 
 #### Scenario: A look leaves out a template
 - **WHEN** a granted owner's look holds a theme for buttons with colours and no template, based on nothing
@@ -112,6 +125,28 @@ shown once what holds it is open.
 - **THEN** the status bar's automation section and its Stop, and Tools → Stop Automation, draw with the core look and
   are shown
 
+### Requirement: A look SHALL leave what says the IDE is being driven its room
+The status bar SHALL have its height before the menu, the toolbars and the documents have theirs, and SHALL be drawn over
+them, so that nothing a look makes larger can push it out of the window or cover it. Under each look HexIDE ships, its
+automation sections SHALL show what they show under the core look, pixel for pixel, at the window sizes the test
+measures, from 1600 by 900 down to 136 by 90.
+
+#### Scenario: A look with tall buttons
+- **WHEN** a look gives every button a least height taller than the window and automation is on
+- **THEN** the status bar's automation sections show whole
+
+#### Scenario: A narrow window
+- **WHEN** a look HexIDE ships is active and the window is too narrow for the whole status bar
+- **THEN** the automation sections show what they show with no look
+
+### Requirement: The status bar SHALL come last in the main window's tree
+The status bar SHALL come after the menu, the toolbars and the documents in the main window's tree, whatever order they're
+laid out in, so that a screen reader reads the menu first and the paths of the menu and toolbars stay as they are.
+
+#### Scenario: A script presses a toolbar button by its path
+- **WHEN** a path to a toolbar button was saved before the status bar was given its room first
+- **THEN** it still finds the button
+
 ### Requirement: The window's title SHALL stay out of a look's reach
 A look SHALL NOT style a window, and the main window SHALL NOT draw a title bar of its own in the chrome, since its title
 says when unsigned add-ins may load and when the IDE is in recovery mode.
@@ -147,18 +182,28 @@ look's owner or revoking its consent SHALL leave the core look at the next start
 - **WHEN** the IDE starts in recovery mode with a look selected
 - **THEN** no look is loaded and the core look applies
 
+### Requirement: A fault while a look is checked SHALL NOT stop the IDE from starting
+Any fault while a look is being checked SHALL leave the core look, with the fault in the log, and the IDE SHALL start.
+
+#### Scenario: The folder that remembers failed starts can't be read
+- **WHEN** a look is selected and listing that folder is refused
+- **THEN** the IDE starts with the core look, and the log says what was refused
+
 ### Requirement: A look that ended the last start before its first frame SHALL be skipped
-The IDE SHALL record that a look is activating before the first frame and clear the record once the first frame has
-rendered. When the record is still there at the next start, the IDE SHALL skip that look, apply the core look, and
-say so in the look setting until the person selects a look again.
+The IDE SHALL record that a look is activating before the first frame, and clear the record once the first frame has
+rendered or the IDE closes as asked. When a start left its record, a later one SHALL skip that look, apply the core look,
+and say so in the look setting until the person selects a look again. A record held by an IDE that's still starting on the
+same profile SHALL NOT count, and a look SHALL NOT activate when its start can't be recorded.
 
 #### Scenario: A look crashed the last start
 - **WHEN** the IDE starts and the last start ended before its first frame with a look activating
 - **THEN** the core look applies, and Options says the look was skipped because the last start with it failed
 
 ### Requirement: High contrast SHALL suspend a look
-While a high-contrast palette is active, chosen by the person or followed from the platform, the core look SHALL apply,
-with its icons, and the look setting SHALL say the look is suspended.
+When the IDE starts with a high-contrast palette active, chosen by the person or followed from the platform, the core look
+SHALL apply, with its icons, and the look setting SHALL say the look is suspended. When one becomes active while a look is
+applied, its colours SHALL apply at once, since a look takes every colour from the theme, and the core look SHALL apply at
+the next start.
 
 #### Scenario: The platform switches to high contrast
 - **WHEN** a look is active and the IDE starts with a high-contrast palette followed from the platform

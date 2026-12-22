@@ -16,12 +16,35 @@ internal static class LookScope
         AvaloniaProperty.RegisterAttached<StyledElement, StyledElement?>("Root", typeof(LookScope), inherits: true);
 
     /// <summary>
-    /// Gives <paramref name="root"/> <paramref name="look"/>. Before its content is set: a control takes its theme as it's
-    /// attached and never looks again, so content already there would keep half of each look.
+    /// Gives <paramref name="window"/> <paramref name="look"/>, before it's shown. A control takes its theme as it's attached and
+    /// never looks again, so content that's already there is taken out and put back, which attaches it anew. The main window's
+    /// is: it's made before the add-in that brings the look has loaded.
     /// </summary>
+    internal static void Give(Window window, RegisteredLook look)
+    {
+        if (window.IsVisible)
+            throw new InvalidOperationException("A look is given to a window before it's shown.");
+        if (window.Content is not StyledElement content)
+        {
+            // None yet, or a view model, whose view is made when the window is shown.
+            Apply(window, look);
+            return;
+        }
+
+        // Held while it's out of the window, so what's bound to it, the menus among them, isn't torn down and built again.
+        var held = content.IsSet(StyledElement.DataContextProperty) ? null : content;
+        if (held is not null)
+            held.DataContext = window.DataContext;
+        window.Content = null;
+        Apply(window, look);
+        window.Content = content;
+        held?.ClearValue(StyledElement.DataContextProperty);
+    }
+
+    /// <summary>Gives <paramref name="root"/>, whose content isn't attached yet, <paramref name="look"/>.</summary>
     internal static void Apply(ContentControl root, RegisteredLook look)
     {
-        if (root.Content is not null)
+        if (root.Content is StyledElement)
             throw new InvalidOperationException("A look is given to a window before its content.");
         var themes = new ResourceDictionary();
         foreach (var (type, theme) in look.Themes)

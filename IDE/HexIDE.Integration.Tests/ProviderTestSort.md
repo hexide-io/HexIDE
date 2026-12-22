@@ -72,6 +72,8 @@ A test that reaches the provider only at run time, through the application's com
 | `Localization/BasicProviderLanguagePackTests.cs` | split |
 | `Localization/LanguagePackAreaCompositionTests.cs` | split |
 | `Looks/CoreLookTests.cs` | split |
+| `Looks/IndicatorRoomTests.cs` | split |
+| `Looks/LookActivationTests.cs` | split |
 | `Looks/TrustSurfaceLookTests.cs` | split |
 | `RealComposition.cs` | split |
 | `RegionStandInFormat.cs` | provider |

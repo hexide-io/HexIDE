@@ -138,11 +138,7 @@ public sealed class TrustColourTests : IDisposable
     {
         var origin = surface.TranslatePoint(default, TopLevel.GetTopLevel(surface)!)!.Value;
         var area = new PixelRect((int)Math.Ceiling(origin.X), (int)Math.Ceiling(origin.Y), (int)surface.Bounds.Width, (int)surface.Bounds.Height);
-        using var locked = frame.Lock();
-        var bytes = new byte[area.Width * area.Height * 4];
-        for (var y = 0; y < area.Height; y++)
-            Marshal.Copy(locked.Address + (area.Y + y) * locked.RowBytes + area.X * 4, bytes, y * area.Width * 4, area.Width * 4);
-        return (area.Size, bytes);
+        return (area.Size, LoudLook.Pixels(frame, area));
     }
 
     private static int Colours(byte[] pixels) => MemoryMarshal.Cast<byte, uint>(pixels).ToArray().Distinct().Count();

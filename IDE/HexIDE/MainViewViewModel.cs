@@ -350,6 +350,9 @@ public partial class MainViewViewModel : ObservableObject
     {
         internal event Action<IDockable, bool>? KeyboardFocusRequested;
 
+        /// <summary>Gives a window that floats tools the look the main one has (#7491), or null with the core look.</summary>
+        internal Action<Window>? DressFloating { get; set; }
+
         internal void FocusDockable(IDock dock, IDockable dockable, bool reactivating = false)
         {
             base.SetFocusedDockable(dock, dockable);
@@ -543,6 +546,7 @@ public partial class MainViewViewModel : ObservableObject
                 {
                     if (e.Property == IsActiveProperty) UpdateChrome();
                 };
+                factory.DressFloating?.Invoke(this);
             }
 
             private void UpdateChrome()
