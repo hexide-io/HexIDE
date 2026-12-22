@@ -863,8 +863,8 @@ list or signature help SHALL do the same. Moving the pointer into the tip SHALL 
 
 ### Requirement: Safe hover content
 
-Raw HTML and diagnostic messages SHALL remain literal text. HTTP(S) links SHALL open in the browser
-only on click. A file link SHALL open only a document the project already holds, and SHALL do nothing for any
+Raw HTML and diagnostic messages SHALL remain literal text. A click on an HTTP(S) link SHALL show its address and
+ask before the browser opens it, as for a document link, because its label is the server's own. A file link SHALL open only a document the project already holds, and SHALL do nothing for any
 other file, because a server's link is not the user choosing a file. Command links SHALL remain inert text.
 
 #### Scenario: Untrusted hover content
@@ -872,8 +872,11 @@ other file, because a server's link is not the user choosing a file. Command lin
 - **THEN** the HTML appears as those characters and the command cannot run
 
 #### Scenario: Link activation
-- **WHEN** the user clicks an HTTP(S) or file link in a hover
-- **THEN** it opens in the browser, or for a file link in the project's own document, with no navigation merely from hovering
+- **WHEN** the user clicks an HTTP(S) link in a hover
+- **THEN** HexIDE shows its address and asks, and the browser opens it only on Yes
+- **WHEN** the user clicks a file link in a hover
+- **THEN** it opens in the project's own document
+- **AND** nothing is followed merely from hovering
 
 #### Scenario: A file link outside the project
 - **WHEN** the user clicks a hover's file link to a file the project does not hold
@@ -3156,12 +3159,12 @@ A non-external URI naming no loaded member SHALL answer `success: false` without
 ### Requirement: External document navigation requires consent
 
 External requests SHALL ask every time in the shared server-question queue, under the server's display
-name and with the full URI. They SHALL wait out a running program or another modal without blocking
+name and with the full URI, escaped as it is launched. They SHALL wait out a running program or another modal without blocking
 messages. No SHALL receive initial focus, so Enter and Escape decline.
 Only Yes SHALL launch the URI through the system launcher. The answer SHALL be true only
 when launched; No, dismissal, invalid URI or launch failure SHALL answer false. Only `http`, `https` and
-`mailto` URIs SHALL be offered; any other scheme, such as `file:` naming a program, SHALL be refused with
-`success: false` without asking or launching.
+`mailto` URIs SHALL be offered; any other scheme, such as `file:` naming a program, and any URI whose host is not
+a valid name, SHALL be refused with `success: false` without asking or launching.
 
 #### Scenario: External navigation requires consent each time
 
@@ -3170,6 +3173,11 @@ when launched; No, dismissal, invalid URI or launch failure SHALL answer false. 
 - **AND** No is initially focused; Enter, Escape or dismissal returns `success: false` without launching anything
 - **AND** Yes invokes the system launcher and returns its success
 - **AND** requesting the same URI again asks again
+
+#### Scenario: An address that hides part of itself
+
+- **WHEN** a server requests an external URI holding a line break, or a character that hides or reorders text
+- **THEN** the question shows it as an escape, on one line
 
 #### Scenario: Only web and mail links are offered
 

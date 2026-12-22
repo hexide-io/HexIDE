@@ -42,6 +42,7 @@ public sealed class DocumentLinkTests : IDisposable
     private CodeEditorViewModel? code;
     private EditorService? editors;
     private int questions;
+    private readonly System.Collections.Generic.List<string> asked = [];
     private int launches;
     private bool answerYes;
 
@@ -71,6 +72,7 @@ public sealed class DocumentLinkTests : IDisposable
         var prompts = new ServerMessagePrompt((_, request, _, _) =>
         {
             questions++;
+            asked.Add(request.Message);
             return Task.FromResult<Task<MessageActionItem?>?>(Task.FromResult<MessageActionItem?>(request.Actions![answerYes ? 0 : 1]));
         });
         var external = new ServerDocumentNavigation(prompts, localization, (_, _) =>
@@ -183,6 +185,40 @@ public sealed class DocumentLinkTests : IDisposable
         launches.Should().Be(1);
         status.DidNotReceive().SetTemporaryMessage(Arg.Any<string>(), Arg.Any<TimeSpan>());
         editor.CaretOffset.Should().Be(8);
+    }
+
+    // A hover's web link has the server's own label, so it goes the same way: its address, and a question (#7807).
+    [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task AHoversWebLink_ShowsItsAddressAndAsks(bool codeWindow, bool yes)
+    {
+        answerYes = yes;
+        settings.AutoQuickInfo.Returns(true);
+        client.SupportsCapability(Arg.Any<string>(), "hoverProvider").Returns(true);
+        client.RequestHoverAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>())
+            .Returns(new HoverResult(new MarkupContent("markdown", "[Help](https://example.com/real)")));
+        var editor = await Show(target: null, codeWindow);
+        UiAutomationDriver.Hover(editor, null, null, null, out _).Success.Should().BeTrue();
+        for (var i = 0; i < 100 && ToolTip.GetTip(editor) is not ToolTip; i++)
+        {
+            await Task.Delay(30, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+        }
+        var tip = ToolTip.GetTip(editor).Should().BeOfType<ToolTip>().Subject;
+        var text = (TextBlock)((StackPanel)((StackPanel)tip.Content!).Children.Single()).Children.Single();
+        var link = (HyperlinkButton)text.Inlines!.OfType<Avalonia.Controls.Documents.InlineUIContainer>().Single().Child!;
+        questions.Should().Be(0, "hovering follows nothing");
+
+        link.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await Task.Delay(30, TestContext.Current.CancellationToken);
+        Dispatcher.UIThread.RunJobs();
+
+        asked.Should().ContainSingle().Which.Should().EndWith("https://example.com/real");
+        ToolTip.GetIsOpen(editor).Should().BeFalse("the tip could cover the question");
+        launches.Should().Be(yes ? 1 : 0);
     }
 
     [AvaloniaFact]
