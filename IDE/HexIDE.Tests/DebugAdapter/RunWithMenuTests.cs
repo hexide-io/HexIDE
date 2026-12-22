@@ -88,7 +88,7 @@ public class RunWithMenuTests : IdeCompositionTestBase
         }
 
         public RunWithMenuViewModel NewMenu(IProjectRunnerService runner) =>
-            new(Launches, Choices, Projects, runner, strings, contributed, Builder);
+            new(Launches, Choices, Projects, runner, strings, contributed, Builder, Engine);
 
         public ProjectRunnerService NewRunner() => new(Substitute.For<IEventBus>(), Projects, strings,
             Substitute.For<IDebugController>(), Substitute.For<IBreakpointService>(), new WatchService(),
@@ -111,6 +111,48 @@ public class RunWithMenuTests : IdeCompositionTestBase
         fixture.Menu.Choices.Select(item => (item.Header, item.IsChecked)).Should().Equal(
             ("In the IDE", true), ("Make and start with Compiler", false));
         fixture.Menu.Starts.Select(item => item.Header).Should().Equal("Make and start with Compiler");
+    }
+
+    [AvaloniaFact]
+    public async Task F5_Runs_omits_the_IDE_when_no_engine_runs_the_project()
+    {
+        await using var fixture = new Fixture();
+        fixture.Engine.RunsIt = false;
+        using var compiler = fixture.Register();
+
+        fixture.Menu.Refresh();
+
+        fixture.Menu.Choices.Select(item => (item.Header, item.IsChecked)).Should().Equal(
+            ("Make and start with Compiler", false));
+    }
+
+    [AvaloniaFact]
+    public async Task F5_Runs_keeps_a_stored_IDE_choice_when_no_engine_runs_the_project()
+    {
+        await using var fixture = new Fixture();
+        fixture.Project.Offers = ProjectOffers.Nothing;
+        fixture.Engine.RunsIt = false;
+        fixture.Choices.Set(fixture.Project, null);
+        using var compiler = fixture.Register();
+
+        fixture.Menu.Refresh();
+
+        fixture.Menu.Choices.Select(item => (item.Header, item.IsChecked)).Should().Equal(
+            ("In the IDE", true), ("Make and start with Compiler", false));
+    }
+
+    [AvaloniaFact]
+    public async Task F5_Runs_offers_the_IDE_when_the_engine_runs_a_project_that_does_not_offer_runs()
+    {
+        await using var fixture = new Fixture();
+        fixture.Project.Offers = ProjectOffers.Nothing;
+        fixture.Engine.RunsIt = true;
+        using var launch = fixture.Launches.Register(Launch("RDCore"), "com.rdcore.hexide", "RDCore for HexIDE");
+
+        fixture.Menu.Refresh();
+
+        fixture.Menu.Choices.Select(item => (item.Header, item.IsChecked)).Should().Equal(
+            ("In the IDE", true), ("RDCore (from RDCore for HexIDE)", false));
     }
 
     [AvaloniaFact]
