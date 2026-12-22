@@ -1352,7 +1352,9 @@ its servers immediately; already loaded in-process add-in code still requires a 
 
 A project holding code from outside this computer that hasn't been allowed, or naming a member its load refused, is
 held until a code-trust answer clears it (#7484, #6907; `untrusted-code`'s spec and
-[untrusted-code.md](untrusted-code.md)). The registry asks `ILanguageServerReach` before it tells a server anything:
+[untrusted-code.md](untrusted-code.md)). So is the path each refused member or group project names, and any folder
+holding it, which none of the project's folders holds (#7632). The registry asks `ILanguageServerReach` before it tells
+a server anything:
 - **Claimants leave out held servers.** `ClaimantsFor` drops a server not HexIDE's own from a held project's document,
   so no open, change, save, close or request reaches it. File operations and the IDE's watched-file notices are
   filtered the same way.

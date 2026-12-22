@@ -215,6 +215,112 @@ public sealed class LanguageServerReachTests : IDisposable
         reach.MayTell(second).Should().BeFalse("a relative path leads somewhere else from each folder");
     }
 
+    // The .vbp route keeps a remote member in this host's separators, so the two ways a file may write it are one key (#7618).
+    [AvaloniaFact]
+    public async Task Two_projects_writing_a_remote_module_with_either_separator_share_one_answer()
+    {
+        var (a, first) = await Loaded("A", "Module=Remote; //192.0.2.1/hexide/Remote.bas");
+        var (_, second) = await Loaded("B", @"Module=Remote; \\192.0.2.1\hexide\Remote.bas");
+        var reach = Reach();
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await reach.AskAsync("Some Server", Uri(a.Modules.Single().AbsolutePath!), TestContext.Current.CancellationToken))
+            .Should().BeTrue();
+
+        reach.MayTell(first).Should().BeTrue();
+        reach.MayTell(second).Should().BeTrue("both name one file, in this host's separators");
+        asked.Should().ContainSingle();
+    }
+
+    // #7632: the path a refused member names is in none of its project's places, so it is held by itself, as HexIDE names it
+    // and as a server's own watch would, along with any folder holding it. A file beside it is not the project's.
+    [AvaloniaFact]
+    public async Task A_refused_members_own_path_is_held_until_a_yes_whichever_spelling_names_it()
+    {
+        var (a, _) = await Loaded("A", @"Module=Remote; \\192.0.2.1\hexide\Remote.bas");
+        var remote = Vb6ProjectPaths.ToHostPath(@"\\192.0.2.1\hexide\Remote.bas");
+        var spellings = new[]
+        {
+            remote,
+            "//192.0.2.1/hexide/Remote.bas",
+            LspDocumentUri.ForFile(remote),
+            Vb6ProjectPaths.ToHostPath(@"\\192.0.2.1\hexide"),
+        };
+        var beside = Vb6ProjectPaths.ToHostPath(@"\\192.0.2.1\hexide\Other.bas");
+        var reach = Reach();
+
+        foreach (var spelling in spellings)
+            reach.MayTell(spelling).Should().BeFalse($"{spelling} names the refused member or a folder holding it");
+        reach.MayTell(beside).Should().BeTrue("a file beside the refused member is nothing of the project's");
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await reach.AskAsync("Some Server", Uri(a.Modules.Single().AbsolutePath!), TestContext.Current.CancellationToken))
+            .Should().BeTrue();
+
+        foreach (var spelling in spellings)
+            reach.MayTell(spelling).Should().BeTrue($"the Yes covers {spelling}");
+    }
+
+    // The answer's key keeps `..` as written (#7618), but the hold reads the path as this host would, so the file it leads to
+    // is held too. Holding a spelling the key keeps apart errs towards telling a server less.
+    [AvaloniaFact]
+    public async Task A_refused_path_through_dot_dot_holds_the_file_it_leads_to()
+    {
+        await Loaded("A", @"Module=Remote; \\192.0.2.1\hexide\Sub\..\Remote.bas");
+        var reach = Reach();
+
+        reach.MayTell(Vb6ProjectPaths.ToHostPath(@"\\192.0.2.1\hexide\Remote.bas")).Should().BeFalse();
+        reach.MayTell(Vb6ProjectPaths.ToHostPath(@"\\192.0.2.1\hexide\Other.bas")).Should().BeTrue();
+    }
+
+    // A refused path is made full by text alone and never expanded, since nothing is read from where it points (#6120). So
+    // what is told about is matched by its text as well as by its long name: a refused path written short is held as
+    // written, and one written long is held by its short name.
+    [AvaloniaFact(Skip = @"Needs Windows and a short name GetFullPath expands, C:\PROGRA~1", SkipUnless = nameof(HasShortName))]
+    public async Task A_refused_path_with_a_short_name_is_held_either_way_and_never_read()
+    {
+        var longName = Path.GetFullPath(ShortName);
+        await Loaded("A", @"Module=Remote; " + ShortName + @"\HexIDE-reach-none\Remote.bas:secret");
+        await Loaded("B", @"Module=Second; " + longName + @"\HexIDE-reach-none\Second.bas:secret");
+        var touched = new List<string>();
+        var attributes = HexIDE.IO.LocalPath.Attributes;
+        HexIDE.IO.LocalPath.Attributes = path =>
+        {
+            touched.Add(path);
+            return attributes(path);
+        };
+        LanguageServerReach reach;
+        try
+        {
+            reach = Reach();
+            reach.MayTell(directory).Should().BeFalse("a folder holding the projects, asked so that the reach is read");
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributes;
+        }
+
+        touched.Should().NotContain(path => path.StartsWith(ShortName, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(longName, StringComparison.OrdinalIgnoreCase), "nothing is read from where a refused path points");
+        reach.MayTell(ShortName + @"\HexIDE-reach-none\Remote.bas:secret").Should().BeFalse("A's, as A wrote it");
+        reach.MayTell(ShortName + @"\HexIDE-reach-none\Second.bas:secret").Should().BeFalse("B's, by its short name");
+        reach.MayTell(LspDocumentUri.ForFile(ShortName + @"\HexIDE-reach-none\Other.bas")).Should().BeTrue();
+    }
+
+    // A refused path is text someone else chose. One GetFullPath refuses still holds its project, and the reach still answers.
+    [AvaloniaFact]
+    public void A_refused_path_GetFullPath_refuses_still_holds_its_project()
+    {
+        var folder = Folder("Refused");
+        var other = Folder("Mine");
+        var project = Project("Sample", folder);
+        project.RecordRefusedMember("Remote\0.bas", Vb6ProjectPaths.ToHostPath(@"\\192.0.2.1\hexide\Remote" + "\0" + ".bas"));
+        var reach = Reach();
+
+        reach.MayTell(folder).Should().BeFalse();
+        reach.MayTell(other).Should().BeTrue();
+    }
+
     private const string ShortName = @"C:\PROGRA~1";
 
     public static bool HasShortName => OperatingSystem.IsWindows() && Directory.Exists(ShortName)

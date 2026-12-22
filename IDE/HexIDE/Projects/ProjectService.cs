@@ -854,7 +854,7 @@ public partial class ProjectService : IProjectService
             {
                 Log.Warning("ProjectService: refused group project {Path} in {GroupPath}", relPath, groupPath);
                 refused.Add(relPath);
-                refusedWhere.Add(absPath);
+                refusedWhere.Add(RefusedPath.Of(relPath, absPath).Where);
                 continue;
             }
             absPath = Path.GetFullPath(absPath);

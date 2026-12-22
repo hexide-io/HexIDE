@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
 using HexIDE.IDE;
 using HexIDE.IO;
 using HexIDE.Localization;
@@ -148,6 +150,66 @@ public sealed class GroupProjectReachTests : IDisposable
         opened.Should().Equal(Path.Join(directory, "First.vbp"));
         messages.Should().ContainSingle().Which.Should().Contain(written);
         manager.CurrentGroup!.RefusedProjects.Select(r => r.Written).Should().Equal(written);
+    }
+
+    // #7632: a project on another computer leads there from any folder, so the group's refusal is kept as written, in this
+    // host's separators, as a project member's is (#7618). Nothing is resolved: off Windows GetFullPath collapses the leading
+    // `//` into a local path, and on Windows it folds `..` into the share.
+    [Theory]
+    [InlineData(Remote)]
+    [InlineData("//192.0.2.1/hexide/Remote.vbp")]
+    [InlineData(@"\\192.0.2.1\hexide\..\other\Remote.vbp")]
+    [InlineData(@"\\?\UNC\192.0.2.1\hexide\Remote.vbp")]
+    [InlineData(@"\\.\UNC\192.0.2.1\hexide\Remote.vbp")]
+    public async Task A_refused_project_on_another_computer_is_kept_as_written_in_this_hosts_separators(string written)
+    {
+        WriteProject("First");
+
+        await service.OpenProject(WriteGroup($"Project=First.vbp\r\nProject={written}\r\n"));
+
+        manager.CurrentGroup!.RefusedProjects.Should().ContainSingle()
+            .Which.Where.Should().Be(Vb6ProjectPaths.ToHostPath(written));
+    }
+
+    // Anything else stays joined to the group's folder, so two groups writing it from different folders are asked about
+    // separately (#7484).
+    [Theory(Skip = "A file stream is Windows'.", SkipUnless = nameof(OnWindows))]
+    [InlineData(@"First.vbp:hidden")]
+    [InlineData(@"Sub\First.vbp:hidden")]
+    public async Task On_Windows_a_refused_stream_stays_joined_to_the_groups_folder(string written)
+    {
+        WriteProject("First");
+
+        await service.OpenProject(WriteGroup($"Project=First.vbp\r\nProject={written}\r\n"));
+
+        manager.CurrentGroup!.RefusedProjects.Should().ContainSingle()
+            .Which.Where.Should().Be(Path.Join(directory, written));
+    }
+
+    // #7632: a held group's refused project is held by its own path, which is in none of the group's places, and so is any
+    // folder holding it, until a Yes. Off Windows that path is the one the group's file names, in this host's separators.
+    [AvaloniaFact]
+    public async Task A_groups_refused_project_is_held_by_its_own_path_until_a_yes()
+    {
+        WriteProject("First");
+        await service.OpenProject(WriteGroup($"Project=First.vbp\r\nProject={Remote}\r\n"));
+        var strings = Substitute.For<ILocalizationService>();
+        strings.GetString(Arg.Any<string>()).Returns(ci => ci.Arg<string>());
+        var reach = new LanguageServerReach(() => manager, new CodeTrust(windows, strings, _ => false), strings);
+        var remote = Vb6ProjectPaths.ToHostPath(Remote);
+        var spellings = new[] { remote, LspDocumentUri.ForFile(remote), Vb6ProjectPaths.ToHostPath(@"\\192.0.2.1\hexide") };
+
+        foreach (var spelling in spellings)
+            reach.MayTell(spelling).Should().BeFalse($"{spelling} names the refused project or a folder holding it");
+        reach.MayTell(Vb6ProjectPaths.ToHostPath(@"\\192.0.2.1\hexide\Other.vbp")).Should().BeTrue("nothing of the group's");
+
+        windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(),
+                Arg.Any<Window?>(), Arg.Any<MessageBoxLayout>())
+            .Returns(Task.FromResult(MessageBoxResult.Yes));
+        (await reach.AskAsync("Some Server", remote, TestContext.Current.CancellationToken)).Should().BeTrue();
+
+        foreach (var spelling in spellings)
+            reach.MayTell(spelling).Should().BeTrue($"the Yes covers {spelling}");
     }
 
     // .NET takes \??\UNC\host\share\x as fully qualified, with that whole prefix as its root, so the text check passes it and
