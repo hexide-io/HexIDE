@@ -50,6 +50,24 @@ public class ImmediateEvalTests : BaseVBTestFixture
         await run.Guarded();
     }
 
+    // #7687: VB6 wasn't measured on a tab typed here, and its width depends on where it sits in the line.
+    [Theory]
+    [InlineData("? Len(\"a\tb\")")]
+    [InlineData("? Len(\"a\tb\");")]
+    [InlineData("Len(\"a\tb\")")]
+    [InlineData("greeting = \"a\tb\"")]
+    public async Task A_tab_inside_a_typed_literal_is_refused(string input)
+    {
+        var (_, dbg, run) = await BreakWithLocals();
+
+        (await dbg.EvaluateAsync(input)).Should().Contain("#7687");
+        (await dbg.EvaluateAsync("?greeting")).Should().Be("Ada");
+        (await dbg.EvaluateAsync("?" + "\t" + "Len(greeting)")).Should().Be(" 3 ");   // a tab outside a literal is only a space
+
+        dbg.Stop();
+        await run.Guarded();
+    }
+
     // Each row is a line typed into the VB6 IDE's Immediate window while paused, and what it printed, copied from the
     // window (the oracle's "A ? line in the Immediate window"). Locals as BreakWithLocals sets them: count 42, greeting Ada.
     [Theory]

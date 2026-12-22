@@ -718,6 +718,32 @@ the brackets as the Collection key, as in the [measured Collection lookups](../.
 
 [Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
 
+#### Scenario: The first closing bracket ends a bang key
+
+- **WHEN** source contains `c![a"]"b]` or `c![a]b]`
+- **THEN** the interpreter SHALL raise “Syntax error” and the language server SHALL report a syntax diagnostic on that line
+
+[Oracle measurements (#7682)](https://github.com/hexide-io/HexIDE/pull/7682)
+
+### Requirement: Tabs in VB6 source values
+
+The interpreter SHALL expand source tabs in string literals, including conditional compilation literals
+and the `Lib` and `Alias` strings in a `Declare`, and in bracketed bang keys. Each tab advances to
+the next eight-column stop on its physical line, counting earlier tabs on that line. This SHALL preserve
+the source text and token positions. [Oracle measurements (#7716)](https://github.com/hexide-io/HexIDE/pull/7716)
+
+#### Scenario: A source tab contributes spaces to a value
+
+- **WHEN** a literal or bracketed key holds a tab at the physical line's thirteenth character
+  and all preceding characters on the line are single-byte characters other than tabs
+- **THEN** the tab SHALL contribute four spaces to the value
+- **AND** `vbTab` and `Chr$(9)` SHALL still produce a tab at run time
+
+#### Scenario: A source tab follows a multibyte character
+
+- **WHEN** a tab in a source value follows a character on the same line that encodes to multiple bytes in the program's ANSI code page
+- **THEN** the interpreter SHALL refuse the value as not implemented under [#7687](https://github.com/hexide-io/HexIDE/issues/7687)
+
 ### Requirement: Collection class enumeration
 
 The interpreter SHALL collect a Function or Property Get marked `VB_UserMemId = -4` and call it

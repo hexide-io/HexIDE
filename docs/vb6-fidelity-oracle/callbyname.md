@@ -451,6 +451,28 @@ Collection's.
 
 **Not measured:** a control array's element; `CallByName` with 3 on a method; a `Property Get` with parameters; the OLE container.
 
+## A control array's element, call type 3 on a method, and a property with parameters through CallByName (2026-12-22, #7723, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-docs). The two builds logged the same lines. `Arr` is a CommandButton array of two. `k1` is a class with `Fn(a)`, and with Get,
+Let and Set `Two(a, Optional b = 7)`. `Form1` has a `Property Get FTwo(a, b)`.
+
+| Call | Result |
+|---|---|
+| `CallByName(Form1.Arr(1), "Caption", VbGet)`; `"Index"` | the element's Caption; 1 |
+| `CallByName Form1.Arr(1), "Caption", VbLet, "new"`; `"Move", VbMethod, 50, 60` | both work |
+| `CallByName(Form1, "Arr", VbGet)`; with 1 after it | the array, `TypeName` Object; the element, CommandButton |
+| `CallByName Form1.Command1, "Move", 3, 50, 60` | moves it |
+| `v = CallByName(Form1.Command1, "Refresh", 3)` | no error, and `v` is Empty |
+| `CallByName(k1, "Fn", 3, 2)` | the Function's result |
+| `CallByName(k1, "Two", VbGet, 1, 2)`; with 1 alone | `Two(1, 2)`; `Two(1)`, with `b` 7 |
+| `CallByName(k1, "Two", VbGet)`; with 1, 2, 3 | 449; 450 |
+| `CallByName k1, "Two", VbLet, 1, 2, 5`; `VbLet, 1, 5` | `Two(1, 2) = 5`; `Two(1) = 5` |
+| `CallByName k1, "Two", VbSet, 1, 2, Form1` | `Set Two(1, 2) = Form1` |
+| `CallByName(Form1, "FTwo", VbGet, 1, 2)` | the form's own property |
+
+**What it shows.** The last argument of a `VbLet` or `VbSet` is the value, and those before it are the indexes. Call type 3,
+`VbGet + VbMethod`, reaches a method as it reaches a property.
+
 ## Call types 0 to 8 on a form's and a class's own members, and moving a control array's element (2026-12-22, #7569, `/make`, native and p-code, and IDE, SP6)
 
 **The question.** The call type is a set of flags: `VbMethod` 1, `VbGet` 2, `VbLet` 4, `VbSet` 8. What does 3, a method

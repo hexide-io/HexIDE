@@ -1717,7 +1717,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// the WHOLE input to be one expression — trailing tokens (e.g. <c>count +</c>) are a syntax error, not ignored.</summary>
     public VB6Parser.ValueStmtContext ParseValueStmt(string expression)
     {
-        var lexer = new VB6Lexer(new AntlrInputStream(new StringReader(expression)));
+        var lexer = new VB6Lexer(new AntlrInputStream(new StringReader(expression)) { name = SourceLiteralText.TypedInput });
         var parser = new VB6Parser(new CommonTokenStream(lexer));
         lexer.RemoveErrorListeners();
         parser.RemoveErrorListeners();
@@ -1737,7 +1737,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// executes <c>letStmt</c>/<c>setStmt</c>, so `count` still falls back to being evaluated.</summary>
     public VB6Parser.BlockStmtContext? TryParseStatement(string input)
     {
-        var lexer = new VB6Lexer(new AntlrInputStream(new StringReader(input)));
+        var lexer = new VB6Lexer(new AntlrInputStream(new StringReader(input)) { name = SourceLiteralText.TypedInput });
         var parser = new VB6Parser(new CommonTokenStream(lexer));
         lexer.RemoveErrorListeners();
         parser.RemoveErrorListeners();

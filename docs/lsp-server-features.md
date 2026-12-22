@@ -155,6 +155,11 @@ Both grammars accept bracketed bang keys with spaces or a hash, including `![Two
 `With` block. File statements accept a single-subscript array element such as `#arr(0)` as the file
 number, including each entry in a `Close` list. See the [corpus cases in #7133](https://github.com/hexide-io/HexIDE/issues/7133).
 
+Both grammars accept a tab or a Windows-1252 letter in a bracketed bang key. With adjacent `![`,
+the first closing bracket ends the key even between double quotes, so `c![a"]"b]` and `c![a]b]`
+receive syntax diagnostics.
+[VB6 SP6 measurements (#7682)](https://github.com/hexide-io/HexIDE/pull/7682)
+
 Both grammars also accept `DoEvents%` and `Chr$ (13) + Chr$(10)` as call statements, and bracketed
 bang keys with hyphens or dots, including inside `With`. File statements accept `#t.n`, and
 `For t.n = 1 To 3` accepts a bare `Next`. The interpreter checks that the qualified member belongs
