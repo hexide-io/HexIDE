@@ -8,6 +8,9 @@ namespace HexIDE.Runtime.Interpreter;
 
 internal static class SourceLiteralText
 {
+    // The stream name of a line typed in the Immediate window or a watch, which has no place in a source file.
+    internal const string TypedInput = "typed input";
+
     // A directive's parser reads only its expression. Retain the physical source prefix for each fragment offset.
     internal sealed class DirectiveInput(string text, Func<int, ReadOnlyMemory<char>> prefixAt) : AntlrInputStream(text)
     {
@@ -22,6 +25,10 @@ internal static class SourceLiteralText
         var lastTab = text.LastIndexOf('\t');
         if (lastTab < 0)
             return text;
+
+        // VB6 wasn't measured on a tab typed there, and the text parsed isn't the line as typed.
+        if (token.InputStream.SourceName == TypedInput)
+            throw new NotImplementedException("A tab inside a literal in the Immediate window or a watch is not implemented (#7687)");
 
         var prefix = LinePrefix(token).Span;
         var beforeLastTab = text.AsSpan(0, lastTab);
