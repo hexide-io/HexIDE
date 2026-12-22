@@ -230,6 +230,10 @@ internal static class ControlPositions
         control is not Window && !IsSize(property) && control.Parent is Control host && RuntimeScale.Of(host) is { } scale
             ? scale.Origin(IsVertical(property)) : 0;
 
+    /// <summary>Whether the control's container measures sizes in twips.</summary>
+    internal static bool SizesAreTwips(Control control) =>
+        TwipsPerUnit(control, VBProperties.WidthProperty) == 1 && TwipsPerUnit(control, VBProperties.HeightProperty) == 1;
+
     // How many twips one of the program's units is, for this property of this control.
     private static double TwipsPerUnit(Control control, PropertyClass property)
     {

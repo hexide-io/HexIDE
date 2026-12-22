@@ -992,6 +992,7 @@ public class ToolbarRuntimeTests
         var reads = $"""
             Debug.Print TypeName(.Height) & "|" & .Height & "|" & TypeName(.ButtonHeight) & "|" & .ButtonHeight{readTop}
             """;
+        var drawn = new List<double>();
         var run = MDIChildRuntimeTests.Run($"""
             Form1.Show
             DoEvents
@@ -1003,11 +1004,79 @@ public class ToolbarRuntimeTests
                 With Toolbar1
                     {reads}
                 End With
-                """);
+                """, onOutput: (window, line) =>
+            {
+                if (!window.IsVisible || !line.StartsWith("Single|", StringComparison.Ordinal)) return;
+                window.UpdateLayout();
+                drawn.Add(window.GetVisualDescendants().OfType<VBToolbar>().Single().Bounds.Height);
+            });
 
         run.Errors.Should().BeEmpty();
         var size = $"Single|{height}|Single|{buttonHeight}" + (bottom ? "|2445" : "");
         run.Log.Where(line => line.Contains('|')).Should().Equal(size, size);
+        drawn.Should().Equal(height / 15d);
+    }
+
+    // #7268: sa4 to sa6 measured one empty bar on a form in twips, with no Style assignment. Everything else keeps refusing.
+    [AvaloniaTheory]
+    [InlineData("pixels", "Height")]
+    [InlineData("pixels", "ButtonHeight")]
+    [InlineData("style", "Height")]
+    [InlineData("style", "ButtonHeight")]
+    [InlineData("array", "Height")]
+    [InlineData("array", "ButtonHeight")]
+    [InlineData("shared", "Height")]
+    [InlineData("shared", "ButtonHeight")]
+    [InlineData("held", "Height")]
+    [InlineData("held", "ButtonHeight")]
+    public void Empty_flat_toolbar_refuses_its_size_outside_the_measured_shape(string shape, string member)
+    {
+        var bar = EmptyToolbar(420, 688, 1);
+        var blocks = shape switch
+        {
+            "array" => bar.Replace("Align = 1", "Align = 1\nIndex = 0", StringComparison.Ordinal),
+            "shared" => bar + "\n" + """
+                Begin VB.PictureBox Picture1
+                   Align = 1
+                   Top = 420
+                   Width = 4560
+                   Height = 600
+                End
+                """,
+            "held" => bar.Replace("Style = 1", """
+                Style = 1
+                Begin VB.CommandButton Command1
+                   Height = 300
+                   Width = 600
+                End
+                """, StringComparison.Ordinal),
+            _ => bar,
+        };
+        var run = MDIChildRuntimeTests.Run($"""
+            Form1.Show
+            DoEvents
+            {(shape == "pixels" ? "Form1.ScaleMode = 3" : shape == "style" ? "Form1.Toolbar1.Style = 0" : "")}
+            Debug.Print "before read"
+            Debug.Print Form1.Toolbar1{(shape == "array" ? "(0)" : "")}.{member}
+            """, designerLines: blocks, ordinaryForm: true, clientHeight: 3015, clientWidth: 4560);
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message
+            .Should().Contain(member).And.Contain("#7268");
+        run.Log[^1].Should().Be("before read");
+    }
+
+    [AvaloniaFact]
+    public void Empty_flat_bottom_toolbar_stays_on_the_client_edge_when_its_style_changes()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            DoEvents
+            Debug.Print "bar|" & Form1.Toolbar1.Top & "|" & Form1.Toolbar1.Height
+            """, designerLines: EmptyToolbar(420, 582, 1, align: 2, top: 2595),
+            ordinaryForm: true, clientHeight: 3015, clientWidth: 4560, form1Load: "Toolbar1.Style = 0");
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("bar|2595|420");
     }
 
     // Check the placement of #7268's sa7 in the headless host at fractional render scaling.

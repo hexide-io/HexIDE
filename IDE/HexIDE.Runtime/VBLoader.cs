@@ -202,18 +202,29 @@ public class VBLoader
                     if (control is VBToolbar toolbar && (mdi || element.RootVBTypeName == "VB.Form"
                         && !AvaloniaInterop.MenuMembers.IsMdiChild(element)))
                     {
-                        toolbar.SetLoadedEmptyHeight();
+                        // The shapes of oracle PR #7682: one bar that isn't an array element, holding nothing (#7268).
+                        var alone = !mdi && !holdsControls && !part.IsControlArrayElement
+                            && !runtimeComponents.Any(other => other != part && (RawNumber(other, "Align") == toolbar.LoadedAlign
+                                || (int)other.GetPropertyOrDefault(VBProperties.AlignProperty) == toolbar.LoadedAlign));
+                        toolbar.SetLoadedEmptyHeight(alone);
                         // pb1 measured top and bottom bars. The reader refused any other Align before #7378, and a bar at
                         // Align 0, 3 or 4 mustn't be stretched to the form's width.
                         if (!mdi && toolbar.LoadedAlign is 1 or 2 && windowContext?.Window is Window toolbarWindow)
                         {
                             TrackToolbarWidth(toolbar, toolbarWindow, menu);
                             // #7268, oracle PR #7682 (sa7): the lone empty flat bar meets the bottom edge at load.
-                            if (!holdsControls && !part.IsControlArrayElement
-                                && toolbar is { LoadedAlign: 2, Flat: true, HasHadButtons: false, SavedButtonHeight: 582 }
-                                && !runtimeComponents.Any(other => other != part && (RawNumber(other, "Align") == 2
-                                    || other.GetPropertyOrDefault(VBProperties.AlignProperty) == VBAlign.vbAlignBottom)))
-                                Canvas.SetTop(toolbar, ControlPositions.ClientPixels(toolbarWindow, true, menu) - toolbar.Height);
+                            // It stays there when its own height changes, as a Style assignment makes it.
+                            if (alone && toolbar is { LoadedAlign: 2, Flat: true, HasHadButtons: false, SavedButtonHeight: 582 })
+                            {
+                                void MeetBottom() => Canvas.SetTop(toolbar,
+                                    ControlPositions.ClientPixels(toolbarWindow, true, menu) - toolbar.Height);
+                                MeetBottom();
+                                toolbar.PropertyChanged += (_, e) =>
+                                {
+                                    if (e.Property == Layoutable.HeightProperty)
+                                        MeetBottom();
+                                };
+                            }
                         }
                     }
                     if (part == component)
