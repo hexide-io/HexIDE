@@ -337,7 +337,13 @@ public static class AvaloniaInteroperability
     public static bool TrySet(Control control, PropertyClass property, Vb6Value value) =>
         TrySet(control, property, value, byReference: false);
 
-    internal static bool TrySet(Control control, PropertyClass property, Vb6Value value, bool byReference)
+    internal static bool TrySet(Control control, PropertyClass property, Vb6Value value, bool byReference) =>
+        TrySet(control, property, value, byReference, fromMove: false);
+
+    internal static bool TrySetFromMove(Control control, PropertyClass property, Vb6Value value) =>
+        TrySet(control, property, value, byReference: false, fromMove: true);
+
+    private static bool TrySet(Control control, PropertyClass property, Vb6Value value, bool byReference, bool fromMove)
     {
         VBProps.RefuseIfRemoved(control);
         if (control is VBTimer && !TimerMembers.HasProperty(property.Name))
@@ -397,7 +403,7 @@ public static class AvaloniaInteroperability
 
                 var converted = ConvertForAssignment(property, value);
                 if (ControlPositions.IsPosition(property) && converted is double assigned)
-                    converted = ControlPositions.ToPixels(control, property, assigned);
+                    converted = ControlPositions.ToPixels(control, property, assigned, fromMove);
                 if (control is VBPictureBox picture && (MdiFormLayout.Of(picture)?.TryAssign(picture, property, converted) == true
                     || FormPictureBoxLayout.Of(picture)?.TryAssign(picture, property, converted) == true))
                     return true;

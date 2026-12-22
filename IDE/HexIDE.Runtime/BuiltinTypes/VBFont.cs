@@ -6,6 +6,11 @@ namespace HexIDE.Runtime.BuiltinTypes;
 
 public static class VBFontExtensions
 {
+    internal static bool IsPlainDefault(this VBFont font) =>
+        font is { Weight: VBFont.NormalWeight, Italic: false, Underline: false, Strikethrough: false, Charset: 0 }
+        && string.Equals(font.FontFamilyName, VBFont.Default.FontFamilyName, StringComparison.OrdinalIgnoreCase)
+        && font.Size == VBFont.Default.Size;
+
     public static FontFamily ToFontFamily(this VBFont font) =>
         // The family the form names, installed on this machine, as VB6 draws it: Courier New, Times New Roman,
         // Wingdings. It used to be looked up only in the bundled collection, which holds no fonts, so every form drew in
