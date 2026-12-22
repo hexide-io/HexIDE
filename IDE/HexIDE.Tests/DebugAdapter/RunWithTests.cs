@@ -185,6 +185,34 @@ public class RunWithTests : IdeCompositionTestBase
         reply.Error.Should().Contain(string.Join("; ", asked.Should().ContainSingle().Which.Runners));
     }
 
+    // The refusal and the no-engine guidance each listed the runners, in two orders, and each said to pass one (#7705). Other
+    // is registered first here, and the chooser puts the project's own add-in's launch before it.
+    [AvaloniaFact]
+    public async Task Run_project_names_the_runners_once_in_the_choosers_order_when_no_engine_runs_the_project()
+    {
+        _project.ContributedBy = "com.rdcore.hexide";
+        _project.Offers = ProjectOffers.Nothing;
+        using var other = _launches.Register(new AddinDebugLaunch("Other")
+        {
+            CreateConfigurationAsync = (_, _) => throw new InvalidOperationException("nothing should start"),
+        }, "com.other", "Other add-in");
+        Contribute();
+        List<(string[] Runners, string Chosen)> asked = [];
+        var runner = AskingRunner(Answering(-1, asked));
+
+        var error = (await NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects)
+            .RunProjectAsync(TestContext.Current.CancellationToken)).Error!;
+
+        runner.StartDefaultProject();
+        var names = asked.Should().ContainSingle().Which.Runners;
+        names.Should().HaveCount(2);
+        names[1].Should().StartWith("Other", "the project's own launch comes first, though Other was registered before it");
+        error.Should().Contain($"Available runners: {string.Join("; ", names)}. Pass one as 'runner'.").And.Contain("No run engine in this IDE runs");
+        error.Split("'runner'").Should().HaveCount(2, "one invitation to pass a runner");
+        var paths = names.Select(name => error.IndexOf($"/{name}'", StringComparison.Ordinal)).ToArray();
+        paths.Should().NotContain(-1, "each launch's menu path is given").And.BeInAscendingOrder("they follow the chooser's order too");
+    }
+
     [AvaloniaFact]
     public async Task Run_project_lists_only_the_add_in_launches_when_F5_asks()
     {

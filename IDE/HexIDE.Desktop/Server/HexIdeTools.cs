@@ -1405,7 +1405,11 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (asks)
             {
                 var refusal = RefuseRunner("This project runs more than one way, and F5 would ask which.");
-                return NoEngineNote() is { } none ? refusal with { Error = $"{refusal.Error} {none}" } : refusal;
+                // The refusal has listed the runners, so the guidance follows the same launches and doesn't list them again (#7705).
+                return service.StartupWithNoEngine is { } none
+                    ? refusal with { Error = $"{refusal.Error} {NoRunEngine.ExplainListed(
+                        none with { Launches = [.. runners.Select(candidate => candidate.Launch).OfType<ContributedDebugLaunch>()] }, ctx.Localization)}" }
+                    : refusal;
             }
             if (service.GetDefaultMakeAndStart(project) is { } makeAndStart)
             {

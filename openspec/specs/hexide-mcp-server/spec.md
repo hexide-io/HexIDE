@@ -1865,6 +1865,11 @@ F5's choice, and an unknown name SHALL be refused with the available names.
 - **WHEN** F5 would ask which runner to use and `run_project` is called without `runner`
 - **THEN** the reply lists the runners and explains how to pass one as `runner`, and nothing starts or is saved
 
+#### Scenario: F5 has no choice yet and no engine runs the project
+- **WHEN** F5 would ask which of two add-in launches to use, and no run engine runs the project
+- **THEN** the reply lists the launches once, in the chooser's order, and says once to pass one as `runner`
+- **AND** it says no run engine runs the project, and gives each launch's Run > Start Once With path in the same order
+
 #### Scenario: F5 makes and starts with an installed toolchain
 - **WHEN** `run_project` is called without `runner` and F5 is set to make and start with an installed toolchain
 - **THEN** the tool SHALL refuse without starting anything and name the project, the toolchain and the localized
