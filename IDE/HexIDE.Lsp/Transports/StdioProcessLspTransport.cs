@@ -202,14 +202,17 @@ public sealed class StdioProcessLspTransport : ILspTransport
         // where the child would run, which made a cwd fault the hardest kind to diagnose: the exception
         // names the executable and Windows' message for a bad working directory does not name the
         // directory. Same "<inherited>" spelling as the pipe transport, so the two logs read alike.
+        // The arguments themselves only at Debug: one can be a key, and the log is shared (#7652).
         _logger.LogInformation(
-            "[{Server}] Starting language server: {Exe} {Args} (cwd: {Cwd})",
+            "[{Server}] Starting language server: {Exe} with {ArgumentCount} argument(s) (cwd: {Cwd})",
             _serverId,
             fileName,
-            arguments,
+            LaunchArgumentLog.Count(_process.StartInfo),
             string.IsNullOrEmpty(_process.StartInfo.WorkingDirectory)
                 ? "<inherited>"
                 : _process.StartInfo.WorkingDirectory);
+        _logger.LogDebug("[{Server}] Language server arguments: {Args}", _serverId,
+            LaunchArgumentLog.Text(_process.StartInfo));
 
         try
         {

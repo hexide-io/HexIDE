@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.WebSockets;
+using HexIDE.Redaction;
 using Microsoft.Extensions.Logging;
 using StreamJsonRpc;
 
@@ -26,6 +27,10 @@ public enum WebSocketRole
 public sealed class WebSocketLspTransport : ILspTransport
 {
     private readonly string _endpoint;
+
+    // The endpoint as every log line and failure names it: a user name, password or parameter value in the
+    // configured address is a credential, and a failure reaches the log, the capture and the window (#7652).
+    private readonly string _shown;
     private readonly ILogger<WebSocketLspTransport> _logger;
     private WebSocket? _socket;
     private HttpListener? _listener;
@@ -35,11 +40,28 @@ public sealed class WebSocketLspTransport : ILspTransport
         WebSocketRole role = WebSocketRole.Connect)
     {
         _endpoint = endpoint;
+        _shown = EndpointCredentials.MaskEndpoint(endpoint);
         _role = role;
         _logger = logger;
     }
 
     public bool IsAlive => _socket is { State: WebSocketState.Open };
+
+    /// <summary>
+    /// A failure to connect or listen, logged with the endpoint masked (#7652). Warning carries each exception's type
+    /// and its message with the endpoint's secrets scrubbed, inner ones included. The exception itself goes to Debug
+    /// only: its text and its inner exceptions' text can repeat a secret, and a log is attached to bug reports.
+    /// </summary>
+    internal static void LogFailure(ILogger logger, string what, string shown, string endpoint, Exception ex)
+    {
+        var reasons = new List<string>();
+        for (var e = ex; e is not null; e = e.InnerException)
+            reasons.Add($"{e.GetType().Name}: {EndpointCredentials.Scrub(e.Message, endpoint)}");
+
+        logger.LogWarning("WebSocket LSP {What} failed ({Uri}) — LSP unavailable: {Reason}",
+            what, shown, string.Join(" -> ", reasons));
+        logger.LogDebug(ex, "WebSocket LSP {What} failed ({Uri})", what, shown);
+    }
 
     /// <summary>Why the last connect attempt failed, in this transport's words. See ILspTransport.</summary>
     public string? LastFailure { get; private set; }
@@ -73,8 +95,8 @@ public sealed class WebSocketLspTransport : ILspTransport
         if (!Uri.TryCreate(_endpoint, UriKind.Absolute, out var uri))
         {
             // A malformed endpoint degrades to "LSP disabled" rather than crashing IDE startup.
-            _logger.LogWarning("Invalid WebSocket LSP endpoint '{Endpoint}' — LSP unavailable.", _endpoint);
-            LastFailure = $"'{_endpoint}' is not a valid absolute URL";
+            _logger.LogWarning("Invalid WebSocket LSP endpoint '{Endpoint}' — LSP unavailable.", _shown);
+            LastFailure = $"'{_shown}' is not a valid absolute URL";
             return null;
         }
 
@@ -93,7 +115,7 @@ public sealed class WebSocketLspTransport : ILspTransport
         var socket = new ClientWebSocket();
         try
         {
-            _logger.LogInformation("Connecting to VB LSP server over WebSocket: {Uri}", uri);
+            _logger.LogInformation("Connecting to VB LSP server over WebSocket: {Uri}", _shown);
             // Bound the connect so a wedged/unreachable endpoint fails fast (and the reconnect loop
             // can retry) instead of hanging on the ~2-minute default HTTP connect timeout.
             using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -103,8 +125,8 @@ public sealed class WebSocketLspTransport : ILspTransport
         catch (Exception ex)
         {
             // Graceful absence — the IDE runs with LSP features disabled (or, on reconnect, retries).
-            _logger.LogWarning(ex, "WebSocket LSP connect failed ({Uri}) — LSP unavailable.", _endpoint);
-            LastFailure = $"could not connect to {_endpoint}: {ex.Message}";
+            LogFailure(_logger, "connect", _shown, _endpoint, ex);
+            LastFailure = $"could not connect to {_shown}: {EndpointCredentials.Scrub(ex.Message, _endpoint)}";
             socket.Dispose();
             return null;
         }
@@ -160,16 +182,16 @@ public sealed class WebSocketLspTransport : ILspTransport
 
                 // Refused and listened on, so a stray request cannot stop the real server dialling in after it.
                 refused = refusal.Reason;
-                _logger.LogWarning("Refused a dial on {Uri}: {Reason}", _endpoint, refusal.Reason);
+                _logger.LogWarning("Refused a dial on {Uri}: {Reason}", _shown, refusal.Reason);
                 context.Response.StatusCode = refusal.Status;
                 context.Response.Close();
             }
         }
         catch (Exception ex)
         {
-            LastFailure = $"could not listen on {_endpoint}: {ex.Message}" +
+            LastFailure = $"could not listen on {_shown}: {EndpointCredentials.Scrub(ex.Message, _endpoint)}" +
                           (refused is null ? "" : $" (the last dial was refused: {refused})");
-            _logger.LogWarning(ex, "WebSocket LSP listen failed ({Uri}) — LSP unavailable.", _endpoint);
+            LogFailure(_logger, "listen", _shown, _endpoint, ex);
             listener.Close();
             _listener = null;
             return null;
