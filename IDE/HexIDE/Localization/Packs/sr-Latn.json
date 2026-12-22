@@ -751,7 +751,7 @@
     "Str.Dialog.About.Tagline": "Višeplatformski IDE kompatibilan sa VB6",
     "Str.Dialog.AddinConsent.Title": "Dodatak traži da se učita",
     "Str.Dialog.AddinConsent.TrustDetails": "Detalji poverenja…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Ovaj dodatak NIJE potpisan. Dozvolite ga samo ako ste ga sami izradili i razumete rizik.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE ne može da proveri ko je napravio ovaj dodatak. Dozvolite ga samo ako ste ga sami izradili i razumete rizik.",
     "Str.Dialog.AddinConsent.AccessWarning": "Ako ga dozvolite, ovaj dodatak se izvršava sa punim pristupom vašem računaru: može da čita i menja datoteke i podešavanja, koristi mrežu i preuzima i pokreće druge programe. Dozvolite samo dodatke kojima verujete.",
     "Str.Dialog.AddinConsent.Block": "Blokiraj",
     "Str.Dialog.AddinRevoked.Title": "Dodatak je opozvan",

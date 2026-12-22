@@ -789,7 +789,7 @@
     "Str.Dialog.About.Tagline": "Un IDE multiplataforma compatible amb VB6",
     "Str.Dialog.AddinConsent.Title": "Un complement demana carregar-se",
     "Str.Dialog.AddinConsent.TrustDetails": "Detalls de confiança…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Aquest complement NO està signat. Permeteu-lo només si l'heu compilat personalment i n'enteneu el risc.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE no pot verificar qui ha creat aquest complement. Permeteu-lo només si l'heu compilat personalment i n'enteneu el risc.",
     "Str.Dialog.AddinConsent.AccessWarning": "Si el permeteu, aquest complement s'executarà amb accés complet al vostre ordinador: podrà llegir i modificar fitxers i configuració, utilitzar la xarxa, i baixar i executar altres programes. Permeteu només complements de confiança.",
     "Str.Dialog.AddinConsent.Block": "Bloca",
     "Str.Dialog.AddinRevoked.Title": "Complement revocat",

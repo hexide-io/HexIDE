@@ -743,7 +743,7 @@
     "Str.Dialog.About.Tagline": "Alustariippumaton, VB6-yhteensopiva IDE",
     "Str.Dialog.AddinConsent.Title": "Lisäosa pyytää lupaa latautua",
     "Str.Dialog.AddinConsent.TrustDetails": "Luottamustiedot…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Tätä lisäosaa EI ole allekirjoitettu. Salli se vain, jos teit sen itse ja ymmärrät riskin.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE ei voi vahvistaa, kuka tämän lisäosan on tehnyt. Salli se vain, jos teit sen itse ja ymmärrät riskin.",
     "Str.Dialog.AddinConsent.AccessWarning": "Jos sallit sen, tämä lisäosa toimii täysin oikeuksin tietokoneellasi: se voi lukea ja muokata tiedostojasi ja asetuksiasi, käyttää verkkoa sekä ladata ja suorittaa muita ohjelmia. Salli vain lisäosat, joihin luotat.",
     "Str.Dialog.AddinConsent.Block": "Estä",
     "Str.Dialog.AddinRevoked.Title": "Lisäosa peruutettu",

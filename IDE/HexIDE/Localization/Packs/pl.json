@@ -777,7 +777,7 @@
     "Str.Dialog.About.Tagline": "Wieloplatformowe środowisko IDE zgodne z VB6",
     "Str.Dialog.AddinConsent.Title": "Dodatek prosi o załadowanie",
     "Str.Dialog.AddinConsent.TrustDetails": "Szczegóły zaufania…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Ten dodatek NIE jest podpisany. Zezwól na niego tylko wtedy, gdy sam go zbudowałeś i rozumiesz ryzyko.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE nie może zweryfikować, kto stworzył ten dodatek. Zezwól na niego tylko wtedy, gdy sam go zbudowałeś i rozumiesz ryzyko.",
     "Str.Dialog.AddinConsent.AccessWarning": "Jeśli na niego zezwolisz, ten dodatek uruchomi się z pełnym dostępem do Twojego komputera: może odczytywać i modyfikować Twoje pliki i ustawienia, korzystać z sieci oraz pobierać i uruchamiać inne programy. Zezwalaj tylko na dodatki, którym ufasz.",
     "Str.Dialog.AddinConsent.Block": "Zablokuj",
     "Str.Dialog.AddinRevoked.Title": "Dodatek odwołany",

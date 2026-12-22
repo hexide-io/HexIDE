@@ -776,7 +776,7 @@
     "Str.Dialog.About.Tagline": "Eine plattformübergreifende, VB6-kompatible IDE",
     "Str.Dialog.AddinConsent.Title": "Ein Add-in möchte geladen werden",
     "Str.Dialog.AddinConsent.TrustDetails": "Vertrauensdetails…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Dieses Add-in ist NICHT signiert. Erlauben Sie es nur, wenn Sie es selbst erstellt haben und das Risiko verstehen.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE kann nicht überprüfen, wer dieses Add-in erstellt hat. Erlauben Sie es nur, wenn Sie es selbst erstellt haben und das Risiko verstehen.",
     "Str.Dialog.AddinConsent.AccessWarning": "Wenn Sie es erlauben, läuft dieses Add-in mit vollem Zugriff auf Ihren Computer: Es kann Ihre Dateien und Einstellungen lesen und ändern, das Netzwerk verwenden sowie andere Programme herunterladen und ausführen. Erlauben Sie nur Add-ins, denen Sie vertrauen.",
     "Str.Dialog.AddinConsent.Block": "Blockieren",
     "Str.Dialog.AddinRevoked.Title": "Add-In widerrufen",

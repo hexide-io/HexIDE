@@ -789,7 +789,7 @@
     "Str.Dialog.About.Tagline": "Междуплатформена IDE, съвместима с VB6",
     "Str.Dialog.AddinConsent.Title": "Добавка иска разрешение за зареждане",
     "Str.Dialog.AddinConsent.TrustDetails": "Подробности за доверието…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Тази добавка НЕ е подписана. Разрешете я само ако сте я компилирали сами и разбирате риска.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE не може да потвърди кой е създал тази добавка. Разрешете я само ако сте я компилирали сами и разбирате риска.",
     "Str.Dialog.AddinConsent.AccessWarning": "Ако я разрешите, тази добавка ще работи с пълен достъп до компютъра ви: може да чете и променя файловете и настройките ви, да използва мрежата и да изтегля и стартира други програми. Разрешавайте само добавки, на които имате доверие.",
     "Str.Dialog.AddinConsent.Block": "Блокиране",
     "Str.Dialog.AddinRevoked.Title": "Добавката е оттеглена",

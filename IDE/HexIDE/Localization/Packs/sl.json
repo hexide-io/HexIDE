@@ -751,7 +751,7 @@
     "Str.Dialog.About.Tagline": "Večplatformski IDE, združljiv z VB6",
     "Str.Dialog.AddinConsent.Title": "Dodatek zahteva dovoljenje za nalaganje",
     "Str.Dialog.AddinConsent.TrustDetails": "Podrobnosti zaupanja…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Ta dodatek NI podpisan. Dovolite ga le, če ste ga zgradili sami in razumete tveganje.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE ne more preveriti, kdo je izdelal ta dodatek. Dovolite ga le, če ste ga zgradili sami in razumete tveganje.",
     "Str.Dialog.AddinConsent.AccessWarning": "Če ga dovolite, se ta dodatek izvaja s polnim dostopom do vašega računalnika: bere in spreminja lahko vaše datoteke in nastavitve, uporablja omrežje ter prenaša in zaganja druge programe. Dovolite le dodatke, ki jim zaupate.",
     "Str.Dialog.AddinConsent.Block": "Blokiraj",
     "Str.Dialog.AddinRevoked.Title": "Dodatek je preklican",

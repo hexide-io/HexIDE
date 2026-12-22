@@ -776,7 +776,7 @@
     "Str.Dialog.About.Tagline": "Multiplatformní IDE kompatibilní s VB6",
     "Str.Dialog.AddinConsent.Title": "Doplněk žádá o načtení",
     "Str.Dialog.AddinConsent.TrustDetails": "Podrobnosti o důvěře…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Tento doplněk NENÍ podepsaný. Povolte jej pouze tehdy, pokud jste jej sami vytvořili a chápete riziko.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE nemůže ověřit, kdo tento doplněk vytvořil. Povolte jej pouze tehdy, pokud jste jej sami vytvořili a chápete riziko.",
     "Str.Dialog.AddinConsent.AccessWarning": "Pokud jej povolíte, tento doplněk poběží s plným přístupem k vašemu počítači: může číst a měnit vaše soubory a nastavení, používat síť a stahovat a spouštět jiné programy. Povolujte pouze doplňky, kterým důvěřujete.",
     "Str.Dialog.AddinConsent.Block": "Blokovat",
     "Str.Dialog.AddinRevoked.Title": "Doplněk byl odvolán",

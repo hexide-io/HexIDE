@@ -810,7 +810,7 @@
     "Str.Dialog.About.Tagline": "クロスプラットフォーム対応で VB6 互換の IDE",
     "Str.Dialog.AddinConsent.Title": "アドインが読み込みを求めています",
     "Str.Dialog.AddinConsent.TrustDetails": "信頼の詳細…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "このアドインは署名されていません。自分でビルドしてリスクを理解している場合のみ許可してください。",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE は、このアドインの作成者を確認できません。自分でビルドしてリスクを理解している場合のみ許可してください。",
     "Str.Dialog.AddinConsent.AccessWarning": "許可すると、このアドインはコンピューターへのフルアクセス権を持って実行されます。ファイルや設定の読み取りと変更、ネットワークの使用、ほかのプログラムのダウンロードと実行が可能になります。信頼できるアドインのみを許可してください。",
     "Str.Dialog.AddinConsent.Block": "ブロック",
     "Str.Dialog.AddinRevoked.Title": "アドインが取り消されました",

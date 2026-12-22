@@ -776,7 +776,7 @@
     "Str.Dialog.About.Tagline": "بيئة تطوير متعددة المنصات ومتوافقة مع VB6",
     "Str.Dialog.AddinConsent.Title": "إحدى الإضافات تطلب التحميل",
     "Str.Dialog.AddinConsent.TrustDetails": "تفاصيل الثقة…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "هذه الإضافة غير موقَّعة. لا تسمح بها إلا إذا كنت قد أنشأتها بنفسك وتدرك المخاطر.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "لا يستطيع HexIDE التحقق من هوية من أنشأ هذه الإضافة. لا تسمح بها إلا إذا كنت قد أنشأتها بنفسك وتدرك المخاطر.",
     "Str.Dialog.AddinConsent.AccessWarning": "إذا سمحت بها، فإن هذه الإضافة تعمل بصلاحية وصول كاملة إلى جهازك: يمكنها قراءة ملفاتك وإعداداتك وتعديلها، واستخدام الشبكة، وتنزيل برامج أخرى وتشغيلها. لا تسمح إلا بالإضافات التي تثق بها.",
     "Str.Dialog.AddinConsent.Block": "حظر",
     "Str.Dialog.AddinRevoked.Title": "تم إبطال إضافة",

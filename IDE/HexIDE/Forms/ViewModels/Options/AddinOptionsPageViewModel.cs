@@ -75,6 +75,7 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
         _trustStatus = status;
         Status = status;
         DropContributedContent();
+        OnPropertyChanged(nameof(Publisher));
         OnPropertyChanged(nameof(TrustChain));
         OnPropertyChanged(nameof(CanRevokeConsent));
     }

@@ -738,7 +738,7 @@
     "Str.Dialog.About.Tagline": "En plattformsoberoende, VB6-kompatibel IDE",
     "Str.Dialog.AddinConsent.Title": "Ett tillägg begär att läsas in",
     "Str.Dialog.AddinConsent.TrustDetails": "Förtroendedetaljer…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Detta tillägg är INTE signerat. Tillåt det endast om du själv har byggt det och förstår risken.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE kan inte verifiera vem som har gjort detta tillägg. Tillåt det endast om du själv har byggt det och förstår risken.",
     "Str.Dialog.AddinConsent.AccessWarning": "Om du tillåter det körs detta tillägg med fullständig åtkomst till din dator: det kan läsa och ändra dina filer och inställningar, använda nätverket samt ladda ned och köra andra program. Tillåt endast tillägg du litar på.",
     "Str.Dialog.AddinConsent.Block": "Blockera",
     "Str.Dialog.AddinRevoked.Title": "Tillägg återkallat",

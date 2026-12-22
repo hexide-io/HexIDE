@@ -743,7 +743,7 @@
     "Str.Dialog.About.Tagline": "Et IDE på tværs af platforme, kompatibelt med VB6",
     "Str.Dialog.AddinConsent.Title": "Et tilføjelsesprogram beder om at blive indlæst",
     "Str.Dialog.AddinConsent.TrustDetails": "Detaljer om tillid…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Dette tilføjelsesprogram er IKKE signeret. Tillad det kun, hvis du selv har bygget det, og du forstår risikoen.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE kan ikke verificere, hvem der har lavet dette tilføjelsesprogram. Tillad det kun, hvis du selv har bygget det, og du forstår risikoen.",
     "Str.Dialog.AddinConsent.AccessWarning": "Hvis du tillader det, kører dette tilføjelsesprogram med fuld adgang til din computer: det kan læse og ændre dine filer og indstillinger, bruge netværket samt downloade og køre andre programmer. Tillad kun tilføjelsesprogrammer, du stoler på.",
     "Str.Dialog.AddinConsent.Block": "Bloker",
     "Str.Dialog.AddinRevoked.Title": "Tilføjelsesprogram tilbagekaldt",

@@ -790,7 +790,7 @@
     "Str.Dialog.About.Tagline": "Starpplatformu IDE, kas ir saderīga ar VB6",
     "Str.Dialog.AddinConsent.Title": "Pievienojumprogramma lūdz atļauju ielādēties",
     "Str.Dialog.AddinConsent.TrustDetails": "Uzticamības informācija…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Šī pievienojumprogramma NAV parakstīta. Atļaujiet to tikai tad, ja pats to uzbūvējāt un saprotat risku.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE nevar pārbaudīt, kas izveidoja šo pievienojumprogrammu. Atļaujiet to tikai tad, ja pats to uzbūvējāt un saprotat risku.",
     "Str.Dialog.AddinConsent.AccessWarning": "Ja atļausiet, šī pievienojumprogramma darbosies ar pilnu piekļuvi datoram: tā var lasīt un mainīt failus un iestatījumus, lietot tīklu, kā arī lejupielādēt un palaist citas programmas. Atļaujiet tikai uzticamas pievienojumprogrammas.",
     "Str.Dialog.AddinConsent.Block": "Bloķēt",
     "Str.Dialog.AddinRevoked.Title": "Pievienojumprogramma atsaukta",

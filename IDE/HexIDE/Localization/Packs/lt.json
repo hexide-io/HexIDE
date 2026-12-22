@@ -790,7 +790,7 @@
     "Str.Dialog.About.Tagline": "Daugiaplatformė su VB6 suderinama IDE",
     "Str.Dialog.AddinConsent.Title": "Priedas prašo leidimo jį įkelti",
     "Str.Dialog.AddinConsent.TrustDetails": "Pasitikėjimo informacija…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Šis priedas NEPASIRAŠYTAS. Leiskite tik jei jį sukūrėte patys ir suprantate riziką.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE negali patvirtinti, kas sukūrė šį priedą. Leiskite tik jei jį sukūrėte patys ir suprantate riziką.",
     "Str.Dialog.AddinConsent.AccessWarning": "Jei leisite, šis priedas turės visišką prieigą prie jūsų kompiuterio: galės skaityti ir keisti failus bei nustatymus, naudotis tinklu, atsisiųsti ir paleisti kitas programas. Leiskite tik patikimus priedus.",
     "Str.Dialog.AddinConsent.Block": "Blokuoti",
     "Str.Dialog.AddinRevoked.Title": "Priedas atšauktas",

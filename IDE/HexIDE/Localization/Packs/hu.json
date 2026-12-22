@@ -790,7 +790,7 @@
     "Str.Dialog.About.Tagline": "Platformfüggetlen, VB6-kompatibilis IDE",
     "Str.Dialog.AddinConsent.Title": "Egy bővítmény engedélyt kér a betöltésre",
     "Str.Dialog.AddinConsent.TrustDetails": "Bizalmi részletek…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Ez a bővítmény NINCS aláírva. Csak akkor engedélyezze, ha saját maga készítette, és tisztában van a kockázattal.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "A HexIDE nem tudja ellenőrizni, ki készítette ezt a bővítményt. Csak akkor engedélyezze, ha saját maga készítette, és tisztában van a kockázattal.",
     "Str.Dialog.AddinConsent.AccessWarning": "Ha engedélyezi, ez a bővítmény teljes hozzáférést kap a számítógépéhez: olvashatja és módosíthatja a fájlokat és a beállításokat, használhatja a hálózatot, valamint más programokat tölthet le és futtathat. Csak megbízható bővítményeket engedélyezzen.",
     "Str.Dialog.AddinConsent.Block": "Tiltás",
     "Str.Dialog.AddinRevoked.Title": "Bővítmény visszavonva",

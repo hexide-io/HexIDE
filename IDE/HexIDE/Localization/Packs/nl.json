@@ -777,7 +777,7 @@
     "Str.Dialog.About.Tagline": "Een platformonafhankelijke, VB6-compatibele IDE",
     "Str.Dialog.AddinConsent.Title": "Een invoegtoepassing vraagt om geladen te worden",
     "Str.Dialog.AddinConsent.TrustDetails": "Vertrouwensgegevens…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Deze invoegtoepassing is NIET ondertekend. Sta deze alleen toe als u deze zelf hebt gemaakt en het risico begrijpt.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE kan niet verifiëren wie deze invoegtoepassing heeft gemaakt. Sta deze alleen toe als u deze zelf hebt gemaakt en het risico begrijpt.",
     "Str.Dialog.AddinConsent.AccessWarning": "Als u deze toestaat, draait deze invoegtoepassing met volledige toegang tot uw computer: deze kan uw bestanden en instellingen lezen en wijzigen, het netwerk gebruiken, en andere programma's downloaden en uitvoeren. Sta alleen invoegtoepassingen toe die u vertrouwt.",
     "Str.Dialog.AddinConsent.Block": "Blokkeren",
     "Str.Dialog.AddinRevoked.Title": "Invoegtoepassing ingetrokken",

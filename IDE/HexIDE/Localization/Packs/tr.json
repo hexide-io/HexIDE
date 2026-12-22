@@ -738,7 +738,7 @@
     "Str.Dialog.About.Tagline": "Platformlar arası, VB6 uyumlu bir IDE",
     "Str.Dialog.AddinConsent.Title": "Bir eklenti yüklenmek istiyor",
     "Str.Dialog.AddinConsent.TrustDetails": "Güven ayrıntıları…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Bu eklenti imzalı DEĞİL. Yalnızca kendiniz oluşturduysanız ve riski anlıyorsanız izin verin.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE bu eklentiyi kimin yaptığını doğrulayamıyor. Yalnızca kendiniz oluşturduysanız ve riski anlıyorsanız izin verin.",
     "Str.Dialog.AddinConsent.AccessWarning": "İzin verirseniz bu eklenti bilgisayarınıza tam erişimle çalışır: dosyalarınızı ve ayarlarınızı okuyup değiştirebilir, ağı kullanabilir, başka programları indirip çalıştırabilir. Yalnızca güvendiğiniz eklentilere izin verin.",
     "Str.Dialog.AddinConsent.Block": "Engelle",
     "Str.Dialog.AddinRevoked.Title": "Eklenti iptal edildi",

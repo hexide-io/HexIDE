@@ -776,7 +776,7 @@
     "Str.Dialog.About.Tagline": "Un IDE multiplateforme compatible avec VB6",
     "Str.Dialog.AddinConsent.Title": "Un module complémentaire demande à se charger",
     "Str.Dialog.AddinConsent.TrustDetails": "Détails de confiance…",
-    "Str.Dialog.AddinConsent.UnsignedWarning": "Ce module complémentaire n'est PAS signé. Ne l'autorisez que si vous l'avez créé vous-même et que vous comprenez le risque.",
+    "Str.Dialog.AddinConsent.UnsignedWarning": "HexIDE ne peut pas vérifier qui a créé ce module complémentaire. Ne l'autorisez que si vous l'avez créé vous-même et que vous comprenez le risque.",
     "Str.Dialog.AddinConsent.AccessWarning": "Si vous l'autorisez, ce module complémentaire s'exécute avec un accès complet à votre ordinateur : il peut lire et modifier vos fichiers et vos paramètres, utiliser le réseau, et télécharger et exécuter d'autres programmes. N'autorisez que les modules complémentaires de confiance.",
     "Str.Dialog.AddinConsent.Block": "Bloquer",
     "Str.Dialog.AddinRevoked.Title": "Complément révoqué",
