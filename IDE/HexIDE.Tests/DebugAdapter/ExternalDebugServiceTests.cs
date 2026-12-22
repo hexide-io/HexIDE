@@ -199,6 +199,41 @@ public class ExternalDebugServiceTests
     public static bool CanStandInWithAFile => HexIDE.Tests.Projects.PostLoadLinkReachTests.CanStandIn
         && Directory.EnumerateFiles(@"C:\PROGRA~1").Any();
 
+    // #6131: a debug adapter names a frame's file from the program's debug information, and a launch file names its
+    // breakpoints' files. Main expanded the short name in either through the link; the same stand-in shows it by value.
+    [Fact(Skip = @"Needs symbolic links on Windows, C:\PROGRA~1 as a short name, and a file in it",
+        SkipUnless = nameof(CanStandInWithAFile))]
+    public async Task A_frame_or_launch_breakpoint_through_a_link_off_this_computer_keeps_its_short_name()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        var directory = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "hexide-6131-" + Guid.NewGuid()));
+        var link = Path.Combine(directory, "L");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Directory.CreateSymbolicLink(link, @"C:\");
+            var source = Path.Combine(link, "PROGRA~1", Path.GetFileName(Directory.EnumerateFiles(@"C:\PROGRA~1").First()));
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(@"C:\PROGRA~1", StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributesOf(path);
+
+            ExternalDebugService.Location(JsonSerializer.SerializeToElement(new { line = 3, source = new { path = source } }))
+                .Should().Be((new Uri(source).AbsoluteUri, 3));
+
+            var file = Path.Combine(directory, "launch.json");
+            await File.WriteAllTextAsync(file, JsonSerializer.Serialize(new { executable = "adapter.exe", adapterId = "probe",
+                launch = new { }, breakpoints = new[] { new { path = source, lines = new[] { 3 } } } }), Token);
+            (await DapLaunchConfiguration.ReadAsync(file, Token)).Breakpoints.Should().ContainSingle()
+                .Which.Path.Should().Be(source);
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+            if (Directory.Exists(link)) Directory.Delete(link);
+            Directory.Delete(directory, true);
+        }
+    }
+
     [AvaloniaFact(Skip = @"Needs symbolic links on Windows, C:\PROGRA~1 as a short name, and a file in it",
         SkipUnless = nameof(CanStandInWithAFile))]
     public async Task A_saved_mark_through_a_link_off_this_computer_is_sent_as_written()

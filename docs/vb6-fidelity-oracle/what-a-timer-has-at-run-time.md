@@ -153,3 +153,26 @@ An element of a Timer array gave the same two answers for `.Parent = Form2`, and
 **A scroll bar's missing member, early-bound:** `v = HScroll1.BackColor()`, `v = HScroll1.BackColor`,
 `v = HScroll1.BackColor(1)` and `HScroll1.BackColor() = 5` are each the compile error "Method or data member not found". `HScroll1.Value()` compiles and reads `Value`.
 `HScroll1.Value(1)` is "Wrong number of arguments or invalid property assignment".
+
+### A hidden method's arguments, a property with empty parentheses, and `Set` through a bang (2026-12-22, #7704, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-docs). The two builds logged the same lines. A statement that doesn't compile has a project of its own. `o` is an `Object`
+holding `Form1.Timer1`, and `f` is `As Form`.
+
+| Statement | Result |
+|---|---|
+| `Form1.Timer1.AddItem`; `Form1.Timer1.RemoveItem` | compile error, "Argument not optional" |
+| `Form1.Timer1.Clear 1` | compile error, "Wrong number of arguments or invalid property assignment" |
+| `v = Form1.Timer1.Interval()`; `v = o.Interval()` | the Interval, 300 |
+| `v = o.Enabled()` | True |
+| `v = o.Clear()`; `v = o.Clear` | 438 |
+| `Set o.Left = Nothing` | 438 |
+| `Set Form1!Timer1.Parent = Nothing`; `Set Form1!Timer1.Interval = Nothing` | compile error, "Invalid use of property" |
+| `Set f!Timer1.Parent = Nothing` | 383 |
+| `Form1!HScroll1.BackColor = vbRed`; `Set Form1!HScroll1.BackColor = Nothing` | compile error, "Method or data member not found" |
+| `f!HScroll1.BackColor = vbRed` | 438 |
+
+**What it shows.**
+- **Empty parentheses after a property read it,** early-bound and late-bound.
+- **A bang gives the same answers as a dot:** `Form1!Timer1` is early-bound, as `Form1.Timer1` is, and `f!Timer1` is
+  late-bound.

@@ -73,7 +73,7 @@ there SHALL be left in place and SHALL NOT be read.
 
 #### Scenario: A project that arrives with a sidecar naming a launch
 - **WHEN** a project is opened whose sidecar holds a `runWith` the user didn't choose, and an add-in offers that launch
-- **THEN** the user has made no choice, F5 runs the project's default, and the sidecar's `runWith` is left unchanged
+- **THEN** F5 behaves as it does for a project with no stored choice, and the sidecar's `runWith` is left unchanged
 
 ### Requirement: The F5 choice SHALL follow the project's saved path
 A choice made before the project's first save, or kept for a project saved somewhere else, SHALL be kept at

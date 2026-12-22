@@ -26,7 +26,10 @@ internal static class UserControlContainers
 
     internal static bool TrySet(Control control, string member, Vb6Value value)
     {
-        if (!member.Equals("Container", StringComparison.OrdinalIgnoreCase) || value.Value is not VBUserControl uc)
+        if (!member.Equals("Container", StringComparison.OrdinalIgnoreCase))
+            return false;
+        CheckRightBoxContainerChange(control, value);
+        if (value.Value is not VBUserControl uc)
             return false;
         if (!UserControlMembers.IsContainer(uc))
             throw new VBRunTimeException(VBStandardError.InvalidObjectUse);
@@ -36,5 +39,12 @@ internal static class UserControlContainers
         uc.ContainerHost.Children.Add(control);
         Register(control, uc);
         return true;
+    }
+
+    internal static void CheckRightBoxContainerChange(Control control, Vb6Value value)
+    {
+        MdiFormLayout.Of(control)?.RefuseRightBoxChange(control, "Container");
+        if (value.Value is VBPictureBox destination)
+            MdiFormLayout.Of(destination)?.RefuseRightBoxChange(destination, "Container");
     }
 }

@@ -150,4 +150,42 @@ public sealed class RecoveryRunTests : IDisposable
         fingerprints.Should().OnlyHaveUniqueItems();
         RecoveryRun.Fingerprint([With(null)]).Should().Be(RecoveryRun.Fingerprint([Project("same", [1])]));
     }
+
+    [Fact]
+    public void A_documents_companion_baseline_alters_the_fingerprint()
+    {
+        var project = Project("same", [1]);
+        string FingerprintWith(CompanionBaseline? baseline) => RecoveryRun.Fingerprint([project with
+        {
+            Documents = [project.Documents[0] with { CompanionDiskBaseline = baseline }, .. project.Documents.Skip(1)],
+        }]);
+
+        string[] fingerprints =
+        [
+            FingerprintWith(null),
+            FingerprintWith(new("Form1.frx", "first")),
+            FingerprintWith(new("Form1.frx", "second")),
+            FingerprintWith(new("Other.frx", "second")),
+        ];
+
+        fingerprints.Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public void A_documents_companion_baseline_survives_recovery_without_saved_companion_content()
+    {
+        var project = Project("same");
+        var baseline = new CompanionBaseline("Form1.frx", "original");
+        var run = RecoveryRun.Begin(root, 4242, Started);
+        run.Write([project with
+        {
+            Documents = [project.Documents[0] with { CompanionDiskBaseline = baseline }, .. project.Documents.Skip(1)],
+        }], Started);
+
+        using var pending = PendingRun.Find(root, null, (_, _) => false, Started.AddMinutes(1)).Should().ContainSingle().Subject;
+        var document = pending.Read(pending.Projects.Single()).Documents[0];
+
+        document.Content!.Companion.Should().BeNull();
+        document.CompanionDiskBaseline.Should().Be(baseline);
+    }
 }

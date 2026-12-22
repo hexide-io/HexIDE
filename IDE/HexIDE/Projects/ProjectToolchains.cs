@@ -176,7 +176,9 @@ internal sealed class ProjectToolchains
                 .Select(registration => (IProjectToolchain)new ContainedToolchain(registration))];
     }
 
-    internal string? OwnerIdOf(IProjectToolchain toolchain) => (toolchain as ContainedToolchain)?.OwnerId;
+    internal string? OwnerIdOf(IProjectToolchain toolchain) => OwnerOf(toolchain)?.Id;
+
+    internal static AddinOrigin? OwnerOf(IProjectToolchain toolchain) => (toolchain as ContainedToolchain)?.Owner;
 
     /// <summary>
     /// The first toolchain for <paramref name="project"/>'s type that builds the project in place, can start what it made and is
@@ -274,7 +276,7 @@ internal sealed class ProjectToolchains
     {
         private IProjectToolchain Inner => registration.Toolchain;
 
-        internal string OwnerId => registration.Owner.Id;
+        internal AddinOrigin Owner => registration.Owner;
 
         public string Id => registration.Id;
 

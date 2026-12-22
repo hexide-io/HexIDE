@@ -80,6 +80,9 @@ internal sealed class MonthViewState : ICSharpPropertyBag
                 scrollRate = rate;
                 break;
             }
+            case "enabled" when incoming.Type == Vb6Value.ValueType.Boolean:
+                enabled = Boolean(incoming, name);
+                break;
             case "enabled":
                 if (Integer(incoming, name) is not (1 or 2 or -1)) throw Unmeasured(name);
                 enabled = true;

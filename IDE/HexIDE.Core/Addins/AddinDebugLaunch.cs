@@ -9,9 +9,10 @@ namespace HexIDE.Addins;
 /// <remarks>
 /// <para>
 /// <b>The user chooses what F5 runs.</b> The first F5 in a project the IDE's interpreter runs, and that a launch says
-/// it runs too, asks which to use, and keeps the answer for that user and project. Cancelling it starts nothing and keeps
-/// nothing. A project only an add-in runs, such as one it opened, starts its add-in's launch without asking. Run &gt; F5
-/// Runs changes the choice later, and Run &gt; Start Once With runs a launch once without touching F5.
+/// it runs too, asks which to use. F5 also asks for a project only add-ins can run when two or more launches claim it
+/// (#6238). An existing choice or an applicable profile runner answers for the project. F5 keeps the user's answer
+/// for that user and project. Cancelling it starts nothing and keeps nothing. Run &gt; F5 Runs changes the choice later,
+/// and Run &gt; Start Once With runs a launch once without touching F5.
 /// </para>
 /// <para>
 /// <b>The breakpoints are the IDE's.</b> The session is given the gutter marks saved for the project, with their

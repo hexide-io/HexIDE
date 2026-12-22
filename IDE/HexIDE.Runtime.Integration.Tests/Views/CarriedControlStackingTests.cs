@@ -415,6 +415,64 @@ public class CarriedControlStackingTests
         run.Lib.Printed.Should().Equal(new Vb6Value("index 0"));
     }
 
+    // #7641, Forms P, Q and R in what-zorder-does-at-run-time.md (VB6 SP6 native and p-code).
+    [AvaloniaTheory]
+    [InlineData("", "Extender.ZOrder 0", 1, "index 0")]
+    [InlineData("", "Extender.ZOrder 0", 1.5, "index 0")]
+    [InlineData("Windowless = -1", "Extender.ZOrder 0", 1, "index 1")]
+    [InlineData("Windowless = -1", "Extender.ZOrder 0", 1.5, "index 1")]
+    [InlineData("Windowless = -1", "", 1, "LabelF")]
+    [InlineData("Windowless = -1", "", 1.5, "LabelF")]
+    public async Task A_loaded_UserControls_Resize_can_restack_a_windowless_element(string windowless, string resizeCall,
+        double scaling, string expectedClick)
+    {
+        var label = windowless.Length == 0 ? "" : UserControlKeyTests.Block("VB.Label", "LabelF", 1);
+        using var run = new UserControlKeyTests.Run(windowless + LabelInside, controlCode: LabelPrintsIndex + $$"""
+            Private Sub UserControl_Resize()
+                If Extender.Index <> 1 Then Exit Sub
+                {{resizeCall}}
+                Debug.Print "resize 1"
+            End Sub
+            """, formCode: """
+            Private Sub LabelF_Click()
+                Debug.Print "LabelF"
+            End Sub
+            """, blocks: label + UserControlKeyTests.Block("P.Dial", "uc1", 1, extra: "Index = 0"));
+
+        // Before Load, so the element is created at this scaling too.
+        run.Window.SetRenderScaling(scaling);
+        await run.Code("Load uc1(1)");
+        run.Lib.Printed.Should().Equal(new Vb6Value("resize 1"));
+        await run.Code("uc1(1).Visible = True");
+
+        ClickElement(run, "uc1", 0, scaling);
+
+        run.Faults.Should().BeEmpty();
+        run.CompileErrors.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value("resize 1"), new Vb6Value(expectedClick));
+    }
+
+    // #7641, Form S in what-zorder-does-at-run-time.md (VB6 SP6 native and p-code).
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public async Task A_loaded_CommandButton_brought_to_the_front_after_Load_receives_the_click(double scaling)
+    {
+        using var run = Run(UserControlKeyTests.Block("VB.CommandButton", "Command1", 1, extra: "Index = 0"), """
+            Private Sub Command1_Click(Index As Integer)
+                Debug.Print "command " & Index
+            End Sub
+            """);
+        // Before Load, so the element is created at this scaling too.
+        run.Window.SetRenderScaling(scaling);
+        await run.Code("Load Command1(1)\nCommand1(1).Visible = True\nCommand1(1).ZOrder 0");
+
+        ClickElement(run, "Command1", 0, scaling);
+
+        run.Lib.Printed.Should().Equal(new Vb6Value("command 1"));
+    }
+
     [AvaloniaFact]
     public async Task A_loaded_windowless_UserControl_element_brought_to_the_front_stays_under_a_CommandButton()
     {

@@ -429,28 +429,95 @@ public class ToolbarRuntimeTests
         run.Log.Should().Contain("height|329.9528");
     }
 
-    // #7399 leaves w7 and subsequent geometry after a separator left inside a later row open.
+    // #7399, VB6 SP6 w7 and w10–w15 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md. The
+    // probe's raw log also prints Left 1140.095 and 2280.189 for the third and fifth buttons in a row. The hidden button isn't
+    // from VB6: it checks that a button nobody sees doesn't stop w13's separator being the last.
     [AvaloniaTheory]
-    [InlineData("AAAAs", "Buttons(5).Left")]
-    [InlineData("AAAAs", "Buttons(5).Top")]
-    [InlineData("AAAAs", "Buttons(5).Height")]
-    [InlineData("AAAAs", "Height")]
-    [InlineData("AAAAsA", "Buttons(5).Left")]
-    [InlineData("AAAAsA", "Buttons(5).Top")]
-    [InlineData("AAAAsA", "Buttons(5).Height")]
-    [InlineData("AAAAsA", "Buttons(6).Left")]
-    [InlineData("AAAAsA", "Buttons(6).Top")]
-    [InlineData("AAAAsA", "Buttons(6).Height")]
-    [InlineData("AAAAsA", "Height")]
-    public void A_separator_left_inside_a_later_row_refuses_unmeasured_geometry(string buttons, string read)
+    [InlineData("w7", "AAAAs", "11123", "0|569.7638|1140.095|0|0", 1800, 2370)]
+    [InlineData("w10", "AAAAAs", "111223", "0|569.7638|1140.095|0|569.7638|0", 1800, 2370)]
+    [InlineData("w11", "AAAAsA", "111234", "0|569.7638|1140.095|0|0|0", 1800, 2370)]
+    [InlineData("w12", "AAAAss", "111234", "0|569.7638|1140.095|0|0|0", 1800, 2370)]
+    [InlineData("w13", "AAAs", "1111", "0|569.7638|1140.095|1709.858", 1800, 660)]
+    [InlineData("w13 with a hidden button after the separator", "AAAsh", "1111", "0|569.7638|1140.095|1709.858", 1800, 660)]
+    [InlineData("w14", "AAAAp", "11123", "0|569.7638|1140.095|0|0", 1800, 2370)]
+    [InlineData("w15", "AAAAs", "11111", "0|569.7638|1140.095|1709.858|2280.189", 2400, 660)]
+    public void Narrowing_a_form_reads_the_measured_separator_and_placeholder_wraps(
+        string probe, string buttons, string rows, string lefts, int clientWidth, int height)
     {
-        var run = RunWrappingToolbar(buttons, $"Debug.Print Form1.Toolbar1.{read}");
+        var run = RunWrappingToolbar(buttons, $$"""
+            Dim i As Integer
+            With Form1.Toolbar1
+                For i = 1 To {{rows.Length}}
+                    Debug.Print "button|" & .Buttons(i).Left & "|" & .Buttons(i).Top & "|" & .Buttons(i).Width & "|" & .Buttons(i).Height
+                Next
+                Debug.Print "height|" & .Height
+            End With
+            """, clientWidth: clientWidth);
+
+        run.Errors.Select(error => error.Message).Should().BeEmpty(probe);
+        var left = lefts.Split('|');
+        var expected = new List<string>();
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var top = rows[i] switch
+            {
+                '1' => "30.04725",
+                '2' => "599.811",
+                '3' => "1170.142",
+                '4' => "1244.976",
+                _ => throw new ArgumentOutOfRangeException(nameof(rows)),
+            };
+            var width = buttons[i] switch { 's' => "120.189", 'p' => "600", _ => "569.7638" };
+            var buttonHeight = rows[i] != '3' ? "569.7638" : buttons[i] == 's' ? "74.83465" : "390.0473";
+            expected.Add($"button|{left[i]}|{top}|{width}|{buttonHeight}");
+        }
+        expected.Add($"height|{height}");
+        run.Log.Where(line => line.StartsWith("button|", StringComparison.Ordinal) ||
+            line.StartsWith("height|", StringComparison.Ordinal)).Should().Equal(expected, probe);
+    }
+
+    // #7399 leaves these later-row shapes unmeasured.
+    [AvaloniaTheory]
+    [InlineData("AAAAAAAs", "Buttons(8).Left", 1800)] // Separator inside the third row.
+    [InlineData("AAAAAAAAAsA", "Height", 1800)] // A separator that overflows the third row also stays unmeasured.
+    [InlineData("AAAspA", "Buttons(5).Top", 1800)] // Placeholder first after a break.
+    [InlineData("AAAAsd", "Buttons(6).Height", 1800)] // Dropdown after the separator's proposed break.
+    [InlineData("AAAAs", "Height", 1815)] // w7's buttons at an unmeasured width.
+    [InlineData("AAAs", "Height", 1815)] // w13's buttons at an unmeasured width.
+    [InlineData("AAAs", "Buttons(4).Left", 1815)]
+    [InlineData("AAAp", "Buttons(4).Top", 1800)] // A last placeholder overflowing the first row.
+    [InlineData("AAAp", "Height", 1800)]
+    [InlineData("AAs", "Buttons(3).Top", 1200)] // A last separator overflowing a shorter first row.
+    [InlineData("AsAAAsA", "Height", 1815)] // A separator that overflows a later row, away from 120 px.
+    public void A_later_row_refuses_unmeasured_geometry(string buttons, string read, int clientWidth)
+    {
+        var run = RunWrappingToolbar(buttons, $"Debug.Print Form1.Toolbar1.{read}", clientWidth: clientWidth);
 
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message
             .Should().Contain("#7399");
     }
 
-    private static MDIChildRuntimeTests.Result RunWrappingToolbar(string buttons, string reads, bool wrappable = true, bool narrow = true)
+    [AvaloniaTheory]
+    [InlineData("AAAs", 1815)]
+    [InlineData("AAAp", 1800)]
+    public void Buttons_before_an_unmeasured_last_break_still_read(string buttons, int clientWidth)
+    {
+        var run = RunWrappingToolbar(buttons, """
+            Dim i As Integer
+            For i = 1 To 3
+                With Form1.Toolbar1.Buttons(i)
+                    Debug.Print "button|" & .Left & "|" & .Top & "|" & .Height
+                End With
+            Next
+            """, clientWidth: clientWidth);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.StartsWith("button|", StringComparison.Ordinal)).Should().Equal(
+            "button|0|30.04725|569.7638", "button|569.7638|30.04725|569.7638", "button|1140.095|30.04725|569.7638");
+    }
+
+    private static MDIChildRuntimeTests.Result RunWrappingToolbar(string buttons, string reads,
+        bool wrappable = true, bool narrow = true, int clientWidth = 1800)
     {
         if (OperatingSystem.IsWindows()) RequireConsoleMessageFont();
         (FontFamily Family, double Size)? portableFace = OperatingSystem.IsWindows() ? null : PortableFaceForAlpha();
@@ -458,7 +525,7 @@ public class ToolbarRuntimeTests
         var run = MDIChildRuntimeTests.Run($$"""
             Form1.Show
             Debug.Print "shown"
-            {{(narrow ? "Form1.Width = 2040" : "")}}
+            {{(narrow ? $"Form1.Width = {clientWidth + 240}" : "")}}
             Debug.Print "client|" & Form1.ScaleWidth & "|" & Form1.Toolbar1.Width
             {{reads}}
             """, designerLines: WrappingToolbar(buttons, wrappable), ordinaryForm: true, clientHeight: 3015, clientWidth: 4560,
@@ -473,7 +540,7 @@ public class ToolbarRuntimeTests
                 }
                 bar.ButtonWidth.Should().Be(38 * 15);
             });
-        run.Log.Should().Contain(narrow ? "client|1800|1800" : "client|4560|4560");
+        run.Log.Should().Contain(narrow ? $"client|{clientWidth}|{clientWidth}" : "client|4560|4560");
         return run;
     }
 
@@ -505,6 +572,7 @@ public class ToolbarRuntimeTests
                                 's' => "Style = 3",
                                 'p' => "Style = 4\n                    Object.Width = 600",
                                 'd' => "Style = 5\n                    Caption = \"Alpha\"",
+                                'h' => "Object.Visible = 0",
                                 _ => throw new ArgumentOutOfRangeException(nameof(buttons)),
                             })}}
                          EndProperty
@@ -909,9 +977,10 @@ public class ToolbarRuntimeTests
         return printed.Select(v => Convert.ToString(v.Value, CultureInfo.InvariantCulture) ?? "").ToArray();
     }
 
-    private static string EmptyToolbar(int height, int? buttonHeight, int style) => $"""
+    private static string EmptyToolbar(int height, int? buttonHeight, int style, int align = 1, int top = 0) => $"""
            Begin MSComctlLib.Toolbar Toolbar1
-              Align = 1
+              Align = {align}
+              Top = {top}
               Width = 4560
               Height = {height}
               {(buttonHeight is { } saved ? $"ButtonHeight = {saved}" : "")}
@@ -978,6 +1047,154 @@ public class ToolbarRuntimeTests
         drawn.Should().Equal(expected / 15d);
     }
 
+    // #7268, oracle PR #7682 (sa4 to sa7), docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md.
+    [AvaloniaTheory]
+    [InlineData(688, 420, "390.0478", false)]
+    [InlineData(847, 510, "480.1895", false)]
+    [InlineData(1270, 750, "720.0006", false)]
+    [InlineData(582, 570, "329.9533", true)]
+    public void Empty_flat_toolbar_reads_its_measured_size_in_Load_and_after_Show(
+        int savedButtonHeight, int height, string buttonHeight, bool bottom)
+    {
+        var readTop = bottom ? """ & "|" & .Top""" : "";
+        var reads = $"""
+            Debug.Print TypeName(.Height) & "|" & .Height & "|" & TypeName(.ButtonHeight) & "|" & .ButtonHeight{readTop}
+            """;
+        var drawn = new List<double>();
+        var run = MDIChildRuntimeTests.Run($"""
+            Form1.Show
+            DoEvents
+            With Form1.Toolbar1
+                {reads}
+            End With
+            """, designerLines: EmptyToolbar(420, savedButtonHeight, 1, bottom ? 2 : 1, bottom ? 2595 : 0),
+            ordinaryForm: true, clientHeight: 3015, clientWidth: 4560, form1Load: $"""
+                With Toolbar1
+                    {reads}
+                End With
+                """, onOutput: (window, line) =>
+            {
+                if (!window.IsVisible || !line.StartsWith("Single|", StringComparison.Ordinal)) return;
+                window.UpdateLayout();
+                drawn.Add(window.GetVisualDescendants().OfType<VBToolbar>().Single().Bounds.Height);
+            });
+
+        run.Errors.Should().BeEmpty();
+        var size = $"Single|{height}|Single|{buttonHeight}" + (bottom ? "|2445" : "");
+        run.Log.Where(line => line.Contains('|')).Should().Equal(size, size);
+        drawn.Should().Equal(height / 15d);
+    }
+
+    // #7268: sa4 to sa6 measured one empty bar on a form in twips, with no Style assignment. Everything else keeps refusing.
+    [AvaloniaTheory]
+    [InlineData("pixels", "Height")]
+    [InlineData("pixels", "ButtonHeight")]
+    [InlineData("style", "Height")]
+    [InlineData("style", "ButtonHeight")]
+    [InlineData("array", "Height")]
+    [InlineData("array", "ButtonHeight")]
+    [InlineData("shared", "Height")]
+    [InlineData("shared", "ButtonHeight")]
+    [InlineData("second bar", "Height")]
+    [InlineData("second bar", "ButtonHeight")]
+    [InlineData("held", "Height")]
+    [InlineData("held", "ButtonHeight")]
+    public void Empty_flat_toolbar_refuses_its_size_outside_the_measured_shape(string shape, string member)
+    {
+        var bar = EmptyToolbar(420, 688, 1);
+        var blocks = shape switch
+        {
+            "array" => bar.Replace("Align = 1", "Align = 1\nIndex = 0", StringComparison.Ordinal),
+            "shared" => bar + "\n" + """
+                Begin VB.PictureBox Picture1
+                   Align = 1
+                   Top = 420
+                   Width = 4560
+                   Height = 600
+                End
+                """,
+            // A Toolbar saved with no Align line is on the top edge.
+            "second bar" => bar + "\n" + bar.Replace("Toolbar1", "Toolbar2", StringComparison.Ordinal)
+                .Replace("Align = 1", "", StringComparison.Ordinal),
+            "held" => bar.Replace("Style = 1", """
+                Style = 1
+                Begin VB.CommandButton Command1
+                   Height = 300
+                   Width = 600
+                End
+                """, StringComparison.Ordinal),
+            _ => bar,
+        };
+        var run = MDIChildRuntimeTests.Run($"""
+            Form1.Show
+            DoEvents
+            {(shape == "pixels" ? "Form1.ScaleMode = 3" : shape == "style" ? "Form1.Toolbar1.Style = 0" : "")}
+            Debug.Print "before read"
+            Debug.Print Form1.Toolbar1{(shape == "array" ? "(0)" : "")}.{member}
+            """, designerLines: blocks, ordinaryForm: true, clientHeight: 3015, clientWidth: 4560);
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message
+            .Should().Contain(member).And.Contain("#7268");
+        run.Log[^1].Should().Be("before read");
+    }
+
+    [AvaloniaFact]
+    public void Empty_flat_bottom_toolbar_stays_on_the_client_edge_when_its_style_changes()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            DoEvents
+            Debug.Print "bar|" & Form1.Toolbar1.Top & "|" & Form1.Toolbar1.Height
+            """, designerLines: EmptyToolbar(420, 582, 1, align: 2, top: 2595),
+            ordinaryForm: true, clientHeight: 3015, clientWidth: 4560, form1Load: "Toolbar1.Style = 0");
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("bar|2595|420");
+    }
+
+    [AvaloniaFact]
+    public void A_bottom_toolbar_given_buttons_keeps_the_top_it_is_assigned()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            Form1.Toolbar1.Style = 0
+            Form1.Toolbar1.Buttons.Add
+            Form1.Toolbar1.Top = 300
+            Form1.Toolbar1.Buttons(1).Caption = "Alpha"
+            DoEvents
+            Debug.Print "top|" & Form1.Toolbar1.Top
+            """, designerLines: EmptyToolbar(420, 582, 1, align: 2, top: 2595),
+            ordinaryForm: true, clientHeight: 3015, clientWidth: 4560);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("top|300");
+    }
+
+    // Check the placement of #7268's sa7 in the headless host at fractional render scaling.
+    [AvaloniaFact]
+    public void Empty_flat_bottom_toolbar_meets_the_client_edge_at_fractional_render_scaling()
+    {
+        const double scaling = 1.5;
+        double? gap = null;
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            DoEvents
+            Debug.Print "shown"
+            """, designerLines: EmptyToolbar(420, 582, 1, align: 2, top: 2595),
+            ordinaryForm: true, clientHeight: 3015, clientWidth: 4560, scaling: scaling, onOutput: (window, line) =>
+            {
+                if (line != "shown") return;
+                window.UpdateLayout();
+                var toolbar = window.GetVisualDescendants().OfType<VBToolbar>().Single();
+                var canvas = (Canvas)toolbar.Parent!;
+                gap = canvas.Bounds.Height - toolbar.Bounds.Bottom;
+            });
+
+        run.Errors.Should().BeEmpty();
+        gap.Should().NotBeNull();
+        Math.Round(gap!.Value * scaling, 6).Should().BeInRange(-1, 1);
+    }
+
     // #7233: recomputing on an assignment of the current Style is inferred.
     [AvaloniaFact]
     public void Assigning_the_current_style_recomputes_an_empty_toolbars_height()
@@ -1018,7 +1235,7 @@ public class ToolbarRuntimeTests
 
     // #7233 and #7268: the ordinary bar draws at the inferred height while the VB Height read remains refused.
     [AvaloniaTheory]
-    [InlineData(700, 38)]
+    [InlineData(700, 28)]
     [InlineData(1200, 47)]
     [InlineData(null, 40)]
     public void Empty_flat_toolbar_with_unmeasured_height_refuses_at_the_read(int? buttonHeight, int expectedPixels)

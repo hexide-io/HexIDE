@@ -745,11 +745,17 @@ public class UpDownRuntimeTests
     [InlineData("UpDown1.Acceleration = 2.5")]
     [InlineData("Debug.Print UpDown1.hWnd")]
     [InlineData("UpDown1.OLEDrag")]
-    [InlineData("UpDown1.AboutBox")]
     public async Task Unimplemented_members_and_unmeasured_conversions_refuse(string code)
     {
         var act = () => Run(code);
         await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*UpDown*not implemented*");
+    }
+
+    [AvaloniaFact]
+    public async Task AboutBox_refuses_by_design()
+    {
+        var act = () => Run("UpDown1.AboutBox");
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*UpDown.AboutBox*Microsoft*");
     }
 
     [AvaloniaFact]

@@ -6,10 +6,11 @@ using Avalonia.Media;
 using HexIDE.Runtime;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
+using static HexIDE.Runtime.Integration.Tests.Views.UserControlKeyTests;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
 
-public partial class UserControlKeyTests
+public class UserControlRuntimeTests
 {
     // #1631 part C: vb6.exe SP6 native/p-code, issuecomment-6425849231.
     [AvaloniaTheory]
@@ -136,7 +137,6 @@ public partial class UserControlKeyTests
     }
 
     // #4337: vb6.exe SP6 native/p-code measurements in the issue's first comment (oracle PR #4341).
-    private static string ArrayBlock => Block("P.Dial", "uc1", 1, extra: "Index = 0\nValue = 42");
     private const string ArrayCode = "Private id As Integer\n"
         + "Private Sub UserControl_Initialize()\nid = Form1.Current\nDebug.Print \"initialize\" & id\nEnd Sub\n"
         + "Private Sub UserControl_InitProperties()\nDebug.Print \"initproperties\"\nEnd Sub\n"
@@ -278,6 +278,222 @@ public partial class UserControlKeyTests
         run.Context.ExecuteSub("Probe");
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         run.Lib.Printed.Select(v => v.Value).Should().EndWith(new object[] { "unload", "hide0", "terminate0", "hide1", "terminate1", "hide2", "terminate2" });
+    }
+
+    // #7560 round 2 review: main raised each element's Hide and Terminate once during this form unload.
+    [AvaloniaFact]
+    public void Form_unload_skips_an_element_unloaded_by_an_earlier_Terminate()
+    {
+        using var run = new Run("", blocks: ArrayBlock, formCode: """
+            Private Sub Form_Load()
+                Load uc1(1)
+                uc1(1).Visible = True
+            End Sub
+            Private Sub Probe()
+                Unload Me
+            End Sub
+            Private Sub Form_Unload(Cancel As Integer)
+                Debug.Print "form unload"
+            End Sub
+            """, controlCode: """
+            Private Sub UserControl_Hide()
+                Debug.Print "hide" & Extender.Index
+            End Sub
+            Private Sub UserControl_Terminate()
+                Debug.Print "terminate" & Extender.Index
+                If Extender.Index = 0 Then Unload Form1.uc1(1)
+            End Sub
+            """);
+        run.Lib.Printed.Clear();
+
+        run.Context.ExecuteSub("Probe");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("form unload", "hide0", "terminate0", "hide1", "terminate1");
+    }
+
+    // The other direction, main's order: the element torn down first is unloaded by a later one's Terminate.
+    [AvaloniaFact]
+    public void Form_unload_does_not_repeat_an_element_unloaded_by_a_later_Terminate()
+    {
+        using var run = new Run("", blocks: ArrayBlock, formCode: """
+            Private Sub Form_Load()
+                Load uc1(1)
+                uc1(1).Visible = True
+                Load uc1(2)
+                uc1(2).Visible = True
+            End Sub
+            Private Sub Probe()
+                Unload Me
+            End Sub
+            """, controlCode: """
+            Private Sub UserControl_Hide()
+                Debug.Print "hide" & Extender.Index
+            End Sub
+            Private Sub UserControl_Terminate()
+                Debug.Print "terminate" & Extender.Index
+                If Extender.Index = 2 Then Unload Form1.uc1(1)
+            End Sub
+            """);
+        run.Lib.Printed.Clear();
+
+        run.Context.ExecuteSub("Probe");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("hide0", "terminate0", "hide1", "terminate1", "hide2", "terminate2");
+    }
+
+    // Whatever unloads an element while its form unloads, each element's events come once (#7560). VB6's order is #7760's.
+    [AvaloniaTheory]
+    [InlineData("Terminate", 1, 1, "hide0,terminate0,hide1,terminate1,hide2,terminate2")]
+    [InlineData("Hide", 0, 1, "hide0,hide1,terminate1,terminate0,hide2,terminate2")]
+    [InlineData("Hide", 2, 1, "hide0,terminate0,hide1,terminate1,hide2,terminate2")]
+    public void Form_unload_raises_an_elements_events_once_when_a_handler_unloads_it(string handler, int by, int unloaded, string expected)
+    {
+        string Body(string name) => $"Private Sub UserControl_{name}()\nDebug.Print \"{name.ToLowerInvariant()}\" & Extender.Index\n"
+            + (name == handler ? $"If Extender.Index = {by} Then Unload Form1.uc1({unloaded})\n" : "") + "End Sub\n";
+        using var run = new Run("", blocks: ArrayBlock, formCode: """
+            Private Sub Form_Load()
+                Load uc1(1)
+                uc1(1).Visible = True
+                Load uc1(2)
+                uc1(2).Visible = True
+            End Sub
+            Private Sub Probe()
+                Unload Me
+            End Sub
+            """, controlCode: Body("Hide") + Body("Terminate"));
+        run.Lib.Printed.Clear();
+
+        run.Context.ExecuteSub("Probe");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(expected.Split(','));
+    }
+
+    [AvaloniaFact]
+    public async Task An_element_loaded_again_at_its_index_raises_its_unload_events_again()
+    {
+        using var run = new Run("", blocks: ArrayBlock, controlCode: """
+            Private Sub UserControl_Hide()
+                Debug.Print "hide" & Extender.Index
+            End Sub
+            Private Sub UserControl_Terminate()
+                Debug.Print "terminate" & Extender.Index
+            End Sub
+            """);
+        for (var i = 0; i < 2; i++)
+        {
+            run.Lib.Printed.Clear();
+            await run.Code("Load uc1(1)\nuc1(1).Visible = True");
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            await run.Code("Unload uc1(1)");
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            run.Lib.Printed.Select(v => v.Value).Should().Equal("hide1", "terminate1");
+        }
+    }
+
+    // HexIDE's choice, not measured on VB6 (#7760): an element that is gone gets no Show after its Terminate.
+    [AvaloniaFact]
+    public void An_element_unloaded_by_an_earlier_Show_gets_no_Show()
+    {
+        using var run = new Run("", blocks: ArrayBlock, formCode: """
+            Private Sub Form_Load()
+                Load uc1(1)
+                uc1(1).Visible = True
+                Load uc1(2)
+                uc1(2).Visible = True
+            End Sub
+            """, controlCode: """
+            Private Sub UserControl_Show()
+                Debug.Print "show" & Extender.Index
+                If Extender.Index = 0 Then Unload Form1.uc1(1)
+            End Sub
+            Private Sub UserControl_Terminate()
+                Debug.Print "terminate" & Extender.Index
+            End Sub
+            """);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("show0", "terminate1", "show2");
+    }
+
+    // #7710, VB6 SP6 native and p-code, docs/vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md.
+    [AvaloniaFact]
+    public async Task Standalone_Unload_before_the_form_shows_only_terminates_the_element()
+    {
+        using var run = new Run("", blocks: ArrayBlock, formCode: """
+            Private Sub Form_Load()
+                Load uc1(1)
+                uc1(1).Visible = True
+                Unload uc1(1)
+                Debug.Print CStr(uc1.Count)
+                Debug.Print CStr(Controls.Count)
+            End Sub
+            """, controlCode: """
+            Private Sub UserControl_Show()
+                Debug.Print "show" & Extender.Index
+            End Sub
+            Private Sub UserControl_Hide()
+                Debug.Print "hide" & Extender.Index
+            End Sub
+            Private Sub UserControl_Terminate()
+                Debug.Print "terminate" & Extender.Index
+            End Sub
+            """);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("terminate1", "1", "1", "show0");
+        run.Lib.Printed.Clear();
+
+        await run.Context.UnloadAsync(1);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("hide0", "terminate0");
+    }
+
+    // #7560, VB6 SP6 native and p-code, docs/vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md.
+    [AvaloniaTheory]
+    [InlineData(1, true, false, "hide1,terminate1,returned")]
+    [InlineData(2, false, false, "terminate2,returned")]
+    [InlineData(1, true, true, "hide1,terminate1,inner hide,inner terminate,returned")]
+    public async Task Standalone_Unload_of_a_loaded_UserControl_runs_its_lifecycle_events(
+        int index, bool shown, bool nested, string expected)
+    {
+        const string writeProperties = "Private Sub UserControl_WriteProperties(PropBag As PropertyBag)\nDebug.Print \"write\"\nEnd Sub\n";
+        using var run = new Run(nested ? Block("P.Inner", "uc3", 0) : "", blocks: ArrayBlock,
+            formCode: "Public Current As Integer\n", controlCode: ArrayCode + writeProperties,
+            innerCode: nested ? writeProperties + """
+                Private Sub UserControl_Hide()
+                    Debug.Print "inner hide"
+                End Sub
+                Private Sub UserControl_Terminate()
+                    Debug.Print "inner terminate"
+                End Sub
+                """ : null);
+        await run.Code($"Current = {index}\nLoad uc1({index})");
+        if (shown)
+        {
+            await run.Code($"uc1({index}).Visible = True");
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            run.Lib.Printed.Select(v => v.Value).Should().Contain($"show{index}");
+        }
+        run.Lib.Printed.Clear();
+
+        await run.Code($"Unload uc1({index})\nDebug.Print \"returned\"");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(expected.Split(','));
+        run.Lib.Printed.Clear();
+        await run.Code("Debug.Print CStr(uc1.Count)\nDebug.Print CStr(Form1.Controls.Count)");
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("1", "1");
+        run.Lib.Printed.Clear();
+
+        await run.Context.UnloadAsync(1);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(nested
+            ? new object[] { "hide0", "terminate0", "inner hide", "inner terminate" }
+            : new object[] { "hide0", "terminate0" });
     }
 
 }
