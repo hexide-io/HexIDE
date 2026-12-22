@@ -67,7 +67,8 @@ public sealed class RecoveryOffersTests : IDisposable
         public readonly EditorService Editors;
         public readonly ContributedProjects Types;
 
-        public Session(ContributedProjects? contributed = null, bool realManager = false, Func<Session, CodeTrust>? trust = null)
+        public Session(ContributedProjects? contributed = null, bool realManager = false, Func<Session, CodeTrust>? trust = null,
+            ILocalizationService? strings = null, OutsideSaveConsent? outsideSaves = null)
         {
             Types = contributed ?? Vb6Types.Alone();
             Dock.OpenDocuments.Returns(Tabs);
@@ -87,9 +88,9 @@ public sealed class RecoveryOffersTests : IDisposable
             sidecar.SaveAsync(Arg.Any<ProjectDefinition>()).Returns(Task.CompletedTask);
             Service = new ProjectService(                () => throw new InvalidOperationException("new-project dialog must not be reached"),
                 Windows, Bus, Manager, Substitute.For<IRecentProjectsService>(),
-                Substitute.For<IReferenceLibraryService>(), sidecar, Store, Substitute.For<ILocalizationService>(),
+                Substitute.For<IReferenceLibraryService>(), sidecar, Store, strings ?? Substitute.For<ILocalizationService>(),
                 Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create(), contributed: Types, documents: Dock,
-                trust: (Trust = trust?.Invoke(this)));
+                outsideSaves: outsideSaves, trust: (Trust = trust?.Invoke(this)));
         }
 
         public ProjectDefinition Project => Loaded.Single();
@@ -977,6 +978,94 @@ public sealed class RecoveryOffersTests : IDisposable
         Module(second.Project, "Module1").Code.Should().Contain("Public Sub Edited()",
             "the project is open already, so its work goes straight into it");
         Directory.Exists(run).Should().BeFalse();
+    }
+
+    // A group file, perhaps from a download, put Other\Test.vbp outside its own folder, and nobody has agreed to write there.
+    // The run that asked has ended, so only the backup can say so (#6030).
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task A_group_s_project_restored_alone_still_asks_before_its_file_is_saved_outside_the_group(bool listed, bool olderBackup)
+    {
+        var vbp = WriteProject(Path.Join(dir, "Other"));
+        var groupFile = Path.Join(dir, "G", "G.vbg");
+        Directory.CreateDirectory(Path.Join(dir, "G"));
+        File.WriteAllText(Path.Join(dir, "G", "Inner.vbp"), "Type=Exe\r\nName=\"Inner\"\r\n");
+        File.WriteAllText(groupFile, "VBGROUP 5.0\r\nProject=..\\Other\\Test.vbp\r\nStartupProject=Inner.vbp\r\n");
+        var first = new Session(realManager: true);
+        await first.Service.OpenProject(listed ? groupFile : vbp);
+        Module(first.Manager.LoadedProjects.Single(p => p.Name == "Test"), "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        var run = Crash(first);
+        if (olderBackup)
+        {
+            var record = Path.Join(run, "run.json");
+            var json = JsonNode.Parse(File.ReadAllText(record))!;
+            json["projects"]![0]!.AsObject().Remove("listedBy").Should().BeTrue();
+            File.WriteAllText(record, json.ToJsonString());
+        }
+
+        var strings = Substitute.For<ILocalizationService>();
+        strings.GetString(Arg.Any<string>()).Returns(ci => ci.Arg<string>() + ": {0}");
+        strings.GetString("Str.Dialog.SaveOutside.Prompt").Returns("Str.Dialog.SaveOutside.Prompt: {0} | {1} | {2}");
+        var second = new Session(realManager: true, strings: strings,
+            outsideSaves: new OutsideSaveConsent(() => new HexIDE.Addins.ConsentStore(Path.Join(dir, "consent.json"))));
+        var asked = new List<string>();
+        second.Windows.MessageBox(default!).ReturnsForAnyArgs(ci =>
+        {
+            asked.Add(ci.ArgAt<string>(0));
+            return MessageBoxResult.No;
+        });
+        answers.Enqueue(Restore);
+        await Offers(second).ShowPendingAsync();
+        var restored = second.Manager.LoadedProjects.Should().ContainSingle().Subject;
+        Module(restored, "Module1").Code.Should().Contain("Edited");
+        var before = File.ReadAllBytes(vbp);
+        restored.Description = "saved after the crash";
+
+        await second.Service.SaveProject(restored, saveAs: false);
+
+        if (listed && !olderBackup)
+        {
+            asked.Should().ContainSingle().Which.Should().StartWith("Str.Dialog.SaveOutside.Prompt").And.Contain(vbp).And.Contain("G.vbg");
+            File.ReadAllBytes(vbp).Should().Equal(before, "the answer was No");
+            // Restored and lost again, the next backup still says so.
+            second.Service.CaptureUnsavedWork().Single().ListedBy.Should().Be(Path.GetFullPath(groupFile));
+        }
+        else
+        {
+            asked.Should().BeEmpty("no group is known to have listed it");
+            File.ReadAllText(vbp).Should().Contain("saved after the crash");
+        }
+    }
+
+    // A group opened since says where the project is now, whatever the backup says.
+    [Fact]
+    public async Task A_listing_seen_in_this_session_stands_over_the_backup_s()
+    {
+        var vbp = WriteProject(Path.Join(dir, "G"));
+        var groupFile = Path.Join(dir, "G", "G.vbg");
+        File.WriteAllText(Path.Join(dir, "G", "Inner.vbp"), "Type=Exe\r\nName=\"Inner\"\r\n");
+        File.WriteAllText(groupFile, "VBGROUP 5.0\r\nProject=Test.vbp\r\nStartupProject=Inner.vbp\r\n");
+        var session = new Session(realManager: true);
+        await session.Service.OpenProject(groupFile);
+        await session.Service.UnloadProject(session.Manager.LoadedProjects.Single(p => p.Name == "Inner"));
+
+        session.Service.RecoveredListing(vbp, Path.Join(dir, "Elsewhere", "E.vbg"));
+
+        Module(session.Manager.LoadedProjects.Single(), "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        session.Service.CaptureUnsavedWork().Single().ListedBy.Should().Be(Path.GetFullPath(groupFile));
+    }
+
+    [Fact]
+    public async Task A_capture_whose_listing_group_alone_changed_is_written_again()
+    {
+        var first = await Opened(WriteProject(dir));
+        Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        var capture = first.Service.CaptureUnsavedWork().Single();
+
+        capture.ListedBy.Should().BeNull();
+        RecoveryRun.Fingerprint([capture with { ListedBy = Path.Join(dir, "G.vbg") }]).Should().NotBe(RecoveryRun.Fingerprint([capture]));
     }
 
     [Fact]

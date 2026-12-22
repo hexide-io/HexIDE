@@ -124,7 +124,7 @@ public sealed class RecoveryRun
 
                 records.Add(new(project.Name, project.Path, project.ProjectFileHash,
                     project.Encoding.CodePage, project.Encoding.Utf8Bom, projectFile, documents, project.RenderedAt,
-                    project.Scratch, projectFileEdit));
+                    project.Scratch, projectFileEdit, project.ListedBy));
             }
         }
 
@@ -185,6 +185,8 @@ public sealed class RecoveryRun
             Add(project.Encoding.ToString());
             Add(project.RenderedAt);
             Add(project.Scratch.ToString());
+            // Which folder a restored project's save is judged against (#6030): a capture differing only here is written again.
+            Add(project.ListedBy);
             AddFile(project.ProjectFile);
             AddFile(project.ProjectFileEdit);
             hash.AppendData(BitConverter.GetBytes(project.Documents.Count));
@@ -266,7 +268,8 @@ public sealed class RecoveryRun
     /// <summary>A project in <see cref="RunRecord"/>. File paths are relative to the run's folder, with <c>/</c> between segments.</summary>
     internal sealed record ProjectRecord(
         string Name, string? Path, string? ProjectFileHash, int CodePage, bool Utf8Bom, string? ProjectFile,
-        IReadOnlyList<DocumentRecord> Documents, string RenderedAt = "", bool Scratch = false, string? ProjectFileEdit = null);
+        IReadOnlyList<DocumentRecord> Documents, string RenderedAt = "", bool Scratch = false, string? ProjectFileEdit = null,
+        string? ListedBy = null);
 
     /// <summary>
     /// A form or module in <see cref="ProjectRecord"/>; <see cref="File"/> is null when it had nothing unsaved.

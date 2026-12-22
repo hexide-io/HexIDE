@@ -3780,7 +3780,8 @@ public partial class ProjectService : IProjectService
                     () => new RenderedFile(RenderProjectFile(project, projectPath, PathOf), null)),
                 documents,
                 projectPath,
-                IsInScratchFolder(project), projectFileEdit));
+                IsInScratchFolder(project), projectFileEdit,
+                project.AbsolutePath is not null && GroupFileFor([], project) is { } groupFile ? Path.GetFullPath(groupFile) : null));
         }
         return captured;
     }
