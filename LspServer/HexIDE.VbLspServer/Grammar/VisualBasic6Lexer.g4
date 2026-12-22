@@ -21,50 +21,6 @@ options {
         return token;
     }
 
-    private bool probingBangKey;
-
-    // Preserve the old tokenization if a complete string literal spans this candidate's
-    // closing bracket and the old lexer finds a closing bracket later on the line, as in c![a"]"b].
-    // That parse is HexIDE's own; VB6 is unmeasured there (#7252).
-    private bool NeedsRawBangKey()
-    {
-        if (probingBangKey) return false;
-        var raw = Text;
-        if (!raw.Contains('"')) return true;
-
-        var lookahead = 1;
-        var anotherClose = false;
-        for (; InputStream.LA(lookahead) is not ('[' or '\r' or '\n' or TokenConstants.EOF); lookahead++)
-            anotherClose |= InputStream.LA(lookahead) == ']';
-        if (!anotherClose) return true;
-
-        var start = TokenStartCharIndex + 2;
-        var end = InputStream.Index + lookahead - 2;
-        var source = ((ICharStream)InputStream).GetText(Antlr4.Runtime.Misc.Interval.Of(start, end));
-        var probe = new VisualBasic6Lexer(new AntlrInputStream(source)) { probingBangKey = true };
-        var errors = new BangKeyLexErrors();
-        probe.RemoveErrorListeners();
-        probe.AddErrorListener(errors);
-        var closingBracket = raw.Length - 3;
-        var spansClose = false;
-        foreach (var token in probe.GetAllTokens())
-        {
-            if (token.Type == R_SQUARE_BRACKET)
-                return errors.Failed || !spansClose;
-            if (token.Type == STRINGLITERAL && token.StartIndex <= closingBracket && token.StopIndex >= closingBracket)
-                spansClose = true;
-        }
-        return true;
-    }
-
-    private sealed class BangKeyLexErrors : IAntlrErrorListener<int>
-    {
-        public bool Failed { get; private set; }
-
-        public void SyntaxError(System.IO.TextWriter output, IRecognizer recognizer, int offendingSymbol, int line,
-            int charPositionInLine, string msg, RecognitionException e) => Failed = true;
-    }
-
     // Keep a column-0 member selector or qualified name adjacent as before. A leading decimal
     // point is part of a number, and can need the separating WS (#6603).
     private void EmitContinuationWhitespace()
@@ -510,7 +466,8 @@ EQ: '=';
 
 // #7225: keep comment and string introducers and the four otherwise unlexed characters inside a bang key.
 // Keys that need no such token keep their existing tokenization.
-BRACKETED_BANG_KEY: '![' (~[[\]\r\n \t'"?`|~] ~[[\]\r\n'"?`|~]*)? ['"?`|~] ~[[\]\r\n]* ']' {NeedsRawBangKey()}?;
+// #7252: the first closing bracket ends the key, including between quotes (oracle PR #7682).
+BRACKETED_BANG_KEY: '![' (~[[\]\r\n \t'"?`|~] ~[[\]\r\n'"?`|~]*)? ['"?`|~] ~[[\]\r\n]* ']';
 
 EXCLAMATIONMARK: '!';
 

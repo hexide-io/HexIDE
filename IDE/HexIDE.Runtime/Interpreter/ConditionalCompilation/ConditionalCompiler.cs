@@ -30,6 +30,9 @@ public static class ConditionalCompiler
     {
         public VB6Parser.ValueStmtContext? Parse(string text) => ConstantExpression.TryParse(text);
 
+        VB6Parser.ValueStmtContext? IConstantEvaluator<VB6Parser.ValueStmtContext, Vb6Value>.ParseWithSource(
+            string text, Func<int, ReadOnlyMemory<char>> prefixAt) => ConstantExpression.TryParse(text, prefixAt);
+
         public Vb6Value Evaluate(VB6Parser.ValueStmtContext expression, Func<string, Vb6Value> lookup) =>
             Reported(() => ConstantExpression.Evaluate(expression, lookup, constants.CallsReadZero));
 
