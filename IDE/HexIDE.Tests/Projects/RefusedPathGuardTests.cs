@@ -86,10 +86,20 @@ public sealed class RefusedPathGuardTests : IDisposable
     private static bool OnAnotherComputer(string path) =>
         path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal);
 
-    // The paths an add-in may list for a refused member: its own full paths, so a device or a stream is in the folder. Off
-    // Windows a backslash is part of a file's name, so only the slashed spelling names another computer there.
+    // Whether a host path, as an add-in lists it or a backup records it, names another computer on this platform. A
+    // project file's spellings are Windows' wherever it is read, but off Windows a host path's backslash is part of a
+    // file's name, so only the slashed spelling names another computer there.
+    private static bool NamesAnotherComputerHere(string path) =>
+        OperatingSystem.IsWindows() ? OnAnotherComputer(path) : path.StartsWith("//", StringComparison.Ordinal);
+
+    // Whether a backup could record a document there. A backup records loaded members' paths, and one whose folder has since
+    // become a link to another computer is the case (#6908). Off Windows no host path reaches another computer by its
+    // text: the walk reads "//host/share" as the local "/host/share", as the system does, so nothing is contacted.
+    private static bool BackedUpOnAnotherComputer(string path) => OperatingSystem.IsWindows() && OnAnotherComputer(path);
+
+    // The paths an add-in may list for a refused member: its own full paths, so a device or a stream is in the folder.
     private static List<string> ListedByAnAddin(string folder) => [.. Refused(".bas")
-        .Where(m => OperatingSystem.IsWindows() || m.Path.StartsWith("//", StringComparison.Ordinal))
+        .Where(m => OperatingSystem.IsWindows() || NamesAnotherComputerHere(m.Path))
         .Select(m => OnAnotherComputer(m.Path) ? m.Path : Path.Join(folder, m.Path))];
 
     /// <summary>
@@ -278,7 +288,7 @@ public sealed class RefusedPathGuardTests : IDisposable
                 (await Reach.AskAsync("Some Server", path, TestContext.Current.CancellationToken)).Should().BeFalse();
                 // A Save As moves a loaded member's mark, from a file whose folder may since lead to another computer. Only
                 // a link leads there, so a device or a stream never reaches it.
-                if (OnAnotherComputer(path))
+                if (NamesAnotherComputerHere(path))
                     Trust.Moved(path, Path.Join(folder, "Moved.bas"));
             }
             Reach.MayTell(folder).Should().BeFalse("the project holding refused paths is held");
@@ -447,7 +457,7 @@ public sealed class RefusedPathGuardTests : IDisposable
             new UnsavedFile(name + ".bas", $"Attribute VB_Name = \"{name}\"\r\nSub Unsaved()\r\nEnd Sub\r\n"), DiskHash: "0");
         var backup = new UnsavedProject("Named", path, null, encoding, null,
             [Document("Local", Path.Join(folder, "Local.bas")),
-                .. Refused(".bas").Where(m => OnAnotherComputer(m.Path)).Select(m => Document(m.Name, m.Path))]);
+                .. Refused(".bas").Where(m => BackedUpOnAnotherComputer(m.Path)).Select(m => Document(m.Name, m.Path))]);
         RecoveryRun.Begin(root, Environment.ProcessId, LongAgo).Write([backup], DateTime.UtcNow);
 
         var session = new Session(reads);
@@ -471,7 +481,7 @@ public sealed class RefusedPathGuardTests : IDisposable
             [new UnsavedDocument("Local", "StandardModule", local, encoding,
                 new UnsavedFile("Local.bas", "Attribute VB_Name = \"Local\"\r\nSub Edited()\r\nEnd Sub\r\n")),
                 // A backed-up document whose folder has since become a link to another computer (#6908), named outright.
-                .. Refused(".bas").Where(m => OnAnotherComputer(m.Path)).Select(m => new UnsavedDocument(m.Name, "StandardModule",
+                .. Refused(".bas").Where(m => BackedUpOnAnotherComputer(m.Path)).Select(m => new UnsavedDocument(m.Name, "StandardModule",
                     m.Path, encoding, new UnsavedFile(m.Name + ".bas", $"Attribute VB_Name = \"{m.Name}\"\r\nSub Unsaved()\r\nEnd Sub\r\n")))],
             Path.Join(Path.GetTempPath(), "hexide-7658-" + Guid.NewGuid().ToString("N"), "Scratch.vbp"));
         var session = new Session(reads);
