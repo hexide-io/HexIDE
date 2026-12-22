@@ -787,7 +787,7 @@ public class FormDeserializer
                     var comment = propertyClass == MenuComponentClass.NegotiatePositionProperty ? numberText.IndexOf('\'') : -1;
                     if (comment >= 0)
                         numberText = numberText[..comment].TrimEnd();
-                    if (lines.Length == 1 && int.TryParse(numberText, out var number))
+                    if (lines.Length == 1 && int.TryParse(numberText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
                     {
                         instance.SetUntypedProperty(propertyClass, number);
                         if (propertyClass == MenuComponentClass.NegotiatePositionProperty)
@@ -1005,7 +1005,9 @@ public class FormDeserializer
                     // form load (and crashed `Standalone --check` instead of reporting the form as FAIL).
                     static int MetricOr(object? v, int fallback)
                     {
-                        try { return Convert.ToInt32(v); }
+                        if (v is string text)
+                            return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : fallback;
+                        try { return Convert.ToInt32(v, CultureInfo.InvariantCulture); }
                         catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException) { return fallback; }
                     }
                     // Size is fractional and the others were never read at all. VB6 writes Size = 9.6 and
@@ -1013,7 +1015,9 @@ public class FormDeserializer
                     // save changed the font of a form nobody had edited.
                     static double SizeOr(object? v, double fallback)
                     {
-                        try { return Convert.ToDouble(v); }
+                        if (v is string text)
+                            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : fallback;
+                        try { return Convert.ToDouble(v, CultureInfo.InvariantCulture); }
                         catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException) { return fallback; }
                     }
                     var fontNameStr = fontName as string ?? "MS Sans Serif";

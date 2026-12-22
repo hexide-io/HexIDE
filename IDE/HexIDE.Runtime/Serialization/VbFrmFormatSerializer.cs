@@ -254,14 +254,14 @@ public class VbFrmFormatSerializer
                     break;
                 case TypeCode.Int32:
                     if (type.IsEnum)
-                        Sink.WriteLine($"{field}=   {WithComment(((int)value).ToString(), comment, EnumValueWidth)}");
+                        Sink.WriteLine($"{field}=   {WithComment(((int)value).ToString(CultureInfo.InvariantCulture), comment, EnumValueWidth)}");
                     else
-                        Sink.WriteLine($"{field}=   {value}");
+                        Sink.WriteLine(FormattableString.Invariant($"{field}=   {value}"));
                     break;
                 case TypeCode.Double:
                     // Never -0. A stray minus, as in `ClientHeight = 0-`, read as negative zero, and the -0 written
                     // for it read back as 0, so the next save changed the file again (#1222).
-                    Sink.WriteLine($"{field}=   {(Convert.ToDouble(value) == 0 ? 0 : value)}");
+                    Sink.WriteLine(FormattableString.Invariant($"{field}=   {(Convert.ToDouble(value, CultureInfo.InvariantCulture) == 0 ? 0 : value)}"));
                     break;
                 case TypeCode.Single:
                     Sink.WriteLine($"{field}=   {FormatSingle((float)value)}");
@@ -269,12 +269,12 @@ public class VbFrmFormatSerializer
                 case TypeCode.Boolean:
                     var boolVal = (bool)value ? -1 : 0;
                     Sink.WriteLine(
-                        $"{field}=   {WithComment(boolVal.ToString(), comment ?? ((bool)value ? "True" : "False"), BooleanValueWidth)}");
+                        $"{field}=   {WithComment(boolVal.ToString(CultureInfo.InvariantCulture), comment ?? ((bool)value ? "True" : "False"), BooleanValueWidth)}");
                     break;
                 default:
                     if (type.IsEnum)
                     {
-                        Sink.WriteLine($"{field}=   {WithComment(((int)value).ToString(), comment, EnumValueWidth)}");
+                        Sink.WriteLine($"{field}=   {WithComment(((int)value).ToString(CultureInfo.InvariantCulture), comment, EnumValueWidth)}");
                     }
                     else
                     {

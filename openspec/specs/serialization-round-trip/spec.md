@@ -2002,6 +2002,15 @@ one ([#6775](https://github.com/hexide-io/HexIDE/issues/6775)).
 - **WHEN** it is set back to False
 - **THEN** the save writes no `MultiLine` line
 
+### Requirement: Form file numbers are culture-independent
+
+The `.frm` reader and writer SHALL use the invariant culture for modelled numeric properties, including
+numeric Boolean and enum values ([#7644](https://github.com/hexide-io/HexIDE/issues/7644)).
+
+#### Scenario: Loading and saving a form under a different host culture
+- **WHEN** a form with `MultiLine = -1 'True`, `ClientLeft = -60` and Font `Size = 9.75` is loaded and saved under ar-SA
+- **THEN** its typed properties and saved text match the result under the invariant culture
+
 ## Out of Scope
 - **Interpreting preserved binary content.** Binary resources the IDE has no model for stay opaque; they are
   carried, never read.

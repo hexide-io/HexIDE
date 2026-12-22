@@ -302,7 +302,7 @@ public class VbFrmFormatDeserializer
             // Strip VB6 Long type suffix (e.g. "12345&")
             var numText = valueText.EndsWith("&") ? valueText[..^1] : valueText;
 
-            if (int.TryParse(numText, out var intValue))
+            if (int.TryParse(numText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var intValue))
                 return intValue;
             if (double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out var doubleValue)
                 && double.IsFinite(doubleValue))
