@@ -45,10 +45,36 @@ public class SurplusArgumentTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(5L)]);
     }
 
-    [Fact]
-    public async Task Parameterless_Left_divergence_refuses_instead_of_returning_a_wrong_value()
+    // TE_01, TE_02 and the #7582 SP6 probes in a-type-character-on-a-name-the-program-also-declares-left-beside-a-user-left.md.
+    [Theory]
+    [InlineData("Private", "Left(\"abc\", 1)", "a")]
+    [InlineData("Private", "Left$(\"abc\", 1)", "a")]
+    [InlineData("Public", "Left(\"abcdef\", 2)", "ab")]
+    [InlineData("Public", "Left", "proj")]
+    public async Task Parameterless_Left_yields_to_the_library_only_with_arguments(string visibility, string call, string expected)
     {
-        var run = () => Run("Function Left() As String\nLeft = \"noparams\"\nEnd Function\nDebug.Print Left(\"abc\", 1)\n");
+        await Run($"{visibility} Function Left() As String\nLeft = \"proj\"\nEnd Function\nDebug.Print {call}\n");
+        AssertDebugLog([new Vb6Value(expected)]);
+    }
+
+    // TE_04: with no As clause, the project's Left takes the call, so two arguments raise 13 at run time.
+    [Fact]
+    public async Task Parameterless_Left_with_no_As_clause_raises_13_given_arguments()
+    {
+        await Run("Private Function Left()\nLeft = \"v\"\nEnd Function\nDim r\nOn Error Resume Next\n"
+            + "r = Left(\"abc\", 1)\nDebug.Print Err.Number\n");
+        AssertDebugLog([new Vb6Value(13L)]);
+    }
+
+    [Theory]
+    [InlineData("Mid", "\"abcdef\", 2")]
+    [InlineData("Format", "123, \"000\"")]
+    [InlineData("Trim", "\" abc \"")]
+    [InlineData("UCase", "\"abc\"")]
+    [InlineData("Replace", "\"abc\", \"b\", \"x\"")]
+    public async Task Other_parameterless_functions_hide_their_intrinsics(string name, string args)
+    {
+        var run = () => Run($"Public Function {name}() As String\n{name} = \"proj\"\nEnd Function\nDebug.Print {name}({args})\n");
         (await run.Should().ThrowAsync<VBCompileErrorException>()).WithMessage("Compile error:\n\n" + WrongCount);
     }
 

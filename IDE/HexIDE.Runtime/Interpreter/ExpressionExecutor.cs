@@ -1989,6 +1989,15 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         && (procedure.ReturnsVariant || procedure.ReturnsObject
             || interpreter.ProjectClassFor(procedure.ReturnUdtTypeName ?? "") is not null);
 
+    // TE_01, TE_02 and #7582: two positional arguments pass over a standard module's parameterless
+    // Function Left() As String. Bare Left still calls the module's function. VB6 measured the other names separately.
+    private static bool PassesOverProjectLeft(string name, ModuleInfo owner, ProcedureInfo procedure, VB6Parser.ArgsCallContext? args) =>
+        name.Equals("Left", StringComparison.OrdinalIgnoreCase) && owner.Kind == InterpreterModuleKind.Standard
+        && procedure is { Parameters.Count: 0, Declaration: VB6Parser.FunctionStmtContext declaration }
+        && procedure.ReturnType == Vb6Value.ValueType.String && declaration.asTypeClause() is not null
+        && ArgSlots(args) is [{ } first, { } second]
+        && first.valueStmt() is not VB6Parser.VsAssignContext && second.valueStmt() is not VB6Parser.VsAssignContext;
+
     // The call or element of `name(first group)`, with no later index groups: EvaluateProcedureOrArrayCall's single group.
     internal async Task<object?> EvaluateCallOrElement(VB6Parser.ICS_S_ProcedureOrArrayCallContext procOrArrayCall,
         VB6Parser.ArgsCallContext? argsCtx, Func<Task>? beforeLast = null)
@@ -2161,7 +2170,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 return dollar ? DollarResult(vbaResult, procOrArrayCall) : vbaResult;
             throw new NotImplementedException($"{form.ClassName}'s {name} with arguments is not implemented{FormMembers.TrackedBy(name)}");
         }
-        if (interpreter.TryResolveProcedure(name, currentModule, out var owner, out var procedure))
+        if (interpreter.TryResolveProcedure(name, currentModule, out var owner, out var procedure)
+            && (ownHint is not null || !PassesOverProjectLeft(name, owner, procedure, argsCtx)))
         {
             // The program's own Trim answers Trim$, and only a String Function matches the `$`: a Variant one, declared
             // with no As clause, is the mismatch (measured, TU_01 and TV_01).

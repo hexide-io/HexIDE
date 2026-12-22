@@ -638,21 +638,21 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   [`threads.cpp`, `MinExecutionStackSize`](https://github.com/dotnet/runtime/blob/v10.0.14/src/coreclr/vm/threads.cpp#L6084-L6101).
   This is unwind headroom, not a measurement of every ANTLR prediction path.
 
-## Other
-
-- **Parameterless `Left` sharing the library name (#741, oracle TE_01):** with
-  `Function Left() As String: Left = "noparams"`, VB6 answers `"a"` for `Left("abc", 1)`, passing over
-  the user function to the library. HexIDE raises the compile error "Wrong number of arguments or invalid
-  property assignment" as the statement executes. VB6 does not give parameterless `Right` the same
-  treatment; the difference is **unexplained**. This deliberately refuses a valid program rather than
-  returning a wrong value. Parameterless Variant/object result indexing remains supported (#1476).
-
 ## Fixed since the audit
 
 Entries the sections above once held, fixed since the 2026-08-03 audit, and not counted in the header. Each keeps
 its text as it stood when it moved, after the name of the section it came from. A change that fixes an entry
 moves it here (#3364). The *Missed* section keeps its own fixed entries, as the record of how it was cleared.
 
+- *Other:* ~~**Parameterless `Left` sharing the library name (#741, oracle TE_01):** with
+  `Function Left() As String: Left = "noparams"`, VB6 answers `"a"` for `Left("abc", 1)`, passing over
+  the user function to the library. HexIDE raises the compile error "Wrong number of arguments or invalid
+  property assignment" as the statement executes. VB6 does not give parameterless `Right` the same
+  treatment; the difference is **unexplained**. This deliberately refuses a valid program rather than
+  returning a wrong value. Parameterless Variant/object result indexing remains supported (#1476).~~
+  **FIXED ([#7582](https://github.com/hexide-io/HexIDE/issues/7582)):** the measured `Left` and `Left$`
+  calls with two arguments reach the library. Bare `Left` still calls the project's function.
+  [SP6 measurements](vb6-fidelity-oracle/a-type-character-on-a-name-the-program-also-declares-left-beside-a-user-left.md#other-library-functions-beside-a-parameterless-project-function-of-the-same-name-2026-12-22-7582-sp6)
 - *Corrections after the audit:* ~~**Numeric line labels** (classic `10  Print "x"` / `GoTo 10`) do **NOT** work — the audit missed this.~~
   **Done (#197).** A bare line number now parses as a label and `GoTo 10` reaches it, pinned against vb6.exe
   (`NumericLineLabelTests`). The audit had missed it: the grammar's `lineLabel` was `ambiguousIdentifier COLON`,

@@ -1196,6 +1196,13 @@ by value will run such a program to completion while producing the wrong answer.
 - **THEN** the interpreter evaluates that expression against the With target and passes the result to the callee
 - **AND** `y.Child.M .Objs(0).Value` calls `M` on `y.Child`, passing the value read from `x.Objs(0).Value`
 
+#### Scenario: An unqualified Left expression passes over a parameterless project function
+
+- **GIVEN** a standard module declares `Function Left() As String`
+- **WHEN** an unqualified `Left` or `Left$` expression supplies two positional arguments
+- **THEN** the call reaches the library, as in `Left("abc", 1)` returning `"a"`
+- **AND** reading `Left` without arguments still calls the project function. [SP6 measurements](../../../docs/vb6-fidelity-oracle/a-type-character-on-a-name-the-program-also-declares-left-beside-a-user-left.md#other-library-functions-beside-a-parameterless-project-function-of-the-same-name-2026-12-22-7582-sp6)
+
 ### Requirement: Measured implicit call statements with a type character
 
 Both grammars SHALL accept the implicit call statements `DoEvents%` and `Chr$ (13) + Chr$(10)` measured in
@@ -3076,6 +3083,7 @@ uses CStr's general date rendering, 1 the long date, 2 the short date, 3 the lon
 4 24-hour hours and minutes. It SHALL accept the date serials, date text, Empty, Null and
 True measured in [#2516](https://github.com/hexide-io/HexIDE/issues/2516).
 NamedFormat SHALL convert as CInt does and reject formats outside 0–4 with error 5.
+With typed arguments the result SHALL be a fixed String.
 
 #### Scenario: Measured en-GB date and time
 - **WHEN** `FormatDateTime(#2026-10-28 14:05:09#)` runs in the measured en-GB regional settings
@@ -3087,6 +3095,11 @@ NamedFormat SHALL convert as CInt does and reject formats outside 0–4 with err
 - **THEN** the result is an empty String
 - **WHEN** a date is supplied with NamedFormat Null or `"x"`
 - **THEN** the error is 94 or 13 respectively
+
+#### Scenario: Select Case on FormatDateTime with a named format
+- **GIVEN** `vbShortDate` and `vbLongDate` are fixed Long constants
+- **WHEN** `FormatDateTime(#1/10/2000#, vbShortDate)` or `FormatDateTime(#1/10/2000#, vbLongDate)` supplies a selector in the measured en-GB regional settings
+- **THEN** `Case Is < 5` converts 5 to a String and matches without an error. [SP6 measurements](../../../docs/vb6-fidelity-oracle/a-typed-selector-and-a-variant-one.md#a-built-in-constants-type-and-formatdatetime-given-one-2026-12-22-7582-sp6)
 
 ### Requirement: Calendar reads of a Date SHALL check its serial range
 
