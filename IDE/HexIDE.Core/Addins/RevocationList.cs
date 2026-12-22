@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace HexIDE.Addins;
@@ -7,19 +10,88 @@ namespace HexIDE.Addins;
 /// intermediate, or signing key. Bundled (floor) and/or fetched; the freshest validly-signed list wins.</summary>
 /// <remarks>Unknown fields are skipped and <see cref="Schema"/> is never checked, as in every build so far (measured on
 /// v0.7.0, #5315). Keep it so: an older build that refused a list with a new field would keep its last list, and stop
-/// updating, the first time a newer one used it.</remarks>
+/// updating, the first time a newer one used it. The other half of that rule (#315): the fields here are always written,
+/// and a new kind of entry gets a field of its own. <see cref="Read"/> refuses a list whose entries it can't match, so
+/// putting a new form of entry in one of these sets would stop this build updating.</remarks>
 public sealed record RevocationList
 {
+    /// <summary>The largest list HexIDE will fetch, 4 MiB: over 50,000 revoked builds. The fetch runs before any add-in
+    /// loads, so what a server sends has to be bounded (#315). The packer won't sign a larger one.</summary>
+    public const int MaxBytes = 4 * 1024 * 1024;
+
     [JsonPropertyName("schema")]    public int Schema { get; init; } = 1;
     /// <summary>ISO-8601. The freshest validly-signed list (latest <c>issuedUtc</c>) is the active one.</summary>
     [JsonPropertyName("issuedUtc")] public string IssuedUtc { get; init; } = "";
+    [JsonRequired]
     [JsonPropertyName("revoked")]   public RevokedSets Revoked { get; init; } = new();
+
+    /// <summary>
+    /// Reads a list wholly or not at all (#315). Null, with at least one problem, when any part of it couldn't do what it
+    /// says: it isn't a list, a set is missing, null or given twice, its issue time can't be read, or an entry could never
+    /// match anything. The IDE refuses such a list and keeps the one it has, and the packer won't sign it, so both use this.
+    /// Taken in part, a mistake in a newer list would quietly undo a revocation an earlier one made.
+    /// </summary>
+    /// <remarks>This says nothing about who signed the bytes: check the signature first.</remarks>
+    public static RevocationList? Read(byte[] json, out IReadOnlyList<string> problems)
+    {
+        var found = new List<string>();
+        problems = found;
+        if (json.Length > MaxBytes)
+        {
+            found.Add($"it is {json.Length} bytes, and HexIDE reads no more than {MaxBytes}");
+            return null;
+        }
+        RevocationList? list;
+        try { list = JsonSerializer.Deserialize(json, RevocationJsonContext.Default.RevocationList); }
+        catch (JsonException ex)
+        {
+            found.Add($"it isn't a revocation list ({ex.Message})");
+            return null;
+        }
+        if (list?.Revoked is not { } revoked)
+        {
+            found.Add("it isn't a revocation list: it has no 'revoked'");
+            return null;
+        }
+        if (!DateTimeOffset.TryParse(list.IssuedUtc, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out _))
+            found.Add($"its issuedUtc, '{list.IssuedUtc}', isn't a time, so it can't be told from an older list");
+        // A verified package's id is always valid, and its hash is always SHA-256 in hex, so nothing else could match.
+        Check("manifestHashes", revoked.ManifestHashes, entry => RevocationCheck.NormalizeKeyFingerprint(entry) is not null
+            && !entry.Contains(' '), "a build's hash: 64 hex digits");
+        Check("publisherIds", revoked.PublisherIds, IsId, "a publisher id");
+        Check("intermediateIds", revoked.IntermediateIds, IsId, "an intermediate id");
+        Check("keyFingerprints", revoked.KeyFingerprints, entry => RevocationCheck.NormalizeKeyFingerprint(entry) is not null,
+            "a key fingerprint: 64 hex digits, spaces allowed");
+        return found.Count == 0 ? list : null;
+
+        // Ids match whatever their case. ASCII first: the Kelvin sign lower-cases to k, but never matches one.
+        static bool IsId(string entry) => System.Text.Ascii.IsValid(entry) && PublisherId.IsValid(entry.ToLowerInvariant());
+
+        void Check(string name, string[]? set, Func<string, bool> canMatch, string kind)
+        {
+            if (set is null)
+            {
+                found.Add($"'{name}' is null");
+                return;
+            }
+            foreach (var entry in set)
+                if (entry is null)
+                    found.Add($"'{name}' holds a null");
+                else if (!canMatch(entry))
+                    found.Add($"'{entry}' in {name} isn't {kind}, so it would revoke nothing");
+        }
+    }
 }
 
 public sealed record RevokedSets
 {
+    // Every list ever signed has these three, so one that lacks any has a misspelt name or isn't in this format (#315).
+    [JsonRequired]
     [JsonPropertyName("manifestHashes")]  public string[] ManifestHashes { get; init; } = [];
+    [JsonRequired]
     [JsonPropertyName("publisherIds")]    public string[] PublisherIds { get; init; } = [];
+    [JsonRequired]
     [JsonPropertyName("intermediateIds")] public string[] IntermediateIds { get; init; } = [];
     /// <summary>
     /// Revoked signing keys, by SHA-256 fingerprint of the key's DER SubjectPublicKeyInfo (#5315): 64 hex digits, with
@@ -31,7 +103,7 @@ public sealed record RevokedSets
 }
 
 [JsonSerializable(typeof(RevocationList))]
-[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSourceGenerationOptions(WriteIndented = true, AllowDuplicateProperties = false)]
 public partial class RevocationJsonContext : JsonSerializerContext;
 
 /// <summary>Pure revocation decision for one package against a parsed list.</summary>
@@ -40,10 +112,11 @@ public static class RevocationCheck
     /// <summary>
     /// Returns the revocation reason, or null if not revoked. <b>Build</b> (manifest-hash) revocation
     /// applies to everyone — including a first-party build, so HexIDE can pull a bad release of its own
-    /// add-in. <b>Publisher</b> and <b>intermediate</b> revocation are identity-level and <b>exempt
-    /// key-pinned first-party</b> add-ins, so a marketplace-key compromise can be killed without
-    /// disabling the bundled first-party add-ins. Checks no key: callers that have the chain's keys use the overload
-    /// that takes them.
+    /// add-in. It binds only a publisher who cooperates: packing the same files again gives another hash, so a hostile
+    /// publisher is stopped by revoking the id or the key (#315). <b>Publisher</b> and <b>intermediate</b> revocation are
+    /// identity-level and <b>exempt key-pinned first-party</b> add-ins, so a marketplace-key compromise can be killed
+    /// without disabling the bundled first-party add-ins. Checks no key: callers that have the chain's keys use the
+    /// overload that takes them.
     /// </summary>
     public static string? Reason(RevocationList list, string? manifestHash, string? publisherId,
                                  string? intermediateId, bool isFirstParty) =>

@@ -117,6 +117,9 @@ public static class PackageVerification
         try { inter = JsonSerializer.Deserialize(interBytes, AddinJsonContext.Default.IntermediateRecord); }
         catch (Exception ex) { return Untrusted($"intermediate.json unreadable: {ex.Message}"); }
         if (inter is null || string.IsNullOrEmpty(inter.PublicKey)) return Untrusted("intermediate.json invalid");
+        // Revocation matches ids, so a signed record without a proper one could never be revoked by it (#315). The packer
+        // has never issued one.
+        if (!HexIDE.Addins.PublisherId.IsValid(inter.IntermediateId)) return Untrusted("intermediate.json has no valid intermediateId");
 
         // 2. publisher record signed by the intermediate.
         try
@@ -130,6 +133,7 @@ public static class PackageVerification
         try { pub = JsonSerializer.Deserialize(pubBytes, AddinJsonContext.Default.PublisherRecord); }
         catch (Exception ex) { return Untrusted($"publisher.json unreadable: {ex.Message}"); }
         if (pub is null || string.IsNullOrEmpty(pub.PublicKey)) return Untrusted("publisher.json invalid");
+        if (!HexIDE.Addins.PublisherId.IsValid(pub.PublisherId)) return Untrusted("publisher.json has no valid publisherId");
 
         if (!string.Equals(pub.IntermediateId, inter.IntermediateId, StringComparison.Ordinal))
             return Untrusted("publisher record does not reference this intermediate");

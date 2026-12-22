@@ -882,6 +882,7 @@ HexIDE.Runtime.ProjectElements.RefusedPath.Where.init -> void
 HexIDE.Runtime.ProjectElements.RefusedPath.Written.get -> string!
 HexIDE.Runtime.ProjectElements.RefusedPath.Written.init -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
+const HexIDE.Addins.RevocationList.MaxBytes = 4194304 -> int
 override HexIDE.Addins.LibraryMember.Equals(object? obj) -> bool
 override HexIDE.Addins.LibraryMember.GetHashCode() -> int
 override HexIDE.Addins.LibraryMember.ToString() -> string!
@@ -982,6 +983,7 @@ static HexIDE.Addins.ObjectBrowserLibrary.operator ==(HexIDE.Addins.ObjectBrowse
 static HexIDE.Addins.RevocationCheck.IsKeyRevoked(HexIDE.Addins.RevocationList! list, string? keyFingerprint) -> bool
 static HexIDE.Addins.RevocationCheck.NormalizeKeyFingerprint(string? fingerprint) -> string?
 static HexIDE.Addins.RevocationCheck.Reason(HexIDE.Addins.RevocationList! list, string? manifestHash, string? publisherId, string? intermediateId, bool isFirstParty, string? publisherKeyFingerprint, string? intermediateKeyFingerprint) -> string?
+static HexIDE.Addins.RevocationList.Read(byte[]! json, out System.Collections.Generic.IReadOnlyList<string!>! problems) -> HexIDE.Addins.RevocationList?
 static HexIDE.IDE.ErrorLocation.Note(System.Exception! error, string! module, int line, string? statement = null) -> bool
 static HexIDE.IDE.ErrorLocation.Of(System.Exception? error) -> HexIDE.IDE.ErrorLocation?
 static HexIDE.IDE.ErrorLocation.StatementOf(System.Exception? error) -> string?
