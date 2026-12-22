@@ -1,6 +1,6 @@
 # Design: IDE looks (#7491)
 
-Status: draft for review, 2026-12-20. Read at main `edccd6ba9`. The spikes in tasks.md 1.1, 1.1b, 1.2 and 1.4 ran
+Status: approved for building, 2026-12-22. Drafted 2026-12-20. Read at main `edccd6ba9`. The spikes in tasks.md 1.1, 1.1b, 1.2 and 1.4 ran
 on 2026-12-21, on the scratch branch `spike/7491-scope` (§4, §7, §10). Everything else is reasoned, not built, and
 where a line says so, a later task checks it. hexide-gen advised on
 packaging and signing (§2, §6, §7, §11), from the package-format change and `RegistrationGrants.cs`. The supervisor's
@@ -284,7 +284,7 @@ hexide-gen's licence point applies: the look runs in-process, and HexIDE release
 the look assembly is MIT whatever else the bundle holds, and so is its Classic.Avalonia dependency, which is MIT.
 
 The alternative is a separate first-party add-in that the bundle pins. That's cleaner to disable alone, but it's a
-second package and a second grant holder. **Open: the maintainer's call** (§15).
+second package and a second grant holder. The maintainer chose the assembly inside the package (§15).
 
 ## 12. Icons and fonts
 
@@ -294,11 +294,11 @@ from Microsoft's art. The set ships as a data `icons` contribution in the same p
 data contributions), keyed on the core's icon keys. A key the set lacks keeps the core icon. Under high contrast the
 core icons apply (§8). icon-system's "IDE icons SHALL be keyed vector geometries" and "Icons SHALL follow the active theme without
 per-theme artwork" both need
-revising (§13). **Open:** raster images per scale, or vector paths drawn on the pixel grid, and who draws them.
+revising (§13). They are raster images per scale (§15).
 
 **Fonts.** No Microsoft font is shipped. The look names the system's own fonts, with fallbacks. Bundling an
 OFL-licensed font needs a licence-policy decision, since OFL isn't in `scripts/package-licences.tsv`'s allowlist.
-**Open: the maintainer's call.**
+The maintainer chose the system's fonts (§15).
 
 ## 13. Live specs to revise once approved
 
@@ -322,14 +322,15 @@ OFL-licensed font needs a licence-policy decision, since OFL isn't in `scripts/p
 - **The era-skins note's parameterised skins** (bevel styles, metrics and colour tables as data). Deferred. One
   look comes first, and parameters can be drawn from what two looks share. #1137 stays the epic for that.
 
-## 15. Open questions for the maintainer
+## 15. The maintainer's answers
 
-These go to one follow-up round on the Desk.
-1. **The VB6 build's default:** is the retro look on by default under the vb6 profile, or offered at first start? Or
-   is it only in Options?
-2. **Where the look's code lives:** in `hexide.basic`, or in its own first-party add-in (§11)?
-3. **Icons:** raster or vector, and who draws them (§12)?
-4. **A bundled OFL font,** or the system's fonts only (§12)?
+Asked on the Desk and answered on 2026-12-21, recorded on #7491. All four follow the recommendations.
+1. **The VB6 build's default:** the retro look is on by default under the vb6 profile, and can be switched off in Options.
+   Other profiles keep the core look.
+2. **Where the look's code lives:** its own MIT assembly, `HexIDE.Basic.Look`, inside the `hexide.basic` package (§11).
+3. **Icons:** raster sets per scale, 16 and 32 pixels at 100%, 150% and 200%, drafted with Claude Design from written
+   descriptions and reviewed by the maintainer (§12).
+4. **Fonts:** the system's own only. A bundled OFL font would need a licence-policy change, and can come later (§12).
 
 ## 16. Risks
 

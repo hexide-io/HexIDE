@@ -5,8 +5,8 @@ reviews the trust slices (§2, §3).
 
 ## 0. Decisions before building
 
-- [ ] 0.1 The maintainer answers design.md §15: the VB6 build's default, where the look's code lives, the icon route,
-      and a bundled font.
+- [x] 0.1 The maintainer answers design.md §15: the VB6 build's default, where the look's code lives, the icon route,
+      and a bundled font. Done 2026-12-21.
 - [ ] 0.2 Admin and the supervisor change CLAUDE.md's `Classic.Avalonia.Theme` paragraph (design.md §9), under the
       two-key rule.
 
