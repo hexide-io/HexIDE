@@ -5121,16 +5121,52 @@ as one control in the form's Controls collection. [#7310](https://github.com/hex
 - **WHEN** array elements on the same edge have tied saved positions, or an ordinary form has an aligned PictureBox or a control outside the array on the array's edge
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration
 
-#### Scenario: Refuse a Toolbar array re-show on a shared edge
+#### Scenario: Refuse an MDI Toolbar array re-show on a shared edge
 
-- **WHEN** the program re-shows a hidden element that shares its edge with a visible bar on an ordinary form
+- **WHEN** the program re-shows a hidden element that shares its edge with a visible bar on an MDI form
 - **THEN** the runtime SHALL refuse at the assignment and name the shape
-- **AND** the existing MDI shared-edge re-show refusal SHALL apply to Toolbar arrays on MDI forms
 
-#### Scenario: Refuse dynamic loading of a Toolbar array element
+### Requirement: Load SHALL add an element to a Toolbar array on an ordinary form
 
-- **WHEN** the program uses Load to add a Toolbar array element at a new index
-- **THEN** the runtime SHALL refuse before creating it, naming [#7400](https://github.com/hexide-io/HexIDE/issues/7400)
+On an ordinary form's top or bottom edge, each newly loaded Toolbar array element SHALL go outside the elements already on
+that edge ([#7400](https://github.com/hexide-io/HexIDE/issues/7400)). Separate Toolbars on one edge aren't stacked yet
+([#7402](https://github.com/hexide-io/HexIDE/issues/7402)).
+
+#### Scenario: Hide and re-show an element of the stack
+
+- **WHEN** the program hides or re-shows an element
+- **THEN** the stack SHALL keep its order, with only visible elements taking space
+- **AND** the form's ScaleHeight SHALL stay the same
+- **AND** an all-visible bottom stack SHALL start at its saved Top positions and reflow as measured on visibility changes and client-height changes
+- **AND** a bottom stack with an element saved hidden SHALL close up at load
+
+#### Scenario: An element wraps its buttons
+
+- **WHEN** an element draws more than one row of buttons
+- **THEN** the elements SHALL stack using their drawing heights and refuse to re-show an element beside a visible one, until [#7817](https://github.com/hexide-io/HexIDE/issues/7817) applies VB6's rule
+
+#### Scenario: Two elements of an edge were hidden at once
+
+- **WHEN** the program has had two elements of one edge hidden at the same time, both shown before
+- **THEN** re-showing an element beside a visible one on that edge SHALL refuse, since VB6 can change the order there ([#7402](https://github.com/hexide-io/HexIDE/issues/7402))
+
+#### Scenario: Load and unload an aligned Toolbar array element
+
+- **WHEN** the program uses Load to add an element to a supported ordinary-form Toolbar array
+- **THEN** the new element SHALL start hidden with the template's size and saved buttons, at the end of the Controls collection
+- **AND** every other control's TabIndex SHALL be what it is without the Toolbar, until [#7880](https://github.com/hexide-io/HexIDE/issues/7880) gives a Toolbar its place in the tab order
+- **AND** Unload SHALL remove a loaded element and close the stack, or raise 362 if the element is saved in the .frm
+- **AND** unloading a loaded element SHALL release its ImageList bindings and declaring form event registration, including when its Click handler unloads it
+
+[VB6 SP6 Toolbar array Load](../../../docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md#load-of-new-elements-into-a-toolbar-array-on-an-ordinary-form-2026-12-22-7400-make-native-and-p-code-sp6).
+
+#### Scenario: Refuse to load a Toolbar element in an unmeasured configuration
+
+- **WHEN** the program uses Load to add an element to a Toolbar array outside an ordinary form or a supported top or bottom stack
+- **OR** the lowest saved element holds controls, has wrapped buttons or names an ImageList, HotImageList or DisabledImageList
+- **OR** the program has changed that element's properties, size or buttons, or moved a bar on its edge
+- **OR** a button of the template has a saved or assigned image, or its saved ImageList name did not resolve
+- **THEN** the runtime SHALL refuse before creating an element or moving any bars, citing #7400
 
 ### Requirement: A saved MDI WindowList menu lists shown children
 
