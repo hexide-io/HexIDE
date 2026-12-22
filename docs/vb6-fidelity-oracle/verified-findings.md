@@ -200,7 +200,9 @@ value either. Only that one constant was tried.
 raise 6 in p-code. A Variant's widens as `Abs` does. All four are the rows [Overflow
 edges](overflow-edges.md#overflow-edges-2026-10-14-234) has.
 
-**Not measured:** `Abs(Null)`, whose line is missing because the log couldn't write a Null; the VB6 IDE; other constants.
+**`Abs(Null)` is Null,** with no error, for the constant and for a Variant holding it.
+
+**Not measured:** the VB6 IDE; other constants.
 
 ### Inspection intrinsics (interpreter-core Phase 3.4)
 
@@ -465,9 +467,9 @@ December going wrong). Microsoft's VBA documentation warns of it for a year's la
 | `WeekdayName(1, False, …)`, en-GB | Sunday | Monday | Tuesday | Wednesday | Thursday | Friday | Saturday |
 | `DateDiff("ww", #1/1/2000#, d, …)` | 1 | 1 | 1 | 1 | 0 | 0 | 0 |
 
-- **A first day of -1, 8 or 9 is error 5** in those four functions.
-- **A first week of -1 or 4 is error 5** in `DatePart("ww")`, with every first day from 0 to 7. A first day out of range was
-  only tried there beside a first week out of range, so it isn't separated.
+- **A first day of -1, 8 or 9 is error 5** in those four functions. It is in `DatePart("ww")`, `DatePart("w")` and
+  `Format(d, "ww")` too, tried with no first week, and `DatePart("ww")` with -1 and 8 beside each first week from 0 to 3.
+- **A first week of -1 or 4 is error 5** in `DatePart("ww")`, with every first day from 0 to 7.
 - 0 gave what the setting's own day gives.
 
 **Not measured:** years outside 1999 to 2011, 1900 and 2100 among them, which divide by four and aren't leap years; `DateDiff`

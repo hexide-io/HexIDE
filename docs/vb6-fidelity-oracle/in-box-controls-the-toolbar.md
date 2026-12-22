@@ -1664,6 +1664,22 @@ A control array's `B(0)` and `B(1)` gave the top edge's numbers. 387 is "'Left' 
 - **The new order lasts.** The client was then narrowed until BarA's buttons wrapped, and every step read as it does for bars
   nobody moved.
 
-**What these rows can't tell:** just where the change-over lies. 1500 was past the other bar's `Top` and its end as well.
+**Where the order changes.** Three more projects, the same day and built the same two ways: two empty bars, each 420 high, on
+the top edge, as a control array on the top edge, and on the bottom edge. Before every assignment BarA was put outside again.
+On the top edge BarA was then at 0 and BarB at 420, and on the bottom edge at 3585 and 3165.
 
-**Not measured:** a `Top` between the two; moving a hidden bar; a PictureBox among them; an MDI form.
+| Edge | Bar given a `Top` | Stays, or goes, **outside** at | Goes, or stays, **inside** at |
+|---|---|---|---|
+| top | BarA | -421 to 419, **420, 421** | **540**, 629 to 1200 |
+| top | BarB | -421 to -15, 0, **1** | **100**, 209 to 1200 |
+| bottom | BarA | 4400 down to 3166, **3165, 3164** | **3000**, 2746 to 2700 |
+| bottom | BarB | 4400 down to 3586, 3585, **3584** | **3376**, 3375 to 2700, 0 |
+
+- **The bars are ordered by `Top`, in whole pixels.** 421 twips is pixel 28, as 420 is, and 1 is pixel 0. 3164 and 3584 round
+  up to the other bar's pixel. The screen was 15 twips a pixel.
+- **In a tie, the bar just moved goes outside:** BarB at 1, and BarA at 420.
+- Where the other bar ends plays no part (discriminating: BarA at 540, inside BarB's 420 to 840, had already gone inside).
+- The control array read as separate bars did. Its native run was stopped a row early, before `B(1).Top = 0`.
+
+**Not measured:** a `Top` from 422 to 539, or from 2 to 99; three bars; moving a hidden bar; a PictureBox among them; an MDI
+form.
