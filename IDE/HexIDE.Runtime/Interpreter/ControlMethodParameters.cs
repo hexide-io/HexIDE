@@ -20,6 +20,10 @@ internal sealed class ControlMethodParameters(object target) : INamedParameterSo
         target is VbObject { ClassDef: { Kind: InterpreterModuleKind.Form, IsMdiForm: false } }
         || target is Window or MdiChildFrame && FormRoot.View(target)?.Context.IsMdiForm != true;
 
+    // An MDI form moves and orders by name as a form does, and has none of a form's drawing methods.
+    private static bool IsFormOrMdiForm(object target) =>
+        IsForm(target) || target is Window or VbObject { ClassDef.Kind: InterpreterModuleKind.Form };
+
     private bool IsDrawingTarget => IsForm(target) || target is VBPictureBox;
 
     // Circle and PSet already reject the syntax in the parser. Line can also parse as a member call.
@@ -29,14 +33,15 @@ internal sealed class ControlMethodParameters(object target) : INamedParameterSo
     public bool TryGetParameters(string member, out IReadOnlyList<string> names, out int required)
     {
         var form = IsForm(target);
+        var anyForm = IsFormOrMdiForm(target);
         var drawing = form || target is VBPictureBox;
         var move = HasMeasuredMove(target);
         (IReadOnlyList<string>? Parameters, int Required) signature = member.ToUpperInvariant() switch
         {
             "ADDITEM" when target is VBListBox or VBComboBox => (["Item", "Index"], 1),
             "REMOVEITEM" when target is VBListBox or VBComboBox => (["Index"], 1),
-            "MOVE" when form || move => (["Left", "Top", "Width", "Height"], 1),
-            "ZORDER" when form || move || target is VBLine => (["Position"], 0),
+            "MOVE" when anyForm || move => (["Left", "Top", "Width", "Height"], 1),
+            "ZORDER" when anyForm || move || target is VBLine => (["Position"], 0),
             "DRAG" when move && target is not (VBTextBox or VBShape) => (["Action"], 0),
             "SHOW" when form => (["Modal", "OwnerForm"], 0),
             "POPUPMENU" when form => (["Menu", "Flags", "X", "Y", "DefaultMenu"], 1),
