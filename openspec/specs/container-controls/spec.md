@@ -106,6 +106,13 @@ controls that happen to overlap it.
 - **THEN** nothing it holds responds to the user
 - **AND** a contained control's Enabled reads False, including through nested containers and Me.Controls
 
+#### Scenario: An ordinary form loads with a disabled Frame or PictureBox
+- **WHEN** a program reads Enabled on an UpDown in a Frame or PictureBox saved disabled, or on a FlatScrollBar in a Frame saved disabled
+- **THEN** it reads False in Form_Load and after Show
+- **AND** enabling every container above it exposes the control's own Enabled value
+
+[VB6 SP6 measurements](https://github.com/hexide-io/HexIDE/pull/7662).
+
 #### Scenario: Assigning Enabled inside a disabled container
 - **WHEN** a program assigns a contained control's Enabled while a container above it is disabled
 - **THEN** its Enabled still reads False
