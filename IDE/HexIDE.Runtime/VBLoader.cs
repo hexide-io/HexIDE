@@ -66,7 +66,8 @@ public class VBLoader
         var runtimeComponents = element.Components.Concat(toolbarForms.Values.SelectMany(definition => definition.Components.Skip(1))).ToArray();
         var mdi = MDIFormRootClass.IsRoot(element.RootVBTypeName);
         var ordinaryForm = element.RootVBTypeName == "VB.Form" && !AvaloniaInterop.MenuMembers.IsMdiChild(element);
-        RefuseUnsupportedControls(element, runtimeBlocks.Keys, runtimeComponents, ordinaryForm);
+        var useSavedCarriedContainers = element.RootVBTypeName == "VB.Form" || mdi;
+        RefuseUnsupportedControls(element, runtimeBlocks.Keys, runtimeComponents, useSavedCarriedContainers);
         if (ordinaryForm)
             FormToolbarArrayLayout.CheckControls(runtimeComponents);
         var mdiWindow = mdi ? windowContext?.Window as Window : null;
@@ -133,7 +134,8 @@ public class VBLoader
         void RegisterSavedOwner(Control control, Control? owner)
         {
             AvaloniaInterop.UserControlContainers.Register(control, owner);
-            if (ordinaryForm && windowContext is not null)
+            // During Load the nested host may not have joined the form's logical tree yet (#7528).
+            if (useSavedCarriedContainers && windowContext is not null)
                 ControlEvents.RegisterDeclaringRoot(control, windowContext);
         }
 
@@ -214,7 +216,7 @@ public class VBLoader
 
         (Canvas Host, Control? Owner) CarriedHost(ComponentInstance component)
         {
-            if (!ordinaryForm || component.BaseClass is FormComponentClass)
+            if (!useSavedCarriedContainers || component.BaseClass is FormComponentClass)
                 return (canvas, null);
             var container = placed[component];
             ((ComponentBaseClass)component.BaseClass).TryGetChildHost(container, out var host);
@@ -223,7 +225,7 @@ public class VBLoader
 
         void PlaceCarriedControl((Canvas Host, Control? Owner) placement, Control control, string block, string name)
         {
-            if (ordinaryForm)
+            if (useSavedCarriedContainers)
                 RegisterSavedOwner(control, placement.Owner);
             placement.Host.Children.Add(control);
             executionContext.AllocVariable(environment, name, new Vb6Value(control));
@@ -1329,7 +1331,7 @@ public class VBLoader
     /// so no On Error in the program can trap it. A form the designer opens is not refused: it shows what it holds.
     /// </summary>
     private static void RefuseUnsupportedControls(FormDefinition element, ICollection<string> runtimeBlocks,
-        IReadOnlyList<ComponentInstance> runtimeComponents, bool ordinaryForm)
+        IReadOnlyList<ComponentInstance> runtimeComponents, bool useSavedCarriedContainers)
     {
         var lines = new List<(string Text, UserControlExpansion.Refusal? Expansion)>();
         // The lines that name a control HexIDE leaves out by design (#7025).
@@ -1347,7 +1349,7 @@ public class VBLoader
         foreach (var (owner, block, limit) in carried)
         {
             // The owner's type as its file spells it: a ComctlLib.ProgressBar isn't named as MSComctlLib's (#824).
-            (string Type, string Name)? savedOwner = ordinaryForm && owner.BaseClass is not FormComponentClass
+            (string Type, string Name)? savedOwner = useSavedCarriedContainers && owner.BaseClass is not FormComponentClass
                 ? (owner.BaseClass is Components.InBox.InBoxComponentClass inBox ? inBox.TypeNameOf(owner) : owner.BaseClass.VBTypeName,
                     owner.GetPropertyOrDefault(VBProperties.NameProperty) ?? "")
                 : null;

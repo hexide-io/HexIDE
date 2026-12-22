@@ -2277,6 +2277,21 @@ without a shell or tty.
 - **WHEN** an entry supplies an environment variable value
 - **THEN** the child receives that value and inherits variables not named in the map
 
+### Requirement: A connection's credentials SHALL NOT reach the log or a failure
+Wherever the client names a WebSocket endpoint, in its log and in the failure it reports, it SHALL mask the
+endpoint's user information and each query and fragment parameter's value. A launched server's arguments SHALL be
+logged at Debug only. This masks HexIDE's own text naming a configured endpoint, not a message that crossed the wire.
+
+#### Scenario: A token in a WebSocket endpoint
+- **WHEN** a WebSocket entry's endpoint carries a password or a `token` query parameter and its connection fails
+- **THEN** the log, the failure, the capture's lifecycle row and the window's step detail SHALL name the endpoint with `<redacted>` in place of each
+- **AND** the host, port, path and parameter names SHALL be kept
+
+#### Scenario: A key on a launched server's command line
+- **WHEN** a stdio, TCP or named-pipe entry launches a command with a key among its arguments
+- **THEN** the Information log SHALL give the executable and the number of arguments, and not the arguments
+- **AND** the Debug log SHALL give the arguments
+
 ### Requirement: A launched pipe server can be told its owner's process ID
 For a launched pipe server, the client SHALL replace every `{pid}` in the configured arguments with
 HexIDE's process ID as invariant decimal digits. This substitution SHALL work without an open workspace.
