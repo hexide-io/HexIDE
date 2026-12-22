@@ -172,7 +172,7 @@
                  FlowDirection is pinned LeftToRight too: RTL is a property of the form being designed,
                  not of the IDE chrome, so an RTL IDE language must not mirror the design canvas.
                  And it keeps the core look, so a look for the chrome never restyles the form's controls (#7491). -->
-            <ThemeVariantScope RequestedThemeVariant="Light" FlowDirection="LeftToRight" looks:CoreLook.Pinned="True">
+            <ThemeVariantScope RequestedThemeVariant="Light" FlowDirection="LeftToRight" looks:CoreLook.FollowsTheme="True" looks:CoreLook.Pinned="True">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                 <!-- The frame sizes itself around the client below, which is the form's Width and Height: those hold
                      VB6's ClientWidth and ClientHeight, so the frame, the padding and the caption row are drawn outside

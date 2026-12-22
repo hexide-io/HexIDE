@@ -32,6 +32,8 @@ public sealed class ThemeService : IThemeService
         var app = Application.Current!;
         if (_currentOverride != null)
             app.Resources.MergedDictionaries.Remove(_currentOverride);
+        // Whoever wrote the profile, its theme isn't one of HexIDE's own (#7825).
+        dictionary[TrustColours.Key] = TrustColours.Read(app, pack.ThemeVariant == "Dark");
         _currentOverride = dictionary;
         app.Resources.MergedDictionaries.Add(dictionary);
         ApplyChromeBorders(pack.ChromeBorderThickness);
@@ -157,6 +159,9 @@ public sealed class ThemeService : IThemeService
                        ?? throw new InvalidOperationException($"Theme pack '{themeName}' deserialized to null.");
 
             _currentOverride = BuildDictionary(pack);
+            // A theme HexIDE ships has its colours checked, so what's about trust uses them as everything else does (#7825).
+            if (path != null)
+                _currentOverride[TrustColours.Key] = TrustColours.Read(app, pack.ThemeVariant == "Dark");
             app.Resources.MergedDictionaries.Add(_currentOverride);
             ApplyChromeBorders(pack.ChromeBorderThickness);
             // Themes fully specify their own colours, so the variant is deterministic and
@@ -219,6 +224,10 @@ public sealed class ThemeService : IThemeService
         _ => []
     };
 
+    // Wide enough for any border a person would want to see (HexIDE's own are 2), and too narrow to push what says the IDE is being
+    // driven, or anything else, out of the window (#7825).
+    private const double ThickestBorder = 8;
+
     private static ResourceDictionary BuildDictionary(ThemePackRecord pack, string? source = null, string? file = null)
     {
         var dict = new ResourceDictionary();
@@ -230,14 +239,14 @@ public sealed class ThemeService : IThemeService
         }
         if (pack.TabSelectionBorderThickness is { } thickness)
         {
-            if (!double.IsFinite(thickness) || thickness < 0)
-                throw new ArgumentException("Tab selection border thickness must be non-negative.");
+            if (!double.IsFinite(thickness) || thickness is < 0 or > ThickestBorder)
+                throw new ArgumentException($"Tab selection border thickness must be between zero and {ThickestBorder}.");
             dict["TabSelectionBorderThickness"] = new Thickness(thickness);
         }
         if (pack.ChromeBorderThickness is { } chromeThickness)
         {
-            if (!double.IsFinite(chromeThickness) || chromeThickness < 0)
-                throw new ArgumentException("Chrome border thickness must be non-negative.");
+            if (!double.IsFinite(chromeThickness) || chromeThickness is < 0 or > ThickestBorder)
+                throw new ArgumentException($"Chrome border thickness must be between zero and {ThickestBorder}.");
             dict["ChromeBorderThickness"] = new Thickness(chromeThickness);
             dict["ChromeBorderStrokeThickness"] = chromeThickness;
         }
