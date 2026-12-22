@@ -296,6 +296,9 @@ refused before its entry is opened or consent is asked, and SHALL be listed with
 for an unsigned package in developer mode too, and SHALL be checked again when the package loads (#6416). The package's own
 folder MAY be a link.
 
+A package holding a link anywhere below its folder SHALL be refused before any of its files is read, its manifest included,
+and without following the link, each time the package is verified (#7804). Its row SHALL name the link.
+
 #### Scenario: An unsigned entry above the package
 - **GIVEN** developer mode with unsigned add-ins allowed
 - **WHEN** a package's manifest names its entry `../Other.dll`
@@ -303,7 +306,11 @@ folder MAY be a link.
 
 #### Scenario: A folder that becomes a link while consent is asked
 - **WHEN** a folder on the way to the entry becomes a link after discovery, and the user then allows the add-in
-- **THEN** it doesn't load, and its row names the entry
+- **THEN** it doesn't load, and its row names the folder
+
+#### Scenario: A signature file that is a link to another computer
+- **WHEN** HexIDE starts with a package whose `addin.sig` is a link to a file on another computer
+- **THEN** that computer isn't contacted, and the package's row names `addin.sig`
 
 ### Requirement: Add-ins SHALL be independently enabled and disabled
 The IDE SHALL let a user disable an add-in without removing it, SHALL persist that choice, and SHALL skip

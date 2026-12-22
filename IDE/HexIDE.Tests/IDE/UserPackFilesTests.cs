@@ -1,0 +1,93 @@
+using HexIDE.IDE;
+using HexIDE.Keymaps;
+using HexIDE.Localization;
+using HexIDE.Tests.Infrastructure;
+using HexIDE.Themes;
+
+namespace HexIDE.Tests.IDE;
+
+/// <summary>A theme, keymap or translation file that is a link is never opened, as in a profile bundle (#7804).</summary>
+public sealed class UserPackFilesTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("hexide-7804-packs-").FullName;
+
+    public static bool RunLinks => SymbolicLinks.RunTests;
+    public static bool OnLinux => FollowedLinks.OnLinux;
+
+    private string Packs => Path.Combine(_root, "packs");
+    private string Target => Path.Combine(_root, "target.json");
+
+    public UserPackFilesTests()
+    {
+        Directory.CreateDirectory(Packs);
+        File.WriteAllText(Target, "{}");
+        File.WriteAllText(Path.Combine(Packs, "xx-own.json"), "{}");
+    }
+
+    public void Dispose() => Directory.Delete(_root, true);
+
+    [Theory(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(RunLinks))]
+    [InlineData("theme")]
+    [InlineData("keymap")]
+    public void A_pack_that_is_a_link_is_not_offered(string kind)
+    {
+        File.CreateSymbolicLink(Path.Combine(Packs, "xx-linked.json"), Target);
+
+        var offered = kind == "theme" ? new ThemeService(Packs).AvailableThemes : new KeymapService(Packs).AvailableKeymaps;
+
+        offered.Should().Contain("xx-own").And.NotContain("xx-linked");
+    }
+
+    [Theory(Skip = "The record of a followed link is Linux's", SkipUnless = nameof(OnLinux))]
+    [InlineData("theme")]
+    [InlineData("keymap")]
+    [InlineData("translation")]
+    public void Reading_a_folder_of_packs_never_follows_a_link_in_it(string kind)
+    {
+        var links = new FollowedLinks();
+        var link = Path.Combine(Packs, "xx-linked.json");
+        File.CreateSymbolicLink(link, Target);
+        links.Watch(link);
+
+        switch (kind)
+        {
+            case "theme": _ = new ThemeService(Packs); break;
+            case "keymap": _ = new KeymapService(Packs); break;
+            default: new UserTranslationsService(Packs).LoadAll(); break;
+        }
+
+        links.Followed().Should().BeEmpty();
+    }
+
+    [Fact(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(RunLinks))]
+    public void A_pack_that_became_a_link_after_it_was_listed_is_not_opened()
+    {
+        var pack = UserPackFiles.List(Packs).Should().ContainSingle().Subject;
+        using (UserPackFiles.OpenRead(pack)) { }
+        File.Delete(pack);
+        File.CreateSymbolicLink(pack, Target);
+
+        FluentActions.Invoking(() => UserPackFiles.OpenRead(pack)).Should().Throw<IOException>().WithMessage("*is a link*");
+        FluentActions.Invoking(() => new KeymapService(Packs).GetPackBindings("xx-own")).Should().Throw<InvalidOperationException>();
+    }
+
+    // Someone who keeps their HexIDE folders elsewhere links the folder, and that's their own choice of place.
+    [Fact(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(RunLinks))]
+    public void The_folder_itself_may_be_a_link()
+    {
+        var linked = Path.Combine(_root, "linked");
+        Directory.CreateSymbolicLink(linked, Packs);
+
+        new KeymapService(linked).AvailableKeymaps.Should().Contain("xx-own");
+    }
+
+    [Fact]
+    public void Only_json_files_are_listed_in_name_order()
+    {
+        foreach (var name in new[] { "b.json", "a.json", "notes.txt" })
+            File.WriteAllText(Path.Combine(Packs, name), "{}");
+        Directory.CreateDirectory(Path.Combine(Packs, "folder.json"));
+
+        UserPackFiles.List(Packs).Select(Path.GetFileName).Should().Equal("a.json", "b.json", "xx-own.json");
+    }
+}

@@ -174,6 +174,13 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
         var info = BuildInfo(packageDir, result);
 
+        // Verification stops at a link before it reads anything, so there is no manifest to go on with (#7804).
+        if (result.LinkInPackage is { } link)
+        {
+            RefuseFileOutside(packageDir, info, link);
+            return;
+        }
+
         if (result.Verdict == PackageVerdict.Incompatible)
         {
             var details = new AddinMessage("Str.Addins.Incompatible", result.Manifest!.Schema,
@@ -221,15 +228,11 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             return;
         }
 
-        // A file the package would load from outside its own folder (#6416). Verification refuses such a path, but a package
-        // that failed it still gets here in developer mode. Refused before anything opens it, and so before consent.
+        // A file the package would load from outside its own folder (#6416). Verification refuses such a path before it opens
+        // the file, but a package that failed it still gets here in developer mode. Refused before consent.
         if (AddinPackagePath.FirstOutside(packageDir, manifest) is { } outside)
         {
-            var details = new AddinMessage("Str.Addins.FileOutsidePackage", outside);
-            var message = string.Format(_localization.GetString(details.Key), details.Arguments);
-            info = info with { LoadError = details };
-            _contexts.Add(new AddinContext(info) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = message, PackageDirectory = packageDir });
-            Log.Warning("AddinRegistry: {Dir}: {Message}", packageDir, message);
+            RefuseFileOutside(packageDir, info, outside);
             return;
         }
 
@@ -317,6 +320,24 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         return name is not null && HostFriendAssemblies.Names.Contains(name) ? name : null;
     }
 
+    // A file that is outside the package's folder, or a link in it, found before consent or, below, after it.
+    private void RefuseFileOutside(string packageDir, AddinInfo info, string file)
+    {
+        var details = new AddinMessage("Str.Addins.FileOutsidePackage", file);
+        var message = string.Format(_localization.GetString(details.Key), details.Arguments);
+        _contexts.Add(new AddinContext(info with { LoadError = details }) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = message, PackageDirectory = packageDir });
+        Log.Warning("AddinRegistry: {Dir}: {Message}", packageDir, message);
+    }
+
+    private void RefuseFileOutside(AddinContext ctx, string file)
+    {
+        var details = new AddinMessage("Str.Addins.FileOutsidePackage", file);
+        ctx.Status = AddinStatus.Error;
+        ctx.ErrorMessage = string.Format(_localization.GetString(details.Key), details.Arguments);
+        ctx.Info = ctx.Info with { LoadError = details };
+        Log.Warning("AddinRegistry: {Title}: {Message}", ctx.Info.Title, ctx.ErrorMessage);
+    }
+
     /// <summary>Loads + initializes the entry assembly into <paramref name="ctx"/> (used both at startup
     /// for consented add-ins and later, after consent is granted).</summary>
     private void LoadEntry(AddinContext ctx, PackageVerificationResult result, AddinStatus status, IHexIdeHost host)
@@ -325,6 +346,11 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         {
             // Both startup and post-consent loads must still match the discovery verification.
             var fresh = _verifier.Verify(ctx.PackageDirectory);
+            if (fresh.LinkInPackage is { } link)
+            {
+                RefuseFileOutside(ctx, link);
+                return;
+            }
             if (fresh.Verdict != result.Verdict
                 || !string.Equals(fresh.ManifestHash, result.ManifestHash, StringComparison.Ordinal)
                 || fresh.Manifest is not { } manifest)
@@ -341,11 +367,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             var outside = AddinPackagePath.FirstOutside(ctx.PackageDirectory, manifest);
             if (outside is not null || AddinPackagePath.Inside(ctx.PackageDirectory, manifest.Entry) is not { } entryPath)
             {
-                var details = new AddinMessage("Str.Addins.FileOutsidePackage", outside ?? manifest.Entry);
-                ctx.Status = AddinStatus.Error;
-                ctx.ErrorMessage = string.Format(_localization.GetString(details.Key), details.Arguments);
-                ctx.Info = ctx.Info with { LoadError = details };
-                Log.Warning("AddinRegistry: {Title}: {Message}", ctx.Info.Title, ctx.ErrorMessage);
+                RefuseFileOutside(ctx, outside ?? manifest.Entry);
                 return;
             }
 
