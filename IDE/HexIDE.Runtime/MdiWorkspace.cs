@@ -305,6 +305,7 @@ internal sealed class MdiWorkspace : Canvas
             pendingDeactivate = null;
             if (ReferenceEquals(deferred, next))
             {
+                ParentForm.BlurControl();
                 next.RestoreControlFocus();
                 next.Context.FocusFormWithoutControl(raiseEvent: false);
                 return;

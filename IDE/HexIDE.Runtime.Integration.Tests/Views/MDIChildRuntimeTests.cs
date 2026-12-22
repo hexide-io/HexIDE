@@ -360,6 +360,47 @@ public class MDIChildRuntimeTests
         Printed(run, [.. expected]);
     }
 
+    // The MDI form's own control gives up focus when the same child is shown again, as it does at a first Show. VB6 wasn't
+    // measured with one.
+    [AvaloniaFact]
+    public void Showing_the_only_child_again_takes_focus_from_the_MDI_forms_control()
+    {
+        var run = Run("""
+            Form1.Show
+            DoEvents
+            Form1.Hide
+            DoEvents
+            MDIForm1.Text1.SetFocus
+            DoEvents
+            Debug.Print "before Show"
+            Form1.Show
+            DoEvents
+            Debug.Print "after Show"
+            MDIForm1.Text1.SetFocus
+            DoEvents
+            """, mdiBlocks: """
+               Begin VB.PictureBox Picture1
+                  Align = 1
+                  Height = 600
+                  Begin VB.TextBox Text1
+                     Height = 285
+                     Width = 1215
+                  End
+               End
+            """, mdiEvents: """
+            Private Sub Text1_GotFocus()
+                Debug.Print "Text1 GotFocus"
+            End Sub
+            Private Sub Text1_LostFocus()
+                Debug.Print "Text1 LostFocus"
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.SkipWhile(line => line != "before Show").Where(line => !line.EndsWith("Resize", StringComparison.Ordinal))
+            .Should().Equal("before Show", "Text1 LostFocus", "after Show", "Text1 GotFocus");
+    }
+
     [AvaloniaFact]
     public void Hiding_and_showing_the_only_child_keeps_its_place_and_only_raises_Resize_on_Show()
     {
@@ -381,10 +422,11 @@ public class MDIChildRuntimeTests
             Debug.Print "after Show"
             DoEvents
             Debug.Print Form1.Visible & "|" & MDIForm1.ActiveForm.Name
-            """, mdiBlocks: "   AutoShowChildren = 0", childLoadVisible: true);
+            """, mdiBlocks: "   AutoShowChildren = 0", childLoadVisible: true, logChildFocus: true);
 
         Printed(run, [.. InitialShow[..3], "Form1 Load|False", "MDIForm1 Resize", "MDIForm1 Activate", "Form1 Resize",
-            "Form1 Activate", "before Hide", "after Hide", "False|True", "0|0|3720|2175", "before Show",
+            "Form1 Activate", "Form1 GotFocus", "before Hide", "after Hide", "Form1 LostFocus", "False|True",
+            "0|0|3720|2175", "before Show",
             "Form1 Resize", "after Show", "True|Form1"]);
     }
 
@@ -468,24 +510,34 @@ public class MDIChildRuntimeTests
     [InlineData("Deactivate")]
     public void Visible_True_keeps_working_from_the_childs_own_event(string handler)
     {
-        var run = RunChildVisibilityInEvent(handler, "Me.Visible = True");
+        var run = RunChildVisibilityInEvent(handler, """
+            Debug.Print "visible " & Me.Visible
+            Me.Visible = True
+            Debug.Print "visible " & Me.Visible
+            """, """
+            Debug.Print "end|" & Form1.Visible & "|" & MDIForm1.ActiveForm.Name
+            """);
 
         run.Errors.Should().BeEmpty();
-        run.Log.Should().ContainInOrder("before handler statement", "after handler statement");
+        // Main's results at c94ade99c, before Hide ran. They aren't VB6 measurements.
+        run.Log.Where(line => line.StartsWith("visible ", StringComparison.Ordinal) || line.StartsWith("end|", StringComparison.Ordinal))
+            .Should().Equal(handler == "Load" ? "visible False" : "visible True", "visible True",
+                handler == "Deactivate" ? "end|True|Form1" : "end|True|Form2");
     }
 
-    private static Result RunChildVisibilityInEvent(string handler, string statement)
+    private static Result RunChildVisibilityInEvent(string handler, string statement, string atEnd = "")
     {
         var body = $"""
             Debug.Print "before handler statement"
             {statement}
             Debug.Print "after handler statement"
             """;
-        return Run("""
+        return Run($"""
             Form1.Show
             DoEvents
             Form2.Show
             DoEvents
+            {atEnd}
             """, form1Load: handler == "Load" ? body : "", form1Resize: handler == "Resize" ? body : "",
             form1Activate: handler == "Activate" ? body : "", form1Deactivate: handler == "Deactivate" ? body : "");
     }
