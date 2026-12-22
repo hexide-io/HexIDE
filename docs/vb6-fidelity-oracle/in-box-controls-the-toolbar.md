@@ -1598,4 +1598,66 @@ IDE. The user scales are 100 by 50: one with `ScaleLeft = 10` and `ScaleTop = 20
   `Height` reads 29.49606, which is 9.496063 and 20.
 - **`Left` and `Width` aren't.** With `ScaleLeft = 10`, Button 1 still reads 0, and a `Width` is the plain size.
 - **A placeholder's `Width` is read as a place too:** at `ScaleLeft = 10`, 60 takes up 50.
-- **On the negative width,** 900 put Button 3 at -7.400315. Measured, but no rule I would defend.
+- **On the negative width, 60 follows the same rule:** 60 - 100 is -40 units of -75 twips, so 3000 twips. **900 comes out
+  negative,** and the placeholder then takes up 212 HIMETRIC, 8 pixels, a separator's width: Button 3 is at -7.400315.
+  That last is worked out from the one row.
+
+### One rule for a wrapped bar's rows, at more widths (2026-12-22, #7863, `/make`, native and p-code, SP6)
+
+**The question.** [Where a wrapping bar breaks its
+rows](#where-a-wrapping-bar-breaks-its-rows-and-its-height-2026-12-18-7356-make-native-and-p-code-sp6) and [A wrapping
+bar whose separator or placeholder comes after a
+break](#a-wrapping-bar-whose-separator-or-placeholder-comes-after-a-break-2026-12-22-7399-make-native-and-p-code-sp6)
+measured 16 bars, nearly all at 120 pixels, and gave no rule for the Height. Do more bars and widths fit one?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on
+2026-12-22 (hexide-docs). The two builds logged the same lines. The buttons are those sections': A, 38 pixels; s, a
+separator, 8; p, a placeholder, 40; d, a dropdown, 53. The bar has `Appearance = 1`, as VB6 saves it. Each client was
+widened to 8000 twips and then narrowed. VB6 wouldn't take a client under 120 pixels.
+
+| Buttons | Client, pixels | Rows: buttons, at `Top` | Height |
+|---|---|---|---|
+| A A A A A A A s | 120 | 1-3; 4-6 at 599.811; 7 at 1170.142; **8 alone at 1739.906, 74.83465 high** | 2940 |
+| A A A A A A A A A s A | 120 | 1-3; 4-6 at 599.811; 7-9 at 1170.142; **10 alone at 1739.906, 74.83465 high**; 11 at 1814.74 | 2940 |
+| A A A s p A | 120 | 1-4; **5 alone at 599.811, 390.0473 high**; 6 at 989.8583 | 1800 |
+| A A A A s d | 120 | 1-3; 4 at 599.811; **5 alone at 1170.142, 74.83465 high**; 6 at 1244.976 | 2370 |
+| A A A A s | 121 | 1-3; 4 at 599.811; **5 alone at 1170.142, 74.83465 high** | 2370 |
+| A A A A s | 130 | 1-3; 4 at 599.811; **5 alone at 1170.142, 74.83465 high** | 2370 |
+| A A A A s | 140 | 1-3; 4 at 599.811; **5 alone at 1170.142, 74.83465 high** | 2370 |
+| A A A A s | 170 | one row | 660 |
+| A A A s | 121 | one row | 660 |
+| A A A s | 130 | one row | 660 |
+| A A A s | 120 | one row | 660 |
+| A A A p | 120 | one row | 660 |
+| A A A p | 140 | one row | 660 |
+| A A A p | 170 | one row | 660 |
+| A A s | 120 | one row | 660 |
+| A s A A A s A | 121 | 1; **2 alone at 599.811, 74.83465 high**; 3-5 at 675.2126; **6 alone at 1244.976, 74.83465 high**; 7 at 1319.811 | 2940 |
+| A s A A A s A | 120 | 1; **2 alone at 599.811, 74.83465 high**; 3-5 at 675.2126; **6 alone at 1244.976, 74.83465 high**; 7 at 1319.811 | 2940 |
+| A A A A s A | 140 | 1-3; 4 at 599.811; **5 alone at 1170.142, 74.83465 high**; 6 at 1244.976 | 2370 |
+| A A A A s A | 160 | 1-4; **5 alone at 599.811, 74.83465 high**; 6 at 675.2126 | 1800 |
+| A A A A s A | 180 | 1-4; **5 alone at 599.811, 74.83465 high**; 6 at 675.2126 | 1800 |
+| A A A A p | 140 | 1-3; 4 at 599.811; **5 alone at 1170.142, 390.0473 high** | 2370 |
+| A A A A p | 170 | one row | 660 |
+| A A A A p | 200 | one row | 660 |
+| A A A A A A s | 160 | 1-4; 5-6 at 599.811; **7 alone at 1170.142, 74.83465 high** | 2370 |
+| A A A A A A s | 200 | 1-5; 6 at 599.811; **7 alone at 1170.142, 74.83465 high** | 2370 |
+| A A A A A A A A s | 160 | 1-4; 5-8 at 599.811; **9 alone at 1170.142, 74.83465 high** | 2370 |
+
+**One rule gives every row above, and all 15 wrapping bars of those two sections, Heights included** (checked by a
+script):
+1. **Fill the row from the left. Only a button or a dropdown can overflow it.** A separator or a placeholder that runs
+past the edge stays in the row.
+2. **When one overflows, look back in its row for the last separator or placeholder** that isn't the row's first item.
+If there is one, the row ends before it, it takes a row of its own, and the next row starts after it.
+3. **If there's none, the row ends before the button that overflowed.** The next separator or placeholder then takes a
+row of its own wherever it comes, even where it fits, and that happens once.
+4. **The Height is 38 pixels a row, plus 6,** with a separator's or placeholder's own row counted as a full one, and one
+more row when the bar ends on such a row. Its own row is drawn 5 pixels high for a separator and 26 for a placeholder.
+
+**This explains two things those sections left open.** w7's separator went to a row of its own because of rule 3, and
+its bar's extra row is rule 4. w13's last separator stayed because of rule 1.
+
+**Not measured:** a placeholder of another width; a break row's height with buttons of another height; a flat bar, and
+captions to the right; a wrap at load; two separators together after a break past the second row; any scaling but 96
+dpi.

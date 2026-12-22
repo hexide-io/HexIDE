@@ -512,3 +512,42 @@ array, and so did `Form1`.
 |---|---|
 | `Arr(1).Container.Name`; `GetParent` of its window | `Frame1`; the Frame |
 | then `Unload Arr(1)` | no error. The window is gone, `Controls.Count` is one less, and `Arr.UBound` is 0 |
+
+## Every name a control's list leaves out, written and called, and the hidden methods (2026-12-22, #7569, `/make`, native and p-code, SP6)
+
+**The question.** [Does a running control answer a name its list leaves
+out?](a-controls-name-and-index-at-run-time.md#does-a-running-control-answer-a-name-its-list-leaves-out-2026-11-23-5443-sp6)
+*read* every such name, and left writes and calls open. It also left open what the hidden `AddItem`, `RemoveItem` and
+`Clear` do, which fifteen of the lists have though the control doesn't.
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on
+2026-12-22 (hexide-docs). The two builds logged the same lines. One control of each of 20 intrinsic classes, all but the
+OLE container, was given every one of the 210 names in `VB6-members.jsonl` that its own list leaves out: 121 names for a
+PictureBox, up to 200 for a Timer. Each went through `CallByName` five ways: `VbMethod` with no argument and with one,
+`VbLet` with 1, `VbSet` with a form, and 3.
+
+**Every one of them is 438, but for the Timer's `Left` and `Top`:**
+
+| The Timer's `Left` or `Top` | Error |
+|---|---|
+| `VbGet`, or 3 | 393, "Get not supported at runtime" |
+| `VbLet` | 382, "Set not supported at runtime" |
+| `VbMethod`, or `VbSet` with a form | 438 |
+
+**The hidden methods,** on a Label, a TextBox, a Frame, a CommandButton, a CheckBox, an OptionButton, both scroll bars,
+a Timer, the three file lists, a Shape, a Line and an Image. All fifteen gave the same answers:
+
+| Call | Error |
+|---|---|
+| `AddItem` with one argument; `RemoveItem` with one; `Clear` with none | 438 |
+| `AddItem` with none, or with three; `RemoveItem` with none; `Clear` with one | **450** |
+| `Clear` with `VbGet` or `VbLet` | 438 |
+| `o.AddItem "x"` and `o.Clear`, late-bound | 438 |
+
+**A Shape's and a Line's hidden `Drag`,** with 0: no error.
+
+**So for `CallByName`, a control's list decides,** with two exceptions: the Timer's `Left` and `Top`, which it leaves
+out, and the three hidden methods, which it has. The number of arguments is checked before the method is refused
+(discriminating: `Clear` with one argument, 450 where `Clear` is 438; rules out the control simply lacking the method).
+
+**Not measured:** the OLE container; `Drag` with other arguments; names in no intrinsic control's list.
