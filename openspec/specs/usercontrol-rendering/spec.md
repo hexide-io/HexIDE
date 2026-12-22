@@ -458,6 +458,25 @@ Measured in [VB6 SP6](../../../docs/vb6-fidelity-oracle/a-usercontrols-extender-
 - **AND** ZOrder with no argument or with 0 uses the control's ZOrder
 - **AND** ShowWhatsThis and Drag 0 return successfully
 
+#### Scenario: Calling a shown placement's extender
+- **WHEN** the code of a placed UserControl calls its Extender after the form has shown it
+- **THEN** SetFocus uses the placement's SetFocus
+- **AND** ZOrder 1 uses the placement's ZOrder, and ZOrder 5 raises error 5
+
+#### Scenario: Changing a placed control's visibility
+- **WHEN** a program changes the Visible property of a UserControl placed directly on its shown form
+- **THEN** changing to False runs Hide inside the assignment and changing to True posts Show for the next event pump
+- **AND** a Boolean assignment through the control's Extender takes the same path and reads back immediately
+- **AND** hiding or showing only the form raises neither event
+
+Measured in [#6899](https://github.com/hexide-io/HexIDE/issues/6899) and
+[the VB6 SP6 methods probe](../../../docs/vb6-fidelity-oracle/a-usercontrols-extender-read-from-inside-it.md#methods-with-their-arguments-a-control-array-element-and-resize-2026-12-22-6899-make-native-and-p-code-sp6).
+
+#### Scenario: Unloading a form with a pending Show
+- **WHEN** the form starts tearing down after its unload handlers permit it
+- **THEN** pending visibility-driven Show events for its controls SHALL be dropped, including when a Hide or Terminate handler pumps events
+- **AND** the extender's Boolean Visible assignment, SetFocus, and ZOrder 1 or 5 SHALL refuse from that point on
+
 ### Requirement: Form ambient changes reach placed UserControls
 
 The runtime SHALL raise UserControl_AmbientChanged synchronously on each UserControl, in file order, when

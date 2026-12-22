@@ -4010,7 +4010,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return default;
             }
 
-            if (ControlMembers.TryWrite(variable, memberIdentifier, null, value))
+            if (await ControlMembers.TryWriteAsync(variable, memberIdentifier, null, value))
                 return default;
             VB6ControlMembers.RefuseUnresolved(variable, UdtFieldName(members[0]));
             throw new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, $"Variable {identifier} doesn't have member {memberIdentifier}");

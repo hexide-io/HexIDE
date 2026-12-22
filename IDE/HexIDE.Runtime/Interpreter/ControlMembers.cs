@@ -245,6 +245,17 @@ internal static class ControlMembers
         throw new VBMethodOrDataMemberNotFoundException(memberIdentifier, variable.Type);
     }
 
+    internal static async ValueTask<bool> TryWriteAsync(Vb6Value variable, string memberIdentifier, IReadOnlyList<Vb6Value>? args, Vb6Value value)
+    {
+        if (variable.Value is not VBUserControl control || !memberIdentifier.Equals("Visible", StringComparison.OrdinalIgnoreCase))
+            return TryWrite(variable, memberIdentifier, args, value);
+        var previous = control.IsVisible;
+        if (!TryWrite(variable, memberIdentifier, args, value))
+            return false;
+        await control.VisibilityAssigned(previous);
+        return true;
+    }
+
     internal static bool TryWrite(Vb6Value variable, string memberIdentifier, IReadOnlyList<Vb6Value>? args, Vb6Value value)
     {
         var control = (Control)variable.Value!;
