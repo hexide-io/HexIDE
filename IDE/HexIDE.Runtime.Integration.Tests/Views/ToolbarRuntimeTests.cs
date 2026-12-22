@@ -1027,6 +1027,8 @@ public class ToolbarRuntimeTests
     [InlineData("array", "ButtonHeight")]
     [InlineData("shared", "Height")]
     [InlineData("shared", "ButtonHeight")]
+    [InlineData("second bar", "Height")]
+    [InlineData("second bar", "ButtonHeight")]
     [InlineData("held", "Height")]
     [InlineData("held", "ButtonHeight")]
     public void Empty_flat_toolbar_refuses_its_size_outside_the_measured_shape(string shape, string member)
@@ -1043,6 +1045,9 @@ public class ToolbarRuntimeTests
                    Height = 600
                 End
                 """,
+            // A Toolbar saved with no Align line is on the top edge.
+            "second bar" => bar + "\n" + bar.Replace("Toolbar1", "Toolbar2", StringComparison.Ordinal)
+                .Replace("Align = 1", "", StringComparison.Ordinal),
             "held" => bar.Replace("Style = 1", """
                 Style = 1
                 Begin VB.CommandButton Command1
@@ -1077,6 +1082,24 @@ public class ToolbarRuntimeTests
 
         run.Errors.Should().BeEmpty();
         run.Log.Should().Contain("bar|2595|420");
+    }
+
+    [AvaloniaFact]
+    public void A_bottom_toolbar_given_buttons_keeps_the_top_it_is_assigned()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            Form1.Toolbar1.Style = 0
+            Form1.Toolbar1.Buttons.Add
+            Form1.Toolbar1.Top = 300
+            Form1.Toolbar1.Buttons(1).Caption = "Alpha"
+            DoEvents
+            Debug.Print "top|" & Form1.Toolbar1.Top
+            """, designerLines: EmptyToolbar(420, 582, 1, align: 2, top: 2595),
+            ordinaryForm: true, clientHeight: 3015, clientWidth: 4560);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("top|300");
     }
 
     // Check the placement of #7268's sa7 in the headless host at fractional render scaling.

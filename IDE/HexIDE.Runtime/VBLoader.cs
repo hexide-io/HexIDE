@@ -204,7 +204,8 @@ public class VBLoader
                     {
                         // The shapes of oracle PR #7682: one bar that isn't an array element, holding nothing (#7268).
                         var alone = !mdi && !holdsControls && !part.IsControlArrayElement
-                            && !runtimeComponents.Any(other => other != part && (RawNumber(other, "Align") == toolbar.LoadedAlign
+                            && !runtimeComponents.Any(other => other != part && ((RawNumber(other, "Align")
+                                    ?? (other.BaseClass is Components.InBox.ToolbarComponentClass ? 1 : null)) == toolbar.LoadedAlign
                                 || (int)other.GetPropertyOrDefault(VBProperties.AlignProperty) == toolbar.LoadedAlign));
                         toolbar.SetLoadedEmptyHeight(alone);
                         // pb1 measured top and bottom bars. The reader refused any other Align before #7378, and a bar at
@@ -213,7 +214,7 @@ public class VBLoader
                         {
                             TrackToolbarWidth(toolbar, toolbarWindow, menu);
                             // #7268, oracle PR #7682 (sa7): the lone empty flat bar meets the bottom edge at load.
-                            // It stays there when its own height changes, as a Style assignment makes it.
+                            // It stays there when a Style assignment changes its height, until it has buttons.
                             if (alone && toolbar is { LoadedAlign: 2, Flat: true, HasHadButtons: false, SavedButtonHeight: 582 })
                             {
                                 void MeetBottom() => Canvas.SetTop(toolbar,
@@ -221,7 +222,7 @@ public class VBLoader
                                 MeetBottom();
                                 toolbar.PropertyChanged += (_, e) =>
                                 {
-                                    if (e.Property == Layoutable.HeightProperty)
+                                    if (e.Property == Layoutable.HeightProperty && !toolbar.HasHadButtons)
                                         MeetBottom();
                                 };
                             }
