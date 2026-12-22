@@ -114,6 +114,133 @@ public class CarriedControlStackingTests
         End Sub
         """;
 
+    // #7536 round 6 compares these clicks against main in all three hosts and at both scalings.
+    [AvaloniaTheory]
+    [InlineData("Form", "VB.Frame", "VB.PictureBox", 1)]
+    [InlineData("Form", "VB.Frame", "VB.PictureBox", 1.5)]
+    [InlineData("Form", "VB.PictureBox", "VB.Frame", 1)]
+    [InlineData("Form", "VB.PictureBox", "VB.Frame", 1.5)]
+    [InlineData("MDI child", "VB.Frame", "VB.PictureBox", 1)]
+    [InlineData("MDI child", "VB.Frame", "VB.PictureBox", 1.5)]
+    [InlineData("MDI child", "VB.PictureBox", "VB.Frame", 1)]
+    [InlineData("MDI child", "VB.PictureBox", "VB.Frame", 1.5)]
+    [InlineData("UserControl", "VB.Frame", "VB.PictureBox", 1)]
+    [InlineData("UserControl", "VB.Frame", "VB.PictureBox", 1.5)]
+    [InlineData("UserControl", "VB.PictureBox", "VB.Frame", 1)]
+    [InlineData("UserControl", "VB.PictureBox", "VB.Frame", 1.5)]
+    public void An_UpDown_inside_two_nested_containers_receives_the_click(
+        string host, string outer, string inner, double scaling)
+    {
+        var blocks = ContainerBlock(outer, "Outer", ContainerBlock(inner, "Holder", Block("MSComCtl2.UpDown", "UpDown1")));
+        AssertOverlap(host, scaling, blocks, """
+            Private Sub Holder_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)
+                Debug.Print "holder " & UpDown1.Value
+            End Sub
+            """, "up1 1");
+    }
+
+    // The first saved block is on top within its plane (in-box-controls-the-animation.md, #1096).
+    [AvaloniaTheory]
+    [InlineData("Form", 1)]
+    [InlineData("Form", 1.5)]
+    [InlineData("MDI child", 1)]
+    [InlineData("MDI child", 1.5)]
+    [InlineData("UserControl", 1)]
+    [InlineData("UserControl", 1.5)]
+    public void A_carried_FlatScrollBar_saved_before_the_UpDown_receives_the_click(string host, double scaling)
+    {
+        // This spelling of _version leaves the FlatScrollBar carried.
+        var flat = """
+            Begin MSComCtl2.FlatScrollBar Flat1
+                Left = 150
+                Top = 450
+                Width = 255
+                Height = 495
+                _version = 393216
+                Value = 5
+                Orientation = 0
+            End
+
+            """;
+        var blocks = ContainerBlock("VB.Frame", "Holder", flat + Block("MSComCtl2.UpDown", "UpDown1"));
+        AssertOverlap(host, scaling, blocks, """
+            Private Sub Flat1_Change()
+                Debug.Print "flat " & Flat1.Value
+            End Sub
+            """, "flat 4");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form", 1)]
+    [InlineData("Form", 1.5)]
+    [InlineData("MDI child", 1)]
+    [InlineData("MDI child", 1.5)]
+    [InlineData("UserControl", 1)]
+    [InlineData("UserControl", 1.5)]
+    public void A_button_saved_before_the_Frame_receives_the_click_when_an_Animation_is_present(string host, double scaling)
+    {
+        var blocks = Block("VB.CommandButton", "Command1") + HolderWithUpDown("VB.Frame") + "\n" + """
+            Begin MSComCtl2.Animation Animation1
+                Left = 1800
+                Width = 900
+                Height = 600
+            End
+
+            """;
+        AssertOverlap(host, scaling, blocks, """
+            Private Sub Command1_Click()
+                Debug.Print "button " & UpDown1.Value
+            End Sub
+            """, "button 0");
+    }
+
+    private static string ContainerBlock(string type, string name, string children) => $"""
+        Begin {type} {name}
+            Left = 0
+            Top = 0
+            Width = 1200
+            Height = 1500
+        {children}
+        End
+
+        """;
+
+    private static void AssertOverlap(string host, double scaling, string blocks, string otherHandlers, string expected)
+    {
+        var code = """
+            Private Sub UpDown1_Change()
+                Debug.Print "up1 " & UpDown1.Value
+            End Sub
+
+            """ + otherHandlers;
+        if (host == "MDI child")
+        {
+            var child = MDIChildRuntimeTests.Run("Form1.Show\nDoEvents", designerLines: blocks,
+                scaling: scaling, input: window => ClickAtOverlap(window, window.GetVisualDescendants().OfType<VBUpDown>().Single()),
+                form1Events: code);
+
+            child.Errors.Should().BeEmpty();
+            child.Log.Should().EndWith(expected);
+            return;
+        }
+
+        using var run = host == "UserControl"
+            ? new UserControlKeyTests.Run("ClientHeight = 1500\n" + blocks, controlCode: code, blocks: """
+                Begin P.Dial uc1
+                    Width = 2400
+                    Height = 1500
+                End
+
+                """)
+            : Run(blocks, code);
+        ClickOverlap(run, scaling);
+
+        run.Faults.Should().BeEmpty();
+        run.CompileErrors.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(expected));
+    }
+
     [AvaloniaTheory]
     [InlineData(true, "Command1_Click")]
     [InlineData(false, "UpDown1_Change")]
