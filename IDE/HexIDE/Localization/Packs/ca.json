@@ -1238,6 +1238,7 @@
     "Str.Menu.File.MakeWithVb6Fallback": "Genera el projecte amb VB6",
     "Str.Menu.File.MakeWith": "Genera a_mb",
     "Str.Menu.File.MakeUses": "Cadena d’eines per _defecte",
+    "Str.Menu.ToolchainSuffix": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32 bits",
     "Str.Menu.File.MakeWith.Bits64": "64 bits",

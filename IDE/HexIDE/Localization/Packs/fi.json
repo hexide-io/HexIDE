@@ -1240,6 +1240,7 @@
     "Str.Menu.File.MakeWithVb6Fallback": "Tee projekti VB6:lla",
     "Str.Menu.File.MakeWith": "Tee t_yökaluilla",
     "Str.Menu.File.MakeUses": "Teon _oletustyökalut",
+    "Str.Menu.ToolchainSuffix": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32-bittinen",
     "Str.Menu.File.MakeWith.Bits64": "64-bittinen",

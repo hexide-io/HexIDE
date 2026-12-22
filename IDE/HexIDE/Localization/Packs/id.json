@@ -1239,6 +1239,7 @@
     "Str.Menu.File.MakeWithVb6Fallback": "Buat Proyek dengan VB6",
     "Str.Menu.File.MakeWith": "Buat _dengan",
     "Str.Menu.File.MakeUses": "Rantai Alat Pembuatan Ba_ku",
+    "Str.Menu.ToolchainSuffix": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32-bit",
     "Str.Menu.File.MakeWith.Bits64": "64-bit",

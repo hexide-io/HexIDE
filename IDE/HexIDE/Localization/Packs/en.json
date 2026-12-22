@@ -1239,6 +1239,7 @@
     "Str.Menu.File.MakeWithVb6Fallback": "Make Project with VB6",
     "Str.Menu.File.MakeWith": "Make Wit_h",
     "Str.Menu.File.MakeUses": "Make Us_es",
+    "Str.Menu.ToolchainSuffix": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32-bit",
     "Str.Menu.File.MakeWith.Bits64": "64-bit",
