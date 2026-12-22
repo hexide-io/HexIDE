@@ -54,6 +54,28 @@ anything unverified.
 - **WHEN** a file not listed in the manifest is added to a package whose listed files all verify
 - **THEN** the package is rejected
 
+### Requirement: Package file names SHALL be compared exactly
+Verification SHALL compare the manifest's file names, entry and logo with the package's files character for character. It
+SHALL refuse a listed name that isn't in its plain form (`/` between parts, no empty, `.` or `..` part, no `\` and no `:`),
+and two names that differ only by case. `pack` SHALL refuse to make such a package, folder names included.
+
+#### Scenario: An unlisted file whose name differs only by case
+- **GIVEN** a case-sensitive disk
+- **WHEN** a package lists `LIBFOO.so` and also holds an unlisted `libfoo.so`
+- **THEN** the package is rejected
+
+#### Scenario: Two listed names that differ only by case
+- **WHEN** a signed manifest lists both `Helper.dll` and `helper.dll`
+- **THEN** the package is rejected on every system
+
+### Requirement: Public keys SHALL be P-256, and each SHALL have one fingerprint
+Every public key in a signing chain SHALL be read as exactly one ECDSA P-256 key. A key on another curve, or with bytes
+after it, SHALL be refused. A fingerprint SHALL be taken from the key itself, not from the text it arrived in.
+
+#### Scenario: A publisher record naming a P-384 key
+- **WHEN** a correctly signed publisher record names a P-384 key
+- **THEN** the package is rejected
+
 ### Requirement: A verified add-in SHALL require explicit consent before its first run
 The IDE SHALL obtain explicit user consent before running a third-party add-in for the first time, SHALL
 record the decision against the exact build consented to, and SHALL ask again when that build changes.

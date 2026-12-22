@@ -46,7 +46,7 @@ internal sealed class RevocationStore
 
     internal Func<DateTimeOffset> Clock { get; init; } = () => DateTimeOffset.UtcNow;
 
-    public RevocationStore() : this(ReadEmbeddedText("hexide-root.pub"), DefaultCacheDir()) { }
+    public RevocationStore() : this(TrustResources.ReadText("hexide-root.pub"), DefaultCacheDir()) { }
 
     public RevocationStore(string? rootPub, string cacheDir,
         Func<string, TimeSpan, (byte[] Json, string Signature)>? fetch = null)
@@ -166,8 +166,8 @@ internal sealed class RevocationStore
 
     internal RevocationList? LoadBundled()
     {
-        var json = ReadEmbedded("revocations.json");
-        var sig = ReadEmbeddedText("revocations.sig");
+        var json = TrustResources.ReadBytes("revocations.json");
+        var sig = TrustResources.ReadText("revocations.sig");
         if (json is null || sig is null)
             return null;
         var list = ParseIfValid(json, sig);
@@ -238,25 +238,6 @@ internal sealed class RevocationStore
             ? t : DateTimeOffset.MinValue;
 
     // ── embedded resources + paths ───────────────────────────────
-
-    private static byte[]? ReadEmbedded(string fileNameSuffix)
-    {
-        var asm = typeof(RevocationStore).Assembly;
-        var name = asm.GetManifestResourceNames()
-            .FirstOrDefault(n => n.EndsWith(fileNameSuffix, StringComparison.OrdinalIgnoreCase));
-        if (name is null) return null;
-        using var s = asm.GetManifestResourceStream(name);
-        if (s is null) return null;
-        using var ms = new MemoryStream();
-        s.CopyTo(ms);
-        return ms.ToArray();
-    }
-
-    private static string? ReadEmbeddedText(string fileNameSuffix)
-    {
-        var bytes = ReadEmbedded(fileNameSuffix);
-        return bytes is null ? null : Encoding.UTF8.GetString(bytes).Trim();
-    }
 
     private static string DefaultCacheDir()
     {
