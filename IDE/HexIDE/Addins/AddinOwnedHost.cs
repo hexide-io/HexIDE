@@ -193,6 +193,11 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
     public IDisposable RegisterResources(Uri dictionary) =>
         host is HexIdeHost concrete ? concrete.RegisterResources(dictionary, origin, Assembly.GetCallingAssembly())
             : host.RegisterResources(dictionary);
+    // NoInlining keeps this a real frame, so GetCallingAssembly is the add-in's, which the look must belong to (#7491).
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public IDisposable RegisterLook(AddinLook look) =>
+        host is HexIdeHost concrete ? concrete.RegisterLook(look, origin, Assembly.GetCallingAssembly())
+            : host.RegisterLook(look);
     // NoInlining keeps this a real frame, so GetCallingAssembly is the add-in's, which the packs must belong to.
     [MethodImpl(MethodImplOptions.NoInlining)]
     public IDisposable RegisterLanguagePacks(Uri folder) =>

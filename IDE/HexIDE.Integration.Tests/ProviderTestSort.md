@@ -18,6 +18,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Addins/LanguageEditingCompositionTests.cs` | split |
 | `Addins/RegisterDesignPositionsTests.cs` | split |
 | `Addins/RegisterDesignerPicturesTests.cs` | split |
+| `Addins/RegisterLookTests.cs` | split |
 | `Addins/RegisterResourcesTests.cs` | split |
 | `Addins/RunEngineWithdrawalTests.cs` | split |
 | `Automation/ActiveDocumentDumpTests.cs` | split |

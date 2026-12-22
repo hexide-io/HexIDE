@@ -29,16 +29,16 @@ reviews the trust slices (§2, §3).
 
 ## 2. The grant
 
-- [ ] 2.1 Add the `Looks` family to `RegistrationGrant`, first-party only, with two allowlists: `LookThemeTypes`
+- [x] 2.1 Add the `Looks` family to `RegistrationGrant`, for HexIDE's own add-ins only, with two allowlists: `LookThemeTypes`
       and `LookSetterProperties` (design.md §2). Don't widen `ResourceTypeAssemblies`.
-- [ ] 2.2 Extend `RegistrationGrantsTests`: no look grant reaches a key the trust and consent views read, and only a
-      first-party signed package matches a look grant.
-- [ ] 2.3 Tests for the setter check: a look setting `Command` on `Button` is refused, so is one setting `IsVisible`
+- [x] 2.2 Extend `RegistrationGrantsTests`: no look grant reaches a key the trust and consent views read, and only the
+      provider HexIDE composes matches a look grant.
+- [x] 2.3 Tests for the setter check: a look setting `Command` on `Button` is refused, so is one setting `IsVisible`
       under a nested selector, and so is a setter bound to anything but a colour theme key.
 
 ## 3. The seam and activation
 
-- [ ] 3.1 Add `RegisterLook` to the owned host, with its PublicAPI entries. It reads every key and every setter
+- [x] 3.1 Add `RegisterLook` to the owned host, with its PublicAPI entries. It reads every key and every setter
       against the look's allowlists and records the look without activating it.
 - [ ] 3.2 Add the `activeLook` setting, and classify it as an allowed profile setting (`ProfileBundle.cs`,
       `docs/white-label.md`, `openspec/specs/profiles`).

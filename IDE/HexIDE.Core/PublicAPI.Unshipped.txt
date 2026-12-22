@@ -5,6 +5,17 @@ HexIDE.Addins.AddinInfo.UnrecognisedRootIsRetired.get -> bool
 HexIDE.Addins.AddinInfo.UnrecognisedRootIsRetired.init -> void
 HexIDE.Addins.AddinLaunchConfiguration.AppliesSavedEditsOnResume.get -> bool
 HexIDE.Addins.AddinLaunchConfiguration.AppliesSavedEditsOnResume.init -> void
+HexIDE.Addins.AddinLook
+HexIDE.Addins.AddinLook.<Clone>$() -> HexIDE.Addins.AddinLook!
+HexIDE.Addins.AddinLook.AddinLook(string! Id, string! NameKey, System.Uri! Dictionary) -> void
+HexIDE.Addins.AddinLook.Deconstruct(out string! Id, out string! NameKey, out System.Uri! Dictionary) -> void
+HexIDE.Addins.AddinLook.Dictionary.get -> System.Uri!
+HexIDE.Addins.AddinLook.Dictionary.init -> void
+HexIDE.Addins.AddinLook.Equals(HexIDE.Addins.AddinLook? other) -> bool
+HexIDE.Addins.AddinLook.Id.get -> string!
+HexIDE.Addins.AddinLook.Id.init -> void
+HexIDE.Addins.AddinLook.NameKey.get -> string!
+HexIDE.Addins.AddinLook.NameKey.init -> void
 HexIDE.Addins.AddinProjectComponent
 HexIDE.Addins.AddinProjectComponent.AddinProjectComponent() -> void
 HexIDE.Addins.AddinProjectComponent.FileName.get -> string!
@@ -32,6 +43,7 @@ HexIDE.Addins.IHexIdeHost.RegisterDesignPositions(HexIDE.Runtime.Components.IDes
 HexIDE.Addins.IHexIdeHost.RegisterDesignerPictures(System.Func<HexIDE.Runtime.Components.IDesignerDrawingSurface!, HexIDE.Runtime.Components.IDesignerPictures!>! pictures) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterLanguageEditing(HexIDE.Language.LanguageEditing! editing) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterLanguagePacks(System.Uri! folder) -> System.IDisposable!
+HexIDE.Addins.IHexIdeHost.RegisterLook(HexIDE.Addins.AddinLook! look) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterObjectBrowserLibrary(HexIDE.Addins.ObjectBrowserLibrary! library) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterResources(System.Uri! dictionary) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterRunEngine(System.Func<HexIDE.IDE.RunEngineServices!, HexIDE.IDE.IRunEngine!>! engine) -> System.IDisposable!
@@ -882,6 +894,9 @@ HexIDE.Runtime.ProjectElements.RefusedPath.Where.init -> void
 HexIDE.Runtime.ProjectElements.RefusedPath.Written.get -> string!
 HexIDE.Runtime.ProjectElements.RefusedPath.Written.init -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
+override HexIDE.Addins.AddinLook.Equals(object? obj) -> bool
+override HexIDE.Addins.AddinLook.GetHashCode() -> int
+override HexIDE.Addins.AddinLook.ToString() -> string!
 override HexIDE.Addins.LibraryMember.Equals(object? obj) -> bool
 override HexIDE.Addins.LibraryMember.GetHashCode() -> int
 override HexIDE.Addins.LibraryMember.ToString() -> string!
@@ -975,6 +990,8 @@ override HexIDE.Runtime.Debugging.WatchBreakSpec.GetHashCode() -> int
 override HexIDE.Runtime.ProjectElements.RefusedPath.Equals(object? obj) -> bool
 override HexIDE.Runtime.ProjectElements.RefusedPath.GetHashCode() -> int
 override HexIDE.Runtime.ProjectElements.RefusedPath.ToString() -> string!
+static HexIDE.Addins.AddinLook.operator !=(HexIDE.Addins.AddinLook? left, HexIDE.Addins.AddinLook? right) -> bool
+static HexIDE.Addins.AddinLook.operator ==(HexIDE.Addins.AddinLook? left, HexIDE.Addins.AddinLook? right) -> bool
 static HexIDE.Addins.LibraryMember.operator !=(HexIDE.Addins.LibraryMember? left, HexIDE.Addins.LibraryMember? right) -> bool
 static HexIDE.Addins.LibraryMember.operator ==(HexIDE.Addins.LibraryMember? left, HexIDE.Addins.LibraryMember? right) -> bool
 static HexIDE.Addins.ObjectBrowserLibrary.operator !=(HexIDE.Addins.ObjectBrowserLibrary? left, HexIDE.Addins.ObjectBrowserLibrary? right) -> bool

@@ -206,6 +206,32 @@ public interface IHexIdeHost
     IDisposable RegisterResources(Uri dictionary);
 
     /// <summary>
+    /// Offers a look: control themes that restyle the IDE's chrome (#7491). Registering one changes nothing on screen. The
+    /// person selects a look, and it applies when the IDE next starts.
+    /// </summary>
+    /// <remarks>
+    /// <b>Refused unless HexIDE grants it.</b> HexIDE's own source lists who may register which look, and only its own add-ins are
+    /// on that list. The whole look is refused, and each fault logged, when its dictionary holds anything but control
+    /// themes for the chrome's own control types, or when one of those themes, at any depth:
+    /// <list type="bullet">
+    /// <item>sets a property that isn't about how a control is drawn, such as <c>IsVisible</c>, <c>IsEnabled</c> or
+    /// <c>Command</c>;</item>
+    /// <item>names a colour of its own, rather than one of the colour theme's keys through <c>DynamicResource</c>;</item>
+    /// <item>is animated, holds resources, or binds a value to anything else;</item>
+    /// <item>would leave a control drawing nothing, as a theme with no template would.</item>
+    /// </list>
+    /// A theme may be based on the IDE's own theme for the same type, and then only what it sets over that is read.
+    /// </remarks>
+    /// <param name="look">The look's id, name and dictionary.</param>
+    /// <returns>What takes the look off the list again. Turning the add-in off or revoking its consent does too. A look already
+    /// applied stays until the IDE restarts.</returns>
+    /// <exception cref="ArgumentException">Its dictionary isn't an <c>avares://</c> address in the calling assembly, or can't be
+    /// read as a resource dictionary.</exception>
+    /// <exception cref="InvalidOperationException">The add-in holds no grant for the look, or part of it is refused, as above.
+    /// Also thrown by a host that isn't an add-in's own.</exception>
+    IDisposable RegisterLook(AddinLook look);
+
+    /// <summary>
     /// Contributes language packs for text the add-in owns (#5394): a folder of <c>{id}.json</c> files in the IDE's own pack
     /// format, an <c>en.json</c> and one for each language or region it translates. The IDE reads them in every layer it
     /// reads its own packs, and the user's translations, the Translation Editor and Pseudo cover them too.

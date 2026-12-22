@@ -24,11 +24,14 @@ A look is a set of control themes and an optional icon set that restyles HexIDE'
 `RegistrationGrants` (`IDE/HexIDE/Addins/RegistrationGrants.cs:149`) is HexIDE's own list of what each owner may
 register. It denies by default, and a package can't grant itself anything. Looks get a family of their own.
 
-- **`Looks`:** a new grant member listing the look ids an owner may register. Only a first-party signed package can
-  hold it, as with every non-composed grant ("Grants SHALL be held only by the owners HexIDE names").
-- **Until #3411's phase 3,** the Basic provider's grant is a composed owner's, not a signed package's
-  (`IDE/HexIDE/Addins/RegistrationGrants.cs:20-24`). So "first-party signed" is the target, and the look grant moves
-  with that grant when the provider becomes the `hexide.basic` package.
+- **`Looks`:** a new grant member listing the look ids an owner may register. Only HexIDE's own add-ins hold it
+  ("Grants SHALL be held only by the owners HexIDE names").
+- **Until #3411's phase 3,** that's the Basic provider HexIDE composes, whose look is as trusted as the rest of
+  HexIDE's own code: only `BasicProviderComposition` makes a composed origin. The look grant sits with the provider's
+  others and moves with them when it becomes the signed `hexide.basic` package. A package that takes the provider's id
+  before then holds nothing.
+- **The look's name** is a text key the same grant gives the owner, so a look can't show the IDE's own words, or another
+  look's, beside the setting that turns it off.
 - **What a look's dictionary may key:**
   - control themes keyed on the types in one allowlist that HexIDE's source keeps, `LookThemeTypes`: the chrome's
     own controls, the Avalonia, Dock and AvaloniaEdit types the chrome uses, and HexIDE's chrome controls (§10);
@@ -51,7 +54,13 @@ register. It denies by default, and a package can't grant itself anything. Looks
     `DataContext`, `ToolTip`, `ContextMenu`, `Focusable`, `IsHitTestVisible`, transforms and `ZIndex`. Task 2.1
     settles the list.
   - **A setter's value** is a constant or a reference to a colour theme key. Any other binding is refused, so a setter
-    can't reach a view model.
+    can't reach a view model. Only a colour may be a reference; a size, a font or an alignment is a constant.
+  - **A theme that would draw nothing is refused:** one with no template of its own or its base's, since a theme for a
+    type replaces the core's whole, and one whose `Foreground` is transparent or null.
+  - **The one base that isn't read:** a theme may be based on the core's own theme for the same type, matched by
+    reference. What the core's theme sets is what the core look sets already, such as a text box's Cut, Copy and Paste
+    menu or a scroll bar's context menu, which a look can't set and shouldn't lose. Only what the look sets over it is
+    checked. The core's theme for another type is refused as a base.
   - **One refused setter refuses the whole look,** and the log names the selector and the property, as a refused key
     does. A test registers a look that sets `Command` on `Button`.
   - **The limit, stated plainly:** a template is compiled code, and what its parts do can't be read at registration.
