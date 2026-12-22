@@ -16,20 +16,56 @@ internal static class TimerMembers
         "Enabled", "Index", "Interval", "Name", "Parent", "Tag", "Left", "Top",
     };
 
-    private static readonly HashSet<string> Absent = new(StringComparer.OrdinalIgnoreCase)
+    public static bool HasProperty(string name) => Properties.Contains(name);
+
+    internal static bool IsParent(string name) => name.Equals("Parent", StringComparison.OrdinalIgnoreCase);
+
+    // Hidden methods VB6.OLB gives a Timer, with their least and most arguments (#1433).
+    private static (int Min, int Max)? HiddenMethod(string name) => name.ToLowerInvariant() switch
     {
-        "Width", "Height", "Visible", "MousePointer", "RightToLeft", "Font", "BackColor",
-        "Container", "hWnd", "ToolTipText", "TabIndex", "Move",
+        "additem" => (1, 2),
+        "removeitem" => (1, 1),
+        "clear" => (0, 0),
+        _ => null,
     };
 
-    public static bool HasProperty(string name) => Properties.Contains(name);
+    /// <summary>
+    /// What calling a method on a Timer raises: 438, the hidden AddItem, RemoveItem and Clear included. Those give 450
+    /// for the wrong number of arguments late-bound, which wasn't measured early-bound (oracle PR #7716).
+    /// </summary>
+    internal static Exception MethodError(string name, int count, bool lateBound)
+    {
+        if (HiddenMethod(name) is { } arity && (count < arity.Min || count > arity.Max))
+            return lateBound ? new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment)
+                : new NotImplementedException($"A Timer's {name} with {count} arguments is not implemented (#7704)");
+        return new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+    }
+
+    /// <summary>Reads not measured (#7704): a hidden method's value, and a property with an empty argument list.</summary>
+    internal static void RefuseUnmeasuredRead(string name, bool parenthesized)
+    {
+        if (HiddenMethod(name) is not null || parenthesized && HasProperty(name))
+            throw new NotImplementedException($"Reading a Timer's {name} this way is not implemented (#7704)");
+    }
+
+    /// <summary>
+    /// A Set on a Timer's member (oracle PRs #7682 and #7716). Early-bound, a Set on any of its run-time properties is a
+    /// compile error, raised as the statement runs. Late-bound, Parent is 383 and the others 438.
+    /// </summary>
+    internal static void RefuseSet(string name, bool lateBound)
+    {
+        if (name.Equals("Left", StringComparison.OrdinalIgnoreCase) || name.Equals("Top", StringComparison.OrdinalIgnoreCase))
+            throw new NotImplementedException($"Set on a Timer's {name} is not implemented (#7704)");
+        if (!lateBound && HasProperty(name))
+            throw new VBCompileErrorException("Invalid use of property");
+        throw new VBRunTimeException(IsParent(name) ? VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty
+            : VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+    }
 
     private static void Check(string name)
     {
-        if (Absent.Contains(name))
+        if (!HasProperty(name))
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-        if (!Properties.Contains(name))
-            throw new NotImplementedException($"A Timer's {name} is not measured (#801)");
     }
 
     public static bool TryGet(Control control, string name, out Vb6Value value, bool throughObject = false)
@@ -40,27 +76,24 @@ internal static class TimerMembers
             throw new VBMethodOrDataMemberNotFoundException(name, Vb6Value.ValueType.Control);
         Check(name);
         value = default;
-        if (!name.Equals("Parent", StringComparison.OrdinalIgnoreCase))
+        if (!IsParent(name))
             return false;
         var form = control.GetLogicalAncestors().OfType<IFormView>().FirstOrDefault()?.Context.FormInstance;
         value = form is not null ? Vb6Value.NewObject(form)
-            : throw new NotImplementedException("A Timer's Parent outside a running form is not implemented (#801)");
+            : throw new NotImplementedException("A Timer's Parent outside a running form is not implemented (#7704)");
         return true;
     }
 
-    public static void CheckWrite(string name)
+    public static void CheckWrite(string name, Vb6Value value, bool lateBound)
     {
         Check(name);
         if (name.Equals("Left", StringComparison.OrdinalIgnoreCase) || name.Equals("Top", StringComparison.OrdinalIgnoreCase))
             throw IdentityMembers.ReadOnlyAtRunTime(name);
-        if (name.Equals("Parent", StringComparison.OrdinalIgnoreCase))
-            throw new NotImplementedException("Assigning a Timer's Parent is not measured (#801)");
-    }
-
-    public static void RefuseMethod(string name)
-    {
-        Check(name);
-        throw new NotImplementedException($"Calling a Timer's {name} is not measured (#801)");
+        // Measured for 5 late-bound (oracle PR #7716). A form or Nothing never reaches here: its Let fails first (#7704).
+        if (IsParent(name))
+            throw lateBound && value.Type == Vb6Value.ValueType.Integer
+                ? new VBRunTimeException(VBStandardError.SubscriptOutOfRange)
+                : new NotImplementedException("Assigning this value to a Timer's Parent is not implemented (#7704)");
     }
 
     /// <summary>A row of VB6's Locals window under a Timer: its value, or the text of the error its read raises, and the

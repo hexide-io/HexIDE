@@ -1901,9 +1901,25 @@ Parent SHALL return the owning form. Left and Top SHALL raise 393 on reads and 3
 absent members SHALL raise trappable 438 when executed, including early-bound accesses translated to runtime,
 except early-bound TabIndex and ToolTipText reads SHALL retain the missing-member compile error (#801 review).
 
-TabIndex and ToolTipText reads through Object references SHALL raise trappable 438, as measured in
-[the Timer oracle](../../../docs/vb6-fidelity-oracle/what-a-timer-has-at-run-time.md) (#3431).
-Unmeasured members and scroll-bar BackColor/ForeColor SHALL refuse as not implemented (#7568).
+TabIndex and ToolTipText reads through Object, Variant or Control references SHALL raise trappable 438.
+[The Timer oracle](../../../docs/vb6-fidelity-oracle/what-a-timer-has-at-run-time.md) records the Object route (#3431).
+
+Timer calls to `Refresh`, `ZOrder`, `SetFocus`, `Drag`, `ShowWhatsThis` and `OLEDrag`, and to the hidden `AddItem`,
+`RemoveItem` and `Clear`, SHALL raise trappable 438. Late-bound, the wrong number of arguments to a hidden one SHALL
+raise 450. `Set` on a Timer's `Container` SHALL raise 438 and leave its owner unchanged. Late-bound, `Set` on
+Timer.Parent SHALL raise 383, leaving Parent unchanged, and `Set` on Enabled, Index, Interval, Name or Tag SHALL raise
+438. Early-bound, each of those SHALL raise the compile error "Invalid use of property" as the statement runs.
+A late-bound `Let` of 5 into Parent SHALL raise 9. A reference to `Form1.Timer1.Parent` SHALL load the default form when
+needed and return that same form. HScrollBar and VScrollBar BackColor and ForeColor reads and writes SHALL raise
+trappable 438, including parenthesized reads and `Set`. `Set` on a removed Timer's member, or on a removed scroll bar's
+colour, SHALL raise 735 ([removal oracle](../../../docs/vb6-fidelity-oracle/controls-add-and-controls-remove.md)).
+See the native and p-code measurements in [the Timer oracle](../../../docs/vb6-fidelity-oracle/what-a-timer-has-at-run-time.md),
+[oracle PR #7682](https://github.com/hexide-io/HexIDE/pull/7682) and
+[oracle PR #7716](https://github.com/hexide-io/HexIDE/pull/7716).
+
+A `Let` of a form into any control's `Parent` SHALL fail before the control's reference is evaluated, so it neither loads
+a form nor adds a control. Other unmeasured Timer accesses SHALL refuse
+([#7704](https://github.com/hexide-io/HexIDE/issues/7704)).
 
 #### Scenario: Timer size is absent
 - **WHEN** code reads Timer1.Width or assigns o.Width with o holding a Timer
@@ -1913,7 +1929,7 @@ Unmeasured members and scroll-bar BackColor/ForeColor SHALL refuse as not implem
 #### Scenario: Locals omits unavailable Timer and scroll-bar properties
 - **WHEN** the debugger expands a Timer or scroll bar
 - **THEN** it SHALL omit the Timer's designer-only Left and Top and members outside its measured runtime table
-- **AND** it SHALL omit scroll-bar BackColor and ForeColor rather than displaying their refusal as error rows
+- **AND** it SHALL omit scroll-bar BackColor and ForeColor
 
 #### Scenario: Timer extender members remain absent
 - **WHEN** code reads Timer1.TabIndex or Timer1.ToolTipText under On Error Resume Next

@@ -5229,15 +5229,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && !MemberHasArgs(membersCall.iCS_S_MemberCall()[0])
                 && ((ICSharpPropertyBag)target.Value).TrySetProperty(UdtFieldName(membersCall.iCS_S_MemberCall()[0]), value))
                 return default;
-            if (setLead && target.Value is VBTimer)
-            {
-                var timerMembers = membersCall.iCS_S_MemberCall();
-                if (timerMembers.Length != 1)
-                    throw new NotImplementedException("Set on a Timer member chain is not implemented (#801)");
-                TimerMembers.CheckWrite(UdtFieldName(timerMembers[0]));
-                throw new NotImplementedException("Set on a Timer member is not measured (#801)");
-            }
-
             if (setLead && target.Value is VBTabStrip or Components.InBox.TabStripTab
                 && membersCall.iCS_S_MemberCall() is { Length: > 0 } tabMembers)
             {
@@ -5296,7 +5287,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         AvaloniaInteroperability.TrySet(setControl, VBProperties.PictureProperty, value, byReference: true);
                         return ControlFlow.Nothing;
                     }
-                    if (UserControlContainers.TrySet(setControl, member, value))
+                    if (setControl is not VBTimer && UserControlContainers.TrySet(setControl, member, value))
                         return ControlFlow.Nothing;
                 }
             }
@@ -5359,6 +5350,17 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return default;
             if (setLead)
                 CommonDialogMembers.Check(target, UdtFieldName(chainMembers[^1]));
+            if (setLead && target.Value is VBTimer timer)
+            {
+                VBProps.RefuseIfRemoved(timer);
+                TimerMembers.RefuseSet(UdtFieldName(chainMembers[^1]), ExpressionExecutor.IsLateBoundMemberRead(target));
+            }
+            if (setLead && target.Value is VBScrollBar scrollBar
+                && AvaloniaInteroperability.IsScrollBarColour(scrollBar, UdtFieldName(chainMembers[^1])))
+            {
+                VBProps.RefuseIfRemoved(scrollBar);
+                throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+            }
             if (setLead && target.Value is VbUdt udtBag)
             {
                 var member = chainMembers[^1];
