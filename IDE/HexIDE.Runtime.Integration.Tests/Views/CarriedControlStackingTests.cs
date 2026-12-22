@@ -439,6 +439,8 @@ public class CarriedControlStackingTests
             End Sub
             """, blocks: label + UserControlKeyTests.Block("P.Dial", "uc1", 1, extra: "Index = 0"));
 
+        // Before Load, so the element is created at this scaling too.
+        run.Window.SetRenderScaling(scaling);
         await run.Code("Load uc1(1)");
         run.Lib.Printed.Should().Equal(new Vb6Value("resize 1"));
         await run.Code("uc1(1).Visible = True");
@@ -462,6 +464,8 @@ public class CarriedControlStackingTests
                 Debug.Print "command " & Index
             End Sub
             """);
+        // Before Load, so the element is created at this scaling too.
+        run.Window.SetRenderScaling(scaling);
         await run.Code("Load Command1(1)\nCommand1(1).Visible = True\nCommand1(1).ZOrder 0");
 
         ClickElement(run, "Command1", 0, scaling);
