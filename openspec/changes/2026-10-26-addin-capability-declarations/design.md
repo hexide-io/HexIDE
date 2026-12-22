@@ -39,7 +39,7 @@ without either. Every check is made when the add-in calls, or registers, so a co
 | `RunProject`, `StopProject` | `program.run` |
 | `Menus`, `ToolWindows`, `Options`, `RegisterCommand` | `ui.contribute` |
 | `RegisterComponent`, `RegisterToolboxItem`, `RegisterControlLibrary`, `RegisterObjectBrowserLibrary` | `ui.contribute` |
-| `RegisterResources`, `RegisterLanguagePacks` | `ui.contribute` |
+| `RegisterResources`, `RegisterLanguagePacks`, `RegisterLook` (#7491) | `ui.contribute` |
 | `RegisterDesignerPictures` (it is handed the form's controls) | `ui.contribute`, `project.read` |
 | `RegisterProjectTemplate` (it writes a project's files, decided 2026-10-26) | `ui.contribute`, `project.write` |
 | `RegisterLanguageServer` | `languageServer.contribute` |
@@ -149,8 +149,13 @@ window, so a refusal there would end the process and lose unsaved work. So:
 
 - **While the add-in is starting,** the registry already catches it. The add-in fails to load and what it registered is
   taken out.
-- **Anywhere else on the UI thread,** HexIDE handles this one exception type itself. It logs it and carries on. That is safe
-  for this type alone, because the host threw it before doing anything.
+- **Wherever HexIDE calls the add-in,** it catches this one exception type right there: commands, menu items, tool windows,
+  options pages and event handlers. It logs it and carries on. Further up, the exception would already have cut short what
+  HexIDE was doing, such as telling the other listeners (the supervisor's review, 2026-12-22).
+- **Anywhere else on the UI thread,** such as a button in the add-in's own window, HexIDE's dispatcher handles it as the last
+  resort. Both are safe for this type alone, because the host threw it before doing anything.
+- **Only HexIDE can make one.** Its constructor is internal. An add-in that could throw it could have its own faults quietly
+  swallowed.
 - **On a thread the add-in started itself,** nothing can catch it. In a `Task` it is harmless.
 
 **The person is told.** The first refusal of each capability appears on the add-in's Options page, where a failure it
@@ -164,8 +169,8 @@ the whole package before it loads isn't possible, since nothing says which route
 ### An add-in that isn't running holds nothing
 
 An add-in that has been turned off, has lost consent or was revoked holds no capabilities, whatever it declared. Its code
-stays loaded until HexIDE restarts, and today its reads and `RunProject` still work. A registration it makes then keeps
-today's behaviour: it succeeds, and is taken out at once. Its event handlers are #7803.
+stays loaded until HexIDE restarts, and today its reads and `RunProject` still work. Its registrations are refused too.
+Today they succeed and are taken out at once, which is the quiet success this design rules out. Its event handlers are #7803.
 
 ### Nothing the host returns may be shared
 

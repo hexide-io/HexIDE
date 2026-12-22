@@ -54,19 +54,27 @@ These checks SHALL NOT be described as in-process containment.
 - **WHEN** one add-in has consent for project.read and another has no such declaration
 - **THEN** only the first can read source through the host
 
-### Requirement: A refused host call says so and never closes the IDE
+### Requirement: A refused host call says so
 A host call refused for a missing capability SHALL return the refusal in its result where the result carries a reason, and
 SHALL otherwise throw an exception that names the route and the capability. It SHALL NOT return an empty or successful
-result. Such an exception that an add-in leaves unhandled on the UI thread SHALL be logged and SHALL NOT end the IDE. The
-add-in's Options page SHALL say what it tried to do and that it didn't declare it.
+result. An add-in SHALL NOT be able to create that exception itself. The add-in's Options page SHALL say what it tried to do
+and that it didn't declare it.
 
 #### Scenario: Asking for diagnostics without declaring project.read
 - **WHEN** an add-in that doesn't declare `project.read` asks for every diagnostic
 - **THEN** the call throws, naming `project.read`, rather than returning an empty list
 
+### Requirement: A refused host call never stops the IDE
+A refusal that an add-in leaves unhandled SHALL be caught where the IDE called the add-in, and logged, so that what the IDE
+was doing goes on. Anywhere else on the UI thread, it SHALL be logged and SHALL NOT end the IDE.
+
 #### Scenario: A refusal inside a menu command
 - **WHEN** an add-in's menu command makes a refused call and doesn't handle the exception
 - **THEN** HexIDE keeps running, and the add-in's Options page shows the refusal
+
+#### Scenario: A refusal inside an event handler
+- **WHEN** an add-in's handler for a project event makes a refused call and doesn't handle the exception
+- **THEN** every other add-in still hears the event
 
 #### Scenario: A refusal while the add-in starts
 - **WHEN** an add-in makes a refused call as it starts and doesn't handle the exception
@@ -79,6 +87,10 @@ whatever its manifest declares, until it is running again.
 #### Scenario: Reading a file after being turned off
 - **WHEN** a user turns an add-in off, and code it left running asks for the active document
 - **THEN** the call is refused
+
+#### Scenario: Registering a command after being turned off
+- **WHEN** a user turns an add-in off, and code it left running registers a command
+- **THEN** the registration is refused, rather than succeeding and being taken out
 
 ### Requirement: An add-in SHALL NOT control another through the host
 The objects an add-in's host returns SHALL be its own and SHALL offer only their documented interface. Turning any add-in on
