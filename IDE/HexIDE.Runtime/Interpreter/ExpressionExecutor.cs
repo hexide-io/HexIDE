@@ -1135,7 +1135,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // Order matters: strip the delimiters FIRST, then unescape. Unescaping the raw token text
             // would turn the empty literal `""` into a single quote — measured, `Len("")` is 0 while
             // `Len("""")` is 1, and those two are only distinguishable once the outer pair is gone.
-            var text = stringliteral.GetText();
+            var text = SourceLiteralText.ExpandTabs(stringliteral.Symbol);
             var str = text.Substring(1, text.Length - 2).Replace("\"\"", "\"");
             return new Vb6Value(str);
         }
@@ -1737,7 +1737,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// <summary>The name after <c>!</c>, as the String the default member is given: <c>![a key]</c> without its brackets.</summary>
     internal static string BangKey(VB6Parser.DictionaryCallStmtContext bang)
     {
-        var key = bang.BRACKETED_BANG_KEY()?.GetText()[1..] ?? bang.ambiguousIdentifier().CachedText();
+        var raw = bang.BRACKETED_BANG_KEY();
+        var identifier = bang.ambiguousIdentifier();
+        var key = raw?.GetText()[1..] ?? identifier.CachedText();
         if (bang.typeHint() != null)
             throw new NotImplementedException($"A type character after `!{key}` is not implemented (#742)");
         if (key.Length < 2 || key[0] != '[' || key[^1] != ']')
@@ -1745,7 +1747,17 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var text = key[1..^1];
         if (text.Contains('['))
             throw new VBCompileErrorException("Syntax error");
-        return text;
+        if (!text.Contains('\t'))
+            return text;
+        if (raw is not null)
+            return SourceLiteralText.ExpandTabs(raw.Symbol)[2..^1];
+        var expanded = new System.Text.StringBuilder(text.Length);
+        for (var i = 1; i < identifier.ChildCount - 1; i++)
+        {
+            var child = identifier.GetChild(i);
+            expanded.Append(child is ITerminalNode terminal ? SourceLiteralText.ExpandTabs(terminal.Symbol) : child.GetText());
+        }
+        return expanded.ToString();
     }
 
     internal const string TypeCharacterMismatch = "Type-declaration character does not match declared data type";

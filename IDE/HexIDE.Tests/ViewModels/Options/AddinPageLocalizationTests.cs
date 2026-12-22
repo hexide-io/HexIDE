@@ -144,6 +144,46 @@ public class AddinPageLocalizationTests
         page.StatusText.Should().Be(localization.GetString("Str.Options.Addin.Status." + status));
     }
 
+    // #6360: no newer HexIDE will trust a retired root, so the line points at the publisher and not at TRUST.md.
+    [AvaloniaTheory]
+    [InlineData(AddinStatus.Untrusted)]
+    [InlineData(AddinStatus.DeveloperUnsigned)]
+    public void A_retired_root_has_its_own_trust_line(AddinStatus status)
+    {
+        var localization = new LocalizationService();
+        localization.Apply("en");
+        var registry = Substitute.For<IAddinRegistry>();
+        registry.GetStatus("/a").Returns(status);
+        const string root = "ABCD 1234";
+
+        using var page = new AddinOptionsPageViewModel(registry, new AddinInfo("/a", "Title", "", "1", "")
+            { UnrecognisedRootFingerprint = root, UnrecognisedRootIsRetired = true }, localization: localization);
+
+        page.TrustChain.UnavailableReason.Should().Be(
+            string.Format(localization.GetString("Str.Options.Addin.TrustRetiredRoot"), root));
+        page.TrustChain.UnavailableReason.Should().Contain(root).And.Contain("publisher").And.NotContain("TRUST.md");
+        page.StatusText.Should().Be(localization.GetString("Str.Options.Addin.Status." + status));
+    }
+
+    [AvaloniaFact]
+    public async Task The_consent_prompt_names_a_retired_root_in_its_line_and_its_trust_details()
+    {
+        var localization = new LocalizationService();
+        localization.Apply("en");
+        var windows = Substitute.For<IWindowManager>();
+        TrustChainViewModel? shown = null;
+        await windows.ShowDialog(Arg.Do<TrustChainViewModel>(vm => shown = vm));
+
+        var vm = new AddinConsentDialogViewModel("T", "1", "A", null, localization, windowManager: windows,
+            unrecognisedRootFingerprint: "ABCD 1234", unrecognisedRootIsRetired: true);
+        await vm.ViewTrustDetailsCommand.ExecuteAsync(null);
+
+        vm.IsUnsigned.Should().BeTrue();
+        vm.PublisherLine.Should().Be(string.Format(localization.GetString("Str.Dialog.AddinConsent.Vm.RetiredRoot"), "ABCD 1234"));
+        shown!.UnavailableReason.Should().Be(
+            string.Format(localization.GetString("Str.Options.Addin.TrustRetiredRoot"), "ABCD 1234"));
+    }
+
     [AvaloniaFact]
     public void The_consent_line_names_an_unrecognised_root_and_a_verified_publisher_ignores_it()
     {

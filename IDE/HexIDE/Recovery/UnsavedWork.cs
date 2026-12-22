@@ -54,9 +54,13 @@ public sealed record UnsavedProject(
 /// one an older build wrote doesn't, and when whoever built this record didn't name it: code put back with no file of its
 /// own is then taken as marked, and code with a file goes by that file's own mark.
 /// </param>
+/// <param name="CompanionDiskBaseline">The companion as this run last read or wrote it, or null when unknown.</param>
 public sealed record UnsavedDocument(
     string Name, string Kind, string? Path, Vb6TextEncoding Encoding, UnsavedFile? Content, string? DiskHash = null,
-    bool? ReadByteForByte = null, bool? Marked = null);
+    bool? ReadByteForByte = null, bool? Marked = null, CompanionBaseline? CompanionDiskBaseline = null);
+
+/// <summary>A designer's companion on disk. Its name is kept even when the backup clears the companion.</summary>
+public sealed record CompanionBaseline(string FileName, string Hash);
 
 /// <summary>
 /// A file as a save would write it: its text under the file name it would have, and its binary companion when it has

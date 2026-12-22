@@ -124,3 +124,17 @@ each index's `IsMissing`. `S1(Optional ByVal a = 9)` has a Get and a Set:
 - **A setter's value may be an object** in a Let through a Variant: `f = c` passed the object, which the row reads as `C1own`.
 
 **Not measured:** a ParamArray Set; a named index; `Friend` setters.
+
+### Named indexes, a Set with a ParamArray, and Friend accessors (2026-12-22, #7723, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-docs). The two builds logged the same lines. `Two(a, Optional b = 7)` has a Get, a Let and a Set. `Fr` and `FrS` are Friend
+properties of the same class.
+
+| Statement | Early-bound | Through an Object |
+|---|---|---|
+| `k.Two(a:=1, b:=2) = 5`; `k.Two(b:=2, a:=1) = 5` | a 1, b 2 | the same |
+| `k.Two(a:=1) = 5` | a 1, b 7 | the same |
+| `Set k.Two(b:=2, a:=1) = Form1`; `v = k.Two(b:=2, a:=1)` | a 1, b 2 | the same |
+| `k.Two(zz:=1) = 5` | compile error, "Named argument not found" | 448 |
+| `k.Fr = 5`; `Set k.FrS = Form1`; `v = k.Fr` | works, in the same project | **438** |
+| `Set q.PA(1, 2) = Form1`, `Property Set PA(ParamArray a(), ByVal v As Object)` | both indexes in `a` | the same |

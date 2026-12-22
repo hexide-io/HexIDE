@@ -10,6 +10,12 @@ public partial class ComponentInstance
 {
     public IComponentClass BaseClass { get; }
 
+    /// <summary>
+    /// The type name its form's file gives it, unless it's from a library that spells it otherwise: the class's
+    /// <see cref="IComponentClass.VBTypeName"/>, as the class first answered (#5609).
+    /// </summary>
+    public string VBTypeName => BaseClass.PinnedTypeName();
+
     public event Action<ComponentInstance, PropertyClass, object?, object?> OnComponentPropertyChanging = delegate { };
     public event Action<ComponentInstance, PropertyClass> OnComponentPropertyChanged = delegate { };
 

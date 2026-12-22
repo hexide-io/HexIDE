@@ -24,11 +24,12 @@ public partial class AddinConsentDialogViewModel : ObservableObject, IDialog, IS
     private readonly string? _unrecognisedRoot;
     private readonly IWindowManager? _windowManager;
     private readonly ILocalizationService _localization;
+    private readonly bool _rootIsRetired;
 
     public AddinConsentDialogViewModel(string addinTitle, string version, string author, string? verifiedPublisher,
                                        ILocalizationService localization,
                                        TrustChain? chain = null, IWindowManager? windowManager = null,
-                                       string? unrecognisedRootFingerprint = null)
+                                       string? unrecognisedRootFingerprint = null, bool unrecognisedRootIsRetired = false)
     {
         _localization = localization;
         AddinTitle = string.IsNullOrEmpty(addinTitle) ? localization.GetString("Str.Dialog.AddinConsent.Vm.UnnamedAddin") : addinTitle;
@@ -39,6 +40,7 @@ public partial class AddinConsentDialogViewModel : ObservableObject, IDialog, IS
         _chain = chain;
         _windowManager = windowManager;
         _unrecognisedRoot = IsVerified ? null : unrecognisedRootFingerprint;
+        _rootIsRetired = unrecognisedRootIsRetired;
     }
 
     /// <summary>The "Trust details…" affordance is offered only when a window manager is available to host
@@ -51,7 +53,8 @@ public partial class AddinConsentDialogViewModel : ObservableObject, IDialog, IS
         if (_windowManager is null)
             return;
         var unavailable = _chain is not null ? null
-            : _unrecognisedRoot is { } root ? string.Format(_localization.GetString("Str.Options.Addin.TrustUnrecognisedRoot"), root)
+            : _unrecognisedRoot is { } root ? string.Format(_localization.GetString(
+                _rootIsRetired ? "Str.Options.Addin.TrustRetiredRoot" : "Str.Options.Addin.TrustUnrecognisedRoot"), root)
             : _localization.GetString("Str.Dialog.AddinConsent.Vm.NoVerifiableIdentity");
         await _windowManager.ShowDialog(new TrustChainViewModel(_chain, unavailable, isRevoked: false, asDialog: true, localization: _localization));
     }
@@ -66,7 +69,8 @@ public partial class AddinConsentDialogViewModel : ObservableObject, IDialog, IS
     public string PublisherLine => IsVerified
         ? string.Format(_localization.GetString("Str.Dialog.AddinConsent.Vm.VerifiedPublisher"), VerifiedPublisher)
         : _unrecognisedRoot is { } root
-            ? string.Format(_localization.GetString("Str.Dialog.AddinConsent.Vm.UnrecognisedRoot"), root)
+            ? string.Format(_localization.GetString(
+                _rootIsRetired ? "Str.Dialog.AddinConsent.Vm.RetiredRoot" : "Str.Dialog.AddinConsent.Vm.UnrecognisedRoot"), root)
             : _localization.GetString("Str.Dialog.AddinConsent.Vm.Unsigned");
 
     [RelayCommand] private void Allow() => CloseRequested?.Invoke(true);

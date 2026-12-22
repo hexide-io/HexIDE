@@ -568,7 +568,109 @@ this page's 4845.
 - **ScaleWidth 3345 in step 3 is the MDI area's vertical scroll bar,** as in the first section's step 4: Form1 was
   1365 high and the area had become 1155. tc showed no child, and read 3600 there.
 
-**Not measured:** a right box beside a left one, two boxes on the right edge, and setting a left box's Width.
+**Not measured here:** a right box beside a left one, two boxes on the right edge, and setting a left box's Width. The next
+section measures all three.
 
 **HexIDE, on main at `233a8935c` (2026-12-22).** A PictureBox with `Align = 4` refuses before Initialize, as
 "MDIForm (PictureBox Align 4)" (`IDE/HexIDE.Runtime/MdiFormLayout.cs:150-151`).
+
+## An MDI form resized with aligned PictureBoxes, a size assigned in its first Resize or its Load, and two boxes on a side (2026-12-22, #7725, `/make`, native and p-code, SP6)
+
+**The questions.** The sections above widen and grow an MDI form. These rows shrink it, maximize and minimize it, take its
+menu away, and assign a size while it is still being shown.
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on
+2026-12-22 (hexide-int). The two builds logged the same lines. `Sub Main` ran each statement with two `DoEvents` after it.
+The MDI form is 4800 by 3600 with a one-item menu. Picture1 is on the top edge, 600 high; Picture2 on the bottom, 300
+high; Picture3 on a side, 900 wide.
+
+**Resizing.** rz1 has only a right box, rz2 only a left box, and rz3 all three with Picture3 on the right. Everything ran
+during the statement, the MDI form's Resize first:
+
+| Change | rz1 and rz2, after the form's Resize | rz3, after the form's Resize |
+|---|---|---|
+| narrower | nothing | Picture1, Picture2 |
+| shorter | Picture3 | Picture3 |
+| wider and taller, or narrower and shorter, by one `Move` | Picture3 | Picture1, Picture2, Picture3 |
+| wider and shorter, by one `Move` | Picture3 | Picture1, Picture2, Picture3 |
+| `WindowState = vbMaximized`, and back to `vbNormal` | Picture3 | Picture1, Picture2, Picture3 |
+| `vbMinimized`, and back to `vbNormal` | nothing | nothing |
+| from `vbMinimized` to `vbMaximized` | Picture3 | Picture1, Picture2, Picture3 |
+
+- **A box raises Resize when its own size changed,** and not when it only moved.
+- **Minimized,** the MDI form read a scale of 0 by 0, and each box kept its place and size.
+- **`Picture3.Width = 0` gives 15,** one pixel, with one Resize. 1500 and 900 were taken as given.
+- **`Picture3.Visible`** raised no Resize either way. The MDI form's `ScaleWidth` took in the box's 900, then gave it back.
+- **Hiding the menu's only item, or showing it again,** raised nothing during the statement. At the `DoEvents` came the MDI
+  form's Resize, then Picture3's. The form kept its 3000 height, so its `ScaleHeight` changed by 300.
+
+**A size assigned in the MDI form's first Resize** is allowed, and raises no error. `MDIForm1.Show` had raised Load, then
+this Resize. All of it ran before `Show` returned:
+
+| Statement in the first Resize | With only a right box | With all three |
+|---|---|---|
+| `Picture3.Width = 1200` | Picture3 Resize **twice**, both at 1200 | Picture1, Picture2, Picture3, **Picture3** |
+| `Width = Width + 600` | the form's Resize again, inside the assignment; Picture3 | the form's again; Picture1, Picture2, Picture3 |
+| `Height = Height + 600` | the same | the same |
+
+- **Those are the only Resizes.** When the handler returned, nothing was raised for the layout that had been waiting.
+- **The MDI form's Activate** followed at the `DoEvents`. With a `DoEvents` in the handler before `Picture3.Width = 1200`,
+  Activate ran there, and the Resizes were the same.
+
+**A size assigned in the MDI form's Load,** with only a right box:
+
+| Statement in Load | During the assignment | At the end of `Show` |
+|---|---|---|
+| `Picture3.Width = 1200`, with or without a `DoEvents` before it | Picture3 Resize twice | the form's Resize only |
+| `Width = Width + 600`, or `Height = Height + 600` | the form's Resize, Picture3 Resize | the form's Resize only |
+
+**A saved `WindowState`,** with only a right box:
+
+| Saved | At `Show` | Then `WindowState = vbNormal` |
+|---|---|---|
+| 1 | the form's Resize only, at a scale of 0 by 0. **No Activate.** Picture3 read 900 by 2730 | the form's Resize, Picture3 at 900 by 2715; then Activate |
+| 2 | the form's Resize, Picture3 at 14460, 0, 900 by 10275; then Activate | the form's Resize, Picture3 at 3660, 0, 900 by 2715 |
+
+**Two boxes on the left or right edge.** PictureA is 900 wide and PictureB 600, PictureA first in the file. The MDI form is
+9240 by 6585 with no menu.
+
+| Saved `Left` | At `Show` |
+|---|---|
+| both on the left: A 0, B 900 | A at 0, B at 900 |
+| both on the left: A 900, B 0 | B at 0, A at 600 |
+| both on the left: A 0, B 0 | **B at 0,** A at 600 |
+| both on the right: A 7800, B 8400 | A at 7500, B at 8400 |
+| both on the right: A 8400, B 7800 | B at 7500, A at 8100 |
+| A on the left, B on the right | A at 0, B at 8400 |
+
+- **The saved `Left` orders them,** and with equal `Left`s on the left edge, the later one in the file is outermost. Equal
+  `Left`s on the right edge weren't tried.
+- **Resize runs outermost first,** at `Show` and when the form grows taller. With one box on each side, the left one's ran
+  first.
+- **Assigning one box's `Width`** raises only its own Resize, though the inner box moves.
+- **Hiding a box** raises no Resize. The other closes up to the edge, and both go back when it's shown again.
+
+**HexIDE, on main at `10e4184e7` (2026-12-22, read, not run).** An MDI form with a PictureBox on its right edge refuses to run.
+PR #7733 runs it, and refuses the resizes above, which #7725 tracks.
+
+## A Toolbar on an MDI form's left or right edge (2026-12-22, #7432, `/make`, native and p-code, SP6)
+
+**The probe.** As above, on an MDI form of 9240 by 6585 with no menu. The bar is an `MSComctlLib.Toolbar` saved with
+`Align` 3 or 4, `ButtonWidth` 609 and `ButtonHeight` 582, which are HIMETRIC.
+
+| Saved | The bar, `Align = 3` | The bar, `Align = 4` | The MDI form's scale |
+|---|---|---|---|
+| 1500 wide, two buttons | 0, 0, 1500 by 6000 | 7500, 0, 1500 by 6000 | 7440 by 5940 |
+| 700 wide, three buttons | 0, 0, **705** by 6000 | 8295, 0, 705 by 6000 | 8235 by 5940 |
+| 900 wide, no buttons | 0, 0, 900 by 6000 | 8100, 0, 900 by 6000 | 8040 by 5940 |
+| 1500 wide, two buttons, and a PictureBox 600 high on the top edge | 0, 600, 1500 by 5400 | 7500, 600, 1500 by 5400 | 7440 by 5340 |
+
+- **The bar keeps its saved width,** spans the height the top edge leaves, and doesn't grow or shrink to its buttons.
+- **`Bar1.Width = 1200` was ignored,** with no error, in all eight.
+- **A wider MDI form** moves the right bar with its edge, and a taller one makes either bar taller.
+- **Hiding the bar** gives its width to the MDI form's `ScaleWidth`, and showing it takes it back. Neither raised a Resize.
+- **Two buttons fit across 1500,** at `Left` 0 and 345.2599, both at `Top` 30.04725 and 345.2599 by 329.9528, which is the
+  saved 609 by 582 HIMETRIC. **Across 705
+  the third wrapped,** to `Left` 0 and `Top` 360. They read the same after the form grew.
+
+A Toolbar on an ordinary form's side is in [the Toolbar page](in-box-controls-the-toolbar.md).

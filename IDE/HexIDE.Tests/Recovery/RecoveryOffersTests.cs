@@ -11,6 +11,7 @@ using HexIDE.Recovery;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Sidecar;
+using HexIDE.Tests.Projects;
 using static HexIDE.Tests.Projects.CompanionTextReadTests;
 
 namespace HexIDE.Tests.Recovery;
@@ -1188,6 +1189,139 @@ public sealed class RecoveryOffersTests : IDisposable
             Module(second.Project, "Module1").Code.Should().Contain("Public Sub Edited()");
         File.ReadAllBytes(Path.Join(dir, "Form1.frx")).Should().Equal(companion, "the restored icon is still unsaved");
         Directory.Exists(run).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    public async Task A_saved_form_warns_when_its_companion_changed_on_disk(bool editText, bool changedOnDisk)
+    {
+        var (vbp, first, companion) = await OpenWithAnIcon();
+        var form = first.Project.Forms.Single();
+        if (editText)
+            form.UpdateCode("' recovered\r\n");
+        else
+            form.Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 5, 6, 7, 8 });
+        Crash(first);
+        if (changedOnDisk)
+            ChangeLastByte(companion, 9);
+
+        var second = new Session();
+        Offers(second, second.Bus);
+        await second.Service.OpenProject(vbp);
+
+        shown.Should().ContainSingle().Which.Items.Should().ContainSingle().Which.ChangedOnDisk
+            .Should().Be(changedOnDisk ? "Str.Dialog.Recovery.ChangedOnDisk: Form1" : null);
+    }
+
+    [Fact]
+    public async Task An_outside_companion_edit_is_named_even_when_the_backup_clears_the_icon()
+    {
+        var (vbp, first, companion) = await OpenWithAnIcon();
+        first.Project.Forms.Single().Components[0].SetProperty(VBProperties.IconProperty, null);
+        var run = Crash(first);
+        RecoveryRun.Read(run)!.Projects.Single().Documents.Single(d => d.Name == "Form1").Companion.Should().BeNull();
+        ChangeLastByte(companion, 9);
+
+        var second = new Session();
+        Offers(second, second.Bus);
+        await second.Service.OpenProject(vbp);
+
+        shown.Should().ContainSingle().Which.Items.Should().ContainSingle().Which.ChangedOnDisk
+            .Should().Be("Str.Dialog.Recovery.ChangedOnDisk: Form1");
+    }
+
+    [Theory]
+    [InlineData("UserControl", "ctl", "ctx")]
+    [InlineData("PropertyPage", "pag", "pgx")]
+    public async Task A_designer_modules_companion_is_compared_with_its_load_baseline(string kind, string extension, string binary)
+    {
+        var vbp = WriteProject(dir);
+        var fileName = "Designer1." + extension;
+        var companionName = "Designer1." + binary;
+        var companion = Path.Join(dir, companionName);
+        File.AppendAllText(vbp, $"{kind}={fileName}\r\n");
+        File.WriteAllText(Path.Join(dir, fileName), Source(kind, "Designer1", Citation(companionName)));
+        File.WriteAllBytes(companion, CompanionTextReadTests.Record);
+        var first = new Session();
+        first.Service.HostAnsi = Japanese;
+        await first.Service.OpenProject(vbp);
+        var module = Module(first.Project, "Designer1");
+        Label(module.FormPart!).GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be(Caption);
+        (first.Store.TryGet(companion)?.Hash).Should().Be(FileHasher.Hash(CompanionTextReadTests.Record));
+        module.UpdateCode(module.Code + "\r\n' recovered\r\n");
+        ChangeLastByte(companion, (byte)'B');
+        Crash(first);
+
+        var second = new Session();
+        second.Service.HostAnsi = Japanese;
+        Offers(second, second.Bus);
+        await second.Service.OpenProject(vbp);
+
+        shown.Should().ContainSingle().Which.Items.Should().ContainSingle().Which.ChangedOnDisk
+            .Should().Be("Str.Dialog.Recovery.ChangedOnDisk: Designer1");
+    }
+
+    [Fact]
+    public async Task An_older_backup_ignores_companion_changes_and_restores_in_a_group()
+    {
+        var (vbp, first, companion) = await OpenWithAnIcon();
+        first.Project.Forms.Single().Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 5, 6, 7, 8 });
+        var run = Crash(first);
+        var recordPath = Path.Join(run, "run.json");
+        var record = JsonNode.Parse(File.ReadAllText(recordPath))!;
+        record["projects"]![0]!["documents"]![0]!.AsObject().Remove("companionDiskBaseline");
+        File.WriteAllText(recordPath, record.ToJsonString());
+        ChangeLastByte(companion, 9);
+        var outside = File.ReadAllBytes(companion);
+
+        File.WriteAllText(Path.Join(dir, "Other.vbp"), "Type=Exe\r\nName=\"Other\"\r\n");
+        var groupPath = Path.Join(dir, "Named.vbg");
+        File.WriteAllText(groupPath, "VBGROUP 5.0\r\nProject=Other.vbp\r\nProject=Test.vbp\r\nStartupProject=Test.vbp\r\n");
+        var second = new Session(realManager: true);
+        var offers = Offers(second);
+        await second.Service.OpenProject(groupPath);
+        var group = second.Manager.CurrentGroup!;
+        var project = second.Manager.LoadedProjects.Single(p => p.AbsolutePath == vbp);
+        string? warning = null;
+        answers.Enqueue(dialog =>
+        {
+            warning = dialog.Items.Single().ChangedOnDisk;
+            return Restore(dialog);
+        });
+        await offers.OfferForAsync(project);
+
+        shown.Should().ContainSingle();
+        warning.Should().BeNull();
+        project.Forms.Single().Components[0].GetPropertyOrDefault(VBProperties.IconProperty).Should().Equal([5, 6, 7, 8]);
+        File.ReadAllBytes(companion).Should().Equal(outside);
+        Directory.Exists(run).Should().BeFalse();
+        second.Manager.CurrentGroup.Should().BeSameAs(group);
+        group.Name.Should().Be("Named");
+        group.AbsolutePath.Should().Be(groupPath);
+        second.Manager.LoadedProjects.Select(p => p.Name).Should().Equal("Other", "Test");
+        second.Manager.StartupProject.Should().BeSameAs(project);
+    }
+
+    private async Task<(string Project, Session Session, string Companion)> OpenWithAnIcon()
+    {
+        var vbp = WriteProject(dir);
+        var first = await Opened(vbp);
+        var form = first.Project.Forms.Single();
+        form.Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 1, 2, 3, 4 });
+        (await first.Service.SaveForm(form, saveAs: false)).Should().BeTrue();
+        var companion = Path.Join(dir, FormCompanion);
+        (first.Store.TryGet(companion)?.Hash).Should().Be(FileHasher.Hash(File.ReadAllBytes(companion)));
+        return (vbp, first, companion);
+    }
+
+    private static void ChangeLastByte(string path, byte value)
+    {
+        var bytes = File.ReadAllBytes(path);
+        bytes[^1] = value;
+        File.WriteAllBytes(path, bytes);
     }
 
     [Fact]
