@@ -231,6 +231,8 @@ public class CarriedControlContainerTests
         var control = run.Named(name);
         control.Bounds.Width.Should().BeGreaterThan(holder.Bounds.Width);
 
+        // GetVisualsAt answers from the last frame drawn, so draw one with the move in it.
+        using var frame = run.Window.CaptureRenderedFrame();
         bool IsAt(double x) => run.Window.GetVisualsAt(holder.TranslatePoint(new Point(x, holder.Bounds.Height / 2), run.Window)!.Value)
             .Any(visual => ReferenceEquals(visual, control) || control.IsVisualAncestorOf(visual));
 
