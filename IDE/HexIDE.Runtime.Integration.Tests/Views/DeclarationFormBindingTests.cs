@@ -605,4 +605,46 @@ public class DeclarationFormBindingTests
             actual.Should().Equal([typeName, Bound(early)], "Tag = {0}", tag);
         }
     }
+
+    // #7677 item 1 (2026-12-22 04:1xZ, vb6.exe SP6, native and p-code).
+    [AvaloniaTheory]
+    [InlineData("Form", "Label1", false)]
+    [InlineData("Form", "AliasLabel", false)]
+    [InlineData("Form", "AL", false)]
+    [InlineData("Form1", "AliasLabel", true)]
+    [InlineData("Form1", "AL", true)]
+    [InlineData("Form1", "ALO", false)]
+    public async Task A_forms_own_member_binds_by_the_reference_it_is_read_through(string declaredAs, string member, bool early)
+    {
+        foreach (var tag in new[] { "\"10\"", "10" })
+        {
+            var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+                Form1.Label1.Tag = {tag}
+                Set Form1.AliasLabel = Form1.Label1
+                Dim f As {declaredAs}
+                Set f = Form1
+                {Binding($"f.{member}.Tag")}
+                """, formCode: """
+                Public AliasLabel As Label
+                Public Property Get AL() As Label
+                    Set AL = Label1
+                End Property
+                Public Property Get ALO() As Object
+                    Set ALO = Label1
+                End Property
+                """);
+            actual.Should().Equal([Bound(early)], "Tag = {0}", tag);
+        }
+    }
+
+    // #7617, listed on #7677 too (2026-12-22 08:3xZ, vb6.exe SP6, native and p-code).
+    [AvaloniaTheory]
+    [InlineData("\"10\"")]
+    [InlineData("10")]
+    public async Task A_bang_on_a_forms_Controls_in_a_chain_reads_late(string tag)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe(
+            $"Form1.Label1.Tag = {tag}\n{Binding("Form1.Controls!Label1.Tag")}");
+        actual.Should().Equal(Bound(early: false));
+    }
 }

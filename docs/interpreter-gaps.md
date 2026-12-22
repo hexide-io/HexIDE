@@ -615,8 +615,9 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
     specific class reads early-bound. This includes `As New` fields, `WithEvents` variables,
     omitted optional parameters and reads of a Function's own return slot. A ParamArray element
     and a Collection item read late-bound. A read whose declaration HexIDE does not recognise
-    keeps its earlier binding. A form's own `As Label` member through `As Form` and assignment of a
-    Variant to an `As Object()` Function's return slot still differ from VB6
+    keeps its earlier binding. A form's own variable or getter holding a control reads late-bound through
+    `As Form`, but its other members' binding there is unmeasured. A Variant holding a `Label()` still raises 13
+    when assigned to an `As Object()` Function's return slot, which is unmeasured in VB6
     ([#7677](https://github.com/hexide-io/HexIDE/issues/7677)). A Function's
     array result indexed directly also reads late-bound, regardless of its declared element class.
     A control reached through a generic `As Form` array element, `ByVal` parameter or Function result
