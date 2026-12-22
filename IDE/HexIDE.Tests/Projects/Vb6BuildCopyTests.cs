@@ -672,7 +672,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
     // The IDE's flow, with the program it would start recorded in place of starting it.
     private sealed class Flow(Vb6BuildCopyTests test, ContributedProjects types, CodeTrust trust, IVb6BuildSources sources, ILspClient lsp)
         : Vb6ToolchainService(lsp, test.events, test.windows, test.strings, trust, new ProjectRunRecords(Path.Join(test.root, "profile")),
-            types, new NetworkOutputConsent(), new BuildGuard(), sources)
+            types, new NetworkOutputConsent(), new BuildGuard(), Substitute.For<IProjectManager>(), sources)
     {
         public List<string> Started { get; } = [];
         internal override void StartExe(string exePath) => Started.Add(exePath);
@@ -788,29 +788,39 @@ public sealed class Vb6BuildCopyTests : IDisposable
         build.Started.Should().Equal(Path.Join(Folder, "Made.exe"));
     }
 
-    [Fact]
-    public async Task Start_with_VB6_never_starts_a_program_that_arrived_while_the_copy_was_being_prepared()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_program_that_arrives_while_the_copy_is_prepared_stops_the_build_and_the_copy_goes_before_the_box(bool start)
     {
-        // The build reports success and leaves the program as it was, so one put there meanwhile must count as there before
-        // the build (#6666). Preparing the copy raises the event a second time, and the program arrives then.
+        // Nobody agreed to replace it, and nobody made it here (#7834, #6666). Preparing the copy raises the event a second
+        // time, and the program arrives then.
         WriteProject("ExeName32=\"Made.exe\"\r\n");
         var (service, project) = await Opened();
         Edit(Module(project));
         var (build, compiler, _, _) = Toolchain(service, project);
-        compiler.Writes = false;
         var applied = 0;
         events.Subscribe<ApplyAllUnsavedChangesEvent>(_ =>
         {
             if (++applied == 2)
                 File.WriteAllText(Path.Join(Folder, "Made.exe"), "planted");
         });
+        var whileShown = new List<string[]>();
+        windows.When(shell => shell.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(),
+            Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>())).Do(_ => whileShown.Add(FolderNames()));
 
-        await build.RunWithVb6Async(project);
+        if (start)
+            await build.RunWithVb6Async(project);
+        else
+            (await build.MakeWithVb6Async(project)).Should().BeFalse();
 
         applied.Should().Be(2);
-        Path.GetFileName(compiler.Built).Should().StartWith(Vb6BuildSource.CopyPrefix);
+        log.Should().Contain("copy written");
+        compiler.Built.Should().BeNull();
         build.Started.Should().BeEmpty();
-        shown.Should().ContainSingle().Which.Should().StartWith("Str.Vb6Toolchain.RunNotBuilt");
+        shown[0].Should().StartWith("Str.Dialog.ProgramPlace.Changed");
+        whileShown[0].Should().Equal(["M.bas", "Made.exe", "P.vbp"], "the copy goes before the box about it waits");
+        File.ReadAllText(Path.Join(Folder, "Made.exe")).Should().Be("planted");
     }
 
     [Theory]
