@@ -544,8 +544,16 @@ tb, the box alone:
 | 5. `MDIForm1.Picture3.Width = 1200` | P3 Resize, 1200 by 3615. No MDI Resize | Picture3 at 4860, 0, 1200 by 3615. ScaleWidth 4800 |
 | 6. `Form1.WindowState = vbMaximized` | F1 Resize | Form1 at −120, −465, 5040 by 4140 |
 
-tc gave ta's geometry and ta's Resize events, in the same order, at each of its steps (`MDIForm1.Show`,
-`Picture1.Height = 1200` and the wider form).
+tc gave ta's geometry and ta's Resize events, in the same order, at its first two steps (`MDIForm1.Show` and
+`Picture1.Height = 1200`). **tc shows no child form, so its wider form isn't ta's.** `MDIForm1.Width = MDIForm1.Width + 1500`
+raised MDI Resize at **5100** by 1155, then P1 Resize at 6060 by 1200 and P2 Resize at 6060 by 300, with no P3 Resize.
+ta's same step, with Form1 shown, read 4845 by 1155. The MDI form was 6300 by 3600 in both, and Picture3 was at 5160,
+1200, 900 by 1215 in both.
+
+*Corrected 2026-12-22, from the same run's raw output:* this paragraph first said tc gave ta's geometry at the wider
+form too. It didn't: tc's ScaleWidth was 5100 there, not ta's 4845. ta had shown Form1 and tc hadn't, which is the
+likeliest reason, though nothing measured that separately. A Codex lane caught it by refusing to pin 5100 against
+this page's 4845.
 
 **What the rows show:**
 - **A PictureBox on the right edge is the left box mirrored.** It keeps its saved width and spans the height between the
