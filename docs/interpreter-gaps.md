@@ -498,6 +498,13 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
 
 ## Partial
 
+- **Pointer intrinsics** — `ObjPtr`, `StrPtr` and `VarPtr` return synthetic Long identities. The
+  measured relations are in the [pointer oracle](vb6-fidelity-oracle/objptr-strptr-and-varptr-by-their-relations.md)
+  and [oracle PR #7716](https://github.com/hexide-io/HexIDE/pull/7716). `VarPtr` identities for local
+  Types are reclaimed when their calls end, and each program run has its own allocator. Fixed-string
+  Type fields lack a consistent offset. Unmeasured arguments, conversions, temporary expressions,
+  field and array layouts, and exhaustion of the synthetic range are tracked in [#7708](https://github.com/hexide-io/HexIDE/issues/7708).
+
 - **Intrinsic control missing members** ([#1433](https://github.com/hexide-io/HexIDE/issues/1433),
   [#6607](https://github.com/hexide-io/HexIDE/issues/6607)):
   reads, Let assignments and calls reaching the shared unresolved-member fallback use the
