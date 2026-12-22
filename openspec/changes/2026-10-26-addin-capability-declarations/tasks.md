@@ -4,8 +4,8 @@
 - [x] 1.2 Jen selects the missing/older-manifest policy, including historical consent migration.
 - [x] 1.3 Jen decides first-party/developer treatment and consent granularity.
 - [ ] 1.5 Settle the refusal shape (exception or result) in the implementation's security review.
-  - Skipped for the 2026-10-29 run: the security review has not recorded an exception/result
-    decision. Task 2.1's declaration format and packer do not depend on host-call refusal shape.
+  - Proposed 2026-12-22 in design.md, "What a refused call looks like", with a capability for every route on main that day.
+    Waits for the supervisor's review.
 - [x] 1.4 Record those decisions and resolve the conditional migration contract before coding.
 
 ## 2. Signed declarations (only after review)
@@ -39,9 +39,15 @@
 
 ## 3. Host capability checks (separate implementation phase)
 
-- [ ] 3.1 Introduce per-add-in host checks for approved current API routes, including legacy overloads.
-  - Skipped for this run: task 1.5 still leaves the exception/result refusal shape to security review;
-    implementing privileged host routes would invent that decision.
+- [ ] 3.1 Introduce per-add-in host checks for approved current API routes, including legacy overloads. In this order:
+  - [ ] 3.1.1 A wrapper of its own for everything an add-in's host returns, with `SetEnabled` and `RevokeConsent` refused, and
+    no start without one.
+  - [ ] 3.1.2 `AddinCapabilityException`, handled on the UI thread, and shown on the add-in's Options page in every shipped
+    pack. Proved first: an exception marked handled leaves HexIDE running on Windows, Linux and macOS.
+  - [ ] 3.1.3 The checks, from design.md's "Every route". A test reads the host's public members and fails when one has no
+    row, so a new route can't be added without a decision.
+  - [ ] 3.1.4 The remarks on `RegisterLanguageServer`, `RegisterDebugLaunch` and `RegisterProjectType` that say nothing is
+    checked.
 - [ ] 3.2 Test refusals before reads/side effects, independent add-in authority and cleanup access.
   - Skipped for this run: depends on task 3.1 and its unresolved refusal contract.
 - [x] 3.3 Expose verified declaration/legacy data for #460 and host-use attribution for #462 without implementing their UI here.
