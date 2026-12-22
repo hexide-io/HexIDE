@@ -52,7 +52,7 @@
     "QuickWatchCommand":                       "Shift+F9",
     "EditWatchCommand":                        "Ctrl+W",
     "RestartProjectCommand":                   "Shift+F5",
-    "RunWithVb6Command":                       "Alt+F5",
+    "OpenStartOnceWithCommand":                 "Alt+F5",
     "BringToFrontCommand":                     "Ctrl+J",
     "SendToBackCommand":                       "Ctrl+K",
     "EditMenuCommand":                         "Ctrl+E",
