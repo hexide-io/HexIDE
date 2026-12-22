@@ -2089,7 +2089,7 @@ public class FormDeserializer
     }
 
     // The container's scale decides how a fractional .frm position becomes whole twips: a twips one rounds, and any other
-    // truncates (#4988, oracle PR #5161 for pixels and a user scale; #7707, oracle PR #7749 for a form's other five).
+    // truncates toward zero (#4988, oracle PR #5161; #7707, oracle PRs #7749 and #7755 for every scale).
     private static double? WholePositionTwips(double twips, VBScaleMode? scale)
     {
         var truncated = Math.Truncate(twips);
