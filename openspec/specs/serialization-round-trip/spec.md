@@ -1643,8 +1643,8 @@ before it SHALL keep its default and be saved as written. VB6 measurements:
 
 The `.frm` reader SHALL apply the immediate form or PictureBox's scale to fractional `Left`, `Top`,
 `Width` and `Height`. In twips it SHALL convert to Single and round half to even. In pixels and user
-scale it SHALL truncate toward zero. The writer SHALL retain the source line while its value and
-container are unchanged, formatting its decimal separator as a period. Otherwise it SHALL write whole twips.
+scale it SHALL truncate toward zero. For a position loaded by these rules, the writer SHALL preserve
+the source line while its value and container are unchanged. Otherwise it SHALL write whole twips.
 
 #### Scenario: A fractional position in a twips form
 
@@ -1655,7 +1655,6 @@ container are unchanged, formatting its decimal separator as a period. Otherwise
 
 The examples follow the [VB6 load measurements](../../../docs/vb6-fidelity-oracle/a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-fractional-position-in-twips-and-in-a-container-that-isnt-twips-2026-11-21-4988-make-sp6)
 and [VB6 IDE save measurements](https://github.com/hexide-io/HexIDE/pull/5916) for #4988.
-See [#7644](https://github.com/hexide-io/HexIDE/issues/7644) for the locale rule.
 
 #### Scenario: A pixel PictureBox on a twips form
 
@@ -2034,10 +2033,12 @@ one ([#6775](https://github.com/hexide-io/HexIDE/issues/6775)).
 ### Requirement: Form file numbers save with invariant formatting
 
 The `.frm` reader SHALL read integers invariantly, including Boolean and enum values and control-array
-indices. Fractions SHALL accept a period or the program locale's decimal separator and refuse group
-separators and non-finite values. The reader SHALL report unreadable modelled fractions and undefined
-`StartUpPosition` values as load errors and retain the property text. The writer SHALL format modelled
-numbers in the invariant culture.
+indices. Only saved indices from 0 through 32767 SHALL start a control array. A Font block's `Size`
+and a Line's `X1`, `X2`, `Y1` and `Y2` SHALL accept a period or the program locale's decimal separator,
+with group separators and non-finite values refused. Other numerical properties SHALL retain their
+English-locale interpretation under every locale. The reader SHALL report unreadable Font sizes and
+undefined `StartUpPosition` values as load errors and retain the source text. The writer SHALL format
+modelled numbers in the invariant culture and write Font sizes without an exponent.
 
 #### Scenario: Loading and saving a form under a different host culture
 - **WHEN** a form with `MultiLine = -1 'True`, `ClientLeft = -60` and Font `Size = 9.75` is loaded and saved under ar-SA
@@ -2049,9 +2050,22 @@ numbers in the invariant culture.
 - **WHEN** the original form is loaded under en-GB
 - **THEN** the load reports that `Size` in `Font` had an invalid value and a save retains the original Font block
 
+#### Scenario: A Line coordinate uses the program locale's decimal separator
+- **WHEN** a Line with `X1 = 100,5 'a comment` is loaded under de-DE and saved without an edit to `X1`
+- **THEN** the save writes `X1 = 100.5 'a comment` and retains the original spacing
+- **WHEN** the original form is loaded under en-GB
+- **THEN** the load reports that `X1` had an invalid value and the save retains the original line
+
 See [#7644](https://github.com/hexide-io/HexIDE/issues/7644),
 [locale measurements](../../../docs/vb6-fidelity-oracle/more-texts-a-frm-line-can-hold.md#a-decimal-comma-by-the-builds-locale-7644) and
 [save measurements](../../../docs/vb6-fidelity-oracle/a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-vb6s-ide-writes-for-a-fractional-value-under-a-comma-decimal-locale-2026-12-22-7671-ide-sp6).
+
+#### Scenario: A saved index is outside the control-array range
+- **WHEN** a single control holds `Index = -1` or `Index = 32768`
+- **THEN** its saved index does not create a control array
+
+The [VB6 measurements](../../../docs/vb6-fidelity-oracle/control-arrays.md#what-a-frm-may-hold-for-index-and-loads-bounds-2026-11-16-2701)
+record a load error for these indices.
 
 #### Scenario: An undefined startup position in a saved form
 - **WHEN** a form with `StartUpPosition = -1` is loaded

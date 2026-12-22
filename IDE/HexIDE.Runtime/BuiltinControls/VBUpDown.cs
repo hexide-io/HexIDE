@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -153,6 +154,8 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
 
     internal void LoadProperties(List<(string Property, Vb6Value Value)> properties)
     {
+        // The saved bag uses main's English coercion, including its group and currency forms (#7644).
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
         foreach (var (name, value) in properties)
             switch (name.ToLowerInvariant())
             {
@@ -188,6 +191,7 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
         if (string.IsNullOrEmpty(name)) return;
         buddy = controls.All.FirstOrDefault(c => string.Equals(VBProps.GetName(c), name, StringComparison.OrdinalIgnoreCase));
         if (buddy is null) return;
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
         autoBuddy = properties.Any(p => p.Property == "AutoBuddy" && Long(p.Value) != 0);
         syncBuddy = properties.Any(p => p.Property == "SyncBuddy" && Long(p.Value) != 0);
         var dispatch = properties.FirstOrDefault(p => p.Property == "BuddyProperty").Value;

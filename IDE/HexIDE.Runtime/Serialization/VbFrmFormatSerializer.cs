@@ -206,6 +206,27 @@ public class VbFrmFormatSerializer
         return $"{mantissa}e{exponent.ToString(culture)}";
     }
 
+    // Font Size reads fixed-point text. Expand the invariant exponent without rounding away any digits.
+    private static string FormatFontSize(double size)
+    {
+        var culture = CultureInfo.InvariantCulture;
+        var text = size == 0 ? "0" : size.ToString(culture);
+        var exponentStart = text.IndexOf('E');
+        if (exponentStart < 0)
+            return text;
+
+        var exponent = int.Parse(text.AsSpan(exponentStart + 1), culture);
+        var negative = text[0] == '-';
+        var mantissa = text[(negative ? 1 : 0)..exponentStart];
+        var point = mantissa.IndexOf('.');
+        var digits = point < 0 ? mantissa : mantissa.Remove(point, 1);
+        var decimalPosition = (point < 0 ? mantissa.Length : point) + exponent;
+        var magnitude = decimalPosition <= 0 ? "0." + new string('0', -decimalPosition) + digits
+            : decimalPosition >= digits.Length ? digits.PadRight(decimalPosition, '0')
+            : digits.Insert(decimalPosition, ".");
+        return negative ? "-" + magnitude : magnitude;
+    }
+
     private void WriteSimpleType(string property, Type type, object value, string? comment = null)
     {
         // A Variant-typed property (Tag) carries whatever the file had. Re-dispatch on the value's runtime
@@ -319,7 +340,8 @@ public class VbFrmFormatSerializer
             // Strikethrough hardcoded false, and Weight derived from a bool — so a save rewrote three
             // fields it had never read and rounded a fourth.
             WriteSimpleType("Name", typeof(string), font.FontFamilyName);
-            WriteSimpleType("Size", typeof(double), font.Size);
+            WriteIndent();
+            Sink.WriteLine($"{NameField("Size")}=   {FormatFontSize(font.Size)}");
             WriteSimpleType("Charset", typeof(int), font.Charset);
             WriteSimpleType("Weight", typeof(int), font.Weight);
             WriteSimpleType("Underline", typeof(bool), font.Underline);

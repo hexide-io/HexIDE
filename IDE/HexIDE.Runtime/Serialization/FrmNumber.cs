@@ -8,11 +8,17 @@ internal static class FrmNumber
 {
     private const NumberStyles Fraction = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
 
+    // Only these fields were measured with a locale decimal separator (oracle PR #7662).
+    internal static bool IsFontSize(string block, string member) =>
+        block.Equals("Font", StringComparison.OrdinalIgnoreCase) && member.Equals("Size", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsLineCoordinate(string componentType, string property) =>
+        componentType.Equals("VB.Line", StringComparison.OrdinalIgnoreCase) &&
+        (property.Equals("X1", StringComparison.OrdinalIgnoreCase) || property.Equals("X2", StringComparison.OrdinalIgnoreCase)
+            || property.Equals("Y1", StringComparison.OrdinalIgnoreCase) || property.Equals("Y2", StringComparison.OrdinalIgnoreCase));
+
     internal static bool TryRead(ReadOnlySpan<char> text, out double number, bool allowInvariantExponent = false) =>
         TryParse(text, allowInvariantExponent, out number, out _) && double.IsFinite(number);
-
-    internal static bool IsNonFinite(ReadOnlySpan<char> text) =>
-        TryParse(text, allowInvariantExponent: true, out var number, out _) && !double.IsFinite(number);
 
     // The writer reuses some loaded measurement lines verbatim. Normalize only the numeric token,
     // at load time while the locale that read it is still available (#7644, oracle PR #7682).
@@ -39,7 +45,7 @@ internal static class FrmNumber
             return false;
 
         // Oracle PR #7662: a period always means a fraction, even where it is the locale's group separator.
-        // Keep the existing invariant exponent path for saved measurements such as Left and ProgressBar Max.
+        // Keep the existing invariant exponent path for Line coordinates.
         var invariantStyles = allowInvariantExponent ? Fraction | NumberStyles.AllowExponent : Fraction;
         if (double.TryParse(text, invariantStyles, CultureInfo.InvariantCulture, out number))
             return true;

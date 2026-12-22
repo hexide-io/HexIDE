@@ -80,9 +80,9 @@ public class FormDeserializer
     internal readonly record struct LoadedPosition(double Twips, string Line, ComponentInstance Container);
 
     internal static readonly PropertyClass<IReadOnlyDictionary<string, LoadedPropertyComment>?> LoadedPropertyCommentsProperty =
-        new("(LoadedPropertyComments)", "Comments on enum and Boolean values at load.", PropertyCategory.Internal);
+        new("(LoadedPropertyComments)", "Comments and preserved coordinate lines at load.", PropertyCategory.Internal);
 
-    internal readonly record struct LoadedPropertyComment(object? Value, string Text);
+    internal readonly record struct LoadedPropertyComment(object? Value, string? Text, string? VerbatimLine = null);
 
     internal const double TwipsToPixels = 1.0 / VBScaleModeExtensions.PixelToTwips;
 
@@ -390,13 +390,6 @@ public class FormDeserializer
         // what lets the writer put a preserved block back between the right two siblings.
         void LoadRecur(VBSerializedComponent serializedComponent, ComponentInstance? parent, int depth, int ordinal)
         {
-            void LogInvalidValue(string propertyName, string? member = null, string? block = null)
-            {
-                RecordPropertyDiagnostic(serializedComponent.BeginLine, propertyName);
-                errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.",
-                    member ?? propertyName, block ?? serializedComponent.Name);
-            }
-
             void LogPropertyNotSet(string propertyName)
             {
                 form.LoadedWithErrors = true;
@@ -675,12 +668,7 @@ public class FormDeserializer
                     {
                         rootOuterRect[propertyName] = outerTwips;
                         if (sourceLine is not null)
-                            (rootMeasurementLines ??= [])[propertyName] = FrmNumber.InvariantMeasurementLine(sourceLine);
-                    }
-                    else
-                    {
-                        LogInvalidValue(serializedProperty.Key);
-                        KeepUnreadableProperty(serializedProperty.Key, duplicatedNames.Contains(serializedProperty.Key));
+                            (rootMeasurementLines ??= [])[propertyName] = sourceLine;
                     }
                     continue;
                 }
@@ -706,12 +694,7 @@ public class FormDeserializer
                         if (propertyName == "ScaleWidth") rootScaleWidth = scale;
                         else rootScaleHeight = scale;
                         if (sourceLine is not null)
-                            (rootMeasurementLines ??= [])[propertyName] = FrmNumber.InvariantMeasurementLine(sourceLine);
-                    }
-                    else
-                    {
-                        LogInvalidValue(serializedProperty.Key);
-                        KeepUnreadableProperty(serializedProperty.Key, duplicatedNames.Contains(serializedProperty.Key));
+                            (rootMeasurementLines ??= [])[propertyName] = sourceLine;
                     }
                     continue;
                 }
@@ -744,7 +727,9 @@ public class FormDeserializer
                 void InvalidValue(string? member = null, string? block = null)
                 {
                     readSuccessfully = false;
-                    LogInvalidValue(serializedProperty.Key, member, block);
+                    RecordPropertyDiagnostic(serializedComponent.BeginLine, serializedProperty.Key);
+                    errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.",
+                        member ?? serializedProperty.Key, block ?? serializedComponent.Name);
                     // #4317 / oracle PR #4987 scopes the refused texts. Oracle PRs #6135 and #6145
                     // cover failed lines in either order, duplicates with no readable line, and the four words.
                     if (isDuplicate && !string.IsNullOrEmpty(rawText) && propertyType != typeof(string)
@@ -783,7 +768,7 @@ public class FormDeserializer
                 // spelling, such as 0.5, 1&, True or NaN, which the two read differently, keeps its line and the raw
                 // reading (TextBoxComponentClass.IsMultiLine), so no file changes meaning.
                 if (propertyClass == VBProperties.MultiLineProperty
-                    && (isDuplicate || val is not int whole || VBLoader.ParseRawMultiLineNumber(rawText ?? "") != whole))
+                    && (isDuplicate || val is not int whole || VBLoader.ParseRawDouble(rawText ?? "") != whole))
                 {
                     unparsedKnownNames.Add(propertyName);
                     continue;
@@ -931,7 +916,7 @@ public class FormDeserializer
                         {
                             number = twips;
                             if (!recoveredSize && sourceLine is not null)
-                                (loadedPositions ??= [])[propertyClass] = new(twips, FrmNumber.InvariantMeasurementLine(sourceLine), parent!);
+                                (loadedPositions ??= [])[propertyClass] = new(twips, sourceLine, parent!);
                             else
                                 loadedPositions?.Remove(propertyClass);
                         }
@@ -940,7 +925,17 @@ public class FormDeserializer
                         instance.SetUntypedProperty(propertyClass, number * TwipsToPixels);
                     }
                     else
+                    {
                         instance.SetUntypedProperty(propertyClass, number);
+                        if (FrmNumber.IsLineCoordinate(serializedComponent.Type, propertyName) && sourceLine is not null)
+                        {
+                            var invariantLine = FrmNumber.InvariantMeasurementLine(sourceLine);
+                            if (invariantLine != sourceLine)
+                                (loadedComments ??= [])[propertyName] = new(number, null, invariantLine);
+                            else
+                                loadedComments?.Remove(propertyName);
+                        }
+                    }
                 }
                 else if (propertyClass.PropertyType.IsEnum)
                 {
@@ -1616,7 +1611,7 @@ public class FormDeserializer
         foreach (var (name, lines) in component.OrderedRawProperties)
         {
             if (name.Equals("MultiLine", StringComparison.OrdinalIgnoreCase) && lines.Count > 0
-                && VBLoader.ParseRawMultiLineNumber(lines[0]) is { } mode)
+                && VBLoader.ParseRawDouble(lines[0]) is { } mode)
                 return mode != 0;
         }
         return false;
@@ -2099,7 +2094,8 @@ public class FormDeserializer
         var number = text.AsSpan();
         if (number.EndsWith("&"))
             number = number[..^1];
-        return FrmNumber.IsNonFinite(number);
+        return double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            && !double.IsFinite(value);
     }
 
     private static bool TryReadShortRadixLiteral(string? text, bool allowOctal, out int value)

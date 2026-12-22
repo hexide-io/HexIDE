@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using HexIDE.IDE;
-using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Components.InBox;
@@ -314,9 +313,6 @@ public class FormSerializer
         bool WriteClient(PropertyClass<double> axis, string? outerLine) =>
             outerLine is null || !element.IsOuterAxisUntouched(axis);
 
-        bool HasUnreadableMeasurement(string name) =>
-            form.UnknownRawProperties.Any(raw => raw.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-
         if (WriteClient(VBProperties.WidthProperty, held.Width) && form.TryGetProperty(VBProperties.WidthProperty, out var width))
             WriteClientSize(VBProperties.WidthProperty, width, horizontalTwipsPerUnit, scale?.Width, loadedClientSize.Width);
         else if (held.ScaleWidth is { } scaleWidth)
@@ -360,9 +356,7 @@ public class FormSerializer
                     scaleSize = double.Parse(resizedScale.ToString("G6", culture), culture);
                 }
             }
-            var scaleName = "Scale" + property.Name;
-            if (!HasUnreadableMeasurement(scaleName))
-                vb.WriteProperty(scaleName, property.PropertyType, scaleSize);
+            vb.WriteProperty("Scale" + property.Name, property.PropertyType, scaleSize);
         }
 
         void WriteClientPosition(string name, double pixels)
@@ -382,8 +376,6 @@ public class FormSerializer
         // frame the author saved, on a machine whose window metrics may be nothing like theirs.
         void WriteOuter(string name, PropertyClass<double> property, double offsetTwips, string? heldLine)
         {
-            if (HasUnreadableMeasurement(name))
-                return;
             if (heldLine is not null)
             {
                 if (element.IsOuterAxisUntouched(property))
@@ -410,9 +402,12 @@ public class FormSerializer
         "Copy Pen", "Merge Pen Not", "Merge Pen"
     ];
 
-    private static string? LoadedComment(ComponentInstance instance, string name, object? value) =>
+    private static FormDeserializer.LoadedPropertyComment? LoadedPropertyText(ComponentInstance instance, string name, object? value) =>
         instance.GetPropertyOrDefault(FormDeserializer.LoadedPropertyCommentsProperty) is { } comments
-        && comments.TryGetValue(name, out var loaded) && Equals(value, loaded.Value) ? loaded.Text : null;
+        && comments.TryGetValue(name, out var loaded) && Equals(value, loaded.Value) ? loaded : null;
+
+    private static string? LoadedComment(ComponentInstance instance, string name, object? value) =>
+        LoadedPropertyText(instance, name, value)?.Text;
 
     private static bool IsUnchangedInheritedFont(ComponentInstance instance, VBFont controlFont, VBFont? formFont) =>
         controlFont == formFont && controlFont == instance.GetPropertyOrDefault(FormDeserializer.InheritedFontProperty);
@@ -584,12 +579,19 @@ public class FormSerializer
                         continue;
                     }
 
+                    var loaded = LoadedPropertyText(instance, prop.Name, boxedValue);
+                    if (loaded?.VerbatimLine is { } coordinate)
+                    {
+                        vb.WriteVerbatimProperty(prop.Name, [coordinate]);
+                        continue;
+                    }
+
                     // Enums carry VB6's own name for the value as a trailing comment. Vb6EnumNames returns
                     // null for anything it cannot name — an unattributed member, or a number outside the
                     // enum, which a designer file may perfectly well contain — and the writer then emits a
                     // bare value. A missing comment is a difference; a wrong one is a lie.
                     vb.WriteProperty(prop.Name, prop.PropertyType, boxedValue,
-                        LoadedComment(instance, prop.Name, boxedValue) ?? Vb6EnumNames.For(boxedValue));
+                        loaded?.Text ?? Vb6EnumNames.For(boxedValue));
                 }
             }
         }
@@ -614,10 +616,8 @@ public class FormSerializer
                 || inBox is SSTabComponentClass && IsSSTabOwnLine(raw.Name)
                 || inBox is not null && IsOwnRunLine(inBox, raw.Name))
                 continue;
-            // A form's raw outer line is independent of the typed Client* axis in the property bag.
             if (instance.BaseClass.Properties.Any(p =>
-                    string.Equals(p.Name, raw.Name, StringComparison.OrdinalIgnoreCase) && instance.TryGetBoxedProperty(p, out _)
-                    && !(instance.BaseClass is FormComponentClass && ControlPositions.IsPosition(p))))
+                    string.Equals(p.Name, raw.Name, StringComparison.OrdinalIgnoreCase) && instance.TryGetBoxedProperty(p, out _)))
                 continue;
             if (raw.EditedValue is { } editedValue)
                 vb.WriteRawProperty(raw.Name, editedValue);

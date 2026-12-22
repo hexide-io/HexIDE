@@ -134,6 +134,41 @@ public class ControlArrayForEachTests
         printed.Should().Equal("3");
     }
 
+    // control-arrays.md measures the out-of-range indices. #7644 keeps main's ar-SA grouping behaviour.
+    [AvaloniaTheory]
+    [InlineData("en-GB", "-1")]
+    [InlineData("ar-SA", "-1")]
+    [InlineData("en-GB", "32768")]
+    [InlineData("ar-SA", "32768")]
+    public void An_out_of_range_saved_index_does_not_start_an_array(string culture, string index)
+    {
+        var designer = $$"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.CommandButton Command1
+                  Index = {{index}}
+               End
+            End
+            Attribute VB_Name = "Form1"
+
+            """;
+        using var locale = VbLocale.Use(new CultureInfo(culture, false));
+        var thread = Thread.CurrentThread;
+        var previous = thread.CurrentCulture;
+        try
+        {
+            thread.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            var (printed, errors) = Run("Debug.Print TypeName(Command1)", designer);
+
+            errors.Should().BeEmpty();
+            printed.Should().Equal("CommandButton");
+        }
+        finally
+        {
+            thread.CurrentCulture = previous;
+        }
+    }
+
     [AvaloniaFact]
     public void Load_order()
     {

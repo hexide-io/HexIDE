@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -315,21 +316,24 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
     internal void LoadProperties(List<(string Property, Vb6Value Value)> properties)
     {
         foreach (var (property, value) in properties)
+        {
+            double Pixels() => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture) / 15;
             switch (property.ToLowerInvariant())
             {
                 case "center": center = Boolean(value); break;
                 case "backstyle": backStyle = (int)Number([value], 0, 0); break;
-                case "backcolor": backColor = Convert.ToInt64(value.Value); break;
+                case "backcolor": backColor = Convert.ToInt64(value.Value, CultureInfo.InvariantCulture); break;
                 case "autoplay" or "enabled" or "oledropmode": TrySetProperty(property, value); break;
-                case "left": Canvas.SetLeft(this, Convert.ToDouble(value.Value) / 15); break;
-                case "top": Canvas.SetTop(this, Convert.ToDouble(value.Value) / 15); break;
-                case "width": Width = Convert.ToDouble(value.Value) / 15; break;
-                case "height": Height = Convert.ToDouble(value.Value) / 15; break;
-                case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(this, Convert.ToInt32(value.Value)); break;
+                case "left": Canvas.SetLeft(this, Pixels()); break;
+                case "top": Canvas.SetTop(this, Pixels()); break;
+                case "width": Width = Pixels(); break;
+                case "height": Height = Pixels(); break;
+                case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(this, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)); break;
                 case "visible": IsVisible = Boolean(value); break;
                 case "_version" or "_extentx" or "_extenty" or "fullwidth" or "fullheight": break;
                 default: throw Unimplemented("saved " + property);
             }
+        }
     }
 
     public bool TryGetProperty(string name, out Vb6Value value)
