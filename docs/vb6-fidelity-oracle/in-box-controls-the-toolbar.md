@@ -1490,10 +1490,13 @@ runs. That isn't explained.
 Hiding (2) and showing it again on the top edge put it back at 0. `Unload (1)`, an element saved in the .frm, raised
 362 and changed nothing. An element loaded from a bar with two saved buttons had both of them, at the same places.
 
-**What fits every row:** a bar goes by the `Top` it read while hidden, and goes outside another with the same `Top`
-(discriminating: `then (2) shown`; rules out the bar just shown always going outermost). There it read 420 while hidden,
-because (3) had moved it in, and it landed inside (3). Two hidden bars read different things here: the hidden (2) moved
-with the stack, and the hidden (3) stayed at 0.
+**What fits every row:** the order on an edge is fixed, and showing or hiding a bar never changes it. Each newly loaded
+element goes outside every bar already there. A hidden bar keeps its place in that order, takes no space, and reads the
+`Top` it would have there. (discriminating: `then (2) shown`; rules out the bar just shown always going outermost)
+(2), loaded before (3), lands inside it whichever is shown first. The same order gives ta1's reads above, where the
+page left "the one just shown goes first" open for ordinary forms, and the separate bars' reads in the section before
+this one. That was checked by computing the `Top` of every bar in all 17 steps, within the 5 twips by which a bottom bar's
+saved `Top` differs from a computed one.
 
 **Not measured:** `Load` on an MDI form.
 
