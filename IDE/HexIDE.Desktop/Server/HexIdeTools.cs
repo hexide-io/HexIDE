@@ -28,6 +28,7 @@ namespace HexIDE.Desktop.Server;
 internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpContextAccessor = null)
 {
     internal Func<(PixelSize Bounds, double Scaling)?> PrimaryScreen { get; init; } = DesignerClassCalls.PrimaryScreen;
+    internal TimeSpan LaunchReplyWait { get; set; } = RunReplyWait;
 
     [McpServerTool(Name = "get_project_info")]
     [Description("Returns the startup project's name, path, and lists of forms, modules and carried files (RelatedDoc entries), and in 'projects' the same for every loaded project, each with 'isStartup'. With a project group open the top-level fields describe only the startup project, so read 'projects' for the rest; 'note' says when the top-level fields are not the whole picture, including when nothing is loaded or no startup project is set. It also names projects with no chosen home, even when a working-copy path exists: Save Project asks where to put them. Each project reports its own projectFile. Open archive projects are also in projects, with their container path and entries (folders and hidden entries included): /-separated, percent-escaped name segments, matched exactly by open_file. entryUris pairs each path with its opaque URI. Office documents also appear as read-only containers; their VBA modules reach language servers by export extension as project members. Project-backed .twin sources are editable; other archive entries are read-only. Available twinBASIC text previews reach servers claiming their extensions under opaque archive-entry: URIs; use the container path as project to disambiguate.")]
@@ -1516,14 +1517,18 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (StartFailure(() => ctx.ProjectRunnerService.StartWithRunner(project, launch)) is { } refused)
                 return refused with { Error = refused.Error + unavailable };
             Changed();
-            var completed = await Task.WhenAny(stopped.Task, Task.Delay(RunReplyWait, ct));
+            var completed = await Task.WhenAny(stopped.Task, Task.Delay(LaunchReplyWait, ct));
             ct.ThrowIfCancellationRequested();
             var status = " Use get_debug_state for its current state." + unavailable;
             if (!wasActive)
                 return new MutateResult(false, $"'{name}' did not become active within the wait." + status);
             var state = completed == stopped.Task ? await stopped.Task : external.State;
             if (state == DapSessionState.Faulted)
-                return new MutateResult(false, $"'{name}' failed to run. {failure ?? "The debug session faulted."}" + status);
+            {
+                // The adapter's fault can reach the state reader before startup raises Failed.
+                var message = failure ?? external.SessionFaultMessage ?? "The debug session faulted.";
+                return new MutateResult(false, $"'{name}' failed to run. {message}" + status);
+            }
 
             var observed = state switch
             {
