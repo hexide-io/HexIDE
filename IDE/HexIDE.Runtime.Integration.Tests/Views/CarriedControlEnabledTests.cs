@@ -161,13 +161,40 @@ public class CarriedControlEnabledTests
     public async Task MonthView_retains_measured_numeric_enabled_conversions(string setting)
     {
         using var run = Start(Block("MSComCtl2.MonthView", "Child1", 0));
+        // Disabled first, so an assignment that did nothing would read False.
         await run.Code($"""
+            Child1.Enabled = False
+            Debug.Print Child1.Enabled
             Child1.Enabled = {setting}
             Debug.Print Child1.Enabled
             """);
 
         AssertNoErrors(run);
-        run.Lib.Printed.Select(value => value.Value).Should().Equal(true);
+        run.Lib.Printed.Select(value => value.Value).Should().Equal(false, true);
+        run.Named("Child1").IsEnabled.Should().BeTrue();
+    }
+
+    // #7691: a Toolbar can't be saved in, or moved straight into, a Frame or PictureBox here, so it goes in through a
+    // UserControl. VB6 was measured with the Toolbar directly in the container, and reads the same.
+    [AvaloniaTheory]
+    [InlineData("Frame")]
+    [InlineData("PictureBox")]
+    public async Task A_Toolbar_reads_Enabled_through_a_disabled_container(string container)
+    {
+        using var run = new UserControlKeyTests.Run("ControlContainer = -1", controlName: "UserControl1",
+            blocks: Container(container, "Holder1", 0, enabled: false, UserControlKeyTests.Block("P.UserControl1", "UserControl11", 0))
+                + Block("MSComctlLib.Toolbar", "Child1", 1));
+        await run.Code("""
+            Set Child1.Container = UserControl11
+            Debug.Print Child1.Enabled
+            Holder1.Enabled = True
+            Debug.Print Child1.Enabled
+            Holder1.Enabled = False
+            Debug.Print Child1.Enabled
+            """);
+
+        AssertNoErrors(run);
+        run.Lib.Printed.Select(value => value.Value).Should().Equal(false, true, false);
     }
 
     private static UserControlKeyTests.Run StartCarriedProbe(string type) => StartCarried(type,
