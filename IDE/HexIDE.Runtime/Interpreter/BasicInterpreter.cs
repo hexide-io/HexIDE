@@ -720,6 +720,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         ?? (ExpressionExecutor.IsCollectionType(objectType) ? "Collection"
                             : objectType.Equals("Object", StringComparison.OrdinalIgnoreCase) ? null
                             : UnqualifiedVbClass(objectType));
+                    array.IsFormField = "Form".Equals(array.DeclaredClass, StringComparison.OrdinalIgnoreCase) && ProjectClassFor("Form") is null;
                     if (f.AutoNewClass is { } arrayNew)
                         array.AutoNew = new AutoNew(arrayNew, f.Name);
                 }
@@ -792,13 +793,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     {
                         fields[f.Name] = Vb6Value.Nothing;
                         objectFields[f.Name] = formModule.Name;
+                        (builtinObjectFields ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(f.Name);
                         continue;
                     }
-                    // Only these scalar object fields were measured, in #3924 and #7624 (native and p-code).
+                    // The scalar object fields measured in #3924 and #7624 (native and p-code). OLE wasn't.
                     if ((qualifier is null || qualifier.Equals("VB", StringComparison.OrdinalIgnoreCase))
-                            && (name.Equals("TextBox", StringComparison.OrdinalIgnoreCase)
-                                || name.Equals("Label", StringComparison.OrdinalIgnoreCase)
-                                || name.Equals("ComboBox", StringComparison.OrdinalIgnoreCase)
+                            && (ControlObjectType.IsIntrinsic(name) && !name.Equals("OLE", StringComparison.OrdinalIgnoreCase)
                                 || name.Equals("Control", StringComparison.OrdinalIgnoreCase)
                                 || name.Equals("Form", StringComparison.OrdinalIgnoreCase))
                         || (qualifier is null || qualifier.Equals("stdole", StringComparison.OrdinalIgnoreCase))

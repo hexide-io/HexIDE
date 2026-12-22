@@ -106,7 +106,12 @@ public sealed class VbUdt
                 value = value.ViewedFromSlot(declaredClass);
             else
             {
-                if ((BuiltinObjectFields?.Contains(field) != true || ControlObjectType.IsIntrinsic(declaredClass))
+                // The three built-in classes of #3924 that aren't a control's: Form reads late, and a font or picture has its own types.
+                var otherBuiltin = BuiltinObjectFields?.Contains(field) == true
+                    && (declaredClass.Equals("Form", StringComparison.OrdinalIgnoreCase)
+                        || declaredClass.Equals("StdFont", StringComparison.OrdinalIgnoreCase)
+                        || declaredClass.Equals("StdPicture", StringComparison.OrdinalIgnoreCase));
+                if (!otherBuiltin
                     && !declaredClass.Equals("Object", StringComparison.OrdinalIgnoreCase)
                     && !ExpressionExecutor.IsCollectionType(declaredClass))
                     value = value.AsVariantSubtype();

@@ -606,14 +606,99 @@ public class DeclarationFormBindingTests
         }
     }
 
-    // A scalar field of another control class wasn't measured, and still refuses (#3924).
+    // a-type-field-that-holds-an-object.md, "Fields of every other control class, and of a form" (2026-12-22, #3924).
     [AvaloniaTheory]
     [InlineData("CheckBox")]
-    [InlineData("VB.PictureBox")]
-    public async Task An_unmeasured_control_class_field_of_a_Type_still_refuses(string type)
+    [InlineData("CommandButton")]
+    [InlineData("Data")]
+    [InlineData("DirListBox")]
+    [InlineData("DriveListBox")]
+    [InlineData("FileListBox")]
+    [InlineData("Frame")]
+    [InlineData("HScrollBar")]
+    [InlineData("Image")]
+    [InlineData("Line")]
+    [InlineData("ListBox")]
+    [InlineData("Menu")]
+    [InlineData("OptionButton")]
+    [InlineData("PictureBox")]
+    [InlineData("Shape")]
+    [InlineData("Timer")]
+    [InlineData("VScrollBar")]
+    [InlineData("VB.CheckBox")]
+    [InlineData("StdFont")]
+    public async Task A_Type_field_refuses_an_object_of_another_class(string type)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe("""
+            Dim hl As HL, o As Object
+            On Error Resume Next
+            Set o = Form1.Label1
+            Set hl.x = o
+            Debug.Print Err.Number & " " & (hl.x Is Nothing)
+            Err.Clear
+            Set o = New Collection
+            Set hl.x = o
+            Debug.Print Err.Number & " " & (hl.x Is Nothing)
+            Err.Clear
+            Set o = Form1
+            Set hl.x = o
+            Debug.Print Err.Number & " " & (hl.x Is Nothing)
+            """, declarations: $"Private Type HL\nx As {type}\nEnd Type");
+        actual.Should().Equal("13 True", "13 True", "13 True");
+    }
+
+    // The same section: what the field takes, and that it reads early.
+    [AvaloniaTheory]
+    [InlineData("CheckBox")]
+    [InlineData("CommandButton")]
+    [InlineData("ListBox")]
+    [InlineData("PictureBox")]
+    [InlineData("Timer")]
+    [InlineData("VB.CheckBox")]
+    public async Task A_control_class_field_of_a_Type_holds_a_control_added_at_run_time(string type)
+    {
+        var name = type.Replace("VB.", "");
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Dim hl As HL
+            Set hl.x = Form1.Controls.Add("VB.{name}", "Added")
+            hl.x.Tag = "10"
+            Debug.Print TypeName(hl.x)
+            {Binding("hl.x.Tag")}
+            """, declarations: $"Private Type HL\nx As {type}\nEnd Type");
+        actual.Should().Equal(name, Bound(early: true));
+    }
+
+    // The same section, for a form: As Form1 takes only its own form, and As VB.Form any form.
+    [AvaloniaTheory]
+    [InlineData("x As Form1", "x")]
+    [InlineData("x As VB.Form", "x")]
+    [InlineData("x(0) As VB.Form", "x(0)")]
+    public async Task A_form_field_of_a_Type_refuses_what_is_not_a_form(string declaration, string field)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Dim hl As HL, o As Object
+            On Error Resume Next
+            Set hl.{field} = Form1
+            Set o = New StdFont
+            Set hl.{field} = o
+            Debug.Print Err.Number & " " & TypeName(hl.{field})
+            Err.Clear
+            Set o = New Collection
+            Set hl.{field} = o
+            Debug.Print Err.Number & " " & TypeName(hl.{field})
+            Err.Clear
+            Set o = Form1.Label1
+            Set hl.{field} = o
+            Debug.Print Err.Number & " " & TypeName(hl.{field})
+            """, declarations: $"Private Type HL\n{declaration}\nEnd Type");
+        actual.Should().Equal("13 Form1", "13 Form1", "13 Form1");
+    }
+
+    [AvaloniaFact]
+    public async Task An_OLE_field_of_a_Type_still_refuses()
     {
         var run = () => PropertyAssignmentTests.RunBindingProbe(
-            "Dim hl As HL\nDebug.Print \"ran\"", declarations: $"Private Type HL\nx As {type}\nEnd Type");
+            "Dim hl As HL\nDebug.Print \"ran\"", declarations: "Private Type HL\nx As OLE\nEnd Type");
 
         await run.Should().ThrowAsync<Exception>().WithMessage("*#3924*");
     }
