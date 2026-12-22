@@ -32,6 +32,9 @@ public class FormDeserializer
     internal static readonly PropertyClass<bool> SavedOuterPositionProperty =
         new("(SavedOuterPosition)", "The form file had a Left or Top line.", PropertyCategory.Internal);
 
+    internal static readonly PropertyClass<int?> RefusedStartUpPositionProperty =
+        new("(RefusedStartUpPosition)", "The saved startup position refused at load.", PropertyCategory.Internal);
+
     internal static readonly PropertyClass<IReadOnlyDictionary<string, string>?> UnreadableCompanionPropertiesProperty =
         new("(UnreadableCompanionProperties)", "Properties whose companion record could not be read.", PropertyCategory.Internal);
 
@@ -387,6 +390,13 @@ public class FormDeserializer
         // what lets the writer put a preserved block back between the right two siblings.
         void LoadRecur(VBSerializedComponent serializedComponent, ComponentInstance? parent, int depth, int ordinal)
         {
+            void LogInvalidValue(string propertyName, string? member = null, string? block = null)
+            {
+                RecordPropertyDiagnostic(serializedComponent.BeginLine, propertyName);
+                errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.",
+                    member ?? propertyName, block ?? serializedComponent.Name);
+            }
+
             void LogPropertyNotSet(string propertyName)
             {
                 form.LoadedWithErrors = true;
@@ -663,7 +673,12 @@ public class FormDeserializer
                     {
                         rootOuterRect[propertyName] = outerTwips;
                         if (sourceLine is not null)
-                            (rootMeasurementLines ??= [])[propertyName] = sourceLine;
+                            (rootMeasurementLines ??= [])[propertyName] = FrmNumber.InvariantMeasurementLine(sourceLine);
+                    }
+                    else
+                    {
+                        LogInvalidValue(serializedProperty.Key);
+                        KeepUnreadableProperty(serializedProperty.Key, duplicatedNames.Contains(serializedProperty.Key));
                     }
                     continue;
                 }
@@ -689,7 +704,12 @@ public class FormDeserializer
                         if (propertyName == "ScaleWidth") rootScaleWidth = scale;
                         else rootScaleHeight = scale;
                         if (sourceLine is not null)
-                            (rootMeasurementLines ??= [])[propertyName] = sourceLine;
+                            (rootMeasurementLines ??= [])[propertyName] = FrmNumber.InvariantMeasurementLine(sourceLine);
+                    }
+                    else
+                    {
+                        LogInvalidValue(serializedProperty.Key);
+                        KeepUnreadableProperty(serializedProperty.Key, duplicatedNames.Contains(serializedProperty.Key));
                     }
                     continue;
                 }
@@ -719,11 +739,10 @@ public class FormDeserializer
                 var refusedWord = isDuplicate && propertyType != typeof(string) && propertyType != typeof(bool)
                     && IsRefusedDuplicateWord(rawText);
                 var readSuccessfully = true;
-                void InvalidValue()
+                void InvalidValue(string? member = null, string? block = null)
                 {
                     readSuccessfully = false;
-                    RecordPropertyDiagnostic(serializedComponent.BeginLine, serializedProperty.Key);
-                    errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.", serializedProperty.Key, serializedComponent.Name);
+                    LogInvalidValue(serializedProperty.Key, member, block);
                     // #4317 / oracle PR #4987 scopes the refused texts. Oracle PRs #6135 and #6145
                     // cover failed lines in either order, duplicates with no readable line, and the four words.
                     if (isDuplicate && !string.IsNullOrEmpty(rawText) && propertyType != typeof(string)
@@ -762,7 +781,7 @@ public class FormDeserializer
                 // spelling, such as 0.5, 1&, True or NaN, which the two read differently, keeps its line and the raw
                 // reading (TextBoxComponentClass.IsMultiLine), so no file changes meaning.
                 if (propertyClass == VBProperties.MultiLineProperty
-                    && (isDuplicate || val is not int whole || VBLoader.ParseRawDouble(rawText ?? "") != whole))
+                    && (isDuplicate || val is not int whole || VBLoader.ParseRawMultiLineNumber(rawText ?? "") != whole))
                 {
                     unparsedKnownNames.Add(propertyName);
                     continue;
@@ -904,7 +923,7 @@ public class FormDeserializer
                         {
                             number = twips;
                             if (!recoveredSize && sourceLine is not null)
-                                (loadedPositions ??= [])[propertyClass] = new(twips, sourceLine, parent!);
+                                (loadedPositions ??= [])[propertyClass] = new(twips, FrmNumber.InvariantMeasurementLine(sourceLine), parent!);
                             else
                                 loadedPositions?.Remove(propertyClass);
                         }
@@ -918,7 +937,22 @@ public class FormDeserializer
                 else if (propertyClass.PropertyType.IsEnum)
                 {
                     if (TryReadEnumValue(val, rawText, out var i))
+                    {
+                        if (propertyClass == VBProperties.StartUpPositionProperty && !Enum.IsDefined((VBStartupPosition)i))
+                        {
+                            // #7622 and #7645: VB6 reports a setter error within Byte range and a value error outside it.
+                            if (i is >= byte.MinValue and <= byte.MaxValue)
+                            {
+                                LogPropertyNotSet(propertyName);
+                                KeepUnreadableProperty(serializedProperty.Key, isDuplicate);
+                            }
+                            else
+                                InvalidValue();
+                            instance.SetProperty(RefusedStartUpPositionProperty, i);
+                            continue;
+                        }
                         instance.SetUntypedProperty(propertyClass, Enum.ToObject(propertyClass.PropertyType, i));
+                    }
                     else
                     {
                         InvalidValue();
@@ -1014,17 +1048,19 @@ public class FormDeserializer
                     // Size is fractional and the others were never read at all. VB6 writes Size = 9.6 and
                     // Charset = 0 in its own templates; rounding the first and inventing the second is how a
                     // save changed the font of a form nobody had edited.
-                    static double SizeOr(object? v, double fallback)
+                    static bool TryReadFontSize(object? value, out double size)
                     {
-                        if (v is string text)
-                            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : fallback;
-                        try { return Convert.ToDouble(v, CultureInfo.InvariantCulture); }
-                        catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException) { return fallback; }
+                        return value is string text ? FrmNumber.TryRead(text, out size) : TryReadNumber(value, out size);
+                    }
+                    if (!TryReadFontSize(fontSize, out var sizeInPoints))
+                    {
+                        InvalidValue("Size", propertyName);
+                        continue;
                     }
                     var fontNameStr = fontName as string ?? "MS Sans Serif";
                     var font = new VBFont(
                         fontNameStr,
-                        SizeOr(fontSize, 8),
+                        sizeInPoints,
                         italic: MetricOr(italic, 0) != 0,
                         // Absent keys keep VB6's own defaults rather than a HexIDE invention: Charset 0 is
                         // ANSI, and a font VB6 did not mark is neither underlined nor struck through.
@@ -1558,7 +1594,7 @@ public class FormDeserializer
         foreach (var (name, lines) in component.OrderedRawProperties)
         {
             if (name.Equals("MultiLine", StringComparison.OrdinalIgnoreCase) && lines.Count > 0
-                && VBLoader.ParseRawDouble(lines[0]) is { } mode)
+                && VBLoader.ParseRawMultiLineNumber(lines[0]) is { } mode)
                 return mode != 0;
         }
         return false;
@@ -2041,8 +2077,7 @@ public class FormDeserializer
         var number = text.AsSpan();
         if (number.EndsWith("&"))
             number = number[..^1];
-        return double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-            && !double.IsFinite(value);
+        return FrmNumber.IsNonFinite(number);
     }
 
     private static bool TryReadShortRadixLiteral(string? text, bool allowOctal, out int value)

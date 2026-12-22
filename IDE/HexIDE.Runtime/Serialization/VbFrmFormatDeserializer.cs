@@ -151,7 +151,9 @@ public class VbFrmFormatDeserializer
                         var k = parts[0].Trim();
                         var v = parts[1].Trim();
                         if (!string.IsNullOrEmpty(k) && !string.IsNullOrEmpty(v))
-                            current.Fields[k] = ParseValue(v);
+                            current.Fields[k] = ParseValue(v, allowInvariantExponent:
+                                !current.PropertyName.Equals("Font", StringComparison.OrdinalIgnoreCase)
+                                || !k.Equals("Size", StringComparison.OrdinalIgnoreCase));
                     }
                 }
                 else if (line.StartsWith("Begin"))
@@ -269,7 +271,7 @@ public class VbFrmFormatDeserializer
         return apostrophe >= 0 ? value[(apostrophe + 1)..].ToString() : null;
     }
 
-    private object ParseValue(string valueText)
+    private object ParseValue(string valueText, bool allowInvariantExponent = true)
     {
         // Strip VB6 inline comments (e.g. "0  'Flat") — but not inside strings.
         if (!valueText.StartsWith("\""))
@@ -304,8 +306,7 @@ public class VbFrmFormatDeserializer
 
             if (int.TryParse(numText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var intValue))
                 return intValue;
-            if (double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out var doubleValue)
-                && double.IsFinite(doubleValue))
+            if (FrmNumber.TryRead(numText, out var doubleValue, allowInvariantExponent))
                 return doubleValue;
         }
 

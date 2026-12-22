@@ -3,7 +3,9 @@ using System.Globalization;
 using System.Linq;
 using AwesomeAssertions.Execution;
 using HexIDE.IDE;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 
@@ -76,14 +78,184 @@ public class FrmCultureRoundTripTests
     }
 
     [Fact]
-    public async Task Read_FontMetricStringConversionMatchesInvariantCulture()
+    public async Task Read_QuotedFontMetricsKeepTheirValues()
     {
         var source = Source.Replace("Size = 9.75", "Size = \"9.75\"")
             .Replace("Italic = -1 'True", "Italic = \"-1\"").ReplaceLineEndings("\r\n");
-        var expected = await WithCulture("", () => Read(source).Components[0].GetPropertyOrDefault(VBProperties.FontProperty));
-        var actual = await WithCulture("ar-SA", () => Read(source).Components[0].GetPropertyOrDefault(VBProperties.FontProperty));
+        var font = await WithFormLocale("ar-SA", () => Read(source).Components[0].GetPropertyOrDefault(VBProperties.FontProperty));
 
-        actual.Should().Be(expected);
+        using var scope = new AssertionScope();
+        font.Size.Should().Be(9.75);
+        font.Italic.Should().BeTrue();
+    }
+
+    // VB6 SP6 native and p-code, oracle PR #7662 (reading) and #7682 (writing).
+    [Theory]
+    [InlineData("9,75", 9.75)]
+    [InlineData("9.75", 9.75)]
+    [InlineData("8,25", 8.25)]
+    public async Task FontSize_ReadsBothDecimalSeparatorsAndSavesAPeriod(string size, double expected)
+    {
+        var source = WithFontSize(size);
+        var sink = new ErrorSink();
+        var (form, saved) = await WithFormLocale("de-DE", () =>
+        {
+            var form = Read(source, sink);
+            return (form, Write(form));
+        });
+
+        using var scope = new AssertionScope();
+        sink.Errors.Should().BeEmpty();
+        form.Components[0].GetPropertyOrDefault(VBProperties.FontProperty).Size.Should().Be(expected);
+        saved.ReplaceLineEndings("\n").Split('\n').Select(line => line.Trim()).Should().Contain(
+            FormattableString.Invariant($"Size            =   {expected}"));
+    }
+
+    // VB6 SP6 native and p-code, oracle PR #7662. NaN and exponent refusal are scoped by #7644.
+    [Theory]
+    [InlineData("en-GB", "9,75")]
+    [InlineData("en-GB", "Infinity")]
+    [InlineData("de-DE", "Infinity")]
+    [InlineData("en-GB", "NaN")]
+    [InlineData("de-DE", "NaN")]
+    [InlineData("en-GB", "1.234,5")]
+    [InlineData("de-DE", "1.234,5")]
+    [InlineData("de-DE", "9.75e0")]
+    public async Task InvalidFontSize_ReportsTheMemberAndSavesTheOriginalBlock(string culture, string size)
+    {
+        var source = WithFontSize(size);
+        var sink = new ErrorSink();
+        var (form, saved) = await WithFormLocale(culture, () =>
+        {
+            var form = Read(source, sink);
+            return (form, Write(form));
+        });
+
+        using var scope = new AssertionScope();
+        sink.Errors.Should().Equal("Property Size in Font had an invalid value.");
+        form.Components[0].TryGetProperty(VBProperties.FontProperty, out _).Should().BeFalse();
+        var start = source.IndexOf("   BeginProperty Font", StringComparison.Ordinal);
+        var end = source.IndexOf("   EndProperty", start, StringComparison.Ordinal);
+        saved.ReplaceLineEndings("\r\n").Should().Contain(source[start..(end + "   EndProperty".Length)]);
+    }
+
+    // Oracle PR #7662 measured that X1's comma loads under de-DE and is refused under en-GB.
+    [Theory]
+    [InlineData("de-DE", true)]
+    [InlineData("en-GB", false)]
+    public async Task LineCoordinate_ReadsACommaOnlyInACommaDecimalLocale(string culture, bool valid)
+    {
+        const string line = "      X1 = 100,5";
+        var source = Source.Replace("      X1 = -120", line).ReplaceLineEndings("\r\n");
+        var sink = new ErrorSink();
+        var (form, saved) = await WithFormLocale(culture, () =>
+        {
+            var form = Read(source, sink);
+            return (form, Write(form));
+        });
+
+        var component = form.Components.Single(c => c.BaseClass is LineComponentClass);
+        if (valid)
+        {
+            sink.Errors.Should().BeEmpty();
+            component.TryGetProperty(VBProperties.X1Property, out _).Should().BeTrue();
+            saved.Should().Contain("=   100.5");
+        }
+        else
+        {
+            using var scope = new AssertionScope();
+            sink.Errors.Should().Equal("Property X1 in Line1 had an invalid value.");
+            component.TryGetProperty(VBProperties.X1Property, out _).Should().BeFalse();
+            saved.ReplaceLineEndings("\n").Split('\n').Should().Contain(line);
+        }
+    }
+
+    // #7644 also requires preserving unreadable root measurements, including values the writer usually derives.
+    [Theory]
+    [InlineData("Left")]
+    [InlineData("ScaleWidth")]
+    public async Task InvalidRootMeasurement_ReportsAndKeepsTheSourceLine(string property)
+    {
+        var line = $"   {property} = 100,5";
+        var source = Source.Replace("   KeyPreview = -1 'True", line).ReplaceLineEndings("\r\n");
+        var sink = new ErrorSink();
+        var saved = await WithFormLocale("en-GB", () => Write(Read(source, sink)));
+
+        using var scope = new AssertionScope();
+        sink.Errors.Should().Equal($"Property {property} in Form1 had an invalid value.");
+        saved.ReplaceLineEndings("\n").Split('\n').Where(savedLine =>
+            savedLine.StartsWith($"   {property} ", StringComparison.Ordinal)).Should().Equal(line);
+    }
+
+    // #7644, oracle PR #7682. A retained measurement line still has to save with a period.
+    [Fact]
+    public async Task RetainedControlPosition_NormalizesOnlyItsDecimalSeparator()
+    {
+        var source = Source.Replace("      Left = -1200", "      Left = 100,5 'keep this comma, too")
+            .ReplaceLineEndings("\r\n");
+        var sink = new ErrorSink();
+        var form = await WithFormLocale("de-DE", () => Read(source, sink));
+        var saved = await WithFormLocale("en-GB", () => Write(form));
+
+        using var scope = new AssertionScope();
+        sink.Errors.Should().BeEmpty();
+        saved.ReplaceLineEndings("\n").Split('\n').Should().Contain("      Left = 100.5 'keep this comma, too");
+    }
+
+    // a-forms-startupposition-when-its-file-has-no-line.md (#7622, #7645) measures the two diagnostics.
+    [Theory]
+    [InlineData("en-US", -1, "Property StartUpPosition in Form1 had an invalid value.")]
+    [InlineData("ar-SA", -1, "Property StartUpPosition in Form1 had an invalid value.")]
+    [InlineData("en-US", 99, "Line 2: Property StartUpPosition in Form1 could not be set.")]
+    public async Task UndefinedStartupPosition_IsAFormLoadError(string culture, int position, string diagnostic)
+    {
+        var line = FormattableString.Invariant($"   StartUpPosition = {position}");
+        var source = Source.Replace("   KeyPreview = -1 'True", line).ReplaceLineEndings("\r\n");
+        var sink = new ErrorSink();
+        var (form, saved) = await WithFormLocale(culture, () =>
+        {
+            var form = Read(source, sink);
+            return (form, Write(form));
+        });
+
+        using var scope = new AssertionScope();
+        sink.Errors.Should().Equal(diagnostic);
+        form.Components[0].TryGetProperty(VBProperties.StartUpPositionProperty, out _).Should().BeFalse();
+        saved.ReplaceLineEndings("\n").Split('\n').Should().Contain(line);
+    }
+
+    [Fact]
+    public async Task SignedEnum_ReadsAndWritesAnAsciiMinusUnderArabicCulture()
+    {
+        // #7644, finding 5. An unnamed enum value exercises HexIDE's enum codec independently of VB6's validation.
+        var source = Source.Replace("      TabIndex = 0", "      MousePointer = -1\r\n      TabIndex = 0")
+            .ReplaceLineEndings("\r\n");
+        var (form, saved) = await WithCulture("ar-SA", () =>
+        {
+            using var locale = VbLocale.Use(new CultureInfo("ar-SA", false));
+            var form = Read(source);
+            return (form, Write(form));
+        });
+
+        using var scope = new AssertionScope();
+        form.Components.Single(c => c.BaseClass is CommandButtonComponentClass)
+            .GetPropertyOrDefault(VBProperties.MousePointerProperty).Should().Be((VBCursorType)(-1));
+        saved.ReplaceLineEndings("\n").Split('\n').Should().Contain("      MousePointer    =   -1");
+        saved.Should().NotContain("\u061c").And.NotContain("\u2212");
+    }
+
+    // #7644's raw .frm read paths use the same separator rule as the typed model.
+    [Theory]
+    [InlineData("de-DE", 9.75)]
+    [InlineData("en-GB", null)]
+    public async Task RawFraction_ReadsTheProgramDecimalSeparator(string culture, double? expected)
+    {
+        var (raw, carried) = await WithFormLocale(culture, () =>
+            (VBLoader.ParseRawDouble("ScaleWidth = 9,75 'comment"), VBLoader.DesignTimeValue("9,75 'comment").Value));
+
+        using var scope = new AssertionScope();
+        raw.Should().Be(expected);
+        carried.Should().Be(expected.HasValue ? (object)expected.Value : "9,75");
     }
 
     [Theory]
@@ -153,8 +325,10 @@ public class FrmCultureRoundTripTests
         fraction.Should().Be(9.75);
     }
 
-    private static FormDefinition Read(string source) =>
-        new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, new NullSink())!;
+    private static string WithFontSize(string value) => Source.Replace("Size = 9.75", $"Size = {value}").ReplaceLineEndings("\r\n");
+
+    private static FormDefinition Read(string source, IDeserializeErrorSink? sink = null) =>
+        new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink ?? new NullSink())!;
 
     private static string Write(FormDefinition form) => new FormSerializer().Serialize(form, "Form1.frm").frmText;
 
@@ -182,6 +356,18 @@ public class FrmCultureRoundTripTests
             thread.CurrentCulture = previous;
         }
     }, TestContext.Current.CancellationToken);
+
+    private static Task<T> WithFormLocale<T>(string culture, Func<T> action) => WithCulture("", () =>
+    {
+        using var locale = VbLocale.Use(new CultureInfo(culture, false));
+        return action();
+    });
+
+    private sealed class ErrorSink : IDeserializeErrorSink
+    {
+        public List<string> Errors { get; } = [];
+        public void LogError(string error) => Errors.Add(error);
+    }
 
     private sealed class NullSink : IDeserializeErrorSink
     {

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using HexIDE.Runtime.Utils;
 using System.Collections.Generic;
@@ -666,7 +667,8 @@ public class VBLoader
                 || char.IsLetterOrDigit(line[5]))   // reject "IndexFoo"; the next char must be '=' or whitespace
                 continue;
             var eq = line.IndexOf('=');
-            if (eq >= 0 && int.TryParse(line[(eq + 1)..].Split('\'', 2)[0].Trim().TrimEnd('&'), out index))
+            if (eq >= 0 && int.TryParse(line[(eq + 1)..].Split('\'', 2)[0].Trim().TrimEnd('&'),
+                    NumberStyles.Integer, CultureInfo.InvariantCulture, out index))
                 return true;
         }
         index = 0;
@@ -717,10 +719,13 @@ public class VBLoader
         var root = FormComponentOf(definition);
         if (AvaloniaInterop.MenuMembers.IsMdiChild(root))
             throw MDIFormRunRefusal.Child();
-        var position = root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty);
-        if (position is < VBStartupPosition.StartUpManual or > VBStartupPosition.StartUpWindowsDefault)
+        // A caller can run a form even if it discarded the load diagnostic. Keep the refusal in that path too.
+        var position = root.TryGetProperty(VBProperties.StartUpPositionProperty, out var typedPosition)
+            ? (int)typedPosition : root.GetPropertyOrDefault(FormDeserializer.RefusedStartUpPositionProperty)
+                ?? (int)VBStartupPosition.StartUpManual;
+        if (position is < (int)VBStartupPosition.StartUpManual or > (int)VBStartupPosition.StartUpWindowsDefault)
             throw new NotImplementedException(FormattableString.Invariant(
-                $"{definition.Name}.StartUpPosition = {(int)position} isn't a value VB6 saves (0 to 3)."));
+                $"{definition.Name}.StartUpPosition = {position} isn't a value VB6 saves (0 to 3)."));
         if (!MDIFormRootClass.IsRoot(definition.RootVBTypeName))
             return;
         MdiFormLayout.CheckControls(definition, root);
@@ -1267,7 +1272,9 @@ public class VBLoader
         {
             if (!property.Name.Equals(name, StringComparison.OrdinalIgnoreCase) || property.Lines.Count == 0)
                 continue;
-            if (ParseRawDouble(property.Lines[0]) is { } number)
+            var number = name.Equals("MultiLine", StringComparison.OrdinalIgnoreCase)
+                ? ParseRawMultiLineNumber(property.Lines[0]) : ParseRawDouble(property.Lines[0]);
+            if (number is not null)
                 return number;
         }
         return null;
@@ -1275,10 +1282,18 @@ public class VBLoader
 
     internal static double? ParseRawDouble(string line)
     {
-        var value = line[(line.IndexOf('=') + 1)..].Trim();
-        var end = value.IndexOfAny([' ', '\'']);
-        return double.TryParse(end < 0 ? value : value[..end], System.Globalization.NumberStyles.Float,
-            System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : null;
+        var value = line.AsSpan(line.IndexOf('=') + 1);
+        var end = value.IndexOf('\'');
+        return FrmNumber.TryRead(end < 0 ? value : value[..end], out var number, allowInvariantExponent: true) ? number : null;
+    }
+
+    // #6775 keeps the legacy Boolean interpretation of carried MultiLine spellings, including NaN and Infinity.
+    internal static double? ParseRawMultiLineNumber(string line)
+    {
+        var value = line.AsSpan(line.IndexOf('=') + 1).Trim();
+        var end = value.IndexOfAny(' ', '\'');
+        return double.TryParse(end < 0 ? value : value[..end], NumberStyles.Float, CultureInfo.InvariantCulture,
+            out var number) ? number : null;
     }
 
     // The number on a property line HexIDE preserves without modelling it, such as `BorderStyle = 0  'None`.
@@ -1474,7 +1489,8 @@ public class VBLoader
         if (token.StartsWith("&H", StringComparison.OrdinalIgnoreCase)
             && long.TryParse(token[2..].TrimEnd('&'), System.Globalization.NumberStyles.HexNumber, null, out var hex))
             return new Vb6Value(hex);
-        if (double.TryParse(token, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number))
+        var comment = text.IndexOf('\'');
+        if (FrmNumber.TryRead(text.AsSpan(0, comment < 0 ? text.Length : comment), out var number, allowInvariantExponent: true))
             return new Vb6Value(number);
         return new Vb6Value(token);
     }

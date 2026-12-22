@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
@@ -110,6 +111,27 @@ public class ControlArrayForEachTests
             """);
         errors.Should().BeEmpty();
         printed.Should().Equal("0:Label", "2:Label", "5:Label", "Empty");
+    }
+
+    [AvaloniaFact]
+    public void A_saved_array_index_loads_in_an_arabic_program_locale()
+    {
+        // control-arrays.md measures a single saved CommandButton with Index = 3. #7644 covers the locale.
+        using var locale = VbLocale.Use(new CultureInfo("ar-SA", false));
+        const string designer = """
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.CommandButton Command1
+                  Index = 3
+               End
+            End
+            Attribute VB_Name = "Form1"
+
+            """;
+        var (printed, errors) = Run("Debug.Print CStr(Command1(3).Index)", designer);
+
+        errors.Should().BeEmpty();
+        printed.Should().Equal("3");
     }
 
     [AvaloniaFact]

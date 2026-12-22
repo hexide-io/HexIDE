@@ -1643,8 +1643,8 @@ before it SHALL keep its default and be saved as written. VB6 measurements:
 
 The `.frm` reader SHALL apply the immediate form or PictureBox's scale to fractional `Left`, `Top`,
 `Width` and `Height`. In twips it SHALL convert to Single and round half to even. In pixels and user
-scale it SHALL truncate toward zero. For a position loaded by these rules, the writer SHALL preserve
-the source line while its value and container are unchanged. Otherwise it SHALL write whole twips.
+scale it SHALL truncate toward zero. The writer SHALL retain the source line while its value and
+container are unchanged, formatting its decimal separator as a period. Otherwise it SHALL write whole twips.
 
 #### Scenario: A fractional position in a twips form
 
@@ -1655,6 +1655,7 @@ the source line while its value and container are unchanged. Otherwise it SHALL 
 
 The examples follow the [VB6 load measurements](../../../docs/vb6-fidelity-oracle/a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-fractional-position-in-twips-and-in-a-container-that-isnt-twips-2026-11-21-4988-make-sp6)
 and [VB6 IDE save measurements](https://github.com/hexide-io/HexIDE/pull/5916) for #4988.
+See [#7644](https://github.com/hexide-io/HexIDE/issues/7644) for the locale rule.
 
 #### Scenario: A pixel PictureBox on a twips form
 
@@ -2022,14 +2023,33 @@ one ([#6775](https://github.com/hexide-io/HexIDE/issues/6775)).
 - **WHEN** it is set back to False
 - **THEN** the save writes no `MultiLine` line
 
-### Requirement: Form file numbers are culture-independent
+### Requirement: Form file numbers save with invariant formatting
 
-The `.frm` reader and writer SHALL use the invariant culture for modelled numeric properties, including
-numeric Boolean and enum values ([#7644](https://github.com/hexide-io/HexIDE/issues/7644)).
+The `.frm` reader SHALL read integers invariantly, including Boolean and enum values and control-array
+indices. Fractions SHALL accept a period or the program locale's decimal separator and refuse group
+separators and non-finite values. The reader SHALL report unreadable modelled fractions and undefined
+`StartUpPosition` values as load errors and retain the property text. The writer SHALL format modelled
+numbers in the invariant culture.
 
 #### Scenario: Loading and saving a form under a different host culture
 - **WHEN** a form with `MultiLine = -1 'True`, `ClientLeft = -60` and Font `Size = 9.75` is loaded and saved under ar-SA
 - **THEN** its typed properties and saved text match the result under the invariant culture
+
+#### Scenario: A font size uses the program locale's decimal separator
+- **WHEN** a form with Font `Size = 9,75` is loaded under de-DE
+- **THEN** the font size reads as 9.75 and a save writes `9.75`
+- **WHEN** the original form is loaded under en-GB
+- **THEN** the load reports that `Size` in `Font` had an invalid value and a save retains the original Font block
+
+See [#7644](https://github.com/hexide-io/HexIDE/issues/7644),
+[locale measurements](../../../docs/vb6-fidelity-oracle/more-texts-a-frm-line-can-hold.md#a-decimal-comma-by-the-builds-locale-7644) and
+[save measurements](../../../docs/vb6-fidelity-oracle/a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-vb6s-ide-writes-for-a-fractional-value-under-a-comma-decimal-locale-2026-12-22-7671-ide-sp6).
+
+#### Scenario: An undefined startup position in a saved form
+- **WHEN** a form with `StartUpPosition = -1` is loaded
+- **THEN** the load reports that `StartUpPosition` in the form had an invalid value, keeps the line, and leaves the enum unset
+
+See the [startup-position measurements](../../../docs/vb6-fidelity-oracle/a-forms-startupposition-when-its-file-has-no-line.md#a-saved-startupposition-out-of-range-and-a-client-size-under-one-pixel-2026-12-22-7622-7645-sp6).
 
 ## Out of Scope
 - **Interpreting preserved binary content.** Binary resources the IDE has no model for stay opaque; they are
