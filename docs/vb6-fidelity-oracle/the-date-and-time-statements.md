@@ -65,3 +65,37 @@
 - **The obvious guess was that `Date = 5` converts as `CDate(5)` does,** to 1900-01-04. It doesn't: the statement takes no number.
 
 **Not measured:** an object with no default member, and one whose default member gives something other than a Date or a String.
+
+### An object's default member, a control, and the value types left (2026-12-22, #7557, SP6)
+
+**The question.** The section above measured the scalar types and an object whose default returns a Date or a String.
+What do `Date = x` and `Time = x` do with the rest: no default member, a default returning any other type, a control,
+and the value types not yet tried?
+
+**The probe.**
+- **Each row** ran `Date = x`, and in a second pass `Time = x`, alone under `On Error Resume Next`, logging
+  `Err.Number`.
+- **The classes:** a default member `Value` (`VB_UserMemId = 0`) returning the value named.
+- **The run:** hexide-docs wrote the project. hexide-frm built it with `/make` as native code and as p-code, and ran it
+  **unelevated** on the Win10 guest's console. So a value VB6 accepts ends in 70, "Permission denied", and the guest's
+  clock didn't change. The two builds wrote the same lines.
+
+`Date = x` and `Time = x` gave the same number in every row:
+
+| `x` | Error |
+|---|---|
+| an object whose default returns a Date, or the String `"2026-12-22"` | 70, accepted |
+| `Form1.Text1`, holding `2026-12-22`, early-bound or through `As Object` | 70, accepted |
+| an object with no default member | 438 |
+| an object whose default returns Integer 5, Double 45000.5, Boolean True, Empty or Null | 13 |
+| an object whose default returns another object, whose own default returns a Date | 13 |
+| Nothing, in an `Object` variable | 91 |
+| a Byte 200, a Currency 45000, `CDec(45000)` | 13 |
+| `CVErr(5)`, `Array(1)` or an Integer array, in a Variant | 13 |
+
+**What it shows.**
+- **Only a Date or a String reaches the clock,** read through one default member. Every numeric type is 13, a Byte
+  included, as the scalar types were above.
+- **A default is followed one level only.** A default that returns an object is 13, even when that object's own default
+  is a Date.
+- **A control is read through its default,** a TextBox's `Text`.

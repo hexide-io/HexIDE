@@ -299,3 +299,50 @@ The form logs its own events, and a marker line before each change:
 ### In HexIDE
 
 None of these properties is acted on, so a control VB6 hides is drawn (#1631).
+
+### Ambient on other containers, at design time, and `Ambient.Palette` (2026-12-22, #7581, SP6)
+
+**The question.** #4448 measured `Ambient` for a UserControl on a form, a PictureBox and a Frame. What does it give on
+another UserControl, on an SSTab page and inside a Toolbar? What does it give at design time? And what is
+`Ambient.Palette`?
+
+**The probe.**
+- **`UCA`, a private UserControl,** logs 17 reads with `Err.Number` from a public `Report` method: `BackColor`,
+  `ForeColor`, `Font.Name`, `Font.Size`, `DisplayName`, `UserMode`, `ScaleUnits`, `TextAlign`, `LocaleID`,
+  `DisplayAsDefault`, `MessageReflect`, `ShowGrabHandles`, `ShowHatching`, `SupportsMnemonics`, `TypeName(Palette)`,
+  `Palette Is Nothing`, and `Palette.Handle <> 0`. ReadProperties logs the same reads.
+- **The hosts,** each with its own colours and font:
+  - `Form1`: `&HC0FFC0&`, `&H800000&`, Arial 9.75;
+  - `UCHost`, a second UserControl on `Form1`, holding an instance named `Inner`: `&HFFC0C0&`, `&H8000&`, Courier New
+    9.75;
+  - an SSTab page: `&H80FFFF&`, red, Times New Roman 11.25;
+  - an MSComctlLib 6 `Toolbar`, `A3`'s container, given no colours or font of its own.
+- **The run:** hexide-docs specified it, and hexide-frm built it with `/make` as native code and as p-code and ran it
+  unelevated on the Win10 guest's console. The two builds logged the same lines.
+- **Design time:** `Form1`'s designer was opened in a fresh vb6.exe, where ReadProperties ran for each saved instance.
+  InitProperties for a newly drawn instance wasn't measured.
+
+**Every read returned with no error, from every host.** The colours, font and `DisplayName` came back as follows:
+
+| Host | BackColor, ForeColor, font | DisplayName |
+|---|---|---|
+| `Form1` | the form's | `A1` |
+| inside `UCHost` | `UCHost`'s: `&HFFC0C0&`, `&H8000&`, Courier New | `Inner` |
+| an SSTab page | **the form's**, not the SSTab's | `A2` |
+| inside the Toolbar | the form's | `A3` |
+
+The rest were the same from every host at run time: `UserMode` True, `ScaleUnits` `Twip`, `TextAlign` 0, `LocaleID`
+1033, `DisplayAsDefault` False, `MessageReflect` True, `ShowGrabHandles` False, `ShowHatching` False and
+`SupportsMnemonics` True.
+
+**`Ambient.Palette`:** `TypeName` is `Picture`, it isn't Nothing, and its `Handle` is 0.
+
+**At design time,** the instances on `Form1`, the SSTab page and the Toolbar read `UserMode` False and **`ShowHatching`
+True**, with every other value as at run time. `Inner`, inside `UCHost`, read `UserMode` True and `ShowHatching` False
+at design time: its host was running on the designer.
+
+**What it shows.**
+- **A UserControl is an ambient provider, and an SSTab isn't.** On an SSTab page, `Ambient` reads the form's values, not
+  the SSTab's. The Toolbar, which had no colours of its own, passed the form's through too.
+- **Nothing here raises.** Every member was readable from every host, at design time as well as at run time.
+- **`Palette` is a Picture with no palette:** handle 0.

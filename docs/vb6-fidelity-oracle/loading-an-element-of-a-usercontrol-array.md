@@ -59,3 +59,37 @@ alike:
 With Initialize reading the extender, it gave this page's order: Resize first, inside `Load` with the Width at 0. So the
 rows above stand as measured, for a UserControl that reads its extender in Initialize. The rows of both runs are in
 [A UserControl's Extender read from inside it](a-usercontrols-extender-read-from-inside-it.md#a-usercontrols-extender-read-from-inside-it-and-the-order-of-its-first-events-2026-12-12-6701-6685-make-native-and-p-code-sp6).
+
+### Unloading an element on its own (2026-12-22, #7560, SP6)
+
+**The question.** A form's own unload raises Hide, then Terminate, for each loaded UserControl element (#4337). What
+does `Unload UC1(1)` on its own raise, for an element shown, one left hidden, and one with a UserControl inside it?
+
+**The probe.**
+- **The UserControls:** `UC1`; `UC2`, with a `UC3` drawn on it; and `UC3` itself. Each logs Initialize, InitProperties,
+  ReadProperties, WriteProperties, Resize, Show, Hide, Paint and Terminate. Each line carries an id that Initialize
+  takes from a module counter.
+- **The form:** `Form1` holds `UC1(0)` and `UC2(0)`.
+- **`Sub Main`:** writes a marker before each step, below.
+- **The run:** hexide-docs specified it, and hexide-frm built it with `/make` as native code and as p-code and ran it
+  unelevated on the Win10 guest's console. The two builds logged the same lines.
+
+| Step | Logged, in order |
+|---|---|
+| `Load Form1.UC1(1)` | `UC1#1` (element 0) WriteProperties; `UC1#4` Initialize, ReadProperties, Resize |
+| `Form1.UC1(1).Visible = True` | `UC1#4` Show, Paint |
+| **`Unload Form1.UC1(1)`**, shown | `UC1#4` **Hide, Terminate** |
+| `Load Form1.UC1(2)`, left hidden | `UC1#1` WriteProperties; `UC1#5` Initialize, ReadProperties, Resize |
+| **`Unload Form1.UC1(2)`**, hidden | `UC1#5` **Terminate** only |
+| `Load Form1.UC2(1)` | `UC2#2` WriteProperties; `UC2#6` Initialize; `UC3#7` Initialize, ReadProperties, Resize; `UC2#6` ReadProperties, Resize; then `UC3#7` Show, with `UC2(1)` still hidden |
+| `Form1.UC2(1).Visible = True` | `UC2#6` Show, Paint; `UC3#7` Paint |
+| **`Unload Form1.UC2(1)`**, with an inner UserControl | `UC2#6` **Hide, Terminate**; `UC3#7` **Hide, Terminate** |
+| `Unload Form1`, the control row | `Form1` QueryUnload, Unload; then Hide, Terminate for `UC1#1`, `UC2#2` and `UC3#3` in turn |
+
+**What it shows.**
+- **Unloading an element raises Hide, then Terminate,** and no WriteProperties. An element never shown gets Terminate
+  alone.
+- **An element with a UserControl inside goes first, then its inner control,** each with its own Hide and Terminate.
+- **`Load` asks element 0 for WriteProperties first:** the new element's ReadProperties reads the bag element 0 wrote,
+  which is what #4337 saw as Value 42.
+- **An inner UserControl gets Show when its loaded parent is still hidden.**

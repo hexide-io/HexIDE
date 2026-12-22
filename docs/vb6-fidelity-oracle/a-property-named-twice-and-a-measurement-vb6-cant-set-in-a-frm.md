@@ -759,3 +759,43 @@ program:
 - **No `ClientWidth` line:** a width of 0, and the readable three were kept. No `ClientLeft` or `ClientTop` line: 0,
   and no line saved.
 - **A ListBox given `Height = 765`** held 765.
+
+### What VB6's IDE writes for a fractional value under a comma-decimal locale (2026-12-22, #7671, IDE, SP6)
+
+**The question.** Built under de-DE, VB6 reads a `.frm`'s fractional values with a comma as well as a period (measured 2026-12-22, docs PR #7662).
+Does its IDE then write them with the locale's comma, as `Size = 9,75`, so that the file no longer builds under en-GB?
+
+**The rig.** VB6 SP6 6.00.9782 in the Win10 oracle guest, driven through its console.
+- **The form:** `ScaleMode = 0` (User) with `ScaleWidth = 1000.5` over a 4560-twip client and `ScaleHeight = 3015`. It
+  holds a Label whose font is MS Sans Serif `Size = 9.75`, and a Line saved at `X1 = 100.5`, `X2 = 500.25`,
+  `Y1 = 600.5` and `Y2 = 1200.75`.
+- **The steps:** in a fresh vb6.exe, open the designer, then Save Form1.frm As a new file. The same steps ran under
+  de-DE, then under en-GB.
+- **The locale:** set with `Set-Culture` and checked with a probe EXE started on the same console just before each run.
+  Under de-DE it printed `CStr(1.5)` as `1,5`, with `GetUserDefaultLCID` 1031. Under en-GB it printed `1.5`, with 2057.
+  The guest's culture was then restored, and `HKCU\Control Panel\International` matched its saved copy.
+
+**The saves.** The two files were byte for byte the same (1225 bytes each, the same hash), and every value used a period:
+
+| Line in the source | Saved under de-DE and en-GB |
+|---|---|
+| `ScaleWidth = 1000.5` | `ScaleWidth = 1000.5` |
+| Font `Size = 9.75` | `Size = 9.75` |
+| Line `X1 = 100.5` | `X1 = 100.489` |
+| Line `X2 = 500.25` | `X2 = 500.25` |
+| Line `Y1 = 600.5` | `Y1 = 600` |
+| Line `Y2 = 1200.75` | `Y2 = 1201` |
+
+**What it says:**
+- **VB6's IDE writes a period under de-DE.** So a form it saves builds under any locale, though it reads a comma too.
+- **The Line's coordinates come back as whole twips, written in the form's scale.** A user unit across is
+  4560 / 1000.5 twips:
+  - `X1 = 100.5` is 458.04 twips, kept as 458, which is 100.489 units;
+  - `X2 = 500.25` is 2280 twips exactly, so it's unchanged;
+  - down, a unit is a twip, and 600.5 and 1200.75 became 600 and 1201.
+
+  That fits [the IDE's whole twips for a fractional position](#what-vb6s-ide-saves-for-a-fractional-position-2026-11-30-4988-ide-sp6),
+  with 600.5 rounding half to even. Only these four values were tried, so it's a fit, not a rule.
+
+**Not measured:** sv-SE and other comma locales, a `.frx`-held value, and a project saved with Save Project rather than
+Save As.
