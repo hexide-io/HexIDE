@@ -865,7 +865,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 // The class's own words, quoted and attributed, so a reply never passes them off as the IDE's (#5747 review).
                 if (pageRefusal is not null)
                     return (null, null, $"{PropertyText.AddressedName(control)}'s class refuses to switch its page. "
-                        + $"Nothing was changed. It says: \"{pageRefusal}\"");
+                        + $"Nothing was changed. It says: \"{DesignerClassCalls.Quotable(pageRefusal)}\"");
                 if (DesignerClassCalls.PageCount(control) is not { } pageCount)
                     return (null, null, $"{PropertyText.AddressedName(control)}'s class failed giving its page count, so "
                         + "its page isn't switched here. Nothing was changed.");
@@ -2181,7 +2181,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 var known = string.Join(", ", tools.Select(c => c.VBTypeName!.Replace("VB.", "")));
                 // An in-box control is in the toolbox only while the project references its library, as in VB6.
                 var offering = designer.ToolsBoxToolViewModel.LibrariesOffering(type);
-                var files = offering.Select(c => c.Library.File).ToList();
+                var files = offering.Select(c => c.Library.Pinned().File).ToList();
                 var why = offering.Count == 0
                     ? ""
                     : $" {offering[0].ControlName} comes from {string.Join(" or ", files)}, and {document.Project.Name} "

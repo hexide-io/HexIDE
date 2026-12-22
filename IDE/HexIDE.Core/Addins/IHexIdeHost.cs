@@ -65,7 +65,8 @@ public interface IHexIdeHost
     /// a namespace HexIDE's grant for its owner keeps: first-party only, for now.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    /// The owner may not register this library, or a registered library holds its name or GUID. The message names both owners.
+    /// The owner may not register this library; its GUID, version or file isn't one a project's <c>Object=</c> line can hold; or
+    /// a registered library holds its name or GUID, and the message names both owners.
     /// </exception>
     IDisposable RegisterControlLibrary(IControlLibrary library, Func<IReadOnlyList<IComponentClass>> controls);
     /// <summary>Contributes a template to subsequently opened New Project dialogs until the returned handle is disposed.</summary>

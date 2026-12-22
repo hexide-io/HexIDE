@@ -230,6 +230,8 @@ public sealed class ComponentWithdrawalTests : IDisposable
         var acme = Substitute.For<IControlLibrary>();
         acme.Name.Returns("Acme");
         acme.Guid.Returns("{00000000-0000-0000-0000-00000000ac3e}");
+        acme.Version.Returns("1.0");
+        acme.File.Returns("ACME.OCX");
         new AddinOwnedHost(ide, null!, Own with { IsFirstParty = true }).RegisterControlLibrary(acme, () => [new Probe("Acme.Gauge")]);
         var common = HexIDE.Runtime.BasicProvider.Libraries[0];
         new AddinOwnedHost(ide, null!, Provider).RegisterControlLibrary(common, () => HexIDE.Runtime.BasicProvider.ControlsOf(common));
