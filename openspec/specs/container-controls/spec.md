@@ -20,7 +20,7 @@ cleanly, and is quietly a different form — a failure the developer discovers w
 product, with no way back. That asymmetry is why the last requirement here refuses rather than repairs: a
 refused save is recoverable, and a plausible-looking wrong file is not.
 
-> **Known divergence.** "Carried controls cannot be placed on an ordinary form" is still not met inside a Toolbar. A
+> **Known divergence.** "Carried controls cannot be placed on a form or MDI child" is still not met inside a Toolbar. A
 > carried control saved there inside a class with no child host, such as a CommandButton, runs on the form's canvas
 > rather than refusing. Only a file VB6 didn't write reaches it. Tracked in [#7594](https://github.com/hexide-io/HexIDE/issues/7594).
 
@@ -34,8 +34,8 @@ automation surface.
 - **WHEN** a form holding a control inside a container is shown
 - **THEN** the control appears at its stored offset from that container, not from the form
 
-#### Scenario: A carried control on an ordinary form uses its saved host
-- **WHEN** an ordinary form loads a carried block for a control the runtime can create ([#7504](https://github.com/hexide-io/HexIDE/issues/7504))
+#### Scenario: A carried control on an ordinary form or MDI child uses its saved host
+- **WHEN** an ordinary form or MDI child loads a carried block for a control the runtime can create ([#7504](https://github.com/hexide-io/HexIDE/issues/7504), [#7528](https://github.com/hexide-io/HexIDE/issues/7528))
 - **THEN** it uses the saved owner's child host, or the form's canvas for a block saved directly on the form
 - **AND** a carried control inside a container exposes its saved owner through `Container`
 
@@ -48,12 +48,21 @@ automation surface.
 [UserControl containment](../../../docs/vb6-fidelity-oracle/usercontrol-containers-drawing-and-events.md),
 [#7504](https://github.com/hexide-io/HexIDE/issues/7504).
 
-#### Scenario: Carried controls cannot be placed on an ordinary form
-- **WHEN** the saved owner of a carried control is unavailable or has no child host
+#### Scenario: A saved control raises an event on an MDI form or child
+- **WHEN** a control declared by an MDI form or child raises an event during that form's Load
+- **THEN** the runtime SHALL dispatch the event to the declaring form, including for a control inside a PictureBox
+- **AND** when assigning an UpDown's Value changes its bound TextBox buddy, the buddy's Change SHALL run before the UpDown's Change
+
+[#7528](https://github.com/hexide-io/HexIDE/issues/7528) applies the
+[VB6 SP6 buddy event order](../../../docs/vb6-fidelity-oracle/in-box-controls-the-updown.md#the-buddys-change-comes-first-wherever-value-is-assigned-2026-11-21-2458-sp6)
+to MDI forms and children.
+
+#### Scenario: Carried controls cannot be placed on a form or MDI child
+- **WHEN** the saved owner of a carried control on an ordinary form or MDI child is unavailable or has no child host
 - **THEN** form load refuses before placing any controls and names every uncreatable control and its saved container where applicable
 
 #### Scenario: An unsupported carried control has a saved container
-- **WHEN** the ordinary form's preflight refuses an unsupported carried control saved inside another control
+- **WHEN** preflight refuses a carried control saved inside another control on an ordinary form or MDI child, or within an aligned PictureBox on an MDI form
 - **THEN** the refusal names its immediate saved container, including within a carried subtree
 
 #### Scenario: A container moves

@@ -270,11 +270,13 @@ public sealed class TcpLspTransport : ILspTransport
 
         _launchCwd = startInfo.WorkingDirectory;
 
+        // The arguments themselves only at Debug: one can be a key, and the log is shared (#7652).
         _logger.LogInformation(
-            "Starting VB LSP server: {Exe} {Args} (cwd: {Cwd})",
+            "Starting VB LSP server: {Exe} with {ArgumentCount} argument(s) (cwd: {Cwd})",
             startInfo.FileName,
-            startInfo.Arguments,
+            LaunchArgumentLog.Count(startInfo),
             string.IsNullOrEmpty(startInfo.WorkingDirectory) ? "<inherited>" : startInfo.WorkingDirectory);
+        _logger.LogDebug("Language server arguments: {Args}", LaunchArgumentLog.Text(startInfo));
 
         _job = new ChildProcessJob();
         LaunchedServerGuard.Wrap(startInfo);
