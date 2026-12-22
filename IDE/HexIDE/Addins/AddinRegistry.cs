@@ -219,10 +219,22 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             return;
         }
 
-        if (result.Manifest is not { } manifest)
+        if (result.Manifest is not { Entry.Length: > 0 } manifest)
         {
             _contexts.Add(new AddinContext(info) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = result.Error ?? "no manifest", PackageDirectory = packageDir });
             Log.Warning("AddinRegistry: {Dir} has no usable manifest ({Reason}) — skipped", packageDir, result.Error);
+            return;
+        }
+
+        // A file the package would load from outside its own folder (#6416). Verification refuses such a path, but a package
+        // that failed it still gets here in developer mode. Refused before anything opens it, and so before consent.
+        if (AddinPackagePath.FirstOutside(packageDir, manifest) is { } outside)
+        {
+            var details = new AddinMessage("Str.Addins.FileOutsidePackage", outside);
+            var message = string.Format(_localization.GetString(details.Key), details.Arguments);
+            info = info with { LoadError = details };
+            _contexts.Add(new AddinContext(info) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = message, PackageDirectory = packageDir });
+            Log.Warning("AddinRegistry: {Dir}: {Message}", packageDir, message);
             return;
         }
 
@@ -230,7 +242,8 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         // (#7526). Refused here, so it's never offered for consent, and again on the assembly as loaded, which is the name
         // the runtime's friend check reads. A package the first-party key signed may: the automation add-in keeps such a
         // grant (openspec/changes/2026-12-12-automation-as-an-addin).
-        if (!result.IsFirstParty && ReservedEntryName(Path.Combine(packageDir, manifest.Entry)) is { } reservedName)
+        if (!result.IsFirstParty && AddinPackagePath.Inside(packageDir, manifest.Entry) is { } entryFile
+            && ReservedEntryName(entryFile) is { } reservedName)
         {
             var message = string.Format(_localization.GetString("Str.Addins.ReservedAssemblyName"), reservedName);
             info = info with { LoadError = new AddinMessage("Str.Addins.ReservedAssemblyName", reservedName) };
@@ -329,7 +342,18 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                 return;
             }
 
-            var entryPath = Path.Combine(ctx.PackageDirectory, manifest.Entry);
+            // Checked again: a folder in the package can have become a link since discovery, while consent was asked (#6416).
+            var outside = AddinPackagePath.FirstOutside(ctx.PackageDirectory, manifest);
+            if (outside is not null || AddinPackagePath.Inside(ctx.PackageDirectory, manifest.Entry) is not { } entryPath)
+            {
+                var details = new AddinMessage("Str.Addins.FileOutsidePackage", outside ?? manifest.Entry);
+                ctx.Status = AddinStatus.Error;
+                ctx.ErrorMessage = string.Format(_localization.GetString(details.Key), details.Arguments);
+                ctx.Info = ctx.Info with { LoadError = details };
+                Log.Warning("AddinRegistry: {Title}: {Message}", ctx.Info.Title, ctx.ErrorMessage);
+                return;
+            }
+
             var alc = new AddinLoadContext(ctx.PackageDirectory, manifest);
             ctx.LoadContext = alc;
             var assembly = alc.LoadFromAssemblyPath(entryPath);
