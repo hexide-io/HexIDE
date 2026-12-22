@@ -126,7 +126,8 @@ public static class AvaloniaMethodsInteroperability
         if (c is VBMaskEdBox && Components.InBox.MaskedEdBoxComponentClass.Instance.Member(method) is not null)
             throw VBMaskEdBox.Refused(method);
         if (c is VBTimer)
-            TimerMembers.RefuseMethod(method);
+            throw TimerMembers.MethodError(method, args.Count,
+                receiver is { } timerReference && ExpressionExecutor.IsLateBoundMemberRead(timerReference));
 
         if (c is VBTabStrip strip && TabStripMembers.IsOwn(method))
         {
