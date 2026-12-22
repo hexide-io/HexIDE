@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.IO.Compression;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using HexIDE.IDE;
@@ -217,6 +219,71 @@ public class MadeNamesStayInsideTests : IDisposable
         File.Exists(Path.Join(root, "out", "Made.dll")).Should().BeTrue();
     }
 
+    // --- A name Windows keeps for a device (#5629): on Windows 10, NUL.exe in any folder is the null device ---
+
+    [Fact]
+    public async Task Make_Project_Group_refuses_an_ExeName32_that_names_a_device()
+    {
+        SavedProject(exeName32: "NUL.exe");
+
+        await Service().MakeProjectGroup();
+
+        await windows.Received(1).MessageBox("P | ExeName32 | NUL.exe", icon: MessageBoxIcon.Information);
+        (await Ended(MakeOutcomes.Latest!)).ProgramPath.Should().BeNull();
+    }
+
+    // The .vbp's own name is the program's when nothing else names it. Windows 10 can't hold such a file, but other hosts can.
+    [Fact]
+    public void A_program_named_after_a_vbp_that_names_a_device_is_refused()
+    {
+        var project = SavedProject();
+        project.AbsolutePath = Path.Join(root, "proj", "con.vbp");
+
+        ProjectOutputPath.RefusedName(project).Should().Be((".vbp", "con.vbp"));
+    }
+
+    // Name isn't the program's file, and VB6 makes a project whatever it's called.
+    [Fact]
+    public void A_project_whose_Name_is_a_devices_still_makes_a_program()
+    {
+        var project = SavedProject(name: "Con");
+
+        ProjectOutputPath.RefusedName(project).Should().BeNull();
+        ProjectOutputPath.OutputExePath(project).Should().Be(Path.Join(root, "proj", "P.exe"));
+    }
+
+    // VB6 builds a module named CON (measured, SP6), whose file has some other name. Make names the packaged file itself.
+    [Vb6Format]
+    [Fact]
+    public async Task Make_packages_a_module_and_a_form_named_after_devices_under_names_Windows_can_open()
+    {
+        var project = WithModule("CON");
+        project.AddForm(FormDefinition.NewForm(project, FormComponentClass.Instance, "Aux"));
+        var exe = Path.Join(Directory.CreateDirectory(Path.Join(root, "out")).FullName, "Made.exe");
+        windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns(exe);
+
+        await Service().MakeProject(project);
+
+        using var package = ZipFile.OpenRead(Path.ChangeExtension(exe, "dll"));
+        package.Entries.Select(entry => entry.FullName).Should().BeEquivalentTo("Made.vbp", "_CON.bas", "_Aux.frm");
+        using var reader = new StreamReader(package.GetEntry("Made.vbp")!.Open());
+        (await reader.ReadToEndAsync(TestContext.Current.CancellationToken)).Should().Contain("Module=CON; _CON.bas").And.Contain("Form=_Aux.frm");
+    }
+
+    [Vb6Format]
+    [Fact]
+    public async Task Writing_a_project_to_a_folder_names_a_devices_module_so_that_Windows_can_open_it()
+    {
+        var project = WithModule("CON");
+        var folder = Directory.CreateDirectory(Path.Join(root, "write")).FullName;
+
+        await Service().SaveProjectToDirectory(project, folder);
+
+        Directory.GetFiles(folder).Select(Path.GetFileName).Should().Contain("_CON.bas").And.NotContain("CON.bas");
+        (await File.ReadAllTextAsync(Path.Join(folder, "_CON.bas"), TestContext.Current.CancellationToken))
+            .Should().Contain("Attribute VB_Name = \"CON\"");
+    }
+
     // --- Make with VB6 and Start with VB6: VB6 writes the program where a path there points, and Start with VB6 starts it ---
 
     // VB6's toolchain, the Basic provider's (#5621), with only the compiler run stubbed.
@@ -344,6 +411,11 @@ public class MadeNamesStayInsideTests : IDisposable
     [InlineData("My App.exe")]
     [InlineData("...bas")]
     [InlineData("a..b.frm")]
+    [InlineData("_CON.bas")]
+    [InlineData("Console.bas")]
+    [InlineData("COM0.bas")]
+    [InlineData("COM10.bas")]
+    [InlineData("x.NUL.bas")]
     public void A_plain_file_name_joins_its_folder(string name)
     {
         ConfinedPath.IsFileName(name).Should().BeTrue();
@@ -364,6 +436,17 @@ public class MadeNamesStayInsideTests : IDisposable
     [InlineData("/x.bas")]
     [InlineData("\\\\server\\share\\x.bas")]
     [InlineData("x.bas:stream")]
+    [InlineData("NUL")]
+    [InlineData("NUL.bas")]
+    [InlineData("nul.exe")]
+    [InlineData("NUL.a.bas")]
+    [InlineData("NUL .bas")]
+    [InlineData("CON.frm")]
+    [InlineData("PRN.bas")]
+    [InlineData("AUX.bas")]
+    [InlineData("COM1.frm")]
+    [InlineData("LPT9.bas")]
+    [InlineData("CONOUT$.bas")]
     public void Anything_else_is_refused_on_every_host(string name)
     {
         ConfinedPath.IsFileName(name).Should().BeFalse();
