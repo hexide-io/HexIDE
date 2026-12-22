@@ -1467,22 +1467,24 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
 
     /// <summary>
     /// The procedures the program was started without (#7297), so a halt at one's first call isn't a surprise. At most ten,
-    /// then how many more. Nothing when there are none. The error's words can quote the code, so each is cut short.
+    /// then how many more. Nothing when there are none. Any registered engine can send the list, and the program is already
+    /// running, so a null entry is skipped, and each string is put on one line and cut short.
     /// </summary>
-    internal static string DeferredNote(IReadOnlyList<DeferredProcedure> deferred)
+    internal static string DeferredNote(IReadOnlyList<DeferredProcedure> sent)
     {
-        if (deferred.Count == 0)
+        var deferred = sent.Where(procedure => procedure is not null).ToArray();
+        if (deferred.Length == 0)
             return "";
         var listed = deferred.Take(MostDeferredListed).Select(procedure =>
-            $"{procedure.Location.Module}.{procedure.Member}, line {procedure.Location.Line} ({Words(procedure.Text)})");
-        var more = deferred.Count - MostDeferredListed;
-        return (deferred.Count == 1 ? " 1 procedure doesn't compile, and stops the program when it's first called: "
-                : $" {deferred.Count} procedures don't compile, and each stops the program when it's first called: ")
+            $"{Words(procedure.Location.Module)}.{Words(procedure.Member)}, line {procedure.Location.Line} ({Words(procedure.Text)})");
+        var more = deferred.Length - MostDeferredListed;
+        return (deferred.Length == 1 ? " 1 procedure doesn't compile, and stops the program when it's first called: "
+                : $" {deferred.Length} procedures don't compile, and each stops the program when it's first called: ")
             + string.Join("; ", listed) + (more > 0 ? $"; and {more} more" : "") + ".";
 
-        static string Words(string text)
+        static string Words(string? text)
         {
-            var line = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
+            var line = System.Text.RegularExpressions.Regex.Replace(text ?? "", @"\s+", " ").Trim();
             return line.Length <= 120 ? line : line[..120] + "…";
         }
     }

@@ -318,6 +318,56 @@ public class RunWithTests : IdeCompositionTestBase
         _choices.Get(_project).Should().Be(profile ? null : Key);
     }
 
+    // The list can come from any registered engine, and by the time it's read the program is running, so nothing in it may
+    // turn that start into an error, or put an unbounded or many-line string in the reply (#7297).
+    public static TheoryData<string, string> SentByAnEngine => new()
+    {
+        { "null entry", "1 procedure doesn't compile, and stops the program when it's first called: Module1.Fine, line 3 (Syntax error)." },
+        { "null member", "2 procedures don't compile" },
+        { "null text", "2 procedures don't compile" },
+        { "null module", "2 procedures don't compile" },
+        { "long member", new string('m', 120) + "…, line 7" },
+        { "long module", new string('m', 120) + "….Bad, line 7" },
+        { "long text", $"({new string('m', 120)}…)" },
+        { "many-line member", "Module1.a b, line 7" },
+        { "many-line module", "a b.Bad, line 7" },
+        { "only null", "no pause within" },
+    };
+
+    [AvaloniaTheory]
+    [MemberData(nameof(SentByAnEngine))]
+    public async Task Run_project_says_Running_whatever_an_engine_sends_in_its_list(string sent, string expected)
+    {
+        var runner = AskingRunner(Substitute.For<IWindowManager>());
+        _choices.Set(_project, null);
+        _engine.StartFailure = null;
+        var bad = new string('m', 5000);
+        var here = new ErrorLocation("Module1", 7);
+        DeferredProcedure? entry = sent switch
+        {
+            "null entry" or "only null" => null,
+            "null member" => new(null!, "Syntax error", here),
+            "null text" => new("Bad", null!, here),
+            "null module" => new("Bad", "Syntax error", new ErrorLocation(null!, 7)),
+            "long member" => new(bad, "Syntax error", here),
+            "long module" => new("Bad", "Syntax error", new ErrorLocation(bad, 7)),
+            "long text" => new("Bad", bad, here),
+            "many-line member" => new("a\r\n\r\nb", "Syntax error", here),
+            "many-line module" => new("Bad", "Syntax error", new ErrorLocation("a\n\nb", 7)),
+            _ => throw new ArgumentException(sent),
+        };
+        _engine.Deferred = sent == "only null" ? [entry!] : [entry!, new("Fine", "Syntax error", new ErrorLocation("Module1", 3))];
+
+        var reply = await NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects).RunProjectAsync(TestContext.Current.CancellationToken);
+
+        reply.Success.Should().BeTrue(reply.Error);
+        reply.Note.Should().StartWith("Running; ").And.Contain(expected);
+        if (sent == "only null") reply.Note.Should().NotContain("compile");
+        reply.Note!.Length.Should().BeLessThan(700);
+        reply.Note.Should().NotContain("\n");
+        runner.EndProject();
+    }
+
     private const string CompilerId = "compiler";
 
     private IDisposable ChooseMakeAndStart(ToolchainAvailability availability = ToolchainAvailability.Installed)
