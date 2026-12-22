@@ -269,7 +269,8 @@ The notice stays visible as the adapter starts and also names the profile runner
 In the IDE appears if the IDE's own run engine can start the project or In the IDE is already its stored choice.
 The choice is per project and per user, kept in the user's profile by the project file's full path, as the add-in's id
 and the launch's title, each on its own. One kept before #7702 as a single text is still read, unless it holds a second
-`/`: that could name either of two add-ins' launches, so it counts as no choice. Choosing In the IDE records an empty value, and no choice leaves the default in effect. It isn't
+`/`: that could name either of two add-ins' launches, so it counts as no choice.
+A choice made since in a HexIDE from before #7702 stands over the launch kept here. Choosing In the IDE records an empty value, and no choice leaves the default in effect. It isn't
 kept in the `.user.hexproj` sidecar, which sits beside the project where a download can carry it: a shipped sidecar's
 `runWith` would choose F5's runner for the user (#5922). One an older version wrote there is left in place, unread.
 **Run > Start Once With** runs a launch once without changing what F5 runs, and is shown while an add-in offers a launch

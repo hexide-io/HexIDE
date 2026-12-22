@@ -361,6 +361,7 @@ report the unavailable runner once per project in a session when F5 starts a run
 - **WHEN** the user chooses one's launch under F5 Runs and presses F5, in that session or a later one
 - **THEN** that launch starts, and never the other add-in's
 - **AND** a choice an earlier version kept as one text that could name either counts as no choice
+- **AND** a choice made since in an earlier version, which leaves this version's launch in the record, stands over that launch
 
 ### Requirement: Usual F5 default launch
 F5 SHALL default to the IDE's run engine when it can run the project and no usual add-in default applies.

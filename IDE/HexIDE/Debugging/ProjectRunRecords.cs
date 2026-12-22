@@ -66,9 +66,9 @@ public sealed class ProjectRunRecords
 
     internal (string? Launch, RunWithToolchain? Toolchain) RunChoice(string projectFile)
     {
+        // This build writes one of the three and clears the others. One from before #7702 leaves a launch it doesn't know as it
+        // was, so beside either of the others the launch is the older choice, and is read last.
         var record = Read(projectFile);
-        if (record?.RunWithLaunch is { } kept && !string.IsNullOrWhiteSpace(kept.Owner) && !string.IsNullOrWhiteSpace(kept.Title))
-            return (ContributedDebugLaunch.KeyOf(kept.Owner, kept.Title), null);
         if (record?.RunWith is { } old)
         {
             // Kept before #7702 as one text, the id and the title with a "/" between. With a second "/" it could name either
@@ -77,9 +77,11 @@ public sealed class ProjectRunRecords
             if (at < 0) return (old, null);
             return at == old.LastIndexOf('/') ? (ContributedDebugLaunch.KeyOf(old[..at], old[(at + 1)..]), null) : default;
         }
-        return record?.RunWithToolchain is { } toolchain &&
-            !string.IsNullOrWhiteSpace(toolchain.Owner) && !string.IsNullOrWhiteSpace(toolchain.Toolchain)
-            ? (null, toolchain) : default;
+        if (record?.RunWithToolchain is { } toolchain)
+            return !string.IsNullOrWhiteSpace(toolchain.Owner) && !string.IsNullOrWhiteSpace(toolchain.Toolchain)
+                ? (null, toolchain) : default;
+        return record?.RunWithLaunch is { } kept && !string.IsNullOrWhiteSpace(kept.Owner) && !string.IsNullOrWhiteSpace(kept.Title)
+            ? (ContributedDebugLaunch.KeyOf(kept.Owner, kept.Title), null) : default;
     }
 
     internal void SetRunWithToolchain(string projectFile, RunWithToolchain toolchain) => Change(projectFile, record =>

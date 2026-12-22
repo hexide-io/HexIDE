@@ -128,6 +128,27 @@ public sealed class LaunchOwnerTests : IAsyncDisposable
         NextSession().HasChoice(SavedProject()).Should().BeFalse("F5 asks again rather than guess whose launch it was");
     }
 
+    // A build from before #7702 doesn't know the launch's field, so what's chosen there is written beside it.
+    [Fact]
+    public void AnOlderBuildsChoiceOfTheInterpreterStandsOverTheLaunchBefore()
+    {
+        NextSession().Set(SavedProject(), "owner/Debug");
+        EditStored(json => json["runWith"] = "");
+
+        NextSession().HasChoice(SavedProject()).Should().BeTrue();
+        NextSession().Get(SavedProject()).Should().BeNull("it was the later choice");
+    }
+
+    [Fact]
+    public void AnOlderBuildsChoiceOfAToolchainStandsOverTheLaunchBefore()
+    {
+        NextSession().Set(SavedProject(), "owner/Debug");
+        EditStored(json => json["runWithToolchain"] = new System.Text.Json.Nodes.JsonObject { ["owner"] = "maker", ["toolchain"] = "vb6" });
+
+        NextSession().Get(SavedProject()).Should().BeNull();
+        NextSession().GetMakeAndStart(SavedProject()).Should().Be(("maker", "vb6"));
+    }
+
     [Fact]
     public void TheInterpreterStaysAChoice()
     {
@@ -166,10 +187,19 @@ public sealed class LaunchOwnerTests : IAsyncDisposable
     private void StoredBefore(string runWith)
     {
         NextSession().Set(SavedProject(), "any/Launch");
+        EditStored(json =>
+        {
+            json.Remove("runWithLaunch").Should().BeTrue();
+            json["runWith"] = runWith;
+        });
+    }
+
+    private void EditStored(Action<System.Text.Json.Nodes.JsonObject> edit)
+    {
         var record = Directory.EnumerateFiles(_profile, "*.json", SearchOption.AllDirectories).Single();
         var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(record))!.AsObject();
-        json.Remove("runWithLaunch").Should().BeTrue();
-        json["runWith"] = runWith;
+        json.ContainsKey("runWithLaunch").Should().BeTrue("this build wrote it");
+        edit(json);
         File.WriteAllText(record, json.ToJsonString());
     }
 }
