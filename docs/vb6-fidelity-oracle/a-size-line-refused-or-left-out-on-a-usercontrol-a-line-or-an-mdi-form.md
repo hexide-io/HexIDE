@@ -70,15 +70,16 @@ same at load and once shown.
 | Line1 | `X1 = 120`, `Y1 = 1800`, no `X2` or `Y2` | 120,1800 to 0,0 |
 | Line2 | `X1 = 120`, `X2 = 2000`, `Y1 = 2100`, no `Y2` | 120,2100 to 2000,0 |
 
-**On UserControl1,** whose `.ctl` has its Client and Scale lines at 3600 × 2400, each control with its size lines
-left out, but for the ListBox's `Width`:
+**Controls on the UserControls,** each with its size lines left out, but for the ListBox's `Width`. UserControl1's
+`.ctl` has its Client and Scale lines at 3600 × 2400, and UserControl2's has none.
 
-| Control on the UserControl | Width × Height |
-|---|---|
-| ListBox, `Width = 1215` | 1215 × 450 |
-| TextBox | 1200 × 480 |
-| ComboBox, `Style = 2` | 1200 × 315 |
-| CommandButton | 1200 × 480 |
+| Control | On | Width × Height |
+|---|---|---|
+| ListBox, `Width = 1215` | UserControl1 | 1215 × 450 |
+| TextBox | UserControl1 | 1200 × 480 |
+| ComboBox, `Style = 2` | UserControl1 | 1200 × 315 |
+| CommandButton | UserControl1 | 1200 × 480 |
+| Label | UserControl2, in each of UC2, UC and UB below | 1200 × 480 |
 
 **The UserControls on the form.** UserControl2's `.ctl` has no Client or Scale lines, and holds one Label.
 
