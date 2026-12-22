@@ -198,33 +198,6 @@ public class CarriedControlStackingTests
         run.Lib.Printed.Should().Equal(new Vb6Value("flat1 4"));
     }
 
-    // #7536 round 7 pins main's click routing until #7594 refuses this nesting.
-    [AvaloniaTheory]
-    [InlineData(1)]
-    [InlineData(1.5)]
-    public void An_UpDown_placed_on_the_form_canvas_by_the_Toolbar_fallback_receives_the_click(double scaling)
-    {
-        var blocks = $"""
-            Begin MSComctlLib.Toolbar Toolbar1
-                Align = 1
-                Width = 4560
-                Height = 1050
-                Begin VB.CommandButton Holder
-                    Left = 150
-                    Top = 450
-                    Width = 900
-                    Height = 495
-            {Block("MSComCtl2.UpDown", "UpDown1")}
-                End
-            End
-            """;
-        AssertOverlap("Form", scaling, blocks, """
-            Private Sub Holder_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)
-                Debug.Print "holder " & UpDown1.Value
-            End Sub
-            """, "up1 1");
-    }
-
     // This spelling of _version leaves the FlatScrollBar carried.
     private static string FlatScrollBarBlock(string name) => $"""
         Begin MSComCtl2.FlatScrollBar {name}
