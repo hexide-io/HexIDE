@@ -932,6 +932,51 @@ public class MDIAlignedControlsTests
         run.Errors.Should().BeEmpty();
     }
 
+    // #7495: a form with no right-edge box keeps the events it had, by code and by a person's hand.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_form_with_a_left_box_resizes_as_it_did(double scaling)
+    {
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            MDIForm1.Width = MDIForm1.Width + 1500
+            MDIForm1.Height = MDIForm1.Height + 900
+            Debug.Print "drag"
+            DoEvents
+            Debug.Print "maximize"
+            DoEvents
+            Debug.Print "minimize"
+            DoEvents
+            Debug.Print "restore"
+            DoEvents
+            Debug.Print "end|" & MDIForm1.WindowState
+            """, scaling: scaling, mdiBlocks: Blocks(Picture("Picture3", 3, 0), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight & "|" & WindowState""", mdiEvents: PictureResize(3),
+            onOutput: (window, line) =>
+            {
+                if (line == "drag")
+                    typeof(IWindowImpl).GetMethod("Resize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+                        .Invoke(window.PlatformImpl, [new Size(500, 400), WindowResizeReason.User]);
+                else if (line is "maximize" or "minimize" or "restore")
+                    window.WindowState = line == "maximize" ? WindowState.Maximized
+                        : line == "minimize" ? WindowState.Minimized : WindowState.Normal;
+                else
+                    return;
+                Dispatcher.UIThread.RunJobs();
+            });
+
+        run.Errors.Should().BeEmpty();
+        // Recorded from main at ec1a6781f, before right-edge boxes. These are HexIDE's events, not VB6 measurements.
+        run.Log.Should().Equal(
+            "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "3600|2655|0", "P3 Resize|900|2715",
+            "MDIForm1 Activate", "MDIForm1 Resize", "5100|2655|0", "MDIForm1 Resize", "5100|3555|0",
+            "P3 Resize|900|3615", "drag", "MDIForm1 Resize", "6540|5640|0", "P3 Resize|900|5700", "maximize",
+            "MDIForm1 Resize", "6540|5640|2", "minimize", "MDIForm1 Resize", "6540|5640|1", "restore",
+            "MDIForm1 Resize", "6540|5640|0", "end|0");
+    }
+
     private static void Refuses(string blocks, string feature, string? statement = null, IDeserializeErrorSink? errorSink = null,
         string mdiLoad = "", Action<VBFormRuntime, string>? onOutput = null, double scaling = 1, string mdiResize = "")
     {

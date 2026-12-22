@@ -4837,6 +4837,8 @@ This extends project ra's [intrinsic-control containment measurements](../../../
 - **AND** the Immediate window SHALL say why once in a run
 - **AND** minimizing and restoring the form, or moving it to a screen with another scaling, SHALL raise no Resize and say nothing
 
+The resizes VB6 was measured on are [#7725](https://github.com/hexide-io/HexIDE/issues/7725).
+
 #### Scenario: Refuse a re-show or direct positioning on a shared edge
 
 - **WHEN** the program sets Visible to True on a hidden control on a shared edge, assigns Top or Left to a PictureBox on a shared edge, or calls its Move method
