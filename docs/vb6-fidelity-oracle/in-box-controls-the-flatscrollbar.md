@@ -273,3 +273,26 @@ be shared, and the clamp without Change is the one behaviour that must not be.
 - `AboutBox`, which opens a dialog;
 - `hWnd` reads;
 - `MouseIcon`.
+
+### Orientation, Appearance, Arrows and MousePointer, MouseIcon, and Refresh with an argument (2026-12-22, #7588, SP6)
+
+**The question.** The section above measured the Integer properties and `Enabled`. Do `Orientation`, `Appearance`,
+`Arrows` and `MousePointer` convert the same way? And what do `MouseIcon` and `Refresh 1` do?
+
+**The probe.** Each value was stored into the `FlatScrollBar` on `Form1`, then read back with `TypeName` and its value.
+hexide-docs specified it, and hexide-frm built it with `/make` as native code and as p-code and ran it unelevated on the
+Win10 guest's console. The two builds logged the same lines.
+
+| Property | Stored, and what it read |
+|---|---|
+| `Orientation` | `"1"`: Long 1; `1.6`: **380**; `True`: **380** |
+| `Appearance` | `"2"`: Long 2; `1.5`: Long 2; `True`: **380** |
+| `Arrows` | `"1"`: Long 1; `2.5`: Long 2 |
+| `MousePointer` | `"11"`: Long 11; `11.5`: Long 12; `True`: **380** |
+
+`Set FlatScrollBar1.MouseIcon = Form1.Icon` succeeded, and `TypeName(.MouseIcon)` is `Picture`. `Refresh 1` raised 450
+late-bound. Early-bound, it's the compile error "Wrong number of arguments or invalid property assignment".
+
+**What it shows.** **These properties also convert as `CInt` does, then meet the property's range.** Halves go to the
+even neighbour, so 1.5 and 2.5 are 2 and 11.5 is 12. `True` is -1, and 1.6 rounds to 2, which Orientation's 0 to 1
+refuses with 380.

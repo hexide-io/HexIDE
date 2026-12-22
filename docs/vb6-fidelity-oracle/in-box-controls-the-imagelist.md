@@ -373,3 +373,37 @@ round trips of the three saved forms above. Draw, Overlay, hImageList and Extrac
 implemented, per the supervisor decisions on #1083; HexIDE has no device contexts or native handles.
 The original probe pictures remain under `input/imagelist/pictures`; the forms and companions are under
 `saved/imagelist` and walked by the round-trip lane. No new VB6 measurements were made in that implementation.
+
+### Conversions into the ImageList's properties, and keys that differ only in case (2026-12-22, #7588, SP6)
+
+**The question.** What do the ImageList's size, colour and mask properties do with a String, a fractional number, a
+Boolean or a Currency? Is a `ListImages` key found when its case differs?
+
+**The probe.**
+- **The control:** an empty MSComctlLib 6 `ImageList1` on `Form1`. Each property was set, then read back with `TypeName`
+  and its value.
+- **The keys:** a second ImageList, `ImageList2`, took `ListImages.Add , "Key1", Form1.Icon`, then the reads and the
+  second `Add` below.
+- **The run:** hexide-docs specified it, and hexide-frm built it with `/make` as native code and as p-code and ran it
+  unelevated on the Win10 guest's console. The two builds logged the same lines.
+
+| Stored | `ImageWidth`, `ImageHeight` | `MaskColor` | `UseMaskColor` |
+|---|---|---|---|
+| `"16"`, `"255"` | Integer 16 | Long 255 | |
+| `16.6`, `255.5` | Integer 17 | Long 256 | |
+| `True` | **380**, unchanged | Long -1 | |
+| `CCur(20)` | Integer 20 | | |
+| `1`, `"True"`, `"1"`, `0.5` | | | True, each |
+
+`BackColor = "&HFF&"` raised 13, and `BackColor` stayed `&H80000005&` (-2147483643).
+
+**Keys.** `ListImages("key1")` and `ListImages("KEY1")` each raised 35601, element not found.
+`ListImages.Add , "KEY1", Form1.Icon` then succeeded, and `Count` was 2.
+
+**What it shows.**
+- **The sizes convert as an Integer does and then meet their own check,** as the FlatScrollBar's do. `True` is -1, which
+  they refuse with 380. 16.6 rounds to 17.
+- **`MaskColor` takes any number as a Long,** `True` as -1 included, and 255.5 rounds to 256. A colour String in `&H…&`
+  form isn't converted: it's 13.
+- **`UseMaskColor` takes any nonzero number, or `"True"`, as True.**
+- **ListImages keys are case-sensitive.** `"Key1"` and `"KEY1"` are two keys.
