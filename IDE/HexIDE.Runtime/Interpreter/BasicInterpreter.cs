@@ -861,6 +861,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     internal Vb6Value CopyDeclaredArrayForStore(Vb6Value v) => v.Value is VBArray array
         ? v.WithArray(array.CopyForLet(element => CopyElement(element, 1))) : CopyForStore(v);
 
+    internal Vb6Value CopyObjectArrayForStore(VBArray source, VBArray destination)
+    {
+        var copy = source.CopyForLet(element => element.Value is null ? Vb6Value.Nothing : CopyElement(element, 1),
+            destination.ElementType);
+        copy.DeclaredClass = destination.DeclaredClass;
+        copy.DeclaredControlView = destination.DeclaredControlView;
+        return Vb6Value.NewArray(copy);
+    }
+
     private Vb6Value CopyForStore(Vb6Value v, int depth) => v.Value switch
     {
         string => v.CopyString(),
@@ -1449,7 +1458,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         foreach (var module in Modules.All)
             if (module.Kind == InterpreterModuleKind.Class && module.PrePass.PredeclaredId)
             {
-                SeedProgramGlobal(module.Name, () => Vb6Value.Nothing);
+                SeedProgramGlobal(module.Name, () => Vb6Value.Nothing, module.Name);
                 if (rootEnv.TryGetVariableLocation(module.Name, out var slot))
                 {
                     ExecutionContext.State.MarkAutoNew(slot, module.Name, module.Name);
@@ -1748,13 +1757,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // Allocate a shared slot for `name` exactly once (reusing an existing one if any module env already has it —
     // the recompile-reuse case), then point every module env's `name` at that one slot. Distinct from
     // AllocVariable, which always allocs and would produce a separate slot per env.
-    private void SeedProgramGlobal(string name, Func<Vb6Value> factory)
+    private void SeedProgramGlobal(string name, Func<Vb6Value> factory, string? declaredClass = null)
     {
         int slot = -1;
         foreach (var m in Modules.All)
             if (m.ModuleEnv.TryGetVariableLocation(name, out var existing)) { slot = existing; break; }
         if (slot < 0)
-            slot = ExecutionContext.State.Alloc(factory());
+            slot = ExecutionContext.State.Alloc(factory(), null, declaredClass);
         else
             // Recompile over a reused rootEnv (VBWindowContext.SetCode): refresh the reused slot to THIS
             // interpreter's object so the `Err` field the traps write IS the slot user code reads (a fresh run
@@ -2053,7 +2062,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             if (form.Kind == InterpreterModuleKind.Form)
             {
                 if (!rootEnv.TryGetVariableLocation(form.Name, out _))
-                    SeedProgramGlobal(form.Name, () => Vb6Value.Nothing);
+                    SeedProgramGlobal(form.Name, () => Vb6Value.Nothing, form.Name);
                 if (primaryModule.ModuleEnv.TryGetVariableLocation(form.Name, out var slot)
                     || form.ModuleEnv.TryGetVariableLocation(form.Name, out slot))
                     ExecutionContext.State.MarkDefaultForm(slot, form);
@@ -2258,7 +2267,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             throw new ArgumentException($"{form.Name} is not a form module", nameof(form));
         var instance = NewUnboundFormInstance(form);
         var reference = Vb6Value.NewObject(instance);
-        SeedProgramGlobal(form.Name, () => reference);
+        SeedProgramGlobal(form.Name, () => reference, form.Name);
         if (form.ModuleEnv.TryGetVariableLocation(form.Name, out var slot))
             instance.InstanceEnv.DefineVariable(form.Name, slot);
         AddRef(reference);
@@ -2534,6 +2543,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // NOT the return-name (its hold transfers to the caller) and NOT ByRef params (they alias the caller slot).
         var ownedSlots = new List<int>();
         callee.ReturnName = proc.IsFunction ? proc.Name : null;
+        callee.ReturnsVariant = proc.ReturnsVariant;
         bool countMe = me is not null && !IsLifecycleHook(proc.Name);
         var refSlots = new List<int>();
         var fixedStringCopies = new List<(int Slot, IByRefTarget Target)>();
@@ -2550,7 +2560,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         {
             if (me is { } m)
             {
-                ExecutionContext.AllocVariable(callee, "Me", m);
+                ExecutionContext.AllocVariable(callee, "Me", m, declaredClass: owner.Name);
                 if (countMe)
                 {
                     AddRef(m);
@@ -2570,6 +2580,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     checkedArrayReturn = seed.Type;
                 ExecutionContext.AllocVariable(callee, proc.Name, seed,
                     proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType) ? proc.ReturnType : null);
+                if (!proc.ReturnType.IsArray)
+                    ExecutionContext.SetReceiverReadView(callee, proc.Name, DeclaredReceiverView(proc.ReturnUdtTypeName));
                 hasReturnSlot = true;
             }
             if (proc.Body != null || proc.Declaration != null)
@@ -2646,10 +2658,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         ? returned.ViewedAs(declaredClass.Name)
                     : proc.ReturnsVariant ? returned.AsVariant()
                     // The generic Control return view binds list members late, as an Object result does (#5135).
-                    : returned.Value is Avalonia.Controls.Control list && AvaloniaInterop.ListMembers.IsList(list)
-                      && string.Equals(proc.ReturnUdtTypeName, "Control", StringComparison.OrdinalIgnoreCase)
-                        ? returned.ViewedAs("Control")
-                    : returned.ReadFromControlSlot ? returned.ViewedAs(returned.DeclaredAs)
+                    : returned.Type == Vb6Value.ValueType.Control && GenericReceiverView(proc.ReturnUdtTypeName) == "Control"
+                        ? returned.ViewedFromSlot("Control")
+                    : returned.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form }
+                      && GenericReceiverView(proc.ReturnUdtTypeName) == "Form" ? returned.ViewedAs("Form")
+                    : proc.ReturnUdtTypeName is { } returnClass && DeclaredReceiverView(returnClass) is { } returnView
+                        ? returned.AsVariantSubtype().ViewedAs(returnView)
+                    : returned.ReadFromControlSlot ? returned.ViewedAs(null)
                     : returned;
             foreach (var (slot, target) in fixedStringCopies)
                 target.Write(ExecutionContext.State[slot]);
@@ -3024,6 +3039,27 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     private static Vb6Value.ValueType? DeclaredSlotType(ParamInfo p) =>
         p.DeclaredType is { } dt && VbNumeric.IsDeclarableScalar(dt) ? dt : null;
 
+    // The generic receiver's declaration decides member reads on parameters and Function results (#7539).
+    private static string? GenericReceiverView(string? name) => name?.ToUpperInvariant() switch
+    {
+        "CONTROL" or "VB.CONTROL" => "Control",
+        "FORM" or "VB.FORM" => "Form",
+        _ => null,
+    };
+
+    internal string? DeclaredReceiverView(string? name)
+    {
+        if (name is null)
+            return null;
+        var dot = name.IndexOf('.');
+        var projectType = dot >= 0 && name.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase)
+            ? name[(dot + 1)..] : name;
+        if (Modules.TryGet(projectType, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form)
+            return module.Name;
+        var intrinsicName = name.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) ? name[3..] : name;
+        return GenericReceiverView(name) ?? (ControlObjectType.IsIntrinsic(intrinsicName) ? intrinsicName : ControlClassFor(name));
+    }
+
     private async Task BindParameters(ProcedureInfo proc, IReadOnlyList<CallArg> args, ExecutionEnvironment callee, ModuleInfo owner,
         List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies)
     {
@@ -3063,6 +3099,10 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 callee.VariantParameters.Add(p.Name);
             if (p.DeclaredObject)
                 callee.ObjectParameters.Add(p.Name);
+            // A shared ByRef slot keeps the caller's storage rules. A Control or Form parameter reads
+            // through its own declaration (#7539, D38 and D39).
+            if (p.ByRef && !p.IsArray && GenericReceiverView(p.TypeName) is { } receiverView)
+                callee.SetByRefReceiverView(p.Name, receiverView);
 
             // A blank slot at this position (`Foo 1, , 3`) occupies it only so the arguments after it bind
             // correctly. It is NOT a value: fall through to the Optional branch so the parameter takes its
@@ -3161,9 +3201,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     var stored = DeclaredSlotType(p) is { } dt
                         ? VbNumeric.CoerceOnStore(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext).CopyString()
                         : CopyForStore(passed);
+                    var parameterView = p.TypeName is { } parameterClassName ? DeclaredReceiverView(parameterClassName) : null;
                     ExecutionContext.AllocVariable(callee, p.Name, stored, DeclaredSlotType(p),
-                        declaredClass: !p.ByRef && p.TypeName is { } parameterClassName ? ProjectClassFor(parameterClassName)?.Name : null);
+                        declaredClass: p.ByRef ? null : parameterView);
                     MarkParameterSlot(p, callee);
+                    // A copied ByRef argument uses its parameter's read type and the existing concrete-member dispatch (#186).
+                    if (p.ByRef && parameterView is not (null or "Form" or "Control")
+                        && callee.TryGetOwnVariableLocation(p.Name, out var copiedSlot))
+                        ExecutionContext.State.MarkSpecificReadView(copiedSlot);
                     // A ByVal object param is a counted hold for the call's duration (so a `New T` passed straight
                     // into a call terminates right after the call, per the oracle); release it at scope-exit. A ByVal
                     // array is the callee's own copy, whose objects the copy holds, so it is released there too.
@@ -3193,6 +3238,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 if (DeclaredSlotType(p) is { } declaredSlot)
                     value = VbNumeric.CoerceOnStore(value, declaredSlot, proc.Body as Antlr4.Runtime.ParserRuleContext);
                 ExecutionContext.AllocVariable(callee, p.Name, value, DeclaredSlotType(p));
+                if (!p.IsArray)
+                    ExecutionContext.SetReceiverReadView(callee, p.Name, DeclaredReceiverView(p.TypeName));
                 MarkParameterSlot(p, callee);
             }
             else

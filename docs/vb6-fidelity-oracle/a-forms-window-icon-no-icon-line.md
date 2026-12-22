@@ -174,3 +174,33 @@ back, as `&HBBGGRR`, at (5, 5), (20, 20), (40, 40) and (60, 60). The box's backg
 - **A missing mask is 481 at every depth.** The section above measured that at 32 bits only.
 - **Only the image it takes is checked.** A first image it can't use is 481, whether a PNG or maskless, even though a
   later one would load. A maskless image after the one it takes changes nothing.
+
+### Which image `ListImages.Add` takes from a form's icon (2026-12-22, #7588, SP6)
+
+**The question.** The two sections above say which image `LoadPicture` takes from an icon file. An ImageList takes its
+`ImageWidth` and `ImageHeight` from the first picture added. Given a form's `Icon` holding several images, does
+`ListImages.Add` see the same one? And does an icon saved in the form's `.frx` behave like one from `LoadPicture`?
+
+**The probe.**
+- **Build and run:** six projects, VB6 SP6, `/make`, native code and p-code, run unelevated on the Win10 guest's console
+  by hexide-docs. The two builds logged the same lines.
+- **The icons:** hand-built, 4 bits a pixel with an AND mask, each image one solid colour: 16 red, 32 green, 48 blue.
+- **Each project** has the icon in `Form1.frx`, and an empty MSComctlLib ImageList. It runs
+  `ImageList1.ListImages.Add , "Key1", Form1.Icon` and reads the sizes back. It then draws the ListImage with
+  `Draw hDC, 0, 0, 0` on a white PictureBox and reads (5, 5), (20, 20) and (40, 40) with `Point`, as `&HBBGGRR`.
+- **Then again,** after `ListImages.Clear` and `Set Form1.Icon = LoadPicture` of the same file. Every row matched.
+
+| The icon's images, in order | `Form1.Icon` and `ListImages(1).Picture`, HIMETRIC | `ImageWidth` × `ImageHeight` | Drawn at 5, 20 and 40 |
+|---|---|---|---|
+| 16, 32, 48 | 847 × 847 | 32 × 32 | green, green, white |
+| 48, 32, 16 | 847 × 847 | 32 × 32 | green, green, white |
+| 16, 48 | 423 × 423 | 16 × 16 | red, white, white |
+| 48, 16 | 1270 × 1270 | 48 × 48 | blue, blue, blue |
+| one 16 | 423 × 423 | 16 × 16 | red, white, white |
+| one 48 | 1270 × 1270 | 48 × 48 | blue, blue, blue |
+
+**What it shows.**
+- **The image is the first 32 by 32 one, or the first image when there's none,** as `LoadPicture` takes it.
+- **The choice is already made in `Form1.Icon`,** whose own size is the chosen image's. The `.frx` makes no difference.
+
+**Not measured:** an icon from `LoadResPicture`; several 32-by-32 images at different depths, through an ImageList.

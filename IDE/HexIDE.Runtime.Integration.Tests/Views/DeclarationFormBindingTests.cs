@@ -1,0 +1,516 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using HexIDE.IDE;
+using HexIDE.Integration.Tests.Views;
+using HexIDE.Runtime.Components.InBox;
+using HexIDE.Runtime.Interpreter;
+
+namespace HexIDE.Runtime.Integration.Tests.Views;
+
+public class DeclarationFormBindingTests
+{
+    // #7539, round 10, Table 1: vb6.exe SP6, native and p-code (2026-12-22).
+    private static readonly Cell[] PatternA =
+    [
+        new("Class1", 'C', true), new("Object", 'C', false), new("Variant", 'C', false),
+        new("Label", 'L', true), new("Control", 'L', false), new("Object", 'L', false), new("Variant", 'L', false),
+        new("Form1", 'F', true), new("Form", 'F', false), new("Object", 'F', false), new("Variant", 'F', false),
+    ];
+
+    private sealed record Cell(string Type, char Kind, bool Early, string Detail = "")
+    {
+        public string Label => $"{Detail}{Type} ({Kind})";
+        public string Source => Kind switch { 'C' => "New Class1", 'L' => "Form1.Label1", _ => "Form1" };
+        public string Expected => Kind == 'C'
+            ? (Early ? "error 6" : "35000")
+            : (Early ? "True" : "False");
+        public string Read(string slot) => Kind switch
+        {
+            'C' => $"{slot}.P * 7000",
+            'L' => $"{slot}.Tag < v",
+            _ => $"{slot}.Label1.Tag < v",
+        };
+    }
+
+    private static IEnumerable<Cell> Cells(int form) => form switch
+    {
+        9 => [new("Class1", 'C', true, "Local As New "), new("Class1", 'C', true, "Module As New ")],
+        15 => PatternA.Where(c => c.Early).Select(c => c with { Early = false, Detail = "ParamArray " }),
+        19 => PatternA.Select(c => c with { Early = false }),
+        24 or 29 => PatternA.Where(c => c.Type is not ("Label" or "Form1")), // #3924, held by #7624.
+        28 or 32 => [new("Class1", 'C', true)],
+        33 => PatternA.Where(c => c.Early).SelectMany(c => new[]
+        {
+            c with { Early = false, Detail = "Default " },
+            c with { Early = false, Detail = "Item " },
+        }),
+        34 => [new("Class2", 'C', true, "Me "), new("Form1", 'F', true, "Me ")],
+        35 => [new("Label", 'L', true, "Label1 "), new("Label", 'L', true, "Label2(0) "), new("Label", 'L', true, "Form1.Label2(0) ")],
+        37 => [new("Class2", 'C', true, "WithEvents ")],
+        38 => PatternA.Where(c => c.Kind != 'C').SelectMany(c => new[]
+        {
+            c with { Detail = "ByRef " }, c with { Detail = "ByVal " },
+        }),
+        39 => PatternA.Where(c => c.Kind != 'C'),
+        _ => PatternA,
+    };
+
+    public static TheoryData<int, string> DeclarationForms
+    {
+        get
+        {
+            var rows = new TheoryData<int, string>();
+            for (int form = 1; form <= 39; form++)
+            {
+                rows.Add(form, "\"10\"");
+                if (Cells(form).Any(c => c.Kind != 'C'))
+                    rows.Add(form, "10");
+            }
+            return rows;
+        }
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(DeclarationForms))]
+    public async Task Member_reads_follow_the_declaration(int form, string tag)
+    {
+        var body = new StringBuilder($"Form1.Label1.Tag = {tag}\nForm1.Label2(0).Tag = {tag}\n");
+        var declarations = new StringBuilder();
+        var procedures = new StringBuilder();
+        var formDeclarations = new StringBuilder();
+        var formProcedures = new StringBuilder();
+        var classDeclarations = new StringBuilder();
+        var classProcedures = new StringBuilder();
+        var expected = new List<string>();
+        foreach (var cell in Cells(form).Where(c => tag != "10" || c.Kind != 'C'))
+        {
+            var probe = $"Probe{expected.Count + 1}";
+            var slot = $"s{expected.Count + 1}";
+            var type = cell.Type;
+            var source = cell.Source;
+            string Read(string expr) => Report(cell.Label, cell.Read(expr));
+            void Local(string code) => Sub(procedures, probe, "", code);
+            void CallLocal(string code)
+            {
+                Local(code);
+                body.AppendLine(probe);
+            }
+
+            expected.Add($"{cell.Label}={cell.Expected}");
+            switch (form)
+            {
+                case 1:
+                case 2:
+                    CallLocal($"{(form == 1 ? "Dim" : "Static")} s As {type}\nSet s = {source}\n{Read("s")}");
+                    break;
+                case 3:
+                case 4:
+                case 8:
+                    var member = form == 8 ? $"{slot}(0)" : slot;
+                    declarations.AppendLine($"{(form == 4 ? "Public" : "Private")} {member} As {type}");
+                    CallLocal($"Set {member} = {source}\n{Read(member)}");
+                    break;
+                case 5:
+                case 6:
+                case 7:
+                    var arrayDeclaration = form switch
+                    {
+                        5 => $"Dim s(0) As {type}",
+                        6 => $"Dim s() As {type}\nReDim s(0)",
+                        _ => $"ReDim s(0) As {type}",
+                    };
+                    CallLocal($"{arrayDeclaration}\nSet s(0) = {source}\n{Read("s(0)")}");
+                    break;
+                case 9:
+                    if (cell.Detail.StartsWith("Module", StringComparison.Ordinal))
+                    {
+                        declarations.AppendLine($"Private {slot} As New Class1");
+                        CallLocal(Read(slot));
+                    }
+                    else
+                        CallLocal($"Dim s As New Class1\n{Read("s")}");
+                    break;
+                case 10:
+                case 11:
+                case 12:
+                case 13:
+                case 14:
+                    var modifier = form switch
+                    {
+                        11 => "ByVal ",
+                        12 or 13 => "Optional ByVal ",
+                        14 => "Optional ",
+                        _ => "",
+                    };
+                    var omitted = form is 13 or 14;
+                    Sub(procedures, probe, $"{modifier}q As {type}", omitted ? $"Set q = {source}\n{Read("q")}" : Read("q"));
+                    if (form == 10)
+                        body.AppendLine($"Dim {slot} As {type}\nSet {slot} = {source}\n{probe} {slot}");
+                    else
+                        body.AppendLine(omitted ? probe : $"{probe} {source}");
+                    break;
+                case 15:
+                    Sub(procedures, probe, "ParamArray a()", Read("a(0)"));
+                    body.AppendLine($"{probe} {source}");
+                    break;
+                case 16:
+                    Sub(procedures, probe, $"a() As {type}", Read("a(0)"));
+                    body.AppendLine($"Dim {slot}(0) As {type}\nSet {slot}(0) = {source}\n{probe} {slot}");
+                    break;
+                case 17:
+                    procedures.AppendLine($"Public Property Set {probe}(ByVal q As {type})\n{Read("q")}\nEnd Property");
+                    body.AppendLine($"Set {probe} = {source}");
+                    break;
+                case 18:
+                case 19:
+                case 22:
+                    var get = $"Get{probe}";
+                    var isArray = form == 19;
+                    var returnType = isArray ? $"{type}()" : type;
+                    var functionBody = isArray
+                        ? $"Dim s(0) As {type}\nSet s(0) = {source}\n{get} = s"
+                        : $"Set {get} = {source}";
+                    if (form == 22)
+                    {
+                        functionBody += $"\n{Read(get)}";
+                        body.AppendLine($"Dim {slot} As {type}\nSet {slot} = {get}()");
+                    }
+                    else
+                        CallLocal(Read(isArray ? $"{get}()(0)" : $"{get}()"));
+                    procedures.AppendLine($"Private Function {get}() As {returnType}\n{functionBody}\nEnd Function");
+                    break;
+                case 20:
+                case 21:
+                    var getter = $"Get{probe}";
+                    (form == 20 ? procedures : classProcedures).AppendLine(
+                        $"Public Property Get {getter}() As {type}\nSet {getter} = {source}\nEnd Property");
+                    CallLocal(form == 20 ? Read(getter) : $"Dim o As Class2\nSet o = New Class2\n{Read($"o.{getter}")}");
+                    break;
+                case 23:
+                    classDeclarations.AppendLine($"Public {slot} As {type}");
+                    CallLocal($"Dim o As Class2\nSet o = New Class2\nSet o.{slot} = {source}\n{Read($"o.{slot}")}");
+                    break;
+                case 24:
+                case 25:
+                case 26:
+                case 27:
+                case 28:
+                case 29:
+                    var field = form switch { 25 => "m(0)", 26 or 27 => "m()", _ => "m" };
+                    var fieldType = form == 28 ? "New Class1" : type;
+                    var fieldRead = form switch
+                    {
+                        25 or 26 or 27 => "h.m(0)", 29 => "h.inner.m", _ => "h.m",
+                    };
+                    var holder = $"Holder{probe}";
+                    var inner = $"Inner{probe}";
+                    if (form == 29)
+                        declarations.AppendLine($"Private Type {inner}\n    {field} As {fieldType}\nEnd Type");
+                    declarations.AppendLine($"Private Type {holder}\n    {(form == 29 ? $"inner As {inner}" : $"{field} As {fieldType}")}\nEnd Type");
+                    var initialize = form switch
+                    {
+                        26 => $"ReDim h.m(0)\nSet {fieldRead} = {source}",
+                        27 => $"Dim src(0) As {type}, x As Variant\nSet src(0) = {source}\nx = src\nOn Error Resume Next\nh.m = x",
+                        28 => "",
+                        _ => $"Set {fieldRead} = {source}",
+                    };
+                    CallLocal($"Dim h As {holder}\n{initialize}\n{Read(fieldRead)}");
+                    break;
+                case 30:
+                    CallLocal($"Dim col As Collection, e As {type}\nSet col = New Collection\ncol.Add {source}\nFor Each e In col\n{Read("e")}\nNext");
+                    break;
+                case 31:
+                case 32:
+                    var with = form == 31 ? $"Dim s As {type}\nSet s = {source}\nWith s" : "With New Class1";
+                    CallLocal($"{with}\n{Read("")}\nEnd With");
+                    break;
+                case 33:
+                    var item = cell.Detail == "Item " ? "col.Item(1)" : "col(1)";
+                    CallLocal($"Dim col As Collection\nSet col = New Collection\ncol.Add {source}\n{Read(item)}");
+                    break;
+                case 34:
+                    if (cell.Kind == 'C')
+                    {
+                        classProcedures.AppendLine("Public Property Get P() As Integer\nP = 5\nEnd Property");
+                        Sub(classProcedures, probe, "", Read("Me"), "Public");
+                        CallLocal($"Dim o As Class2\nSet o = New Class2\no.{probe}");
+                    }
+                    else
+                    {
+                        Sub(formProcedures, probe, "", Read("Me"), "Public");
+                        body.AppendLine($"Form1.{probe}");
+                    }
+                    break;
+                case 35:
+                    if (cell.Detail.StartsWith("Form1.", StringComparison.Ordinal))
+                        CallLocal(Read("Form1.Label2(0)"));
+                    else
+                    {
+                        Sub(formProcedures, probe, "", Read(cell.Detail.TrimEnd()), "Public");
+                        body.AppendLine($"Form1.{probe}");
+                    }
+                    break;
+                case 36:
+                    var eventName = $"Event{probe}";
+                    classDeclarations.AppendLine($"Public Event {eventName}(ByVal q As {type})");
+                    Sub(classProcedures, $"Raise{probe}", "", $"RaiseEvent {eventName}({source})", "Public");
+                    Sub(formProcedures, $"src_{eventName}", $"ByVal q As {type}", Read("q"));
+                    Sub(formProcedures, probe, "", $"Set src = New Class2\nsrc.Raise{probe}", "Public");
+                    body.AppendLine($"Form1.{probe}");
+                    break;
+                case 37:
+                    classProcedures.AppendLine("Public Property Get P() As Integer\nP = 5\nEnd Property");
+                    formDeclarations.AppendLine("Private WithEvents we As Class2");
+                    Sub(formProcedures, probe, "", $"Set we = New Class2\n{Read("we")}", "Public");
+                    body.AppendLine($"Form1.{probe}");
+                    break;
+                case 38:
+                case 39:
+                    Sub(procedures, probe, $"{cell.Detail}{slot} As {type}", Read(slot), "Public");
+                    if (form == 38)
+                    {
+                        Sub(formProcedures, $"Call{probe}", "", $"{probe} {(cell.Kind == 'L' ? "Label1" : "Me")}", "Public");
+                        body.AppendLine($"Form1.Call{probe}");
+                    }
+                    else
+                        body.AppendLine($"{probe} {source}");
+                    break;
+            }
+        }
+
+        if (form == 36)
+            formDeclarations.AppendLine("Private WithEvents src As Class2");
+        var actual = await PropertyAssignmentTests.RunBindingProbe(body.ToString(), withClass: true,
+            declarations: declarations.ToString(), procedures: procedures.ToString(), formCode: $"{formDeclarations}\n{formProcedures}",
+            class2Code: $"{classDeclarations}\n{classProcedures}");
+        actual.Should().Equal(expected, "D{0:00}, Tag = {1}", form, tag);
+    }
+
+    private static void Sub(StringBuilder module, string name, string parameters, string body, string visibility = "Private") =>
+        module.AppendLine($"{visibility} Sub {name}({parameters})\n{body}\nEnd Sub");
+
+    private static string Report(string cell, string expression) => $"""
+        Dim v, answer
+        v = 9
+        On Error Resume Next
+        Err.Clear
+        answer = {expression}
+        If Err.Number = 0 Then
+            Debug.Print "{cell}=" & CStr(answer)
+        Else
+            Debug.Print "{cell}=error " & CStr(Err.Number)
+        End If
+        """;
+
+    // #7539, round 10, typed MSComctlLib objects (2026-12-22 01:25Z).
+    [AvaloniaFact]
+    public async Task Typed_TreeView_nodes_keep_their_members()
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn("""
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin MSComctlLib.TreeView TreeView1
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """);
+        var values = new List<Vb6Value>();
+        var interpreter = new BasicInterpreter(new Capture(values), ctx, env, """
+            Dim ns As MSComctlLib.Nodes
+            Dim n As MSComctlLib.Node
+            Set ns = TreeView1.Nodes
+            Set n = TreeView1.Nodes.Add(, , , "42")
+            On Error Resume Next
+            Debug.Print CStr(ns.Count)
+            Debug.Print CStr(Err.Number)
+            Err.Clear
+            Debug.Print n.Text
+            Debug.Print CStr(Err.Number)
+            """);
+        interpreter.SetAppInfo(new AppInfo(ControlLibraries: [ControlLibraries.MSComctlLib]));
+        await interpreter.Execute();
+        values.Select(value => value.Value?.ToString()).Should().Equal("1", "0", "42", "0");
+    }
+
+    // docs/vb6-fidelity-oracle/assigning-to-a-control-property.md, CallByName row.
+    [AvaloniaFact]
+    public async Task CallByName_reads_ComboBox_Text_as_a_Variant()
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Form1.Combo1.Text = "10"
+            {Report("CallByName", "CallByName(Form1.Combo1, \"Text\", 3) < v")}
+            """);
+        actual.Should().Equal("CallByName=False");
+    }
+
+    // #7539, round 10, array element passed ByRef (2026-12-22 01:25Z).
+    [AvaloniaFact]
+    public async Task A_Label_array_element_passed_ByRef_reads_early()
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe("""
+            Form1.Label1.Tag = "10"
+            Dim s(0) As Label
+            Set s(0) = Form1.Label1
+            ReadTag s(0)
+            """, procedures: $"""
+            Private Sub ReadTag(c As Label)
+                {Report("ByRef Label", "c.Tag < v")}
+            End Sub
+            """);
+        actual.Should().Equal("ByRef Label=True");
+    }
+
+    // #7539, round 11, Table 2 (2026-12-22, vb6.exe SP6, native and p-code).
+    [AvaloniaTheory]
+    [InlineData("field")]
+    [InlineData("ByRef")]
+    [InlineData("ByVal")]
+    public async Task A_Type_field_declared_As_New_reads_early(string form)
+    {
+        var read = Report(form, form == "field" ? "h.m.P * 7000" : "q.P * 7000");
+        var actual = await PropertyAssignmentTests.RunBindingProbe(
+            $"Dim h As AutoNewHolder\n{(form == "field" ? read : "Probe h.m")}", withClass: true, declarations: """
+            Private Type AutoNewHolder
+                m As New Class1
+            End Type
+            """, procedures: $"""
+            Private Sub Probe({(form == "ByVal" ? "ByVal " : "")}q As Class1)
+                {read}
+            End Sub
+            """);
+        actual.Should().Equal($"{form}=error 6");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Dim", "Dim s As PQ.Class1\nSet s = New PQ.Class1", "s.P")]
+    [InlineData("ByVal", "ByValProbe New PQ.Class1", "")]
+    [InlineData("ByRef", "Dim s As PQ.Class1\nSet s = New PQ.Class1\nByRefProbe s", "")]
+    [InlineData("Optional", "OptionalProbe", "")]
+    [InlineData("Function", "", "FQ().P")]
+    public async Task A_project_qualified_class_reads_early(string form, string setup, string expression)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe(
+            $"{setup}\n{(expression.Length == 0 ? "" : Report(form, $"{expression} * 7000"))}",
+            withClass: true, projectName: "PQ", procedures: $"""
+            Private Sub ByValProbe(ByVal q As PQ.Class1)
+                {Report(form, "q.P * 7000")}
+            End Sub
+            Private Sub ByRefProbe(q As PQ.Class1)
+                {Report(form, "q.P * 7000")}
+            End Sub
+            Private Sub OptionalProbe(Optional q As PQ.Class1)
+                Set q = New PQ.Class1
+                {Report(form, "q.P * 7000")}
+            End Sub
+            Private Function FQ() As PQ.Class1
+                Set FQ = New PQ.Class1
+            End Function
+            """);
+        actual.Should().Equal($"{form}=error 6");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Image", "s")]
+    [InlineData("Image", "s(0)")]
+    [InlineData("Label", "s")]
+    [InlineData("Label", "s(0)")]
+    public async Task A_project_class_takes_precedence_over_the_control_of_the_same_name(string className, string slot)
+    {
+        var setup = $"Dim {slot} As {className}\nSet {slot} = New {className}";
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            {setup}
+            {Report("P", $"{slot}.P")}
+            Multiply
+            """, withClass: true, className: className, procedures: $"""
+            Private Sub Multiply()
+                {setup}
+                {Report("P * 7000", $"{slot}.P * 7000")}
+            End Sub
+            """);
+        actual.Should().Equal("P=5", "P * 7000=error 6");
+    }
+
+    // #7539 round 11's review (2026-12-22), measured by hexide-docs on vb6.exe SP6, native and p-code: a bang lookup on a
+    // Controls collection held As Object or As Variant reads late, with either Tag, as its default and Item reads already did.
+    [AvaloniaTheory]
+    [InlineData("Object", "\"10\"")]
+    [InlineData("Object", "10")]
+    [InlineData("Variant", "\"10\"")]
+    [InlineData("Variant", "10")]
+    public async Task A_bang_on_a_held_Controls_collection_reads_late(string declaredAs, string tag)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Form1.Label1.Tag = {tag}
+            Dim co As {declaredAs}
+            Set co = Form1.Controls
+            {Report("bang", "co!Label1.Tag < v")}
+            """);
+        actual.Should().Equal("bang=False");
+    }
+
+    // The same review: a project class named Control, declared with its project's name, is that class, not VB's Control.
+    // VB6 and main read `a(0).P * 7000` early, error 6; round 11 had read it late.
+    [AvaloniaFact]
+    public async Task A_project_class_named_Control_reads_early_in_an_array()
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Dim a(0) As PQ.Control
+            Set a(0) = New PQ.Control
+            {Report("a(0)", "a(0).P * 7000")}
+            """, withClass: true, projectName: "PQ", className: "Control");
+        actual.Should().Equal("a(0)=error 6");
+    }
+
+    public static TheoryData<string, string, string, bool> FormLookups
+    {
+        get
+        {
+            var rows = new TheoryData<string, string, string, bool>();
+            foreach (var tag in new[] { "\"10\"", "10" })
+            {
+                foreach (var type in new[] { "Object", "Variant", "Form", "Form1", "Function" })
+                {
+                    rows.Add(type, "!", tag, type is "Form1" or "Function");
+                    rows.Add(type, ".", tag, type is "Form1" or "Function");
+                }
+                rows.Add("Variable", "!", tag, true);
+                rows.Add("Default instance", "!", tag, true);
+            }
+            return rows;
+        }
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(FormLookups))]
+    public async Task Bang_and_dot_use_the_form_receivers_declaration(string form, string separator, string tag, bool early)
+    {
+        var setup = form switch
+        {
+            "Variable" => $"Dim g As Form1\nSet g = Form1\n{Report(form, "g!Label1.Tag < v")}",
+            "Default instance" => Report(form, "Form1!Label1.Tag < v"),
+            "Function" => "Probe GF()",
+            _ => "Probe Form1",
+        };
+        var type = form is "Function" or "Variable" or "Default instance" ? "Form1" : form;
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"Form1.Label1.Tag = {tag}\n{setup}", procedures: $"""
+            Private Sub Probe(q As {type})
+                {Report(form, $"q{separator}Label1.Tag < v")}
+            End Sub
+            Private Function GF() As Form1
+                Set GF = Form1
+            End Function
+            """);
+        actual.Should().Equal($"{form}={early}");
+    }
+
+    private sealed class Capture(List<Vb6Value> values) : IBasicStandardLibrary
+    {
+        public void DebugPrint(Vb6Value value) => values.Add(value);
+        public Task<MessageBoxResult> MsgBox(string text, string? caption, MessageBoxButtons buttons, MessageBoxIcon icon) =>
+            Task.FromResult(default(MessageBoxResult));
+        public Task<string?> InputBox(string text, string? caption, string? defaultText) => Task.FromResult<string?>(null);
+    }
+}

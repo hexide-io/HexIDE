@@ -93,3 +93,20 @@ does `Unload UC1(1)` on its own raise, for an element shown, one left hidden, an
 - **`Load` asks element 0 for WriteProperties first:** the new element's ReadProperties reads the bag element 0 wrote,
   which is what #4337 saw as Value 42.
 - **An inner UserControl gets Show when its loaded parent is still hidden.**
+
+### An element shown and unloaded before its form shows (2026-12-22, #7710, SP6)
+
+**The question.** Between the rows above: an element made visible in `Form_Load`, so with its Show still to come, and
+then unloaded.
+
+**The probe.** v7710, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. `uc1(0)` is on the form, and every step below is in `Form_Load`.
+
+| In `Form_Load` | Element 1 raised | When the form then showed, and unloaded |
+|---|---|---|
+| Load, Visible = True, Unload | Initialize, Resize, ReadProperties, then **Terminate alone** | nothing for element 1 |
+| Load, `Visible = True`, `Visible = False`, Unload | the same | nothing |
+| Load, Unload | the same | nothing |
+| Load, `Visible = True`, and no Unload | Initialize, Resize, ReadProperties | Show; then Hide and Terminate, after element 0's |
+
+**So an element whose Show never ran gets no Hide** (discriminating: `Load, Visible = True, Unload`; rules out Hide
+following the `Visible` property). Neither assignment of `Visible` raised anything while the form was still loading.

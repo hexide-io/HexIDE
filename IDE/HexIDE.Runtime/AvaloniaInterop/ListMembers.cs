@@ -125,12 +125,12 @@ internal static class ListMembers
         }
         if (control is VBComboBox combo && member.Equals("Text", StringComparison.OrdinalIgnoreCase))
         {
-            value = new Vb6Value(combo.VBText);
+            value = new Vb6Value(combo.VBText).AsFixedType();
             return true;
         }
         if (control is VBListBox textList && member.Equals("Text", StringComparison.OrdinalIgnoreCase))
         {
-            value = new Vb6Value(textList.ListIndexText);
+            value = new Vb6Value(textList.ListIndexText).AsFixedType();
             return true;
         }
         if (member.Equals("NewIndex", StringComparison.OrdinalIgnoreCase))
@@ -190,11 +190,12 @@ internal static class ListMembers
     }
 
     /// <summary><c>List(i)</c>, read: the item's text, or "" outside the list.</summary>
-    public static Vb6Value ReadItem(Control control, IReadOnlyList<Vb6Value> indexes)
+    public static Vb6Value ReadItem(Control control, IReadOnlyList<Vb6Value> indexes, bool lateBound)
     {
         var list = (SelectingItemsControl)control;
         var index = Index(indexes, "List");
-        return new Vb6Value(ItemText(list, index));
+        var value = new Vb6Value(ItemText(list, index));
+        return control is VBListBox || control is VBComboBox && !lateBound ? value.AsFixedType() : value;
     }
 
     internal static string ItemText(SelectingItemsControl list, int index) =>

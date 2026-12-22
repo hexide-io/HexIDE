@@ -493,3 +493,80 @@ Re-run on the guest's console (2026-11-18, #4768), the IDE, p-code and native ag
   argument's value, whatever operators it holds: `=` and `Or`, the two lowest, included.
 - **Why it was measured:** HexIDE's grammar bound `:=` tighter than `+` and read `F(n:=i + 1)` as `(n:=i) + 1`, refusing
   it. A literal value, as every earlier row on this page has, can't tell the two groupings apart (#4851).
+
+### Named arguments to the other control and form methods (2026-12-22, #7584, SP6)
+
+**The question.** #1474 measured seven methods. Do the other intrinsic methods take their type library's names, and what does a
+skipped optional argument do?
+
+**The probe.** VB6 SP6, `/make` as native code and as p-code, run unelevated on the Win10 guest's console by hexide-docs. The two builds logged the same lines. A row that didn't compile was a project of its own. Every call is early-bound, from a standard module, on a control or form named by its form.
+
+**`Move`, on a CommandButton, CheckBox, OptionButton, Label, Frame, ListBox, ComboBox, HScrollBar, VScrollBar, Image, PictureBox, Shape, DriveListBox, DirListBox, FileListBox and Data:**
+- `Move Top:=300, Left:=200` put each at 200, 300.
+- `Move 100, Width:=700`, which leaves out Top, raised **448**, "Named argument not found", on each. Whether the control moved first wasn't read.
+
+**`ZOrder Position:=1`** raised nothing on those 16 or on a Line, nor did `Form1.ZOrder Position:=0`. **`Drag Action:=0`** raised
+nothing on those 16 less the Shape, which has no `Drag`.
+
+| Statement | Result |
+|---|---|
+| `Form2.Show Modal:=0` | True |
+| `Form2.Show OwnerForm:=Form1, Modal:=0` | True |
+| `Form2.Show OwnerForm:=Form1 (Modal omitted)` | True |
+| `Picture1.PaintPicture Y1:=0, X1:=0, Picture:=p` | FF |
+| `Picture1.PaintPicture p, 0, 0, Width1, Height1 named` | FF |
+| `Picture1.PaintPicture p, 0, 0, Opcode:=vbSrcCopy (gap)` | FF |
+| `Picture1.PaintPicture p, 0, 0, Height1:=500 (gap)` | FF |
+| `Form1.PaintPicture Y1:=0, X1:=0, Picture:=p` | FF |
+| `Form1.PaintPicture p, 0, 0, Width1, Height1 named` | FF |
+| `Form1.PaintPicture p, 0, 0, Opcode:=vbSrcCopy (gap)` | FF |
+| `Form1.PaintPicture p, 0, 0, Height1:=500 (gap)` | FF |
+| `Picture1.Point(Y:=2, X:=2)` | F0F0F0 |
+| `Picture1.ScaleX(Width:=1440, FromScale:=1, ToScale:=5)` | 1 |
+| `Picture1.ScaleY(ToScale:=5, FromScale:=1, Height:=1440)` | 1 |
+| `Picture1.ScaleY(1440, ToScale:=5) (gap)` | **448** Named argument not found |
+| `Picture1.TextHeight(Str:="A") = TextHeight("A")` | True |
+| `Picture1.TextWidth(Str:="A") = TextWidth("A")` | True |
+| `Form1.Point(Y:=2, X:=2)` | FFFFFF |
+| `Form1.ScaleX(Width:=1440, FromScale:=1, ToScale:=5)` | 1 |
+| `Form1.ScaleY(ToScale:=5, FromScale:=1, Height:=1440)` | 1 |
+| `Form1.ScaleY(1440, ToScale:=5) (gap)` | **448** Named argument not found |
+| `Form1.TextHeight(Str:="A") = TextHeight("A")` | True |
+| `Form1.TextWidth(Str:="A") = TextWidth("A")` | True |
+| `Clipboard.SetText Format:=vbCFText, Str:="hi"` | hi |
+| `Clipboard.GetFormat(Format:=1)` | True |
+| `Clipboard.SetData Picture:=p, Format:=2` | 1 |
+| `Form1.PopupMenu Menu:=Form1.mnuP` | closed |
+| `Form1.PopupMenu X:=10, Y:=10, Menu:=Form1.mnuP (Flags omitted)` | closed |
+| `Form1.PopupMenu Form1.mnuP, DefaultMenu:=Form1.mnuA` | closed |
+
+- For `PaintPicture`, the result is a pixel under a red bitmap, `&HBBGGRR`: `FF` is the red drawn. Each call followed a `Cls`.
+- For `Show`, it's `Form2.Visible` after the call. For `PopupMenu`, "closed" means the call returned: a Timer called `EndMenu`.
+- The scale of 5 is inches, so 1440 twips are 1.
+
+**Compile errors:**
+
+| Statement | Compile error |
+|---|---|
+| `Command1.Move Top:=100` | Argument not optional |
+| `Command1.Move 1, Foo:=1` | Named argument not found |
+| `Command1.Refresh Foo:=1` | Wrong number of arguments or invalid property assignment |
+| `Command1.SetFocus Foo:=1` | Wrong number of arguments or invalid property assignment |
+| `Form2.Hide Foo:=1` | Wrong number of arguments or invalid property assignment |
+| `Form2.Show Foo:=1` | Named argument not found |
+| `Picture1.PaintPicture Picture:=p` | Argument not optional |
+| `v = Picture1.Point(X:=1)` | Argument not optional |
+| `Picture1.Circle X:=5, Y:=5, Radius:=3` | Syntax error |
+| `Picture1.Line X1:=1, Y1:=1, X2:=5, Y2:=5` | Syntax error |
+| `Picture1.PSet X:=1, Y:=1` | Syntax error |
+| `Picture1.Cls Foo:=1` | Wrong number of arguments or invalid property assignment |
+
+**What it shows.**
+- **Every method tried takes its type-library names,** in any order: `Move`, `ZOrder`, `Drag`, `Show`, `PopupMenu`, `PaintPicture`,
+  `Point`, `ScaleX`, `ScaleY`, `TextWidth`, `TextHeight`, and Clipboard's `SetText`, `GetText`, `GetFormat`, `SetData` and `GetData`.
+- **A skipped optional argument is 448 for `Move` and `ScaleY`,** as #1474 found for a form's `Move` and for `ScaleX`.
+  **It isn't for `PaintPicture`, `Show` or `PopupMenu`,** which take the gap as an omitted argument.
+- **A method with no parameters** gives "Wrong number of arguments", not "Named argument not found".
+- **`Circle`, `Line` and `PSet` take no names.** They're statements with a syntax of their own.
+
+**Not measured:** the control's position after a 448; names through `Me` or `With`; Printer and UserControl methods; `OLE`.

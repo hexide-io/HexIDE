@@ -898,7 +898,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             return await call();
         }
-        catch (VBCompileErrorException refused) when (reference.Value is VbCollection && !VbCollection.IsEarlyBound(reference)
+        catch (VBCompileErrorException refused) when (reference.Value is VbCollection && IsLateBoundMemberRead(reference)
             && VbCollection.LateBound(refused, member) is { } lateBound)
         {
             throw lateBound;
@@ -1694,7 +1694,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             VbCollection items => items.Default([new Vb6Value(key)]),
             ImageListImages images => images.Item(new Vb6Value(key)),
-            FormControls controls => controls.Item([new Vb6Value(key)]),
+            // A Controls collection's item is a Variant, as its default and Item reads are: late through it (#7539).
+            FormControls controls => controls.ReadItem([new Vb6Value(key)]),
             // Forms has no keys, so `Forms!Form1` is 13 (measured, #2496).
             VbForms forms => forms.Item([new Vb6Value(key)]),
             VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form =>
@@ -1704,6 +1705,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 => throw new VBRunTimeException(bang, VBStandardError.ObjectVariableOrWithBlockVariableNotSet),
             _ => throw new NotImplementedException($"`!{key}` is supported only on a Collection and a form's Controls"),
         };
+        if (target.Value is VbObject formObject)
+        {
+            if (IsLateBoundMemberRead(target) || string.Equals(target.DeclaredAs, "Form", StringComparison.OrdinalIgnoreCase))
+                value = value.AsVariant();
+            else if (formObject.InstanceEnv.TryGetVariableLocation(key, out var slot)
+                && interpreter.ExecutionContext.State.HasSpecificReadView(slot))
+                value = value.WithSpecificReadView();
+        }
         if (bang.argsCall() is not { } args)
             return value;
         if (value.Value is not ControlArrayGroup group)
@@ -1711,7 +1720,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var indices = await EvaluateCallArgs(args);
         if (indices.Count != 1)
             throw new VBRunTimeException(bang, VBStandardError.SubscriptOutOfRange);
-        return ReadControlArrayElement(group, indices[0], bang);
+        var element = ReadControlArrayElement(group, indices[0], bang);
+        return IsLateBoundMemberRead(value) ? element.AsVariant() : element;
     }
 
     // A leading bang followed by a dot member was measured on a form (#6604).
@@ -1926,6 +1936,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// </summary>
     internal async Task<Vb6Value> IndexResult(Vb6Value value, IReadOnlyList<Vb6Value> indices, Antlr4.Runtime.ParserRuleContext ctx)
     {
+        // Indexing a Controls lookup's result also keeps its late binding (#7539).
+        if (IsLateBoundMemberRead(value) && value.Value is ControlArrayGroup group && indices.Count == 1)
+            return ReadControlArrayElement(group, indices[0], ctx).AsVariant();
         if (value.Value is VBArray array)
         {
             try
@@ -1988,6 +2001,20 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         args is { } given && given.argCall().Length > 0 && procedure.Parameters.Count == 0
         && (procedure.ReturnsVariant || procedure.ReturnsObject
             || interpreter.ProjectClassFor(procedure.ReturnUdtTypeName ?? "") is not null);
+
+    // TE_01, TE_02 and #7582: two positional arguments pass over a standard module's parameterless
+    // Function Left() As String. Bare Left still calls the module's function. VB6 measured the other names separately.
+    private static bool PassesOverProjectLeft(string name, ModuleInfo owner, ProcedureInfo procedure, VB6Parser.ArgsCallContext? args) =>
+        name.Equals("Left", StringComparison.OrdinalIgnoreCase) && owner.Kind == InterpreterModuleKind.Standard
+        && procedure is { Parameters.Count: 0, Declaration: VB6Parser.FunctionStmtContext declaration }
+        && procedure.ReturnType == Vb6Value.ValueType.String && declaration.asTypeClause() is not null
+        && ArgSlots(args) is [{ } first, { } second]
+        && first.valueStmt() is not VB6Parser.VsAssignContext && second.valueStmt() is not VB6Parser.VsAssignContext;
+
+    // An object array indexed straight from a Function result supplies a Variant element (#7539, D19).
+    private static Vb6Value AsDirectFunctionIndex(ProcedureInfo procedure, Vb6Value result) =>
+        procedure.Declaration is VB6Parser.FunctionStmtContext && result.Value is VBArray { ObjectElementView: not null }
+            ? result.AsVariant() : result;
 
     // The call or element of `name(first group)`, with no later index groups: EvaluateProcedureOrArrayCall's single group.
     internal async Task<object?> EvaluateCallOrElement(VB6Parser.ICS_S_ProcedureOrArrayCallContext procOrArrayCall,
@@ -2072,7 +2099,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             if (dollar)
                 throw new NotImplementedException($"{name}$ on a form's Controls is not implemented (#742)");
-            return heldControls.Item(await EvaluateCallArgs(argsCtx));
+            return heldControls.ReadItem(await EvaluateCallArgs(argsCtx));
         }
         // Forms held in a variable, `o(0)` (#2496).
         if (named && maybeGroup.Value is VbForms heldForms)
@@ -2094,7 +2121,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             var idxArgs = await EvaluateCallArgs(argsCtx);
             if (idxArgs.Count != 1)
                 throw new VBRunTimeException(procOrArrayCall, VBStandardError.SubscriptOutOfRange);
-            return ReadControlArrayElement(group, idxArgs[0], procOrArrayCall);
+            var element = ReadControlArrayElement(group, idxArgs[0], procOrArrayCall);
+            return IsLateBoundMemberRead(maybeGroup) ? element.AsVariant() : element;
         }
         if (named && !string.Equals(env.ReturnName, name, StringComparison.OrdinalIgnoreCase)
             && (maybeGroup.Value is VbObject || maybeGroup.Value is null
@@ -2155,13 +2183,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             {
                 if (dollar)
                     throw new NotImplementedException($"{name}$ on a member of the form is not implemented (#742)");
-                return await interpreter.Loading((Form: form, Args: formArgs), static s => FormMembers.ControlsItem(s.Form, s.Args));
+                return await interpreter.Loading((Form: form, Args: formArgs), static s => FormMembers.ReadControlsItem(s.Form, s.Args));
             }
             if (FormMembers.CallIsVbas(name, formArgs.Count) && await EvaluateFunction(name, formArgs) is { } vbaResult)
                 return dollar ? DollarResult(vbaResult, procOrArrayCall) : vbaResult;
             throw new NotImplementedException($"{form.ClassName}'s {name} with arguments is not implemented{FormMembers.TrackedBy(name)}");
         }
-        if (interpreter.TryResolveProcedure(name, currentModule, out var owner, out var procedure))
+        if (interpreter.TryResolveProcedure(name, currentModule, out var owner, out var procedure)
+            && (ownHint is not null || !PassesOverProjectLeft(name, owner, procedure, argsCtx)))
         {
             // The program's own Trim answers Trim$, and only a String Function matches the `$`: a Variant one, declared
             // with no As clause, is the mismatch (measured, TU_01 and TV_01).
@@ -2174,11 +2203,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 var index = await EvaluateCallArgs(argsCtx, beforeLast);
                 var whole = await interpreter.RunNamed(owner, procedure, [], env, stmtFrames)
                     ?? throw new VBSubOrFunctionNotDefinedException(name);
-                return await IndexResult(whole, index, procOrArrayCall);
+                return await IndexResult(AsDirectFunctionIndex(procedure, whole), index, procOrArrayCall);
             }
             var callArgs = await ResolveCallArgs(argsCtx, beforeLast);
             if (await interpreter.RunNamed(owner, procedure, callArgs, env, stmtFrames) is { } fnResult)
-                return fnResult;
+                return beforeLast is not null ? AsDirectFunctionIndex(procedure, fnResult) : fnResult;
             throw new VBSubOrFunctionNotDefinedException(name); // a Sub used where a value is required
         }
         if (!dollar && interpreter.GlobalMember(name) is { } global)
@@ -2237,19 +2266,23 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 $"{obj.ClassName}.{name}(...) is not implemented: only a control array is indexed through its object (#1435)");
         if (indexes.Count != 1)
             throw new VBRunTimeException(ctx, VBStandardError.SubscriptOutOfRange);
-        return ReadControlArrayElement(group, indexes[0], ctx);
+        var element = ReadControlArrayElement(group, indexes[0], ctx);
+        // Indexing a named control array through As Form is late-bound too (#7539).
+        return obj.ClassDef.Kind == InterpreterModuleKind.Form
+            && (IsLateBoundMemberRead(receiver) || string.Equals(receiver.DeclaredAs, "Form", StringComparison.OrdinalIgnoreCase))
+            ? element.AsVariant() : element;
     }
 
     internal static bool IsEarlyBoundTextBoxField(Vb6Value receiver, Vb6Value field) =>
         receiver.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form, ClassDef.HostedControl: false }
-        && !BasicInterpreter.IsLateBound(receiver) && field.Value is VBTextBox textBox && VBProps.GetIndex(textBox) is null;
+        && !IsLateBoundMemberRead(receiver) && field.Value is VBTextBox textBox && VBProps.GetIndex(textBox) is null;
 
     private static Vb6Value ReadControlArrayElement(ControlArrayGroup group, Vb6Value argument,
         Antlr4.Runtime.ParserRuleContext ctx)
     {
         var index = ControlArrayIndex(argument);
         return group.TryGetElement(index, out var element)
-            ? new Vb6Value(element)
+            ? new Vb6Value(element).WithSpecificReadView()
             : throw new VBRunTimeException(ctx, VBStandardError.ControlArrayElementIsMissing(index));
     }
 
@@ -2286,6 +2319,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         Func<Task>? beforeLast = null)
     {
         RequireMemberReceiver(variable, ctx);
+        // VB6 crashed on this read (measured 2026-12-21, #7539). HexIDE raises 438.
+        if (variable.ReadFromObjectArray && variable.Value is not (null or Control or VbObject { ClassDef.HostedControl: true })
+            && !IsLateBoundMemberRead(variable) && variable.DeclaredAs is { } declaredClass
+            && interpreter.ProjectClassFor(declaredClass) is null
+            && ControlObjectType.IsControlClass(declaredClass))
+            throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         // #6815: .Item(i) and (i) pick the same control (VB6 SP6 native and p-code).
         if (variable.Value is ControlArrayGroup group && beforeLast is null
             && MemberName(member).Equals("Item", StringComparison.OrdinalIgnoreCase)
@@ -2373,11 +2412,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     var index = await EvaluateCallArgs(MemberArgs(member), beforeLast);
                     var whole = await interpreter.RunProcedure(vobj.ClassDef, method, [], vobj.InstanceEnv, variable, stmtFrames)
                         ?? throw new VBSubOrFunctionNotDefinedException(memberName);
-                    return await IndexResult(whole, index, ctx);
+                    return await IndexResult(AsDirectFunctionIndex(method, whole), index, ctx);
                 }
                 var callArgs = await ResolveCallArgs(MemberArgs(member), beforeLast);
-                return await interpreter.RunProcedure(vobj.ClassDef, method, callArgs, vobj.InstanceEnv, variable, stmtFrames)
+                var result = await interpreter.RunProcedure(vobj.ClassDef, method, callArgs, vobj.InstanceEnv, variable, stmtFrames)
                     ?? throw new VBSubOrFunctionNotDefinedException(memberName);   // a Sub used as a value
+                return beforeLast is not null ? AsDirectFunctionIndex(method, result) : result;
             }
             // A read (`= x.P`) dispatches the Property Get accessor (Function-like: returns via its name).
             if (vobj.ClassDef.PrePass.Properties.TryGetValue(memberName, out var prop) && prop.Get is { } getter)
@@ -2399,7 +2439,18 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             if (isField)
             {
                 if (MemberArgs(member) is not { } fieldArgs)
+                {
+                    // A named control read through As Form is late-bound (#7539).
+                    if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && fieldVal.Value is Control namedControl
+                        && string.Equals(variable.DeclaredAs, "Form", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(VBProps.GetName(namedControl), memberName, StringComparison.OrdinalIgnoreCase)
+                        && FormControls.TryOf(namedControl, out var owner) && ReferenceEquals(owner, vobj.Controls))
+                        return fieldVal.AsVariant();
+                    if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && fieldVal.Value is ControlArrayGroup
+                        && string.Equals(variable.DeclaredAs, "Form", StringComparison.OrdinalIgnoreCase))
+                        return fieldVal.AsVariant();
                     return fieldVal;
+                }
                 if (IsEarlyBoundTextBoxField(variable, fieldVal))
                     throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
                 return await FieldElement(variable, vobj, memberName, fieldVal, await EvaluateCallArgs(fieldArgs), ctx);
@@ -2424,7 +2475,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     if (MemberArgs(member) == null)
                         return FormMembers.Read(vobj, memberName);
                     if (FormMembers.IsControls(memberName))
-                        return FormMembers.ControlsItem(vobj, await EvaluateCallArgs(MemberArgs(member)));
+                        return FormMembers.ReadControlsItem(vobj, await EvaluateCallArgs(MemberArgs(member)));
                 }
                 return await ResolveOneMember(new Vb6Value(formWindow), member, ctx);
             }
@@ -2456,13 +2507,20 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // A member reached through a Variant is late-bound, and its result is a Variant's whatever the member is
             // declared as (measured, #987: `vo.P * 7000` with `Property Get P() As Integer` returning 5 is 35000 through
             // `Dim vo`, and 6 through `Dim o As Foo`; `With vo: .P` is the same).
-            var lateBound = current.HeldAsVariant;
+            // An As Object reference also gives a Variant (oracle PR #7561).
+            // As Control variables and array elements have the same read semantics (#7539).
+            var lateBound = IsLateBoundMemberRead(current);
             current = await ResolveMemberIndexed(current, members[i], ctx);
             if (lateBound)
                 current = current.AsVariant();
         }
         return current;
     }
+
+    internal static bool IsLateBoundMemberRead(Vb6Value receiver) => BasicInterpreter.IsLateBound(receiver)
+        || string.Equals(receiver.DeclaredAs, "Control", StringComparison.OrdinalIgnoreCase)
+            // An instance of a project class named Control reads as on main (#7539 round 11's review).
+            && receiver.Value is not VbObject { ClassDef.Kind: InterpreterModuleKind.Class };
 
     internal async Task<object?> ResolveQualifiedMemberValue(
         BasicInterpreter.QualifierTarget qualifier,
@@ -2689,11 +2747,18 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// was reached through a Variant (`va(0)`, with `va = a` and `a` an Integer array), and typed when a declared
     /// scalar-element array is read through its own name. The element's stored flag does not decide it: a Variant
     /// element holding the literal 5 is a Variant (`w(0) * 7000` is 35000), and so is anything else a Variant array holds.
-    /// An element of an object or UDT array is left as it is.
+    /// An object element keeps its array's declaration, and a UDT element is left as it is.
     /// </summary>
     private static Vb6Value ElementAsRead(Vb6Value holder, VBArray array, Vb6Value element) =>
         holder.HeldAsVariant || array.ElementType is not { } type || type == Vb6Value.ValueType.EmptyVariant ? element.AsVariant()
         : VbNumeric.IsDeclarableScalar(type) ? element.AsFixedType()
+        : array.DeclaredControlView == "Form" ? element.ViewedAs("Form")
+        : array.DeclaredControlView is { } controlClass ? element.ViewedFromObjectArray(controlClass)
+        : type == Vb6Value.ValueType.Object && array.DeclaredClass is null ? element.ViewedAs("Object")
+        : string.Equals(array.DeclaredClass, "Control", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(array.DeclaredClass, "VB.Control", StringComparison.OrdinalIgnoreCase) ? element.ViewedFromSlot("Control")
+        : type == Vb6Value.ValueType.Object && array.DeclaredClass is { } declaredClass
+            ? element.ViewedFromObjectArray(declaredClass)
         : element;
 
     // Read a UDT field chain (`e.City`, `e.Address.City`) — navigate owned bags, returning the final field's
@@ -2707,7 +2772,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             if (current.Value is not VbUdt && (current.Type == Vb6Value.ValueType.Object || current.Value is VbCollection or ControlFont or Control or PanelPicture))
             {
                 captureReference = null;
+                var lateBound = IsLateBoundMemberRead(current);
                 current = await ResolveMemberIndexed(current, m, ctx);
+                if (lateBound)
+                    current = current.AsVariant();
                 continue;
             }
             if (current.Value is not VbUdt bag)
@@ -3211,7 +3279,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         // VB6 compiles New ErrObject but refuses its creation at run time (#2627).
         if (className.Equals("ErrObject", StringComparison.OrdinalIgnoreCase) && !interpreter.Modules.TryGet(className, out _))
             throw new VBRunTimeException(context, new VBStandardError(-2147221164, "Class not registered\r\n"));
-        var created = Vb6Value.NewObject(await interpreter.NewObject(className));
+        var created = Vb6Value.NewObject(await interpreter.NewObject(className)).ViewedAs(className);
         // Hold the transient in the current statement frame so a New that is never stored (consumed by a built-in
         // arg, a condition, a member read) still terminates at statement-end; a subsequent Set / ByVal-bind
         // AddRefs again so the destination out-lives the flush by exactly one net reference.
