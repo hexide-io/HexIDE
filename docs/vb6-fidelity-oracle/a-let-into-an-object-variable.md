@@ -262,3 +262,33 @@ property with no Let do with each type of Get?
   variable.
 - **Still refused:** an interface's own default member, and a Variant Get returning an object, each naming #4675.
 - **`LetIntoObject4675Tests`** pins every row above.
+
+### A module property with no Let, whose Variant getter returns an object (2026-12-22, #7567, SP6)
+
+**The question.** The section above measured a module property with no `Property Let` whose getter is declared as a
+class or `Object`. When the getter is declared `As Variant` and returns an object, what does `P = 5` do?
+
+**The probe.** `Module1` holds `Public c As Object` and `Public Property Get P() As Variant`, which does `Set P = c`.
+There's no `Property Let P`. Each row sets `c` and runs `P = 5` under `On Error Resume Next`. Beside it, as a control,
+`o = 5` runs with `Dim o As Object` set to the same object. The classes:
+- `ClsDef` has a default `Value`, with both Get and Let (`VB_UserMemId = 0`);
+- `ClsArg` has a default `Item(ByVal i As Long)`, with both Get and Let;
+- `ClsNone` has a public `Value` field, and no default member.
+
+hexide-docs wrote the project. hexide-frm built it with `/make` as native code and as p-code and ran it unelevated on
+the Win10 guest's console. The two builds wrote the same lines.
+
+| `c` holds | `P = 5` | `o = 5` |
+|---|---|---|
+| a `ClsDef` | no error, and `c.Value` is then 5 | no error, and `c.Value` is 5 |
+| a `ClsArg` | 449 | 449 |
+| a `ClsNone` | 438 | 438 |
+| a Collection | 438, and `Count` stays 0 | 438 |
+| Nothing | 91 | 91 |
+
+With a getter `P2` that returns the Integer 7, `P2 = 5` raised 424, as the section above found for a non-object.
+
+**What it shows.** A Let into a Variant module property that has no Let, when the getter returns an object, is a Let
+into that object's default member. It goes exactly as through an `Object` variable: the default's Let runs, or 449 when
+the default needs an argument, 438 when there's no default, and 91 for Nothing. Only a result that isn't an object gives
+424.

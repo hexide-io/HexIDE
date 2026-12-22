@@ -69,3 +69,47 @@ do the rows with no `Height` line, applied to 480: 32 pixels, 28 inside, two row
 
 **In HexIDE,** read at main `3d3eb79d1`, not run: `FormDeserializer` snaps only a Simple Combo's loaded `Height` to
 whole rows (#1655). A ListBox keeps the file's height (#6227).
+
+### A fractional size line, and a readable line followed by a refused one (2026-12-22, #6665, `/make` and IDE, SP6)
+
+**The question.** #6665's first round snapped a ListBox's loaded `Height` and widened a narrow Simple Combo only when
+the saved line held whole twips, and its review found that a refused duplicate line changed the answer. What does VB6 do
+with a fractional line, and with a readable line followed by a refused one?
+
+**The probe.** Form-level controls in MS Sans Serif 8.25 on a twips form, in VB6 SP6 on the guest's console at 96 dpi.
+- **frac6665,** `/make`, native code and p-code: Simple Combos (`Style = 1`) saved at `Width = 114.5`, `382.4` and
+  `382.6`, and ListBoxes with `MultiSelect` 0, 1 and 2 saved at `Height = 1000.5`. Each was read at load and once
+  shown. Native and p-code logged the same lines, and both reads agreed.
+- **dup6665,** the same controls with a readable line, then a refused one: `Width = 114.5` then `Width = False` on the
+  Simple Combo, and `Height = 1000.5` then `Height = False` on each ListBox.
+  - Built with `/make`, native and p-code.
+  - Opened in VB6's IDE: a fresh vb6.exe, Form1's designer, OK on the load box, then Save Form1.frm As.
+
+| Control | Saved line or lines | Read with `/make` | Saved by the IDE |
+|---|---|---|---|
+| Simple Combo | `Width = 114.5` | 390 | |
+| Simple Combo | `Width = 382.4` (25.49 px) | 390 | |
+| Simple Combo | `Width = 382.6` (25.51 px) | **383** | |
+| ListBox, `MultiSelect` 0, 1 or 2 | `Height = 1000.5` | 840 | |
+| Simple Combo | `Width = 114.5`, then `Width = False` | **the form isn't built** | `Width = 390` |
+| ListBox, `MultiSelect` 0, 1 or 2 | `Height = 1000.5`, then `Height = False` | **the form isn't built** | `Height = 840` |
+
+For dup6665, `/make` failed both ways with "Errors during load", and `Form1.log` held one line for each refused line, as
+"Line 19: Property Width in Combo1 had an invalid value.". The IDE showed the load box when the designer opened, and
+wrote the same four lines to `Form1.log`.
+
+**What the rows show:**
+- **A fractional line is snapped and widened like a whole one.** Each row fits VB6 first making the line whole twips,
+  as [a fractional position](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-fractional-position-in-twips-and-in-a-container-that-isnt-twips-2026-11-21-4988-make-sp6)
+  found (a Single, then half to even), then applying the rule:
+  - 114.5 to 114, under 26 pixels, so 390;
+  - 382.4 to 382 (25.47 px), so 390;
+  - 382.6 to 383 (25.53 px), kept;
+  - 1000.5 to 1000, which snaps to 840, as 1000 does above.
+- **A refused line after a readable one leaves the readable value in force** in VB6's designer. The snap and the
+  widening still apply to it, and it's what Save writes. `/make` refuses the whole form instead, so a program can't run
+  from such a file.
+- **`MultiSelect` 1 and 2 snap as 0 does here,** as #6665's earlier rows found for whole lines.
+
+**Not measured:** a fractional line on a pixel or user scale, the refused line first then the readable one, other
+classes, and any scaling but 96 dpi.

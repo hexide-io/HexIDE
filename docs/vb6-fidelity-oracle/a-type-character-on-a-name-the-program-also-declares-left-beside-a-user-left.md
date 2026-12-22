@@ -402,3 +402,23 @@ a rule.
 
 ---
 
+### Other library functions beside a parameterless project function of the same name (2026-12-22, #7582, SP6)
+
+**The question.** *A parameterless String `Left` is passed over when given two arguments*, above. Does that hold for the
+other library functions a project can name?
+
+**The probe.** One project per name, each with `Public Function X() As String`, which returns `"proj"`, in `Module1`.
+`Sub Main` calls `X` with the library function's usual arguments, then calls `X` alone. hexide-docs wrote the projects.
+hexide-frm built each with `/make` as native code and as p-code on the Win10 guest. The two builds agreed.
+
+| Project function | The call with arguments | `X` alone |
+|---|---|---|
+| `Left()` | `Left("abcdef", 2)` compiles and returns `ab`, the library's | `proj` |
+| `Mid()`, `Format()`, `Trim()`, `UCase()`, `Replace()` | compile error "Wrong number of arguments or invalid property assignment", at the call | not reached |
+| `Len()` | the declaration `Public Function Len() As String` is itself the compile error "Syntax error" | |
+
+**What it overturned.** The guess in #7582 was that `Left`'s rule held for any library function a project shadows. It
+doesn't. With `Mid`, `Format`, `Trim`, `UCase` and `Replace`, the project's function hides the library's, and a call
+with arguments doesn't compile. `Left` is the exception.
+
+**What resisted explanation.** Why `Left` alone is passed over. Measured, but no rule I would defend.

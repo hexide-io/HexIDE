@@ -878,3 +878,40 @@ array filled through a Variant, a Type member `As New`, and a `WithEvents` varia
 
 **HexIDE:** #7539 pins every cell. Type members declared as a control or form class are still refused under #3924, and
 #7624 holds them. `ReadIt (Label1)` is #7667.
+
+#### A Type's `As New` field passed on, a project-qualified class, a bang lookup through a parameter, a form's own Label member, and a class named like a control (2026-12-22, #7539, SP6)
+
+**The question.** #7539's round 10 matched the matrix above in every cell, and its review then found five shapes the
+matrix hadn't measured. These are a Type's `As New` field passed to a parameter, a class named with its project
+(`As PQ.Class1`), a `!` lookup through a parameter, a form's own `Label` member read through `As Form`, and a project
+class named `Image` or `Label`. Does the declaration still decide in each?
+
+**The probe.** Seven `Sub Main` projects, built and run as above as native code and as p-code between 04:10Z and 04:20Z.
+Native code and p-code gave identical output. The probes are the matrix's: C overflows with error 6 early-bound and
+gives 35000 late-bound, and a `Tag < v` read is True early-bound and False late-bound. `Label1.Tag` was given `"10"`,
+and again `10`, in the bang project.
+
+| Shape | VB6 |
+|---|---|
+| `Private Type T` with `m As New Class1`; `h.m.P * 7000`; `h.m` passed to `Sub RR(q As Class1)` and to `Sub RV(ByVal q As Class1)` | early, all three |
+| project `Name="PQ"`: `Dim s As PQ.Class1`; `ByVal q As PQ.Class1`; `q As PQ.Class1`; an omitted `Optional q As PQ.Class1`, set inside; `Function FQ() As PQ.Class1`, read `FQ().P` | early, all five |
+| `Form1` passed to `q As Object`, `q As Variant` and `q As Form`, then `q!Label1.Tag < v` and `q.Label1.Tag < v` | late, bang and dot alike |
+| `Form1`, and `GF()` declared `As Form1`, passed to `q As Form1`, then `q!Label1` and `q.Label1`; `Dim g As Form1`, `g!Label1`; `Form1!Label1` | early, bang and dot alike |
+| in `Form1`: `Public AliasLabel As Label`, set to `Label1`; `Property Get AL() As Label`; `Property Get ALO() As Object`. Read through `Dim fm As Form`: `fm.Label1`, `fm.AliasLabel`, `fm.AL` | late, all three |
+| the same through `Dim f1 As Form1`: `f1.AliasLabel`, `f1.AL`; `f1.ALO` | early, early; `ALO` late |
+| a project class named `Image`, or `Label`, with `P` returning Integer 5: `Dim s As Image`, `s.P`; `Dim arr(0) As Image`, `arr(0).P` | `TypeName` `Image`; `P` is 5, and `* 7000` overflows, both ways |
+
+The numeric and quoted `Tag` gave the same answers, since a `Tag` holds a String either way (above).
+
+**What it shows.**
+- **The rule held in all five shapes.** The declaration of the slot being read decided, and the way the object got there
+  didn't. That covers a Type field passed on, a qualified class name, and a Function result passed ByRef.
+- **`!` binds as `.` does.** `q!Label1` was late through `Object`, `Variant` and `Form`, and early through `Form1`.
+- **A form's own member read through `As Form` is late,** whether it's a control, a public variable declared `As Label`,
+  or a getter declared `As Label`. Through `As Form1` the member's own declaration decides: `As Label` early,
+  `As Object` late.
+- **A project's class takes the name over the control.** A class named `Image` or `Label` bound to the project's class,
+  early, in a scalar and in an array alike.
+
+**HexIDE:** #7539's last round pins these rows. A form's own member read through `As Form`, which VB6 reads late, is
+#7677.
