@@ -2035,6 +2035,53 @@ public partial class MainViewViewModel : ObservableObject
                 Immediate.Document.Insert(Immediate.Document.TextLength, text.Replace("\r\n", "\n")));
         };
 
+        var runVersion = 0;
+        var refusalPrompt = new SemaphoreSlim(1);
+        projectRunnerService.RunStarting += () => runVersion++;
+        debugController.ResumeRefused += refusal =>
+        {
+            var run = runVersion;
+            Dispatcher.UIThread.Post(() => ReportResumeRefusalAsync(refusal, run).ListenErrors());
+        };
+        debugController.EditsApplied += procedures =>
+        {
+            var names = string.Join(", ", procedures);
+            Dispatcher.UIThread.Post(() => WriteImmediateLine(
+                string.Format(localization.GetString("Str.Debug.EditsApplied"), names)));
+        };
+
+        void WriteImmediateLine(string text)
+        {
+            var line = string.Join(" ", text.ReplaceLineEndings("\n")
+                .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+            var document = Immediate.Document;
+            if (document.TextLength > 0 && document.GetCharAt(document.TextLength - 1) != '\n')
+                document.Insert(document.TextLength, "\n");
+            document.Insert(document.TextLength, line + "\n");
+        }
+
+        async Task ReportResumeRefusalAsync(ResumeRefusal refusal, int run)
+        {
+            var location = refusal.Line > 0 ? $"{refusal.Module}({refusal.Line})" : refusal.Module;
+            WriteImmediateLine(string.IsNullOrEmpty(location) ? refusal.Reason : $"{location}: {refusal.Reason}");
+            await refusalPrompt.WaitAsync();
+            try
+            {
+                if (run != runVersion || debugController.State != DebugState.Paused)
+                    return;
+                OpenImmediateTool();
+                var result = await windowManager.TaskModalMessageBox(
+                    localization.GetString("Str.ProjectRunner.EditWhileRunningConfirm"),
+                    buttons: MessageBoxButtons.OkCancel, icon: MessageBoxIcon.Warning);
+                if (result == MessageBoxResult.Ok && run == runVersion && debugController.State == DebugState.Paused)
+                    projectRunnerService.EndProject();
+            }
+            finally
+            {
+                refusalPrompt.Release();
+            }
+        }
+
         if (externalDebugger is not null)
         {
             externalDebugger.Output += text => Immediate.Document.Insert(Immediate.Document.TextLength, text);
@@ -2663,7 +2710,7 @@ public partial class MainViewViewModel : ObservableObject
             // util.bas answers to "Utilities", and the file stem would name nothing the controller knows.
             // The controller takes a bare name; another project in a group may have the same module.
             if (projectRunnerService.RunningProject is not { } running || !code.Identity.IsIn(running)
-                || !debugController.SetNextStatement(code.Identity.Name, line))
+                || projectRunnerService.SetNextStatementProject(code.Identity, line) is { Moved: false, EditRefused: false })
                 windowManager.MessageBox(localization.GetString("Str.Debug.SetNextStatement.Refused"),
                     icon: MessageBoxIcon.Information).ListenErrors();
         }

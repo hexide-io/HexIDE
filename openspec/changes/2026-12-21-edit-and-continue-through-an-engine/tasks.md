@@ -13,19 +13,19 @@
 
 ## 1. Core (S)
 
-- [ ] `StoppedInfo.TakesEditsOnResume`, false by default.
-- [ ] `IDebugController.ResumeRefused`, carrying the engine's reason and optional module and line.
-- [ ] `IDebugController.EditsApplied`, naming the procedures restarted from their first statement.
-- [ ] `PublicAPI.Unshipped.txt` updated in ordinal order.
+- [x] `StoppedInfo.TakesEditsOnResume`, false by default.
+- [x] `IDebugController.ResumeRefused`, carrying the engine's reason and optional module and line.
+- [x] `IDebugController.EditsApplied`, naming the procedures restarted from their first statement.
+- [x] `PublicAPI.Unshipped.txt` updated in ordinal order.
 
 ## 2. The code window (M)
 
-- [ ] No reset prompt for an edit while stopped where `TakesEditsOnResume` is true. The prompt stays while running.
-- [ ] Before a resume that carries edits, the edited modules' breakpoints are sent again at the editor's lines.
-- [ ] `ResumeRefused`: the reason in Immediate, then the reset prompt. OK ends the run and keeps the edits; Cancel
+- [x] No reset prompt for an edit while stopped where `TakesEditsOnResume` is true. The prompt stays while running.
+- [x] Before a resume that carries edits, the edited modules' breakpoints are sent again at the editor's lines.
+- [x] `ResumeRefused`: the reason in Immediate, then the reset prompt. OK ends the run and keeps the edits; Cancel
   keeps the edits and stays stopped.
-- [ ] `EditsApplied`: one Immediate line naming the restarted procedures.
-- [ ] The run's changed-documents note drops the documents an applied resume took.
+- [x] `EditsApplied`: one Immediate line naming the restarted procedures.
+- [x] The run's changed-documents note drops the documents an applied resume took.
 
 ## 3. External sessions (M, fixes #7502; security: a draft for the supervisor's review)
 
@@ -37,7 +37,7 @@
 
 ## 4. The in-box interpreter (S)
 
-- [ ] D41's refused fix raises `ResumeRefused` instead of repeating the halt. Its stops never set
+- [x] D41's refused fix raises `ResumeRefused` instead of repeating the halt. Its stops never set
   `TakesEditsOnResume`.
 
 ## 5. Docs (S, after #7479)

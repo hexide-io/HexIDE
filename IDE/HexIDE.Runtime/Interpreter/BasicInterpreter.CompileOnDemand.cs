@@ -211,12 +211,16 @@ public partial class BasicInterpreter
         return (oldLines, newLines, new EditableLineRange(body + 1, newEnd, mayChangeLineCount));
     }
 
-    private ProcedureInfo? RebuildDeferredProcedure(ModuleInfo module, ProcedureInfo procedure, DeferredCompile deferred)
+    private (ProcedureInfo? Fixed, string? RefusalReason) RebuildDeferredProcedure(
+        ModuleInfo module, ProcedureInfo procedure, DeferredCompile deferred)
     {
         if (module.ParsedText is not { } kept || ModuleText?.Invoke(module.Name) is not { } text || text == kept)
-            return null;
+        {
+            deferred.Error = deferred.OriginalError;
+            return default;
+        }
         if (ConfinedEdit(module, procedure, kept, text) is not { } edit)
-            return null;
+            return (null, "The edit changes text or line positions outside the deferred procedure's body.");
 
         var declaration = procedure.Declaration!;
         var first = declaration.Start.Line - 1;
@@ -226,10 +230,11 @@ public partial class BasicInterpreter
 
         try
         {
-            var fixedProcedure = ParseStack.Run(() =>
+            var attempt = ParseStack.Run<(ProcedureInfo? Fixed, string? RefusalReason)>(() =>
             {
+                const string attributeChanged = "The edit changes an attribute of the deferred procedure.";
                 if (!MemberAttributes(edit.OldLines, body, end).SequenceEqual(MemberAttributes(edit.NewLines, body, newEnd)))
-                    return null;
+                    return (null, attributeChanged);
 
                 var source = ConditionalCompiler.Preprocess(text, compilationConstants, module.Name).Text;
                 var oldSource = ConditionalCompiler.Preprocess(kept, compilationConstants, module.Name).Text;
@@ -239,9 +244,10 @@ public partial class BasicInterpreter
                     var before = SourceLines.Split(oldSource);
                     var after = SourceLines.Split(source);
                     if (!before.AsSpan(0, body).SequenceEqual(after.AsSpan(0, body)) ||
-                        !before.AsSpan(end).SequenceEqual(after.AsSpan(newEnd)) ||
-                        !MemberAttributes(before, body, end).SequenceEqual(MemberAttributes(after, body, newEnd)))
-                        return null;
+                        !before.AsSpan(end).SequenceEqual(after.AsSpan(newEnd)))
+                        return (null, "The edit changes which code is active outside the deferred procedure's body.");
+                    if (!MemberAttributes(before, body, end).SequenceEqual(MemberAttributes(after, body, newEnd)))
+                        return (null, attributeChanged);
                 }
 
                 var extent = source.ToCharArray();
@@ -259,31 +265,31 @@ public partial class BasicInterpreter
                 var tree = (VB6Parser.StartRuleContext)Parse(new string(extent), module.Name);
                 if (tree.module().moduleBody() is not { } moduleBody || moduleBody.moduleBlock().Length != 0 ||
                     moduleBody.moduleBodyElement() is not [var element])
-                    return null;
+                    return (null, "The edited body no longer belongs to a single deferred procedure.");
                 var replacement = element.GetChild(0) as ParserRuleContext;
                 if (replacement is null || replacement.GetType() != declaration.GetType() || replacement.Start.Line != first + 1 ||
                     !string.Equals(replacement.GetRuleContext<VB6Parser.AmbiguousIdentifierContext>(0).GetText(),
                         procedure.Name, StringComparison.OrdinalIgnoreCase))
-                    return null;
+                    return (null, "The edit changes the deferred procedure's name, kind or declaration position.");
 
                 var rebuilt = procedure.RebuildBody(replacement.GetRuleContext<VB6Parser.BlockContext>(0), replacement);
                 var keywordCalls = new List<IToken>();
                 module.PrePass.CheckProcedureBody(rebuilt, keywordCalls);
                 CheckKeywordProcedureCalls(module, keywordCalls);
-                return rebuilt;
+                return (rebuilt, null);
             });
-            if (fixedProcedure is not null)
+            if (attempt.Fixed is not null)
             {
-                deferred.Fixed = fixedProcedure;
+                deferred.Fixed = attempt.Fixed;
                 module.ParsedText = text;
             }
-            return fixedProcedure;
+            return attempt;
         }
         catch (VBCompileErrorException error)
         {
             ErrorLocation.Note(error, module.Name, error.Line ?? declaration.Start.Line);
             deferred.Error = error;
-            return null;
+            return (null, error.Message);
         }
     }
 

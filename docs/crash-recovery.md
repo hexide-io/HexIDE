@@ -92,6 +92,12 @@ file. Restore only when the copy is the version you want.
 - **A never-saved project** comes back as it was: a project with no file, holding its documents.
 - **The project's other settings are not restored.** Rendered settings such as a changed startup object or reference are not applied. Pending project-file text is offered as an edit for you to save or discard.
 
+Recovery reads companion text outside ASCII in the recorded ANSI code page when the backup records that the designer
+file was read successfully in that code page. Older backups and backups whose source text was read byte for byte
+still refuse companion text outside ASCII. See [#6953](https://github.com/hexide-io/HexIDE/issues/6953).
+So do backups of a designer created in the session, or of a contributed project's, which record no read outcome
+([#7554](https://github.com/hexide-io/HexIDE/issues/7554)).
+
 ## Clearing it by hand
 
 Each run's copy is an ordinary folder in the directory above. To throw all of it away without opening HexIDE, close

@@ -7,7 +7,9 @@ using HexIDE.Forms.ViewModels;
 using HexIDE.Localization;
 using HexIDE.Recovery;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Serialization;
 using HexIDE.Sidecar;
+using static HexIDE.Tests.Projects.CompanionTextReadTests;
 
 namespace HexIDE.Tests.Recovery;
 
@@ -1031,6 +1033,59 @@ public sealed class RecoveryOffersTests : IDisposable
         second.Project.Forms[0].Components[0].GetPropertyOrDefault(VBProperties.IconProperty)
             .Should().Equal([1, 2, 3, 4], "the form's binary companion is backed up and read back with its text");
         File.Exists(Path.Join(dir, "Form1.frx")).Should().BeFalse("only a save writes the companion");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Saved_project_overlay_uses_the_snapshot_read_outcome_in_a_group(bool known)
+    {
+        var vbp = WriteProject(dir);
+        var formPath = Path.Join(dir, FormFile);
+        var source = Vb6TextFile.Encode(Source("Form", "Form1", "\"On disk\""), Japanese);
+        File.WriteAllBytes(formPath, source);
+        var first = new Session();
+        first.Service.HostAnsi = Japanese;
+        await first.Service.OpenProject(vbp);
+        Label(first.Project.Forms.Single()).SetProperty(VBProperties.CaptionProperty, Caption);
+        var run = Crash(first);
+        if (!known)
+        {
+            var recordPath = Path.Join(run, "run.json");
+            var record = JsonNode.Parse(File.ReadAllText(recordPath))!;
+            record["projects"]![0]!["documents"]![0]!.AsObject().Remove("readByteForByte");
+            File.WriteAllText(recordPath, record.ToJsonString());
+        }
+
+        File.WriteAllText(Path.Join(dir, "Other.vbp"), "Type=Exe\r\nName=\"Other\"\r\n");
+        var groupPath = Path.Join(dir, "Named.vbg");
+        File.WriteAllText(groupPath, "VBGROUP 5.0\r\nProject=Other.vbp\r\nProject=Test.vbp\r\nStartupProject=Test.vbp\r\n");
+        var second = new Session(realManager: true);
+        second.Service.HostAnsi = Japanese;
+        var offers = Offers(second);
+        await second.Service.OpenProject(groupPath);
+        var group = second.Manager.CurrentGroup!;
+        var project = second.Manager.LoadedProjects.Single(p => p.Name == "Test");
+        answers.Enqueue(Restore);
+
+        await offers.OfferForAsync(project);
+
+        shown.Should().ContainSingle();
+        Directory.Exists(run).Should().BeFalse();
+        var form = project.Forms.Single();
+        if (known)
+            CheckCaption(form);
+        else
+        {
+            CheckRefusal(form);
+            form.ReadByteForByte.Should().BeNull();
+        }
+        File.ReadAllBytes(formPath).Should().Equal(source);
+        second.Manager.CurrentGroup.Should().BeSameAs(group);
+        group.Name.Should().Be("Named");
+        group.AbsolutePath.Should().Be(groupPath, "the group remains saved");
+        second.Manager.LoadedProjects.Select(p => p.Name).Should().Equal("Other", "Test");
+        second.Manager.StartupProject.Should().BeSameAs(project);
     }
 
     [Vb6Format]

@@ -190,7 +190,9 @@ public partial class DISetup
             {
                 ctx.Inject<IWindowManager>(out var windows);
                 ctx.Inject<ILocalizationService>(out var localization);
-                return new CodeTrust(windows, localization);
+                // The baselines say whether a file still holds what HexIDE read, before a Yes removes its mark (#7511).
+                ctx.Inject<IFileBaselineStore>(out var baselines);
+                return new CodeTrust(windows, localization, baselines: baselines);
             })
             .Bind().As(Singleton).To(ctx =>
             {

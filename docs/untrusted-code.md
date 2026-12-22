@@ -16,16 +16,27 @@ it runs code that came from outside your computer (#1121).
   as downloaded, and the loaded projects' files from outside this computer, in one question (#6987).
 - **A Yes holds for the rest of the session**, for those files, in any project that includes them. A file marked
   later, such as one you add, is asked about on its own.
-- **A No starts nothing,** and the next start asks again.
-- **Nothing is remembered between sessions.** There's no "don't ask again".
+- **A Yes also removes the mark** from each file the question listed as downloaded, as Windows' Unblock does, so
+  HexIDE and other programs treat it as local from then on, and a later session doesn't ask (#7511). The question says
+  so when it will. It leaves a file that another program changed after HexIDE read it, an Office document, and a debug
+  launch file: the Yes wasn't about what's in them now, or the mark is someone else's gate.
+- **A No starts nothing,** leaves every mark, and the next start asks again.
+- **Nothing else is remembered between sessions.** There's no "don't ask again" beyond the Yes kept in the file.
 - **`HexIDE.Standalone` refuses a project's sources from outside this computer** (#7015), whether it's given the
   project to run in a window or with `--headless`. It can't ask, so it names the files and runs nothing unless it's also
   given `--allow-downloaded`. A program made with File > Make is the runner under the program's own name, running its
   own archive: that's your own executable, which Windows' marks cover as for any program, so it doesn't refuse.
 
-A project you created, or whose files you saved yourself in an earlier session, doesn't ask: a save writes a new file,
-which carries no mark. Within one session, though, the mark HexIDE read when it opened a file stands. Saving a
-downloaded module, or saving it under a new name, doesn't stop the question.
+**A save keeps the mark until you allow the code to run** (#7511). Saving a downloaded module, saving it under a new
+name, or saving the project to another folder writes the mark HexIDE read onto the new file, before the new file
+replaces the old one. So an edit can't make downloaded code local. A project you created doesn't ask: nothing ever
+marked it.
+
+If the mark can't be written, the save is refused: the file is left as it was, your edit stays unsaved, and HexIDE
+says why. Save it somewhere else with Save As. A drive that can't hold a mark at all, FAT32 or exFAT on Windows, takes
+the save without one, and the log says so.
+
+`HexIDE.Standalone --allow-downloaded` runs the code once and removes nothing.
 
 ## Language servers
 
@@ -87,7 +98,12 @@ These are gaps, not guarantees. Code that reaches HexIDE without a mark runs wit
 - **A mark lost before HexIDE sees the file.** An archive tool that doesn't carry the mark onto what it extracts, a
   copy through a volume that can't hold one (FAT or exFAT on Windows), a `git clone`, or a copy made by a tool that
   drops it: each leaves files HexIDE can't tell from your own.
+- **A save to a drive that can't hold a mark.** On Windows, FAT32 and exFAT refuse a mark with ERROR_INVALID_NAME
+  (measured 2026-12-21), so a downloaded module saved there loses it. On macOS a FAT drive keeps it, in a `._` file
+  beside it (measured the same day).
+- **A backup crash recovery puts back** for a file that's gone comes back without its mark (#7619).
 - **macOS: reasoned, not checked.** A test sets the attribute and reads it back, but it runs only on CI's macOS job,
   and no real download has been checked.
 - **A file changed on disk after a Yes.** A Yes is for the file by its path, so new content at the same path, read in
-  the same session, isn't asked about again.
+  the same session, isn't asked about again. Its mark, if it has one, isn't removed: the file no longer holds what was
+  allowed.

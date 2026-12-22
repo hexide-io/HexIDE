@@ -168,6 +168,18 @@ public sealed class HeadlessRunTests : IDisposable
         File.ReadAllText(Path.Combine(directory, "ran.txt")).Should().Be(withCommand ? "c" : "from project");
     }
 
+    // #7511: the IDE's Yes removes a mark, as Unblock does; the flag answers for one run and is no Yes, so the mark stays.
+    [Fact(Skip = "The Mark of the Web is an NTFS stream.", SkipUnless = nameof(OnWindows))]
+    public async Task Allow_downloaded_leaves_the_mark_on_the_file()
+    {
+        WriteProject("Open \"ran.txt\" For Output As #1\r\nClose #1");
+        var module = MarkDownloaded(Path.Combine(directory, "Source", "Module1.bas"));
+
+        await CheckExit(0, "", null, "--allow-downloaded");
+        File.Exists(Path.Combine(directory, "ran.txt")).Should().BeTrue();
+        File.ReadAllText(module + ":Zone.Identifier").Should().Be("[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
+
     [Fact]
     public async Task An_unmarked_project_runs_without_the_flag()
     {

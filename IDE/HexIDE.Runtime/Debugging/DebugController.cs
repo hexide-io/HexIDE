@@ -52,6 +52,8 @@ public sealed class DebugController : IDebugGate
     // One-shot Run-To-Cursor target (module, 1-based line): a temporary breakpoint the gate breaks on once, then
     // clears. Null when not armed. Cleared by Reset (a fresh run carries no stale target).
     private (string Module, int Line)? _runToTarget;
+    // Whether _runToTarget was set at the current pause, so a resume refused there can disarm it (#7615).
+    private bool _runToArmedAtThisStop;
 
     private DebugState _state = DebugState.Running;
     private bool _isAborting;
@@ -84,6 +86,7 @@ public sealed class DebugController : IDebugGate
 
     public event Action<StoppedInfo>? Stopped;
     public event Action? Continued;
+    public event Action<ResumeRefusal>? ResumeRefused;
     public event Action? PauseRequested;
 
     /// <summary>Prepare for a fresh run: back to Running, clear paused/aborting state. Breakpoints persist (the
@@ -113,6 +116,7 @@ public sealed class DebugController : IDebugGate
         // The specs persist (like breakpoints — the front-end re-pushes at run start); only the baselines reset.
         foreach (var w in _watchBreaks) { w.HasBaseline = false; w.LastValue = null; }
         _runToTarget = null;   // a one-shot Run-To-Cursor target doesn't carry into a fresh run
+        _runToArmedAtThisStop = false;
         bt?.TrySetResult();
         rg?.TrySetResult();
     }
@@ -137,7 +141,11 @@ public sealed class DebugController : IDebugGate
         _anyBreakpoints = false;
     }
 
-    public void RunToCursor(string module, int line) => _runToTarget = (module, line);
+    public void RunToCursor(string module, int line)
+    {
+        _runToTarget = (module, line);
+        _runToArmedAtThisStop = _state == DebugState.Paused;
+    }
 
     public void SetWatchBreaks(IReadOnlyList<WatchBreakSpec> watches)
     {
@@ -441,9 +449,27 @@ public sealed class DebugController : IDebugGate
 
     private bool YieldDue() => TimeSliceMs is { } slice && Environment.TickCount64 - _lastYieldTick > slice;
 
+    private bool CanResume()
+    {
+        if (_currentStop is not { } stop || _currentFrame?.CheckResume() is not { } rejected)
+        {
+            _runToArmedAtThisStop = false;
+            return true;
+        }
+        // A Run To Cursor whose resume was refused didn't run, so its target mustn't stop a later resume.
+        if (_runToArmedAtThisStop)
+        {
+            _runToTarget = null;
+            _runToArmedAtThisStop = false;
+        }
+        _currentStop = stop with { EditableLines = rejected.EditableLines };
+        ResumeRefused?.Invoke(rejected.Refusal);
+        return false;
+    }
+
     public void Continue()
     {
-        if (_state != DebugState.Paused)
+        if (_state != DebugState.Paused || !CanResume())
             return;
         var bt = _breakTcs;
         var rg = _resumeGate;
@@ -483,6 +509,8 @@ public sealed class DebugController : IDebugGate
 
     public void StepInto()
     {
+        if (!CanResume())
+            return;
         // Break at the next executed statement — this frame OR a callee's first statement (descends into calls).
         _stepMode = StepMode.Into;
         ResumeForStep();
@@ -516,6 +544,8 @@ public sealed class DebugController : IDebugGate
     // From idle/running there's no frame, so fall back to Step Into (start-and-step, like F8).
     private void ArmDepthStep(StepMode mode)
     {
+        if (!CanResume())
+            return;
         if (_currentFrame is { } f)
         {
             _stepMode = mode;

@@ -1,4 +1,5 @@
 using HexIDE.Debugging;
+using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Tests.Debugging;
@@ -18,6 +19,10 @@ public sealed class RunScopeTests
         project.AddModule(module);
         scope.Begin([project]);
     }
+
+    [Fact]
+    public void AStopTakesNoEditsByDefault() =>
+        new StoppedInfo(StopReason.Breakpoint, "Module1", 1).TakesEditsOnResume.Should().BeFalse();
 
     [Fact]
     public void ReportingTheStartingCodeRemovesAnEditedDocument()

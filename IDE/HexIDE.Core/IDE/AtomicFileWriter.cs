@@ -13,6 +13,14 @@ public static class AtomicFileWriter
     public static void WriteAllBytes(string path, byte[] content) =>
         Write(path, stream => stream.Write(content));
 
+    /// <summary>
+    /// As <see cref="WriteAllBytes(string, byte[])"/>, with <paramref name="beforeReplace"/> given the temporary file once it
+    /// is written and closed, before it replaces <paramref name="path"/>. What it puts on that file, such as a download mark
+    /// (#7511), is in place the moment the new file is; if it throws, <paramref name="path"/> is left as it was.
+    /// </summary>
+    internal static void WriteAllBytes(string path, byte[] content, Action<string>? beforeReplace) =>
+        Write(path, stream => stream.Write(content), null, beforeReplace);
+
     public static void Copy(string source, string path) =>
         Write(path, stream =>
         {
@@ -83,7 +91,7 @@ public static class AtomicFileWriter
     // Scoped to the caller's execution context so fault injection cannot affect another save.
     internal static readonly AsyncLocal<Func<string, FileStream>?> OpenStream = new();
 
-    internal static void Write(string path, Action<Stream> write, Func<string, FileStream>? open)
+    internal static void Write(string path, Action<Stream> write, Func<string, FileStream>? open, Action<string>? beforeReplace = null)
     {
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir))
@@ -97,6 +105,7 @@ public static class AtomicFileWriter
                 write(stream);
                 stream.Flush(flushToDisk: true);
             }
+            beforeReplace?.Invoke(tmp);
             File.Move(tmp, path, overwrite: true);
         }
         finally

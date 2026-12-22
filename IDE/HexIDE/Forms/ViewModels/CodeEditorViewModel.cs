@@ -129,6 +129,11 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     /// IProjectRunnerService, which would close a DI cycle via the editor factory.</summary>
     public bool IsProjectRunning => debugController.IsSessionActive || ExternalDebugger?.IsActive == true;
 
+    internal bool TakesEditsAtCurrentStop => ExternalDebugger?.IsActive != true
+        && debugController.State == HexIDE.Runtime.Debugging.DebugState.Paused
+        && debugController.CurrentStop is { TakesEditsOnResume: true }
+        && runScope.RunningProject is { } project && OpenDocument?.IsIn(project) == true;
+
     /// <summary>VB6-faithful Edit-and-Continue affordance: the interpreter can't apply an edit to a running program
     /// live, so editing while running/paused pops VB6's own reset prompt. OK → request a project reset (the edit
     /// then stands); Cancel → the edit is left cancelled and the run continues. Returns true if a reset was requested.
@@ -326,6 +331,8 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
                 runScope.RecordEdit(document, BufferBody);
             // TextChanged runs after the undo group has replayed, including any HeaderWrite that restores bufferPrefix.
             if (debugController.CurrentStop is { EditableLines: not null } stop && IsExecutingHere(stop.Module))
+                FlushCodeToDefinition(onlyWhereAhead: true);
+            else if (TakesEditsAtCurrentStop)
                 FlushCodeToDefinition(onlyWhereAhead: true);
         };
 
