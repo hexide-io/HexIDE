@@ -656,6 +656,54 @@ public sealed class ContributedProjectFileTests : IDisposable
         project.RefusedMembers.Should().BeEmpty();
     }
 
+    // An add-in's project refusing `remote`, and a .vbp in another folder writing `written`, loaded as HexIDE loads one. Then
+    // a Yes about the .vbp's refused member, and what is left of the add-in's project's evidence (#7618).
+    private async Task<IReadOnlyList<UntrustedFile>> AfterAYesAboutTheVbp(string remote, string written)
+    {
+        using var type = Contribute();
+        var project = await Opened();
+        _changes!.MemberAdded(new AddinProjectMember(remote, AddinMemberKind.StandardModule));
+        Dispatcher.UIThread.RunJobs();
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Dispatcher.UIThread.RunJobs();
+        project.RefusedMembers.Should().ContainSingle(refused => refused.Where == remote);
+
+        var folder = Path.Join(_dir, "Vbp");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Join(folder, "Module1.bas"), "Attribute VB_Name = \"Module1\"\r\nSub Main()\r\nEnd Sub\r\n");
+        var vbpPath = Path.Join(folder, "P.vbp");
+        File.WriteAllText(vbpPath, $"Type=Exe\r\nModule=Module1; Module1.bas\r\nModule=Remote; {written}\r\nName=\"P\"\r\n");
+        var vbp = (await new ProjectLoader().LoadAsync(vbpPath, Substitute.For<IDeserializeErrorSink>())).Project;
+
+        var windows = Substitute.For<IWindowManager>();
+        windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(),
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(Task.FromResult(MessageBoxResult.Yes));
+        var strings = Substitute.For<ILocalizationService>();
+        strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>() == "Str.CodeTrust.ReaderPrompt" ? "{0} {1} {2}" : "{0}");
+        var trust = new CodeTrust(windows, strings, _ => false);
+        (await trust.AskBeforeTellingAsync("Some Server", "P", trust.ReachEvidence(vbp))).Should().BeTrue();
+        return trust.ReachEvidence(project);
+    }
+
+    [AvaloniaFact]
+    public async Task One_answer_covers_a_remote_member_an_add_ins_project_and_a_vbp_both_name()
+    {
+        // The add-in gives the path in this host's spelling, and the .vbp writes it as VB6 does.
+        var remote = OperatingSystem.IsWindows() ? @"\\192.0.2.1\hexide\Remote.bas" : "//192.0.2.1/hexide/Remote.bas";
+
+        (await AfterAYesAboutTheVbp(remote, @"\\192.0.2.1\hexide\Remote.bas")).Should().BeEmpty("the Yes was about the same place");
+    }
+
+    public static bool OnWindows => OperatingSystem.IsWindows();
+
+    [AvaloniaFact(Skip = "Two spellings of one path are Windows'.", SkipUnless = nameof(OnWindows))]
+    public async Task An_add_ins_other_spelling_of_the_remote_member_is_still_asked_about()
+    {
+        // An add-in's path is kept as the add-in gave it, so forward slashes on Windows are another key: asked again.
+        (await AfterAYesAboutTheVbp("//192.0.2.1/hexide/Remote.bas", @"\\192.0.2.1\hexide\Remote.bas"))
+            .Should().ContainSingle(file => file.Written == "//192.0.2.1/hexide/Remote.bas");
+    }
+
     [AvaloniaFact]
     public async Task A_member_the_add_in_reports_later_is_judged_as_one_it_opened_with()
     {

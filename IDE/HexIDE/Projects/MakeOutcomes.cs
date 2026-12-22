@@ -16,7 +16,10 @@ public static class MakeOutcomes
     /// <param name="Replaced">A file was already at <see cref="ProgramPath"/> and Make wrote over it.</param>
     /// <param name="BoxOpen">A message box saying why is open, and Make waits on it.</param>
     public sealed record Outcome(string? ProgramPath, long ProgramSize, string? ProjectPath, long ProjectSize,
-        bool Replaced, string? WhyNot, bool BoxOpen);
+        bool Replaced, string? WhyNot, bool BoxOpen)
+    {
+        internal bool InPlace { get; init; }
+    }
 
     /// <summary>One Make, from its start to its outcome. The first outcome reported is the one that stands.</summary>
     public sealed class Make
@@ -53,11 +56,11 @@ public static class MakeOutcomes
             Reached(Stage.Asking);
         }
 
-        internal void Made(string programPath, string projectPath, bool replaced)
+        internal void Made(string programPath, string projectPath, bool replaced, bool inPlace = false)
         {
             Reached(Stage.Finished);
             ended.TrySetResult(new Outcome(programPath, Length(programPath), projectPath, Length(projectPath), replaced,
-                null, false));
+                null, false) { InPlace = inPlace });
         }
 
         internal void NotMade(string why, bool boxOpen)
@@ -66,7 +69,19 @@ public static class MakeOutcomes
             ended.TrySetResult(new Outcome(null, 0, null, 0, false, why, boxOpen));
         }
 
-        private static long Length(string path) => File.Exists(path) ? new FileInfo(path).Length : 0;
+        // Read through the file, so a link reports its target's size: FileInfo.Length gives the link's own (#7550).
+        private static long Length(string path)
+        {
+            try
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                return stream.Length;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return 0;
+            }
+        }
     }
 
     private static Make? latest;

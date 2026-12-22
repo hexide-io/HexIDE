@@ -158,6 +158,14 @@ public static class CaptureQueries
         """{"hexide":"withheld","reason":"its envelope has left the record, so nothing says whether it carries configuration a user wrote"}""";
 
     /// <summary>
+    /// What a listing says about a cursor from an earlier run. The automation server's own empty notes keep it too
+    /// (#7608), so it is said in one place.
+    /// </summary>
+    public static string StaleCursorNote(long afterSequence, long watermark) =>
+        $"afterSequence {afterSequence} is beyond the last sequence recorded, {watermark}: sequences "
+        + "start again when the IDE does, so this lists the record from its start.";
+
+    /// <summary>
     /// Envelopes matching a filter. When there are more than asked for, the newest are kept, except in a poll, which
     /// keeps the earliest changes so that its <see cref="EnvelopePage.LatestSequence"/> pages on without losing any.
     /// </summary>
@@ -190,8 +198,7 @@ public static class CaptureQueries
         var note = matched.Count == 0 ? ExplainEmpty(log, asked) : null;
         if (stale)
         {
-            note = $"afterSequence {filter.AfterSequence} is beyond the last sequence recorded, {watermark}: sequences "
-                   + "start again when the IDE does, so this lists the record from its start." + (note is null ? "" : " " + note);
+            note = StaleCursorNote(filter.AfterSequence!.Value, watermark) + (note is null ? "" : " " + note);
         }
 
         long? latest = watermark > 0 || filter.AfterSequence is not null ? watermark : null;

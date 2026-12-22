@@ -59,7 +59,7 @@ or controls, and its child.
   `DoEvents`, as if the horizontal bar went only after the event.
 
 **Not measured:**
-- `Align = 4` (right);
+- `Align = 4` (right), since measured [below](#a-picturebox-on-the-right-edge-2026-12-22-7495-make-native-and-p-code-sp6);
 - several PictureBoxes on one edge, since measured [below](#rc-rc2-and-rd-several-controls-on-one-edge);
 - setting a left control's Width;
 - a screenshot of the scroll bars.
@@ -128,7 +128,7 @@ give an MDI child an aligned control of its own.
 - **An MDI child lays out its own aligned box against its own client,** as an ordinary form does: the child's Resize,
   then the box's.
 
-**Not measured:** `Align = 4`; a screenshot of the scroll bars. Several PictureBoxes on one edge of an MDI form are
+**Not measured:** `Align = 4` (a PictureBox there since measured [below](#a-picturebox-on-the-right-edge-2026-12-22-7495-make-native-and-p-code-sp6)); a screenshot of the scroll bars. Several PictureBoxes on one edge of an MDI form are
 measured [below](#rc-rc2-and-rd-several-controls-on-one-edge).
 
 **HexIDE, on main at `eaca0940b` (2026-12-15).** #5313's fourth slice lays out one PictureBox on each of an MDI form's
@@ -500,3 +500,67 @@ from the `.frm` order.
 `IDE/HexIDE.Runtime/MdiFormLayout.cs`: a Toolbar hosting a control (`:51-52`), in a control array (`:53-54`), or with
 `Align` other than 1 or 2 (`:55-57`); a StatusBar with `Align` other than 2 (`:95-100`); and two aligned controls on
 one edge (`:133-134`).
+
+## A PictureBox on the right edge (2026-12-22, #7495, `/make`, native and p-code, SP6)
+
+**Asked because** #7495 runs a PictureBox with `Align = 4` on an MDI form, which HexIDE refuses before Initialize. The
+first section here measured the left edge, and Toolbars and StatusBars on the right edge are measured
+[above](#toolbars-and-statusbars-on-every-edge-their-geometry-at-run-time-and-a-re-show-that-no-reading-fits-2026-12-17-5313-7210-7168-make-native-and-p-code-sp6),
+but no PictureBox there.
+
+**The probes.** VB6 SP6 `/make`, native code and p-code, each EXE run on the Win10 guest's console at 96 dpi. Each MDI form
+is the first section's, with `ClientWidth = 4560`, `ClientHeight = 3015` and a File menu. Each PictureBox's Resize logs its
+Width and Height, and `Sub Main` reads every control after each step, after a `DoEvents`.
+- **ta** is the first section's form with its left box moved to the right: `Picture1` (`Align = 1`, 600 high,
+  `TabIndex = 0`), `Picture2` (`Align = 2`, 300 high, `TabIndex = 1`) and `Picture3` (`Align = 4`, 900 wide,
+  `TabIndex = 2`). The `.frm` lists them Picture3, Picture2, Picture1. `Form1` is an MDI child.
+- **tb** has only `Picture3` on the right edge.
+- **tc** is ta with the `.frm` order reversed: Picture1, Picture2, Picture3.
+
+**Native and p-code logged the same lines,** apart from the MDI form's own Left and Top, which Windows' default placement
+moves from one launch to the next. Every `Err.Number` was 0.
+
+ta:
+
+| Step | During the statement | Reads after it |
+|---|---|---|
+| 1. `MDIForm1.Show` | MDI Resize at 3600 by 1755; P1 Resize, 4560 by 600; P2, 4560 by 300; **P3, 900 by 1815** | ScaleWidth 3600, ScaleHeight 1755. **Picture3 at 3660, 600, 900 by 1815.** Picture2 at 0, 2415; Picture1 at 0, 0 |
+| 2. `Form1.Show` | F1 Resize | Form1 at 0, 0, 3210 by 1365 |
+| 3. `Picture1.Height = 1200` | P3 Resize, 900 by 1215; P1 Resize, 4560 by 1200. No MDI Resize | ScaleWidth 3345, ScaleHeight 1155. Picture3 at 3660, 1200, 900 by 1215 |
+| 4. `MDIForm1.Width = MDIForm1.Width + 1500` | MDI Resize at 4845 by 1155; P1 Resize, 6060 by 1200; P2 Resize, 6060 by 300. **No P3 Resize** | MDI form 6300 by 3600. **Picture3 at 5160**, 1200, 900 by 1215 |
+| 5. `MDIForm1.Height = MDIForm1.Height + 900` | MDI Resize at 4845 by 2055; **P3 Resize, 900 by 2115** | MDI form 6300 by 4500, ScaleWidth 5100, ScaleHeight 2055. Picture3 at 5160, 1200, 900 by 2115; Picture2 at 0, 3315 |
+| 6. `MDIForm1.Picture3.Width = 1200` | **P3 Resize, 1200 by 2115. No MDI Resize** | **Picture3 at 4860**, 1200, 1200 by 2115. ScaleWidth 4800, ScaleHeight 2055 |
+| 7. `Form1.WindowState = vbMaximized` | F1 Resize | Form1 at −120, −465, 5040 by 2640, ScaleWidth 4800, ScaleHeight 2055 |
+| 8. `Unload MDIForm1` | MDI QueryUnload, UnloadMode 1; F1 QueryUnload, 4; F1 Unload; MDI Unload | then MDI and F1 Terminate |
+
+tb, the box alone:
+
+| Step | During the statement | Reads after it |
+|---|---|---|
+| 1. `MDIForm1.Show` | MDI Resize at 3600 by 2655; P3 Resize, 900 by 2715 | Picture3 at 3660, 0, 900 by 2715 |
+| 2. `Form1.Show` | F1 Resize | Form1 at 0, 0, 2820 by 1875 |
+| 3. `MDIForm1.Width = MDIForm1.Width + 1500` | MDI Resize at 5100 by 2655. No P3 Resize | Picture3 at 5160, 0, 900 by 2715 |
+| 4. `MDIForm1.Height = MDIForm1.Height + 900` | MDI Resize at 5100 by 3555; P3 Resize, 900 by 3615 | Picture3 at 5160, 0, 900 by 3615 |
+| 5. `MDIForm1.Picture3.Width = 1200` | P3 Resize, 1200 by 3615. No MDI Resize | Picture3 at 4860, 0, 1200 by 3615. ScaleWidth 4800 |
+| 6. `Form1.WindowState = vbMaximized` | F1 Resize | Form1 at −120, −465, 5040 by 4140 |
+
+tc gave ta's geometry and ta's Resize events, in the same order, at each of its steps (`MDIForm1.Show`,
+`Picture1.Height = 1200` and the wider form).
+
+**What the rows show:**
+- **A PictureBox on the right edge is the left box mirrored.** It keeps its saved width and spans the height between the
+  top and bottom boxes, which own the corners. Its Left is the area's right edge less its width.
+- **When the form widens, the box follows the right edge and raises no Resize.** When the form grows taller, it raises
+  Resize at its new height.
+- **Setting its `Width` at run time is taken.** The box grows to the left and keeps its right edge. It raises its own
+  Resize but no MDI Resize, and the area narrows by the difference.
+- **The `.frm` order changes nothing here.** ta and tc raised Resize as Picture1, Picture2, Picture3. That's the
+  reverse of ta's `.frm` order and the same as tc's. Both probes give `TabIndex` and the names that same order, so they
+  can't tell those two apart.
+- **ScaleWidth 3345 in step 3 is the MDI area's vertical scroll bar,** as in the first section's step 4: Form1 was
+  1365 high and the area had become 1155. tc showed no child, and read 3600 there.
+
+**Not measured:** a right box beside a left one, two boxes on the right edge, and setting a left box's Width.
+
+**HexIDE, on main at `233a8935c` (2026-12-22).** A PictureBox with `Align = 4` refuses before Initialize, as
+"MDIForm (PictureBox Align 4)" (`IDE/HexIDE.Runtime/MdiFormLayout.cs:150-151`).

@@ -32,7 +32,7 @@ so it would follow a moved window too.
 VB6 tries the other order (#793, measured further below). And `CDbl("1,5")` is 15, the comma read as a thousands
 separator, which HexIDE refuses with 13 (#770).
 
-**Not measured: a comma-decimal locale.** The guest is en-GB, whose decimal separator is the invariant one's, so
+**Not measured: a comma-decimal locale** (since measured under de-DE and sv-SE [below](#numbers-under-five-more-regional-formats-2026-12-22-7648-make-native-and-p-code-sp6)). The guest is en-GB, whose decimal separator is the invariant one's, so
 nothing here shows a comma. VB6's documentation says `CStr` writes the locale's separator and `Str` and `Val` always
 use a period.
 
@@ -129,3 +129,72 @@ rule but has not been run.
 **HexIDE.** `VB6BuiltIns.TryReadDate` tries the locale's order, then the first two numbers swapped, for `CDate`,
 `DateValue`, `IsDate` and the date functions given a String. `VbLocaleTests` pins the rows above.
 
+### Numbers under five more regional formats (2026-12-22, #7648, `/make`, native and p-code, SP6)
+
+**Asked because** HexIDE takes a running program's number separators from .NET's culture data, which is ICU, and for
+several cultures ICU disagrees with Windows' own locale data (NLS). Measured on a Windows Server 2025 machine: Windows
+PowerShell 5.1 reads NLS and `pwsh` reads ICU.
+
+| Culture | NLS: decimal, group, minus | ICU: decimal, group, minus |
+|---|---|---|
+| ar-SA | `.` `,` `-` | U+066B, U+066C, U+061C then `-` |
+| fa-IR | `/` `,` `-` | U+066B, U+066C, U+200E then U+2212 |
+| sv-SE | `,` U+00A0 `-` | `,` U+00A0 U+2212 |
+| he-IL | `.` `,` `-` | `.` `,` U+200E then `-` |
+| de-DE | `,` `.` `-` | `,` `.` `-` |
+
+The obvious guess was that VB6 reads NLS, since OLE Automation's conversions do. The question was what each row gives.
+
+**The probe.** la, one `Sub Main` built with VB6 SP6 `/make` as native code and as p-code, and run on the Win10 guest's
+console. Before each run the guest's culture was set with `Set-Culture`. Every value was logged as its characters' `AscW`
+codes, so the ANSI code page couldn't hide a separator.
+- **Proving the locale.** Each run logged `GetUserDefaultLCID` and NLS's decimal, group and minus characters
+  (`GetLocaleInfoW` with `LOCALE_SDECIMAL`, `LOCALE_STHOUSAND` and `LOCALE_SNEGATIVESIGN`). It also logged
+  `MonthName(1)`, which read in each locale's language. de-DE is the positive control.
+- **Restoring the guest.** The guest's en-GB was restored afterwards. Its `HKCU\Control Panel\International` values
+  matched the copy saved before the run, and a last run read LCID 2057 again.
+
+**Native and p-code gave the same value in every row.** "13" is error 13, Type mismatch.
+
+| Row | en-GB (2057) | de-DE (1031) | ar-SA (1025) | fa-IR (1065) | sv-SE (1053) | he-IL (1037) |
+|---|---|---|---|---|---|---|
+| NLS decimal, group, minus | `.` `,` `-` | `,` `.` `-` | `.` `,` `-` | `/` `,` `-` | `,` U+00A0 `-` | `.` `,` `-` |
+| `CStr(1.5)` | `1.5` | `1,5` | **`1.5`** | **`1/5`** | `1,5` | `1.5` |
+| `CStr(-1.5)` | `-1.5` | `-1,5` | `-1.5` | `-1/5` | **`-1,5`**, a plain hyphen | `-1.5` |
+| `CStr(-1)` | `-1` | `-1` | `-1` | `-1` | `-1` | `-1` |
+| `CLng(CDbl("1.5") * 10)` | 15 | 150 | **15** | **13** | **13** | 15 |
+| `CLng(CDbl("1,5") * 10)` | 150 | 15 | 150 | 150 | 15 | 150 |
+| `CLng(CDbl("-1"))`, `CInt("-1")` | −1 | −1 | −1 | −1 | −1 | −1 |
+| `CLng(CDbl("1,234.5") * 10)` | 12345 | 12 | 12345 | 13 | 13 | 12345 |
+| `CLng(CDbl("1.234,5") * 10)` | 12 | 12345 | 12 | 13 | 13 | 12 |
+| `Format(1234.5, "0.00")` | `1234.50` | `1234,50` | `1234.50` | `1234/50` | `1234,50` | `1234.50` |
+| `Format(1234.5, "#,##0.00")` | `1,234.50` | `1.234,50` | `1,234.50` | `1,234/50` | `1` U+00A0 `234,50` | `1,234.50` |
+| `Format(-1234.5, "#,##0.00")` | `-1,234.50` | `-1.234,50` | `-1,234.50` | `-1,234/50` | `-1` U+00A0 `234,50` | `-1,234.50` |
+| `"v" & 2.5` and `"v" & -2.5` | `v2.5`, `v-2.5` | `v2,5`, `v-2,5` | `v2.5`, `v-2.5` | `v2/5`, `v-2/5` | `v2,5`, `v-2,5` | `v2.5`, `v-2.5` |
+| `CStr(CCur(1.5))` | `1.5` | `1,5` | `1.5` | `1/5` | `1,5` | `1.5` |
+| `FormatNumber(-1234.5, 2)` | `-1,234.50` | `-1.234,50` | `-1,234.50` | **`1,234/50-`** | `-1` U+00A0 `234,50` | `-1,234.50` |
+| `IsNumeric("1.5")` | True | True | True | **False** | **False** | True |
+| `IsNumeric("1,5")` | True | True | True | True | True | True |
+| `CLng(Val("1.5") * 10)`, `Str(1.5)`, `Str(-1.5)` | 15, ` 1.5`, `-1.5` in every locale | | | | | |
+
+**What it shows:**
+- **VB6 writes and reads numbers with NLS's separators.** Under ar-SA it writes `1.5` and reads `"1.5"`, not ICU's
+  U+066B. Under fa-IR it writes `1/5`, because NLS's decimal separator for fa-IR is a slash, and it refuses `"1.5"`.
+  Under sv-SE the minus is a plain hyphen, not ICU's U+2212.
+- **A period is refused where it is neither separator** (fa-IR, sv-SE), with 13, and `IsNumeric` says False. Where the
+  period is the group separator (de-DE), `"1.5"` reads as 15.
+- **A comma that is the group separator is dropped**, so `"1,5"` reads as 15 in en-GB, ar-SA, fa-IR and he-IL.
+- **`FormatNumber` places the minus by the locale.** fa-IR's put it last, while `Format` and `CStr` put it first
+  everywhere. Only fa-IR did this here. It's likely NLS's negative-number order, but that is reasoned, not checked.
+- **`Str` and `Val` don't follow the locale**, as the section above says the documentation states.
+- **Measured, with no rule offered:** `CDbl("1,234.5")` under de-DE reads as a number from 1.2 to 1.3: ×10 truncates
+  to 12, and it raised no error. The comma was taken as the decimal separator. This row can't show whether the digit
+  after the period, de-DE's group separator, counted. `"1.234,5"` under en-GB is the mirror case.
+
+**HexIDE, on main at `7be7c77f9`.** `HexIDE.Standalone --headless`, under WSL with ICU and `LC_ALL` set to each culture
+(#7648):
+- **ar-SA:** HexIDE wrote `CStr(1.5)`, `Format` and `&` with U+066B, and raised 13 for both `CDbl("1.5")` and
+  `CDbl("1,5")`. VB6 gives `1.5`, 1.5 and 15.
+- **sv-SE:** HexIDE raised 13 for `CDbl("1.5")`, as VB6 does.
+- **he-IL:** every row run there matched VB6.
+- **fa-IR:** not run in HexIDE.

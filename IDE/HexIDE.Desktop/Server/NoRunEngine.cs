@@ -25,11 +25,13 @@ internal static class NoRunEngine
         if (none.MakeAndStartCaptionKeys.Count == 0)
             return $"{cannot} {alternatives}";
 
-        var menu = MenuPathOf(strings, "Str.Menu.Run", "Str.Menu.Run.StartWith");
-        var paths = none.MakeAndStartCaptionKeys.Select(key =>
-            $"'{menu}/{MenuPath.StripAccessKey(MakeAndStartToolchains.Header(strings, key))}'");
+        var paths = none.MakeAndStartCaptionKeys.Select(key => $"'{MakeAndStartMenuPath(strings, key)}'");
         return $"{cannot} To make and start it with a toolchain, invoke_menu_item with {string.Join(" or ", paths)}. {alternatives}";
     }
+
+    internal static string MakeAndStartMenuPath(ILocalizationService strings, string captionKey) =>
+        $"{MenuPathOf(strings, "Str.Menu.Run", "Str.Menu.Run.StartWith")}/"
+        + MenuPath.StripAccessKey(MakeAndStartToolchains.Header(strings, captionKey));
 
     private static string WithLaunches(NoEngineStartup none, ILocalizationService strings)
     {

@@ -31,6 +31,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Automation/FormMenuBarPathTests.cs` | split |
 | `Automation/HeldButtonTests.cs` | split |
 | `Automation/HoverStayTests.cs` | split |
+| `Automation/InPlaceMakeReplyTests.cs` | split |
 | `Automation/InspectFrameTests.cs` | split |
 | `Automation/InspectItemCountTests.cs` | split |
 | `Automation/InspectPointerTests.cs` | split |

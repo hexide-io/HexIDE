@@ -77,17 +77,26 @@ public class Vb6ToolchainService : IVb6ToolchainService
     public bool IsAvailableFor(ProjectDefinition? project) => toolchains.StartingToolchainFor(project) is not null;
 
     public Task<bool> MakeWithVb6Async(ProjectDefinition project) =>
-        WithBuildGuardAsync(async () => (await BuildAsync(project, forRun: false)).Built is not null, false);
+        WithBuildGuardAsync(async () => (await BuildAsync(project, forRun: false)).Built is not null, () => RefuseMake(project));
 
     public Task<bool> MakeInPlaceAsync(ProjectDefinition project, IProjectToolchain toolchain) =>
-        WithBuildGuardAsync(async () => (await BuildAsync(project, forRun: false, toolchain)).Built is not null, false);
+        WithBuildGuardAsync(async () => (await BuildAsync(project, forRun: false, toolchain)).Built is not null,
+            () => RefuseMake(project));
 
-    private Task<T> WithBuildGuardAsync<T>(Func<Task<T>> build, T busy) =>
+    private Task<T> WithBuildGuardAsync<T>(Func<Task<T>> build, Func<T> busy) =>
         builds.RunAsync(build, () =>
         {
             eventBus.Publish(new StatusMessageEvent(_localization.GetString("Str.StatusBar.BuildInProgress")));
-            return busy;
+            return busy();
         });
+
+    // A Make refused while another build runs says why, as File > Make's packaged route does (#7549), so automation that
+    // started it from the menu isn't left with no outcome (#7550).
+    private static bool RefuseMake(ProjectDefinition project)
+    {
+        MakeOutcomes.Begin().NotMade($"another build is running, so {project.Name} wasn't made and nothing was written", false);
+        return false;
+    }
 
     /// <summary>
     /// What was at the program's path just before VB6 started. Run with VB6 starts the program only if the build changed it,
@@ -104,10 +113,27 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
     private async Task<(Built? Built, bool Unavailable)> BuildAsync(ProjectDefinition project, bool forRun, IProjectToolchain? selected = null)
     {
+        // The menu command can return at the first await, when automation looks for the Make it started (#7550).
+        var make = forRun ? null : MakeOutcomes.Begin();
+        try
+        {
+            return await BuildCoreAsync(project, forRun, selected, make);
+        }
+        catch (Exception) when (make is { Ended.IsCompleted: false })
+        {
+            make.NotMade("the build threw an exception while preparing or reporting the result", false);
+            throw;
+        }
+    }
+
+    private async Task<(Built? Built, bool Unavailable)> BuildCoreAsync(ProjectDefinition project, bool forRun,
+        IProjectToolchain? selected, MakeOutcomes.Make? make)
+    {
         // Found once, so the toolchain whose declaration decides the trust question below is the one that builds.
         if (makers.For(project) is not { } maker
             || (selected ?? toolchains.StartingToolchainFor(project)) is not { } toolchain)
         {
+            make?.NotMade("no toolchain could be used to build this project", true);
             await windowManager.MessageBox(
                 _localization.GetString("Str.Vb6Toolchain.Vb6NotFound"),
                 _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Error);
@@ -119,6 +145,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
         if (project.AbsolutePath is not { } projectFile)
         {
+            make?.NotMade("the project has not been saved", true);
             await windowManager.MessageBox(
                 _localization.GetString("Str.Vb6Toolchain.ProjectNotSaved"),
                 _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
@@ -130,7 +157,10 @@ public class Vb6ToolchainService : IVb6ToolchainService
         // there is remembered, so this asks again only about a file that arrived since.
         if (ProjectToolchains.RunsCode(toolchain)
             && trust.Unapproved(project) is { Count: > 0 } files && !await trust.AskAsync(project.Name, files))
+        {
+            make?.NotMade("permission to build code from outside this computer was declined", false);
             return default;
+        }
 
         // The program's name comes from the project. VB6 writes it where a path there points when it builds in place, and
         // the build would move it there, and Start with VB6 would start it there, so one that isn't a plain file name is
@@ -140,6 +170,8 @@ public class Vb6ToolchainService : IVb6ToolchainService
         {
             if (maker.RefusedProgramName(project) is { } refused)
             {
+                make?.NotMade($"{refused.Field} is '{refused.Value}', which is not a file name and could put the program outside its folder",
+                    true);
                 await windowManager.MessageBox(
                     string.Format(_localization.GetString("Str.Naming.Msg.NotAFileName"), project.Name, refused.Field, refused.Value),
                     _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
@@ -149,7 +181,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
         }
         catch (Exception ex)
         {
-            await ReportThrownAsync(ex, project);
+            await ReportThrownAsync(ex, project, make);
             return default;
         }
 
@@ -157,15 +189,24 @@ public class Vb6ToolchainService : IVb6ToolchainService
         // starting the program from there, is asked about before anything touches it (#5930). Run asks once, for both.
         if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath,
                 forRun ? NetworkOutputUse.Run : NetworkOutputUse.Make))
+        {
+            make?.NotMade("permission to make the program in the output folder was declined", false);
             return default;
+        }
 
         if (FileExists(exePath) && !(forRun && IsLastRunExe(projectFile, exePath, toolchain)))
         {
+            make?.Asking(exePath);
             if (await windowManager.MessageBox(
                     string.Format(_localization.GetString("Str.FilePicker.ReplaceExisting"), Path.GetFileName(exePath)),
                     buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
                     layout: MessageBoxLayout.SecondButtonDefault) != MessageBoxResult.Yes)
+            {
+                make?.NotMade($"replacing {exePath} was declined", false);
                 return default;
+            }
+            // Answered: Make no longer waits on the question, so automation doesn't report one that has closed (#7550).
+            make?.Reached(MakeOutcomes.Stage.Started);
         }
 
         // Flush any pending in-memory changes to disk.
@@ -181,17 +222,23 @@ public class Vb6ToolchainService : IVb6ToolchainService
         {
             if (forRun && selected is not null && toolchain.Availability != ToolchainAvailability.Installed)
                 return (null, true);
+            make?.Reached(MakeOutcomes.Stage.Writing);
             outcome = await toolchain.BuildAsync(new ToolchainBuildRequest(project, projectFile, exePath, null, path => recovery = path));
         }
         catch (Exception ex)
         {
             await lspClient.ClearDiagnosticsFromAsync(DiagnosticOwner.Vb6Compiler);
-            await ReportThrownAsync(ex, project);
+            await ReportThrownAsync(ex, project, make);
             // A build that threw after VB6 began writing in place has kept the program it replaced, so the user is told
             // where, as after a failed build.
             await ReportRecoveryAsync();
             return default;
         }
+
+        // A successful build's outcome is settled before anything that reports on the build can fail, so a later throw
+        // can't turn a program that was made into "nothing was made" (#7550).
+        if (make is not null && outcome is { Succeeded: true })
+            await SettleMadeAsync(make, project, exePath, projectFile, before);
 
         // The previous build's errors expire here, whatever this one did — including a timeout, which used
         // to return before this point and so was the one path that left them on screen indefinitely.
@@ -207,6 +254,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
         if (outcome is null)
         {
             Log.Warning("Vb6ToolchainService: the VB6 build of {Project} ran too long and was stopped", project.Name);
+            make?.NotMade("the build ran too long and was stopped", true);
             await windowManager.MessageBox(
                 _localization.GetString("Str.Vb6Toolchain.CompilationTimedOut"),
                 _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Error);
@@ -224,8 +272,12 @@ public class Vb6ToolchainService : IVb6ToolchainService
             foreach (var (uri, diags) in byUri)
                 await lspClient.InjectDiagnosticsAsync(uri, diags, DiagnosticOwner.Vb6Compiler);
 
+            var showBuildOutput = byUri.Count == 0;
+            make?.NotMade(showBuildOutput
+                ? "the toolchain reported a build failure"
+                : "the toolchain reported a build failure. See the build diagnostics in the editor", showBuildOutput || recovery is not null);
             // If we couldn't parse any structured errors, surface the raw output.
-            if (byUri.Count == 0)
+            if (showBuildOutput)
             {
                 var msg = string.IsNullOrWhiteSpace(outcome.Output)
                     ? _localization.GetString("Str.Vb6Toolchain.CompilationFailedNoOutput")
@@ -246,6 +298,37 @@ public class Vb6ToolchainService : IVb6ToolchainService
         }
     }
 
+    /// <summary>
+    /// Says a Make made its program only once it can show it (#7550). A toolchain's success isn't enough: VB6 names the
+    /// program by its own rules and can leave the file as it was (#6647, #6654). So the program must be there, and new or
+    /// changed, as Run with VB6 requires before it starts one (#6666). Nothing reads the path until its folder has been
+    /// checked again, as Run checks it, since the project, or a link on the way, may now send it to another computer (#5930).
+    /// </summary>
+    private async Task SettleMadeAsync(MakeOutcomes.Make make, ProjectDefinition project, string exePath, string projectFile,
+        ProgramBefore before)
+    {
+        if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath, NetworkOutputUse.Make))
+        {
+            make.NotMade($"the build finished, but {Path.GetDirectoryName(exePath)} now leads to another computer and reading it "
+                + "there was declined, so what the build wrote wasn't checked", false);
+            return;
+        }
+        if (!FileExists(exePath) || HashOf(exePath) is not { } hash
+            || before.Existed && (before.Hash is null || before.Hash == hash))
+        {
+            make.NotMade($"the toolchain reported success, but it didn't write {exePath} or leave it changed", false);
+            return;
+        }
+        make.Made(exePath, projectFile, before.Existed, inPlace: true);
+    }
+
+    private Task<bool> ReportThrownAsync(Exception ex, ProjectDefinition project, MakeOutcomes.Make? make)
+    {
+        if (make is { Ended.IsCompleted: false })
+            make.NotMade("the build threw an exception", true);
+        return ReportThrownAsync(ex, project);
+    }
+
     // A maker that throws is a failed build: the IDE says so and stays usable, and nothing is started (#5621).
     private async Task<bool> ReportThrownAsync(Exception ex, ProjectDefinition project)
     {
@@ -263,7 +346,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
     public Task RunWithVb6Async(ProjectDefinition project) => RunAndStartAsync(project, null);
 
     private Task<MakeAndStartOutcome> RunAndStartAsync(ProjectDefinition project, IProjectToolchain? selected) =>
-        WithBuildGuardAsync(() => BuildAndStartAsync(project, selected), MakeAndStartOutcome.Busy);
+        WithBuildGuardAsync(() => BuildAndStartAsync(project, selected), () => MakeAndStartOutcome.Busy);
 
     private async Task<MakeAndStartOutcome> BuildAndStartAsync(ProjectDefinition project, IProjectToolchain? selected)
     {

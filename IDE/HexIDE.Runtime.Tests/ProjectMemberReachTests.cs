@@ -53,8 +53,16 @@ public sealed class ProjectMemberReachTests : IDisposable
     [InlineData(@"Form=\\192.0.2.1\hexide\Remote.frm", @"\\192.0.2.1\hexide\Remote.frm")]
     [InlineData(@"UserControl=\\192.0.2.1\hexide\Remote.ctl", @"\\192.0.2.1\hexide\Remote.ctl")]
     [InlineData(@"RelatedDoc=\\192.0.2.1\hexide\Readme.txt", @"\\192.0.2.1\hexide\Readme.txt")]
-    public Task A_member_the_project_may_not_reach_is_refused_before_anything_touches_it(string line, string written) =>
-        Refused(line, written);
+    [InlineData(@"Module=Up; \\192.0.2.1\hexide\..\other\Remote.bas", @"\\192.0.2.1\hexide\..\other\Remote.bas")]
+    [InlineData(@"Module=Device; \\.\UNC\192.0.2.1\hexide\Remote.bas", @"\\.\UNC\192.0.2.1\hexide\Remote.bas")]
+    public async Task A_member_the_project_may_not_reach_is_refused_before_anything_touches_it(string line, string written)
+    {
+        var project = await Refused(line, written);
+
+        // Kept as written, in this host's separators, whichever folder the project is in, so one answer covers every project
+        // writing it (#7618). Nothing is resolved: `..` and a \\?\ or \\.\ prefix stay as they are.
+        project.RefusedMembers.Single().Where.Should().Be(HexIDE.Projects.Vb6ProjectPaths.ToHostPath(written));
+    }
 
     public static bool OnWindows => OperatingSystem.IsWindows();
 
@@ -66,8 +74,35 @@ public sealed class ProjectMemberReachTests : IDisposable
     [InlineData(@"Module=Aux; AUX.bas", "AUX.bas")]
     [InlineData(@"Form=Sub\COM1.frm", @"Sub\COM1.frm")]
     [InlineData(@"Module=Hidden; Hidden.bas:secret", "Hidden.bas:secret")]
-    public Task On_Windows_a_device_or_a_stream_is_refused_before_anything_touches_it(string line, string written) =>
-        Refused(line, written);
+    public async Task On_Windows_a_device_or_a_stream_is_refused_before_anything_touches_it(string line, string written)
+    {
+        var project = await Refused(line, written);
+
+        // A relative path is kept joined to the project's folder, so the same text from another folder is another place (#7484).
+        project.RefusedMembers.Single().Where.Should().Be(Path.Join(dir, HexIDE.Projects.Vb6ProjectPaths.ToHostPath(written)));
+    }
+
+    // A path from the root of the project's drive is joined to that root as the load joins it, not kept as written (#7618).
+    [Fact(Skip = "A file stream is Windows'.", SkipUnless = nameof(OnWindows))]
+    public async Task A_refused_path_from_the_drives_root_is_kept_joined_to_that_root()
+    {
+        var written = @"\Hidden.bas:secret";
+        var project = await Refused(@"Module=Hidden; " + written, written);
+
+        project.RefusedMembers.Single().Where.Should().Be(HexIDE.Projects.Vb6ProjectPaths.ResolveMemberPath(dir, written));
+        project.RefusedMembers.Single().Where.Should().StartWith(Path.GetPathRoot(dir)!);
+    }
+
+    // A drive-relative path names whatever folder is current on that drive, which a project can't know, so it resolves to
+    // nothing and is never judged or recorded (#5896): there's nothing for an answer to be kept against.
+    [Fact(Skip = "A drive-relative path is Windows'.", SkipUnless = nameof(OnWindows))]
+    public async Task On_Windows_a_drive_relative_member_is_recorded_as_no_refusal()
+    {
+        var project = (await Loader().LoadAsync(WriteProject(@"Module=Remote; C:Remote.bas"), new Sink())).Project;
+
+        HexIDE.Projects.Vb6ProjectPaths.ResolveMemberPath(dir, "C:Remote.bas").Should().BeNull();
+        project.RefusedMembers.Should().BeEmpty();
+    }
 
     // Elsewhere than Windows a device's name and a colon are ordinary in a file's name, and refusing them protected nothing
     // while it broke real projects (#5959).
@@ -85,7 +120,7 @@ public sealed class ProjectMemberReachTests : IDisposable
         project.RefusedMembers.Should().BeEmpty();
     }
 
-    private async Task Refused(string line, string written)
+    private async Task<HexIDE.Runtime.ProjectElements.ProjectDefinition> Refused(string line, string written)
     {
         var sink = new Sink();
 
@@ -100,6 +135,7 @@ public sealed class ProjectMemberReachTests : IDisposable
         project.RefusedMembers.Select(r => r.Written).Should().Equal(written);
         project.Modules.Select(m => m.Name).Should().Equal("Module1");
         project.RelatedDocuments.Should().BeEmpty();
+        return project;
     }
 
     // The one shape that loaded before: a member in an alternate data stream of Hidden.bas. Elsewhere the same name is a file
