@@ -452,9 +452,21 @@ public class VBLoader
         // MDI children (#7655) and a .ctl's contents (#7657) need to host carried controls in their
         // saved containers before using the broader restack.
         if (ordinaryForm ? dialogs.Count > 0 : dialogs.Values.Any(control => control is VBAnimation))
+        {
+            var fallbackControls = new HashSet<Control>();
+            foreach (var (block, placement) in carried)
+                // A saved owner with no child host can leave its carried control on the form's canvas (#7594).
+                if (placement.Host == canvas && placement.Owner is not null && dialogs.TryGetValue(block, out var control))
+                    fallbackControls.Add(control);
+
             foreach (var control in fileOrder.AsEnumerable().Reverse())
-                if (control.Parent is Panel parent)
+                if (!fallbackControls.Contains(control) && control.Parent is Panel parent)
                     ControlStacking.PlaceOver(control, ControlStacking.IsWindowless(control), parent);
+
+            // Keep the fallback controls on top of their planes, in the order they were added to the canvas.
+            foreach (var control in canvas.Children.Where(fallbackControls.Contains))
+                ControlStacking.PlaceOver(control, ControlStacking.IsWindowless(control), canvas);
+        }
         var controls = new FormControls(fileOrder.OrderBy(AvaloniaInterop.UserControlMembers.Windowless), arrayGroups) { Form = form };
         // #4371 / oracle PR #4376: the last holder in file order wins, independently for each role.
         var defaultButton = fileOrder.OfType<VBCommandButton>().LastOrDefault(button => button.Default);

@@ -151,26 +151,93 @@ public class CarriedControlStackingTests
     [InlineData("UserControl", 1.5)]
     public void A_carried_FlatScrollBar_saved_before_the_UpDown_receives_the_click(string host, double scaling)
     {
-        // This spelling of _version leaves the FlatScrollBar carried.
-        var flat = """
-            Begin MSComCtl2.FlatScrollBar Flat1
-                Left = 150
-                Top = 450
-                Width = 255
-                Height = 495
-                _version = 393216
-                Value = 5
-                Orientation = 0
-            End
-
-            """;
-        var blocks = ContainerBlock("VB.Frame", "Holder", flat + Block("MSComCtl2.UpDown", "UpDown1"));
+        var blocks = ContainerBlock("VB.Frame", "Holder", FlatScrollBarBlock("Flat1") + Block("MSComCtl2.UpDown", "UpDown1"));
         AssertOverlap(host, scaling, blocks, """
             Private Sub Flat1_Change()
                 Debug.Print "flat " & Flat1.Value
             End Sub
             """, "flat 4");
     }
+
+    // VB6 SP6 put the UpDown first in sa Form2 (#7659, how-a-running-form-stacks-its-controls.md).
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_carried_UpDown_saved_before_the_FlatScrollBar_receives_the_click(double scaling)
+    {
+        var blocks = ContainerBlock("VB.Frame", "Holder", Block("MSComCtl2.UpDown", "UpDown1") + FlatScrollBarBlock("FlatScrollBar1"));
+        AssertOverlap("Form", scaling, blocks, """
+            Private Sub FlatScrollBar1_Change()
+                Debug.Print "flat " & FlatScrollBar1.Value
+            End Sub
+            """, "up1 1");
+    }
+
+    // Exercise the first-block rule for carried controls (#7659, how-a-running-form-stacks-its-controls.md)
+    // on a form with no UpDown or Animation to trigger the restack.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void The_first_of_two_carried_FlatScrollBars_receives_the_click(double scaling)
+    {
+        var blocks = ContainerBlock("VB.Frame", "Holder", FlatScrollBarBlock("FlatScrollBar1") + FlatScrollBarBlock("FlatScrollBar2"));
+        using var run = Run(blocks, """
+            Private Sub FlatScrollBar1_Change()
+                Debug.Print "flat1 " & FlatScrollBar1.Value
+            End Sub
+            Private Sub FlatScrollBar2_Change()
+                Debug.Print "flat2 " & FlatScrollBar2.Value
+            End Sub
+            """);
+
+        ClickOverlap(run, scaling, "FlatScrollBar1");
+
+        run.Faults.Should().BeEmpty();
+        run.CompileErrors.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value("flat1 4"));
+    }
+
+    // #7536 round 7 pins main's click routing until #7594 refuses this nesting.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void An_UpDown_placed_on_the_form_canvas_by_the_Toolbar_fallback_receives_the_click(double scaling)
+    {
+        var blocks = $"""
+            Begin MSComctlLib.Toolbar Toolbar1
+                Align = 1
+                Width = 4560
+                Height = 1050
+                Begin VB.CommandButton Holder
+                    Left = 150
+                    Top = 450
+                    Width = 900
+                    Height = 495
+            {Block("MSComCtl2.UpDown", "UpDown1")}
+                End
+            End
+            """;
+        AssertOverlap("Form", scaling, blocks, """
+            Private Sub Holder_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)
+                Debug.Print "holder " & UpDown1.Value
+            End Sub
+            """, "up1 1");
+    }
+
+    // This spelling of _version leaves the FlatScrollBar carried.
+    private static string FlatScrollBarBlock(string name) => $"""
+        Begin MSComCtl2.FlatScrollBar {name}
+            Left = 150
+            Top = 450
+            Width = 255
+            Height = 495
+            _version = 393216
+            Value = 5
+            Orientation = 0
+        End
+
+        """;
 
     [AvaloniaTheory]
     [InlineData("Form", 1)]
@@ -333,6 +400,8 @@ public class CarriedControlStackingTests
     [InlineData("Windowless = -1", 1.5, "")]
     [InlineData("Windowless = -1", 1, "uc1(0).ZOrder 0")]
     [InlineData("Windowless = -1", 1.5, "uc1(0).ZOrder 0")]
+    [InlineData("", 1, "")]
+    [InlineData("", 1.5, "")]
     [InlineData("", 1.5, "uc1(0).ZOrder 0")]
     public async Task A_loaded_UserControl_element_goes_under_its_template(string windowless, double scaling, string then)
     {
