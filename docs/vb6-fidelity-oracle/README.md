@@ -791,6 +791,7 @@ added afterwards.
 - [Native code's `Integer Mod 2` of a negative (2026-11-23, #5504, SP6)](a-control-as-an-operand.md#native-codes-integer-mod-2-of-a-negative-2026-11-23-5504-sp6)
 - [The library's `$` forms (2026-10-15, #742, #1071)](the-librarys--forms.md#the-librarys--forms-2026-10-15-742-1071)
 - [Move, ScaleWidth and ScaleHeight (2026-10-15, #1071)](move-scalewidth-and-scaleheight.md#move-scalewidth-and-scaleheight-2026-10-15-1071)
+- [A form's ScaleMode lines, and what a container's controls load (2026-12-22, #7769, #7771, #7772 and #7773, `/make` and IDE, SP6)](a-forms-scalemode-lines-and-the-numbers-they-save.md#a-forms-scalemode-lines-and-what-a-containers-controls-load-2026-12-22-7769-7771-7772-and-7773-make-and-ide-sp6)
 - [A PictureBox's ScaleWidth and ScaleHeight, by size and border (2026-11-21, #5162, `/make`, SP6)](a-pictureboxs-scalewidth-and-scaleheight-by-size-and-border.md#a-pictureboxs-scalewidth-and-scaleheight-by-size-and-border-2026-11-21-5162-make-sp6)
 - [Half-twip sizes: a PictureBox's Width and Height are whole twips first (2026-11-22, #5162, `/make`, SP6)](a-pictureboxs-scalewidth-and-scaleheight-by-size-and-border.md#half-twip-sizes-a-pictureboxs-width-and-height-are-whole-twips-first-2026-11-22-5162-make-sp6)
 - [A negative or zero control size (2026-11-16, #589)](a-negative-or-zero-control-size.md#a-negative-or-zero-control-size-2026-11-16-589)
