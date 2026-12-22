@@ -4791,15 +4791,14 @@ This extends project ra's [intrinsic-control containment measurements](../../../
 
 #### Scenario: Resize the MDI form's client area
 
-- **WHEN** an admitted resize changes the MDI form's client area, by assignment or after the window system resizes it
-- **THEN** the MDI form's Resize SHALL run first, then each aligned PictureBox whose dimensions changed SHALL raise Resize in top, bottom, left, right order and from the outside in along each edge
+- **WHEN** the program resizes the client area of a loaded MDI form with no right-aligned PictureBox, or the window system resizes it after its first Show
+- **THEN** the MDI form's Resize SHALL run first, then each aligned PictureBox whose dimensions changed SHALL raise Resize in top, bottom, left order and from the outside in along each edge
 
 #### Scenario: Lay out a right-aligned PictureBox
 
 - **WHEN** the program shows an MDI form with one empty right-aligned PictureBox, alone or with one empty top and bottom PictureBox in right–bottom–top or top–bottom–right saved order
 - **THEN** the box SHALL keep its width, track the right edge and span the height left by the horizontal controls
 - **AND** the workspace SHALL exclude its width
-- **AND** after the first Show, the form SHALL accept client growth on one axis if the menu bar keeps its row count, and a resize that only moves the box SHALL raise no Resize for it
 
 [#7495](https://github.com/hexide-io/HexIDE/issues/7495), [VB6 SP6 ta and tb, oracle PR #7659](https://github.com/hexide-io/HexIDE/pull/7659).
 
@@ -4821,30 +4820,22 @@ This extends project ra's [intrinsic-control containment measurements](../../../
 - **AND** other PictureBox Width and Height assignments SHALL refuse naming #5313
 - **AND** changing a PictureBox's visibility raises Resize only on PictureBoxes whose size changes, refusing if several would resize
 
-#### Scenario: Assign the right-aligned PictureBox's Width
-
-- **WHEN** the right box is assigned a nonnegative Width after the first Show, its size changes and every other aligned control keeps its bounds
-- **THEN** only the right box SHALL raise Resize
-- **AND** the assignment SHALL raise no MDI Resize
-
-#### Scenario: Assign the top PictureBox's Height with a right-aligned PictureBox present
-
-- **WHEN** the top box is assigned Height after the first Show, only the top and right boxes change size and the bottom box keeps its bounds
-- **THEN** the right box SHALL raise Resize first and the top box second, in either measured saved order
-- **AND** the assignment SHALL raise no MDI Resize
-
-These cases follow ta, tb and tc in [oracle PR #7659](https://github.com/hexide-io/HexIDE/pull/7659) and [#7495](https://github.com/hexide-io/HexIDE/issues/7495).
-
 #### Scenario: Refuse an unmeasured saved layout with a right-aligned PictureBox
 
 - **WHEN** the saved layout includes a right PictureBox with different aligned neighbours or order, a control inside any aligned box, a hidden aligned box, a saved Index, AutoSize enabled on an aligned box, or any other control directly on the form besides menus, Timer, CommonDialog and ImageList
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
-#### Scenario: Refuse unmeasured layout changes with a right-aligned PictureBox present
+#### Scenario: Refuse layout changes with a right-aligned PictureBox present
 
-- **WHEN** a program attempts any other change to an aligned control's bounds, visibility, alignment, stacking order or container, adds a control at run time, changes the menu bar's row count, or uses Move or WindowState to resize the form
+- **WHEN** a program changes the size, visibility, alignment, place, stacking order or container of an aligned control, adds a control at run time, changes the menu bar's row count, or assigns the form's Width, Height or WindowState or sizes it with Move
 - **THEN** the runtime SHALL refuse and name the operation and #5313 without changing the aligned layout
-- **AND** the same refusal SHALL apply to a form resize before its first Show, a shrink, or a resize that changes both dimensions at once, including a native window resize
+
+#### Scenario: Put back an MDI form with a right-aligned PictureBox that a person resizes
+
+- **WHEN** a person drags, snaps or maximizes the form after its first Show
+- **THEN** the form SHALL return to the size it had, raise no Resize, and leave the program running
+- **AND** the Immediate window SHALL say why once in a run
+- **AND** minimizing and restoring the form, or moving it to a screen with another scaling, SHALL raise no Resize and say nothing
 
 #### Scenario: Refuse a re-show or direct positioning on a shared edge
 

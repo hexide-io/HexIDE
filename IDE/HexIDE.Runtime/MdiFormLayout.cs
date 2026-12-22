@@ -33,6 +33,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
     private Size shownSize;
     private double shownScaling;
+    private Size? refusedSize;
     private bool sizeNoticeGiven;
 
     internal static bool ScrollBarsEnabled(ComponentInstance root) =>
@@ -296,17 +297,41 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
         // A screen with another scaling rounds the size by a pixel. Nobody resized the form, so there's nothing to say.
         var moved = window.RenderScaling != shownScaling;
         shownScaling = window.RenderScaling;
-        if (window.WindowState == WindowState.Minimized
-            || window.WindowState == WindowState.Normal && WindowSize() == shownSize)
+        if (window.WindowState == WindowState.Minimized)
             return;
-        window.SetCurrentValue(Window.WindowStateProperty, WindowState.Normal);
-        window.SetCurrentValue(Control.WidthProperty, FormFrame.RememberWindowSize(window, false, shownSize.Width));
-        window.SetCurrentValue(Control.HeightProperty, FormFrame.RememberWindowSize(window, true, shownSize.Height));
+        if (window.WindowState == WindowState.Normal && WindowSize() == shownSize && Rounded(window.ClientSize) == shownSize)
+        {
+            refusedSize = null;
+            return;
+        }
+        // Once for each size the window system insists on, as a tiling one does, so that this can't go round.
+        if (refusedSize == window.ClientSize)
+            return;
+        SetWindowSize(WindowState.Normal);
+        if (OperatingSystem.IsWindows() && Rounded(window.ClientSize) != shownSize)
+        {
+            // Windows takes no size for a snapped window. Maximizing it first ends the snap.
+            SetWindowSize(WindowState.Maximized);
+            SetWindowSize(WindowState.Normal);
+        }
+        refusedSize = Rounded(window.ClientSize) == shownSize ? null : window.ClientSize;
         if (sizeNoticeGiven || moved)
             return;
         sizeNoticeGiven = true;
         library.DebugWrite((library.DebugColumn > 0 ? "\r\n" : "")
             + "HexIDE put the MDI form back to its size: resizing one with a PictureBox on its right edge isn't implemented.\r\n");
+    }
+
+    private void SetWindowSize(WindowState state)
+    {
+        window.SetCurrentValue(Window.WindowStateProperty, state);
+        if (state != WindowState.Normal)
+            return;
+        window.SetCurrentValue(Control.WidthProperty, FormFrame.RememberWindowSize(window, false, shownSize.Width));
+        window.SetCurrentValue(Control.HeightProperty, FormFrame.RememberWindowSize(window, true, shownSize.Height));
+        // A snap changes ClientSize and leaves Width and Height, so the two lines above can change nothing.
+        window.InvalidateMeasure();
+        window.UpdateLayout();
     }
 
     internal VBPictureBox[] ResizeClient(bool preserveScrollBars = false)
@@ -417,8 +442,10 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     private sealed record PlanResult(Rect Workspace, Rect[] Bounds, VBPictureBox[] Changed);
 
     // In whole pixels: at a fractional scaling the platform reports an unchanged side up to half a pixel off.
-    private Size WindowSize() => new(Math.Round(ControlPositions.WindowPixels(window, false)),
-        Math.Round(ControlPositions.WindowPixels(window, true)));
+    private Size WindowSize() => Rounded(new Size(ControlPositions.WindowPixels(window, false),
+        ControlPositions.WindowPixels(window, true)));
+
+    private static Size Rounded(Size size) => new(Math.Round(size.Width), Math.Round(size.Height));
 
     private Size ClientSize() => new(ControlPositions.WindowPixels(window, false),
         Math.Max(0, ControlPositions.WindowPixels(window, true) - (menu.IsVisible ? menu.Height : 0)));

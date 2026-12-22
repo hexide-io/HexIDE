@@ -718,6 +718,36 @@ public class MDIAlignedControlsTests
             .Should().Be(1, "it says why once in a run");
     }
 
+    // A tiling window manager keeps the size it gives. The program runs on in it, and nothing goes round.
+    [AvaloniaFact]
+    public void A_size_the_window_system_insists_on_leaves_the_program_running()
+    {
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            Debug.Print "ready"
+            DoEvents
+            Debug.Print "running on"
+            """, mdiBlocks: Blocks(Picture("Picture3", 4, 0), Menu), mdiEvents: PictureResize(3),
+            onOutput: (window, line) =>
+            {
+                if (line != "ready") return;
+                var asked = 0;
+                window.Resized += (_, e) =>
+                {
+                    if (e.ClientSize.Width != 500 && ++asked < 50)
+                        Report(window, new Size(500, 400), WindowResizeReason.Unspecified);
+                };
+                Report(window, new Size(500, 400), WindowResizeReason.Unspecified);
+                Dispatcher.UIThread.RunJobs();
+                asked.Should().BeLessThan(10);
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log[^1].Should().Be("running on");
+        run.Log.Count(line => line == "MDIForm1 Resize").Should().Be(1);
+    }
+
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(1.5)]
