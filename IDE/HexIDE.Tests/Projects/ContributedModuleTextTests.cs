@@ -210,20 +210,25 @@ public sealed class ContributedModuleTextTests : IDisposable
         (await Saved(module)).Should().Equal(expected, because);
     }
 
-    // HexIDE can't write one, so it's shown and never written, rather than turned into another file.
+    // HexIDE can't write one, so it's shown and never written, rather than turned into another file. VB6 never writes a wide mark,
+    // so that holds whatever else says it's a VB6 file.
     [AvaloniaTheory]
-    [InlineData(1200)]
-    [InlineData(1201)]
-    [InlineData(12000)]
-    public async Task A_UTF16_module_is_shown_and_never_written(int codePage)
+    [InlineData(1200, "tool.py", null)]
+    [InlineData(1201, "tool.py", null)]
+    [InlineData(12000, "tool.py", null)]
+    [InlineData(1200, "a.bas", "vb6")]
+    [InlineData(1201, "a.cls", "vb6")]
+    [InlineData(12000, "a.bas", "vb6")]
+    public async Task A_UTF16_module_is_shown_and_never_written(int codePage, string file, string? formFormat)
     {
         var encoding = Encoding.GetEncoding(codePage);
         byte[] bytes = [.. encoding.Preamble, .. encoding.GetBytes("naïve = 1\r\n")];
-        var module = await OpenOne("tool.py", bytes);
+        var module = await OpenOne(file, bytes, formFormat);
 
+        module.IsPlainText.Should().BeTrue();
         module.Code.Should().Be("naïve = 1\r\n");
         module.CanSaveFaithfully.Should().BeFalse();
-        module.UnfaithfulSaveReason.Should().Be("Str.ContributedProject.Utf16ReadOnly tool.py");
+        module.UnfaithfulSaveReason.Should().Be("Str.ContributedProject.Utf16ReadOnly " + file);
         module.UpdateCode("x = 2\r\n");
 
         (await Saved(module)).Should().Equal(bytes);
@@ -299,6 +304,21 @@ public sealed class ContributedModuleTextTests : IDisposable
             (await add.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be("Str.ContributedProject.NoNewModule Ledger");
             project.Modules.Should().ContainSingle();
         }
+    }
+
+    // Its format was settled as it opened, and a type registered since doesn't change it.
+    [AvaloniaFact]
+    public async Task An_empty_project_opened_with_no_VB6_type_makes_no_module_once_there_is_one()
+    {
+        _vb6.Dispose();
+        var project = await Open("vb6");
+        project.Offers = project.Offers with { ChangesMembership = true };
+        using var late = Vb6Types.Register(_types, new Vb6ProjectFileFormat());
+
+        var add = () => _service.AddNewModule(project, "Module1", ModuleKind.StandardModule, interactive: false);
+
+        await add.Should().ThrowAsync<InvalidOperationException>();
+        project.Modules.Should().BeEmpty();
     }
 
     [AvaloniaFact]

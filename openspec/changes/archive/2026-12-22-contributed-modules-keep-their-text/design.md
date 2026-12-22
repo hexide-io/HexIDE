@@ -74,13 +74,15 @@ An ASCII file that gains an `é` is therefore saved as UTF-8. A file in the host
 letter stays in it, except where its bytes happen to be valid UTF-8 as well. That's rare in real text, and it costs display,
 not bytes, until the user types another such letter. A VB6 file keeps `Vb6TextFile.ReadDocument`'s order.
 
-**A UTF-16 or UTF-32 file with a mark is shown, and never written.** HexIDE has no such encoding to save it in, so it's
+**A UTF-16 or UTF-32 file with a mark is shown, and never written,** and that's asked before anything else: VB6 never writes such a
+mark, so a `.bas` holding one isn't a VB6 file, whatever its type names. HexIDE has no such encoding to save it in, so it's
 read-only, with the reason. If the file is converted outside HexIDE, a reload makes it editable.
 
 ## A new module
 
 A module added in HexIDE is made in VB6's format, as now, where VB6's type is registered and either the type names VB6's form
-format, or the project has no modules, or one of its modules is served by VB6's format. Otherwise the add is refused with a
+format, or the project has no modules, or one of its modules is served by VB6's format. A project opened with no VB6 type keeps
+the plain format, and makes none. Otherwise the add is refused with a
 reason, since nothing says what a new file of that language looks like. Adding an existing file follows the rule for opening.
 
 ## An unchecked name beside it

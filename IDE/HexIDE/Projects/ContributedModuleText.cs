@@ -18,14 +18,15 @@ internal sealed partial record ContributedModuleText(string Text, Vb6TextEncodin
     /// <summary>Decodes a module's bytes as the kind of file it is.</summary>
     internal static ContributedModuleText Read(byte[] bytes, bool isVb6File, Vb6TextEncoding? lastReadIn, Vb6TextEncoding hostAnsi)
     {
+        // First, whatever else says it's a VB6 file, since VB6 never writes this mark. Decoded only to be shown: in any of HexIDE's own
+        // encodings it would be a NUL after each letter.
+        if (WideEncodingOf(bytes) is { } wide)
+            return new(wide.GetString(bytes.AsSpan(wide.Preamble.Length)), Vb6TextEncoding.Latin1, false, IsPlainText: true, IsUtf16: true);
         if (isVb6File)
         {
             var vb6 = Vb6TextFile.ReadDocument(bytes, lastReadIn, hostAnsi);
             return new(vb6.Text, vb6.Encoding, vb6.ByteForByte, IsPlainText: false, IsUtf16: false);
         }
-        // Decoded only to be shown. In any of HexIDE's own encodings it would be a NUL after each letter.
-        if (WideEncodingOf(bytes) is { } wide)
-            return new(wide.GetString(bytes.AsSpan(wide.Preamble.Length)), Vb6TextEncoding.Latin1, false, IsPlainText: true, IsUtf16: true);
 
         var plain = Vb6TextFile.ReadPlainText(bytes, lastReadIn, hostAnsi);
         return new(plain.Text, plain.Encoding, plain.ByteForByte, IsPlainText: true, IsUtf16: false);

@@ -449,7 +449,8 @@ public sealed partial class ContributedProjects
     {
         if (TypeThatOpened(project) is not { } type) return true;
         lock (_gate)
-            return memberFormats.Count > 0
+            // One opened with no VB6 type keeps the plain format, which can't name a new file.
+            return memberFormats.Count > 0 && project.Format is not PlainModuleFormat
                 && (memberFormats.Any(entry => entry.FormFormat is not null && entry.FormFormat == type.Type.FormFormat)
                     || project.Modules.Count == 0 || project.Modules.Any(module => !module.IsPlainText));
     }
