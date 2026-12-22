@@ -645,6 +645,17 @@ public class CompileOnDemandTests : BaseVBTestFixture
         }
     }
 
+    // The leading-tab literal probe measured two spaces: https://github.com/hexide-io/HexIDE/pull/7716
+    [Fact]
+    public async Task Tabs_in_a_reparsed_body_use_the_physical_column()
+    {
+        var edit = BrokenSibling.Replace("    End If", "\ts = \"a\tb\"\n    Debug.Print s", StringComparison.Ordinal);
+
+        await ResumeWithEdit(Build(BrokenSibling), "Module1", BrokenSibling, edit);
+
+        AssertDebugLog(["good", "bad", "a  b"]);
+    }
+
     [Fact]
     public async Task With_no_text_host_the_same_compile_error_halts_again()
     {

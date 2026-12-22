@@ -62,7 +62,7 @@ public sealed class AddinInitializationTests : IDisposable
     [InlineData("dispose")]
     public void Throwing_eager_factory_removes_every_earlier_contribution(string surface)
     {
-        var component = Substitute.For<IComponentClass>();
+        var component = Named("Failed.Gauge");
         var template = Substitute.For<IAddinProjectTemplate>();
         var notifications = 0;
         var reachedAfterFactory = false;

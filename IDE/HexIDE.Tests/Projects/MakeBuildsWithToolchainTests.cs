@@ -207,6 +207,9 @@ public sealed class MakeBuildsWithToolchainTests : IDisposable
 
         await make.Should().ThrowAsync<OperationCanceledException>();
         await TrustAsked(1);
+        // About building, not running (#7413).
+        await windows.Received(1).MessageBox("Str.CodeTrust.BuildPrompt", "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
         toolchain.Requests.Should().BeEmpty();
         await windows.DidNotReceiveWithAnyArgs().SaveFilePickerAsync(default!);
         var outcome = await Ended();
