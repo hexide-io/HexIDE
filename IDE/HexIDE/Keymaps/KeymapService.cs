@@ -5,8 +5,10 @@ using System.Linq;
 using System.Text.Json;
 using Avalonia.Input;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using Serilog;
 using HexIDE.IDE;
+using HexIDE.Localization;
 using HexIDE.Profiles;
 
 namespace HexIDE.Keymaps;
@@ -16,12 +18,32 @@ public sealed class KeymapService : IKeymapService
     // Commands are static, so menu observers follow changes from any service instance.
     internal static event Action? GesturesChanged;
 
+    // Every other pack starts from the factory gestures, so a gesture there reaches all of them. These are Default's own,
+    // and VB6.json lists them itself: a custom pack that gave Alt+F5 to another command keeps it for that command (#7635).
+    private static readonly IReadOnlyDictionary<string, KeyGesture> OnlyInDefault = new Dictionary<string, KeyGesture>
+    {
+        [nameof(ApplicationCommands.OpenStartOnceWithCommand)] = new(Key.F5, KeyModifiers.Alt),
+    };
+
     private readonly Dictionary<string, IReadOnlyList<KeyGesture>> _defaults;
+    private readonly Dictionary<string, IReadOnlyList<KeyGesture>> _defaultKeymap;
     private readonly string _overridesPath;
     private readonly bool _isWindows;
     private Dictionary<string, IReadOnlyList<KeyGesture>>? _activeBaseline;
+    private IReadOnlyList<RetiredBinding> _baselineRetired = [];
+    private IReadOnlyList<RetiredBinding> _effectiveRetired = [];
+    private Action? _reportNextRetired;
+    private bool _retiredNoticeShowing;
 
     private readonly Dictionary<string, string> _packPaths = new(StringComparer.OrdinalIgnoreCase);
+
+    // A binding to a retired command (#7635). It is dropped, not moved: a shortcut carried into a submenu whose choices are
+    // enabled when the retired command's weren't takes keys the retired command left to the editor. The status bar names it
+    // once, with where its action lives now.
+    private sealed record RetiredBinding(string Retired, KeyGesture Gesture)
+    {
+        public string Id => $"{Retired}:{Gesture}";
+    }
 
     public string ActiveKeymap { get; private set; } = "Default";
 
@@ -67,6 +89,13 @@ public sealed class KeymapService : IKeymapService
                 ? cmd.Gestures.Where(g => g.Key != Key.Cancel || !cmd.Gestures.Contains(
                     new KeyGesture(Key.Pause, g.KeyModifiers))).ToArray()
                 : [..cmd.Gestures];
+        _defaultKeymap = new(_defaults);
+        foreach (var (name, gesture) in OnlyInDefault)
+        {
+            // The command declares none, but one another service has applied Default to is holding it by now.
+            _defaults[name] = [];
+            _defaultKeymap[name] = [gesture];
+        }
     }
 
     internal void Apply(ProfileSnapshot profile, SettingsService settings)
@@ -77,7 +106,8 @@ public sealed class KeymapService : IKeymapService
             return;
         }
 
-        var (pack, bindings) = PrepareProfileKeymap(profile.Source, payload);
+        var retired = new List<RetiredBinding>();
+        var (pack, bindings) = PrepareProfileKeymap(profile.Source, payload, retired);
         foreach (var (name, command) in CommandKeyMapping.Table)
         {
             command.Gestures.Clear();
@@ -86,28 +116,21 @@ public sealed class KeymapService : IKeymapService
         }
         HasProfileKeymap = true;
         ActiveKeymap = pack.Name;
-        ApplyUserOverrides();
-        GesturesChanged?.Invoke();
+        CompleteApply(retired);
     }
 
     internal static (KeymapPackRecord Pack, Dictionary<string, IReadOnlyList<KeyGesture>> Bindings)
-        PrepareProfileKeymap(string source, ProfilePayload payload)
+        PrepareProfileKeymap(string source, ProfilePayload payload) => PrepareProfileKeymap(source, payload, null);
+
+    private static (KeymapPackRecord Pack, Dictionary<string, IReadOnlyList<KeyGesture>> Bindings)
+        PrepareProfileKeymap(string source, ProfilePayload payload, List<RetiredBinding>? retired)
     {
         try
         {
             var pack = payload.Content.Deserialize(KeymapJsonContext.Default.KeymapPackRecord) ?? throw new JsonException();
-            var bindings = new Dictionary<string, IReadOnlyList<KeyGesture>>();
-            if (pack.Bindings is not null)
-                foreach (var (name, value) in pack.Bindings)
-                {
-                    if (!CommandKeyMapping.Table.ContainsKey(name))
-                    {
-                        Log.Warning("KeymapService: Unknown command '{Name}' in bundle '{Source}', file '{File}'",
-                            name, source, payload.File);
-                        continue;
-                    }
-                    bindings[name] = string.IsNullOrEmpty(value) ? [] : [KeyGesture.Parse(value)];
-                }
+            var bindings = ReadBindings(pack, retired, name =>
+                Log.Warning("KeymapService: Unknown command '{Name}' in bundle '{Source}', file '{File}'",
+                    name, source, payload.File));
             return (pack, bindings);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException or InvalidOperationException)
@@ -121,19 +144,20 @@ public sealed class KeymapService : IKeymapService
         HasProfileKeymap = false;
         ActiveKeymap = keymapName;
 
-        // Step 1: Reset all commands to factory defaults.
+        // Step 1: Reset all commands to factory defaults, or to Default's own bindings.
+        var starting = keymapName == "Default" ? _defaultKeymap : _defaults;
         foreach (var (name, cmd) in CommandKeyMapping.Table)
         {
             cmd.Gestures.Clear();
-            foreach (var g in _defaults[name])
+            foreach (var g in starting[name])
                 cmd.Gestures.Add(g);
         }
 
+        var retired = new List<RetiredBinding>();
         if (keymapName == "Default")
         {
             Log.Debug("KeymapService: Applied Default keymap (factory gestures restored)");
-            ApplyUserOverrides();
-            GesturesChanged?.Invoke();
+            CompleteApply(retired);
             return;
         }
 
@@ -147,21 +171,9 @@ public sealed class KeymapService : IKeymapService
             var pack = JsonSerializer.Deserialize(stream, KeymapJsonContext.Default.KeymapPackRecord)
                        ?? throw new InvalidOperationException($"Keymap pack '{keymapName}' deserialized to null.");
 
-            if (pack.Bindings is not null)
-            {
-                foreach (var (cmdName, gestureStr) in pack.Bindings)
-                {
-                    if (!CommandKeyMapping.Table.TryGetValue(cmdName, out var cmd))
-                    {
-                        Log.Warning("KeymapService: Unknown command '{Name}' in pack '{Pack}'", cmdName, keymapName);
-                        continue;
-                    }
-
-                    cmd.Gestures.Clear();
-                    if (!string.IsNullOrEmpty(gestureStr))
-                        cmd.Gestures.Add(KeyGesture.Parse(gestureStr));
-                }
-            }
+            var bindings = ReadBindings(pack, retired, name =>
+                Log.Warning("KeymapService: Unknown command '{Name}' in pack '{Pack}'", name, keymapName));
+            ApplyBindings(bindings);
 
             // Step 2: Conflict scan — warn if any gesture is claimed by more than one command.
             var conflicts = CommandKeyMapping.Table
@@ -184,16 +196,15 @@ public sealed class KeymapService : IKeymapService
             return;
         }
 
-        ApplyUserOverrides();
-        GesturesChanged?.Invoke();
+        CompleteApply(retired);
     }
 
     public IReadOnlyDictionary<string, IReadOnlyList<KeyGesture>> GetPackBindings(string keymapName)
     {
         if (keymapName == ActiveKeymap && _activeBaseline is not null)
             return new Dictionary<string, IReadOnlyList<KeyGesture>>(_activeBaseline);
+        if (keymapName == "Default") return new Dictionary<string, IReadOnlyList<KeyGesture>>(_defaultKeymap);
         var result = new Dictionary<string, IReadOnlyList<KeyGesture>>(_defaults);
-        if (keymapName == "Default") return result;
         using var stream = _packPaths.TryGetValue(keymapName, out var path)
             ? File.OpenRead(path)
             : keymapName == "VB6"
@@ -201,10 +212,8 @@ public sealed class KeymapService : IKeymapService
                 : throw new InvalidOperationException($"Unknown keymap '{keymapName}'.");
         var pack = JsonSerializer.Deserialize(stream, KeymapJsonContext.Default.KeymapPackRecord)
                    ?? throw new JsonException();
-        if (pack.Bindings is not null)
-            foreach (var (name, value) in pack.Bindings)
-                if (result.ContainsKey(name))
-                    result[name] = string.IsNullOrEmpty(value) ? [] : [KeyGesture.Parse(value)];
+        foreach (var (name, gestures) in ReadBindings(pack))
+            result[name] = gestures;
         return result;
     }
 
@@ -219,18 +228,18 @@ public sealed class KeymapService : IKeymapService
         }
     }
 
-    internal static Dictionary<string, string> ParseOverrides(string json)
+    /// <param name="keepRetiredNames">
+    /// Keeps a binding to a retired command under its own name, for an import: the overrides file then holds it, and the next
+    /// apply drops it and names it once in the status bar, as for any other (#7635). Otherwise it is left out.
+    /// </param>
+    internal static Dictionary<string, string> ParseOverrides(string json, bool keepRetiredNames = false)
     {
         var pack = JsonSerializer.Deserialize(json, KeymapJsonContext.Default.KeymapPackRecord)
                    ?? throw new JsonException();
         if (pack.Bindings is null) throw new JsonException();
-        var result = new Dictionary<string, string>();
-        foreach (var (name, value) in pack.Bindings)
-        {
-            if (!CommandKeyMapping.Table.ContainsKey(name)) continue;
-            result[name] = string.IsNullOrEmpty(value) ? "" : KeyGesture.Parse(value).ToString();
-        }
-        return result;
+        // A retired name's gesture is parsed all the same, so a file with a malformed one is refused as a whole.
+        return ReadBindings(pack, keepRetiredNames: keepRetiredNames).ToDictionary(pair => pair.Key,
+            pair => pair.Value.Count == 0 ? "" : pair.Value[0].ToString());
     }
 
     internal static string SerializeOverrides(IReadOnlyDictionary<string, string> bindings) =>
@@ -252,56 +261,108 @@ public sealed class KeymapService : IKeymapService
                 command.Gestures.Clear();
                 foreach (var gesture in gestures) command.Gestures.Add(gesture);
             }
-        ApplyUserOverrides();
-        GesturesChanged?.Invoke();
+        CompleteApply(_baselineRetired);
     }
 
-    private void ApplyUserOverrides()
+    private void CompleteApply(IReadOnlyList<RetiredBinding> retired)
     {
-        ApplyUserOverridesCore();
+        _baselineRetired = retired;
+        _activeBaseline = CommandKeyMapping.Table.ToDictionary(p => p.Key,
+            p => (IReadOnlyList<KeyGesture>)p.Value.Gestures.ToArray());
+        _effectiveRetired = ApplyUserOverrides(retired);
+        foreach (var binding in _effectiveRetired)
+            Log.Information("KeymapService: Dropped retired shortcut {Gesture} for {Retired}", binding.Gesture.ToString(),
+                binding.Retired);
         // Windows sends VK_CANCEL for Ctrl+Break; keep this derived alias out of the editable baseline.
         var gestures = ApplicationCommands.BreakProjectCommand.Gestures;
         var cancel = new KeyGesture(Key.Cancel, KeyModifiers.Control);
         if (_isWindows && gestures.Contains(new KeyGesture(Key.Pause, KeyModifiers.Control)) && !gestures.Contains(cancel))
             gestures.Add(cancel);
+        _reportNextRetired?.Invoke();
+        GesturesChanged?.Invoke();
     }
 
-    private void ApplyUserOverridesCore()
+    private IReadOnlyList<RetiredBinding> ApplyUserOverrides(IReadOnlyList<RetiredBinding> retired)
     {
-        _activeBaseline = CommandKeyMapping.Table.ToDictionary(p => p.Key,
-            p => (IReadOnlyList<KeyGesture>)p.Value.Gestures.ToArray());
         if (Static.IsRecoveryMode || !File.Exists(_overridesPath))
-            return;
+            return retired;
 
         try
         {
             using var stream = File.OpenRead(_overridesPath);
             var pack = JsonSerializer.Deserialize(stream, KeymapJsonContext.Default.KeymapPackRecord)
                        ?? throw new JsonException();
-            var bindings = new Dictionary<string, KeyGesture?>();
-            if (pack.Bindings is not null)
-                foreach (var (name, value) in pack.Bindings)
-                {
-                    if (!CommandKeyMapping.Table.ContainsKey(name))
-                    {
-                        Log.Warning("KeymapService: Unknown command '{Name}' in overrides '{Path}'", name, _overridesPath);
-                        continue;
-                    }
-                    bindings[name] = string.IsNullOrEmpty(value) ? null : KeyGesture.Parse(value);
-                }
-
+            var overrideRetired = new List<RetiredBinding>();
+            var bindings = ReadBindings(pack, overrideRetired, name =>
+                Log.Warning("KeymapService: Unknown command '{Name}' in overrides '{Path}'", name, _overridesPath));
             // Validate every binding before changing any command.
-            foreach (var (name, gesture) in bindings)
-            {
-                var command = CommandKeyMapping.Table[name];
-                command.Gestures.Clear();
-                if (gesture is not null)
-                    command.Gestures.Add(gesture);
-            }
+            ApplyBindings(bindings);
+            return [..retired, ..overrideRetired.Where(binding => retired.All(other => other.Id != binding.Id))];
         }
         catch (Exception ex)
         {
             Log.Warning(ex, "KeymapService: Failed to apply user overrides '{Path}', keeping selected pack", _overridesPath);
+            return retired;
         }
+    }
+
+    private static Dictionary<string, IReadOnlyList<KeyGesture>> ReadBindings(KeymapPackRecord pack,
+        List<RetiredBinding>? retired = null, Action<string>? unknown = null, bool keepRetiredNames = false)
+    {
+        var result = new Dictionary<string, IReadOnlyList<KeyGesture>>();
+        if (pack.Bindings is null) return result;
+        foreach (var (name, value) in pack.Bindings)
+        {
+            var isRetired = CommandKeyMapping.RetiredNames.ContainsKey(name);
+            if (!isRetired && !CommandKeyMapping.Table.ContainsKey(name))
+            {
+                unknown?.Invoke(name);
+                continue;
+            }
+            // Parsed for a retired name too, so a malformed gesture refuses the whole file, as for any command.
+            var gesture = string.IsNullOrEmpty(value) ? null : KeyGesture.Parse(value);
+            if (isRetired)
+            {
+                if (gesture is not null) retired?.Add(new RetiredBinding(name, gesture));
+                if (keepRetiredNames) result[name] = gesture is null ? [] : [gesture];
+                continue;
+            }
+            result[name] = gesture is null ? [] : [gesture];
+        }
+        return result;
+    }
+
+    private static void ApplyBindings(Dictionary<string, IReadOnlyList<KeyGesture>> bindings)
+    {
+        foreach (var (name, gestures) in bindings)
+        {
+            var command = CommandKeyMapping.Table[name];
+            command.Gestures.Clear();
+            foreach (var gesture in gestures) command.Gestures.Add(gesture);
+        }
+    }
+
+    internal void ReportMigrationNoticesTo(SettingsService settings, IStatusBarService status, ILocalizationService localization)
+    {
+        _reportNextRetired = () =>
+        {
+            if (_retiredNoticeShowing ||
+                _effectiveRetired.FirstOrDefault(binding => !settings.HasKeymapMigrationNotice(binding.Id)) is not { } binding)
+                return;
+            var where = CommandDisplayNames.MenuLocation(CommandKeyMapping.RetiredNames[binding.Retired], localization.GetString);
+            var message = string.Format(localization.GetString("Str.StatusBar.KeyBindingRetired"), binding.Gesture, where);
+            var dwell = TimeSpan.FromSeconds(10);
+            _retiredNoticeShowing = true;
+            status.SetTemporaryMessage(message, dwell);
+            DispatcherTimer.RunOnce(() =>
+            {
+                _retiredNoticeShowing = false;
+                _reportNextRetired?.Invoke();
+            }, dwell);
+            Log.Information("KeymapService: Announced the retired shortcut {Gesture} for {Retired}, now under {Location}",
+                binding.Gesture.ToString(), binding.Retired, where);
+            settings.RecordKeymapMigrationNotices([binding.Id]);
+        };
+        _reportNextRetired();
     }
 }

@@ -105,15 +105,16 @@ public partial class App : Application
             envLevel, Environment.Version, Environment.OSVersion);
 
         _diSetup = new DISetup();
+        var keymaps = (HexIDE.Keymaps.KeymapService)_diSetup.KeymapService;
         if (Static.Profile is { } profile)
         {
             ((HexIDE.Themes.ThemeService)_diSetup.ThemeService).Apply(profile, (SettingsService)_diSetup.SettingsService);
-            ((HexIDE.Keymaps.KeymapService)_diSetup.KeymapService).Apply(profile, (SettingsService)_diSetup.SettingsService);
+            keymaps.Apply(profile, (SettingsService)_diSetup.SettingsService);
         }
         else
         {
             _diSetup.ThemeService.Apply(_diSetup.SettingsService.ActiveTheme);
-            _diSetup.KeymapService.Apply(_diSetup.SettingsService.ActiveKeymap);
+            keymaps.Apply(_diSetup.SettingsService.ActiveKeymap);
         }
 
         if (PlatformSettings is { } platform)
@@ -323,6 +324,20 @@ public partial class App : Application
             };
             Static.MainView.FlowDirection = _diSetup.LocalizationService.FlowDirection;
             Static.MainView.WindowInitialized();
+        }
+
+        if (Static.MainView is { } view)
+        {
+            // Keep a startup notice until the status bar is on screen and the saved language is applied.
+            if (view.IsLoaded) ShowKeymapNotices();
+            else view.Loaded += OnViewLoaded;
+            void OnViewLoaded(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+            {
+                view.Loaded -= OnViewLoaded;
+                ShowKeymapNotices();
+            }
+            void ShowKeymapNotices() => keymaps.ReportMigrationNoticesTo((SettingsService)_diSetup.SettingsService,
+                rootViewModel.StatusBar, _diSetup.LocalizationService);
         }
 
         base.OnFrameworkInitializationCompleted();

@@ -27,6 +27,21 @@ tree and Object Browser its search input (#3393).
 - **THEN** the requested window is shown and its input control receives keyboard focus
 - **AND** invoking the command again after returning to the designer transfers focus again
 
+### Requirement: Menu shortcuts transfer keyboard focus
+The commands that open Make With and Start Once With SHALL be available only when the corresponding submenu
+entry is visible in its parent menu and holds at least one enabled choice; otherwise the key SHALL go on to the focused
+control, as for a disabled command. They SHALL open both menus and focus the first enabled choice (#7635).
+
+#### Scenario: Opening a submenu from the keyboard
+- **WHEN** a user presses a shortcut bound to opening Make With or Start Once With and it has choices
+- **THEN** its parent menu and the submenu open
+- **AND** the first enabled choice receives keyboard focus
+
+#### Scenario: A submenu with no choice that can run
+- **WHEN** every choice in Start Once With is disabled, such as a toolchain that isn't installed, and the user presses a
+  shortcut that opens it while the code window has focus
+- **THEN** the submenu doesn't open, and the code window gets the key
+
 ### Requirement: Shortcuts SHALL be declared as data
 A keymap SHALL be a data file mapping commands to gestures, and adding one SHALL require no code change.
 
@@ -43,15 +58,15 @@ opinion rather than having to pick the single correct answer.
 
 Pack files use the existing `name`, optional `description`, and `bindings` JSON fields. `bindings` maps
 command names to gesture strings; an empty string clears a binding. Unmentioned commands retain their
-factory gestures and unknown command names are logged and skipped. Discovery is top-level only, sorted
-by ordinal file path; duplicate names differing only by case use the first file. A missing or unreadable
-directory leaves the built-in choices available. Adding files requires another startup for discovery;
+factory gestures. Command names that cannot be resolved are logged and skipped. Discovery is top-level
+only, sorted by ordinal file path. Duplicate names differing only by case use the first file. A missing
+or unreadable directory leaves the built-in choices available. Adding files requires another startup for discovery;
 edits to an already discovered file are read on its next application.
 
 ### Requirement: User overrides survive pack selection
 The active user-data directory's `keymaps/overrides/bindings.json` SHALL override factory, pack or
 profile bindings before observers are notified. Its `bindings` mapping SHALL replace gestures with
-strings, clear them with empty strings, and retain omitted commands' baselines. Unknown commands SHALL
+strings, clear them with empty strings, and retain omitted commands' baselines. Unresolved command names SHALL
 be logged and skipped. Invalid known gestures or unreadable JSON SHALL reject the whole layer while
 retaining the baseline. Recovery mode SHALL bypass the file.
 
@@ -110,7 +125,7 @@ its field name and the same command instance. Non-routed helpers SHALL NOT appea
 #### Scenario: Binding a previously omitted command
 - **WHEN** a pack assigns or clears a gesture for Call Stack, Reset Window Layout or Go To Declaration
 - **THEN** the corresponding routed command receives that binding
-- **AND** applying Default restores its factory gestures
+- **AND** applying Default restores its own bindings
 
 #### Scenario: Code-window gestures follow the pack
 - **WHEN** a pack clears or moves Find References, Go To Definition, Go To Declaration or Format Document
@@ -131,14 +146,21 @@ impractical. Live rebinding also means a conflict is discovered immediately rath
 
 ### Requirement: The default keymap SHALL require no pack
 The IDE SHALL have a working set of shortcuts with no keymap file loaded.
-Every binding documented in `Default.json` SHALL match the declared factory gesture, accounting for
+Every binding documented in `Default.json` SHALL match what Default applies, accounting for
 the platform command modifier and the macOS Replace, Toggle Fold and Complete Word exceptions.
+Default SHALL apply the factory gestures and one of its own, Alt+F5 for opening Start Once With, which the
+built-in VB6 keymap SHALL bind too. A custom pack SHALL NOT receive that one, so a pack that gives Alt+F5 to
+another command keeps it there (#7635).
 
 Factory gestures are the baseline, so a missing or malformed file cannot leave the IDE without shortcuts.
 
 #### Scenario: No keymap selected
 - **WHEN** no keymap pack is applied and no personal override replaces a binding
 - **THEN** the IDE's built-in shortcuts are in force
+
+#### Scenario: A custom pack's own Alt+F5
+- **WHEN** a custom pack binds Alt+F5 to Select All, and Start Once With holds a choice that can run
+- **THEN** Alt+F5 selects all, and the submenu doesn't open
 
 #### Scenario: Default debug shortcuts
 - **WHEN** Default is in force
