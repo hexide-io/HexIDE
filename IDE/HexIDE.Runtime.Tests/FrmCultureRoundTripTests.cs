@@ -187,6 +187,8 @@ public class FrmCultureRoundTripTests
         using var scope = new AssertionScope();
         sink.Errors.Should().BeEmpty();
         saved.Should().Be(expected);
+        // Main's own save drops the line and keeps the client's width.
+        saved.Should().NotContain("100").And.Contain("   ScaleWidth      =   4500");
     }
 
     [Theory]
@@ -208,6 +210,26 @@ public class FrmCultureRoundTripTests
             PropertiesOf(form.Components[i], includePositionLines: true).Should()
                 .BeEquivalentTo(PropertiesOf(expected.Components[i], includePositionLines: true));
         Write(form).Should().Be(Write(expected));
+        // Main's own save keeps the line as it was read, comma and all.
+        Write(form).ReplaceLineEndings("\n").Split('\n').Should().Contain(newLine);
+    }
+
+    // HexIDE's own rule for a repeated line: the last one decides whether the form runs.
+    [Theory]
+    [InlineData("2", "-1", true)]
+    [InlineData("-1", "2", false)]
+    [InlineData("2", "99", true)]
+    public void A_repeated_StartUpPosition_takes_its_last_line(string first, string second, bool refused)
+    {
+        var form = Read(Source.Replace("   KeyPreview = -1 'True", $"   StartUpPosition = {first}\n   StartUpPosition = {second}")
+            .ReplaceLineEndings("\r\n"));
+
+        var check = () => VBLoader.CheckFormCanRun(form);
+
+        if (refused)
+            check.Should().Throw<NotImplementedException>().WithMessage($"*StartUpPosition = {second} *");
+        else
+            check.Should().NotThrow();
     }
 
     [Fact]

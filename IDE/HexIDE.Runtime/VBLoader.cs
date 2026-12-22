@@ -684,8 +684,7 @@ public class VBLoader
                 continue;
             var eq = line.IndexOf('=');
             if (eq >= 0 && int.TryParse(line[(eq + 1)..].Split('\'', 2)[0].Trim().TrimEnd('&'),
-                    NumberStyles.Integer, CultureInfo.InvariantCulture, out index)
-                && index is >= 0 and <= short.MaxValue)
+                    NumberStyles.Integer, CultureInfo.InvariantCulture, out index))
                 return true;
         }
         index = 0;
@@ -737,9 +736,8 @@ public class VBLoader
         if (AvaloniaInterop.MenuMembers.IsMdiChild(root))
             throw MDIFormRunRefusal.Child();
         // A caller can run a form even if it discarded the load diagnostic. Keep the refusal in that path too.
-        var position = root.TryGetProperty(VBProperties.StartUpPositionProperty, out var typedPosition)
-            ? (int)typedPosition : root.GetPropertyOrDefault(FormDeserializer.RefusedStartUpPositionProperty)
-                ?? (int)VBStartupPosition.StartUpManual;
+        var position = root.GetPropertyOrDefault(FormDeserializer.RefusedStartUpPositionProperty)
+            ?? (int)root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty);
         if (position is < (int)VBStartupPosition.StartUpManual or > (int)VBStartupPosition.StartUpWindowsDefault)
             throw new NotImplementedException(FormattableString.Invariant(
                 $"{definition.Name}.StartUpPosition = {position} isn't a value VB6 saves (0 to 3)."));

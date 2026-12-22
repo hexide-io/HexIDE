@@ -134,17 +134,20 @@ public class ControlArrayForEachTests
         printed.Should().Equal("3");
     }
 
-    // control-arrays.md measures the out-of-range indices. #7644 keeps main's ar-SA grouping behaviour.
+    // VB6 refuses these at load (control-arrays.md). HexIDE runs them, as it did, and #7644 only takes the culture out of it.
     [AvaloniaTheory]
     [InlineData("en-GB", "-1")]
     [InlineData("ar-SA", "-1")]
     [InlineData("en-GB", "32768")]
     [InlineData("ar-SA", "32768")]
-    public void An_out_of_range_saved_index_does_not_start_an_array(string culture, string index)
+    public void An_out_of_range_saved_index_keeps_its_own_element_in_every_culture(string culture, string index)
     {
         var designer = $$"""
             VERSION 5.00
             Begin VB.Form Form1
+               Begin VB.CommandButton Command1
+                  Index = 1
+               End
                Begin VB.CommandButton Command1
                   Index = {{index}}
                End
@@ -158,10 +161,15 @@ public class ControlArrayForEachTests
         try
         {
             thread.CurrentCulture = CultureInfo.GetCultureInfo(culture);
-            var (printed, errors) = Run("Debug.Print TypeName(Command1)", designer);
+            var (printed, errors) = Run("""
+                Dim c
+                For Each c In Command1
+                Debug.Print CStr(c.Index)
+                Next
+                """, designer);
 
             errors.Should().BeEmpty();
-            printed.Should().Equal("CommandButton");
+            printed.Should().BeEquivalentTo("1", index);
         }
         finally
         {

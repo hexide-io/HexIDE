@@ -955,6 +955,9 @@ public class FormDeserializer
                             continue;
                         }
                         instance.SetUntypedProperty(propertyClass, Enum.ToObject(propertyClass.PropertyType, i));
+                        // The last line wins, as it did when both kept one value.
+                        if (propertyClass == VBProperties.StartUpPositionProperty)
+                            instance.SetProperty(RefusedStartUpPositionProperty, null);
                     }
                     else
                     {
