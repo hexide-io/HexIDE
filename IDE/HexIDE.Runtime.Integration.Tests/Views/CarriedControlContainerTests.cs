@@ -211,6 +211,33 @@ public class CarriedControlContainerTests
         run.Lib.Printed.Should().Equal(new Vb6Value("form"), new Vb6Value(true));
     }
 
+    // #7790, measured on vb6.exe SP6 (2026-12-22): nothing in a UserControl draws past its edge, moved there or saved there.
+    [AvaloniaTheory]
+    [InlineData("Command1", true)]
+    [InlineData("Label1", true)]
+    [InlineData("Inside", false)]
+    public async Task A_control_wider_than_its_UserControl_is_clipped_at_its_edge(string name, bool moved)
+    {
+        using var run = new UserControlKeyTests.Run("ControlContainer = -1",
+            child: UserControlKeyTests.Block("VB.CommandButton", "Inside", 0));
+        await run.Code($"""
+            {(moved ? $"Set {name}.Container = uc1" : "")}
+            {name}.Move 0, 0, uc1.Width * 2, uc1.Height
+            {name}.ZOrder
+            """);
+        Dispatcher.UIThread.RunJobs();
+        run.Window.UpdateLayout();
+        var holder = run.Named("uc1");
+        var control = run.Named(name);
+        control.Bounds.Width.Should().BeGreaterThan(holder.Bounds.Width);
+
+        bool IsAt(double x) => run.Window.GetVisualsAt(holder.TranslatePoint(new Point(x, holder.Bounds.Height / 2), run.Window)!.Value)
+            .Any(visual => ReferenceEquals(visual, control) || control.IsVisualAncestorOf(visual));
+
+        IsAt(holder.Bounds.Width - 4).Should().BeTrue("it is drawn up to the edge");
+        IsAt(holder.Bounds.Width + 4).Should().BeFalse("the UserControl clips it there");
+    }
+
     // #7504 round 3 exercises the carried Toolbar's own reader with a nested Frame and a project UserControl.
     [AvaloniaFact]
     public void An_UpDown_inside_a_Toolbars_Frame_raises_Change_in_Form_Load()
