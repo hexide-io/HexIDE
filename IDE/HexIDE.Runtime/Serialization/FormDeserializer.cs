@@ -266,6 +266,7 @@ public class FormDeserializer
         var useMissingSizes = UsesMeasuredMissingSizes(rootComponent);
         var usePixelControlMissingSizes = false;
         var useOuterControlMissingSizes = false;
+        var useUserControlMissingSizes = false;
         var useSingleFilesystemListMissingSize = false;
 
         // VB6 drops a control more than 24 levels below every visual root (#5942, #5948, #6004, #6016).
@@ -1068,6 +1069,8 @@ public class FormDeserializer
             string? outerSizeReason = null;
             if (parent is null)
             {
+                useUserControlMissingSizes = HasScaleWithoutOuterGeometry(rootComponent, VBScaleMode.Twip, "VB.UserControl")
+                    && ReadableOrMissing("Font") && UsesMeasuredDefaultControlFont(instance);
                 var hasCompleteClientRect = rootClientRect.Count == RootClientAxes.Count;
                 if (hasCompleteClientRect)
                 {
@@ -1251,8 +1254,13 @@ public class FormDeserializer
                     instance.SetProperty(InheritedFontProperty, formFont);
             }
 
-            if (instance.Container is not null && (useMissingSizes || (usePixelControlMissingSizes || useOuterControlMissingSizes) && depth == 2))
-                ApplyMissingControlSize(instance, serializedComponent, recoveredDefaultHeight, useSingleFilesystemListMissingSize && depth == 2);
+            var useUserControlChildSize = depth == 2 && useUserControlMissingSizes
+                && ReadableOrMissing("Font") && UsesMeasuredDefaultControlFont(instance)
+                && HasMeasuredUserControlOmission(instance, serializedComponent, readableNames.Contains("Width"));
+            if (instance.Container is not null && (useMissingSizes
+                || depth == 2 && (usePixelControlMissingSizes || useOuterControlMissingSizes || useUserControlChildSize)))
+                ApplyMissingControlSize(instance, serializedComponent, recoveredDefaultHeight,
+                    useSingleFilesystemListMissingSize && depth == 2, useUserControlChildSize, directlyOnTwipsForm: useMissingSizes && depth == 2);
 
             // Fit the form-level PictureBox shapes measured in oracle PR #6663 (#922).
             if (componentClass is PictureBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
@@ -1621,15 +1629,16 @@ public class FormDeserializer
             && (clientSizeLines == 0 || hasCompleteClientRect && clientLines == RootClientAxes.Count);
     }
 
-    private static bool HasScaleWithoutOuterGeometry(VBSerializedComponent root, VBScaleMode scale) =>
-        HasScale(root, scale) && !root.OrderedRawProperties.Any(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
+    private static bool HasScaleWithoutOuterGeometry(VBSerializedComponent root, VBScaleMode scale, string rootType = "VB.Form") =>
+        root.Type == rootType && HasScaleLines(root, scale)
+        && !root.OrderedRawProperties.Any(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
             is "Left" or "Top" or "Width" or "Height");
 
-    private static bool HasScale(VBSerializedComponent root, VBScaleMode scale)
-    {
-        if (root.Type != "VB.Form")
-            return false;
+    private static bool HasScale(VBSerializedComponent root, VBScaleMode scale) =>
+        root.Type == "VB.Form" && HasScaleLines(root, scale);
 
+    private static bool HasScaleLines(VBSerializedComponent root, VBScaleMode scale)
+    {
         var scaleLines = root.OrderedRawProperties.Count(p => p.Name.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase));
         return (scale == VBScaleMode.Twip || scaleLines > 0)
             && root.PropertyAssignments.Count(p => p.Key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase)
@@ -1920,8 +1929,21 @@ public class FormDeserializer
     private static bool HasPropertyLine(VBSerializedComponent source, string name) =>
         source.OrderedRawProperties.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
+    // Oracle PR #7663 measured a ListBox with a saved Width and four controls with both size lines omitted (#6229).
+    // The ListBox was plain: the loaded-height oracle leaves a flat or multi-select one unmeasured.
+    private static bool HasMeasuredUserControlOmission(ComponentInstance instance, VBSerializedComponent source, bool readableWidth) =>
+        !HasPropertyLine(source, "Height") && instance.BaseClass switch
+        {
+            ListBoxComponentClass => readableWidth && !HasPropertyLine(source, "Style")
+                && !HasPropertyLine(source, "IntegralHeight") && !HasPropertyLine(source, "Columns")
+                && !HasPropertyLine(source, "Appearance") && !HasPropertyLine(source, "MultiSelect"),
+            ComboBoxComponentClass => ComboBoxComponentClass.IsDropdownList(instance) && !HasPropertyLine(source, "Width"),
+            CommandButtonComponentClass or TextBoxComponentClass or LabelComponentClass => !HasPropertyLine(source, "Width"),
+            _ => false,
+        };
+
     private static void ApplyMissingControlSize(ComponentInstance instance, VBSerializedComponent source, bool recoveredHeight,
-        bool useSingleFilesystemListMissingSize)
+        bool useSingleFilesystemListMissingSize, bool onUserControl, bool directlyOnTwipsForm)
     {
         // Sizes in a loaded .frm are twips even inside a pixel PictureBox (#6226).
         (double? Width, double? Height)? defaults = instance.BaseClass switch
@@ -1936,12 +1958,15 @@ public class FormDeserializer
             ComboBoxComponentClass when instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.DropdownCombo => (1200, 315),
             ComboBoxComponentClass when instance.GetPropertyOrDefault(VBProperties.ComboStyleProperty) == VBComboStyle.SimpleCombo => (1200, null),
             // Oracle PR #6628 (corrected in #6644) measured an omitted Dropdown List Height and both file-system dimensions omitted.
-            ComboBoxComponentClass when ComboBoxComponentClass.IsDropdownList(instance) && UsesMeasuredDefaultControlFont(instance) => (null, 315),
+            ComboBoxComponentClass when ComboBoxComponentClass.IsDropdownList(instance) && UsesMeasuredDefaultControlFont(instance) => (onUserControl ? 1200 : null, 315),
             DriveListBoxComponentClass or DirListBoxComponentClass or FileListBoxComponentClass
                 when UsesMeasuredDefaultControlFont(instance)
                 && (useSingleFilesystemListMissingSize || !HasPropertyLine(source, "Width") && !HasPropertyLine(source, "Height")) => (1200, 480),
             HScrollBarComponentClass => (1275, 255),
             VScrollBarComponentClass => (255, 1275),
+            // In oracle PR #7663 the placement's extents and the .ctl's client size did not supply either dimension.
+            UserControlComponentClass userControl when directlyOnTwipsForm && !userControl.Setting("InvisibleAtRuntime")
+                && !HasPropertyLine(source, "Width") && !HasPropertyLine(source, "Height") => (3000, 1125),
             _ => null,
         };
         if (defaults is not { } size)

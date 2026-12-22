@@ -145,10 +145,18 @@ menu, the form loads and saves the whole default client rectangle, including on 
 frames, a menu and a form with no title bar other values ([oracle PR #6247](https://github.com/hexide-io/HexIDE/pull/6247)),
 and those keep their existing handling, as does a checkbox ListBox (#6229). Intrinsic controls with measured defaults on such a form fill in
 their measured missing sizes even when the form's own size is present. These sizes are twips inside
-scaled containers too. Other roots, outer geometry outside the shape below,
-non-twips form scales, unmeasured control sizes and omitted position lines retain their existing handling.
+scaled containers too. Outer geometry outside the shape below, unmeasured roots and scales,
+unmeasured control sizes and omitted position lines retain their existing handling.
 [VB6 IDE measurements in oracle PRs #6226](https://github.com/hexide-io/HexIDE/pull/6226),
 [#6236](https://github.com/hexide-io/HexIDE/pull/6236) and [#6244](https://github.com/hexide-io/HexIDE/pull/6244), [remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
+
+The measured direct children of a twips `VB.UserControl` without outer geometry load and save omitted dimensions
+when the parent and child use regular MS Sans Serif 8.25. A ListBox with a saved width, and no `Height`, `Style`,
+`IntegralHeight`, `Columns`, `Appearance` or `MultiSelect` line, takes 450 twips for its height. With both size lines omitted, a TextBox, CommandButton or Label takes
+1200 × 480 twips, and a Dropdown List takes 1200 × 315. A project UserControl directly on a twips `VB.Form` without outer
+geometry takes 3000 × 1125 twips when both size lines are omitted and its `.ctl` does not enable `InvisibleAtRuntime`.
+Its saved `_ExtentX` and `_ExtentY` lines are preserved. The size defaults come from VB6 SP6 native and p-code runtime reads at 96 DPI.
+[#6229](https://github.com/hexide-io/HexIDE/issues/6229), [oracle PR #7663](https://github.com/hexide-io/HexIDE/pull/7663).
 
 | Input | Load and run | Save |
 |---|---|---|
