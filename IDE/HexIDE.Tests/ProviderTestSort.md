@@ -37,6 +37,7 @@ A test that reaches the provider only at run time, through the application's com
 | `DebugAdapter/RunEngineSeamTests.cs` | split |
 | `DebugAdapter/RunFormIconTests.cs` | split |
 | `DebugAdapter/RunWithTests.cs` | split |
+| `DebugAdapter/SavedEditsResumeTests.cs` | split |
 | `IDE/CodeTrustTests.cs` | split |
 | `IDE/DocumentContentRoundTripTests.cs` | split |
 | `IDE/FileWatcherServiceTests.cs` | split |
@@ -63,6 +64,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Infrastructure/NoVb6LaunchTests.cs` | split |
 | `Infrastructure/ProjectWriteSafetyTests.cs` | split |
 | `Infrastructure/RegionStandInFormat.cs` | provider |
+| `Infrastructure/SavedEditsThroughTheIdeTests.cs` | split |
 | `Infrastructure/SetLockKeyTests.cs` | split |
 | `Infrastructure/UnreadableFormControlPropertiesTests.cs` | split |
 | `Infrastructure/Vb6FormatAttribute.cs` | provider |
