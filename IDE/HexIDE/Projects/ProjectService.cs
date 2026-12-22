@@ -310,10 +310,10 @@ public partial class ProjectService : IProjectService
             return;
         foreach (var form in project.Forms)
             form.RecordDesignerText(CodeBufferText.DesignerHalfOf(
-                RenderForm(form, form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension).Text, form.Code));
+                RenderForm(form, MemberFile(form)).Text, form.Code));
         foreach (var module in project.Modules)
             DesignerPartOf(module)?.RecordDesignerText(CodeBufferText.DesignerHalfOf(
-                RenderModule(module, module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind)).Text, module.Code));
+                RenderModule(module, MemberFile(module)).Text, module.Code));
     }
 
     private void EnsureGroupIfMultiple()
@@ -1532,7 +1532,7 @@ public partial class ProjectService : IProjectService
         return await ChooseSavePath(new FilePickerSaveOptions
         {
             DefaultExtension = ext,
-            SuggestedFileName = Suggest(form.Name + "." + ext),
+            SuggestedFileName = Suggest(MemberFile(form.Name, ext)),
             FileTypeChoices = [new(localization.GetString("Str.FilePicker.FormFiles")) { Patterns = [$"*.{ext}"] },
                 new(localization.GetString("Str.FilePicker.AllFiles")) { Patterns = ["*.*"] }]
         }, directory, form);
@@ -1544,7 +1544,7 @@ public partial class ProjectService : IProjectService
         return await ChooseSavePath(new FilePickerSaveOptions
         {
             DefaultExtension = ext,
-            SuggestedFileName = Suggest(module.Name + "." + ext),
+            SuggestedFileName = Suggest(MemberFile(module.Name, ext)),
             FileTypeChoices = [new(localization.GetString("Str.FilePicker.ModuleFiles")) { Patterns = [$"*.{ext}"] },
                 new(localization.GetString("Str.FilePicker.AllFiles")) { Patterns = ["*.*"] }]
         }, directory, module);
@@ -2418,9 +2418,9 @@ public partial class ProjectService : IProjectService
         IReadOnlyList<Destination> SourcesToPackage() =>
         [
             .. projectDefinition.Forms.Select(form =>
-                new Destination(form, Path.Join(tempPath, form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension))),
+                new Destination(form, Path.Join(tempPath, MemberFile(form)))),
             .. projectDefinition.Modules.Select(module =>
-                new Destination(module, Path.Join(tempPath, module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind)))),
+                new Destination(module, Path.Join(tempPath, MemberFile(module)))),
             new Destination(projectDefinition, Path.Join(tempPath, projectDefinition.Name + ".vbp"))
         ];
         var sources = SourcesToPackage();
@@ -2507,7 +2507,7 @@ public partial class ProjectService : IProjectService
         try
         {
             foreach (var form in projectDefinition.Forms)
-                if (!SerializeFormToFile(form, Confined(tempPath, form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension),
+                if (!SerializeFormToFile(form, Confined(tempPath, MemberFile(form)),
                         adoptHeader: false))
                     refused.Add(form.Name);
 
@@ -2518,7 +2518,7 @@ public partial class ProjectService : IProjectService
             // to put a file, and a module that has never been saved still belongs in the package.
             foreach (var module in projectDefinition.Modules)
             {
-                module.AbsolutePath = Confined(tempPath, module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind));
+                module.AbsolutePath = Confined(tempPath, MemberFile(module));
                 // announceSave: false — this writes a COPY into a temporary directory and restores every
                 // AbsolutePath in the finally below. The developer's files are untouched, so announcing a
                 // save here would report one that never happened, and point a server at a path that is
@@ -2572,13 +2572,26 @@ public partial class ProjectService : IProjectService
     }
 
     /// <summary>
+    /// The file a member is written to when its name chooses one. A name Windows keeps for a device, such as <c>CON</c>, is
+    /// one VB6 makes a program with, so its file is <c>_CON.bas</c> rather than refused (#5629). No VB name starts with "_",
+    /// so no other member has that file.
+    /// </summary>
+    private static string MemberFile(string name, string extension) =>
+        (ConfinedPath.IsDeviceName(name) ? "_" : "") + name + "." + extension;
+
+    private static string MemberFile(FormDefinition form) => MemberFile(form.Name, ProjectFormats.Of(form.Owner).FormExtension);
+
+    private static string MemberFile(ModuleDefinition module) =>
+        MemberFile(module.Name, ProjectFormats.Of(module.Owner).MemberExtension(module.Kind));
+
+    /// <summary>
     /// The name of the first form or module of <paramref name="project"/> whose file, named after it, would land outside
     /// <paramref name="folder"/>, or null when none would (#5622).
     /// </summary>
     private static string? MemberFileOutside(ProjectDefinition project, string folder) =>
-        project.Forms.Select(form => (form.Name, File: form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension))
+        project.Forms.Select(form => (form.Name, File: MemberFile(form)))
             .Concat(project.Modules.Select(module =>
-                (module.Name, File: module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind))))
+                (module.Name, File: MemberFile(module))))
             .Where(member => ConfinedPath.Join(folder, member.File) is null)
             .Select(member => member.Name)
             .FirstOrDefault();
@@ -2703,9 +2716,9 @@ public partial class ProjectService : IProjectService
         // to this directory", so the project genuinely lives there afterwards.
         List<Destination> files =
         [
-            .. project.Forms.Select(form => new Destination(form, Path.Join(directory, form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension))),
+            .. project.Forms.Select(form => new Destination(form, Path.Join(directory, MemberFile(form)))),
             .. project.Modules.Select(module =>
-                new Destination(module, Path.Join(directory, module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind)))),
+                new Destination(module, Path.Join(directory, MemberFile(module)))),
             new Destination(project, Path.Join(directory, project.Name + ".vbp"))
         ];
         EnsureQuotedTextCanBeSaved(files);
@@ -2878,7 +2891,7 @@ public partial class ProjectService : IProjectService
     /// </summary>
     private ModuleDefinition AddNewModuleToProject(ProjectDefinition project, ModuleDefinition module)
     {
-        var fileName = module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind);
+        var fileName = MemberFile(module);
         EnsureNewMemberEncodable(project, module, fileName);
         // The header the code window will show, rendered as the first save will write it and held from now, as a
         // new form's and a template member's are (#885). Without it a brand-new UserControl or PropertyPage opens
@@ -3736,7 +3749,7 @@ public partial class ProjectService : IProjectService
             var documents = new List<HexIDE.Recovery.UnsavedDocument>();
             foreach (var form in project.Forms)
             {
-                var fileName = form.AbsolutePath is { } path ? Path.GetFileName(path) : form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension;
+                var fileName = form.AbsolutePath is { } path ? Path.GetFileName(path) : MemberFile(form);
                 documents.Add(new(form.Name, "Form", form.AbsolutePath, form.TextEncoding,
                     CopyOf(form, form.Owner, fileName, () => IsDirty(form), () => RenderForm(form, fileName)),
                     DiskHashOf(form.AbsolutePath), form.ReadByteForByte, KeepsMark(form, form.AbsolutePath)));
@@ -3745,7 +3758,7 @@ public partial class ProjectService : IProjectService
             {
                 var fileName = module.AbsolutePath is { } path
                     ? Path.GetFileName(path)
-                    : module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind);
+                    : MemberFile(module);
                 documents.Add(new(module.Name, module.Kind.ToString(), module.AbsolutePath, module.TextEncoding,
                     CopyOf(module, module.Owner, fileName, () => IsDirty(module), () => RenderModule(module, fileName)),
                     DiskHashOf(module.AbsolutePath), module.ReadByteForByte, KeepsMark(module, module.AbsolutePath)));
@@ -3767,9 +3780,9 @@ public partial class ProjectService : IProjectService
             var directory = Path.GetDirectoryName(projectPath) ?? "";
             string? PathOf(object member) => member switch
             {
-                FormDefinition { AbsolutePath: null } form => Path.Combine(directory, form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension),
+                FormDefinition { AbsolutePath: null } form => Path.Combine(directory, MemberFile(form)),
                 ModuleDefinition { AbsolutePath: null } module =>
-                    Path.Combine(directory, module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind)),
+                    Path.Combine(directory, MemberFile(module)),
                 _ => null,
             };
 
@@ -3780,7 +3793,8 @@ public partial class ProjectService : IProjectService
                     () => new RenderedFile(RenderProjectFile(project, projectPath, PathOf), null)),
                 documents,
                 projectPath,
-                IsInScratchFolder(project), projectFileEdit));
+                IsInScratchFolder(project), projectFileEdit,
+                project.AbsolutePath is not null && GroupFileFor([], project) is { } groupFile ? Path.GetFullPath(groupFile) : null));
         }
         return captured;
     }

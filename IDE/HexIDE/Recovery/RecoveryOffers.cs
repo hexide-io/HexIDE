@@ -343,7 +343,13 @@ public sealed class RecoveryOffers : IRecoveryOffers
             else if (record.Path is { } path && FileExists(path))
             {
                 if (LoadedAt(path) is null)
+                {
+                    // Nobody chose this project's file here, as opening it by its own path would be: a group did, in the
+                    // session that ended. Its saves are still judged against that group's folder (#6030).
+                    if (backup.ListedBy is { } groupFile)
+                        projects.RecoveredListing(path, groupFile);
                     await projects.OpenProject(path);
+                }
                 restored = LoadedAt(path) is { } loaded && await OverlayAsync(loaded, backup);
             }
             else if (record.Path is null || record.Scratch)

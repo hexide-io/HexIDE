@@ -8,6 +8,7 @@ using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Components.InBox;
+using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Running;
 using HexIDE.Runtime.Serialization;
@@ -24,6 +25,17 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
     private readonly HashSet<VBAlign> sharedEdges = reversedFileOrder.GroupBy(entry => entry.Edge)
         .Where(edge => edge.Count() > 1).Select(edge => edge.Key).ToHashSet();
+
+    private readonly VBPictureBox? rightBox = reversedFileOrder.Where(entry => entry.Edge == VBAlign.vbAlignRight)
+        .Select(entry => entry.Control).OfType<VBPictureBox>().FirstOrDefault();
+
+    internal bool HasRightPictureBox => rightBox is not null;
+
+    private Size shownSize;
+    internal Size? KeptSize { get; private set; }
+    private double shownScaling;
+    private Size? refusedSize;
+    private bool sizeNoticeGiven;
 
     internal static bool ScrollBarsEnabled(ComponentInstance root) =>
         VBLoader.RawNumber(root, "ScrollBars") != 0
@@ -46,6 +58,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     internal static void CheckControls(FormDefinition definition, ComponentInstance root)
     {
         var edges = new Dictionary<VBAlign, List<(IComponentClass Type, double Position, string? ToolbarArray)>>();
+        var pictures = new List<ComponentInstance>();
         var hasWindowList = false;
         foreach (var component in definition.Components)
         {
@@ -150,11 +163,46 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 if (edge is not (VBAlign.vbAlignTop or VBAlign.vbAlignBottom or VBAlign.vbAlignLeft or VBAlign.vbAlignRight))
                     throw MDIFormRunRefusal.For($"MDIForm (StatusBar Align {(int)edge})");
             }
-            else if (edge is not (VBAlign.vbAlignTop or VBAlign.vbAlignBottom or VBAlign.vbAlignLeft))
+            else if (edge is not (VBAlign.vbAlignTop or VBAlign.vbAlignBottom or VBAlign.vbAlignLeft or VBAlign.vbAlignRight))
                 throw MDIFormRunRefusal.For($"MDIForm (PictureBox Align {(int)edge})");
+            else if (edge == VBAlign.vbAlignRight && component.IsControlArrayElement)
+                throw MDIFormRunRefusal.For("MDIForm (aligned PictureBox array on the right edge)");
 
+            if (component.BaseClass is PictureBoxComponentClass)
+                pictures.Add(component);
             CheckEdge(edge, component.BaseClass, AlignedControlLayout.SavedPosition(component, edge),
                 component.GetPropertyOrDefault(VBProperties.VisibleProperty));
+        }
+
+        if (edges.TryGetValue(VBAlign.vbAlignRight, out var right) && right.Any(entry => entry.Type is PictureBoxComponentClass))
+        {
+            if (edges.ContainsKey(VBAlign.vbAlignLeft))
+                throw MDIFormRunRefusal.For("MDIForm (aligned controls on the left and right edges)");
+            if ((VBLoader.RawNumber(root, "WindowState") ?? 0) != 0)
+                throw RightBoxRefusal("saved WindowState");
+            // #7495 ta, tb and tc: all three boxes, in either saved order, or just the right box.
+            var savedOrder = pictures.Select(SavedEdge).ToArray();
+            if (edges.Count != pictures.Count || edges.Values.Any(stack => stack.Count != 1)
+                || savedOrder is not ([VBAlign.vbAlignRight]
+                or [VBAlign.vbAlignRight, VBAlign.vbAlignBottom, VBAlign.vbAlignTop]
+                or [VBAlign.vbAlignTop, VBAlign.vbAlignBottom, VBAlign.vbAlignRight]))
+                throw RightBoxRefusal("PictureBox", "layout");
+            foreach (var picture in pictures)
+            {
+                if (picture.GetPropertyOrDefault(VBProperties.AutoSizeProperty))
+                    throw RightBoxRefusal("PictureBox", "AutoSize");
+                if (!picture.GetPropertyOrDefault(VBProperties.VisibleProperty))
+                    throw RightBoxRefusal("PictureBox", "Visible");
+                if (picture.IsControlArrayElement)
+                    throw RightBoxRefusal("PictureBox", "array");
+                if (picture.ContainedControls.Count != 0 || picture.PreservedChildSubtrees.Count != 0)
+                    throw RightBoxRefusal("PictureBox", "contents");
+            }
+            if (root.PreservedChildSubtrees.Count != 0 || definition.Components.Any(component =>
+                    !ReferenceEquals(component, root) && !pictures.Contains(component)
+                    && component.BaseClass is not (MenuComponentClass or TimerComponentClass or CommonDialogComponentClass
+                        or ImageListComponentClass)))
+                throw RightBoxRefusal("control", "at load");
         }
 
         bool IsInsideAlignedPictureBox(ComponentInstance? owner)
@@ -203,6 +251,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 }
                 if (edge == VBAlign.vbAlignLeft)
                     throw MDIFormRunRefusal.For("MDIForm (two aligned controls on the left edge)");
+                if (edge == VBAlign.vbAlignRight)
+                    throw MDIFormRunRefusal.For("MDIForm (two aligned controls on the right edge)");
                 if (edge == VBAlign.vbAlignBottom
                     && (type is ToolbarComponentClass || stack.Any(entry => entry.Type is ToolbarComponentClass))
                     && (toolbarArray is null || stack.Any(entry => !string.Equals(entry.ToolbarArray, toolbarArray, StringComparison.OrdinalIgnoreCase))))
@@ -227,6 +277,69 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     internal bool SharesEdge(Control control) =>
         controls.Any(entry => entry.Control == control && sharedEdges.Contains(entry.Edge));
 
+    // #7495 ta, tb and tc: first Show wraps the menu bar and uses the saved placement. The form keeps that size.
+    internal void KeepRightBoxFormSize()
+    {
+        if (!HasRightPictureBox)
+            return;
+        // Shown again, the form keeps its first size: nothing it runs can have changed that.
+        if (KeptSize is null)
+        {
+            shownSize = WindowSize();
+            KeptSize = new Size(ControlPositions.WindowPixels(window, false), ControlPositions.WindowPixels(window, true));
+        }
+        shownScaling = window.RenderScaling;
+        if (menu is not VBMenuBar bar)
+            return;
+        if (bar.IsVisible && bar.RowCount(width: shownSize.Width) != bar.AppliedRows)
+            throw RightBoxRefusal("menu bar height");
+        bar.Rewrap(shownSize.Width);
+    }
+
+    // No event is raised, and the program runs on: the person dragging the edge did nothing wrong. A minimized window is
+    // left alone, with no Resize, until it's restored to the same size.
+    internal void PutWindowSizeBack(IBasicStandardLibrary library)
+    {
+        // A screen with another scaling rounds the size by a pixel. Nobody resized the form, so there's nothing to say.
+        var moved = window.RenderScaling != shownScaling;
+        shownScaling = window.RenderScaling;
+        if (window.WindowState == WindowState.Minimized)
+            return;
+        if (window.WindowState == WindowState.Normal && WindowSize() == shownSize && Rounded(window.ClientSize) == shownSize)
+        {
+            refusedSize = null;
+            return;
+        }
+        // Once for each size the window system insists on, as a tiling one does, so that this can't go round.
+        if (refusedSize == window.ClientSize)
+            return;
+        SetWindowSize(WindowState.Normal);
+        if (OperatingSystem.IsWindows() && Rounded(window.ClientSize) != shownSize)
+        {
+            // Windows takes no size for a snapped window. Maximizing it first ends the snap.
+            SetWindowSize(WindowState.Maximized);
+            SetWindowSize(WindowState.Normal);
+        }
+        refusedSize = Rounded(window.ClientSize) == shownSize ? null : window.ClientSize;
+        if (sizeNoticeGiven || moved)
+            return;
+        sizeNoticeGiven = true;
+        library.DebugWrite((library.DebugColumn > 0 ? "\r\n" : "")
+            + "HexIDE put the MDI form back to its size: resizing one with a PictureBox on its right edge isn't implemented.\r\n");
+    }
+
+    private void SetWindowSize(WindowState state)
+    {
+        window.SetCurrentValue(Window.WindowStateProperty, state);
+        if (state != WindowState.Normal)
+            return;
+        window.SetCurrentValue(Control.WidthProperty, FormFrame.RememberWindowSize(window, false, shownSize.Width));
+        window.SetCurrentValue(Control.HeightProperty, FormFrame.RememberWindowSize(window, true, shownSize.Height));
+        // A snap changes ClientSize and leaves Width and Height, so the two lines above can change nothing.
+        window.InvalidateMeasure();
+        window.UpdateLayout();
+    }
+
     internal VBPictureBox[] ResizeClient(bool preserveScrollBars = false)
     {
         var client = ClientSize();
@@ -247,6 +360,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
     internal bool TryAssign(VBPictureBox control, PropertyClass property, object? value)
     {
+        if (ControlPositions.IsPosition(property) || property == VBProperties.VisibleProperty)
+            RefuseRightBoxChange(control, property.Name);
         if (property == VBProperties.TopProperty || property == VBProperties.LeftProperty)
         {
             if (SharesEdge(control))
@@ -282,19 +397,38 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
         // Step 4 settles the order only when the top at an earlier TabIndex and one left PictureBox resize.
         var top = controls.FirstOrDefault(entry => entry.Edge == VBAlign.vbAlignTop).Control;
-        var left = controls.FirstOrDefault(entry => entry.Edge == VBAlign.vbAlignLeft).Control as VBPictureBox;
-        if (property != VBProperties.HeightProperty || SharesEdge(control) || control != top || left is null
+        var side = controls.FirstOrDefault(entry => entry.Edge == VBAlign.vbAlignLeft).Control;
+        if (property != VBProperties.HeightProperty || SharesEdge(control) || control != top || side is not VBPictureBox sideBox
             || !reversedFileOrder.Select(entry => entry.Control).OfType<VBPictureBox>()
-                .Where(planAfterSize.Changed.Contains).SequenceEqual(new[] { control, left }))
+                .Where(planAfterSize.Changed.Contains).SequenceEqual(new[] { control, sideBox }))
             throw MDIFormRunRefusal.For($"MDIForm (PictureBox {property.Name} assignment)");
 
         Apply(planAfterSize);
-        RaiseResize([left, control]);
+        RaiseResize([sideBox, control]);
         return true;
     }
 
+    /// <summary>
+    /// With a box on the right edge, refuse what VB6 wasn't measured doing. Its sizes after a change of size were measured
+    /// (ta, tb and tc), and aren't implemented yet. A null control is the form.
+    /// </summary>
+    internal void RefuseRightBoxChange(Control? control, string member)
+    {
+        if (!HasRightPictureBox || control is not null && control != window && !Contains(control))
+            return;
+        throw control is null || control == window ? RightBoxRefusal(member)
+            : RightBoxRefusal(control is VBPictureBox ? "PictureBox" : VB6BuiltIns.ControlTypeName(control), member);
+    }
+
+    private static MDIFormRunRefusal RightBoxRefusal(string type, string member) =>
+        RightBoxRefusal($"{type} {member}");
+
+    private static MDIFormRunRefusal RightBoxRefusal(string member) =>
+        MDIFormRunRefusal.For($"MDIForm ({member} with a box on the right edge)");
+
     internal void SetBarVisible(Control control, bool visible)
     {
+        RefuseRightBoxChange(control, "Visible");
         if (!ShouldSetVisibility(control, visible, control is VBToolbar ? "Toolbar" : "StatusBar"))
             return;
         var plan = Plan(ClientSize(), changed: control, visibility: visible);
@@ -312,6 +446,12 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     }
 
     private sealed record PlanResult(Rect Workspace, Rect[] Bounds, VBPictureBox[] Changed);
+
+    // In whole pixels: at a fractional scaling the platform reports an unchanged side up to half a pixel off.
+    private Size WindowSize() => Rounded(new Size(ControlPositions.ActualWindowPixels(window, false),
+        ControlPositions.ActualWindowPixels(window, true)));
+
+    private static Size Rounded(Size size) => new(Math.Round(size.Width), Math.Round(size.Height));
 
     private Size ClientSize() => new(ControlPositions.WindowPixels(window, false),
         Math.Max(0, ControlPositions.WindowPixels(window, true) - (menu.IsVisible ? menu.Height : 0)));

@@ -227,7 +227,13 @@ internal static class ControlPositions
         return Math.Floor(Math.Max(0, pixels) + 1e-9);
     }
 
-    internal static double WindowPixels(Window form, bool vertical)
+    // A form that can't be resized yet reads the size it was shown at, whatever size the window system gives it (#7495).
+    internal static double WindowPixels(Window form, bool vertical) =>
+        FormRoot.View(form)?.Context.MdiLayout?.KeptSize is { } kept
+            ? vertical ? kept.Height : kept.Width
+            : ActualWindowPixels(form, vertical);
+
+    internal static double ActualWindowPixels(Window form, bool vertical)
     {
         var pixels = FormFrame.WindowSize(form, vertical);
         return double.IsNaN(pixels) ? vertical ? form.ClientSize.Height : form.ClientSize.Width : pixels;
