@@ -43,6 +43,24 @@ with saved IDE gutter marks and their conditions. A launch-file condition wins o
 same line for that session, including subsequent gutter condition edits (#4143).
 External breakpoint edits are session-only and never rewrite the launch file or saved IDE marks.
 
+**HexIDE asks before it starts a program you haven't agreed to (#1209).** The question shows the launch file, the program,
+every argument, the folder it runs in and every environment variable the file sets or removes, in full. It says so when
+the program or the folder leads to another computer, and nothing touches either path before you answer. **No** is the
+default button, and starts nothing. If any code from outside this computer needs asking about too, it's in the same
+question, so you answer once ([untrusted code](untrusted-code.md)).
+
+- **A Yes is kept for that launch file,** in `debug-adapter-consent.json` in your
+  [user data folder](command-line.md), never beside the launch file. HexIDE asks again when the program, an argument or
+  their order, the folder, or an environment variable's name or value changes, or when a link makes the program or the
+  folder lead somewhere else. One command is kept for each launch file, so going back to an earlier one asks again.
+  To be asked about all of them again, delete that file while HexIDE is closed.
+- **Environment values and arguments are never written there.** Only a hash of the whole command is. The automation tools'
+  replies give the variables' names, but neither their values nor the arguments, since either can hold a password. The log has
+  none of these. A screenshot of the question shows what you see.
+- **What it doesn't notice:** a different program put at the same path, or a change to the file's `adapterId`, `launch` or
+  `breakpoints`. `launch` can name the program the adapter debugs, so read it in a launch file you didn't write.
+- **An add-in's launch doesn't ask.** Letting the add-in load is what agreed to what it starts.
+
 `appliesSavedEditsOnResume`, false when it is absent, says that the adapter applies the saved sources when the program
 resumes, as RDCore's does (#7616). It changes what an edit made while the program is stopped does: see **Edits reach the
 program only through the adapter** below. Only a launch sets it: the launch file you choose here, or an add-in's launch.

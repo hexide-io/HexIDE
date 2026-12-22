@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
+             xmlns:automation="clr-namespace:HexIDE.Automation"
+             x:DataType="vm:AdapterLaunchViewModel"
+             x:Class="HexIDE.Forms.Views.AdapterLaunchView">
+    <UserControl.Styles>
+        <!-- What the launch file wrote, apart from HexIDE's own words, which are never in this face. -->
+        <Style Selector="SelectableTextBlock.written">
+            <Setter Property="FontFamily" Value="Courier New" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="12,0,0,2" />
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Margin="16" Spacing="12" Width="600">
+        <TextBlock x:Name="PromptText" Text="{CompiledBinding Prompt}" TextWrapping="Wrap" />
+        <ScrollViewer x:Name="CommandScroll" MaxHeight="320" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,16,0" Spacing="8">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Str.AdapterLaunch.LaunchFile}" />
+                    <SelectableTextBlock x:Name="LaunchFileText" Classes="written" Text="{CompiledBinding LaunchFile}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Str.AdapterLaunch.Program}" />
+                    <SelectableTextBlock x:Name="ExecutableText" Classes="written" Text="{CompiledBinding Executable}" />
+                    <TextBlock x:Name="ExecutableNote" Text="{CompiledBinding ExecutableNote}" FontWeight="Bold" TextWrapping="Wrap" Margin="12,0,0,2"
+                               IsVisible="{CompiledBinding ExecutableNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+                <StackPanel IsVisible="{CompiledBinding HasArguments}">
+                    <TextBlock Text="{DynamicResource Str.AdapterLaunch.Arguments}" />
+                    <ItemsControl x:Name="ArgumentList" ItemsSource="{CompiledBinding Arguments}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PrivateText">
+                                <SelectableTextBlock Classes="written" Text="{CompiledBinding Shown}"
+                                                     automation:AutomationGuard.IsPrivate="True" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Str.AdapterLaunch.Folder}" />
+                    <SelectableTextBlock x:Name="FolderText" Classes="written" Text="{CompiledBinding WorkingDirectory}" />
+                    <TextBlock x:Name="FolderNote" Text="{CompiledBinding WorkingDirectoryNote}" FontWeight="Bold" TextWrapping="Wrap" Margin="12,0,0,2"
+                               IsVisible="{CompiledBinding WorkingDirectoryNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+                <StackPanel IsVisible="{CompiledBinding HasEnvironment}">
+                    <TextBlock Text="{DynamicResource Str.AdapterLaunch.Environment}" />
+                    <ItemsControl x:Name="EnvironmentList" ItemsSource="{CompiledBinding Environment}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AdapterLaunchVariable">
+                                <StackPanel>
+                                    <SelectableTextBlock Classes="written" Text="{CompiledBinding Name}" />
+                                    <SelectableTextBlock Classes="written" Margin="28,0,0,2" Text="{CompiledBinding Value.Shown}"
+                                                         automation:AutomationGuard.IsPrivate="True" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <StackPanel IsVisible="{CompiledBinding Code, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{DynamicResource Str.AdapterLaunch.Code}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="CodeText" Text="{CompiledBinding Code}" TextWrapping="Wrap" Margin="12,0,0,2" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+        <TextBlock x:Name="RemovesMarkText" Text="{CompiledBinding RemovesMark}" TextWrapping="Wrap"
+                   IsVisible="{CompiledBinding RemovesMark, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock x:Name="QuestionText" Text="{DynamicResource Str.AdapterLaunch.Question}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button x:Name="YesButton" Content="{DynamicResource Str.Dialog.MessageBox.Button.Yes}"
+                    Command="{CompiledBinding YesCommand}" />
+            <Button x:Name="NoButton" Content="{DynamicResource Str.Dialog.MessageBox.Button.No}"
+                    Command="{CompiledBinding NoCommand}" IsCancel="True" IsDefault="True" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

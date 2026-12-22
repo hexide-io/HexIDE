@@ -461,21 +461,6 @@ public partial class ProjectRunnerService : IProjectRunnerService
             Report(RunFailed, failure, project);
     }
 
-    /// <inheritdoc />
-    public async Task<bool> MayStartExternalSessionAsync(string launchFile)
-    {
-        if (trust is null)
-            return true;
-        var files = new List<UntrustedFile>();
-        if (trust.Unapproved(launchFile) is { } launch)
-            files.Add(launch);
-        foreach (var project in projectManager.LoadedProjects)
-            foreach (var file in trust.Unapproved(project))
-                if (!files.Any(listed => HexIDE.IO.HostFilePath.Comparer.Equals(listed.Path, file.Path)))
-                    files.Add(file);
-        return files.Count == 0 || await trust.AskAsync(System.IO.Path.GetFileName(launchFile), files);
-    }
-
     /// <summary>The files HexIDE is asking whether to run, while it asks; null otherwise. For automation to report.</summary>
     public IReadOnlyList<UntrustedFile>? AskingToRun => trust?.Asking;
 

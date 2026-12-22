@@ -94,4 +94,15 @@ public class CompositionRootTests
         page.Saves.Should().BeSameAs(service.OutsideSaves);
         page.Programs.Should().BeSameAs(service.NetworkOutput);
     }
+
+    // A launch file starts nothing without the question before it (#1209). A service composed without one refuses every
+    // launch file, and one with a store of its own would forget a Yes, or bring back a command a later Yes replaced.
+    [AvaloniaFact]
+    public async Task A_launch_file_is_asked_about_through_the_consent_the_profile_keeps()
+    {
+        await using var owned = new RealComposition();
+
+        owned.Composition.ExternalDebugger.Gate.Should().BeOfType<HexIDE.Debugging.DebugLaunchGate>()
+            .Which.Consent.Should().BeSameAs(HexIDE.Debugging.AdapterCommandConsent.Profile);
+    }
 }

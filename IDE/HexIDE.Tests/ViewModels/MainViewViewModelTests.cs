@@ -847,7 +847,7 @@ public class MainViewViewModelTests : IDisposable
             executable, arguments = new[] { typeof(HexIDE.Dap.TestAdapter.Program).Assembly.Location, mode },
             adapterId = "fixture", launch = new { },
         }));
-        var run = external.StartAsync(file);
+        var run = external.StartUnaskedAsync(file);
         async Task Until(Func<bool> done)
         {
             var deadline = DateTime.UtcNow.AddSeconds(20);
@@ -1174,19 +1174,30 @@ public class MainViewViewModelTests : IDisposable
     // --- Start External Debug Session: asked about as F5 is (#6987) ---
 
     [AvaloniaFact]
-    public void Start_External_Debug_Session_asks_about_the_launch_file_and_the_loaded_code_and_a_No_starts_nothing()
+    public async Task Start_External_Debug_Session_asks_about_the_launch_file_and_the_loaded_code_and_a_No_starts_nothing()
     {
-        var external = new HexIDE.Debugging.ExternalDebugService(new ConversationLog());
-        var launch = Path.Combine(Path.GetTempPath(), "hexide-6987-" + Guid.NewGuid().ToString("N"), "launch.json");
-        _windowManager.OpenFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerOpenOptions>())
-            .Returns(Task.FromResult<IReadOnlyList<string>?>([launch]));
-        _runnerService.MayStartExternalSessionAsync(launch).Returns(false);
-        var sut = Build(_runnerService, external: external);
+        var gate = Substitute.For<HexIDE.Debugging.IDebugLaunchGate>();
+        var asked = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        gate.MayStartAsync(default!, default!).ReturnsForAnyArgs(call =>
+        {
+            asked.TrySetResult(call.ArgAt<string>(0));
+            return false;
+        });
+        var external = new HexIDE.Debugging.ExternalDebugService(new ConversationLog()) { Gate = gate };
+        var directory = Directory.CreateTempSubdirectory("hexide-6987-");
+        try
+        {
+            var launch = await DebugAdapter.ExternalDebugServiceTests.Configuration(directory.FullName, "frames");
+            _windowManager.OpenFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerOpenOptions>())
+                .Returns(Task.FromResult<IReadOnlyList<string>?>([launch]));
+            var sut = Build(_runnerService, external: external);
 
-        sut.StartExternalDebugCommand.Execute(null);
+            sut.StartExternalDebugCommand.Execute(null);
 
-        _runnerService.Received(1).MayStartExternalSessionAsync(launch);
-        external.IsActive.Should().BeFalse();
+            (await asked.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken)).Should().Be(launch);
+            external.IsActive.Should().BeFalse();
+        }
+        finally { directory.Delete(recursive: true); }
     }
 
     // --- Add File: a file that joined read byte for byte ---
@@ -1327,7 +1338,7 @@ public class MainViewViewModelTests : IDisposable
         _statusBarService.When(x => x.SetImmediateMessage(Arg.Any<string>())).Do(c => status = c.Arg<string>());
         var changed = new List<string?>();
         sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-        var run = external.StartAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory, "evaluate-running"));
+        var run = external.StartUnaskedAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory, "evaluate-running"));
         try
         {
             await DebugAdapter.ExternalDebugServiceTests.WaitFor(external, () => external.CanEvaluate);
@@ -1380,7 +1391,7 @@ public class MainViewViewModelTests : IDisposable
         sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
         var disconnectPending = false;
         external.Output += text => disconnectPending |= text.Contains("disconnect-pending", StringComparison.Ordinal);
-        var run = external.StartAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory, "disconnect-held"));
+        var run = external.StartUnaskedAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory, "disconnect-held"));
         try
         {
             await DebugAdapter.ExternalDebugServiceTests.WaitFor(external, () => external.CanEvaluate);
@@ -1426,7 +1437,7 @@ public class MainViewViewModelTests : IDisposable
         _localization.GetString("Str.Debug.External.EndTimeout").Returns("localized End: {0}; waited {1} seconds.");
         var external = new HexIDE.Debugging.ExternalDebugService(log, _localization);
         var sut = Build(_runnerService, external: external);
-        var run = external.StartAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory, mode));
+        var run = external.StartUnaskedAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory, mode));
         try
         {
             // Inspection can finish before StartAsync's threads request. Hold that reply until End cancels it.
