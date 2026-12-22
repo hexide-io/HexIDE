@@ -2,6 +2,8 @@ using HexIDE.Addins;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Forms.ViewModels.Options;
+using HexIDE.Tests.Infrastructure;
+using NSubstitute.ClearExtensions;
 
 namespace HexIDE.Tests.Addins;
 
@@ -18,9 +20,23 @@ public sealed class PackageLoadVerificationTests
     [InlineData("unchanged", true)]
     public async Task RechecksBeforeLoadingAndKeepsTheIdReserved(string change, bool prompt)
     {
-        var root = Path.Combine(Path.GetTempPath(), "hexide-reverify-" + Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(TestRunDirectory.Root, "hexide-reverify-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
+        var host = DuplicateAddinTests.ProbeHost();
+        WeakReference? probeContext = null;
         try
+        {
+            await CheckLoad();
+        }
+        finally
+        {
+            host.ClearSubstitute();
+            DuplicateAddinTests.WaitForProbeUnload(probeContext);
+            try { Directory.Delete(root, true); } catch { /* best effort */ }
+        }
+
+        // Let the async state holding the registry and its contributions end before collecting the probe.
+        async Task CheckLoad()
         {
             var packages = Path.Combine(root, "addins");
             var first = Path.Combine(packages, "a");
@@ -47,7 +63,6 @@ public sealed class PackageLoadVerificationTests
             var localization = new LocalizationService();
             var tools = new AddinToolWindowService(localization);
             var menus = new AddinMenuService(localization);
-            var host = Substitute.For<IHexIdeHost>();
             host.ToolWindows.Returns(tools);
             host.Menus.Returns(menus);
             using var registry = new AddinRegistry(verifier, Substitute.For<ISettingsService>(),
@@ -67,6 +82,7 @@ public sealed class PackageLoadVerificationTests
             if (change == "unchanged")
             {
                 registry.GetStatus(first).Should().Be(AddinStatus.Loaded);
+                probeContext = DuplicateAddinTests.ProbeLoadContext(root);
                 host.Received(1).RegisterCommand("initialized", "winner", Arg.Any<Action>(), null, null);
                 tools.Tools.Should().ContainSingle();
                 menus.ToolsItems.Should().ContainSingle();
@@ -84,6 +100,5 @@ public sealed class PackageLoadVerificationTests
                 menus.ToolsItems.Should().BeEmpty();
             }
         }
-        finally { try { Directory.Delete(root, true); } catch { /* best effort */ } }
     }
 }
