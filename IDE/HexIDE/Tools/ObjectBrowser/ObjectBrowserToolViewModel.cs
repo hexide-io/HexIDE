@@ -704,7 +704,7 @@ public partial class ObjectBrowserToolViewModel : Document
             {
                 // Keep navigation in whole-file coordinates, as for server symbols and code windows.
                 var text = classVm.ModuleDefinition is { } module
-                    ? ProjectFormats.Of(module.Owner).CodePrefix(module) + module.Code
+                    ? ProjectFormats.Of(module.Owner, module).CodePrefix(module) + module.Code
                     : ProjectFormats.Of(classVm.FormDefinition!.Owner).CodePrefix(classVm.FormDefinition) + classVm.FormDefinition.Code;
                 symbols = [.. LanguageEditing?.DeclarationsFor(DocumentLanguage.Vb6).Declarations(text) ?? []];
             }

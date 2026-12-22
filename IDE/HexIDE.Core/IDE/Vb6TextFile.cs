@@ -231,6 +231,21 @@ public static class Vb6TextFile
         return (Decode(bytes, last), last, true);
     }
 
+    /// <summary>
+    /// Decodes a file that isn't a VB6 one (#7797): UTF-8 wherever it's valid UTF-8, plain ASCII included, so a letter typed into it is
+    /// saved as one. Otherwise as <see cref="ReadDocument"/> goes on: the encoding it was last read in, the host's code page, and last
+    /// byte for byte.
+    /// </summary>
+    /// <remarks>
+    /// A VB6 file is the other way round, because VB6 writes the host's code page and never UTF-8. Text in the host's code page
+    /// is seldom valid UTF-8 by chance, and where it is, that costs display and not bytes.
+    /// </remarks>
+    internal static (string Text, Vb6TextEncoding Encoding, bool ByteForByte) ReadPlainText(
+        byte[] bytes, Vb6TextEncoding? lastReadIn, Vb6TextEncoding? ansi) =>
+        !bytes.AsSpan().StartsWith(Utf8Bom) && TryDecode(bytes, Vb6TextEncoding.Utf8, out var text)
+            ? (text, Vb6TextEncoding.Utf8, false)
+            : ReadDocument(bytes, lastReadIn, ansi);
+
     /// <summary>Reads text, original bytes for watcher baselines, and encoding for subsequent saves.</summary>
     /// <inheritdoc cref="ReadDocument"/>
     public static async Task<(string Text, byte[] Bytes, Vb6TextEncoding Encoding, bool ByteForByte)> ReadDocumentAsync(

@@ -1500,8 +1500,7 @@ public partial class ProjectService : IProjectService
             case ModuleDefinition { CanSaveFaithfully: false } module:
                 Log.Warning("Refusing to write {Module}: {Reason}", module.Name, module.UnfaithfulSaveReason);
                 RecordRefusal(module.Name);
-                refusedDesignerModules[module.Name] = string.Format(localization.GetString("Str.ContributedProject.DesignerModuleReadOnly"),
-                    Path.GetFileName(module.AbsolutePath) ?? module.Name, module.Owner.ContributorTitle ?? module.Owner.Name);
+                refusedDesignerModules[module.Name] = ContributedProjects.ReadOnlyReason(module, localization);
                 return true;
             case ModuleDefinition module when DesignerPartOf(module) is { CanSaveFaithfully: false } designerPart:
                 Log.Warning("Refusing to write {Module}: {Reason}", module.Name, designerPart.UnfaithfulSaveReason);
@@ -1540,11 +1539,11 @@ public partial class ProjectService : IProjectService
 
     private async Task<string> ChooseModulePath(ModuleDefinition module, string? directory)
     {
-        var ext = ProjectFormats.Of(module.Owner).MemberExtension(module.Kind);
+        var ext = ExtensionOf(module);
         return await ChooseSavePath(new FilePickerSaveOptions
         {
             DefaultExtension = ext,
-            SuggestedFileName = Suggest(MemberFile(module.Name, ext)),
+            SuggestedFileName = Suggest(MemberFile(module)),
             FileTypeChoices = [new(localization.GetString("Str.FilePicker.ModuleFiles")) { Patterns = [$"*.{ext}"] },
                 new(localization.GetString("Str.FilePicker.AllFiles")) { Patterns = ["*.*"] }]
         }, directory, module);
@@ -1885,6 +1884,9 @@ public partial class ProjectService : IProjectService
         Func<Func<object, string?>?, string> render;
         switch (holder)
         {
+            // A project file that's never written can't fail to hold a name.
+            case ProjectDefinition { Offers.WritesProjectFile: false }:
+                return;
             case ProjectDefinition { AbsolutePath: { } projectPath } project:
                 (name, encoding) = (project.Name, project.TextEncoding);
                 render = of => RenderProjectFile(project, projectPath, of);
@@ -2011,6 +2013,9 @@ public partial class ProjectService : IProjectService
     // for a project nothing opened. A group, and a file not yet opened, still go through the IDE's until #3411's slice 10b.
     private IProjectFileFormat FormatOf(ProjectDefinition project) => ProjectFormats.Of(project);
 
+    // A module that isn't a VB6 file is served as plain text, whatever its project's format is (#7797).
+    private IProjectFileFormat FormatOf(ProjectDefinition project, ModuleDefinition module) => ProjectFormats.Of(project, module);
+
     // The writer of that format's read-only regions (#4053).
     private IReadOnlyRegionWriter? RegionWriterOf(ProjectDefinition project) => ProjectFormats.WriterOf(project);
 
@@ -2021,7 +2026,7 @@ public partial class ProjectService : IProjectService
     private RenderedFile RenderModule(ModuleDefinition module, string path) =>
         DesignerPartOf(module) is not null
             ? CompanionHasSomewhere(module.Owner, module.Name, path, FormFormatOf(module.Owner).RenderDesignerFile(module, Path.GetFileName(path)))
-            : FormatOf(module.Owner).RenderModule(module, Path.GetFileName(path));
+            : FormatOf(module.Owner, module).RenderModule(module, Path.GetFileName(path));
 
     // An add-in's render with a companion needs somewhere that companion may go: beside the file, and on none of the project's
     // own files. Checked here, with the whole path, so a save that would put it anywhere else stops before it writes anything.
@@ -2084,6 +2089,14 @@ public partial class ProjectService : IProjectService
         return true;
     }
 
+    // A module's text as the kind of file it is, where an add-in's type opened its project; null for any other, and for a designer's
+    // file, which its type's own forms read.
+    private ContributedModuleText? ReadContributed(ProjectDefinition project, ModuleKind kind, string path, byte[] bytes,
+        Vb6TextEncoding? lastReadIn) =>
+        kind is ModuleKind.StandardModule or ModuleKind.ClassModule && ContributedProjects.TypeThatOpened(project) is { } type
+            ? contributed.ReadModule(type, path, bytes, lastReadIn, HostAnsi)
+            : null;
+
     public async Task<bool> ReloadModuleFromDisk(ModuleDefinition module)
     {
         var path = module.AbsolutePath;
@@ -2092,13 +2105,25 @@ public partial class ProjectService : IProjectService
             return false;
 
         var (source, sourceBytes, sourceEncoding, byteForByte) = await ReadSourceAsync(path, module.TextEncoding);
+        var contributedText = ReadContributed(module.Owner, module.Kind, path, sourceBytes, module.TextEncoding);
+        if (contributedText is not null)
+            (source, sourceEncoding, byteForByte) = (contributedText.Text, contributedText.Encoding, contributedText.ByteForByte);
         if (byteForByte)
         {
             Log.Warning("Reload: {Path} could not be read in code page {CodePage}; read byte for byte", path, HostAnsi.CodePage);
             await ReportReadByteForByte([Path.GetFileName(path)]);
         }
         RecordRead(path, sourceBytes);
-        var (preservedHeader, reloadedBody) = FormatOf(module.Owner).SplitModule(source, module.Kind);
+        // Decided again with the new text, and kept until the next read (#7797).
+        if (contributedText is not null)
+        {
+            var couldBeSaved = module.CanSaveFaithfully;
+            module.IsPlainText = contributedText.IsPlainText;
+            module.ForgetRefusalByFormat();
+            if (contributedText.IsUtf16) ContributedProjects.MarkUtf16(module, localization);
+            if (module.CanSaveFaithfully != couldBeSaved) eventBus.Publish(new ModuleReadOnlyChangedEvent(module));
+        }
+        var (preservedHeader, reloadedBody) = FormatOf(module.Owner, module).SplitModule(source, module.Kind);
 
         module.TextEncoding = sourceEncoding;
         // A designer's outcome speaks for its companion text, so it is recorded only once its half is replaced below. A half
@@ -2582,7 +2607,12 @@ public partial class ProjectService : IProjectService
     private static string MemberFile(FormDefinition form) => MemberFile(form.Name, ProjectFormats.Of(form.Owner).FormExtension);
 
     private static string MemberFile(ModuleDefinition module) =>
-        MemberFile(module.Name, ProjectFormats.Of(module.Owner).MemberExtension(module.Kind));
+        module is { IsPlainText: true, AbsolutePath: { } path } ? Path.GetFileName(path) : MemberFile(module.Name, ExtensionOf(module));
+
+    // A plain module's file has the extension it came with, since nothing else says what its language's files are called (#7797).
+    private static string ExtensionOf(ModuleDefinition module) =>
+        module is { IsPlainText: true, AbsolutePath: { } path } ? Path.GetExtension(path).TrimStart('.')
+            : ProjectFormats.Of(module.Owner, module).MemberExtension(module.Kind);
 
     /// <summary>
     /// The name of the first form or module of <paramref name="project"/> whose file, named after it, would land outside
@@ -2856,6 +2886,14 @@ public partial class ProjectService : IProjectService
         bool interactive = true)
     {
         await RefuseMembershipChange(project, interactive);
+        if (!contributed.MakesNewModules(project))
+        {
+            var reason = string.Format(localization.GetString("Str.ContributedProject.NoNewModule"), project.Name);
+            if (!interactive)
+                throw new InvalidOperationException(reason);
+            await windowManager.MessageBox(reason, icon: MessageBoxIcon.Information);
+            throw new OperationCanceledException();
+        }
         return await WithSaveRefusals(() => Task.FromResult(
             AddNewModuleToProject(project, new ModuleDefinition(project, name, kind) { TextEncoding = HostAnsi })), interactive);
     }
@@ -2969,10 +3007,14 @@ public partial class ProjectService : IProjectService
     {
         await RefuseMembershipChange(project, interactive: true);
         var (source, bytes, sourceEncoding, byteForByte) = await ReadSourceAsync(absolutePath);
+        var contributedText = ReadContributed(project, kind, absolutePath, bytes, lastReadIn: null);
+        if (contributedText is not null)
+            (source, sourceEncoding, byteForByte) = (contributedText.Text, contributedText.Encoding, contributedText.ByteForByte);
+        var format = contributedText is { IsPlainText: true } ? PlainModuleFormat.Instance : FormatOf(project);
 
         // .bas/.cls: strip the VB6 header so Code is the body only (a no-op for .ctl/.pag).
-        var (preservedHeader, body) = FormatOf(project).SplitModule(source, kind);
-        var name = FormatOf(project).ModuleNameFor(Path.GetFileNameWithoutExtension(absolutePath), preservedHeader);
+        var (preservedHeader, body) = format.SplitModule(source, kind);
+        var name = format.ModuleNameFor(Path.GetFileNameWithoutExtension(absolutePath), preservedHeader);
 
         // Before the baseline is recorded, so a refused file leaves no trace: a baseline for a module the
         // project does not carry would have the dirty check answering about a stranger.
@@ -2985,7 +3027,9 @@ public partial class ProjectService : IProjectService
             AbsolutePath = absolutePath,
             TextEncoding = sourceEncoding,
             ReadByteForByte = MemberReadOutcome(project, byteForByte),
+            IsPlainText = contributedText is { IsPlainText: true },
         };
+        if (contributedText is { IsUtf16: true }) ContributedProjects.MarkUtf16(module, localization);
         module.RecordOriginalHeader(preservedHeader);
         module.UpdateCode(body);
 
@@ -3357,7 +3401,7 @@ public partial class ProjectService : IProjectService
     {
         var whole = prefix + code;
         var owner = document switch { FormDefinition form => form.Owner, ModuleDefinition module => module.Owner, _ => null };
-        if (owner is null || RegionWriterOf(owner) is not { } writer)
+        if (owner is null || ProjectFormats.WriterOf(owner, document as ModuleDefinition) is not { } writer)
             return null;
         var changes = writer.SaveRewrites(whole, prefix.Length);
         if (changes.Count == 0)
@@ -3598,7 +3642,7 @@ public partial class ProjectService : IProjectService
         // Change the model before rendering, leaving absent attributes and all other header text alone.
         if (adoptHeader && module.Kind == ModuleKind.PropertyPage && module.Owner.ProjectType == VBProjectType.Control)
         {
-            var exposure = System.Text.RegularExpressions.Regex.Match(ProjectFormats.Of(module.Owner).AttributeBlock(module.Code),
+            var exposure = System.Text.RegularExpressions.Regex.Match(ProjectFormats.Of(module.Owner, module).AttributeBlock(module.Code),
                 @"(?:\A|(?<=[\r\n]))Attribute VB_Exposed = False(?=[\r\n]|\z)");
             if (exposure.Success)
                 module.UpdateCode(module.Code.Remove(exposure.Index, exposure.Length)
@@ -3607,7 +3651,7 @@ public partial class ProjectService : IProjectService
 
         // As SerializeFormToFile: before the render and the repointing, and not for a copy (#273 task 4.4).
         if (adoptHeader
-            && RewrittenQualifiers(module, modulePath, ownCommand, FormatOf(module.Owner).CodePrefix(module), module.Code, rewrites) is { } requalified)
+            && RewrittenQualifiers(module, modulePath, ownCommand, FormatOf(module.Owner, module).CodePrefix(module), module.Code, rewrites) is { } requalified)
             module.UpdateCode(requalified);
 
         var (text, companion) = RenderModule(module, modulePath);
@@ -4077,7 +4121,8 @@ public partial class ProjectService : IProjectService
     /// </summary>
     private void SnapshotRenderBaselines(ProjectDefinition project)
     {
-        if (project.AbsolutePath is { } projectPath)
+        // One that's never written is never edited, so there's nothing to compare (IsDirty).
+        if (project is { AbsolutePath: { } projectPath, Offers.WritesProjectFile: true })
         {
             try
             {
