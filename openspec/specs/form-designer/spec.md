@@ -344,6 +344,16 @@ Matching SHALL use a case-insensitive substring of the property name, independen
 - **THEN** the full property lists return, preserving category expansion state
 
 
+### Requirement: The Properties window shows which property is selected
+
+The Properties window SHALL draw the selected property's name in the theme's highlight colours, in both tabs, and every other
+name as an ordinary cell. A read-only row's name SHALL follow the same rule, and its value SHALL stay greyed.
+
+#### Scenario: Select a property
+
+- **WHEN** the user selects `Caption`
+- **THEN** its name is drawn in the highlight, and no other property's is
+
 ### Requirement: Unmodelled properties remain visible and read-only
 
 The Properties window SHALL append a greyed read-only row for each raw property carried by the
