@@ -75,11 +75,11 @@ public sealed class LanguageServerReach : ILanguageServerReach
 
     public string HeldReason => localization.GetString("Str.Lsp.WaitingForTrust");
 
-    public bool MayTell(string uriOrPath) => !Current().Held.Any(held => Relates(held, uriOrPath));
+    public bool MayTell(string uriOrPath) => Relating(Current().Held, uriOrPath).Count == 0;
 
     public async Task<bool> AskAsync(string serverName, string uriOrPath, CancellationToken cancellationToken = default)
     {
-        foreach (var held in Current().Held.Where(held => Relates(held, uriOrPath)).ToList())
+        foreach (var held in Relating(Current().Held, uriOrPath))
         {
             // A No holds for the session: the project isn't asked again until something new waits on it.
             if (trust.NotTold(held.Evidence))
@@ -205,11 +205,22 @@ public sealed class LanguageServerReach : ILanguageServerReach
     private static IReadOnlyList<string> RefusedOf(IReadOnlyList<UntrustedFile> evidence) =>
         evidence.Where(file => file.Origin == CodeOrigin.Refused).Select(file => FullByText(file.Path) ?? file.Path).ToList();
 
+    // The held projects a document or path relates to. A path that is or holds any project's refused path is judged by its
+    // text alone, against every project: expanding it reads each component's attributes where it holds a "~", which would
+    // read where the refused path points, such as a device or a file stream (#6120, #7658). Any other path is expanded as
+    // before, so a short name still finds a place written long.
+    private static IReadOnlyList<Held> Relating(IReadOnlyList<Held> held, string uriOrPath)
+    {
+        var text = held.Any(h => h.Refused.Count > 0) ? PathOf(uriOrPath, FullByText) : null;
+        var byText = text is not null && held.Any(h => IsOrHoldsRefused(h, text));
+        return held.Where(h => Relates(h, uriOrPath, byText ? FullByText : Full)).ToList();
+    }
+
     // A document is held when it is one of a held project's; a path, or a file a URI names, when it is a member, or is, holds
     // or is inside one of its places, or when it is or holds a refused path.
-    private static bool Relates(Held held, string uriOrPath) =>
+    private static bool Relates(Held held, string uriOrPath, Func<string, string?> full) =>
         held.Documents.Contains(uriOrPath)
-        || (PathOf(uriOrPath) is { } path
+        || (PathOf(uriOrPath, full) is { } path
             && (held.Members.Contains(path)
                 || held.Places.Any(place => Same(place, path) || Inside(path, place) || Inside(place, path))
                 || IsOrHoldsRefused(held, path)))
@@ -228,9 +239,7 @@ public sealed class LanguageServerReach : ILanguageServerReach
         return path.StartsWith(prefix, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
-    // A document's URI, or a folder's path, as a full host path by its text alone; null for a URI that names no file.
-    private static string? PathOf(string uriOrPath) => PathOf(uriOrPath, Full);
-
+    // A document's URI, or a folder's path, as a full host path made full by full; null for a URI that names no file.
     private static string? PathOf(string uriOrPath, Func<string, string?> full)
     {
         if (Uri.TryCreate(uriOrPath, UriKind.Absolute, out var uri) && !Path.IsPathFullyQualified(uriOrPath))

@@ -1430,3 +1430,103 @@ Every first row is at `Top` 30.04725, a button is 569.7638 high, and a row's `Le
 
 **Not measured:** a separator after two breaks, a dropdown after a break, wider clients with more rows, a flat bar, and
 any scaling but 96 dpi.
+
+### Separate bars sharing an edge of an ordinary form (2026-12-22, #7402, `/make`, native and p-code, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). `Form1`'s client is 6000 by 4005 twips. Each bar is 420 high with no buttons. The two builds logged the same lines. The last
+project is the exception, below. Every bar's `Top`:
+
+| Two top bars, saved at 0 and 420 | BarA | BarB |
+|---|---|---|
+| shown | 0 | 420 |
+| `BarA.Visible = False` | 0, hidden | **0** |
+| `BarA.Visible = True` | 0 | 420 |
+| `BarB.Visible = False` | 0 | 420, hidden |
+| `BarB.Visible = True` | 0 | 420 |
+
+Saving BarB's block first, still at 420, gave the same reads. So did a PictureBox 600 high in BarB's place.
+
+| Two bottom bars, saved at 3580 and 3160 | BarA | BarB |
+|---|---|---|
+| shown | 3580 | 3160 |
+| `BarA.Visible = False` | 3580, hidden | **3585** |
+| `BarA.Visible = True` | 3580 | 3165 |
+| `BarB.Visible = False` | 3580 | 3165, hidden |
+| `BarB.Visible = True` | 3580 | 3165 |
+| the form 600 taller | 4185 | 3765 |
+
+`ScaleHeight` stayed 4005 through every hide and show: an aligned bar takes nothing from it.
+
+**The PictureBox first,** 600 high at 0, and the bar at 600: as p-code the bar went to 0 when the PictureBox hid, and
+back to 600. The native EXE stopped answering after its first line and was ended after 30 and then 45 seconds, in both
+runs. That isn't explained.
+
+**So separate bars close up and reopen as a bar array's elements do** (scope: the rows above).
+
+### `Load` of new elements into a Toolbar array on an ordinary form (2026-12-22, #7400, `/make`, native and p-code, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. `Toolbar1(0)` and `(1)` are saved on one edge, 420 high. Every read is `Top`.
+
+| Top edge | (0) | (1) | (2) | (3) |
+|---|---|---|---|---|
+| shown | 0 | 420 | | |
+| `Load (2)`, `Load (3)` | 0 | 420 | 0, hidden | 0, hidden |
+| **(3) shown first** | 420 | 840 | 420, hidden | **0** |
+| then (2) shown | 840 | 1260 | **420** | 0 |
+| `Unload (3)` | 420 | 840 | 0 | |
+| `Unload (2)` | 0 | 420 | | |
+| or, **(2) shown first** | 420 | 840 | **0** | 0, hidden |
+| then (3) shown | 840 | 1260 | 420 | **0** |
+
+| Bottom edge | (0) | (1) | (2) |
+|---|---|---|---|
+| shown | 3580 | 3160 | |
+| `Load (2)` | 3580 | 3160 | 3580, hidden |
+| (2) shown | 3165 | 2745 | **3580** |
+| (0) hidden | 3165, hidden | 3165 | 3580 |
+| (0) shown again | 3165 | 2745 | 3580 |
+| `Unload (2)` | 3585 | 3165 | |
+
+Hiding (2) and showing it again on the top edge put it back at 0. `Unload (1)`, an element saved in the .frm, raised
+362 and changed nothing. An element loaded from a bar with two saved buttons had both of them, at the same places.
+
+**What fits every row:** the order on an edge is fixed, and showing or hiding a bar never changes it. Each newly loaded
+element goes outside every bar already there. A hidden bar keeps its place in that order, takes no space, and reads the
+`Top` it would have there. (discriminating: `then (2) shown`; rules out the bar just shown always going outermost)
+(2), loaded before (3), lands inside it whichever is shown first. The same order gives ta1's reads above, where the
+page left "the one just shown goes first" open for ordinary forms, and the separate bars' reads in the section before
+this one. That was checked by computing the `Top` of every bar in all 17 steps, within the 5 twips by which a bottom bar's
+saved `Top` differs from a computed one.
+
+**Not measured:** `Load` on an MDI form.
+
+### Left and right bars: buttons that wrap, captions, a flat bar, and a top bar beside them (2026-12-22, #7432, `/make`, native and p-code, SP6)
+
+**The probe.** Ten projects, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. Each bar is saved at `Align` 3 or 4 on a form with a 6000 by 4005 client. A
+button's `Left` and `Top` are in the bar's twips.
+
+| Bar | Saved width | Button size | Buttons 1, 2 and 3 at |
+|---|---|---|---|
+| three buttons captioned "Alpha" | 1000 | 569.7638 by 569.7638 | 0, 30.04725; 0, 599.811; 0, 1170.142 |
+| three buttons, no captions | 700 | 345.2599 by 329.9528 | 0, 30.04725; 345.2599, 30.04725; **0, 360** |
+| the same, `Style = 1` | 1000 | the same | 0, 0; 345.2599, 0; **0, 329.9528** |
+| the same, Wrappable = 0 | 1000 | the same | 0, 30.04725; 345.2599, 30.04725; **689.9528, 30.04725** |
+
+`Align` 3 and 4 gave the same button places in every row. The buttons stayed put when the form grew.
+
+**The bar itself:**
+
+| | `Align` 3 | `Align` 4 |
+|---|---|---|
+| shown, saved 1000 wide | `Left` 0, `Width` 1000, `Height` 4000 | `Left` 5000 |
+| the form 600 taller | `Height` 4605, `Width` 1005 | `Left` 4995, `Width` 1005 |
+| then 900 wider | unchanged | `Left` 5895 |
+| hidden, and shown again | unchanged | unchanged |
+
+**Beside a top bar 420 high,** a bar 2505 wide started at `Top` 420, with `Height` 3585, on either side. Hiding the top
+bar gave it `Top` 0 and the client's full height, and showing it put both back. The top bar kept the form's full width.
+
+**So a left or right bar wraps its buttons at its own width,** unless `Wrappable` is False (discriminating:
+`the same, Wrappable = 0`; rules out its buttons always staying in one row, as the wide bar measured on 12-18 did).
+
+**Not measured:** `Align` 0, 3 or 4 on an MDI form, and two bars on one side.

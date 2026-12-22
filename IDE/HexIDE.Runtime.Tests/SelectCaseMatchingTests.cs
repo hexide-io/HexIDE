@@ -1,3 +1,4 @@
+using System.Globalization;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -510,9 +511,11 @@ public class SelectCaseMatchingTests : BaseVBTestFixture
     [InlineData("VarType(5)", true)]
     [InlineData("FormatNumber(10, 0)", true)]
     [InlineData("FormatPercent(0.1, 0)", true)]
-    // vbShortDate is 2 in the measured in-box catalogue. Its built-in constant currently lacks HasFixedType,
-    // so the named-constant form remains untyped under the requested all-arguments-typed rule (#985).
+    // vbShortDate is 2 in the measured in-box catalogue. The named formats give a typed String just like the
+    // literal (#7582, a-typed-selector-and-a-variant-one.md, "A built-in constant's type, and FormatDateTime given one").
     [InlineData("FormatDateTime(#1/10/2000#, 2)", true)]
+    [InlineData("FormatDateTime(#1/10/2000#, vbShortDate)", true)]
+    [InlineData("FormatDateTime(#1/10/2000#, vbLongDate)", true)]
     [InlineData("Join(Array(\"1\", \"0\"), \"\")", true)]
     [InlineData("CInt(5)", true)]
     [InlineData("CSng(5.2)", true)]
@@ -560,6 +563,20 @@ public class SelectCaseMatchingTests : BaseVBTestFixture
             + $"Debug.Print {expression}\n");
 
         debug.Should().ContainSingle().Which.HasFixedType.Should().Be(fixedType);
+    }
+
+    // #7582, SP6 native and p-code. The typed String selector converts the numeric Case to a String.
+    [Theory]
+    [InlineData("2")]
+    [InlineData("vbShortDate")]
+    [InlineData("vbLongDate")]
+    [InlineData("1")]
+    public async Task FormatDateTime_with_a_measured_format_converts_the_Case_to_text(string format)
+    {
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
+        await Run(CaseProgram("", "", $"FormatDateTime(#1/10/2000#, {format})", "Is < 5"));
+
+        AssertDebugLog([new Vb6Value("case | 0")]);
     }
 
     [Theory]

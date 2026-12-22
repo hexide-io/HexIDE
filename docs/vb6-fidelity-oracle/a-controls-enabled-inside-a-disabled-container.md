@@ -67,3 +67,23 @@ container was saved disabled or disabled at run time, and for the UpDown and the
 
 **HexIDE.** On main the UpDown's property bag reads its own `IsEnabled` (`IDE/HexIDE.Runtime/BuiltinControls/VBUpDown.cs:209`),
 not the container chain, so it read True inside a disabled Frame or PictureBox (#7537).
+
+## An Animation, a Toolbar and a MonthView inside a disabled container (2026-12-22, #7691, `/make`, native and p-code, SP6)
+
+**Asked because** the section above measured the UpDown and the FlatScrollBar only.
+
+**The probe.** One project for each control, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. `Frame1` and `Picture1` are saved disabled, `Frame3` is
+enabled, and each holds one of the control. A fourth project starts with a Toolbar and a MonthView on the form, and
+moves each into the disabled `Frame1` with `Set .Container`.
+
+| The control reads `Enabled`, in | `Frame1` | `Picture1` | `Frame3` |
+|---|---|---|---|
+| `Form_Load`, and after Show | False | False | True |
+| after `Frame1` and `Picture1` are enabled | True | True | True |
+| after all three are disabled at run time | False | False | False |
+
+All three controls gave the same nine reads. A Toolbar and a MonthView moved into the disabled `Frame1` at run time
+read False from the next statement, with no error, and True once `Frame1` was enabled.
+
+**So these three read as the UpDown and the FlatScrollBar do** (scope: the rows above). A DTPicker and an ImageCombo
+weren't run.

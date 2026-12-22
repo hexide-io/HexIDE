@@ -127,3 +127,23 @@ earlier builds that also held them.
 **HexIDE.** Main reads a .frm's numbers in the process culture, which is invariant inside the IDE. There, `9,75` would read
 as 975, with the comma taken as a group separator (reasoned, not run). Under de-DE in Standalone it read 9.75 (measured
 by the review of #7644).
+
+### Lower-case names for the rest of an UpDown's block, and in four other controls' blocks (2026-12-22, #7701, SP6)
+
+**The probe.** One project for each name, and its twin with the name as VB6 writes it, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. No build logged a
+load error. Each UpDown sat at 150, 450, beside TextBoxes with `TabIndex` 1 and 2 or 0 and 2.
+
+| Saved in lower case in an UpDown's block | It read | Its twin read |
+|---|---|---|
+| `width = 600` | `Width` 600 | the same |
+| `height = 900` | `Height` 900 | the same |
+| `orientation = 1` | `Orientation` 1 | the same |
+| `min = 5`, `max = 50`, `value = 7` | 5, 50 and 7 | the same |
+| `tabindex = 1` | `TabIndex` 1, between the TextBoxes | the same |
+| `tabindex = 0` | `TabIndex` 0 | the same, and so did a block with no `TabIndex` line |
+
+`left`, `top` and `visible = 0` in lower case, in the block of a FlatScrollBar, an Animation, a DTPicker and an
+ImageCombo: each read 150, 450 and False.
+
+**So VB6 matched every lower-case name tried here** (scope: the rows above). The `tabindex` rows don't prove that name
+is read: an UpDown with no `TabIndex` line gets the first free place, which is what each row holds.

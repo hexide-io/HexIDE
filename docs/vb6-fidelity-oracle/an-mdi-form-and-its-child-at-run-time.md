@@ -351,3 +351,39 @@ Unload.
 - **`Hide` of a child** is refused at the statement (`VBProgram.cs:428`).
 - **A child shown or loaded in the MDI form's own Load** meets the hidden-parent refusal too. That's read from the code,
   not run: the MDI form counts as loaded before its Load event is raised (`IDE/HexIDE.Runtime/VBWindowContext.cs:654-662`).
+
+### Hiding one of several children, `Visible`, and a minimized child: which child is activated, and the events (2026-12-22, #7256, `/make`, native and p-code, SP6)
+
+**The probe.** h7256, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. Three children under one MDI form, shown in turn from `Sub Main`, with `DoEvents`
+after each statement. `Form2` holds a TextBox, so it raises no GotFocus or LostFocus of its own. Each child logs
+Activate, Deactivate, Resize, GotFocus and LostFocus. In the table, everything but Resize came after the statement had
+returned.
+
+| Statement | Events | `ActiveForm` after |
+|---|---|---|
+| `Form1.Show`, `Form2.Show`, `Form3.Show` | each its own Resize, then the old one's Deactivate and the new one's Activate | `Form3` |
+| **`Form3.Hide`**, active | `Form3` LostFocus, Deactivate; `Form2` Activate | **`Form2`** |
+| `Form3.Show` | `Form3` Resize; `Form2` Deactivate; `Form3` Activate, GotFocus | `Form3` |
+| **`Form1.Hide`**, not active | none | `Form3` |
+| `Form1.Visible = True` | `Form1` Resize; `Form3` LostFocus, Deactivate; `Form1` Activate, GotFocus | `Form1` |
+| `Form2.SetFocus` | `Form1` LostFocus, Deactivate; `Form2` Activate | `Form2` |
+| `Form2.Visible = False`, active | `Form2` Deactivate; `Form1` Activate, GotFocus | **`Form1`** |
+| `Form2.Visible = True` | `Form2` Resize; `Form1` LostFocus, Deactivate; `Form2` Activate | `Form2` |
+| `Form1.WindowState = vbMinimized`, not active | `Form1` Resize | `Form2` |
+| `Form1.Hide`, minimized | none | `Form2` |
+| **`Form1.Show`**, minimized | `Form1` Resize | **`Form2`** still |
+| `Form1.WindowState = vbNormal` | `Form1` Resize; `Form2` Deactivate; `Form1` Activate, GotFocus | `Form1` |
+| `Form1.Hide`, active | `Form1` LostFocus, Deactivate; `Form2` Activate | `Form2` |
+| `Form2.Hide`, active | `Form2` Deactivate; `Form3` Activate, GotFocus | `Form3` |
+| **`Form3.Hide`**, the last one visible | `Form3` LostFocus, **and no Deactivate** | Nothing |
+| `Form2.SetFocus`, hidden | error 5 | Nothing |
+| `Form2.Show` | `Form2` Resize; **`Form3` Deactivate**; `Form2` Activate | `Form2` |
+
+A hidden child kept its `Top` and `WindowState`, and the MDI form's never changed.
+
+**What it shows:**
+- **`Visible = False` does what `Hide` does, and `Visible = True` what `Show` does** (scope: the rows above).
+- **The child activated was the visible one that had been active most recently** (discriminating:
+  `Form2.Visible = False`, active; rules out the last one in load order, which was `Form3`).
+- **When no child is left to activate, the hidden one's Deactivate waits** until another child is shown.
+- **Showing a minimized child doesn't activate it.** Restoring it does.

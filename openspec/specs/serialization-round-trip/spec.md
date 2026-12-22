@@ -1905,6 +1905,14 @@ follows the next requirement instead (#4179, #4422).
 - **THEN** the reader logs one invalid-value diagnostic and the form remains editable with a height of 2000 twips
 - **AND** Save asks for a new path, writes one `ClientHeight = 2000` line there and leaves the original bytes unchanged
 
+#### Scenario: A refused duplicate leaves a readable fractional control size
+
+- **GIVEN** a qualifying Simple Combo with `Width = 114.5` or a qualifying plain ListBox with `Height = 1000.5`
+- **AND** the same property has a `False` line before or after the readable line
+- **WHEN** the form is loaded
+- **THEN** the reader logs the refused line and applies the control's size rule to the rounded readable value
+- **AND** Save As writes one `Width = 390` or `Height = 840` line for that control ([oracle PR #7682](https://github.com/hexide-io/HexIDE/pull/7682))
+
 #### Scenario: Two unreadable size lines recover with Save As
 
 - **GIVEN** a twips `VB.Form` without outer geometry with `ClientHeight = abc` followed by `ClientHeight = xyz`, or with the same values on a CommandButton's `Height`

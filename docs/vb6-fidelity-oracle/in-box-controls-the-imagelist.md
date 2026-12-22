@@ -407,3 +407,54 @@ Boolean or a Currency? Is a `ListImages` key found when its case differs?
   form isn't converted: it's 13.
 - **`UseMaskColor` takes any nonzero number, or `"True"`, as True.**
 - **ListImages keys are case-sensitive.** `"Key1"` and `"KEY1"` are two keys.
+
+### Strings, objects, sizes and pictures given to the ImageList, and the members it hasn't got (2026-12-22, #7700, SP6)
+
+**The probe.** i7700, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. Each value was assigned from a Variant under `On Error Resume Next` and the
+property then read. A bare number in a cell is what the property then read; 5, 6, 13, 380 and 438 beside a value that
+isn't one of them are errors.
+
+| Assigned | `BackColor` | `MaskColor` | `ImageWidth`, `ImageHeight` | `UseMaskColor` |
+|---|---|---|---|---|
+| "255" | 255 | 255 | 255 | True |
+| "&HFF" | 255 | 255 | 255 | True |
+| " 255 " | 255 | 255 | 255 | True |
+| "1.5" | 2 | 2 | 2 | True |
+| "abc", "" | 13 | 13 | 13 | 13 |
+| "-1" | 6 | 6 | 380 | True |
+| 20 as Byte, Integer, Currency, Decimal or Date | 20 | 20 | 20 | True |
+| 20.5 as Single or Double | 20 | 20 | 20 | True |
+| 21.5 | 22 | 22 | 22 | True |
+| `True` | 380 | 4294967295 | 380 | True |
+| `False`, `Empty` | 0 | 0 | 0 | False |
+| `Null`, `CVErr(5)`, `Array(1)` | 13 | 13 | 13 | 13 |
+| 70000 | 70000 | 70000 | 6 | True |
+| -1 | 6 | 6 | 380 | True |
+| 3E9 | 380 | 3000000000 | 6 | True |
+| `Form1` | 13 | 13 | 13 | 13 |
+| an Object variable holding Nothing | 438 | 438 | 438 | 438 |
+
+**`ListImages.Add`'s picture:**
+
+| Given | Result |
+|---|---|
+| `Nothing`, `LoadPicture()`, `New StdPicture`, `Form1` | 481, "Invalid picture" |
+| 5, "x" | 13 |
+| nothing | 35607, "Required argument is missing" |
+| a 16 by 12 bitmap, first | accepted; `ImageWidth` and `ImageHeight` read 16 and 12, and its `Picture` 423 by 318 HIMETRIC |
+| a 24 by 24 bitmap, then `Form1.Icon` | both accepted, and the size stays 16 by 12 |
+| `ImageWidth = 32` with images in the list | 35611 |
+| `ListImages.Clear` | the size reads 0 by 0 |
+
+**Other members, through an Object variable:**
+
+| Statement | Result |
+|---|---|
+| `Tag = 5` | reads the String "5" |
+| `Tag = Form1`; `Set Tag = Form1` | 13; 438 |
+| `Name = "x"`, `Index = 1`, `Left = 5`, `Top = 5` | 382, can't be set at run time |
+| reading `Left`; reading `Index` | 393; 343 |
+| `Parent = Form1`; `Set Parent = Form1`; `Set Object = ...` | 13; 383; 383 |
+| `Width`, `Visible`, `Enabled`, `Container`, `ToolTipText`, `TabIndex`, `hWnd` | 438 |
+
+**Not measured:** an ImageList's saved `Images` group.

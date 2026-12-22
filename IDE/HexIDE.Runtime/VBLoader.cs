@@ -182,7 +182,7 @@ public class VBLoader
             {
                 // Form-module scope is flat in VB6: Text1 inside Frame1 is still Text1. So every control gets a
                 // form-level variable regardless of how deeply it is nested.
-                executionContext.AllocVariable(environment, name, new Vb6Value(control));
+                executionContext.AllocNamedControl(environment, name, new Vb6Value(control));
             }
             VBProps.SetRunTimeId(control);
         }
@@ -229,7 +229,7 @@ public class VBLoader
             if (useSavedCarriedContainers)
                 RegisterSavedOwner(control, placement.Owner);
             placement.Host.Children.Add(control);
-            executionContext.AllocVariable(environment, name, new Vb6Value(control));
+            executionContext.AllocNamedControl(environment, name, new Vb6Value(control));
             dialogs[block] = control;
         }
 
@@ -441,13 +441,13 @@ public class VBLoader
                 group.AddDesignTimeMenuElement(index, control, parent, live => NewMenuLike(component, live, menu));
             }
             else
-                executionContext.AllocVariable(environment, name, new Vb6Value(control));
+                executionContext.AllocNamedControl(environment, name, new Vb6Value(control));
             VBProps.SetRunTimeId(control);
         }
 
         // Bind each control-array group to its shared Name once every element is in place.
         foreach (var (name, group) in arrayGroups)
-            executionContext.AllocVariable(environment, name, new Vb6Value(group));
+            executionContext.AllocNamedControl(environment, name, new Vb6Value(group));
 
         var fileOrder = InFileOrder(element, placed, dialogs, runtimeBlocks).ToList();
         // Preserved Animation blocks share the file's stacking order with ordinary controls (#1096).
