@@ -81,6 +81,8 @@ public sealed class FormControls : ICSharpAsyncProxy
             : throw new VBRunTimeException(VBStandardError.SubscriptOutOfRange);
     }
 
+    internal Vb6Value ReadItem(IReadOnlyList<Vb6Value> args) => Item(args).AsVariant();
+
     private Vb6Value Named(string name)
     {
         if (name.Length == 0)
@@ -129,7 +131,7 @@ public sealed class FormControls : ICSharpAsyncProxy
         {
             "count" when args.Count == 0 => new Vb6Value((int)controls.Count),
             "count" => throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment),
-            "item" => Item(args),
+            "item" => ReadItem(args),
             "add" => Add(args),
             "remove" => Remove(args),
             _ => throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),

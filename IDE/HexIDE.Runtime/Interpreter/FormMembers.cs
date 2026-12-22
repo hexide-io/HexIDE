@@ -329,12 +329,18 @@ internal static class FormMembers
     /// <c>Controls(i)</c> on a form, bare or through its name: the collection's default member, Item. A form whose controls
     /// no loader has placed has no collection, and is refused as before.
     /// </summary>
-    public static Vb6Value ControlsItem(VbObject form, IReadOnlyList<Vb6Value> args)
+    public static Vb6Value ControlsItem(VbObject form, IReadOnlyList<Vb6Value> args) =>
+        GetControls(form).Item(args);
+
+    // Controls(name) returns an Object. The form's bang syntax shares the lookup but is early-bound (#7539).
+    internal static Vb6Value ReadControlsItem(VbObject form, IReadOnlyList<Vb6Value> args) =>
+        GetControls(form).ReadItem(args);
+
+    private static FormControls GetControls(VbObject form)
     {
         form.BuiltInMembersFor("Controls");
-        return form.Controls is { } controls
-            ? controls.Item(args)
-            : throw new NotImplementedException($"Reading {form.ClassName}'s Controls is not implemented: no controls were placed on it");
+        return form.Controls
+            ?? throw new NotImplementedException($"Reading {form.ClassName}'s Controls is not implemented: no controls were placed on it");
     }
 
     private static bool IsWindowState(string name) => string.Equals(name, "WindowState", StringComparison.OrdinalIgnoreCase);

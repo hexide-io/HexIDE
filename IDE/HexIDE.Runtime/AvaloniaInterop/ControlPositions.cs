@@ -59,7 +59,10 @@ internal static class ControlPositions
     }
 
     /// <summary>The position in pixels for a value a program assigns, after VB6's rounding to whole twips.</summary>
-    public static double ToPixels(Control control, PropertyClass property, double value)
+    public static double ToPixels(Control control, PropertyClass property, double value) =>
+        ToPixels(control, property, value, fromMove: false);
+
+    internal static double ToPixels(Control control, PropertyClass property, double value, bool fromMove)
     {
         // Negative sizes measured for these targets in #4071; preserve other controls' validation.
         if (IsSize(property) && control is (VBCommandButton or VBLabel or Window) && value < 0)
@@ -96,17 +99,24 @@ internal static class ControlPositions
                 // The interval from the edit box to one row, and other fonts/styles, remain unmeasured (#1655).
                 throw new VBRunTimeException(VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty);
             }
-            twips = ApplyMinimum(control, IsVertical(property), twips);
+            twips = ApplyMinimum(control, IsVertical(property), twips, fromMove);
         }
         return twips / VBScaleModeExtensions.PixelToTwips;
     }
 
     // #4071, oracle PRs #4069/#4095: compare pixels rounded half up, but retain accepted whole twips.
     // Only CommandButton, TextBox and Label were measured for this rule; other controls keep their prior comparison.
-    private static double ApplyMinimum(Control control, bool vertical, double twips)
+    private static double ApplyMinimum(Control control, bool vertical, double twips, bool fromMove = false)
     {
         var minimum = MinimumSize(control, vertical);
-        if (control is VBCommandButton or VBTextBox or VBLabel)
+        // #6665, oracle PR #7663 measured only direct Width assignments to a form-level 3-D Simple Combo.
+        var simpleComboWidth = !fromMove && !vertical && control is VBComboBox { IsSimpleCombo: true, LoadedAppearance: VBAppearance._3D } combo
+            && (AttachedProperties.GetFont(combo) ?? VBFont.Default).IsPlainDefault()
+            && combo.Parent is Control host && VBProps.GetScaleMode(host) == VBScaleMode.Twip
+            && ContainerMembers.TryGet(combo, "Container", out var container)
+            && container.Type == Vb6Value.ValueType.Object
+            && container.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form };
+        if (control is VBCommandButton or VBTextBox or VBLabel || simpleComboWidth)
             return Math.Floor(twips / VBScaleModeExtensions.PixelToTwips + 0.5)
                 < minimum / VBScaleModeExtensions.PixelToTwips ? minimum : twips;
         return Math.Max(twips, minimum);

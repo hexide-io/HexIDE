@@ -60,6 +60,12 @@ public sealed class RecoveryOffers : IRecoveryOffers
     private readonly List<Waiting> waiting = [];
     private bool detected;
 
+    /// <summary>
+    /// How an offer asks whether a backed-up file is on disk, after the walk has judged its path; for tests, which record
+    /// what is asked (#7658), as <see cref="ProjectPathReach.FileExists"/> does for the walk's own question.
+    /// </summary>
+    internal static Func<string, bool> FileExists { get; set; } = File.Exists;
+
     public RecoveryOffers(IRecoveryService recovery, IProjectService projects, IProjectManager projectManager,
         IWindowManager windowManager, ILocalizationService localization, IDocumentDockService dock,
         IFileBaselineStore baselineStore, IClock clock, IEventBus eventBus, IStatusBarService statusBar,
@@ -147,7 +153,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
     {
         try
         {
-            return File.Exists(path) && RegularFile.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
+            return FileExists(path) && RegularFile.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -175,7 +181,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
             return;
         var hash = baselineStore.TryGet(path)?.Hash;
         var matches = waiting.Where(w => CanRestore(w.Record) && w.Record.Path is { } old
-            && (SamePath(old, path) || !File.Exists(old) && hash is not null && w.Record.ProjectFileHash == hash)).ToList();
+            && (SamePath(old, path) || !FileExists(old) && hash is not null && w.Record.ProjectFileHash == hash)).ToList();
 
         // A backup that says nothing the opened project doesn't already is not offered, and goes. A tick inside a
         // load leaves one, with every document captured as unsaved and each identical to its file.
@@ -300,7 +306,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
     // Judge where it leads first, and read one that leaves this computer as absent, as a missing file is (#6908).
     private static bool ChangedSince(string path, string? hash, string? folder)
     {
-        if (hash is null || !ProjectPathReach.MayRead(LocalPath.FullPath(path), folder) || !File.Exists(path))
+        if (hash is null || !ProjectPathReach.MayRead(LocalPath.FullPath(path), folder) || !FileExists(path))
             return false;
         try
         {
@@ -334,7 +340,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
         {
             if (opened is not null)
                 restored = await OverlayAsync(opened, backup);
-            else if (record.Path is { } path && File.Exists(path))
+            else if (record.Path is { } path && FileExists(path))
             {
                 if (LoadedAt(path) is null)
                     await projects.OpenProject(path);
@@ -393,7 +399,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
         {
             var target = Find(project, document);
             if (target is null && project.Offers.ChangesMembership && document.Path is { } path
-                && ProjectPathReach.MayRead(LocalPath.FullPath(path), folder) && File.Exists(path))
+                && ProjectPathReach.MayRead(LocalPath.FullPath(path), folder) && FileExists(path))
                 target = await AddExistingAsync(project, document, path);
             if (document.Content is not { } content)
                 continue;

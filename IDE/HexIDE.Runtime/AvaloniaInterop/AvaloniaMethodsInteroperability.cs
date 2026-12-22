@@ -269,7 +269,7 @@ public static class AvaloniaMethodsInteroperability
                     ControlPositions.ToPixels(c, property, position);
                 continue;
             }
-            if (!AvaloniaInteroperability.TrySet(c, property, args[i]))
+            if (!AvaloniaInteroperability.TrySetFromMove(c, property, args[i]))
                 throw new NotImplementedException($"The Move method is not implemented for {VBProps.GetName(c) ?? c.GetType().Name}");
         }
         return Vb6Value.Nothing;

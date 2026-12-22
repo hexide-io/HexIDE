@@ -165,14 +165,18 @@ public class ModuleExecutionContext
             // (measured, #1005: `K * m` with `Const K = 5` and `m As Integer` 7000 overflows, and `Select Case mFive`
             // converts `Case 4.6` into 5). A slot that is none of these, such as an object's, reads as neither, and
             // compares as it always has.
-            value = env.VariantParameters.Contains(name) ? value.AsVariant()
+            // A Function's own As Object or As Variant return slot also late-binds member reads (#7539, D22).
+            var variantObjectReturn = env.ReturnsVariant && string.Equals(name, env.ReturnName, StringComparison.OrdinalIgnoreCase)
+                && (value.Type == Vb6Value.ValueType.Object || value.Type == Vb6Value.ValueType.Control);
+            value = env.VariantParameters.Contains(name) || variantObjectReturn ? value.AsVariant()
                 : state.DeclaredTypeOf(loc) != null ? value.AsFixedType()
                 : state.IsVariant(loc) ? value.AsVariant()
                 : state.IsConstant(loc) || state.IsReadOnly(loc) ? value.AsFixedType()
                 : value.AsVariantSubtype();
             // And the NAME the slot was declared with, for a class-typed or Object slot — set and cleared by the same
             // rule and for the same reason. This is what an `As IFoo` read carries into member dispatch.
-            value = value.ViewedFromSlot(state.DeclaredViewOf(loc));
+            var receiverView = env.ByRefReceiverView(name) ?? state.ReceiverReadViewOf(loc) ?? state.DeclaredViewOf(loc);
+            value = value.ViewedFromSlot(receiverView, state.HasSpecificReadView(loc));
             return true;
         }
         value = default;
@@ -207,5 +211,18 @@ public class ModuleExecutionContext
         var loc = state.Alloc(value, declaredType, declaredClass);
         env.AllocatedSlots?.Add(loc);
         env.DefineVariable(name, loc);
+    }
+
+    internal void AllocNamedControl(ExecutionEnvironment env, string name, Vb6Value value)
+    {
+        AllocVariable(env, name, value);
+        if (env.TryGetOwnVariableLocation(name, out var loc))
+            state.MarkSpecificReadView(loc);
+    }
+
+    internal void SetReceiverReadView(ExecutionEnvironment env, string name, string? view)
+    {
+        if (view is not null && env.TryGetOwnVariableLocation(name, out var loc))
+            state.SetReceiverReadView(loc, view);
     }
 }
