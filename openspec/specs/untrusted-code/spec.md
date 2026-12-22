@@ -54,6 +54,27 @@ computer and hasn't been allowed, each file once, in one question.
 - **WHEN** an external session starts from a launch file nothing marks, while a loaded project has a downloaded module
 - **THEN** HexIDE asks, naming that module, before the session starts
 
+### Requirement: A file HexIDE can't check SHALL be asked about as unchecked
+A file whose path leads off this computer, whose mark HexIDE doesn't read because reading it would contact that host,
+SHALL be asked about too, and SHALL be named as not checked, never as marked (#6914).
+
+#### Scenario: A member whose folder became a link to a share
+- **WHEN** F5 starts a project, and a member's folder became a link to a share after the project loaded
+- **THEN** the question names that member as not checked because it leads outside this computer, and nothing contacts
+  the share
+- **AND** a Yes lets the code run, and reads and removes no mark through the link
+
+### Requirement: A question before a build SHALL ask about the build
+A Make whose build may run the project's code SHALL ask before it builds. The question SHALL say that code from outside
+this computer is about to be built, and SHALL ask whether to build it, not whether to run it. A Yes lets the code run
+for the session, as a Yes to a run does, so the question SHALL say that too. A build whose program is then started, as
+Run with VB6's is, SHALL be asked about as a run (#7413).
+
+#### Scenario: Make with VB6
+- **WHEN** Make with VB6 is chosen for a project with a downloaded module
+- **THEN** HexIDE asks whether to build it, saying the build may run the code and what a Yes allows
+- **AND** a No builds nothing
+
 ### Requirement: The standalone runner SHALL refuse a project's sources from outside this computer
 When `HexIDE.Standalone` is given a project's sources to run, in a window or with `--headless`, it SHALL read the same
 marks the IDE asks on, for the same files. When any of them came from outside this computer, it SHALL run none of the

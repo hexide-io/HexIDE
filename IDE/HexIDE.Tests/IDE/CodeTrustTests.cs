@@ -33,6 +33,8 @@ public class CodeTrustTests : IDisposable
         localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>() switch
         {
             "Str.CodeTrust.Prompt" => "Run {0}? {1}",
+            "Str.CodeTrust.BuildPrompt" => "Build {0}? {1}",
+            "Str.CodeTrust.OffThisComputer" => "{0} (off this computer)",
             "Str.CodeTrust.Downloaded" => "{0} (downloaded)",
             "Str.CodeTrust.Office" => "{0} (Office)",
             var key => key,
@@ -237,6 +239,71 @@ public class CodeTrustTests : IDisposable
         lines[2].Should().HaveLength(CodeTrust.MostOfAName + 2, "the name is cut at 60, between its two quotes");
         lines[3].Should().Be("  \u2022 Module1.bas, marked as downloaded");
         lines.Last().Should().Be("Run it?", "the closing question doesn't repeat the name");
+    }
+
+    // A build's question asks about the build (#7413). A Yes to it lets the code run for the session, as a Yes to a run does,
+    // so it has to say so: a question about building alone would grant more than it asked.
+    [AvaloniaFact]
+    public async Task Before_a_build_the_question_asks_about_building_and_says_a_Yes_lets_the_code_run()
+    {
+        var trust = new CodeTrust(windows, new LocalizationService(), _ => false);
+        answer.SetResult(MessageBoxResult.No);
+
+        await trust.AskAsync("Invoices", [new UntrustedFile(Path.Combine(directory, "Module1.bas"), CodeOrigin.Downloaded)], CodeUse.Build);
+
+        var lines = asked.Single().Split('\n');
+        lines[0].Should().Be("A build is about to use code that came from the internet or another computer.");
+        lines[2].Should().Be("\u201cInvoices\u201d", "HexIDE's own sentence comes first, and the name only after it");
+        lines[3].Should().Be("  \u2022 Module1.bas, marked as downloaded");
+        lines.Last().Should().Be("Build it?");
+        asked.Single().Should().Contain("may run this code").And.Contain("runs with your rights")
+            .And.Contain("A Yes also lets the code run for the rest of this session").And.NotContain("Run it");
+    }
+
+    [Fact]
+    public async Task A_Yes_to_a_build_lets_the_code_run_for_the_session()
+    {
+        var module = File("Module1.bas");
+        markedNow.Add(module);
+        var trust = Trust();
+        answer.SetResult(MessageBoxResult.Yes);
+
+        (await trust.AskAsync("Invoices", [trust.Unapproved(module)!], CodeUse.Build)).Should().BeTrue();
+
+        asked.Should().ContainSingle().Which.Should().StartWith("Build Invoices?");
+        trust.Unapproved(module).Should().BeNull();
+    }
+
+    // In every shipped pack the two questions differ, keep the three places to fill, and put the name after the first
+    // paragraph, where a hostile one can't open the question (#7413).
+    [AvaloniaFact]
+    public void Every_pack_words_a_build_apart_from_a_run_with_the_name_after_its_own_sentence()
+    {
+        var strings = new LocalizationService();
+        foreach (var pack in LanguageManifest.Packs)
+        {
+            var build = strings.GetStringFrom(pack.Id, "Str.CodeTrust.BuildPrompt");
+            build.Should().NotBe(strings.GetStringFrom(pack.Id, "Str.CodeTrust.Prompt"), "pack {0}", pack.Id);
+            var parts = build.Split("\n\n");
+            parts.Should().HaveCount(4, "pack {0}", pack.Id);
+            parts[0].Should().NotContain("{", "pack {0}", pack.Id);
+            parts[1].Should().Contain("{0}").And.EndWith("\n{1}", "pack {0}", pack.Id);
+            parts[3].Should().StartWith("{2}", "pack {0}", pack.Id);
+        }
+    }
+
+    [Fact]
+    public void Automation_is_told_a_file_that_leads_away_was_not_checked()
+    {
+        var file = new UntrustedFile(Path.Combine(directory, "Swapped.bas"), CodeOrigin.OffThisComputer);
+
+        foreach (var reply in new[]
+                 {
+                     HexIDE.Desktop.Server.HexIdeTools.AskingToRunReply([file]),
+                     HexIDE.Desktop.Server.HexIdeTools.AskingToResumeReply([file]),
+                 })
+            reply.Should().Contain("(Swapped.bas, not checked because it leads outside this computer)")
+                .And.NotContain("marked as downloaded");
     }
 
     [Fact]

@@ -1551,9 +1551,18 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// </summary>
     internal static string AskingToRunReply(IReadOnlyList<HexIDE.IDE.UntrustedFile> asking) =>
         "Not started: a security prompt is open, asking the person whether to run code that came from outside this computer ("
-        + string.Join(", ", asking.Select(file => $"{System.IO.Path.GetFileName(file.Path)}, {(file.Origin == HexIDE.IDE.CodeOrigin.OfficeDocument ? "from an Office document" : "marked as downloaded")}"))
+        + string.Join(", ", asking.Select(NamedWithOrigin))
         + "). Whether to run it is their security decision. The run starts by itself if they allow it; if they decline, "
         + "nothing runs, and the next start asks again.";
+
+    /// <summary>A file a security prompt names, with where it came from, as the prompt says it.</summary>
+    private static string NamedWithOrigin(HexIDE.IDE.UntrustedFile file) =>
+        System.IO.Path.GetFileName(file.Path) + ", " + file.Origin switch
+        {
+            HexIDE.IDE.CodeOrigin.OfficeDocument => "from an Office document",
+            HexIDE.IDE.CodeOrigin.OffThisComputer => "not checked because it leads outside this computer",
+            _ => "marked as downloaded",
+        };
 
     /// <summary>
     /// What a resume answers while the gate before it asks (#7616): the edited modules a launch that applies saved edits would
@@ -1562,7 +1571,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// </summary>
     internal static string AskingToResumeReply(IReadOnlyList<HexIDE.IDE.UntrustedFile> asking) =>
         "Not resumed: a security prompt is open, asking the person whether to run code that came from outside this computer ("
-        + string.Join(", ", asking.Select(file => $"{System.IO.Path.GetFileName(file.Path)}, {(file.Origin == HexIDE.IDE.CodeOrigin.OfficeDocument ? "from an Office document" : "marked as downloaded")}"))
+        + string.Join(", ", asking.Select(NamedWithOrigin))
         + "), which this resume would save for the debug adapter to apply. Whether to run it is their security decision. If "
         + "they allow it, the edited modules are saved and the program resumes by itself; if they decline, nothing is saved, "
         + "the program stays paused, and Immediate says why.";
