@@ -1,0 +1,226 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+                    xmlns:converters="using:Avalonia.Controls.Converters"
+                    xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome">
+    <!-- Lists, trees and tabs, with their items. Notices: Retro.axaml. -->
+
+    <!-- The core's shows the scroll bars when they're needed. -->
+    <ControlTheme x:Key="{x:Type ListBox}" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.WindowBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.WindowTextBrushKey}}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="1" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Name="bevel" Shape="Sunken" BorderThickness="{TemplateBinding BorderThickness}">
+                    <ScrollViewer Name="PART_ScrollViewer"
+                                  AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}"
+                                  BringIntoViewOnFocusChange="{TemplateBinding (ScrollViewer.BringIntoViewOnFocusChange)}"
+                                  Background="{TemplateBinding Background}"
+                                  HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                  IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
+                                  IsDeferredScrollingEnabled="{TemplateBinding (ScrollViewer.IsDeferredScrollingEnabled)}"
+                                  VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                                  VerticalSnapPointsType="{TemplateBinding (ScrollViewer.VerticalSnapPointsType)}"
+                                  HorizontalSnapPointsType="{TemplateBinding (ScrollViewer.HorizontalSnapPointsType)}">
+                        <ItemsPresenter Name="PART_ItemsPresenter" Margin="{TemplateBinding Padding}"
+                                        ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </ScrollViewer>
+                </chrome:Bevel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:disabled">
+            <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- No colour under the pointer, and the whole row in the highlight when it's selected. -->
+    <ControlTheme x:Key="{x:Type ListBoxItem}" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+        <Style Selector="^:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.HighlightTextBrushKey}}" />
+        </Style>
+        <Style Selector="^:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.HighlightBrushKey}}" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.HighlightBrushKey}}" />
+        </Style>
+        <Style Selector="^:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.HighlightTextBrushKey}}" />
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.HighlightTextBrushKey}}" />
+        </Style>
+        <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.HighlightBrushKey}}" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type TreeView}" TargetType="TreeView" BasedOn="{StaticResource {x:Type TreeView}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.WindowBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.WindowTextBrushKey}}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="1" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Name="bevel" Shape="Sunken" BorderThickness="{TemplateBinding BorderThickness}">
+                    <ScrollViewer AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}"
+                                  BringIntoViewOnFocusChange="{TemplateBinding (ScrollViewer.BringIntoViewOnFocusChange)}"
+                                  Background="{TemplateBinding Background}"
+                                  HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                  IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
+                                  IsDeferredScrollingEnabled="{TemplateBinding (ScrollViewer.IsDeferredScrollingEnabled)}"
+                                  VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+                        <ItemsPresenter Name="PART_ItemsPresenter" Margin="{TemplateBinding Padding}"
+                                        ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </ScrollViewer>
+                </chrome:Bevel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- The core's hides the button of an item with nothing under it. The button is a boxed plus or minus. -->
+    <ControlTheme x:Key="{x:Type TreeViewItem}" TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel>
+                    <Border Name="SelectionBorder"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Focusable="True"
+                            TemplatedControl.IsTemplateFocusTarget="True">
+                        <Grid Name="PART_Header" ColumnDefinitions="16, *">
+                            <Grid.Margin>
+                                <MultiBinding Converter="{x:Static converters:TreeViewItemIndentConverter.Instance}">
+                                    <Binding Path="Level" RelativeSource="{RelativeSource TemplatedParent}" />
+                                    <DynamicResource ResourceKey="TreeViewItemIndent" />
+                                </MultiBinding>
+                            </Grid.Margin>
+                            <ToggleButton Name="PART_ExpandCollapseChevron"
+                                          Focusable="False"
+                                          IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}">
+                                <ToggleButton.Theme>
+                                    <ControlTheme TargetType="ToggleButton">
+                                        <Setter Property="Template">
+                                            <ControlTemplate>
+                                                <Panel Background="Transparent">
+                                                    <Border Width="9" Height="9" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                            BorderThickness="1"
+                                                            BorderBrush="{DynamicResource {x:Static c:SystemColors.ControlDarkBrushKey}}"
+                                                            Background="{DynamicResource {x:Static c:SystemColors.WindowBrushKey}}">
+                                                        <Panel>
+                                                            <Border Height="1" Margin="1,0" VerticalAlignment="Center"
+                                                                    Background="{DynamicResource {x:Static c:SystemColors.WindowTextBrushKey}}" />
+                                                            <Border Width="1" Margin="0,1" HorizontalAlignment="Center"
+                                                                    IsVisible="{TemplateBinding IsChecked, Converter={x:Static BoolConverters.Not}}"
+                                                                    Background="{DynamicResource {x:Static c:SystemColors.WindowTextBrushKey}}" />
+                                                        </Panel>
+                                                    </Border>
+                                                </Panel>
+                                            </ControlTemplate>
+                                        </Setter>
+                                    </ControlTheme>
+                                </ToggleButton.Theme>
+                            </ToggleButton>
+                            <ContentPresenter Name="PART_HeaderPresenter"
+                                              Grid.Column="1"
+                                              Background="Transparent"
+                                              Padding="{TemplateBinding Padding}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalAlignment}"
+                                              Content="{TemplateBinding Header}"
+                                              ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                              Focusable="False" />
+                        </Grid>
+                    </Border>
+                    <ItemsPresenter Name="PART_ItemsPresenter"
+                                    IsVisible="{TemplateBinding IsExpanded}"
+                                    ItemsPanel="{TemplateBinding ItemsPanel}" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^ /template/ Border#SelectionBorder:pointerover">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <!-- On the row alone: a selected item's own foreground would reach the items under it too. -->
+        <Style Selector="^:selected /template/ Border#SelectionBorder">
+            <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.HighlightBrushKey}}" />
+        </Style>
+        <Style Selector="^:selected /template/ ContentPresenter#PART_HeaderPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.HighlightTextBrushKey}}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- The core's puts the strip on the side TabStripPlacement asks for. The page's raised edge runs under the tabs, and the
+         selected one covers it. -->
+    <ControlTheme x:Key="{x:Type TabControl}" TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Padding="{TemplateBinding Padding}"
+                        HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
+                        VerticalAlignment="{TemplateBinding VerticalAlignment}"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <DockPanel>
+                        <ItemsPresenter Name="PART_ItemsPresenter" ZIndex="1" Margin="2,0" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                        <chrome:Bevel Name="page" Shape="Raised" BorderThickness="2" Margin="0,-2,0,0" ClipToBounds="True"
+                                    Background="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}">
+                            <Panel ClipToBounds="True">
+                                <ContentPresenter Name="PART_SelectedContentHost2"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                  IsVisible="False" />
+                                <ContentPresenter Name="PART_SelectedContentHost"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Panel>
+                        </chrome:Bevel>
+                    </DockPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type TabItem}" TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="8,5" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Name="tab" Shape="Tab" BorderThickness="1" Background="{TemplateBinding Background}">
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      RecognizesAccessKey="True"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      Content="{TemplateBinding Header}"
+                                      ContentTemplate="{TemplateBinding HeaderTemplate}" />
+                </chrome:Bevel>
+            </ControlTemplate>
+        </Setter>
+        <!-- The core's fills the caption for each of these. The tab's own face is under it already. -->
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="^:selected /template/ chrome|Bevel#tab">
+            <Setter Property="Shape" Value="TabSelected" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

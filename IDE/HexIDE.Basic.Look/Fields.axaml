@@ -1,0 +1,281 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+                    xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome">
+    <!-- Text boxes, combo boxes and spinners. Notices: Retro.axaml. -->
+
+    <!-- The core's gives it the Cut, Copy and Paste menu, the text cursor, the selection colours and the clear and reveal
+         buttons. The template is the core's, with its outline drawn as a sunken edge. -->
+    <ControlTheme x:Key="{x:Type TextBox}" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.WindowBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.WindowTextBrushKey}}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Name="bevel" Shape="Sunken" Background="{TemplateBinding Background}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                    <Border Name="fault" BorderThickness="1" BorderBrush="Transparent">
+                        <DockPanel Margin="{TemplateBinding Padding}"
+                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                            <TextBlock Name="floatingPlaceholder"
+                                       DockPanel.Dock="Top"
+                                       FontSize="{DynamicResource FontSizeSmall}"
+                                       Foreground="{TemplateBinding PlaceholderForeground}"
+                                       Text="{TemplateBinding PlaceholderText}">
+                                <TextBlock.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                        <Binding Path="UseFloatingPlaceholder" RelativeSource="{RelativeSource TemplatedParent}" />
+                                        <Binding Converter="{x:Static StringConverters.IsNotNullOrEmpty}" Path="Text"
+                                                 RelativeSource="{RelativeSource TemplatedParent}" />
+                                    </MultiBinding>
+                                </TextBlock.IsVisible>
+                            </TextBlock>
+                            <DataValidationErrors>
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <ContentPresenter Grid.Column="0" Content="{TemplateBinding InnerLeftContent}" />
+                                    <ScrollViewer Name="PART_ScrollViewer"
+                                                  Grid.Column="1"
+                                                  AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}"
+                                                  BringIntoViewOnFocusChange="{TemplateBinding (ScrollViewer.BringIntoViewOnFocusChange)}"
+                                                  HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                                  IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
+                                                  VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+                                        <Panel>
+                                            <TextBlock Name="placeholder"
+                                                       Foreground="{TemplateBinding PlaceholderForeground}"
+                                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                       Opacity="{DynamicResource TextControlPlaceholderOpacity}"
+                                                       Text="{TemplateBinding PlaceholderText}"
+                                                       TextAlignment="{TemplateBinding TextAlignment}"
+                                                       TextWrapping="{TemplateBinding TextWrapping}">
+                                                <TextBlock.IsVisible>
+                                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                        <Binding ElementName="PART_TextPresenter" Path="PreeditText"
+                                                                 Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                                        <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="Text"
+                                                                 Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                                    </MultiBinding>
+                                                </TextBlock.IsVisible>
+                                            </TextBlock>
+                                            <TextPresenter Name="PART_TextPresenter"
+                                                           CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
+                                                           CaretBrush="{TemplateBinding CaretBrush}"
+                                                           CaretIndex="{TemplateBinding CaretIndex}"
+                                                           LineHeight="{TemplateBinding LineHeight}"
+                                                           LetterSpacing="{TemplateBinding LetterSpacing}"
+                                                           PasswordChar="{TemplateBinding PasswordChar}"
+                                                           RevealPassword="{TemplateBinding RevealPassword}"
+                                                           SelectionBrush="{TemplateBinding SelectionBrush}"
+                                                           SelectionEnd="{TemplateBinding SelectionEnd}"
+                                                           SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                                           SelectionStart="{TemplateBinding SelectionStart}"
+                                                           Text="{TemplateBinding Text, Mode=TwoWay}"
+                                                           TextAlignment="{TemplateBinding TextAlignment}"
+                                                           TextWrapping="{TemplateBinding TextWrapping}" />
+                                        </Panel>
+                                        <ScrollViewer.Styles>
+                                            <Style Selector="ScrollContentPresenter#PART_ContentPresenter">
+                                                <Setter Property="Cursor" Value="IBeam" />
+                                            </Style>
+                                        </ScrollViewer.Styles>
+                                    </ScrollViewer>
+                                    <ContentPresenter Grid.Column="2" Content="{TemplateBinding InnerRightContent}" />
+                                </Grid>
+                            </DataValidationErrors>
+                        </DockPanel>
+                    </Border>
+                </chrome:Bevel>
+            </ControlTemplate>
+        </Setter>
+        <!-- The error outline takes a pixel of its own, so the text starts where the core's does. -->
+        <Setter Property="Padding" Value="3" />
+        <Style Selector="^:error /template/ Border#fault">
+            <Setter Property="BorderBrush" Value="{DynamicResource ValidationErrorBrush}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- The core's settles where Tab goes in one that can be typed in. -->
+    <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.WindowBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.WindowTextBrushKey}}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="3" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Name="bevel" Shape="Sunken" Background="{TemplateBinding Background}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Name="PlaceholderTextBlock"
+                                   Grid.Column="0"
+                                   Margin="{TemplateBinding Padding}"
+                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                   Foreground="{TemplateBinding PlaceholderForeground}"
+                                   Opacity="{DynamicResource TextControlPlaceholderOpacity}"
+                                   Text="{TemplateBinding PlaceholderText}">
+                            <TextBlock.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="SelectionBoxItem" RelativeSource="{RelativeSource TemplatedParent}"
+                                             Converter="{x:Static ObjectConverters.IsNull}" />
+                                    <Binding Path="!IsEditable" RelativeSource="{RelativeSource TemplatedParent}" />
+                                </MultiBinding>
+                            </TextBlock.IsVisible>
+                        </TextBlock>
+                        <ContentControl Margin="{TemplateBinding Padding}"
+                                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                        VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                        Content="{TemplateBinding SelectionBoxItem}"
+                                        ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                        IsVisible="{TemplateBinding IsEditable, Converter={x:Static BoolConverters.Not}}" />
+                        <TextBox Name="PART_EditableTextBox"
+                                 Grid.Column="0"
+                                 Padding="{TemplateBinding Padding}"
+                                 HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                 VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                 Foreground="{TemplateBinding Foreground}"
+                                 Background="Transparent"
+                                 Text="{TemplateBinding Text, Mode=TwoWay}"
+                                 PlaceholderText="{TemplateBinding PlaceholderText}"
+                                 BorderThickness="0"
+                                 IsVisible="{TemplateBinding IsEditable}" />
+                        <ToggleButton Name="toggle"
+                                      Grid.Column="1"
+                                      ClickMode="Press"
+                                      Focusable="False"
+                                      IsChecked="{TemplateBinding IsDropDownOpen, Mode=TwoWay}">
+                            <ToggleButton.Theme>
+                                <ControlTheme TargetType="ToggleButton">
+                                    <Setter Property="Template">
+                                        <ControlTemplate>
+                                            <chrome:Bevel Name="button" Shape="Window" BorderThickness="2" MinWidth="16"
+                                                        Background="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}">
+                                                <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </chrome:Bevel>
+                                        </ControlTemplate>
+                                    </Setter>
+                                    <Style Selector="^:pressed /template/ chrome|Bevel#button">
+                                        <Setter Property="Shape" Value="Pressed" />
+                                    </Style>
+                                </ControlTheme>
+                            </ToggleButton.Theme>
+                            <Path Name="arrow" Width="7" Height="4" Data="M 0,0 L 7,0 L 3.5,4 Z"
+                                  Fill="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}" />
+                        </ToggleButton>
+                        <Popup Name="PART_Popup"
+                               MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                               MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                               IsLightDismissEnabled="True"
+                               IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                               PlacementTarget="{TemplateBinding}"
+                               InheritsTransform="True">
+                            <Border Background="{DynamicResource {x:Static c:SystemColors.WindowBrushKey}}"
+                                    BorderBrush="{DynamicResource {x:Static c:SystemColors.WindowTextBrushKey}}"
+                                    BorderThickness="1">
+                                <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                              VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                              IsDeferredScrollingEnabled="{TemplateBinding (ScrollViewer.IsDeferredScrollingEnabled)}"
+                                              ScrollViewer.IsScrollChainingEnabled="False">
+                                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </chrome:Bevel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:disabled">
+            <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+        <Style Selector="^:disabled /template/ Path#arrow">
+            <Setter Property="Fill" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- The core's puts the buttons on the side ButtonSpinnerLocation asks for. -->
+    <ControlTheme x:Key="{x:Type ButtonSpinner}" TargetType="ButtonSpinner" BasedOn="{StaticResource {x:Type ButtonSpinner}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.WindowBrushKey}}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <DataValidationErrors>
+                    <chrome:Bevel Name="bevel"
+                                Shape="Sunken"
+                                Margin="{TemplateBinding Padding}"
+                                HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
+                                VerticalAlignment="{TemplateBinding VerticalAlignment}"
+                                Background="{TemplateBinding Background}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                        <DockPanel>
+                            <UniformGrid Name="PART_SpinnerPanel"
+                                         TabIndex="2"
+                                         DockPanel.Dock="Right"
+                                         IsVisible="{TemplateBinding ShowButtonSpinner}"
+                                         Rows="2">
+                                <RepeatButton Name="PART_IncreaseButton" IsTabStop="{TemplateBinding IsTabStop}">
+                                    <RepeatButton.Theme>
+                                        <ControlTheme TargetType="RepeatButton">
+                                            <Setter Property="Template">
+                                                <ControlTemplate>
+                                                    <chrome:Bevel Name="button" Shape="Window" BorderThickness="2" MinWidth="16"
+                                                                Background="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}">
+                                                        <Path HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                              Width="5" Height="3" Data="M 0,3 L 5,3 L 2.5,0 Z"
+                                                              Fill="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}" />
+                                                    </chrome:Bevel>
+                                                </ControlTemplate>
+                                            </Setter>
+                                            <Style Selector="^:pressed /template/ chrome|Bevel#button">
+                                                <Setter Property="Shape" Value="Pressed" />
+                                            </Style>
+                                        </ControlTheme>
+                                    </RepeatButton.Theme>
+                                </RepeatButton>
+                                <RepeatButton Name="PART_DecreaseButton" IsTabStop="{TemplateBinding IsTabStop}">
+                                    <RepeatButton.Theme>
+                                        <ControlTheme TargetType="RepeatButton">
+                                            <Setter Property="Template">
+                                                <ControlTemplate>
+                                                    <chrome:Bevel Name="button" Shape="Window" BorderThickness="2" MinWidth="16"
+                                                                Background="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}">
+                                                        <Path HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                              Width="5" Height="3" Data="M 0,0 L 5,0 L 2.5,3 Z"
+                                                              Fill="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}" />
+                                                    </chrome:Bevel>
+                                                </ControlTemplate>
+                                            </Setter>
+                                            <Style Selector="^:pressed /template/ chrome|Bevel#button">
+                                                <Setter Property="Shape" Value="Pressed" />
+                                            </Style>
+                                        </ControlTheme>
+                                    </RepeatButton.Theme>
+                                </RepeatButton>
+                            </UniformGrid>
+                            <ContentPresenter Name="PART_ContentPresenter"
+                                              TabIndex="1"
+                                              Padding="{TemplateBinding Padding}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        </DockPanel>
+                    </chrome:Bevel>
+                </DataValidationErrors>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- Its frame and buttons are the spinner's above; its template stays the core's. -->
+    <ControlTheme x:Key="{x:Type NumericUpDown}" TargetType="NumericUpDown" BasedOn="{StaticResource {x:Type NumericUpDown}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.WindowBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.WindowTextBrushKey}}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="0" />
+    </ControlTheme>
+</ResourceDictionary>

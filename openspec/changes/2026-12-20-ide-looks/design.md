@@ -293,6 +293,19 @@ must theme, or deliberately leave in the core look:
 removed from the core. So the retro look draws those in its own templates, or leaves them in the core look. A look
 that leaves some in the core look is a mixed look. The first look's tasks list each type, with which way it goes.
 
+**What the retro look leaves in the core look** (task 5.3, decided 2026-12-22):
+
+| Types | Why | Test |
+|---|---|---|
+| Dock's tabs and tool window title bars, `DataGrid`, `ColorPicker`, `TextEditor` | They aren't among the types a look may theme (`LookRules.ThemeTypes`). The document tab and the tool windows' title bars are what most sets the retro IDE apart from VB6's, so they're the first to add, which widens what a look is trusted with. | `RegisterLookTests`: a theme for a type outside the list refuses the whole look |
+| `MDICaptionButtons`, `MDIHostPanel`, `PropertyFontBox`, `PropertyEnumBox` | The same. The two property boxes are made of buttons, text boxes and lists, which do get the look. | The same |
+| `DropDownButton`, `SplitButton`, `TabStrip`, `TabStripItem` | A look may theme them, but the IDE shows none. | `RetroLookTests.What_it_leaves_in_the_core_look_is_on_a_list` |
+| `ScrollViewer`, `Thumb` | A scroll viewer draws nothing but its scroll bars, and a scroll bar gives its thumb a template of its own. | The same |
+| `Expander` | Windows 95 had nothing like it to draw. | The same |
+
+`IdeRadioButton`, `MenuEditorButton`, `MenuEditorCheckBox` and `ProcedureAttributesCheckBox` take the theme of the control
+they're made from, so they get the look with no theme of their own.
+
 **Container themes.** Some controls take their theme from a parent's `ItemContainerTheme` rather than by their own
 type. A top-level menu item takes the `Menu`'s (§4), and other item containers may do the same. So the inventory is
 made by parent as well as by type. For each parent with an `ItemContainerTheme`, the look themes the parent, and its

@@ -149,6 +149,7 @@
     "Str.PropDesc.UseMaskColor": "Kas kasutada maskivärvi.",
     "Str.PropDesc.Index": "Juhtelementide massiivi elemendi indeks või tühi eraldiseisva juhtelemendi korral.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland nõudis natiivset Waylandi, kuid ühegi Waylandi kuvaga ei saadud ühendust: {0}. Määrake HEXIDE_PLATFORM väärtuseks x11 või auto või eemaldage muutuja.",
-    "Str.Standalone.DownloadedCodeRefused": "Selle projekti kood pärineb väljastpoolt seda arvutit, seega seda siin ei käivitata: {0}. Selle siiski käivitamiseks käivitage HexIDE.Standalone võtmega --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "Selle projekti kood pärineb väljastpoolt seda arvutit, seega seda siin ei käivitata: {0}. Selle siiski käivitamiseks käivitage HexIDE.Standalone võtmega --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }
