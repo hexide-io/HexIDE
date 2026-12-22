@@ -13,6 +13,8 @@ public class CarriedControlEnabledTests
         Debug.Print Frame3.Enabled, UpDown3.Enabled, Text3.Enabled
         """;
 
+    private const string ReadChildrenEnabled = "Debug.Print Child1.Enabled, Child2.Enabled, Child3.Enabled";
+
     // #7537, VB6 SP6 native and p-code (oracle PR #7662). The first row was read both in Form_Load and after Show.
     [AvaloniaTheory]
     [InlineData(true)]
@@ -63,9 +65,11 @@ public class CarriedControlEnabledTests
     [AvaloniaTheory]
     [InlineData("MSComCtl2.UpDown")]
     [InlineData("MSComCtl2.FlatScrollBar")]
+    [InlineData("MSComCtl2.Animation")] // #7691 extends the container rule to Animation and MonthView.
+    [InlineData("MSComCtl2.MonthView")]
     public async Task A_disabled_container_masks_both_child_assignments(string type)
     {
-        using var run = Start(Container("Frame", "Frame1", 0, enabled: false, Block(type, "Child1", 0)));
+        using var run = StartCarried(type, Container("Frame", "Frame1", 0, enabled: false, Block(type, "Child1", 0)));
         await run.Code("""
             Child1.Enabled = False
             Debug.Print Child1.Enabled
@@ -81,6 +85,106 @@ public class CarriedControlEnabledTests
         AssertNoErrors(run);
         run.Lib.Printed.Select(value => value.Value).Should().Equal(false, false, false, true);
     }
+
+    // #7691, a-controls-enabled-inside-a-disabled-container.md. SP6 native and p-code read the same at Load and Show.
+    [AvaloniaTheory]
+    [InlineData("MSComCtl2.Animation", true)]
+    [InlineData("MSComCtl2.Animation", false)]
+    [InlineData("MSComCtl2.MonthView", true)]
+    [InlineData("MSComCtl2.MonthView", false)]
+    public async Task Carried_children_read_saved_container_states_at_startup(string type, bool duringLoad)
+    {
+        using var run = StartCarriedProbe(type);
+        if (!duringLoad)
+        {
+            run.Window.UpdateLayout();
+            run.Lib.Printed.Clear();
+            await run.Code(ReadChildrenEnabled);
+        }
+
+        AssertNoErrors(run);
+        run.Lib.Printed.Select(value => value.Value).Should().Equal(false, false, true);
+    }
+
+    // #7691, oracle PR #7716. The third frame starts enabled and is disabled along with the other two.
+    [AvaloniaTheory]
+    [InlineData("MSComCtl2.Animation", true)]
+    [InlineData("MSComCtl2.Animation", false)]
+    [InlineData("MSComCtl2.MonthView", true)]
+    [InlineData("MSComCtl2.MonthView", false)]
+    public async Task Carried_children_follow_container_changes(string type, bool enabled)
+    {
+        using var run = StartCarriedProbe(type);
+        run.Window.UpdateLayout();
+        await run.Code("""
+            Frame1.Enabled = True
+            Picture1.Enabled = True
+            """);
+        if (!enabled)
+        {
+            await run.Code("""
+                Frame1.Enabled = False
+                Picture1.Enabled = False
+                Frame3.Enabled = False
+                """);
+        }
+
+        run.Lib.Printed.Clear();
+        await run.Code(ReadChildrenEnabled);
+        AssertNoErrors(run);
+        run.Lib.Printed.Select(value => value.Value).Should().Equal(enabled, enabled, enabled);
+    }
+
+    // #7691: on an enabled form the control reads its own setting.
+    [AvaloniaTheory]
+    [InlineData("MSComCtl2.Animation")]
+    [InlineData("MSComctlLib.Toolbar")]
+    [InlineData("MSComCtl2.MonthView")]
+    public async Task A_control_on_an_enabled_form_reads_its_own_disabled_setting(string type)
+    {
+        using var run = Start(Block(type, "Child1", 0));
+        await run.Code("""
+            Child1.Enabled = False
+            Debug.Print Child1.Enabled
+            """);
+
+        AssertNoErrors(run);
+        run.Lib.Printed.Select(value => value.Value).Should().Equal(false);
+        run.Named("Child1").IsEnabled.Should().BeFalse();
+    }
+
+    // #1095, in-box-controls-the-monthview.md ("The rest"). All three measured numbers read back True.
+    [AvaloniaTheory]
+    [InlineData("1")]
+    [InlineData("2")]
+    [InlineData("-1")]
+    public async Task MonthView_retains_measured_numeric_enabled_conversions(string setting)
+    {
+        using var run = Start(Block("MSComCtl2.MonthView", "Child1", 0));
+        await run.Code($"""
+            Child1.Enabled = {setting}
+            Debug.Print Child1.Enabled
+            """);
+
+        AssertNoErrors(run);
+        run.Lib.Printed.Select(value => value.Value).Should().Equal(true);
+    }
+
+    private static UserControlKeyTests.Run StartCarriedProbe(string type) => StartCarried(type,
+        Container("Frame", "Frame1", 0, enabled: false, Block(type, "Child1", 0))
+        + Container("PictureBox", "Picture1", 1, enabled: false, Block(type, "Child2", 0))
+        + Container("Frame", "Frame3", 2, enabled: true, Block(type, "Child3", 0)),
+        $"""
+        Private Sub Form_Load()
+            {ReadChildrenEnabled}
+        End Sub
+        """);
+
+    // A top-aligned Toolbar's carried block has a runtime reader for the MonthViews inside its containers.
+    private static UserControlKeyTests.Run StartCarried(string type, string blocks, string code = "") =>
+        Start(type == "MSComCtl2.MonthView"
+            ? UserControlKeyTests.Block("MSComctlLib.Toolbar", "Toolbar1", 0, blocks, extra: "Align = 1")
+            : blocks, code);
 
     private static UserControlKeyTests.Run StartProbe() => Start(
         Container("Frame", "Frame1", 0, enabled: false,
