@@ -574,7 +574,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
 
                 var typeName = c.BaseClass.PinnedRole() == ComponentRole.Form
                     ? form.RootVBTypeName
-                    : c.BaseClass.VBTypeName;
+                    : c.VBTypeName;
 
                 var container = c.Container is { } parent && parent.BaseClass.PinnedRole() != ComponentRole.Form
                     ? parent.GetPropertyOrDefault(VBProperties.NameProperty)
@@ -898,7 +898,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 ?? PropertyText.InWindowOrder(control.BaseClass).FirstOrDefault(p => string.Equals(
                        p.Name.Trim('(', ')'), property.Trim('(', ')'), StringComparison.OrdinalIgnoreCase));
             if (propClass is null)
-                return (null, null, $"Property '{property}' not found on {control.BaseClass.VBTypeName}");
+                return (null, null, $"Property '{property}' not found on {control.VBTypeName}");
 
             if (propClass == VBProperties.DesignIndexProperty)
             {

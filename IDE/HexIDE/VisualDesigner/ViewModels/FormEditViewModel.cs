@@ -1887,7 +1887,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             foreach (var vm in stack)
                 Components.Remove(vm);
             var type = top.Instance.BaseClass;
-            var intrinsic = type.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase);
+            var intrinsic = type.PinnedTypeName().StartsWith("VB.", StringComparison.OrdinalIgnoreCase);
             var windowless = intrinsic && IsWindowless(type);
             var at = intrinsic ? TopOfPlane(Components, container, windowless)
                 : BottomOfPlane(Components, container, windowless: false);

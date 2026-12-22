@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using HexIDE.Addins;
 using HexIDE.Runtime.Components;
 using Serilog;
@@ -26,6 +27,10 @@ namespace HexIDE.IDE;
 /// names, so libraries are first-party in phase 2.
 /// </para>
 /// <para>
+/// <b>Reads a class once.</b> Its role, whether it's a container and its type name are what it first answered, here and
+/// everywhere after (<see cref="PinnedComponentClass"/>), and the type name has a type name's shape (#5748, #5609).
+/// </para>
+/// <para>
 /// <b>Only adds.</b> A class whose type name a registration holds is refused, naming both owners, and so is a library whose
 /// name or GUID one holds. A toolbox item comes only from its class's owner.
 /// </para>
@@ -34,6 +39,9 @@ public class ComponentRegistry : IComponentRegistry
 {
     /// <summary>The icon a toolbox item shows when its owner names none, and a library's control shows.</summary>
     internal const string GenericIcon = "Geo.Object";
+
+    // Library.Class, each a VB name: a letter, then letters, digits and underscores.
+    private static readonly Regex TypeNameShape = new(@"\A\p{L}[\p{L}\p{Nd}_]*\.\p{L}[\p{L}\p{Nd}_]*\z", RegexOptions.CultureInvariant);
 
     private readonly List<IComponentClass> components = [];
     private readonly List<LibraryRegistration> libraries = [];
@@ -79,7 +87,7 @@ public class ComponentRegistry : IComponentRegistry
     internal IDisposable Register(IComponentClass component, AddinOrigin owner)
     {
         ArgumentNullException.ThrowIfNull(component);
-        var name = component.VBTypeName;
+        var name = component.PinnedTypeName();
         var grant = RegistrationGrants.For(owner, Grants);
 
         var what = grant is { Components: true } ? null
@@ -93,6 +101,15 @@ public class ComponentRegistry : IComponentRegistry
             throw new InvalidOperationException($"{owner.Title} isn't one HexIDE lets register {name}, which is {what}.");
         }
 
+        // A form's file holds the name between spaces on a line of its own, and the checks below read the namespace before its
+        // dot. So a name with a space, a line break or no namespace would pass them as something it isn't (#5609).
+        if (!TypeNameShape.IsMatch(name))
+        {
+            Log.Warning("Components: refused {Addin} ({AddinId}): {Type} isn't a type name", owner.Title, owner.Id, name);
+            throw new InvalidOperationException(
+                $"{owner.Title} can't register \"{name}\": a type name is two names with a dot between, such as Acme.Gauge.");
+        }
+
         // Whether or not the namespace's keeper has registered yet: the held check alone would depend on who registers
         // first, and once the provider is a package among others it may not be first.
         if (NamespaceOf(name) is { } ns && KeeperOf(ns) is { } keeper && !ReferenceEquals(keeper, grant))
@@ -104,7 +121,7 @@ public class ComponentRegistry : IComponentRegistry
 
         foreach (var held in owners.Values)
         {
-            if (!string.Equals(held.Class.VBTypeName, name, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(held.Class.PinnedTypeName(), name, StringComparison.OrdinalIgnoreCase))
                 continue;
             Log.Warning("Components: refused {Addin} ({AddinId}): {Owner} ({OwnerId}) holds {Type} already",
                 owner.Title, owner.Id, held.Owner.Title, held.Owner.Id, name);
@@ -129,7 +146,7 @@ public class ComponentRegistry : IComponentRegistry
     internal IDisposable RegisterToolboxItem(IComponentClass component, string? iconKey, AddinOrigin owner)
     {
         ArgumentNullException.ThrowIfNull(component);
-        var name = component.VBTypeName;
+        var name = component.PinnedTypeName();
         string? refusal = null;
         if (!owners.TryGetValue(component, out var registration))
             refusal = $"{owner.Title} can't put {name} in the toolbox: it isn't registered.";

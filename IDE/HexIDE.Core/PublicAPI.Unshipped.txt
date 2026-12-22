@@ -553,6 +553,7 @@ HexIDE.Runtime.BuiltinTypes.VBCursorType.SizeNWSE = 8 -> HexIDE.Runtime.BuiltinT
 HexIDE.Runtime.BuiltinTypes.VBCursorType.SizeWE = 9 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
 HexIDE.Runtime.BuiltinTypes.VBCursorType.UpArrow = 10 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
 HexIDE.Runtime.Components.ComponentInstance.SetPreservedChildText(int index, string! text) -> void
+HexIDE.Runtime.Components.ComponentInstance.VBTypeName.get -> string!
 HexIDE.Runtime.Components.ComponentMember
 HexIDE.Runtime.Components.ComponentMember.ComponentMember(string! Name, HexIDE.Runtime.Components.ComponentMemberKind Kind, bool HexIdeOnly) -> void
 HexIDE.Runtime.Components.ComponentMember.HexIdeOnly.get -> bool

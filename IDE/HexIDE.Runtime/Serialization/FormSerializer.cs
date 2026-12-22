@@ -178,7 +178,7 @@ public class FormSerializer
                   + "component claimed by two parents. Refusing to write a corrupted .frm.");
 
             var inBox = component.BaseClass as InBoxComponentClass;
-            vb.Begin(inBox?.TypeNameOf(component) ?? component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty)!,
+            vb.Begin(inBox?.TypeNameOf(component) ?? component.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty)!,
                 unwritableQuotedProperties is null ? null : PropertyText.AddressedName(component));
             vb.BeginSortedProperties();
             WriteAllProperties(vb, component, citations, EncodeTextRecord, isSubMenu, formFont: formFont);

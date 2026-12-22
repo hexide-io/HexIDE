@@ -5,6 +5,7 @@ using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Serialization;
 using HexIDE.Tests.Infrastructure;
 using HexIDE.Tests.Projects;
 using HexIDE.VisualDesigner;
@@ -12,7 +13,7 @@ using HexIDE.VisualDesigner;
 namespace HexIDE.Tests.Addins;
 
 /// <summary>
-/// A class registered as a plain control stays one, whatever it answers afterwards (#5748). The grant for a form, menu, line
+/// A class registered as a plain control stays one, and keeps its type name, whatever it answers afterwards (#5748, #5609). The grant for a form, menu, line
 /// or container is checked once, as it registers, so everything after reads what it answered then.
 /// </summary>
 public sealed class PinnedComponentClassTests : IDisposable
@@ -23,7 +24,7 @@ public sealed class PinnedComponentClassTests : IDisposable
     private sealed class Gauge : IComponentClass, IDesignerPages
     {
         public string Name => "Gauge";
-        public string VBTypeName => "Signed.Gauge";
+        public string VBTypeName { get; set; } = "Signed.Gauge";
         public string ClassName => "Gauge";
         public ComponentRole Role { get; set; } = ComponentRole.Control;
         public bool IsContainer { get; set; }
@@ -109,6 +110,58 @@ public sealed class PinnedComponentClassTests : IDisposable
         shown.BaseClassName.Should().Be("Gauge");
     }
 
+    // The name it registered under is what its grant was checked for, and what goes in the user's file (#5609).
+    [AvaloniaFact]
+    public void A_control_that_later_gives_another_type_name_is_saved_under_the_one_it_registered()
+    {
+        gauge.VBTypeName = "VB.CommandButton";
+        var project = new ProjectDefinition(VBProjectType.EXE, "Project1");
+        var form = new FormDefinition(project,
+            [new ComponentInstance(FormComponentClass.Instance, "Form1"), new ComponentInstance(gauge, "Gauge1")], "");
+
+        var (saved, _) = new FormSerializer().Serialize(form, "Form1.frm");
+
+        saved.Should().Contain("Begin Signed.Gauge Gauge1").And.NotContain("CommandButton");
+    }
+
+    [Theory]
+    [InlineData(" VB.CommandButton")]
+    [InlineData("Acme.Gauge ")]
+    [InlineData("Acme.Gauge\n")]
+    [InlineData("Acme.Gauge\r\nBegin VB.CommandButton")]
+    [InlineData("Acme.Gauge Extra")]
+    [InlineData("Acme .Gauge")]
+    [InlineData(".Gauge")]
+    [InlineData("Acme.")]
+    [InlineData("Gauge")]
+    [InlineData("")]
+    [InlineData("Acme.Gauges.Gauge")]
+    [InlineData("1Acme.Gauge")]
+    [InlineData("Acme.Gau-ge")]
+    public void A_name_that_isnt_a_type_names_shape_is_refused(string name)
+    {
+        var fresh = new ComponentRegistry();
+
+        FluentActions.Invoking(() => fresh.Register(new Gauge { VBTypeName = name }, Signed))
+            .Should().Throw<InvalidOperationException>()
+            .WithMessage("Signed Add-in can't register *: a type name is two names with a dot between, such as Acme.Gauge.");
+        fresh.Components.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Acme.Gauge")]
+    [InlineData("Acme_2.Gauge_10")]
+    [InlineData("\u00c5cme.J\u00e4mf\u00f6r")]
+    public void A_type_names_shape_registers(string name)
+    {
+        var fresh = new ComponentRegistry();
+        var control = new Gauge { VBTypeName = name };
+
+        using var held = fresh.Register(control, Signed);
+
+        fresh.Components.Should().Equal(control);
+    }
+
     // Asked again after it's taken out, it may answer afresh to nobody: the first answers hold for the class's life.
     [Fact]
     public void Registering_again_after_changing_its_answers_grants_nothing_more()
@@ -126,8 +179,8 @@ public sealed class PinnedComponentClassTests : IDisposable
     public void Nothing_in_the_IDE_reads_a_classs_own_answers()
     {
         ProductSource.FilesMatching(
-                new Regex(@"\bBaseClass\s*\.\s*Role\b|\bRole\s*(==|!=)\s*ComponentRole\b|\bRole\s*:\s*(not\s+)?ComponentRole\b|\.\s*IsContainer\b(?!\s*\()|\bIsContainer\s*:"),
+                new Regex(@"\bBaseClass\s*\.\s*Role\b|\bRole\s*(==|!=)\s*ComponentRole\b|\bRole\s*:\s*(not\s+)?ComponentRole\b|\.\s*IsContainer\b(?!\s*\()|\bIsContainer\s*:|\bBaseClass\s*\??\.\s*VBTypeName\b"),
                 "PinnedComponentClass.cs")
-            .Should().BeEmpty("a class's role and IsContainer are read through PinnedRole() and PinnedIsContainer()");
+            .Should().BeEmpty("a class's role and IsContainer are read through PinnedRole() and PinnedIsContainer(), and its type name through the instance or PinnedTypeName()");
     }
 }
