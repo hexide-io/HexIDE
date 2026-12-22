@@ -1537,7 +1537,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             ctx.ProjectRunnerService.StartFailed -= OnFailed;
         }
         if (failure is null && ctx.ProjectRunnerService.AskingToRun is { Count: > 0 } asking)
-            return new MutateResult(false, AskingToRunReply(asking));
+            return new MutateResult(false, ctx.RootViewModel.ExternalDebugger is { IsAskingBeforeResume: true }
+                ? AskingToResumeReply(asking) : AskingToRunReply(asking));
         return failure is null
             ? null
             : new MutateResult(false, HexIDE.IDE.MessageText.StartFailedReply(failure));
@@ -1553,6 +1554,18 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         + string.Join(", ", asking.Select(file => $"{System.IO.Path.GetFileName(file.Path)}, {(file.Origin == HexIDE.IDE.CodeOrigin.OfficeDocument ? "from an Office document" : "marked as downloaded")}"))
         + "). Whether to run it is their security decision. The run starts by itself if they allow it; if they decline, "
         + "nothing runs, and the next start asks again.";
+
+    /// <summary>
+    /// What a resume answers while the gate before it asks (#7616): the edited modules a launch that applies saved edits would
+    /// save hold code from outside this computer. Like <see cref="AskingToRunReply"/>, it describes the prompt and doesn't
+    /// say how to answer it.
+    /// </summary>
+    internal static string AskingToResumeReply(IReadOnlyList<HexIDE.IDE.UntrustedFile> asking) =>
+        "Not resumed: a security prompt is open, asking the person whether to run code that came from outside this computer ("
+        + string.Join(", ", asking.Select(file => $"{System.IO.Path.GetFileName(file.Path)}, {(file.Origin == HexIDE.IDE.CodeOrigin.OfficeDocument ? "from an Office document" : "marked as downloaded")}"))
+        + "), which this resume would save for the debug adapter to apply. Whether to run it is their security decision. If "
+        + "they allow it, the edited modules are saved and the program resumes by itself; if they decline, nothing is saved, "
+        + "the program stays paused, and Immediate says why.";
 
     /// <summary>
     /// Why the startup project can't start, for a tool that found it can't. The reason used to be inferred from the
@@ -2690,23 +2703,39 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         var before = external.Stop;
         var inspection = external.Frames;
         string? failure = null;
+        string? held = null;
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void Changed()
         {
             if (!external.IsActive || external.State is HexIDE.Dap.DapSessionState.Ended or HexIDE.Dap.DapSessionState.Faulted
+                || held is not null || external.IsAskingBeforeResume
                 || !external.IsBusy && !external.RunToCursorPending && (failure is not null ||
                 external.Stop is not null && external.Stop != before && external.Frames.Count > 0))
                 completed.TrySetResult();
         }
         void Failed(string message) { failure = message; Changed(); }
+        // A launch that applies saved edits (#7616): a resume its gate held sends nothing, and one waiting on the developer's
+        // answer is reported while it waits, not after the reply's wait has run out.
+        void Notice(string line, bool wasHeld) { if (wasHeld) { held = line; Changed(); } }
         external.Changed += Changed;
         external.Failed += Failed;
+        external.EditsRefused += Failed;
+        external.ResumeNotice += Notice;
         try
         {
             if (start() is { } refused) return refused;
             Changed();
             await Task.WhenAny(completed.Task, Task.Delay(wait, ct));
             ct.ThrowIfCancellationRequested();
+            if (held is not null)
+                return new MutateResult(false, held, "Still paused where it was: the resume was held, and nothing was sent"
+                    + " to the debug adapter. Immediate has the same line.");
+            if (external.IsAskingBeforeResume)
+                return new MutateResult(false, "Not resumed yet: a security prompt is open, asking the person whether to run code"
+                    + " that came from outside this computer.", "Still paused. This session's launch applies saved edits, so the"
+                    + " resume first saves the modules edited at this stop, and some came from outside this computer. Whether to"
+                    + " run it is their security decision. If they allow it, the modules are saved and the program resumes by"
+                    + " itself; if they decline, nothing is saved and it stays paused. get_debug_state says which.");
             var frame = external.Frames.FirstOrDefault();
             var location = frame.ValueKind == System.Text.Json.JsonValueKind.Object &&
                 frame.TryGetProperty("source", out var source) && source.ValueKind == System.Text.Json.JsonValueKind.Object && source.TryGetProperty("path", out var path) &&
@@ -2728,6 +2757,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         {
             external.Changed -= Changed;
             external.Failed -= Failed;
+            external.EditsRefused -= Failed;
+            external.ResumeNotice -= Notice;
         }
     }
 

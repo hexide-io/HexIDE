@@ -269,14 +269,19 @@ public sealed partial class ExternalDebugService
     {
         if (!CanRunToCursor || session is not { } current || Stop is not { } stop ||
             ThreadId is not { } thread || line < 1 || SourcePath(uri) is not { } path) return;
-        if (!breakpointSources.TryGetValue(path, out var source))
-            breakpointSources[path] = source = new(path);
-        var cursor = new CursorBreakpoint(current, source, line);
-        cursorBreakpoint = cursor;
         IsBusy = true;
         Changed?.Invoke();
+        ResumePass? pass = null;
+        var sent = false;
         try
         {
+            // Before the temporary breakpoint, so a held resume leaves none armed at the adapter (#7616).
+            if ((pass = await BeforeResumeAsync(current, stop)) is null) return;
+            if (!breakpointSources.TryGetValue(path, out var source))
+                breakpointSources[path] = source = new(path);
+            var cursor = new CursorBreakpoint(current, source, line);
+            cursorBreakpoint = cursor;
+            Changed?.Invoke();
             await source.Gate.WaitAsync();
             try
             {
@@ -294,12 +299,14 @@ public sealed partial class ExternalDebugService
                         (breakpoint.Line is { } moved && moved != line ? $"The adapter moved the breakpoint to line {moved}." : "The adapter did not verify the breakpoint."));
             }
             finally { source.Gate.Release(); }
+            sent = true;
             await current.ResumeAsync(stop, "continue", thread);
+            pass.Answered(true);
         }
         catch (Exception exception)
         {
             await RemoveCursorBreakpointAsync(current);
-            Failed?.Invoke(exception.Message);
+            ReportResumeFailure(pass, sent, exception.Message);
         }
         finally
         {

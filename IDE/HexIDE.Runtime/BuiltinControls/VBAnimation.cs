@@ -334,6 +334,8 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
 
     public bool TryGetProperty(string name, out Vb6Value value)
     {
+        // #7691: whether Enabled reads through a disabled container is unmeasured for an Animation. An UpDown's
+        // and a FlatScrollBar's do (#7537).
         value = name.ToLowerInvariant() switch
         {
             "autoplay" => new Vb6Value(autoPlay), "center" => new Vb6Value(center),

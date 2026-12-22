@@ -8,8 +8,8 @@
   - **Slice 3 is a security row.** A launch-supplied field triggers saves, and those meet the untrusted-code mark
     (#7511). It opens as a security draft, and the supervisor reviews it.
   - **Slices 1, 2 and 4** hand no add-in new reach, so they take the ordinary review.
-- [ ] #7502's live check: with an RDCore launch stopped at a breakpoint, typing in the module raises the reset prompt.
-  Recorded on #7502 before slice 3 starts.
+- [x] #7502's live check: with an RDCore launch stopped at a breakpoint, typing in the module raises the reset prompt.
+  Recorded on #7502 before slice 3 starts (2026-12-22, against RDCore 0.5.5-alpha).
 
 ## 1. Core (S)
 
@@ -29,11 +29,15 @@
 
 ## 3. External sessions (M, fixes #7502; security: a draft for the supervisor's review)
 
-- [ ] `appliesSavedEditsOnResume` on `AddinLaunchConfiguration` and in the launch file, false by default.
-- [ ] While such a session is stopped, an edit lands without the prompt.
-- [ ] Before a resume, the IDE saves the modules edited since the stop (`q-enc-save-1221`, A). A save that would ask or
+- [x] `appliesSavedEditsOnResume` on `AddinLaunchConfiguration` and in the launch file, false by default.
+- [x] While such a session is stopped, an edit lands without the prompt.
+- [x] Before a resume, the IDE saves the modules edited since the stop (`q-enc-save-1221`, A). A save that would ask or
   refuse holds the resume, and Immediate names the module.
-- [ ] A refused resume raises `ResumeRefused` with the adapter's message.
+- [x] Before anything is saved or sent, every file of the loaded projects' code that hasn't been allowed is put to code
+  trust's question, whether or not it is about to be saved. A No holds the resume and saves nothing; a question already
+  open holds it too.
+- [x] A refused resume that carried saved edits is reported with the adapter's message, and the reset prompt asks, as it
+  does after `ResumeRefused`.
 
 ## 4. The in-box interpreter (S)
 

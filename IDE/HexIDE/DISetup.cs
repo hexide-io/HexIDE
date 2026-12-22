@@ -268,9 +268,12 @@ public partial class DISetup
                 ctx.Inject<IWindowManager>(out var windows);
                 ctx.Inject<ContributedProjects>(out var contributed);
                 ctx.Inject<IVb6ToolchainService>(out var toolchainBuilder);
+                // Through a Func: the project service is composed after the runner. It saves an external session's edits
+                // before a resume (#7616).
+                ctx.Inject<Func<IProjectService>>(out var projects);
                 return new ProjectRunnerService(eventBus, projectManager, localization, debugController, breakpointService, watchService, runScope, runEngine,
                     contributed, toolchainBuilder, externalDebugger, archives,
-                    debugLaunches, runChoices, statusBar, trust, new HexIDE.Debugging.RunnerQuestion(windows, localization));
+                    debugLaunches, runChoices, statusBar, trust, new HexIDE.Debugging.RunnerQuestion(windows, localization), projects);
             })
             .Bind<NewProjectViewModel>().To(ctx =>
             {
