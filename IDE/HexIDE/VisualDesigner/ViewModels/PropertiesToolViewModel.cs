@@ -73,6 +73,8 @@ public partial class PropertiesToolViewModel : Tool
     private void OnFilterTextChanged()
     {
         var matches = allProperties.Where(p => p.Name.Contains(FilterText ?? "", StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        // Emptying the lists below makes the view's list drop its selection, which its binding writes back here (#7855).
+        var selected = SelectedProperty;
         foreach (var category in allCategorizedProperties.OfType<PropertyCategoryViewModel>())
             foreach (var property in allProperties.Where(p => p.ModelledProperty?.Category == category.Category))
                 property.IsVisible = category.IsExpanded;
@@ -86,8 +88,7 @@ public partial class PropertiesToolViewModel : Tool
                 row is PropertyCategoryViewModel category && matches.Any(p => p.ModelledProperty?.Category == category.Category))
                 CategorizedProperties.Add(row);
         }
-        if (SelectedProperty != null && !matches.Contains(SelectedProperty))
-            SelectedProperty = null;
+        SelectedProperty = selected != null && matches.Contains(selected) ? selected : null;
     }
 
     private PropertyClass? lastSelectedPropertyClass;
@@ -144,6 +145,10 @@ public partial class PropertiesToolViewModel : Tool
             ShowModule(module);
             return;
         }
+        // The document service announces the active document at every change of focus. Rebuilding the rows of the one already
+        // shown would take them from under the click that moved the focus here (#7855).
+        if (document is FormEditViewModel && ReferenceEquals(document, currentDocument))
+            return;
         currentModule = null;
         allProperties = [];
         allCategorizedProperties = [];

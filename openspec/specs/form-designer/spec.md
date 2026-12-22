@@ -354,6 +354,24 @@ name as an ordinary cell. A read-only row's name SHALL follow the same rule, and
 - **WHEN** the user selects `Caption`
 - **THEN** its name is drawn in the highlight, and no other property's is
 
+### Requirement: The Properties window keeps its selected property
+
+The Properties window SHALL keep the same property selected when another control that has it is selected, and when the filter
+changes and the property still matches. A click in the window SHALL reach the row under the pointer, whichever window had the
+focus before.
+
+#### Scenario: Select another control
+
+- **GIVEN** `Caption` is selected for `Command1`
+- **WHEN** the user selects `Command2` on the designer
+- **THEN** `Caption` is still selected, and text typed on the designer edits `Command2`'s
+
+#### Scenario: Click a property from the designer
+
+- **GIVEN** the designer has the focus
+- **WHEN** the user clicks `BorderStyle` in the Properties window
+- **THEN** `BorderStyle` is selected by that click
+
 ### Requirement: Unmodelled properties remain visible and read-only
 
 The Properties window SHALL append a greyed read-only row for each raw property carried by the
