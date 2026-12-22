@@ -70,6 +70,30 @@ public class RegisterLookTests
         core.Should().Contain((ControlTheme)handedOut!);
     }
 
+    [Theory]
+    [InlineData("hexide.basic/retro", true)]
+    [InlineData("a/look-2", true)]
+    [InlineData("a/look\n", false)]
+    [InlineData("a/b/c", false)]
+    [InlineData("a/", false)]
+    [InlineData("/look", false)]
+    [InlineData("a..b/look", false)]
+    [InlineData("A/look", false)]
+    [InlineData("a/a look", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void An_id_is_an_owners_and_a_name(string? id, bool one) => LookRules.IsLookId(id).Should().Be(one);
+
+    [AvaloniaFact]
+    public void A_look_registers_only_under_an_id_and_HexIDEs_own_grants_name_only_those()
+    {
+        var service = new AddinLookService { Grants = [new RegistrationGrant("a", Composed: true) { Looks = ["a/A look"], LanguagePackKeys = [NameKey] }] };
+        FluentActions.Invoking(() => service.Register(Look("Sound", "a/A look"), Owner(), Tests))
+            .Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("an id is its owner's and a name");
+        LookRules.IsLookId("a/" + new string('b', 127)).Should().BeFalse("129 characters");
+        RegistrationGrants.All.SelectMany(grant => grant.Looks).Should().NotBeEmpty().And.OnlyContain(id => LookRules.IsLookId(id));
+    }
+
     // It draws itself, so it needs no template, and its frames hold the status bar, so its theme may set only its edges' colours.
     // A button's template may still use one as it likes.
     [AvaloniaFact]

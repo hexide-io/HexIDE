@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -41,8 +42,17 @@ namespace HexIDE.Addins;
 /// look for that reason, whatever this check passes.
 /// </para>
 /// </remarks>
-internal static class LookRules
+internal static partial class LookRules
 {
+    /// <summary>
+    /// Whether <paramref name="text"/> has the shape of a look's id: its owner's id and a name of its own, as
+    /// <c>hexide.basic/retro</c>. The one check for registering a look, for a profile's or a person's setting, and for showing it.
+    /// </summary>
+    internal static bool IsLookId(string? text) => text is { Length: <= 128 } && LookId().IsMatch(text);
+
+    [GeneratedRegex(@"\A[a-z0-9]+([.-][a-z0-9]+)*/[a-z0-9]+([.-][a-z0-9]+)*\z", RegexOptions.CultureInvariant)]
+    private static partial Regex LookId();
+
     /// <summary>
     /// The control types a look may key a theme on: the chrome's own controls. Dock's, the grid's, the colour picker's and the
     /// editor's join when a shipped look draws them (the change's tasks.md 5.3).

@@ -32,7 +32,7 @@ public sealed partial class TrustSurfaceLookTests : IDisposable
 
     // Pages where a person takes back what they granted, which hold neither trust wording nor a grant to find them by.
     private static readonly Type[] TakesTrustBack =
-        [typeof(ProjectConsentsPageViewModel), typeof(WorkspaceArtifactPageViewModel), typeof(ServerChatToolsPageViewModel)];
+        [typeof(ProjectConsentsPageViewModel), typeof(WorkspaceArtifactPageViewModel), typeof(ServerChatToolsPageViewModel), typeof(LookPageViewModel)];
 
     private readonly List<AutomationLaunch> launches = [];
     private readonly List<string> sessions = [];

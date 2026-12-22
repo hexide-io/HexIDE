@@ -52,6 +52,7 @@ public class ViewLocator : IDataTemplate
         Register<OptionsViewModel, OptionsView>();
         Register<EnvironmentGeneralPageViewModel, EnvironmentGeneralPageView>();
         Register<ThemePageViewModel, ThemePageView>();
+        Register<LookPageViewModel, LookPageView>();
         Register<LanguagePageViewModel, LanguagePageView>();
         Register<KeymapPageViewModel, KeymapPageView>();
         Register<ToolbarsPageViewModel, ToolbarsPageView>();

@@ -249,6 +249,10 @@ another IDE still starting on the same profile isn't taken for a crash, and clos
 one either. The IDE skips it, starts with the core look,
 and says so in Options until the person picks a look again.
 
+**The way out:** `--look none` starts in the core look with the person's settings, so Options can turn the look off. Recovery
+mode can't: it was tried live on 2026-12-23, and it neither reads nor saves the settings, so the look came back at the next
+start. The mark covers only the first frame, which is why a way out is needed at all.
+
 **Recovery:** `--profile none` (`Static.IsRecoveryMode`, `IDE/HexIDE.Desktop/DesktopStartup.cs:25`) loads no look,
 so a broken look can't lock anyone out. Disabling the owner, or revoking its consent, also leaves the core look at
 the next start.

@@ -18,6 +18,9 @@ internal enum LookFallback
     /// <summary>The IDE started in recovery mode, which loads no look.</summary>
     Recovery,
 
+    /// <summary>The IDE was started with <c>--look none</c>.</summary>
+    StartedWithout,
+
     /// <summary>Nothing installed, trusted and enabled offered it this time.</summary>
     NotOffered,
 
@@ -69,15 +72,18 @@ internal sealed class LookService(ISettingsService settings, AddinLookService of
     /// Applies the chosen look to <paramref name="main"/>. Called once, when every add-in that can has registered its look and
     /// before the window is shown.
     /// </summary>
-    internal void Start(Window main, bool recovery)
+    /// <param name="main">The main window.</param>
+    /// <param name="recovery">Whether this is a recovery session.</param>
+    /// <param name="without">Whether the IDE was started with <c>--look none</c>.</param>
+    internal void Start(Window main, bool recovery, bool without = false)
     {
-        if (settings.ActiveLook is not { Length: > 0 } id)
+        if (ChosenIn(settings) is not { Length: > 0 } id)
             return;
         RegisteredLook look = null!;
         (LookFallback Reason, string? Detail)? refused;
         try
         {
-            refused = Decide(id, recovery, out look);
+            refused = Decide(id, recovery, without, out look);
         }
         // Whatever it is: nothing else catches it, so it would stop the IDE from starting, now and at every start after.
         catch (Exception ex)
@@ -97,7 +103,8 @@ internal sealed class LookService(ISettingsService settings, AddinLookService of
         if (docks.Value is { } factory)
             factory.DressFloating = window => LookScope.Give(window, look);
         main.Opened += OnOpened;
-        Log.Information("Looks: applied {Look} from {Owner}", id, look.Origin.Title);
+        // Whoever can't use the IDE for its look can't read Options either, but may read this.
+        Log.Information("Looks: applied {Look} from {Owner}. If it makes the IDE unusable, start it with --look none", id, look.Origin.Title);
 
         async void OnOpened(object? sender, EventArgs e)
         {
@@ -109,14 +116,38 @@ internal sealed class LookService(ISettingsService settings, AddinLookService of
         }
     }
 
+    /// <summary>The looks a person can choose from.</summary>
+    internal IReadOnlyList<RegisteredLook> Offered => offered.Looks;
+
+    /// <summary>
+    /// The person has chosen a look, or none, so what this start found no longer counts: a look that failed gets another try. The
+    /// choice applies at the next start.
+    /// </summary>
+    internal void Chosen()
+    {
+        Fallback = null;
+        // The choice stands either way. A mark that couldn't be read now can't be at the next start, which keeps the core look then.
+        try { starts.Forget(); }
+        catch (Exception ex) { Log.Warning(ex, "Looks: the marks of failed starts couldn't be cleared"); }
+    }
+
+    /// <summary>
+    /// The look <paramref name="settings"/> names, or empty for none. Text that isn't the shape of an id is none: it could name nothing,
+    /// and Options shows the id of a look that isn't there.
+    /// </summary>
+    internal static string ChosenIn(ISettingsService settings) => LookRules.IsLookId(settings.ActiveLook) ? settings.ActiveLook : "";
+
     /// <summary>The IDE is closing as asked, which is no failure of the look's, whether or not it drew anything.</summary>
     internal void End() => starts.End();
 
-    private (LookFallback Reason, string? Detail)? Decide(string id, bool recovery, out RegisteredLook look)
+    private (LookFallback Reason, string? Detail)? Decide(string id, bool recovery, bool without, out RegisteredLook look)
     {
         look = null!;
         if (recovery)
             return (LookFallback.Recovery, null);
+        // Before the marks are read: with no look tried, this start says nothing about one.
+        if (without)
+            return (LookFallback.StartedWithout, null);
         if (Static.SingleView)
             return (LookFallback.SingleWindow, null);
         if (offered.Looks.FirstOrDefault(each => each.Id == id) is not { } found)

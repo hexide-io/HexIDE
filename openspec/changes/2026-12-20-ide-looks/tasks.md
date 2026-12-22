@@ -56,7 +56,7 @@ reviews the trust slices (§2, §3).
       every trust surface design.md §5 lists, and Tools → Stop Automation. The look setting's own pin comes with 3.6, and
       the icon keys with 3.8.
 - [x] 3.5b Add the `CoreLook.Indicator` mark, on both automation sections and Tools → Stop Automation.
-- [ ] 3.6 Add Options → Environment → Look: the core look and each registered look, with the next-start note, the
+- [x] 3.6 Add Options → Environment → Look: the core look and each registered look, with the next-start note, the
       suspended note under high contrast, and the reason a look didn't load.
 - [x] 3.7 Suspend the look under high contrast (design.md §8).
 - [ ] 3.8 Make a look's icons replace the core's by key, through the icon factory.

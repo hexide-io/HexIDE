@@ -148,7 +148,7 @@ public sealed class TrustColourTests : IDisposable
         "consent", "message box", "chat approval", "automation", "stop automation",
         nameof(AddinConsentDialog), nameof(AddinRevokedNotice), nameof(TrustChainView), nameof(WorkspaceArtifactConsentView),
         nameof(LanguageServerLaunchView), nameof(AddinOptionsPageView), nameof(AddinsOverviewPageView), nameof(DeveloperPageView),
-        nameof(ServerChatToolsPageView), nameof(ProjectConsentsPageView), nameof(WorkspaceArtifactPageView),
+        nameof(ServerChatToolsPageView), nameof(ProjectConsentsPageView), nameof(WorkspaceArtifactPageView), nameof(LookPageView),
     ];
 
     [AvaloniaTheory, MemberData(nameof(Surfaces))]

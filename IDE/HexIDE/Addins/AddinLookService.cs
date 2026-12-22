@@ -54,6 +54,10 @@ internal sealed class AddinLookService
 
         if (RegistrationGrants.For(origin, Grants) is not { } grant || !grant.Looks.Contains(id, StringComparer.Ordinal))
             throw Refuse($"{origin.Title} isn't one HexIDE lets register the look '{id}'.", "it holds no grant for that id");
+        // So one that registers can be chosen, saved and read back.
+        if (!LookRules.IsLookId(id))
+            throw Refuse($"{origin.Title} can't register the look '{id}': an id is its owner's and a name, in lower case, as hexide.basic/retro.",
+                "its id isn't an owner's id and a name");
         if (looks.FirstOrDefault(other => other.Id == id) is { } held)
             throw Refuse($"The look '{id}' is already registered by {held.Origin.Title}.", $"already registered by {held.Origin.Title}");
         // Its name is shown beside the setting that turns it off, so it can't borrow the IDE's words, or another look's: only a

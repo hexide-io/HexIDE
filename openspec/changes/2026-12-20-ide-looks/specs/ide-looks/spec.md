@@ -168,6 +168,50 @@ Otherwise the core look SHALL apply. Changing the setting SHALL take effect at t
 - **WHEN** the person selects a look and confirms
 - **THEN** the chrome keeps its current look until the next start, and the page says the change applies then
 
+### Requirement: The look setting SHALL say why a look isn't in use, and how to leave one that can't be used
+Options SHALL show the look setting whenever a look is offered or one is chosen. The setting SHALL keep the core look, give
+the reason when the chosen look isn't in use, and name `--look none`, since a look that fails after the first frame isn't
+remembered and may leave Options out of reach. After a start that failed with the chosen look, it SHALL
+show the core look as the one in use.
+
+#### Scenario: Nothing offers a look
+- **WHEN** no look is registered and none is chosen
+- **THEN** Options has no look setting
+
+#### Scenario: A look that failed is chosen again
+- **WHEN** the last start failed with a look, and the person selects that look and confirms
+- **THEN** the next start applies it
+
+#### Scenario: OK without a choice
+- **WHEN** the chosen look isn't in use, and the person presses OK without choosing another
+- **THEN** the setting still names that look
+
+### Requirement: `--look none` SHALL start the IDE in the core look and change nothing else
+Started with `--look none`, in any build, the IDE SHALL use the core look for that start with the person's settings loaded and
+saved as usual. The chosen look SHALL stay chosen until the person changes it, and no failed start SHALL be recorded or
+forgotten. Any other value SHALL stop the IDE from starting, with a message that names `none`. The log SHALL name the option
+each time a look is applied.
+
+#### Scenario: A look that crashes when a menu opens
+- **WHEN** the person starts the IDE with `--look none`, chooses the standard look in Options and confirms
+- **THEN** every later start uses the core look
+
+#### Scenario: Nothing is chosen
+- **WHEN** the person starts the IDE with `--look none` and presses OK in Options without choosing a look
+- **THEN** the next start without the option applies the look that was chosen before
+
+#### Scenario: Another value
+- **WHEN** the IDE is started with `--look retro`
+- **THEN** it doesn't start, and the message says that `none` is what the option takes
+
+### Requirement: A look's id SHALL be its owner's id and a name
+An id SHALL be the owner's id, a slash, and a name, in lower-case letters, digits, dots and hyphens, up to 128 characters. A
+look with any other id SHALL be refused, and any other text in the setting SHALL count as no look, from a profile or a person.
+
+#### Scenario: A profile names a look in words
+- **WHEN** a profile sets `activeLook` to a sentence
+- **THEN** the profile is refused, naming the field
+
 ### Requirement: A look SHALL fall back to the core look on any failure, and recovery SHALL load none
 A look SHALL NOT activate when its owner's assemblies were built against another version of the UI framework than the
 IDE runs, or when its owner carries its own copy of a UI theme package that the IDE shares. The core look SHALL apply

@@ -27,9 +27,18 @@ internal sealed class LookStartMark(Func<string> directory)
         // Named for nothing: the look's id is what the file holds, never part of a path.
         var file = new FileStream(Path.Combine(directory(), Guid.NewGuid().ToString("N") + Extension),
             FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        file.Write(System.Text.Encoding.UTF8.GetBytes(look));
-        file.Flush(flushToDisk: true);
         mine = file;
+        try
+        {
+            file.Write(System.Text.Encoding.UTF8.GetBytes(look));
+            file.Flush(flushToDisk: true);
+        }
+        catch
+        {
+            // The look won't be applied, so a half-written mark would blame it for a start it had no part in.
+            End();
+            throw;
+        }
     }
 
     /// <summary>The main window has been drawn, or the IDE is closing as asked.</summary>

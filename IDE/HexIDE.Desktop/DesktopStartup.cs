@@ -99,7 +99,7 @@ internal static class DesktopStartup
             DisposeOnShutdown(desktop, loader);
 
             // The chosen look (#7491): once everything that can offer one has, and before the main window is shown.
-            setup.LookService.Start(desktop.MainWindow!, HexIDE.Static.IsRecoveryMode);
+            setup.LookService.Start(desktop.MainWindow!, HexIDE.Static.IsRecoveryMode, ServerOptions.NoLook);
             desktop.Exit += (_, _) => setup.LookService.End();
 
             startupProject.Attach(desktop.MainWindow!, setup.ContributedProjects, loader.PromptPendingConsentAsync);
