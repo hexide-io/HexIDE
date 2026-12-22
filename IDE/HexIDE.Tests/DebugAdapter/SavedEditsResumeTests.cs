@@ -386,6 +386,47 @@ public sealed class SavedEditsResumeTests : IAsyncDisposable
         notices.Should().Equal([("Not resumed, and nothing saved: running Module2.bas wasn't allowed.", true)]);
     }
 
+    // The adapter runs what is on disk, so the question covers every file of the project's code, not only the ones about to
+    // be saved (the supervisor's review of #7616): a module added and saved into the project during the break, which no code
+    // window edited, can be loaded by an adapter that reloads the saved sources.
+    [AvaloniaFact(Skip = NeedsStreams, SkipUnless = nameof(OnWindows))]
+    public async Task A_marked_module_saved_into_the_project_during_the_break_with_no_edit_is_asked_about_and_a_No_holds_the_resume()
+    {
+        var rig = await StartAsync();
+        await AddMarkedModuleAsync(rig);
+        await rig.Service.SaveProject(rig.Project, saveAs: false);
+        File.ReadAllText(Vbp).Should().Contain("Module2.bas", "the project file now names it");
+        rig.Scope.EditedSinceStop().Should().BeEmpty("no code window edited it, so nothing is about to be saved");
+        asked.Should().BeEmpty("adding and saving asked nothing");
+        var bytes = File.ReadAllBytes(Module2);
+        var stop = rig.External.Stop;
+        answer = Task.FromResult(MessageBoxResult.No);
+
+        await rig.External.CommandAsync("next");
+
+        asked.Should().ContainSingle().Which.Should().Contain("Module2.bas");
+        File.ReadAllBytes(Module2).Should().Equal(bytes);
+        MarkOn(Module2).Should().Be(Zone);
+        AdapterOutput.Should().NotContain("resume ", "the adapter got no resume");
+        rig.External.Stop.Should().Be(stop);
+        notices.Should().Equal([("Not resumed, and nothing saved: running Module2.bas wasn't allowed.", true)]);
+    }
+
+    [AvaloniaFact(Skip = NeedsStreams, SkipUnless = nameof(OnWindows))]
+    public async Task A_marked_module_saved_into_the_project_during_the_break_with_no_edit_resumes_once_allowed()
+    {
+        var rig = await StartAsync();
+        await AddMarkedModuleAsync(rig);
+        await rig.Service.SaveProject(rig.Project, saveAs: false);
+        answer = Task.FromResult(MessageBoxResult.Yes);
+
+        await ResumeAndWaitForTheNextStopAsync(rig.External, "next");
+
+        asked.Should().ContainSingle().Which.Should().Contain("Module2.bas");
+        ReadBy("next", "Module2.bas").Should().ContainSingle("the step was sent once it was allowed");
+        notices.Should().BeEmpty("nothing was edited, so nothing was saved or said");
+    }
+
     [AvaloniaFact(Skip = NeedsStreams, SkipUnless = nameof(OnWindows))]
     public async Task A_marked_module_added_during_the_break_answered_Yes_is_saved_and_applied()
     {

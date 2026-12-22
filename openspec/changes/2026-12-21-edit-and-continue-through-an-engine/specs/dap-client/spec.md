@@ -33,10 +33,10 @@ doesn't say so SHALL keep the reset prompt (#7478, #7502).
 - **THEN** the reset prompt asks, as it does for the interpreter
 
 ### Requirement: A resume SHALL save no code from outside this computer that hasn't been allowed to run
-Before a resume saves the modules edited at a stop, it SHALL put the ones whose code came from outside this computer and
-hasn't been allowed to run to the question F5 asks, before anything is saved or sent. A No SHALL leave the program
-stopped with nothing saved, and a question already open SHALL hold the resume. A module allowed at the start SHALL NOT
-be asked about again. The question SHALL NOT be answered through automation (#7616).
+Before a resume, it SHALL put every file of the loaded projects' code that came from outside this computer and hasn't
+been allowed to run to the question F5 asks, before anything is saved or sent, whether or not that file is about to be
+saved. A No SHALL leave the program stopped with nothing saved, and a question already open SHALL hold the resume. A file
+allowed at the start SHALL NOT be asked about again. The question SHALL NOT be answered through automation (#7616).
 
 #### Scenario: A downloaded module added during the break
 - **GIVEN** a session whose launch sets `appliesSavedEditsOnResume`, stopped, and a module from outside this computer
@@ -47,6 +47,12 @@ be asked about again. The question SHALL NOT be answered through automation (#76
 #### Scenario: The developer allows it
 - **WHEN** the developer answers Yes instead
 - **THEN** the module is saved, and the step is sent after it
+
+#### Scenario: A downloaded module saved into the project but never edited
+- **GIVEN** a session whose launch sets `appliesSavedEditsOnResume`, stopped, and a module from outside this computer
+  added during the break and saved into the project, with no code window edit
+- **WHEN** the developer steps and answers No
+- **THEN** the adapter is sent nothing, the module's file and its mark are unchanged, and Immediate says why
 
 #### Scenario: A mark a Yes couldn't remove
 - **GIVEN** a module allowed at the start whose mark the Yes couldn't remove, edited during the break

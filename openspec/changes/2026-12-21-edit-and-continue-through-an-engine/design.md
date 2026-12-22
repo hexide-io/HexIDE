@@ -140,9 +140,12 @@ The official schema at the commit HexIDE pins (`d2387e875a1ec4c2ed9964edea22617c
     Immediate names the module. The save never asks a question of its own.
   - **Code from outside this computer runs through a resume only once allowed** (the supervisor's review, 2026-12-22).
     The start's question covered the files the project had then, and a module added or pasted during the break was never
-    asked about. So before anything is saved or sent, the modules about to be saved are put to the question F5 asks,
-    read as the start reads them (`CodeTrust.Unapproved`). A No holds the resume, saves nothing, and says so in
-    Immediate. A question already open holds the resume too. A module allowed at the start isn't asked about again.
+    asked about. So before anything is saved or sent, every file of the loaded projects' code that hasn't been allowed is
+    put to the question F5 asks, read as the start reads them (`CodeTrust.Unapproved`). That covers every file, not only
+    the ones about to be saved: the adapter runs what is on disk, so a module added and saved into the project during the
+    break, which no code window edited, is asked about too (the supervisor's review of #7616). A No holds the resume,
+    saves nothing, and says so in Immediate. A question already open holds the resume too. A file allowed at the start
+    isn't asked about again.
   - **A save keeps the download mark** (#7511, settled on the Team Desk, built by #7623): a downloaded file keeps its mark
     through a save until a Yes removes it, and the resume's save is Ctrl+S's own path, so it keeps it too. This replaces
     the hold this section first proposed for a module whose mark was seen, which predated #7511's answer.

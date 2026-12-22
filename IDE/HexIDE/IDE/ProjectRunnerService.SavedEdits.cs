@@ -35,10 +35,11 @@ public partial class ProjectRunnerService
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Code from outside this computer runs through this resume only once the developer has said it may: the modules about to
-    /// be saved are put to the question F5 asks (<see cref="CodeTrust"/>), before anything is saved or sent. A module added
-    /// during the break was never asked about at the start. A No holds the resume and saves nothing. The question is never
-    /// answered through automation.
+    /// Code from outside this computer runs through this resume only once the developer has said it may. Every file of the
+    /// loaded projects' code that hasn't been allowed is put to the question F5 asks (<see cref="CodeTrust"/>), before
+    /// anything is saved or sent, whether or not it is about to be saved: the adapter runs what is on disk, so a module added
+    /// during the break and never opened in a code window is asked about too. A module allowed at the start isn't asked about
+    /// again. A No holds the resume and saves nothing. The question is never answered through automation.
     /// </para>
     /// <para>
     /// The save never asks a question of its own. A module with no file yet would need the picker, and a save Save would ask
@@ -55,13 +56,11 @@ public partial class ProjectRunnerService
         if (trust?.Asking is not null || external.IsAskingBeforeResume)
             return Held(localization.GetString("Str.Debug.SavedEdits.QuestionOpen"));
         var edits = runScope.EditedSinceStop();
-        if (edits.Count == 0)
-            return ResumePass.Plain;
         while (true)
         {
             if (edits.FirstOrDefault(edit => edit.Key.AbsolutePath is null) is { Key: { } pathless })
                 return Held(string.Format(localization.GetString("Str.Debug.SavedEdits.NotSaved"), pathless.Name));
-            if (trust is null || UnapprovedAmong(edits) is not { Count: > 0 } unapproved)
+            if (trust is null || UnapprovedCode() is not { Files.Count: > 0 } unapproved)
                 break;
             if (trust.Asking is not null)
                 return Held(localization.GetString("Str.Debug.SavedEdits.QuestionOpen"));
@@ -69,7 +68,7 @@ public partial class ProjectRunnerService
             external.SetAskingBeforeResume(true);
             try
             {
-                allowed = await trust.AskAsync(edits[0].Key.Project.Name, unapproved);
+                allowed = await trust.AskAsync(unapproved.Name, unapproved.Files);
             }
             finally
             {
@@ -77,12 +76,12 @@ public partial class ProjectRunnerService
             }
             if (!allowed)
                 return Held(string.Format(localization.GetString("Str.Debug.SavedEdits.NotAllowed"),
-                    string.Join(", ", unapproved.Select(file => System.IO.Path.GetFileName(file.Path)))));
+                    string.Join(", ", unapproved.Files.Select(file => System.IO.Path.GetFileName(file.Path)))));
             // Automation can edit past the question, so what is saved is read again, and anything new is asked about too.
             edits = runScope.EditedSinceStop();
-            if (edits.Count == 0)
-                return ResumePass.Plain;
         }
+        if (edits.Count == 0)
+            return ResumePass.Plain;
 
         if (projects is null)
             return Held(string.Format(localization.GetString("Str.Debug.SavedEdits.NotSaved"), edits[0].Key.Name));
@@ -117,22 +116,26 @@ public partial class ProjectRunnerService
     }
 
     /// <summary>
-    /// Which of the files about to be saved came from outside this computer and haven't been allowed to run, read as the start
-    /// reads them (<see cref="CodeTrust.Unapproved(ProjectDefinition)"/>): with its rule for a folder that leads elsewhere, and
-    /// the Office document a project was read from, whose modules are its code.
+    /// The files of the loaded projects' code that came from outside this computer and haven't been allowed to run, read as
+    /// the external start reads them (<see cref="MayStartExternalSessionAsync"/>, through
+    /// <see cref="CodeTrust.Unapproved(ProjectDefinition)"/>), and the name the question gives: the first project holding one.
     /// </summary>
-    private List<UntrustedFile> UnapprovedAmong(IReadOnlyList<KeyValuePair<DocumentIdentity, string>> edits)
+    /// <remarks>
+    /// Every one, not only those about to be saved (the supervisor's review of #7616): an adapter that applies the saved
+    /// sources can load any file the project names, such as a module added and saved during the break that no code window
+    /// ever edited, and which files it reloads is what HexIDE can't see. A file allowed at the start isn't listed again.
+    /// </remarks>
+    private (string Name, List<UntrustedFile> Files) UnapprovedCode()
     {
         var found = new List<UntrustedFile>();
-        foreach (var project in edits.Select(edit => edit.Key.Project).Distinct())
-        {
-            var saving = edits.Where(edit => edit.Key.IsIn(project) && edit.Key.AbsolutePath is not null)
-                .Select(edit => LocalPath.Comparable(edit.Key.AbsolutePath!)).ToHashSet(HostFilePath.Comparer);
+        string? name = null;
+        foreach (var project in projectManager.LoadedProjects)
             foreach (var file in trust!.Unapproved(project))
-                if ((file.Origin == CodeOrigin.OfficeDocument || saving.Contains(file.Path))
-                    && !found.Any(listed => HostFilePath.Comparer.Equals(listed.Path, file.Path)))
+                if (!found.Any(listed => HostFilePath.Comparer.Equals(listed.Path, file.Path)))
+                {
                     found.Add(file);
-        }
-        return found;
+                    name ??= project.Name;
+                }
+        return (name ?? "", found);
     }
 }

@@ -33,8 +33,9 @@
 - [x] While such a session is stopped, an edit lands without the prompt.
 - [x] Before a resume, the IDE saves the modules edited since the stop (`q-enc-save-1221`, A). A save that would ask or
   refuse holds the resume, and Immediate names the module.
-- [x] Before anything is saved or sent, the modules about to be saved are put to code trust's question. A No holds the
-  resume and saves nothing; a question already open holds it too.
+- [x] Before anything is saved or sent, every file of the loaded projects' code that hasn't been allowed is put to code
+  trust's question, whether or not it is about to be saved. A No holds the resume and saves nothing; a question already
+  open holds it too.
 - [x] A refused resume that carried saved edits is reported with the adapter's message, and the reset prompt asks, as it
   does after `ResumeRefused`.
 

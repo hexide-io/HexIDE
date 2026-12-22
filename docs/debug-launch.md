@@ -127,9 +127,10 @@ conditional breakpoints and applied saved edits in the measurements recorded in 
     reset prompt. Before each resume, whether Continue, a step, Run To Cursor or Set Next Statement, HexIDE saves the
     modules you edited at that stop, as Save does, and says so in Immediate. It writes only those modules, each to its
     own file, and the resume asks nothing of its own. A module with no file yet, or one that Save would ask about or
-    refuse, holds the resume, and Immediate names it: save it yourself, then resume. A module whose code came from
-    outside this computer and hasn't been allowed to run is asked about first, with the question F5 asks. A No holds
-    the resume and saves nothing, and a question already open holds it too. The question is never answered through
+    refuse, holds the resume, and Immediate names it: save it yourself, then resume. Any file of the project's code that
+    came from outside this computer and hasn't been allowed to run is asked about first, with the question F5 asks,
+    whether you edited it or not, since the adapter runs what is on disk. A No holds the resume and saves nothing, and a
+    question already open holds it too. The question is never answered through
     automation. A file keeps its download mark through these saves until a Yes removes it (#7511).
   - **Any other launch** keeps the reset prompt, as a run in the interpreter does: typing while the program is stopped
     asks to end the session.
