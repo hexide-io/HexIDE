@@ -54,7 +54,10 @@ public static class LocalPath
     /// <param name="path">A full path.</param>
     /// <param name="share">A share root, such as <c>\\host\share</c>, or a network drive's root, such as <c>Z:\</c>, that has
     /// already been reached (<see cref="ShareOf"/>); null for none.</param>
-    internal static (string Path, bool Stays)? Follow(string? path, string? share) => Follow(path, share, 0);
+    /// <remarks>A <c>..</c> is taken from the text first, as <see cref="File"/> and Windows take it before they open anything.
+    /// Taken as the walk reached it, after a link, it would step out of the link's target, and judge another file.</remarks>
+    internal static (string Path, bool Stays)? Follow(string? path, string? share) =>
+        string.IsNullOrEmpty(path) || !Path.IsPathFullyQualified(path) ? null : Follow(FullPath(path), share, 0);
 
     /// <summary>
     /// The share root that <paramref name="folder"/> is on, such as <c>\\host\share</c>, or the root of the network drive it

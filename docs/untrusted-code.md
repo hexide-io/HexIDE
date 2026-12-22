@@ -105,8 +105,9 @@ These are gaps, not guarantees. Code that reaches HexIDE without a mark runs wit
 - **A server's trial launch.** The Language Servers window's test of a server starts it, reads what it supports and
   stops it. A watch the server registers in those seconds isn't held back, so it could hear of a held project's file
   changing at a place it named itself.
-- **Lines a project's file keeps but HexIDE never opens** (`Designer=`, `ResFile32=`, `Path32=`, and a `Reference=` line's
-  library path) aren't checked, so a path to another computer there doesn't hold a server (#7607).
+- **Lines a project's file keeps but HexIDE doesn't open with the project** (`Designer=`, `ResFile32=`, `Path32=`, and a
+  `Reference=` line's library path) don't hold a server, whatever they name (#7607). HexIDE itself reads the `ResFile32=` file
+  only when the project runs or a form is previewed, and not when it's off this computer and the project's own share.
 - **A refused path written with a short name.** A path a project's or group's file names and HexIDE refused is held
   from a server as it's written, made full by its text alone. If it's written with a short 8.3 name, such as
   `PROGRA~1`, and a server is told about that file by its long name, the server is told: matching the two would mean

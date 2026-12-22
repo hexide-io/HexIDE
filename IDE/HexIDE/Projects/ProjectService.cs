@@ -1467,7 +1467,7 @@ public partial class ProjectService : IProjectService
     {
         if (path is null || project.WorkingDirectory is not { } scratch)
             return false;
-        var relative = Path.GetRelativePath(scratch, path);
+        var relative = LocalPath.RelativePath(LocalPath.Comparable(scratch), LocalPath.Comparable(path));
         return !Path.IsPathRooted(relative) && relative != ".."
             && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }

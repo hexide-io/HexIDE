@@ -435,11 +435,16 @@ public sealed class CodeTrust
     // Whether a Yes may remove path's mark (#7511): HexIDE read that mark itself, so asking about the file touches no host the
     // walk refused, and the file still holds the bytes HexIDE last read or wrote, so the Yes was about the code in it. A file
     // HexIDE holds no bytes for, such as a debug launch file, keeps its mark, as does one that can't be read.
+    //
+    // Judged by the walk now, too: its folder can have become a link to another computer since HexIDE read it, and this is asked
+    // before the question is shown. A file on the share its project was opened from is still read there.
     private bool MayUnmark(string path)
     {
         lock (gate)
             if (!readMarks.ContainsKey(path))
                 return false;
+        if (!ProjectPathReach.MayRead(path, Path.GetDirectoryName(path)))
+            return false;
         if (baselines?.TryGet(path) is null)
             return false;
         try
