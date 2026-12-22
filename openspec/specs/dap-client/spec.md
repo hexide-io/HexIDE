@@ -356,14 +356,24 @@ report the unavailable runner once per project in a session when F5 starts a run
 - **WHEN** its profile names a launch that is missing or does not claim it and the user presses F5
 - **THEN** the interpreter runs and the status bar names the unavailable profile runner once per project in the session
 
+#### Scenario: A stored choice names one add-in's launch
+- **GIVEN** two add-ins whose id and launch title, joined by a slash, read alike
+- **WHEN** the user chooses one's launch under F5 Runs and presses F5, in that session or a later one
+- **THEN** that launch starts, and never the other add-in's
+- **AND** a choice an earlier version kept as one text that could name either counts as no choice
+
 ### Requirement: Usual F5 default launch
-The usual default SHALL be the interpreter for projects it runs or, for a project whose type came from an add-in,
-that same add-in's first registered launch when it runs the project.
+F5 SHALL default to the IDE's run engine when it can run the project and no usual add-in default applies.
+For a project whose type came from an add-in, the usual default SHALL be that add-in's first registered launch
+that claims the project if the project type does not offer IDE runs or the run engine declines it (#4111, #7702).
+The add-in SHALL be matched by its whole id. One F5 SHALL ask each launch at most once whether it runs the project before
+it either starts one or shows the runner prompt.
 
 #### Scenario: An add-in project has its own launch
-- **GIVEN** the startup project's type came from an add-in and it has no stored F5 choice
-- **WHEN** that add-in's first registered launch is the only one that runs the project and the user presses F5
-- **THEN** F5 runs the first launch that add-in registered, and F5 Runs checks it
+- **GIVEN** the startup project's type came from an add-in, the IDE's run engine declines it, and neither a stored F5 choice
+  nor an applicable profile runner exists
+- **WHEN** the user presses F5 and the only launch that claims the project comes from that add-in
+- **THEN** F5 starts that launch and F5 Runs checks it
 - **AND** the status bar names it and points to F5 Runs once per project in the session
 
 ### Requirement: Default F5 launch notice

@@ -514,7 +514,10 @@ public partial class ProjectRunnerService : IProjectRunnerService
     {
         if (archives?.IsActive == true) return;
         if (projectManager.StartupProject is not { } startupProject) return;
-        if (AsksForRunner(startupProject)) return;
+        var engineRuns = runEngine.Runs(startupProject);
+        // One set of answers for this F5: whether to ask, and which launch is the default, both go by it.
+        var claims = debugLaunches?.AskOnce(startupProject);
+        if (AsksForRunner(startupProject, engineRuns, claims)) return;
         if (runChoices?.GetMakeAndStart(startupProject) is { } choice)
         {
             var wasBuilding = toolchainBuilder?.IsBuilding == true;
@@ -526,7 +529,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
                 StartChosenToolchainAsync(toolchain, startupProject).ListenErrors();
             return;
         }
-        if (LaunchChosenFor(startupProject, out var unavailableProfileRunner) is { } launch)
+        if (LaunchChosenFor(startupProject, engineRuns, claims, out var unavailableProfileRunner, out _) is { } launch)
             StartContributedLaunch(launch, startupProject, noticeDefault: true, unavailableProfileRunner);
         else
         {
@@ -556,7 +559,8 @@ public partial class ProjectRunnerService : IProjectRunnerService
     /// <inheritdoc />
     public (ContributedDebugLaunch? Launch, string? UnavailableKey) GetDefaultRunner(ProjectDefinition project)
     {
-        var launch = LaunchChosenFor(project, out var unavailableProfileRunner, out var unavailableChoice);
+        var launch = LaunchChosenFor(project, runEngine.Runs(project), debugLaunches?.AskOnce(project),
+            out var unavailableProfileRunner, out var unavailableChoice);
         if (launch is not null) NoticeDefault(project, launch);
         return (launch, unavailableProfileRunner ?? unavailableChoice);
     }
@@ -581,12 +585,15 @@ public partial class ProjectRunnerService : IProjectRunnerService
     // The first F5 in a project two runners can run asks which to use, and keeps the answer as Run > F5 Runs does
     // (#5917, #6238). Cancel keeps nothing, so the next F5 asks again. The start that follows is F5's with a
     // stored choice, so the project, the launch's answer and the code's trust are checked again then.
-    private bool AsksForRunner(ProjectDefinition project)
+    private bool AsksForRunner(ProjectDefinition project, bool engineRuns, Predicate<ContributedDebugLaunch>? claims)
     {
-        if (runnerQuestion is null || debugLaunches is null || runChoices is null) return false;
+        if (runnerQuestion is null || debugLaunches is null || claims is null || runChoices is null) return false;
         if (runnerQuestion.IsAsking) return true;
-        var engineRuns = runEngine.Runs(project);
-        if (debugLaunches.RunnersToAsk(project, runChoices, engineRuns, out var unavailableProfileRunner) is not { } launches) return false;
+        // Before any launch is asked: a project with a stored choice asks nothing here.
+        if (runChoices.HasChoice(project)) return false;
+        var offered = debugLaunches.Launches.Where(launch => claims(launch)).ToArray();
+        if (debugLaunches.RunnersToAsk(project, runChoices, engineRuns, out var unavailableProfileRunner, offered) is not { } launches)
+            return false;
         Ask().ListenErrors();
         return true;
 
@@ -681,15 +688,13 @@ public partial class ProjectRunnerService : IProjectRunnerService
     // The effective F5 launch, from the user's choice or the project's add-in default. A choice whose launch is gone,
     // or no longer runs this project, falls back to the interpreter and says so; it stays chosen, for when the add-in
     // is back. The launch is asked now, whatever F5's state kept of its last answer.
-    private ContributedDebugLaunch? LaunchChosenFor(ProjectDefinition project, out string? unavailableProfileRunner)
-        => LaunchChosenFor(project, out unavailableProfileRunner, out _);
-
-    private ContributedDebugLaunch? LaunchChosenFor(ProjectDefinition project, out string? unavailableProfileRunner, out string? unavailableChoice)
+    private ContributedDebugLaunch? LaunchChosenFor(ProjectDefinition project, bool engineRuns,
+        Predicate<ContributedDebugLaunch>? claims, out string? unavailableProfileRunner, out string? unavailableChoice)
     {
         unavailableProfileRunner = null;
         unavailableChoice = null;
-        if (chosenLaunch is null) return null;
-        if (chosenLaunch.Ask(project, out var key, out unavailableProfileRunner) is { } launch)
+        if (chosenLaunch is null || claims is null) return null;
+        if (chosenLaunch.Ask(project, engineRuns, claims, out var key, out unavailableProfileRunner) is { } launch)
             return launch;
         if (key is not null)
         {

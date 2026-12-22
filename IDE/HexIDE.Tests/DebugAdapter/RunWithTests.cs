@@ -833,6 +833,83 @@ public class RunWithTests : IdeCompositionTestBase
         _status.Received(2).SetTemporaryMessage("F5 runs RDCore. Change it under Run > F5 Runs.", Arg.Any<TimeSpan>());
     }
 
+    [AvaloniaFact]
+    public async Task F5_defaults_to_the_owners_launch_when_the_project_offers_runs_but_the_engine_declines_it()
+    {
+        _project.ContributedBy = "com.rdcore.hexide";
+        _project.Offers.Runs.Should().BeTrue();
+        _engine.RunsIt = false;
+        var claims = 0;
+        Contribute(claims: _ => { claims++; return true; });
+        List<(string[] Runners, string Chosen)> asked = [];
+        var runner = AskingRunner(Answering(-1, asked));
+        var strings = Substitute.For<ILocalizationService>();
+        strings.GetString("Str.Menu.Run.RunWith.Launch").Returns("{0} (from {1})");
+        var menu = new RunWithMenuViewModel(_launches, _choices, _projects, runner, strings, new ContributedProjects(),
+            Substitute.For<IVb6ToolchainService>(), _engine);
+
+        for (var requery = 0; requery < 3; requery++)
+            runner.CanStartDefaultProject.Should().BeTrue();
+        claims.Should().Be(1, "F5 keeps the default launch's answer across requeries");
+
+        menu.Refresh();
+        var choice = menu.Choices.Should().ContainSingle().Which;
+        choice.Header.Should().Be("RDCore (from RDCore for HexIDE)");
+        choice.IsChecked.Should().BeTrue();
+        claims.Should().Be(2, "F5 Runs uses the answer it already asked for when building its launch list");
+
+        runner.StartDefaultProject();
+
+        (await _asked.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken)).ProjectName.Should().Be("Invoices");
+        asked.Should().BeEmpty();
+        _engine.Prepared.Should().Be(0);
+        _choices.HasChoice(_project).Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public void Requery_keeps_the_owners_declined_answer_when_there_is_no_default_launch()
+    {
+        _project.ContributedBy = "com.rdcore.hexide";
+        _engine.RunsIt = false;
+        var claims = 0;
+        Contribute(claims: _ => { claims++; return false; });
+
+        for (var requery = 0; requery < 3; requery++)
+            _runner.CanStartDefaultProject.Should().BeFalse();
+
+        claims.Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public async Task One_F5_asks_each_of_the_owners_launches_once()
+    {
+        _project.ContributedBy = "owner";
+        _engine.RunsIt = false;
+        var (declined, claimed) = (0, 0);
+        _launches.Register(new AddinDebugLaunch("Declined")
+        {
+            Claims = _ => { declined++; return false; },
+            CreateConfigurationAsync = (_, _) => throw new InvalidOperationException("the launch that declined started"),
+        }, "owner", "Owner");
+        _launches.Register(new AddinDebugLaunch("Debug")
+        {
+            Claims = _ => { claimed++; return true; },
+            CreateConfigurationAsync = (project, _) =>
+            {
+                _asked.TrySetResult(project);
+                throw new InvalidOperationException("far enough");
+            },
+        }, "owner", "Owner");
+        List<(string[] Runners, string Chosen)> asked = [];
+        var runner = AskingRunner(Answering(-1, asked));
+
+        runner.StartDefaultProject();
+
+        await _asked.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        (declined, claimed).Should().Be((1, 1));
+        asked.Should().BeEmpty("only one launch runs it");
+    }
+
     // Guard row (#6238): a project that offers runs, which the engine declines, with no stored choice and its own add-in's
     // only launch rejecting it. Main checks nothing under F5 Runs and never calls that launch the user's choice; nor does
     // this change, since the default still comes only from a project that doesn't offer runs.
