@@ -437,7 +437,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                 ctx.Info.Title, ctx.Info.Version, ctx.Info.Author,
                 result.IsVerified ? result.PublisherDisplayName : null,
                 _localization,
-                result.Chain, _windowManager, result.UnrecognisedRootFingerprint);
+                result.Chain, _windowManager, result.UnrecognisedRootFingerprint, result.UnrecognisedRootIsRetired);
 
             bool allowed;
             try
@@ -873,6 +873,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
               {
                   VerifiedDeclaration = result.VerifiedDeclaration, PublisherNamespaces = result.PublisherNamespaces,
                   UnrecognisedRootFingerprint = result.UnrecognisedRootFingerprint,
+                  UnrecognisedRootIsRetired = result.UnrecognisedRootIsRetired,
               }
             : ShallowInfo(packageDir);
 
