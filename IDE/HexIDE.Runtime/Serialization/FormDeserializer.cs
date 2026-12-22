@@ -268,6 +268,7 @@ public class FormDeserializer
         var useOuterControlMissingSizes = false;
         var useUserControlMissingSizes = false;
         var useSingleFilesystemListMissingSize = false;
+        var refusedClientRectangle = false;
 
         // VB6 drops a control more than 24 levels below every visual root (#5942, #5948, #6004, #6016).
         // Count the root as 1, as LoadRecur does below, so level 25 is depth 26.
@@ -750,6 +751,8 @@ public class FormDeserializer
                 {
                     rootClientRect[clientAxis] = clientTwips;
                     readableClientLines++;
+                    if (clientAxis is "Width" or "Height" && clientTwips < 0 && sourceLine is not null)
+                        (rootMeasurementLines ??= [])["Client" + clientAxis] = sourceLine;
                 }
 
                 // Outside the measured six form styles, keep the raw line and its existing reader (#1596).
@@ -1070,8 +1073,12 @@ public class FormDeserializer
                 }
             }
 
+            // #7675: the measured undersized client dimensions reset both axes and positions like a missing size line.
+            var savedClientWidth = rootClientRect.GetValueOrDefault("Width", double.PositiveInfinity);
+            var savedClientHeight = rootClientRect.GetValueOrDefault("Height", double.PositiveInfinity);
             if (mayDefaultClientRectangle && (recoveredDefaultHeight || ReadableOrMissing("ClientHeight")
-                && (!HasPropertyLine(serializedComponent, "ClientWidth") || !HasPropertyLine(serializedComponent, "ClientHeight"))))
+                && (!HasPropertyLine(serializedComponent, "ClientWidth") || !HasPropertyLine(serializedComponent, "ClientHeight")
+                    || savedClientWidth <= 1 || savedClientHeight <= 0)))
                 NewFormClientRectangle.Apply(instance);
 
             string? outerSizeReason = null;
@@ -1094,6 +1101,20 @@ public class FormDeserializer
                     outerSizeReason = ApplyMeasuredOuterClientRectangle(instance, rootComponent, rootOuterRect, readableClientLines,
                         ReadableOrMissing("BorderStyle"), ReadableOrMissing("Caption") && !unparsedKnownNames.Contains("Caption"), hasMenu);
                     form.HasOuterRectangleOnDisk = outerSizeReason is null;
+                }
+
+                // Neither the default nor an outer rectangle replaced a negative size, which no window can take (#7675).
+                if (rootType == "VB.Form" && (savedClientWidth < 0 && instance.GetPropertyOrDefault(VBProperties.WidthProperty) < 0
+                        || savedClientHeight < 0 && instance.GetPropertyOrDefault(VBProperties.HeightProperty) < 0))
+                {
+                    var axis = savedClientWidth < 0 && instance.GetPropertyOrDefault(VBProperties.WidthProperty) < 0 ? "Width" : "Height";
+                    var property = "Client" + axis;
+                    var line = rootMeasurementLines?.GetValueOrDefault(property)?.Trim()
+                        ?? FormattableString.Invariant($"{property} = {rootClientRect[axis]}");
+                    errorSink.LogError("Str.ProjectLoad.FormFailedWithReason", "Failed to load form {0}: {1}",
+                        serializedComponent.Name, $"{line} (#6229)");
+                    refusedClientRectangle = true;
+                    return;
                 }
             }
 
@@ -1403,6 +1424,8 @@ public class FormDeserializer
         }
 
         LoadRecur(rootComponent, null, 1, 0);
+        if (refusedClientRectangle)
+            return null;
         if (expandedCopyBlocked)
             components[0].SetProperty(UserControlExpansionBlockedOnRereadProperty, true);
         Components.InBox.SSTabSavedState.DropUnresolvedControlNames(components);
