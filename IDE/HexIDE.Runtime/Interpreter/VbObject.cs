@@ -75,6 +75,10 @@ public sealed class VbObject
     /// </summary>
     public bool FormUnloaded { get; set; }
 
+    /// <summary>How many times this form has unloaded. A reload reuses the instance, so an event raised before the last
+    /// unload is told from a new one by this (#7748).</summary>
+    internal int FormUnloads { get; set; }
+
     /// <summary>
     /// The window whose built-in members answer for <paramref name="member"/>, or null when this is not a form instance
     /// with a window. Asks for the form to be loaded first while it isn't (see <see cref="FormLoaded"/>).

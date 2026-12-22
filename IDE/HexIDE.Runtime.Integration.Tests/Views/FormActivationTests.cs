@@ -326,6 +326,79 @@ public class FormActivationTests
             .. MDIChildRuntimeTests.AfterQueuedUnload(reload)]);
     }
 
+    // The two cases a review of #7748 found: an event raised after the reload is the new form's, whoever raises it.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_WithEvents_variable_still_hears_its_control_after_its_form_is_reloaded(bool ordinaryForm)
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form2.Show
+            Form1.Show
+            DoEvents
+            Form1.Watch Form2.Text1
+            Unload Form1
+            Form1.Show
+            Form1.Caption = "fresh"
+            DoEvents
+            Form2.Text1.Text = "second"
+            DoEvents
+            Debug.Print Form1.Caption
+            """, ordinaryForm: ordinaryForm, form2Blocks: """
+               Begin VB.TextBox Text1
+                  Height = 300
+                  Width = 900
+               End
+            """, form1Events: """
+            Private WithEvents t As VB.TextBox
+            Public Sub Watch(o As Object)
+                Set t = o
+            End Sub
+            Private Sub t_Change()
+                Me.Caption = t.Text
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().EndWith("second");
+    }
+
+    [AvaloniaFact]
+    public void A_tick_left_from_before_an_unload_does_not_swallow_the_reloaded_forms_own()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            DoEvents
+            Debug.Print "tick old"
+            Unload Form1
+            Form1.Show
+            Form1.Caption = "fresh"
+            Debug.Print "tick new"
+            DoEvents
+            Debug.Print Form1.Caption
+            """, ordinaryForm: true, designerLines: """
+               Begin VB.Timer Timer1
+                  Enabled = 0
+                  Interval = 60000
+               End
+            """, form1Events: """
+            Private Sub Timer1_Timer()
+                Debug.Print "Timer1 ran"
+                Me.Caption = "ticked"
+            End Sub
+            """, onOutput: (window, line) =>
+            {
+                // As a tick that falls due while Sub Main is still running.
+                using var posting = window.Context.Events.Posting();
+                if (line.StartsWith("tick "))
+                    window.Context.ExecuteTimer("Timer1_Timer");
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Count(line => line == "Timer1 ran").Should().Be(1);
+        run.Log.Should().EndWith("ticked");
+    }
+
     // HexIDE's own rule (#7748). VB6 was measured on form focus events only.
     [AvaloniaFact]
     public void Posted_TabStrip_input_cannot_run_in_a_reloaded_form()
