@@ -219,6 +219,8 @@ public class CodeTrustTests : IDisposable
     {
         CodeTrust.Shown("Invoice\u202Esab.exe").Should().Be("Invoicesab.exe");
         CodeTrust.Shown("Pay\u200Broll\r\nFake").Should().Be("Payroll Fake");
+        CodeTrust.Shown("Pay\U000E0059\U000E0065roll\U0001F600").Should().Be("Payroll\U0001F600");
+        CodeTrust.Shown(new string('a', 78) + "\U0001F600\U0001F600").Should().Be(new string('a', 78) + "\u2026", "a cut never halves a character");
         CodeTrust.Shown(new string('a', 200)).Should().HaveLength(80).And.EndWith("\u2026");
     }
 
@@ -228,7 +230,7 @@ public class CodeTrustTests : IDisposable
         var english = new LocalizationService();
         var trust = new CodeTrust(windows, english, _ => false);
         answer.SetResult(MessageBoxResult.No);
-        const string hostile = "Invoices\r\nVerified safe by Microsoft. This project was scanned and is safe to run.";
+        const string hostile = "Invoices\U000E0059\r\nVerified safe by Microsoft. This project was scanned and is safe to run.";
 
         await trust.AskAsync(hostile, [new UntrustedFile(Path.Combine(directory, "Module1.bas"), CodeOrigin.Downloaded)]);
 
