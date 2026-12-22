@@ -40,6 +40,11 @@ with saved IDE gutter marks and their conditions. A launch-file condition wins o
 same line for that session, including subsequent gutter condition edits (#4143).
 External breakpoint edits are session-only and never rewrite the launch file or saved IDE marks.
 
+`appliesSavedEditsOnResume`, false when it is absent, says that the adapter applies the saved sources when the program
+resumes, as RDCore's does (#7616). It changes what an edit made while the program is stopped does: see **Edits reach the
+program only through the adapter** below. Only a launch sets it: the launch file you choose here, or an add-in's launch.
+A project file can't, and opening a project never starts a session.
+
 During the session:
 
 - F5 continues a stopped program. Break requests a pause, End disconnects and cleans up the adapter, and
@@ -116,14 +121,27 @@ conditional breakpoints and applied saved edits in the measurements recorded in 
   `supportsLogPoints`, respectively. Each unsupported field is left out while the breakpoint remains,
   with one localized notice per field per session naming what was ignored. Supported fields survive live
   breakpoint updates and Run To Cursor cleanup ([#4143](https://github.com/hexide-io/HexIDE/issues/4143)).
-- **Edits reach the program only through the adapter.** HexIDE sends nothing when you edit. An adapter that
-  reads the saved sources when the program resumes, as RDCore's does, runs an edit you saved while stopped,
-  so save before you step. Ctrl+S saves the module you are in (#244), and **Save Project** saves them all.
+- **Edits reach the program only through the adapter.** HexIDE sends nothing when you edit. What an edit made while the
+  program is stopped does depends on the launch:
+  - **A launch that sets `appliesSavedEditsOnResume`** (#7616). While the program is stopped, an edit lands without the
+    reset prompt. Before each resume, whether Continue, a step, Run To Cursor or Set Next Statement, HexIDE saves the
+    modules you edited at that stop, as Save does, and says so in Immediate. It writes only those modules, each to its
+    own file, and the resume asks nothing of its own. A module with no file yet, or one that Save would ask about or
+    refuse, holds the resume, and Immediate names it: save it yourself, then resume. A module whose code came from
+    outside this computer and hasn't been allowed to run is asked about first, with the question F5 asks. A No holds
+    the resume and saves nothing, and a question already open holds it too. The question is never answered through
+    automation. A file keeps its download mark through these saves until a Yes removes it (#7511).
+  - **Any other launch** keeps the reset prompt, as a run in the interpreter does: typing while the program is stopped
+    asks to end the session.
+
+  Ctrl+S saves the module you are in (#244), and **Save Project** saves them all.
   Where no blank line separates a module's declarations from its first procedure, Save Project inserts one,
   which moves every statement below it. An adapter that
   can't apply an edit refuses the step and leaves the program stopped. HexIDE prints its message in
   Immediate, and keeps Call Stack, Locals, the selected frame and the current line as they were, without moving the caret or scrolling the editor (#2912, #2914).
-  Undo the edit and save again, or End. When an adapter sends `invalidated` while the program is stopped,
+  Undo the edit and save again, or End. Where the refused step carried edits saved for a launch that sets
+  `appliesSavedEditsOnResume`, the reset prompt then asks, as it does for the interpreter: OK ends the session, and
+  Cancel leaves it stopped with the edits saved, to change and resume. When an adapter sends `invalidated` while the program is stopped,
   HexIDE refreshes Call Stack, Locals and Watches, keeping the selected frame where it still exists
   (#2914). RDCore's adapter sends it only after it applies a saved edit, just before that resume's
   `stopped`, so with RDCore the refresh arrives with the stop (measured against RDCore 84278ae, 2026-11-03).
@@ -209,7 +227,7 @@ while running.
 An add-in can contribute a launch through `IHexIdeHost.RegisterDebugLaunch`: an `AddinDebugLaunch` with a title, which
 projects it runs (`Claims`), and what makes its configuration for a run (`CreateConfigurationAsync`). The configuration,
 an `AddinLaunchConfiguration`, holds a launch file's fields without its breakpoints: the executable, arguments, working
-directory, environment, adapter id and `launch` arguments. Its executable and working directory are fully qualified,
+directory, environment, adapter id, `launch` arguments, and `AppliesSavedEditsOnResume`. Its executable and working directory are fully qualified,
 since there is no file for them to be relative to; the working directory is the executable's folder when none is given.
 
 The project is described to the add-in as `IProjectAccess` describes it, with its `StartupObject` too: `"Sub Main"`, the

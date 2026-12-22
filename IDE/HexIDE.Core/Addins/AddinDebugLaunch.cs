@@ -65,4 +65,12 @@ public sealed record AddinLaunchConfiguration
 
     /// <summary>The <c>launch</c> request's arguments, a JSON object passed to the adapter as it is.</summary>
     public required JsonElement Launch { get; init; }
+
+    /// <summary>
+    /// Whether the adapter applies the saved sources when the program resumes, false by default (#7478, #7616). While a
+    /// session that says so is stopped, an edit lands without the reset prompt. Before each resume, HexIDE saves the
+    /// modules edited since the stop, as Save does, after asking whether any whose code came from outside this computer
+    /// may run. A save that can't complete, or a No, leaves the program stopped.
+    /// </summary>
+    public bool AppliesSavedEditsOnResume { get; init; }
 }

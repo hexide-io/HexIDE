@@ -2690,23 +2690,39 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         var before = external.Stop;
         var inspection = external.Frames;
         string? failure = null;
+        string? held = null;
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void Changed()
         {
             if (!external.IsActive || external.State is HexIDE.Dap.DapSessionState.Ended or HexIDE.Dap.DapSessionState.Faulted
+                || held is not null || external.IsAskingBeforeResume
                 || !external.IsBusy && !external.RunToCursorPending && (failure is not null ||
                 external.Stop is not null && external.Stop != before && external.Frames.Count > 0))
                 completed.TrySetResult();
         }
         void Failed(string message) { failure = message; Changed(); }
+        // A launch that applies saved edits (#7616): a resume its gate held sends nothing, and one waiting on the developer's
+        // answer is reported while it waits, not after the reply's wait has run out.
+        void Notice(string line, bool wasHeld) { if (wasHeld) { held = line; Changed(); } }
         external.Changed += Changed;
         external.Failed += Failed;
+        external.EditsRefused += Failed;
+        external.ResumeNotice += Notice;
         try
         {
             if (start() is { } refused) return refused;
             Changed();
             await Task.WhenAny(completed.Task, Task.Delay(wait, ct));
             ct.ThrowIfCancellationRequested();
+            if (held is not null)
+                return new MutateResult(false, held, "Still paused where it was: the resume was held, and nothing was sent"
+                    + " to the debug adapter. Immediate has the same line.");
+            if (external.IsAskingBeforeResume)
+                return new MutateResult(false, "The resume waits on the developer's answer to whether code from outside this"
+                    + " computer may run.", "Still paused. This session's launch applies saved edits, so the resume first saves the"
+                    + " modules edited at this stop, and some came from outside this computer. That question is the developer's,"
+                    + " and is never answered through automation: ask them. A Yes saves the modules and resumes; a No holds the"
+                    + " resume and saves nothing. Call get_debug_state afterwards to see which.");
             var frame = external.Frames.FirstOrDefault();
             var location = frame.ValueKind == System.Text.Json.JsonValueKind.Object &&
                 frame.TryGetProperty("source", out var source) && source.ValueKind == System.Text.Json.JsonValueKind.Object && source.TryGetProperty("path", out var path) &&
@@ -2728,6 +2744,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         {
             external.Changed -= Changed;
             external.Failed -= Failed;
+            external.EditsRefused -= Failed;
+            external.ResumeNotice -= Notice;
         }
     }
 

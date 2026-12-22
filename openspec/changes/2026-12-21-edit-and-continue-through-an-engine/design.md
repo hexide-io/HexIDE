@@ -136,14 +136,16 @@ The official schema at the commit HexIDE pins (`d2387e875a1ec4c2ed9964edea22617c
       the project's folder.
     - There's no second write path to keep in step.
   - **A save that would ask or refuse holds the resume.** That covers a module Ctrl+S would ask about, refuse, or fail to
-    write. The resume is held, as under (b), and Immediate names the module. A resume never opens a question of its own.
-  - **A project from outside this computer** gets what Ctrl+S gives it today. The run started only after code trust was
-    asked, and the edits saved are the developer's own typing.
-    - **Ctrl+S drops the mark today.** `untrusted-code` says a save "writes a new file that carries no mark", and the
-      next session takes the file as it finds it. Read from the spec and the code, not measured. That launders a
-      downloaded module into local code, and it's filed as #7511 (security).
-    - **So until #7511 keeps the mark,** a resume that would save a module whose mark was seen is held, as above. Once
-      #7511 keeps it, the save keeps it too, since it is Ctrl+S's own path.
+    write, and a module with no file yet, whose save would need the picker. The resume is held, as under (b), and
+    Immediate names the module. The save never asks a question of its own.
+  - **Code from outside this computer runs through a resume only once allowed** (the supervisor's review, 2026-12-22).
+    The start's question covered the files the project had then, and a module added or pasted during the break was never
+    asked about. So before anything is saved or sent, the modules about to be saved are put to the question F5 asks,
+    read as the start reads them (`CodeTrust.Unapproved`). A No holds the resume, saves nothing, and says so in
+    Immediate. A question already open holds the resume too. A module allowed at the start isn't asked about again.
+  - **A save keeps the download mark** (#7511, settled on the Team Desk, built by #7623): a downloaded file keeps its mark
+    through a save until a Yes removes it, and the resume's save is Ctrl+S's own path, so it keeps it too. This replaces
+    the hold this section first proposed for a module whose mark was seen, which predated #7511's answer.
 - **Refusal:** RDCore's -32000 refusal becomes `ResumeRefused` with its message (section 3). An adapter that refuses
   with any other error is treated the same, because the program is stopped either way.
 - **Applied:** `invalidated`, where the adapter sends it, confirms the edit was applied; nothing else does. An adapter
