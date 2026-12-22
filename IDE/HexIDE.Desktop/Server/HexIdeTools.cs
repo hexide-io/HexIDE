@@ -1403,7 +1403,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         else
         {
             if (asks)
-                return RefuseRunner("This project runs more than one way, and F5 would ask which.");
+            {
+                var refusal = RefuseRunner("This project runs more than one way, and F5 would ask which.");
+                return NoEngineNote() is { } none ? refusal with { Error = $"{refusal.Error} {none}" } : refusal;
+            }
             if (service.GetDefaultMakeAndStart(project) is { } makeAndStart)
             {
                 if (makeAndStart.InstalledCaptionKey is { } key)

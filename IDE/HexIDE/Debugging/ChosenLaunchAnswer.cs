@@ -14,8 +14,8 @@ namespace HexIDE.Debugging;
 /// [HexIDE] section needs no watch, as it is read only as the project loads (#6223). A start asks again whatever was
 /// kept (<see cref="Ask"/>), so a kept answer never starts a launch that says no.
 /// <para>
-/// Nothing of a project or a launch is held once it is gone: what was kept is let go of when the project has no choice
-/// or no registered launch for it, when the kept launch is taken out, and when the project is unloaded, as a launch's
+/// Nothing of a project or a launch is held once it is gone: what was kept is let go of when F5 no longer needs its
+/// answer, when the kept launch is taken out, and when the project is unloaded, as a launch's
 /// delegates are an add-in's, in a load context that is let go of when the add-in is.
 /// </para>
 /// </remarks>
@@ -69,16 +69,21 @@ internal sealed class ChosenLaunchAnswer
         }
     }
 
-    /// <summary>The chosen launch, while it is registered and its kept answer is that it runs the project; null otherwise.</summary>
-    public ContributedDebugLaunch? Kept(ProjectDefinition project) =>
-        Resolve(project, fresh: false, out _, out _);
+    /// <summary>Whether F5 can start the chosen launch or ask the user to choose between two launches.</summary>
+    public bool CanStart(ProjectDefinition project, bool canAsk)
+    {
+        var candidates = canAsk && !_choices.HasChoice(project) ? _launches.Launches : [];
+        var canChoose = candidates.Count >= 2;
+        return Resolve(project, fresh: false, out _, out _, keepUnchosenAnswers: canChoose) is not null ||
+            (canChoose && candidates.Where(launch => Answer(project, launch, fresh: false)).Take(2).Count() == 2);
+    }
 
     /// <summary>The chosen launch, while it is registered and says, asked now, that it runs the project; null otherwise.</summary>
     public ContributedDebugLaunch? Ask(ProjectDefinition project, out string? key, out string? unavailableProfileRunner) =>
         Resolve(project, fresh: true, out key, out unavailableProfileRunner);
 
     private ContributedDebugLaunch? Resolve(ProjectDefinition project, bool fresh, out string? key,
-        out string? unavailableProfileRunner)
+        out string? unavailableProfileRunner, bool keepUnchosenAnswers = false)
     {
         ContributedDebugLaunch? profile = null;
         bool profileClaims = false;
@@ -88,7 +93,7 @@ internal sealed class ChosenLaunchAnswer
             var claims = ReferenceEquals(launch, profile) ? profileClaims : Answer(project, launch, fresh);
             return claims ? launch : null;
         }
-        if (profile is null) Release();
+        if (profile is null && !keepUnchosenAnswers) Release();
         return null;
 
         bool CheckProfile(ContributedDebugLaunch candidate)

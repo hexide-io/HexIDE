@@ -187,14 +187,25 @@ public partial class MainViewViewModel : ObservableObject
             or HexIDE.Dap.DapSessionState.Stopped
         : projectRunnerService.IsRunning;
 
+    private bool _showingExternalRunStatus;
+
     private void UpdateRunState()
     {
         // Break is bound directly so a running form's focus cannot divert it from the IDE (#2179).
         BreakProjectCommand.RaiseCanExecutedChanged();
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(WindowTitle));
-        if (IsProgramRunning && !IsInBreakMode)
-            StatusBar.SetImmediateMessage(localization.GetString("Str.StatusBar.Running"));
+        var running = IsProgramRunning && !IsInBreakMode;
+        var externalRunning = running && ExternalDebugger?.IsActive == true;
+        var sameExternalRunStatus = _showingExternalRunStatus && externalRunning;
+        _showingExternalRunStatus = externalRunning;
+        if (running)
+        {
+            var message = localization.GetString("Str.StatusBar.Running");
+            // Adapter startup publishes several updates while the status is already Running. Leave F5's notice up.
+            if (sameExternalRunStatus) StatusBar.SetMessage(message);
+            else StatusBar.SetImmediateMessage(message);
+        }
         else if (IsInBreakMode && debugController.CurrentStop is { ConditionError: { } error } stop)
             StatusBar.SetImmediateMessage(string.Format(localization.GetString("Str.Debug.Conditions.EvaluationFailed"),
                 stop.ConditionExpression, stop.Module, stop.Line, error));
