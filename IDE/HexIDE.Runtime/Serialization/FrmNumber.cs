@@ -8,7 +8,8 @@ internal static class FrmNumber
 {
     private const NumberStyles Fraction = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
 
-    // Only these fields were measured with a locale decimal separator (oracle PR #7662), the Font on a Label.
+    // Only these fields were measured with a locale decimal separator (oracle PR #7662), the Font on a Label, on an
+    // ordinary form. That an MDI form's controls follow the same rule is inferred, not measured (#7768).
     // A carried control that reads its own Font block, such as a ListView, still gets the text (#7768).
     internal static bool IsFontSize(string componentType, string block, string member) =>
         componentType.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) && block.Equals("Font", StringComparison.OrdinalIgnoreCase) && member.Equals("Size", StringComparison.OrdinalIgnoreCase);
