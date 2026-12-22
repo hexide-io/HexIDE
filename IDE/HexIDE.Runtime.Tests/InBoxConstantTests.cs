@@ -255,6 +255,39 @@ public class InBoxConstantTests : BaseVBTestFixture
                         new Vb6Value("Long"), new Vb6Value("Long")]);
     }
 
+    // #7582, SP6 native and p-code: a-typed-selector-and-a-variant-one.md, "A built-in constant's type, and FormatDateTime given one".
+    [Theory]
+    [InlineData("vbShortDate", "Long", 3L)]
+    [InlineData("vbLongDate", "Long", 3L)]
+    [InlineData("vbGeneralDate", "Long", 3L)]
+    [InlineData("vbTextCompare", "Long", 3L)]
+    [InlineData("vbRed", "Long", 3L)]
+    [InlineData("vbTrue", "Long", 3L)]
+    [InlineData("vbUseSystem", "Long", 3L)]
+    [InlineData("vbCrLf", "String", 8L)]
+    public async Task Measured_constants_report_their_type(string name, string type, long code)
+    {
+        await Run($"Debug.Print TypeName({name})\nDebug.Print VarType({name})\n");
+        AssertDebugLog([new Vb6Value(type), new Vb6Value(code)]);
+    }
+
+    // The subtype alone can't tell a typed constant from a Variant holding the same value: `vbRed * m`, with m a Long
+    // of 10000000, overflows only when vbRed keeps its fixed type (#7582's review).
+    [Theory]
+    [InlineData("vbShortDate")]
+    [InlineData("vbLongDate")]
+    [InlineData("vbGeneralDate")]
+    [InlineData("vbTextCompare")]
+    [InlineData("vbRed")]
+    [InlineData("vbTrue")]
+    [InlineData("vbUseSystem")]
+    [InlineData("vbCrLf")]
+    public async Task Measured_constants_keep_their_fixed_type(string name)
+    {
+        await Run($"Debug.Print {name}\n");
+        debug.Should().ContainSingle().Which.HasFixedType.Should().BeTrue(name);
+    }
+
     [Fact]
     public async Task TheStdoleConstantsAreReachableBareDespiteTheirGenericNames()
     {
