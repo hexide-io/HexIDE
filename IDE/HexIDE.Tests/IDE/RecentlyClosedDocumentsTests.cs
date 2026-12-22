@@ -1,7 +1,6 @@
 using Avalonia.Input;
 using Dock.Model.Mvvm.Controls;
 using HexIDE.Forms.ViewModels;
-using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.TwinBasic;
 using HexIDE.Projects;
@@ -51,13 +50,13 @@ public class RecentlyClosedDocumentsTests : IdeCompositionTestBase
         history.Entries.Select(e => e.Title).Should().Equal(Enumerable.Range(1, 20).Reverse().Select(i => i.ToString()));
     }
 
-    [Vb6Format]
+    [StandInProjectFormat]
     [AvaloniaFact]
     public void CodeReopensWithCaretAndDesignerReopensAsDesigner()
     {
         var (_, dock, editors, _) = Shell();
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        var form = new FormDefinition(project, FormComponentClass.Instance, "Form1");
+        var form = new FormDefinition(project, StandInFormClass.Instance, "Form1");
         project.AddForm(form);
         form.UpdateCode("Option Explicit" + Environment.NewLine);
         editors.EditCode(form);
@@ -91,13 +90,13 @@ public class RecentlyClosedDocumentsTests : IdeCompositionTestBase
         Unload(project);
     }
 
-    [Vb6Format]
+    [StandInProjectFormat]
     [AvaloniaFact]
     public void RemovingDocumentPrunesItsCodeAndDesignerImmediately()
     {
         var (_, dock, editors, _) = Shell();
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        var form = new FormDefinition(project, FormComponentClass.Instance, "Form1");
+        var form = new FormDefinition(project, StandInFormClass.Instance, "Form1");
         project.AddForm(form);
         form.UpdateCode("Option Explicit" + Environment.NewLine);
         editors.EditCode(form);
@@ -109,7 +108,7 @@ public class RecentlyClosedDocumentsTests : IdeCompositionTestBase
         Unload(project);
     }
 
-    [Vb6Format]
+    [StandInProjectFormat]
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -131,7 +130,7 @@ public class RecentlyClosedDocumentsTests : IdeCompositionTestBase
         Unload(project);
     }
 
-    [Vb6Format]
+    [StandInProjectFormat]
     [AvaloniaFact]
     public void UnloadingProjectPrunesItsHistoryAndDoesNotRecordItsClosingTabs()
     {

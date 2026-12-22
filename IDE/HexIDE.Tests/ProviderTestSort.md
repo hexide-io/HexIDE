@@ -42,7 +42,6 @@ A test that reaches the provider only at run time, through the application's com
 | `IDE/FileWatcherServiceTests.cs` | split |
 | `IDE/HeaderRefresherTests.cs` | split |
 | `IDE/MarkThroughSaveTests.cs` | split |
-| `IDE/RecentlyClosedDocumentsTests.cs` | split |
 | `IDE/UserFileWriteFailureTests.cs` | split |
 | `IDE/Vb6ToolchainDiagnosticsTests.cs` | split |
 | `IDE/Vb6ToolchainReplacementTests.cs` | split |
