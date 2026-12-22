@@ -139,7 +139,9 @@ public class CarriedControlStackingTests
             """, "up1 1");
     }
 
-    // The first saved block is on top within its plane (in-box-controls-the-animation.md, #1096).
+    // The first saved block is on top within its plane (in-box-controls-the-animation.md, #1096). A carried FlatScrollBar
+    // and UpDown overlapping in a Frame follow it in VB6 SP6, measured 2026-12-22 (how-a-running-form-stacks-its-controls.md,
+    // "Carried controls in a Frame, and project UserControls").
     [AvaloniaTheory]
     [InlineData("Form", 1)]
     [InlineData("Form", 1.5)]
@@ -271,8 +273,9 @@ public class CarriedControlStackingTests
         Named(run, "Label1").ZIndex.Should().BeLessThan(Named(run, "UpDown1").ZIndex);
     }
 
-    // #7536 round 2 applies the plane rule in docs/vb6-fidelity-oracle/how-a-running-form-stacks-its-controls.md
-    // to project UserControls, whose Windowless setting is recorded in usercontrol-files.md.
+    // A project UserControl takes the plane its .ctl's Windowless setting gives it (usercontrol-files.md), as VB6 SP6 was
+    // measured doing on 2026-12-22 (how-a-running-form-stacks-its-controls.md, "Carried controls in a Frame, and project
+    // UserControls").
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(1.5)]
@@ -322,7 +325,9 @@ public class CarriedControlStackingTests
 
     // #7631: an element loaded into a UserControl array takes its .ctl's plane, so it goes under its template as a loaded
     // CommandButton goes under its own (#1497). With only the template's plane read from the .ctl, a windowless element
-    // landed in the windowed plane, above its template even after the template's ZOrder 0.
+    // landed in the windowed plane, above its template even after the template's ZOrder 0. In VB6 SP6 a loaded element goes
+    // under its template, windowless as windowed, measured 2026-12-22 (how-a-running-form-stacks-its-controls.md, "Carried
+    // controls in a Frame, and project UserControls").
     [AvaloniaTheory]
     [InlineData("Windowless = -1", 1, "")]
     [InlineData("Windowless = -1", 1.5, "")]
