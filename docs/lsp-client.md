@@ -370,7 +370,7 @@ The window also offers Add and Edit for user language-server definitions and Cus
 ones (#1209). Its field form validates through the configuration loader and previews the full command
 before Save records it as seen. The JSONC file remains authoritative: saves patch only changed values,
 preserve unrelated entries and comments, and refuse a file changed since the form opened. See
-[editing connections](language-servers.md#editing-in-the-window). File watching and Test connection remain deferred.
+[editing connections](language-servers.md#editing-in-the-window). Each definition also has a [Test](language-servers.md#testing-an-entry) button. File watching remains deferred.
 
 Server-card labels share a content-sized column, keeping their values aligned with a gap even
 for longer translations. State ages refresh once per second while the view is visible; the
