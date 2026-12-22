@@ -838,8 +838,6 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         }
     }
 
-    // Keeps what an add-in contributed, to take out when it is disabled or its consent is revoked; taken out at once when
-    // it is already. A composed owner has no package to disable, so a package's state never reaches it (#5597).
     // Turned off, consent withdrawn, or revoked, since it loaded. Its code stays loaded until HexIDE restarts, so what it
     // registered is taken out, and its event handlers, commands and menu items no longer run (#5577, #7803).
     private bool IsWithdrawn(AddinContext ctx)
@@ -848,6 +846,8 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             return _disabled.Contains(ctx.PackageDirectory) || _revokedConsent.Contains(ctx.Info.ManifestHash) || ctx.RevokedMidSession;
     }
 
+    // Keeps what an add-in contributed, to take out when it is disabled or its consent is revoked; taken out at once when
+    // it is already. A composed owner has no package to disable, so a package's state never reaches it (#5597).
     internal void TrackContribution(AddinOrigin owner, IDisposable contribution)
     {
         lock (_serverTrustGate)

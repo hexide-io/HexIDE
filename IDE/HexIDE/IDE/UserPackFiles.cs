@@ -14,9 +14,12 @@ namespace HexIDE.IDE;
 /// </summary>
 internal static class UserPackFiles
 {
-    /// <summary>The <c>.json</c> files in <paramref name="directory"/>, by name, without its links, each of which is logged.
-    /// Throws as <see cref="Directory.GetFiles(string)"/> does.</summary>
-    public static List<string> List(string directory)
+    /// <summary>The <c>.json</c> files in <paramref name="directory"/>, by name, without its links or any file that can't be
+    /// told from one, each of which is logged. Throws as <see cref="Directory.GetFiles(string)"/> does.</summary>
+    public static List<string> List(string directory) => List(directory, Links.IsLink);
+
+    /// <summary><see cref="List(string)"/>, with the question of what is a link given, so that a test can make it fail.</summary>
+    internal static List<string> List(string directory, Func<FolderEntries.Entry, bool> isLink)
     {
         var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         var files = new List<string>();
@@ -24,10 +27,18 @@ internal static class UserPackFiles
         {
             if (!entry.Path.EndsWith(".json", comparison))
                 continue;
-            if (Links.IsLink(entry))
-                Log.Warning("{File} is a link, so it isn't read. Copy the file itself there instead", entry.Path);
-            else if (!entry.IsDirectory)
-                files.Add(entry.Path);
+            try
+            {
+                if (isLink(entry))
+                    Log.Warning("{File} is a link, so it isn't read. Copy the file itself there instead", entry.Path);
+                else if (!entry.IsDirectory)
+                    files.Add(entry.Path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Windows opens a marked file, such as a cloud placeholder, to ask. One that can't be opened mustn't hide the rest.
+                Log.Warning(ex, "{File} can't be checked for being a link, so it isn't read", entry.Path);
+            }
         }
         return files;
     }

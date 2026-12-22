@@ -81,6 +81,22 @@ public sealed class UserPackFilesTests : IDisposable
         new KeymapService(linked).AvailableKeymaps.Should().Contain("xx-own");
     }
 
+    // Windows asks a marked file about itself, which can fail for one such as a cloud placeholder.
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public void A_file_that_cannot_be_checked_is_left_out_and_hides_no_other(Type failure)
+    {
+        foreach (var name in new[] { "a.json", "b.json" })
+            File.WriteAllText(Path.Combine(Packs, name), "{}");
+
+        var listed = UserPackFiles.List(Packs, entry => Path.GetFileName(entry.Path) == "b.json"
+            ? throw (Exception)Activator.CreateInstance(failure)!
+            : false);
+
+        listed.Select(Path.GetFileName).Should().Equal("a.json", "xx-own.json");
+    }
+
     [Fact]
     public void Only_json_files_are_listed_in_name_order()
     {
