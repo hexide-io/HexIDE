@@ -140,6 +140,81 @@ public sealed class LanguageServerReachTests : IDisposable
         asked.Should().ContainSingle().Which.Should().Contain(@"Common\Shared.bas", "the question shows the text the file wrote");
     }
 
+    // A project its .vbp names a member in, loaded as HexIDE loads one, so a refusal is recorded by the loader itself.
+    private async Task<(ProjectDefinition Project, string Folder)> Loaded(string name, string memberLine)
+    {
+        var folder = Folder(name);
+        File.WriteAllText(Path.Combine(folder, "Module1.bas"), "Attribute VB_Name = \"Module1\"\r\nSub Main()\r\nEnd Sub\r\n");
+        var path = Path.Combine(folder, name + ".vbp");
+        File.WriteAllText(path, $"Type=Exe\r\nModule=Module1; Module1.bas\r\n{memberLine}\r\nName=\"{name}\"\r\n");
+        var project = (await new HexIDE.Runtime.Serialization.ProjectLoader()
+            .LoadAsync(path, Substitute.For<HexIDE.Runtime.Serialization.IDeserializeErrorSink>())).Project;
+        project.RefusedMembers.Should().ContainSingle("the load refuses the member the line names");
+        loaded.Add(project);
+        return (project, folder);
+    }
+
+    [AvaloniaFact]
+    public async Task One_yes_about_a_module_on_another_computer_covers_every_project_naming_it()
+    {
+        // #7618: a path naming another computer leads there from any folder, so it's kept as it names it.
+        var (a, first) = await Loaded("A", @"Module=Remote; \\192.0.2.1\hexide\Remote.bas");
+        var (_, second) = await Loaded("B", @"Module=Remote; \\192.0.2.1\hexide\Remote.bas");
+        var reach = Reach();
+        reach.MayTell(first).Should().BeFalse();
+        reach.MayTell(second).Should().BeFalse();
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await reach.AskAsync("Some Server", Uri(a.Modules.Single().AbsolutePath!), TestContext.Current.CancellationToken))
+            .Should().BeTrue();
+
+        reach.MayTell(first).Should().BeTrue();
+        reach.MayTell(second).Should().BeTrue("the Yes was about the same place on that computer");
+        asked.Should().ContainSingle();
+    }
+
+    public static bool OnWindows => OperatingSystem.IsWindows();
+
+    // Each spelling is kept as written, never resolved (#6120), so a Yes about one never covers another, either way round.
+    [AvaloniaTheory]
+    [InlineData(@"\\192.0.2.1\hexide\..\other\Remote.bas", @"\\192.0.2.1\other\Remote.bas")]
+    [InlineData(@"\\192.0.2.1\other\Remote.bas", @"\\192.0.2.1\hexide\..\other\Remote.bas")]
+    // Within one share, where resolving `..` would fold the two into one key.
+    [InlineData(@"\\192.0.2.1\hexide\Sub\..\Remote.bas", @"\\192.0.2.1\hexide\Remote.bas")]
+    [InlineData(@"\\192.0.2.1\hexide\Remote.bas", @"\\192.0.2.1\hexide\Sub\..\Remote.bas")]
+    [InlineData(@"\\?\UNC\192.0.2.1\hexide\Remote.bas", @"\\192.0.2.1\hexide\Remote.bas")]
+    [InlineData(@"\\192.0.2.1\hexide\Remote.bas", @"\\?\UNC\192.0.2.1\hexide\Remote.bas")]
+    [InlineData(@"\\.\UNC\192.0.2.1\hexide\Remote.bas", @"\\192.0.2.1\hexide\Remote.bas")]
+    [InlineData(@"\\192.0.2.1\hexide\Remote.bas", @"\\.\UNC\192.0.2.1\hexide\Remote.bas")]
+    public async Task A_yes_about_one_spelling_of_a_path_leaves_another_spelling_held(string allowed, string other)
+    {
+        var (a, first) = await Loaded("A", "Module=Remote; " + allowed);
+        var (_, second) = await Loaded("B", "Module=Remote; " + other);
+        var reach = Reach();
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await reach.AskAsync("Some Server", Uri(a.Modules.Single().AbsolutePath!), TestContext.Current.CancellationToken))
+            .Should().BeTrue();
+
+        reach.MayTell(first).Should().BeTrue();
+        reach.MayTell(second).Should().BeFalse($"{other} isn't kept as {allowed}");
+    }
+
+    [AvaloniaFact(Skip = "A file stream is Windows'.", SkipUnless = nameof(OnWindows))]
+    public async Task A_refused_relative_member_loaded_in_two_folders_is_still_asked_about_separately()
+    {
+        var (a, first) = await Loaded("A", @"Module=Shared; Common\Shared.bas:secret");
+        var (_, second) = await Loaded("B", @"Module=Shared; Common\Shared.bas:secret");
+        var reach = Reach();
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await reach.AskAsync("Some Server", Uri(a.Modules.Single().AbsolutePath!), TestContext.Current.CancellationToken))
+            .Should().BeTrue();
+
+        reach.MayTell(first).Should().BeTrue();
+        reach.MayTell(second).Should().BeFalse("a relative path leads somewhere else from each folder");
+    }
+
     private const string ShortName = @"C:\PROGRA~1";
 
     public static bool HasShortName => OperatingSystem.IsWindows() && Directory.Exists(ShortName)

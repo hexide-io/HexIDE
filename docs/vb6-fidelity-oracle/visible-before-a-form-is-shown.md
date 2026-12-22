@@ -133,3 +133,34 @@ for the intrinsic controls. No control in this probe is hidden in its own right,
 **HexIDE.** On main at `01ea0991c`, `VBVisibility.Get` finds the form through the control's logical ancestors
 (`IDE/HexIDE.Runtime/BuiltinControls/VBVisibility.cs:80-82`). A container's child canvas isn't among them during
 `Form_Load`, so a TextBox inside a Frame or PictureBox read True there. #7504 finds the form the control was declared in.
+
+## Visible during Load on an MDI form and an MDI child (2026-12-22, #7528, `/make`, native and p-code, SP6)
+
+**Asked because** of PR #7627 (#7528), which registers a contained control's declaring form during Load on an MDI form
+and an MDI child. With it, a TextBox and a carried UpDown in a PictureBox read `Visible` False during Load there, where
+HexIDE's main read True. The section above measured an ordinary form only.
+
+**The probe.** va, VB6 SP6 `/make`, native code and p-code, each EXE run on the Win10 guest's console.
+- **MDIForm1** has a File menu and `Picture1`, aligned to the top and 900 high. Picture1 holds Text1, UpDown1 (an
+  `MSComCtl2.UpDown`) and Frame1, which holds Text2 and UpDown2.
+- **Form1**, an MDI child, holds Text0 on the form, an unaligned Picture1 holding Text1 and UpDown1, and Frame1 holding
+  Text2 and UpDown2.
+- **Form2** holds the same controls as Form1 on an ordinary form, as the control.
+
+`Sub Main` ran `MDIForm1.Show`, `DoEvents`, `Form1.Show`, `DoEvents`, `Form2.Show` and `DoEvents`, and read every
+control's `Visible` after each. Each form's Load and Activate read them too. **Native and p-code logged the same lines,**
+and `Err.Number` was 0.
+
+| Read | MDIForm1 | Form1, the MDI child | Form2, ordinary |
+|---|---|---|---|
+| in Load | **every control False**, Picture1 and Frame1 included | **every control False**, Text0 included | every control False |
+| straight after `Show` | True | True | True |
+| in Activate | True | True | True |
+| after `DoEvents` | True | True | True |
+
+**So an MDI form and an MDI child follow the ordinary form here.** During Load every control reads False: inside the
+MDI form's aligned PictureBox, in a Frame inside it, and in a PictureBox or Frame on the child, the UpDown as the
+intrinsic controls do. Once shown, every control reads True.
+
+**HexIDE.** Main at `233a8935c` reads True during Load for a TextBox and a carried UpDown in a PictureBox, on an MDI form
+and on an MDI child (Astra's review of PR #7627 ran it). PR #7627 reads False there.

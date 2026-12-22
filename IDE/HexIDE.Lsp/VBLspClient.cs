@@ -465,7 +465,8 @@ public sealed class VBLspClient : ILspClient
         var rpc = new LspJsonRpc(handler, receiver);
         var watched = new WatchedFileRegistrations(
             () => _workspace?.Folders.Select(f => f.Directory).ToArray() ?? [],
-            p => rpc.NotifyWithParameterObjectAsync(WatchedFileRegistrations.Method, p), _logger);
+            p => rpc.NotifyWithParameterObjectAsync(WatchedFileRegistrations.Method, p), _logger,
+            mayTell: path => MayTellWatchedFile?.Invoke(path) ?? true);
         receiver.WatchedFiles = watched;
         _watchedFiles = watched;
         rpc.Disconnected += (_, _) => watched.Dispose();
@@ -3066,6 +3067,13 @@ public sealed class VBLspClient : ILspClient
     }
 
     private WatchedFileRegistrations? _watchedFiles;
+
+    /// <summary>
+    /// Whether this server may be told about a file changing at a path, which the registry sets as it makes the connection
+    /// (#7632). Asked as each batch of watched-file events is sent, the disk's as well as HexIDE's own, so the answer is the
+    /// one in force then. Null tells it everything, as for a connection no registry made.
+    /// </summary>
+    internal Func<string, bool>? MayTellWatchedFile { get; set; }
 
     public void NotifyWatchedFile(string path, int type) => _watchedFiles?.Notify(path, type);
 
