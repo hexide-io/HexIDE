@@ -25,6 +25,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     private readonly HashSet<VBAlign> sharedEdges = reversedFileOrder.GroupBy(entry => entry.Edge)
         .Where(edge => edge.Count() > 1).Select(edge => edge.Key).ToHashSet();
 
+    private bool initialResizeRaised;
+
     internal static bool ScrollBarsEnabled(ComponentInstance root) =>
         VBLoader.RawNumber(root, "ScrollBars") != 0
         && !root.UnknownRawProperties.Any(property => property.Name.Equals("ScrollBars", StringComparison.OrdinalIgnoreCase)
@@ -149,6 +151,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             }
             else if (edge is not (VBAlign.vbAlignTop or VBAlign.vbAlignBottom or VBAlign.vbAlignLeft or VBAlign.vbAlignRight))
                 throw MDIFormRunRefusal.For($"MDIForm (PictureBox Align {(int)edge})");
+            else if (edge == VBAlign.vbAlignRight && component.IsControlArrayElement)
+                throw MDIFormRunRefusal.For("MDIForm (aligned PictureBox array on the right edge)");
 
             CheckEdge(edge, component.BaseClass, AlignedControlLayout.SavedPosition(component, edge),
                 component.GetPropertyOrDefault(VBProperties.VisibleProperty));
@@ -230,6 +234,9 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     internal bool SharesEdge(Control control) =>
         controls.Any(entry => entry.Control == control && sharedEdges.Contains(entry.Edge));
 
+    internal bool IsRightAligned(VBPictureBox control) =>
+        controls.Any(entry => entry.Control == control && entry.Edge == VBAlign.vbAlignRight);
+
     internal VBPictureBox[] ResizeClient(bool preserveScrollBars = false)
     {
         var client = ClientSize();
@@ -240,7 +247,11 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
         return Apply(Plan(client, resizeHidden: true), preserveScrollBars);
     }
 
-    internal void RaiseInitialResize() => RaiseResize(controls.Select(entry => entry.Control).OfType<VBPictureBox>());
+    internal void RaiseInitialResize()
+    {
+        RaiseResize(controls.Select(entry => entry.Control).OfType<VBPictureBox>());
+        initialResizeRaised = true;
+    }
 
     internal static void RaiseResize(IEnumerable<VBPictureBox> controls)
     {
@@ -252,6 +263,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     {
         if (property == VBProperties.TopProperty || property == VBProperties.LeftProperty)
         {
+            if (IsRightAligned(control))
+                throw MDIFormRunRefusal.For($"MDIForm (PictureBox {property.Name} on the right edge)");
             if (SharesEdge(control))
                 throw MDIFormRunRefusal.For($"MDIForm (PictureBox {property.Name} on a shared edge)");
             return false;
@@ -284,9 +297,9 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
         }
 
         // #7495 ta and tb: changing the right box's Width raises only its Resize.
-        if (property == VBProperties.WidthProperty
-            && controls.Any(entry => entry.Control == control && entry.Edge == VBAlign.vbAlignRight)
-            && planAfterSize.Changed is [var picture] && picture == control)
+        if (property == VBProperties.WidthProperty && initialResizeRaised && IsRightAligned(control)
+            && planAfterSize.Changed is [var picture] && picture == control
+            && OtherBoundsUnchanged(control, planAfterSize.Bounds))
         {
             RaiseResize(Apply(planAfterSize));
             return true;
@@ -294,15 +307,17 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
         // Step 4 settles the order only when the top at an earlier TabIndex and one left PictureBox resize.
         // #7495 ta measures the same order with the PictureBox on the right edge.
+        // tc measures that same pair of Resize events with the saved file order reversed.
         var top = controls.FirstOrDefault(entry => entry.Edge == VBAlign.vbAlignTop).Control;
-        var side = controls.FirstOrDefault(entry => entry.Edge is VBAlign.vbAlignLeft or VBAlign.vbAlignRight).Control as VBPictureBox;
-        if (property != VBProperties.HeightProperty || SharesEdge(control) || control != top || side is null
-            || !reversedFileOrder.Select(entry => entry.Control).OfType<VBPictureBox>()
-                .Where(planAfterSize.Changed.Contains).SequenceEqual(new[] { control, side }))
+        var (side, edge, _) = controls.FirstOrDefault(entry => entry.Edge is VBAlign.vbAlignLeft or VBAlign.vbAlignRight);
+        var order = edge == VBAlign.vbAlignRight ? controls : reversedFileOrder;
+        if (property != VBProperties.HeightProperty || SharesEdge(control) || control != top || side is not VBPictureBox sideBox
+            || !order.Select(entry => entry.Control).OfType<VBPictureBox>()
+                .Where(planAfterSize.Changed.Contains).SequenceEqual(new[] { control, sideBox }))
             throw MDIFormRunRefusal.For($"MDIForm (PictureBox {property.Name} assignment)");
 
         Apply(planAfterSize);
-        RaiseResize([side, control]);
+        RaiseResize([sideBox, control]);
         return true;
     }
 
@@ -347,6 +362,17 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 resized.Add(picture);
         }
         return new PlanResult(remaining, bounds, [.. resized]);
+    }
+
+    private bool OtherBoundsUnchanged(Control changed, Rect[] bounds)
+    {
+        for (var i = 0; i < controls.Length; i++)
+        {
+            var control = controls[i].Control;
+            if (control != changed && bounds[i] != new Rect(Canvas.GetLeft(control), Canvas.GetTop(control), control.Width, control.Height))
+                return false;
+        }
+        return true;
     }
 
     private VBPictureBox[] Apply(PlanResult plan, bool preserveScrollBars = false)

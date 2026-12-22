@@ -243,8 +243,13 @@ public static class AvaloniaMethodsInteroperability
     {
         if (MdiFormLayout.OfBar(c) is not null)
             throw MDIFormRunRefusal.For($"MDIForm ({VB6BuiltIns.ControlTypeName(c)} Move)");
-        if (c is VBPictureBox && MdiFormLayout.Of(c)?.SharesEdge(c) == true)
-            throw MDIFormRunRefusal.For("MDIForm (PictureBox Move on a shared edge)");
+        if (c is VBPictureBox box && MdiFormLayout.Of(box) is { } layout)
+        {
+            if (layout.IsRightAligned(box))
+                throw MDIFormRunRefusal.For("MDIForm (PictureBox Move on the right edge)");
+            if (layout.SharesEdge(box))
+                throw MDIFormRunRefusal.For("MDIForm (PictureBox Move on a shared edge)");
+        }
         // #1474: a TextBox's optional gap, by name or position, raises 448 before anything moves.
         if (c is VBTextBox && args.Skip(1).Any(a => a.IsMissing))
             throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);

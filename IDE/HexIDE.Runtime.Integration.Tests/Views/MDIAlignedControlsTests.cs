@@ -231,6 +231,37 @@ public class MDIAlignedControlsTests
             "before Picture3.Width", "P3 Resize|1200|3615", "assignment returned", "4860|0|1200|3615", "area|4800");
     }
 
+    // #7495, tc: VB6 SP6 native and p-code, oracle PR #7659 and the round 2 measurements.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Top_height_resizes_the_right_box_first_when_the_top_box_is_first_in_the_file(double scaling)
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            Debug.Print "Show returned"
+            DoEvents
+            With MDIForm1
+                Debug.Print {Geometry(".Picture3")}
+                .Picture1.Height = 1200
+                Debug.Print "assignment returned"
+                DoEvents
+                Debug.Print {Geometry(".Picture3")}
+                Debug.Print .ScaleWidth & "|" & .ScaleHeight
+            End With
+            """, scaling: scaling,
+            mdiBlocks: Blocks(Picture("Picture1", 1, 0), Picture("Picture2", 2, 1), Picture("Picture3", 4, 2), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""",
+            mdiEvents: Blocks(PictureResize(1), PictureResize(2), PictureResize(3)));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(
+            "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "3600|1755",
+            "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|1815", "Show returned", "MDIForm1 Activate",
+            "3660|600|900|1815", "P3 Resize|900|1215", "P1 Resize|4560|1200", "assignment returned",
+            "3660|1200|900|1215", "3600|1155");
+    }
+
     // #7090 step 6, with the window system's 301-device-pixel height for 201 DIPs at 150%.
     [AvaloniaFact]
     public void The_platform_report_after_a_width_assignment_does_not_raise_a_second_MDI_Resize()
@@ -463,6 +494,19 @@ public class MDIAlignedControlsTests
         Refuses(Blocks(Picture("Picture2", 4, 1, "Left = 2760"), Picture("Picture1", 4, 0, "Left = 3660")),
             "MDIForm (two aligned controls on the right edge)");
 
+    // #7495 round 2 leaves right-edge control arrays, positioning and Width before Show unmeasured.
+    [AvaloniaFact]
+    public void An_indexed_right_box_refuses_before_Initialize() =>
+        Refuses(Picture("Picture3", 4, 0, "Index = 0"), "MDIForm (aligned PictureBox array on the right edge)");
+
+    [AvaloniaTheory]
+    [InlineData("Left = 120", "Left")]
+    [InlineData("Top = 120", "Top")]
+    [InlineData("Move 120, 120", "Move")]
+    public void Direct_positioning_of_a_right_box_refuses(string statement, string member) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), $"MDIForm (PictureBox {member} on the right edge)",
+            $"MDIForm1.Show\r\nMDIForm1.Picture3.{statement}");
+
     [AvaloniaFact]
     public void A_box_on_each_side_refuses_before_Initialize() =>
         Refuses(Blocks(Picture("Picture2", 4, 1), Picture("Picture1", 3, 0)),
@@ -558,6 +602,22 @@ public class MDIAlignedControlsTests
         Refuses(Picture("Picture3", 3, 0), "MDIForm (PictureBox Width assignment)",
             "MDIForm1.Show\r\nMDIForm1.Picture3.Width = 1200");
 
+    // #7495 round 2: this plan would move Picture1 even though only Picture3 would resize.
+    [AvaloniaFact]
+    public void A_right_box_refuses_Width_assignment_that_would_move_the_top_box() =>
+        Refuses(Blocks(Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
+            "MDIForm (PictureBox Width assignment)", """
+            MDIForm1.Show
+            DoEvents
+            MDIForm1.Picture1.Left = 300
+            MDIForm1.Picture3.Width = 1200
+            """);
+
+    [AvaloniaFact]
+    public void A_right_box_refuses_Width_assignment_in_the_first_Load() =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (PictureBox Width assignment)",
+            "MDIForm1.Show", mdiLoad: "Picture3.Width = 1200");
+
     [AvaloniaFact]
     public void Top_height_with_a_left_neighbour_later_in_the_file_refuses() =>
         Refuses(Blocks(Picture("Picture1", 1, 1), Picture("Picture3", 3, 0)),
@@ -642,9 +702,10 @@ public class MDIAlignedControlsTests
         run.Errors.Should().BeEmpty();
     }
 
-    private static void Refuses(string blocks, string feature, string? statement = null, IDeserializeErrorSink? errorSink = null)
+    private static void Refuses(string blocks, string feature, string? statement = null, IDeserializeErrorSink? errorSink = null,
+        string mdiLoad = "")
     {
-        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks, errorSink: errorSink);
+        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks, errorSink: errorSink, mdiLoad: mdiLoad);
         var refusal = run.Errors.Should().ContainSingle().Which;
         var named = refusal.Should().BeOfType<MDIFormRunRefusal>("the statement should refuse the MDI feature: {0}", refusal.Message).Which;
         named.Feature.Should().Be(feature);

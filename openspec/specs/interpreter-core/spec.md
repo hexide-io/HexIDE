@@ -4755,7 +4755,7 @@ This extends the intrinsic-control measurements by inference in [#7494](https://
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a project UserControl, carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left or right edge, a right PictureBox with an aligned control on the left edge, a StatusBar sharing the top edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a project UserControl, carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left or right edge, a right PictureBox with a saved Index or an aligned control on the left edge, a StatusBar sharing the top edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form
@@ -4798,12 +4798,19 @@ This extends the intrinsic-control measurements by inference in [#7494](https://
 
 #### Scenario: Resize the aligned controls and workspace
 
-- **WHEN** a PictureBox alone on the top edge changes Height, only that control and a side PictureBox change size, and the side box precedes the top box in the saved form
+- **WHEN** a PictureBox alone on the top edge changes Height and only that control and a side PictureBox change size, with the side box on the right or a left box that precedes the top box in the saved form
 - **THEN** the runtime SHALL raise Resize on the side PictureBox first and the top PictureBox second
 - **AND** a Height assignment to a PictureBox on a shared edge SHALL succeed when no other PictureBox changes size, with Resize only if the assigned box changes size
-- **AND** a Width assignment to a right PictureBox SHALL succeed when only that box changes size, raising its Resize without an MDI Resize
+- **AND** a Width assignment to a right PictureBox SHALL succeed after the first Show when that box changes size and every other aligned control keeps its position and size, raising only the box's Resize
 - **AND** other PictureBox Width and Height assignments SHALL refuse naming #5313
 - **AND** changing a PictureBox's visibility raises Resize only on PictureBoxes whose size changes, refusing if several would resize
+
+The right-edge assignment cases follow ta, tb and tc in [oracle PR #7659](https://github.com/hexide-io/HexIDE/pull/7659) and [#7495](https://github.com/hexide-io/HexIDE/issues/7495).
+
+#### Scenario: Refuse direct positioning of a right-aligned PictureBox
+
+- **WHEN** the program assigns Left or Top to a right-aligned MDI PictureBox or calls its Move method
+- **THEN** the runtime SHALL refuse at the statement and name the operation and #5313 without changing the layout
 
 #### Scenario: Refuse a re-show or direct positioning on a shared edge
 
