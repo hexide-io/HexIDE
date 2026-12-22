@@ -399,6 +399,15 @@ Measured in `docs/vb6-fidelity-oracle/what-a-usercontrols-writeproperties-hands-
 - **WHEN** a program executes Unload Me
 - **THEN** Form_Unload runs before each element's Hide and Terminate, in index order
 
+#### Scenario: Unloading a runtime-loaded element on its own
+- **WHEN** a program executes Unload on a runtime-loaded UserControl array element
+- **THEN** a shown element SHALL run Hide and then Terminate, and an element left hidden SHALL run Terminate alone
+- **AND** an element made visible in Form_Load and unloaded before Show SHALL run Terminate alone
+- **AND** when a shown element contains a shown UserControl, the inner control SHALL run Hide and Terminate after the outer element's Terminate
+- **AND** WriteProperties SHALL not run during Unload
+
+Measured in [#7560](../../../docs/vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md#unloading-an-element-on-its-own-2026-12-22-7560-sp6) and [#7710](../../../docs/vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md#an-element-shown-and-unloaded-before-its-form-shows-2026-12-22-7710-sp6).
+
 ### Requirement: A running UserControl SHALL read and set the measured members of its own Extender
 
 Bare and UserControl-qualified Extender SHALL identify the same placement after Initialize and support

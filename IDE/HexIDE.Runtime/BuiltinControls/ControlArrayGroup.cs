@@ -188,7 +188,7 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
             catch
             {
                 if (elements.TryGetValue(index, out var element) && ReferenceEquals(element, control))
-                    Unload(index);
+                    RemoveElement(index, control);
                 throw;
             }
         }
@@ -243,12 +243,20 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
 
     /// <summary>VB6 <c>Unload Command1(i)</c> — remove a runtime-loaded element. Err 340 if the index doesn't
     /// exist, Err 362 if it is a design-time element (which can't be unloaded).</summary>
-    public void Unload(int index)
+    public async Task Unload(int index)
     {
         if (!elements.TryGetValue(index, out var control))
             throw new VBRunTimeException(VBStandardError.ControlArrayElementIsMissing(index));       // 340
         if (designTimeIndices.Contains(index))
             throw new VBRunTimeException(VBStandardError.CantUnloadControlsCreatedAtDesignTime);      // 362
+        // #7560: standalone Unload runs the element's events before removing it, with Hide only when shown.
+        if (control is VBUserControl userControl && !await VBWindowContext.StopControl(userControl, standaloneUnload: true))
+            return;
+        RemoveElement(index, control);
+    }
+
+    private void RemoveElement(int index, Control control)
+    {
         var menu = menuHosts.TryGetValue(index, out var savedMenu) ? control.Parent as ItemsControl ?? savedMenu : null;
         if (menu is VBMenuBar rowBar)
             AvaloniaInterop.MenuMembers.ChangeRows(rowBar, control, visible: false);
