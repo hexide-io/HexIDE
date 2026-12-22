@@ -8,9 +8,10 @@ internal static class FrmNumber
 {
     private const NumberStyles Fraction = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
 
-    // Only these fields were measured with a locale decimal separator (oracle PR #7662).
-    internal static bool IsFontSize(string block, string member) =>
-        block.Equals("Font", StringComparison.OrdinalIgnoreCase) && member.Equals("Size", StringComparison.OrdinalIgnoreCase);
+    // Only these fields were measured with a locale decimal separator (oracle PR #7662), the Font on a Label.
+    // A carried control that reads its own Font block, such as a ListView, still gets the text (#7768).
+    internal static bool IsFontSize(string componentType, string block, string member) =>
+        componentType.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) && block.Equals("Font", StringComparison.OrdinalIgnoreCase) && member.Equals("Size", StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsLineCoordinate(string componentType, string property) =>
         componentType.Equals("VB.Line", StringComparison.OrdinalIgnoreCase) &&

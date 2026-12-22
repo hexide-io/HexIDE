@@ -151,7 +151,7 @@ public class VbFrmFormatDeserializer
                         var k = parts[0].Trim();
                         var v = parts[1].Trim();
                         if (!string.IsNullOrEmpty(k) && !string.IsNullOrEmpty(v))
-                            current.Fields[k] = ParseValue(v, fontSize: FrmNumber.IsFontSize(current.PropertyName, k));
+                            current.Fields[k] = ParseValue(v, fontSize: FrmNumber.IsFontSize(componentStack.Peek().Type, current.PropertyName, k));
                     }
                 }
                 else if (line.StartsWith("Begin"))
