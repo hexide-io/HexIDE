@@ -308,14 +308,10 @@ public sealed class VBMonthView : Control, ICSharpPropertyBag, ICSharpProxy
         get { state.TryGetProperty("Value", out var result); return result; }
     }
 
+    // #7691: whether Enabled reads through a disabled container is unmeasured for a MonthView (#7537).
     public bool TryGetProperty(string name, out Vb6Value result)
     {
         RefusePending(name);
-        if (name.Equals("Enabled", StringComparison.OrdinalIgnoreCase) && !VBEnabled.Get(this))
-        {
-            result = new Vb6Value(false);
-            return true;
-        }
         return state.TryGetProperty(name, out result);
     }
 

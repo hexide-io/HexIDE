@@ -59,11 +59,10 @@ public class CarriedControlEnabledTests
         run.Lib.Printed.Select(value => value.Value).Should().Equal(Enumerable.Repeat<object>(enabled, 10));
     }
 
-    // #7537 applies the shared rule in a-controls-enabled-inside-a-disabled-container.md to carried controls.
+    // #7537: the rule measured for an UpDown and a FlatScrollBar in a-controls-enabled-inside-a-disabled-container.md.
     [AvaloniaTheory]
     [InlineData("MSComCtl2.UpDown")]
     [InlineData("MSComCtl2.FlatScrollBar")]
-    [InlineData("MSComCtl2.Animation")]
     public async Task A_disabled_container_masks_both_child_assignments(string type)
     {
         using var run = Start(Container("Frame", "Frame1", 0, enabled: false, Block(type, "Child1", 0)));
@@ -81,29 +80,6 @@ public class CarriedControlEnabledTests
 
         AssertNoErrors(run);
         run.Lib.Printed.Select(value => value.Value).Should().Equal(false, false, false, true);
-    }
-
-    // The saved Toolbar and MonthView readers load top-level blocks. Move them into a project container at run time
-    // to exercise the same Enabled rule (#7537) without relying on a nested saved block.
-    [AvaloniaTheory]
-    [InlineData("MSComctlLib.Toolbar")]
-    [InlineData("MSComCtl2.MonthView")]
-    public async Task A_moved_carried_control_reads_through_its_new_ancestors(string type)
-    {
-        var holder = Block("P.Holder", "Holder1", 0);
-        var blocks = Container("Frame", "Frame1", 0, enabled: false, holder)
-            + UserControlKeyTests.Block(type, "Child1", 2);
-        using var run = new UserControlKeyTests.Run("ControlContainer = -1", controlName: "Holder", blocks: blocks);
-        await run.Code("""
-            Set Child1.Container = Holder1
-            Debug.Print Child1.Container Is Holder1
-            Debug.Print Child1.Enabled
-            Frame1.Enabled = True
-            Debug.Print Child1.Enabled
-            """);
-
-        AssertNoErrors(run);
-        run.Lib.Printed.Select(value => value.Value).Should().Equal(true, false, true);
     }
 
     private static UserControlKeyTests.Run StartProbe() => Start(
