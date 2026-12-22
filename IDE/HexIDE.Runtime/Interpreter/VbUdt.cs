@@ -100,7 +100,21 @@ public sealed class VbUdt
             : variantFields.Contains(field) ? value.AsVariant()
             : value;
         if (objectFields.TryGetValue(field, out var declaredClass))
-            value = value.ViewedAs(declaredClass);
+        {
+            // A class-typed field reads early-bound even after Set from a Variant (#7539).
+            if (declaredClass.Equals("Control", StringComparison.OrdinalIgnoreCase))
+                value = value.ViewedFromSlot(declaredClass);
+            else
+            {
+                if ((BuiltinObjectFields?.Contains(field) != true || ControlObjectType.IsIntrinsic(declaredClass))
+                    && !declaredClass.Equals("Object", StringComparison.OrdinalIgnoreCase)
+                    && !ExpressionExecutor.IsCollectionType(declaredClass))
+                    value = value.AsVariantSubtype();
+                value = value.ViewedAs(declaredClass);
+            }
+        }
+        else if (autoNewFields.TryGetValue(field, out autoNew))
+            value = value.AsVariantSubtype().ViewedAs(autoNew.ClassName);
         return true;
     }
 
@@ -132,6 +146,9 @@ public sealed class VbUdt
     /// <summary>The scalar type a field is declared as, or null for a Variant, a nested Type or an object field.</summary>
     public Vb6Value.ValueType? DeclaredTypeOf(string field) =>
         typedFields.TryGetValue(field, out var declared) ? declared : null;
+
+    internal string? DeclaredObjectClassOf(string field) => objectFields.GetValueOrDefault(field)
+        ?? (autoNewFields.TryGetValue(field, out var autoNew) ? autoNew.ClassName : null);
 
     /// <summary>Whether a field is declared As Variant, or with no As clause.</summary>
     public bool IsVariantField(string field) => variantFields.Contains(field);

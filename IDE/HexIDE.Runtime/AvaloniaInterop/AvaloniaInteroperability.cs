@@ -511,17 +511,11 @@ public static class AvaloniaInteroperability
         if (!IsScalar(value))
             throw UnmeasuredAssignment(property, value);
 
-        // Tag keeps what it is given, for now. It is a String in VB6 (`Label1.Tag = 5` reads back "5", measured),
-        // but storing it as one here broke two idioms that work today: `If Command1.Tag = 1` needs the String-to-
-        // number comparison #211 has not landed, and `Tag + 1` needs String arithmetic. Tag becomes a String with
-        // #211. An unset Tag reads back "" (TryGet). Null is 94, as for any String property. It comes after the
-        // guard, so a control is refused here too rather than stored as a reference that reads as a type name.
+        // Tag is a String in VB6 (`Label1.Tag = 5` reads back "5", measured in
+        // docs/vb6-fidelity-oracle/assigning-to-a-control-property.md). An unset Tag reads back "" (TryGet).
+        // The guard above still refuses a control, an object or an array.
         if (ReferenceEquals(property, VBProperties.TagProperty))
-            return value.IsNull ? throw new VBRunTimeException(VBStandardError.InvalidUseOfNull)
-                // Empty, or a Variant never assigned, is "" to a String, which Tag is in VB6. Passed through, its
-                // missing value reached the binding and ended the run as Internal error 51.
-                : value.Type == Vb6Value.ValueType.EmptyVariant ? ""
-                : value.Value;
+            return VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.String, null).Value;
 
         // Non-zero is True (0.4 included: it is "non-zero", not "rounds to 1"), "False" and "1" parse, Empty is
         // False (measured: `Command1.Enabled = Empty` is False, no error), "banana" is 13 and Null is 94. CBool is
@@ -689,10 +683,13 @@ public static class AvaloniaInteroperability
                 // A colour is a Long to a VB6 program (measured: `Text1.BackColor` reads back 255, TypeName Long), so
                 // it prints as a number and compares with one: `If Label1.BackColor = vbRed` is True (#789). An unset
                 // Tag is "" in VB6, so `X.Tag = Y.Tag` copies an empty string rather than raising 94.
+                // The String bindings and Tag keep their declared type on read (#7561, assigning-to-a-control-property.md).
                 value = raw switch
                 {
                     VBColor colour => new Vb6Value((long)colour.ToOle()),
-                    null when ReferenceEquals(property, VBProperties.TagProperty) => new Vb6Value(""),
+                    null when ReferenceEquals(property, VBProperties.TagProperty) => new Vb6Value("").AsFixedType(),
+                    string text when property is PropertyClass<string> || ReferenceEquals(property, VBProperties.TagProperty)
+                        => new Vb6Value(text).AsFixedType(),
                     _ => FromObject(raw),
                 };
                 return true;

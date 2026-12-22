@@ -599,8 +599,40 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   - **Assigning to a control property converts** to the property's type, with VB6's range checks (#768, #774). Palette colours retain their OLE Long and paint their low RGB bytes (#786; [measurement](vb6-fidelity-oracle/assigning-to-a-control-property.md#what-a-palette-colour-paints-as-2026-11-21-786-sp6)). Refused as
     not implemented rather than answered wrong: an array or an unsupported control on the right (#790). Part of [#790](https://github.com/hexide-io/HexIDE/issues/790) now dispatches intrinsic Let reads/writes through Text (TextBox/ListBox/ComboBox), Caption (Label/Frame), Value (CommandButton/CheckBox/OptionButton/scroll bars), and Shape (written through As Object only), as [measured](vb6-fidelity-oracle/a-control-where-a-value-is-wanted-is-its-default-member.md#each-intrinsic-controls-default-member-2026-11-21-790-sp6). [#5549](https://github.com/hexide-io/HexIDE/issues/5549) reads an empty PictureBox as Long 0. Let also reads Timer.Enabled and Line.Visible directly or through As Object, and writes Timer.Enabled directly and Line.Visible through As Object. An empty Image reads as Long 0 in Let, directly or through As Object. Defaults for PictureBox or Image with a picture present, default writes to PictureBox or Image, and defaults for file controls, Menu, Data and OLE remain refused, as do direct Shape and Line default writes. `Print #`, `Debug.Print`, Immediate `?`, `Write #` and `&` now read the modeled defaults ([#5385 measurements](https://github.com/hexide-io/HexIDE/issues/5385)). Arithmetic, comparison, bitwise, Like, Not and unary negation also read modeled defaults ([#5504 measurements](https://github.com/hexide-io/HexIDE/issues/5504)). Output, concatenation and operators still refuse Timer, Line and Image defaults (#790). Conditions, loop bounds, Select Case and conversion functions retain their existing behaviour. A class
     instance on the right reads its default at the async Let boundary (#174), or raises 438 if it has none;
-    synchronous coercion still refuses defaults, and Err stands for its Number (#840). Still
-    different: `Tag` holds what it is given pending its own change (#774). Hex/octal String widths and
+    synchronous coercion still refuses defaults, and Err stands for its Number (#840). A control's
+    `Tag` stores a String since [#7539](https://github.com/hexide-io/HexIDE/issues/7539). Early-bound `Tag` and
+    other bound String properties keep their declared type in `Select Case`, including TextBox `Text` and
+    `SelText`, and ComboBox and ListBox `Text` and `List(i)`. Reads through `As Object`, `As Variant`,
+    `As Control`, a form's `Controls(name)` or `Controls.Item(name)` (including when held `As Object`),
+    its `For Each` variable declared `As Control` or `As Variant`, and a named or indexed control
+    reached through `As Form` yield Variants. So do reads through a UDT field or array element
+    declared `As Object`, `As Variant` or `As Control`, and `CallByName` with `VbGet`, including
+    ComboBox `Text`. A variable, parameter, field, array element or Function result declared as a
+    specific class reads early-bound. This includes `As New` fields, `WithEvents` variables,
+    omitted optional parameters and reads of a Function's own return slot. A ParamArray element
+    and a Collection item read late-bound. A read whose declaration HexIDE does not recognise
+    keeps its earlier binding. A form's own `As Label` member through `As Form` and assignment of a
+    Variant to an `As Object()` Function's return slot still differ from VB6
+    ([#7677](https://github.com/hexide-io/HexIDE/issues/7677)). A Function's
+    array result indexed directly also reads late-bound, regardless of its declared element class.
+    A control reached through a generic `As Form` array element, `ByVal` parameter or Function result
+    reads late-bound, as does a control-array element reached through a `Controls` lookup or
+    generic `As Form`. So do `ByVal` parameters and Function results declared `As Control`,
+    and named or indexed controls reached through a `ByRef` alias of an `As Form` array element.
+    `As Control` fields and array elements carry their declaration through a `ByRef` alias even when
+    unset. The `As Control` or `As Form` parameter also reads late when called with a named control,
+    `Me` or a form's default instance. A control-array group held as `Object` or `Variant` reads late
+    through its default index and `.Item`.
+    A Variant holding an object array copies into any declared dynamic object array, including a Type
+    field, without checking elements' classes. The copy uses the destination's binding and copies
+    unset elements as `Nothing`. An `Integer()` or
+    `Variant()` held in a Variant raises 13 and preserves the destination
+    ([#7539 measurements](https://github.com/hexide-io/HexIDE/issues/7539),
+    [#7564](https://github.com/hexide-io/HexIDE/issues/7564), [oracle PR #7561](https://github.com/hexide-io/HexIDE/pull/7561)).
+    **Divergence:** after a Variant copies a `Collection()` into a `Label()`, reading `Tag` through the
+    destination raises 438 in HexIDE. Both the native and p-code VB6 builds crashed in the measured n3 case.
+    Specific control- and form-class scalar fields in a `Type` covered by #3924 still refuse
+    ([#7624](https://github.com/hexide-io/HexIDE/issues/7624)). Hex/octal String widths and
     a trailing `&` now follow the measured conversions (#788). Positions are whole twips, in the container's ScaleMode, since #933 (#791). A colour read in code is the Long, since #789. Detail
     and measurements: `vb6-fidelity-oracle/assigning-to-a-control-property.md`, "HexIDE, after #774". Reversed scroll bars now preserve their loaded Value and map thumb positions in reverse (#787).
   - ~~**A running form's `Me.Tag` leaked the runtime's internal show-completion object**~~ — **FIXED 2026-08-10.** `VBLoader.RunForm` used to park its show-completion `TaskCompletionSource` in the form window's Avalonia `Control.Tag`, which backs the VB6 `Tag` property, so `Me.Tag` (and the Locals property surface, D7) read back `"System.Threading.Tasks.TaskCompletionSource"`. The handler now captures the `tcs` in its closure (recovering the window from `sender`, since the `out` window can't be captured) instead of round-tripping through `Tag`. Surfaced by the P8/D7 Locals property surface; live-verified (run → stop → re-run cycle intact, `Me.Tag` now reads the interpreter's Tag default). **Residual, since fixed (#774):** an unset `Tag` read back `Null`, not VB6's `""`, for forms and child controls alike. A running program now reads `""`; the slot itself is still null, so the debugger's Locals window shows it as such.
