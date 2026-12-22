@@ -190,8 +190,18 @@ It becomes the Basic provider's default toolchain, "HexIDE runner", through sect
   runs a project that builds no program. A library is one #6983's `RefusedProgramType` refuses as a program.
 - **Stored in the user's profile, by project path,** beside F5's stored choice, never in the project or its sidecar. A
   downloaded project can then never name a program for F5 to start.
-- **VB6's own setting:** VB6's Debugging tab can start a program for an ActiveX DLL. Whether, and how, the `.vbp` stores
-  it isn't measured. If it does, HexIDE offers that value for the user to accept, and never starts it from the file.
+- **VB6's own setting:** VB6's Debugging tab can start a program for an ActiveX DLL. The `.vbp` stores it, as
+  `DebugStartupOption=2` and `DebugStartupComponent=` with the program's path, and the `.vbw` holds none of it (measured
+  2026-12-22, VB6 SP6; oracle, "What a project's Debugging tab saves"). So HexIDE offers that value for the user to accept,
+  and never starts it from the file alone.
+  - **The offer is a security prompt** that names the program by its full path. A path on another computer goes through the
+    reach check first (the supervisor, 2026-12-22).
+  - **A Yes is kept in the user's profile for that one program.** So a file that later names another is asked about again. A
+    start program the user sets in HexIDE is used in place of the file's, with no question.
+  - **Not carried over:** the tab's component and browser options. A URL from a project file would open without anyone
+    choosing it, and nothing here needs one.
+  - **Not measured:** whether VB6 asks before it starts the program, arguments after the path, and a relative path. HexIDE
+    offers a full path only.
 - **What sets it off:** the setting being set. F5 passes it to whichever target it routes to, and each target says
   whether it can use it, with a reason the IDE words when it can't. F5 doesn't refuse a library today: the
   interpreter's `RefusesToStart` checks only the startup object (`HexIDE.Runtime/Running/InterpreterRunEngine.cs:176-180`).

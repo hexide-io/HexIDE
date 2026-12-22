@@ -10,14 +10,16 @@
 - [x] rdcore checks section 8 against RDCore's tree (2026-12-14, folded in).
 - [x] hexide-mcp reviews section 6 (2026-12-14, folded in).
 - [x] The supervisor's security review of the four items design.md lists (passed 2026-12-16, at `347d2d4a3`).
-- [ ] A VB6 probe (hexide-int): does `VB6.EXE /make` run a project's UserControl code, and does the `.vbp` store the
-  Debugging tab's start program? Record both in the oracle.
+- [x] A VB6 probe: does `VB6.EXE /make` run a project's UserControl code, and does the `.vbp` store the Debugging tab's
+  start program? Yes to both. The first is in the oracle's `a-usercontrols-own-propertybag.md` (hexide-int), and the second
+  in "What a project's Debugging tab saves" (hexide-gen, 2026-12-22).
 - [x] A VB6 probe (hexide-frm, measured for oracle PR #7038): does VB6's own Save Project keep a `.vbp`'s
   trailing `[HexIDE]` section? If not, a claim is lost silently on a VB6 save (section 8).
 - [x] Turn the chosen shape into spec deltas in this change (remove `skip_specs`), and validate them with
   `openspec validate --strict`.
-- [ ] Section 5's delta (the library start program, in `RunRequest`), once the VB6 probe says whether the `.vbp` stores
-  the Debugging tab's start program.
+- [x] Section 5's delta (the library start program, in `RunRequest`), in `run-engine`. The question before a program that
+  a project file names is the supervisor's requirement (2026-12-22).
+- [ ] The supervisor's security review of section 5's delta.
 - [ ] Section 8's delta (the claim grant and prepare-on-open), under #6448: a step over files from outside this computer
   waits for the code-trust answer, as #7605 made language servers wait (#6907).
 
