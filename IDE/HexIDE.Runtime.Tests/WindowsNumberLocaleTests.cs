@@ -96,7 +96,7 @@ public class WindowsNumberLocaleTests : BaseVBTestFixture
     [WindowsOnlyFact]
     public async Task Arabic_numbers_use_live_Windows_locale_data()
     {
-        using var locale = VbLocale.Use(new CultureInfo("ar-SA"));
+        using var locale = VbLocale.Use(new CultureInfo("ar-SA", useUserOverride: false));
         await CheckExpression("CStr(1.5)", "1.5");
         await CheckExpression("""CLng(CDbl("1.5") * 10)""", 15L);
         await CheckExpression("""Format(1234.5, "#,##0.00")""", "1,234.50");
@@ -105,7 +105,7 @@ public class WindowsNumberLocaleTests : BaseVBTestFixture
     [WindowsOnlyFact]
     public async Task Persian_numbers_use_live_Windows_locale_data()
     {
-        using var locale = VbLocale.Use(new CultureInfo("fa-IR"));
+        using var locale = VbLocale.Use(new CultureInfo("fa-IR", useUserOverride: false));
         await CheckExpression("CStr(1.5)", "1/5");
         await CheckExpression("""CLng(CDbl("1.5") * 10)""", null);
         await CheckExpression("""Format(1234.5, "#,##0.00")""", "1,234/50");
@@ -122,6 +122,17 @@ public class WindowsNumberLocaleTests : BaseVBTestFixture
             Debug.Print result
             """);
 
-        debug.Select(value => value.Value).Should().Equal(expected is null ? 13L : 0L, expected);
+        // Typed, so a Long where VB6 gives an Integer fails too.
+        AssertDebugLog([new Vb6Value(expected is null ? 13L : 0L), Typed(expected)]);
     }
+
+    private static Vb6Value Typed(object? expected) => expected switch
+    {
+        null => Vb6Value.Variant,
+        string text => new Vb6Value(text),
+        long number => new Vb6Value(number),
+        short number => new Vb6Value((int)number),
+        bool flag => new Vb6Value(flag),
+        _ => throw new ArgumentOutOfRangeException(nameof(expected), expected, "no VB6 type for this expectation"),
+    };
 }
