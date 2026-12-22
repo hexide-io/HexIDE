@@ -1358,3 +1358,75 @@ Toolbar1, at 60, 30, 1500 by 315. Text1: `Container` Toolbar1, at 3000, 30, 900 
 **HexIDE on main at `de03870c1`, read, not run:** the runtime's reader refuses every `Align` but 1 and 2 for a Toolbar
 (`IDE/HexIDE.Runtime/Components/InBox/ToolbarComponentClass.cs:105`), so all six of these forms stop before
 `Form_Load`. #7378 saw that refusal in the running IDE for th1's form at `Align` 0 and 3.
+
+### An empty flat bar's height at load for three more button heights, and on the bottom edge (2026-12-22, #7268, `/make`, native and p-code, SP6)
+
+**The question.** [The section on an empty flat bar](#an-empty-flat-bars-height-at-load-by-buttonheight-and-style-changed-on-bars-whose-two-heights-disagree-2026-12-17-7210-7233-make-native-and-p-code-sp6)
+found 570 (38 px) for a 22-pixel button and 600 (40 px) for a 38-pixel one. "The larger of the button height plus 2
+and 38 pixels" fitted both. Does that hold between and above them, and on the bottom edge?
+
+**The probe.** VB6 SP6 `/make`, native code and p-code, run on the guest's console at 96 dpi. Each of sa4 to sa7 is an
+ordinary form holding one button-less Toolbar, saved with `Style = 1` and `Height = 420`. `Height`, `Top` and
+`ButtonHeight` were read in `Form_Load` and again after Show. **Native and p-code logged the same lines, the two reads
+agreed, and every `Err.Number` was 0.**
+
+| Project | Edge | Saved `ButtonHeight` | `Height` at load | `ButtonHeight` read |
+|---|---|---|---|---|
+| sa4 | top | 688 (26 px) | **420 (28 px)** | 390.0478 |
+| sa5 | top | 847 (32 px) | **510 (34 px)** | 480.1895 |
+| sa6 | top | 1270 (48 px) | **750 (50 px)** | 720.0006 |
+| sa7 | bottom (`Align = 2`, `Top` 2595 saved) | 582 (22 px) | 570 (38 px), `Top` 2445 | 329.9533 |
+
+**What the rows show:**
+- **For 26, 32 and 48 pixels the bar is the button height plus 2 pixels,** as for 38. There's no 38-pixel floor: sa4
+  read 28 pixels. sa4's 420 matches its saved `Height` too, but sa5 and sa6, saved at the same 420, didn't keep it.
+- **The bottom edge reads as the top edge did** for a 22-pixel button: 570, with `Top` moved up to keep the bar on the
+  client's bottom.
+- **What resisted explanation: a 22-pixel button gives 38 pixels,** sa1 to sa3 and sa7, not the 24 that "plus 2" gives.
+  Every other button height measured fits "plus 2". (no rule fits)
+- **The empty bar's `ButtonHeight` reads a little over the saved HIMETRIC,** as #7267 found for 582 and 1005: 688 gives
+  390.0478 against 390.0472 by 688 × 1440 / 2540, 847 gives 480.1895 against 480.1890, and 1270 gives 720.0006 against
+  720.
+
+**Not measured:** button heights between 22 and 26 pixels, a `Style = 1` bar with buttons, an MDI form for these three
+heights, and any scaling but 96 dpi.
+
+### A wrapping bar whose separator or placeholder comes after a break (2026-12-22, #7399, `/make`, native and p-code, SP6)
+
+**The question.** In [where a wrapping bar breaks its rows](#where-a-wrapping-bar-breaks-its-rows-and-its-height-2026-12-18-7356-make-native-and-p-code-sp6),
+w7's separator came last, after a break, and took a row of its own though it fitted after button 4. Its bar read four
+rows' height while showing three. These shapes separate "last" from "after a break".
+
+**The probe.** That section's harness: the same bar and buttons, Show, then the client narrowed to 1800 twips (120 px).
+The projects were built as w8 to w13. Here they're called **w10 to w15**, since that section already has a w8 and a w9.
+**Native and p-code logged the same lines, and every `Err.Number` was 0.** At Show, every bar was one row and 660 high.
+
+| | Buttons | Rows after the narrowing: buttons, at `Top` | Height |
+|---|---|---|---|
+| w10 | A A A A A s | 1-3; 4-5 at 599.811; **6 alone at 1170.142, 74.83465 high** | 2370 |
+| w11 | A A A A s A | 1-3; 4 at 599.811; **5 alone at 1170.142, 74.83465 high**; 6 at 1244.976 | 2370 |
+| w12 | A A A A s s | 1-3; 4 at 599.811; **5 alone at 1170.142, 74.83465 high**; 6 at 1244.976, **569.7638 high** | 2370 |
+| w13 | A A A s | **one row**: the separator at `Left` 1709.858, ending at 1830.047, past the 1800 client | 660 |
+| w14 | A A A A p | 1-3; 4 at 599.811; **5 alone at 1170.142, 390.0473 high**, still 600 wide | 2370 |
+| w15 | A A A A s, w7's buttons, the client narrowed to 2400 (160 px) | one row | 660 |
+
+Every first row is at `Top` 30.04725, a button is 569.7638 high, and a row's `Left`s run from 0 as before.
+
+**What the rows show:**
+- **A separator after a break takes a row of its own even where it fits** (w10, w11, and w7 above). In w10 it would
+  have fitted after buttons 4 and 5 (84 of 120 px), and in w11 between buttons 4 and 6.
+- **A separator that would overflow the first row, with no break before it, doesn't wrap** (w13). The bar stayed one
+  row, and the separator ran past the client.
+- **With room for the whole bar there's no break** (w15). w7's separator row comes from the break, not from being last.
+- **A second separator straight after a separator's row sits on the next row at full height** (w12), as a separator in
+  a row does.
+- **A placeholder after a break takes a row of its own, as one at the break does** (w14), 390.0473 high.
+- **A fit for every Height in both sections:** 38 pixels a row, plus 6, counting a separator's or placeholder's own row
+  as a full row, and **one more row when the bar's last row is such a row** (w7, w10, w14). w11 and w12 end on a full
+  row and need no extra one. All four new wrapped bars read 2370, four rows each. It's a fit for these 16 rows, not a
+  rule.
+- **What resisted explanation:** why a separator after a break doesn't stay in a row that has room, when one before any
+  break does (w5's first separator, above). (no rule fits)
+
+**Not measured:** a separator after two breaks, a dropdown after a break, wider clients with more rows, a flat bar, and
+any scaling but 96 dpi.

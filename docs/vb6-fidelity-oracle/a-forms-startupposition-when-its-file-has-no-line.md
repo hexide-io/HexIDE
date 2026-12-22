@@ -78,3 +78,63 @@ not: no VB6-authored `.ctl` or `.pag` in the corpus carries the line, and whethe
 measured. Forms HexIDE saved earlier, with no line, now read as Manual, which is what VB6 already did with them. Not
 reproduced: Windows Default's cascade, which HexIDE still runs as CenterScreen (`VBStartupPosition.ToAvalonia`).
 
+## A saved StartUpPosition out of range, and a client size under one pixel (2026-12-22, #7622, #7645, SP6)
+
+**The question.** #7622 made HexIDE refuse a form whose saved `StartUpPosition` is outside 0 to 3, and #7645 asks the
+same for a value the enum reader can't type, such as `2147483648` or `99.0`. Neither had measured what VB6 does with
+such a file. #7622's review also found that HexIDE fails with an internal error on a negative `ClientWidth`, and VB6's
+answer to that wasn't measured either.
+
+**The probe.** One `Sub Main` project per saved value, built with SP6's `/make` as native code and as p-code in the
+Win10 oracle guest, and run there in session 0, where the screen is 15360 × 11520 twips at 15 twips a pixel. Each held
+one form, `Form1`, saved with `ClientLeft = 9000`, `ClientTop = 6000`, `ClientWidth = 4000`, `ClientHeight = 3000` and
+the `StartUpPosition` below, except where a row names another client size. `Sub Main` loads `Form1` and logs its Left,
+Top, Width and Height, then shows it, calls `DoEvents` and logs them again. Native code and p-code gave the same answer
+in every row, measured between 03:58Z and 04:10Z.
+
+| `StartUpPosition` saved as | `/make` | `Form1.log` |
+|---|---|---|
+| `0`, `2` or `3` | built and ran | none |
+| `4`, `99` or `255` | failed: "Errors during load", "'Form1.frm' could not be loaded" | `Line 2: Property StartUpPosition in Form1 could not be set.` |
+| `256`, `-1`, `2147483648`, `99.0` or `2.0` | failed in the same way | `Line 11: Property StartUpPosition in Form1 had an invalid value.` |
+
+Line 2 is the form's `Begin VB.Form Form1` line, and line 11 is the `StartUpPosition` line.
+
+Every client size below built and ran, with no log and no error. These are the values after Show, with
+`StartUpPosition = 0` unless the row says CenterScreen:
+
+| Saved client size | Left | Top | Width | Height |
+|---|---|---|---|---|
+| 4000 × 3000 | 8940 | 5655 | 4125 | 3405 |
+| 4000 × 3000, CenterScreen | 5610 | 4050 | 4125 | 3405 |
+| width 2000, 1000, 500, 120 or 15 | 8940 | 5655 | 2115, 1125, 615, 240 or 135 | 3405 |
+| height 500, 120 or 15 | 8940 | 5655 | 4125 | 900, 525 or 420 |
+| width 1, 0 or -100, or height 0 or -100 | 0 | 0 | 4800 | 3600 |
+| width -100, CenterScreen | 5280 | 3960 | 4800 | 3600 |
+
+Before Show, both CenterScreen rows read the Manual place, as the first section found: 8940, 5655 and 0, 0.
+
+**What it shows.**
+- **VB6 refuses a `StartUpPosition` outside 0 to 3.** `/make` failed to load the form for every such value tried: above
+  3, negative, beyond a Long, and with a decimal point, `2.0` included.
+- **There are two messages, split at 255.** 4 to 255 were reported as "could not be set", against the form's `Begin`
+  line. 256 and above, negative values and decimals were reported as "had an invalid value", against the property's own
+  line. Reasoned, not checked: VB6 reads the line as a Byte, and the property then refuses what's outside 0 to 3.
+- **A client width or height under one pixel discards the whole saved rectangle.** The form opened at 4800 × 3600 twips
+  at (0, 0), with `ClientLeft` and `ClientTop` ignored, and nothing was raised. CenterScreen still centred that size at
+  Show. 15 twips, one pixel, kept the rectangle, with a window 135 twips wide. Widths from 2 to 14 twips weren't tried.
+- **4800 × 3600 is the outer size of the default client area** that a form with no `ClientWidth` or `ClientHeight` line
+  got in the IDE (#6147): 4560 × 3015 at 120, 465 inside the console's frame. Reasoned from the two measurements, not
+  checked in one run.
+
+**What it overturned.** The obvious guesses for a client width of 0 or less were a zero-width window, as HexIDE opens,
+or an error, as HexIDE raises for a negative one. VB6 does neither: it opens its default form. A number reader would
+also take `2.0` as 2, but VB6 refuses it.
+
+**In HexIDE** (main `e1b5e1a09`, `HexIDE.Standalone --headless`, run by hexide-docs at 04:00Z):
+- **`2147483648`, `99.0` and `2.0` are refused at load, with VB6's own text:** "Property StartUpPosition in Form1 had an
+  invalid value." #7645's review found that the IDE's own run gives Manual for the first two instead.
+- **`-1`, `4`, `99`, `255` and `256` are refused before the form's code runs,** as #7622 built: "Form1.StartUpPosition =
+  99 isn't a value VB6 saves (0 to 3)."
+- **A client width or height of 0 or 1 twip loads the form at its saved place with an empty client area, and a negative
+  one fails with an internal `ArgumentException`.** VB6 opens its default form in both cases: #7675.

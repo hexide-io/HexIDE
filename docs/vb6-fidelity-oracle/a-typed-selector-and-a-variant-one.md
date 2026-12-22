@@ -513,3 +513,28 @@ size.** Through a typed reference a class's public field is never one, whatever 
 #6947 had reasoned these answers before the measurement; no row overturned it.
 
 **Not measured here:** `Len` of a `LongLong`. VB6 has no such type, so its row needs VBA 7.
+
+## A built-in constant's type, and FormatDateTime given one (2026-12-22, #7582, SP6)
+
+**The question.** *The rest of the intrinsics* found `FormatDateTime(#1/10/2000#, 2)` typed. Is it still typed when the
+format is the built-in constant `vbShortDate`? And what type do the built-in constants have?
+
+**The probe.** hexide-docs wrote the project. hexide-frm built it with `/make` as native code and as p-code and ran it
+on the Win10 guest, whose user locale is en-GB. The two builds wrote the same lines.
+- **Each constant:** `TypeName` and `VarType`.
+- **Each format:** `Select Case FormatDateTime(#1/10/2000#, X)` with `Case Is < 5`, then the same with `Case Is < "5"`.
+
+| Constant | `TypeName`, `VarType` |
+|---|---|
+| `vbShortDate`, `vbLongDate`, `vbGeneralDate`, `vbTextCompare`, `vbRed`, `vbTrue`, `vbUseSystem` | `Long`, 3 |
+| `vbCrLf` | `String`, 8 |
+
+| X | `TypeName` of the result | `Case Is < 5` | `Case Is < "5"` |
+|---|---|---|---|
+| `2`, `vbShortDate`, `vbLongDate`, `1` | `String` | matched, no error | matched |
+
+**What it shows.**
+- **The constants have fixed types:** a Long for the numeric ones, and a String for `vbCrLf`.
+- **`FormatDateTime` given a named constant is typed, as it is given the literal.** The selector `10/01/2000` matched
+  `Case Is < 5`. A typed String selector converts the Case value to a String, and `"10/01/2000" < "5"`. A Variant String
+  isn't less than a number, so as a Variant it wouldn't have matched.

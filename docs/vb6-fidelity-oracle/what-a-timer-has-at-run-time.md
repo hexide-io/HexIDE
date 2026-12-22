@@ -95,3 +95,35 @@ and Timer2, then Timer2's element.
 brackets. But Left and Top aren't listed members, so VB6 shows nothing for them: there are no rows.
 
 **Unmeasured:** a Timer created with `Controls.Add`; the Watches window's view of the same nodes.
+
+### A Timer's methods, its Parent written, its other members, and a scroll bar's colours (2026-12-22, #7568, SP6)
+
+**The question.** The first section read 19 members. What does a Timer do with a method call, with `Parent` written, and
+with the other members a drawn control has? And what does a scroll bar, which shows no colour, do with `BackColor` and
+`ForeColor`?
+
+**The probe.**
+- **The form:** `Form1` holds `Timer1`, as in the first section, and `HScroll1`. `Form2` is empty.
+- **Late-bound rows:** run under `On Error Resume Next`, through `Dim o As Object` set to the control.
+- **Early-bound rows:** one project each, so a compile error is the row.
+- **The run:** hexide-docs wrote the projects. hexide-frm built each with `/make` as native code and as p-code, and ran
+  it unelevated on the Win10 guest's console. The two builds agreed on every row. Only error numbers were logged, not
+  their text.
+- **The member list** is VB6's Object Browser on the VB library's `Timer`, read by hexide-frm in the IDE, with hidden
+  members not shown: `Enabled`, `Index`, `Interval`, `Name`, `Parent` and `Tag`, and the `Timer` event.
+
+| Statement | Late-bound, through `o` | Early-bound |
+|---|---|---|
+| `Refresh`, `ZOrder`, `SetFocus`, `Drag`, `ShowWhatsThis`, `OLEDrag` | 438 | `Refresh`, `ZOrder`: compile error "Method or data member not found" |
+| `CallByName(o, "Refresh", VbMethod)` | 438 | |
+| a read of `Object`, `Count`, `Item`, `DataBindings`, `WhatsThisHelpID`, `HelpContextID` or `Appearance` | 438 | |
+| `Set o.Parent = Form2`; `Set o.Parent = Nothing` | 383; `Parent` is still `Form1` | `Set Form1.Timer1.Parent = Form2`: compile error "Invalid use of property" |
+| `o.Parent = Form2`, a Let | 13; still `Form1` | |
+| `TypeName(Form1.Timer1.Parent)`, with `Form1` not yet loaded | `Form1`. `Forms.Count` is then 1: reaching the Timer loaded the form | |
+| `HScroll1.BackColor` or `ForeColor`, read, written (`= vbRed`), or through `CallByName` | 438 | read or written: compile error "Method or data member not found" |
+
+**What it shows.**
+- **A Timer has no methods.** Every method call is 438 late-bound and a compile error early-bound, `Refresh` included.
+- **`Parent` is read-only.** `Set` raises 383, and a Let raises 13.
+- **A scroll bar has no colour properties.** `BackColor` and `ForeColor` are 438 by every late-bound route, and a
+  compile error early-bound.

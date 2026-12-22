@@ -91,3 +91,68 @@ Add Property Page (`p`), Enter on the dialog's default, then Ctrl+S and Enter. E
 HexIDE does not model and keeps as a loaded form's raw line. `ModuleDefinition.NewDesigner` makes a new UserControl or
 PropertyPage as the table shows, its `PaletteMode` kept the same way. Each new file is now VB6's byte for byte.
 
+
+## Add MDI Form, with and without an MDI form in the project (2026-12-22, #7565, design-time, IDE, SP6)
+
+**Asked because** #7565 needs what VB6's Add MDI Form does when the project already has an MDI form, and what a new
+MDI form saves.
+
+**The probes.** VB6 SP6 (VB6.EXE 6.00.9782), the IDE in the Win10 oracle guest's console session, driven with keys.
+Dialogs and files were read as text, with one screenshot of the open Project menu in each case. The project was a
+Standard EXE holding `Form1.frm`.
+- **m1, no MDI form:** Alt+P opened the Project menu on Add Form, Down moved to Add MDI Form, and Enter. Enter again,
+  then File > Save Project, and Enter on its Save File As.
+- **m2, the same project with `MDIForm1.frm` in it as well:** the same keys to Add MDI Form, then Esc and File >
+  Save Project.
+
+**m1, no MDI form:**
+- **Add MDI Form was enabled,** the menu's second item.
+- **Enter opened a dialog titled `Add MDI Form`,** with a tab control, a list of what to add, an Existing tab's file
+  controls filtered to `Form Files (*.frm)`, and a "Don't show this dialog in the future" box. Enter added MDIForm1.
+- **Save Project asked for the new form's file** with Save File As, named `MDIForm1`, as `Form Files (*.frm)`. The
+  dialog opened in the guest's System32, most likely because the driver started vb6.exe there, and not in the
+  project's folder. Which folder VB6 picks wasn't probed: the Add Form probe above, started another way, got the
+  project's.
+- **The file it saved:**
+
+```
+VERSION 5.00
+Begin VB.MDIForm MDIForm1 
+   BackColor       =   &H8000000C&
+   Caption         =   "MDIForm1"
+   ClientHeight    =   3015
+   ClientLeft      =   120
+   ClientTop       =   465
+   ClientWidth     =   4560
+   LinkTopic       =   "MDIForm1"
+   StartUpPosition =   3  'Windows Default
+End
+Attribute VB_Name = "MDIForm1"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = True
+Attribute VB_Exposed = False
+```
+
+  It was read as text, so its line breaks weren't checked byte for byte.
+- **The project file** gained a `Form=` line for it after Form1's, naming its path relative to the project.
+  `Startup` stayed `"Form1"`.
+
+**m2, an MDI form already there:**
+- **Add MDI Form was shown greyed,** and Enter on it opened nothing.
+- **Save Project** rewrote `Project1.vbp` with the same two `Form=` lines, and no third.
+
+**What it says.**
+- **The menu holds a project to one MDI form:** while one is there, the item is disabled, with no message.
+  (scope: the rows above)
+- **A new MDI form saves the client area and `ClientLeft` and `ClientTop` a new form does** (4560 × 3015, 120 and 465
+  in this guest, as Add Form above saved), adds `BackColor = &H8000000C&`, and has no `ScaleHeight` or `ScaleWidth`
+  lines.
+- **The project file names it with `Form=`,** as it names a form.
+
+**Not measured:** Add MDI Form from the toolbar's Add flyout; the Existing tab with an MDI form chosen while the
+project has one; an ActiveX project; Add MDI Form under the release build.
+
+**In HexIDE,** main `a94e884ef`, read from the code: Project > Add MDI Form is bound to
+`application.DisabledCommand` (`IDE/HexIDE/Menus/MainMenu.json:620-621`), so it's shown disabled with or without
+an MDI form in the project. That's #7565.

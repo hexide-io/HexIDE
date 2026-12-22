@@ -90,3 +90,81 @@ That issue's first probe measured only both lines missing.
 **In HexIDE,** main `b621f05b1`, read from the code, not run: nothing holds a ListBox to a narrowest width. The reader
 snaps a form-level ListBox's loaded height to whole rows (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:1034-1047`),
 with no step for its width, so a ListBox read at 114 most likely loads and saves 114.
+
+## A ListBox's height with MultiSelect, and a Simple Combo's narrowest width (2026-12-22, #6665, `/make`, native and p-code, SP6)
+
+**Asked because** #6665 needs a `MultiSelect` ListBox's loaded height, which the section above doesn't record, and
+the Simple Combo's 390 above was measured at one width only. Where does a Simple Combo's width stop being widened?
+
+**The probe, ms6665.** VB6 SP6 (VB6.EXE 6.00.9782), in the Win10 oracle guest at 96 dpi, 15 twips a pixel.
+- **The form:** twips, with every control on the form itself, in the form's MS Sans Serif 8.25 with a 3-D border.
+  Each ListBox was saved with `Width = 1215`, and each Simple Combo (`Style = 1`) with `Height = 960`.
+- **The run:** built with `/make` as native code and as p-code, each run in the guest's console session. `Sub Main`
+  loaded the form and logged each control's `Width` and `Height`, showed it and logged them again, then set one
+  Simple Combo's `Width` from code seven times, reading it back each time.
+- **Native code and p-code logged the same lines,** and each control read the same at load and once shown.
+
+**The ListBoxes:**
+
+| ListBox | `MultiSelect` | `Height` line | Height read |
+|---|---|---|---|
+| L0 | 0 | 1000 | 840 |
+| L1 | 1 | 1000 | 840 |
+| L2 | 2 | 1000 | 840 |
+| L3 | 1 | 1100 | 1035 |
+| L4 | 2 | 1100 | 1035 |
+| L5 | 2 | 600 | 450 |
+| L6 | 2 | none | 450 |
+| L7, with `IntegralHeight = 0` | 2 | 1000 | 1000 |
+
+Each read its 1215 width.
+
+**The Simple Combos,** loaded. Each read its 960 height:
+
+| Simple Combo | `Width` line | Width read |
+|---|---|---|
+| C114 | 114 | **390** |
+| C374 | 374 | **390** |
+| C382 | 382 | **390** |
+| C383 | 383 | 383 |
+| C389 | 389 | 389 |
+| C390 | 390 | 390 |
+| C405 | 405 | 405 |
+
+**From code:** a Simple Combo loaded at 1215, assigned each width in turn.
+
+| Assigned | Width read | `Err.Number` |
+|---|---|---|
+| `Width = 60` | 390 | 0 |
+| `Width = 374` | 390 | 0 |
+| `Width = 382` | 390 | 0 |
+| `Width = 383` | 383 | 0 |
+| `Width = 389` | 389 | 0 |
+| `Width = 390` | 390 | 0 |
+| `Width = 1215` | 1215 | 0 |
+
+**What it says.**
+- **At 1000, `MultiSelect` 0, 1 and 2 read the same 840.** At 1100 and 600, the `MultiSelect` lists read whole rows,
+  as a plain one does: 1035 is 69 pixels, the border's 4 and five rows of 13, and 450 is 30, the border and two rows.
+  With no `Height` line, L6 read the 450 a plain ListBox reads above. `IntegralHeight = 0` kept 1000.
+- **A Simple Combo's width is compared in rounded pixels, as a ListBox's is.** 382 twips is 25.47 pixels, which
+  rounds to 25, under 26, and became 390. 383 is 25.53, which rounds to 26, and was kept as 383, not widened.
+  (discriminating: C382, C383; rules out a comparison in twips, and one in truncated pixels, each of which widens 383)
+- **A program's width is held the same way:** 60, 374 and 382 read 390, and 383 and 389 were kept. No error was
+  raised.
+
+**Not measured:**
+- the Simple Combo in another font, flat, or in a container;
+- a `Width` that isn't whole twips;
+- `Move`;
+- the Dropdown Combo and Dropdown List below 114;
+- a `MultiSelect` ListBox in another font, flat, or in a container.
+
+**In HexIDE,** main `a94e884ef`, read from the code, not run:
+- **The loaded-height snap** requires `MultiSelect` to be None
+  (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:1288`), so L1 to L5 most likely keep the file's height.
+- **The width step at load** is for ListBoxes only (`FormDeserializer.cs:1305-1322`), so a Simple Combo read at 114
+  most likely loads 114.
+- **A program's width** goes through `ControlPositions.ApplyMinimum`, whose ComboBox case is 390 for each style,
+  taken with `Math.Max` (`IDE/HexIDE.Runtime/AvaloniaInterop/ControlPositions.cs:112` and `:166-167`), so 383 and
+  389 most likely become 390.

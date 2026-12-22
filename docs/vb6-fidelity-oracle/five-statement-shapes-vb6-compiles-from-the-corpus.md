@@ -167,3 +167,33 @@ and f3 and n3 through a placed TextBox in `HexIDE.Runtime.Integration.Tests`. c1
 - **The language server,** through `VbDiagnosticsProvider.GetDiagnostics`, was given c1, c3 to c6, c8 to c12, f1, f4,
   f5, n4, and the keys holding `+ / \ & = , ( ! $ { : ? ' "` and `![a/b]` in `With`. It flagged f5, n4, and the
   keys holding `?`, `'` and `"`. It flagged none of the others.
+
+### A bang key holding `]`, a tab or a Windows-1252 letter (2026-12-22, #7252, `/make`, native and p-code, SP6)
+
+**The question.** The section above found that a bracketed bang key holds every character tried but `[`, and left `]`,
+a tab and a character outside ASCII unmeasured. HexIDE reads `c![a"]"b]` as the key `a"]"b`, taking `"]"` as a string
+inside the brackets. Does VB6?
+
+**The probe.** VB6 SP6 `/make`, native code and p-code, each EXE run on the guest's console. One project per shape that
+could fail to compile, each a `Sub Main` with a Collection `c`. A read went to a Variant and was logged with
+`Err.Number`. The source files are Windows-1252.
+
+| Project | Keys added | Read | `/make` | When it runs |
+|---|---|---|---|---|
+| b6 | `a"`, `a"]"b`, `a"]` | `c![a"]"b]` | **fails:** "Syntax error" on that line | |
+| b7 | `a`, `a]b` | `c![a]b]` | **fails:** "Syntax error" on that line | |
+| b8 | `"a" & vbTab & "b"` | `c![a<tab>b]`, a real tab character | builds | **error 5**: no item with that key |
+| b8b | b8's key, and `a b`, `ab`, `a`, `b` | the same | builds | error 5 again; the five keys were all there |
+| b8c | `a` and `b` around 1 to 8 spaces, and b8's key | the same | builds | **the item keyed `a` + 4 spaces + `b`**, `Err.Number` 0 |
+| b8e | `Chr$(233)`, é | `c![é]`, byte E9 in the file | builds | read its item, `Err.Number` 0 |
+
+Native and p-code agreed on every row.
+
+**What the rows show:**
+- **A `]` inside a bracketed bang key is a compile error,** whether or not it sits between double quotes (b6, b7).
+  A double quote doesn't make the brackets' text a string.
+- **A tab inside the brackets reads as spaces, not as a tab** (b8c). The tab was the line's 13th character, so "to the
+  next tab stop, 4 wide" and "always 4 spaces" both give 4 here. The rows don't separate them.
+- **A Windows-1252 letter is an ordinary key character** (b8e).
+
+**Not measured:** a tab at another column, other characters above 127, and a `]` in an unbracketed key such as `c!a`.

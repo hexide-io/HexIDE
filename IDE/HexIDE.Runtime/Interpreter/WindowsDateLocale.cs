@@ -36,18 +36,25 @@ internal static partial class WindowsDateLocale
         OperatingSystem.IsWindows() && Calendars.AppliesTo(culture);
 
     internal static void Apply(CultureInfo culture)
-    {
-        var userName = new char[85];
-        var length = GetUserDefaultLocaleName(userName, userName.Length);
-        Apply(culture, length > 0 ? new string(userName, 0, length - 1) : "", Read);
-    }
+        => Apply(culture, UserLocaleName(), Read);
 
     internal static void Apply(CultureInfo culture, string userName, Func<string, uint, string> read,
         Func<string, string>? readEra = null)
     {
-        var isUser = culture.UseUserOverride && string.Equals(culture.Name, userName, StringComparison.OrdinalIgnoreCase);
-        Apply(culture.DateTimeFormat, type => read(culture.Name, type | (isUser ? 0u : 0x80000000u)),
+        var flags = OverrideFlags(culture, userName);
+        Apply(culture.DateTimeFormat, type => read(culture.Name, type | flags),
             () => (readEra ?? ReadEra)(culture.Name));
+    }
+
+    internal static uint OverrideFlags(CultureInfo culture, string userName) =>
+        culture.UseUserOverride && string.Equals(culture.Name, userName, StringComparison.OrdinalIgnoreCase)
+            ? 0u : 0x80000000u; // LOCALE_NOUSEROVERRIDE
+
+    internal static string UserLocaleName()
+    {
+        var userName = new char[85];
+        var length = GetUserDefaultLocaleName(userName, userName.Length);
+        return length > 0 ? new string(userName, 0, length - 1) : "";
     }
 
     // The reader seam also lets Linux exercise the mapping without pretending to measure Windows or VB6.
@@ -117,14 +124,17 @@ internal static partial class WindowsDateLocale
         return names;
     }
 
-    private static string Read(string locale, uint type)
+    private static string Read(string locale, uint type) =>
+        TryRead(locale, type) ?? throw new System.ComponentModel.Win32Exception(Marshal.GetLastPInvokeError());
+
+    internal static string? TryRead(string locale, uint type)
     {
         var length = GetLocaleInfoEx(locale, type, null, 0);
         if (length == 0)
-            throw new System.ComponentModel.Win32Exception(Marshal.GetLastPInvokeError());
+            return null;
         var buffer = new char[length];
         if (GetLocaleInfoEx(locale, type, buffer, buffer.Length) == 0)
-            throw new System.ComponentModel.Win32Exception(Marshal.GetLastPInvokeError());
+            return null;
         return new string(buffer, 0, length - 1);
     }
 
