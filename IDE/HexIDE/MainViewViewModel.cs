@@ -2082,6 +2082,30 @@ public partial class MainViewViewModel : ObservableObject
             }
         }
 
+        // OK ends the session, as End does; Cancel leaves it stopped, its edits saved, for the developer to change and resume.
+        async Task ReportExternalEditsRefusalAsync(string message, int run)
+        {
+            WriteImmediateLine(message);
+            await refusalPrompt.WaitAsync();
+            try
+            {
+                // Not "stopped": a refusal leaves the program stopped by definition, and the session learns of that stop
+                // after the reply that raised this, so it can still read as resuming here.
+                if (run != runVersion || externalDebugger is not { IsActive: true })
+                    return;
+                OpenImmediateTool();
+                var result = await windowManager.TaskModalMessageBox(
+                    localization.GetString("Str.ProjectRunner.EditWhileRunningConfirm"),
+                    buttons: MessageBoxButtons.OkCancel, icon: MessageBoxIcon.Warning);
+                if (result == MessageBoxResult.Ok && run == runVersion && externalDebugger.IsActive)
+                    projectRunnerService.EndProject();
+            }
+            finally
+            {
+                refusalPrompt.Release();
+            }
+        }
+
         if (externalDebugger is not null)
         {
             externalDebugger.Output += text => Immediate.Document.Insert(Immediate.Document.TextLength, text);
@@ -2089,6 +2113,23 @@ public partial class MainViewViewModel : ObservableObject
             {
                 Immediate.Document.Insert(Immediate.Document.TextLength, message + "\n");
                 OpenImmediateTool();
+            };
+            // A launch that applies saved edits (#7616): what a resume saved, or why it was held, and an adapter's refusal of
+            // the edits, which asks the reset prompt as an in-box refusal does.
+            externalDebugger.ResumeNotice += (line, held) =>
+            {
+                void Write()
+                {
+                    WriteImmediateLine(line);
+                    if (held) OpenImmediateTool();
+                }
+                if (Dispatcher.UIThread.CheckAccess()) Write();
+                else Dispatcher.UIThread.Post(Write);
+            };
+            externalDebugger.EditsRefused += message =>
+            {
+                var run = runVersion;
+                Dispatcher.UIThread.Post(() => ReportExternalEditsRefusalAsync(message, run).ListenErrors());
             };
             HexIDE.Dap.DapStop? revealed = null;
             int? revealedFrame = null;
