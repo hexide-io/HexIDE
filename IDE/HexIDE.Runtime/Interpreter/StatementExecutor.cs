@@ -5348,6 +5348,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             else if (setLead && chainMembers.Length > 1)
                 target = await expressionExecutor.ResolveMemberChain(target, chainMembers[..^1], 0, context);
+            if (setLead && target.Value is VBFlatScrollBar flat && !MemberHasArgs(chainMembers[^1])
+                && FormMembers.IsMouseIcon(UdtFieldName(chainMembers[^1])))
+            {
+                flat.TrySetProperty("MouseIcon", value);
+                return default;
+            }
             if (setLead && target.Value is (VbPrinter or VbPrinter.PrinterFont) && target.Value is ICSharpPropertyBag printerBag
                 && printerBag.TrySetProperty(UdtFieldName(chainMembers[^1]), value))
                 return default;

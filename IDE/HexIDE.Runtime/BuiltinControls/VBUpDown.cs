@@ -208,7 +208,9 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
             "buddycontrol" => new Vb6Value(buddy is null ? "" : VBProps.GetName(buddy) ?? ""),
             "buddyproperty" => new Vb6Value(""), "enabled" => new Vb6Value(VBEnabled.Get(this)),
             "oledropmode" => new Vb6Value((long)dropMode), "acceleration" => new Vb6Value(acceleration),
-            "hwnd" or "oledrag" or "aboutbox" => throw Unimplemented(name),
+            "hwnd" => throw new NotImplementedException("UpDown hWnd is not implemented (#1081)"),
+            "oledrag" => throw Unimplemented(name),
+            "aboutbox" => throw InBoxComponentClass.AboutBoxRefusal("UpDown"),
             _ => default,
         };
         return name.ToLowerInvariant() is "value" or "min" or "max" or "increment" or "wrap" or "alignment" or "orientation"
@@ -270,7 +272,8 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
                 autoBuddy = automatic;
                 break;
             case "hwnd": throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
-            case "oledrag" or "aboutbox": throw Unimplemented(name);
+            case "oledrag": throw Unimplemented(name);
+            case "aboutbox": throw InBoxComponentClass.AboutBoxRefusal("UpDown");
             default: return false;
         }
         return true;
