@@ -536,6 +536,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             "allowcustomize" => new(allowCustomize),
             "showtips" => new(showTips),
             "wrappable" => new(wrappable),
+            // #7691: whether Enabled reads through a disabled container is unmeasured for a Toolbar (#7537).
             "enabled" => new(IsEnabled),
             // pb3: once sized by buttons, the bar's reads match its buttons' HIMETRIC sizes.
             "buttonwidth" => new(HasHadButtons ? ToolbarItems.ReadHimetricTwips(ButtonWidth) : ButtonWidth),

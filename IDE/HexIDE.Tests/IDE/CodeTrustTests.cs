@@ -250,6 +250,18 @@ public class CodeTrustTests : IDisposable
         reply.Should().NotContainAny("interact", "dump_visual_tree", "Yes");
     }
 
+    [Fact]
+    public void A_resume_held_by_the_question_is_told_so_and_not_how_to_answer_it()
+    {
+        // The gate before a resume of a launch that applies saved edits asks the same question (#7616).
+        var reply = HexIDE.Desktop.Server.HexIdeTools.AskingToResumeReply(
+            [new UntrustedFile(Path.Combine(directory, "Module2.bas"), CodeOrigin.Downloaded)]);
+
+        reply.Should().StartWith("Not resumed: a security prompt is open").And.Contain("Module2.bas, marked as downloaded")
+            .And.Contain("their security decision").And.Contain("stays paused");
+        reply.Should().NotContainAny("interact", "dump_visual_tree", "Yes", "Not started");
+    }
+
     // --- What a start does while it waits ---
 
     private (ProjectRunnerService Runner, StandInRunEngine Engine, IDebugGate Debugger, ProjectDefinition Project) Runner(

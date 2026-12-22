@@ -132,6 +132,31 @@ public sealed class RunScope : IRunScope
                 changedAtStop.Add(entry.Key, entry.Value);
     }
 
+    /// <summary>
+    /// Records what was already changed when an external session stopped, so that a resume saves only what was edited at
+    /// this stop (#7616). An edit made while the program ran is undone or ends the run at the reset prompt.
+    /// </summary>
+    internal void RememberExternalStop()
+    {
+        changedAtStop.Clear();
+        editableModuleAtStop = null;
+        foreach (var entry in changed)
+            changedAtStop.Add(entry.Key, entry.Value);
+    }
+
+    /// <summary>
+    /// The documents edited since the stop <see cref="RememberExternalStop"/> recorded, each with its code now: what an external
+    /// session's resume saves. Judged by the code, not by whether the file is saved, so an edit saved by hand is still in it.
+    /// </summary>
+    internal IReadOnlyList<KeyValuePair<DocumentIdentity, string>> EditedSinceStop() =>
+        [.. changed.Where(entry => !changedAtStop.TryGetValue(entry.Key, out var before) || before != entry.Value)];
+
+    /// <summary>
+    /// The edits an external session's resume carries, saved for it: <see cref="FinishResume"/> then advances the comparison to
+    /// them once the adapter has taken the resume, or leaves them changed when it refused.
+    /// </summary>
+    internal void OfferSavedEdits(IReadOnlyList<KeyValuePair<DocumentIdentity, string>> edits) => offeredEdits = [.. edits];
+
     internal IEnumerable<DocumentIdentity> OfferEdits(ProjectDefinition project, StoppedInfo stop)
     {
         offeredEdits = changed.Where(entry => entry.Key.IsIn(project) &&
@@ -169,12 +194,22 @@ public sealed class RunScope : IRunScope
         offeredEdits = [];
     }
 
-    internal string? Note(bool paused, bool edit, StoppedInfo? stop = null)
+    /// <param name="paused">Whether the program is stopped.</param>
+    /// <param name="edit">Whether the note is for an edit just made.</param>
+    /// <param name="stop">The in-box engine's stop, when it is the one stopped.</param>
+    /// <param name="savesOnResume">An external session stopped whose launch applies saved edits (#7616).</param>
+    internal string? Note(bool paused, bool edit, StoppedInfo? stop = null, bool savesOnResume = false)
     {
         if (!active || (!edit && changed.Count == 0)) return null;
+        var takesEdits = paused && (savesOnResume || stop is { TakesEditsOnResume: true });
         // Breakpoints are stale while running too, not only while paused: one set on the new text's line 42 never
         // fired, because the running code's line 42 is another procedure (#3191).
-        var note = stop is { TakesEditsOnResume: true } && paused
+        var note = savesOnResume && paused
+            ? " The project is paused. The debug adapter applies the saved sources when it resumes, so the next resume first saves"
+                + " the modules edited at this stop, as Save does. A module from outside this computer that hasn't been allowed to"
+                + " run is asked about first, and the resume waits for that answer; it is never answered through automation."
+                + " A No, or a save that can't complete, leaves the program paused and says why in Immediate. "
+            : stop is { TakesEditsOnResume: true } && paused
             ? " The project is paused. The engine takes edits made at this stop on resume. "
             : stop is { EditableLines: { } lines } at
             ? $" The project is paused at a compile error in {at.Module}."
@@ -190,7 +225,7 @@ public sealed class RunScope : IRunScope
                 + (appliedEdits ? ". It keeps its loaded code; " : ". It keeps the code it started with; ")
                 + (edit ? "this change takes" : "a change made during the run takes")
                 + " effect at the next run: stop_project ends this run, then start it again the same way. ";
-        if (stop is not { TakesEditsOnResume: true } || !paused)
+        if (!takesEdits)
             note += (paused ? "The break location and breakpoints keep" : "Breakpoints keep")
                 + " the running code's line numbers, so they may not match the new text until the next run.";
         if (changed.Count > 0)

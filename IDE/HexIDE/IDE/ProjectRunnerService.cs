@@ -179,8 +179,10 @@ public partial class ProjectRunnerService : IProjectRunnerService
         IRunChoiceStore? runChoices = null,
         IStatusBarService? statusBar = null,
         CodeTrust? trust = null,
-        RunnerQuestion? runnerQuestion = null)
+        RunnerQuestion? runnerQuestion = null,
+        Func<HexIDE.Projects.IProjectService>? projects = null)
     {
+        this.projects = projects;
         _ = opened;   // registers the tracker's handlers before a program opens its first window
         this.trust = trust;
         this.runnerQuestion = runnerQuestion;
@@ -211,6 +213,8 @@ public partial class ProjectRunnerService : IProjectRunnerService
         if (toolchains != null) toolchains.Changed += RequeryStart;
         if (toolchainBuilder != null) toolchainBuilder.IsBuildingChanged += RequeryStart;
         if (externalDebugger is not null)
+        {
+            externalDebugger.ResumeGate = SaveEditsBeforeResumeAsync;
             externalDebugger.Changed += () =>
             {
                 var running = externalDebugger.IsActive && externalDebugger.State is
@@ -219,6 +223,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
                 {
                     runScope.Begin(projectManager.LoadedProjects);
                     externalRunTracked = true;
+                    rememberedExternalStop = null;
                     RunStarting?.Invoke();
                 }
                 else if (!running && externalRunTracked)
@@ -226,9 +231,11 @@ public partial class ProjectRunnerService : IProjectRunnerService
                     runScope.End();
                     externalRunTracked = false;
                 }
+                RememberExternalStop();
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsRunning)));
                 CommandManager.InvalidateRequerySuggested();
             };
+        }
         // Break/Continue toggle the debug state without touching `runningProject`, so re-query the run commands
         // when the controller pauses/resumes (otherwise the Break/Continue buttons stay stale).
         // This subscription precedes the view model's Pause notification, which raises the IDE (#4262).
@@ -298,7 +305,8 @@ public partial class ProjectRunnerService : IProjectRunnerService
 
     public string? CodeEditNote(bool edit = false) =>
         externalDebugger?.IsActive == true
-            ? runScope.Note(externalDebugger.State == HexIDE.Dap.DapSessionState.Stopped, edit)
+            ? runScope.Note(externalDebugger.State == HexIDE.Dap.DapSessionState.Stopped, edit,
+                savesOnResume: externalDebugger.AppliesSavedEditsOnResume)
             : runScope.Note(debugController.State == DebugState.Paused, edit, debugController.CurrentStop);
 
     private void PushBreakpoints(DocumentIdentity document)
