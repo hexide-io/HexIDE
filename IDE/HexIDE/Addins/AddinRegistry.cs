@@ -28,13 +28,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     private readonly List<AddinContext> _contexts = [];
     private readonly string _stateFilePath;
     private readonly string _addinsDirectory;
-    // How package folders are compared (#6048). On Linux, addins/A and addins/a are two packages, and neither one's status
-    // or choice is the other's. Windows and macOS file systems ignore case by default, so there two such folders can't
-    // both exist, and a choice saved under another spelling of a folder must still apply: a disabled add-in coming back
-    // on would be worse than the mix-up this prevents.
-    private static readonly StringComparer PackageFolders =
-        OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
-
+    private readonly PackageFolderComparer _packageFolders;
     private readonly HashSet<string> _disabled;
     private IHexIdeHost? _host;
     private bool _disposed;
@@ -91,7 +85,8 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         _revocations = revocations;
         _stateFilePath = stateFilePath;
         _addinsDirectory = addinsDirectory;
-        _disabled = _recoveryMode ? new HashSet<string>(PackageFolders) : LoadDisabledSet();
+        _packageFolders = PackageFolderComparer.For(addinsDirectory);
+        _disabled = _recoveryMode ? new HashSet<string>(_packageFolders) : LoadDisabledSet();
     }
 
     // ── IAddinLoader ─────────────────────────────────────────────
@@ -681,7 +676,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     {
         var norm = Path.GetFullPath(assemblyPath);
         var ctx = _contexts.FirstOrDefault(c =>
-            PackageFolders.Equals(c.Info.AssemblyPath, norm));
+            _packageFolders.Equals(c.Info.AssemblyPath, norm));
         if (ctx is not null)
             return ctx.Status;
         return _disabled.Contains(norm) ? AddinStatus.Disabled : AddinStatus.Loaded;
@@ -699,14 +694,14 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                 _disabled.Add(norm);
 
             if (!enabled)
-                foreach (var addin in _contexts.Where(c => PackageFolders.Equals(c.Info.AssemblyPath, norm)))
+                foreach (var addin in _contexts.Where(c => _packageFolders.Equals(c.Info.AssemblyPath, norm)))
                     if (RemoveContributions(addin) is { } contributions)
                         withdrawn.Add((addin, contributions));
 
             SaveDisabledSet();
 
             var ctx = _contexts.FirstOrDefault(c =>
-                PackageFolders.Equals(c.Info.AssemblyPath, norm));
+                _packageFolders.Equals(c.Info.AssemblyPath, norm));
             // A revoked add-in stays Revoked, whether revoked at load or mid-session: toggling it records the choice for the
             // next start and changes nothing now (#5577).
             if (ctx is not null && ctx.Status != AddinStatus.Revoked && !ctx.RevokedMidSession)
@@ -874,16 +869,16 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         try
         {
             if (!File.Exists(_stateFilePath))
-                return new HashSet<string>(PackageFolders);
+                return new HashSet<string>(_packageFolders);
 
             var json = File.ReadAllText(_stateFilePath);
             var data = JsonSerializer.Deserialize<AddinStateData>(json);
-            return new HashSet<string>(data?.Disabled ?? [], PackageFolders);
+            return new HashSet<string>(data?.Disabled ?? [], _packageFolders);
         }
         catch (Exception ex)
         {
             Log.Warning(ex, "AddinRegistry: Failed to read {Path}, using defaults", _stateFilePath);
-            return new HashSet<string>(PackageFolders);
+            return new HashSet<string>(_packageFolders);
         }
     }
 

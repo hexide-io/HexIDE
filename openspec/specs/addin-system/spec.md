@@ -539,6 +539,19 @@ the registered factory below that package's details.
 - **WHEN** a refused duplicate has the same add-in id as a package that contributed an Options page
 - **THEN** the contributed control appears only on the winning package's row, even if the folders differ only in case
 
+### Requirement: Package folders SHALL be told apart as the add-ins folder tells them apart
+The status and the enabled choice of an add-in SHALL belong to its package folder. Whether two folder names that differ only
+in case are one folder SHALL follow how the add-ins folder itself treats case, not the operating system (#6094). Finding
+that out SHALL write nothing there.
+
+#### Scenario: Turning off a refused duplicate where case is told apart
+- **WHEN** `addins/A` is loaded, `addins/a` was refused as its duplicate, and the user turns off the row of `addins/a`
+- **THEN** `addins/A` stays loaded, now and at the next start
+
+#### Scenario: A choice saved under another spelling where case is ignored
+- **WHEN** an add-in was turned off under another spelling of its folder's name
+- **THEN** it stays off
+
 ### Requirement: Add-in Options details SHALL follow the active IDE language
 The add-in Options page SHALL localize publisher, fallback metadata, toggle, consent, trust reasons
 and status text. It SHALL refresh these properties and load messages when the IDE language changes and
