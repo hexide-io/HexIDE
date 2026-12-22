@@ -342,6 +342,10 @@ excluded — it is in scope but Windows-gated"*, so filing these as CST-vs-AST w
 made them look permanent in a way they are not.
 
 - **Locale compare platform limit ([#4151](https://github.com/hexide-io/HexIDE/issues/4151))** — StrComp with a compare of 3 or above uses Windows locale validation and collation on Windows and explicitly refuses elsewhere; ICU is not Windows collation. InStr implements only the locale IDs measured in #4151, including their distinct ß and Æ expansion choices, on every platform. Other IDs remain refused. Other expansion characters are unmeasured for these IDs and retain the existing text-search behaviour. InStrRev, Replace, Split and Filter retain their existing locale-ID refusals: they were not measured here. Measurements belong to [the oracle page](vb6-fidelity-oracle/option-compare-text-and-vb6s-text-compare.md), measuring PR #4188; the issue records the tables pending that PR.
+- **Number separators ([#7648](https://github.com/hexide-io/HexIDE/issues/7648))** — On Windows, numeric text uses NLS
+  decimal and group separators. Off Windows, it uses ICU, so a program can write a different separator or reject
+  text VB6 accepts. Under ar-SA in the issue's WSL run, `CStr(1.5)` used U+066B and `CDbl("1.5")` raised error 13.
+  The [VB6 measurements](https://github.com/hexide-io/HexIDE/pull/7659) gave `1.5` and 1.5 respectively.
 - **Referenced library classes** ([#7120](https://github.com/hexide-io/HexIDE/issues/7120)) — an `As New` declaration
   delays construction until first read ([measured timing](vb6-fidelity-oracle/as-new.md)). That read, qualified
   `New` and `CreateObject` use a supplied factory or refuse with the unavailable class named. COM activation
