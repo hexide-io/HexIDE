@@ -653,6 +653,177 @@ public class FormInstanceTests
             .Which.Message.Should().EndWith("Object module needs to implement 'Hello' for interface 'IThing'");
     }
 
+    // VB6 SP6 native and p-code, #7121 (oracle PR #7716), with-new-default-instances-and-set-through-members.md.
+    private const string WithNewFormEvents = """
+        Public Z As Long
+
+        Private Sub Form_Initialize()
+            Debug.Print "initialize"
+        End Sub
+        Private Sub Form_Load()
+            Debug.Print "load"
+        End Sub
+        Private Sub Form_Resize()
+            Debug.Print "resize"
+        End Sub
+        Private Sub Form_Activate()
+            Debug.Print "activate"
+        End Sub
+        Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
+            Debug.Print "query unload " & Z
+        End Sub
+        Private Sub Form_Unload(Cancel As Integer)
+            Debug.Print "unload " & Z
+        End Sub
+        Private Sub Form_Terminate()
+            Debug.Print "terminate " & Z
+        End Sub
+        """;
+
+    private static async Task<List<string>> RunWithNewForm(string main, string header = FormHeader)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true };
+        var form = new FormDeserializer().Deserialize(project, (header + WithNewFormEvents).ReplaceLineEndings("\r\n"), new NullSink())!;
+        project.AddForm(form);
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode(main.ReplaceLineEndings("\r\n"));
+        project.AddModule(module);
+
+        var printed = new List<string>();
+        VBDebugConsole.Output += printed.Add;
+        try
+        {
+            await VBLoader.RunMadeProgram(project, TestContext.Current.CancellationToken, out _,
+                debugController: null, commandLine: null, waitForForms: false);
+            return printed;
+        }
+        finally
+        {
+            VBDebugConsole.Output -= printed.Add;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task With_New_form_loads_on_Tag_and_Forms_retains_it_after_End_With()
+    {
+        var printed = await RunWithNewForm("""
+            Sub Main()
+                Debug.Print "before " & Forms.Count
+                With New Form1
+                    Debug.Print "inside " & Forms.Count
+                    .Tag = 5
+                    Debug.Print Forms.Count & "|" & .Tag & "|" & .Caption & "|" & .Visible
+                End With
+                Debug.Print "after " & Forms.Count
+                Debug.Print Forms(0) Is Form1
+                Unload Forms(0)
+            End Sub
+            """);
+
+        printed.Should().StartWith("before 0", "initialize", "inside 0", "load",
+            "1|5|Form1|False", "after 1", "initialize", "False");
+    }
+
+    [AvaloniaFact]
+    public async Task With_New_form_terminates_at_End_With_after_only_a_public_field_write()
+    {
+        var printed = await RunWithNewForm("""
+            Sub Main()
+                With New Form1
+                    .Z = 7
+                    Debug.Print "inside " & Forms.Count
+                End With
+                Debug.Print "after"
+            End Sub
+            """);
+
+        printed.Should().Equal("initialize", "inside 0", "terminate 7", "after");
+    }
+
+    [AvaloniaFact]
+    public async Task With_New_form_stays_loaded_and_shown_after_End_With()
+    {
+        var printed = await RunWithNewForm("""
+            Sub Main()
+                With New Form1
+                    .Show
+                    DoEvents
+                    Debug.Print "inside " & Forms.Count
+                End With
+                Debug.Print Forms.Count & "|" & Forms(0).Visible
+                Unload Forms(0)
+            End Sub
+            """);
+
+        printed.Should().StartWith("initialize", "load", "resize", "activate", "inside 1", "1|True");
+    }
+
+    [AvaloniaFact]
+    public async Task For_Each_unloads_every_form_retained_after_With_New()
+    {
+        var printed = await RunWithNewForm("""
+            Sub Main()
+                Dim f As Form
+                With New Form1
+                    .Z = 1
+                    .Tag = 5
+                End With
+                With New Form1
+                    .Z = 2
+                    .Show
+                    DoEvents
+                End With
+                Debug.Print "before unload " & Forms.Count
+                For Each f In Forms
+                    Unload f
+                Next
+                Debug.Print "after unload " & Forms.Count
+            End Sub
+            """);
+
+        printed.Should().ContainInOrder("before unload 2", "query unload 1", "unload 1", "query unload 2", "unload 2", "after unload 0");
+        printed.Should().ContainInOrder("unload 1", "terminate 1");
+        printed.Should().ContainInOrder("unload 2", "terminate 2");
+    }
+
+    [AvaloniaFact]
+    public async Task With_New_form_releases_the_target_when_the_body_raises()
+    {
+        var printed = await RunWithNewForm("""
+            Sub Main()
+                On Error Resume Next
+                Probe
+                Debug.Print "returned"
+            End Sub
+
+            Private Sub Probe()
+                With New Form1
+                    .Z = 7
+                    Err.Raise 5
+                    Debug.Print "still inside"
+                End With
+            End Sub
+            """);
+
+        printed.Should().Equal("initialize", "terminate 7", "returned");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("VB.MDIForm", "")]
+    [InlineData("VB.Form", "   MDIChild       =   -1\r\n")]
+    public async Task With_New_refuses_an_MDI_form_or_child(string formType, string properties)
+    {
+        var header = FormHeader.Replace("Begin VB.Form Form1 \r\n", $"Begin {formType} Form1 \r\n{properties}");
+        var run = () => RunWithNewForm("""
+            Sub Main()
+                With New Form1
+                End With
+            End Sub
+            """, header);
+
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("With New Form1*#7121*");
+    }
+
     [AvaloniaFact]
     public void Unset_project_form_function_returns_Nothing()
     {

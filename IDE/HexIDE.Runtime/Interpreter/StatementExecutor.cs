@@ -6532,11 +6532,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         try
         {
             // The With statement's temporary frame spans the block and releases its New target at End With (#4599).
-            // A form's With New lifetime is unmeasured, so it is refused rather than guessed at (#435).
+            // The With New lifetime of MDI forms and children is still unmeasured (#7121).
             if (context.NEW() != null
                 && context.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier()?.GetText() is { } newName
-                && interpreter.Modules.TryGet(newName, out var newDef) && newDef.Kind == InterpreterModuleKind.Form)
-                throw new NotImplementedException($"With New {newName} is not implemented: a form's With New lifetime is unmeasured (#7121)");
+                && interpreter.Modules.TryGet(newName, out var newDef) && newDef.Kind == InterpreterModuleKind.Form
+                && (newDef.IsMdiForm || interpreter.Forms?.IsMdiChild(newDef) == true))
+                throw new NotImplementedException($"With New {newName} is not implemented: its MDI lifetime is unmeasured (#7121)");
             target = context.NEW() != null
                 ? await expressionExecutor.CreateNewObject(context.implicitCallStmt_InStmt(), context)
                 : await expressionExecutor.EvaluateValueFast(context.implicitCallStmt_InStmt());
