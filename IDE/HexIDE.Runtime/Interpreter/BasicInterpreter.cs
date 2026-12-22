@@ -794,9 +794,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         objectFields[f.Name] = formModule.Name;
                         continue;
                     }
-                    // The object fields measured in #3924, and the intrinsic control classes (#7624).
+                    // Only these scalar object fields were measured, in #3924 and #7624 (native and p-code).
                     if ((qualifier is null || qualifier.Equals("VB", StringComparison.OrdinalIgnoreCase))
-                            && (ControlObjectType.IsIntrinsic(name)
+                            && (name.Equals("TextBox", StringComparison.OrdinalIgnoreCase)
+                                || name.Equals("Label", StringComparison.OrdinalIgnoreCase)
+                                || name.Equals("ComboBox", StringComparison.OrdinalIgnoreCase)
                                 || name.Equals("Control", StringComparison.OrdinalIgnoreCase)
                                 || name.Equals("Form", StringComparison.OrdinalIgnoreCase))
                         || (qualifier is null || qualifier.Equals("stdole", StringComparison.OrdinalIgnoreCase))

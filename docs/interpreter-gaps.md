@@ -636,7 +636,7 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
     [#7564](https://github.com/hexide-io/HexIDE/issues/7564), [oracle PR #7561](https://github.com/hexide-io/HexIDE/pull/7561)).
     **Divergence:** after a Variant copies a `Collection()` into a `Label()`, reading `Tag` through the
     destination raises 438 in HexIDE. Both the native and p-code VB6 builds crashed in the measured n3 case.
-    Scalar control- and form-class fields in a `Type`, `VB.`-qualified array fields and `CallByName` with call
+    Scalar fields of a `Type` declared as Label, ComboBox or a project form, `VB.`-qualified array fields and `CallByName` with call
     type 3 follow the same rule since [#7624](https://github.com/hexide-io/HexIDE/issues/7624). Hex/octal String widths and
     a trailing `&` now follow the measured conversions (#788). Positions are whole twips, in the container's ScaleMode, since #933 (#791). A colour read in code is the Long, since #789. Detail
     and measurements: `vb6-fidelity-oracle/assigning-to-a-control-property.md`, "HexIDE, after #774". Reversed scroll bars now preserve their loaded Value and map thumb positions in reverse (#787).

@@ -606,6 +606,18 @@ public class DeclarationFormBindingTests
         }
     }
 
+    // A scalar field of another control class wasn't measured, and still refuses (#3924).
+    [AvaloniaTheory]
+    [InlineData("CheckBox")]
+    [InlineData("VB.PictureBox")]
+    public async Task An_unmeasured_control_class_field_of_a_Type_still_refuses(string type)
+    {
+        var run = () => PropertyAssignmentTests.RunBindingProbe(
+            "Dim hl As HL\nDebug.Print \"ran\"", declarations: $"Private Type HL\nx As {type}\nEnd Type");
+
+        await run.Should().ThrowAsync<Exception>().WithMessage("*#3924*");
+    }
+
     // #7677 item 1 (2026-12-22 04:1xZ, vb6.exe SP6, native and p-code).
     [AvaloniaTheory]
     [InlineData("Form", "Label1", false)]
