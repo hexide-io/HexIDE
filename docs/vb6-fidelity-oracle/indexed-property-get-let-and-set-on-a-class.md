@@ -33,3 +33,94 @@ or property procedure has an optional parameter, a ParamArray, or an invalid Set
   the class at compile time.
 
 **Not measured:** `Optional` and `ParamArray` indexes, and an indexed `Let` with no `Get`.
+
+### Several Optional indexes, a ParamArray, an interface's default, and a Private setter (2026-12-22, #7580, SP6)
+
+**The question.** Five property shapes were left unmeasured: a Let through an interface's own default member; a setter with several
+indexes, one Optional or a ParamArray; an Optional index on a Get and Set pair; a write through a Private Let or Set; and an indexed
+Property Set in a standard module.
+
+**The probe.** VB6 SP6, `/make` as native code and as p-code, run unelevated on the Win10 guest's console by hexide-docs. The two builds logged the same lines. A row that didn't compile was a project of its own. Each procedure logs which one ran and what it was given, so `let1,7=5` is the Let, with indexes 1 and 7, given 5.
+
+**An interface's default member.** `IFoo` has `V`, a Variant Get and Let, as its default. Class `C1` implements it, and has a default of its own, `Own`.
+`f` is declared `As IFoo` and holds a `C1`; `k1` is an object with no default.
+
+| Statement | Result |
+|---|---|
+| `f = 5, f As IFoo whose V is the default` | ILetInteger5 |
+| `f = "a"` | ILetStringa |
+| `v = f` | String iget |
+| `f = f & "!"` | ILetStringiget! |
+| `Let f = 5` | ILetInteger5 |
+| `c = 5, c As C1` | OwnLetInteger5 |
+| `o = 5, o As Object from f` | ILetInteger5 |
+| `f = k1 (an object with no default)` | **438** Object doesn't support this property or method |
+| `f = c (an object with a default)` | ILetC1own |
+
+`INone` has the same members with no default, and `IRead`'s default has only a Get:
+
+| Statement | Result |
+|---|---|
+| `n1 = 5, n1 As INone` | **438** Object doesn't support this property or method |
+| `v = n1` | **438** Object doesn't support this property or method |
+| `rd1 = 5, rd1 As IRead` | compile error "Invalid use of property" |
+
+**Indexes, on a class.** `O2(ByVal a, Optional ByVal b = 7)`, with Get, Let and Set. `OV(Optional ByVal a, Optional ByVal b)` holds Variants, and logs
+each index's `IsMissing`. `S1(Optional ByVal a = 9)` has a Get and a Set:
+
+| Statement | Early-bound | Late-bound |
+|---|---|---|
+| `O2(1) = 5` | `let1,7=5` | `let1,7=5` |
+| `O2(1, 2) = 5` | `let1,2=5` | `let1,2=5` |
+| `Set O2(1) = c` | `set1,7=C1` | `set1,7=C1` |
+| `Set O2(1, 2) = c` | `set1,2=C1` | `set1,2=C1` |
+| `OV = 5` | `letTrueTrue5` | `letTrueTrue5` |
+| `OV(1) = 5` | `letFalseTrue5` | `letFalseTrue5` |
+| `OV(1, 2) = 5` | `letFalseFalse5` | `letFalseFalse5` |
+| `OV(, 2) = 5` | `letTrueFalse5` | `letTrueFalse5` |
+| `Set S1 = c` | `set9=C1` | `set9=C1` |
+| `Set S1(3) = c` | `set3=C1` | `set3=C1` |
+| `Set o = S1` | `get9` | `get9` |
+| `Set o = S1(3)` | `get3` | `get3` |
+
+`PG` has a Public Get and a Private Let, and `PS` a Public Get and a Private Set:
+
+| Statement | Early-bound | Late-bound |
+|---|---|---|
+| `O2 = 5` | compile error "Argument not optional" | **449** Argument not optional |
+| `O2(1, 2, 3) = 5` | compile error "Wrong number of arguments or invalid property assignment" | **450** Wrong number of arguments or invalid property assignment |
+| `PG = 5` | compile error "Method or data member not found" | **451** Property let procedure not defined and property get procedure did not return an object |
+| `Set PS = c` | compile error "Method or data member not found" | **450** Wrong number of arguments or invalid property assignment |
+
+**A ParamArray.**
+- `Property Get P(ParamArray a())`: `P(1, 2)` ran, with `UBound(a)` 1.
+- `Property Let P(ParamArray a(), ByVal v)`: `P(1, 2) = 5` ran, with `UBound(a)` 1 and `v` 5.
+- `Property Let P(ByVal v, ParamArray a())`, with the ParamArray last, is a compile error "Argument not optional" at the declaration.
+
+**A standard module's properties,** from another module. `IX(ByVal i)` and `I2(ByVal i, Optional ByVal j = 4)` have a Get and a Set, `MG` a Private Let, and `MS` a Private Set:
+
+| Statement | Result |
+|---|---|
+| `Set IX(1) = c, from another module` | ixset1C1 |
+| `Set M2.IX(2) = c` | ixset2C1 |
+| `Set o = IX(3)` | ixget3 |
+| `Set I2(1) = c` | i2set1,4C1 |
+| `Set I2(1, 2) = c` | i2set1,2C1 |
+| `Set IX(1) = Nothing` | ixset1Nothing |
+| `MG = 5` | compile error "Variable not defined" |
+| `M2.MG = 5` | compile error "Method or data member not found" |
+| `Set MS = c` | compile error "Variable not defined" |
+| `IX(1) = 5, whose Get returns an object with no default` | **438** Object doesn't support this property or method |
+| `Set IX = c` | compile error "Argument not optional" |
+
+**What it shows.**
+- **A Let through an interface variable reaches the interface's default,** never the class's own. `o As Object`, set from `f`, stays on the
+  interface too: `o = 5` called `IFoo_V`.
+- **Its default is what counts, not the class's.** An interface with none is 438, though the class has one.
+- **Omitted Optional indexes take their defaults in a Let and a Set as in a Get,** and `OV(, 2)` skips the first.
+- **A ParamArray may come before a Let's value.** It can't come after.
+- **A Private setter isn't there for another module:** a compile error early-bound. Late-bound, the Let is 451 and the Set 450.
+- **An indexed Set works in a standard module,** qualified or not.
+- **A setter's value may be an object** in a Let through a Variant: `f = c` passed the object, which the row reads as `C1own`.
+
+**Not measured:** a ParamArray Set; a named index; `Friend` setters.
