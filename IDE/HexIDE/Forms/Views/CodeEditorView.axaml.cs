@@ -2115,6 +2115,11 @@ public partial class CodeEditorView : UserControl
             // buffer: the header may have been rewritten while the prompt was open (see RevertBodyTo).
             if (!reset && _preEditBody is { } body)
             {
+                // A snippet's linked fields would answer the revert by rewriting the code it restores (#7678). It may have been
+                // in use before the prompt, in either pane, or have started with the edit that opened it. After an OK the edit
+                // stands, so the snippet does too.
+                owner._languageFeatures?.EndSnippet();
+                owner._secondPane?._languageFeatures?.EndSnippet();
                 vm.RevertBodyTo(body);
                 if (owner._editableLines == anchors && range is not null)
                     owner.TrackEditableLines(range);
