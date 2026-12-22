@@ -414,7 +414,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             var origin = new AddinOrigin(ctx.Info.Id, ctx.Info.Title, ctx.Info.Chain?.IsFirstParty == true,
                 status == AddinStatus.DeveloperUnsigned) { PublisherNamespaces = ctx.Info.PublisherNamespaces };
             addin.Initialize(host.ToolWindows is AddinToolWindowService tools
-                ? new AddinOwnedHost(host, tools.ForOwner(origin), origin, () => ctx.RevokedMidSession)
+                ? new AddinOwnedHost(host, tools.ForOwner(origin), origin, () => IsWithdrawn(ctx))
                 : host);
             ctx.InitializationWithdrawals = contributions.Complete();
             ctx.Status = status;
@@ -840,13 +840,20 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
     // Keeps what an add-in contributed, to take out when it is disabled or its consent is revoked; taken out at once when
     // it is already. A composed owner has no package to disable, so a package's state never reaches it (#5597).
+    // Turned off, consent withdrawn, or revoked, since it loaded. Its code stays loaded until HexIDE restarts, so what it
+    // registered is taken out, and its event handlers, commands and menu items no longer run (#5577, #7803).
+    private bool IsWithdrawn(AddinContext ctx)
+    {
+        lock (_serverTrustGate)
+            return _disabled.Contains(ctx.PackageDirectory) || _revokedConsent.Contains(ctx.Info.ManifestHash) || ctx.RevokedMidSession;
+    }
+
     internal void TrackContribution(AddinOrigin owner, IDisposable contribution)
     {
         lock (_serverTrustGate)
         {
             var ctx = PackageContext(owner);
-            var refused = _disposed || ctx is not null && (_disabled.Contains(ctx.PackageDirectory)
-                || _revokedConsent.Contains(ctx.Info.ManifestHash) || ctx.RevokedMidSession);
+            var refused = _disposed || ctx is not null && IsWithdrawn(ctx);
             if (!refused)
             {
                 var key = owner.IsComposed ? new ContributionOwner(owner.Id, OwnerKind.Composed)
