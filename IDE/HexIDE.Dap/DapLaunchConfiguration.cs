@@ -55,7 +55,8 @@ public sealed record DapLaunchConfiguration
         {
             if (source is null || string.IsNullOrWhiteSpace(source.Path) || source.Lines is null || source.Lines.Any(line => line < 1))
                 throw new InvalidDataException("Source breakpoints require a path and positive one-based lines.");
-            return source with { Path = Path.GetFullPath(source.Path, directory) };
+            // By text: GetFullPath would expand a short name by reading through any link on the way (#6131).
+            return source with { Path = HexIDE.IO.LocalPath.FullPath(source.Path, directory) };
         }).ToArray();
         return configuration with
         {

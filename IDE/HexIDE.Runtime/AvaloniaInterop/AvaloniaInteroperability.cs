@@ -346,6 +346,8 @@ public static class AvaloniaInteroperability
     private static bool TrySet(Control control, PropertyClass property, Vb6Value value, bool byReference, bool fromMove)
     {
         VBProps.RefuseIfRemoved(control);
+        if (ReferenceEquals(property, VBProperties.AlignProperty))
+            MdiFormLayout.Of(control)?.RefuseRightBoxChange(control, "Align");
         if (control is VBTimer && !TimerMembers.HasProperty(property.Name))
             return false;
         // Style shares its name with other controls' properties; refuse before their conversion/checks (#913).

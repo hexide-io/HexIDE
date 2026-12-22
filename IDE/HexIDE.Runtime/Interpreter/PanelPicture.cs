@@ -34,6 +34,9 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     // Also measured on a form's empty MouseIcon, including after assignment (oracle PR #6477).
     internal bool EmptyHandleMeasured { get; set; }
 
+    // #7581 measured the Palette picture's Handle.
+    internal bool AmbientPalette { get; init; }
+
     /// <summary>The pixel size a PNG's IHDR declares, for one that doesn't decode (#4967); null for any other picture.</summary>
     private Avalonia.PixelSize? DeclaredSize { get; init; }
 
@@ -483,11 +486,13 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     public bool TryGetProperty(string name, out Vb6Value value)
     {
         value = default;
-        if (EmptyHandleMeasured && FileBytes.Length == 0 && name.Equals("Handle", StringComparison.OrdinalIgnoreCase))
+        if ((EmptyHandleMeasured || AmbientPalette) && FileBytes.Length == 0 && name.Equals("Handle", StringComparison.OrdinalIgnoreCase))
         {
             value = new Vb6Value(0L);
             return true;
         }
+        if (AmbientPalette && !name.Equals("Type", StringComparison.OrdinalIgnoreCase))
+            throw PaletteMember(name);
         // Empty Type is measured by #3426; native handles remain refused (#2626).
         if (FileBytes.Length == 0 && name.Equals("Type", StringComparison.OrdinalIgnoreCase))
         {
@@ -526,6 +531,11 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         throw new NotImplementedException($"Panel.Picture.{name} is not implemented (#4882)");
     }
 
-    public bool TrySetProperty(string name, Vb6Value value) => throw new NotImplementedException($"Panel.Picture.{name} is not implemented (#4882)");
-    public void Call(string method, List<Vb6Value> args) => throw new NotImplementedException($"Panel.Picture.{method} is not implemented (#4882)");
+    // Measured (#7699, oracle PR #7721): these three are 438 on the empty Palette. Its other members are unmeasured.
+    private static Exception PaletteMember(string name) => name.ToLowerInvariant() is "keeporiginalformat" or "attributes" or "curdc"
+        ? new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod)
+        : new NotImplementedException($"Ambient.Palette.{name} is not implemented (#7699)");
+
+    public bool TrySetProperty(string name, Vb6Value value) => throw (AmbientPalette ? PaletteMember(name) : new NotImplementedException($"Panel.Picture.{name} is not implemented (#4882)"));
+    public void Call(string method, List<Vb6Value> args) => throw (AmbientPalette ? PaletteMember(method) : new NotImplementedException($"Panel.Picture.{method} is not implemented (#4882)"));
 }

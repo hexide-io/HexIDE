@@ -21,6 +21,10 @@ namespace HexIDE.Recovery;
 /// its work is offered at start, as a never-saved project's is.
 /// </param>
 /// <param name="ProjectFileEdit">The project-file tab's pending text, kept separately from rendered settings.</param>
+/// <param name="ListedBy">
+/// The full path of the group file that listed the project, whose folder a save of the project file is judged against
+/// (#6030). Null when no group file did, and in a backup an older build wrote.
+/// </param>
 public sealed record UnsavedProject(
     string Name,
     string? Path,
@@ -30,7 +34,8 @@ public sealed record UnsavedProject(
     IReadOnlyList<UnsavedDocument> Documents,
     string RenderedAt = "",
     bool Scratch = false,
-    UnsavedFile? ProjectFileEdit = null);
+    UnsavedFile? ProjectFileEdit = null,
+    string? ListedBy = null);
 
 /// <summary>A form or module in an <see cref="UnsavedProject"/>.</summary>
 /// <param name="Name">Its name within the project, which is how a restore finds it again.</param>
