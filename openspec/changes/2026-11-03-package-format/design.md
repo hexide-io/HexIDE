@@ -470,7 +470,7 @@ declared, and the runtime is identified by its root.
   overrides a package's routing; it is listed as conflicting under A5's rule. Payload parsers are reused unchanged, with every rule §8
   lists.
 
-### A8. The first slice: a data package from a local file (proposed 2026-12-22, not yet accepted)
+### A8. The first slice: a data package from a local file (accepted by the supervisor, 2026-12-22)
 
 The design was read against main at `c0ee1f7b4` before any code was written. That turned up places where it leaves a
 choice open or no longer matches the code. This section settles them for the first slice only. Where it differs from A1
@@ -498,6 +498,10 @@ rollback and clickable links. A package that needs any of them is refused, namin
    inventory (`PackageVerification.cs:21-31`, #5316). It's a claim, read only to explain a refusal.
 4. **An unsigned package's envelope is `package.json` alone.** If any other envelope file is present, the package is a
    signed one, and it's refused unless the whole chain verifies. A bad signature never becomes "unsigned".
+   - An unsigned package that carries a `publisherId` is refused, since nobody has checked that claim.
+   - A signed package with its signature files removed doesn't pass as unsigned either. An unsigned package may use only
+     the `local.` namespace (A5), and no publisher's package id is in it.
+   - The revocation list's build hashes apply to unsigned packages too.
 5. **One chain check, over bytes.** Today's takes a folder and requires an add-in's entry assembly
    (`PackageVerification.cs:35, 59`). The chain check moves out of it, takes the envelope's bytes, and serves add-ins,
    packages and the suite envelopes a profile holds. Each envelope file is at most 1 MiB, enforced as it's read.
@@ -508,7 +512,8 @@ rollback and clickable links. A package that needs any of them is refused, namin
    written to the staging folder.
 9. **At every start,** each installed package is verified again in full, against the revocation list already held and
    without the network. A payload is parsed from the bytes that were hashed. A package that fails is listed as broken, with
-   the reason, and contributes nothing.
+   the reason, and contributes nothing. Every start hashes all of it, so a package that holds only themes and keymaps may
+   expand to 16 MiB in total, not A1's 1 GiB. That can be raised later.
 10. **Revocation at install.** The host tries a fresh fetch, then falls back to the newest list held, as the first-start
     change settled for any local file. The prompt gives that list's date.
     - The background refresh starts when any package is installed. Today it starts only for add-ins
@@ -525,9 +530,14 @@ rollback and clickable links. A package that needs any of them is refused, namin
     list still works, so a package that breaks the IDE can be removed.
 14. **Payload readers keep their own rules.** An unknown colour key or command is logged and skipped, as the theme and keymap
     specs require. A payload that isn't that kind of file at all refuses the package.
+15. **A package's theme can't hide a trust question.** A2 keeps a package from changing the wording, but nothing keeps a
+    theme from drawing a warning in its background's colour. On the surfaces #7491 keeps in the core look (its trust
+    surfaces and automation indicators), the colours are HexIDE's own light or dark ones, chosen by the theme's variant,
+    unless the active theme is one HexIDE ships. That covers a loose pack's and a profile's theme as well.
 
 **What this changes in A1 to A7:**
-- **A1:** "exactly six root files" becomes seven, or one for an unsigned package (3, 4). Mode bits are read for the file type (6).
+- **A1:** "exactly six root files" becomes seven, or one for an unsigned package (3, 4). Mode bits are read for the file type
+  (6). A package of themes and keymaps has a smaller limit (9).
 - **A5 and A7, build metadata:** refused, as A5's version grammar and `PackageNames.cs:43` already have it. A7's sentences about
   ordering build metadata no longer apply.
 - **A5, namespaces:** an id must start with one of the publisher's issued namespaces in full, and a namespace can be more than
