@@ -148,7 +148,10 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         // Its form file's RDCore members, as the template had them when it was placed (#4967).
         AvaloniaInterop.RDCoreMembers.ApplyFormFile(control, tmpl, VBProps.GetRDCoreAdditions(parent));
         if (control is VBCommonDialog dialog && elements[templateIndex] is VBCommonDialog sourceDialog)
+        {
             dialog.host = sourceDialog.host;
+            dialog.Files = sourceDialog.Files;
+        }
         control.IsVisible = false;
         VBProps.SetName(control, Name);
         VBProps.SetIndex(control, index);
