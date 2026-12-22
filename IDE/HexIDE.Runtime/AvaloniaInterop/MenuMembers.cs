@@ -51,7 +51,7 @@ internal static class MenuMembers
     {
         value = default;
         if (ReferenceEquals(property, VBProperties.CaptionProperty))
-            value = new Vb6Value(menu is VBMenu item ? item.Header as string ?? "" : "-");
+            value = new Vb6Value(menu is VBMenu item ? item.Header as string ?? "" : "-").AsFixedType();
         else if (ReferenceEquals(property, VBProperties.CheckedProperty))
             value = new Vb6Value(menu is VBMenu { Checked: true });
         else if (ReferenceEquals(property, VBProperties.EnabledProperty) && menu is VBMenuSeparator)

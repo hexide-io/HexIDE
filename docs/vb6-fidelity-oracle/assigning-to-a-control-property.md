@@ -284,9 +284,9 @@ reads back `02/01/2003` under en-GB, as measured above. It was refused until the
   under "A Label's colours, read back and painted".
 
 **Where HexIDE still differs:**
-- **`Tag` holds what it is given**, not a String: `Tag = 5` reads back the Integer 5, where VB6 has `"5"`. Making
-  it a String waits on #211, because `If Tag = 1` and `Tag + 1` rely on it. An unset `Tag` reads back `""`, and
-  Null is 94, as in VB6.
+- ~~**`Tag` holds what it is given**, not a String: `Tag = 5` reads back the Integer 5, where VB6 has `"5"`. Making
+  it a String waits on #211, because `If Tag = 1` and `Tag + 1` rely on it.~~ It is a String since #7539, converted
+  as every String property is, and both idioms still work. An unset `Tag` reads back `""`, and Null is 94, as in VB6.
 - ~~**Positions are not rounded to whole twips** (#791).~~ They are since #933, which holds them in twips at the
   property: see *A control's position at run time*.
 - **A comma in a numeric String** (#770).

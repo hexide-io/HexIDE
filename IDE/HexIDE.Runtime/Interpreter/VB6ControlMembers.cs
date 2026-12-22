@@ -16,7 +16,8 @@ internal static class VB6ControlMembers
         if (receiver.Value is not Control control) return;
         var lateBound = receiver.HeldAsVariant
             || string.Equals(receiver.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(receiver.DeclaredAs, "Control", StringComparison.OrdinalIgnoreCase);
+            || string.Equals(receiver.DeclaredAs, "Control", StringComparison.OrdinalIgnoreCase)
+            || propertySpelling is not null && ExpressionExecutor.IsLateBoundMemberRead(receiver);
         if (lateBound && PlacedUserControlMembers.IsUnexposed(receiver, name))
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         var className = VB6BuiltIns.ControlTypeName(control);

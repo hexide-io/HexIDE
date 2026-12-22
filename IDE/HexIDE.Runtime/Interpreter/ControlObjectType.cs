@@ -17,6 +17,9 @@ internal static class ControlObjectType
 
     internal static bool IsIntrinsic(string name) => IntrinsicClasses.Contains(name);
 
+    internal static bool IsControlClass(string name) => IsIntrinsic(name)
+        || ControlLibraries.ForTypeName(name) is { } library && library.Controls.ContainsKey(name[(library.Name.Length + 1)..]);
+
     internal static bool IsBuiltInControl(Avalonia.Controls.Control control) =>
         IsIntrinsic(VB6BuiltIns.ControlTypeName(control)) || Of(control) is not null || control is VBMSFlexGrid or VBSlider;
 

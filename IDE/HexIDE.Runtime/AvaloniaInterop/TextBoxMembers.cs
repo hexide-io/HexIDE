@@ -49,7 +49,7 @@ internal static class TextBoxMembers
                 value = new Vb6Value((long)length);
                 return true;
             case "seltext":
-                value = new Vb6Value(TextOf(box).Substring(start, length));
+                value = new Vb6Value(TextOf(box).Substring(start, length)).AsFixedType();
                 return true;
             case "maxlength":
                 value = new Vb6Value((long)box.MaxLength);
