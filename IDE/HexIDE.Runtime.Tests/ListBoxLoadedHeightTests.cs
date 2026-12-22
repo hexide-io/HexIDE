@@ -138,6 +138,62 @@ public class ListBoxLoadedHeightTests
         CheckHeight(null, 652, $"MultiSelect = {multiSelect}\nHeight = 652.5", width: 1215, saved: "652.5");
     }
 
+    // #7707, oracle PR #7749: VB6 SP6 reads and saves these in native code, p-code and the IDE.
+    [Theory]
+    [InlineData("Style = 1", "1000.5", 960)]
+    [InlineData("Columns = 2", "1000.5", 840)]
+    [InlineData("Small Fonts|6.75", "1000.5", 885)]
+    [InlineData("Small Fonts|5.25", "1000.5", 900)]
+    [InlineData("Small Fonts|3.75", "1000.5", 960)]
+    [InlineData("Times New Roman|18", "1000.5", 870)]
+    // Half to even, up and down, where the whole twips already fit: the line stays until edited (#4988).
+    [InlineData("Style = 1", "740.5", 740, true)]
+    [InlineData("Columns = 2", "650.5", 650, true)]
+    [InlineData("Small Fonts|6.75", "395.5", 396, true)]
+    [InlineData("Small Fonts|5.25", "425.5", 426, true)]
+    [InlineData("Small Fonts|3.75", "335.5", 336, true)]
+    [InlineData("Times New Roman|18", "470.5", 470, true)]
+    public void Other_shapes_snap_a_fractional_height(string shape, string height, int expected, bool fits = false)
+    {
+        var properties = shape.Split('|') is [var name, var size] ? Font(name, double.Parse(size, CultureInfo.InvariantCulture)) : shape;
+        CheckHeight(null, expected, $"{properties}\nHeight = {height}", width: 1215, saved: fits ? height : null);
+        if (!fits)
+            CheckHeight(null, expected, $"{properties}\nHeight = {height}\nHeight = False", width: 1215, refusedHeight: true);
+    }
+
+    // #7707, oracle PR #7749: a twips form rounds the fraction, and every other scale truncates it. At 652.9, 653 is fitted
+    // to 645 and 652 stays.
+    [Theory]
+    [InlineData("ScaleMode = 1", 645, 652)]
+    [InlineData("ScaleMode = 0\nScaleHeight = 2250\nScaleWidth = 9300", 652, 651)]
+    [InlineData("ScaleMode = 2", 652, 651)]
+    [InlineData("ScaleMode = 3", 652, 651)]
+    [InlineData("ScaleMode = 4", 652, 651)]
+    [InlineData("ScaleMode = 5", 652, 651)]
+    [InlineData("ScaleMode = 6", 652, 651)]
+    [InlineData("ScaleMode = 7", 652, 651)]
+    public void The_forms_scale_decides_a_fractional_height(string scale, int from652Point9, int from651Point5)
+    {
+        CheckHeight(1000, 840, "", width: 1215, form: scale);
+        CheckHeight(null, 840, "Height = 1000.5", width: 1215, form: scale);
+        CheckHeight(null, from652Point9, "Height = 652.9", width: 1215, saved: from652Point9 == 645 ? null : "652.9", form: scale);
+        CheckHeight(null, from651Point5, "Height = 651.5", width: 1215, saved: "651.5", form: scale);
+    }
+
+    // #7707: a form whose scale isn't one line VB6 was measured on, and a fraction that crosses a whole twip as a Single off
+    // a twips form, keep what main did before it. Neither is measured, so these are HexIDE's values, not VB6's.
+    [Theory]
+    [InlineData("ScaleMode = 99", "1000.5", 1000.5)]
+    [InlineData("ScaleMode = Bogus", "1000.5", 1000)]
+    [InlineData("ScaleMode = 1\nScaleMode = 5", "1000.5", 1000.5)]
+    [InlineData("ScaleMode = 5\nScaleMode = 5", "1000.5", 1000.5)]
+    [InlineData("ScaleMode = 3", "652.99999", 652.99999)]
+    [InlineData("ScaleMode = 5", "652.99999", 652.99999)]
+    public void An_unmeasured_fraction_or_scale_keeps_the_file_height(string scale, string height, double loaded)
+    {
+        CheckHeight(null, loaded, $"Height = {height}", width: 1215, saved: height, form: scale);
+    }
+
     // #6665, oracle PR #7682: VB6 SP6's IDE saves 840 after refusing the trailing False.
     // The reader keeps the readable height in either order (#4317).
     [Theory]
@@ -211,23 +267,23 @@ public class ListBoxLoadedHeightTests
     private static string Font(string name, double size, int weight = 400, int italic = 0) => FormattableString.Invariant(
         $"BeginProperty Font\nName = \"{name}\"\nSize = {size}\nWeight = {weight}\nItalic = {italic}\nEndProperty");
 
-    private static void CheckHeight(int? loaded, int expected, string properties, string? container = null, int width = 1500,
-        bool refusedHeight = false, string? saved = null)
+    private static void CheckHeight(int? loaded, double expected, string properties, string? container = null, int width = 1500,
+        bool refusedHeight = false, string? saved = null, string form = "")
     {
         var height = loaded is int twips ? $"Height = {twips}\n" : "";
         var list = $"Begin VB.ListBox List1\nWidth = {width}\n{height}{properties}\nEnd\n";
         var controls = container is null ? list : $"Begin VB.{container} Container1\n{list}End\n";
-        var source = $"VERSION 5.00\nBegin VB.Form Form1\n{controls}End\nAttribute VB_Name = \"Form1\"\n";
+        var source = $"VERSION 5.00\nBegin VB.Form Form1\n{(form.Length == 0 ? "" : form + "\n")}{controls}End\nAttribute VB_Name = \"Form1\"\n";
         var sink = new Sink();
-        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),
+        var loadedForm = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),
             source.ReplaceLineEndings("\r\n"), sink)!;
         sink.Errors.Should().Equal(refusedHeight ? ["Property Height in List1 had an invalid value."] : []);
-        form.LoadedWithErrors.Should().Be(refusedHeight);
-        form.CanSaveFaithfully.Should().BeTrue();
-        var control = form.Components.Single(c => c.BaseClass is ListBoxComponentClass);
+        loadedForm.LoadedWithErrors.Should().Be(refusedHeight);
+        loadedForm.CanSaveFaithfully.Should().BeTrue();
+        var control = loadedForm.Components.Single(c => c.BaseClass is ListBoxComponentClass);
         control.GetPropertyOrDefault(VBProperties.HeightProperty).Should().BeApproximately(expected / 15d, 1e-9);
 
-        var lines = new FormSerializer().Serialize(form, "Form1.frm").frmText.ReplaceLineEndings("\n").Split('\n');
+        var lines = new FormSerializer().Serialize(loadedForm, "Form1.frm").frmText.ReplaceLineEndings("\n").Split('\n');
         var heights = lines.SkipWhile(line => !line.TrimStart().StartsWith("Begin VB.ListBox List1", StringComparison.Ordinal))
             .TakeWhile(line => line.Trim() != "End")
             .Select(line => line.TrimStart())
