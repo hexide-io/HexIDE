@@ -719,17 +719,33 @@ public class MDIAlignedControlsTests
             .Should().Be(1, "it says why once in a run");
     }
 
-    // A tiling window manager keeps the size it gives. The program runs on in it, and nothing goes round.
-    [AvaloniaFact]
-    public void A_size_the_window_system_insists_on_leaves_the_program_running()
+    // A tiling window manager keeps the size it gives. The program runs on, reads the size it had, and nothing goes round.
+    [AvaloniaTheory]
+    [InlineData(1, false)]
+    [InlineData(1.5, false)]
+    [InlineData(1, true)]
+    [InlineData(1.5, true)]
+    public void A_size_the_window_system_insists_on_is_not_read_by_the_program(double scaling, bool shownAgain)
     {
-        var run = Run("""
+        const string sizes = """
+            Debug.Print "form|" & MDIForm1.Width & "|" & MDIForm1.Height & "|" & MDIForm1.ScaleWidth & "|" & MDIForm1.ScaleHeight
+            Debug.Print "P1|" & MDIForm1.Picture1.Left & "|" & MDIForm1.Picture1.Top & "|" & MDIForm1.Picture1.Width & "|" & MDIForm1.Picture1.Height
+            Debug.Print "P2|" & MDIForm1.Picture2.Left & "|" & MDIForm1.Picture2.Top & "|" & MDIForm1.Picture2.Width & "|" & MDIForm1.Picture2.Height
+            Debug.Print "P3|" & MDIForm1.Picture3.Left & "|" & MDIForm1.Picture3.Top & "|" & MDIForm1.Picture3.Width & "|" & MDIForm1.Picture3.Height
+            """;
+        var run = Run($"""
             MDIForm1.Show
             DoEvents
+            {sizes}
             Debug.Print "ready"
+            {sizes}
             DoEvents
+            {(shownAgain ? "MDIForm1.Hide\r\nMDIForm1.Show\r\nDoEvents" : "")}
+            Debug.Print "after"
+            {sizes}
             Debug.Print "running on"
-            """, mdiBlocks: Blocks(Picture("Picture3", 4, 0), Menu), mdiEvents: PictureResize(3),
+            """, scaling: scaling, mdiBlocks: Blocks(Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
+            mdiEvents: PictureResize(3),
             onOutput: (window, line) =>
             {
                 if (line != "ready") return;
@@ -742,11 +758,18 @@ public class MDIAlignedControlsTests
                 Report(window, new Size(500, 400), WindowResizeReason.Unspecified);
                 Dispatcher.UIThread.RunJobs();
                 asked.Should().BeLessThan(10);
+                window.ClientSize.Should().Be(new Size(500, 400));
             });
 
         run.Errors.Should().BeEmpty();
         run.Log[^1].Should().Be("running on");
-        run.Log.Count(line => line == "MDIForm1 Resize").Should().Be(1);
+        var ready = run.Log.ToList().IndexOf("ready");
+        var before = run.Log.Skip(ready - 4).Take(4).ToArray();
+        before[0].Should().StartWith("form|").And.NotContain("7500");
+        run.Log.Skip(ready + 1).Where(line => !line.StartsWith("HexIDE put", StringComparison.Ordinal)).Take(4).Should().Equal(before, "a read straight after");
+        run.Log.SkipWhile(line => line != "after").Skip(1).Take(4).Should().Equal(before, "a read after DoEvents");
+        if (!shownAgain)
+            run.Log.Count(line => line == "MDIForm1 Resize").Should().Be(1);
     }
 
     [AvaloniaTheory]

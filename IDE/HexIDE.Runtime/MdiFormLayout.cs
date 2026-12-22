@@ -32,6 +32,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     internal bool HasRightPictureBox => rightBox is not null;
 
     private Size shownSize;
+    internal Size? KeptSize { get; private set; }
     private double shownScaling;
     private Size? refusedSize;
     private bool sizeNoticeGiven;
@@ -281,7 +282,12 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     {
         if (!HasRightPictureBox)
             return;
-        shownSize = WindowSize();
+        // Shown again, the form keeps its first size: nothing it runs can have changed that.
+        if (KeptSize is null)
+        {
+            shownSize = WindowSize();
+            KeptSize = new Size(ControlPositions.WindowPixels(window, false), ControlPositions.WindowPixels(window, true));
+        }
         shownScaling = window.RenderScaling;
         if (menu is not VBMenuBar bar)
             return;
@@ -442,8 +448,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     private sealed record PlanResult(Rect Workspace, Rect[] Bounds, VBPictureBox[] Changed);
 
     // In whole pixels: at a fractional scaling the platform reports an unchanged side up to half a pixel off.
-    private Size WindowSize() => Rounded(new Size(ControlPositions.WindowPixels(window, false),
-        ControlPositions.WindowPixels(window, true)));
+    private Size WindowSize() => Rounded(new Size(ControlPositions.ActualWindowPixels(window, false),
+        ControlPositions.ActualWindowPixels(window, true)));
 
     private static Size Rounded(Size size) => new(Math.Round(size.Width), Math.Round(size.Height));
 
