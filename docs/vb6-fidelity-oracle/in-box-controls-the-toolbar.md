@@ -1573,3 +1573,29 @@ times, in pixels, in a user scale of 100 by 50, and in twips, and read after Sho
 `ButtonHeight` of 21.99735 pixels in the EXE and 37.98476 in the IDE.
 
 **Not measured:** a bar inside a PictureBox with its own scale; a bar on an MDI form.
+
+### After a placeholder, and on a scale with an origin or a negative size (2026-12-22, #7717, `/make`, native and p-code, and IDE, SP6)
+
+**The question.** The section above left the place of a Button that comes after a placeholder, a placeholder's saved
+width, and a scale whose origin isn't 0 or whose size is negative.
+
+**The probe.** A bar of `Align = 0` with "One", a placeholder saved with `Object.Width = 900`, and "Two", on a form 7500
+by 3000 twips, run on the Win10 guest's console on 2026-12-22 (hexide-docs), as native code, as p-code and in the VB6
+IDE. The user scales are 100 by 50: one with `ScaleLeft = 10` and `ScaleTop = 20`, one with `ScaleTop = 50` and
+`ScaleHeight = -50`, and one with `ScaleLeft = 100` and `ScaleWidth = -100`.
+
+| Read | twips | pixels | origin 10, 20 | negative height | negative width |
+|---|---|---|---|---|---|
+| the bar: `Left`, `Top`, `Width`, `Height` | 60, 60, 6000, 660 | 4, 4, 400, 44 | 10.8, 21, 80, 11 | 0.8, 49, 80, 11 | 99.2, 1, 80, 11 |
+| Button 1 | 0, 30.04725, 434.8347, 569.7638 | 0, 2.00315, 28.98898, 37.98425 | 0, 20.50079, 5.797796, 29.49606 | 0, 49.49921, 5.797796, 40.50394 | 0, 0.5007874, -5.797796, 9.496063 |
+| the placeholder | 434.8347, 30.04725, 900, 569.7638 | 28.98898, 2.00315, 900, 37.98425 | 5.797796, 20.50079, 900, 29.49606 | 5.797796, 49.49921, 900, 40.50394 | -5.797796, 0.5007874, 900, 9.496063 |
+| Button 3 | 1335.118, 30.04725, 434.8347, 569.7638 | 929.0079, 2.00315, 28.98898, 37.98425 | 895.801, 20.50079, 5.797796, 29.49606 | 905.8016, 49.49921, 5.797796, 40.50394 | -7.400315, 0.5007874, -5.797796, 9.496063 |
+| Button 3's `Left`, after `Width = 60` on the placeholder | 494.9292 | 89.00788 | 55.80095 | 65.80157 | -45.80032 |
+
+- **A placeholder's `Width` is in the form's unit, saved or assigned.** 900 is 900 pixels on the pixel form, and Button
+  3 comes after them.
+- **`Top` and `Height` are both converted as a *place*,** so the origin counts in each: with `ScaleTop = 20` a Button's
+  `Height` reads 29.49606, which is 9.496063 and 20.
+- **`Left` and `Width` aren't.** With `ScaleLeft = 10`, Button 1 still reads 0, and a `Width` is the plain size.
+- **A placeholder's `Width` is read as a place too:** at `ScaleLeft = 10`, 60 takes up 50.
+- **On the negative width,** 900 put Button 3 at -7.400315. Measured, but no rule I would defend.

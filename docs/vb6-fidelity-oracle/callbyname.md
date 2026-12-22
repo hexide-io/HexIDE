@@ -450,3 +450,43 @@ Collection's.
 - **A form's default member needs its index:** 450 without one, and the control with one.
 
 **Not measured:** a control array's element; `CallByName` with 3 on a method; a `Property Get` with parameters; the OLE container.
+
+## Call types 0 to 8 on a form's and a class's own members, and moving a control array's element (2026-12-22, #7569, `/make`, native and p-code, and IDE, SP6)
+
+**The question.** The call type is a set of flags: `VbMethod` 1, `VbGet` 2, `VbLet` 4, `VbSet` 8. What does 3, a method
+or a property, reach, and does it take arguments? What do the others raise?
+
+**The probe.** The same members in a form and in a class, run on the Win10 guest's console on 2026-12-22 (hexide-docs),
+as native code, as p-code and in the VB6 IDE. The form and the class agreed in every row.
+`Two(ByVal a, Optional ByVal b = 7)` returns `10 * a + b`, and `Fn(a)` returns `a + 1`. An error number in the table, or
+the value:
+
+| Member | 1, `VbMethod` | 2, `VbGet` | 3 | 0 |
+|---|---|---|---|---|
+| `F`, a public Integer field | 438 | 5 | 5 | 438 |
+| `One`, a Property Get | 450 | 5 | 5 | 438 |
+| `Two`, with 1 | 450 | 17 | 17 | 438 |
+| `Two`, with 1 and 2 | 450 | 12 | 12 | 438 |
+| `Two`, with nothing | 450 | 449 | 449 | 438 |
+| `Fn`, a Function, with 1 | 2 | 450 | 2 | 438 |
+| `Fn0`, a Function of no arguments | 9 | 450 | 9 | 438 |
+| `Nope`, which isn't there | 438 | 438 | 438 | 438 |
+
+- **3 reaches both, arguments included:** a property as 2 does, and a Function as 1 does.
+- **1 on a property is 450, and on a public field 438.** 2 on a Function is 450.
+- **0 is 438 for everything.** So are 5 and 6, `VbMethod` or `VbGet` with `VbLet`, on `F` and `Two`.
+- **4 and 8 with no value:** on `F` 446, and on `Two` with 1, 449 for a Let and 450 for a Set.
+
+**The result is a Variant under 2 and 3 alike.** With `F` holding 5, `CallByName(x, "F", n) < v` with `v = "2"` is True,
+and `* 7000` is 35000, a Long.
+
+**A public Variant field takes `VbLet` and `VbSet` whatever it holds,** an array, a number or Empty: 5 replaced the
+array, and so did `Form1`.
+
+**A control array's element, moved.** `Load Arr(1)`, then `Set Form1.Arr(1).Container = Form1.Frame1`, or the same by
+`CallByName` with `VbSet`, shown before the move or after it:
+
+| Read | All four |
+|---|---|
+| `Arr(1).Container.Name`; `GetParent` of its window | `Frame1`; the Frame |
+| then `Unload Arr(1)` | no error. The window is gone, `Controls.Count` is one less, and `Arr.UBound` is 0 |
