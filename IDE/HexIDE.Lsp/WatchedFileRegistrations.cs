@@ -22,6 +22,8 @@ internal sealed class WatchedFileRegistrations : IDisposable
     // The shares this connection's workspace folders have been on. Each has been reached already, so it may be watched, and
     // stays allowed once its project closes, or a base on it would stop the next workspace's folders being watched.
     private readonly HashSet<string> _shares = new(StringComparer.OrdinalIgnoreCase);
+    // The workspace folders already logged as left out, so each is named once for this connection.
+    private readonly HashSet<string> _leftOut = new(StringComparer.Ordinal);
     private readonly bool _correctDiskCreates;
     private readonly Func<string[]> _roots;
     private readonly Func<DidChangeWatchedFilesParams, Task> _send;
@@ -75,8 +77,14 @@ internal sealed class WatchedFileRegistrations : IDisposable
         foreach (var folder in folders)
             if (LocalPath.ShareOf(folder) is { } share) _shares.Add(share);
         // A workspace folder that leads to another computer is left out, not refused: the server didn't choose it, and
-        // refusing would lose the other folders' watches.
-        folders = folders.Where(MayWatch).ToArray();
+        // refusing would lose the other folders' watches. It is logged, since the walk also says no to a local folder it
+        // can't read, whose watching would otherwise stop with nothing to say why.
+        var watched = folders.Where(MayWatch).ToArray();
+        if (registrations.Length > 0)
+            foreach (var folder in folders.Except(watched))
+                if (_leftOut.Add(folder))
+                    _log.LogWarning("Not watching workspace folder {Folder} for the language server: it leads to another computer, or its path could not be read", folder);
+        folders = watched;
         foreach (var registration in registrations)
         {
             var id = registration.GetProperty("id").GetString() ?? throw Invalid("Missing registration id.");

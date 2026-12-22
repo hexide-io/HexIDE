@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using HexIDE.Lsp;
 using HexIDE.Lsp.Messages;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HexIDE.Tests.LspClient;
@@ -157,15 +158,32 @@ public sealed class WatchedFileBatchTests : IDisposable
     public async Task AWorkspaceFolderOnAnotherComputerIsLeftOutAndTheOthersAreWatched()
     {
         using var away = new AwayFolder();
+        var log = new RecordingLogger();
         using var watcher = new WatchedFileRegistrations(() => [away.Path, _root],
-            p => { _sent.Enqueue(p); return Task.CompletedTask; }, NullLogger.Instance, correctDiskCreates: false);
+            p => { _sent.Enqueue(p); return Task.CompletedTask; }, log, correctDiskCreates: false);
         away.Leave();
         RegisterGlob(watcher, "*.txt");
+        RegisterGlob(watcher, "*.txt");
+        watcher.UpdateWorkspaceFolders();
+        log.Warnings.Should().ContainSingle("the folder is named once for the connection, however often the folders are read")
+            .Which.Should().Contain(away.Path);
 
         watcher.Notify(Path.Combine(away.Path, "far.txt"), 2);
         watcher.Notify(_path, 2);
 
         (await Uris()).Should().Equal(new Uri(Path.GetFullPath(_path)).AbsoluteUri);
+    }
+
+    private sealed class RecordingLogger : ILogger
+    {
+        public ConcurrentQueue<string> Warnings { get; } = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel >= LogLevel.Warning) Warnings.Enqueue(formatter(state, exception));
+        }
     }
 
     public static bool OnWindows => OperatingSystem.IsWindows();
