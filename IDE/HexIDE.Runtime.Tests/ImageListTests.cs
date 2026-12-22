@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.IDE;
 using HexIDE.Runtime.ProjectElements;
@@ -23,6 +24,41 @@ public class ImageListTests : BaseVBTestFixture
         var saved = Path.Join(basePath, "saved", "imagelist");
         return Path.Join(Directory.Exists(saved) ? saved : Path.Join(basePath, "pending", "imagelist"), name, "Form1.frm");
     }
+
+    // #7588, VB6 SP6 native and p-code, 2026-12-22: ImageWidth, ImageHeight and the colour drawn after ListImages.Add of
+    // a form icon holding these images, in this order (a-forms-window-icon-no-icon-line.md).
+    [Theory]
+    [InlineData(32, 16, 32, 48)]
+    [InlineData(16, 16, 48)]
+    [InlineData(48, 48, 16)]
+    [InlineData(16, 16)]
+    [InlineData(48, 48)]
+    [InlineData(32, 48, 32, 16)]
+    public void A_form_icon_supplies_its_first_32_by_32_image_or_its_first(int taken, params int[] sizes)
+    {
+        var file = new byte[6 + 16 * sizes.Length + sizes.Length];
+        file[2] = 1;
+        file[4] = (byte)sizes.Length;
+        for (var i = 0; i < sizes.Length; i++)
+        {
+            var entry = 6 + 16 * i;
+            var data = 6 + 16 * sizes.Length + i;
+            file[entry] = file[entry + 1] = (byte)sizes[i];
+            file[entry + 8] = 1;
+            file[entry + 12] = (byte)data;
+            file[data] = (byte)sizes[i]; // stands for the image, to show which one was kept
+        }
+
+        var picture = ImageListPictureObject.FromIcon(new PanelPicture(file))!;
+
+        (picture.PixelWidth, picture.PixelHeight).Should().Be((taken, taken));
+        picture.Payload.Should().HaveCount(23);
+        picture.Payload[^1].Should().Be((byte)taken);
+    }
+
+    [Fact]
+    public void An_icon_from_a_resource_is_unmeasured() =>
+        ImageListPictureObject.FromIcon(new PanelPicture([0, 0, 1, 0, 1, 0, 16, 16], resourceIcon: true)).Should().BeNull();
 
     // #1083, issuecomment-6427015606 and its empty-Key follow-up: these are VB6's own saves.
     [Theory]
@@ -113,6 +149,38 @@ public class ImageListTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value((long)error), new Vb6Value((long)error)]);
     }
 
+    // #7588, oracle PR #7682: VB6 SP6 native and p-code agree on case-sensitive lookup and insertion.
+    [Theory]
+    [InlineData("key1")]
+    [InlineData("KEY1")]
+    public async Task Lookup_requires_the_exact_key_case(string key)
+    {
+        Loaded();
+        await Run($"""
+            Set p = il.ListImages(1).Picture
+            il.ListImages.Clear
+            il.ListImages.Add , "Key1", p
+            On Error Resume Next
+            Set li = il.ListImages("{key}")
+            Debug.Print Err.Number
+            """);
+        AssertDebugLog([new Vb6Value(35601L)]);
+    }
+
+    [Fact]
+    public async Task Add_accepts_a_key_with_different_case()
+    {
+        Loaded();
+        await Run("""
+            Set p = il.ListImages(1).Picture
+            il.ListImages.Clear
+            il.ListImages.Add , "Key1", p
+            il.ListImages.Add , "KEY1", p
+            Debug.Print il.ListImages.Count
+            """);
+        AssertDebugLog([2]);
+    }
+
     // #1083 issuecomment-6427015606: insertion, rounding, renumbering and Clear's size reset.
     [Fact]
     public async Task Add_remove_and_clear_update_indices_and_dimensions()
@@ -163,6 +231,86 @@ public class ImageListTests : BaseVBTestFixture
         await ((Func<Task>)(() => Run("On Error Resume Next\n" + statement + "\n"))).Should().ThrowAsync<NotImplementedException>();
     }
 
+    [Fact]
+    public async Task AboutBox_refuses_by_design()
+    {
+        Loaded();
+        var act = () => Run("On Error Resume Next\nil.AboutBox");
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*ImageList.AboutBox*Microsoft*");
+    }
+
+    // #7588, oracle PR #7682: VB6 SP6 native and p-code stores into the empty list.
+    [Theory]
+    [InlineData("ImageWidth", "\"16\"", 0, 16)]
+    [InlineData("ImageWidth", "16.6", 0, 17)]
+    [InlineData("ImageWidth", "True", 380, 24)]
+    [InlineData("ImageWidth", "CCur(20)", 0, 20)]
+    [InlineData("ImageHeight", "\"16\"", 0, 16)]
+    [InlineData("ImageHeight", "16.6", 0, 17)]
+    [InlineData("ImageHeight", "True", 380, 24)]
+    [InlineData("ImageHeight", "CCur(20)", 0, 20)]
+    public async Task Measured_dimension_conversions(string member, string expression, int error, int expected)
+    {
+        Loaded();
+        await Run($"""
+            il.ListImages.Clear
+            il.{member} = 24
+            On Error Resume Next
+            il.{member} = {expression}
+            Debug.Print Err.Number, il.{member}, TypeName(il.{member})
+            """);
+        AssertDebugLog([new Vb6Value((long)error), expected, "Integer"]);
+    }
+
+    [Theory]
+    [InlineData("MaskColor", "\"255\"", 0, 255L)]
+    [InlineData("MaskColor", "255.5", 0, 256L)]
+    [InlineData("MaskColor", "True", 0, -1L)]
+    [InlineData("BackColor", "\"&HFF&\"", 13, 65280L)]
+    public async Task Measured_color_conversions(string member, string expression, int error, long expected)
+    {
+        Loaded();
+        await Run($"""
+            il.ListImages.Clear
+            il.BackColor = vbGreen
+            On Error Resume Next
+            il.{member} = {expression}
+            Debug.Print Err.Number, il.{member}, TypeName(il.{member})
+            """);
+        AssertDebugLog([new Vb6Value((long)error), new Vb6Value(expected), "Long"]);
+    }
+
+    // #7700: the #7588 probe measured only "&HFF&" for String assignments to BackColor.
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("255")]
+    public async Task Unmeasured_BackColor_strings_refuse(string text)
+    {
+        Loaded();
+        var act = () => Run($"""
+            On Error Resume Next
+            il.BackColor = "{text}"
+            """);
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*ImageList property conversion*#7700*");
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("\"True\"")]
+    [InlineData("\"1\"")]
+    [InlineData("0.5")]
+    public async Task Measured_UseMaskColor_conversions(string expression)
+    {
+        Loaded();
+        await Run($"""
+            il.ListImages.Clear
+            il.UseMaskColor = False
+            il.UseMaskColor = {expression}
+            Debug.Print il.UseMaskColor
+            """);
+        AssertDebugLog([true]);
+    }
+
     // #4849: zero is known to name no drawing surface, even without a window.
     [Fact]
     public async Task Draw_zero_is_a_noop()
@@ -195,8 +343,7 @@ public class ImageListTests : BaseVBTestFixture
         // These conversions/setters were not in the probe: they must not fabricate trappable VB6 errors.
         foreach (var unmeasured in new[]
         {
-            "il.Left = 1", "il.UseMaskColor = 1", "il.ImageWidth = \"16\"", "il.ListImages.Add , , il",
-            "Set li = il.ListImages(1)\nli.Key = \"caseKey\"\nSet p = il.ListImages(\"CASEKEY\")",
+            "il.Left = 1", "il.ListImages.Add , , il",
         })
         {
             context = new ModuleExecutionContext();

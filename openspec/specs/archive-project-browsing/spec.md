@@ -166,21 +166,42 @@ execute its code or events.
 ### Requirement: Save editable twinBASIC sources safely
 Available UTF-8 `.twin` entries in a `.twinproj` project MUST be editable with an unsaved marker. Ordinary
 Save MUST collect that container's modified sources, preserve their UTF-8 BOM choices and increase each
-changed file's revision by 2. Other entries and metadata MUST remain unchanged. The proposed container
-MUST be written in memory and read back equal before any disk write. Save MUST refuse externally changed
-disk bytes, retain edits on refusal, and use a flushed atomic replacement with recovery of the previous bytes.
+changed file's revision by 2. Other entries and metadata MUST remain unchanged.
 On success the project MUST publish a snapshot read from the written bytes and clear the saved markers.
-Standalone previews, Office entries and non-`.twin` entries MUST remain read-only. Modified tab close MUST
-ask whether to save, discard or cancel. Detecting another IDE with the project open is outside this capability.
 
 #### Scenario: Save a source edit
 - **WHEN** an editable source changes and the user invokes ordinary Save
 - **THEN** the checked container replaces the unchanged disk baseline with a recovery sibling
 - **AND** the snapshot refreshes and the unsaved marker clears
 
+### Requirement: Other archive entries remain read-only
+Standalone previews, Office entries and non-`.twin` entries MUST remain read-only.
+
+#### Scenario: Opening a non-source entry
+- **WHEN** a user opens a non-`.twin` entry
+- **THEN** the entry remains read-only
+
+### Requirement: A twinBASIC save verifies and protects the container
+The proposed container MUST be written in memory and read back equal before any disk write.
+Save MUST refuse externally changed disk bytes, retain edits on refusal, and use a flushed atomic
+replacement with recovery of the previous bytes.
+
+#### Scenario: Checking the container before writing
+- **WHEN** Save prepares the proposed container
+- **THEN** the proposed container MUST be written in memory and read back equal before any disk write
+
 #### Scenario: Another program saved the container
 - **WHEN** Save finds disk bytes different from the snapshot's baseline
 - **THEN** it refuses with a localized reason naming the file, preserving the disk bytes and unsaved edit
+
+Detecting another IDE with the project open is outside this capability.
+
+### Requirement: Closing a modified source tab requires a choice
+Modified tab close MUST ask whether to save, discard or cancel.
+
+#### Scenario: Closing an unsaved twinBASIC source tab
+- **WHEN** the user closes a modified source tab
+- **THEN** the IDE asks whether to save, discard or cancel
 
 ### Requirement: Apply measured twinBASIC structural edits
 Project Explorer MUST offer Rename/Delete for an unpaired `.twin` under Sources in an open `.twinproj`,

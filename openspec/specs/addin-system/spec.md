@@ -671,6 +671,23 @@ grant keeps, so only the Basic provider registers one today.
 - **WHEN** a signed third-party add-in registers a control library
 - **THEN** it is refused, and the Components dialog doesn't list it
 
+### Requirement: A component class SHALL be taken at its first answers
+HexIDE SHALL read a component class's role, whether it's a container and its type name once, and SHALL use those answers for
+the registration's checks and everywhere after (#5748, #5609). A type name SHALL be two names with a dot between, such as
+`Acme.Gauge`, each a letter followed by letters, digits and underscores. A class with any other SHALL be refused.
+
+#### Scenario: A plain control later says it's a container
+- **WHEN** an add-in without the grant registers a control whose class then answers that it's a container
+- **THEN** the designer doesn't offer it as a drop target, and it gets no page call
+
+#### Scenario: A control later gives another type name
+- **WHEN** a registered control's class then gives another type name, and a form holding it is saved
+- **THEN** the form's file names the type it registered
+
+#### Scenario: A type name with a line break
+- **WHEN** an add-in registers a class whose type name holds a space or a line break
+- **THEN** the registration is refused, naming the add-in and the name
+
 ### Requirement: A component registration SHALL only add
 A class whose type name a registration holds, in any case and the owner's own included, SHALL be refused, naming both
 owners, and so SHALL a library whose name or GUID a registered library holds (#5594, #5599). A toolbox item SHALL be

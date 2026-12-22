@@ -267,6 +267,8 @@ public sealed class VbUdt
 /// </summary>
 public sealed record UdtFieldRef(VbUdt Bag, string Name) : IByRefTarget
 {
+    internal SlotRef? PointerOwner { get; set; }
+
     /// <summary>The scalar type the field is declared as, or null for a Variant, a nested Type or an object field.</summary>
     public Vb6Value.ValueType? DeclaredType => Bag.DeclaredTypeOf(Name);
 

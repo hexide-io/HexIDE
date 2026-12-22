@@ -57,6 +57,11 @@ public interface IConstantEvaluator<TExpression, TValue> where TExpression : cla
     /// <summary>The expression <paramref name="text"/> holds, or null where it holds none, so the line is not a directive.</summary>
     TExpression? Parse(string text);
 
+    /// <summary>Parses <paramref name="text"/> with access to the original physical lines.</summary>
+    /// <param name="text">The expression to parse, with leading and trailing whitespace trimmed.</param>
+    /// <param name="prefixAt">Returns the physical line prefix before a zero-based character offset in <paramref name="text"/>.</param>
+    TExpression? ParseWithSource(string text, Func<int, ReadOnlyMemory<char>> prefixAt) => Parse(text);
+
     /// <summary>The expression's value. An error is a <see cref="DirectiveEvaluationException"/>.</summary>
     TValue Evaluate(TExpression expression, Func<string, TValue> lookup);
 
@@ -174,7 +179,7 @@ public static partial class ConditionalCompilation
             var active = open.Count == 0 || open.Peek().Active;
             var line = first + 1;
             var directive = lines[first].Text.TrimStart().StartsWith('#')
-                ? Directive<TExpression>.Read(Joined(lines, first, last), evaluator)
+                ? Directive<TExpression>.Read(lines, first, last, evaluator)
                 : null;
             switch (directive)
             {
@@ -323,26 +328,36 @@ public static partial class ConditionalCompilation
         where TExpression : class
     {
         // A logical line's directive, or null where vb6.exe reads the line as code.
-        public static Directive<TExpression>? Read<TValue>(string line, IConstantEvaluator<TExpression, TValue> evaluator)
+        public static Directive<TExpression>? Read<TValue>(List<PhysicalLine> lines, int first, int last,
+            IConstantEvaluator<TExpression, TValue> evaluator)
         {
-            var text = WithoutComment(line).Trim();
+            var line = WithoutComment(Joined(lines, first, last));
+            var leftTrimmed = line.TrimStart();
+            var text = leftTrimmed.TrimEnd();
+
             if (IfLine().Match(text) is { Success: true } ifLine)
-                return Conditional(DirectiveKind.If, ifLine, evaluator);
+                return Conditional(DirectiveKind.If, ifLine);
             if (ElseIfLine().Match(text) is { Success: true } elseIfLine)
-                return Conditional(DirectiveKind.ElseIf, elseIfLine, evaluator);
+                return Conditional(DirectiveKind.ElseIf, elseIfLine);
             if (ElseLine().IsMatch(text))
                 return new Directive<TExpression>(DirectiveKind.Else);
             if (EndIfLine().IsMatch(text))
                 return new Directive<TExpression>(DirectiveKind.EndIf);
             if (ConstLine().Match(text) is { Success: true } constLine
-                && evaluator.Parse(constLine.Groups["e"].Value.Trim()) is { } value)
+                && Parse(constLine.Groups["e"]) is { } value)
                 return new Directive<TExpression>(DirectiveKind.Const, value, constLine.Groups["name"].Value);
             return null;
-        }
 
-        private static Directive<TExpression>? Conditional<TValue>(DirectiveKind kind, Match line,
-            IConstantEvaluator<TExpression, TValue> evaluator) =>
-            evaluator.Parse(line.Groups["e"].Value.Trim()) is { } condition ? new Directive<TExpression>(kind, condition) : null;
+            Directive<TExpression>? Conditional(DirectiveKind kind, Match match) =>
+                Parse(match.Groups["e"]) is { } condition ? new Directive<TExpression>(kind, condition) : null;
+
+            TExpression? Parse(Group group)
+            {
+                var expression = group.Value.TrimStart();
+                var start = line.Length - leftTrimmed.Length + group.Index + group.Length - expression.Length;
+                return evaluator.ParseWithSource(expression.TrimEnd(), offset => PhysicalPrefix(lines, first, last, start + offset));
+            }
+        }
     }
 
     [GeneratedRegex(@"^#If\b(?<e>.*?)\bThen$", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
@@ -408,6 +423,23 @@ public static partial class ConditionalCompilation
             joined.Append(i < last ? text.TrimEnd(' ', '\t')[..^1] : text).Append(i < last ? " " : "");
         }
         return joined.ToString();
+    }
+
+    private static ReadOnlyMemory<char> PhysicalPrefix(List<PhysicalLine> lines, int first, int last, int offset)
+    {
+        // Joining replaces each trimmed line's final underscore with one space.
+        while (first < last)
+        {
+            var text = lines[first].Text;
+            var length = text.AsSpan().TrimEnd(" \t").Length;
+            if (offset < length)
+                break;
+            offset -= length;
+            first++;
+        }
+        var prefix = lines[first].Text.AsMemory(0, offset);
+        // The interpreter's directive scanner can leave a lone CR inside its line.
+        return prefix[(prefix.Span.LastIndexOf('\r') + 1)..];
     }
 
     // The line up to its comment: the first apostrophe outside a string.

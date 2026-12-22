@@ -800,31 +800,51 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         // SP6 native and p-code, #4681/#4733: conversion precedes the clock privilege check.
         var value = await expressionExecutor.EvaluateValueFast(context);
+        // #7557 / oracle PR #7716: a Form and a Collection both raise 450.
+        if (value.Value is VbCollection or VbObject { ClassDef: { Kind: InterpreterModuleKind.Form, PrePass.DeclaresDefaultMember: false } })
+            throw new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
         if (value.Type == Vb6Value.ValueType.Object)
         {
             if (value.Value is null)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-            try
-            {
-                value = await interpreter.ResolveDefaultMember(value, callerFrames: stmtFrames);
-            }
-            catch (NotImplementedException ex)
-            {
-                throw new NotImplementedException("Date/Time assignment from this object is not implemented (#4733)", ex);
-            }
-            // Other default results remain unmeasured for these statements (#4733).
-            if (value.Type != Vb6Value.ValueType.Date && value.Type != Vb6Value.ValueType.String)
-                throw new NotImplementedException("Date/Time assignment from this object is not implemented (#4733)");
+            // #7557 / oracle PR #7682: a class with no default raises 438. An object returned by a default raises 13.
+            if (value.Value is VbObject { ClassDef: { Kind: InterpreterModuleKind.Class, HostedControl: false, PrePass.DeclaresDefaultMember: false } })
+                throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+            if (value.Value is not VbObject { ClassDef.PrePass.DeclaresDefaultMember: true })
+                throw new NotImplementedException("Date/Time assignment from this object is not implemented (#7696)");
+            value = await interpreter.ReadDefaultMemberOnce(value, stmtFrames);
+            if (value.Type != Vb6Value.ValueType.Date && value.Type != Vb6Value.ValueType.String && !value.IsOddByteString)
+                throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+        }
+        // #7682 measured TextBox both ways. #7716 measured the others through Object, and five of them early-bound too.
+        else if (value.Type == Vb6Value.ValueType.Control && value.Value is Control control
+            && !FileSystemListMembers.IsFileSystemList(control)
+            && (control is VBTextBox or VBLabel or VBDTPicker or VBTimer or VBPictureBox or VBCheckBox
+                || ExpressionExecutor.IsLateBoundMemberRead(value)))
+        {
+            VBProps.RefuseIfRemoved(control);
+            if (value.Value is VBTextBox or VBLabel or VBComboBox or VBFrame or VBListBox)
+                value = await ControlMembers.ReadDefaultValue(value, "Date/Time assignment");
+            else if (value.Value is VBDTPicker or VBMonthView)
+                value = ObjectAsValue.DefaultMemberIfAny(value);
+            else if (value.Value is VBCheckBox or VBOptionButton or VBCommandButton or VBPictureBox or VBTimer or VBImage
+                or VBUpDown or VBScrollBar { Orientation: Avalonia.Layout.Orientation.Horizontal })
+                throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
         }
         if (value.Type == Vb6Value.ValueType.Integer || value.Type == Vb6Value.ValueType.Long
             || value.Type == Vb6Value.ValueType.Byte || value.Type == Vb6Value.ValueType.Single
             || value.Type == Vb6Value.ValueType.Double || value.Type == Vb6Value.ValueType.Currency
             || value.Type == Vb6Value.ValueType.Decimal || value.Type == Vb6Value.ValueType.Boolean
             || value.Type == Vb6Value.ValueType.EmptyVariant || value.Type == Vb6Value.ValueType.Error
+            || value.Type == Vb6Value.ValueType.Missing || value.Type == Vb6Value.ValueType.AutomationUnsignedLong
+            || value.Type == Vb6Value.ValueType.LongLong
             || value.IsNull || value.Value is VBArray)
             throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+        // #7557 / oracle PR #7716: only complete UTF-16 code units take part in clock conversion.
+        if (value.IsOddByteString)
+            value = Vb6Value.FromStringBytes(value.StringBytes()[..^1]);
         if (value.Type != Vb6Value.ValueType.Date && value.Type != Vb6Value.ValueType.String)
-            throw new NotImplementedException("Date/Time assignment conversion from this type is not implemented (#4733)");
+            throw new NotImplementedException("Date/Time assignment conversion from this type is not implemented (#7696)");
         _ = VB6BuiltIns.CDate(value);
         // Deliberate divergence (#4681): never change the host clock, even elevated, where VB6 would set it. The maintainer's
         // decision (2026-11-24): no opt-in without a serious use case; docs/interpreter-gaps.md has the reasons.
@@ -5229,15 +5249,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && !MemberHasArgs(membersCall.iCS_S_MemberCall()[0])
                 && ((ICSharpPropertyBag)target.Value).TrySetProperty(UdtFieldName(membersCall.iCS_S_MemberCall()[0]), value))
                 return default;
-            if (setLead && target.Value is VBTimer)
-            {
-                var timerMembers = membersCall.iCS_S_MemberCall();
-                if (timerMembers.Length != 1)
-                    throw new NotImplementedException("Set on a Timer member chain is not implemented (#801)");
-                TimerMembers.CheckWrite(UdtFieldName(timerMembers[0]));
-                throw new NotImplementedException("Set on a Timer member is not measured (#801)");
-            }
-
             if (setLead && target.Value is VBTabStrip or Components.InBox.TabStripTab
                 && membersCall.iCS_S_MemberCall() is { Length: > 0 } tabMembers)
             {
@@ -5296,7 +5307,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         AvaloniaInteroperability.TrySet(setControl, VBProperties.PictureProperty, value, byReference: true);
                         return ControlFlow.Nothing;
                     }
-                    if (UserControlContainers.TrySet(setControl, member, value))
+                    if (setControl is not VBTimer && UserControlContainers.TrySet(setControl, member, value))
                         return ControlFlow.Nothing;
                 }
             }
@@ -5348,11 +5359,28 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             else if (setLead && chainMembers.Length > 1)
                 target = await expressionExecutor.ResolveMemberChain(target, chainMembers[..^1], 0, context);
+            if (setLead && target.Value is VBFlatScrollBar flat && !MemberHasArgs(chainMembers[^1])
+                && FormMembers.IsMouseIcon(UdtFieldName(chainMembers[^1])))
+            {
+                flat.TrySetProperty("MouseIcon", value);
+                return default;
+            }
             if (setLead && target.Value is (VbPrinter or VbPrinter.PrinterFont) && target.Value is ICSharpPropertyBag printerBag
                 && printerBag.TrySetProperty(UdtFieldName(chainMembers[^1]), value))
                 return default;
             if (setLead)
                 CommonDialogMembers.Check(target, UdtFieldName(chainMembers[^1]));
+            if (setLead && target.Value is VBTimer timer)
+            {
+                VBProps.RefuseIfRemoved(timer);
+                TimerMembers.RefuseSet(UdtFieldName(chainMembers[^1]), ExpressionExecutor.IsLateBoundMemberRead(target));
+            }
+            if (setLead && target.Value is VBScrollBar scrollBar
+                && AvaloniaInteroperability.IsScrollBarColour(scrollBar, UdtFieldName(chainMembers[^1])))
+            {
+                VBProps.RefuseIfRemoved(scrollBar);
+                throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+            }
             if (setLead && target.Value is VbUdt udtBag)
             {
                 var member = chainMembers[^1];
@@ -5583,12 +5611,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (target.Value is Avalonia.Controls.Control element && ControlArrayGroup.TryGetArrayOf(element, out var array)
                 && BuiltinControls.VBProps.GetIndex(element) is { } elementIndex)
             {
-                array.Unload(elementIndex);
+                await array.Unload(elementIndex);
                 return ControlFlow.Nothing;
             }
         }
         var (group, index) = await ResolveControlArrayTarget(context.valueStmt(), "Unload");
-        group.Unload(index);   // Err 340 if missing, Err 362 if a design-time element
+        await group.Unload(index);   // Err 340 if missing, Err 362 if a design-time element
         return ControlFlow.Nothing;
     }
 
@@ -6185,6 +6213,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     fixedWidth = FixedLengthString.Width(length, currentEnv, interpreter.ExecutionContext.State);
                     value = isArray ? value.WithArray(FixedLengthString.Array(fixedWidth.Value, dimensions))
                         : FixedLengthString.Initial(fixedWidth.Value);
+                    if (value.Value is VBArray fixedStrings && ownedSlots is not null && keep is null && dimensions is not null)
+                        fixedStrings.IsLocalFixedStringArray = true;
                 }
 
                 // Object elements start as Nothing and keep the scalar declaration's constraint (measured, #1482).

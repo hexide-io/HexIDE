@@ -241,7 +241,7 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
             ? status switch
             {
                 AddinStatus.DeveloperUnsigned or AddinStatus.Untrusted when info.UnrecognisedRootFingerprint is { } root =>
-                    string.Format(Text("TrustUnrecognisedRoot"), root),
+                    string.Format(Text(info.UnrecognisedRootIsRetired ? "TrustRetiredRoot" : "TrustUnrecognisedRoot"), root),
                 AddinStatus.DeveloperUnsigned => Text("TrustUnsigned"),
                 AddinStatus.Untrusted => Text("TrustUnverified"),
                 _ => null,

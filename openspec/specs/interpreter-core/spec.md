@@ -718,6 +718,32 @@ the brackets as the Collection key, as in the [measured Collection lookups](../.
 
 [Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
 
+#### Scenario: The first closing bracket ends a bang key
+
+- **WHEN** source contains `c![a"]"b]` or `c![a]b]`
+- **THEN** the interpreter SHALL raise “Syntax error” and the language server SHALL report a syntax diagnostic on that line
+
+[Oracle measurements (#7682)](https://github.com/hexide-io/HexIDE/pull/7682)
+
+### Requirement: Tabs in VB6 source values
+
+The interpreter SHALL expand source tabs in string literals, including conditional compilation literals
+and the `Lib` and `Alias` strings in a `Declare`, and in bracketed bang keys. Each tab advances to
+the next eight-column stop on its physical line, counting earlier tabs on that line. This SHALL preserve
+the source text and token positions. [Oracle measurements (#7716)](https://github.com/hexide-io/HexIDE/pull/7716)
+
+#### Scenario: A source tab contributes spaces to a value
+
+- **WHEN** a literal or bracketed key holds a tab at the physical line's thirteenth character
+  and all preceding characters on the line are single-byte characters other than tabs
+- **THEN** the tab SHALL contribute four spaces to the value
+- **AND** `vbTab` and `Chr$(9)` SHALL still produce a tab at run time
+
+#### Scenario: A source tab follows a multibyte character
+
+- **WHEN** a tab in a source value follows a character on the same line that encodes to multiple bytes in the program's ANSI code page
+- **THEN** the interpreter SHALL refuse the value as not implemented under [#7687](https://github.com/hexide-io/HexIDE/issues/7687)
+
 ### Requirement: Collection class enumeration
 
 The interpreter SHALL collect a Function or Property Get marked `VB_UserMemId = -4` and call it
@@ -947,6 +973,7 @@ string slot in the selected block SHALL raise 326 without trying another languag
 ### Requirement: ObjPtr SHALL preserve object identity
 `ObjPtr` SHALL return Long identities satisfying the relations measured in
 [#2622](https://github.com/hexide-io/HexIDE/issues/2622) (measuring PRs #2624 and #2628).
+The additional operand and argument-count rules follow [#7577's SP6 measurements](../../../docs/vb6-fidelity-oracle/objptr-strptr-and-varptr-by-their-relations.md#the-operand-shapes-and-argument-counts-left-2026-12-22-7577-sp6).
 These identities need not be native addresses. Unmeasured non-object operand types SHALL be refused
 as not implemented.
 
@@ -958,12 +985,21 @@ as not implemented.
 - **AND** a different live object SHALL have a different identity
 
 #### Scenario: Measured invalid operands
-- **WHEN** `ObjPtr(5)` or `ObjPtr("a")` executes
+- **WHEN** `ObjPtr(5)`, `ObjPtr("a")` or `ObjPtr` of a Byte, Long, Double, Currency, Boolean or Date variable executes
 - **THEN** it SHALL raise run-time error 13 for VB6's compile-time Type mismatch
+
+#### Scenario: Variant operands
+- **WHEN** a Variant holds Empty, a Long or Null
+- **THEN** `ObjPtr` SHALL raise run-time error 424
+- **AND** an implicit Variant SHALL read as Empty on its first use
+- **WHEN** a Variant holds Nothing or an object
+- **THEN** `ObjPtr` SHALL return zero or the identity of that object, respectively
 
 ### Requirement: StrPtr and VarPtr SHALL preserve measured identities
 `StrPtr` and `VarPtr` SHALL return Long identities satisfying the native/p-code relations in
 [issue #2622](https://github.com/hexide-io/HexIDE/issues/2622), measured in PRs #2624 and #2628.
+The additional operands follow [#7577's SP6 measurements](../../../docs/vb6-fidelity-oracle/objptr-strptr-and-varptr-by-their-relations.md#the-operand-shapes-and-argument-counts-left-2026-12-22-7577-sp6).
+The whole-array and additional `StrPtr` cases follow [oracle PR #7716](https://github.com/hexide-io/HexIDE/pull/7716).
 The identities SHALL NOT promise native addresses. Unmeasured conversions and target shapes SHALL
 be refused as not implemented.
 
@@ -975,18 +1011,69 @@ be refused as not implemented.
 - **AND** repeated reads SHALL preserve its identity
 - **WHEN** VarPtr reads variables
 - **THEN** each variable SHALL have a stable, distinct, non-zero identity separate from its String buffer
+- **AND** local Type identity ranges SHALL be reclaimed at the end of the call
+- **AND** each program run SHALL have its own identity allocator
 
 #### Scenario: Array storage and parameter passing
 - **WHEN** VarPtr reads adjacent one-dimensional Long, Integer, Currency or Variant elements
 - **THEN** their identities SHALL differ by 4, 2, 8 or 16 respectively
 - **WHEN** a parameter is passed ByRef
 - **THEN** VarPtr and a String parameter's StrPtr SHALL match the caller's identities
+- **AND** a ByRef field's VarPtr SHALL still match after a whole-record assignment to its owner
 - **WHEN** it is passed ByVal
 - **THEN** those identities SHALL differ from the caller's
 
 #### Scenario: Measured temporary operands
 - **WHEN** StrPtr(5) or VarPtr(5) executes
 - **THEN** it SHALL return a non-zero Long identity
+- **WHEN** `VarPtr` reads the measured Integer literal or the sum of a declared Long variable and an Integer literal twice
+- **THEN** its identity SHALL be the same in separate statements and the sum's identity SHALL be distinct from the variable's
+- **AND** two such sums in one statement SHALL have different identities
+- **AND** a Variant parameter SHALL use its own declared view when classifying the sum
+
+#### Scenario: String conversions and Variant buffers
+- **WHEN** `StrPtr` reads a measured Long, Double, Boolean, Date or Currency operand, or a Variant holding Empty
+- **THEN** it SHALL return a non-zero identity for a converted String
+- **AND** an implicit Variant SHALL read as Empty on its first use
+- **WHEN** it reads Null or a Variant holding Null
+- **THEN** it SHALL raise run-time error 94
+- **WHEN** it reads `CVErr(1)`
+- **THEN** it SHALL raise run-time error 13
+- **WHEN** it reads literal Nothing
+- **THEN** it SHALL report VB6's compile error "Invalid use of object" as the statement runs
+- **WHEN** it reads a Variant holding a copy of a String
+- **THEN** it SHALL return the copy's stable non-zero identity, distinct from the original's
+- **WHEN** it reads a `String * 5` variable
+- **THEN** it SHALL return a stable non-zero identity
+
+#### Scenario: Additional array layouts
+- **WHEN** `VarPtr` reads adjacent one-dimensional Byte, Boolean, Single, Double or Date elements
+- **THEN** their identities SHALL differ by 1, 2, 4, 8 or 8, respectively
+- **WHEN** it reads String, Object or Collection elements
+- **THEN** adjacent elements SHALL be four bytes apart
+- **WHEN** it reads local fixed `String * 3` elements
+- **THEN** adjacent elements SHALL be eight bytes apart, as p-code measures
+- **WHEN** it reads elements of a Type array with a measured layout
+- **THEN** the step SHALL be the Type's padded size
+- **WHEN** it reads elements of the measured multidimensional Long and Integer arrays
+- **THEN** the first subscript SHALL vary fastest
+- **WHEN** it reads elements of a ParamArray
+- **THEN** adjacent elements SHALL be 16 bytes apart, with identities distinct from the caller's variables
+
+#### Scenario: Fixed-width scalar record members
+- **WHEN** `VarPtr` reads the measured record's scalar fields, in declaration order
+- **THEN** the offsets SHALL be 0, 4, 8, 12 and 26 from the record's identity
+- **AND** `Len` and `LenB` SHALL return 20 and 28 for that record, respectively
+- **WHEN** `VarPtr` reads its fixed-string field
+- **THEN** it SHALL refuse as unimplemented, since the measurements gave different offsets in native code and p-code
+
+#### Scenario: Measured invalid calls
+- **WHEN** any of the three pointer intrinsics receives zero or two positional arguments
+- **THEN** it SHALL raise run-time error 449 or 450, respectively
+- **WHEN** `VarPtr` receives a whole declared array or `StrPtr` receives a whole dynamic Long array
+- **THEN** it SHALL raise run-time error 13
+- **WHEN** `VarPtr` receives a Variant holding an array
+- **THEN** it SHALL return the Variant's slot identity
 
 ### Requirement: ErrObject assignments and creation SHALL match measured VB6 errors
 
@@ -1875,9 +1962,25 @@ Parent SHALL return the owning form. Left and Top SHALL raise 393 on reads and 3
 absent members SHALL raise trappable 438 when executed, including early-bound accesses translated to runtime,
 except early-bound TabIndex and ToolTipText reads SHALL retain the missing-member compile error (#801 review).
 
-TabIndex and ToolTipText reads through Object references SHALL raise trappable 438, as measured in
-[the Timer oracle](../../../docs/vb6-fidelity-oracle/what-a-timer-has-at-run-time.md) (#3431).
-Unmeasured members and scroll-bar BackColor/ForeColor SHALL refuse as not implemented (#7568).
+TabIndex and ToolTipText reads through Object, Variant or Control references SHALL raise trappable 438.
+[The Timer oracle](../../../docs/vb6-fidelity-oracle/what-a-timer-has-at-run-time.md) records the Object route (#3431).
+
+Timer calls to `Refresh`, `ZOrder`, `SetFocus`, `Drag`, `ShowWhatsThis` and `OLEDrag`, and to the hidden `AddItem`,
+`RemoveItem` and `Clear`, SHALL raise trappable 438. Late-bound, the wrong number of arguments to a hidden one SHALL
+raise 450. `Set` on a Timer's `Container` SHALL raise 438 and leave its owner unchanged. Late-bound, `Set` on
+Timer.Parent SHALL raise 383, leaving Parent unchanged, and `Set` on Enabled, Index, Interval, Name or Tag SHALL raise
+438. Early-bound, each of those SHALL raise the compile error "Invalid use of property" as the statement runs.
+A late-bound `Let` of 5 into Parent SHALL raise 9. A reference to `Form1.Timer1.Parent` SHALL load the default form when
+needed and return that same form. HScrollBar and VScrollBar BackColor and ForeColor reads and writes SHALL raise
+trappable 438, including parenthesized reads and `Set`. `Set` on a removed Timer's member, or on a removed scroll bar's
+colour, SHALL raise 735 ([removal oracle](../../../docs/vb6-fidelity-oracle/controls-add-and-controls-remove.md)).
+See the native and p-code measurements in [the Timer oracle](../../../docs/vb6-fidelity-oracle/what-a-timer-has-at-run-time.md),
+[oracle PR #7682](https://github.com/hexide-io/HexIDE/pull/7682) and
+[oracle PR #7716](https://github.com/hexide-io/HexIDE/pull/7716).
+
+A `Let` of a form into any control's `Parent` SHALL fail before the control's reference is evaluated, so it neither loads
+a form nor adds a control. Other unmeasured Timer accesses SHALL refuse
+([#7704](https://github.com/hexide-io/HexIDE/issues/7704)).
 
 #### Scenario: Timer size is absent
 - **WHEN** code reads Timer1.Width or assigns o.Width with o holding a Timer
@@ -1887,7 +1990,7 @@ Unmeasured members and scroll-bar BackColor/ForeColor SHALL refuse as not implem
 #### Scenario: Locals omits unavailable Timer and scroll-bar properties
 - **WHEN** the debugger expands a Timer or scroll bar
 - **THEN** it SHALL omit the Timer's designer-only Left and Top and members outside its measured runtime table
-- **AND** it SHALL omit scroll-bar BackColor and ForeColor rather than displaying their refusal as error rows
+- **AND** it SHALL omit scroll-bar BackColor and ForeColor
 
 #### Scenario: Timer extender members remain absent
 - **WHEN** code reads Timer1.TabIndex or Timer1.ToolTipText under On Error Resume Next
@@ -4386,21 +4489,45 @@ The interpreter SHALL evaluate `Date`, `Date$`, `Time` and `Time$` assignment op
 raising the measured conversion error or error 70. It SHALL never change the host clock, even
 elevated (deliberate divergence from VB6, the maintainer's decision of 2026-11-24 on #4681: no opt-in without a
 serious use case). Measurements: #4681 and
-[#4733](https://github.com/hexide-io/HexIDE/issues/4733), SP6 native and p-code, measurement PR #4777.
+[#4733](https://github.com/hexide-io/HexIDE/issues/4733), SP6 native and p-code, measurement PR #4777,
+and [#7557](https://github.com/hexide-io/HexIDE/issues/7557), measurement PRs #7682 and #7716.
 
 #### Scenario: Scalar conversion precedes permission
-- **WHEN** a clock statement receives Integer, Long, Byte, Single, Double, Currency, Decimal, Boolean, Empty, Error, Null or an array
+- **WHEN** a clock statement receives Integer, Long, Byte, Single, Double, Currency, Decimal, Boolean, Empty, Error, Null, Missing, an unsigned Automation Long, a LongLong or an array
 - **THEN** it raises error 13
 - **WHEN** it receives a Date or a convertible String, including the measured boundary dates
 - **THEN** it raises error 70 without changing the host clock
 - **AND** String `"1/1/10000"` or `"25:00"` raises error 13
+- **WHEN** the operand is an odd-byte String, directly or from a default member
+- **THEN** its complete characters are converted under the same rule, ignoring the final lone byte
 
 #### Scenario: An object operand
 - **WHEN** the object holds Nothing
 - **THEN** it raises error 91
-- **WHEN** a class default member returns a Date, including through an As Object variable
-- **THEN** the member is read and the statement raises error 70
-- **AND** an object with no default member or a default returning anything other than Date or String explicitly refuses as not implemented, pending measurement (#7557)
+- **WHEN** a class has no default member
+- **THEN** it raises error 438
+- **WHEN** a class default member returns a Date or a convertible String, including through an As Object variable
+- **THEN** the member is read once and the statement raises error 70
+- **WHEN** a class default member returns any other type, including an object
+- **THEN** it raises error 13 after one default member read
+- **WHEN** the operand is a Form with no declared default or a Collection
+- **THEN** it raises error 450
+
+#### Scenario: A control operand
+- **WHEN** a TextBox or Label is used early- or late-bound, or a ComboBox, Frame or ListBox is used late-bound
+- **THEN** the statement raises error 70 for convertible text, or error 13 for text that fails conversion
+- **WHEN** a Date is read from a DTPicker's Value, early- or late-bound, or from a late-bound MonthView's
+- **THEN** it raises error 70
+- **WHEN** the operand is a CheckBox, PictureBox or Timer, early- or late-bound, or a late-bound OptionButton, CommandButton, HScrollBar, Image or UpDown
+- **THEN** it raises error 13
+- **WHEN** the operand is one of these controls after `Controls.Remove`
+- **THEN** it raises error 735
+- **WHEN** the operand is a DriveListBox, DirListBox or FileListBox
+- **THEN** it SHALL refuse with NotImplementedException naming [#7696](https://github.com/hexide-io/HexIDE/issues/7696)
+
+#### Scenario: A whole Type or a default requiring an argument
+- **WHEN** a clock statement receives a whole user-defined Type or a class default requiring an argument
+- **THEN** it SHALL refuse with NotImplementedException naming [#7696](https://github.com/hexide-io/HexIDE/issues/7696)
 
 ### Requirement: Running menu bars wrap in the host menu font
 A running form's in-window menu bar SHALL measure displayed captions in the host menu font, adding 14 pixels per item,

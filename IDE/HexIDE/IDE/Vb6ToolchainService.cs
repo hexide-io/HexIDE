@@ -156,7 +156,8 @@ public class Vb6ToolchainService : IVb6ToolchainService
         // (#6812). Run with VB6 asked before it came here, whatever the toolchain declares, since it starts the program; a Yes
         // there is remembered, so this asks again only about a file that arrived since.
         if (ProjectToolchains.RunsCode(toolchain)
-            && trust.Unapproved(project) is { Count: > 0 } files && !await trust.AskAsync(project.Name, files))
+            && trust.Unapproved(project) is { Count: > 0 } files
+            && !await trust.AskAsync(project.Name, files, forRun ? CodeUse.Run : CodeUse.Build))
         {
             make?.NotMade("permission to build code from outside this computer was declined", false);
             return default;

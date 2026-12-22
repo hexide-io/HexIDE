@@ -799,3 +799,39 @@ Does its IDE then write them with the locale's comma, as `Size = 9,75`, so that 
 
 **Not measured:** sv-SE and other comma locales, a `.frx`-held value, and a project saved with Save Project rather than
 Save As.
+
+### Negative fractions, and fractions inside a container, on every scale (2026-12-22, #7707, `/make`, SP6)
+
+**The question.** A form on any scale but twips truncates a fractional position
+([A fractional `Height` on the other ListBox shapes](a-listboxs-loaded-height-in-whole-rows.md#a-fractional-height-on-the-other-listbox-shapes-2026-12-22-7707-make-and-ide-sp6),
+oracle PR #7749). That entry left open whether a negative one truncates toward zero on the five scales it added, and what
+a PictureBox on one of them does to the controls it holds.
+
+**The probe.** VB6 SP6 (6.00.9782) on the Win10 guest at 96 dpi, `/make`, native code and p-code, each value read at load
+through the container's `ScaleX` and `ScaleY`.
+- **A form in each scale** (`ScaleMode` 0 to 7), with CommandButtons at `Left = -120.9`, `Top = -121.5` and at
+  `Left = -0.9`, `Top = -1.5`.
+- **A twips form holding a PictureBox in each scale.** The PictureBox holds two CommandButtons and a plain ListBox saved at
+  `Height = 652.9`, which reads 645 if the line is rounded and 652 if it's truncated.
+- **The container's scale against the form's:** a twips PictureBox on an inch form, and a Frame on a pixel form, holding the
+  same controls.
+
+| The controls' container | `-120.9` | `-121.5` | `-0.9` | `-1.5` | `121.5` | `181.5` | `1201.5` | `375.9` | List 652.9 |
+|---|---|---|---|---|---|---|---|---|---|
+| a twips form | **-121** | **-122** | **-1** | **-2** | | | | | |
+| a form on any of the other seven scales | -120 | -121 | 0 | -1 | | | | | |
+| a twips PictureBox, on a twips or an inch form | **-121** | **-122** | | | **122** | **182** | **1202** | **376** | **645** |
+| a Frame, on a pixel form | **-121** | **-122** | | | **122** | **182** | **1202** | **376** | **645** |
+| a PictureBox on any of the other seven scales, on a twips form | -120 | -121 | | | 121 | 181 | 1201 | 375 | 652 |
+
+All values are twips. Native code and p-code agreed on every row.
+
+**What it shows:**
+- **Truncating is toward zero:** -120.9 becomes -120, and -0.9 becomes 0. Rounding down would give -121 and -1.
+- **The control's own container decides, not the form.** A twips PictureBox or a Frame rounds on a form that isn't twips, and
+  a PictureBox on another scale truncates on a form that is.
+- **A Frame counts as twips,** whatever the form's scale.
+
+**Not measured:** the IDE's save of these rows, a Frame on the other scales, and any other container.
+
+**In HexIDE,** run on a branch from main `c94ade99c` that leaves Frames alone: a control inside a Frame keeps its fraction.

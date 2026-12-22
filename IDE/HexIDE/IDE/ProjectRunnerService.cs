@@ -565,11 +565,15 @@ public partial class ProjectRunnerService : IProjectRunnerService
         return (launch, unavailableProfileRunner ?? unavailableChoice);
     }
 
-    (string Caption, string? InstalledCaptionKey)? IProjectRunnerService.GetDefaultMakeAndStart(ProjectDefinition project)
+    (string Caption, string? InstalledHeader)? IProjectRunnerService.GetDefaultMakeAndStart(ProjectDefinition project)
     {
         if (runChoices?.GetMakeAndStart(project) is not { } choice) return null;
-        var installedCaptionKey = TryFindInstalledToolchain(project, choice, out var toolchain) ? toolchain.CaptionKey : null;
-        return (MakeAndStartToolchains.Caption(localization, toolchain, choice.Toolchain), installedCaptionKey);
+        var registered = toolchains?.For(project) ?? [];
+        var toolchain = toolchains is null ? null : MakeAndStartToolchains.Find(toolchains, registered, choice);
+        var header = toolchain is null ? null : MakeAndStartToolchains.MenuEntries(registered, localization, debugLaunches?.Launches ?? [])
+            .FirstOrDefault(entry => ReferenceEquals(entry.Toolchain, toolchain)).Header;
+        var installedHeader = header is not null && toolchain?.Availability == ToolchainAvailability.Installed ? header : null;
+        return (MakeAndStartToolchains.Caption(localization, toolchain, choice.Toolchain), installedHeader);
     }
 
     /// <inheritdoc />
@@ -887,10 +891,16 @@ public partial class ProjectRunnerService : IProjectRunnerService
     /// <inheritdoc />
     public NoEngineStartup? StartupWithNoEngine =>
         !IsRunning && projectManager.StartupProject is { } project && !runEngine.Runs(project)
-            ? new NoEngineStartup(project, debugLaunches?.For(project) ?? [])
-            {
-                MakeAndStartCaptionKeys = toolchains?.For(project).Where(MakeAndStartToolchains.IsInstalled)
-                    .Select(toolchain => toolchain.CaptionKey).ToArray() ?? [],
-            }
+            ? DescribeNoEngineStartup(project)
             : null;
+
+    private NoEngineStartup DescribeNoEngineStartup(ProjectDefinition project)
+    {
+        return new NoEngineStartup(project, debugLaunches?.For(project) ?? [])
+        {
+            MakeAndStartHeaders = MakeAndStartToolchains.MenuEntries(toolchains?.For(project) ?? [], localization, debugLaunches?.Launches ?? [])
+                .Where(entry => entry.Toolchain.Availability == ToolchainAvailability.Installed)
+                .Select(entry => entry.Header).ToArray(),
+        };
+    }
 }
