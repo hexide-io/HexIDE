@@ -6182,6 +6182,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     fixedWidth = FixedLengthString.Width(length, currentEnv, interpreter.ExecutionContext.State);
                     value = isArray ? value.WithArray(FixedLengthString.Array(fixedWidth.Value, dimensions))
                         : FixedLengthString.Initial(fixedWidth.Value);
+                    if (value.Value is VBArray fixedStrings && ownedSlots is not null && keep is null && dimensions is not null)
+                        fixedStrings.IsLocalFixedStringArray = true;
                 }
 
                 // Object elements start as Nothing and keep the scalar declaration's constraint (measured, #1482).
