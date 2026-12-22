@@ -197,6 +197,11 @@ folder.
   and that file or its folder changes while an attached server runs
 - **THEN** that server hears nothing of it until the developer allows the project, and still hears of a file beside it
 
+#### Scenario: A refused path written with a short name
+- **WHEN** a held project's file names a refused path through a short 8.3 name, and an attached server is told about
+  that file by its long name
+- **THEN** the server may be told: a refused path is matched by its text, and nothing is read from where it points
+
 #### Scenario: Another VB6 server attached
 - **WHEN** a held project's module opens, and an attached server claims `.bas`
 - **THEN** that server is neither started nor sent the module until the developer allows it
