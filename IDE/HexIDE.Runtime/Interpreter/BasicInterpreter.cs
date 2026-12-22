@@ -152,13 +152,18 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         value.Value is not VbObject obj || obj.ClassDef.PrePass.DefaultMember is null
             ? new(value) : ResolveObjectDefaultMember(value, use, callerFrames);
 
+    internal ValueTask<Vb6Value> ReadDefaultMemberOnce(Vb6Value value, Stack<List<Vb6Value>> callerFrames) =>
+        ResolveObjectDefaultMember(value, "Date/Time assignment", callerFrames, allowObjectResult: true);
+
     private async ValueTask<Vb6Value> ResolveObjectDefaultMember(Vb6Value value, string? use,
-        Stack<List<Vb6Value>>? callerFrames = null)
+        Stack<List<Vb6Value>>? callerFrames, bool allowObjectResult = false)
     {
         if (value.Value is not VbObject obj || obj.ClassDef.PrePass.DefaultMember is not { } member)
             return value;
         if (member.Kind == PrePass.DefaultMemberKind.Sub)
-            throw new NotImplementedException("A Sub default member used as a value is unmeasured (#174)");
+            throw new NotImplementedException(allowObjectResult
+                ? "Date/Time assignment from an object whose default member is a Sub is not implemented (#7696)"
+                : "A Sub default member used as a value is unmeasured (#174)");
         if (member.Kind == PrePass.DefaultMemberKind.Function)
         {
             if (use is "Format" or "Abs")
@@ -185,12 +190,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 ? obj.ClassDef.PrePass.Procedures.GetValueOrDefault(member.Name)
                 : obj.ClassDef.PrePass.Properties.GetValueOrDefault(member.Name)?.Get;
             if (proc is null || proc.Parameters.Any(p => !p.Optional && !p.ParamArray))
-                throw new NotImplementedException("A default member requiring arguments is not implemented (#174)");
+                throw new NotImplementedException(use == "Date/Time assignment"
+                    ? "Date/Time assignment from a default member requiring arguments is not implemented (#7696)"
+                    : "A default member requiring arguments is not implemented (#174)");
             result = await RunProcedure(obj.ClassDef, proc, [], obj.InstanceEnv, value, callerFrames)
                 ?? throw new NotImplementedException("A default member without a value is not implemented (#174)");
         }
-        if (result.Type == Vb6Value.ValueType.Object || result.Type == Vb6Value.ValueType.Control
-            || result.Type == Vb6Value.ValueType.CSharpProxyObject || result.Type == Vb6Value.ValueType.Nothing)
+        if (!allowObjectResult && (result.Type == Vb6Value.ValueType.Object || result.Type == Vb6Value.ValueType.Control
+            || result.Type == Vb6Value.ValueType.CSharpProxyObject || result.Type == Vb6Value.ValueType.Nothing))
             throw new NotImplementedException("Nested default members are unmeasured (#174)");
         // A late-bound read gives a Variant; an early-bound read keeps the member's declared type (#174).
         return IsLateBound(value) ? result.AsVariant() : result;
