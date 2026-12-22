@@ -66,17 +66,25 @@ retaining the baseline. Recovery mode SHALL bypass the file.
 - **THEN** the user overrides take precedence without changing the profile's keymap name
 
 ### Requirement: Options stages individual shortcut edits
-The Keymap page SHALL list every command in `CommandKeyMapping.Table` with its localized name where
-available, effective gesture and pack or user source. Ambiguous labels SHALL include their localized
-menu path, also used in conflict prompts. Rows and the search box SHALL have accessible names.
-Captured punctuation and Enter SHALL display recognizable key labels rather than enum identifiers. Search SHALL match names, command identifiers and
-gestures. Set SHALL capture a pressed gesture, Clear SHALL create an empty override, and Reset SHALL
+Set SHALL capture a pressed gesture, Clear SHALL create an empty override, and Reset SHALL
 remove one override. Switching packs SHALL preserve staged overrides.
 
 #### Scenario: Editing a shortcut
 - **WHEN** a user sets, clears or resets a command on the Keymap page
 - **THEN** its displayed gesture and source change without rebinding the running IDE
 - **AND** switching packs preserves the edits and previews the new pack's other bindings
+
+### Requirement: The Keymap page presents searchable, accessible command rows
+The Keymap page SHALL list every command in `CommandKeyMapping.Table` with its localized name where
+available, effective gesture and pack or user source. Ambiguous labels SHALL include their localized
+menu path, also used in conflict prompts. Rows and the search box SHALL have accessible names.
+Captured punctuation and Enter SHALL display recognizable key labels rather than enum identifiers.
+Search SHALL match names, command identifiers and gestures.
+
+#### Scenario: Ambiguous command labels
+- **WHEN** command labels are ambiguous on the Keymap page
+- **THEN** the labels include their localized menu path
+- **AND** conflict prompts use that localized menu path
 
 ### Requirement: Captured conflicts require confirmation
 A conflicting captured gesture SHALL name the other commands and require Keep or Cancel before assignment.
@@ -88,20 +96,26 @@ Keep SHALL NOT remove the other commands' bindings.
 - **AND** Keep assigns the gesture to the selected command without silently unbinding the other
 
 ### Requirement: Options manages bulk overrides transactionally
-Reset All SHALL remove every staged override. Import and Export SHALL use normal file pickers and the
-existing overrides JSON format. Import SHALL validate the whole file before replacing staged overrides,
-explaining a refusal without changing them. A missing bindings object SHALL have a localized explanation.
-Export SHALL preserve literal plus signs for hand editing. OK SHALL write overrides atomically before applying them.
+Reset All SHALL remove every staged override. OK SHALL write overrides atomically before applying them.
 Cancel SHALL leave live and saved bindings unchanged. Recovery mode SHALL NOT write overrides.
+
+#### Scenario: Applying or discarding staged overrides
+- **WHEN** the user edits overrides individually or in bulk
+- **THEN** OK saves and applies them while Cancel discards them
+
+### Requirement: Options imports and exports staged overrides
+Import and Export SHALL use normal file pickers and the existing overrides JSON format.
+Import SHALL validate the whole file before replacing staged overrides,
+explaining a refusal without changing them. A missing bindings object SHALL have a localized explanation.
+Export SHALL preserve literal plus signs for hand editing.
 
 #### Scenario: Importing invalid overrides
 - **WHEN** JSON or a known command's gesture is invalid
 - **THEN** the page explains the refusal and every staged binding remains unchanged
 
-#### Scenario: Applying or discarding staged overrides
-- **WHEN** the user edits overrides individually or in bulk
-- **THEN** OK saves and applies them while Cancel discards them
-- **AND** Export writes the staged overrides without applying them
+#### Scenario: Exporting staged overrides
+- **WHEN** the user exports staged overrides
+- **THEN** Export writes the staged overrides without applying them
 
 ### Requirement: Every routed application command is bindable
 Keymap command names SHALL cover every public static routed command in `ApplicationCommands`, using
