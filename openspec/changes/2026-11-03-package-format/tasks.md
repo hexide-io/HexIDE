@@ -14,9 +14,14 @@
 - [x] Supervisor reconciles the narrow suite-dependency reversal with the in-flight profiles design. Accepted on
   2026-12-17, as section 2 of `2026-12-14-first-start-suite-offers/design.md`.
 - [x] Supervisor reviews strict validation and design-record guard results.
+- [ ] Supervisor accepts A8, the first slice: a data package from a local file (proposed 2026-12-22). Its three
+  implementation parts wait for this.
 
 ## Implementation (not started)
 
+- [ ] A8, part 1: the chain check over bytes, the manifest and archive readers, and the packer verb.
+- [ ] A8, part 2: the package store, with install, uninstall, the check at start and the shared revocation refresh.
+- [ ] A8, part 3: the Options page and prompt, with packages as a source of themes and keymaps.
 - [ ] Implement shared manifest/schema validation, inventory verification and transactional installer.
 - [ ] Implement contribution classification and add-in integration, preserving host lifecycle APIs.
 - [ ] Implement shared signatures/revocation, disclosure, exact-build consent and re-verification.
