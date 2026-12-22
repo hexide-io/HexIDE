@@ -18,14 +18,18 @@
   the container through the extender's Object raise 438 for missing, Private and Friend members, following the
   rule measured for an Object assigned from the placed control ([oracle](vb6-fidelity-oracle/a-form-using-a-project-usercontrols-own-members-and-events.md)).
   Placed instances share the program interpreter and event queue. Their own context currently supplies
-  AccessKeys and the measured form-hosted Ambient reads
-  ([#4149](https://github.com/hexide-io/HexIDE/issues/4149)).
+  AccessKeys and the measured Ambient reads
+  ([#4149](https://github.com/hexide-io/HexIDE/issues/4149), [#7581](https://github.com/hexide-io/HexIDE/issues/7581)).
   The designer (`SpawnComponentsForDesigner`), property-page editor and form preview do not attach a UserControl
   interpreter: design-time ReadProperties/Show and build-time callbacks remain unavailable. Runtime UserMode is True
-  and ShowHatching False. Palette, unmeasured containers (an SSTab, or a UserControl that is a container), and RightToLeft on a right-to-left form explicitly refuse
-  pending measurements. LocaleID reads 1033 whatever the user locale, as measured, and refuses where the system
-  locale or an interface language isn't US English, or off Windows, because which of those VB6 follows is unmeasured
-  ([#4266](https://github.com/hexide-io/HexIDE/issues/4266)). A refusal or error raised while a form loads its
+  and ShowHatching False. A UserControl's .ctl constituent reads the host UserControl's colours and Font, and one
+  on an SSTab page or in a Toolbar on an ordinary form reads the form's. Palette is a Picture with Handle 0.
+  Its hPal, Render and other unmeasured members still refuse, as do UIDead and RightToLeft on
+  the newly covered hosts, RightToLeft on a right-to-left form, host-dependent Ambient on an MDIForm Toolbar,
+  and Ambient on a child placed inside a ControlContainer in the .frm ([#7699](https://github.com/hexide-io/HexIDE/issues/7699)).
+  LocaleID reads 1033 whatever the user locale, as measured in [#4266](https://github.com/hexide-io/HexIDE/issues/4266).
+  It refuses where the system locale or an interface language differs from US English, or off Windows, because
+  which of those VB6 follows is unmeasured ([#7699](https://github.com/hexide-io/HexIDE/issues/7699)). A refusal or error raised while a form loads its
   UserControls is reported as any event's is (#4266). Form BackColor/ForeColor changes now raise synchronous AmbientChanged only when the colour changes;
   Font assignments (including unchanged values and shared Font mutations) raise "Font", in file order, during
   Form_Load too, without Paint. PictureBox- and Frame-hosted UserControls read the form's ambients and are notified with the rest (both measured)
