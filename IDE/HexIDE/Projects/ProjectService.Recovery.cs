@@ -220,6 +220,13 @@ public partial class ProjectService
             Log.Warning("Crash recovery did not restore {Project}: {Folder} is not under the temporary directory", backup.Name, directory);
             return null;
         }
+        // The folder can have become a link to another computer since the backup. Asking whether it's there follows the link,
+        // and an empty folder at the other end would then be written to (#7737).
+        if (!HexIDE.IO.ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(directory), temp))
+        {
+            Log.Warning("Crash recovery did not restore {Project}: {Folder} leads off this computer", backup.Name, directory);
+            return null;
+        }
         if (Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())
         {
             Log.Warning("Crash recovery did not restore {Project}: {Folder} is not empty", backup.Name, directory);
