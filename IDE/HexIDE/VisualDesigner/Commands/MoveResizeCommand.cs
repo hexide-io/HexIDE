@@ -85,7 +85,7 @@ internal class MoveResizeCommand : IDesignerCommand
         if (entries.Count == 1)
         {
             var target = entries[0].Vm;
-            if (target.Instance.BaseClass.Role == ComponentRole.Form)
+            if (target.Instance.BaseClass.PinnedRole() == ComponentRole.Form)
                 return ("Resize Form", DesignerUndoName.Localized("Str.Designer.Undo.ResizeForm"));
             var name = target.Name;
             if (anyResize && !anyMove)

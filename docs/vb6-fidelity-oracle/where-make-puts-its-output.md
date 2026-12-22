@@ -231,3 +231,46 @@ Native code and p-code gave the same rows.
 - a build that breaks binary compatibility, where VB6 has to decide what to do about the broken interface;
 - other settings: this probe tried the five candidates #6680 named, not every line a project file can hold;
 - where an ActiveX EXE or a control registers. Registration wasn't read here, only removed.
+
+### A program or a module named after a Windows device (2026-12-22, #5629, SP6)
+
+**The question.** `NUL`, `CON`, `COM1` and the like are devices. What does `/make` do when `ExeName32` names one with an
+extension, or when a module's `VB_Name` is one?
+
+**The probe.**
+- **The projects:** six Standard EXE projects, each a folder of its own with one module, `m.bas`, holding an empty
+  `Sub Main`, and `Startup="Sub Main"`.
+- **The runs:** in the Win10 guest (Windows 10.0.19044, VB6 6.00.9782), in session 0 through PowerShell Direct, as
+  `/make "<project>.vbp" /out "<log>"`, as native code (`CompilationType=0`) and as p-code (`CompilationType=-1`).
+- **What was compared:** the exit code, the log, and each project's folder before and after.
+
+| `ExeName32` | The module's name | Native code | p-code |
+|---|---|---|---|
+| `plain.exe` | `Module1` | succeeded, `plain.exe` written | the same |
+| `NUL.exe` | `Module1` | **failed**, exit 1, nothing written: "fatal error C1083: Cannot open compiler generated file: '\\.\m.OBJ'" | **failed**, exit 1, nothing written: "File not found" |
+| `CON.exe` | `Module1` | the same failure | the same failure |
+| `COM1.exe` | `Module1` | the same failure | the same failure |
+| `plain.exe` | `CON` | succeeded, `plain.exe` written | the same |
+| `plain.exe` | `NUL` | succeeded, `plain.exe` written | the same |
+
+**How Windows reads such a name,** with `<folder>` an ordinary folder. The full path is .NET Framework's
+`Path.GetFullPath`, and on build 26100 .NET 11's gave the same:
+
+| Name | Windows 10.0.19044 | Windows 10.0.26100 |
+|---|---|---|
+| `<folder>\NUL` | the device, `\\.\NUL` | the device, `\\.\NUL` |
+| `<folder>\NUL.bas`, `\NUL.exe` | **the device**; a write succeeds and makes no file | **an ordinary file** in the folder |
+| `<folder>\NUL .bas` | the device; a write makes no file | an ordinary file |
+| `<folder>\CON.frm`, `\AUX.bas`, `\PRN.bas`, `\COM1.frm`, `\LPT1.bas`, `\CONOUT$.bas` | the device (the path only; not written) | a path in the folder (not written) |
+| `<folder>\COM0.bas` | an ordinary file | not asked |
+
+**What it shows:**
+- **VB6 can't make a program whose file name is a device's.** It fails without saying why. The native build's object file
+  takes the program's folder, which Windows gives as `\\.\`.
+- **A module's name may be a device's,** since `/make` never names a file after it.
+
+**HexIDE:** it refuses such an `ExeName32` before it builds, on every host. Its own Make packages each member in a file
+named after the member, so a module named `CON` goes in as `_CON.bas`.
+
+**Not measured:** a form so named; what VB6's IDE does when asked to save a new module named `CON`; `/make` on Windows 11,
+where `NUL.exe` could be an ordinary file.

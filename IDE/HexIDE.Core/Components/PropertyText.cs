@@ -167,7 +167,7 @@ public static partial class PropertyText
 
     /// <summary>The order the Properties window lists a component's properties in, by name.</summary>
     public static IEnumerable<PropertyClass> InWindowOrder(IComponentClass type) =>
-        (type.VBTypeName is "VB.Form" or "VB.UserControl" or "VB.PropertyPage"
+        (type.PinnedTypeName() is "VB.Form" or "VB.UserControl" or "VB.PropertyPage"
             ? type.Properties : type.Properties.Append(VBProperties.DesignIndexProperty)).OrderBy(p => p.Name);
 
     /// <summary>
@@ -203,7 +203,7 @@ public static partial class PropertyText
             var held = component.GetBoxedPropertyOrDefault(p);
             var shown = Shown(p, held);
             if (!type.IsVisual && (p == VBProperties.WidthProperty || p == VBProperties.HeightProperty || p == VBProperties.VisibleProperty))
-                return new PropertyRow(p.Name, shown, false, $"a {type.VBTypeName} has no {p.Name} in VB6, so the file does not keep it");
+                return new PropertyRow(p.Name, shown, false, $"a {type.PinnedTypeName()} has no {p.Name} in VB6, so the file does not keep it");
             if (held is double pixels && position?.Invoke(p, pixels) is { } at)
                 return new PropertyRow(p.Name, Shown(p, at.Value), true, $"in {at.Unit}, as the Properties window shows it");
             // Settable when the text sets back the value it shows, not merely parses: a font whose face reads as a size or a

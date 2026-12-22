@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Serilog;
@@ -21,6 +22,12 @@ internal static class TrustAnchors
 
     public static string? RootFingerprint => s_root.Value is { } k ? PackageCrypto.KeyFingerprint(k) : null;
     public static string? FirstPartyFingerprint => s_firstParty.Value is { } k ? PackageCrypto.KeyFingerprint(k) : null;
+
+    /// <summary>The fingerprints of the roots HexIDE used before and has retired, as <see cref="PackageCrypto.KeyFingerprint"/>
+    /// writes them. <b>Not trust anchors:</b> nothing verifies against them, and a package signed under one is refused. They
+    /// only let the refusal say that its publisher needs to sign it again (#6360). Replacing <c>hexide-root.pub</c> adds the
+    /// old root's fingerprint here.</summary>
+    public static IReadOnlyList<string> RetiredRootFingerprints { get; } = [];
 
     private static string? LoadEmbeddedKey(string fileName)
     {

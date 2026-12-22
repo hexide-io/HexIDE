@@ -384,6 +384,9 @@ public class FormDeserializer
                 errorSink.LogError("Str.ProjectLoad.MissingRecord", "Property '{0}' in '{1}' cites a record its companion does not hold, so the form cannot be saved.", property, control);
         }
 
+        // The containers whose ScaleMode lines aren't one VB6 was measured on (#7707).
+        var unmeasuredScales = new HashSet<ComponentInstance>();
+
         // depth: the form itself is 1, its direct children 2, and so on — the same counting the
         // unfaithful-save gate uses. parent is null only for the form.
         // ordinal: this component's index among its parent's children, modelled and unmodelled alike. It is
@@ -485,6 +488,8 @@ public class FormDeserializer
             }
 
             var instance = new ComponentInstance(componentClass, serializedComponent.Name);
+            if (!DeclaresOneKnownScale(serializedComponent))
+                unmeasuredScales.Add(instance);
             // A missing companion record drops the raw property below. The runtime still has to refuse a read of it, on a
             // Form or an MDIForm (#6401, #6489).
             if (parent is null
@@ -570,6 +575,7 @@ public class FormDeserializer
             double? rootScaleHeight = null;
 
             // The parent has already loaded its scale and raw lines by the time we reach its children.
+            var measuredScale = parent is null || !unmeasuredScales.Contains(parent);
             VBScaleMode? positionScale = parent?.BaseClass switch
             {
                 FormComponentClass when rootComponent.Type == "VB.Form" => (VBScaleMode)(form.Scale?.Mode ?? (int)VBScaleMode.Twip),
@@ -912,7 +918,7 @@ public class FormDeserializer
                         else if (propertyClass == VBProperties.WidthProperty && componentClass is ComboBoxComponentClass)
                             savedComboWidth = recoveredSize ? null : number;
 
-                        if (WholePositionTwips(number, positionScale) is { } twips)
+                        if (WholePositionTwips(number, positionScale, measuredScale) is { } twips)
                         {
                             number = twips;
                             if (!recoveredSize && sourceLine is not null)
@@ -1342,9 +1348,11 @@ public class FormDeserializer
                 // #6665 and oracle PR #6664 extend the snap only to Columns = 2 in the default font with a 3-D border.
                 && (ZeroOrMissing("Columns") || VBLoader.RawDouble(instance, "Columns") == 2 && UsesMeasuredDefaultControlFont(instance))
                 // #6665 and oracle PR #7663 measured MultiSelect 1 and 2 on a plain default-font list on a twips form.
-                // Oracle PR #7682 measured fractional heights for the same shape with MultiSelect 0, 1 or 2. The other shapes
-                // snap only a whole-twip line until a fractional one is measured there (#7707).
-                && (multiSelect == VBMultiSelect.None && savedHeight == Math.Truncate(savedHeight)
+                // A fractional line snaps from its whole twips: oracle PR #7682 measured it for that same shape with
+                // MultiSelect 0, 1 or 2, and oracle PR #7749 for the others, on a form declaring one known scale (#7707).
+                && (multiSelect == VBMultiSelect.None
+                    && (savedHeight == Math.Truncate(savedHeight)
+                        || measuredScale && WholePositionTwips(savedHeight, positionScale, measuredScale) is not null)
                     || multiSelect is (VBMultiSelect.None or VBMultiSelect.Simple or VBMultiSelect.Extended)
                     && listStyle == 0 && ZeroOrMissing("Columns") && listFont.IsPlainDefault() && HasScale(rootComponent, VBScaleMode.Twip))
                 && ListBoxRowHeights.Find(listFont) is { } row)
@@ -1693,6 +1701,15 @@ public class FormDeserializer
         root.Type == rootType && HasScaleLines(root, scale)
         && !root.OrderedRawProperties.Any(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
             is "Left" or "Top" or "Width" or "Height");
+
+    // No ScaleMode line, which is twips, or one that names a scale VB6 has.
+    private static bool DeclaresOneKnownScale(VBSerializedComponent component)
+    {
+        var lines = component.OrderedRawProperties.Count(p => p.Name.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase));
+        return lines == 0 || lines == 1 && component.PropertyAssignments.Any(p =>
+            p.Key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase) && TryReadNumber(p.Value, out var mode)
+            && mode == Math.Truncate(mode) && Enum.IsDefined((VBScaleMode)(int)mode));
+    }
 
     private static bool HasScale(VBSerializedComponent root, VBScaleMode scale) =>
         root.Type == "VB.Form" && HasScaleLines(root, scale);
@@ -2126,15 +2143,17 @@ public class FormDeserializer
         return value <= short.MaxValue;
     }
 
-    // #4988 / oracle PR #5161: the container's scale decides how a fractional .frm position becomes whole twips.
-    private static double? WholePositionTwips(double twips, VBScaleMode? scale)
+    // The container's scale decides how a fractional .frm position becomes whole twips: a twips one rounds, and any other
+    // truncates toward zero (#4988, oracle PR #5161; #7707, oracle PRs #7749 and #7755 for every scale).
+    // Only a container declaring one scale VB6 has was measured on the other five, so any other keeps its fraction there.
+    private static double? WholePositionTwips(double twips, VBScaleMode? scale, bool measuredScale)
     {
         var truncated = Math.Truncate(twips);
         if (scale == VBScaleMode.Twip)
             return twips == truncated ? twips : Math.Round((float)twips, MidpointRounding.ToEven);
 
         // A value that crosses a whole twip when converted to Single is unmeasured in these scales.
-        if (scale is VBScaleMode.Pixel or VBScaleMode.User
+        if ((scale is VBScaleMode.Pixel or VBScaleMode.User || measuredScale && scale is not null)
             && (twips == truncated || Math.Truncate((float)twips) == truncated))
             return truncated;
 

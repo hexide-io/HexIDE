@@ -24,6 +24,22 @@ public enum CodeOrigin
     /// path as the project's file wrote it.
     /// </summary>
     Refused,
+
+    /// <summary>
+    /// Its path leads off this computer, as when a member's folder became a link to a share after the project loaded, so its
+    /// mark wasn't read: reading it would contact that host (#6906, #6914). It is asked about as marked code is.
+    /// </summary>
+    OffThisComputer,
+}
+
+/// <summary>What the code-trust question comes before (#7413).</summary>
+public enum CodeUse
+{
+    /// <summary>A run of the code: F5, a debug session, or a build whose program is then started.</summary>
+    Run,
+
+    /// <summary>A build that may run the code, such as Make with VB6.</summary>
+    Build,
 }
 
 /// <summary>A file whose code came from outside this computer.</summary>
@@ -178,9 +194,16 @@ public sealed class CodeTrust
         // a share still reads its members' marks there. The paths are already made full (Full), so they compare as text.
         var folder = project.AbsolutePath is { } projectFile ? Path.GetDirectoryName(Full(projectFile)) : null;
         foreach (var path in CodeFiles(project))
-            if (!found.Any(file => HostFilePath.Comparer.Equals(file.Path, path))
-                && (!ProjectPathReach.MayRead(path, folder) || IsMarked(path)))
+        {
+            if (found.Any(file => HostFilePath.Comparer.Equals(file.Path, path)))
+                continue;
+            // Said as what it is, not as marked (#6914). A mark read before the path led away doesn't change that: a Yes
+            // removes the mark only from a file listed as downloaded, and going to remove this one would contact the host.
+            if (!ProjectPathReach.MayRead(path, folder))
+                found.Add(new UntrustedFile(path, CodeOrigin.OffThisComputer));
+            else if (IsMarked(path))
                 found.Add(new UntrustedFile(path, CodeOrigin.Downloaded));
+        }
         // Code put back from a backup with no file of its own, listed by the file it had, or its name (#7619). Nothing is read.
         foreach (var member in project.Forms.Cast<object>().Concat(project.Modules))
             if (RecoveredKey(member) is { } key && !found.Any(file => HostFilePath.Comparer.Equals(file.Path, key)))
@@ -271,7 +294,11 @@ public sealed class CodeTrust
     /// Asks whether <paramref name="name"/>'s <paramref name="files"/> may run, and answers true when they may. No is the
     /// default button. False without asking while another question is up, so a second start doesn't stack a second box.
     /// </summary>
-    public async Task<bool> AskAsync(string name, IReadOnlyList<UntrustedFile> files)
+    /// <param name="name">The project's or launch file's name.</param>
+    /// <param name="files">The files the question lists.</param>
+    /// <param name="use">What it comes before, which its words say (#7413). A Yes grants the same either way, that the code may
+    /// run for the session, so the build's question says that too.</param>
+    public async Task<bool> AskAsync(string name, IReadOnlyList<UntrustedFile> files, CodeUse use = CodeUse.Run)
     {
         if (Asking is not null)
             return false;
@@ -280,20 +307,21 @@ public sealed class CodeTrust
         {
             // What the question names is what it lists; a Yes removes the mark from no file it didn't name (#7511).
             var named = files;
-            var list = string.Join("\n", named.Select(file => "  • " + string.Format(
-                localization.GetString(file.Origin == CodeOrigin.OfficeDocument ? "Str.CodeTrust.Office" : "Str.CodeTrust.Downloaded"),
-                Shown(Path.GetFileName(file.Path)))));
+            var list = string.Join("\n", named.Select(Listed));
             var unmarking = named.Where(file => file.Origin == CodeOrigin.Downloaded && MayUnmark(file.Path)).ToList();
             var removes = unmarking.Count > 0 ? localization.GetString("Str.CodeTrust.RemovesMark") + "\n\n" : "";
             // HexIDE's own sentence comes first, and the name only after it, quoted on a line of its own: a project names
             // itself, so a name must never be able to read as the question's opening (#1121 review).
             var answer = await windows.MessageBox(
-                string.Format(localization.GetString("Str.CodeTrust.Prompt"), Shown(name, MostOfAName), list, removes),
+                string.Format(localization.GetString(use == CodeUse.Build ? "Str.CodeTrust.BuildPrompt" : "Str.CodeTrust.Prompt"),
+                    Shown(name, MostOfAName), list, removes),
                 localization.GetString("Str.CodeTrust.Caption"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
             if (answer != MessageBoxResult.Yes)
             {
-                Serilog.Log.Information("Not run: running {Name}, whose code came from outside this computer, was declined", name);
+                Serilog.Log.Information(use == CodeUse.Build
+                    ? "Not built: building {Name}, whose code came from outside this computer, was declined"
+                    : "Not run: running {Name}, whose code came from outside this computer, was declined", name);
                 return false;
             }
             lock (gate)
@@ -382,6 +410,7 @@ public sealed class CodeTrust
     {
         CodeOrigin.Refused => string.Format(localization.GetString("Str.ContributedProject.MemberRefused"), Shown(file.Written ?? file.Path)),
         CodeOrigin.OfficeDocument => string.Format(localization.GetString("Str.CodeTrust.Office"), Shown(Path.GetFileName(file.Path))),
+        CodeOrigin.OffThisComputer => string.Format(localization.GetString("Str.CodeTrust.OffThisComputer"), Shown(Path.GetFileName(file.Path))),
         _ => string.Format(localization.GetString("Str.CodeTrust.Downloaded"), Shown(Path.GetFileName(file.Path))),
     });
 

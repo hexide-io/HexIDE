@@ -50,14 +50,22 @@ public class ExecutionState
     /// </summary>
     private readonly HashSet<int> readOnlyLocations = new();
 
-    private readonly Dictionary<int, long> variableIdentities = new();
+    internal PointerIdentities Pointers { get; } = new();
+
+    // Assigning a Type copies its field bag but keeps the variable's storage.
+    private readonly Dictionary<int, (long Number, int RecordSize)> variableIdentities = new();
     internal long VariableIdentity(int location)
     {
         if (refSlots.TryGetValue(location, out var target))
-            return PointerIdentities.Target(target);
+            return Pointers.Target(target);
         if (!variableIdentities.TryGetValue(location, out var identity))
-            variableIdentities[location] = identity = PointerIdentities.Allocate();
-        return identity;
+        {
+            var recordSize = !IsVariant(location) && memory[location].Value is VbUdt record
+                ? VbUdtLayout.ScalarLayout(record)?.Size ?? 0
+                : 0;
+            variableIdentities[location] = identity = (Pointers.Allocate(Math.Max(recordSize, 1)), recordSize);
+        }
+        return identity.Number;
     }
 
     private readonly Dictionary<int, int> fixedStringWidths = new();
@@ -225,6 +233,8 @@ public class ExecutionState
     // for as long as the call runs.
     private readonly Dictionary<int, IByRefTarget> refSlots = new();
 
+    internal bool HasRefTarget(int location) => refSlots.ContainsKey(location);
+
     /// <summary>Whether any call is running with a ByRef parameter given a field or an element, so an array may be locked.</summary>
     public bool HasRefSlots => refSlots.Count > 0;
 
@@ -274,7 +284,8 @@ public class ExecutionState
         ReleaseRef(location);
         memory.Remove(location);
         unmeasuredInputs.Remove(location);
-        variableIdentities.Remove(location);
+        if (variableIdentities.Remove(location, out var identity) && identity.RecordSize > 0)
+            Pointers.FreeRecord(identity.Number, identity.RecordSize);
         declaredTypes.Remove(location);
         fixedStringWidths.Remove(location);
         declaredClasses.Remove(location);

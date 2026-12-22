@@ -536,6 +536,7 @@ public class ShippedPackParityTests
             {
                 "Str.Office.ProjectCaption", // Project and file placeholders only.
                 "Str.Menu.File.MakeWith.Bitness", // Caption and bitness placeholders only.
+                "Str.Menu.ToolchainSuffix", // Caption and toolchain suffix placeholders only.
                 "Str.Options.Keymap.Break", // The keyboard key label.
                 "Str.Tool.FindReferences.Error",
                 "Str.Options.Addin.Status.Incompatible",

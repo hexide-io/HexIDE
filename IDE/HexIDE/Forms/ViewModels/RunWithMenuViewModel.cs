@@ -16,6 +16,7 @@ public sealed class RunMenuItemViewModel(string header, ICommand command, bool i
     public string Header { get; } = header;
     public ICommand Command { get; } = command;
     public bool IsChecked { get; } = isChecked;
+    internal bool IsToolchain { get; init; }
 }
 
 /// <summary>
@@ -79,7 +80,7 @@ public sealed class RunWithMenuViewModel : INotifyPropertyChanged
             var chosen = makeAndStart is null ? launches.ChoiceFor(project, choices, offered.Contains, out _) : null;
             var toolchains = contributed.Toolchains;
             var registered = toolchains.For(project);
-            var buildOptions = registered.Where(MakeAndStartToolchains.CanMakeAndStart).ToArray();
+            var buildOptions = MakeAndStartToolchains.MenuEntries(registered, localization, launches.Launches);
             if (offered.Count > 0 || buildOptions.Length > 0 || chosen is not null || choices.HasChoice(project))
             {
                 var inIdeChosen = chosen is null && makeAndStart is null;
@@ -103,23 +104,24 @@ public sealed class RunWithMenuViewModel : INotifyPropertyChanged
 
                 var chosenToolchain = makeAndStart is { } stored ? MakeAndStartToolchains.Find(toolchains, registered, stored) : null;
                 var chosenToolchainShown = false;
-                foreach (var toolchain in buildOptions)
+                foreach (var (toolchain, header) in buildOptions)
                 {
                     var owner = toolchains.OwnerIdOf(toolchain)!;
-                    var header = MakeAndStartToolchains.Header(localization, toolchain.CaptionKey);
                     var installed = toolchain.Availability == ToolchainAvailability.Installed;
                     var isChosen = ReferenceEquals(toolchain, chosenToolchain);
                     if (!isChosen || installed)
                     {
                         Choices.Add(new RunMenuItemViewModel(header,
-                            new DelegateCommand(() => choices.SetMakeAndStart(project, owner, toolchain.Id), () => installed), isChosen));
+                            new DelegateCommand(() => choices.SetMakeAndStart(project, owner, toolchain.Id), () => installed), isChosen)
+                        { IsToolchain = true });
                         chosenToolchainShown |= isChosen;
                     }
                     Starts.Add(new RunMenuItemViewModel(header,
                         new DelegateCommand(() =>
                         {
                             if (ReferenceEquals(projects.StartupProject, project)) runner.StartMakeAndStart(toolchain, project);
-                        }, () => installed && !runner.IsRunning && !builder.IsBuilding)));
+                        }, () => installed && !runner.IsRunning && !builder.IsBuilding))
+                    { IsToolchain = true });
                 }
 
                 if (makeAndStart is { } missing && !chosenToolchainShown)

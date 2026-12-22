@@ -1372,7 +1372,7 @@ public class VBLoader
         {
             // The owner's type as its file spells it: a ComctlLib.ProgressBar isn't named as MSComctlLib's (#824).
             (string Type, string Name)? savedOwner = useSavedCarriedContainers && owner.BaseClass is not FormComponentClass
-                ? (owner.BaseClass is Components.InBox.InBoxComponentClass inBox ? inBox.TypeNameOf(owner) : owner.BaseClass.VBTypeName,
+                ? (owner.BaseClass is Components.InBox.InBoxComponentClass inBox ? inBox.TypeNameOf(owner) : owner.VBTypeName,
                     owner.GetPropertyOrDefault(VBProperties.NameProperty) ?? "")
                 : null;
             // An over-limit project control is refused even when its type name matches an in-box runtime reader.
@@ -1411,9 +1411,9 @@ public class VBLoader
             }
             if (component.BaseClass is ComponentBaseClass { RunTimeIssue: { } issue })
             {
-                var text = UncreatableControl(component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty), issue);
+                var text = UncreatableControl(component.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty), issue);
                 lines.Add((text, null));
-                if (ExcludedControls.ContainsKey(component.BaseClass.VBTypeName))
+                if (ExcludedControls.ContainsKey(component.VBTypeName))
                     excluded.Add(text);
                 continue;
             }
