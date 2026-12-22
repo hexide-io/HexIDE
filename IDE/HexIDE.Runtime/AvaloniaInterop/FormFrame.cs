@@ -144,8 +144,7 @@ internal static class FormFrame
         var state = states.GetOrCreateValue(window);
         var frame = (vertical ? state.Frame.Down : state.Frame.Across) / VBScaleModeExtensions.PixelToTwips;
         var client = Math.Max(0, Math.Round(twips / VBScaleModeExtensions.PixelToTwips) - frame);
-        if (FormRoot.View(window)?.Context.MdiLayout is { HasRightPictureBox: true } layout)
-            layout.CheckFormSizeAssignment(vertical, client);
+        FormRoot.View(window)?.Context.MdiLayout?.RefuseRightBoxChange(window, vertical ? "Height" : "Width");
         if (vertical)
             state.Height = (twips, client);
         else

@@ -556,7 +556,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             RefreshButtons();
             // #7233: the MDI workspace follows the new bar height without a Resize event.
             if (emptyHeight.HasValue && name.Equals("Style", StringComparison.OrdinalIgnoreCase))
-                MdiFormLayout.OfBar(this)?.ResizeClient(MdiFormLayout.ClientChange.ToolbarStyle);
+                MdiFormLayout.OfBar(this)?.ResizeClient();
         }
         return changed;
     }

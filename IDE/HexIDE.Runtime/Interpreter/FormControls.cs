@@ -142,7 +142,7 @@ public sealed class FormControls : ICSharpAsyncProxy
     internal Func<ComponentBaseClass, string, Control?, Control>? Maker { get; set; }
 
     internal void CheckControlAddition(string member) =>
-        FormRoot.View(Form?.FormWindow)?.Context.MdiLayout?.CheckWindowChange(member);
+        FormRoot.View(Form?.FormWindow)?.Context.MdiLayout?.RefuseRightBoxChange(null, member);
 
     // The Frame or PictureBox each control added into one was added into. A container's children sit on its child host,
     // which is a part of its template, so the tree does not lead from one to the other.

@@ -43,8 +43,8 @@ internal static class UserControlContainers
 
     internal static void CheckRightBoxContainerChange(Control control, Vb6Value value)
     {
-        MdiFormLayout.Of(control)?.TryRightBoxLayoutChange(control, "Container");
+        MdiFormLayout.Of(control)?.RefuseRightBoxChange(control, "Container");
         if (value.Value is VBPictureBox destination)
-            MdiFormLayout.Of(destination)?.TryRightBoxLayoutChange(destination, "Container");
+            MdiFormLayout.Of(destination)?.RefuseRightBoxChange(destination, "Container");
     }
 }

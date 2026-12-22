@@ -182,7 +182,7 @@ internal static class MenuMembers
             window?.UpdateLayout();
             if (context?.MdiLayout is { } mdi)
             {
-                var alignedResized = mdi.ResizeClient(MdiFormLayout.ClientChange.MenuBar);
+                var alignedResized = mdi.ResizeClient();
                 context.ExecuteFormEvent("Resize");
                 MdiFormLayout.RaiseResize(alignedResized);
             }
@@ -209,7 +209,7 @@ internal static class MenuMembers
     {
         if (AppliedRows(bar) != rows && RuntimePaint.Form(bar)?.Context is { MdiLayout: { } layout, Window: Window window } context
             && context.Program?.ClosingForms != true)
-            layout.TryRightBoxLayoutChange(window, nameof(MdiFormLayout.ClientChange.MenuBar));
+            layout.RefuseRightBoxChange(window, "menu bar height");
     }
 
     internal static void ChangeRows(VBMenuBar bar, Control? changed = null, bool? visible = null,

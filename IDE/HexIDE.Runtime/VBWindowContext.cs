@@ -385,18 +385,10 @@ public class VBWindowContext : IModuleExecutionRoot
         resizedAt = view.Extent;
         var startupShow = startupShowPending;
         startupShowPending = false;
-        MdiLayout?.ResizeClient(MdiFormLayout.ClientChange.Show);
+        MdiLayout?.KeepRightBoxFormSize();
+        MdiLayout?.ResizeClient();
         Raise(FormEventName("Resize"), () => null, startupShowResize: startupShow);
-        if (MdiLayout is { } mdiLayout)
-        {
-            mdiLayout.RaiseInitialResize();
-            // #7495: queued behind the first events, so a Resize waiting in DoEvents still finds the right box closed.
-            Events.Raise("MDI initial Resize raised", () =>
-            {
-                mdiLayout.InitialResizeFinished();
-                return Task.CompletedTask;
-            });
-        }
+        MdiLayout?.RaiseInitialResize();
         PictureBoxLayout?.Shown();
     }
 
@@ -411,6 +403,12 @@ public class VBWindowContext : IModuleExecutionRoot
     {
         if ((!shownSinceLoad && !sizeSet) || instance is not { FormLoaded: true } || FormRoot.View(Window) is not { } view)
             return;
+        // #7495: code's size changes are refused before this. What a person or the window system did is undone, not raised.
+        if (MdiLayout is { HasRightPictureBox: true } fixedSize)
+        {
+            fixedSize.PutWindowSizeBack(StandardLibrary);
+            return;
+        }
         var now = view.Extent;
         if (now == resizedAt)
             return;
@@ -418,23 +416,8 @@ public class VBWindowContext : IModuleExecutionRoot
         var grew = now.Size.Width >= resizedAt.Size.Width && now.Size.Height >= resizedAt.Size.Height
             && (now.Size.Width > resizedAt.Size.Width || now.Size.Height > resizedAt.Size.Height);
         var restored = resizedAt.State == WindowState.Minimized && now.State != WindowState.Minimized;
-        var previous = resizedAt;
         resizedAt = now;
-        VBPictureBox[]? alignedResized;
-        try
-        {
-            if (now.State != previous.State)
-                MdiLayout?.CheckWindowChange("WindowState");
-            alignedResized = MdiLayout?.ResizeClient(MdiFormLayout.ClientChange.FormResize, preserveScrollBars: true);
-        }
-        catch (Running.MDIFormRunRefusal refusal) when (!sizeSet && MdiLayout is { HasRightPictureBox: true } layout)
-        {
-            // The platform has reported its new size. Restore the last accepted size before reporting the fault.
-            resizedAt = previous;
-            layout.RestoreWindowSize(previous.State);
-            _ = Report(() => Task.FromException(refusal));
-            return;
-        }
+        var alignedResized = MdiLayout?.ResizeClient(preserveScrollBars: true);
         ExecuteFormEvent("Resize");
         if (alignedResized is not null)
             MdiFormLayout.RaiseResize(alignedResized);

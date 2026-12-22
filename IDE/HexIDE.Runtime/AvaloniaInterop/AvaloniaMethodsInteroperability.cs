@@ -242,7 +242,7 @@ public static class AvaloniaMethodsInteroperability
     private static Vb6Value Move(Control c, IReadOnlyList<Vb6Value> args)
     {
         var layout = MdiFormLayout.Of(c);
-        layout?.TryRightBoxLayoutChange(c, "Move");
+        layout?.RefuseRightBoxChange(c, "Move");
         if (MdiFormLayout.OfBar(c) is not null)
             throw MDIFormRunRefusal.For($"MDIForm ({VB6BuiltIns.ControlTypeName(c)} Move)");
         if (c is VBPictureBox box && layout?.SharesEdge(box) == true)
@@ -302,7 +302,7 @@ public static class AvaloniaMethodsInteroperability
         if (form.IsVisible && form.WindowState != WindowState.Normal)
             throw new VBRunTimeException(new VBStandardError(384, "A form can't be moved or sized while minimized or maximized"));
         if (args.Count >= 3)
-            FormRoot.View(form)?.Context.MdiLayout?.CheckWindowChange("Move");
+            FormRoot.View(form)?.Context.MdiLayout?.RefuseRightBoxChange(form, "Move");
         for (var i = 0; i < args.Count; i++)
         {
             if (AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is not double twips)
@@ -332,7 +332,7 @@ public static class AvaloniaMethodsInteroperability
     /// </summary>
     private static Vb6Value ZOrder(Control c, IReadOnlyList<Vb6Value> args)
     {
-        MdiFormLayout.Of(c)?.TryRightBoxLayoutChange(c, "ZOrder");
+        MdiFormLayout.Of(c)?.RefuseRightBoxChange(c, "ZOrder");
         if (args.Count > 1)
             throw new NotImplementedException("The ZOrder method with more than one argument is not implemented");
         var position = 0;

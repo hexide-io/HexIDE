@@ -35,7 +35,7 @@ internal static class ControlPositions
         ReferenceEquals(property, VBProperties.LeftProperty) || ReferenceEquals(property, VBProperties.TopProperty)
         || IsSize(property);
 
-    internal static bool IsSize(PropertyClass property) =>
+    private static bool IsSize(PropertyClass property) =>
         ReferenceEquals(property, VBProperties.WidthProperty) || ReferenceEquals(property, VBProperties.HeightProperty);
 
     private static bool IsVertical(PropertyClass property) =>
