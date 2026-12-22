@@ -387,7 +387,16 @@ public class VBWindowContext : IModuleExecutionRoot
         startupShowPending = false;
         MdiLayout?.ResizeClient(MdiFormLayout.ClientChange.Show);
         Raise(FormEventName("Resize"), () => null, startupShowResize: startupShow);
-        MdiLayout?.RaiseInitialResize();
+        if (MdiLayout is { } mdiLayout)
+        {
+            mdiLayout.RaiseInitialResize();
+            // #7495: queued behind the first events, so a Resize waiting in DoEvents still finds the right box closed.
+            Events.Raise("MDI initial Resize raised", () =>
+            {
+                mdiLayout.InitialResizeFinished();
+                return Task.CompletedTask;
+            });
+        }
         PictureBoxLayout?.Shown();
     }
 

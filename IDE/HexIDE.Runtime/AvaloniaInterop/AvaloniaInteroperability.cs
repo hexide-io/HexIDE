@@ -401,8 +401,9 @@ public static class AvaloniaInteroperability
                 var mdi = control is VBPictureBox ? MdiFormLayout.Of(control) : null;
                 if (ControlPositions.IsPosition(property) && converted is double assigned)
                 {
-                    if (property == VBProperties.WidthProperty && assigned < 0)
-                        mdi?.TryRightBoxLayoutChange(control, "Width below 0");
+                    // The conversion raises a size to its minimum, so the sign is checked before it (#7495).
+                    if (ControlPositions.IsSize(property) && assigned < 0)
+                        mdi?.TryRightBoxLayoutChange(control, $"{property.Name} below 0");
                     converted = ControlPositions.ToPixels(control, property, assigned);
                 }
                 if (control is VBPictureBox picture && (mdi?.TryAssign(picture, property, converted) == true

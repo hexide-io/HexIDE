@@ -728,6 +728,58 @@ public class MDIAlignedControlsTests
         Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (FormResize with a box on the right edge)",
             "MDIForm1.Show\r\nMDIForm1.Width = MDIForm1.Width - 1500", scaling: scaling);
 
+    // #7495 round 5: none of these was measured in ta, tb or tc (oracle PR #7659).
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_saved_WindowState_with_a_right_box_refuses_before_Initialize(double scaling) =>
+        Refuses(Blocks("   WindowState = 1", Picture("Picture3", 4, 0), Menu),
+            "MDIForm (saved WindowState with a box on the right edge)", scaling: scaling);
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_width_assigned_while_the_first_Resize_waits_in_DoEvents_refuses(double scaling) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (PictureBox Width assignment)",
+            "MDIForm1.Show", mdiResize: "DoEvents\r\nPicture3.Width = 1200", scaling: scaling);
+
+    [AvaloniaFact]
+    public void A_negative_top_height_with_a_right_box_refuses_before_it_is_clamped() =>
+        Refuses(Blocks(Picture("Picture1", 1, 0), Picture("Picture2", 2, 1), Picture("Picture3", 4, 2), Menu),
+            "MDIForm (PictureBox Height below 0 with a box on the right edge)",
+            "MDIForm1.Show\r\nMDIForm1.Picture1.Height = -10");
+
+    [AvaloniaTheory]
+    [InlineData("Width = MDIForm1.Width - 1", 1)]
+    [InlineData("Width = MDIForm1.Width - 1", 1.5)]
+    [InlineData("Height = MDIForm1.Height", 1)]
+    public void A_form_size_that_rounds_to_the_same_pixels_refuses_with_a_right_box(string assignment, double scaling) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (FormResize with a box on the right edge)",
+            $"MDIForm1.Show\r\nMDIForm1.{assignment}", scaling: scaling);
+
+    // tb's widening, delivered as the platform does: at 150% it rounds the unchanged height to 201 1/3.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_native_widening_moves_the_right_box(double scaling)
+    {
+        var run = Run("MDIForm1.Show\r\nDoEvents", scaling: scaling, mdiClientHeight: 3015,
+            mdiBlocks: Blocks(Picture("Picture3", 4, 0), Menu),
+            mdiResize: """Debug.Print Picture3.Left & "|" & Picture3.Top & "|" & Picture3.Width & "|" & Picture3.Height""",
+            input: window =>
+            {
+                typeof(IWindowImpl).GetMethod("Resize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+                    .Invoke(window.PlatformImpl,
+                        [new Size(window.ClientSize.Width + 100, 201), WindowResizeReason.User]);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.EndsWith("|0|900|2715", StringComparison.Ordinal))
+            .Should().Equal("3660|0|900|2715", "5160|0|900|2715");
+    }
+
     [AvaloniaTheory]
     [InlineData("Move 300, 300, 6300, 4500", "Move")]
     [InlineData("WindowState = vbMaximized", "WindowState")]
@@ -911,10 +963,10 @@ public class MDIAlignedControlsTests
     }
 
     private static void Refuses(string blocks, string feature, string? statement = null, IDeserializeErrorSink? errorSink = null,
-        string mdiLoad = "", Action<VBFormRuntime, string>? onOutput = null, double scaling = 1)
+        string mdiLoad = "", Action<VBFormRuntime, string>? onOutput = null, double scaling = 1, string mdiResize = "")
     {
         var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks, errorSink: errorSink, mdiLoad: mdiLoad,
-            onOutput: onOutput, scaling: scaling);
+            onOutput: onOutput, scaling: scaling, mdiResize: mdiResize);
         AssertRefusal(run, feature);
         if (statement is null)
             run.Log.Should().BeEmpty();

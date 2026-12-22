@@ -31,7 +31,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
     internal bool HasRightPictureBox => rightBox is not null;
 
-    private bool initialResizeRaised;
+    private bool initialResizeFinished;
     private Size appliedWindowSize;
 
     internal static bool ScrollBarsEnabled(ComponentInstance root) =>
@@ -175,6 +175,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
         {
             if (edges.ContainsKey(VBAlign.vbAlignLeft))
                 throw MDIFormRunRefusal.For("MDIForm (aligned controls on the left and right edges)");
+            if ((VBLoader.RawNumber(root, "WindowState") ?? 0) != 0)
+                throw RightBoxRefusal("saved WindowState");
             // #7495 ta, tb and tc: all three boxes, in either saved order, or just the right box.
             var savedOrder = pictures.Select(SavedEdge).ToArray();
             if (edges.Count != pictures.Count || edges.Values.Any(stack => stack.Count != 1)
@@ -293,11 +295,10 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
         return Apply(Plan(client, resizeHidden: true), preserveScrollBars);
     }
 
-    internal void RaiseInitialResize()
-    {
+    internal void RaiseInitialResize() =>
         RaiseResize(controls.Select(entry => entry.Control).OfType<VBPictureBox>());
-        initialResizeRaised = true;
-    }
+
+    internal void InitialResizeFinished() => initialResizeFinished = true;
 
     internal static void RaiseResize(IEnumerable<VBPictureBox> controls)
     {
@@ -359,8 +360,11 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     internal void CheckFormSizeAssignment(bool vertical, double pixels)
     {
         var size = WindowSize();
-        TryRightBoxLayoutChange(window, nameof(ClientChange.FormResize),
-            requestedSize: vertical ? size.WithHeight(pixels) : size.WithWidth(pixels));
+        var requested = vertical ? size.WithHeight(pixels) : size.WithWidth(pixels);
+        // A change of less than a pixel reads back as assigned. ta and tb measured growth only.
+        if (requested == size)
+            throw RightBoxRefusal(nameof(ClientChange.FormResize));
+        TryRightBoxLayoutChange(window, nameof(ClientChange.FormResize), requestedSize: requested);
     }
 
     internal void CheckWindowChange(string member) => TryRightBoxLayoutChange(window, member);
@@ -384,7 +388,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             // #7495 ta, tb and tc: first Show uses the saved placement. CheckControls gates the saved layout.
             // #7495 ta and tb: after Show, the form grows on one axis at a time without changing menu rows.
             case nameof(ClientChange.Show) or nameof(ClientChange.FormResize) when control == window && requestedSize is { } size:
-                if (member == nameof(ClientChange.FormResize) && (!initialResizeRaised || size != appliedWindowSize
+                if (member == nameof(ClientChange.FormResize) && (!initialResizeFinished || size != appliedWindowSize
                     && !(size.Width > appliedWindowSize.Width && size.Height == appliedWindowSize.Height
                         || size.Height > appliedWindowSize.Height && size.Width == appliedWindowSize.Width)))
                     throw RightBoxRefusal(member);
@@ -398,7 +402,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 throw MDIFormRunRefusal.For($"MDIForm (PictureBox {member} on the right edge)");
             // #7495 ta and tb: changing the right box's Width raises only its Resize.
             case "Width" when control == rightBox:
-                if (initialResizeRaised && thickness is { } width)
+                if (initialResizeFinished && thickness is { } width)
                 {
                     var plan = Plan(ClientSize(), changed: control, thickness: width);
                     if (plan.Changed is [var picture] && picture == control && OtherBoundsUnchanged(plan.Bounds, control))
@@ -412,7 +416,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             // tc measures that same pair of Resize events with the saved file order reversed.
             case "Height" when control is VBPictureBox top && controls[0].Edge == VBAlign.vbAlignTop
                 && control == controls[0].Control:
-                if (initialResizeRaised && thickness is { } height)
+                if (initialResizeFinished && thickness is { } height)
                 {
                     var plan = Plan(ClientSize(), changed: control, thickness: height);
                     if (plan.Changed is [var first, var second] && first == top && second == rightBox
@@ -457,10 +461,16 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
     private sealed record PlanResult(Rect Workspace, Rect[] Bounds, VBPictureBox[] Changed);
 
-    private Size WindowSize() => new(ControlPositions.WindowPixels(window, false), ControlPositions.WindowPixels(window, true));
+    // In whole pixels: at a fractional scaling the platform reports an unchanged side up to half a pixel off.
+    private Size WindowSize() => new(Math.Round(ControlPositions.WindowPixels(window, false)),
+        Math.Round(ControlPositions.WindowPixels(window, true)));
 
-    private Size ClientSize() => new(ControlPositions.WindowPixels(window, false),
-        Math.Max(0, ControlPositions.WindowPixels(window, true) - (menu.IsVisible ? menu.Height : 0)));
+    private Size ClientSize()
+    {
+        var size = HasRightPictureBox ? WindowSize()
+            : new Size(ControlPositions.WindowPixels(window, false), ControlPositions.WindowPixels(window, true));
+        return size.WithHeight(Math.Max(0, size.Height - (menu.IsVisible ? menu.Height : 0)));
+    }
 
     private PlanResult Plan(Size client, bool resizeHidden = false, Control? changed = null, bool? visibility = null,
         double? thickness = null)
