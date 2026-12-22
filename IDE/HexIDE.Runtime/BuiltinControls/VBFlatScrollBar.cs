@@ -175,7 +175,7 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
             "smallchange" => new Vb6Value(smallChange), "largechange" => new Vb6Value(largeChange),
             "orientation" => new Vb6Value((long)orientation), "appearance" => new Vb6Value((long)appearance),
             "arrows" => new Vb6Value((long)arrows), "mousepointer" => new Vb6Value(mousePointer),
-            "enabled" => new Vb6Value(IsEnabled),
+            "enabled" => new Vb6Value(VBEnabled.Get(this)),
             "hwnd" or "mouseicon" => throw Unimplemented(name),
             "tabstop" or "causesvalidation" => throw Missing(name),
             _ => default,

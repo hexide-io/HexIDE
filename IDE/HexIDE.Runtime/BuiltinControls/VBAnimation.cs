@@ -337,7 +337,7 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
         value = name.ToLowerInvariant() switch
         {
             "autoplay" => new Vb6Value(autoPlay), "center" => new Vb6Value(center),
-            "backstyle" => new Vb6Value((long)backStyle), "enabled" => new Vb6Value(IsEnabled),
+            "backstyle" => new Vb6Value((long)backStyle), "enabled" => new Vb6Value(VBEnabled.Get(this)),
             "backcolor" => new Vb6Value(backColor), "oledropmode" => new Vb6Value((long)dropMode),
             "causesvalidation" => new Vb6Value(true), "helpcontextid" => new Vb6Value(0L),
             "hwnd" or "oledrag" or "aboutbox" => throw Unimplemented(name),
