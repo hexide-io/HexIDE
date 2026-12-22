@@ -156,6 +156,39 @@ CommonDialog's existing enumeration restrictions remain unchanged.
 - **WHEN** that index is unloaded and reloaded before its turn
 - **THEN** the replacement control is visited
 
+### Requirement: Load and Unload SHALL use the control array of the object they name
+
+Where the operand of `Load` or `Unload` names an array element through an object, `Form2.Cmd(1)`, `Me.Cmd(1)`,
+`f.Cmd(1)` or a With's `.Cmd(1)`, the interpreter SHALL load the element into, or unload it from, that object's array. It
+SHALL NOT use an array or variable of the same name that the running code can see (#7852). It SHALL evaluate the object
+once, and SHALL NOT read the element first. A form's elements loaded and unloaded from a module are
+[measured](../../../docs/vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md).
+
+#### Scenario: Two forms with an array of the same name
+- **GIVEN** Form1 and Form2 each have `Cmd(0)`
+- **WHEN** Form1's code runs `Load Form2.Cmd(1)`
+- **THEN** Form2 has two elements and Form1 has one
+- **WHEN** Form1's code has loaded its own `Cmd(1)` and runs `Unload Form2.Cmd(1)` with no such element on Form2
+- **THEN** error 340 is raised and Form1's element stays
+
+#### Scenario: A standard module
+- **WHEN** a standard module runs `Load Form1.Cmd(1)`
+- **THEN** Form1 has the element, though the module can see no `Cmd` of its own
+
+### Requirement: Select Case SHALL compare the measured Variant intrinsics as Variants
+
+The interpreter SHALL treat the results of `Round`, `CDec`, `DateDiff`, `DatePart`, `DateAdd`, `TimeSerial`, `RTrim`,
+`StrConv`, `MidB` and `Command` as Variants, and those of `Int` and `Fix` as Variants when their argument is one (#7843,
+[SP6 measurements](../../../docs/vb6-fidelity-oracle/a-typed-selector-and-a-variant-one.md#the-rest-of-the-intrinsics-and-a-test-for-doubles-2026-11-21-985-sp6)).
+
+#### Scenario: A String that looks like a number
+- **WHEN** `RTrim("10")` is the selector of `Case Is > 9`
+- **THEN** the Case matches, as numbers, where `Mid$("10", 1)`, a typed String, compares as text and doesn't
+
+#### Scenario: A number against a String
+- **WHEN** `Round(10.2)` is the selector of `Case Is > "-1"`
+- **THEN** the Case matches, as text
+
 ### Requirement: GoSub and computed branches execute at procedure-level labels
 
 The interpreter SHALL execute GoSub, Return, On selector GoTo and On selector GoSub using nested passes of the procedure's top-level statement driver, following [#4726's measured rows G1–G35 and G41–G42](https://github.com/hexide-io/HexIDE/issues/4726). It SHALL preserve the existing label lookup and debugger gates.
@@ -1207,10 +1240,34 @@ checks first. This does not extend to reproducing VB6's *defects*, which is a se
 - **AND** above &HFFFFFFFF CInt, CByte and Val retain low 32 bits, CLng raises 6, and the other conversions read the whole value
 - **AND** numeric conversions refuse a trailing `&` with error 13 (the literal form remains valid)
 
-#### Scenario: A For body changes its integral numeric counter
-- **WHEN** a Long or Variant counter in `For i = 1 To 10` is incremented by the body
+#### Scenario: A For body changes its counter
+- **WHEN** a counter of any numeric type, a Date or a Variant in `For i = 1 To 10` is incremented by the body (#7845)
 - **THEN** Next reads the variable back and adds the step, giving passes 1, 3, 5, 7, 9 and leaving 11
 - **AND** resetting the counter to 0 at 3 in `For i = 1 To 3` repeats 1, 2, 3 until execution exits
+
+#### Scenario: A For body leaves a Variant counter holding something else
+- **WHEN** the body leaves a Variant counter holding a String, a Boolean, Empty, a Date or a Decimal (#7845)
+- **THEN** Next adds the step to the Double the String spells, to -1 or 0 for the Boolean, to 0 for Empty, and to the Date or Decimal
+- **AND** Null raises 94, and an object, Nothing, an array, an Error value or text that isn't a number raises 13
+
+#### Scenario: The first day of the week comes from the locale
+- **WHEN** a program gives `vbUseSystemDayOfWeek` to `Weekday`, `WeekdayName`, `DatePart("w")`, `DateDiff("ww")` or `Format(d, "w")`,
+  or leaves the first day out of `WeekdayName` (#7846)
+- **THEN** the week starts on the regional setting's first day, so `WeekdayName(1)` is Monday under en-GB and Sunday under en-US
+- **AND** the others start on Sunday when it is left out
+
+#### Scenario: The week of the year
+- **WHEN** a program reads `DatePart("ww", d, firstDay, firstWeek)` or `Format(d, "ww", firstDay, firstWeek)` (#7877)
+- **THEN** week 1 holds 1 January for `vbFirstJan1`, which is also what leaving it out means
+- **AND** it is the first week with four days in the new year for `vbFirstFourDays`, so the last days of December can be in week 1
+- **AND** it is the first full week for `vbFirstFullWeek`, and the regional setting's rule for `vbUseSystem`
+- **AND** a first day outside 0 to 7, or a first week outside 0 to 3, raises 5
+
+#### Scenario: An argument out of its range
+- **WHEN** an argument of `DateSerial` or `TimeSerial` rounds to a value past an Integer (#7846)
+- **THEN** the call raises 6
+- **AND** `Space` and `String` with a negative count, and `Mid` with a negative length, raise 5 (#7874)
+- **AND** `Abs` of a typed Integer's or Long's minimum raises 6, and of a Variant holding it gives the next wider type
 
 ### Requirement: The value model SHALL implement VB6's scalar types with their real ranges
 The runtime SHALL provide VB6's distinct numeric types with their documented ranges and a working date type,
@@ -3290,6 +3347,21 @@ returns, except for Show inside Form_Load's measured inline activation and initi
 - **WHEN** an empty form is shown and then another of the program's forms is activated
 - **THEN** the empty form raises Activate followed by GotFocus on showing
 - **AND** it raises LostFocus followed by Deactivate on the switch
+
+### Requirement: An accepted file dialog SHALL move the current folder
+
+When `ShowOpen` or `ShowSave` returns a file, the interpreter SHALL make the file's folder the program's current folder, and
+its drive the current drive, unless `Flags` holds `cdlOFNNoChangeDir` (#7870,
+[measured](../../../docs/vb6-fidelity-oracle/in-box-controls-the-commondialog.md#showopen-and-showsave) for `ShowOpen`).
+`FilterIndex` SHALL come back 0 when there is no filter, and 1 when there is one.
+
+#### Scenario: A file opened by its title
+- **WHEN** a person picks a file in another folder and the program runs `Open CommonDialog1.FileTitle For Output As #1`
+- **THEN** the file is written in the folder picked
+
+#### Scenario: The folder is kept
+- **WHEN** `Flags` holds `cdlOFNNoChangeDir`, or the person cancels
+- **THEN** `CurDir` is what it was
 
 ### Requirement: CommonDialog uses managed colour and print dialogs
 The runtime SHALL route ShowColor and Action 3 to the host's managed colour chooser for measured Flags 0
