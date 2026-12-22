@@ -180,7 +180,8 @@ public sealed class Vb6BuildCopyTests : IDisposable
         Lines(source.ProjectFile).Should().Contain($"Module=Added; {folder}\\Added.bas").And.Contain("Module=M; M.bas");
         File.Exists(Path.Join(Folder, folder, "Added.bas")).Should().BeTrue();
         added.AbsolutePath.Should().BeNull();
-        source.MapOutput("Compile Error in File 'x'").Should().Be("Compile Error in File 'x'", "it has no file of its own to name");
+        source.MapOutput($"Compile Error in File '{Path.Join(Folder, folder, "Added.bas")}', Line 1 : Syntax error")
+            .Should().Be("Compile Error in File 'Added.bas', Line 1 : Syntax error", "it has no file of its own, and the copy is gone when this is read");
     }
 
     [Fact]
@@ -258,6 +259,19 @@ public sealed class Vb6BuildCopyTests : IDisposable
         var printed = Path.Join(Folder, Path.GetFileNameWithoutExtension(source!.ProjectFile).ToUpperInvariant(), "m.BAS");
         source.MapOutput($"Compile Error in File '{printed}', Line 2 : Variable not defined")
             .Should().Be($"Compile Error in File '{ModuleFile}', Line 2 : Variable not defined");
+    }
+
+    [Fact]
+    public async Task Output_that_names_the_copied_project_file_names_the_projects_own()
+    {
+        var (service, project) = await Opened();
+        Edit(Module(project));
+
+        using var source = await Prepare(service, project);
+
+        source!.MapOutput($"Path '{source.ProjectFile.ToUpperInvariant()}' and '{Path.GetFileName(source.ProjectFile)}' alone")
+            .Should().Be($"Path '{ProjectFile}' and 'P.vbp' alone");
+        Vb6BuildSource.ProjectsOwn(ProjectFile).MapOutput("as it is").Should().Be("as it is");
     }
 
     [Fact]
@@ -369,6 +383,30 @@ public sealed class Vb6BuildCopyTests : IDisposable
         status.Should().ContainSingle().Which.Should().StartWith("Str.StatusBar.SaveOutside.NotLocal");
         refusals.Should().ContainSingle().Which.BoxOpen.Should().BeFalse();
         Directory.GetFileSystemEntries(Folder + "-moved").Select(Path.GetFileName).Should().BeEquivalentTo("M.bas", "P.vbp");
+    }
+
+    [Fact(Skip = SymbolicLinks.SkipReason + ", on Windows", SkipUnless = nameof(OnWindowsWithLinks))]
+    public async Task A_copy_whose_folder_became_a_link_to_another_computer_during_the_build_is_left_where_it_is()
+    {
+        var (service, project) = await Opened();
+        Edit(Module(project));
+        var source = (await Prepare(service, project))!;
+        Directory.Move(Folder, Folder + "-moved");
+        Directory.CreateSymbolicLink(Folder, @"\\203.0.113.150\s\P");
+        var log = new List<string>();
+        var before = Serilog.Log.Logger;
+        Serilog.Log.Logger = new Serilog.LoggerConfiguration().WriteTo.Sink(new LogLines(log)).CreateLogger();
+        try { source.Dispose(); }
+        finally { Serilog.Log.Logger = before; }
+
+        // One that asked about a file there would log that it couldn't remove it, once Windows had given up on the address.
+        log.Should().ContainSingle().Which.Should().Contain("leads off this computer");
+        File.Exists(Path.Join(Folder + "-moved", Path.GetFileName(source.ProjectFile))).Should().BeTrue();
+    }
+
+    private sealed class LogLines(List<string> lines) : Serilog.Core.ILogEventSink
+    {
+        public void Emit(Serilog.Events.LogEvent logEvent) => lines.Add(logEvent.RenderMessage());
     }
 
     [Fact]

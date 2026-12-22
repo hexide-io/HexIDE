@@ -217,7 +217,7 @@ public partial class ProjectService : IVb6BuildSources
             throw new IOException($"{Path.GetFileName(copyFile)} is already in {Path.GetDirectoryName(copyFile)}.");
         Vb6BuildSource.Sweep(Path.GetDirectoryName(copyFile)!, LeftCopyAge);
 
-        var source = Vb6BuildSource.Copy(copyFile, copyFolder, mapped);
+        var source = Vb6BuildSource.Copy(project.AbsolutePath!, copyFile, copyFolder, mapped);
         try
         {
             // A change to the project alone copies no member, so needs no folder.

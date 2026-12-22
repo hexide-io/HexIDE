@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using HexIDE.IO;
 using HexIDE.Runtime.ProjectElements;
 using Serilog;
 
@@ -41,11 +42,13 @@ public sealed class Vb6BuildSource : IDisposable
     private static readonly Regex CopyName = new(@"\A\.hexide-vb6build-[0-9a-f]{32}(?:\.vbp)?\z",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+    private readonly string own;
     private readonly string? folder;
     private bool disposed;
 
-    private Vb6BuildSource(string projectFile, string? folder, IReadOnlyList<(string Copy, string Own)> members)
+    private Vb6BuildSource(string own, string projectFile, string? folder, IReadOnlyList<(string Copy, string Own)> members)
     {
+        this.own = own;
         ProjectFile = projectFile;
         this.folder = folder;
         // vb6.exe prints a member's path as the project file spells it, apart from case (measured, oracle PR #6650).
@@ -53,12 +56,13 @@ public sealed class Vb6BuildSource : IDisposable
     }
 
     /// <summary>The project's own file, which a build reads as it is.</summary>
-    public static Vb6BuildSource ProjectsOwn(string projectFile) => new(projectFile, null, []);
+    public static Vb6BuildSource ProjectsOwn(string projectFile) => new(projectFile, projectFile, null, []);
 
     /// <summary>A copy at <paramref name="projectFile"/>, with its members' files in <paramref name="folder"/>.</summary>
+    /// <param name="own">The project's own file, which the copy stands in for.</param>
     /// <param name="members">Each copied member's file, and the member's own file where it has one.</param>
-    internal static Vb6BuildSource Copy(string projectFile, string folder, IReadOnlyList<(string Copy, string Own)> members) =>
-        new(projectFile, folder, members);
+    internal static Vb6BuildSource Copy(string own, string projectFile, string folder, IReadOnlyList<(string Copy, string Own)> members) =>
+        new(own, projectFile, folder, members);
 
     /// <summary>The project file to build.</summary>
     public string ProjectFile { get; }
@@ -73,22 +77,39 @@ public sealed class Vb6BuildSource : IDisposable
     public IReadOnlyDictionary<string, string> CopiedMembers { get; }
 
     /// <summary>
-    /// The toolchain's output, as it's shown, with each copied member's path put back to the member's own. A member with no
-    /// file of its own keeps the copy's path.
+    /// The toolchain's output, as it's shown, naming no file of the copy's, which is gone by then: each copied member's path
+    /// is put back to the member's own, and the copied project file's to the project's. Any other file of the copy's, such as a
+    /// member's that was never saved, is named without its folder.
     /// </summary>
     public string MapOutput(string output)
     {
-        foreach (var (copy, own) in CopiedMembers)
-            output = output.Replace(copy, own, StringComparison.OrdinalIgnoreCase);
-        return output;
+        if (folder is null)
+            return output;
+        foreach (var (copy, member) in CopiedMembers)
+            output = Replace(output, copy, member);
+        output = Replace(output, folder + Path.DirectorySeparatorChar, "");
+        output = Replace(output, ProjectFile, own);
+        return Replace(output, Path.GetFileName(ProjectFile), Path.GetFileName(own));
+
+        static string Replace(string text, string copy, string shown) => text.Replace(copy, shown, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Removes the copy, if this is one. What can't be removed now goes at a later build (<see cref="Sweep"/>).</summary>
+    /// <remarks>
+    /// The project's folder is judged again first, as it was before the copy was written. It can have become a link to another
+    /// computer while VB6 ran, and then nothing there is asked about or deleted, and the copy stays where it is.
+    /// </remarks>
     public void Dispose()
     {
         if (disposed || folder is null)
             return;
         disposed = true;
+        if (Path.GetDirectoryName(ProjectFile) is not { } projectFolder
+            || !LocalPath.IsLocalOrOn(projectFolder, LocalPath.ShareOf(projectFolder)))
+        {
+            Log.Warning("Vb6BuildSource: leaving {Copy}, since its folder now leads off this computer", ProjectFile);
+            return;
+        }
         Remove(ProjectFile);
         Remove(folder);
     }
