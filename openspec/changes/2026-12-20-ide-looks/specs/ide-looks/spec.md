@@ -77,28 +77,48 @@ design surface, a running program's windows, the runtime's own message and input
 - **THEN** the designer's pictures of its controls are the ones drawn with no look active
 
 ### Requirement: Trust surfaces SHALL keep the core look
-Every security prompt, every security indicator, the trust and consent views, the page where an add-in is disabled or
-its consent revoked, and the setting that selects a look SHALL draw with the core look whatever look is active. A
-security indicator is what tells the person that something is driving the IDE, and its stop command. A test SHALL
-list these surfaces from the code. It SHALL fail when one draws a control with a look's theme, or when an indicator
-isn't shown once its parent is open.
+Whatever look is active, these SHALL draw with the core look: every security prompt, every view that shows a trust
+verdict, every control that changes a security grant, every page where trust is taken back, every add-in's tool window, and
+the setting that selects a look. A test SHALL read them from the code of every project the IDE ships, and SHALL fail when
+one takes any part of a look, a font or text colour from around it included.
 
 #### Scenario: An add-in asks for consent under a look
 - **WHEN** a look is active and an add-in's consent prompt opens
 - **THEN** its buttons and text draw with the core look's themes
+
+#### Scenario: A message box opened as a security prompt
+- **WHEN** a look that themes message boxes is active and a message box opens as a security prompt
+- **THEN** it draws with the core look
+
+#### Scenario: A new security prompt without a pin
+- **WHEN** a dialog whose view model is a security prompt is added and isn't kept to the core look
+- **THEN** the trust-surface test fails, naming the dialog
+
+#### Scenario: AI Chat asks to approve an edit
+- **WHEN** a look is active and AI Chat's tool window shows an approval
+- **THEN** the approval and its buttons draw with the core look
+
+#### Scenario: A new view that says whether an add-in is trusted
+- **WHEN** a view that shows one of HexIDE's trust verdicts is added and isn't kept to the core look
+- **THEN** the trust-surface test fails, naming the view
+
+### Requirement: What says the IDE is being driven SHALL keep the core look and stay shown
+Everything that tells the person something is driving the IDE, and its stop command, SHALL draw with the core look
+whatever look is active. A test SHALL find these in the code, and SHALL fail when one takes any part of a look, or isn't
+shown once what holds it is open.
 
 #### Scenario: The automation indicator under a look
 - **WHEN** a look that themes the status bar and menus is active and automation is on
 - **THEN** the status bar's automation section and its Stop, and Tools → Stop Automation, draw with the core look and
   are shown
 
-#### Scenario: A message box opened as a security prompt
-- **WHEN** a look that themes message boxes is active and a message box opens as a security prompt
-- **THEN** it draws with the core look, and so do its icons
+### Requirement: The window's title SHALL stay out of a look's reach
+A look SHALL NOT style a window, and the main window SHALL NOT draw a title bar of its own in the chrome, since its title
+says when unsigned add-ins may load and when the IDE is in recovery mode.
 
-#### Scenario: A new security prompt without a pin
-- **WHEN** a dialog whose view model is a security prompt is added and isn't kept to the core look
-- **THEN** the trust-surface test fails, naming the dialog
+#### Scenario: Unsigned add-ins may load under a look
+- **WHEN** a look is active and developer mode loads unsigned add-ins
+- **THEN** the window's title says so, as it does with no look active
 
 ### Requirement: A look SHALL be selected by its id and SHALL take effect at the next start
 The active look SHALL be a setting holding a look id, or none for the core look, and a profile MAY name it as a default.

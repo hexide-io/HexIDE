@@ -96,10 +96,23 @@ SHALL be its own". Reasoned, not checked: those requirements govern colours, and
 A running program's windows aren't IDE dialogs, so they never get it, and neither does the standalone runner, which
 loads no look. The runtime's `MsgBox` and `InputBox` are opened by the runtime, so they never get it either.
 
-**Inside an allowlisted root, a core-look scope.** A `CoreLookScope` control re-supplies the core's control themes
-for its subtree, so the subtree draws as with no look. It wraps:
-- the form design surface, beside its `ThemeVariantScope`, which stays (CLAUDE.md);
-- every pinned surface inside a window that gets the look (§5).
+**Inside an allowlisted root, a pin to the core look.** `CoreLook.Pinned` is an attached property that gives an element
+the core's control themes in its own resources, so it and its subtree draw as with no look. It pins:
+- the form design surface, on its `ThemeVariantScope`, which stays (CLAUDE.md);
+- every trust surface inside a window that gets the look (§5).
+
+It was going to be a control wrapped around each surface, `CoreLookScope`. A property puts nothing in the tree, so no
+automation path moves, and it can pin one menu item, which a wrapper can't. Three things a list of the core's themes
+alone would miss:
+- **a type the core has no theme for,** such as `Thumb` outside a scroll bar: the pin holds an empty theme for it, or the
+  search would go on to the look's;
+- **what comes down by inheritance:** a look's theme on a control around the surface can set a font or a text colour,
+  so a pin binds the six inherited text properties to the window's own, unless the surface sets its own;
+- **an element given new resources in markup,** which drops what the pin put there: it's put back as the element is
+  attached, before its contents are.
+
+A pin set after the element was shown would hold nothing, so it throws, as giving a look to a window that already has
+content does.
 
 **Checked by the spike** (tasks.md 1.1, 2026-12-21): four headless tests on Avalonia 12.1.6, all passing,
 `LookScopeSpikeTests` on branch `spike/7491-scope`. They use a stand-in look theme for `Button`, not Classic.Avalonia's,
@@ -112,8 +125,7 @@ because the question is precedence, not drawing. Classic.Avalonia's own theme is
 Deleting the scope's core theme fails the two tests behind 2 and 3, so they have teeth. The fourth test pins a
 finding: a look added to a window after its content attached isn't picked up. Implicit themes are resolved when a
 control attaches and are not looked up again. Two rules follow:
-- the look is merged into a root's resources before its content attaches, and `CoreLookScope` sets its themes in its
-  constructor, before its child;
+- the look is merged into a root's resources before its content attaches, and a pin is set before its element is shown;
 - a look can't switch live without re-attaching the chrome, which §7 already rules out.
 
 **Popups and menus, checked too** (tasks.md 1.1b, 2026-12-21): three more headless tests, all passing. Here the stand-in
@@ -131,35 +143,41 @@ themed through a parent's `ItemContainerTheme` need the parent's theme too, in a
 ## 5. What a look never reaches
 
 A look must not be able to restyle or hide Allow and Block, nor hide its own off switch. These keep the core look,
-whatever look is active:
-- **every security prompt,** decided per dialog as it opens, not by type. A prompt is marked per instance:
-  `ISecurityPrompt.IsSecurityPrompt` (`IDE/HexIDE.Core/IDE/ISecurityPrompt.cs:12`), and an ordinary message box
-  opened with `MessageBoxLayout.SecurityPrompt` (`IDE/HexIDE/IDE/WindowManager.cs:268`, `:285`), as the network-folder
-  consent is. So the message box can be on §4's allowlist for the look, and still any one whose view model reports
-  `IsSecurityPrompt` gets no look. The test opens a `SecurityPrompt`-layout message box and checks it;
-- **the trust and consent views** that `RegistrationGrantsTests` reads (`IDE/HexIDE.Integration.Tests/Addins/RegistrationGrantsTests.cs:101`),
-  wherever they're shown;
-- **inside Options,** the Add-Ins page, where a package is disabled or its consent revoked, and the look setting
-  itself, each in a `CoreLookScope`;
-- **every security indicator:** what tells the person that something is driving the IDE. Today that's two:
-  - the status bar's automation section with its Stop (`IDE/HexIDE/Automation/AutomationPipeSection.cs:28`, #6941),
-    whose Stop is in a context menu;
-  - Tools → Stop Automation (`IDE/HexIDE/Menus/MenuRenderer.cs:84`, #6971).
-  A look that restyles the status bar or the menus could hide or disguise them. Each carries a new `ISecurityIndicator`
-  marker. The status bar section sits in a `CoreLookScope`, which reaches its Stop's context menu (§4). A single menu
-  item can't be wrapped, so it is pinned by holding the core's themes in its own resources, which covers its
-  submenu too. Setting its `Theme` alone wouldn't (§4).
+whatever look is active. The set comes from the code, so nobody has to remember it when they add one:
+- **every security prompt,** by `ISecurityPrompt`. A message box is one per instance, when it's opened with
+  `MessageBoxLayout.SecurityPrompt`, as the network-folder consent is. So message boxes can be on §4's allowlist, and one
+  that asks a security question pins itself;
+- **every add-in's tool window,** because an add-in can ask a security question in its own, as AI Chat's approvals do, and
+  its assembly can't name the pin. `AddinToolWindowView`, which hosts them all, is pinned. Letting a look into the rest of
+  such a window is a later decision. The test reads every shipped project's source for a prompt whose view the IDE doesn't
+  choose, and asks what pins it;
+- **every view that shows a trust verdict,** by `BrandText.TrustVerdictKeys`, HexIDE's own list of trust wording: the
+  consent and trust-chain views, the revocation notice and Options' Add-Ins pages today;
+- **every control that changes a security grant,** by `AutomationGuard.IsSecurityGrant`, which `SecurityInventoryTests`
+  already requires on each control bound to a `[SecurityGrant]` member. The mark pins the control, so none can be added
+  without it. Options → Environment → General's Start Automation box is pinned that way, and the rest of its page takes
+  the look;
+- **the pages where trust is taken back,** which hold neither: project consents, workspace files and the server chat
+  tools. This list is written out in the test;
+- **the look setting itself,** when it's built (tasks.md 3.6);
+- **every indicator:** what tells the person that something is driving the IDE. Today that's three:
+  - the status bar's automation section with its Stop (`AutomationPipeSection`, #6941), whose Stop is in a context menu;
+  - the Debug build's server section (`AutomationStatusSection`);
+  - Tools → Stop Automation (#6971), a single menu item, pinned with its submenu.
+  Each is marked with `CoreLook.Indicator`, which pins it. The test finds the sections as the controls that hold the
+  automation state.
 
-**What a scope re-supplies: themes and icons.** A look may replace icons by key (§12), so `CoreLookScope` re-supplies
-the core's icon keys as well as its control themes. Otherwise the Add-Ins page and the look setting would draw the
-look's warning and shield images.
+**The notice that unsigned add-ins may load needs no pin.** It's part of the main window's title, which the platform
+or the UI framework draws, not the chrome. A test keeps it so: no window type is on `LookThemeTypes`, the main window doesn't draw its own title bar, and the
+notice's text is used nowhere else.
 
-The test for this renders each pinned surface with a look active. It checks that each of its controls resolved the
-core's theme, and that each indicator is effectively visible with non-zero bounds once its parent is open. A look's
-template for a parent, such as `Menu` or the status bar's panel, could otherwise hide a pinned child. It fails when a
-new security prompt, trust view or indicator appears without being pinned, because it lists them from the code: the
-prompts by `ISecurityPrompt`, the indicators by `ISecurityIndicator`, and the views from their markup, as
-`RegistrationGrantsTests` does.
+**What a pin re-supplies:** themes and inherited text now, and icons when a look can replace them (§12, tasks.md 3.8).
+Otherwise the Add-Ins pages and the look setting would draw the look's warning and shield images.
+
+**The test** opens each surface inside a window with a look that themes every type a look may, and marks what it reaches.
+Nothing in a pinned surface may be marked or take the look's font. It checks that each indicator is visible with non-zero
+bounds once its parent is open, because a look's template for a parent, such as `Menu` or the status bar's panel, could
+otherwise hide a pinned child.
 
 ## 6. Selection
 
@@ -280,8 +298,11 @@ for real under Skia, at 100%, 125% and 150% scaling.
   - at 125% and 150%, placed both at a whole and at a fractional left edge, it holds no other colour;
   - an unsnapped one-pixel `Border` at 150% does show blended colours, so the check can fail.
 
-  So Classic.Avalonia's decorator already draws its bevels on whole device pixels at those scales. That shows they're
-  unblended, not that each edge is the same width. Text wasn't sampled, and other controls are task 5.2's.
+  **That didn't show what it seemed to** (hexide-gen, 2026-12-22). Those edges were crisp because `ClassicTheme`'s own
+  window template turns antialiasing off for everything in it. A look doesn't style `Window`, and no setter can do the
+  same. Outside that window the decorator's edges blend at 125% and 150%, and at 100% with `Sunken` at a thickness of 1,
+  which the status bar uses. So the look draws its edges with a control of the core's, `Bevel`, in an assembly of its
+  own, `HexIDE.Chrome`, which rounds them to device pixels as Avalonia's `Border` does. Text wasn't sampled, and other controls are task 5.2's.
 - **Text:** the same tests render the chrome's small text with the look's font settings.
 
 ## 11. Where the code lives
@@ -362,6 +383,9 @@ Asked on the Desk and answered on 2026-12-21, recorded on #7491. All four follow
   - **What the design does about it:** a look changes no control-view path. The `ide-looks` delta makes that a
     requirement, and a test compares dumps of the main window, a Dock tool and Options under the core look and
     under each shipped look.
-  - **Not yet known:** how many of today's chrome paths run through template parts at all.
+  - **Measured** (tasks.md 1.3, 2026-12-22) with the retro look's own themes, before it shipped: all 172 paths and names in
+    the main window are the same with and without it. So are those of every type a look may style, filled with content,
+    but for one part it had renamed inside the scroll bar's thumb. Open menus, open drop-downs and Options weren't
+    covered.
 - **A mixed look** where Dock, DataGrid, ColorPicker or the editor stay in the core look could look unfinished. §10's
   task list makes that a decision for each type, not an accident.

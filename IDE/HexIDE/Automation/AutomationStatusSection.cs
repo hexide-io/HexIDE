@@ -44,6 +44,8 @@ public sealed class AutomationStatusSection : Decorator
         Margin = new Thickness(1, 0, 0, 0);
         IsVisible = false;
         AutomationProperties.SetAutomationId(this, "StatusBar.Automation");
+        // No look may restyle what says the IDE is being driven (#7491).
+        HexIDE.Looks.CoreLook.SetIndicator(this);
         _dot = new Ellipse
         {
             Width = 6,
