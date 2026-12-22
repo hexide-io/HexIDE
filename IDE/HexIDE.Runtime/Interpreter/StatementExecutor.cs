@@ -5432,6 +5432,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 ControlFont.Set(userControl.Owner, value);
                 return default;
             }
+            if (setLead && target.Value is Control containerTarget
+                && UdtFieldName(chainMembers[^1]).Equals("Container", StringComparison.OrdinalIgnoreCase))
+                UserControlContainers.CheckRightBoxContainerChange(containerTarget, value);
             if (!setLead || target.Value is not VbObject targetObj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var setMember = chainMembers[^1];

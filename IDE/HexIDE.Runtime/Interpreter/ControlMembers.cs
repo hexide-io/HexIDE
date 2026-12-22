@@ -243,10 +243,15 @@ internal static class ControlMembers
     {
         var control = (Control)variable.Value!;
         var throughObject = variable.HeldAsVariant || string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
-        if (MdiFormLayout.OfBar(control) is not null
+        if (MdiFormLayout.OfBar(control) is { } barLayout
             && (memberIdentifier.ToLowerInvariant() is "width" or "left" or "top"
                 || control is VBStatusBar && memberIdentifier.ToLowerInvariant() is "align" or "height"))
+        {
+            barLayout.RefuseRightBoxChange(control, memberIdentifier);
             throw MDIFormRunRefusal.For($"MDIForm ({VB6BuiltIns.ControlTypeName(control)} {memberIdentifier} assignment)");
+        }
+        if (memberIdentifier.Equals("Container", StringComparison.OrdinalIgnoreCase))
+            UserControlContainers.CheckRightBoxContainerChange(control, value);
         if (control is VBCommonDialog dialog && dialog.TrySetProperty(memberIdentifier, value, throughObject)) return true;
         // FlatScrollBar's typed stores report Null differently through Object (#1097, oracle PR #5507).
         if (control is VBFlatScrollBar && throughObject && value.IsNull

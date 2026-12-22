@@ -92,6 +92,7 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
     {
         if (elements.ContainsKey(index) || writingTemplate.Contains(index))
             throw new VBRunTimeException(VBStandardError.ObjectAlreadyLoaded);            // 360
+        FormControls?.CheckControlAddition("Load control array element");
         if (newMenuLike is not null)
         {
             LoadMenu(index);
