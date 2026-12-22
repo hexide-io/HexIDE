@@ -62,6 +62,7 @@ HexIDE.Addins.PackageVerificationResult.UnrecognisedRootFingerprint.get -> strin
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootFingerprint.init -> void
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootIsRetired.get -> bool
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootIsRetired.init -> void
+HexIDE.Addins.RevocationList.IsDatedAhead(System.DateTimeOffset now) -> bool
 HexIDE.Addins.RevokedSets.KeyFingerprints.get -> string![]!
 HexIDE.Addins.RevokedSets.KeyFingerprints.init -> void
 HexIDE.Addins.ServerChatToolResult.ReasonArguments.get -> object![]?

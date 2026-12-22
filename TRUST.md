@@ -54,7 +54,10 @@ it.
   HexIDE closes, so a notice names the add-in and offers to close HexIDE, through the usual prompts to save. The next
   start refuses it.
 - **A list HexIDE can't use:** HexIDE takes a list wholly or not at all. One that isn't signed by the root, can't be read in
-  full, or is older than the list in use changes nothing, and the check counts as failed.
+  full, or is older than the list in use changes nothing, and the check counts as failed. Nor is a list used that says it
+  was issued more than a day from now: the newest list wins, so a false one dated years ahead would keep every later list
+  out. If your computer's clock is more than a day slow, checks fail for the same reason, and what was already revoked stays
+  revoked.
 - **Seeing it work:** Options → Add-Ins says when the list was last checked and which list is in use, that the last
   check failed and when one last worked, or that checking is off.
 - **Turning it off:** set `revocationListUrl` to `""` in `settings.json`, in HexIDE's settings directory (see
