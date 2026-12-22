@@ -273,23 +273,19 @@ public class VBLoader
                     new ComponentInstance(Components.InBox.UpDownComponentClass.Instance, upDownBlock.Name));
                 foreach (var (property, value) in upDownBlock.Properties)
                 {
-                    if (property is "Left" or "Top" or "Width" or "Height")
+                    double Pixels() => Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture) / 15;
+                    switch (property.ToLowerInvariant())
                     {
-                        var pixels = Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture) / 15;
-                        switch (property)
-                        {
-                            case "Left": Canvas.SetLeft(upDown, pixels); break;
-                            case "Top": Canvas.SetTop(upDown, pixels); break;
-                            case "Width": upDown.Width = pixels; break;
-                            case "Height": upDown.Height = pixels; break;
-                        }
+                        case "left": Canvas.SetLeft(upDown, Pixels()); break;
+                        case "top": Canvas.SetTop(upDown, Pixels()); break;
+                        case "width": upDown.Width = Pixels(); break;
+                        case "height": upDown.Height = Pixels(); break;
+                        case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(upDown, Convert.ToInt32(value.Value)); break;
+                        case "orientation" when Convert.ToInt32(value.Value) is 0 or 1:
+                            upDown.Horizontal = Convert.ToInt32(value.Value) == 1;
+                            break;
+                        case "visible": upDown.IsVisible = Convert.ToInt32(value.Value) != 0; break;
                     }
-                    else if (property == "TabIndex")
-                        Avalonia.Input.KeyboardNavigation.SetTabIndex(upDown, Convert.ToInt32(value.Value));
-                    else if (property == "Orientation" && Convert.ToInt32(value.Value) is 0 or 1)
-                        upDown.Horizontal = Convert.ToInt32(value.Value) == 1;
-                    else if (property == "Visible")
-                        upDown.IsVisible = Convert.ToInt32(value.Value) != 0;
                 }
                 upDown.LoadProperties(upDownBlock.Properties);
                 VBProps.SetName(upDown, upDownBlock.Name);
@@ -360,13 +356,13 @@ public class VBLoader
                     double Pixels() => Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture) / 15;
                     try
                     {
-                        switch (property)
+                        switch (property.ToLowerInvariant())
                         {
-                            case "Left": Canvas.SetLeft(picker, Pixels()); break;
-                            case "Top": Canvas.SetTop(picker, Pixels()); break;
-                            case "Width": picker.Width = Pixels(); break;
-                            case "Height": picker.Height = Pixels(); break;
-                            case "TabIndex": Avalonia.Input.KeyboardNavigation.SetTabIndex(picker, Convert.ToInt32(value.Value)); break;
+                            case "left": Canvas.SetLeft(picker, Pixels()); break;
+                            case "top": Canvas.SetTop(picker, Pixels()); break;
+                            case "width": picker.Width = Pixels(); break;
+                            case "height": picker.Height = Pixels(); break;
+                            case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(picker, Convert.ToInt32(value.Value)); break;
                             default: throw new NotImplementedException($"Loading {pickerBlock.Name}'s {property} is not implemented until #1094 part C (DTPicker).");
                         }
                     }
