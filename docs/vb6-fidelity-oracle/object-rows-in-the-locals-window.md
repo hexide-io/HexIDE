@@ -141,7 +141,8 @@ After `Font`, `lbl` went on with `FontBold` (`True`, `Boolean`), `FontItalic` (`
 - **Watches gives an open Font a Value, its name,** where Locals leaves the cell empty. The name is a Font's
   [default member](a-controls-font-object.md). It was drawn in grey in the one screenshot read, with the rows open.
 
-**In HexIDE** (read from the code, not run): a Font is a row with no expander (#7571, D7 in
+**In HexIDE,** run with the same program on 2026-12-22, every Font in Locals is a row with no expander, its Value reads `Font`, and
+`sFont`, `gFont` and `nFont` have the Type `Font`, without what they were declared as. `zFont`'s Type is `Nothing` (#7571, D7 in
 `docs/debugger-vb6-divergences.md`).
 
 **Not measured:** a watch on any other kind of object; the `Font` rows of a control other than a Label; the `Printer`'s

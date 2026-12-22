@@ -367,8 +367,9 @@ and **stopped on `OpenTwo`, the caller's next statement.** The menu and Ctrl+Shi
 does from any other line; and that Step Into would stop on a handler's first statement, as a plain "next statement
 executed" rule gives.
 
-**In HexIDE** (read from the code, not run): Step Over and the nested stops match. Step Into stops on the handler's first
-statement, and Step Out is taken and stops in the caller (#7552, D42 in `docs/debugger-vb6-divergences.md`).
+**In HexIDE,** run with the same program on 2026-12-22, Step Into stops on the handler's first statement, and Step Out is taken:
+the program resumes. Read from the code and not run: Step Out then stops in the caller, and Step Over and the nested stops match
+VB6 (#7552, D42 in `docs/debugger-vb6-divergences.md`).
 
 **Not measured:**
 - Step Into from a nested break, and Run To Cursor from any modal break;

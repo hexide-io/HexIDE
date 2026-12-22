@@ -62,9 +62,10 @@ HexIDE → Why → Status**.
   - **Nested waits** break on the innermost `Show`, then on the outer one once the inner form has closed.
 - **HexIDE:** wakes the innermost modal wait and runs the waiting statement's debugger gate with its
   caller frame. Continue keeps waiting; another Pause can stop there again. Step Over and nested waits stop where VB6's
-  do. **What differs** ([#7552](https://github.com/hexide-io/HexIDE/issues/7552), read from the code and not run):
+  do. **What differs** ([#7552](https://github.com/hexide-io/HexIDE/issues/7552), run on 2026-12-22 except where noted):
   - **Step Into** stops on the handler's first statement, not its declaration.
-  - **Step Out** is taken, and stops in the caller after the `Show` returns.
+  - **Step Out** is taken, and the program resumes. That it then stops in the caller, after the `Show` returns, was read from
+    the code and not run.
 - **Why:** the measured pause must not depend on another Timer or input event executing code.
 - **Status:** single-wait Pause/Continue covered headlessly, and live-checked on Windows (hexide-mcp, 2026-11-18,
   Win10 VM, row d's shape): a real Ctrl+Break gave `[break]` with `Form2.Show vbModal` current, F5 resumed the wait, and a
@@ -232,7 +233,7 @@ HexIDE → Why → Status**.
   than walking the containment tree the model records. Same symptom, smaller and purely-Locals-side cause; an
   *unloaded* form's **synthetic `Me` root** (D8 — no backing
   control) has no property surface; and `ICSharpProxy` wrappers do not expand. A Font is one of those: it shows as a row
-  with no expander, where VB6 opens it to eight rows ([measured](vb6-fidelity-oracle/object-rows-in-the-locals-window.md#a-font-in-the-locals-and-watches-windows-2026-12-22-7571-ide-sp6), [#7571](https://github.com/hexide-io/HexIDE/issues/7571)).
+  with no expander, and a variable `As StdFont` or `As Font` without its declared type, where VB6 opens it to eight rows ([measured](vb6-fidelity-oracle/object-rows-in-the-locals-window.md#a-font-in-the-locals-and-watches-windows-2026-12-22-7571-ide-sp6), [#7571](https://github.com/hexide-io/HexIDE/issues/7571)).
   Value formatting is the inspector's approximate `FormatValue` — the D9 approximation.
 - **Status:** **RESOLVED for the ordinary case** — form/control property surface + the child-control tree all render
   (P8 + residual-1/3, 2026-08-10). The lazy child-provider model made each surface purely additive. The
