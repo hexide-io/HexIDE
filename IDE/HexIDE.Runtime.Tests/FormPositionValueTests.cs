@@ -170,6 +170,25 @@ public class FormPositionValueTests
         button.GetPropertyOrDefault(VBProperties.TopProperty).Should().BeApproximately(top / 15d, 1e-10);
     }
 
+    // #7707: VB6 wasn't measured on a scale declared twice, or one it doesn't have, so the fraction stays as main left it.
+    [Theory]
+    [InlineData("Form", "1", "5")]
+    [InlineData("Form", "5", "5")]
+    [InlineData("Form", "99", null)]
+    [InlineData("PictureBox", "5", "1")]
+    [InlineData("PictureBox", "5", "5")]
+    [InlineData("PictureBox", "99", null)]
+    public void An_ambiguous_or_unknown_scale_leaves_the_fraction(string container, string first, string? second)
+    {
+        var line = (container == "Form" ? "   " : "      ") + "ScaleMode       =   ";
+        var source = Held(container, 5);
+        source.Should().Contain(line + "5\r\n");
+        var form = Load(source.Replace(line + "5\r\n", line + first + "\r\n" + (second is null ? "" : line + second + "\r\n")));
+
+        var button = form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Command2");
+        button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().BeApproximately(121.5 / 15, 1e-10);
+    }
+
     // Loading changes only the model: an unedited form saves its own text, and an edit touches only the lines it's about.
     [Theory]
     [InlineData("Form", 0)]
@@ -189,6 +208,7 @@ public class FormPositionValueTests
         var form = Load(source);
         new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Be(source);
 
+        // Command2's Left is spelled 121.5000, which tells kept text from a value written again.
         form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Command2")
             .SetProperty(VBProperties.WidthProperty, 100);
 
@@ -206,7 +226,7 @@ public class FormPositionValueTests
         var onForm = container is "Form";
         var indent = onForm ? "   " : "      ";
         var tab = onForm ? 0 : 1;
-        var buttons = Button("Command1", indent, "-120.9", "1201.5", tab) + Button("Command2", indent, "121.5", "1301.9", tab + 1);
+        var buttons = Button("Command1", indent, "-120.9", "1201.5", tab) + Button("Command2", indent, "121.5000", "1301.9", tab + 1);
         var body = onForm ? buttons
             : "   Begin VB.PictureBox Holder \r\n      Height          =   3000\r\n      Left            =   120\r\n"
                 + (container == "PictureBox" ? Scale("      ") : "")

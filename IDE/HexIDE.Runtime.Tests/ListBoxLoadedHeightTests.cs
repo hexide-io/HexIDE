@@ -180,6 +180,20 @@ public class ListBoxLoadedHeightTests
         CheckHeight(null, from651Point5, "Height = 651.5", width: 1215, saved: "651.5", form: scale);
     }
 
+    // #7707: a form whose scale isn't one line VB6 was measured on, and a fraction that crosses a whole twip as a Single off
+    // a twips form, keep what main did before it. Neither is measured, so these are HexIDE's values, not VB6's.
+    [Theory]
+    [InlineData("ScaleMode = 99", "1000.5", 1000.5)]
+    [InlineData("ScaleMode = Bogus", "1000.5", 1000)]
+    [InlineData("ScaleMode = 1\nScaleMode = 5", "1000.5", 1000.5)]
+    [InlineData("ScaleMode = 5\nScaleMode = 5", "1000.5", 1000.5)]
+    [InlineData("ScaleMode = 3", "652.99999", 652.99999)]
+    [InlineData("ScaleMode = 5", "652.99999", 652.99999)]
+    public void An_unmeasured_fraction_or_scale_keeps_the_file_height(string scale, string height, double loaded)
+    {
+        CheckHeight(null, loaded, $"Height = {height}", width: 1215, saved: height, form: scale);
+    }
+
     // #6665, oracle PR #7682: VB6 SP6's IDE saves 840 after refusing the trailing False.
     // The reader keeps the readable height in either order (#4317).
     [Theory]
@@ -253,7 +267,7 @@ public class ListBoxLoadedHeightTests
     private static string Font(string name, double size, int weight = 400, int italic = 0) => FormattableString.Invariant(
         $"BeginProperty Font\nName = \"{name}\"\nSize = {size}\nWeight = {weight}\nItalic = {italic}\nEndProperty");
 
-    private static void CheckHeight(int? loaded, int expected, string properties, string? container = null, int width = 1500,
+    private static void CheckHeight(int? loaded, double expected, string properties, string? container = null, int width = 1500,
         bool refusedHeight = false, string? saved = null, string form = "")
     {
         var height = loaded is int twips ? $"Height = {twips}\n" : "";
