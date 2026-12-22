@@ -16,8 +16,8 @@ namespace HexIDE.Projects;
 /// What a language server not HexIDE's own may be told about, answered from the projects loaded and the code-trust answers
 /// given this session (#7484, #6907). A project holding files from outside this computer, or naming a member its load refused,
 /// is held until a code-trust answer clears it: its folders and documents, and any folder holding or inside them, are told
-/// to no such server. <see cref="CodeTrust.ReachEvidence"/> is the rule itself, which a provider's prepare-on-open step
-/// calls too (#6448).
+/// to no such server, nor is the path each refused member or group project names, or any folder holding it (#7632).
+/// <see cref="CodeTrust.ReachEvidence"/> is the rule itself, which a provider's prepare-on-open step calls too (#6448).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -149,7 +149,8 @@ public sealed class LanguageServerReach : ILanguageServerReach
         {
             var evidence = trust.ReachEvidence(project, key.Group);
             if (evidence.Count > 0)
-                held.Add(new Held(project, evidence, PlacesOf(project, key.Group), MembersOf(project), DocumentsOf(project)));
+                held.Add(new Held(project, evidence, PlacesOf(project, key.Group), MembersOf(project), DocumentsOf(project),
+                    RefusedOf(evidence)));
         }
         var fresh = new Snapshot(held, key);
         lock (gate)
@@ -197,13 +198,27 @@ public sealed class LanguageServerReach : ILanguageServerReach
         return members;
     }
 
-    // A document is held when it is one of a held project's; a path, or a file a URI names, when it is a member or is, holds
-    // or is inside one of its places.
+    // Each refused path still waiting on an answer, a member's or the group's (#7632). It leads somewhere the project never
+    // loaded, so it's in none of the project's places. Made full by text alone and never expanded, since nothing is read from
+    // where a refused path points (#6120). That resolves `..` and folds separators, so this holds more spellings than the
+    // answer's key covers and never fewer: the key keeps each spelling apart (#7618).
+    private static IReadOnlyList<string> RefusedOf(IReadOnlyList<UntrustedFile> evidence) =>
+        evidence.Where(file => file.Origin == CodeOrigin.Refused).Select(file => FullByText(file.Path) ?? file.Path).ToList();
+
+    // A document is held when it is one of a held project's; a path, or a file a URI names, when it is a member, or is, holds
+    // or is inside one of its places, or when it is or holds a refused path.
     private static bool Relates(Held held, string uriOrPath) =>
         held.Documents.Contains(uriOrPath)
         || (PathOf(uriOrPath) is { } path
             && (held.Members.Contains(path)
-                || held.Places.Any(place => Same(place, path) || Inside(path, place) || Inside(place, path))));
+                || held.Places.Any(place => Same(place, path) || Inside(path, place) || Inside(place, path))
+                || IsOrHoldsRefused(held, path)))
+        || (held.Refused.Count > 0 && PathOf(uriOrPath, FullByText) is { } text && IsOrHoldsRefused(held, text));
+
+    // Asked with both the expanded path and the path by text, so a short name matches a refused path written either way,
+    // short or long. Only a refused path written short and told about long isn't matched: that would need reading it.
+    private static bool IsOrHoldsRefused(Held held, string path) =>
+        held.Refused.Any(refused => Same(refused, path) || Inside(refused, path));
 
     private static bool Same(string a, string b) => HexIDE.IO.HostFilePath.Comparer.Equals(a.TrimEnd('\\', '/'), b.TrimEnd('\\', '/'));
 
@@ -214,19 +229,34 @@ public sealed class LanguageServerReach : ILanguageServerReach
     }
 
     // A document's URI, or a folder's path, as a full host path by its text alone; null for a URI that names no file.
-    private static string? PathOf(string uriOrPath)
+    private static string? PathOf(string uriOrPath) => PathOf(uriOrPath, Full);
+
+    private static string? PathOf(string uriOrPath, Func<string, string?> full)
     {
         if (Uri.TryCreate(uriOrPath, UriKind.Absolute, out var uri) && !Path.IsPathFullyQualified(uriOrPath))
-            return uri.IsFile ? Full(uri.LocalPath) : null;
-        return Path.IsPathFullyQualified(uriOrPath) ? Full(uriOrPath) : null;
+            return uri.IsFile ? full(uri.LocalPath) : null;
+        return Path.IsPathFullyQualified(uriOrPath) ? full(uriOrPath) : null;
     }
 
     // Made full and expanded as a document's file: name is (LspDocumentUri.ForFile), so a place matches the documents in it
     // whichever spelling, a short name or a long one, it was reached by. Expanded only where it stays on this computer (#6906).
     private static string Full(string path) => HexIDE.IO.LocalPath.ExpandedIfLocal(HexIDE.IO.LocalPath.FullPath(path));
 
+    // Made full by text alone (LocalPath.FullPath), or null where GetFullPath refuses the text, as it does a NUL.
+    private static string? FullByText(string path)
+    {
+        try
+        {
+            return HexIDE.IO.LocalPath.FullPath(path);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
     private sealed record Held(ProjectDefinition Project, IReadOnlyList<UntrustedFile> Evidence, IReadOnlyList<string> Places,
-        IReadOnlySet<string> Members, IReadOnlySet<string> Documents);
+        IReadOnlySet<string> Members, IReadOnlySet<string> Documents, IReadOnlyList<string> Refused);
 
     private sealed record Key(ProjectGroupDefinition? Group, int RefusedInGroup, int RefusedInProjects, int Loaded,
         IReadOnlyList<WorkspaceArtifactContext>? Projects);

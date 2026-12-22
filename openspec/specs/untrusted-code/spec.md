@@ -104,6 +104,20 @@ never unmarked.
 - **WHEN** a project with a downloaded module is saved to another folder
 - **THEN** that module's new file carries the mark, and its other files carry none
 
+### Requirement: Code crash recovery puts back SHALL stay downloaded code until it is allowed
+A backup for crash recovery SHALL record whether each document's code was to keep a download mark. Code a restore puts
+back from that backup SHALL be asked about as downloaded until the developer allows it to run: a member with no file of
+its own by itself, and a file that no longer carries a mark as marked. A save of it SHALL write a mark onto the file it
+gets. A backup that doesn't say, as an older build's doesn't, SHALL be taken as marked for code with no file to read.
+
+#### Scenario: A downloaded module whose file is gone
+- **WHEN** a downloaded module is edited, HexIDE stops without saving it, and its file is gone before the restore
+- **THEN** the restored module is asked about before it runs, and the file a save gives it carries a mark
+
+#### Scenario: Allowed before the crash
+- **WHEN** the module's code was allowed to run before HexIDE stopped
+- **THEN** the restored module isn't asked about, and its save writes no mark
+
 ### Requirement: What marks a file SHALL follow the platform
 On Windows, a file SHALL be marked when its `Zone.Identifier` stream names zone 3 or 4, names no zone that can be read,
 or is there but can't be read. On macOS, the `com.apple.quarantine` attribute SHALL mark a file. Linux has no mark, so
@@ -170,10 +184,10 @@ the project's file wrote it, and nothing SHALL be read from where it points to d
 - **THEN** the project is held, and nothing is read from that computer
 
 ### Requirement: An answer about a refused member SHALL be kept against where its path leads
-An answer about a member a project file names and its load refused SHALL be kept against where its path leads, never
-resolved. A relative path SHALL be joined to the project file's folder by text alone. A path naming another computer
-leads there from any folder, so it SHALL be kept as it is written, in the host's separators, and one answer SHALL cover
-every project that writes it.
+An answer about a member a project file names, or a project a group file names, that its load refused SHALL be kept
+against where its path leads, never resolved. A relative path SHALL be joined to that file's folder by text alone.
+A path naming another computer leads there from any folder, so it SHALL be kept as it is written, in the host's
+separators, and one answer SHALL cover every file that writes it.
 
 #### Scenario: Two projects writing the same refused path
 - **WHEN** two projects in different folders each write `Common\Shared.bas`, refused, and the developer allows one
@@ -182,13 +196,25 @@ every project that writes it.
 #### Scenario: Two projects naming the same module on another computer
 - **WHEN** two projects in different folders each write `\\host\share\Shared.bas`, refused, and the developer allows one
 - **THEN** the other is no longer held
+- **AND** so is a project writing it with forward slashes, as `//host/share/Shared.bas`
 - **AND** a project writing that path another way, such as through `..` or a `\\?\` prefix, is still asked about
 
 ### Requirement: A language server not HexIDE's own SHALL NOT start for, or be told about, a held project
 While a project is held, a language server not HexIDE's own SHALL NOT start for it, and nothing its registration runs
 before launch SHALL run for it. HexIDE SHALL NOT tell the server about the project's documents, its folders or any folder
-holding or inside one, its files' creation, renaming, deletion or changes, or the project a workspace artefact is made or
-imported for, and its process SHALL NOT start in the project's folder.
+holding or inside one, a path its load refused or any folder holding it, its files' creation, renaming, deletion or
+changes, or the project a workspace artefact is made or imported for, and its process SHALL NOT start in the project's
+folder.
+
+#### Scenario: The module on another computer that held the project
+- **WHEN** a held project's file names `\\host\share\Remote.bas`, refused, or its group's file names a project there,
+  and that file or its folder changes while an attached server runs
+- **THEN** that server hears nothing of it until the developer allows the project, and still hears of a file beside it
+
+#### Scenario: A refused path written with a short name
+- **WHEN** a held project's file names a refused path through a short 8.3 name, and an attached server is told about
+  that file by its long name
+- **THEN** the server may be told: a refused path is matched by its text, and nothing is read from where it points
 
 #### Scenario: Another VB6 server attached
 - **WHEN** a held project's module opens, and an attached server claims `.bas`

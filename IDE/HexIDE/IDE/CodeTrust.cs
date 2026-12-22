@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 using HexIDE.IO;
@@ -49,7 +50,9 @@ public sealed record UntrustedFile(string Path, CodeOrigin Origin)
 /// <para>
 /// A file's mark is read when HexIDE reads the file (<see cref="Observe"/>), and again before a run. A mark seen once
 /// stands for the session. Until its code is allowed to run, a save writes the mark it saw onto the new file, which would
-/// otherwise carry none (<see cref="MarkToKeep"/>), so an edit can't make downloaded code local (#7511).
+/// otherwise carry none (<see cref="MarkToKeep(string)"/>), so an edit can't make downloaded code local (#7511). Code crash
+/// recovery puts back from a backup taken while it was to keep its mark is downloaded code again, by its file or, with no
+/// file of its own, by the member it was put back into (<see cref="Recovered"/>), so a crash can't make it local either (#7619).
 /// </para>
 /// <para>
 /// A Yes holds for those files for the rest of the session, in every project that includes them, and is remembered past
@@ -73,6 +76,11 @@ public sealed class CodeTrust
     // Yes to a server is consent to a reader, never to running code, while a Yes to running clears the server question too.
     private readonly HashSet<string> told = new(HostFilePath.Comparer);
     private readonly HashSet<string> notTold = new(HostFilePath.Comparer);
+    // Code crash recovery put back from a backup taken while it was to keep a mark, as a member with no file of its own
+    // (#7619). Nothing names it by a path, so it is kept against the member itself, by reference and weakly, under the key it
+    // is asked about by. A member is only ever added to or removed from a project, never swapped for another object holding
+    // the same code, so the record can't be left behind while the code goes on.
+    private readonly ConditionalWeakTable<object, string> recovered = new();
     // A file's mark is recorded from the loader's read callback, which can run off the UI thread.
     private readonly Lock gate = new();
 
@@ -173,8 +181,80 @@ public sealed class CodeTrust
             if (!found.Any(file => HostFilePath.Comparer.Equals(file.Path, path))
                 && (!ProjectPathReach.MayRead(path, folder) || IsMarked(path)))
                 found.Add(new UntrustedFile(path, CodeOrigin.Downloaded));
+        // Code put back from a backup with no file of its own, listed by the file it had, or its name (#7619). Nothing is read.
+        foreach (var member in project.Forms.Cast<object>().Concat(project.Modules))
+            if (RecoveredKey(member) is { } key && !found.Any(file => HostFilePath.Comparer.Equals(file.Path, key)))
+                found.Add(new UntrustedFile(key, CodeOrigin.Downloaded));
         lock (gate)
             return found.Where(file => !approved.Contains(file.Path)).ToList();
+    }
+
+    /// <summary>
+    /// Records that crash recovery put <paramref name="member"/>'s code back from a backup taken while that code was to keep
+    /// a download mark, as a member with no file of its own (#7619). Until a Yes allows it, it is asked about as downloaded
+    /// code, and a save writes <see cref="DownloadMark.Fallback"/> onto the file it gets (<see cref="MarkToKeep(object)"/>).
+    /// </summary>
+    /// <param name="member">The form or module the code was put back into.</param>
+    /// <param name="path">The file it had when the backup was taken, which the question names; null when it had none.</param>
+    /// <param name="name">What it is asked about by when it had no file: the name a language server knows it by.</param>
+    internal void Recovered(object member, string? path, string name)
+    {
+        var key = path is null ? name : Full(path);
+        lock (gate)
+            recovered.AddOrUpdate(member, key);
+    }
+
+    /// <summary>
+    /// Records that crash recovery put code from a backup taken while it was to keep a download mark over the file at
+    /// <paramref name="path"/>, which no longer carries one (#7619). The file is taken as marked without being read, so a save
+    /// writes <see cref="DownloadMark.Fallback"/> onto it, until its code is allowed to run.
+    /// </summary>
+    internal void RecoveredOver(string path)
+    {
+        var full = Full(path);
+        lock (gate)
+            if (!approved.Contains(full))
+                marked.Add(full);
+    }
+
+    /// <summary>
+    /// The mark a save of <paramref name="member"/>'s code is to write onto the file it gets, when crash recovery put that
+    /// code back with no file of its own (<see cref="Recovered"/>): <see cref="DownloadMark.Fallback"/> until a Yes allows it,
+    /// and null for any other member.
+    /// </summary>
+    internal byte[]? MarkToKeep(object member)
+    {
+        lock (gate)
+            return recovered.TryGetValue(member, out var key) && !approved.Contains(key) ? DownloadMark.Fallback : null;
+    }
+
+    /// <summary>
+    /// Records that <paramref name="member"/>'s code, put back by crash recovery with no file of its own, was saved at
+    /// <paramref name="to"/>. The file then stands for the code, as <see cref="Moved(string, string)"/> has a renamed file
+    /// stand for it: taken as marked, or allowed, or told about, as the code was.
+    /// </summary>
+    internal void Moved(object member, string to)
+    {
+        var full = Full(to);
+        lock (gate)
+        {
+            if (!recovered.TryGetValue(member, out var key))
+                return;
+            recovered.Remove(member);
+            if (approved.Contains(key))
+                approved.Add(full);
+            else
+                marked.Add(full);
+            if (told.Contains(key))
+                told.Add(full);
+        }
+    }
+
+    // The key a member put back by crash recovery is asked about by, while it still has no file of its own; null otherwise.
+    private string? RecoveredKey(object member)
+    {
+        lock (gate)
+            return recovered.TryGetValue(member, out var key) ? key : null;
     }
 
     /// <summary>A single file to be run, such as a debug launch file, if it came from outside this computer and hasn't been allowed.</summary>
