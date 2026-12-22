@@ -19,7 +19,7 @@
   `openspec validate --strict`.
 - [x] Section 5's delta (the library start program, in `RunRequest`), in `run-engine`. The question before a program that
   a project file names is the supervisor's requirement (2026-12-22).
-- [ ] The supervisor's security review of section 5's delta.
+- [x] The supervisor's security review of section 5's delta (passed 2026-12-22 at `af9183688`, with five additions, all in).
 - [ ] Section 8's delta (the claim grant and prepare-on-open), under #6448: a step over files from outside this computer
   waits for the code-trust answer, as #7605 made language servers wait (#6907).
 

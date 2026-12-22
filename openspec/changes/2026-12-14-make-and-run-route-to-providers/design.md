@@ -202,10 +202,16 @@ It becomes the Basic provider's default toolchain, "HexIDE runner", through sect
     reach check first (the supervisor, 2026-12-22).
   - **A Yes is kept in the user's profile for that one program.** So a file that later names another is asked about again. A
     start program the user sets in HexIDE is used in place of the file's, with no question.
+  - **The supervisor's review of the delta (2026-12-22) added:**
+    - the path is judged at every start, so one that comes to lead to another computer is asked about again;
+    - a program marked as downloaded is asked about as downloaded code is, whatever answer is kept;
+    - only a full path that ends in `.exe` is offered, started directly and in its own folder. .NET takes
+      `C:\Tools\host.exe /x` as a full path, so asking for a full path alone wouldn't keep arguments out;
+    - after a No, the status bar says why F5 started nothing.
   - **Not carried over:** the tab's component and browser options. A URL from a project file would open without anyone
     choosing it, and nothing here needs one.
   - **Not measured:** whether VB6 asks before it starts the program, arguments after the path, and a relative path. HexIDE
-    offers a full path only.
+    offers neither of the last two.
 - **What sets it off:** the setting being set. F5 passes it to whichever target it routes to, and each target says
   whether it can use it, with a reason the IDE words when it can't. F5 doesn't refuse a library today: the
   interpreter's `RefusesToStart` checks only the startup object (`HexIDE.Runtime/Running/InterpreterRunEngine.cs:176-180`).
