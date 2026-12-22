@@ -1371,9 +1371,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "run_project")]
-    [Description("Starts the startup project as F5 does. Where F5 would ask which runner, it lists them and starts nothing, and 'runner' picks one for this start only. The reply names the runner. Returns an error if no project is loaded, if it is already running, or if no run engine runs it (the error says what can). In the IDE, it also reports a start that never becomes a run: a syntax error in the startup form or in any standard or class module (the error names the module; many inside a procedure's body instead let the run start, each raised at its procedure's first call in the error dialog, whose Debug pauses on the procedure's declaration line, so a run that never calls the procedure never meets its error), no startup form, a Sub Main project with no usable or with two Sub Mains, a startup form that cannot be built, or a declaration that cannot be loaded — in those cases nothing is running, the IDE has opened a runtime-error dialog, and get_last_runtime_error returns the same text. step_into, step_over, step_out and run_to_cursor report a failed start from idle the same way. The reply's 'note' says, after up to 2 s, whether it paused, is running, or ended. For runs in the IDE, a pause names the module and the line, counted from the top of the file as the code window numbers it. The note also names any run-time error it raised, including reaching a construct HexIDE does not implement, which ends the run, and says how much Debug.Print wrote, which 'printed' holds. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed. For an add-in launch, the note can also say it is still starting (its debugger hasn't answered within the 2 s), and the reply says if no session became active; get_debug_state reports its state afterwards.")]
+    [Description("Follows F5's startup choice. With an installed make-and-start choice and no named runner, it refuses and gives the menu path. Where F5 would ask which runner, it lists them and starts nothing, and 'runner' picks one for this start only. The reply names the runner. Returns an error if no project is loaded, if it is already running, or if no run engine runs it (the error says what can). In the IDE, it also reports a start that never becomes a run: a syntax error in the startup form or in any standard or class module (the error names the module; many inside a procedure's body instead let the run start, each raised at its procedure's first call in the error dialog, whose Debug pauses on the procedure's declaration line, so a run that never calls the procedure never meets its error), no startup form, a Sub Main project with no usable or with two Sub Mains, a startup form that cannot be built, or a declaration that cannot be loaded — in those cases nothing is running, the IDE has opened a runtime-error dialog, and get_last_runtime_error returns the same text. step_into, step_over, step_out and run_to_cursor report a failed start from idle the same way. The reply's 'note' says, after up to 2 s, whether it paused, is running, or ended. For runs in the IDE, a pause names the module and the line, counted from the top of the file as the code window numbers it. The note also names any run-time error it raised, including reaching a construct HexIDE does not implement, which ends the run, and says how much Debug.Print wrote, which 'printed' holds. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed. For an add-in launch, the note can also say it is still starting (its debugger hasn't answered within the 2 s), and the reply says if no session became active; get_debug_state reports its state afterwards.")]
     public Task<MutateResult> RunProjectAsync(CancellationToken ct,
-        [Description("Optional runner name as listed in the reply when F5 would ask, ignoring case unless two names differ only in case. Applies to this start only. Omit it or leave it blank to follow F5's choice.")] string? runner = null) =>
+        [Description("Optional name from the reply's available runners, ignoring case unless two names differ only in case. Applies to this start only. Omit it or leave it blank to follow F5's choice.")] string? runner = null) =>
         Dispatcher.UIThread.InvokeAsync(() => RunProjectOnUiAsync(runner, ct));
 
     private async Task<MutateResult> RunProjectOnUiAsync(string? runner, CancellationToken ct)
@@ -1384,7 +1384,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
 
         var (project, runners, asks) = startup;
         ContributedDebugLaunch? launch;
-        string? unavailableKey = null;
+        string? unavailableRunner = null;
         if (!string.IsNullOrWhiteSpace(runner))
         {
             // The name as written wins; without regard to case only when that picks one. Two launches may differ only
@@ -1404,11 +1404,29 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         {
             if (asks)
                 return RefuseRunner("This project runs more than one way, and F5 would ask which.");
-            (launch, unavailableKey) = service.GetDefaultRunner(project);
+            if (service.GetDefaultMakeAndStart(project) is { } makeAndStart)
+            {
+                if (makeAndStart.InstalledCaptionKey is { } key)
+                    return RefuseRunner(service.CanStartDefaultProject
+                        ? $"F5 makes and starts '{project.Name}' with '{makeAndStart.Caption}'. "
+                          + "The step tools and get_debug_state can't follow that program. "
+                          + $"To make and start it, call invoke_menu_item with path '{NoRunEngine.MakeAndStartMenuPath(ctx.Localization, key)}'."
+                        // Only a build in progress holds F5 back here, and then the menu path is disabled too (#7614).
+                        : $"F5 makes and starts '{project.Name}' with '{makeAndStart.Caption}', but a build is already running, "
+                          + "so F5 can't start it now. Wait for the build to finish, then call run_project again.");
+                launch = null;
+                unavailableRunner = makeAndStart.Caption;
+            }
+            else
+            {
+                (launch, var unavailableKey) = service.GetDefaultRunner(project);
+                if (unavailableKey is not null)
+                    unavailableRunner = ContributedDebugLaunch.TitleOf(unavailableKey);
+            }
         }
 
-        var unavailable = unavailableKey is null ? ""
-            : $" F5's chosen runner '{ContributedDebugLaunch.TitleOf(unavailableKey)}' was unavailable for this project.";
+        var unavailable = unavailableRunner is null ? ""
+            : $" F5's chosen runner '{unavailableRunner}' was unavailable for this project.";
         if (launch is not null)
         {
             ctx.RootViewModel.RuntimeErrors.Clear();

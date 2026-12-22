@@ -48,6 +48,12 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     /// <summary>F5's launch without asking, null for the IDE, with the key of an unavailable choice if any.</summary>
     (ContributedDebugLaunch? Launch, string? UnavailableKey) GetDefaultRunner(ProjectDefinition project);
 
+    /// <summary>
+    /// The caption of F5's make-and-start choice, or null when there is no such choice. The caption key is returned
+    /// only when the toolchain is installed and offered under Start Once With.
+    /// </summary>
+    internal (string Caption, string? InstalledCaptionKey)? GetDefaultMakeAndStart(ProjectDefinition project) => null;
+
     /// <summary>Starts a project with the given launch or, with null, in the IDE, without saving a choice.</summary>
     void StartWithRunner(ProjectDefinition project, ContributedDebugLaunch? launch);
 
