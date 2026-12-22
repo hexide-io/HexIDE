@@ -44,8 +44,13 @@ release, so a computer whose clock has reset to an old date still accepts lists 
 - **A clock that is more than a day slow** makes checks fail. Options says so, and nothing already revoked is lost. The
   secure connection to hexide.io usually fails on such a computer anyway.
 - **A list already held with a future date** can only come from a computer whose clock was ahead when it fetched one. Its
-  revocations keep applying, but it no longer counts as newer than a fetched list whose date is acceptable. Without this,
-  such an install would report a failed check until that date arrived.
+  revocations keep applying, but it no longer counts as newer than a fetched list whose date is acceptable and no older than
+  the bundled list's. Without this, such an install would report a failed check until that date arrived.
+- **A clock that reads earlier than the bundled list's issue time is known to be wrong,** so it can't show that a held list
+  is dated ahead. The held list then stays the newest. Otherwise a computer whose clock had reset could be given an older
+  genuine list, and lose newer revocations (the supervisor's review, 2026-12-22).
+- **The limit that leaves:** a clock that is slow, yet later than the bundled list. It makes a genuine held list look dated
+  ahead, so an older genuine list, no older than the bundled one, could replace it.
 - **The bundled list is never judged by date.** It is part of the build.
 - **The packer refuses to sign one** by the same rule, against its own computer's clock.
 
@@ -115,7 +120,7 @@ That answers the questions #5320 left open:
 
 | Question | Answer |
 |---|---|
-| Can a stolen everyday key bring back a revoked add-in? | No. It can't touch the root's list. It can drop what it added itself, or refuse add-ins that are fine. |
+| Can a stolen everyday key bring back a revoked add-in? | No. It can't touch the root's list. It can drop what it added itself, or refuse other publishers' add-ins that are fine. |
 | What do older builds do? | They carry on with the root's list, which keeps its address and format. They miss the supplement until its entries are copied into the root's list at the next ceremony. No second root-signed copy is needed. |
 | Where is the root's permission recorded? | In the root's own list, as a new field `revocationKey` with the public key and an expiry date. |
 | How is a stolen everyday key replaced? | The next root list names another key. The new supplement is published with it, and the old one stays in force until the new one arrives. |
@@ -127,8 +132,13 @@ public key could be offered as an intermediate, and its holder could then sign a
 no valid id, but one check shouldn't be all that prevents it. In the list, the key sits inside a file no package verifier
 accepts.
 
-**What the supplement may not do:** name a root, or HexIDE's own first-party key, or carry a `revocationKey`. The packer
-refuses to sign such a supplement, and refuses to make a delegation to the root's, the intermediate's or the first-party key.
+**Nothing in the supplement applies to a first-party package,** by build hash, id or key (the supervisor's review,
+2026-12-22). A build hash in the root's list applies to everyone, HexIDE's own add-ins included. Once `hexide.basic` is a
+package, a stolen everyday key could otherwise switch off VB6 support everywhere by listing its hash. Pulling a bad build of
+our own stays with the root.
+
+**What else it may not do:** name a root, or carry a `revocationKey`. The packer refuses to sign such a supplement, and
+refuses to make a delegation to the root's, the intermediate's or the first-party key.
 
 **The release check** (`publish.yml`) verifies the supplement as well, whenever the served list names a key.
 
@@ -165,7 +175,7 @@ turning an entry into an object would make every shipped build refuse the list:
 | Stolen or broken | Today | With sections 2 and 3 | With sections 4 and 5 too |
 |---|---|---|---|
 | A publisher's key | The next root ceremony | The same | About an hour, for anyone online |
-| The everyday key | (none exists) | (none exists) | It can only add refusals. The next ceremony replaces it. |
+| The everyday key | (none exists) | (none exists) | It can only refuse more third-party add-ins. The next ceremony replaces it. |
 | The root's key, used to pin a false list | Never undone | Ends when we take back hexide.io | The same |
 | The root's key, used to sign add-ins | Each user has to upgrade | The same | The stop, within about an hour for anyone online |
 | hexide.io serves the old list forever | Reads as a working check | Shows as overdue, if the list carries a date | The supplement always carries one |

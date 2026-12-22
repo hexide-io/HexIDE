@@ -25,6 +25,11 @@ than 24 hours after its own computer's clock.
 - **WHEN** a list issued today is fetched
 - **THEN** it becomes active, and until then the held list's revocations still apply
 
+#### Scenario: An older genuine list while the clock is known to be wrong
+- **GIVEN** the clock reads earlier than the built-in list's issue time, and the list held is newer than the built-in one
+- **WHEN** an older genuine list is fetched
+- **THEN** the list held stays in force, and the check counts as failed
+
 ### Requirement: An overdue revocation list SHALL be reported and still apply
 A revocation list MAY carry `nextUpdateUtc`, the time by which a newer list is due. Once that time has passed for the list
 in use, Options → Add-Ins SHALL say that the list is overdue and since when. The list's revocations SHALL still apply, and

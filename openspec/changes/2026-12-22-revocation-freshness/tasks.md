@@ -1,6 +1,6 @@
 ## 1. Design
 
-- [ ] 1.1 The supervisor's security review of design.md.
+- [x] 1.1 The supervisor's security review of design.md (2026-12-22, accepted with two changes, both made).
 - [ ] 1.2 Jen's three decisions, each on its own card (proposal.md, "Decisions needed"), recorded on #315, #5320 and #311.
 
 ## 2. A list dated in the future is refused (#315 item 7)
@@ -9,7 +9,8 @@ In the first release with the v1 root. A security draft of its own.
 
 - [ ] 2.1 `RevocationStore`: a fetched list issued more than 24 hours after the later of the clock and the bundled list's
   issue time is refused and logged as an error, and the check fails.
-- [ ] 2.2 A held list with such a date keeps its revocations, and gives way to a fetched list whose date is acceptable.
+- [ ] 2.2 A held list with such a date keeps its revocations, and gives way to a fetched list whose date is acceptable. It
+  doesn't when the clock reads earlier than the bundled list's issue time.
 - [ ] 2.3 `sign-revocations` refuses to sign one.
 - [ ] 2.4 Tests with a set clock: just inside and just outside the bound, a clock reset to an old date, and a held list
   dated ahead.
