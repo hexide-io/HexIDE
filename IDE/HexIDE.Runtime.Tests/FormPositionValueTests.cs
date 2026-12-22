@@ -170,15 +170,27 @@ public class FormPositionValueTests
         button.GetPropertyOrDefault(VBProperties.TopProperty).Should().BeApproximately(top / 15d, 1e-10);
     }
 
-    // #7707: VB6 wasn't measured on a scale declared twice, or one it doesn't have, so the fraction stays as main left it.
+    // #7773, oracle PR #7779: the last line decides, a number above VB6's scales truncates as a user scale, and one it can't
+    // read is twips. The last two rows aren't measured, so their fraction stays as main left it.
     [Theory]
-    [InlineData("Form", "1", "5")]
-    [InlineData("Form", "5", "5")]
-    [InlineData("Form", "99", null)]
-    [InlineData("PictureBox", "5", "1")]
-    [InlineData("PictureBox", "5", "5")]
-    [InlineData("PictureBox", "99", null)]
-    public void An_ambiguous_or_unknown_scale_leaves_the_fraction(string container, string first, string? second)
+    [InlineData("Form", "1", "5", 121)]
+    [InlineData("Form", "5", "1", 122)]
+    [InlineData("Form", "5", "5", 121)]
+    [InlineData("Form", "99", null, 121)]
+    [InlineData("Form", "Bogus", null, 122)]
+    [InlineData("PictureBox", "1", "5", 121)]
+    [InlineData("PictureBox", "5", "1", 122)]
+    [InlineData("PictureBox", "99", null, 121)]
+    [InlineData("Form", "99", "5", 121)]
+    [InlineData("Form", "5", "99", 121)]
+    [InlineData("Form", "8", null, 121)]
+    [InlineData("Form", "100", null, 121)]
+    [InlineData("Form", "-1", null, 122)]
+    [InlineData("Form", "5.5", null, 122)]
+    [InlineData("Form", "True", null, 122)]
+    [InlineData("Form", "5", "Bogus", 121.5)]
+    [InlineData("Form", "101", null, 121.5)]
+    public void The_scale_lines_decide_a_fractional_position(string container, string first, string? second, double left)
     {
         var line = (container == "Form" ? "   " : "      ") + "ScaleMode       =   ";
         var source = Held(container, 5);
@@ -186,7 +198,48 @@ public class FormPositionValueTests
         var form = Load(source.Replace(line + "5\r\n", line + first + "\r\n" + (second is null ? "" : line + second + "\r\n")));
 
         var button = form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Command2");
-        button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().BeApproximately(121.5 / 15, 1e-10);
+        button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().BeApproximately(left / 15, 1e-10);
+    }
+
+    // #7771, oracle PRs #7755 and #7779: a Frame's controls are in twips on a form in any scale.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void A_Frames_controls_round_on_a_form_in_any_scale(int scaleMode)
+    {
+        var form = Load(Held("Frame", scaleMode));
+
+        double Twips(string name, PropertyClass<double> property) => Math.Round(15
+            * form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == name).GetPropertyOrDefault(property), 9);
+        Twips("Command1", VBProperties.LeftProperty).Should().Be(-121);
+        Twips("Command1", VBProperties.TopProperty).Should().Be(-122);
+        Twips("Command1", VBProperties.WidthProperty).Should().Be(1202);
+        Twips("Command1", VBProperties.HeightProperty).Should().Be(376);
+        Twips("Command2", VBProperties.LeftProperty).Should().Be(122);
+    }
+
+    // #7773, oracle PR #7779: the value becomes a Single before it's truncated.
+    [Theory]
+    [InlineData(1, 122, 1202, 653)]
+    [InlineData(3, 121, 1202, 653)]
+    [InlineData(5, 121, 1202, 653)]
+    public void A_fraction_becomes_a_Single_before_it_is_whole_twips(int scaleMode, int left, int width, int height)
+    {
+        var form = Load(Source.Replace(ClientSize, ClientSize + $"   ScaleMode = {scaleMode}\r\n")
+            .Replace(LeftLine, "      Left            =   121.99999")
+            .Replace(WidthLine, "      Width           =   1201.99999")
+            .Replace(HeightLine, "      Height          =   652.99999"));
+
+        var button = form.Components[1];
+        button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().BeApproximately(left / 15d, 1e-10);
+        button.GetPropertyOrDefault(VBProperties.WidthProperty).Should().BeApproximately(width / 15d, 1e-10);
+        button.GetPropertyOrDefault(VBProperties.HeightProperty).Should().BeApproximately(height / 15d, 1e-10);
     }
 
     // Loading changes only the model: an unedited form saves its own text, and an edit touches only the lines it's about.
@@ -202,6 +255,8 @@ public class FormPositionValueTests
     [InlineData("PictureBox", 2)]
     [InlineData("PictureBox", 5)]
     [InlineData("TwipsPictureBoxOnInches", 5)]
+    [InlineData("Frame", 1)]
+    [InlineData("Frame", 5)]
     public void A_form_in_any_scale_keeps_the_lines_nobody_edited(string container, int scaleMode)
     {
         var source = Held(container, scaleMode);
@@ -228,7 +283,7 @@ public class FormPositionValueTests
         var tab = onForm ? 0 : 1;
         var buttons = Button("Command1", indent, "-120.9", "1201.5", tab) + Button("Command2", indent, "121.5000", "1301.9", tab + 1);
         var body = onForm ? buttons
-            : "   Begin VB.PictureBox Holder \r\n      Height          =   3000\r\n      Left            =   120\r\n"
+            : $"   Begin VB.{(container == "Frame" ? "Frame" : "PictureBox")} Holder \r\n      Height          =   3000\r\n      Left            =   120\r\n"
                 + (container == "PictureBox" ? Scale("      ") : "")
                 + $"      TabIndex        =   0\r\n      Top             =   120\r\n      Width           =   4500\r\n{buttons}   End\r\n";
         // The form's size in its own units, exact in every scale: a save writes other sizes with more digits than VB6 does.

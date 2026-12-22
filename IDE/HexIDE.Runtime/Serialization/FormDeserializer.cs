@@ -384,8 +384,8 @@ public class FormDeserializer
                 errorSink.LogError("Str.ProjectLoad.MissingRecord", "Property '{0}' in '{1}' cites a record its companion does not hold, so the form cannot be saved.", property, control);
         }
 
-        // The containers whose ScaleMode lines aren't one VB6 was measured on (#7707).
-        var unmeasuredScales = new HashSet<ComponentInstance>();
+        // The scale each component's ScaleMode lines give its controls, left out where VB6 wasn't measured on them (#7707, #7773).
+        var declaredScales = new Dictionary<ComponentInstance, VBScaleMode>();
 
         // depth: the form itself is 1, its direct children 2, and so on — the same counting the
         // unfaithful-save gate uses. parent is null only for the form.
@@ -488,8 +488,8 @@ public class FormDeserializer
             }
 
             var instance = new ComponentInstance(componentClass, serializedComponent.Name);
-            if (!DeclaresOneKnownScale(serializedComponent))
-                unmeasuredScales.Add(instance);
+            if (DeclaredScale(serializedComponent) is { } declaredScale)
+                declaredScales[instance] = declaredScale;
             // A missing companion record drops the raw property below. The runtime still has to refuse a read of it, on a
             // Form or an MDIForm (#6401, #6489).
             if (parent is null
@@ -575,11 +575,16 @@ public class FormDeserializer
             double? rootScaleHeight = null;
 
             // The parent has already loaded its scale and raw lines by the time we reach its children.
-            var measuredScale = parent is null || !unmeasuredScales.Contains(parent);
+            var containerScale = VBScaleMode.Twip;
+            var measuredScale = parent is null || declaredScales.TryGetValue(parent, out containerScale);
             VBScaleMode? positionScale = parent?.BaseClass switch
             {
+                // A Frame's controls are in twips whatever the form's scale (#7771, oracle PR #7779).
+                FrameComponentClass => VBScaleMode.Twip,
+                PictureBoxComponentClass when measuredScale => containerScale,
+                FormComponentClass when rootComponent.Type == "VB.Form" && measuredScale => containerScale,
                 FormComponentClass when rootComponent.Type == "VB.Form" => (VBScaleMode)(form.Scale?.Mode ?? (int)VBScaleMode.Twip),
-                PictureBoxComponentClass => (VBScaleMode)(VBLoader.RawNumber(parent, "ScaleMode") ?? (int)VBScaleMode.Twip),
+                PictureBoxComponentClass => (VBScaleMode)(VBLoader.SavedScaleMode(parent) ?? (int)VBScaleMode.Twip),
                 _ => null,
             };
             Dictionary<PropertyClass, LoadedPosition>? loadedPositions = null;
@@ -1336,9 +1341,13 @@ public class FormDeserializer
 
             bool ZeroOrMissing(string name) => VBLoader.RawDouble(instance, name) == 0 || !HasPropertyLine(serializedComponent, name);
 
-            // Snap the form-level ListBox shapes measured in #6227 and #6493.
-            if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
-                && savedListHeight is { } savedHeight && instance.GetPropertyOrDefault(VBProperties.HeightProperty) is >= 8 and var listHeight
+            // Snap the ListBox shapes measured in #6227 and #6493 on a form, and in #7772 (oracle PR #7779) in a Frame or a
+            // PictureBox, down to a height of two pixels.
+            if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form"
+                && (ReferenceEquals(parent, components[0])
+                    || parent?.BaseClass is FrameComponentClass or PictureBoxComponentClass && measuredScale)
+                && savedListHeight is { } savedHeight
+                && instance.GetPropertyOrDefault(VBProperties.HeightProperty) is var listHeight && listHeight >= (measuredScale ? 2 : 8)
                 && (HasPropertyLine(serializedComponent, "Style") ? VBLoader.RawDouble(instance, "Style") : 0) is (0 or 1) and var listStyle
                 && (!HasPropertyLine(serializedComponent, "IntegralHeight")
                     || VBLoader.RawDouble(instance, "IntegralHeight") is { } integralHeight && double.IsFinite(integralHeight) && integralHeight != 0)
@@ -1354,7 +1363,8 @@ public class FormDeserializer
                     && (savedHeight == Math.Truncate(savedHeight)
                         || measuredScale && WholePositionTwips(savedHeight, positionScale, measuredScale) is not null)
                     || multiSelect is (VBMultiSelect.None or VBMultiSelect.Simple or VBMultiSelect.Extended)
-                    && listStyle == 0 && ZeroOrMissing("Columns") && listFont.IsPlainDefault() && HasScale(rootComponent, VBScaleMode.Twip))
+                    && listStyle == 0 && ZeroOrMissing("Columns") && listFont.IsPlainDefault()
+                    && measuredScale && (positionScale == VBScaleMode.Twip || parent?.BaseClass is PictureBoxComponentClass))
                 && ListBoxRowHeights.Find(listFont) is { } row)
                 instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row, listStyle == 1));
 
@@ -1702,13 +1712,27 @@ public class FormDeserializer
         && !root.OrderedRawProperties.Any(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
             is "Left" or "Top" or "Width" or "Height");
 
-    // No ScaleMode line, which is twips, or one that names a scale VB6 has.
-    private static bool DeclaresOneKnownScale(VBSerializedComponent component)
+    // The scale VB6's IDE gives a container's controls (#7773, oracle PR #7779): twips with no ScaleMode line, or where the
+    // only one can't be read, which a negative or fractional number and True can't; otherwise the last line's, a number
+    // above VB6's own scales counting as a user scale. Null for what wasn't measured: a line it can't read beside others,
+    // and a number above 100.
+    private static VBScaleMode? DeclaredScale(VBSerializedComponent component)
     {
         var lines = component.OrderedRawProperties.Count(p => p.Name.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase));
-        return lines == 0 || lines == 1 && component.PropertyAssignments.Any(p =>
-            p.Key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase) && TryReadNumber(p.Value, out var mode)
-            && mode == Math.Truncate(mode) && Enum.IsDefined((VBScaleMode)(int)mode));
+        VBScaleMode? last = VBScaleMode.Twip;
+        var read = 0;
+        foreach (var (key, value) in component.PropertyAssignments)
+        {
+            if (!key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!TryReadNumber(value, out var mode) || mode < 0 || mode != Math.Truncate(mode))
+                return lines == 1 ? VBScaleMode.Twip : null;
+            if (mode > 100)
+                return null;
+            last = mode > (int)VBScaleMode.Centimiter ? VBScaleMode.User : (VBScaleMode)(int)mode;
+            read++;
+        }
+        return read == lines ? last : lines == 1 ? VBScaleMode.Twip : null;
     }
 
     private static bool HasScale(VBSerializedComponent root, VBScaleMode scale) =>
@@ -2145,15 +2169,18 @@ public class FormDeserializer
 
     // The container's scale decides how a fractional .frm position becomes whole twips: a twips one rounds, and any other
     // truncates toward zero (#4988, oracle PR #5161; #7707, oracle PRs #7749 and #7755 for every scale).
-    // Only a container declaring one scale VB6 has was measured on the other five, so any other keeps its fraction there.
+    // A container whose ScaleMode lines weren't measured (DeclaredScale) keeps what was done before.
     private static double? WholePositionTwips(double twips, VBScaleMode? scale, bool measuredScale)
     {
         var truncated = Math.Truncate(twips);
         if (scale == VBScaleMode.Twip)
             return twips == truncated ? twips : Math.Round((float)twips, MidpointRounding.ToEven);
 
-        // A value that crosses a whole twip when converted to Single is unmeasured in these scales.
-        if ((scale is VBScaleMode.Pixel or VBScaleMode.User || measuredScale && scale is not null)
+        // The value becomes a Single first, so 652.99999 is 653 and 121.99999 is 121 (#7773, oracle PR #7779).
+        if (measuredScale && scale is not null)
+            return twips == truncated ? twips : Math.Truncate((float)twips);
+
+        if (scale is VBScaleMode.Pixel or VBScaleMode.User
             && (twips == truncated || Math.Truncate((float)twips) == truncated))
             return truncated;
 

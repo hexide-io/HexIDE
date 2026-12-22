@@ -70,7 +70,7 @@ internal sealed class RuntimeScale
     public static void Initialize(VBPictureBox box, ComponentInstance component)
     {
         if (box.ChildHost is not { } host) return;
-        _ = new RuntimeScale(box, host, VBLoader.RawNumber(component, "ScaleMode") ?? 1,
+        _ = new RuntimeScale(box, host, VBLoader.SavedScaleMode(component) ?? 1,
             VBLoader.RawDouble(component, "ScaleLeft") ?? 0, VBLoader.RawDouble(component, "ScaleTop") ?? 0,
             VBLoader.RawDouble(component, "ScaleWidth"), VBLoader.RawDouble(component, "ScaleHeight"),
             ClientTwips(box, false), ClientTwips(box, true),

@@ -1263,7 +1263,7 @@ public class VBLoader
 
     // The ScaleMode a container's .frm block declares, from the line HexIDE preserves for it: `ScaleMode = 3  'Pixel`.
     internal static VBScaleMode? DeclaredScaleMode(ComponentInstance component) =>
-        RawNumber(component, "ScaleMode") is { } mode && Enum.IsDefined(typeof(VBScaleMode), mode) ? (VBScaleMode)mode : null;
+        SavedScaleMode(component) is { } mode && Enum.IsDefined(typeof(VBScaleMode), mode) ? (VBScaleMode)mode : null;
 
     /// <summary>
     /// The designer caption's image, generic-window stand-in and visibility (#2716), and the title bar BorderStyle gives
@@ -1336,6 +1336,23 @@ public class VBLoader
                 return number;
         }
         return null;
+    }
+
+    // A container's ScaleMode. VB6 goes by the last of several lines (#7773, oracle PR #7779); where one of them isn't a
+    // number it sets, which wasn't measured beside others, the first number stands as it did.
+    internal static int? SavedScaleMode(ComponentInstance component)
+    {
+        int? last = null;
+        foreach (var property in component.UnknownRawProperties)
+        {
+            if (!property.Name.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase) || property.Lines.Count == 0)
+                continue;
+            if (property.EditedValue is null && ParseRawDouble(property.Lines[0]) is { } mode and >= 0 and <= 100 && mode == Math.Truncate(mode))
+                last = (int)mode;
+            else
+                return RawNumber(component, "ScaleMode");
+        }
+        return last;
     }
 
     internal static int? RawNumberFromLine(string line)
