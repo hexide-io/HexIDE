@@ -1201,6 +1201,7 @@
     "Str.Menu.File.MakeWithVb6Fallback": "Opret projekt med VB6",
     "Str.Menu.File.MakeWith": "Opret _med",
     "Str.Menu.File.MakeUses": "Standard_værktøjskæde",
+    "Str.Menu.ToolchainSuffix": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32-bit",
     "Str.Menu.File.MakeWith.Bits64": "64-bit",

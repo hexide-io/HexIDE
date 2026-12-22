@@ -1196,6 +1196,7 @@
     "Str.Menu.File.MakeWithVb6Fallback": "Projeyi VB6 ile Oluştur",
     "Str.Menu.File.MakeWith": "Araç Zinciriyle _Oluştur",
     "Str.Menu.File.MakeUses": "Oluşturma için _Varsayılan Araç Zinciri",
+    "Str.Menu.ToolchainSuffix": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32 bit",
     "Str.Menu.File.MakeWith.Bits64": "64 bit",

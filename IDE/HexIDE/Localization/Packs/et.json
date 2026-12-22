@@ -1201,6 +1201,7 @@
     "Str.Menu.File.MakeWithVb6Fallback": "Ehita projekt VB6-ga",
     "Str.Menu.File.MakeWith": "Ehita tööri_istadega",
     "Str.Menu.File.MakeUses": "Ehituse vai_ketööriistad",
+    "Str.Menu.ToolchainSuffix": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32-bitine",
     "Str.Menu.File.MakeWith.Bits64": "64-bitine",

@@ -1268,6 +1268,7 @@
     "Str.Menu.File.MakeWithVb6Fallback": "צור פרויקט באמצעות VB6",
     "Str.Menu.File.MakeWith": "צור באמצעות",
     "Str.Menu.File.MakeUses": "ברירת מחדל ליצירה",
+    "Str.Menu.ToolchainSuffix": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32 סיביות",
     "Str.Menu.File.MakeWith.Bits64": "64 סיביות",

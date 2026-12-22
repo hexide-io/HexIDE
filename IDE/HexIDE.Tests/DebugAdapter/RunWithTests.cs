@@ -287,14 +287,35 @@ public class RunWithTests : IdeCompositionTestBase
 
     private IDisposable ChooseMakeAndStart(ToolchainAvailability availability = ToolchainAvailability.Installed)
     {
+        _choices.SetMakeAndStart(_project, TestMakers.BasicProvider.Id, CompilerId);
+        return RegisterMakeAndStart(CompilerId, availability);
+    }
+
+    private IDisposable RegisterMakeAndStart(string id, ToolchainAvailability availability = ToolchainAvailability.Installed)
+    {
         var provider = TestMakers.BasicProvider;
         var toolchain = Substitute.For<IProjectToolchain>();
-        toolchain.Id.Returns(CompilerId);
+        toolchain.Id.Returns(id);
         toolchain.CaptionKey.Returns("Str.Vb6Toolchain.ToolchainCaption");
         toolchain.CanStartWhatItMade.Returns(true);
         toolchain.Availability.Returns(availability);
-        _choices.SetMakeAndStart(_project, provider.Id, CompilerId);
         return Composition.ContributedProjects.Toolchains.Register(toolchain, Vb6ProjectType.Id, provider, provider.Id);
+    }
+
+    [AvaloniaFact]
+    public async Task Run_project_names_the_second_toolchains_path_when_F5_chooses_it()
+    {
+        using var first = RegisterMakeAndStart("first");
+        using var second = RegisterMakeAndStart("second");
+        _choices.SetMakeAndStart(_project, TestMakers.BasicProvider.Id, "second");
+        var builder = Substitute.For<IVb6ToolchainService>();
+        var tools = MakeAndStartTools(builder);
+
+        var reply = await tools.RunProjectAsync(TestContext.Current.CancellationToken);
+
+        reply.Success.Should().BeFalse();
+        reply.Error.Should().Contain("'Run/Start Once With/Make and start with VB6 compiler (second)'");
+        await builder.DidNotReceiveWithAnyArgs().MakeAndStartAsync(default!, default!);
     }
 
     private HexIdeTools MakeAndStartTools(IVb6ToolchainService builder)

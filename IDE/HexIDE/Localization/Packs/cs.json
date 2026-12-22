@@ -1234,6 +1234,7 @@
     "Str.Menu.File.MakeWithVb6Fallback": "Vytvořit projekt pomocí VB6",
     "Str.Menu.File.MakeWith": "Vytvořit po_mocí",
     "Str.Menu.File.MakeUses": "Vý_chozí nástroje pro vytvoření",
+    "Str.Menu.ToolchainSuffix": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32bitové",
     "Str.Menu.File.MakeWith.Bits64": "64bitové",

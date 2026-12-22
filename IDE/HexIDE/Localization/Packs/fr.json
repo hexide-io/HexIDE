@@ -1269,6 +1269,7 @@
     "Str.Menu.File.MakeWithVb6Fallback": "Créer le projet avec VB6",
     "Str.Menu.File.MakeWith": "Créer _avec",
     "Str.Menu.File.MakeUses": "Chaîne d’outils par _défaut",
+    "Str.Menu.ToolchainSuffix": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32 bits",
     "Str.Menu.File.MakeWith.Bits64": "64 bits",
