@@ -1426,6 +1426,7 @@ added afterwards.
 - [Whether a rebuild of the same source changes the program's bytes (2026-12-10, #6666, SP6)](where-make-puts-its-output.md#whether-a-rebuild-of-the-same-source-changes-the-programs-bytes-2026-12-10-6666-sp6)
 - [Copies HexIDE wrote, built by real `vb6.exe` (2026-12-09, #749, SP6)](where-make-puts-its-output.md#copies-hexide-wrote-built-by-real-vb6exe-2026-12-09-749-sp6)
 - [Which settings make `/make` write the project file back, and an ActiveX EXE's and a control's extension (2026-12-12, #6680, #6654, SP6)](where-make-puts-its-output.md#which-settings-make-make-write-the-project-file-back-and-an-activex-exes-and-a-controls-extension-2026-12-12-6680-6654-sp6)
+- [A program or a module named after a Windows device (2026-12-22, #5629, SP6)](where-make-puts-its-output.md#a-program-or-a-module-named-after-a-windows-device-2026-12-22-5629-sp6)
 - [The `Date` and `Time` statements: the other value types, an object, and the date range (2026-11-18, #4733)](the-date-and-time-statements.md#the-other-value-types-an-object-and-the-date-range-2026-11-18-4733)
 - [An object's default member, a control, and the value types left (2026-12-22, #7557, SP6)](the-date-and-time-statements.md#an-objects-default-member-a-control-and-the-value-types-left-2026-12-22-7557-sp6)
 - [More controls, a form, Missing, odd-byte Strings, a Type, and VT codes VB6 never makes (2026-12-22, #7696, SP6)](the-date-and-time-statements.md#more-controls-a-form-missing-odd-byte-strings-a-type-and-vt-codes-vb6-never-makes-2026-12-22-7696-sp6)

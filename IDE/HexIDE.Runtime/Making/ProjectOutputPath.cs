@@ -18,7 +18,8 @@ internal static class ProjectOutputPath
     /// <summary>
     /// The field that fails the file-name check, and what it holds, or null when the check passes (#5622).
     /// <c>ExeName32</c> names the program. Without it the <c>.vbp</c> file names the program, and the guard
-    /// still checks the project's <c>Name</c> (#6647).
+    /// still checks the project's <c>Name</c> (#6647). A <c>Name</c> that Windows keeps for a device passes, since it names no
+    /// file and VB6 makes such a project; a <c>.vbp</c> file so named doesn't (#5629).
     /// </summary>
     /// <remarks>
     /// <c>ExeName32</c> is taken as a file name only. <c>VB6.EXE /make</c> accepts a path there when it builds in place,
@@ -29,7 +30,13 @@ internal static class ProjectOutputPath
     internal static (string Field, string Value)? RefusedName(ProjectDefinition project) =>
         ResolveOutputExeName(project) is { } name
             ? ConfinedPath.IsFileName(name) ? null : ("ExeName32", name)
-            : ConfinedPath.IsFileName(project.Name + OutputExtension(project.ProjectType)) ? null : ("Name", project.Name);
+            // The "_" keeps a device's name from being read as one, and changes nothing else IsFileName looks at.
+            : !ConfinedPath.IsFileName("_" + project.Name + OutputExtension(project.ProjectType)) ? ("Name", project.Name)
+            : project.AbsolutePath is { } file && !ConfinedPath.IsFileName(NamedAfter(file, project)) ? (".vbp", Path.GetFileName(file))
+            : null;
+
+    private static string NamedAfter(string projectFile, ProjectDefinition project) =>
+        Path.GetFileNameWithoutExtension(projectFile) + OutputExtension(project.ProjectType);
 
     /// <summary>
     /// The build's output path. With <c>ExeName32</c>, the file goes beside the project or in the folder <c>Path32</c> names.
@@ -54,7 +61,7 @@ internal static class ProjectOutputPath
                 break;
             }
         }
-        var fileName = name ?? Path.GetFileNameWithoutExtension(project.AbsolutePath!) + OutputExtension(project.ProjectType);
+        var fileName = name ?? NamedAfter(project.AbsolutePath!, project);
         return ConfinedPath.Join(directory, fileName)
                ?? throw new InvalidOperationException(
                    $"{project.Name}'s program would be written outside {directory}: \"{fileName}\" isn't a file name.");
