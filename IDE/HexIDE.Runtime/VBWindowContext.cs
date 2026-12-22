@@ -385,7 +385,7 @@ public class VBWindowContext : IModuleExecutionRoot
         resizedAt = view.Extent;
         var startupShow = startupShowPending;
         startupShowPending = false;
-        MdiLayout?.ResizeClient();
+        MdiLayout?.ResizeClient(MdiFormLayout.ClientChange.Show);
         Raise(FormEventName("Resize"), () => null, startupShowResize: startupShow);
         MdiLayout?.RaiseInitialResize();
         PictureBoxLayout?.Shown();
@@ -410,7 +410,7 @@ public class VBWindowContext : IModuleExecutionRoot
             && (now.Size.Width > resizedAt.Size.Width || now.Size.Height > resizedAt.Size.Height);
         var restored = resizedAt.State == WindowState.Minimized && now.State != WindowState.Minimized;
         resizedAt = now;
-        var alignedResized = MdiLayout?.ResizeClient(preserveScrollBars: true);
+        var alignedResized = MdiLayout?.ResizeClient(MdiFormLayout.ClientChange.FormResize, preserveScrollBars: true);
         ExecuteFormEvent("Resize");
         if (alignedResized is not null)
             MdiFormLayout.RaiseResize(alignedResized);

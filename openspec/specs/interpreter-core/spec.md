@@ -4788,7 +4788,7 @@ This extends project ra's [intrinsic-control containment measurements](../../../
 
 #### Scenario: Lay out a right-aligned PictureBox
 
-- **WHEN** the program shows or resizes an MDI form with one right-aligned PictureBox, with or without top and bottom PictureBoxes
+- **WHEN** the program shows or resizes an MDI form with one right-aligned PictureBox, either by itself or with one top and one bottom PictureBox, in either measured saved order
 - **THEN** the box SHALL keep its width, track the right edge and span the height left by the horizontal controls
 - **AND** the workspace SHALL exclude its width and a form resize that only moves the box SHALL raise no Resize for it
 
@@ -4806,18 +4806,34 @@ This extends project ra's [intrinsic-control containment measurements](../../../
 
 #### Scenario: Resize the aligned controls and workspace
 
-- **WHEN** a PictureBox alone on the top edge changes Height and only that control and a side PictureBox change size, with the side box on the right or a left box that precedes the top box in the saved form
+- **WHEN** an MDI form without a right PictureBox assigns Height to a PictureBox alone on the top edge and only that box and a left PictureBox that precedes it in the saved form change size
 - **THEN** the runtime SHALL raise Resize on the side PictureBox first and the top PictureBox second
 - **AND** a Height assignment to a PictureBox on a shared edge SHALL succeed when no other PictureBox changes size, with Resize only if the assigned box changes size
-- **AND** a Width assignment to a right PictureBox SHALL succeed after the first Show when that box changes size and every other aligned control keeps its position and size, raising only the box's Resize
 - **AND** other PictureBox Width and Height assignments SHALL refuse naming #5313
 - **AND** changing a PictureBox's visibility raises Resize only on PictureBoxes whose size changes, refusing if several would resize
 
-The right-edge assignment cases follow ta, tb and tc in [oracle PR #7659](https://github.com/hexide-io/HexIDE/pull/7659) and [#7495](https://github.com/hexide-io/HexIDE/issues/7495).
+#### Scenario: Assign the right-aligned PictureBox's Width
 
-#### Scenario: Refuse direct positioning of a right-aligned PictureBox
+- **WHEN** the right box is assigned a nonnegative Width after the first Show, its size changes and every other aligned control keeps its bounds
+- **THEN** only the right box SHALL raise Resize
+- **AND** the assignment SHALL raise no MDI Resize
 
-- **WHEN** the program assigns Left or Top to a right-aligned MDI PictureBox or calls its Move method
+#### Scenario: Assign the top PictureBox's Height with a right-aligned PictureBox present
+
+- **WHEN** the top box is assigned Height after the first Show, only the top and right boxes change size and the bottom box keeps its bounds
+- **THEN** the right box SHALL raise Resize first and the top box second, in either measured saved order
+- **AND** the assignment SHALL raise no MDI Resize
+
+These cases follow ta, tb and tc in [oracle PR #7659](https://github.com/hexide-io/HexIDE/pull/7659) and [#7495](https://github.com/hexide-io/HexIDE/issues/7495).
+
+#### Scenario: Refuse an unmeasured saved layout with a right-aligned PictureBox
+
+- **WHEN** the saved layout includes a right PictureBox with a different set of aligned neighbours than in the measured layouts, a hidden aligned box, a saved Index, or AutoSize enabled on an aligned box
+- **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
+
+#### Scenario: Refuse unmeasured layout changes with a right-aligned PictureBox present
+
+- **WHEN** a program attempts any other change to an aligned control's bounds, visibility, alignment, stacking order or container, including enabling AutoSize or assigning a negative right Width, or changing the menu bar height
 - **THEN** the runtime SHALL refuse at the statement and name the operation and #5313 without changing the layout
 
 #### Scenario: Refuse a re-show or direct positioning on a shared edge

@@ -241,15 +241,12 @@ public static class AvaloniaMethodsInteroperability
     /// </summary>
     private static Vb6Value Move(Control c, IReadOnlyList<Vb6Value> args)
     {
+        var layout = MdiFormLayout.Of(c);
+        layout?.TryRightBoxLayoutChange(c, "Move");
         if (MdiFormLayout.OfBar(c) is not null)
             throw MDIFormRunRefusal.For($"MDIForm ({VB6BuiltIns.ControlTypeName(c)} Move)");
-        if (c is VBPictureBox box && MdiFormLayout.Of(box) is { } layout)
-        {
-            if (layout.IsRightAligned(box))
-                throw MDIFormRunRefusal.For("MDIForm (PictureBox Move on the right edge)");
-            if (layout.SharesEdge(box))
-                throw MDIFormRunRefusal.For("MDIForm (PictureBox Move on a shared edge)");
-        }
+        if (c is VBPictureBox box && layout?.SharesEdge(box) == true)
+            throw MDIFormRunRefusal.For("MDIForm (PictureBox Move on a shared edge)");
         // #1474: a TextBox's optional gap, by name or position, raises 448 before anything moves.
         if (c is VBTextBox && args.Skip(1).Any(a => a.IsMissing))
             throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
@@ -333,6 +330,7 @@ public static class AvaloniaMethodsInteroperability
     /// </summary>
     private static Vb6Value ZOrder(Control c, IReadOnlyList<Vb6Value> args)
     {
+        MdiFormLayout.Of(c)?.TryRightBoxLayoutChange(c, "ZOrder");
         if (args.Count > 1)
             throw new NotImplementedException("The ZOrder method with more than one argument is not implemented");
         var position = 0;

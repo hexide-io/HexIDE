@@ -11,6 +11,7 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Integration.Tests;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Running;
 using HexIDE.Runtime.Serialization;
 using static HexIDE.Runtime.Integration.Tests.Views.MDIChildRuntimeTests;
@@ -169,6 +170,7 @@ public class MDIAlignedControlsTests
                 DoEvents
                 Debug.Print {Geometry(".Picture3")}
                 Debug.Print "area|" & .ScaleWidth
+                Debug.Print "height|" & .ScaleHeight
             End With
             """, scaling: scaling,
             mdiBlocks: Blocks(Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
@@ -187,7 +189,7 @@ public class MDIAlignedControlsTests
             "assignment returned", "6300|3600", "5160|1200|900|1215",
             "before Height", "MDIForm1 Resize", "4845|2055", "P3 Resize|900|2115", "assignment returned",
             "6300|4500|5100|2055", "5160|1200|900|2115", "0|3315",
-            "before Picture3.Width", "P3 Resize|1200|2115", "assignment returned", "4860|1200|1200|2115", "area|4800");
+            "before Picture3.Width", "P3 Resize|1200|2115", "assignment returned", "4860|1200|1200|2115", "area|4800", "height|2055");
     }
 
     // #7495, tb: VB6 SP6 native and p-code, oracle PR #7659.
@@ -202,6 +204,9 @@ public class MDIAlignedControlsTests
             DoEvents
             With MDIForm1
                 Debug.Print {Geometry(".Picture3")}
+                Form1.Show
+                DoEvents
+                Debug.Print {Geometry("Form1")}
                 Debug.Print "before Width"
                 .Width = .Width + 1500
                 Debug.Print "assignment returned"
@@ -226,6 +231,7 @@ public class MDIAlignedControlsTests
         run.Log.Should().Equal(
             "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "3600|2655",
             "P3 Resize|900|2715", "Show returned", "MDIForm1 Activate", "3660|0|900|2715",
+            "Form1 Initialize", "Form1 Load", "Form1 Resize", "Form1 Activate", "0|0|2820|1875",
             "before Width", "MDIForm1 Resize", "5100|2655", "assignment returned", "5160|0|900|2715",
             "before Height", "MDIForm1 Resize", "5100|3555", "P3 Resize|900|3615", "assignment returned", "5160|0|900|3615",
             "before Picture3.Width", "P3 Resize|1200|3615", "assignment returned", "4860|0|1200|3615", "area|4800");
@@ -612,20 +618,79 @@ public class MDIAlignedControlsTests
             "MDIForm1.Show\r\nMDIForm1.Picture3.Width = 1200");
 
     // #7495 round 2: this plan would move Picture1 even though only Picture3 would resize.
-    [AvaloniaFact]
-    public void A_right_box_refuses_Width_assignment_that_would_move_the_top_box() =>
+    [AvaloniaTheory]
+    [InlineData("Picture3.Width", "Width", "Picture1")]
+    [InlineData("Picture1.Height", "Height", "Picture2")]
+    public void A_size_assignment_with_a_right_box_refuses_if_another_box_would_move(string assignment, string member, string displaced) =>
         Refuses(Blocks(Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
-            "MDIForm (PictureBox Width assignment)", """
+            $"MDIForm (PictureBox {member} assignment)", $"""
             MDIForm1.Show
             DoEvents
-            MDIForm1.Picture1.Left = 300
-            MDIForm1.Picture3.Width = 1200
-            """);
+            Debug.Print "before assignment"
+            MDIForm1.{assignment} = 1200
+            """, onOutput: (window, line) =>
+            {
+                // Set up the displaced bounds without a VB assignment that the right-edge gate would refuse.
+                if (line == "before assignment")
+                    Canvas.SetLeft(window.GetVisualDescendants().OfType<VBPictureBox>()
+                        .Single(box => VBProps.GetName(box) == displaced), 20);
+            });
 
     [AvaloniaFact]
     public void A_right_box_refuses_Width_assignment_in_the_first_Load() =>
         Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (PictureBox Width assignment)",
             "MDIForm1.Show", mdiLoad: "Picture3.Width = 1200");
+
+    // #7495 round 3 admits only the layout changes measured in ta, tb and tc (oracle PR #7659).
+    [AvaloniaTheory]
+    [InlineData("Picture3.AutoSize = True", "AutoSize")]
+    [InlineData("Picture3.Visible = False", "Visible")]
+    [InlineData("Picture3.Height = 1200", "Height")]
+    [InlineData("Picture3.Align = 1", "Align")]
+    [InlineData("Picture3.ZOrder 1", "ZOrder")]
+    [InlineData("Picture2.Visible = False", "Visible")]
+    [InlineData("Picture1.Left = 300", "Left")]
+    [InlineData("Picture2.Move 120, 120", "Move")]
+    public void An_unmeasured_layout_change_with_a_right_box_refuses(string statement, string member) =>
+        Refuses(Blocks(Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
+            $"MDIForm (PictureBox {member} with a box on the right edge)", $"MDIForm1.Show\r\nMDIForm1.{statement}");
+
+    [AvaloniaTheory]
+    [InlineData("box")]
+    [InlineData("MDIForm1.Picture3")]
+    public void A_right_box_refuses_Container_assignment(string receiver) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (PictureBox Container with a box on the right edge)", $"""
+            MDIForm1.Show
+            Dim box As Object
+            Set box = MDIForm1.Picture3
+            Set {receiver}.Container = MDIForm1
+            """);
+
+    [AvaloniaFact]
+    public void A_right_box_with_saved_AutoSize_refuses_before_Initialize() =>
+        Refuses(Picture("Picture3", 4, 0, "AutoSize = -1"), "MDIForm (PictureBox AutoSize with a box on the right edge)");
+
+    [AvaloniaTheory]
+    [InlineData("Visible = 0", "Visible")]
+    [InlineData("", "layout")]
+    public void An_unmeasured_saved_layout_with_a_right_box_refuses_before_Initialize(string saved, string member) =>
+        Refuses(saved.Length == 0 ? Blocks(Picture("Picture3", 4, 1), Picture("Picture1", 1, 0)) : Picture("Picture3", 4, 0, saved),
+            $"MDIForm (PictureBox {member} with a box on the right edge)");
+
+    [AvaloniaFact]
+    public void Top_height_with_a_right_box_refuses_in_the_first_Load() =>
+        Refuses(Blocks(Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
+            "MDIForm (PictureBox Height assignment)", "MDIForm1.Show", mdiLoad: "Picture1.Height = 1200");
+
+    [AvaloniaFact]
+    public void A_negative_right_box_width_refuses_before_it_is_clamped() =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (PictureBox Width below 0 on the right edge)",
+            "MDIForm1.Show\r\nMDIForm1.Picture3.Width = -10");
+
+    [AvaloniaFact]
+    public void A_menu_height_change_with_a_right_box_refuses() =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (Menu bar height change with a box on the right edge)",
+            "MDIForm1.Show\r\nMDIForm1.mnuFile.Visible = False\r\nDoEvents");
 
     [AvaloniaFact]
     public void Top_height_with_a_left_neighbour_later_in_the_file_refuses() =>
@@ -712,9 +777,9 @@ public class MDIAlignedControlsTests
     }
 
     private static void Refuses(string blocks, string feature, string? statement = null, IDeserializeErrorSink? errorSink = null,
-        string mdiLoad = "")
+        string mdiLoad = "", Action<VBFormRuntime, string>? onOutput = null)
     {
-        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks, errorSink: errorSink, mdiLoad: mdiLoad);
+        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks, errorSink: errorSink, mdiLoad: mdiLoad, onOutput: onOutput);
         var refusal = run.Errors.Should().ContainSingle().Which;
         var named = refusal.Should().BeOfType<MDIFormRunRefusal>("the statement should refuse the MDI feature: {0}", refusal.Message).Which;
         named.Feature.Should().Be(feature);

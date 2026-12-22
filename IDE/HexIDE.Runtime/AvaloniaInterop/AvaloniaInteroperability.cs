@@ -340,6 +340,8 @@ public static class AvaloniaInteroperability
     internal static bool TrySet(Control control, PropertyClass property, Vb6Value value, bool byReference)
     {
         VBProps.RefuseIfRemoved(control);
+        if (ReferenceEquals(property, VBProperties.AlignProperty))
+            MdiFormLayout.Of(control)?.TryRightBoxLayoutChange(control, "Align");
         if (control is VBTimer && !TimerMembers.HasProperty(property.Name))
             return false;
         // Style shares its name with other controls' properties; refuse before their conversion/checks (#913).
@@ -396,14 +398,19 @@ public static class AvaloniaInteroperability
                     continue;
 
                 var converted = ConvertForAssignment(property, value);
+                var mdi = control is VBPictureBox ? MdiFormLayout.Of(control) : null;
                 if (ControlPositions.IsPosition(property) && converted is double assigned)
+                {
+                    if (property == VBProperties.WidthProperty && assigned < 0)
+                        mdi?.TryRightBoxLayoutChange(control, "Width below 0");
                     converted = ControlPositions.ToPixels(control, property, assigned);
-                if (control is VBPictureBox picture && (MdiFormLayout.Of(picture)?.TryAssign(picture, property, converted) == true
+                }
+                if (control is VBPictureBox picture && (mdi?.TryAssign(picture, property, converted) == true
                     || FormPictureBoxLayout.Of(picture)?.TryAssign(picture, property, converted) == true))
                     return true;
-                if (property == VBProperties.VisibleProperty && MdiFormLayout.OfBar(control) is { } mdi)
+                if (property == VBProperties.VisibleProperty && MdiFormLayout.OfBar(control) is { } barLayout)
                 {
-                    mdi.SetBarVisible(control, (bool)converted!);
+                    barLayout.SetBarVisible(control, (bool)converted!);
                     return true;
                 }
                 if (property == VBProperties.VisibleProperty && FormToolbarArrayLayout.TrySetVisible(control, (bool)converted!))

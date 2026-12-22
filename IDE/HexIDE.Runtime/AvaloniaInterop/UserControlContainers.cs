@@ -26,7 +26,10 @@ internal static class UserControlContainers
 
     internal static bool TrySet(Control control, string member, Vb6Value value)
     {
-        if (!member.Equals("Container", StringComparison.OrdinalIgnoreCase) || value.Value is not VBUserControl uc)
+        if (!member.Equals("Container", StringComparison.OrdinalIgnoreCase))
+            return false;
+        MdiFormLayout.Of(control)?.TryRightBoxLayoutChange(control, "Container");
+        if (value.Value is not VBUserControl uc)
             return false;
         if (!UserControlMembers.IsContainer(uc))
             throw new VBRunTimeException(VBStandardError.InvalidObjectUse);

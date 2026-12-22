@@ -141,6 +141,7 @@ internal static class MenuMembers
     internal static void ChangeBar(Menu bar, int rows)
     {
         if (FormNativeMenu.IsNative(bar)) return;
+        CheckRightBoxMenuChange(bar, rows);
         var root = bar.FindLogicalAncestorOfType<IModuleExecutionRoot>();
         var window = bar.FindLogicalAncestorOfType<Window>();
         var change = barChanges.GetOrCreateValue(bar);
@@ -180,7 +181,7 @@ internal static class MenuMembers
             window?.UpdateLayout();
             if (context?.MdiLayout is { } mdi)
             {
-                var alignedResized = mdi.ResizeClient();
+                var alignedResized = mdi.ResizeClient(MdiFormLayout.ClientChange.MenuBar);
                 context.ExecuteFormEvent("Resize");
                 MdiFormLayout.RaiseResize(alignedResized);
             }
@@ -202,6 +203,13 @@ internal static class MenuMembers
     // no rows, and it still holds its 20 pixels until the message removes it.
     private static int AppliedRows(Menu bar) =>
         bar.IsVisible ? bar is VBMenuBar wrapped ? Math.Max(1, wrapped.AppliedRows) : 1 : 0;
+
+    internal static void CheckRightBoxMenuChange(Menu bar, int rows)
+    {
+        if (AppliedRows(bar) != rows && RuntimePaint.Form(bar)?.Context is { MdiLayout: { } layout, Window: Window window } context
+            && context.Program?.ClosingForms != true)
+            layout.TryRightBoxLayoutChange(window, nameof(MdiFormLayout.ClientChange.MenuBar));
+    }
 
     internal static void ChangeRows(VBMenuBar bar, Control? changed = null, bool? visible = null,
         string? caption = null, Control? added = null, int position = -1) =>

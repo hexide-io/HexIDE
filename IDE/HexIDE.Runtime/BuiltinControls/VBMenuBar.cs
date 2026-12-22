@@ -83,9 +83,9 @@ internal sealed class VBMenuBar : Menu
     }
 
     internal int RowCount(Control? changed = null, bool? visible = null, string? caption = null,
-        Control? added = null, int position = -1)
+        Control? added = null, int position = -1, Menu? source = null)
     {
-        var items = Items.OfType<Control>().ToList();
+        var items = (source ?? this).Items.OfType<Control>().ToList();
         if (added is not null) items.Insert(position < 0 ? items.Count : position, added);
         var widths = items.Where(item => ReferenceEquals(item, changed) ? visible ?? item.IsVisible : item.IsVisible)
             .Select(item => ItemWidth(item, ReferenceEquals(item, changed) ? caption : null));

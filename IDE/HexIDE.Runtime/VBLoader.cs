@@ -566,7 +566,7 @@ public class VBLoader
                 .Concat(runtimeBlocks.Values.Where(component => placed[component] is VBToolbar)
                     .Select(component => LayoutEntry(component, (VBAlign)((VBToolbar)placed[component]).LoadedAlign)))
                 .ToArray());
-            windowContext.MdiLayout.ResizeClient();
+            windowContext.MdiLayout.ResizeClient(MdiFormLayout.ClientChange.Load);
 
             (Control Control, VBAlign Edge, double Position) LayoutEntry(ComponentInstance component, VBAlign edge)
             {
