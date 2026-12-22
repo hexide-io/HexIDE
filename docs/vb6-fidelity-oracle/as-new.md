@@ -186,3 +186,21 @@ For Each and a store look at it without making one.
 
 **`AsNewTests`** pins the measured scalar, field and array behavior, including seven compile errors.
 
+### An `As New` array field keeps creating after an array is copied into it (2026-12-22, #7697, `/make`, native and p-code, SP6)
+
+**The question.** `u.a` is `a() As New Collection` in a Type. After a whole array is assigned into it, is an element set
+to Nothing still created on its next read?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines.
+
+| Assigned to `u.a` | then `Set u.a(0) = Nothing: u.a(0) Is Nothing` | `u.a(0).Count` |
+|---|---|---|
+| a Variant holding a plain Collection array | **False** | 0 |
+| a Variant holding an `As New` array | False | 0 |
+| a plain `Collection` array, directly | False | not read |
+| a Variant holding a `Label` array | False, though `TypeName(u.a(0))` had read "Label" | 0 |
+
+An element the source never set also read `Is Nothing` False.
+
+**So `As New` belongs to the field, not to the array put in it** (discriminating:
+`a Variant holding a plain Collection array`; rules out the copy bringing the source's plain declaration with it).

@@ -346,3 +346,28 @@ at design time: its host was running on the designer.
   the SSTab's. The Toolbar, which had no colours of its own, passed the form's through too.
 - **Nothing here raises.** Every member was readable from every host, at design time as well as at run time.
 - **`Palette` is a Picture with no palette:** handle 0.
+
+## Ambient on an MDI form's Toolbar and in a ControlContainer UserControl, and what Palette is (2026-12-22, #7699, `/make`, native and p-code, SP6)
+
+**The question.** #7581 measured Ambient for a UserControl on a form and in other hosts. An MDIForm's Toolbar, a child
+placed in a `ControlContainer` UserControl in the .frm, and `TypeOf` on `Ambient.Palette` were left.
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. `Form1` has BackColor &HFFFF, ForeColor &HFF and Arial 14.25. The MDIForm has BackColor
+&HFF00, and nothing else saved. The child logged Ambient in `ReadProperties` and after the form was shown, with the
+same values both times.
+
+| Host | BackColor | ForeColor | Font | UserMode | `UserControl.Parent` | `Extender.Container` |
+|---|---|---|---|---|---|---|
+| a Toolbar on the MDIForm | &HFF00, the MDIForm's | &H80000008 | MS Sans Serif 8.25 | True | the MDIForm | the Toolbar |
+| a Toolbar on `Form1` | &HFFFF | &HFF | Arial 14.25 | True | `Form1` | the Toolbar |
+| a ControlContainer UserControl on Form1 | &HFFFF | &HFF | Arial 14.25 | True | `Form1` | the holder |
+| `Form1` itself | &HFFFF | &HFF | Arial 14.25 | True | `Form1` | `Form1` |
+
+`ScaleUnits` was "Twip", `UIDead` False and `TextAlign` 0 in each.
+
+**`Ambient.Palette`,** the same on the form, in the holder and on the MDIForm's bar: `TypeName` "Picture", not
+Nothing, `Type` 0 and `Handle` 0. `TypeOf p Is` was True for `Picture`, `StdPicture`, `IPictureDisp` and `Object`.
+
+**So the ambient values are the form's, not the nearest container's** (discriminating:
+`a ControlContainer UserControl on Form1`; rules out the holder supplying its own). The holder's own colours and font
+were left at their defaults.

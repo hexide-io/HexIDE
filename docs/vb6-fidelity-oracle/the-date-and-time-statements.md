@@ -99,3 +99,26 @@ and the value types not yet tried?
 - **A default is followed one level only.** A default that returns an object is 13, even when that object's own default
   is a Date.
 - **A control is read through its default,** a TextBox's `Text`.
+
+### More controls, a form, Missing, odd-byte Strings, a Type, and VT codes VB6 never makes (2026-12-22, #7696, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. As above, the EXE can't set the clock, so **70 means VB6 accepted the value** and reached
+the clock. Each captioned control's caption, or its text, was a date. `Date = x` and `Time = x` gave the same result
+in every row.
+
+| The right-hand side | Result |
+|---|---|
+| a Label, a ComboBox, a Frame, a DTPicker, a MonthView | 70, accepted |
+| a ListBox, CheckBox, OptionButton, CommandButton, HScrollBar, PictureBox, Timer, Image, UpDown | 13 |
+| `Form1`, a Collection | 450 |
+| an omitted Optional Variant (Missing) | 13 |
+| a String of 3 bytes | 13 |
+| a date String with one odd byte after it, 21 bytes | 70, accepted |
+| a Variant whose type code was patched to VT_I1, VT_UI2, VT_UI4, VT_I8, VT_UI8, VT_INT or VT_UINT, holding 5 | 13 |
+| a user-defined Type | compile error: "Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions" |
+
+The controls were read through an `Object` variable. A Label, DTPicker, Timer, PictureBox and CheckBox were also
+written early-bound, as `Date = Form1.Label1`, with the same results.
+
+**A CheckBox, an OptionButton and a CommandButton held a date in their Caption,** and were refused: their default is
+`Value`, not the Caption.

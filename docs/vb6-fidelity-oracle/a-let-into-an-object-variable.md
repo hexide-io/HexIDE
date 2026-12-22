@@ -292,3 +292,63 @@ With a getter `P2` that returns the Integer 7, `P2 = 5` raised 424, as the secti
 into that object's default member. It goes exactly as through an `Object` variable: the default's Let runs, or 449 when
 the default needs an argument, 438 when there's no default, and 91 for Nothing. Only a result that isn't an object gives
 424.
+
+### An object on the right, an index, a getter with parameters, and a class's own getter (2026-12-22, #7692, SP6)
+
+**The question.** The section above ran `P = 5` through a parameterless module getter. These are the shapes beside it.
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. As above, `P` is a Variant getter that does `Set P = c`, with no Let. The classes:
+- `ClsDef`: a default `Value As Variant`, with Get and Let;
+- `ClsLong`: a default `Value As Long`, holding 42;
+- `ClsIdx`: a default `Item(ByVal i As Long)`, with Get and Let;
+- `ClsNone`: no default member.
+
+**An object on the right.** `P = n`, and `o = n` with `o As Object` set to the same object, gave the same answer in all
+20 combinations run:
+
+| `P` returns | `n` is Nothing | a `ClsLong` of 42 | a `ClsNone` | a Collection | a `ClsIdx` |
+|---|---|---|---|---|---|
+| a `ClsDef` | 91 | **stores Long 42** | 438 | 450 | 449 |
+| a `ClsLong` | 13 | 42 | 13 | 13 | 13 |
+| a `ClsNone` | 438 | 438 | 438 | 438 | 438 |
+| Nothing | 91 | 91 | 91 | 91 | 91 |
+
+With a `ClsDef`, the class's Let ran in every column and was handed the object itself. The value, or the error, came
+from its own `m = v`. With a `ClsLong`, 13 came before the Let ran.
+
+**An index on the left,** `P(1) = 5` beside `o(1) = 5`:
+
+| The object | `P(1) = 5` | `o(1) = 5` |
+|---|---|---|
+| a `ClsIdx` | its Let runs with 1, no error | the same |
+| a `ClsDef` | 451 | 451 |
+| a `ClsNone` | 438 | 438 |
+| Nothing | 91 | 91 |
+| a Collection | **438** | **error 5** |
+| `P` returns an array instead | no error, and the array it copied is unchanged | not run |
+| `P` returns 7 instead | 13 | not run |
+
+**A getter with parameters:**
+
+| Statement | Result |
+|---|---|
+| `Q(1) = 5`, `Q(ByVal i As Long)` returning a `ClsDef` | the getter gets 1, and the default Let stores 5 |
+| `Q = 5`, the same getter | compile error, "Argument not optional" |
+| `Q(1)(2) = 5`, returning a `ClsIdx` | the getter gets 1 and the default Let 2 |
+| `QO = 5`, `QO(Optional ByVal i As Long = 3)` returning a `ClsDef` | the getter gets 3, and 5 is stored |
+| `QO(1) = 5`, returning a `ClsDef` | the getter gets 1, and 5 is stored |
+| `QO(1) = 5`, returning a `ClsIdx` | 449: the 1 went to the getter |
+
+**A class's or form's own getter:**
+
+| Call | Getter returns | Result |
+|---|---|---|
+| early-bound, on a class, on `Form1`, or `P = 5` inside the class | a `ClsDef` | 5 is stored |
+| early-bound, on a class: `k.P(1) = 5` | a `ClsIdx` | its Let runs with 1 |
+| early-bound, on a class | 7 | 424 |
+| late-bound, on a class or a form | a `ClsDef` | 5 is stored |
+| late-bound, on a class | a `ClsNone` | 438 |
+| late-bound, on a class | Nothing | **438**, where a module getter gives 91 |
+| late-bound, on a class | 7 | **451**, where the early-bound call gives 424 |
+
+**Not measured:** an early-bound class getter returning Nothing.

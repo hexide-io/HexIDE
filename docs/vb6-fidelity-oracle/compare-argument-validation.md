@@ -48,3 +48,44 @@ it on the Win10 guest, whose user locale is en-GB. The two builds wrote the same
 - **Turkish, 1055, matched `"I"` with `"i"`,** as text does, where Turkish casing would pair `"I"` with U+0131.
   Reasoned, not checked: Windows' case-insensitive comparison may not apply a locale's own casing. If so, this row can't
   tell "in that locale" from "as text", and that question stays open.
+
+## A locale identifier compares in its own locale (2026-12-22, #7689, `/make`, native and p-code, SP6)
+
+**The question.** `InStrRev`, `Replace`, `Split`, `Filter` and `StrComp` accept a locale identifier. Do they compare in
+that locale, or as text? The earlier Turkish rows didn't say.
+
+**The probe.** c7689, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. The guest's locale is en-GB. Each pair was tried with `StrComp(a, b, n)`, and by
+searching for the second String inside the first with `InStr`, `InStrRev`, `Replace`, `Split` and `Filter`. The five
+searching functions agreed with each other in every row.
+
+| Compare | "ae" and "æ": `StrComp`, searches | "ss" and "ß" | "ccs" and "cscs" | "aa" and "å": `StrComp` |
+|---|---|---|---|---|
+| 0, binary | -1, not found | -1, not found | -1, not found | -1 |
+| 1, text | 0, found | 0, found | -1, not found | 1 |
+| 3 | **0, not found** | **0, not found** | -1, not found | 1 |
+| 1033 English (US), 2057 English (UK) | 0, found | 0, found | -1, not found | 1 |
+| 1031 German | 0, found | 0, found | -1, not found | 1 |
+| 1034, 3082 Spanish | 0, found | 0, found | -1, not found | 1 |
+| 1055 Turkish | 0, found | 0, found | -1, not found | 1 |
+| 1053 Swedish | 0, found | 0, found | -1, not found | **-1** |
+| 1030 Danish, 1044 Norwegian | **-1, not found** | 0, found | -1, not found | 1 |
+| 1038 Hungarian | 0, not found | 0, found | **0, not found** | 1 |
+| 1041 Japanese | 0, not found | 0, not found | -1, not found | 1 |
+
+| Pair | Every compare from 1 up |
+|---|---|
+| "I" and "i" | 0, found |
+| "I" and "ı"; "İ" and "i" | not equal, not found, 1055 included |
+| "v" and "w" | -1, not found |
+| "a" and full-width "ａ"; hiragana and katakana "a" | **`StrComp` 0, but not found** |
+
+"AA" and "å" gave what "aa" and "å" did. No compare made them equal.
+
+**What it shows.**
+- **A valid identifier compares in its own locale** (discriminating: `1030 Danish, 1044 Norwegian`,
+  `1038 Hungarian`; rules out comparing as text, which gives row `1, text` for all of them).
+- **3 isn't text either.** It gave 1041's answers in this table.
+- **`StrComp` answering 0 doesn't mean a search finds it** (discriminating: `3`; rules out one comparison behind all
+  six functions).
+
+**Not measured:** why the searches part from `StrComp`, and any guest locale but en-GB.
