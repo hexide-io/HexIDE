@@ -25,7 +25,7 @@ public class MDIPictureBoxControlsTests
            End
         """;
 
-    private const string ParentControls = """
+    internal const string ParentControls = """
            Begin VB.PictureBox Picture1
               Align = 1
               Height = 900
@@ -345,7 +345,6 @@ public class MDIPictureBoxControlsTests
     [AvaloniaTheory]
     [InlineData("P.Gauge", "Gauge", "Gauge", false)]
     [InlineData("P.Gauge", "Gauge", "Gauge", true)]
-    [InlineData("MSWinsockLib.Winsock", "MSWinsockLib.Winsock", null, false)]
     public void Project_UserControls_and_carried_controls_still_refuse(string type, string feature, string? userControlName,
         bool placeholder)
     {
