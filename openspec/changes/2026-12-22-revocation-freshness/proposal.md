@@ -29,7 +29,7 @@ Built next, in any order:
 - **A list may say when its successor is due,** in a new optional `nextUpdateUtc`. Once that passes, Options says the list
   is overdue. Its revocations still apply, and add-ins still load.
 
-Designed here, and built only if Jen decides so (see "Decisions needed"):
+Designed here, and built as changes of their own (see "Decisions"):
 
 - **A stop for the root itself** (#315 item 6).
 - **A supplement signed by an everyday key** (#5320). It can only add to what the root revoked.
@@ -43,18 +43,18 @@ Decided against here, with the reasons in [design.md](design.md):
 
 Nothing. It is signed in today's format, and no ceremony step changes.
 
-## Decisions needed
+## Decisions
 
-Each goes to Jen on a Team Desk card once the supervisor has reviewed this. Nothing in the first two slices waits for them.
+All three are Jen's, on the Team Desk on 2026-12-22, after the supervisor accepted this design. None of them touches the swap.
 
-1. **The root stop:** build it, and sign one in advance at a later ceremony?
-2. **The everyday key:** build the supplement, and where does its key live?
-3. **An overdue list:** should HexIDE only say so, as proposed, or also offer a setting that stops add-ins loading?
+1. **The root stop** (`q-root-stop-1222`): build it, and sign one in advance, the next time the signing computer is out for
+   something else.
+2. **The everyday key** (`q-everyday-revocation-key-1222`): build the supplement, and keep its key in GitHub.
+3. **An overdue list** (`q-overdue-revocations-1222`): HexIDE only says so. There is no setting that stops add-ins loading.
 
 ## Impact
 
 - **Code:** `RevocationStore`, `RevocationList.Read` and the packer's `sign-revocations`. The second slice adds one Options
   string in every shipped pack.
-- **Specs:** `addin-trust`, by the delta here. The two undecided parts have no delta yet. Each gets its own change if Jen
-  says to build it.
+- **Specs:** `addin-trust`, by the delta here. The root stop and the supplement have no delta here: each gets its own change.
 - **Depends on** #315's first part, which makes HexIDE take a list wholly or not at all.

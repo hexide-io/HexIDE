@@ -76,12 +76,12 @@ An optional top-level `nextUpdateUtc`. A build that doesn't know it skips it.
 a ceremony by then, and missing the promise shows every user a warning. It becomes useful with an everyday key (section 5),
 which can sign on a schedule.
 
-**A setting that blocks add-ins once the list is overdue** (#311 item 4) waits for that key too. Without one, the setting
-would switch add-ins off between ceremonies.
+**No setting blocks add-ins once the list is overdue** (#311 item 4; Jen, 2026-12-22). A trip offline would switch a person's
+add-ins off, and until there is an everyday key, so would every gap between ceremonies.
 
 ## 4. A stop for the root (#315 item 6)
 
-Not in this change's delta. **Decision 1.**
+Decided: build it, and sign one in advance (Jen, 2026-12-22). It gets a change of its own, so it isn't in this one's delta.
 
 **What it's for.** If the root's key is stolen, packages signed with it verify on every install until each one is upgraded.
 Newest-wins can't settle it, because the thief can sign lists too.
@@ -103,15 +103,16 @@ minutes, even if the key itself is lost. That is why it ignores issue times.
 **The cost.** Anyone who gets that file can switch off every third-party add-in until users upgrade, so it has to be guarded.
 A thief with the root could do that already, and much worse.
 
-**If Jen says yes,** sooner is better, because a build without it can't be stopped this way. It isn't needed for the swap:
-the exposure is the releases between the swap and the one that adds it.
+**When.** Soon after the swap, because a build without it can't be stopped this way. The swap doesn't wait for it: the
+exposure is the releases between the two. The advance signing waits for a later session with the signing computer.
 
 **Rejected:** a second built-in root that could revoke the first. It is another key to guard for life, and it needs the same
 release to recover.
 
 ## 5. An everyday revocation key (#5320)
 
-A design note only. Not in this change's delta. **Decision 2.** Building it needs a ceremony.
+Decided: build it, with its key in GitHub (Jen, 2026-12-22). It gets a change of its own, so it isn't in this one's delta.
+Approving the key needs a ceremony.
 
 **The supplement.** A second list, `<address>.supplement` with its own `.sig`, in the same format, signed by an everyday key.
 HexIDE refuses whatever **either** list revokes. The everyday key can only add.
@@ -142,17 +143,12 @@ refuses to make a delegation to the root's, the intermediate's or the first-part
 
 **The release check** (`publish.yml`) verifies the supplement as well, whenever the served list names a key.
 
-**Where the key lives** is Jen's choice:
+**The key lives in GitHub,** in an environment that only `main` can use, as the first-party signing key's is today. A scheduled
+job can re-sign weekly, so `nextUpdateUtc` can be short, and signing a revocation takes minutes. Whoever takes over the
+GitHub organisation gets the key, but they could already publish a release, and it can only add revocations. The other choice
+was with Jen, on a USB stick or a hardware key, where every revocation and every scheduled re-sign would have needed her.
 
-- **(a) A GitHub environment** that only `main` can use, as the first-party signing key is today. A scheduled job can re-sign
-  it weekly, so `nextUpdateUtc` can be short, and signing a revocation takes minutes. Whoever takes over the GitHub organisation
-  gets the key, but they could already publish a release.
-- **(b) With Jen, on a USB stick or a hardware key.** GitHub alone can't sign. Every revocation and every scheduled re-sign
-  needs her, so `nextUpdateUtc` has to be longer, perhaps two months.
-
-I recommend (a), because the key can only add revocations.
-
-**When.** One outside publisher is being admitted now. Until there are more, a ceremony for each revocation is workable.
+**When.** Before a second outside publisher joins. Until then, a ceremony for each revocation is workable.
 
 **Rejected:** letting either key sign the one list. A stolen everyday key could then undo any revocation, and every older
 build would refuse its lists.
