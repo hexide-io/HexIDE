@@ -363,6 +363,28 @@ public class DeclarationFormBindingTests
         actual.Should().Equal("ByRef Label=True");
     }
 
+    // #7633, measured on vb6.exe SP6, native and p-code (2026-12-21): a Variant holding a copy of each array.
+    [AvaloniaTheory]
+    [InlineData("Class1", "New Class1", "Object()=8201")]
+    [InlineData("Object", "New Class1", "Object()=8201")]
+    [InlineData("Label", "Form1.Label1", "Object()=8201")]
+    [InlineData("Control", "Form1.Label1", "Object()=8201")]
+    [InlineData("Collection", "New Collection", "Object()=8201")]
+    [InlineData("Form", "Form1", "Object()=8201")]
+    [InlineData("Form1", "Form1", "Object()=8201")]
+    [InlineData("Label", "", "Object()=8201")]
+    [InlineData("Variant", "Form1.Label1", "Variant()=8204")]
+    public async Task TypeName_and_VarType_of_a_Variant_holding_an_object_array(string type, string element, string expected)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Dim s(0) As {type}, x As Variant
+            {(element.Length == 0 ? "" : $"Set s(0) = {element}")}
+            x = s
+            Debug.Print TypeName(x) & "=" & VarType(x)
+            """, withClass: true);
+        actual.Should().Equal(expected);
+    }
+
     // #7539, round 11, Table 2 (2026-12-22, vb6.exe SP6, native and p-code).
     [AvaloniaTheory]
     [InlineData("field")]

@@ -135,6 +135,9 @@ public partial class VB6BuiltIns
         var t = v.Type;
         if (t.IsArray)
         {
+            // An array of a control class, Control, Form or a project form, as of any object (measured, #7633).
+            if (v.Value is VBArray { DeclaredControlView: not null })
+                return ("Object()", 8192 + 9);
             // An untyped/Variant array's element is stored as EmptyVariant but reads as "Variant()" / vbVariant.
             var (en, ec) = t.Type.Match(_ => ("Variant", 12), p => p == VTP.EmptyVariant ? ("Variant", 12) : FromPrimitive(p));
             return (en + "()", 8192 + ec);
