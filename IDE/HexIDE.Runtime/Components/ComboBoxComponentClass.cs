@@ -72,6 +72,7 @@ public class ComboBoxComponentClass : ComponentBaseClass, IComponentMemberTable
             [AttachedProperties.FontProperty] = instance.GetPropertyOrDefault(FontProperty),
             Cursor = instance.GetPropertyOrDefault(MousePointerProperty).ToCursor(),
             FlowDirection = instance.GetPropertyOrDefault(RightToLeftProperty) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            LoadedAppearance = instance.GetPropertyOrDefault(AppearanceProperty),
             Sorted = VBLoader.RawDouble(instance, "Sorted") is { } sorted && sorted != 0
         };
         AvaloniaInterop.ListItemState.Load(control, instance);

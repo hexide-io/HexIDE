@@ -2304,12 +2304,13 @@ probes and its 2026-10-27 entry "A For counter written with a type character" (#
 
 Assignments to an existing intrinsic control's Width and Height SHALL apply the minimum sizes measured in the
 oracle's "A control's position at run time" (#1029), after conversion to whole twips. Move SHALL use the same
-floors. For CommandButton, TextBox and Label, the comparison SHALL round to whole pixels half up, and retain
-the assigned whole twips when the rounded size reaches the floor (#4071, oracle PRs #4069 and #4095).
+floors, with the existing whole-twip comparison for ComboBox. For CommandButton, TextBox and Label, the
+comparison SHALL round to whole pixels half up, and retain the assigned whole twips when the rounded size
+reaches the floor (#4071, oracle PRs #4069 and #4095).
 Assigning either dimension SHALL enforce both dimensions on those controls; loaded zero sizes SHALL remain
 unchanged until assignment. Negative CommandButton, Label or form Width or Height assignments SHALL raise 380, "Invalid property value",
 without changing the size; Move with a negative size SHALL raise 5 before changing any position or size.
-Other controls retain their existing floor comparison. Sizes above a floor SHALL remain unsnapped except for the measured Simple Combo rule below. TextBox and CommandButton floors SHALL use only the recorded
+Other controls retain their existing floor comparison except for the Simple Combo Width rule below. Sizes above a floor SHALL remain unsnapped except for the measured Simple Combo Height rule below. TextBox and CommandButton floors SHALL use only the recorded
 font/border combinations, without extrapolating to other fonts. ComboBox Height assignments SHALL raise 383 except for the measured Simple Combo rule below.
 The form's desktop-dependent floor and the absent Data runtime control remain outside this implementation.
 The filesystem lists SHALL apply their measured floors. Assigning DriveListBox Height SHALL raise 383
@@ -2438,6 +2439,32 @@ SHALL retain existing behaviour, without inferring metrics for another dpi.
 - **WHEN** a Simple Combo in Arial 12 receives Height 1500, then Height 300, then Height 0
 - **THEN** its Height reads 1260 after each assignment, without error
 
+### Requirement: Simple Combo Width uses a rounded-pixel minimum
+
+A 3D Simple Combo directly on a twips form in default MS Sans Serif 8.25 SHALL widen to 390 twips when its
+nonnegative Width, after conversion to whole twips, rounds to fewer than 26 pixels at 15 twips per pixel.
+This applies to the last readable Width loaded from the form and to direct Width assignments. The reader
+SHALL convert a fractional line to Single and round half to even before applying the minimum. If the result
+rounds to at least 26 pixels, the converted whole twips SHALL be kept. Saving SHALL write a widened Width as
+390 twips; a loaded Width the minimum leaves SHALL keep its source line until edited, as any fractional position
+does ([serialization-round-trip](../serialization-round-trip/spec.md)). Move, other styles, borders, fonts and containers SHALL keep
+their existing width handling. [#6665](https://github.com/hexide-io/HexIDE/issues/6665),
+[oracle PR #7663](https://github.com/hexide-io/HexIDE/pull/7663), [oracle PR #7682](https://github.com/hexide-io/HexIDE/pull/7682).
+
+#### Scenario: Simple Combo Width at the rounded minimum
+
+- **WHEN** a qualifying Simple Combo loads Width 382 twips or receives that width from a direct assignment
+- **THEN** its Width becomes 390 twips
+- **WHEN** the width loaded or assigned is 383 twips
+- **THEN** its Width is 383 twips
+
+#### Scenario: A fractional Simple Combo width rounds before the minimum
+
+- **WHEN** a qualifying Simple Combo loads Width 382.4 twips
+- **THEN** it loads and saves Width 390
+- **WHEN** it loads Width 382.6 twips
+- **THEN** it loads Width 383 and saves its line as written, `Width = 382.6`
+
 ### Requirement: Loaded ListBox Height fits whole rows
 
 A plain or checkbox ListBox directly on a form SHALL load and save its recorded Height according to the
@@ -2447,6 +2474,14 @@ of 120 or more with IntegralHeight enabled, 3D Appearance, zero Columns and Mult
 font metric at normal weight without italics.
 With `Columns = 2`, the same rule SHALL apply only in MS Sans Serif 8.25 with the other conditions above
 ([#6665](https://github.com/hexide-io/HexIDE/issues/6665), [oracle PR #6664](https://github.com/hexide-io/HexIDE/pull/6664)).
+For a regular ListBox with zero Columns, `MultiSelect = 1` or `2` SHALL also use this rule on a twips form
+in default MS Sans Serif 8.25 with IntegralHeight enabled and 3D Appearance
+([#6665](https://github.com/hexide-io/HexIDE/issues/6665), [oracle PR #7663](https://github.com/hexide-io/HexIDE/pull/7663)).
+In that same plain-list shape, with MultiSelect 0, 1 or 2, the reader SHALL convert the last readable
+fractional Height to Single and round half to even before applying the whole-row rule. Saving SHALL write
+a Height the rule changed in whole twips, and SHALL keep the source line of one it left until edited
+([oracle PR #7682](https://github.com/hexide-io/HexIDE/pull/7682)). Other shapes SHALL fit whole rows only for a
+whole-twip line until a fractional one is measured there ([#7707](https://github.com/hexide-io/HexIDE/issues/7707)).
 The known metrics include Small Fonts 6.75, 5.25 and 3.75 and Times New Roman 18 for a supplied Height
 ([#6540](https://github.com/hexide-io/HexIDE/issues/6540), [oracle](../../../docs/vb6-fidelity-oracle/a-checkbox-listboxs-row-height.md)).
 
@@ -2461,6 +2496,18 @@ The known metrics include Small Fonts 6.75, 5.25 and 3.75 and Times New Roman 18
 
 - **WHEN** a qualifying ListBox in MS Sans Serif 8.25 with `Columns = 2` loads Width 114 and Height 1000 twips
 - **THEN** `Form_Load` reads Height 840 and the next save writes Height 840
+
+#### Scenario: A MultiSelect ListBox fits whole rows
+
+- **WHEN** a qualifying ListBox with `MultiSelect = 1` or `2` loads Height 1100 twips
+- **THEN** `Form_Load` reads Height 1035 and the next save writes Height 1035
+
+#### Scenario: A fractional ListBox height rounds before fitting whole rows
+
+- **WHEN** a qualifying plain ListBox in the default font with `MultiSelect = 0`, `1` or `2` loads Height 1000.5 twips
+- **THEN** it loads and saves Height 840
+- **WHEN** it loads Height 652.5 twips
+- **THEN** it loads Height 652 and saves its line as written, `Height = 652.5`
 
 #### Scenario: A checkbox list fits the whole rows it can hold
 
