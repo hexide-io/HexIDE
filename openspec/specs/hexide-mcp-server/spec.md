@@ -1884,6 +1884,17 @@ F5's choice, and an unknown name SHALL be refused with the available names.
 - **THEN** the reply names it and reports the observed state, and a fallback from an unavailable F5 choice says which choice was unavailable
 - **AND** a launch reply points to `get_debug_state` for later state, or says when no session became active within the wait
 
+### Requirement: run_project SHALL say which procedures wait to fail
+When the program `run_project` started in the IDE is still running or paused as the reply is made, and its engine left
+procedures that don't compile to their first call, the note SHALL say how many, and name each by module and member as
+`get_call_stack` does, with its error's line and words. It SHALL list at most ten, then say how many more, and SHALL say
+nothing when there are none (#7297).
+
+#### Scenario: An event procedure that doesn't parse
+- **WHEN** `run_project` starts a form whose `Command1_Click` has a syntax error in its body
+- **THEN** the note says the program is running, and that one procedure doesn't compile, naming `Form1.Command1_Click`
+  and the error's line
+
 ### Requirement: Run-control replies SHALL say what the program printed
 For interpreter sessions, a successful reply from `run_project`, `stop_project`, `continue_program`,
 `break_program`, a step or `run_to_cursor`, or from `interact`, `press_key`, `type_text` or `hover` acting on a running

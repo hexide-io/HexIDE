@@ -247,7 +247,8 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
             return RunStart.Failed(FailureOf(DescribeFailedStart(e, form.Name), e));
         }
 
-        return RunStart.Started(new Run(ToEnd, () => watch.Stop(context.Program)));
+        return RunStart.Started(new Run(ToEnd, () => watch.Stop(context.Program)),
+            context.Program?.Interpreter.DeferredProcedures ?? []);
 
         async Task<RunFailure?> ToEnd()
         {
@@ -315,7 +316,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
             return RunStart.Failed(FailureOf(DescribeFailedStart(e, child?.Name), e));
         }
 
-        return RunStart.Started(new Run(ToEnd, () => watch.Stop(program)));
+        return RunStart.Started(new Run(ToEnd, () => watch.Stop(program)), program.Interpreter.DeferredProcedures);
 
         async Task<RunFailure?> ToEnd()
         {
