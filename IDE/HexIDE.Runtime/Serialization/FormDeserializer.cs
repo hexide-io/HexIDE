@@ -32,8 +32,11 @@ public class FormDeserializer
     internal static readonly PropertyClass<bool> SavedOuterPositionProperty =
         new("(SavedOuterPosition)", "The form file had a Left or Top line.", PropertyCategory.Internal);
 
-    internal static readonly PropertyClass<int?> RefusedStartUpPositionProperty =
-        new("(RefusedStartUpPosition)", "The saved startup position refused at load.", PropertyCategory.Internal);
+    private static string? WithoutComment(string? text) => text is null ? null
+        : text.StartsWith('"') ? text[..(text.LastIndexOf('"') + 1)] : text.Split('\'')[0].TrimEnd();
+
+    internal static readonly PropertyClass<string?> RefusedStartUpPositionProperty =
+        new("(RefusedStartUpPosition)", "The text of the saved startup position refused at load.", PropertyCategory.Internal);
 
     internal static readonly PropertyClass<IReadOnlyDictionary<string, string>?> UnreadableCompanionPropertiesProperty =
         new("(UnreadableCompanionProperties)", "Properties whose companion record could not be read.", PropertyCategory.Internal);
@@ -951,7 +954,7 @@ public class FormDeserializer
                             }
                             else
                                 InvalidValue();
-                            instance.SetProperty(RefusedStartUpPositionProperty, i);
+                            instance.SetProperty(RefusedStartUpPositionProperty, i.ToString(CultureInfo.InvariantCulture));
                             continue;
                         }
                         instance.SetUntypedProperty(propertyClass, Enum.ToObject(propertyClass.PropertyType, i));
@@ -962,6 +965,9 @@ public class FormDeserializer
                     else
                     {
                         InvalidValue();
+                        // #7645: 99.0 and 2.0 aren't whole numbers to VB6 either, which refuses the file.
+                        if (propertyClass == VBProperties.StartUpPositionProperty)
+                            instance.SetProperty(RefusedStartUpPositionProperty, WithoutComment(rawText));
                         continue;
                     }
                 }

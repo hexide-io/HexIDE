@@ -736,11 +736,11 @@ public class VBLoader
         if (AvaloniaInterop.MenuMembers.IsMdiChild(root))
             throw MDIFormRunRefusal.Child();
         // A caller can run a form even if it discarded the load diagnostic. Keep the refusal in that path too.
-        var position = root.GetPropertyOrDefault(FormDeserializer.RefusedStartUpPositionProperty)
-            ?? (int)root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty);
-        if (position is < (int)VBStartupPosition.StartUpManual or > (int)VBStartupPosition.StartUpWindowsDefault)
-            throw new NotImplementedException(FormattableString.Invariant(
-                $"{definition.Name}.StartUpPosition = {position} isn't a value VB6 saves (0 to 3)."));
+        var position = root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty);
+        var refused = root.GetPropertyOrDefault(FormDeserializer.RefusedStartUpPositionProperty)
+            ?? (Enum.IsDefined(position) ? null : ((int)position).ToString(CultureInfo.InvariantCulture));
+        if (refused is not null)
+            throw new NotImplementedException($"{definition.Name}.StartUpPosition = {refused} isn't a value VB6 saves (0 to 3).");
         if (!MDIFormRootClass.IsRoot(definition.RootVBTypeName))
             return;
         MdiFormLayout.CheckControls(definition, root);
