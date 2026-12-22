@@ -240,9 +240,15 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
             if (hasVisible && button.CanBreakRow) lastBreak = i;
             if (button == ownRow || (button != fullHeight && left > 0 && left + button.LayoutWidth > width))
             {
-                // w13: such a separator didn't wrap at 120 px, and no other width was measured.
-                if (start == 0 && button.IsSeparator && !Items.Skip(i + 1).Any(next => next.IsVisible) && button != ownRow)
-                    throw Unmeasured(7399);
+                // A last separator didn't wrap at 120 px (w13). No other width was measured, nor a last placeholder. The
+                // buttons before it stay in the first row either way; NaN refuses its own reads and the bar's Height.
+                if (start == 0 && hasVisible && button.CanBreakRow && button != ownRow
+                    && !Items.Skip(i + 1).Any(next => next.IsVisible))
+                {
+                    yield return (0, i, ButtonHeight);
+                    yield return (i, i + 1, float.NaN);
+                    yield break;
+                }
                 if (lastBreak >= 0)
                 {
                     yield return (start, lastBreak, ButtonHeight);
@@ -285,7 +291,7 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
                 // #7399 leaves other later-row separators and placeholders open. The short row at a
                 // first-row break is already measured in w0, w2–w5 and w8 (#7356).
                 if (rowCount > 0 && button.CanBreakRow && button != ownRow && button != fullHeight &&
-                    (height == ButtonHeight || rowCount > 1))
+                    (float.IsNaN(height) || height == ButtonHeight || rowCount > 1))
                     throw Unmeasured(7399);
                 if (button == item) return (left, top, height);
                 left += button.LayoutWidth;

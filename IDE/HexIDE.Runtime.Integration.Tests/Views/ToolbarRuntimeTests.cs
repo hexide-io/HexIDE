@@ -429,7 +429,8 @@ public class ToolbarRuntimeTests
         run.Log.Should().Contain("height|329.9528");
     }
 
-    // #7399, VB6 SP6 w7 and w10–w15 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md. The hidden button isn't
+    // #7399, VB6 SP6 w7 and w10–w15 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md. The
+    // probe's raw log also prints Left 1140.095 and 2280.189 for the third and fifth buttons in a row. The hidden button isn't
     // from VB6: it checks that a button nobody sees doesn't stop w13's separator being the last.
     [AvaloniaTheory]
     [InlineData("w7", "AAAAs", "11123", "0|569.7638|1140.095|0|0", 1800, 2370)]
@@ -483,6 +484,9 @@ public class ToolbarRuntimeTests
     [InlineData("AAAAsd", "Buttons(6).Height", 1800)] // Dropdown after the separator's proposed break.
     [InlineData("AAAAs", "Height", 1815)] // w7's buttons at an unmeasured width.
     [InlineData("AAAs", "Height", 1815)] // w13's buttons at an unmeasured width.
+    [InlineData("AAAs", "Buttons(4).Left", 1815)]
+    [InlineData("AAAp", "Buttons(4).Top", 1800)] // A last placeholder overflowing the first row.
+    [InlineData("AAAp", "Height", 1800)]
     [InlineData("AAs", "Buttons(3).Top", 1200)] // A last separator overflowing a shorter first row.
     [InlineData("AsAAAsA", "Height", 1815)] // A separator that overflows a later row, away from 120 px.
     public void A_later_row_refuses_unmeasured_geometry(string buttons, string read, int clientWidth)
@@ -491,6 +495,25 @@ public class ToolbarRuntimeTests
 
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message
             .Should().Contain("#7399");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("AAAs", 1815)]
+    [InlineData("AAAp", 1800)]
+    public void Buttons_before_an_unmeasured_last_break_still_read(string buttons, int clientWidth)
+    {
+        var run = RunWrappingToolbar(buttons, """
+            Dim i As Integer
+            For i = 1 To 3
+                With Form1.Toolbar1.Buttons(i)
+                    Debug.Print "button|" & .Left & "|" & .Top & "|" & .Height
+                End With
+            Next
+            """, clientWidth: clientWidth);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Where(line => line.StartsWith("button|", StringComparison.Ordinal)).Should().Equal(
+            "button|0|30.04725|569.7638", "button|569.7638|30.04725|569.7638", "button|1140.095|30.04725|569.7638");
     }
 
     private static MDIChildRuntimeTests.Result RunWrappingToolbar(string buttons, string reads,
