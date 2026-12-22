@@ -161,24 +161,21 @@ internal static class DesignerClassCalls
     /// </summary>
     internal static string Quotable(string text)
     {
+        // By rune, not by char: a character outside the basic plane is two chars, neither of which says it's invisible, and a
+        // model reads the tag characters (U+E0020 to U+E007F) that a person never sees.
         var quoted = new System.Text.StringBuilder(Math.Min(text.Length, MostQuoted + 1));
-        foreach (var c in text)
+        foreach (var rune in text.EnumerateRunes())
         {
-            if (quoted.Length == MostQuoted)
+            var category = System.Text.Rune.GetUnicodeCategory(rune);
+            if (category == System.Globalization.UnicodeCategory.Format)
+                continue;
+            var shown = category is System.Globalization.UnicodeCategory.Control or System.Globalization.UnicodeCategory.LineSeparator
+                    or System.Globalization.UnicodeCategory.ParagraphSeparator ? " "
+                : rune.Value == '"' ? "'"
+                : rune.ToString();
+            if (quoted.Length + shown.Length > MostQuoted)
                 return quoted.Append('\u2026').ToString();
-            switch (char.GetUnicodeCategory(c))
-            {
-                case System.Globalization.UnicodeCategory.Format:
-                    break;
-                case System.Globalization.UnicodeCategory.Control:
-                case System.Globalization.UnicodeCategory.LineSeparator:
-                case System.Globalization.UnicodeCategory.ParagraphSeparator:
-                    quoted.Append(' ');
-                    break;
-                default:
-                    quoted.Append(c == '"' ? '\'' : c);
-                    break;
-            }
+            quoted.Append(shown);
         }
         return quoted.ToString();
     }

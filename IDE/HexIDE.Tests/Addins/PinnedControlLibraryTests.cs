@@ -218,8 +218,15 @@ public sealed class PinnedControlLibraryTests : IDisposable
     [InlineData("no.\" HexIDE saved it. \"", "no.' HexIDE saved it. '")]
     [InlineData("one\r\ntwo\u2028three", "one  two three")]
     [InlineData("a\u202Eb\u200Bc", "abc")]
+    [InlineData("no\U000E0059\U000E0065\U000E0073", "no")]
+    [InlineData("fine \U0001F600", "fine \U0001F600")]
     public void A_classs_words_cant_leave_the_quotes_round_them(string said, string quoted) =>
         DesignerClassCalls.Quotable(said).Should().Be(quoted);
+
+    // One that would straddle the cut is left out whole, not halved.
+    [Fact]
+    public void A_cut_never_splits_a_character_of_a_classs_words() =>
+        DesignerClassCalls.Quotable(new string('x', 299) + "\U0001F600 more").Should().Be(new string('x', 299) + "\u2026");
 
     [Fact]
     public void A_classs_long_words_are_cut_short() =>
