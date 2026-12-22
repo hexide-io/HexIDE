@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -246,15 +247,15 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
             var name = property.ToLowerInvariant();
             if (name is "orientation" or "appearance" or "arrows")
             {
-                var low = Convert.ToInt32(value.Value) & 0xffff;
+                var low = Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) & 0xffff;
                 if (name == "orientation") orientation = low <= 1 ? low : throw Invalid();
                 else if (name == "appearance") appearance = low <= 2 ? low : throw Invalid();
                 else arrows = low <= 2 ? low : throw Invalid();
             }
             else if (name == "mousepointer")
-                TrySetProperty(name, new Vb6Value(Convert.ToInt64(value.Value)));
+                TrySetProperty(name, new Vb6Value(Convert.ToInt64(value.Value, CultureInfo.InvariantCulture)));
             else if (name is "min" or "max" or "smallchange" or "largechange" or "value" or "enabled")
-                TrySetProperty(name, new Vb6Value(Convert.ToInt32(value.Value)));
+                TrySetProperty(name, new Vb6Value(Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)));
             else if (name is not ("left" or "top" or "width" or "height" or "tabindex" or "visible" or "tag" or "tooltiptext"))
                 throw Unimplemented("saved " + property);
         }
