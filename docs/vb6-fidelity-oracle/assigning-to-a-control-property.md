@@ -915,3 +915,32 @@ The numeric and quoted `Tag` gave the same answers, since a `Tag` holds a String
 
 **HexIDE:** #7539's last round pins these rows. A form's own member read through `As Form`, which VB6 reads late, is
 #7677.
+
+#### A bang on a held `Controls` collection, `CallByName` with 3, and a project class named `Control` (2026-12-22, #7539, SP6)
+
+**The question.** Astra's review of #7539's round 11 found three more shapes the matrix hadn't measured: a `!` lookup
+through a `Controls` collection held in a variable, `CallByName` given the literal call type 3, and a project class
+named `Control`. What does VB6 do with each?
+
+**The probe.** Six `Sub Main` projects, built and run as above as native code and as p-code at 08:3xZ, with the matrix's
+probes. Native code and p-code gave identical output. `Form1.Label1.Tag` was `"10"` in one project of each pair and `10`
+in the other, and the answers matched.
+
+| Read | VB6 |
+|---|---|
+| `co!Label1.Tag < v`, `co("Label1")…` and `co.Item("Label1")…`, with `Dim co As Object` set to `Form1.Controls` | late (False), all three |
+| `cv!Label1.Tag < v`, with `Dim cv As Variant` set to `Form1.Controls` | late |
+| `Form1.Controls!Label1.Tag < v` | late |
+| `CallByName(Form1, "Label1", VbGet).Tag < v`; `CallByName(Form1.Combo1, "List", VbGet, 0) < v` with `"10"` listed | late, both |
+| `CallByName(c, "F", VbGet) * 7000` and `CallByName(c, "F", 3) * 7000`, with `F` a public Integer field holding 5 | 35000, late, both |
+| in project `PQ`, a class `Control` whose `P` returns Integer 5: `Dim a(0) As PQ.Control`, `a(0).P * 7000`; `Dim s As PQ.Control`, `s.P * 7000` | error 6, early, both |
+
+**What it shows.**
+- **A `Controls` collection's items read late,** through `!`, the default and `Item` alike. Each is a Variant, as a
+  Collection's item is.
+- **`CallByName` with 3 reads late, as with `VbGet` (2).** Its result is a Variant either way.
+- **A project class named `Control` is that class.** Declared with its project's name, it reads early, as `Image` and
+  `Label` did in the section above.
+
+**HexIDE:** #7539 pins the `Controls` rows and the `PQ.Control` array. `CallByName` with 3 and `Form1.Controls!Label1`
+are #7677's, and #7617 holds the dotted `Controls!Name` form.
