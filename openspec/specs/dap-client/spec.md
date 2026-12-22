@@ -7,10 +7,6 @@ library boundary, asynchronous launch/inspection sessions, and explicit JSON-con
 run-control routing and remote Locals/Call Stack presentation.
 Optional shared capture makes wire traffic and process diagnostics available to inspector and export consumers.
 
-> **Not yet met:** #696's decision has the first F5 ask which runner to use in any project two can run. Only the
-> slice where the interpreter would otherwise be F5's default is built (#5917). A project only add-ins run, which two
-> launches claim, still starts its own add-in's first launch without asking (#6238).
-
 ## Requirements
 
 ### Requirement: Schema-derived protocol coverage
@@ -339,10 +335,10 @@ gutter marks of the project, as a launch file's is.
 - **AND** the choice is there the next time the project opens
 
 ### Requirement: F5 launch choice and profile default
-F5 SHALL honor an explicit user choice, including the interpreter, first. Otherwise, F5 SHALL use the profile's
-`defaultRunner` when the named launch is registered and claims the project. If that profile launch is missing
-or does not claim the project, the status bar SHALL report it once per project in a session and F5 SHALL use the
-usual default. Applying a profile default SHALL leave the user sidecar and project files untouched.
+F5 SHALL honor an explicit choice first, including the interpreter. Otherwise it SHALL use the profile's
+`defaultRunner` if registered and claiming the project, and SHALL leave the user sidecar and project files untouched.
+If the profile runner is unavailable, F5 SHALL follow the runner prompt and usual default rules. The status bar SHALL
+report the unavailable runner once per project in a session when F5 starts a runner.
 
 #### Scenario: A profile names an applicable launch
 - **GIVEN** a profile names a registered launch that claims the startup project and the project has no stored choice
@@ -366,21 +362,25 @@ that same add-in's first registered launch when it runs the project.
 
 #### Scenario: An add-in project has its own launch
 - **GIVEN** the startup project's type came from an add-in and it has no stored F5 choice
-- **WHEN** that add-in has registered a launch that runs the project
+- **WHEN** that add-in's first registered launch is the only one that runs the project and the user presses F5
 - **THEN** F5 runs the first launch that add-in registered, and F5 Runs checks it
 - **AND** the status bar names it and points to F5 Runs once per project in the session
 
 ### Requirement: Default F5 launch notice
-The status bar SHALL name the default launch and direct the user to Run > F5 Runs once per project in a session.
+When F5 starts a default launch, the status bar SHALL name it and direct the user to Run > F5 Runs once per project
+in a session. A start that asks which runner to use SHALL show no default launch notice.
 
 #### Scenario: F5 uses a default launch
 - **WHEN** F5 uses the default launch
 - **THEN** the status bar names the default launch and directs the user to Run > F5 Runs once per project in a session
+- **AND** the notice stays visible through ordinary adapter startup updates and includes the unavailable profile runner if one is reported for that start
 
 ### Requirement: First F5 runner prompt
-When the usual default would be the interpreter and a contributed launch also runs the project, the first F5
-SHALL ask which to use instead (this slice of #696's decision; see the note under Purpose), listing In the IDE
-first, and SHALL keep the answer as the project's stored choice. Cancelling SHALL start nothing and keep nothing.
+When two or more runners can run the project and no stored choice or applicable profile runner exists, the first
+F5 SHALL ask which runner to use (#696). It SHALL list In the IDE first if available, then the launches that claim
+the project. If only launches can run it, the first eligible launch from the project's own add-in SHALL come first
+when offered. F5 SHALL select the first entry and store the answer as the project's choice. Cancelling SHALL start
+nothing and keep nothing.
 
 #### Scenario: An add-in offers a launch
 - **GIVEN** the stock profile and an interpreter startup project with no stored choice
@@ -388,8 +388,15 @@ first, and SHALL keep the answer as the project's stored choice. Cancelling SHAL
 - **THEN** F5 asks whether to run it in the IDE or with the launch, and F5 Runs and Start Once With list the launch
 - **AND** the answer is kept as the stored choice, and later F5s run it without asking
 
+#### Scenario: Only contributed launches run the project
+- **GIVEN** the IDE's run engine cannot run the startup project and it has no stored choice or applicable profile runner
+- **WHEN** two or more contributed launches claim it and the user presses F5
+- **THEN** F5 asks which launch to use without showing In the IDE or a default launch notice
+- **AND** the first eligible launch from the project's own add-in is selected if offered
+- **AND** the answer is kept as the stored choice, and later F5s run it without asking
+
 #### Scenario: The first F5's question is cancelled
-- **GIVEN** an interpreter startup project with no stored choice that a contributed launch runs
+- **GIVEN** F5 asks which runner to use for the startup project
 - **WHEN** the user cancels F5's question
 - **THEN** nothing starts, no choice is kept, and the next F5 asks again
 
@@ -405,7 +412,7 @@ stored choice.
 - **AND** In the IDE appears only for a stored In the IDE choice, which is shown checked
 
 ### Requirement: Stored F5 launch choice
-The choice SHALL be remembered per project, for that user, in the user sidecar, by the contributing add-in's id
+The choice SHALL be remembered per project, for that user, in the user's profile (#5922), by the contributing add-in's id
 and the launch's title. A chosen launch that is gone or no longer runs the project SHALL leave F5 to the
 interpreter, with a status message that says so, and SHALL stay chosen, shown under F5 Runs as not available so
 the user can set it back.
@@ -425,8 +432,8 @@ stay the interpreter's.
 
 ### Requirement: Contributed launch eligibility and F5 enablement
 Whether a launch runs the project SHALL be asked when the Run menu opens or a run starts. For F5's enabled
-state on an add-in project, the effective launch's answer SHALL be kept until the choice, launch or described
-project changes, rather than asked at every edit.
+state on an add-in project, answers from its effective launch or the launches checked to enable the runner prompt
+SHALL be reused at requery until the choice, launch or described project changes.
 
 #### Scenario: A run starts
 - **WHEN** a run starts
