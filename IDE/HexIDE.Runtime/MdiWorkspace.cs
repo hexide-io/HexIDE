@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
+using HexIDE.Runtime.Running;
 
 namespace HexIDE.Runtime;
 
@@ -24,6 +25,8 @@ internal sealed class MdiWorkspace : Canvas
     private const double ScrollBarSize = 17;
     private readonly List<MdiChildFrame> activationOrder = [];
     private readonly List<MdiChildFrame> windowListOrder = [];
+    // When the last shown child hides, its Deactivate waits for another child to take over (#7256).
+    private MdiChildFrame? pendingDeactivate;
     private readonly MdiWindowListMenu? windowListMenu;
     private readonly VBMenuBar menuBar;
     private readonly Menu ownMenus = new();
@@ -221,18 +224,41 @@ internal sealed class MdiWorkspace : Canvas
             SwitchTo(NextChild(child));
     }
 
-    internal void RemoveFromActivation(MdiChildFrame child)
+    internal void CheckChildHide(MdiChildFrame child)
+    {
+        if (!child.IsShown || child.State == WindowState.Minimized)
+            return;
+        var others = Children.OfType<MdiChildFrame>().Where(frame => frame != child && frame.IsShown);
+        if (others.Any() && others.All(frame => frame.State == WindowState.Minimized))
+            throw MDIFormRunRefusal.For("Hiding the last visible MDI child while another is minimized", 7744);
+    }
+
+    // Whether the waiting Deactivate runs at an unload isn't measured. With no handler for it, a program can't tell.
+    internal void CheckChildUnload()
+    {
+        if (pendingDeactivate?.Context.Handles("Form_Deactivate") == true)
+            throw MDIFormRunRefusal.For("Unloading an MDI child while Deactivate is pending", 7744);
+    }
+
+    internal void RemoveFromActivation(MdiChildFrame child, bool unloading)
     {
         activationOrder.Remove(child);
         var removed = windowListOrder.Remove(child);
         if (ReferenceEquals(ActiveChild, child))
-            SwitchTo(Unloading ? null : NextChild(child), unloading: true);
+        {
+            var next = Unloading ? null : NextChild(child);
+            if (!unloading && !Unloading && next is null)
+                pendingDeactivate = child;
+            SwitchTo(next, unloading);
+        }
         else if (removed)
             UpdateWindowList();
     }
 
     internal void Detach(MdiChildFrame child)
     {
+        if (ReferenceEquals(pendingDeactivate, child))
+            pendingDeactivate = null;
         activationOrder.Remove(child);
         var removed = windowListOrder.Remove(child);
         if (ReferenceEquals(ActiveChild, child))
@@ -270,10 +296,20 @@ internal sealed class MdiWorkspace : Canvas
         {
             previous.BlurControl();
             previous.Context.BlurForm();
-            previous.Context.ExecuteFormEvent("Deactivate");
+            if (!ReferenceEquals(previous, pendingDeactivate))
+                previous.Context.ExecuteFormEvent("Deactivate");
         }
         if (next is not null)
         {
+            var deferred = pendingDeactivate;
+            pendingDeactivate = null;
+            if (ReferenceEquals(deferred, next))
+            {
+                next.RestoreControlFocus();
+                next.Context.FocusFormWithoutControl(raiseEvent: false);
+                return;
+            }
+            deferred?.Context.ExecuteFormEvent("Deactivate");
             ParentForm.BlurControl();
             next.Context.ExecuteFormEvent("Activate");
             next.Context.FocusFirstControl();
