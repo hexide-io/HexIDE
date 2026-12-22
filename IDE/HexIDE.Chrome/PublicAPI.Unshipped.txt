@@ -35,9 +35,6 @@ HexIDE.Chrome.BevelShape.TabSelected = 12 -> HexIDE.Chrome.BevelShape
 HexIDE.Chrome.BevelShape.ThinRaised = 8 -> HexIDE.Chrome.BevelShape
 HexIDE.Chrome.BevelShape.ThinSunken = 9 -> HexIDE.Chrome.BevelShape
 HexIDE.Chrome.BevelShape.Window = 5 -> HexIDE.Chrome.BevelShape
-override HexIDE.Chrome.Bevel.ArrangeOverride(Avalonia.Size finalSize) -> Avalonia.Size
-override HexIDE.Chrome.Bevel.MeasureOverride(Avalonia.Size availableSize) -> Avalonia.Size
-override HexIDE.Chrome.Bevel.OnAttachedToLogicalTree(Avalonia.LogicalTree.LogicalTreeAttachmentEventArgs! e) -> void
 override HexIDE.Chrome.Bevel.Render(Avalonia.Media.DrawingContext! context) -> void
 static readonly HexIDE.Chrome.Bevel.BackgroundProperty -> Avalonia.StyledProperty<Avalonia.Media.IBrush?>!
 static readonly HexIDE.Chrome.Bevel.BorderThicknessProperty -> Avalonia.StyledProperty<Avalonia.Thickness>!

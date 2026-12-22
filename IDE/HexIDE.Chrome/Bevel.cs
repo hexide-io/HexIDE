@@ -60,12 +60,13 @@ public enum BevelShape
 /// 2026-12-22, #7491).
 /// </para>
 /// <para>
-/// <see cref="BorderThickness"/> is how far the child is inset, and with none there's no edge either, so a view that asks for a
-/// borderless control still gets one. The edges can be thicker than the inset: they're drawn over the child's padding, so a
-/// control keeps the size it has in the core look.
+/// <see cref="BorderThickness"/> is how far the child is inset, never how thick an edge is, which <see cref="Shape"/> says. With
+/// no thickness there's no edge either, so a view that asks for a borderless control still gets one, but one side's thickness is
+/// enough for all four edges. The edges can be thicker than the inset: they're drawn over the child's padding, so a control
+/// keeps the size it has in the core look.
 /// </para>
 /// </remarks>
-public class Bevel : Decorator
+public sealed class Bevel : Decorator
 {
     public static readonly StyledProperty<BevelShape> ShapeProperty = AvaloniaProperty.Register<Bevel, BevelShape>(nameof(Shape));
     public static readonly StyledProperty<IBrush?> BackgroundProperty = Border.BackgroundProperty.AddOwner<Bevel>();
@@ -84,8 +85,10 @@ public class Bevel : Decorator
     {
         AffectsRender<Bevel>(ShapeProperty, BackgroundProperty, BorderThicknessProperty, HighlightProperty, LightProperty, ShadowProperty,
             DarkShadowProperty, FrameProperty, FlatOnToolbarsProperty, IsHotProperty);
-        AffectsMeasure<Bevel>(ShapeProperty, BorderThicknessProperty);
-        AffectsArrange<Bevel>(ShapeProperty, FlatOnToolbarsProperty);
+        // The edges' brushes too: with an edge to draw, the inset is rounded to whole pixels.
+        AffectsMeasure<Bevel>(ShapeProperty, BorderThicknessProperty, HighlightProperty, LightProperty, ShadowProperty, DarkShadowProperty,
+            FrameProperty);
+        AffectsArrange<Bevel>(FlatOnToolbarsProperty);
     }
 
     /// <summary>The edges it draws.</summary>
@@ -112,7 +115,10 @@ public class Bevel : Decorator
     /// <summary>The frame around a default or pressed button.</summary>
     public IBrush? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
 
-    /// <summary>Whether, on one of the main window's toolbars, it stays flat until the pointer is over it.</summary>
+    /// <summary>
+    /// Whether it stays flat on a toolbar until the pointer is over it. A toolbar is any element with the style class
+    /// <c>toolbar</c> that it's inside when it's attached, as the main window's four are.
+    /// </summary>
     public bool FlatOnToolbars { get => GetValue(FlatOnToolbarsProperty); set => SetValue(FlatOnToolbarsProperty, value); }
 
     /// <summary>Whether the pointer is over the control it frames.</summary>
@@ -147,18 +153,26 @@ public class Bevel : Decorator
         ? new Size(2 * Line, 2 * Line)
         : MeasureChild(availableSize);
 
-    // The inset isn't rounded, only the edges are. The child's own arrange rounds where it lands, which is what a view laid out with
-    // ClassicBorderDecorator had, so one that changed to this control kept its layout to the pixel at 125% and 150%.
     private Size MeasureChild(Size availableSize)
     {
-        var inset = BorderThickness + Padding;
+        var inset = Inset;
         Child?.Measure(availableSize.Deflate(inset));
         return (Child?.DesiredSize ?? default).Inflate(inset);
     }
 
+    /// <summary>
+    /// How far the child is inset. With edges to draw it's whole device pixels, as they are, so that a child with a background of
+    /// its own never covers one. With none it isn't rounded: a view laid out with ClassicBorderDecorator had that, and one that
+    /// changed to this control keeps its layout to the pixel at 125% and 150%.
+    /// </summary>
+    private Thickness Inset => (HasEdges ? LayoutHelper.RoundLayoutThickness(BorderThickness, Scale) : BorderThickness) + Padding;
+
+    private bool HasEdges => Shape != BevelShape.None
+        && (Highlight is not null || Light is not null || Shadow is not null || DarkShadow is not null || Frame is not null);
+
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var room = new Rect(finalSize).Deflate(BorderThickness + Padding);
+        var room = new Rect(finalSize).Deflate(Inset);
         if (Drawn is BevelShape.Pressed or BevelShape.Held)
             room = room.Translate(new Vector(Line, Line));
         Child?.Arrange(room);

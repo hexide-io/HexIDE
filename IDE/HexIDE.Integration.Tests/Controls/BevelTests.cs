@@ -10,6 +10,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Classic.Avalonia.Theme;
 using HexIDE.Automation;
 using HexIDE.Chrome;
 using HexIDE.Integration.Tests.Automation;
@@ -31,7 +32,8 @@ public class BevelTests : WindowTestFixture
         Shadow = new SolidColorBrush(Shadow), DarkShadow = new SolidColorBrush(DarkShadow), Frame = new SolidColorBrush(Frame),
     };
 
-    private static async Task<Color[,]> Drawn(Control content, double scaling, Action<Window>? then = null)
+    // With changes, each is made once the window has been drawn as it was, so what isn't drawn again shows the old picture.
+    private static async Task<Color[,]> Drawn(Control content, double scaling, params Action[] changes)
     {
         var window = new Window { Width = 60, Height = 40, Background = new SolidColorBrush(Behind), Content = content, ShowActivated = false };
         try
@@ -39,9 +41,14 @@ public class BevelTests : WindowTestFixture
             window.Show();
             window.SetRenderScaling(scaling);
             window.UpdateLayout();
-            then?.Invoke(window);
             Dispatcher.UIThread.RunJobs();
             var size = new PixelSize((int)(60 * scaling), (int)(40 * scaling));
+            foreach (var change in changes)
+            {
+                (await SnapshotComposerTests.Drawn(SnapshotComposer.ComposeAsync(window, new PixelRect(size), [], scaling))).Dispose();
+                change();
+                Dispatcher.UIThread.RunJobs();
+            }
             using var snapshot = await SnapshotComposerTests.Drawn(SnapshotComposer.ComposeAsync(window, new PixelRect(size), [], scaling));
             using var readable = SnapshotComposerTests.Readable(snapshot.Image);
             var bytes = new byte[size.Width * size.Height * 4];
@@ -60,13 +67,20 @@ public class BevelTests : WindowTestFixture
         finally { window.Close(); }
     }
 
-    // The colours met from the left edge to the right one across the middle, each with how many device pixels it takes.
-    private static (Color Colour, int Width)[] Across(Color[,] pixels, int y)
+    // The colours met from the left edge to the right one along a row, each with how many device pixels it takes.
+    private static (Color Colour, int Width)[] Across(Color[,] pixels, int y) =>
+        Runs(Enumerable.Range(0, pixels.GetLength(0)).Select(x => pixels[x, y]));
+
+    // The same from the top edge to the bottom one, down a column.
+    private static (Color Colour, int Width)[] Down(Color[,] pixels, int x) =>
+        Runs(Enumerable.Range(0, pixels.GetLength(1)).Select(y => pixels[x, y]));
+
+    private static (Color Colour, int Width)[] Runs(IEnumerable<Color> line)
     {
         var runs = new List<(Color, int)>();
-        for (var x = 0; x < pixels.GetLength(0) && pixels[x, y] != Behind; x++)
-            if (runs.Count > 0 && runs[^1].Item1 == pixels[x, y]) runs[^1] = (runs[^1].Item1, runs[^1].Item2 + 1);
-            else runs.Add((pixels[x, y], 1));
+        foreach (var colour in line.TakeWhile(colour => colour != Behind))
+            if (runs.Count > 0 && runs[^1].Item1 == colour) runs[^1] = (colour, runs[^1].Item2 + 1);
+            else runs.Add((colour, 1));
         return [.. runs];
     }
 
@@ -87,16 +101,58 @@ public class BevelTests : WindowTestFixture
                  })
         {
             var pixels = await Drawn(Bevel(shape), scaling);
-            var across = Across(pixels, (int)(12 * scaling));
-            across.Select(run => run.Colour).Should().Equal(expected, $"{shape} at {scaling}");
-            across.Select(run => run.Width).Should().Equal([outer, inner, (int)(40 * scaling) - 2 * (outer + inner), inner, outer], $"{shape} at {scaling}");
+            foreach (var (runs, length) in new[] { (Across(pixels, (int)(12 * scaling)), 40), (Down(pixels, (int)(20 * scaling)), 24) })
+            {
+                runs.Select(run => run.Colour).Should().Equal(expected, $"{shape} at {scaling}");
+                runs.Select(run => run.Width).Should().Equal([outer, inner, (int)(length * scaling) - 2 * (outer + inner), inner, outer], $"{shape} at {scaling}");
+            }
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1.0, 1, 1)]
+    [InlineData(1.25, 1, 1)]
+    [InlineData(1.5, 2, 1)]
+    [InlineData(1.75, 2, 2)]
+    [InlineData(2.0, 2, 2)]
+    public async Task AButtonsFramedShapesTakeWholeDevicePixels(double scaling, int line, int inner)
+    {
+        var width = (int)(40 * scaling);
+        var middle = (int)(12 * scaling);
+        Across(await Drawn(Bevel(BevelShape.RaisedDefault), scaling), middle).Should().Equal((Frame, line), (Highlight, line), (Light, inner),
+            (Face, width - 4 * line - 2 * inner), (Shadow, inner), (DarkShadow, line), (Frame, line));
+        Across(await Drawn(Bevel(BevelShape.Pressed), scaling), middle).Should().Equal((Frame, line), (Shadow, inner),
+            (Face, width - 2 * (line + inner)), (Shadow, inner), (Frame, line));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1.0, 1, 2)]
+    [InlineData(1.25, 1, 2)]
+    [InlineData(1.5, 2, 3)]
+    [InlineData(2.0, 2, 4)]
+    public async Task ATabIsOpenBelowAndStandsLowerBehindTheSelectedOne(double scaling, int line, int lower)
+    {
+        var (width, height) = ((int)(40 * scaling), (int)(24 * scaling));
+        var selected = await Drawn(Bevel(BevelShape.TabSelected), scaling);
+        var behind = await Drawn(Bevel(BevelShape.Tab), scaling);
+
+        var edges = new[] { (Highlight, line), (Light, line), (Face, width - 4 * line), (Shadow, line), (DarkShadow, line) };
+        Across(selected, height / 2).Should().Equal(edges);
+        Across(behind, height / 2).Should().Equal(edges);
+        Down(selected, width / 2).Should().Equal((Highlight, line), (Light, line), (Face, height - 2 * line));
+        behind[width / 2, lower - 1].Should().Be(Behind);
+        behind[width / 2, lower].Should().Be(Highlight);
+        behind[width / 2, height - lower].Should().Be(Behind, "it stops where the page's own edge starts");
+        // One line of each top corner is cut.
+        (selected[0, 0], selected[2 * line - 1, 0], selected[line, line]).Should().Be((Behind, Behind, Highlight));
+        (selected[width - 1, 0], selected[width - line - 1, line]).Should().Be((Behind, DarkShadow));
     }
 
     [AvaloniaTheory]
     [InlineData(1.0, 1)]
     [InlineData(1.25, 1)]
     [InlineData(1.5, 2)]
+    [InlineData(1.75, 2)]
     [InlineData(2.0, 2)]
     public async Task AThinEdgeAndTheGroovesTakeWholeDevicePixels(double scaling, int line)
     {
@@ -135,7 +191,7 @@ public class BevelTests : WindowTestFixture
 
         var pixels = await Drawn(bevel, 1);
 
-        // Its edges' room is left clear, as the core look has always had it.
+        // Its edges' room is left clear.
         pixels[1, 12].Should().Be(Behind);
         pixels[2, 12].Should().Be(Face);
         pixels[37, 12].Should().Be(Face);
@@ -145,6 +201,107 @@ public class BevelTests : WindowTestFixture
     [AvaloniaFact]
     public async Task WithNoThicknessItDrawsNoEdge() =>
         Across(await Drawn(Bevel(BevelShape.Raised, 0), 1), 12).Should().Equal((Face, 40));
+
+    // Rounding the inset as an edge is rounded would end or start a child with its own background on one of them.
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(1.75)]
+    [InlineData(2.0)]
+    public async Task AChildWithItsOwnBackgroundCoversNoEdgeAndLeavesNoGap(double scaling)
+    {
+        foreach (var (shape, thickness, edges) in new[] { (BevelShape.ThinSunken, 1, 1), (BevelShape.Sunken, 2, 2), (BevelShape.Window, 2, 2) })
+        {
+            Border Child() => new() { Background = new SolidColorBrush(Color.Parse("#FFFFFF")) };
+            var empty = await Drawn(Bevel(shape, thickness), scaling);
+            var filled = await Drawn(Bevel(shape, thickness, Child()), scaling);
+
+            foreach (var (without, with) in new[]
+                     {
+                         (Across(empty, (int)(12 * scaling)), Across(filled, (int)(12 * scaling))),
+                         (Down(empty, (int)(20 * scaling)), Down(filled, (int)(20 * scaling))),
+                     })
+            {
+                without.Should().HaveCount(2 * edges + 1);
+                with.Should().Equal(without.Select(run => run.Colour == Face ? (Colors.White, run.Width) : run), $"{shape} at {scaling}");
+            }
+        }
+    }
+
+    // The frames that were Classic.Avalonia's: with no colours set, a view that changed to this control kept its layout.
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(1.75)]
+    [InlineData(2.0)]
+    public void WithNoColoursItLaysItsChildOutAsTheDecoratorItReplacedDid(double scaling)
+    {
+        (Size Wanted, Rect Child) Laid(Decorator frame)
+        {
+            var child = new Border { MinWidth = 13.3, MinHeight = 7.7 };
+            frame.Child = child;
+            frame.HorizontalAlignment = HorizontalAlignment.Left;
+            frame.VerticalAlignment = VerticalAlignment.Top;
+            var window = new Window { Width = 60, Height = 40, Content = frame, ShowActivated = false };
+            try
+            {
+                window.Show();
+                window.SetRenderScaling(scaling);
+                window.UpdateLayout();
+                return (frame.DesiredSize, child.Bounds);
+            }
+            finally { window.Close(); }
+        }
+
+        foreach (var (shape, style) in new[]
+                 {
+                     (BevelShape.Sunken, ClassicBorderStyle.Sunken), (BevelShape.Window, ClassicBorderStyle.Raised),
+                     (BevelShape.ThinRaised, ClassicBorderStyle.ThinRaised), (BevelShape.ThinSunken, ClassicBorderStyle.Sunken),
+                 })
+        foreach (var thickness in new[] { new Thickness(0), new Thickness(1), new Thickness(2), new Thickness(3), new Thickness(2, 2, 1, 1) })
+        foreach (var padding in new[] { new Thickness(0), new Thickness(10, 6), new Thickness(1.5) })
+            Laid(new Bevel { Shape = shape, BorderThickness = thickness, Padding = padding })
+                .Should().Be(Laid(new ClassicBorderDecorator { BorderStyle = style, BorderThickness = thickness, Padding = padding }),
+                    $"{shape}, thickness {thickness}, padding {padding}, at {scaling}");
+    }
+
+    [AvaloniaFact]
+    public async Task AChangeWhileItIsShownIsDrawn()
+    {
+        async Task<(Color, int)[]> After(Action<Bevel> change, Action<Bevel>? first = null)
+        {
+            var bevel = Bevel(BevelShape.Raised);
+            bevel.Child = new Border { Background = new SolidColorBrush(Color.Parse("#FFFFFF")) };
+            first?.Invoke(bevel);
+            return Across(await Drawn(bevel, 1, () => change(bevel)), 12);
+        }
+        (Color, int)[] Framed(Color a, Color b, Color c, Color d) => [(a, 1), (b, 1), (Colors.White, 36), (c, 1), (d, 1)];
+
+        (await After(_ => { })).Should().Equal(Framed(Highlight, Light, Shadow, DarkShadow));
+        (await After(bevel => bevel.Shape = BevelShape.Sunken)).Should().Equal(Framed(Shadow, DarkShadow, Light, Highlight));
+        (await After(bevel => bevel.BorderThickness = new Thickness(3)))
+            .Should().Equal((Highlight, 1), (Light, 1), (Face, 1), (Colors.White, 34), (Face, 1), (Shadow, 1), (DarkShadow, 1));
+        (await After(bevel => bevel.Highlight = new SolidColorBrush(Frame))).Should().Equal(Framed(Frame, Light, Shadow, DarkShadow));
+        (await After(bevel => bevel.Light = new SolidColorBrush(Frame))).Should().Equal(Framed(Highlight, Frame, Shadow, DarkShadow));
+        (await After(bevel => bevel.Shadow = new SolidColorBrush(Frame))).Should().Equal(Framed(Highlight, Light, Frame, DarkShadow));
+        (await After(bevel => bevel.DarkShadow = new SolidColorBrush(Frame))).Should().Equal(Framed(Highlight, Light, Shadow, Frame));
+        (await After(bevel => bevel.Background = new SolidColorBrush(Frame), bevel => bevel.Child = null))
+            .Should().Equal((Highlight, 1), (Light, 1), (Frame, 36), (Shadow, 1), (DarkShadow, 1));
+        (await After(bevel => bevel.Frame = new SolidColorBrush(Light), bevel => bevel.Shape = BevelShape.Pressed))
+            .Should().StartWith([(Light, 1), (Shadow, 1)]);
+    }
+
+    [AvaloniaFact]
+    public async Task ThePointerComingOverAToolbarsButtonIsDrawn()
+    {
+        var bevel = Bevel(BevelShape.Raised, 1);
+        bevel.FlatOnToolbars = true;
+        var toolbar = new Panel { Classes = { "toolbar" }, Children = { bevel } };
+
+        Across(await Drawn(toolbar, 1, () => bevel.IsHot = true), 12).Should().Equal((Highlight, 1), (Face, 38), (Shadow, 1));
+    }
 
     [AvaloniaFact]
     public void PressedMovesItsChildDownAndRight()

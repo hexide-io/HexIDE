@@ -27,9 +27,10 @@
                                   BorderThickness="2"
                                   Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
                                   Padding="10,6">
-                        <chrome:Bevel Shape="Sunken" BorderThickness="3"
-                                      Background="{DynamicResource {x:Static commonControls:SystemColors.DesktopBrushKey}}">
-                        <Canvas x:Name="ScreenCanvas" ClipToBounds="True">
+                        <chrome:Bevel Shape="Sunken" BorderThickness="3">
+                        <!-- Its background is the screen's, so that it starts where the screen does, not at the bevel's edge. -->
+                        <Canvas x:Name="ScreenCanvas" ClipToBounds="True"
+                                Background="{DynamicResource {x:Static commonControls:SystemColors.DesktopBrushKey}}">
                             <Border IsVisible="{CompiledBinding HasForm}"
                                     Canvas.Left="{CompiledBinding ThumbLeft}"
                                     Canvas.Top="{CompiledBinding ThumbTop}"
