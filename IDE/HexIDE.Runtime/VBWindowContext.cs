@@ -464,6 +464,9 @@ public class VBWindowContext : IModuleExecutionRoot
     // Set while QueryUnload and Unload run. An Unload from inside them does nothing, as in VB6 (measured).
     private bool unloading;
 
+    // A reload reuses the form instance in a new context and clears its FormUnloaded (#7748).
+    private bool unloaded;
+
     // Set once the form has unloaded and until its Terminate has run, which waits for the handler that unloaded it.
     private bool terminatePending;
 
@@ -539,6 +542,7 @@ public class VBWindowContext : IModuleExecutionRoot
         form.FormLoaded = false;
         await StopControls();
         form.FormUnloaded = true;
+        unloaded = true;
         HoldControls(form);
         // A form's own hide clears ownership first: Avalonia hides a window's owned windows with it, and an unloaded owner
         // must not take the modal form it owns off the screen (#4618 review).
@@ -918,7 +922,7 @@ public class VBWindowContext : IModuleExecutionRoot
         Events.Raise(name, async () =>
         {
             var form = EnsureInstance();
-            if (RunIsOver() || form.FormUnloaded || Program is not null && !form.FormLoaded)
+            if (RunIsOver() || unloaded || form.FormUnloaded || Program is not null && !form.FormLoaded)
                 return;
             await Dispatch(async () =>
             {
@@ -948,7 +952,8 @@ public class VBWindowContext : IModuleExecutionRoot
         {
             // An event that waited while the run ended runs nothing, and neither does one for a form that has unloaded,
             // whose window and controls VB6 has destroyed, or, in a program, one not loaded yet, which has none (#822).
-            if (RunIsOver() || form.FormUnloaded || Program is not null && !form.FormLoaded)
+            // The reload case was measured in VB6 for Form_LostFocus and Form_Deactivate only (#7748).
+            if (RunIsOver() || unloaded || form.FormUnloaded || Program is not null && !form.FormLoaded)
                 return;
             // Asked at its turn, not when it was raised (#1344).
             if (when is not null && !when())

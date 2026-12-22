@@ -199,6 +199,56 @@ public class MDIChildRuntimeTests
             "MDIForm1 Unload", "MDIForm1 Terminate", "Form1 Terminate");
     }
 
+    // #7748 and oracle PR #7780: the old child's LostFocus and Deactivate never reach DoEvents.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Posted_child_focus_events_end_with_the_unloaded_window(bool reload)
+    {
+        var run = RunQueuedActivation(reload, ordinaryForm: false);
+
+        Printed(run, [.. InitialShow, "Form1 GotFocus", "Form2 Initialize", "Form2 Load", "Form2 Resize",
+            "Form1 QueryUnload|1", "Form1 Unload", .. AfterQueuedUnload(reload)]);
+    }
+
+    internal static Result RunQueuedActivation(bool reload, bool ordinaryForm) => Run($"""
+        Form1.Show
+        DoEvents
+        Form2.Show
+        Unload Form1
+        {(reload ? "Form1.Show\nForm1.Caption = \"fresh\"" : "")}
+        Debug.Print "before DoEvents"
+        DoEvents
+        Debug.Print Form2.Caption
+        {(reload ? "Debug.Print Form1.Caption" : "")}
+        """, ordinaryForm: ordinaryForm, logQueuedActivation: true);
+
+    internal static string[] AfterQueuedUnload(bool reload) => reload
+        ? ["Form1 Load", "Form1 Resize", "before DoEvents", "Form2 Activate", "Form2 GotFocus",
+            "Form2 LostFocus", "Form2 Deactivate", "Form1 Activate", "Form1 GotFocus", "Form2", "fresh"]
+        : ["before DoEvents", "Form2 Activate", "Form2 GotFocus", "Form2"];
+
+    [AvaloniaFact]
+    public void A_child_reloaded_with_no_pending_events_raises_its_new_events()
+    {
+        var run = Run("""
+            Form1.Show
+            DoEvents
+            Form2.Show
+            DoEvents
+            Unload Form1
+            Form1.Show
+            Form1.Caption = "fresh"
+            DoEvents
+            Debug.Print Form1.Caption
+            """, logQueuedActivation: true);
+
+        Printed(run, [.. InitialShow, "Form1 GotFocus", "Form2 Initialize", "Form2 Load", "Form2 Resize",
+            "Form1 LostFocus", "Form1 Deactivate", "Form2 Activate", "Form2 GotFocus", "Form1 QueryUnload|1",
+            "Form1 Unload", "Form1 Load", "Form1 Resize", "Form2 LostFocus", "Form2 Deactivate", "Form1 Activate",
+            "Form1 GotFocus", "fresh"]);
+    }
+
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(1.5)]
@@ -819,14 +869,14 @@ public class MDIChildRuntimeTests
         IDeserializeErrorSink? errorSink = null, Action<VBFormRuntime, string>? onOutput = null, int clientHeight = 2000,
         int? clientWidth = null, string form1Load = "", string form2Blocks = "", int mdiClientWidth = 4560,
         int mdiClientHeight = 3015, string? userControlName = null, bool userControlPlaceholder = false,
-        string? userControlSource = null)
+        string? userControlSource = null, bool logQueuedActivation = false)
     {
         var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
             mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible, form1Resize: form1Resize,
             form1Events: form1Events, errorSink: errorSink, clientHeight: clientHeight, clientWidth: clientWidth,
             form1Load: form1Load, form2Blocks: form2Blocks, mdiClientWidth: mdiClientWidth, mdiClientHeight: mdiClientHeight,
             userControlName: userControlName, userControlPlaceholder: userControlPlaceholder,
-            userControlSource: userControlSource);
+            userControlSource: userControlSource, logQueuedActivation: logQueuedActivation);
 
         var run = new Result([], []);
         var owner = new Window();
@@ -892,7 +942,7 @@ public class MDIChildRuntimeTests
         bool childLoadVisible = false, string form1Resize = "", string form1Events = "", IDeserializeErrorSink? errorSink = null,
         int clientHeight = 2000, int? clientWidth = null, string form1Load = "", string form2Blocks = "",
         int mdiClientWidth = 4560, int mdiClientHeight = 3015, string? userControlName = null,
-        bool userControlPlaceholder = false, string? userControlSource = null)
+        bool userControlPlaceholder = false, string? userControlSource = null, bool logQueuedActivation = false)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
         var components = new Dictionary<string, ComponentBaseClass>(StringComparer.OrdinalIgnoreCase);
@@ -960,6 +1010,15 @@ public class MDIChildRuntimeTests
             var extraEvents = prefix == "MDIForm" ? mdiEvents : name == "Form1" ? form1Events : "";
             var loadBody = prefix == "MDIForm" ? mdiLoad : name == "Form1" ? form1Load : "";
             var activateBody = prefix == "MDIForm" ? mdiActivate : childActivate;
+            var deactivateBody = logQueuedActivation && name == "Form1" ? "Me.Caption = \"changed\"" : "";
+            var focusEvents = logQueuedActivation && prefix == "Form" ? $"""
+                Private Sub Form_GotFocus()
+                    Debug.Print "{name} GotFocus"
+                End Sub
+                Private Sub Form_LostFocus()
+                    Debug.Print "{name} LostFocus"
+                End Sub
+                """ : "";
             var source = header + "\r\n" + $"""
                 Private Sub {prefix}_Initialize()
                     Debug.Print "{name} Initialize"
@@ -978,6 +1037,7 @@ public class MDIChildRuntimeTests
                 End Sub
                 Private Sub {prefix}_Deactivate()
                     Debug.Print "{name} Deactivate"
+                    {deactivateBody}
                 End Sub
                 Private Sub {prefix}_QueryUnload(Cancel As Integer, UnloadMode As Integer)
                     Debug.Print "{name} QueryUnload|" & UnloadMode
@@ -990,6 +1050,7 @@ public class MDIChildRuntimeTests
                     Debug.Print "{name} Terminate"
                 End Sub
                 {extraEvents}
+                {focusEvents}
                 """;
             project.AddForm(new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"),
                 errorSink ?? new Sink(), extraComponents: components)!);
