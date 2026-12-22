@@ -720,6 +720,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Sinadura falta edo baliogabea duten gehigarri-paketeak kargatzen ditu. Hurrengo abiaraztean izango du eragina.",
     "Str.Options.Addin.PublisherUnsigned": "Sinatu gabea (garapen-konpilazioa)",
     "Str.Options.Addin.PublisherVerified": "Egiaztatua: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Egiaztatu gabe",
     "Str.Options.Addin.Unnamed": "(izenik gabeko gehigarria)",
     "Str.Options.Addin.NoDescription": "(ez da deskribapenik eman)",
     "Str.Options.Addin.Deactivate": "Desaktibatu",

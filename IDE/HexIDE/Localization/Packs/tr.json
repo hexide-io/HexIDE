@@ -702,6 +702,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "İmzası eksik veya geçersiz olan eklenti paketlerini yükler. Bir sonraki başlangıçta etkili olur.",
     "Str.Options.Addin.PublisherUnsigned": "İmzasız (geliştirme derlemesi)",
     "Str.Options.Addin.PublisherVerified": "Doğrulandı: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Doğrulanmadı",
     "Str.Options.Addin.Unnamed": "(adsız eklenti)",
     "Str.Options.Addin.NoDescription": "(açıklama sağlanmadı)",
     "Str.Options.Addin.Deactivate": "Devre dışı bırak",

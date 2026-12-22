@@ -735,6 +735,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "載入簽章遺失或無效的增益集套件。於下次啟動時生效。",
     "Str.Options.Addin.PublisherUnsigned": "未簽署（開發版本）",
     "Str.Options.Addin.PublisherVerified": "已驗證：{0}",
+    "Str.Options.Addin.PublisherNotVerified": "未驗證",
     "Str.Options.Addin.Unnamed": "（未命名的增益集）",
     "Str.Options.Addin.NoDescription": "（未提供說明）",
     "Str.Options.Addin.Deactivate": "停用",

@@ -740,6 +740,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Načítá balíčky doplňků, jejichž podpis chybí nebo je neplatný. Účinné při příštím spuštění.",
     "Str.Options.Addin.PublisherUnsigned": "Nepodepsáno (vývojové sestavení)",
     "Str.Options.Addin.PublisherVerified": "Ověřeno: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Neověřeno",
     "Str.Options.Addin.Unnamed": "(nepojmenovaný doplněk)",
     "Str.Options.Addin.NoDescription": "(popis nebyl uveden)",
     "Str.Options.Addin.Deactivate": "Deaktivovat",

@@ -774,6 +774,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "署名が欠落しているか無効なアドインパッケージを読み込みます。次回の起動時に有効になります。",
     "Str.Options.Addin.PublisherUnsigned": "未署名（開発ビルド）",
     "Str.Options.Addin.PublisherVerified": "検証済み：{0}",
+    "Str.Options.Addin.PublisherNotVerified": "未検証",
     "Str.Options.Addin.Unnamed": "（名前のないアドイン）",
     "Str.Options.Addin.NoDescription": "（説明がありません）",
     "Str.Options.Addin.Deactivate": "非アクティブ化",

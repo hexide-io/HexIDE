@@ -702,6 +702,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Загружает пакеты надстроек с отсутствующей или недействительной подписью. Вступает в силу при следующем запуске.",
     "Str.Options.Addin.PublisherUnsigned": "Без подписи (сборка для разработки)",
     "Str.Options.Addin.PublisherVerified": "Проверено: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Подлинность не подтверждена",
     "Str.Options.Addin.Unnamed": "(надстройка без имени)",
     "Str.Options.Addin.NoDescription": "(описание не предоставлено)",
     "Str.Options.Addin.Deactivate": "Деактивировать",

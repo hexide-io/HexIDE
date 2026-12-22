@@ -702,6 +702,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Завантажує пакети надбудов, чий підпис відсутній або недійсний. Набуває чинності під час наступного запуску.",
     "Str.Options.Addin.PublisherUnsigned": "Без підпису (збірка для розробки)",
     "Str.Options.Addin.PublisherVerified": "Перевірено: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Автентичність не підтверджено",
     "Str.Options.Addin.Unnamed": "(надбудова без назви)",
     "Str.Options.Addin.NoDescription": "(опис не надано)",
     "Str.Options.Addin.Deactivate": "Деактивувати",

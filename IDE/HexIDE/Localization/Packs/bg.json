@@ -753,6 +753,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Зарежда пакети с добавки, чийто подпис липсва или е невалиден. Влиза в сила при следващото стартиране.",
     "Str.Options.Addin.PublisherUnsigned": "Неподписана (версия за разработка)",
     "Str.Options.Addin.PublisherVerified": "Проверен: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Автентичността не е потвърдена",
     "Str.Options.Addin.Unnamed": "(добавка без име)",
     "Str.Options.Addin.NoDescription": "(не е предоставено описание)",
     "Str.Options.Addin.Deactivate": "Деактивиране",

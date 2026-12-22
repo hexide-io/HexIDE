@@ -740,6 +740,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "يحمّل حِزم الإضافات التي يكون توقيعها مفقوداً أو غير صالح. يسري عند بدء التشغيل التالي.",
     "Str.Options.Addin.PublisherUnsigned": "غير موقّع (بنية تطوير)",
     "Str.Options.Addin.PublisherVerified": "تم التحقق: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "لم يتم التحقق",
     "Str.Options.Addin.Unnamed": "(وظيفة إضافية بلا اسم)",
     "Str.Options.Addin.NoDescription": "(لم يُقدَّم وصف)",
     "Str.Options.Addin.Deactivate": "إلغاء التنشيط",

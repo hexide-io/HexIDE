@@ -715,6 +715,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "โหลดแพ็กเกจส่วนเสริมที่ไม่มีลายเซ็นหรือลายเซ็นไม่ถูกต้อง มีผลเมื่อเริ่มครั้งถัดไป",
     "Str.Options.Addin.PublisherUnsigned": "ไม่ได้ลงนาม (รุ่นสำหรับนักพัฒนา)",
     "Str.Options.Addin.PublisherVerified": "ตรวจสอบแล้ว: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "ความถูกต้องไม่ได้รับการยืนยัน",
     "Str.Options.Addin.Unnamed": "(ส่วนเสริมไม่มีชื่อ)",
     "Str.Options.Addin.NoDescription": "(ไม่มีคำอธิบาย)",
     "Str.Options.Addin.Deactivate": "ปิดใช้งาน",

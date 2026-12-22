@@ -707,6 +707,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Lataa lisäosapaketit, joiden allekirjoitus puuttuu tai on virheellinen. Tulee voimaan seuraavalla käynnistyksellä.",
     "Str.Options.Addin.PublisherUnsigned": "Allekirjoittamaton (kehitysversio)",
     "Str.Options.Addin.PublisherVerified": "Vahvistettu: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Ei vahvistettu",
     "Str.Options.Addin.Unnamed": "(nimetön apuohjelma)",
     "Str.Options.Addin.NoDescription": "(kuvausta ei annettu)",
     "Str.Options.Addin.Deactivate": "Poista käytöstä",

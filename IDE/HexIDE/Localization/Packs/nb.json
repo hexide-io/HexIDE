@@ -741,6 +741,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Laster inn tilleggspakker der signaturen mangler eller er ugyldig. Trer i kraft ved neste oppstart.",
     "Str.Options.Addin.PublisherUnsigned": "Usignert (utviklingsversjon)",
     "Str.Options.Addin.PublisherVerified": "Verifisert: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Ikke verifisert",
     "Str.Options.Addin.Unnamed": "(tillegg uten navn)",
     "Str.Options.Addin.NoDescription": "(ingen beskrivelse oppgitt)",
     "Str.Options.Addin.Deactivate": "Deaktiver",

@@ -753,6 +753,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Carga paquetes de complementos cuxa sinatura falta ou non é válida. Aplícase no próximo inicio.",
     "Str.Options.Addin.PublisherUnsigned": "Sen asinar (compilación de desenvolvemento)",
     "Str.Options.Addin.PublisherVerified": "Verificado: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Non verificado",
     "Str.Options.Addin.Unnamed": "(complemento sen nome)",
     "Str.Options.Addin.NoDescription": "(non se proporcionou descrición)",
     "Str.Options.Addin.Deactivate": "Desactivar",

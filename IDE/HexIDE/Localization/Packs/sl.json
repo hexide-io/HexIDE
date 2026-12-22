@@ -715,6 +715,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Naloži pakete dodatkov z manjkajočim ali neveljavnim podpisom. Velja ob naslednjem zagonu.",
     "Str.Options.Addin.PublisherUnsigned": "Nepodpisano (razvojna različica)",
     "Str.Options.Addin.PublisherVerified": "Preverjeno: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Ni preverjeno",
     "Str.Options.Addin.Unnamed": "(neimenovani dodatek)",
     "Str.Options.Addin.NoDescription": "(opis ni naveden)",
     "Str.Options.Addin.Deactivate": "Deaktiviraj",

@@ -741,6 +741,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Carica i pacchetti di componenti aggiuntivi la cui firma è mancante o non valida. Attivo al prossimo avvio.",
     "Str.Options.Addin.PublisherUnsigned": "Non firmato (build di sviluppo)",
     "Str.Options.Addin.PublisherVerified": "Verificato: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Non verificato",
     "Str.Options.Addin.Unnamed": "(componente aggiuntivo senza nome)",
     "Str.Options.Addin.NoDescription": "(nessuna descrizione fornita)",
     "Str.Options.Addin.Deactivate": "Disattiva",

@@ -753,6 +753,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Carrega paquets de complements amb una signatura absent o no vàlida. S'aplica a l'inici següent.",
     "Str.Options.Addin.PublisherUnsigned": "Sense signar (compilació de desenvolupament)",
     "Str.Options.Addin.PublisherVerified": "Verificat: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "No verificat",
     "Str.Options.Addin.Unnamed": "(complement sense nom)",
     "Str.Options.Addin.NoDescription": "(no s’ha proporcionat cap descripció)",
     "Str.Options.Addin.Deactivate": "Desactiva",

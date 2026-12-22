@@ -715,6 +715,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Încarcă pachete de completare a căror semnătură lipsește sau este nevalidă. Se aplică la următoarea pornire.",
     "Str.Options.Addin.PublisherUnsigned": "Nesemnat (compilare de dezvoltare)",
     "Str.Options.Addin.PublisherVerified": "Verificat: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Neverificat",
     "Str.Options.Addin.Unnamed": "(program de completare fără nume)",
     "Str.Options.Addin.NoDescription": "(nicio descriere furnizată)",
     "Str.Options.Addin.Deactivate": "Dezactivare",

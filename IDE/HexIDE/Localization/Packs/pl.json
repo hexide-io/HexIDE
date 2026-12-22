@@ -741,6 +741,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Ładuje pakiety dodatków, których podpis jest brakujący lub nieprawidłowy. Obowiązuje przy następnym uruchomieniu.",
     "Str.Options.Addin.PublisherUnsigned": "Bez podpisu (kompilacja deweloperska)",
     "Str.Options.Addin.PublisherVerified": "Zweryfikowano: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Nie zweryfikowano",
     "Str.Options.Addin.Unnamed": "(dodatek bez nazwy)",
     "Str.Options.Addin.NoDescription": "(nie podano opisu)",
     "Str.Options.Addin.Deactivate": "Dezaktywuj",

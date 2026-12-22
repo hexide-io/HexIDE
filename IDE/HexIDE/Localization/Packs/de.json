@@ -740,6 +740,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Lädt Add-In-Pakete, deren Signatur fehlt oder ungültig ist. Wirksam beim nächsten Start.",
     "Str.Options.Addin.PublisherUnsigned": "Unsigniert (Entwicklerversion)",
     "Str.Options.Addin.PublisherVerified": "Verifiziert: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Nicht verifiziert",
     "Str.Options.Addin.Unnamed": "(unbenanntes Add-In)",
     "Str.Options.Addin.NoDescription": "(keine Beschreibung angegeben)",
     "Str.Options.Addin.Deactivate": "Deaktivieren",

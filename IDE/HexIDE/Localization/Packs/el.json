@@ -707,6 +707,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Φορτώνει πακέτα προσθέτων των οποίων η υπογραφή λείπει ή δεν είναι έγκυρη. Ισχύει από την επόμενη εκκίνηση.",
     "Str.Options.Addin.PublisherUnsigned": "Χωρίς υπογραφή (έκδοση ανάπτυξης)",
     "Str.Options.Addin.PublisherVerified": "Επαληθευμένος: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Δεν επαληθεύτηκε",
     "Str.Options.Addin.Unnamed": "(πρόσθετο χωρίς όνομα)",
     "Str.Options.Addin.NoDescription": "(δεν δόθηκε περιγραφή)",
     "Str.Options.Addin.Deactivate": "Απενεργοποίηση",

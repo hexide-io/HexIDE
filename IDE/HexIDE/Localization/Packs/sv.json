@@ -702,6 +702,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Läser in tilläggspaket vars signatur saknas eller är ogiltig. Gäller vid nästa start.",
     "Str.Options.Addin.PublisherUnsigned": "Osignerad (utvecklingsversion)",
     "Str.Options.Addin.PublisherVerified": "Verifierad: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Inte verifierad",
     "Str.Options.Addin.Unnamed": "(namnlöst tillägg)",
     "Str.Options.Addin.NoDescription": "(ingen beskrivning angiven)",
     "Str.Options.Addin.Deactivate": "Inaktivera",

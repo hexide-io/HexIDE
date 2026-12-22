@@ -754,6 +754,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Įkelia priedų paketus, kurių parašo nėra arba jis netinkamas. Įsigalios kitą kartą paleidus.",
     "Str.Options.Addin.PublisherUnsigned": "Nepasirašyta (kūrimo versija)",
     "Str.Options.Addin.PublisherVerified": "Patvirtinta: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Nepatvirtinta",
     "Str.Options.Addin.Unnamed": "(bevardis papildinys)",
     "Str.Options.Addin.NoDescription": "(aprašas nepateiktas)",
     "Str.Options.Addin.Deactivate": "Deaktyvinti",

@@ -740,6 +740,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Charge les packages de compléments dont la signature est manquante ou non valide. Effectif au prochain démarrage.",
     "Str.Options.Addin.PublisherUnsigned": "Non signé (version de développement)",
     "Str.Options.Addin.PublisherVerified": "Vérifié : {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Non vérifié",
     "Str.Options.Addin.Unnamed": "(complément sans nom)",
     "Str.Options.Addin.NoDescription": "(aucune description fournie)",
     "Str.Options.Addin.Deactivate": "Désactiver",

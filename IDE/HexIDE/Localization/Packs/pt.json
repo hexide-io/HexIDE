@@ -707,6 +707,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Carrega pacotes de suplementos cuja assinatura esteja em falta ou seja inválida. Efetivo no próximo arranque.",
     "Str.Options.Addin.PublisherUnsigned": "Sem assinatura (compilação de desenvolvimento)",
     "Str.Options.Addin.PublisherVerified": "Verificado: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Não verificado",
     "Str.Options.Addin.Unnamed": "(suplemento sem nome)",
     "Str.Options.Addin.NoDescription": "(nenhuma descrição fornecida)",
     "Str.Options.Addin.Deactivate": "Desativar",

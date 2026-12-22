@@ -741,6 +741,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Memuat paket add-in yang tanda tangannya hilang atau tidak valid. Berlaku pada pengaktifan berikutnya.",
     "Str.Options.Addin.PublisherUnsigned": "Tidak ditandatangani (build pengembangan)",
     "Str.Options.Addin.PublisherVerified": "Terverifikasi: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Keaslian tidak terverifikasi",
     "Str.Options.Addin.Unnamed": "(add-in tanpa nama)",
     "Str.Options.Addin.NoDescription": "(tidak ada deskripsi)",
     "Str.Options.Addin.Deactivate": "Nonaktifkan",

@@ -754,6 +754,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Hiányzó vagy érvénytelen aláírású bővítménycsomagokat tölt be. A következő indításkor lép érvénybe.",
     "Str.Options.Addin.PublisherUnsigned": "Aláíratlan (fejlesztői build)",
     "Str.Options.Addin.PublisherVerified": "Ellenőrizve: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "A hitelesség nincs igazolva",
     "Str.Options.Addin.Unnamed": "(névtelen bővítmény)",
     "Str.Options.Addin.NoDescription": "(nincs megadva leírás)",
     "Str.Options.Addin.Deactivate": "Inaktiválás",

@@ -741,6 +741,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "서명이 없거나 유효하지 않은 추가 기능 패키지를 로드합니다. 다음 시작 시 적용됩니다.",
     "Str.Options.Addin.PublisherUnsigned": "서명되지 않음(개발 빌드)",
     "Str.Options.Addin.PublisherVerified": "검증됨: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "검증되지 않음",
     "Str.Options.Addin.Unnamed": "(이름 없는 추가 기능)",
     "Str.Options.Addin.NoDescription": "(설명 없음)",
     "Str.Options.Addin.Deactivate": "비활성화",

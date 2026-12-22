@@ -707,6 +707,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Indlæser tilføjelsespakker, hvis signatur mangler eller er ugyldig. Træder i kraft ved næste start.",
     "Str.Options.Addin.PublisherUnsigned": "Usigneret (udviklingsversion)",
     "Str.Options.Addin.PublisherVerified": "Verificeret: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Ikke verificeret",
     "Str.Options.Addin.Unnamed": "(tilføjelsesprogram uden navn)",
     "Str.Options.Addin.NoDescription": "(ingen beskrivelse angivet)",
     "Str.Options.Addin.Deactivate": "Deaktiver",

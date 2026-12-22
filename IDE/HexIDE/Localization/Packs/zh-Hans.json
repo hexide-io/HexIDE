@@ -735,6 +735,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "加载签名缺失或无效的加载项包。下次启动时生效。",
     "Str.Options.Addin.PublisherUnsigned": "未签名（开发版本）",
     "Str.Options.Addin.PublisherVerified": "已验证：{0}",
+    "Str.Options.Addin.PublisherNotVerified": "未验证",
     "Str.Options.Addin.Unnamed": "（未命名的加载项）",
     "Str.Options.Addin.NoDescription": "（未提供说明）",
     "Str.Options.Addin.Deactivate": "停用",

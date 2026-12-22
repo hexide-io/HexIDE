@@ -26,7 +26,7 @@ public class AddinPageLocalizationTests
         }
         using var signed = new AddinOptionsPageViewModel(registry, info with { Publisher = "Publisher" }, localization: localization);
         signed.Publisher.Should().Be(string.Format(localization.GetString("Str.Options.Addin.PublisherVerified"), "Publisher"));
-        page.Publisher.Should().Be(localization.GetString("Str.Options.Addin.PublisherUnsigned"));
+        page.Publisher.Should().Be(localization.GetString("Str.Options.Addin.PublisherNotVerified"));
         page.Title.Should().Be(localization.GetString("Str.Options.Addin.Unnamed"));
         page.Description.Should().Be(localization.GetString("Str.Options.Addin.NoDescription"));
         foreach (var status in new[] { AddinStatus.Loaded, AddinStatus.Disabled, AddinStatus.ConsentDenied, AddinStatus.AwaitingConsent, AddinStatus.DeveloperUnsigned, AddinStatus.Untrusted })
@@ -63,6 +63,27 @@ public class AddinPageLocalizationTests
         localization.Apply("pseudo");
         changed.Should().BeEmpty();
     }
+    // #7757: a refused add-in isn't a developer build, and may well be signed.
+    [AvaloniaTheory]
+    [InlineData(AddinStatus.DeveloperUnsigned, null, "PublisherUnsigned")]
+    [InlineData(AddinStatus.DeveloperUnsigned, "ABCD 1234", "PublisherNotVerified")]
+    [InlineData(AddinStatus.Untrusted, null, "PublisherNotVerified")]
+    [InlineData(AddinStatus.Untrusted, "ABCD 1234", "PublisherNotVerified")]
+    [InlineData(AddinStatus.Incompatible, null, "PublisherNotVerified")]
+    [InlineData(AddinStatus.Error, null, "PublisherNotVerified")]
+    public void The_publisher_line_says_unsigned_only_for_a_developer_build(AddinStatus status, string? root, string key)
+    {
+        var localization = new LocalizationService();
+        localization.Apply("en");
+        var registry = Substitute.For<IAddinRegistry>();
+        registry.GetStatus("/a").Returns(status);
+
+        using var page = new AddinOptionsPageViewModel(registry, new AddinInfo("/a", "Title", "", "1", "Claimed Author")
+            { UnrecognisedRootFingerprint = root }, localization: localization);
+
+        page.Publisher.Should().Be(localization.GetString("Str.Options.Addin." + key)).And.NotContain("Claimed");
+    }
+
     [AvaloniaTheory]
     [InlineData("de")]
     [InlineData("pseudo")]

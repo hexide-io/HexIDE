@@ -754,6 +754,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Ielādē pievienojumprogrammu pakotnes ar trūkstošu vai nederīgu parakstu. Stājas spēkā nākamajā palaišanas reizē.",
     "Str.Options.Addin.PublisherUnsigned": "Neparakstīts (izstrādes būvējums)",
     "Str.Options.Addin.PublisherVerified": "Pārbaudīts: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Autentiskums nav apstiprināts",
     "Str.Options.Addin.Unnamed": "(nenosaukta pievienojumprogramma)",
     "Str.Options.Addin.NoDescription": "(apraksts nav norādīts)",
     "Str.Options.Addin.Deactivate": "Deaktivizēt",

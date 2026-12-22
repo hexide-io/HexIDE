@@ -720,6 +720,7 @@
     "Str.Options.Developer.AddIns.LoadUnsignedDescription": "Laadib lisandmoodulite pakette, mille allkiri puudub või on vigane. Rakendub järgmisel käivitamisel.",
     "Str.Options.Addin.PublisherUnsigned": "Allkirjastamata (arendusversioon)",
     "Str.Options.Addin.PublisherVerified": "Kinnitatud: {0}",
+    "Str.Options.Addin.PublisherNotVerified": "Autentsus ei ole kinnitatud",
     "Str.Options.Addin.Unnamed": "(nimetu lisandmoodul)",
     "Str.Options.Addin.NoDescription": "(kirjeldust pole antud)",
     "Str.Options.Addin.Deactivate": "Inaktiveeri",
