@@ -303,7 +303,8 @@ Measured in [#6685](../../../docs/vb6-fidelity-oracle/a-usercontrols-extender-re
 A running UserControl SHALL read BackColor, ForeColor and Font from the form or from the UserControl
 whose `.ctl` contains it. Intermediate containers in the measured placements SHALL pass those values through.
 The other Ambient reads SHALL follow
-[#4149](https://github.com/hexide-io/HexIDE/issues/4149) and [#7581](https://github.com/hexide-io/HexIDE/issues/7581).
+[#4149](https://github.com/hexide-io/HexIDE/issues/4149), [#7581](https://github.com/hexide-io/HexIDE/issues/7581)
+and [#7699](https://github.com/hexide-io/HexIDE/issues/7699).
 Design-time UserControl execution remains unavailable.
 
 #### Scenario: Reading the form font during startup
@@ -315,6 +316,20 @@ Design-time UserControl execution remains unavailable.
 - **THEN** it reads the form's colours and Font
 - **AND** a UserControl drawn in another UserControl's `.ctl` reads the outer UserControl's colours and Font
 
+#### Scenario: Reading Ambient in a Toolbar on an MDIForm
+- **WHEN** a UserControl in a Toolbar on an MDIForm reads Ambient
+- **THEN** BackColor reads the MDIForm's BackColor, ForeColor reads &H80000008, and Font reads MS Sans Serif 8.25
+- **AND** DisplayName reads its instance name, UserMode reads True, ScaleUnits reads "Twip", TextAlign reads 0, UIDead reads False and Palette reads an empty Picture
+
+#### Scenario: Reading Ambient in a ControlContainer directly on a form
+- **WHEN** a UserControl is placed in the `.frm` directly inside a ControlContainer UserControl that is itself directly on the form
+- **THEN** BackColor, ForeColor and Font read the form's values
+- **AND** DisplayName reads its instance name, UserMode reads True, ScaleUnits reads "Twip", TextAlign reads 0, UIDead reads False and Palette reads an empty Picture
+
+#### Scenario: Reading UIDead in a Toolbar on a form
+- **WHEN** a UserControl in a Toolbar on an ordinary form reads Ambient.UIDead
+- **THEN** it reads False
+
 #### Scenario: Reading Palette
 - **WHEN** a running UserControl reads Ambient.Palette
 - **THEN** it receives a Picture object with Handle 0 and Type 0
@@ -323,19 +338,28 @@ Design-time UserControl execution remains unavailable.
 - **AND** TypeOf is True for Picture, StdPicture, IPictureDisp and Object
 - **AND** KeepOriginalFormat, Attributes and CurDC raise 438
 
+#### Scenario: Reading the Palette's hPal directly
+- **WHEN** a UserControl reads `Ambient.Palette.hPal` directly
+- **THEN** it raises -2147467259 with description "Method '~' of object '~' failed"
+
 #### Scenario: Reading the instance name and mode
 - **WHEN** a running UserControl reads Ambient.DisplayName, Ambient.UserMode and Ambient.ShowHatching
-- **THEN** it reads its instance name, True and False respectively
+- **THEN** it reads its instance name, True and False respectively, except where the next scenario refuses ShowHatching
 
 #### Scenario: Reading an unmeasured member
-- **WHEN** a UserControl reads hPal or calls Render on the Palette picture,
-  reads RightToLeft on a right-to-left form,
-  or RightToLeft or UIDead inside another UserControl, on an SSTab page or in a Toolbar
+- **WHEN** a UserControl reads the Palette's hPal through an Object variable holding the Palette or Ambient, writes hPal, calls Render or uses TypeOf with an unmeasured type
+- **OR** the UserControl reads RightToLeft or UIDead inside another UserControl's `.ctl` or on an SSTab page, or RightToLeft in a Toolbar
+- **OR** a UserControl in a Toolbar on an MDIForm or in a ControlContainer directly on a form reads LocaleID, MessageReflect, SupportsMnemonics, ShowGrabHandles or ShowHatching
+- **OR** a child placed in the ControlContainer reads RightToLeft or DisplayAsDefault
 - **THEN** the operation is explicitly refused as unimplemented ([#7699](https://github.com/hexide-io/HexIDE/issues/7699))
 
+#### Scenario: Reading RightToLeft on a right-to-left form
+- **WHEN** a UserControl on a right-to-left form reads Ambient.RightToLeft
+- **THEN** the read is explicitly refused as unimplemented ([#7589](https://github.com/hexide-io/HexIDE/issues/7589))
+
 #### Scenario: Reading Ambient on an unmeasured host
-- **WHEN** a UserControl in a Toolbar on an MDIForm reads a host-dependent Ambient member,
-  or a child placed inside a ControlContainer in the `.frm` reads Ambient
+- **WHEN** a UserControl reads Ambient while placed in a Frame inside the holder, in a holder inside a Frame,
+  or in a holder inside another UserControl's `.ctl`
 - **THEN** the read is explicitly refused as unimplemented ([#7699](https://github.com/hexide-io/HexIDE/issues/7699))
 
 #### Scenario: A refusal while the form loads its controls
@@ -344,9 +368,10 @@ Design-time UserControl execution remains unavailable.
 
 ### Requirement: Ambient.LocaleID SHALL answer only where it was measured
 
-A form-hosted UserControl's Ambient.LocaleID SHALL read 1033 whatever the user locale where Windows' system
-locale and interface languages are US English, as measured (#4266). Which of those it follows is unmeasured, so
-it SHALL refuse explicitly where any of them differs, and off Windows ([#7699](https://github.com/hexide-io/HexIDE/issues/7699)).
+On a host where Ambient.LocaleID was measured, a running UserControl's Ambient.LocaleID SHALL read 1033 whatever the
+user locale where Windows' system locale and interface languages are US English, as measured (#4266). Which of those
+it follows is unmeasured, so it SHALL refuse explicitly where any of them differs, and off Windows
+([#7699](https://github.com/hexide-io/HexIDE/issues/7699)).
 
 #### Scenario: An en-GB user locale on US English Windows
 - **WHEN** a UserControl reads Ambient.LocaleID with the user locale en-GB and the system locale and interface

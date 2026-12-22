@@ -28,8 +28,8 @@ public partial class VB6BuiltIns
         };
         // Measured: VarType is LONG, despite every vbXxx code fitting an Integer — the comment here used to
         // say Integer and was wrong. Fixed declared return type, so not the magnitude rule. (#193)
-        d["VarType"]   = (_, a, _) => new Vb6Value((long)TypeInfo(a[0]).code);
-        d["IsNumeric"] = (_, a, _) => new Vb6Value(IsNumericValue(a[0]));
+        d["VarType"]   = (_, a, _) => new Vb6Value((long)TypeInfo(PictureInspectionValue(a[0])).code);
+        d["IsNumeric"] = (_, a, _) => new Vb6Value(IsNumericValue(PictureInspectionValue(a[0])));
         d["IsDate"]    = (_, a, _) => new Vb6Value(IsDateValue(a[0]));
         d["IsEmpty"]   = (_, a, _) => new Vb6Value(a[0].Type == VT.EmptyVariant);
         d["IsNull"]    = (_, a, _) => new Vb6Value(a[0].Type == VT.Null);
@@ -49,6 +49,10 @@ public partial class VB6BuiltIns
         // An omitted argument is a Variant of subtype vbError, so IsError reports it — measured as True.
         d["IsError"]   = (_, a, _) => new Vb6Value(a[0].IsMissing || a[0].Type == VT.Error);
     }
+
+    // #7699 (oracle PR #7721): these two intrinsics inspect the zero handle of the picture from LoadPicture().
+    private static Vb6Value PictureInspectionValue(Vb6Value value) =>
+        value.Value is PanelPicture { EmptyLoadPicture: true } ? new Vb6Value(0L) : value;
 
     /// <summary>The debugger's Type-column label for a value — like <see cref="TypeNameOf"/> but names a
     /// user-defined <c>Type</c> instance by its own <c>TypeName</c> (which the intrinsic map would flatten to

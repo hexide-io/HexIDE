@@ -36,6 +36,7 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
 
     // #7581 measured the Palette picture's Handle.
     internal bool AmbientPalette { get; init; }
+    internal bool EmptyLoadPicture { get; private init; }
 
     /// <summary>The pixel size a PNG's IHDR declares, for one that doesn't decode (#4967); null for any other picture.</summary>
     private Avalonia.PixelSize? DeclaredSize { get; init; }
@@ -465,7 +466,7 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     {
         // Clearing with LoadPicture() keeps an AutoSize PictureBox's dimensions (#922).
         if (args.Count == 0)
-            return new Vb6Value(new PanelPicture([]) { ControlPictureIdentityMeasured = true });
+            return new Vb6Value(new PanelPicture([]) { ControlPictureIdentityMeasured = true, EmptyLoadPicture = true });
         if (args.Count != 1 || args[0].Type != Vb6Value.ValueType.String || args[0].Value is not string { Length: > 0 } path)
             throw new NotImplementedException("This LoadPicture argument combination is unmeasured (#4882)");
         try
