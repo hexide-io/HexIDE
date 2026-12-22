@@ -115,7 +115,9 @@ public partial class ProjectService
     {
         try
         {
-            return string.Equals(render().Text, content.Text, StringComparison.Ordinal);
+            var rendered = render();
+            return string.Equals(rendered.Text, content.Text, StringComparison.Ordinal)
+                && rendered.Companion.AsSpan().SequenceEqual(content.Companion.AsSpan());
         }
         catch (RenderRefusal)
         {

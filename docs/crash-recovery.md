@@ -59,6 +59,7 @@ from it.
   original's work.
 - **Nothing is offered when your files already hold the work.** That happens when the crash came just as a project
   was loading, or when the files were saved some other way afterwards. The copy is deleted.
+  A designer's text and companion bytes must both match for recovery to leave it alone.
 - **File → Recover Unsaved Work** lists everything still waiting, so work for a project you don't open again is not
   out of sight for good.
 
