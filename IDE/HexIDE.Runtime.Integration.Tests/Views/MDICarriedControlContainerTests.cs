@@ -182,8 +182,8 @@ public class MDICarriedControlContainerTests
     }
 
     // The declaring-form registration also gives a contained control the Visible its form gives it during Load: False,
-    // as VB6 reads it inside a Frame or PictureBox on an ordinary form (visible-before-a-form-is-shown.md, #7504). On an
-    // MDI form or child that is applied by inference. Main read True there (Astra's review of #7528, round 3).
+    // as VB6 reads it on an MDI form and an MDI child (visible-before-a-form-is-shown.md, "Visible during Load on an MDI
+    // form and an MDI child", 2026-12-22). Main read True there (Astra's review of #7528, round 3).
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
