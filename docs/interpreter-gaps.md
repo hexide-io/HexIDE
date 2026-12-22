@@ -36,8 +36,13 @@
   [#4337](https://github.com/hexide-io/HexIDE/issues/4337) attaches runtime-loaded array elements, defers
   Show, and includes them in index-ordered form teardown. [#6800](https://github.com/hexide-io/HexIDE/issues/6800)
   runs the live template's WriteProperties, then the new element's Initialize, ReadProperties and Resize.
-  The new element starts hidden and copies the template's live geometry before Resize. Standalone element
-  Unload is still unmeasured ([#7560](https://github.com/hexide-io/HexIDE/issues/7560)). See [MISSING_LANGUAGE.md](MISSING_LANGUAGE.md) for the limits of the Load PropertyBag.
+  The new element starts hidden and copies the template's live geometry before Resize.
+  Standalone element Unload runs Hide for the shown element, then Terminate, then the inner UserControls' teardown.
+  An element left hidden runs Terminate alone. An element made visible in Form_Load and unloaded before Show also
+  runs Terminate alone ([#7710 measurements](vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md#an-element-shown-and-unloaded-before-its-form-shows-2026-12-22-7710-sp6)).
+  Unload raises no WriteProperties
+  ([#7560 measurements](vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md#unloading-an-element-on-its-own-2026-12-22-7560-sp6)).
+  See [MISSING_LANGUAGE.md](MISSING_LANGUAGE.md) for the limits of the Load PropertyBag.
   [#6584](https://github.com/hexide-io/HexIDE/issues/6584) resolves nested project UserControls on project open
   and `.ctl` rereads. They start, show and terminate in the measured order and deliver events to the outer
   UserControl ([oracle](vb6-fidelity-oracle/a-usercontrol-inside-another-and-its-events.md)). Cyclic placements

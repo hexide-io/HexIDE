@@ -5580,12 +5580,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (target.Value is Avalonia.Controls.Control element && ControlArrayGroup.TryGetArrayOf(element, out var array)
                 && BuiltinControls.VBProps.GetIndex(element) is { } elementIndex)
             {
-                array.Unload(elementIndex);
+                await array.Unload(elementIndex);
                 return ControlFlow.Nothing;
             }
         }
         var (group, index) = await ResolveControlArrayTarget(context.valueStmt(), "Unload");
-        group.Unload(index);   // Err 340 if missing, Err 362 if a design-time element
+        await group.Unload(index);   // Err 340 if missing, Err 362 if a design-time element
         return ControlFlow.Nothing;
     }
 

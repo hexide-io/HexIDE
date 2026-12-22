@@ -169,6 +169,8 @@ public partial class UserControlKeyTests
     internal static string Block(string type, string name, int tab, string child = "", string extra = "") =>
         $"Begin {type} {name}\nHeight = 375\nWidth = 1200\nTop = {tab * 600}\nLeft = 120\nTabIndex = {tab}\n{extra}\n{child}\nEnd\n";
 
+    internal static string ArrayBlock => Block("P.Dial", "uc1", 1, extra: "Index = 0\nValue = 42");
+
     // VB6 SP6 native/p-code: #1631, issuecomment-6425849231.
     [AvaloniaTheory]
     [InlineData("", "uc1")]
