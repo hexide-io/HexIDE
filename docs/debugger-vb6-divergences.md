@@ -49,20 +49,28 @@ HexIDE → Why → Status**.
 
 ## Break during a modal wait
 
-### D37. Stepping and nested modal waits remain unmeasured (#7552)
+### D42. Step Into and Step Out from a break in a modal wait (#7552)
 - **VB6:** Ctrl+Break while a handler waits in `Show vbModal`, with no other code running, breaks
   immediately on that Show line in the calling procedure. F5 resumes the wait with the form still modal
   and in front. Measured for a one-shot Timer and a click with an explicit owner in
   [#4708, rows c/d](https://github.com/hexide-io/HexIDE/issues/4708) (oracle PR #4724).
+  Stepping from there was [measured on 2026-12-22](vb6-fidelity-oracle/break-on-an-idle-program-and-a-step-off-an-event-handler.md#stepping-from-a-ctrlbreak-in-a-modal-wait-nested-modal-waits-and-an-ordinary-step-out-2026-12-22-7552-ide-sp6):
+  - **Step Into** stops at whichever comes first: the declaration of the next event handler to run, or the statement
+    after the `Show`. Stepping into the `Show` from an ordinary stop on it does the same.
+  - **Step Over** runs handlers without stopping, and stops on the statement after the `Show`.
+  - **Step Out** is greyed, and its key does nothing.
+  - **Nested waits** break on the innermost `Show`, then on the outer one once the inner form has closed.
 - **HexIDE:** wakes the innermost modal wait and runs the waiting statement's debugger gate with its
-  caller frame. Continue keeps waiting; another Pause can stop there again. Step commands retain the
-  gate's ordinary step rules for subsequent statements. Nested modal waits stop at the innermost Show.
+  caller frame. Continue keeps waiting; another Pause can stop there again. Step Over and nested waits stop where VB6's
+  do. **What differs** ([#7552](https://github.com/hexide-io/HexIDE/issues/7552), read from the code and not run):
+  - **Step Into** stops on the handler's first statement, not its declaration.
+  - **Step Out** is taken, and stops in the caller after the `Show` returns.
 - **Why:** the measured pause must not depend on another Timer or input event executing code.
 - **Status:** single-wait Pause/Continue covered headlessly, and live-checked on Windows (hexide-mcp, 2026-11-18,
   Win10 VM, row d's shape): a real Ctrl+Break gave `[break]` with `Form2.Show vbModal` current, F5 resumed the wait, and a
-  second Ctrl+Break in the same wait stopped there again. VB6 stepping
-  from this stop and nested modal pauses are **unmeasured** ([#7552](https://github.com/hexide-io/HexIDE/issues/7552)). Nesting is an explicit #4708 design choice,
-  not a fidelity claim. Set Next Statement is refused while Show's call is already executing.
+  second Ctrl+Break in the same wait stopped there again. The steps are **open** (#7552). Set Next Statement is refused
+  while Show's call is already executing. This entry was D37 until 2026-12-22, a number it shared with the GoSub entry
+  below.
 
 ## Edit-and-Continue
 
@@ -173,7 +181,8 @@ HexIDE → Why → Status**.
 
 ### D5. Step Over / Step Out (v2·P5)
 - **VB6:** Shift+F8 (Step Over — run a called proc to completion, break at the next statement in the current frame),
-  Ctrl+Shift+F8 (Step Out — run the rest of the current proc, break in the caller).
+  Ctrl+Shift+F8 (Step Out — run the rest of the current proc, break in the caller). Step Out from a called Sub stopped on
+  the caller's next statement ([measured](vb6-fidelity-oracle/break-on-an-idle-program-and-a-step-off-an-event-handler.md#stepping-from-a-ctrlbreak-in-a-modal-wait-nested-modal-waits-and-an-ordinary-step-out-2026-12-22-7552-ide-sp6)).
 - **HexIDE:** implemented as depth-based one-shots using each activation's **captured** call depth (recorded when the
   activation is pushed, NOT the live stack size — so an overlapping re-entrant event frame can't inflate it): Step
   Over breaks when the executing frame's depth ≤ the armed depth (a called Sub runs to completion; a non-call
@@ -222,8 +231,9 @@ HexIDE → Why → Status**.
   canvas), so what remains is that `DebugInspector`'s child provider enumerates the form's controls flat rather
   than walking the containment tree the model records. Same symptom, smaller and purely-Locals-side cause; an
   *unloaded* form's **synthetic `Me` root** (D8 — no backing
-  control) has no property surface; and `ICSharpProxy` wrappers do not expand. Font is now a visible object (#934), and its member expansion
-  remains outstanding (#7571). Value formatting is the inspector's approximate `FormatValue` — the D9 approximation.
+  control) has no property surface; and `ICSharpProxy` wrappers do not expand. A Font is one of those: it shows as a row
+  with no expander, where VB6 opens it to eight rows ([measured](vb6-fidelity-oracle/object-rows-in-the-locals-window.md#a-font-in-the-locals-and-watches-windows-2026-12-22-7571-ide-sp6), [#7571](https://github.com/hexide-io/HexIDE/issues/7571)).
+  Value formatting is the inspector's approximate `FormatValue` — the D9 approximation.
 - **Status:** **RESOLVED for the ordinary case** — form/control property surface + the child-control tree all render
   (P8 + residual-1/3, 2026-08-10). The lazy child-provider model made each surface purely additive. The
   `Me.Tag`-leaked-`TaskCompletionSource` defect this surfaced is FIXED (see interpreter-gaps). The remaining items
@@ -248,8 +258,8 @@ HexIDE → Why → Status**.
   is now seeded into every module, as `Debug` and `Err` are, so it is hidden from a module frame's Locals as well as
   under `Me`. The labelling question above is still unmeasured.
 
-Font reads on the supported intrinsic controls now return the shared Font object (#934), rather than a String or Null. Its Locals
-property expansion remains unimplemented; the object is currently a leaf labelled Font (#7571).
+Font reads on the supported intrinsic controls now return the shared Font object (#934), rather than a String or Null. In Locals
+it is still a leaf labelled Font (#7571; VB6's rows are in D7).
 
 ### D9. Locals value formatting is approximate
 - **VB6:** the Locals window lists **every** declared local from procedure entry (unset ones show as `Empty`/0/""),
@@ -260,9 +270,14 @@ property expansion remains unimplemented; the object is currently a leaf labelle
   approximation (strings quoted; `True`/`False`; `#yyyy-MM-dd HH:mm:ss#` dates in the invariant culture;
   `Nothing`/`Empty`/`Null`; objects/arrays/UDTs show their type and expand). An array of objects or of a class
   gives its element type and bounds in its header, `Class1(1 to 2)`, since #2700 (see D30), where it used to read
-  `Variant()`. Whether a UDT-typed array's header still reads `Variant()` has not been re-checked. Locals and
-  Watches show a Date outside the calendar range as its invariant serial between `#` signs. VB6's Watch display for
-  these Dates is unmeasured ([#7555](https://github.com/hexide-io/HexIDE/issues/7555)).
+  `Variant()`. Whether a UDT-typed array's header still reads `Variant()` has not been re-checked.
+- **Dates differ, measured on 2026-12-22** ([the rows](vb6-fidelity-oracle/a-date-outside-the-date-range.md#what-the-locals-and-watches-windows-show-for-one-2026-12-22-7555-ide-sp6),
+  [#7555](https://github.com/hexide-io/HexIDE/issues/7555)):
+  - **In the range,** VB6's Locals puts `#` round `CStr`'s text, `#02/01/2000#` under en-GB. HexIDE writes
+    `#2000-01-02 00:00:00#`. A watch shows `CStr`'s text alone in both.
+  - **Outside it,** where `CStr` raises 5, VB6's Locals shows `##` and its Watches show nothing. HexIDE shows the serial
+    between `#` signs in both, as `#2958466#`.
+  - **For a NaN serial,** VB6 shows the garbage its `CStr` makes, a defect HexIDE doesn't copy.
 - **Why:** matching VB6's display format exactly is costly, and a display difference changes no value the program computes.
 - **Status:** **by design** (approximation). Arrays are capped at 500 shown elements with a "… N more" marker (a
   visible, non-silent cap).
@@ -392,11 +407,17 @@ recorded in #1866; the dockable pane uses selection/double-click rather than VB6
 
 ### D39. A syntax error outside a procedure's body at F5 leaves HexIDE in design mode (#830, #7370)
 - **VB6:** for a syntax error inside `Form_Load`, the IDE enters break mode after the syntax-error dialog is
-  dismissed. F5 with a syntax error outside any procedure is unmeasured
-  ([#7370](https://github.com/hexide-io/HexIDE/issues/7370)). [SP6 F5 measurement](vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#the-same-mistakes-at-f5-and-typed-into-the-code-window-2026-11-21-830-sp6)
+  dismissed ([SP6 F5 measurement](vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#the-same-mistakes-at-f5-and-typed-into-the-code-window-2026-11-21-830-sp6)).
+  Outside any procedure, it depends on where the line is ([measured on 2026-12-22](vb6-fidelity-oracle/what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#a-syntax-error-outside-any-procedure-at-f5-and-ctrlf5-2026-12-22-7370-ide-sp6)):
+  - **in a declarations section,** the error is reported before any code runs, and the IDE stays in design mode, whether
+    or not the program uses the module;
+  - **after a procedure's end,** the line counts as part of that procedure. The error waits for its first call and leaves
+    the IDE in break mode. If nothing calls the procedure, the program runs and nothing is reported.
 - **HexIDE:** a parse error isolated to a procedure's body halts the run at its first call, and Debug enters
   break mode ([#7204](https://github.com/hexide-io/HexIDE/issues/7204)). An error outside a procedure's body
-  fails the start and leaves the IDE in design mode.
+  fails the start and leaves the IDE in design mode. That matches VB6 for a declarations section. For a line after a
+  procedure's end, HexIDE refuses a program that VB6 starts
+  ([#7370](https://github.com/hexide-io/HexIDE/issues/7370)).
 
 ### D37. Stepping over GoSub is unmeasured (#4880)
 - **VB6:** stepping over a GoSub has not been measured; the [runtime rows](https://github.com/hexide-io/HexIDE/issues/4726) do not establish debugger behaviour.
@@ -434,7 +455,9 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
   at their declarations before their first statements on Step Into ([#5295](https://github.com/hexide-io/HexIDE/issues/5295),
   [measured stops](vb6-fidelity-oracle/where-step-into-stops-around-dim-static-const-and-redim.md)).
   Functions, Properties and class/form Subs (including Class_Initialize and Class_Terminate) retain their existing
-  direct-entry handling, unmeasured. Step Over and Step Out retain their existing depth rules, also unmeasured here.
+  direct-entry handling, unmeasured. Step Over and Step Out retain their existing depth rules. Step Out from such a
+  declaration stops on the caller's next statement in VB6 ([measured on 2026-12-22](vb6-fidelity-oracle/break-on-an-idle-program-and-a-step-off-an-event-handler.md#stepping-from-a-ctrlbreak-in-a-modal-wait-nested-modal-waits-and-an-ordinary-step-out-2026-12-22-7552-ide-sp6));
+  Step Over from one is unmeasured here.
 - **History:** #1010 fixed a startup split across dispatches that disarmed the starting step before Load. Its
   first-statement expectation, and #2172's startup End exception, were not measurements; #4449 overturns them.
 - **Startup form with no Initialize, and after Load:** measured in VB6 SP6 on 2026-11-18
@@ -788,8 +811,9 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
   - **A class instance's properties aren't listed,** only its variables: reading a `Property Get` runs the program's code,
     which can't run while it is paused (D15).
   - **Every control but a Timer** lists every property HexIDE can read, and a raising read shows no type.
-  - **A watch's value keeps its own type,** as `Class1`, since an expression has no declaration. VB6's watch rows aren't
-    measured.
+  - **A watch's value keeps its own type,** as `Class1`, since an expression has no declaration. VB6's watch rows carry the
+    declared type where they've been measured, which is a Font's, `StdFont/Font` for a variable `As StdFont`, and a
+    Date's, `Variant/Date` ([2026-12-22](vb6-fidelity-oracle/object-rows-in-the-locals-window.md#a-font-in-the-locals-and-watches-windows-2026-12-22-7571-ide-sp6)). A watch on any other object isn't measured.
   - **A module's variables keep their declaration order,** where an object's members are sorted. VB6's module row isn't
     measured with variables in it.
   - **An array of more than one dimension** writes its bounds as `Long(1 to 2, 0 to 3)`, which is inferred, not measured.

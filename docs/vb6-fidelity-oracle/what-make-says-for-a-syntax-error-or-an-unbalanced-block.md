@@ -61,7 +61,7 @@ measured).
 **Not measured:**
 - which message wins when one module has both a malformed statement and an unbalanced block;
 - nesting, such as an `If` left open inside a `For` that's closed;
-- the same mistakes typed into the IDE's code window, which checks each line as it's entered. Since measured: see the last section.
+- the same mistakes typed into the IDE's code window, which checks each line as it's entered. Since measured: see [the next section](#the-same-mistakes-at-f5-and-typed-into-the-code-window-2026-11-21-830-sp6).
 
 ### The same mistakes at F5, and typed into the code window (2026-11-21, #830, SP6)
 
@@ -100,3 +100,81 @@ measured).
 - an unbalanced block at F5, since measured in [A syntax error beside procedures that compile](a-compile-error-met-while-a-program-runs.md#a-syntax-error-beside-procedures-that-compile-2026-12-17-7204) (#7204);
 - a line typed with Auto Syntax Check turned off;
 - the line's colour in the code window.
+
+## A syntax error outside any procedure, at F5 and Ctrl+F5 (2026-12-22, #7370, IDE, SP6)
+
+**The question.** An error inside a procedure waits for the procedure's first call
+([#7204](a-compile-error-met-while-a-program-runs.md#a-syntax-error-beside-procedures-that-compile-2026-12-17-7204)).
+At F5, is one outside any procedure reported at the start, at the module's first use, or never? In which mode does it
+leave the IDE, on which line, and what runs first? Does Ctrl+F5 differ?
+
+**The probe:**
+- **The IDE:** VB6.EXE 6.00.9782 (SP6), in a logged-on console session, with Compile On Demand and Background Compile
+  both on. Each case was a fresh IDE and a project of its own, with one mistake.
+- **The program:** Form1 is the startup form. Its `Form_Load` logs `load begin`, calls Module2's `Early`, which logs
+  `early`, then logs `load end`. Its one-shot Timer logs `tick begin`, calls Module2's `Late`, which logs `late begin`
+  and `late end`, then logs `tick end`. The logging Sub has a module to itself. Nothing refers to Module3, whose one
+  procedure is `NeverCalled`.
+- **What was recorded:** the box, the log when it came up, and after OK the title, the selection, the current statement
+  and what a second F5 did.
+
+**F5.** Every box is titled *Microsoft Visual Basic*, reads "Compile error:" over the message below, and offers OK and
+Help.
+
+| Where the mistake is | The box | Log by then | After OK |
+|---|---|---|---|
+| **In a declarations section** | | | |
+| `Public badDecl As`, in Module2, which the program uses | Expected: New or type name | nothing | **[design]** |
+| the same, in Module3, which it doesn't | the same | nothing | **[design]** |
+| `Private badDecl As`, in Form1 | the same | nothing | **[design]** |
+| `End If`, in Module2 | Invalid outside procedure | nothing | **[design]** |
+| **After a procedure** | | | |
+| `End If`, after `Early` and before `Late` | Only comments may appear after End Sub, End Function, or End Property | `load begin` | **[break]** |
+| `End If`, after `Late`, the module's last procedure | the same | to `tick begin` | **[break]** |
+| `End If`, after `Timer1_Timer`, Form1's last | the same | to `load end` | **[break]** |
+| `End If`, after `NeverCalled`, in Module3 | **none** | everything, to `tick end` | [run] |
+| `Public Function Broken() As` and `End Function`, after `NeverCalled` | **none** | everything, to `tick end` | [run] |
+| **Inside a procedure,** the control | | | |
+| `End If` in `Late` | End If without block If | to `tick begin` | [break] |
+
+The two programs with no box were watched for 8 s or more after `tick end`.
+
+**After OK:**
+- **In [design],** the bad declaration's line was red, with the caret at its end and nothing selected. The `End If` in
+  the declarations section was selected. A second F5 showed the same box again; that was tried on the first row only.
+- **In [break],** the `End If` was selected, and **the current statement was the declaration of the procedure above it:**
+  `Early`, `Late` and `Timer1_Timer`. F5 showed the same box again, and nothing more was logged.
+
+**Ctrl+F5,** on the first, third and fifth rows' projects and the control's: the same message each time, at once, with
+nothing logged and [design] after OK.
+
+**`/make`** refused all ten projects. Its message was F5's wherever F5 gave one. For the two that F5 ran, it was "Only
+comments may appear after End Sub, End Function, or End Property" for the `End If`, at its own line, and **"Syntax
+error"** for `Broken`, at the `Function` line.
+
+**Readings:**
+- **A mistake in a declarations section stops F5 before any code runs,** whether or not the program uses the module, and
+  leaves the IDE in design mode.
+- **A line after a procedure's end counts as part of that procedure.** It's reported when the procedure is first called,
+  before any of its statements run, and the break is on that procedure's declaration. If nothing calls the procedure,
+  F5 runs the program and says nothing.
+- So the rule isn't "at the module's first use", which the fifth row alone would fit. The sixth and seventh rule it out:
+  Module2 had been used, and Form1 was running, before the box came.
+- **The wording follows the same line.** `End If` is "Invalid outside procedure" in a declarations section, "Only
+  comments may appear after…" once a procedure has ended, and "End If without block If" inside one. That also fits
+  `Broken`: table 3 at the top of this page has "Expected: type name" for a broken `Function` header, and here, after a
+  procedure, the same kind of header is plain "Syntax error". Where table 3's header stood wasn't recorded, so that part
+  is reasoned.
+
+**What was overturned:** the four rules written down before the run. They were at the start into design mode, at the start
+into break mode, at the module's first use, and at the first call past the bad line. No one of them gives every row.
+
+**In HexIDE** (read from the code, not run): F5 refuses to start for every row but the control's, and leaves the IDE in
+design mode. So the declarations rows match, and the others don't (#7370, D39 in `docs/debugger-vb6-divergences.md`).
+
+**Not measured:**
+- `NeverCalled` or `Broken` being called, in the row with the broken header. It doesn't show whether the header belongs
+  to the procedure above it or is a procedure of its own;
+- a valid declaration, such as `Dim x As Long`, after a procedure;
+- any of these in a class module or a UserControl, or with Compile On Demand off;
+- taking the line out during the break, and continuing.

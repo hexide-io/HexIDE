@@ -110,6 +110,9 @@ In C, `arg x` is in the log once. The fix and F5 didn't evaluate the argument ag
 - **A broken `Form_Load` is still a run** (E). The IDE goes to *[run]*, the box comes before the form is shown, and OK
   leaves the IDE in break mode, not design mode.
 
+**An error outside any procedure** was measured on 2026-12-22: a line after a procedure's end counts as that procedure's
+own, and a mistake in a declarations section stops the start ([the rows](what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#a-syntax-error-outside-any-procedure-at-f5-and-ctrlf5-2026-12-22-7370-ide-sp6)).
+
 ### Start With Full Compile, Ctrl+F5 (2026-12-18, #7311)
 
 **The question.** With Compile On Demand on, F5 runs the code that compiles and reports a procedure that doesn't only
