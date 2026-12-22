@@ -1551,6 +1551,9 @@ control on the edge start at the wrapped bar's `Height`, or where its rows end?
 (`GetWindowRect`), straight after the statement and after `DoEvents`. Every `Err.Number` was 0, `ScaleHeight` stayed 4005,
 and **each window's rectangle matched its control's properties in every read.**
 
+**These bars' blocks had no `Appearance` line, so their heights aren't what a bar saved by VB6 reads.** Those are at the end
+of this section. Where each control goes is the same in both.
+
 Two top bars, BarA outside BarB. Each cell is `Top`, then `Height`:
 
 | Step | BarA, with the buttons | BarB, empty | BarA, empty | BarB, with the buttons |
@@ -1599,15 +1602,68 @@ added while narrow went on the last row, and moved nothing.
 **What surprised:**
 - **`Show` returns before the last layout.** Straight after it, a bar with the buttons read 390 high, and 630 after
   `DoEvents`, when the control below moved too. Every other step read the same before and after `DoEvents`.
-- **An empty bar doesn't keep 420.** Its height went to 390 when the form was narrowed, and stayed 390 when it was widened.
+- **An empty bar without the `Appearance` line doesn't keep 420.** Its height went to 390 when the form was narrowed, and
+  stayed 390 when it was widened.
 
-**What resisted explanation:**
-- **These bars read 630 in one row and 1770 in three,** 2 pixels less than the 660 and 1800 that section has for the same
-  buttons. Those bars were alone on their forms, and these aren't. No row here separates that from anything else that
-  differs.
-- **The empty outer BarA read 630 from `Show` until the form was narrowed,** though BarB, empty and inside, read 420. An
-  empty top bar saved the same way, on a form with a StatusBar, read 630 in every step, the narrowing included
-  ([Where the bar goes](in-box-controls-the-statusbar.md#where-the-bar-goes-when-an-ordinary-form-is-resized-2026-12-22-make-native-and-p-code-sp6)).
+#### With the `Appearance` line VB6 always writes
+
+**The bars above left out `Appearance = 1`,** which VB6 writes in every Toolbar's block, even at its default. That explains
+what this run first left unexplained: bars 2 pixels shorter than the 660 and 1800 of the earlier section, and an empty bar
+whose height was 630, then 390. Three of the projects were run again the same day with the line added and nothing else changed.
+This is what bars saved by VB6 read:
+
+| Step | top BarA, with the buttons | BarB, empty | top BarA, empty | BarB, with the buttons | bottom BarA, with the buttons | BarB, empty |
+|---|---|---|---|---|---|---|
+| `Show`, straight after | 0, 420 high | 420, 420 high | 0, 420 high | 420, 420 high | 3585, 420 high | 3165, 420 high |
+| `Show`, after `DoEvents` | 0, 660 high | 660, 420 high | 0, 420 high | 420, 660 high | 3345, 660 high | 2925, 420 high |
+| the client narrowed to 1800 | 0, 1800 high | 1800, 420 high | 0, 420 high | 420, 1800 high | 2205, 1800 high | 1785, 420 high |
+| BarA hidden | 0, 1800 high, hidden | 0, 420 high | 0, 420 high, hidden | 0, 1800 high | 2205, 1800 high, hidden | 3585, 420 high |
+| BarA shown again | 0, 1800 high | 1800, 420 high | 0, 420 high | 420, 1800 high | 2205, 1800 high | 1785, 420 high |
+| BarB hidden | 0, 1800 high | 1800, 420 high, hidden | 0, 420 high | 420, 1800 high, hidden | 2205, 1800 high | 1785, 420 high, hidden |
+| BarB shown again | 0, 1800 high | 1800, 420 high | 0, 420 high | 420, 1800 high | 2205, 1800 high | 1785, 420 high |
+| widened to 6000 | 0, 660 high | 660, 420 high | 0, 420 high | 420, 660 high | 3345, 660 high | 2925, 420 high |
+| narrowed to 1800 again | 0, 1800 high | 1800, 420 high | 0, 420 high | 420, 1800 high | 2205, 1800 high | 1785, 420 high |
+
+**660 and 1800, as the earlier section has them, and an empty bar keeps its 420** (discriminating: the client narrowed to 1800;
+rules out the 2 pixels coming from a second control on the form). The rule is the same: the next control starts at the wrapped
+bar's `Height`.
+
+What `Appearance` a bar saved without the line reads wasn't looked at.
 
 **Not measured:** a wrapped left or right bar beside another control; a wrap at load; a flat bar; an MDI form; and
 `Buttons.Add` that makes a new row while another bar is below.
+
+### A program that moves an aligned bar (2026-12-22, #7402, `/make`, native and p-code, SP6)
+
+**The question.** What do `Top`, `Left`, `Move`, `Height` and `Width` do to one of two bars sharing an edge?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. Two bars on one edge of a form with a 6000 by 4005 client: BarA, outside and 660 high with five
+buttons in one row, and BarB, empty and 420 high. Both have the `Appearance = 1` line. The statements ran in this order, each
+read straight after and again after `DoEvents`, which never differed. Each cell is a `Top`. Every `Left` stayed 0, every
+`Width` 6000, and neither `Height` changed.
+
+| Statement | `Err` | top: BarA | BarB | bottom: BarA | BarB |
+|---|---|---|---|---|---|
+| as shown |  | 0 | 660 | 3345 | 2925 |
+| `BarB.Top = 990`, or `BarB.Top = 2500` on the bottom | 0 | 0 | 660 | 3345 | 2925 |
+| `BarB.Left = 300` | **387** | 0 | 660 | 3345 | 2925 |
+| `BarA.Top = 1500` | 0 | 420 | 0 | 2925 | 3585 |
+| `BarB.Move 200, 1200` | 0 | 0 | 660 | 3345 | 2925 |
+| `BarB.Height = 900` | 0 | 0 | 660 | 3345 | 2925 |
+| `BarB.Width = 2000` | **387** | 0 | 660 | 3345 | 2925 |
+| `BarB.Top = 990`, again, or `BarB.Top = 2500` on the bottom | 0 | 0 | 660 | 3345 | 2925 |
+
+A control array's `B(0)` and `B(1)` gave the top edge's numbers. 387 is "'Left' property can't be set on this control", or
+'Width'.
+
+- **Assigning `Top` can change the bars' order, and nothing else.** BarA, given a `Top` further from the edge than BarB's, went
+  inside it, and the two were stacked again from the edge. Neither kept the `Top` it was given.
+- **An assignment that leaves the order alone does nothing,** with no error.
+- **`Move` counts for its `Top` too:** `BarB.Move 200, 1200` put BarB inside again. Its `Left` was ignored, with no 387.
+- **`Height` is ignored** with no error, and `Left` and `Width` are 387.
+- **The new order lasts.** The client was then narrowed until BarA's buttons wrapped, and every step read as it does for bars
+  nobody moved.
+
+**What these rows can't tell:** just where the change-over lies. 1500 was past the other bar's `Top` and its end as well.
+
+**Not measured:** a `Top` between the two; moving a hidden bar; a PictureBox among them; an MDI form.

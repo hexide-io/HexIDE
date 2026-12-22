@@ -165,7 +165,8 @@ The bar saved at the bottom, `Align = 2`. Its `Left` was always 0:
 - **At the top,** `Align = 1`: `Top` 0 throughout, and the width follows the form as above (9 steps, to the maximize).
 - **On a form with a menu** (4 steps), **and with an `Align = 1` Toolbar** (8 steps): the same numbers as the table. The
   Toolbar's width followed the form in the same way, and hiding the StatusBar did nothing to it. It was saved 420 high with
-  no buttons, and read 630 in every step.
+  no buttons and no `Appearance` line, and read 630 in every step. With the line, such a bar reads 420 ([With the `Appearance`
+  line](in-box-controls-the-toolbar.md#with-the-appearance-line-vb6-always-writes)).
 
 **The panel** stayed at `Left` 14.74016 and `Width` 1440 in every read: it has a fixed width.
 

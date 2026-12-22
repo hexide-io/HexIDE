@@ -773,6 +773,34 @@ x from 26
 - **The edge rounds as `Point` does elsewhere,** half to even: the last + 0.4 read the background and the last + 0.5 read -1. -0.5 read pixel 0 and -0.6 read -1.
 - **The PictureBox without AutoRedraw is a session 0 result.** It read -1 at every point here, which fits a window nothing is painted on (reasoned, not checked). The console wasn't run.
 
+### What's drawn past a form's edge is kept, and shows when the form grows (2026-12-22, #7862, `/make`, native and p-code, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. A form with `AutoRedraw = True` and `ScaleMode = 3`, its client 400 by 300 pixels, on a 1024 by 768
+screen. It drew two red marks outside its client: `PSet (450, 5)`, and `Line (0, 320)-(300, 320)`. Neither raised an error.
+After each step it read `Point`, and the same pixel of its window with `GetPixel`.
+
+| Step | Client | `Point(450, 5)` | in the window | `Point(5, 320)` | in the window |
+|---|---|---|---|---|---|
+| before drawing | 400 by 300 | background | no pixel there | background | no pixel there |
+| drawn past the edge | 400 by 300 | **red** | no pixel there | **red** | no pixel there |
+| form 200 wider | 600 by 300 | **red** | **red** | **red** | no pixel there |
+| form 100 taller | 600 by 400 | **red** | **red** | **red** | **red** |
+| form 300 narrower | 300 by 400 | **red** | no pixel there | **red** | **red** |
+| form 300 wider again | 600 by 400 | **red** | **red** | **red** | **red** |
+| `Cls` | 600 by 400 | background | background | background | background |
+| `BackColor = vbYellow` | 600 by 400 | yellow | yellow | yellow | yellow |
+
+- **The marks are kept, and appear when the form is made large enough.** No `Paint` handler drew them again.
+- **Making the form smaller loses nothing.** The mark at 450 came back when the form was widened again.
+- This is what the screen-sized surface above means for a program: it can draw first and grow afterwards.
+- **`Cls` cleared both marks,** but they were inside the client by then. `BackColor` then painted both points.
+
+**Left out: the same steps on a PictureBox.** The probe meant its box to be 80 by 60 pixels, but the size in the `.frm` was
+read as twips, so the box was 5 by 4 pixels and every point tried was outside it. Its columns say nothing.
+
+**Not measured:** `Cls` while a mark is still outside the client; `Print` and `PaintPicture`; a form without `AutoRedraw`; a
+PictureBox.
+
 ### Late-bound, and inside With
 
 - **Late-bound drawing works** as early-bound drawing does. With `Dim o As Object: Set o = Form1`, these each drew and moved CurrentX and CurrentY to the same place:

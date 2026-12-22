@@ -714,11 +714,23 @@ statement below. Passes 1 and 2 were Integer 1 and 2 in every row.
   put past the limit ends the loop.
 - **A Variant counter then goes on in the type of the sum:** a Double, a Date or a Decimal stays one. The String `"3"`
   is read as a Double. True counts as -1 and Empty as 0, both as Integers.
-- **Null is 94, and Nothing, an array, an Error value and text that isn't a number are 13.** Nothing might have been
+- **Null is 94. Nothing, any other object, an array, an Error value and text that isn't a number are 13.** Nothing might have been
   expected to be 91. Each is raised at `Next`, after the body has run, and the counter keeps what the body gave it.
 
 **What these rows can't tell:** whether the limit and step are still in the type the loop started with after the counter
 changes type, since 6 and 1 are exact in every type here.
 
-**Not measured here:** a counter that is a Type's field or an array's element (some are in [A With-relative For
-counter](a-with-relative-for-counter.md)); an object with a default member; a String or a sum that overflows; what `On Error Resume Next` goes on to after a `Next` that raises.
+**Five more loops,** from a second run the same day, with the same lines from both builds:
+
+| Loop | What happened |
+|---|---|
+| a Variant, `For x = 1 To 6`, the body setting it to a class object at pass 2, whose default property is 3 | **13** at `Next`, after 2 passes. The default property isn't read, and `x` still holds the object |
+| `With q`, `For .D = 1 To 10`, `.D` a Type's Double, the body adding 1 | 1, 3, 5, 7, 9, then 11 |
+| the same with `.E(1)`, an element of a Type's Double array | the same |
+| `With q`, `For .V = 1 To 6`, `.V` a Type's Variant, the body leaving `"3"` in it at pass 2 | Integer 1, 2, then Double 4, 5, 6, then 7: as a plain Variant |
+| a Variant, `For x = 1 To 6` under `On Error Resume Next`, the body leaving `"a"` in it at pass 2 | `Next` raised 13, and the program went on after the loop: 2 passes, `x` still `"a"` |
+
+[A With-relative For counter](a-with-relative-for-counter.md) has more of those fields.
+
+**Not measured:** a String with a number too big for a Double; a sum that overflows; `Resume Next` with a counter that isn't a
+Variant.
