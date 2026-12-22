@@ -146,6 +146,9 @@ Every file a profile names is a path inside its folder. A `settingsDefaults` fil
 
 - the integers `tabWidth`, `gridWidth` and `gridHeight`;
 - the names `activeTheme`, `activeKeymap` and `activeLanguage`, and the non-blank string `editorFontFamily`;
+- `activeLook`, the id of the look the IDE starts with, such as `hexide.basic/retro`. It can only select a look that
+  something installed, trusted and enabled offers; an id nothing offers leaves the core look, and nothing is downloaded or
+  asked because of it;
 - the number `editorFontSize` (6–72) and the integer `stickyScrollDepth` (1–10), matching Options;
 - `true` or `false` for `requireVariableDeclaration`, `autoListMembers`, `listMembersAsYouType`, `linkedEditing` (off by default), `showInlineValues`, `autoQuickInfo`, `autoIndent`,
   `formatOnSave`, `showGrid`, `alignToGrid`, `promptForProjectOnStartup`, `isStandardToolbarVisible`,

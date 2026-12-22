@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Styling;
+using HexIDE.Chrome;
 using HexIDE.Themes;
 
 namespace HexIDE.Addins;
@@ -31,6 +32,11 @@ namespace HexIDE.Addins;
 /// reference, so nothing else passes for it, and only the look's own setters over it are read.
 /// </para>
 /// <para>
+/// <b><see cref="Bevel"/> is held tighter,</b> because it isn't a control with a template: it frames the menu, the toolbars and
+/// the status bar. A theme for it reaches those frames, so it may set only its edges' colours. A template may still use one, and
+/// set what it likes on that one.
+/// </para>
+/// <para>
 /// <b>Its limit.</b> A template is compiled code, and what its parts do can't be read here. The trust surfaces keep the core
 /// look for that reason, whatever this check passes.
 /// </para>
@@ -49,7 +55,7 @@ internal static class LookRules
         typeof(TextBox), typeof(NumericUpDown), typeof(ComboBox), typeof(ComboBoxItem), typeof(ListBox), typeof(ListBoxItem),
         typeof(TreeView), typeof(TreeViewItem), typeof(TabControl), typeof(TabItem), typeof(TabStrip), typeof(TabStripItem),
         typeof(ScrollViewer), typeof(ScrollBar), typeof(Thumb), typeof(Expander), typeof(GridSplitter), typeof(ProgressBar),
-        typeof(HeaderedContentControl), typeof(ToolTip),
+        typeof(HeaderedContentControl), typeof(ToolTip), typeof(Bevel),
     };
 
     /// <summary>
@@ -67,6 +73,17 @@ internal static class LookRules
         ContentControl.HorizontalContentAlignmentProperty, ContentControl.VerticalContentAlignmentProperty,
         Layoutable.MinWidthProperty, Layoutable.MinHeightProperty,
         ItemsControl.ItemContainerThemeProperty,
+        Bevel.ShapeProperty, Bevel.HighlightProperty, Bevel.LightProperty, Bevel.ShadowProperty, Bevel.DarkShadowProperty, Bevel.FrameProperty,
+    };
+
+    /// <summary>
+    /// All that a theme for <see cref="Bevel"/> itself may set. The status bar, which says the IDE is being driven, sits in one:
+    /// a thickness, a padding or a least size could leave it no room, <see cref="BevelShape.Line"/> takes none for its child, and
+    /// a background would be painted over what's behind it.
+    /// </summary>
+    internal static IReadOnlySet<AvaloniaProperty> BevelSetterProperties { get; } = new HashSet<AvaloniaProperty>
+    {
+        Bevel.HighlightProperty, Bevel.LightProperty, Bevel.ShadowProperty, Bevel.DarkShadowProperty, Bevel.FrameProperty,
     };
 
     /// <summary>The colour theme's keys, which are all a setter may refer to.</summary>
@@ -124,11 +141,14 @@ internal static class LookRules
         var (core, refusals, seen) = check;
         if (!seen.Add(theme))
             return;
-        if (!HasTemplate(theme, core))
+        // A bevel has no template to ask for: it draws its own edges.
+        var forBevel = theme.TargetType == typeof(Bevel);
+        if (!forBevel && !HasTemplate(theme, core))
             refusals.Add($"{where}: no template, so the control would draw nothing");
+        var allowed = forBevel ? BevelSetterProperties : SetterProperties;
         for (var (each, at) = (theme, where); ; at += " (based on)")
         {
-            CheckStyle(each, at, check);
+            CheckStyle(each, at, allowed, check);
             if (each.BasedOn is not { } basedOn)
                 break;
             if (core.Contains(basedOn))
@@ -158,7 +178,7 @@ internal static class LookRules
         return false;
     }
 
-    private static void CheckStyle(StyleBase style, string where, Check check)
+    private static void CheckStyle(StyleBase style, string where, IReadOnlySet<AvaloniaProperty> allowed, Check check)
     {
         var refusals = check.Refusals;
         // A keyframe sets what a setter sets, and a resource of the style's own could restyle whatever is inside the control.
@@ -168,7 +188,7 @@ internal static class LookRules
             refusals.Add($"{where}: resources of its own");
 
         foreach (var setter in style.Setters)
-            CheckSetter(setter, where, check);
+            CheckSetter(setter, where, allowed, check);
 
         foreach (var child in style.Children)
         {
@@ -176,14 +196,14 @@ internal static class LookRules
             if (child is Style nested && nested.GetType() == typeof(Style))
             {
                 if (check.Seen.Add(nested))
-                    CheckStyle(nested, $"{where} {nested.Selector}", check);
+                    CheckStyle(nested, $"{where} {nested.Selector}", allowed, check);
             }
             else
                 refusals.Add($"{where}: a nested {child.GetType().Name}");
         }
     }
 
-    private static void CheckSetter(SetterBase setterBase, string where, Check check)
+    private static void CheckSetter(SetterBase setterBase, string where, IReadOnlySet<AvaloniaProperty> allowed, Check check)
     {
         var refusals = check.Refusals;
         if (setterBase is not Setter { Property: { } property } setter || setterBase.GetType() != typeof(Setter))
@@ -192,7 +212,7 @@ internal static class LookRules
             return;
         }
 
-        if (!SetterProperties.Contains(property))
+        if (!allowed.Contains(property))
         {
             refusals.Add($"{where}: sets {property.Name}, which a look may not");
             return;
@@ -231,10 +251,10 @@ internal static class LookRules
             };
         }
 
-        // What's left is a size, a font or an alignment, and only as a constant. Anything not listed is refused, a binding and a
+        // What's left is a size, a font, an alignment or a bevel's shape, and only as a constant. Anything not listed is refused, a binding and a
         // resource included.
         return value is string or FontFamily or FontStyle or FontWeight or FontStretch or Thickness or CornerRadius or double or int
-            or HorizontalAlignment or VerticalAlignment ? null : Describe(value);
+            or HorizontalAlignment or VerticalAlignment or BevelShape ? null : Describe(value);
     }
 
     private static string Describe(object? value) => value switch

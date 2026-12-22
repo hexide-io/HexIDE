@@ -156,7 +156,7 @@ internal static class ProfileBundleLoader
                     && property.Value.EnumerateObject().All(server => server.Value.ValueKind == JsonValueKind.Object),
                 "tabWidth" or "gridWidth" or "gridHeight" =>
                     kind == JsonValueKind.Number && property.Value.TryGetInt32(out _),
-                "activeTheme" or "activeKeymap" or "activeLanguage" => kind == JsonValueKind.String,
+                "activeTheme" or "activeLook" or "activeKeymap" or "activeLanguage" => kind == JsonValueKind.String,
                 "editorFontFamily" => kind == JsonValueKind.String && !string.IsNullOrWhiteSpace(property.Value.GetString()),
                 "editorFontSize" => kind == JsonValueKind.Number && property.Value.TryGetDouble(out var size)
                     && double.IsFinite(size) && size is >= 6 and <= 72,

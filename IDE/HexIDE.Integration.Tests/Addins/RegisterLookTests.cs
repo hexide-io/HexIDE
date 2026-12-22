@@ -70,6 +70,18 @@ public class RegisterLookTests
         core.Should().Contain((ControlTheme)handedOut!);
     }
 
+    // It draws itself, so it needs no template, and its frames hold the status bar, so its theme may set only its edges' colours.
+    // A button's template may still use one as it likes.
+    [AvaloniaFact]
+    public void A_theme_for_the_bevel_gives_its_edges_colours_and_a_template_may_use_one_freely()
+    {
+        var service = Service();
+
+        using var registration = service.Register(Look("Bevels"), Owner(), Tests);
+
+        service.Looks.Should().ContainSingle().Which.Themes.Keys.Should().BeEquivalentTo([typeof(HexIDE.Chrome.Bevel), typeof(Button)]);
+    }
+
     // Each faulty dictionary holds one fault and a sound theme beside it, so a refusal is the fault's, and of the whole look.
     [AvaloniaTheory]
     [InlineData("SetsCommand", "Button: sets Command, which a look may not")]
@@ -101,6 +113,15 @@ public class RegisterLookTests
     [InlineData("OtherTarget", "Button: a theme for CheckBox")]
     [InlineData("OneVariant", "a dictionary for one theme variant")]
     [InlineData("Empty", "it holds no control theme")]
+    [InlineData("BevelThickness", "Bevel: sets BorderThickness, which a look may not")]
+    [InlineData("BevelPadding", "Bevel: sets Padding, which a look may not")]
+    [InlineData("BevelShape", "Bevel: sets Shape, which a look may not")]
+    [InlineData("BevelLeastHeight", "Bevel: sets MinHeight, which a look may not")]
+    [InlineData("BevelLeastWidth", "Bevel: sets MinWidth, which a look may not")]
+    [InlineData("BevelBackground", "Bevel: sets Background, which a look may not")]
+    [InlineData("BevelOnHover", ":pointerover: sets BorderThickness, which a look may not")]
+    [InlineData("BevelBasedOn", "Bevel (based on): sets BorderThickness, which a look may not")]
+    [InlineData("BevelColour", "Bevel: sets Highlight to a colour of its own")]
     public void One_fault_refuses_the_whole_look_and_is_logged(string dictionary, string fault)
     {
         var before = AppButtonTheme();

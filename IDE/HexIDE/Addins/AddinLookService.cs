@@ -13,7 +13,8 @@ namespace HexIDE.Addins;
 /// <param name="Origin">Who registered it.</param>
 /// <param name="Themes">Its control themes by the type each styles: the very ones that were checked, so what's applied later is
 /// what was read.</param>
-internal sealed record RegisteredLook(string Id, string NameKey, AddinOrigin Origin, IReadOnlyDictionary<Type, ControlTheme> Themes);
+/// <param name="Source">The assembly its dictionary is in, whose package's versions are checked before it's applied.</param>
+internal sealed record RegisteredLook(string Id, string NameKey, AddinOrigin Origin, IReadOnlyDictionary<Type, ControlTheme> Themes, Assembly Source);
 
 /// <summary>
 /// The looks add-ins offer (#7491, <c>ide-looks</c>). <see cref="IHexIdeHost.RegisterLook"/> is the only way in, and registering
@@ -88,7 +89,7 @@ internal sealed class AddinLookService
             throw new InvalidOperationException($"{origin.Title} can't register the look '{id}': " + string.Join("; ", refusals) + ".");
         }
 
-        var registered = new RegisteredLook(id, nameKey, origin, themes);
+        var registered = new RegisteredLook(id, nameKey, origin, themes, caller);
         looks.Add(registered);
         Log.Information("Looks: {Addin} ({AddinId}) registered {Look} with {Count} control theme(s)", origin.Title, origin.Id, id, themes.Count);
         return new HexIDE.Utils.ActionDisposable(() => Dispatcher.UIThread.Invoke(() => { looks.Remove(registered); }));

@@ -41,15 +41,15 @@ reviews the trust slices (§2, §3).
 
 - [x] 3.1 Add `RegisterLook` to the owned host, with its PublicAPI entries. It reads every key and every setter
       against the look's allowlists and records the look without activating it.
-- [ ] 3.2 Add the `activeLook` setting, and classify it as an allowed profile setting (`ProfileBundle.cs`,
+- [x] 3.2 Add the `activeLook` setting, and classify it as an allowed profile setting (`ProfileBundle.cs`,
       `docs/white-label.md`, `openspec/specs/profiles`).
-- [ ] 3.3 Activate at start-up after add-ins register. Apply the checks in order (design.md §7): the owner's state,
+- [x] 3.3 Activate at start-up after add-ins register. Apply the checks in order (design.md §7): the owner's state,
       the framework version (same major, not newer, for `Avalonia*` and `Classic.Avalonia.Theme`), and no carried
       Classic.Avalonia theme package. Fall back to the core look with a notice and a log line on any failure. Load
       nothing in recovery mode.
-- [ ] 3.3b The crash-loop guard: mark the look in the profile before the first frame, clear it after, and skip a look
+- [x] 3.3b The crash-loop guard: mark the look in the profile before the first frame, clear it after, and skip a look
       whose mark survived the last start, with a notice in Options.
-- [ ] 3.4 Apply the look to the main window and to the allowlisted IDE dialogs (design.md §4), deciding as each dialog
+- [x] 3.4 Apply the look to the main window and to the allowlisted IDE dialogs (design.md §4), deciding as each dialog
       opens: a view model whose `IsSecurityPrompt` is true gets no look, whatever its type. A test opens a message box
       with `MessageBoxLayout.SecurityPrompt` and checks it.
 - [x] 3.5 Add `CoreLook.Pinned`, which gives an element the core's themes before it's shown. Pin the form design surface,
@@ -58,7 +58,7 @@ reviews the trust slices (§2, §3).
 - [x] 3.5b Add the `CoreLook.Indicator` mark, on both automation sections and Tools → Stop Automation.
 - [ ] 3.6 Add Options → Environment → Look: the core look and each registered look, with the next-start note, the
       suspended note under high contrast, and the reason a look didn't load.
-- [ ] 3.7 Suspend the look under high contrast (design.md §8).
+- [x] 3.7 Suspend the look under high contrast (design.md §8).
 - [ ] 3.8 Make a look's icons replace the core's by key, through the icon factory.
 
 ## 4. The guards

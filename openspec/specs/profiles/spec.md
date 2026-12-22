@@ -77,6 +77,7 @@ or explicitly excluded with a reason next to the loader's allowlist.
 
 - the integers `tabWidth`, `gridWidth` and `gridHeight`;
 - the names `activeTheme`, `activeKeymap` and `activeLanguage`, and the non-blank string `editorFontFamily`;
+- `activeLook`, the id of the look the IDE starts with, which selects nothing unless something trusted offers it;
 - the number `editorFontSize` (6–72) and the integer `stickyScrollDepth` (1–10), matching Options;
 - `true` or `false` for `requireVariableDeclaration`, `autoListMembers`, `listMembersAsYouType`, `autoQuickInfo`, `autoIndent`,
   `formatOnSave`, `showGrid`, `alignToGrid`, `promptForProjectOnStartup`, `isStandardToolbarVisible`,

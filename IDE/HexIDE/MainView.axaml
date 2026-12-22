@@ -141,6 +141,10 @@
         </Style>
     </UserControl.Styles>
     <Panel HorizontalAlignment="Left" VerticalAlignment="Top">
+        <!-- The status bar's row takes its height before the rest is laid out, and it's last, so it's drawn over the rest. Nothing
+             too large for its place can crowd it out or cover it: it's where the IDE says it's being driven, and a look may
+             restyle everything above it (#7491). -->
+        <Grid RowDefinitions="*,Auto">
         <DockPanel>
             <StackPanel Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
                         Orientation="Vertical" DockPanel.Dock="Top">
@@ -399,8 +403,27 @@
                 </chrome:Bevel>
             </StackPanel>
 
+            <!-- The documents a run printed, above the status bar (#7107). -->
+            <printing:PrintedDocumentsBar DockPanel.Dock="Bottom" DataContext="{CompiledBinding PrintedDocuments}" />
+
+            <DockControl x:Name="DockControl" Layout="{Binding Layout}">
+                <DockControl.Styles>
+                    <!-- Dock's theme traverses Layout before it is bound at startup. -->
+                    <Style Selector="DockControl" x:DataType="DockControl">
+                        <Setter Property="AutomationProperties.AutomationId" Value="{CompiledBinding $self.Layout?.Id}" />
+                        <Setter Property="dockSettings:DockProperties.IsDragEnabled" Value="{CompiledBinding $self.Layout?.CanDrag, TargetNullValue={x:True}}" />
+                        <Setter Property="dockSettings:DockProperties.IsDropEnabled" Value="{CompiledBinding $self.Layout?.CanDrop, TargetNullValue={x:True}}" />
+                        <Setter Property="dockSettings:DockProperties.DockGroup" Value="{CompiledBinding $self.Layout?.DockGroup}" />
+                    </Style>
+                    <Style Selector="ToolChromeControl /template/ Button#PART_MenuButton">
+                        <Setter Property="IsVisible" Value="False" />
+                    </Style>
+                </DockControl.Styles>
+            </DockControl>
+        </DockPanel>
+
             <!-- Status bar (Win98-style sunken panels) -->
-            <chrome:Bevel DockPanel.Dock="Bottom" Shape="ThinRaised" BorderThickness="1"
+            <chrome:Bevel Grid.Row="1" Shape="ThinRaised" BorderThickness="1"
                           Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
                           Height="22"
                           AutomationProperties.AutomationId="StatusBar">
@@ -446,25 +469,7 @@
                     </chrome:Bevel>
                 </DockPanel>
             </chrome:Bevel>
-
-            <!-- The documents a run printed, above the status bar (#7107). -->
-            <printing:PrintedDocumentsBar DockPanel.Dock="Bottom" DataContext="{CompiledBinding PrintedDocuments}" />
-
-            <DockControl x:Name="DockControl" Layout="{Binding Layout}">
-                <DockControl.Styles>
-                    <!-- Dock's theme traverses Layout before it is bound at startup. -->
-                    <Style Selector="DockControl" x:DataType="DockControl">
-                        <Setter Property="AutomationProperties.AutomationId" Value="{CompiledBinding $self.Layout?.Id}" />
-                        <Setter Property="dockSettings:DockProperties.IsDragEnabled" Value="{CompiledBinding $self.Layout?.CanDrag, TargetNullValue={x:True}}" />
-                        <Setter Property="dockSettings:DockProperties.IsDropEnabled" Value="{CompiledBinding $self.Layout?.CanDrop, TargetNullValue={x:True}}" />
-                        <Setter Property="dockSettings:DockProperties.DockGroup" Value="{CompiledBinding $self.Layout?.DockGroup}" />
-                    </Style>
-                    <Style Selector="ToolChromeControl /template/ Button#PART_MenuButton">
-                        <Setter Property="IsVisible" Value="False" />
-                    </Style>
-                </DockControl.Styles>
-            </DockControl>
-        </DockPanel>
+        </Grid>
 
         <controls:MDIHostPanel Name="PART_ModalHost" IsVisible="{Binding #PART_ModalHost.Children.Count}">
             <Panel.Background>

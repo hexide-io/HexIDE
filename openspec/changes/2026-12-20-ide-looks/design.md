@@ -91,7 +91,11 @@ SHALL be its own". Reasoned, not checked: those requirements govern colours, and
 
 **Allowlisted roots instead.** The IDE merges the active look's dictionary into the resources of:
 - the main window;
-- each IDE dialog `WindowManager` opens, from an allowlist of dialog kinds, the Options window included.
+- each IDE dialog `WindowManager` opens, from an allowlist of dialog kinds, the Options window included;
+- each window that floats tools out of the main one.
+
+No look is applied when the IDE hosts programs inside its own window (`Static.SingleView`), because a look given to that
+window would reach them.
 
 A running program's windows aren't IDE dialogs, so they never get it, and neither does the standalone runner, which
 loads no look. The runtime's `MsgBox` and `InputBox` are opened by the runtime, so they never get it either.
@@ -196,7 +200,9 @@ otherwise hide a pinned child.
 ## 7. Activation, checks and fallback
 
 **At start-up only.** Add-ins load and register, the setting is read, and the selected look activates before the
-main window first shows. A change in Options applies at the next start, and the page says so. Switching looks live
+main window first shows. The main window already holds its content by then, so the look is given to it by taking the
+content out, adding the look, and putting it back, which attaches every control anew. Measured on 2026-12-22: every
+control a look styles took it, and the window's view model never left the content. A change in Options applies at the next start, and the page says so. Switching looks live
 is out of scope: it would re-template every open control, a larger and less certain change.
 
 **The checks,** in order, each one falling back to the core look with a notice in Options and a log line naming
@@ -238,7 +244,9 @@ the look and the reason:
 **A crash-loop guard.** A look that passes every check can still crash on the render thread, and then the IDE would
 die at every start. Someone who just installed a bundle won't know about `--profile none`. So the IDE writes
 "activating look X" to the profile before the first frame, and clears it once the first frame has rendered. At the
-next start, a mark still there means the look crashed the last start. The IDE skips it, starts with the core look,
+next start, a mark still there means the look crashed the last start. Each start holds a file of its own open, so
+another IDE still starting on the same profile isn't taken for a crash, and closing as asked before the first frame isn't
+one either. The IDE skips it, starts with the core look,
 and says so in Options until the person picks a look again.
 
 **Recovery:** `--profile none` (`Static.IsRecoveryMode`, `IDE/HexIDE.Desktop/DesktopStartup.cs:25`) loads no look,
@@ -302,7 +310,9 @@ for real under Skia, at 100%, 125% and 150% scaling.
   window template turns antialiasing off for everything in it. A look doesn't style `Window`, and no setter can do the
   same. Outside that window the decorator's edges blend at 125% and 150%, and at 100% with `Sunken` at a thickness of 1,
   which the status bar uses. So the look draws its edges with a control of the core's, `Bevel`, in an assembly of its
-  own, `HexIDE.Chrome`, which rounds them to device pixels as Avalonia's `Border` does. Text wasn't sampled, and other controls are task 5.2's.
+  own, `HexIDE.Chrome`, which rounds them to device pixels as Avalonia's `Border` does. `Bevel` also frames the menu, the
+  toolbars and the status bar in the core look, so a look's theme for it may set its edges' colours and nothing else.
+  Text wasn't sampled, and other controls are task 5.2's.
 - **Text:** the same tests render the chrome's small text with the look's font settings.
 
 ## 11. Where the code lives
