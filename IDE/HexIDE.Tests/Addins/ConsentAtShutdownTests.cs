@@ -49,7 +49,7 @@ public sealed class ConsentAtShutdownTests : IDisposable
         var verifier = Substitute.For<IPackageVerifier>();
         verifier.Verify(Arg.Any<string>()).Returns(new PackageVerificationResult(
             PackageVerdict.Verified,
-            new AddinManifest { Id = "com.example.thirdparty", Title = "Third Party", Version = "1.0", PublisherId = "pub_x" },
+            new AddinManifest { Id = "com.example.thirdparty", Title = "Third Party", Version = "1.0", PublisherId = "pub_x", Entry = "ThirdParty.dll" },
             "Example Publisher", "pub_x", null) { ManifestHash = Hash });
 
         var dialog = new TaskCompletionSource<bool>();

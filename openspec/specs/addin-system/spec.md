@@ -289,6 +289,22 @@ Making contexts unloadable is what a future live-unload capability would need.
 - **WHEN** an assembly that the package does not declare is present in the add-in's folder
 - **THEN** it is never loaded from that folder
 
+### Requirement: An add-in SHALL load only files inside its own folder
+The entry and every assembly a package lists SHALL be a relative path that stays inside the package's folder, reached through
+no link below that folder, and SHALL name no device or file stream. A package naming any other SHALL NOT load, SHALL be
+refused before its entry is opened or consent is asked, and SHALL be listed with an error naming the file. This SHALL hold
+for an unsigned package in developer mode too, and SHALL be checked again when the package loads (#6416). The package's own
+folder MAY be a link.
+
+#### Scenario: An unsigned entry above the package
+- **GIVEN** developer mode with unsigned add-ins allowed
+- **WHEN** a package's manifest names its entry `../Other.dll`
+- **THEN** nothing is loaded, consent isn't asked, and its row names `../Other.dll`
+
+#### Scenario: A folder that becomes a link while consent is asked
+- **WHEN** a folder on the way to the entry becomes a link after discovery, and the user then allows the add-in
+- **THEN** it doesn't load, and its row names the entry
+
 ### Requirement: Add-ins SHALL be independently enabled and disabled
 The IDE SHALL let a user disable an add-in without removing it, SHALL persist that choice, and SHALL skip
 disabled add-ins at load. Enablement SHALL be independent of whether the user has consented to the add-in. Disabling
