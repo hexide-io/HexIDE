@@ -32,6 +32,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     internal bool HasRightPictureBox => rightBox is not null;
 
     private bool initialResizeRaised;
+    private Size appliedWindowSize;
 
     internal static bool ScrollBarsEnabled(ComponentInstance root) =>
         VBLoader.RawNumber(root, "ScrollBars") != 0
@@ -175,8 +176,11 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             if (edges.ContainsKey(VBAlign.vbAlignLeft))
                 throw MDIFormRunRefusal.For("MDIForm (aligned controls on the left and right edges)");
             // #7495 ta, tb and tc: all three boxes, in either saved order, or just the right box.
-            if (edges.Count != 1 && (edges.Count != 3 || pictures.Count != 3
-                || edges[VBAlign.vbAlignTop].Count != 1 || edges[VBAlign.vbAlignBottom].Count != 1))
+            var savedOrder = pictures.Select(SavedEdge).ToArray();
+            if (edges.Count != pictures.Count || edges.Values.Any(stack => stack.Count != 1)
+                || savedOrder is not ([VBAlign.vbAlignRight]
+                or [VBAlign.vbAlignRight, VBAlign.vbAlignBottom, VBAlign.vbAlignTop]
+                or [VBAlign.vbAlignTop, VBAlign.vbAlignBottom, VBAlign.vbAlignRight]))
                 throw RightBoxRefusal("PictureBox", "layout");
             foreach (var picture in pictures)
             {
@@ -186,7 +190,14 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                     throw RightBoxRefusal("PictureBox", "Visible");
                 if (picture.IsControlArrayElement)
                     throw RightBoxRefusal("PictureBox", "array");
+                if (picture.ContainedControls.Count != 0 || picture.PreservedChildSubtrees.Count != 0)
+                    throw RightBoxRefusal("PictureBox", "contents");
             }
+            if (root.PreservedChildSubtrees.Count != 0 || definition.Components.Any(component =>
+                    !ReferenceEquals(component, root) && !pictures.Contains(component)
+                    && component.BaseClass is not (MenuComponentClass or TimerComponentClass or CommonDialogComponentClass
+                        or ImageListComponentClass)))
+                throw RightBoxRefusal("control", "at load");
         }
 
         bool IsInsideAlignedPictureBox(ComponentInstance? owner)
@@ -265,7 +276,15 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
     internal VBPictureBox[] ResizeClient(ClientChange change, bool preserveScrollBars = false)
     {
-        TryRightBoxLayoutChange(window, change.ToString());
+        if (HasRightPictureBox)
+        {
+            var size = WindowSize();
+            TryRightBoxLayoutChange(window, change.ToString(), requestedSize: size);
+            if (change is ClientChange.Show or ClientChange.FormResize
+                && appliedWindowSize.Width != size.Width && menu is VBMenuBar bar)
+                bar.Rewrap(size.Width);
+            appliedWindowSize = size;
+        }
         var client = ClientSize();
         // LayoutHeight uses the width when the existing button layout wraps a row.
         foreach (var (control, _, _) in controls)
@@ -337,15 +356,40 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
         return true;
     }
 
-    internal bool TryRightBoxLayoutChange(Control control, string member, double? thickness = null)
+    internal void CheckFormSizeAssignment(bool vertical, double pixels)
+    {
+        var size = WindowSize();
+        TryRightBoxLayoutChange(window, nameof(ClientChange.FormResize),
+            requestedSize: vertical ? size.WithHeight(pixels) : size.WithWidth(pixels));
+    }
+
+    internal void CheckWindowChange(string member) => TryRightBoxLayoutChange(window, member);
+
+    internal void RestoreWindowSize(WindowState state)
+    {
+        window.SetCurrentValue(Window.WindowStateProperty, state);
+        window.SetCurrentValue(Control.WidthProperty, FormFrame.RememberWindowSize(window, false, appliedWindowSize.Width));
+        window.SetCurrentValue(Control.HeightProperty, FormFrame.RememberWindowSize(window, true, appliedWindowSize.Height));
+    }
+
+    internal bool TryRightBoxLayoutChange(Control control, string member, double? thickness = null, Size? requestedSize = null)
     {
         if (rightBox is null || (control != window && !Contains(control)))
             return false;
 
         switch (member)
         {
-            // #7495 ta and tb: first Show and form resizes use the same placement. CheckControls gates the saved layout.
-            case nameof(ClientChange.Load) or nameof(ClientChange.Show) or nameof(ClientChange.FormResize) when control == window:
+            case nameof(ClientChange.Load) when control == window:
+                return false;
+            // #7495 ta, tb and tc: first Show uses the saved placement. CheckControls gates the saved layout.
+            // #7495 ta and tb: after Show, the form grows on one axis at a time without changing menu rows.
+            case nameof(ClientChange.Show) or nameof(ClientChange.FormResize) when control == window && requestedSize is { } size:
+                if (member == nameof(ClientChange.FormResize) && (!initialResizeRaised || size != appliedWindowSize
+                    && !(size.Width > appliedWindowSize.Width && size.Height == appliedWindowSize.Height
+                        || size.Height > appliedWindowSize.Height && size.Width == appliedWindowSize.Width)))
+                    throw RightBoxRefusal(member);
+                if (menu is VBMenuBar { IsVisible: true } bar && bar.RowCount(width: size.Width) != bar.AppliedRows)
+                    throw RightBoxRefusal("Menu bar", "height change");
                 return false;
             case nameof(ClientChange.MenuBar) when control == window:
                 throw RightBoxRefusal("Menu bar", "height change");
@@ -381,12 +425,16 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 }
                 throw MDIFormRunRefusal.For("MDIForm (PictureBox Height assignment)");
             default:
-                throw RightBoxRefusal(control is VBPictureBox ? "PictureBox" : VB6BuiltIns.ControlTypeName(control), member);
+                throw control == window ? RightBoxRefusal(member)
+                    : RightBoxRefusal(control is VBPictureBox ? "PictureBox" : VB6BuiltIns.ControlTypeName(control), member);
         }
     }
 
     private static MDIFormRunRefusal RightBoxRefusal(string type, string member) =>
-        MDIFormRunRefusal.For($"MDIForm ({type} {member} with a box on the right edge)");
+        RightBoxRefusal($"{type} {member}");
+
+    private static MDIFormRunRefusal RightBoxRefusal(string member) =>
+        MDIFormRunRefusal.For($"MDIForm ({member} with a box on the right edge)");
 
     internal void SetBarVisible(Control control, bool visible)
     {
@@ -408,6 +456,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     }
 
     private sealed record PlanResult(Rect Workspace, Rect[] Bounds, VBPictureBox[] Changed);
+
+    private Size WindowSize() => new(ControlPositions.WindowPixels(window, false), ControlPositions.WindowPixels(window, true));
 
     private Size ClientSize() => new(ControlPositions.WindowPixels(window, false),
         Math.Max(0, ControlPositions.WindowPixels(window, true) - (menu.IsVisible ? menu.Height : 0)));

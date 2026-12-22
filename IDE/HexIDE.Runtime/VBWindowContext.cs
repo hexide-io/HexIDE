@@ -409,8 +409,23 @@ public class VBWindowContext : IModuleExecutionRoot
         var grew = now.Size.Width >= resizedAt.Size.Width && now.Size.Height >= resizedAt.Size.Height
             && (now.Size.Width > resizedAt.Size.Width || now.Size.Height > resizedAt.Size.Height);
         var restored = resizedAt.State == WindowState.Minimized && now.State != WindowState.Minimized;
+        var previous = resizedAt;
         resizedAt = now;
-        var alignedResized = MdiLayout?.ResizeClient(MdiFormLayout.ClientChange.FormResize, preserveScrollBars: true);
+        VBPictureBox[]? alignedResized;
+        try
+        {
+            if (now.State != previous.State)
+                MdiLayout?.CheckWindowChange("WindowState");
+            alignedResized = MdiLayout?.ResizeClient(MdiFormLayout.ClientChange.FormResize, preserveScrollBars: true);
+        }
+        catch (Running.MDIFormRunRefusal refusal) when (!sizeSet && MdiLayout is { HasRightPictureBox: true } layout)
+        {
+            // The platform has reported its new size. Restore the last accepted size before reporting the fault.
+            resizedAt = previous;
+            layout.RestoreWindowSize(previous.State);
+            _ = Report(() => Task.FromException(refusal));
+            return;
+        }
         ExecuteFormEvent("Resize");
         if (alignedResized is not null)
             MdiFormLayout.RaiseResize(alignedResized);

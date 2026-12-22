@@ -692,6 +692,140 @@ public class MDIAlignedControlsTests
         Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (Menu bar height change with a box on the right edge)",
             "MDIForm1.Show\r\nMDIForm1.mnuFile.Visible = False\r\nDoEvents");
 
+    // #7495 round 4: ta, tb and tc (oracle PR #7659) use empty boxes and only two saved orders for the three edges.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_right_box_with_an_UpDown_refuses_before_Initialize(double scaling) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0, """
+            Begin MSComCtl2.UpDown UpDown1
+               Left = 120
+               Top = 120
+               Width = 255
+               Height = 480
+            End
+            """), Menu), "MDIForm (PictureBox contents with a box on the right edge)", scaling: scaling);
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void An_unmeasured_order_of_three_boxes_refuses_before_Initialize(double scaling) =>
+        Refuses(Blocks(Picture("Picture1", 1, 0), Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Menu),
+            "MDIForm (PictureBox layout with a box on the right edge)", scaling: scaling);
+
+    // #7495 round 4: the form grows on only one axis at a time after Show in ta and tb (oracle PR #7659).
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Form_height_with_a_right_box_refuses_in_the_first_Load(double scaling) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (FormResize with a box on the right edge)",
+            "MDIForm1.Show", mdiLoad: "Me.Height = Me.Height + 900", scaling: scaling);
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Form_width_cannot_shrink_with_a_right_box(double scaling) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (FormResize with a box on the right edge)",
+            "MDIForm1.Show\r\nMDIForm1.Width = MDIForm1.Width - 1500", scaling: scaling);
+
+    [AvaloniaTheory]
+    [InlineData("Move 300, 300, 6300, 4500", "Move")]
+    [InlineData("WindowState = vbMaximized", "WindowState")]
+    public void Other_form_size_operations_refuse_with_a_right_box(string statement, string member) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), $"MDIForm ({member} with a box on the right edge)",
+            $"MDIForm1.Show\r\nMDIForm1.{statement}");
+
+    [AvaloniaTheory]
+    [InlineData(1, -100, 0)]
+    [InlineData(1.5, -100, 0)]
+    [InlineData(1, 100, 60)]
+    [InlineData(1.5, 100, 60)]
+    public void An_unmeasured_native_resize_refuses_without_raising_Resize(double scaling, int width, int height)
+    {
+        Size before = default, after = default;
+        var run = Run("MDIForm1.Show\r\nDoEvents", scaling: scaling, mdiClientHeight: 3000,
+            mdiBlocks: Blocks(Picture("Picture3", 4, 0), Menu), mdiEvents: PictureResize(3), input: window =>
+            {
+                before = window.ClientSize;
+                // Avalonia 12's Resize is internal. Deliver the platform notification and let the dispatcher process it.
+                typeof(IWindowImpl).GetMethod("Resize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+                    .Invoke(window.PlatformImpl, [new Size(before.Width + width, before.Height + height), WindowResizeReason.User]);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                after = window.ClientSize;
+            });
+
+        AssertRefusal(run, "MDIForm (FormResize with a box on the right edge)");
+        after.Should().Be(before);
+        run.Log.Count(line => line == "MDIForm1 Resize").Should().Be(1);
+        run.Log.Count(line => line.StartsWith("P3 Resize|", StringComparison.Ordinal)).Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Widening_cannot_unwrap_the_menu_with_a_right_box(double scaling)
+    {
+        var menus = Enumerable.Range(1, 7).Select(index => $"""
+               Begin VB.Menu Menu{index}
+                  Caption = "Menu {index}"
+               End
+            """);
+        MenuBarLayout.MeasureCaption = _ => 36;
+        try
+        {
+            var run = Run("MDIForm1.Show\r\nDoEvents\r\nDebug.Print \"before Width\"\r\nMDIForm1.Width = MDIForm1.Width + 1500",
+                scaling: scaling, mdiBlocks: Blocks([Picture("Picture3", 4, 0), .. menus]), mdiEvents: PictureResize(3),
+                onOutput: (window, line) =>
+                {
+                    if (line == "before Width")
+                        window.GetVisualDescendants().OfType<VBMenuBar>().Single().AppliedRows.Should().Be(2);
+                });
+
+            AssertRefusal(run, "MDIForm (Menu bar height change with a box on the right edge)");
+            run.Log.SkipWhile(line => line != "before Width").Should().Equal("before Width");
+        }
+        finally { MenuBarLayout.MeasureCaption = null; }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, "")]
+    [InlineData(1.5, ", MDIForm1.Picture3")]
+    public void Controls_Add_with_a_right_box_refuses(double scaling, string container) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (Controls.Add with a box on the right edge)", $"""
+            MDIForm1.Show
+            Dim made As Object
+            Set made = MDIForm1.Controls.Add("VB.CommandButton", "NewButton"{container})
+            """, scaling: scaling);
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Loading_a_control_array_element_with_a_right_box_refuses(double scaling) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu, """
+               Begin VB.Timer Timer1
+                  Index = 0
+                  Enabled = 0
+               End
+            """), "MDIForm (Load control array element with a box on the right edge)",
+            "MDIForm1.Show", mdiLoad: "Load Timer1(1)", scaling: scaling);
+
+    [AvaloniaFact]
+    public void Assigning_a_control_from_another_form_into_a_right_box_refuses()
+    {
+        var run = Run("""
+            Form1.Show
+            Set Form1.Text1.Container = MDIForm1.Picture3
+            """, mdiBlocks: Blocks(Picture("Picture3", 4, 0), Menu), designerLines: """
+               Begin VB.TextBox Text1
+                  Width = 900
+                  Height = 300
+               End
+            """);
+
+        AssertRefusal(run, "MDIForm (PictureBox Container with a box on the right edge)");
+    }
+
     [AvaloniaFact]
     public void Top_height_with_a_left_neighbour_later_in_the_file_refuses() =>
         Refuses(Blocks(Picture("Picture1", 1, 1), Picture("Picture3", 3, 0)),
@@ -777,14 +911,20 @@ public class MDIAlignedControlsTests
     }
 
     private static void Refuses(string blocks, string feature, string? statement = null, IDeserializeErrorSink? errorSink = null,
-        string mdiLoad = "", Action<VBFormRuntime, string>? onOutput = null)
+        string mdiLoad = "", Action<VBFormRuntime, string>? onOutput = null, double scaling = 1)
     {
-        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks, errorSink: errorSink, mdiLoad: mdiLoad, onOutput: onOutput);
+        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks, errorSink: errorSink, mdiLoad: mdiLoad,
+            onOutput: onOutput, scaling: scaling);
+        AssertRefusal(run, feature);
+        if (statement is null)
+            run.Log.Should().BeEmpty();
+    }
+
+    private static void AssertRefusal(Result run, string feature)
+    {
         var refusal = run.Errors.Should().ContainSingle().Which;
         var named = refusal.Should().BeOfType<MDIFormRunRefusal>("the statement should refuse the MDI feature: {0}", refusal.Message).Which;
         named.Feature.Should().Be(feature);
         named.Message.Should().Contain(feature).And.Contain("#5313");
-        if (statement is null)
-            run.Log.Should().BeEmpty();
     }
 }

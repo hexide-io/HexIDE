@@ -83,13 +83,13 @@ internal sealed class VBMenuBar : Menu
     }
 
     internal int RowCount(Control? changed = null, bool? visible = null, string? caption = null,
-        Control? added = null, int position = -1, Menu? source = null)
+        Control? added = null, int position = -1, Menu? source = null, double? width = null)
     {
         var items = (source ?? this).Items.OfType<Control>().ToList();
         if (added is not null) items.Insert(position < 0 ? items.Count : position, added);
         var widths = items.Where(item => ReferenceEquals(item, changed) ? visible ?? item.IsVisible : item.IsVisible)
             .Select(item => ItemWidth(item, ReferenceEquals(item, changed) ? caption : null));
-        return MenuBarLayout.Rows(widths, clientWidth).Length;
+        return MenuBarLayout.Rows(widths, width ?? clientWidth).Length;
     }
 
     internal void PrepareItem(Control item)
@@ -139,6 +139,8 @@ internal sealed class VBMenuBar : Menu
         host.PropertyChanged += (_, change) =>
         {
             if (change.Property != WidthProperty) return;
+            // The MDI layout checks the proposed row count before rewrapping an admitted resize.
+            if (host is VBFormRuntime { Context.MdiLayout.HasRightPictureBox: true }) return;
             var before = bar.Height;
             bar.Rewrap(host.Width);
             if (!insideClient && host is Window form && bar.IsVisible)

@@ -167,6 +167,7 @@ internal static class MenuMembers
             var before = AppliedRows(bar);
             if (before == target)
                 return Task.CompletedTask;
+            CheckRightBoxMenuChange(bar, target);
             var oldHeight = MenuBarLayout.Height(before);
             bar.IsVisible = target > 0;
             if (bar is VBMenuBar updatedBar) updatedBar.Refresh();

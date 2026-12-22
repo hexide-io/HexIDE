@@ -4714,7 +4714,7 @@ can stack PictureBoxes and one StatusBar. The form also supports Timer, CommonDi
 
 #### Scenario: An aligned PictureBox contains intrinsic controls
 
-- **WHEN** the MDI form loads an aligned PictureBox that contains unaligned intrinsic controls, including controls nested in a Frame or another PictureBox
+- **WHEN** an MDI form without a right-aligned PictureBox loads an aligned PictureBox that contains unaligned intrinsic controls, including controls nested in a Frame or another PictureBox
 - **THEN** the runtime SHALL place each control relative to its own container, return that container from `Container`, and list each control once in the MDI form's `Controls`
 - **AND** the MDI form SHALL focus its first tab stop after Activate when shown
 
@@ -4740,14 +4740,14 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 #### Scenario: Load a carried control saved without alignment directly on the MDI form
 
-- **WHEN** the MDI form has a carried, unmodelled control directly on the form whose saved `Align` is absent or `0`
+- **WHEN** an MDI form without a right-aligned PictureBox has a carried, unmodelled control directly on the form whose saved `Align` is absent or `0`
 - **THEN** the runtime SHALL use the ordinary-form control loader for that block, including its control-specific refusal before Initialize if the loader cannot create it
 
 VB6 allows a control directly on an MDI form if it aligns or is invisible at run time ([#7500](https://github.com/hexide-io/HexIDE/issues/7500)).
 
 #### Scenario: An aligned PictureBox contains a modelled common control
 
-- **WHEN** the MDI form loads an aligned PictureBox containing an unaligned modelled control such as an MSComctlLib ProgressBar or ListView
+- **WHEN** an MDI form without a right-aligned PictureBox loads an aligned PictureBox containing an unaligned modelled control such as an MSComctlLib ProgressBar or ListView
 - **THEN** the runtime SHALL use ordinary-form hosting, keep the saved Left and Top relative to the PictureBox, and return the PictureBox from `Container`
 - **AND** clicking the control SHALL run its Click handler on the MDI form
 
@@ -4755,7 +4755,7 @@ This extends the intrinsic-control measurements by inference in [#7494](https://
 
 #### Scenario: An aligned PictureBox contains a carried control
 
-- **WHEN** the MDI form loads a carried block saved inside an aligned PictureBox or a container within it
+- **WHEN** an MDI form without a right-aligned PictureBox loads a carried block saved inside an aligned PictureBox or a container within it
 - **THEN** the runtime SHALL use ordinary-form hosting, keeping the saved position relative to the immediate container and returning that container from `Container`
 - **AND** if it cannot create or host the carried control, it SHALL refuse before Initialize and name the saved container
 
@@ -4783,14 +4783,15 @@ This extends project ra's [intrinsic-control containment measurements](../../../
 
 #### Scenario: Resize the MDI form's client area
 
-- **WHEN** the program resizes the loaded MDI form's client area or the window system resizes it after its first Show
+- **WHEN** an admitted resize changes the MDI form's client area, by assignment or after the window system resizes it
 - **THEN** the MDI form's Resize SHALL run first, then each aligned PictureBox whose dimensions changed SHALL raise Resize in top, bottom, left, right order and from the outside in along each edge
 
 #### Scenario: Lay out a right-aligned PictureBox
 
-- **WHEN** the program shows or resizes an MDI form with one right-aligned PictureBox, either by itself or with one top and one bottom PictureBox, in either measured saved order
+- **WHEN** the program shows an MDI form with one empty right-aligned PictureBox, alone or with one empty top and bottom PictureBox in right–bottom–top or top–bottom–right saved order
 - **THEN** the box SHALL keep its width, track the right edge and span the height left by the horizontal controls
-- **AND** the workspace SHALL exclude its width and a form resize that only moves the box SHALL raise no Resize for it
+- **AND** the workspace SHALL exclude its width
+- **AND** after the first Show, the form SHALL accept client growth on one axis if the menu bar keeps its row count, and a resize that only moves the box SHALL raise no Resize for it
 
 [#7495](https://github.com/hexide-io/HexIDE/issues/7495), [VB6 SP6 ta and tb, oracle PR #7659](https://github.com/hexide-io/HexIDE/pull/7659).
 
@@ -4828,13 +4829,14 @@ These cases follow ta, tb and tc in [oracle PR #7659](https://github.com/hexide-
 
 #### Scenario: Refuse an unmeasured saved layout with a right-aligned PictureBox
 
-- **WHEN** the saved layout includes a right PictureBox with a different set of aligned neighbours than in the measured layouts, a hidden aligned box, a saved Index, or AutoSize enabled on an aligned box
+- **WHEN** the saved layout includes a right PictureBox with different aligned neighbours or order, a control inside any aligned box, a hidden aligned box, a saved Index, AutoSize enabled on an aligned box, or any other control directly on the form besides menus, Timer, CommonDialog and ImageList
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse unmeasured layout changes with a right-aligned PictureBox present
 
-- **WHEN** a program attempts any other change to an aligned control's bounds, visibility, alignment, stacking order or container, including enabling AutoSize or assigning a negative right Width, or changing the menu bar height
-- **THEN** the runtime SHALL refuse at the statement and name the operation and #5313 without changing the layout
+- **WHEN** a program attempts any other change to an aligned control's bounds, visibility, alignment, stacking order or container, adds a control at run time, changes the menu bar's row count, or uses Move or WindowState to resize the form
+- **THEN** the runtime SHALL refuse and name the operation and #5313 without changing the aligned layout
+- **AND** the same refusal SHALL apply to a form resize before its first Show, a shrink, or a resize that changes both dimensions at once, including a native window resize
 
 #### Scenario: Refuse a re-show or direct positioning on a shared edge
 

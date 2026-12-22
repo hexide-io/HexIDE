@@ -28,7 +28,7 @@ internal static class UserControlContainers
     {
         if (!member.Equals("Container", StringComparison.OrdinalIgnoreCase))
             return false;
-        MdiFormLayout.Of(control)?.TryRightBoxLayoutChange(control, "Container");
+        CheckRightBoxContainerChange(control, value);
         if (value.Value is not VBUserControl uc)
             return false;
         if (!UserControlMembers.IsContainer(uc))
@@ -39,5 +39,12 @@ internal static class UserControlContainers
         uc.ContainerHost.Children.Add(control);
         Register(control, uc);
         return true;
+    }
+
+    internal static void CheckRightBoxContainerChange(Control control, Vb6Value value)
+    {
+        MdiFormLayout.Of(control)?.TryRightBoxLayoutChange(control, "Container");
+        if (value.Value is VBPictureBox destination)
+            MdiFormLayout.Of(destination)?.TryRightBoxLayoutChange(destination, "Container");
     }
 }

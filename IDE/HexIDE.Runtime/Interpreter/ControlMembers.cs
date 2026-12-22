@@ -250,7 +250,7 @@ internal static class ControlMembers
             throw MDIFormRunRefusal.For($"MDIForm ({VB6BuiltIns.ControlTypeName(control)} {memberIdentifier} assignment)");
         }
         if (memberIdentifier.Equals("Container", StringComparison.OrdinalIgnoreCase))
-            MdiFormLayout.Of(control)?.TryRightBoxLayoutChange(control, "Container");
+            UserControlContainers.CheckRightBoxContainerChange(control, value);
         if (control is VBCommonDialog dialog && dialog.TrySetProperty(memberIdentifier, value, throughObject)) return true;
         // FlatScrollBar's typed stores report Null differently through Object (#1097, oracle PR #5507).
         if (control is VBFlatScrollBar && throughObject && value.IsNull

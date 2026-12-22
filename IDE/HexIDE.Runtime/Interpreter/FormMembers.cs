@@ -360,7 +360,10 @@ internal static class FormMembers
     private static void WriteWindowState(Avalonia.Controls.Window window, Vb6Value value)
     {
         var previous = window.WindowState;
-        window.WindowState = WindowStateValue(value);
+        var state = WindowStateValue(value);
+        if (state != previous)
+            FormRoot.View(window)?.Context.MdiLayout?.CheckWindowChange("WindowState");
+        window.WindowState = state;
         // #991: a code restore raises Resize before its next statement; native notifications still settle together.
         if (previous == Avalonia.Controls.WindowState.Minimized && window.WindowState != previous)
             FormRoot.View(window)?.Context.WindowResized(paintGrowth: true);
