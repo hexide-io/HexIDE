@@ -2622,6 +2622,12 @@ public partial class ProjectService : IProjectService
         }
         if (trust.Unapproved(project) is not { Count: > 0 } files)
             return true;
+        // The question isn't asked over one already open, so nobody declined this build.
+        if (trust.Asking is not null)
+        {
+            make.NotMade(CodeTrust.AlreadyAsking, false);
+            return false;
+        }
         make.AskingTrust(files);
         if (await trust.AskAsync(project.Name, files, CodeUse.Build))
         {

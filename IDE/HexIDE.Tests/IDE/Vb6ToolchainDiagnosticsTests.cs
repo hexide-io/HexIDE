@@ -108,14 +108,16 @@ public class Vb6ToolchainDiagnosticsTests
 
     // --- Run with VB6 runs the program it makes, so code from outside this computer is asked about first (#1121) ---
 
-    private StubbedBuild BuildAsking(MessageBoxResult answer)
+    private StubbedBuild BuildAsking(MessageBoxResult answer) => BuildAsking(answer, out _);
+
+    private StubbedBuild BuildAsking(MessageBoxResult answer, out CodeTrust trust)
     {
         _windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(),
             Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt).Returns(answer);
         var strings = Localization();
-        var trust = new CodeTrust(_windows, strings, path => string.Equals(path, Form1Path, StringComparison.OrdinalIgnoreCase));
+        var asks = trust = new CodeTrust(_windows, strings, path => string.Equals(path, Form1Path, StringComparison.OrdinalIgnoreCase));
         return (StubbedBuild)WithVb6ExePath(() => new StubbedBuild(
-            _lsp, _windows, strings, new Vb6CompilerRun(0, ""), trust));
+            _lsp, _windows, strings, new Vb6CompilerRun(0, ""), asks));
     }
 
     [Fact]
@@ -185,6 +187,25 @@ public class Vb6ToolchainDiagnosticsTests
         answer.SetResult(MessageBoxResult.Yes);
         (await making).Should().BeTrue();
         build.Builds.Should().Be(1, "Make goes on by itself once it is allowed");
+    }
+
+    // Nobody answered this build's question, since it wasn't asked, so its outcome mustn't say someone declined (#7715).
+    [Fact]
+    public async Task Make_with_VB6_while_another_question_is_open_says_so_and_not_that_the_person_declined()
+    {
+        var person = new TaskCompletionSource<MessageBoxResult>();
+        var build = BuildAsking(MessageBoxResult.No, out var trust);
+        _windows.MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(),
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(person.Task);
+        var first = trust.AskAsync("Other", [new UntrustedFile(Form1Path, CodeOrigin.Downloaded)]);
+        var before = MakeOutcomes.Started;
+
+        (await build.MakeWithVb6Async(ProjectWithTwoForms())).Should().BeFalse();
+
+        (await ReportedMake(before)).WhyNot.Should().Be(CodeTrust.AlreadyAsking).And.NotContain("declined");
+        build.Builds.Should().Be(0);
+        person.SetResult(MessageBoxResult.No);
+        await first;
     }
 
     [Fact]

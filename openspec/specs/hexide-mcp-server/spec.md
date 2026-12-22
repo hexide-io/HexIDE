@@ -1445,13 +1445,19 @@ did, and a No SHALL be reported as declining to replace the archive, not as a ca
 
 ### Requirement: Make's security prompt SHALL be reported while it is open
 A Make waiting on the question about code from outside this computer SHALL be reported by `invoke_menu_item` within about
-a second, naming each file and where it came from. The reply SHALL say that the decision is the person's, and SHALL NOT
-say how to answer it (#7715).
+a second, naming each file and where it came from. One waiting on the question about a program folder on another computer
+SHALL be reported the same way, naming the folder. The reply SHALL say that the decision is the person's, and SHALL NOT
+say how to answer it (#7715). A Make refused because another question about code from outside this computer is already
+open SHALL say that, and SHALL NOT say the person declined.
 
 #### Scenario: Make With a toolchain whose build may run downloaded code
 - **WHEN** `invoke_menu_item` runs File > Make With > VB6 compiler for a project with a downloaded module
 - **THEN** the note says no program has been made and a security prompt is open, and names the module as downloaded
 - **AND** Make goes on by itself if the person allows it
+
+#### Scenario: Make With a program folder on another computer
+- **WHEN** `invoke_menu_item` runs File > Make With > VB6 compiler for a project whose `Path32` names a share
+- **THEN** the note says a security prompt is open and names the folder, and nothing on that computer is touched
 
 ### Requirement: hover SHALL report a tip by the text it shows
 `hover` SHALL report a tooltip by its text: a string as written, and a tip that is a control by its visible text

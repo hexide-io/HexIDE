@@ -157,6 +157,12 @@ public class Vb6ToolchainService : IVb6ToolchainService
         // there is remembered, so this asks again only about a file that arrived since.
         if (ProjectToolchains.RunsCode(toolchain) && trust.Unapproved(project) is { Count: > 0 } files)
         {
+            // The question isn't asked over one already open, so nobody declined this build.
+            if (trust.Asking is not null)
+            {
+                make?.NotMade(CodeTrust.AlreadyAsking, false);
+                return default;
+            }
             make?.AskingTrust(files);
             if (!await trust.AskAsync(project.Name, files, forRun ? CodeUse.Run : CodeUse.Build))
             {
@@ -192,7 +198,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
         // A Path32 can name a folder on another computer, and a download can carry the project, so writing there, or
         // starting the program from there, is asked about before anything touches it (#5930). Run asks once, for both.
         if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath,
-                forRun ? NetworkOutputUse.Run : NetworkOutputUse.Make))
+                forRun ? NetworkOutputUse.Run : NetworkOutputUse.Make, make))
         {
             make?.NotMade("permission to make the program in the output folder was declined", false);
             return default;
@@ -311,7 +317,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
     private async Task SettleMadeAsync(MakeOutcomes.Make make, ProjectDefinition project, string exePath, string projectFile,
         ProgramBefore before)
     {
-        if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath, NetworkOutputUse.Make))
+        if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath, NetworkOutputUse.Make, make))
         {
             make.NotMade($"the build finished, but {Path.GetDirectoryName(exePath)} now leads to another computer and reading it "
                 + "there was declined, so what the build wrote wasn't checked", false);

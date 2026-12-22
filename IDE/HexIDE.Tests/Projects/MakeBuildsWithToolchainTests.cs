@@ -215,6 +215,27 @@ public sealed class MakeBuildsWithToolchainTests : IDisposable
         (await Ended()).ProgramPath.Should().Be(Program);
     }
 
+    // File > Make too: this build wasn't asked about, so its outcome mustn't say someone declined (#7715).
+    [Vb6Format]
+    [Fact]
+    public async Task File_Make_while_another_question_is_open_says_so_and_not_that_the_person_declined()
+    {
+        var trust = Downloaded(MessageBoxResult.No);
+        var person = new TaskCompletionSource<MessageBoxResult>();
+        windows.MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(person.Task);
+        var first = trust.AskAsync("Other", [new UntrustedFile(module, CodeOrigin.Downloaded)]);
+        var toolchain = new RecordingToolchain(BuildRunsProjectCode.Runs);
+
+        var make = () => Service(trust, toolchain).MakeProject(project);
+
+        await make.Should().ThrowAsync<OperationCanceledException>();
+        (await Ended()).WhyNot.Should().Be(CodeTrust.AlreadyAsking);
+        toolchain.Requests.Should().BeEmpty();
+        person.SetResult(MessageBoxResult.No);
+        await first;
+    }
+
     // The untrusted-code delta's "A Make whose build runs the code".
     [Vb6Format]
     [Fact]

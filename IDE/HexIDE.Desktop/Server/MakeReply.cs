@@ -40,6 +40,16 @@ internal static class MakeReply
         + "). Whether to build it is their security decision. Make goes on by itself if they allow it, after this reply; if "
         + "they decline, nothing is built, and the next Make asks again.";
 
+    /// <summary>
+    /// The reply while Make waits on the security prompt before it uses a program folder on another computer (#5930, #7715).
+    /// Make asks it before the build, and again after one whose folder has come to lead elsewhere, so this doesn't say whether
+    /// a program was made. It doesn't say how to answer either.
+    /// </summary>
+    internal static string AskingFolder(string folder) =>
+        $"Make hasn't finished: a security prompt is open, asking the person whether to use the program's folder, {folder}, which "
+        + "may be on another computer. Whether to use it is their security decision. Make goes on by itself if they allow it, "
+        + "after this reply; if they decline, it stops there, and the next Make asks again.";
+
     public static async Task<string> AwaitAsync(MakeOutcomes.Make make, CancellationToken ct, TimeSpan? limit = null)
     {
         var wait = limit ?? Limit;
@@ -52,6 +62,8 @@ internal static class MakeReply
                 return Asking(archive);
             if (make.Current == MakeOutcomes.Stage.AskingTrust && make.InStage >= PickerGrace && make.AskedAbout is { } files)
                 return AskingTrust(files);
+            if (make.Current == MakeOutcomes.Stage.AskingFolder && make.InStage >= PickerGrace && make.AskedFolder is { } folder)
+                return AskingFolder(folder);
             if (Environment.TickCount64 >= deadline)
                 return $"Make hasn't finished after {wait.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s, and "
                        + (make.Current == MakeOutcomes.Stage.Writing
