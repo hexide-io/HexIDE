@@ -33,8 +33,8 @@ public partial class VB6BuiltIns
         d["Weekday"] = (_, a, _) => new Vb6Value(WeekdayNum(AsDate(a[0]), Fdow(a, 1)));
 
         // Constructors -> Date.
-        d["DateSerial"] = (_, a, _) => DateSerial(AsInt(a[0]), AsInt(a[1]), AsInt(a[2]));
-        d["TimeSerial"] = (_, a, _) => TimeSerial(AsInt(a[0]), AsInt(a[1]), AsInt(a[2]));
+        d["DateSerial"] = (_, a, _) => DateSerial(AsInteger(a[0]), AsInteger(a[1]), AsInteger(a[2]));
+        d["TimeSerial"] = (_, a, _) => TimeSerial(AsInteger(a[0]), AsInteger(a[1]), AsInteger(a[2]));
         // Each takes its part of the instant, the date rounded to the second: DateValue of 1999-12-31 23:59:59.6 is
         // 1 January 2000, and TimeValue of 12:00:00.6 exactly 12:00:01 (measured, #783).
         d["DateValue"]  = (_, a, _) => new Vb6Value(VbDate.FromDateTime(AsDateText(a[0]).Date));
@@ -43,22 +43,31 @@ public partial class VB6BuiltIns
         // Arithmetic.
         d["DateAdd"]  = (_, a, _) => DateAdd(Interval(a[0]), DateAddCount(a[1]), AsSerialDate(a[2]));
         d["DateDiff"] = (_, a, _) => new Vb6Value(DateDiff(Interval(a[0]), AsDate(a[1]), AsDate(a[2]), Fdow(a, 3)));
-        d["DatePart"] = (_, a, _) => new Vb6Value(DatePart(Interval(a[0]), AsDate(a[1]), Fdow(a, 2)));
+        d["DatePart"] = (_, a, _) => new Vb6Value(DatePart(Interval(a[0]), AsDate(a[1]), Fdow(a, 2), Supplied(a, 3) ? AsInt(a[3]) : 1));
 
         // Names -> String (current culture).
         d["MonthName"]   = (_, a, _) => MonthName(AsInt(a[0]), Supplied(a, 1) && AsDouble(a[1]) != 0);
-        d["WeekdayName"] = (_, a, _) => WeekdayName(AsInt(a[0]), Supplied(a, 1) && AsDouble(a[1]) != 0, Fdow(a, 2));
+        d["WeekdayName"] = (_, a, _) => WeekdayName(AsInt(a[0]), Supplied(a, 1) && AsDouble(a[1]) != 0, Fdow(a, 2, omitted: 0));
     }
 
     private static string Interval(Vb6Value v) => AsStr(v).Trim().ToLowerInvariant();
 
-    // firstDayOfWeek arg at index i, defaulting to vbSunday(1); vbUseSystemDayOfWeek(0) is treated as vbSunday.
     private static DateTime WholeSeconds(DateTime t) => new(t.Ticks - t.Ticks % TimeSpan.TicksPerSecond, t.Kind);
 
-    private static int Fdow(IReadOnlyList<Vb6Value> a, int i)
+    // The FirstDayOfWeek argument at index i. Left out it is vbSunday, but for WeekdayName vbUseSystemDayOfWeek, 0, which is
+    // the regional setting's first day (measured under en-GB, en-US and de-DE, #7846).
+    private static int Fdow(IReadOnlyList<Vb6Value> a, int i, int omitted = 1)
     {
-        int f = Supplied(a, i) ? AsInt(a[i]) : 1;
-        return f == 0 ? 1 : f;
+        int f = Supplied(a, i) ? AsInt(a[i]) : omitted;
+        if (f is < 0 or > 7) throw InvalidCall();   // measured, #7846
+        return f == 0 ? (int)VbLocale.Current.DateTimeFormat.FirstDayOfWeek + 1 : f;
+    }
+
+    // DateSerial's and TimeSerial's arguments are Integers: 32768, or 32767.5, which rounds to it, is 6 (measured, #7846).
+    private static int AsInteger(Vb6Value v)
+    {
+        var n = v.Value is long l ? l : AsInt(v);
+        return n is >= short.MinValue and <= short.MaxValue ? (int)n : throw new VBRunTimeException(VBStandardError.Overflow);
     }
 
     /// <summary>
@@ -282,14 +291,9 @@ public partial class VB6BuiltIns
         catch (ArgumentOutOfRangeException) { throw InvalidCall(); }
     }
 
-    // TimeSerial builds a time by adding h/m/s to the epoch; a huge count (e.g. TimeSerial(9999999, 0, 0)) pushes
-    // past the Date range → Err 6 (Overflow, oracle-verified — distinct from DateAdd's Err 5), not an uncatchable
-    // .NET ArgumentOutOfRangeException.
-    private static Vb6Value TimeSerial(int h, int m, int s)
-    {
-        try { return new Vb6Value(VbDate.FromDateTime(Epoch.AddHours(h).AddMinutes(m).AddSeconds(s))); }
-        catch (ArgumentOutOfRangeException) { throw new VBRunTimeException(VBStandardError.Overflow); }
-    }
+    // TimeSerial builds a time by adding h/m/s to the epoch. Its three Integers can't leave the Date range.
+    private static Vb6Value TimeSerial(int h, int m, int s) =>
+        new(VbDate.FromDateTime(Epoch.AddHours(h).AddMinutes(m).AddSeconds(s)));
 
     // Boundary-counting: floor each operand to the interval, then subtract (verified vs vb6.exe).
     private static long DateDiff(string iv, DateTime d1, DateTime d2, int fdow) => iv switch
@@ -306,7 +310,7 @@ public partial class VB6BuiltIns
         _ => throw InvalidCall(),
     };
 
-    private static int DatePart(string iv, DateTime dt, int fdow) => iv switch
+    private static int DatePart(string iv, DateTime dt, int fdow, int firstWeek) => iv switch
     {
         "yyyy" => dt.Year,
         "q" => (dt.Month - 1) / 3 + 1,
@@ -314,7 +318,7 @@ public partial class VB6BuiltIns
         "y" => dt.DayOfYear,
         "d" => dt.Day,
         "w" => WeekdayNum(dt, fdow),
-        "ww" => WeekOfYear(dt),
+        "ww" => WeekOfYear(dt, fdow, firstWeek),
         "h" => dt.Hour,
         "n" => dt.Minute,
         "s" => dt.Second,
@@ -335,9 +339,30 @@ public partial class VB6BuiltIns
         return d.AddDays(-back);
     }
 
-    // vbFirstJan1 + Sunday-start week rule (VB6 default), matching vb6.exe (Jan 1 2020 -> 1, Dec 31 2020 -> 53).
-    private static int WeekOfYear(DateTime d) =>
-        CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(d, CalendarWeekRule.FirstDay, DayOfWeek.Sunday);
+    /// <summary>
+    /// The week of the year, for DatePart and Format's "ww" (#7877, measured for every first day and first week over twelve
+    /// year ends): week 1 holds 1 January (vbFirstJan1, 1), is the first with four days in the year (vbFirstFourDays, 2) or
+    /// the first full one (vbFirstFullWeek, 3), and vbUseSystem, 0, takes the regional setting's. Anything else is 5.
+    /// <para>
+    /// With vbFirstFourDays the last days of December can be in week 1 of the next year. VB6 gives 53 for the first of
+    /// them before a leap year, as for Monday 29 December 2003. Microsoft documented that as a bug, so HexIDE gives 1.
+    /// </para>
+    /// </summary>
+    private static int WeekOfYear(DateTime d, int fdow, int firstWeek)
+    {
+        var rule = firstWeek switch
+        {
+            0 => VbLocale.Current.DateTimeFormat.CalendarWeekRule,
+            1 => CalendarWeekRule.FirstDay,
+            2 => CalendarWeekRule.FirstFourDayWeek,
+            3 => CalendarWeekRule.FirstFullWeek,
+            _ => throw InvalidCall(),
+        };
+        // A week that starts on 29 December or later has four days or more in January.
+        if (rule == CalendarWeekRule.FirstFourDayWeek && WeekStart(d.Date, fdow) is { Month: 12, Day: > 28 })
+            return 1;
+        return CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(d, rule, (DayOfWeek)(fdow - 1));
+    }
 
     private static Vb6Value MonthName(int m, bool abbreviate)
     {
