@@ -347,7 +347,7 @@ public sealed class NetworkOutputFolderTests : IDisposable
     private sealed class Vb6(NetworkOutputFolderTests test, NetworkOutputConsent consent)
         : Vb6ToolchainService(Substitute.For<ILspClient>(), Substitute.For<IEventBus>(), test.windows, test.strings,
             new CodeTrust(test.windows, test.strings, _ => false), new ProjectRunRecords(Path.Join(test.root, "profile")),
-            TestMakers.Vb6WithMaker(Path.GetTempPath(), test.toolchain), consent, new BuildGuard(), Substitute.For<IProjectManager>())
+            TestMakers.Vb6WithMaker(Path.GetTempPath(), test.toolchain), consent, new BuildGuard(), Substitute.For<IProjectManager>(), TestMakers.OwnFiles)
     {
         internal override void StartExe(string exePath) => test.started.Add(exePath);
     }
