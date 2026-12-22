@@ -242,3 +242,23 @@ already 451, and the early-bound one 20.
 
 **Still unmeasured:** an index out of range through a late-bound reference; and a Let with arguments through a
 parameterless Property Get whose value isn't an object.
+
+## `With New Form1`: when the form loads, and what `Forms` holds after `End With` (2026-12-22, #7121, `/make`, native and p-code, SP6)
+
+**The probe.** w7121, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. `Form1` logs its own events and has a public variable `Z`. `Forms.Count` started
+at 0.
+
+| Inside `With New Form1` | Events, and `Forms.Count` | After `End With` |
+|---|---|---|
+| nothing yet | Initialize; 0 | |
+| `.Tag = 5` | **Load**; 1. `.Tag` then read 5 and `.Visible` False | Count **1**: the form stays loaded, with no Unload or Terminate |
+| only .Z = 7, a public variable | Initialize, no Load; Count unchanged | **Terminate** |
+| `.Show`, `DoEvents` | Initialize, Load, Resize, Activate; one more | it stays loaded and shown |
+
+`Forms(0) Is Form1` was False, and that read made the default `Form1`, raising a second Initialize.
+
+`For Each f In Forms: Unload f: Next` then raised QueryUnload and Unload for each form left. The hidden one's Terminate,
+and the default instance's, came later.
+
+**So `End With` drops the reference, and nothing more** (discriminating: `only .Z = 7, a public variable`; rules out
+the form living on whatever was done with it). A loaded form is held by `Forms`, so it outlives the block.

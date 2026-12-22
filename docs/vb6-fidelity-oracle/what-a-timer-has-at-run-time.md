@@ -127,3 +127,29 @@ with the other members a drawn control has? And what does a scroll bar, which sh
 - **`Parent` is read-only.** `Set` raises 383, and a Let raises 13.
 - **A scroll bar has no colour properties.** `BackColor` and `ForeColor` are 438 by every late-bound route, and a
   compile error early-bound.
+
+### The hidden methods early-bound, `Set` on its scalars, `Parent` assigned, and a Timer in a UserControl (2026-12-22, #7704, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. A statement that doesn't compile has a project of its own.
+
+| Statement | Early-bound, `Form1.Timer1.` | Through an Object variable |
+|---|---|---|
+| `AddItem "x"` | compiles, and raises 438 | 438 |
+| `RemoveItem 0`, `Clear` | compiles, and raises 438 | 438 |
+| `AddItem`, `RemoveItem`, `Clear 1`: the wrong number of arguments | not run | 450 |
+| `CallByName` of the three | | 438 |
+| `Set .Enabled`, `.Interval`, `.Tag`, `.Name` or `.Index` | compile error, "Invalid use of property" | 438 |
+| `.Parent = Form2` | compile error, "Invalid use of property" | 13 |
+| `.Parent = 5` | not run | **9** |
+
+An element of a Timer array gave the same two answers for `.Parent = Form2`, and `Nothing` gave 13 late-bound. The late-bound `Set` rows were run with both `Form2` and
+`Nothing` on the right.
+
+**Its Parent:**
+- A Timer added with `Controls.Add` has the form as its Parent.
+- **A Timer drawn on a UserControl has the UserControl as its Parent,** early-bound and late-bound. Its `Container` is
+  438.
+
+**A scroll bar's missing member, early-bound:** `v = HScroll1.BackColor()`, `v = HScroll1.BackColor`,
+`v = HScroll1.BackColor(1)` and `HScroll1.BackColor() = 5` are each the compile error "Method or data member not found". `HScroll1.Value()` compiles and reads `Value`.
+`HScroll1.Value(1)` is "Wrong number of arguments or invalid property assignment".

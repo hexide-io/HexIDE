@@ -944,3 +944,19 @@ in the other, and the answers matched.
 
 **HexIDE:** #7539 pins the `Controls` rows and the `PQ.Control` array. `CallByName` with 3 and `Form1.Controls!Label1`
 are #7677's, and #7617 holds the dotted `Controls!Name` form.
+
+## A parameter typed by project-qualified class reads the class's own member (2026-12-22, #7697, `/make`, native and p-code, SP6)
+
+**The probe.** Project `PQ`, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. `Class1` has a public `V` of 22, and implements `IGet`, whose `V` it answers
+with 11. One `Class1` was passed as a `Class1`, as an `IGet` and as an `Object`, and each procedure read `q.V`.
+
+| Parameter | passed as `Class1` | as `IGet` | as `Object` |
+|---|---|---|---|
+| `ByVal q As PQ.Class1` | 22 | 22 | 22 |
+| `ByVal q As Class1` | 22 | 22 | 22 |
+| `ByVal q As PQ.IGet` | 11 | 11 | 11 |
+| `ByVal q As IGet` | 11 | 11 | 11 |
+| `ByVal q As Object` | 22 | **11** | 22 |
+
+`ByRef q As PQ.Class1`, passed a `Class1`, read 22. The qualifier changed nothing. An `IGet` passed `As Object` kept its
+interface.

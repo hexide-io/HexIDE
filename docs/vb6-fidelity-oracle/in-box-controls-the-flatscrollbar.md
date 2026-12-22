@@ -296,3 +296,25 @@ late-bound. Early-bound, it's the compile error "Wrong number of arguments or in
 **What it shows.** **These properties also convert as `CInt` does, then meet the property's range.** Halves go to the
 even neighbour, so 1.5 and 2.5 are 2 and 11.5 is 12. `True` is -1, and 1.6 rounds to 2, which Orientation's 0 to 1
 refuses with 380.
+
+### MouseIcon given pictures, and a Long past Integer's range into the enumerated properties (2026-12-22, #7700, SP6)
+
+**The probe.** i7700, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines.
+
+| `MouseIcon` | Result |
+|---|---|
+| never set | a Picture of `Type` 0 and `Handle` 0, not Nothing |
+| `Set` or a plain assignment of a bitmap | **380**, and it keeps what it had |
+| `Set` to `Form1.Icon` | accepted, `Type` 3 |
+| `Set` to `LoadPicture()`, `Nothing` or `New StdPicture` | accepted, and it reads as a Picture of `Type` 0 again |
+| 5, "x", or `Set` to `Form1` | 13 |
+
+| Assigned | `Orientation` | `Appearance` | `Arrows` | `MousePointer` |
+|---|---|---|---|---|
+| 0, 1 | accepted | accepted | accepted | accepted |
+| 2 | 380 | accepted | accepted | accepted |
+| 5 | 380 | 380 | 380 | accepted |
+| -1, 32768, 70000, -70000, 2147483647 | 380 | 380 | 380 | 380 |
+| 3E9 | 6 | 6 | 6 | 6 |
+
+Each reads back as a Long. **Not measured:** a saved `MouseIcon`, and how the cursor draws.

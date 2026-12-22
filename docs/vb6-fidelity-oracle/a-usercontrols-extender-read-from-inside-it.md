@@ -239,3 +239,29 @@ desktop.
 
 **Not measured:** `InitProperties` for a control placed on a form, which needs one whose .frm block VB6 treats as new;
 assigning `Visible`, and `SetFocus`, outside session 0; and `Drag` with other actions.
+
+### Methods with their arguments, a control array element, and Resize (2026-12-22, #6899, `/make`, native and p-code, SP6)
+
+**The question.** What the section above left: the extender's methods given arguments, an array element's extender, and
+reads in Resize.
+
+**The probe.** x6899, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. `Badge1`, `BadgeA(2)` and `Own1`, a control with its own `Enabled`, are on the form.
+A `Badge` and an `Own` are then added with `Controls.Add`. The rows gave the same results for all three placed controls.
+
+| From inside, on `Extender` | Result |
+|---|---|
+| `Visible = False`, then `True` | no error, and it reads back |
+| `Move 50, 60` | moved, with no Resize |
+| `Move 50, 60, 700, 400` | moved and sized, and **Resize ran during the statement**, reading the new size |
+| `ZOrder`, `ZOrder 1` | no error |
+| `ZOrder 5` | error 5 |
+| `SetFocus`, `Drag 1`, `Drag 0`, `ShowWhatsThis`, `Set DragIcon = LoadPicture()` | no error |
+| `Cancel = True`, `Default = True`, `DataField = "x"`, `DataChanged = True` | 438 |
+| `Enabled = False`, on a control without its own | 438 |
+
+- **`Index`** read 2 for `BadgeA(2)`, in each event. For the others it raised 343 at run time, and read -1 in the IDE's
+  design instance.
+- **A control added at run time** read 3000 by 1125 in InitProperties, then 900 by 600, its design size, in Resize.
+  `Visible` was False in both.
+- **`TabIndex`, `TabStop`, `CausesValidation`, `DragMode`, `HelpContextID` and `WhatsThisHelpID`** read the same in
+  ReadProperties, Resize and Show.

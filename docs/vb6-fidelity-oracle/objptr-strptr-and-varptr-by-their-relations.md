@@ -113,3 +113,59 @@ below.
   as the differing builds suggest.
 - **`ObjPtr` refuses a typed non-object at compile time.** Through a Variant it's 424 at run time, except for Nothing,
   which is 0.
+
+### Temporaries, wider elements, other Types, and whole arrays (2026-12-22, #7708, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The builds logged the same lines except where a row says so. A statement that doesn't compile has
+a project of its own.
+
+**`VarPtr`, the distance from the first element of a two-dimensional array:**
+
+| Elements | `(1, 0)` | `(0, 1)`, the first subscript having two values |
+|---|---|---|
+| Byte | 1 | 2 |
+| Integer | 2 | 4 |
+| String, Object | 4 | 8 |
+| Double, Currency | 8 | 16 |
+| `Type TB`, 12 bytes | 12 | 24 |
+| Variant | 16 | 32 |
+
+`ml(1, 2, 3) As Long` stepped 4, 8 and 24 by its three subscripts. A dynamic `dl(1, 2) As Long` stepped 4 and 8.
+
+**`VarPtr` into a Type,** as offsets from the variable:
+
+| Type | Offsets | `LenB` |
+|---|---|---|
+| Byte, Variant, Byte, Currency, Byte, Date, Boolean, Object, String | 0, 4, 20, 24, 32, 36, 44, 48, 52 | 56, with `Len` 45 |
+| `TB`: Byte, Byte, Integer, Byte, Single | 0, 1, 2, 4, 8 | 12 |
+| Byte, then a nested `TB`, then a Long: the nested one, its Single, and the Long | 4, 12, 16 | not read |
+| Byte, `x(2) As Integer`, Byte, `y() As Long`, Long: `x(0)`, `x(1)`, the second Byte, the last Long | 2, 4, 8, 16 | 20 |
+
+The same offsets came through `With`, through an element of an array of the Type, and through a ByRef parameter.
+
+**A fixed-length String is passed as a copy.** `VarPtr(t.s)` wasn't at a fixed distance from `t`, wasn't the same on two
+calls in one expression, and differed between the builds: -224 natively and -588 as p-code. **A `String * 3` array
+stepped 4 natively and 8 as p-code,** so the 4 in the table above isn't a size either.
+
+**Temporaries.** Each was called twice in one expression, `StrPtr(x) = StrPtr(x)`:
+
+| Function | Operands | Result |
+|---|---|---|
+| `StrPtr` | `CDate(5)`, `ObjPtr(Nothing)`, a Long element, `1 + 1`, `CCur`, `CByte`, `CDec`, `CSng`, `lg + 1`, `"a" & "b"`, `Left$`, `Empty`, `LenB(s)`, a Variant | nonzero, and different each time |
+| `StrPtr` | `vbNullString`, and a String never assigned | 0 |
+| `StrPtr` | `Null`; `CVErr(5)` | 94; 13 |
+| `VarPtr` | `CDate(5)`, `"a"`, `True`, `Null`, `Empty`, `CCur`, `CDec`, `s & "x"`, `lg + 1`, `ObjPtr(Nothing)`, `Left$`, `CVErr(5)`, `(lg)`, and `Nothing` once | nonzero, different each time, and never `lg`'s own |
+
+The section above has `VarPtr(lg + 1)` the same twice. Its two calls were read apart, and these two were alive at once.
+
+**Refused, or not:**
+
+| Expression | Result |
+|---|---|
+| `VarPtr(a)` of a whole Integer, String, Variant, Byte, Object or Type array, or a fixed Long array | compile error, "Type mismatch" |
+| `VarPtr(v)`, a Variant holding an array | nonzero |
+| `ObjPtr` of an Integer, Single, String, `String * n`, Type, array or literal | compile error, "Type mismatch" |
+| `ObjPtr` of a Variant holding a String, Date, Boolean, Double, Decimal, Error, array or Byte; `ObjPtr(Empty)`, `ObjPtr(Null)` | 424 |
+| `StrPtr(Nothing)` | compile error, "Invalid use of object" |
+| `StrPtr` of a Collection variable; of a Type | compile errors, "Argument not optional"; "Type mismatch" |
+| three arguments | compile error, "Wrong number of arguments or invalid property assignment" |
