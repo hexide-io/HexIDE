@@ -1036,6 +1036,64 @@ public sealed class RecoveryOffersTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_companion_only_edit_is_recovered(bool editModule)
+    {
+        var vbp = WriteProject(dir);
+        var first = await Opened(vbp);
+        var form = first.Project.Forms[0];
+        form.Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 1, 2, 3, 4 });
+        (await first.Service.SaveForm(form, saveAs: false)).Should().BeTrue();
+        form.Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 5, 6, 7, 8 });
+        if (editModule)
+            Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        var run = Crash(first);
+
+        var backup = RecoveryRun.Read(run)!.Projects.Single().Documents.Single(d => d.Name == "Form1");
+        File.ReadAllText(Path.Join(run, backup.File!)).ReplaceLineEndings()
+            .Should().Be(File.ReadAllText(Path.Join(dir, "Form1.frm")).ReplaceLineEndings());
+        var companion = File.ReadAllBytes(Path.Join(dir, "Form1.frx"));
+        File.ReadAllBytes(Path.Join(run, backup.Companion!)).Should().NotEqual(companion);
+
+        var second = new Session();
+        var offers = Offers(second);
+        answers.Enqueue(Restore);
+        await second.Service.OpenProject(vbp);
+        await offers.OfferForAsync(second.Project);
+
+        shown.Should().ContainSingle();
+        second.Project.Forms[0].Components[0].GetPropertyOrDefault(VBProperties.IconProperty).Should().Equal([5, 6, 7, 8]);
+        if (editModule)
+            Module(second.Project, "Module1").Code.Should().Contain("Public Sub Edited()");
+        File.ReadAllBytes(Path.Join(dir, "Form1.frx")).Should().Equal(companion, "the restored icon is still unsaved");
+        Directory.Exists(run).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_backup_whose_companion_also_matches_is_not_offered_and_goes()
+    {
+        var vbp = WriteProject(dir);
+        var first = await Opened(vbp);
+        first.Project.Forms[0].Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 1, 2, 3, 4 });
+        Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        var run = Crash(first);
+        await first.Service.SaveProject(first.Project, saveAs: false);
+
+        var backup = RecoveryRun.Read(run)!.Projects.Single().Documents.Single(d => d.Name == "Form1");
+        File.ReadAllBytes(Path.Join(run, backup.Companion!)).Should().Equal(File.ReadAllBytes(Path.Join(dir, "Form1.frx")));
+
+        var second = new Session();
+        var offers = Offers(second);
+        await second.Service.OpenProject(vbp);
+        await offers.OfferForAsync(second.Project);
+
+        shown.Should().BeEmpty();
+        Directory.Exists(run).Should().BeFalse();
+        offers.WaitingCount.Should().Be(0);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Saved_project_overlay_uses_the_snapshot_read_outcome_in_a_group(bool known)
