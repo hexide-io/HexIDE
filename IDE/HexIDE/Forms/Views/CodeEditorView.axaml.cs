@@ -1964,12 +1964,18 @@ public partial class CodeEditorView : UserControl
     private void ArmResetPrompt()
     {
         ArmTypedEdit();
-        if (IsResetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning)
-            return;
-        _resetPromptArmed = true;
+        if (!TryArmResetPrompt()) return;
         // Disarmed once this input has been handled. The edit it makes, if it makes one, is applied before then:
         // AvaloniaEdit writes typed text and edit keys synchronously inside the event that delivered them.
         Avalonia.Threading.Dispatcher.UIThread.Post(() => _resetPromptArmed = false);
+    }
+
+    private bool TryArmResetPrompt()
+    {
+        if (IsResetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning)
+            return false;
+        _resetPromptArmed = true;
+        return true;
     }
 
     private bool _typedEditArmed;
@@ -2947,6 +2953,9 @@ public partial class CodeEditorView : UserControl
     private sealed class CodeWindowCompletionRules(CodeEditorView view, CodeEditorViewModel vm) : IEditorCompletionRules
     {
         public bool IsCompletionBlocked() => view.IsResetPromptOpen;
+        public IDisposable? ArmResetPromptForCompletion() => view.TryArmResetPrompt()
+            ? new ActionDisposable(() => view._resetPromptArmed = false)
+            : null;
         public bool MayOpenCompletion() => !IsCompletionBlocked() && vm.Settings.AutoListMembers && !view.CaretIsInFreeText();
         public bool LettersOpenCompletion => vm.Settings.ListMembersAsYouType;
         public bool LettersSelect => false;

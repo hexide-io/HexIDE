@@ -47,6 +47,7 @@ internal interface IEditorNavigationQueries : IEditorDocumentQueries
 internal interface IEditorCompletionRules
 {
     bool IsCompletionBlocked() => false;
+    IDisposable? ArmResetPromptForCompletion() => null;
     bool MayOpenCompletion();
     bool LettersOpenCompletion { get; }
     bool LettersSelect { get; }
@@ -430,6 +431,7 @@ internal sealed class EditorLanguageFeatures : IDisposable
                         .StartsWith(word, StringComparison.OrdinalIgnoreCase)).ToArray();
                     if (word.Length > 0 && matches.Length == 1)
                     {
+                        using var promptArm = rules.ArmResetPromptForCompletion();
                         new VbCompletionData(matches[0], rules.RefusesTyping, () => queries.DocumentUri, position,
                             rules.IsCompletionBlocked).Complete(area,
                             new TextSegment { StartOffset = start, Length = end - start }, EventArgs.Empty);

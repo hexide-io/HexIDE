@@ -98,7 +98,7 @@ public class ResetPromptTests : IDisposable
         "End Sub\r\n";
 
     private CodeEditorViewModel OpenForm(bool startsWithOptionExplicit = false, bool completion = false,
-        IDebugController? debugger = null)
+        IDebugController? debugger = null, IStatusBarService? statusBar = null)
     {
         var settings = Substitute.For<ISettingsService>();
         settings.TabWidth.Returns(4);
@@ -116,7 +116,7 @@ public class ResetPromptTests : IDisposable
 
         var vm = new CodeEditorViewModel(
             windowManager, Substitute.For<IEditorService>(), Substitute.For<IProjectService>(),
-            eventBus, lsp, settings, Substitute.For<IStatusBarService>(), new BookmarkService(), breakpoints,
+            eventBus, lsp, settings, statusBar ?? Substitute.For<IStatusBarService>(), new BookmarkService(), breakpoints,
             debugger ?? debugController, runScope, Substitute.For<ILocalizationService>());
         made.Add(vm);
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
@@ -366,6 +366,163 @@ public class ResetPromptTests : IDisposable
         Answer(MessageBoxResult.Cancel);
 
         afterCompletion.Should().Be(edited, "the prompt in the first pane is still waiting for its answer");
+    }
+
+    private void StartInterpreterWithForm(CodeEditorViewModel vm, DebugController debugger)
+    {
+        var form = vm.FormDefinition!;
+        var project = form.Owner;
+        project.AddForm(form);
+        var localization = Substitute.For<ILocalizationService>();
+        interpreter = new InterpreterRunEngine(TestRunners.Services(new ProgramHost(windowManager, localization)), debugger);
+        runner = new ProjectRunnerService(eventBus, Substitute.For<IProjectManager>(), localization, debugger,
+            breakpoints, new WatchService(), runScope, interpreter, null, null);
+        runner.RunProject(project);
+        Dispatcher.UIThread.RunJobs();
+        runner.IsRunning.Should().BeTrue();
+        debugger.State.Should().Be(DebugState.Running);
+    }
+
+    private async Task CompleteWordAfterReply(TextEditor editor, params CompletionItem[] items)
+    {
+        var reply = new TaskCompletionSource<CompletionItem[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        lsp.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns(reply.Task);
+
+        PressCompleteWord();
+        var pending = CodeEditorView.PendingKeyRequestsOf(editor);
+        pending.Should().NotBeNull();
+        _ = lsp.Received(1).RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>());
+        Prompts().Should().Be(0);
+
+        reply.SetResult(items);
+        await pending!.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(MessageBoxResult.Cancel, false, false)]
+    [InlineData(MessageBoxResult.Ok, false, false)]
+    [InlineData(MessageBoxResult.Cancel, true, false)]
+    [InlineData(MessageBoxResult.Ok, true, false)]
+    [InlineData(MessageBoxResult.Cancel, false, true)]
+    [InlineData(MessageBoxResult.Ok, false, true)]
+    public async Task Completing_a_single_match_while_running_asks_once(MessageBoxResult result, bool immediate, bool split)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        if (split) editor = Split();
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        var offset = InCode(vm) + "Unload".Length;
+        editor.CaretOffset = offset;
+        var match = new CompletionItem("UnloadForm", CompletionItemKind.Function);
+
+        if (immediate)
+        {
+            lsp.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns([match]);
+            PressCompleteWord();
+        }
+        else
+        {
+            await CompleteWordAfterReply(editor, match);
+        }
+
+        var completed = before.Insert(offset, "Form");
+        vm.Document.Text.Should().Be(completed);
+        Prompts().Should().Be(1);
+        CompletionLists(editor).Should().BeEmpty();
+        Answer(result);
+
+        var reset = result == MessageBoxResult.Ok;
+        vm.Document.Text.Should().Be(reset ? completed : before);
+        editor.CaretOffset.Should().Be(reset ? offset + "Form".Length : offset);
+        runner!.IsRunning.Should().Be(!reset);
+        debugger.State.Should().Be(reset ? DebugState.Stopped : DebugState.Running);
+        Prompts().Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Completing_a_single_match_without_a_reset_requirement_does_not_prompt(bool editableStop)
+    {
+        debugController.IsSessionActive.Returns(editableStop);
+        var vm = OpenForm(completion: true);
+        var editor = Show(vm);
+        if (editableStop) Halt(vm);
+        var before = vm.Document.Text;
+        var offset = InCode(vm) + "Unload".Length;
+        editor.CaretOffset = offset;
+        var ownedTypedLine = false;
+        vm.RegionOwnershipChanged += () => ownedTypedLine = true;
+
+        await CompleteWordAfterReply(editor, new CompletionItem("UnloadForm", CompletionItemKind.Function));
+
+        vm.Document.Text.Should().Be(before.Insert(offset, "Form"));
+        Prompts().Should().Be(0);
+        editor.CaretOffset = vm.Document.TextLength;
+        ownedTypedLine.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public async Task Completing_with_two_matches_waits_until_one_is_accepted_to_prompt()
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        var offset = InCode(vm) + "Unload".Length;
+        editor.CaretOffset = offset;
+
+        await CompleteWordAfterReply(editor, new CompletionItem("UnloadForm", CompletionItemKind.Function),
+            new CompletionItem("UnloadOther", CompletionItemKind.Function));
+
+        CompletionLists(editor).Should().ContainSingle();
+        vm.Document.Text.Should().Be(before);
+        Prompts().Should().Be(0);
+        windows[^1].KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        windows[^1].KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        vm.Document.Text.Should().Be(before.Insert(offset, "Form"));
+        Prompts().Should().Be(1);
+        Answer(MessageBoxResult.Cancel);
+        vm.Document.Text.Should().Be(before);
+    }
+
+    [AvaloniaFact]
+    public async Task A_refused_single_match_leaves_no_prompt_armed_for_an_IDE_edit()
+    {
+        var debugger = new DebugController();
+        var statusBar = Substitute.For<IStatusBarService>();
+        var vm = OpenForm(completion: true, debugger: debugger, statusBar: statusBar);
+        var editor = Show(vm);
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        var offset = before.IndexOf("Caption", StringComparison.Ordinal);
+        editor.CaretOffset = offset + "Caption".Length;
+        vm.RefusesTyping(offset, "Caption".Length).Should().BeTrue();
+        var prefix = FormCodeText.Prefix(vm.FormDefinition!).Replace("\"Orders\"", "\"Orders and more\"");
+        var refused = new TaskCompletionSource<string>();
+        // Run the header refresh right after the refusal, ahead of ordinary posted cleanup jobs.
+        statusBar.When(s => s.SetTemporaryMessage(vm.ReadOnlyEditMessage, Arg.Any<TimeSpan>())).Do(_ =>
+            Dispatcher.UIThread.Post(() =>
+            {
+                var afterCompletion = vm.Document.Text;
+                vm.RefreshPrefix(prefix);
+                refused.SetResult(afterCompletion);
+            }, DispatcherPriority.Send));
+
+        await CompleteWordAfterReply(editor, new CompletionItem("CaptionLonger", CompletionItemKind.Property));
+
+        var after = await refused.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        after.Should().Be(before);
+        vm.Document.Text.Should().Be(before.Replace("\"Orders\"", "\"Orders and more\""));
+        Prompts().Should().Be(0);
     }
 
     [AvaloniaTheory]

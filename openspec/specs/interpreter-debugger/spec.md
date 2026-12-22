@@ -358,6 +358,7 @@ a way to apply other edits by restarting the project.
 - **WHEN** an edit in either pane opens the reset prompt
 - **THEN** both panes close completion lists and snippet choice pickers and discard pending completion replies
 - **AND** neither pane opens or applies a completion while the prompt is open
+- **AND** an automatic single-match Complete Word edit SHALL use the same reset-prompt rules as a list commit, including after a delayed server reply (#7777)
 
 #### Scenario: Edit the body at a deferred compile halt
 - **GIVEN** a deferred compile halt with editable lines for the procedure body
