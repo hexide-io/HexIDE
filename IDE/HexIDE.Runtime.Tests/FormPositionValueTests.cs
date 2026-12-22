@@ -122,6 +122,26 @@ public class FormPositionValueTests
         picture.GetPropertyOrDefault(VBProperties.HeightProperty).Should().BeApproximately(3098d / 15, 1e-10);
     }
 
+    // #7707, oracle PR #7749: the CommandButton on a form in each scale.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void Every_scale_but_twips_truncates_positions_in_the_model(int scaleMode)
+    {
+        var form = Load(Source.Replace(ClientSize, ClientSize + $"   ScaleMode = {scaleMode}\r\n")
+            .Replace(LeftLine, "      Left            =   121.5")
+            .Replace(WidthLine, "      Width           =   1201.5")
+            .Replace(HeightLine, "      Height          =   375.9"));
+
+        var button = form.Components[1];
+        button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().BeApproximately(121d / 15, 1e-10);
+        button.GetPropertyOrDefault(VBProperties.WidthProperty).Should().BeApproximately(1201d / 15, 1e-10);
+        button.GetPropertyOrDefault(VBProperties.HeightProperty).Should().BeApproximately(375d / 15, 1e-10);
+    }
+
     [Fact]
     public void A_saved_user_scale_truncates_positions_in_the_model()
     {

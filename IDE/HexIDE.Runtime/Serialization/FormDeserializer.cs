@@ -1304,9 +1304,9 @@ public class FormDeserializer
                 // #6665 and oracle PR #6664 extend the snap only to Columns = 2 in the default font with a 3-D border.
                 && (ZeroOrMissing("Columns") || VBLoader.RawDouble(instance, "Columns") == 2 && UsesMeasuredDefaultControlFont(instance))
                 // #6665 and oracle PR #7663 measured MultiSelect 1 and 2 on a plain default-font list on a twips form.
-                // Oracle PR #7682 measured fractional heights for the same shape with MultiSelect 0, 1 or 2. The other shapes
-                // snap only a whole-twip line until a fractional one is measured there (#7707).
-                && (multiSelect == VBMultiSelect.None && savedHeight == Math.Truncate(savedHeight)
+                // A fractional line snaps from its whole twips on every shape: oracle PR #7682 measured it for that same shape
+                // with MultiSelect 0, 1 or 2, and oracle PR #7749 for the others (#7707).
+                && (multiSelect == VBMultiSelect.None
                     || multiSelect is (VBMultiSelect.None or VBMultiSelect.Simple or VBMultiSelect.Extended)
                     && listStyle == 0 && ZeroOrMissing("Columns") && listFont.IsPlainDefault() && HasScale(rootComponent, VBScaleMode.Twip))
                 && ListBoxRowHeights.Find(listFont) is { } row)
@@ -2088,7 +2088,8 @@ public class FormDeserializer
         return value <= short.MaxValue;
     }
 
-    // #4988 / oracle PR #5161: the container's scale decides how a fractional .frm position becomes whole twips.
+    // The container's scale decides how a fractional .frm position becomes whole twips: a twips one rounds, and any other
+    // truncates (#4988, oracle PR #5161 for pixels and a user scale; #7707, oracle PR #7749 for a form's other five).
     private static double? WholePositionTwips(double twips, VBScaleMode? scale)
     {
         var truncated = Math.Truncate(twips);
@@ -2096,7 +2097,7 @@ public class FormDeserializer
             return twips == truncated ? twips : Math.Round((float)twips, MidpointRounding.ToEven);
 
         // A value that crosses a whole twip when converted to Single is unmeasured in these scales.
-        if (scale is VBScaleMode.Pixel or VBScaleMode.User
+        if (scale is { } known && Enum.IsDefined(known)
             && (twips == truncated || Math.Truncate((float)twips) == truncated))
             return truncated;
 
