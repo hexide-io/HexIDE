@@ -741,6 +741,18 @@ public class FormInstanceTests
     }
 
     [AvaloniaFact]
+    public async Task With_New_form_in_a_single_line_If_terminates_at_End_With()
+    {
+        var printed = await RunWithNewForm("""
+            Sub Main()
+                If True Then With New Form1: .Z = 7: End With: Debug.Print "after"
+            End Sub
+            """);
+
+        printed.Should().Equal("initialize", "terminate 7", "after");
+    }
+
+    [AvaloniaFact]
     public async Task With_New_form_stays_loaded_and_shown_after_End_With()
     {
         var printed = await RunWithNewForm("""
@@ -811,6 +823,7 @@ public class FormInstanceTests
     [AvaloniaTheory]
     [InlineData("VB.MDIForm", "")]
     [InlineData("VB.Form", "   MDIChild       =   -1\r\n")]
+    [InlineData("VB.Form", "   MDIChild       =   0\r\n   MDIChild       =   -1\r\n")]
     public async Task With_New_refuses_an_MDI_form_or_child(string formType, string properties)
     {
         var header = FormHeader.Replace("Begin VB.Form Form1 \r\n", $"Begin {formType} Form1 \r\n{properties}");
@@ -822,6 +835,23 @@ public class FormInstanceTests
             """, header);
 
         await run.Should().ThrowAsync<NotImplementedException>().WithMessage("With New Form1*#7121*");
+    }
+
+    // Of a repeated property VB6 takes the last line (a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md).
+    [AvaloniaFact]
+    public async Task With_New_runs_a_form_whose_last_MDIChild_line_is_False()
+    {
+        var header = FormHeader.Replace("Begin VB.Form Form1 \r\n",
+            "Begin VB.Form Form1 \r\n   MDIChild       =   -1\r\n   MDIChild       =   0\r\n");
+        var printed = await RunWithNewForm("""
+            Sub Main()
+                With New Form1
+                    .Z = 7
+                End With
+            End Sub
+            """, header);
+
+        printed.Should().Equal("initialize", "terminate 7");
     }
 
     [AvaloniaFact]

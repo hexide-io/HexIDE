@@ -6527,11 +6527,26 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitWithStmt(VB6Parser.WithStmtContext context)
     {
+        if (context.NEW() == null)
+            return await RunWith(context);
+        // Its own frame: the object goes at End With (#4599, #7121), and the statements of a single-line If share one.
+        stmtFrames.Push(new List<Vb6Value>());
+        try
+        {
+            return await RunWith(context);
+        }
+        finally
+        {
+            await interpreter.FlushFrame(stmtFrames.Pop());
+        }
+    }
+
+    private async Task<ControlFlow> RunWith(VB6Parser.WithStmtContext context)
+    {
         // Push the target so leading-dot members resolve against it, pop in finally.
         Vb6Value target;
         try
         {
-            // The With statement's temporary frame spans the block and releases its New target at End With (#4599).
             // The With New lifetime of MDI forms and children is still unmeasured (#7121).
             if (context.NEW() != null
                 && context.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier()?.GetText() is { } newName

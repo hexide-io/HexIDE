@@ -20,6 +20,16 @@ public class WithNewTests : BaseVBTestFixture
         AssertDebugLog(["initialize", "inside, X 5", "terminate", "after"]);
     }
 
+    // The object goes at End With, as measured above. That a single-line If changes nothing is reasoned, not measured.
+    [Theory]
+    [InlineData("If True Then With New Class1: .X = 5: End With: Debug.Print \"after\"")]
+    [InlineData("If False Then Else With New Class1: .X = 5: End With: Debug.Print \"after\"")]
+    public async Task WithNewClass_InASingleLineIf_TerminatesAtEndWith(string statement)
+    {
+        await RunClasses($"Test\nSub Test()\n{statement}\nEnd Sub\n", ("Class1", Class1));
+        AssertDebugLog(["initialize", "terminate", "after"]);
+    }
+
     [Fact]
     public async Task WithNewClass_RetainedReferenceSurvivesEndWith()
     {
