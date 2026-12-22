@@ -273,7 +273,7 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
             area.PopStackedInputHandler(handler);
     }
 
-    public void Activate(TextArea area, int offset)
+    public void Activate(TextArea area, int offset, Func<bool>? isCompletionBlocked = null)
     {
         var context = new InsertionContext(area, offset) { InsertionPosition = offset + Text.Length };
         var groups = Stops.Where(stop => stop.Number != 0).GroupBy(stop => stop.Number)
@@ -308,7 +308,7 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
         }
         var choices = groups.Select(group => group.FirstOrDefault(stop => stop.Choices is not null)?.Choices).ToArray();
         area.PushStackedInputHandler(new Navigation(area, context, final, index => nested is null
-            ? choices[index] : nested.Select(index)));
+            ? choices[index] : nested.Select(index), isCompletionBlocked));
     }
 
     // Flat AvaloniaEdit links end the whole session when any inner anchor is deleted. Nested fields
@@ -468,7 +468,8 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
     }
 
     // AvaloniaEdit provides linked editing, but its default handler visits buffer order and wraps on Tab.
-    private sealed class Navigation(TextArea area, InsertionContext context, TextAnchor final, Func<int, string[]?> choices) : TextAreaStackedInputHandler(area)
+    private sealed class Navigation(TextArea area, InsertionContext context, TextAnchor final, Func<int, string[]?> choices,
+        Func<bool>? isCompletionBlocked) : TextAreaStackedInputHandler(area)
     {
         private int _index;
         private IActiveElement? _current;
@@ -500,7 +501,7 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
             var segment = _current.Segment;
             TextArea.Selection = Selection.Create(TextArea, segment);
             TextArea.Caret.Offset = segment.EndOffset;
-            if (choices(_index) is { } values && TopLevel.GetTopLevel(TextArea) is not null)
+            if (choices(_index) is { } values && isCompletionBlocked?.Invoke() != true && TopLevel.GetTopLevel(TextArea) is not null)
             {
                 _choices = new CompletionWindow(TextArea)
                 {
@@ -509,12 +510,12 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
                     CloseWhenCaretAtBeginning = false
                 };
                 foreach (var value in values)
-                    _choices.CompletionList.CompletionData.Add(new Choice(value));
+                    _choices.CompletionList.CompletionData.Add(new Choice(value, isCompletionBlocked));
                 _choices.Show();
             }
         }
 
-        private sealed class Choice(string value) : ICompletionData
+        private sealed class Choice(string value, Func<bool>? isCompletionBlocked) : ICompletionData
         {
             public string Text => value;
             public override string ToString() => Text;
@@ -525,6 +526,7 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
 
             public void Complete(TextArea textArea, ISegment completionSegment, EventArgs e)
             {
+                if (isCompletionBlocked?.Invoke() == true) return;
                 textArea.Document.Replace(completionSegment.Offset, completionSegment.Length, value);
                 textArea.Selection = Selection.Create(textArea, completionSegment.Offset, completionSegment.Offset + value.Length);
                 textArea.Caret.Offset = completionSegment.Offset + value.Length;

@@ -103,6 +103,7 @@ public partial class CodeEditorView : UserControl
     private EventHandler? _editorSelectionSync;
     private bool _syncingSelection;
     private bool _resetPromptOpen;
+    private bool IsResetPromptOpen => (_splitOwner ?? this)._resetPromptOpen;
     // The primary pane owns the anchors shared by both views of the document.
     private (TextAnchor First, TextAnchor Last, bool LineCountMayChange)? _editableLines;
     private string? _preEditBody;       // the code as it stood before the first edit while running (for Cancel→revert)
@@ -1963,7 +1964,7 @@ public partial class CodeEditorView : UserControl
     private void ArmResetPrompt()
     {
         ArmTypedEdit();
-        if (_resetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning)
+        if (IsResetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning)
             return;
         _resetPromptArmed = true;
         // Disarmed once this input has been handled. The edit it makes, if it makes one, is applied before then:
@@ -2037,9 +2038,12 @@ public partial class CodeEditorView : UserControl
     /// </summary>
     private void StartResetPrompt()
     {
-        if (_resetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning || vm.TakesEditsAtCurrentStop)
+        if (IsResetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning || vm.TakesEditsAtCurrentStop)
             return;
-        _resetPromptOpen = true;
+        var owner = _splitOwner ?? this;
+        owner._resetPromptOpen = true;
+        owner._languageFeatures?.CloseCompletionAndChoices();
+        owner._secondPane?._languageFeatures?.CloseCompletionAndChoices();
         _preEditBody = vm.BufferBody;
         // Kept relative to the code, like the code itself: the header can change length before the answer comes.
         _preEditCaret = TextEditor.CaretOffset - vm.BufferPrefixLength;
@@ -2120,7 +2124,7 @@ public partial class CodeEditorView : UserControl
         }
         finally
         {
-            _resetPromptOpen = false;
+            owner._resetPromptOpen = false;
             _preEditBody = null;
         }
     }
@@ -2942,7 +2946,8 @@ public partial class CodeEditorView : UserControl
 
     private sealed class CodeWindowCompletionRules(CodeEditorView view, CodeEditorViewModel vm) : IEditorCompletionRules
     {
-        public bool MayOpenCompletion() => vm.Settings.AutoListMembers && !view.CaretIsInFreeText();
+        public bool IsCompletionBlocked() => view.IsResetPromptOpen;
+        public bool MayOpenCompletion() => !IsCompletionBlocked() && vm.Settings.AutoListMembers && !view.CaretIsInFreeText();
         public bool LettersOpenCompletion => vm.Settings.ListMembersAsYouType;
         public bool LettersSelect => false;
         public bool RefusesTyping(int offset, int length) => vm.RefusesTyping(offset, length);
