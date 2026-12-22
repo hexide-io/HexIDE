@@ -547,6 +547,7 @@ public class MDIAlignedControlsTests
 
     [AvaloniaTheory]
     [InlineData("Picture2.Height = 600", "Height")]
+    [InlineData("Picture3.Width = 1200", "Width")]
     [InlineData("Picture1.Width = 1200", "Width")]
     public void Unmeasured_assignments_refuse_at_the_statement(string assignment, string member)
     {
@@ -559,7 +560,7 @@ public class MDIAlignedControlsTests
         Refuses(Picture("Picture3", 3, 0), "MDIForm (PictureBox Width assignment)",
             "MDIForm1.Show\r\nMDIForm1.Picture3.Width = 1200");
 
-    // #7495 round 3 admits only the layout changes measured in ta, tb and tc (oracle PR #7659).
+    // #7495: none of these was measured in ta, tb or tc (oracle PR #7659).
     [AvaloniaTheory]
     [InlineData("Picture3.AutoSize = True", "AutoSize")]
     [InlineData("Picture3.Visible = False", "Visible")]
