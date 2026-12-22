@@ -821,6 +821,27 @@ body states its true length: a list that quietly stops reads exactly like a comp
   to continue from, and keeps requests ended together together even past the limit, saying it was cut short only
   when something matched was left out
 
+### Requirement: Capture state SHALL report configured language servers
+
+`get_lsp_capture_state`, `arm_lsp_capture`, and `clear_lsp_capture` SHALL include `servers` in their capture state.
+It SHALL list every registry registration by ordinal `id`, with `displayName`, `extensions`, the `state` enum name,
+and the last attempt step's `detail`, or null if there is none. The list SHALL be empty for a client without a
+registry. The capture's own `connections` list SHALL continue to report connections after their records are cleared.
+An empty note that names a configured server SHALL keep the explanation of a cursor from an earlier run.
+
+#### Scenario: The capture knows no connections and a registration has a detail
+- **WHEN** `list_lsp_messages` finds no known capture connections and at least one registration has a last-step detail or has failed
+- **THEN** the empty note SHALL say that nothing is recorded and give the state and verbatim detail of every such registration
+- **AND** of a failed registration it SHALL say that opening a document does not start it again
+- **AND** it SHALL point to `get_lsp_capture_state` for all configured servers
+
+#### Scenario: The requested id belongs to a registration the capture has never seen
+- **WHEN** the capture knows connections and the requested `connectionId` is unknown to the capture but matches a registration by ordinal id
+- **THEN** the empty note SHALL say the server is configured and has no connection, give its state and last-step detail if present,
+  or give the extensions of the documents that start it if the detail is absent and the server has not started
+- **AND** of a failed registration it SHALL say that opening a document does not start it again
+- **AND** it SHALL point to `get_lsp_capture_state` for all configured servers
+
 ### Requirement: The capture SHALL remain present in builds the automation server is absent from
 The recording machinery SHALL be part of the shipped application rather than of the automation server, so
 that removing the server from a distributed build does not remove the ability to record.

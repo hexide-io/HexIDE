@@ -1384,6 +1384,13 @@ diagnostics list cannot settle: whether a request was even sent, what came back,
 `Tools → Protocol Inspector` tab shows one interleaved timeline across every attached server; the same
 record is reachable from automation through `list_lsp_messages` and `get_lsp_message`.
 
+In Debug builds, `get_lsp_capture_state` reports `connections` from the capture and `servers` from the registration
+list (#7608). A server can appear in `servers` before it connects. Its `state` and last-step `detail` can explain a
+wait for the project's code-trust answer. When `list_lsp_messages` finds no connections, its note includes any such
+details. If other connections exist and the requested id belongs to a server the capture has never seen, the note
+identifies that registration and gives its last-step detail or the file extensions it claims. A failed server's note
+adds that opening a document doesn't start it again, and that the Language & Debug Servers window can restart it.
+
 Envelopes — direction, method, id, size, outcome, latency — are recorded for every connection
 **always**, without arming anything and without retaining any document content. Bodies are kept only for a
 connection that has been armed, except each connection's handshake, which is always kept because it cannot be

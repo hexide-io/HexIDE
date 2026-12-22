@@ -159,8 +159,7 @@ own reply, for the note any tool adds about an open dialog, and for a refusal be
 ### Requirement: A project SHALL be held while its code or its refusals are unanswered
 HexIDE SHALL hold a project while any file of its code came from outside this computer and has not been allowed, or
 while its project file, or its group's file, names a member that its load refused. A refused member SHALL be named as
-the project's file wrote it, and nothing SHALL be read from where it points to decide whether to hold the project. An
-answer about a refused member SHALL be kept against where its path leads, joined by text alone, never against its text.
+the project's file wrote it, and nothing SHALL be read from where it points to decide whether to hold the project.
 
 #### Scenario: One downloaded module
 - **WHEN** a project of which `Module1.bas` is marked as downloaded is opened
@@ -170,9 +169,20 @@ answer about a refused member SHALL be kept against where its path leads, joined
 - **WHEN** a project file names a module on another computer, and its load refused that module
 - **THEN** the project is held, and nothing is read from that computer
 
+### Requirement: An answer about a refused member SHALL be kept against where its path leads
+An answer about a member a project file names and its load refused SHALL be kept against where its path leads, never
+resolved. A relative path SHALL be joined to the project file's folder by text alone. A path naming another computer
+leads there from any folder, so it SHALL be kept as it is written, in the host's separators, and one answer SHALL cover
+every project that writes it.
+
 #### Scenario: Two projects writing the same refused path
 - **WHEN** two projects in different folders each write `Common\Shared.bas`, refused, and the developer allows one
 - **THEN** the other is still held
+
+#### Scenario: Two projects naming the same module on another computer
+- **WHEN** two projects in different folders each write `\\host\share\Shared.bas`, refused, and the developer allows one
+- **THEN** the other is no longer held
+- **AND** a project writing that path another way, such as through `..` or a `\\?\` prefix, is still asked about
 
 ### Requirement: A language server not HexIDE's own SHALL NOT start for, or be told about, a held project
 While a project is held, a language server not HexIDE's own SHALL NOT start for it, and nothing its registration runs
