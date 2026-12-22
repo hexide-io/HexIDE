@@ -96,7 +96,7 @@ public sealed class RegisterLanguageEditingTests
 
         Owned(editing, Probe).RegisterLanguageEditing(For(helpers, "acme", "acme-script"));
 
-        editing.ConditionalCodeFor("ACME").InactiveLines("a\nb\nc", NoConstants).Should().Equal(new LineRange(1, 3));
+        editing.ConditionalCodeFor("ACME").InactiveLines("a\nb\nc", NoConstants, TestContext.Current.CancellationToken).Should().Equal(new LineRange(1, 3));
         editing.BracketsFor("acme").Brackets("ab").Should().Equal(new BracketMark(1, 0));
         editing.DeclarationsFor("Acme-Script").Declarations("x").Select(s => s.Name).Should().Equal("Probe");
         helpers.Calls.Should().Be(3);
@@ -179,7 +179,7 @@ public sealed class RegisterLanguageEditingTests
         var editing = Service();
         Owned(editing, Probe).RegisterLanguageEditing(For(new Helpers("Probe"), "acme"));
 
-        editing.ConditionalCodeFor(language).InactiveLines("#If 0 Then\nx\n#End If", NoConstants).Should().BeEmpty();
+        editing.ConditionalCodeFor(language).InactiveLines("#If 0 Then\nx\n#End If", NoConstants, TestContext.Current.CancellationToken).Should().BeEmpty();
         editing.BracketsFor(language).Brackets("(x)").Should().BeEmpty();
         editing.DeclarationsFor(language).Declarations("Sub A()\nEnd Sub").Should().BeEmpty();
     }
@@ -191,7 +191,7 @@ public sealed class RegisterLanguageEditingTests
         Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"]) { Brackets = new Helpers("Probe") });
 
         editing.BracketsFor("acme").Brackets("()").Should().ContainSingle();
-        editing.ConditionalCodeFor("acme").InactiveLines("x", NoConstants).Should().BeEmpty();
+        editing.ConditionalCodeFor("acme").InactiveLines("x", NoConstants, TestContext.Current.CancellationToken).Should().BeEmpty();
         editing.DeclarationsFor("acme").Declarations("x").Should().BeEmpty();
     }
 
@@ -225,7 +225,7 @@ public sealed class RegisterLanguageEditingTests
 
         for (var i = 0; i < 2; i++)
         {
-            conditional.InactiveLines("x", NoConstants).Should().BeEmpty();
+            conditional.InactiveLines("x", NoConstants, TestContext.Current.CancellationToken).Should().BeEmpty();
             conditional.DefaultTarget(project).Should().BeNull();
             conditional.ServerGreys(project).Should().BeFalse();
             brackets.Brackets("()").Should().BeEmpty();
@@ -235,16 +235,16 @@ public sealed class RegisterLanguageEditingTests
         using var assertions = new AssertionScope();
         var thrown = log.Events.Where(e => e.Exception is InvalidOperationException).ToList();
         thrown.Where(e => e.Level == LogEventLevel.Warning).Select(e => e.Exception!.Message)
-            .Should().Equal("#If broke", "brackets broke", "declarations broke");
+            .Should().Equal("#If broke", "default target broke", "brackets broke", "declarations broke");
         thrown.Where(e => e.Level == LogEventLevel.Debug).Select(e => e.Exception!.Message)
-            .Should().Equal("default target broke", "server greying broke", "#If broke", "default target broke",
+            .Should().Equal("server greying broke", "#If broke", "default target broke",
                 "server greying broke", "brackets broke", "declarations broke");
         thrown.Should().OnlyContain(e => e.RenderMessage(null).Contains("\"Probe\"", StringComparison.Ordinal));
 
         helpers.Throws = false;
         conditional.DefaultTarget(project).Should().Be("probe");
         conditional.ServerGreys(project).Should().BeTrue();
-        conditional.InactiveLines("x\ny", NoConstants).Should().Equal(new LineRange(2, 2));
+        conditional.InactiveLines("x\ny", NoConstants, TestContext.Current.CancellationToken).Should().Equal(new LineRange(2, 2));
         brackets.Brackets("()").Should().Equal(new BracketMark(0, 0));
         declarations.Declarations("x").Select(s => s.Name).Should().Equal("Sub1");
         registration.Dispose();
@@ -256,12 +256,12 @@ public sealed class RegisterLanguageEditingTests
     {
         var editing = Service();
         var nulls = Substitute.For<IConditionalCodeReader, IBracketReader, IDeclarationReader>();
-        ((IConditionalCodeReader)nulls).InactiveLines(default!, default!).ReturnsForAnyArgs((IReadOnlyList<LineRange>)null!);
+        ((IConditionalCodeReader)nulls).InactiveLines(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs((IReadOnlyList<LineRange>)null!);
         ((IBracketReader)nulls).Brackets(default!).ReturnsForAnyArgs((IReadOnlyList<BracketMark>)null!);
         ((IDeclarationReader)nulls).Declarations(default!).ReturnsForAnyArgs((IReadOnlyList<DocumentSymbol>)null!);
         Owned(editing, Probe).RegisterLanguageEditing(For(nulls, "acme"));
 
-        editing.ConditionalCodeFor("acme").InactiveLines("x", NoConstants).Should().BeEmpty();
+        editing.ConditionalCodeFor("acme").InactiveLines("x", NoConstants, TestContext.Current.CancellationToken).Should().BeEmpty();
         editing.BracketsFor("acme").Brackets("()").Should().BeEmpty();
         editing.DeclarationsFor("acme").Declarations("x").Should().BeEmpty();
     }
@@ -352,7 +352,7 @@ public sealed class RegisterLanguageEditingTests
         foreach (var language in new[] { "vb6", "twinbasic" })
         {
             editing.BracketsFor(language).Brackets("(x)").Should().HaveCount(2);
-            editing.ConditionalCodeFor(language).InactiveLines("#If 0 Then\nx\n#End If\n", NoConstants).Should().NotBeEmpty();
+            editing.ConditionalCodeFor(language).InactiveLines("#If 0 Then\nx\n#End If\n", NoConstants, TestContext.Current.CancellationToken).Should().NotBeEmpty();
         }
         editing.DeclarationsFor("vb6").Declarations("Sub Bump()\nEnd Sub").Select(s => s.Name).Should().Equal("Bump");
 
@@ -360,14 +360,272 @@ public sealed class RegisterLanguageEditingTests
         editing.BracketsFor("vb6").Brackets("(x)").Should().BeEmpty();
     }
 
-    // A helper that never returns hangs the code window, and nothing yet gives one a time budget or moves it off the UI thread
-    // (#6180). Until something does, no owner but HexIDE's own Basic provider may be granted language editing (#6179).
+    // A helper has a time budget now (#6180), but one that never returns still keeps a thread busy until HexIDE closes, and
+    // ConditionalConstants is the VB family's shape (#6179). So another owner's grant is a decision to review, not a row to add.
     [Fact]
-    public void Only_the_Basic_provider_is_granted_language_editing_until_its_helpers_have_a_time_budget()
+    public void Only_the_Basic_provider_is_granted_language_editing()
     {
         RegistrationGrants.All.Where(grant => grant.LanguageEditing).Select(grant => grant.OwnerId)
             .Should().NotBeEmpty().And.OnlyContain(id => id == RegistrationGrants.BasicProvider,
-                "a language's editing helpers run on the UI thread with no time budget, so #6180 comes before any other owner's grant");
+                "a stuck helper is only waited for, not stopped (#6180), and the contract is shaped for the VB family (#6179), "
+                + "so another owner's grant is reviewed first");
+    }
+
+    // A helper that waits until the test lets it go, in place of one that never returns: the test always gets its thread back.
+    private sealed class Stuck : IConditionalCodeReader, IBracketReader, IDeclarationReader, IDisposable
+    {
+        private readonly ManualResetEventSlim letGo = new();
+        private int calls;
+        public int Calls => Volatile.Read(ref calls);
+        public CountdownEvent Returned { get; } = new(1);
+        public bool Sticks { get; set; } = true;
+
+        /// <summary>Sticks as the answer is read rather than as it's asked for.</summary>
+        public bool SticksInTheAnswer { get; init; }
+
+        public void LetGo() => letGo.Set();
+        public void Dispose() => letGo.Set();
+
+        private T Answer<T>(T answer)
+        {
+            Interlocked.Increment(ref calls);
+            if (Sticks && !SticksInTheAnswer) Wait();
+            return answer;
+        }
+
+        private void Wait()
+        {
+            letGo.Wait(TimeSpan.FromSeconds(60));
+            if (!Returned.IsSet) Returned.Signal();
+        }
+
+        private IEnumerable<T> Endless<T>(T item)
+        {
+            if (Sticks && SticksInTheAnswer) Wait();
+            yield return item;
+        }
+
+        public string? DefaultTarget(ProjectDefinition project) => Answer("probe");
+        public bool ServerGreys(ProjectDefinition project) => Answer(true);
+        public IReadOnlyList<LineRange> InactiveLines(string source, ConditionalConstants constants) =>
+            Answer<IReadOnlyList<LineRange>>(new LazyList<LineRange>(Endless(new LineRange(1, 1))));
+        public IReadOnlyList<BracketMark> Brackets(string source) =>
+            Answer<IReadOnlyList<BracketMark>>(new LazyList<BracketMark>(Endless(new BracketMark(0, 0))));
+        public IReadOnlyList<DocumentSymbol> Declarations(string source) =>
+            Answer<IReadOnlyList<DocumentSymbol>>(new LazyList<DocumentSymbol>(Endless(new DocumentSymbol("Sub1", SymbolKind.Method, Here, Here))));
+    }
+
+    private sealed class LazyList<T>(IEnumerable<T> items) : IReadOnlyList<T>
+    {
+        public T this[int index] => items.ElementAt(index);
+        public int Count => items.Count();
+        public IEnumerator<T> GetEnumerator() => items.GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        private long now;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Volatile.Read(ref now);
+        public void Pass(TimeSpan time) => Interlocked.Add(ref now, time.Ticks);
+    }
+
+    private static AddinLanguageEditingService Budgeted(Clock clock, double budgetSeconds = 0.2) => new()
+    {
+        Grants = [new(Probe.Id, Composed: true) { LanguageEditing = true }],
+        Budget = TimeSpan.FromSeconds(budgetSeconds),
+        Rest = TimeSpan.FromSeconds(60),
+        Time = clock,
+    };
+
+    // On main a stuck helper holds its caller, so the call is made elsewhere and given up on: the test fails rather than hangs.
+    private static Task<T> Bounded<T>(Func<T> call) =>
+        Task.Run(call).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+
+    public static TheoryData<string> Questions => ["default target", "server greys", "inactive lines", "brackets", "declarations"];
+
+    // What a question answers: null, false or empty is what a language with no helpers gets.
+    private static object? Ask(AddinLanguageEditingService editing, string question)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        return question switch
+        {
+            "default target" => editing.ConditionalCodeFor("acme").DefaultTarget(project),
+            "server greys" => editing.ConditionalCodeFor("acme").ServerGreys(project) ? true : null,
+            "inactive lines" => editing.ConditionalCodeFor("acme").InactiveLines("x", NoConstants, TestContext.Current.CancellationToken).Count is > 0 and var lines ? lines : null,
+            "brackets" => editing.BracketsFor("acme").Brackets("()").Count is > 0 and var marks ? marks : null,
+            "declarations" => editing.DeclarationsFor("acme").Declarations("x").Count is > 0 and var symbols ? symbols : null,
+            _ => throw new ArgumentException(question),
+        };
+    }
+
+    // Opening a module with 250 Nots in one #If held the UI thread for over 20 s (measured, #6180), and nothing stopped a helper
+    // holding it for ever.
+    [Theory]
+    [MemberData(nameof(Questions))]
+    public async Task A_helper_that_does_not_return_answers_nothing_once_its_budget_runs_out(string question)
+    {
+        using var log = new CapturedLog();
+        using var stuck = new Stuck();
+        var editing = Budgeted(new Clock());
+        Owned(editing, Probe).RegisterLanguageEditing(For(stuck, "acme"));
+
+        (await Bounded(() => Ask(editing, question))).Should().BeNull();
+
+        stuck.Calls.Should().Be(1);
+        stuck.Returned.IsSet.Should().BeFalse("the caller stopped waiting while the helper was still busy");
+        log.Events.Should().ContainSingle(e => e.Level == LogEventLevel.Warning)
+            .Which.RenderMessage(null).Should().Contain("\"Probe\"").And.Contain("hadn't answered after 0.2 s");
+    }
+
+    // An answer is copied inside the budget: a list whose reading never ends would hold the caller just as well.
+    [Theory]
+    [InlineData("inactive lines")]
+    [InlineData("brackets")]
+    [InlineData("declarations")]
+    public async Task An_answer_that_never_finishes_being_read_answers_nothing(string question)
+    {
+        using var stuck = new Stuck { SticksInTheAnswer = true };
+        var editing = Budgeted(new Clock());
+        Owned(editing, Probe).RegisterLanguageEditing(For(stuck, "acme"));
+
+        (await Bounded(() => Ask(editing, question))).Should().BeNull();
+    }
+
+    // The code window asks at every key and the Watch dialog once for each module, so a stuck helper is asked once: neither the
+    // wait nor the thread is paid for again until it has returned and rested.
+    [Fact]
+    public async Task A_stuck_helper_is_left_alone_until_it_returns_and_rests_and_is_then_asked_again()
+    {
+        using var log = new CapturedLog();
+        using var stuck = new Stuck();
+        var clock = new Clock();
+        var editing = Budgeted(clock);
+        Owned(editing, Probe).RegisterLanguageEditing(For(stuck, "acme"));
+
+        await Bounded(() => Ask(editing, "brackets"));
+        for (var i = 0; i < 50; i++)
+            (await Bounded(() => Ask(editing, "brackets"))).Should().BeNull();
+        stuck.Calls.Should().Be(1, "it is still stuck");
+
+        clock.Pass(TimeSpan.FromHours(1));
+        (await Bounded(() => Ask(editing, "brackets"))).Should().BeNull();
+        stuck.Calls.Should().Be(1, "it is still stuck, however long that has been");
+
+        stuck.Sticks = false;
+        stuck.LetGo();
+        stuck.Returned.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken).Should().BeTrue();
+        SpinWait.SpinUntil(() => Ask(editing, "brackets") is not null, TimeSpan.FromSeconds(20)).Should().BeTrue("it has returned and rested");
+        log.Events.Count(e => e.Level == LogEventLevel.Warning).Should().Be(1, "it is said once, not at every key");
+    }
+
+    [Fact]
+    public async Task A_helper_that_ran_over_and_returned_is_not_asked_again_until_it_has_rested()
+    {
+        using var stuck = new Stuck();
+        var clock = new Clock();
+        var editing = Budgeted(clock);
+        Owned(editing, Probe).RegisterLanguageEditing(For(stuck, "acme"));
+        await Bounded(() => Ask(editing, "brackets"));
+
+        stuck.Sticks = false;
+        stuck.LetGo();
+        stuck.Returned.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken).Should().BeTrue();
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        clock.Pass(TimeSpan.FromSeconds(59));
+
+        (await Bounded(() => Ask(editing, "brackets"))).Should().BeNull("a helper slow at every key would hold the window up at every key");
+        stuck.Calls.Should().Be(1);
+
+        clock.Pass(TimeSpan.FromSeconds(1));
+        (await Bounded(() => Ask(editing, "brackets"))).Should().NotBeNull("its late answer was dropped, and it's asked afresh");
+        stuck.Calls.Should().Be(2);
+    }
+
+    // A window reads its project's target once, as it opens, so a module that stalled the greying must not make every window
+    // opened in the next minute take VB6's target for its own.
+    [Theory]
+    [InlineData("default target")]
+    [InlineData("server greys")]
+    public async Task A_projects_target_is_still_answered_while_the_greying_is_stuck(string question)
+    {
+        using var stuck = new Stuck();
+        var reader = Substitute.For<IConditionalCodeReader>();
+        reader.DefaultTarget(default!).ReturnsForAnyArgs("probe");
+        reader.ServerGreys(default!).ReturnsForAnyArgs(true);
+        reader.InactiveLines(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(_ => stuck.InactiveLines("", NoConstants));
+        var editing = Budgeted(new Clock(), budgetSeconds: 1);
+        Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"]) { ConditionalCode = reader });
+        (await Bounded(() => Ask(editing, "inactive lines"))).Should().BeNull();
+
+        (await Bounded(() => Ask(editing, question))).Should().NotBeNull();
+    }
+
+    // One helper stuck says nothing about the owner's others.
+    [Fact]
+    public async Task The_owners_other_helpers_go_on_answering_while_one_is_stuck()
+    {
+        using var stuck = new Stuck();
+        var editing = Budgeted(new Clock(), budgetSeconds: 1);
+        Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"])
+        {
+            Brackets = stuck, ConditionalCode = new Helpers("Probe"), Declarations = new Helpers("Probe"),
+        });
+
+        (await Bounded(() => Ask(editing, "brackets"))).Should().BeNull();
+
+        (await Bounded(() => Ask(editing, "inactive lines"))).Should().NotBeNull();
+        (await Bounded(() => Ask(editing, "declarations"))).Should().NotBeNull();
+    }
+
+    // HexIDE's own greying stops when it's told to, so a module that stalls it costs one wait and no thread: once it has rested,
+    // the next module is greyed. InterpreterConditionalCodeTests has the shapes that stall it.
+    [Fact]
+    public async Task The_Basic_providers_greying_stops_at_the_budget_and_greys_the_next_module()
+    {
+        using var log = new CapturedLog();
+        var clock = new Clock();
+        var editing = Budgeted(clock, budgetSeconds: 1);
+        var basic = BasicProvider.LanguageEditing.ConditionalCode!;
+        // A process's first condition can take longer than this test's budget, whatever it says (#7838).
+        basic.InactiveLines("#If 0 Then\nx\n#End If\n", NoConstants, TestContext.Current.CancellationToken).Should().ContainSingle();
+        Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"]) { ConditionalCode = basic });
+        var greying = editing.ConditionalCodeFor("acme");
+        var stalls = "#If " + string.Concat(Enumerable.Repeat("Len(", 100)) + "1" + new string(')', 100) + " Then\nx\n#End If\n";
+
+        (await Bounded(() => greying.InactiveLines(stalls, NoConstants, TestContext.Current.CancellationToken))).Should().BeEmpty();
+        log.Events.Should().ContainSingle(e => e.Level == LogEventLevel.Warning).Which.Exception.Should().BeNull("it ran over; it didn't throw");
+
+        clock.Pass(TimeSpan.FromMinutes(1));
+        var greyed = await Bounded(() =>
+        {
+            // Its thread is on its way out for a moment after the caller goes.
+            SpinWait.SpinUntil(() => greying.InactiveLines("#If 0 Then\nx\n#End If\n", NoConstants, TestContext.Current.CancellationToken).Count > 0, TimeSpan.FromSeconds(15));
+            return greying.InactiveLines("#If 0 Then\nx\n#End If\n", NoConstants, TestContext.Current.CancellationToken);
+        });
+        greyed.Should().Equal(new LineRange(2, 2));
+    }
+
+    // What a helper registers on its token runs elsewhere: run by the caller, it could hold the UI thread after all.
+    [Fact]
+    public async Task What_a_helper_does_when_told_to_stop_does_not_hold_the_caller()
+    {
+        using var letGo = new ManualResetEventSlim();
+        var reader = Substitute.For<IConditionalCodeReader>();
+        reader.InactiveLines(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(call =>
+        {
+            call.Arg<CancellationToken>().Register(() => letGo.Wait(TimeSpan.FromSeconds(60)));
+            letGo.Wait(TimeSpan.FromSeconds(60));
+            return [];
+        });
+        var editing = Budgeted(new Clock());
+        Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"]) { ConditionalCode = reader });
+        try
+        {
+            (await Bounded(() => editing.ConditionalCodeFor("acme").InactiveLines("x", NoConstants, TestContext.Current.CancellationToken))).Should().BeEmpty();
+        }
+        finally { letGo.Set(); }
     }
 
     // An answer is copied and checked before the IDE uses it (#6179). The code window's colouring keeps the list it's given and
@@ -393,12 +651,12 @@ public sealed class RegisterLanguageEditingTests
     {
         var editing = Service();
         var reader = Substitute.For<IConditionalCodeReader>();
-        reader.InactiveLines(default!, default!).ReturnsForAnyArgs(
+        reader.InactiveLines(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
             [new LineRange(0, 1), new LineRange(2, 9), new LineRange(4, 5), new LineRange(3, 2), new LineRange(1, 1)]);
         Owned(editing, Probe).RegisterLanguageEditing(new LanguageEditing(["acme"]) { ConditionalCode = reader });
 
         // Three lines, ended as the code window ends them: CR LF, then a lone CR.
-        editing.ConditionalCodeFor("acme").InactiveLines("a\r\nb\rc", NoConstants)
+        editing.ConditionalCodeFor("acme").InactiveLines("a\r\nb\rc", NoConstants, TestContext.Current.CancellationToken)
             .Should().Equal(new LineRange(2, 3), new LineRange(1, 1));
     }
 

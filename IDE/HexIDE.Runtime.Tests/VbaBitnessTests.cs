@@ -90,7 +90,7 @@ public class VbaBitnessTests : BaseVBTestFixture
         Target(VbaBitness.Bit64);
         var builtIns = Compilation!.BuiltIns.ToDictionary(pair => pair.Key, pair => (object?)(int)pair.Value.Value!);
         new InterpreterConditionalCode().InactiveLines("#If Win64 Then\nyes\n#Else\nno\n#End If\n",
-            new ConditionalConstants(ConditionalConstants.NoArguments) { BuiltIns = builtIns })
+            new ConditionalConstants(ConditionalConstants.NoArguments) { BuiltIns = builtIns }, TestContext.Current.CancellationToken)
             .Should().Contain(new LineRange(4, 4));
     }
 }
