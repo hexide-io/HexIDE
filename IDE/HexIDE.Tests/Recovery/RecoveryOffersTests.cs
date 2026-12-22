@@ -2,8 +2,10 @@ using HexIDE.Tests.Infrastructure;
 using System.IO;
 using System.Text.Json.Nodes;
 using Avalonia.Headless.XUnit;
+using Avalonia.Platform.Storage;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
+using HexIDE.IO;
 using HexIDE.Localization;
 using HexIDE.Recovery;
 using HexIDE.Runtime.Components;
@@ -65,7 +67,7 @@ public sealed class RecoveryOffersTests : IDisposable
         public readonly EditorService Editors;
         public readonly ContributedProjects Types;
 
-        public Session(ContributedProjects? contributed = null, bool realManager = false)
+        public Session(ContributedProjects? contributed = null, bool realManager = false, Func<Session, CodeTrust>? trust = null)
         {
             Types = contributed ?? Vb6Types.Alone();
             Dock.OpenDocuments.Returns(Tabs);
@@ -86,10 +88,14 @@ public sealed class RecoveryOffersTests : IDisposable
             Service = new ProjectService(                () => throw new InvalidOperationException("new-project dialog must not be reached"),
                 Windows, Bus, Manager, Substitute.For<IRecentProjectsService>(),
                 Substitute.For<IReferenceLibraryService>(), sidecar, Store, Substitute.For<ILocalizationService>(),
-                Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create(), contributed: Types, documents: Dock);
+                Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create(), contributed: Types, documents: Dock,
+                trust: (Trust = trust?.Invoke(this)));
         }
 
         public ProjectDefinition Project => Loaded.Single();
+
+        /// <summary>The session's code trust, when the test gave it one (#7619).</summary>
+        public CodeTrust? Trust { get; }
     }
 
     private RecoveryOffers Offers(Session session, IEventBus? bus = null, ContributedProjects? contributed = null, string? recoveryRoot = null)
@@ -140,9 +146,9 @@ public sealed class RecoveryOffersTests : IDisposable
     }
 
     /// <summary>A first session that opens <paramref name="vbp"/> and saves it again, so every file is this build's.</summary>
-    private static async Task<Session> Opened(string vbp)
+    private static async Task<Session> Opened(string vbp, Session? session = null)
     {
-        var session = new Session();
+        session ??= new Session();
         await session.Service.OpenProject(vbp);
         var project = session.Project;
         foreach (var form in project.Forms)
@@ -1230,5 +1236,217 @@ public sealed class RecoveryOffersTests : IDisposable
         {
             HexIDE.IO.LocalPath.Attributes = attributesOf;
         }
+    }
+
+    // --- A download mark through a crash (#7619) ---
+    //
+    // A backup records whether each document's code was to keep a download mark. Code a restore puts back from its backup
+    // with no file of its own is then asked about as downloaded until a Yes allows it, and the file a save gives it carries a
+    // mark. Linux has no mark the system writes, so the first session's marks come from a stand-in, as CodeTrust takes one;
+    // a mark on a saved file is read for real where the platform has one.
+
+    // A session whose code trust takes the files named as marked, and no other.
+    private static Session Trusting(params string[] marked) => new(trust: session => new CodeTrust(session.Windows,
+        Substitute.For<ILocalizationService>(), path => marked.Any(file => HexIDE.IO.HostFilePath.Comparer.Equals(
+            HexIDE.IO.LocalPath.Comparable(file), HexIDE.IO.LocalPath.Comparable(path))), session.Store));
+
+    private static IReadOnlyList<string> AskedAbout(Session session, ProjectDefinition project) =>
+        session.Trust!.Unapproved(project).Select(file => Path.GetFileName(file.Path)).ToList();
+
+    private static void Forget(string run, string field)
+    {
+        var recordPath = Path.Join(run, "run.json");
+        var record = JsonNode.Parse(File.ReadAllText(recordPath))!;
+        foreach (var document in record["projects"]![0]!["documents"]!.AsArray())
+            document!.AsObject().Remove(field);
+        File.WriteAllText(recordPath, record.ToJsonString());
+    }
+
+    // A first session of the saved project, with Module1 marked or not, and Module1 edited and captured.
+    private async Task<(string Vbp, string Module1, string Run)> CrashedWithModule1Edited(bool marked)
+    {
+        var vbp = WriteProject(dir);
+        var module1 = Path.Join(dir, "Module1.bas");
+        var first = await Opened(vbp, marked ? Trusting(module1) : Trusting());
+        Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        return (vbp, module1, Crash(first));
+    }
+
+    // The second session opens the project and restores its backup.
+    private async Task<Session> Restored(string vbp)
+    {
+        var second = Trusting();
+        var offers = Offers(second);
+        answers.Enqueue(Restore);
+        await second.Service.OpenProject(vbp);
+        await offers.OfferForAsync(second.Project);
+        return second;
+    }
+
+    [Fact]
+    public async Task A_downloaded_module_whose_file_is_gone_comes_back_asked_about_and_marks_the_file_it_is_saved_to()
+    {
+        var (vbp, module1, _) = await CrashedWithModule1Edited(marked: true);
+        File.Delete(module1);
+
+        var second = await Restored(vbp);
+
+        var module = Module(second.Project, "Module1");
+        module.AbsolutePath.Should().BeNull("its file is gone, so it comes back from its backup with none");
+        module.Code.Should().Contain("Public Sub Edited()");
+        AskedAbout(second, second.Project).Should().Equal(["Module1.bas"], "its first run asks, naming the file it had");
+        second.Trust!.ReachEvidence(second.Project).Should().NotBeEmpty("a language server not HexIDE's own waits too");
+
+        var saved = Path.Join(dir, "Saved1.bas");
+        second.Windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>()).Returns(saved);
+        (await second.Service.SaveModule(module, saveAs: true)).Should().BeTrue();
+
+        module.AbsolutePath.Should().Be(saved);
+        AskedAbout(second, second.Project).Should().Equal(["Saved1.bas"], "the file it was saved to stands for its code");
+        if (OperatingSystem.IsWindows())
+        {
+            DownloadMark.Read(saved).Should().NotBeNull("the save wrote a mark onto the new file");
+            new CodeTrust(second.Windows, Substitute.For<ILocalizationService>()).Unapproved(second.Project)
+                .Select(file => Path.GetFileName(file.Path)).Should().Equal(["Saved1.bas"], "a later session reads it and asks");
+        }
+    }
+
+    [Fact]
+    public async Task An_unmarked_module_whose_file_is_gone_comes_back_with_nothing_to_ask_and_no_mark()
+    {
+        var (vbp, module1, _) = await CrashedWithModule1Edited(marked: false);
+        File.Delete(module1);
+
+        var second = await Restored(vbp);
+
+        var module = Module(second.Project, "Module1");
+        AskedAbout(second, second.Project).Should().BeEmpty();
+        var saved = Path.Join(dir, "Saved1.bas");
+        second.Windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>()).Returns(saved);
+        (await second.Service.SaveModule(module, saveAs: true)).Should().BeTrue();
+        DownloadMark.Read(saved).Should().BeNull("it came with no mark");
+    }
+
+    [Fact]
+    public async Task Code_allowed_to_run_before_the_crash_comes_back_with_nothing_to_ask()
+    {
+        var vbp = WriteProject(dir);
+        var module1 = Path.Join(dir, "Module1.bas");
+        var first = await Opened(vbp, Trusting(module1));
+        first.Windows.MessageBox(default!).ReturnsForAnyArgs(Task.FromResult(MessageBoxResult.Yes));
+        (await first.Trust!.AskAsync("Test", first.Trust.Unapproved(first.Project))).Should().BeTrue();
+        Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        Crash(first);
+        File.Delete(module1);
+
+        var second = await Restored(vbp);
+
+        AskedAbout(second, second.Project).Should().BeEmpty("a Yes before the crash allowed this code");
+    }
+
+    [Fact]
+    public async Task Downloaded_code_restored_and_then_allowed_to_run_is_saved_with_no_mark()
+    {
+        var (vbp, module1, _) = await CrashedWithModule1Edited(marked: true);
+        File.Delete(module1);
+        var second = await Restored(vbp);
+        second.Windows.MessageBox(default!).ReturnsForAnyArgs(Task.FromResult(MessageBoxResult.Yes));
+        (await second.Trust!.AskAsync("Test", second.Trust.Unapproved(second.Project))).Should().BeTrue();
+
+        var saved = Path.Join(dir, "Saved1.bas");
+        second.Windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>()).Returns(saved);
+        (await second.Service.SaveModule(Module(second.Project, "Module1"), saveAs: true)).Should().BeTrue();
+
+        AskedAbout(second, second.Project).Should().BeEmpty("the Yes follows the code to its file");
+        DownloadMark.Read(saved).Should().BeNull("a Yes allowed this code, so its save writes no mark");
+    }
+
+    [Fact]
+    public async Task Downloaded_code_restored_and_crashed_again_before_a_save_is_still_asked_about()
+    {
+        var (vbp, module1, _) = await CrashedWithModule1Edited(marked: true);
+        File.Delete(module1);
+        var second = await Restored(vbp);
+        Crash(second);
+
+        var third = await Restored(vbp);
+
+        Module(third.Project, "Module1").AbsolutePath.Should().BeNull();
+        AskedAbout(third, third.Project).Should().Equal(["Module1.bas"], "the second backup recorded the member's own mark");
+    }
+
+    [Fact]
+    public async Task Downloaded_code_restored_and_renamed_is_still_asked_about()
+    {
+        var (vbp, module1, _) = await CrashedWithModule1Edited(marked: true);
+        File.Delete(module1);
+        var second = await Restored(vbp);
+
+        Module(second.Project, "Module1").Name = "Renamed";
+
+        AskedAbout(second, second.Project).Should().Equal(["Module1.bas"], "a rename changes the member, not the object");
+    }
+
+    [Fact]
+    public async Task Downloaded_code_restored_over_a_file_that_lost_its_mark_is_asked_about()
+    {
+        var (vbp, _, _) = await CrashedWithModule1Edited(marked: true);
+
+        var second = await Restored(vbp);
+
+        Module(second.Project, "Module1").AbsolutePath.Should().Be(Path.Join(dir, "Module1.bas"));
+        AskedAbout(second, second.Project).Should().Equal(["Module1.bas"],
+            "the backup's code was downloaded code, whatever its file carries now");
+    }
+
+    [Fact]
+    public async Task An_older_builds_backup_put_back_with_no_file_is_taken_as_marked()
+    {
+        var (vbp, module1, run) = await CrashedWithModule1Edited(marked: false);
+        Forget(run, "marked");
+        File.Delete(module1);
+
+        var second = await Restored(vbp);
+
+        AskedAbout(second, second.Project).Should().Equal(["Module1.bas"], "a backup that doesn't say is taken as marked");
+    }
+
+    [Fact]
+    public async Task An_older_builds_backup_over_its_file_goes_by_the_files_own_mark()
+    {
+        var (vbp, _, run) = await CrashedWithModule1Edited(marked: false);
+        Forget(run, "marked");
+
+        var second = await Restored(vbp);
+
+        Module(second.Project, "Module1").Code.Should().Contain("Public Sub Edited()");
+        AskedAbout(second, second.Project).Should().BeEmpty("the file was read, and carries no mark");
+    }
+
+    // A never-saved project's member is put back beside its project file when it has no file of its own. So the marked code
+    // that comes back there is code an earlier restore put back with no file, which code trust keeps against the member.
+    [Vb6Format]
+    [Fact]
+    public async Task Downloaded_code_with_no_file_in_a_never_saved_project_comes_back_asked_about()
+    {
+        var first = Trusting();
+        var project = TestHelpers.CreateProjectWithForm("Scratch");
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode("Public Sub FromOutside()\r\nEnd Sub\r\n");
+        project.AddModule(module);
+        first.Loaded.Add(project);
+        // As a restore leaves code it put back from a marked backup with no file of its own.
+        first.Trust!.Recovered(module, Path.Join(dir, "Module1.bas"), "untitled:Scratch/Module1.bas");
+        Crash(first);
+
+        var second = Trusting();
+        var offers = Offers(second);
+        answers.Enqueue(Restore);
+        (await offers.OfferAtStartAsync()).Should().BeTrue();
+
+        var restored = Module(second.Project, "Module1");
+        restored.AbsolutePath.Should().BeNull("a never-saved project's members come back unsaved");
+        restored.Code.Should().Contain("Public Sub FromOutside()");
+        AskedAbout(second, second.Project).Should().Equal(["Module1.bas"]);
     }
 }

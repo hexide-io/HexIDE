@@ -104,6 +104,20 @@ never unmarked.
 - **WHEN** a project with a downloaded module is saved to another folder
 - **THEN** that module's new file carries the mark, and its other files carry none
 
+### Requirement: Code crash recovery puts back SHALL stay downloaded code until it is allowed
+A backup for crash recovery SHALL record whether each document's code was to keep a download mark. Code a restore puts
+back from that backup SHALL be asked about as downloaded until the developer allows it to run: a member with no file of
+its own by itself, and a file that no longer carries a mark as marked. A save of it SHALL write a mark onto the file it
+gets. A backup that doesn't say, as an older build's doesn't, SHALL be taken as marked for code with no file to read.
+
+#### Scenario: A downloaded module whose file is gone
+- **WHEN** a downloaded module is edited, HexIDE stops without saving it, and its file is gone before the restore
+- **THEN** the restored module is asked about before it runs, and the file a save gives it carries a mark
+
+#### Scenario: Allowed before the crash
+- **WHEN** the module's code was allowed to run before HexIDE stopped
+- **THEN** the restored module isn't asked about, and its save writes no mark
+
 ### Requirement: What marks a file SHALL follow the platform
 On Windows, a file SHALL be marked when its `Zone.Identifier` stream names zone 3 or 4, names no zone that can be read,
 or is there but can't be read. On macOS, the `com.apple.quarantine` attribute SHALL mark a file. Linux has no mark, so
