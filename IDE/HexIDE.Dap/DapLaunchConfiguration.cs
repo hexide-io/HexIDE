@@ -14,6 +14,13 @@ public sealed record DapLaunchConfiguration
     public required JsonElement Launch { get; init; }
     public DapSourceBreakpoints[] Breakpoints { get; init; } = [];
 
+    /// <summary>
+    /// The launch file's <c>appliesSavedEditsOnResume</c>, or an add-in's
+    /// <see cref="HexIDE.Addins.AddinLaunchConfiguration.AppliesSavedEditsOnResume"/>: the adapter applies the saved sources
+    /// when the program resumes, so HexIDE saves the modules edited since the stop before each resume (#7616).
+    /// </summary>
+    public bool AppliesSavedEditsOnResume { get; init; }
+
     public static async Task<DapLaunchConfiguration> ReadAsync(string file, CancellationToken token = default)
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(file))!;
@@ -86,6 +93,7 @@ public sealed record DapLaunchConfiguration
             Environment = new Dictionary<string, string?>(contributed.Environment),
             AdapterId = contributed.AdapterId,
             Launch = contributed.Launch.Clone(),
+            AppliesSavedEditsOnResume = contributed.AppliesSavedEditsOnResume,
         };
     }
 

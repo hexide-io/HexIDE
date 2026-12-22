@@ -135,6 +135,7 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
         if (IsActive) return;
         HasSessionResult = true;
         IsActive = true;
+        AppliesSavedEditsOnResume = false;
         State = DapSessionState.Starting;
         stopping = null;
         Connection = null;
@@ -161,6 +162,7 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             }
             var configuration = abandonOnEnd ? await making.WaitAsync(cancellation.Token) : await making;
             cancellation.Token.ThrowIfCancellationRequested();
+            AppliesSavedEditsOnResume = configuration.AppliesSavedEditsOnResume;
             var id = "dap-" + Guid.NewGuid().ToString("N");
             Connection = new(id, configuration.AdapterId, LanguageConnectionKind.DebugAdapter, LanguageConnectionState.Starting,
                 [], "", null, Endpoint: configuration.Executable, StateSince: DateTimeOffset.UtcNow);
@@ -227,7 +229,7 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             session = null;
             cancellation.Dispose();
             cancellation = null;
-            IsActive = IsBusy = IsEvaluating = resumePending = false;
+            IsActive = IsBusy = IsEvaluating = resumePending = AppliesSavedEditsOnResume = IsAskingBeforeResume = false;
             Stop = null;
             ThreadId = null;
             ClearInspection();
@@ -457,12 +459,19 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
         if (session is not { } current || IsBusy || ThreadId is not { } thread) return;
         IsBusy = true;
         Changed?.Invoke();
+        ResumePass? pass = null;
+        var sent = false;
         try
         {
             if (command == "pause") await current.PauseAsync(thread);
-            else if (Stop is { } stop) await current.ResumeAsync(stop, command, thread);
+            else if (Stop is { } stop && (pass = await BeforeResumeAsync(current, stop)) is not null)
+            {
+                sent = true;
+                await current.ResumeAsync(stop, command, thread);
+                pass.Answered(true);
+            }
         }
-        catch (Exception exception) { Failed?.Invoke(exception.Message); }
+        catch (Exception exception) { ReportResumeFailure(pass, sent, exception.Message); }
         finally { if (session == current) { IsBusy = false; Changed?.Invoke(); } }
     }
 
@@ -472,8 +481,16 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             ThreadId is not { } thread || !Uri.TryCreate(uri, UriKind.Absolute, out var source) || !source.IsFile) return;
         IsBusy = true;
         Changed?.Invoke();
-        try { await current.SetNextStatementAsync(stop, source.LocalPath, line, thread); }
-        catch (Exception exception) { Failed?.Invoke(exception.Message); }
+        ResumePass? pass = null;
+        var sent = false;
+        try
+        {
+            if ((pass = await BeforeResumeAsync(current, stop)) is null) return;
+            sent = true;
+            await current.SetNextStatementAsync(stop, source.LocalPath, line, thread);
+            pass.Answered(true);
+        }
+        catch (Exception exception) { ReportResumeFailure(pass, sent, exception.Message); }
         finally { if (session == current) { IsBusy = false; Changed?.Invoke(); } }
     }
 
