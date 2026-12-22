@@ -253,7 +253,15 @@ The interpreter SHALL refuse Let into a variable declared As Collection, or as a
 - **THEN** Let raises 91
 - **WHEN** a Variant getter returns a non-object
 - **THEN** Let raises 424
-- **AND** a Variant getter returning an object remains unmeasured and refused as not implemented (#7567)
+- **WHEN** a parameterless Variant getter in a standard module returns an object and the Let supplies no indexes
+- **THEN** Let calls the held object's default Property Let when the default property takes no index, as through an Object variable
+- **AND** a default requiring an argument raises 449
+- **AND** a class without a default member or a Collection raises 438
+- **AND** Nothing raises 91
+- **AND** an object on the right-hand side, an index, a getter with parameters, or a class's or form's own Variant
+  getter remains unmeasured and refused as not implemented (#7692)
+
+The Variant object results follow [#7567's VB6 SP6 native and p-code measurements](https://github.com/hexide-io/HexIDE/issues/7567).
 
 ### Requirement: Set through an undeclared member receiver
 
@@ -2625,8 +2633,8 @@ Variant result. A Get named as a statement, `PG`, `Call PG` or `PG 5`, SHALL rai
 ### Requirement: Assigning to a property by name SHALL run its Let or Set
 An assignment to a property's name SHALL run its Let, or with Set its Set, resolved as a read is, and a property with a
 Let and no Get SHALL be assigned to. With no Let, a scalar property SHALL raise "Can't assign to read-only property", an
-object Get returning Nothing SHALL raise 91, and one returning a live object is unmeasured and SHALL be refused as not
-implemented. Set with no Set SHALL raise "Invalid use of property" (#977).
+object Get returning Nothing SHALL raise 91, and one returning a live object SHALL pass the value to its default member
+(#4694, #7567). Set with no Set SHALL raise "Invalid use of property" (#977).
 
 #### Scenario: Assigning a scalar property
 - **GIVEN** Module2 declares Property Get PG() As Long and Property Let PG(v As Long)
