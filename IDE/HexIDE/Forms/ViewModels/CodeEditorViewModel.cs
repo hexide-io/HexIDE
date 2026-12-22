@@ -129,10 +129,16 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     /// IProjectRunnerService, which would close a DI cycle via the editor factory.</summary>
     public bool IsProjectRunning => debugController.IsSessionActive || ExternalDebugger?.IsActive == true;
 
-    internal bool TakesEditsAtCurrentStop => ExternalDebugger?.IsActive != true
-        && debugController.State == HexIDE.Runtime.Debugging.DebugState.Paused
-        && debugController.CurrentStop is { TakesEditsOnResume: true }
-        && runScope.RunningProject is { } project && OpenDocument?.IsIn(project) == true;
+    /// <summary>
+    /// Whether an edit here is taken on the next resume, so it lands without the reset prompt. For an external session, the
+    /// rule is the one that decides what its resume saves (#7616): a document of a loaded project, edited while the session
+    /// is stopped in a launch that applies saved edits.
+    /// </summary>
+    internal bool TakesEditsAtCurrentStop => ExternalDebugger?.IsActive == true
+        ? ExternalDebugger.TakesEditsAtStop && OpenDocument is not null
+        : debugController.State == HexIDE.Runtime.Debugging.DebugState.Paused
+            && debugController.CurrentStop is { TakesEditsOnResume: true }
+            && runScope.RunningProject is { } project && OpenDocument?.IsIn(project) == true;
 
     /// <summary>VB6-faithful Edit-and-Continue affordance: the interpreter can't apply an edit to a running program
     /// live, so editing while running/paused pops VB6's own reset prompt. OK → request a project reset (the edit

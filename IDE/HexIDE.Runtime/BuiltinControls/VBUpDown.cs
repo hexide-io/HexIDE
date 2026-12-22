@@ -206,7 +206,7 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
             "alignment" => new Vb6Value((long)alignment), "orientation" => new Vb6Value(Horizontal ? 1L : 0L),
             "autobuddy" => new Vb6Value(autoBuddy), "syncbuddy" => new Vb6Value(syncBuddy),
             "buddycontrol" => new Vb6Value(buddy is null ? "" : VBProps.GetName(buddy) ?? ""),
-            "buddyproperty" => new Vb6Value(""), "enabled" => new Vb6Value(IsEnabled),
+            "buddyproperty" => new Vb6Value(""), "enabled" => new Vb6Value(VBEnabled.Get(this)),
             "oledropmode" => new Vb6Value((long)dropMode), "acceleration" => new Vb6Value(acceleration),
             "hwnd" or "oledrag" or "aboutbox" => throw Unimplemented(name),
             _ => default,

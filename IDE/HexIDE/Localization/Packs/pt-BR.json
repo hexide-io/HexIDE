@@ -335,6 +335,10 @@
     "Str.Print.FontFailure.VariableFace": "este gerador de PDFs não consegue incorporar fontes variáveis",
     "Str.Print.FontFailure.CollectionCompanion": "outra face da fonte nesta coleção não pode ser incorporada",
     "Str.Print.FontFailure.SyntheticFace": "a face da fonte é simulada",
-    "Str.Print.FontFailure.MissingGlyphs": "faltam na fonte caracteres presentes no texto"
+    "Str.Print.FontFailure.MissingGlyphs": "faltam na fonte caracteres presentes no texto",
+    "Str.Debug.SavedEdits.Saved": "Salvo antes de retomar: {0}.",
+    "Str.Debug.SavedEdits.NotSaved": "Não retomado: {0} não foi salvo. Salve-o e depois retome.",
+    "Str.Debug.SavedEdits.NotAllowed": "Não retomado e nada salvo: não foi permitido executar {0}.",
+    "Str.Debug.SavedEdits.QuestionOpen": "Não retomado: uma pergunta aguarda resposta. Responda a ela e depois retome."
   }
 }
