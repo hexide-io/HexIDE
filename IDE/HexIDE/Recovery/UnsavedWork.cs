@@ -46,11 +46,12 @@ public sealed record UnsavedProject(
 /// <param name="Marked">
 /// Whether its code was to keep a download mark when the backup was taken (#7619), so a restore that puts the code back
 /// from <paramref name="Content"/> treats it as downloaded until it is allowed to run. Null when the backup doesn't say, as
-/// one an older build wrote doesn't: code put back with no file of its own is then taken as marked.
+/// one an older build wrote doesn't, and when whoever built this record didn't name it: code put back with no file of its
+/// own is then taken as marked, and code with a file goes by that file's own mark.
 /// </param>
 public sealed record UnsavedDocument(
     string Name, string Kind, string? Path, Vb6TextEncoding Encoding, UnsavedFile? Content, string? DiskHash = null,
-    bool? ReadByteForByte = null, bool? Marked = false);
+    bool? ReadByteForByte = null, bool? Marked = null);
 
 /// <summary>
 /// A file as a save would write it: its text under the file name it would have, and its binary companion when it has
