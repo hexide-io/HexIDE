@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:visualDesigner="clr-namespace:HexIDE.VisualDesigner"
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+             xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
              xmlns:controls="clr-namespace:HexIDE.Controls"
              xmlns:system="clr-namespace:System;assembly=System.Runtime"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
@@ -217,13 +218,13 @@
             </TabItem>
         </TabControl>
         <GridSplitter Grid.Row="3" Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}" />
-        <ClassicBorderDecorator Grid.Row="4" BorderThickness="1" BorderStyle="Sunken"
-                                Padding="4,2"
-                                DataContext="{CompiledBinding SelectedProperty}">
+        <chrome:Bevel Grid.Row="4" BorderThickness="1" Shape="ThinSunken"
+                      Padding="4,2"
+                      DataContext="{CompiledBinding SelectedProperty}">
             <DockPanel x:DataType="visualDesigner:BasePropertyViewModel">
                 <TextBlock DockPanel.Dock="Top" FontWeight="Bold" Text="{CompiledBinding Name}" TextWrapping="WrapWithOverflow" />
                 <TextBlock Text="{CompiledBinding Description}" TextWrapping="WrapWithOverflow" />
             </DockPanel>
-        </ClassicBorderDecorator>
+        </chrome:Bevel>
     </Grid>
 </UserControl>

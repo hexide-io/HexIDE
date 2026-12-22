@@ -1,0 +1,51 @@
+#nullable enable
+HexIDE.Chrome.Bevel
+HexIDE.Chrome.Bevel.Background.get -> Avalonia.Media.IBrush?
+HexIDE.Chrome.Bevel.Background.set -> void
+HexIDE.Chrome.Bevel.Bevel() -> void
+HexIDE.Chrome.Bevel.BorderThickness.get -> Avalonia.Thickness
+HexIDE.Chrome.Bevel.BorderThickness.set -> void
+HexIDE.Chrome.Bevel.DarkShadow.get -> Avalonia.Media.IBrush?
+HexIDE.Chrome.Bevel.DarkShadow.set -> void
+HexIDE.Chrome.Bevel.FlatOnToolbars.get -> bool
+HexIDE.Chrome.Bevel.FlatOnToolbars.set -> void
+HexIDE.Chrome.Bevel.Frame.get -> Avalonia.Media.IBrush?
+HexIDE.Chrome.Bevel.Frame.set -> void
+HexIDE.Chrome.Bevel.Highlight.get -> Avalonia.Media.IBrush?
+HexIDE.Chrome.Bevel.Highlight.set -> void
+HexIDE.Chrome.Bevel.IsHot.get -> bool
+HexIDE.Chrome.Bevel.IsHot.set -> void
+HexIDE.Chrome.Bevel.Light.get -> Avalonia.Media.IBrush?
+HexIDE.Chrome.Bevel.Light.set -> void
+HexIDE.Chrome.Bevel.Shadow.get -> Avalonia.Media.IBrush?
+HexIDE.Chrome.Bevel.Shadow.set -> void
+HexIDE.Chrome.Bevel.Shape.get -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.Bevel.Shape.set -> void
+HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.Etched = 7 -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.Held = 4 -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.Line = 10 -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.None = 0 -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.Pressed = 3 -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.Raised = 1 -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.RaisedDefault = 2 -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.Sunken = 6 -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.Tab = 11 -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.TabSelected = 12 -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.ThinRaised = 8 -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.ThinSunken = 9 -> HexIDE.Chrome.BevelShape
+HexIDE.Chrome.BevelShape.Window = 5 -> HexIDE.Chrome.BevelShape
+override HexIDE.Chrome.Bevel.ArrangeOverride(Avalonia.Size finalSize) -> Avalonia.Size
+override HexIDE.Chrome.Bevel.MeasureOverride(Avalonia.Size availableSize) -> Avalonia.Size
+override HexIDE.Chrome.Bevel.OnAttachedToLogicalTree(Avalonia.LogicalTree.LogicalTreeAttachmentEventArgs! e) -> void
+override HexIDE.Chrome.Bevel.Render(Avalonia.Media.DrawingContext! context) -> void
+static readonly HexIDE.Chrome.Bevel.BackgroundProperty -> Avalonia.StyledProperty<Avalonia.Media.IBrush?>!
+static readonly HexIDE.Chrome.Bevel.BorderThicknessProperty -> Avalonia.StyledProperty<Avalonia.Thickness>!
+static readonly HexIDE.Chrome.Bevel.DarkShadowProperty -> Avalonia.StyledProperty<Avalonia.Media.IBrush?>!
+static readonly HexIDE.Chrome.Bevel.FlatOnToolbarsProperty -> Avalonia.StyledProperty<bool>!
+static readonly HexIDE.Chrome.Bevel.FrameProperty -> Avalonia.StyledProperty<Avalonia.Media.IBrush?>!
+static readonly HexIDE.Chrome.Bevel.HighlightProperty -> Avalonia.StyledProperty<Avalonia.Media.IBrush?>!
+static readonly HexIDE.Chrome.Bevel.IsHotProperty -> Avalonia.StyledProperty<bool>!
+static readonly HexIDE.Chrome.Bevel.LightProperty -> Avalonia.StyledProperty<Avalonia.Media.IBrush?>!
+static readonly HexIDE.Chrome.Bevel.ShadowProperty -> Avalonia.StyledProperty<Avalonia.Media.IBrush?>!
+static readonly HexIDE.Chrome.Bevel.ShapeProperty -> Avalonia.StyledProperty<HexIDE.Chrome.BevelShape>!
