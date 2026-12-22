@@ -106,6 +106,41 @@ public sealed class NetworkOutputFolderTests : IDisposable
 
     private IEnumerable<string> OnOtherComputers => touched.Where(entry => entry.Contains(@"\\203.0.113.", StringComparison.Ordinal));
 
+    public static bool CanCreateSymbolicLinks => SymbolicLinks.RunTests;
+
+    // The folder can lead somewhere else by the time the build ends: here it was swapped for a link to a folder the walk
+    // refuses, as a share is refused on Windows. Make asks again before it reads what the build wrote, as Run does, and a
+    // No leaves the outcome saying nothing was checked, with nothing read through the link (#5930, #7550).
+    [Fact(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
+    public async Task A_Make_whose_folder_became_a_link_elsewhere_asks_before_reading_what_it_built()
+    {
+        var output = Path.Join(Folder, "out");
+        var other = Path.Join(root, "other");
+        var project = Project("out");
+        Directory.CreateDirectory(output);
+        Directory.CreateDirectory(other);
+        File.WriteAllText(Path.Join(other, "Out.exe"), "replacement file!");
+        var walk = HexIDE.IO.LocalPath.Attributes;
+        HexIDE.IO.LocalPath.Attributes = path => path == other ? throw new IOException("a test target the walk refuses") : walk(path);
+        toolchain.BuildAsync(Arg.Any<ToolchainBuildRequest>()).Returns(call =>
+        {
+            var request = call.Arg<ToolchainBuildRequest>();
+            touched.Add("build " + request.Program);
+            File.WriteAllText(request.Program, "made");
+            Directory.Move(output, output + "-built");
+            Directory.CreateSymbolicLink(output, other);
+            return Task.FromResult<ToolchainResult?>(new ToolchainResult(true, "", [], [request.Program]));
+        });
+
+        await Toolchain(exists: File.Exists).MakeWithVb6Async(project);
+
+        var outcome = await MakeOutcomes.Latest!.Ended.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        asked.Should().ContainSingle().Which.Should().StartWith(MakeQuestion);
+        outcome.WhyNot.Should().StartWith($"the build finished, but {output} now leads to another computer");
+        outcome.ProgramSize.Should().Be(0);
+        touched.SkipWhile(entry => !entry.StartsWith("build ", StringComparison.Ordinal)).Skip(1).Should().BeEmpty();
+    }
+
     // The case #5930 was filed for: a downloaded project whose Path32 is a share. A No makes nothing and touches nothing.
     [WindowsOnlyFact]
     public async Task Make_asks_before_anything_touches_a_network_output_folder_and_a_No_touches_nothing()
@@ -117,6 +152,25 @@ public sealed class NetworkOutputFolderTests : IDisposable
         asked.Should().Equal($@"{MakeQuestion} | {project.Name} | \\203.0.113.140\s\bin");
         touched.Should().BeEmpty("nothing is asked of the folder, the program or VB6 before the answer");
         File.Exists(ProfileStore).Should().BeFalse("a No isn't kept");
+    }
+
+    [Fact]
+    public async Task Make_reports_a_No_when_it_cannot_establish_the_output_folder_is_local()
+    {
+        var folder = Path.Join(Folder, "out");
+        var project = Project(folder);
+        var read = HexIDE.IO.LocalPath.Attributes;
+        HexIDE.IO.LocalPath.Attributes = path => path == folder ? throw new IOException("cannot read folder") : read(path);
+        var before = MakeOutcomes.Started;
+
+        (await Toolchain().MakeWithVb6Async(project)).Should().BeFalse();
+
+        asked.Should().ContainSingle().Which.Should().StartWith(MakeQuestion);
+        touched.Should().BeEmpty();
+        MakeOutcomes.Started.Should().Be(before + 1);
+        var outcome = await MakeOutcomes.Latest!.Ended.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        outcome.WhyNot.Should().Be("permission to make the program in the output folder was declined");
+        outcome.BoxOpen.Should().BeFalse();
     }
 
     // A Yes makes the program there, and is remembered for that project and folder in the profile, across sessions.
