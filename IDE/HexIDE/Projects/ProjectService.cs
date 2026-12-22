@@ -3739,7 +3739,8 @@ public partial class ProjectService : IProjectService
                 var fileName = form.AbsolutePath is { } path ? Path.GetFileName(path) : form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension;
                 documents.Add(new(form.Name, "Form", form.AbsolutePath, form.TextEncoding,
                     CopyOf(form, form.Owner, fileName, () => IsDirty(form), () => RenderForm(form, fileName)),
-                    DiskHashOf(form.AbsolutePath), form.ReadByteForByte, KeepsMark(form, form.AbsolutePath)));
+                    DiskHashOf(form.AbsolutePath), form.ReadByteForByte, KeepsMark(form, form.AbsolutePath),
+                    CompanionDiskBaselineOf(form.Owner, form.AbsolutePath)));
             }
             foreach (var module in project.Modules)
             {
@@ -3748,7 +3749,8 @@ public partial class ProjectService : IProjectService
                     : module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind);
                 documents.Add(new(module.Name, module.Kind.ToString(), module.AbsolutePath, module.TextEncoding,
                     CopyOf(module, module.Owner, fileName, () => IsDirty(module), () => RenderModule(module, fileName)),
-                    DiskHashOf(module.AbsolutePath), module.ReadByteForByte, KeepsMark(module, module.AbsolutePath)));
+                    DiskHashOf(module.AbsolutePath), module.ReadByteForByte, KeepsMark(module, module.AbsolutePath),
+                    DesignerPartOf(module) is not null ? CompanionDiskBaselineOf(module.Owner, module.AbsolutePath) : null));
             }
 
             // A project with no file has no project-file tab to capture.
@@ -3786,6 +3788,11 @@ public partial class ProjectService : IProjectService
     }
 
     private string? DiskHashOf(string? path) => path is null ? null : baselineStore.TryGet(path)?.Hash;
+
+    private HexIDE.Recovery.CompanionBaseline? CompanionDiskBaselineOf(ProjectDefinition project, string? path) =>
+        path is not null && CompanionPathOf(project, path) is { } companion && DiskHashOf(companion) is { } hash
+            ? new(Path.GetFileName(companion), hash)
+            : null;
 
     /// <summary>Whether <paramref name="project"/>'s file is in the scratch folder the IDE made for it, as <c>--newproject</c> saves it.</summary>
     private static bool IsInScratchFolder(ProjectDefinition project) =>

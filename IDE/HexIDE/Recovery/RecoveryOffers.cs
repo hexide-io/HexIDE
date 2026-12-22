@@ -293,7 +293,16 @@ public sealed class RecoveryOffers : IRecoveryOffers
     private static bool ChangedSince(RecoveryRun.DocumentRecord document, string? folder)
     {
         return document is { File: not null, Path: { } path }
-            && ChangedSince(path, document.DiskHash, folder);
+            && (ChangedSince(path, document.DiskHash, folder) || CompanionChangedSince(document.CompanionDiskBaseline, path, folder));
+    }
+
+    private static bool CompanionChangedSince(CompanionBaseline? companion, string path, string? folder)
+    {
+        // The manifest names one file beside the designer.
+        return companion?.FileName is { } name && name is not ("" or "." or "..")
+            && Path.GetFileName(name) == name && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+            && Path.GetDirectoryName(path) is { Length: > 0 } directory
+            && ChangedSince(Path.Join(directory, name), companion.Hash, folder);
     }
 
     // A backed-up file's folder can have become a link to another computer since the backup, and File.Exists follows it.
