@@ -391,6 +391,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
     private float HeightPadding => (style == 1 ? 0 : 60) + (LoadedAlign is 1 or 2 ? 30 : 0);
     private float lastHeight = 660;
     private float? emptyHeight;
+    private float? loadedFlatEmptyButtonHeight;
     private bool unmeasuredEmptyHeight;
 
     internal void CheckLoadedGeometry()
@@ -411,7 +412,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
     private float EmptyHeightForStyle => (float)((SavedButtonPixels + (Flat ? 2 : 6)) * 15);
 
     // #7233, oracle PR #7267: the load heights for saved Style 1, in twips.
-    internal static float? SavedFlatEmptyHeight(int? buttonHeight) => buttonHeight switch
+    private static float? SavedFlatEmptyHeight(int? buttonHeight) => buttonHeight switch
     {
         582 => 570,
         1005 => 600,
@@ -420,16 +421,25 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
 
     // Oracle PR #7197: an empty MDI bar takes its saved height or its rounded button height plus six pixels.
     // A bar that has had buttons keeps their height when they're cleared (Clear retains the last dimensions, below).
-    internal void SetLoadedEmptyHeight()
+    internal void SetLoadedEmptyHeight(bool aloneOnItsEdge)
     {
         if (HasHadButtons || Buttons.Items.Count > 0)
             return;
         if (Flat)
         {
-            var measured = SavedFlatEmptyHeight(SavedButtonHeight);
-            unmeasuredEmptyHeight = measured is null;
-            // #7268: an unmeasured ordinary bar draws at its button height plus two pixels, with an inferred 38-pixel minimum.
-            emptyHeight = measured ?? Math.Max(EmptyHeightForStyle, 570);
+            // #7268, oracle PR #7682 (sa4 to sa6): one bar on the ordinary form's top edge, holding nothing.
+            (float? Height, float? ButtonHeight) measured = SavedButtonHeight switch
+            {
+                688 when aloneOnItsEdge && LoadedAlign == 1 => (420, 390.0478f),
+                847 when aloneOnItsEdge && LoadedAlign == 1 => (510, 480.1895f),
+                1270 when aloneOnItsEdge && LoadedAlign == 1 => (750, 720.0006f),
+                _ => (SavedFlatEmptyHeight(SavedButtonHeight), null),
+            };
+            loadedFlatEmptyButtonHeight = measured.ButtonHeight;
+            unmeasuredEmptyHeight = measured.Height is null;
+            // #7268: an unmeasured ordinary bar draws at its button height plus two pixels.
+            // Retain the inferred 38-pixel minimum below 26 pixels, the smallest button height measured by sa4 to sa6.
+            emptyHeight = measured.Height ?? (SavedButtonPixels >= 26 ? EmptyHeightForStyle : 570);
         }
         else
         {
@@ -599,6 +609,12 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
                 // #7233: applying the measured resize when the assignment repeats the current Style is inferred.
                 // A negative saved button size has no measured Style transition.
                 if (emptyHeight.HasValue && SavedButtonHeight is not < 0) emptyHeight = EmptyHeightForStyle;
+                // #7268: sa4 to sa6 never assigned Style.
+                if (loadedFlatEmptyButtonHeight is not null)
+                {
+                    loadedFlatEmptyButtonHeight = null;
+                    unmeasuredEmptyHeight = true;
+                }
                 return true;
             case "textalignment":
                 var alignment = Choice(value, 1);
@@ -643,7 +659,9 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
 
     private float ReadHeight()
     {
-        if (unmeasuredEmptyHeight && !HasHadButtons) throw UnmeasuredEmptySize("Height");
+        if ((unmeasuredEmptyHeight || loadedFlatEmptyButtonHeight is not null && !ControlPositions.SizesAreTwips(this))
+            && !HasHadButtons)
+            throw UnmeasuredEmptySize("Height");
         return Buttons.Items.Count != 0 && ReadsWrappedRows ? Buttons.RowHeight + HeightPadding : LayoutHeight;
     }
 
@@ -654,7 +672,8 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
         null => ButtonHeight,
         582 => 329.9533f,
         1005 => 569.7643f,
-        _ => throw UnmeasuredEmptySize("ButtonHeight"),
+        _ => ControlPositions.SizesAreTwips(this) && loadedFlatEmptyButtonHeight is { } measured
+            ? measured : throw UnmeasuredEmptySize("ButtonHeight"),
     };
 
     private static NotImplementedException UnmeasuredEmptySize(string member) =>
