@@ -980,30 +980,55 @@ public sealed class RecoveryOffersTests : IDisposable
         Directory.Exists(run).Should().BeFalse();
     }
 
-    // A group file, perhaps from a download, put Other\Test.vbp outside its own folder, and nobody has agreed to write there.
+    // A group file, perhaps from a download, put OutsideTheGroup\Test.vbp outside its own folder, and nobody has agreed to write there.
     // The run that asked has ended, so only the backup can say so (#6030).
     [AvaloniaTheory]
     [InlineData(true, false)]
     [InlineData(false, false)]
     [InlineData(true, true)]
-    public async Task A_group_s_project_restored_alone_still_asks_before_its_file_is_saved_outside_the_group(bool listed, bool olderBackup)
+    public Task A_group_s_project_restored_alone_still_asks_before_its_file_is_saved_outside_the_group(bool listed, bool olderBackup) =>
+        RestoreAloneAndSave(listed, olderBackup, shortName: false);
+
+    // A project opened by a short path keeps it, and so does its backup.
+    [AvaloniaFact(Skip = "No short names here", SkipUnless = nameof(HasShortNames))]
+    public Task A_group_s_project_backed_up_under_a_short_name_still_asks() =>
+        RestoreAloneAndSave(listed: true, olderBackup: false, shortName: true);
+
+    // Whether a folder made in the temporary directory gets a short name, which GetFullPath expands.
+    public static bool HasShortNames { get; } = FindsShortNames();
+
+    private static bool FindsShortNames()
     {
-        var vbp = WriteProject(Path.Join(dir, "Other"));
+        if (!OperatingSystem.IsWindows())
+            return false;
+        var parent = Directory.CreateTempSubdirectory("hexide-short-").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Join(parent, "OutsideTheGroup"));
+            var shortPath = Path.Join(parent, "OUTSID~1");
+            return Directory.Exists(shortPath) && Path.GetFullPath(shortPath).EndsWith("OutsideTheGroup", StringComparison.Ordinal);
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    private async Task RestoreAloneAndSave(bool listed, bool olderBackup, bool shortName)
+    {
+        var vbp = WriteProject(Path.Join(dir, "OutsideTheGroup"));
         var groupFile = Path.Join(dir, "G", "G.vbg");
         Directory.CreateDirectory(Path.Join(dir, "G"));
         File.WriteAllText(Path.Join(dir, "G", "Inner.vbp"), "Type=Exe\r\nName=\"Inner\"\r\n");
-        File.WriteAllText(groupFile, "VBGROUP 5.0\r\nProject=..\\Other\\Test.vbp\r\nStartupProject=Inner.vbp\r\n");
+        File.WriteAllText(groupFile, "VBGROUP 5.0\r\nProject=..\\OutsideTheGroup\\Test.vbp\r\nStartupProject=Inner.vbp\r\n");
         var first = new Session(realManager: true);
         await first.Service.OpenProject(listed ? groupFile : vbp);
         Module(first.Manager.LoadedProjects.Single(p => p.Name == "Test"), "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
         var run = Crash(first);
+        var record = Path.Join(run, "run.json");
+        var json = JsonNode.Parse(File.ReadAllText(record))!;
         if (olderBackup)
-        {
-            var record = Path.Join(run, "run.json");
-            var json = JsonNode.Parse(File.ReadAllText(record))!;
             json["projects"]![0]!.AsObject().Remove("listedBy").Should().BeTrue();
-            File.WriteAllText(record, json.ToJsonString());
-        }
+        if (shortName)
+            json["projects"]![0]!["path"] = Path.Join(dir, "OUTSID~1", "Test.vbp");
+        File.WriteAllText(record, json.ToJsonString());
 
         var strings = Substitute.For<ILocalizationService>();
         strings.GetString(Arg.Any<string>()).Returns(ci => ci.Arg<string>() + ": {0}");
