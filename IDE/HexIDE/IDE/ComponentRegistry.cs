@@ -83,8 +83,8 @@ public class ComponentRegistry : IComponentRegistry
         var grant = RegistrationGrants.For(owner, Grants);
 
         var what = grant is { Components: true } ? null
-            : component.Role != ComponentRole.Control ? $"a {component.Role.ToString().ToLowerInvariant()} component"
-            : component.IsContainer ? "a container"
+            : component.PinnedRole() != ComponentRole.Control ? $"a {component.PinnedRole().ToString().ToLowerInvariant()} component"
+            : component.PinnedIsContainer() ? "a container"
             : null;
         if (what is not null)
         {

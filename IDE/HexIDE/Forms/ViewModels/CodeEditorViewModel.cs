@@ -1633,7 +1633,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     }
 
     private string? RootEventPrefix =>
-        formDefinition?.Components.FirstOrDefault()?.BaseClass is { Role: ComponentRole.Form } rootClass
+        formDefinition?.Components.FirstOrDefault()?.BaseClass is { } rootClass && rootClass.PinnedRole() == ComponentRole.Form
             ? rootClass.Name
             : null;
 

@@ -316,7 +316,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     /// The procedure a double click on the designer's background writes: the root's own event, a form's Form_Load, a
     /// UserControl's UserControl_Initialize and a PropertyPage's PropertyPage_SelectionChanged (measured, #1632).
     /// </summary>
-    public string RootDoubleClickProcedure => Form.Instance.BaseClass.Role == ComponentRole.Form
+    public string RootDoubleClickProcedure => Form.Instance.BaseClass.PinnedRole() == ComponentRole.Form
         ? $"{Form.Instance.BaseClass.Name}_{Form.Instance.BaseClass.DesignerDoubleClickEvent}"
         : "Form_Load";
 
@@ -502,7 +502,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         var contents = new Dictionary<ComponentInstance, List<ComponentInstance>>(ReferenceEqualityComparer.Instance);
         foreach (var component in fileOrder)
         {
-            if (ReferenceEquals(component, Form.Instance) || component.BaseClass.Role == ComponentRole.Menu)
+            if (ReferenceEquals(component, Form.Instance) || component.BaseClass.PinnedRole() == ComponentRole.Menu)
                 continue;
             var parent = ParentOf(component);
             if (!contents.TryGetValue(parent, out var list))
@@ -538,8 +538,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         Draw(Form.Instance);
 
         order.AddRange(fileOrder.Where(c =>
-            !ReferenceEquals(c, Form.Instance) && c.BaseClass.Role != ComponentRole.Menu && !drawn.Contains(c)));
-        order.AddRange(fileOrder.Where(c => c.BaseClass.Role == ComponentRole.Menu));
+            !ReferenceEquals(c, Form.Instance) && c.BaseClass.PinnedRole() != ComponentRole.Menu && !drawn.Contains(c)));
+        order.AddRange(fileOrder.Where(c => c.BaseClass.PinnedRole() == ComponentRole.Menu));
         return order;
     }
 
@@ -547,7 +547,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     private ComponentInstance ParentOf(ComponentInstance control) =>
         control.Container is { } container && !ReferenceEquals(container, Form.Instance) ? container : Form.Instance;
 
-    private static bool IsMenu(ComponentInstanceViewModel component) => component.Instance.BaseClass.Role == ComponentRole.Menu;
+    private static bool IsMenu(ComponentInstanceViewModel component) => component.Instance.BaseClass.PinnedRole() == ComponentRole.Menu;
 
     internal static bool IsWindowless(IComponentClass type) => type is IDesignerComponent { IsWindowless: true };
 
@@ -807,7 +807,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             var vm = new ComponentInstanceViewModel(this, comp);
             viewModels[comp] = vm;
             // A UserControl's and a PropertyPage's roots are classes of their own (#1585).
-            if (comp.BaseClass.Role == ComponentRole.Form)
+            if (comp.BaseClass.PinnedRole() == ComponentRole.Form)
                 Form = vm;
             AllComponents.Add(vm);
         }
@@ -1006,7 +1006,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         for (var i = Components.Count - 1; i >= 0; i--)
         {
             var candidate = Components[i];
-            if (candidate != Form && candidate.Instance.BaseClass.IsContainer
+            if (candidate != Form && candidate.Instance.BaseClass.PinnedIsContainer()
                 && new Rect(candidate.Left, candidate.Top, candidate.Width, candidate.Height).Contains(pressedAt))
                 return candidate;
         }
@@ -1667,7 +1667,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         var next = AllComponents.Where(c => c != Form && !IsMenu(c) && c.HasTabIndex).MinBy(c => c.TabIndex);
         if (next is null)
         {
-            var last = ComponentsAsSaved().Ordered.LastOrDefault(c => c != Form.Instance && c.BaseClass.Role != ComponentRole.Menu);
+            var last = ComponentsAsSaved().Ordered.LastOrDefault(c => c != Form.Instance && c.BaseClass.PinnedRole() != ComponentRole.Menu);
             if (last is not null && TryGetViewModel(last, out var vm))
                 next = vm;
         }
@@ -2009,7 +2009,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             return null;
 
         var instance = selected.Instance;
-        var target = instance.BaseClass.IsContainer && !DesignerClipboard.WasCopiedFrom(instance)
+        var target = instance.BaseClass.PinnedIsContainer() && !DesignerClipboard.WasCopiedFrom(instance)
             ? instance
             : instance.Container;
         return ReferenceEquals(target, Form.Instance) ? null : target;
@@ -2250,7 +2250,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     public async Task EditMenu()
     {
         var vm = new MenuEditorViewModel(this, windowManager,
-            ComponentNaming.NamesInUse(AllComponents.Select(c => c.Instance).Where(c => c.BaseClass.Role != ComponentRole.Menu)), localization);
+            ComponentNaming.NamesInUse(AllComponents.Select(c => c.Instance).Where(c => c.BaseClass.PinnedRole() != ComponentRole.Menu)), localization);
         if (!await windowManager.ShowDialog(vm) || !vm.HasChanges)
             return;
 
@@ -2268,7 +2268,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         if (vm.ItemsToApply.Any(item => item.Menu == null))
         {
             menuClass = formDefinition is null ? null : ProjectFormats.Of(formDefinition.Owner).NewMenuClass;
-            if (menuClass is not { Role: ComponentRole.Menu })
+            if (menuClass?.PinnedRole() != ComponentRole.Menu)
             {
                 Log.Warning("Not applying the Menu Editor's changes to {Form}: its format gives {Class} as the class of a new menu",
                     formDefinition?.Name, menuClass?.GetType().FullName ?? "none");

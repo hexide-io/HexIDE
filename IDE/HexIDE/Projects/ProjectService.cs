@@ -2813,7 +2813,7 @@ public partial class ProjectService : IProjectService
     private async Task<IComponentClass> NewRootClass(ProjectDefinition project, string typeName, bool interactive)
     {
         var rootClass = ProjectFormats.Of(project).NewRootClass(typeName);
-        if (rootClass is { Role: ComponentRole.Form })
+        if (rootClass?.PinnedRole() == ComponentRole.Form)
             return rootClass;
         Log.Warning("Not adding a {TypeName} to {Project}: its format gives {Class} as the class of a new one", typeName,
             project.Name, rootClass?.GetType().FullName ?? "none");

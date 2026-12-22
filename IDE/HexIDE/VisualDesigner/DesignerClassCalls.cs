@@ -108,7 +108,7 @@ internal static class DesignerClassCalls
     /// grant and a plain control doesn't (#5742).
     /// </summary>
     internal static bool HasPages(IComponentClass componentClass) =>
-        componentClass is IDesignerPages && componentClass.IsContainer;
+        componentClass is IDesignerPages && componentClass.PinnedIsContainer();
 
     /// <summary>Lets <paramref name="instance"/>'s class read its pages, for a container on a form the designer opens.</summary>
     internal static void LoadPages(ComponentInstance instance) =>

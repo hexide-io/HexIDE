@@ -558,7 +558,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             ControlInfo Info(ComponentInstance c)
             {
                 var name    = c.GetPropertyOrDefault(VBProperties.NameProperty) ?? "";
-                var isLine = c.BaseClass.Role == ComponentRole.Line;
+                var isLine = c.BaseClass.PinnedRole() == ComponentRole.Line;
                 var (left, top, width, height) = isLine ? (0d, 0d, 0d, 0d) : (
                     c.GetPropertyOrDefault(VBProperties.LeftProperty), c.GetPropertyOrDefault(VBProperties.TopProperty),
                     c.GetPropertyOrDefault(VBProperties.WidthProperty), c.GetPropertyOrDefault(VBProperties.HeightProperty));
@@ -572,11 +572,11 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 string? text = c.BaseClass.PropertiesByName.ContainsKey("Text")
                     ? c.GetPropertyOrDefault(VBProperties.TextProperty) : null;
 
-                var typeName = c.BaseClass.Role == ComponentRole.Form
+                var typeName = c.BaseClass.PinnedRole() == ComponentRole.Form
                     ? form.RootVBTypeName
                     : c.BaseClass.VBTypeName;
 
-                var container = c.Container is { } parent && parent.BaseClass.Role != ComponentRole.Form
+                var container = c.Container is { } parent && parent.BaseClass.PinnedRole() != ComponentRole.Form
                     ? parent.GetPropertyOrDefault(VBProperties.NameProperty)
                     : null;
 
@@ -593,7 +593,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                     Tab: c.Container is { } paged ? DesignerClassCalls.PageOf(paged, PropertyText.AddressedName(c)) : null);
             }
 
-            var root = components.Single(c => c.BaseClass.Role == ComponentRole.Form);
+            var root = components.Single(c => c.BaseClass.PinnedRole() == ComponentRole.Form);
             ComponentInstance Parent(ComponentInstance c) => c.Container ?? root;
             var summaries = components.ToDictionary(c => c, Info);
             var rows = new List<ControlInfo> { summaries[root] };
@@ -601,7 +601,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             var visited = new HashSet<ComponentInstance> { root };
             void ListChildren(ComponentInstance parent)
             {
-                var children = components.Where(c => c != root && c.BaseClass.Role != ComponentRole.Menu
+                var children = components.Where(c => c != root && c.BaseClass.PinnedRole() != ComponentRole.Menu
                     && ReferenceEquals(Parent(c), parent)).ToList();
                 var blocks = parent.PreservedChildSubtrees;
                 var written = (parent == root
@@ -963,7 +963,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // enforces them as the value is set, and throws; without it nothing would, so they are asked here.
             if (propClass == VBProperties.NameProperty && designerVm is null
                 && HexIDE.VisualDesigner.ComponentNaming.RefusalFor(control, before as string, parsed as string,
-                       form.Components, form, control.BaseClass.Role == ComponentRole.Form, ctx.Localization) is { } refusal)
+                       form.Components, form, control.BaseClass.PinnedRole() == ComponentRole.Form, ctx.Localization) is { } refusal)
                 return (null, null, $"'{controlName}' was not renamed: {refusal}");
             if (ProjectWriteSafety.Prepare(document, out recoveryNote, writeAttempt) is { } safetyRefusal)
                 return (null, null, safetyRefusal);
@@ -2082,7 +2082,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 return Naming(new MutateResult(false,
                     $"No control named '{controlName}' on {document.Display}"), document);
 
-            if (target.Instance.BaseClass.Role == ComponentRole.Line)
+            if (target.Instance.BaseClass.PinnedRole() == ComponentRole.Line)
             {
                 var properties = PropertyText.Rows(target.Instance);
                 var endpoints = string.Join(", ", new[] { "X1", "Y1", "X2", "Y2" }.Select(name =>
@@ -2207,7 +2207,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // fifteen times too far out, and the reply used to be plain success. (#675)
             var note = $"{placed.Name} is at Left {PropertyText.Display(placed.RelativeLeft)}, Top {PropertyText.Display(placed.RelativeTop)}, "
                   + $"Width {PropertyText.Display(placed.Width)}, Height {PropertyText.Display(placed.Height)}, in pixels"
-                  + (placed.Instance.Container is null or { BaseClass.Role: ComponentRole.Form }
+                  + (placed.Instance.Container is not { } drawnIn || drawnIn.BaseClass.PinnedRole() == ComponentRole.Form
                       ? "."
                       : $". It is inside {placed.ContainerName}, as a control drawn there is, so Left and Top are measured from {placed.ContainerName}.")
                   + OutsideContainerNote(placed);
