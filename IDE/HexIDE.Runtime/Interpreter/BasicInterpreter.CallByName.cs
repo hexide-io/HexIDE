@@ -37,6 +37,7 @@ public partial class BasicInterpreter
             throw new NotImplementedException("CallByName name/call-type conversion is not implemented (#4520)");
         var name = (string)callArgs[1].Value.Value!;
         var kind = Convert.ToInt64(callArgs[2].Value.Value);
+        Vb6Value GetResult(Vb6Value result) => kind == 2 ? result.AsVariant() : result;
         // #6899: VbGet on the form's placed control reaches its public Enabled getter once.
         if (kind == 2 && callArgs.Count == 3 && name.Equals("Enabled", StringComparison.OrdinalIgnoreCase)
             && PlacedUserControlMembers.Instance(receiver) is { } placed
@@ -74,7 +75,7 @@ public partial class BasicInterpreter
                 NoteMemberAccess(obj, name);
                 var (_, field) = await ReadVariable(obj.InstanceEnv, name);
                 if (kind is 2 or 3 && memberArgs.Count == 0 && VbNumeric.IsDeclarableScalar(field.Type))
-                    return field;
+                    return GetResult(field);
                 if (kind == 4 && memberArgs.Count == 1 && VbNumeric.IsDeclarableScalar(field.Type))
                 {
                     ExecutionContext.TryUpdateVariable(obj.InstanceEnv, name, CopyForStore(memberArgs[0].Value));
@@ -101,11 +102,18 @@ public partial class BasicInterpreter
             }
             if (memberArgs.Count > procedure.Parameters.Count && !procedure.Parameters.Any(p => p.ParamArray))
                 throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
-            return await RunProcedure(obj.ClassDef, procedure, memberArgs, obj.InstanceEnv, receiver, callerFrames)
+            var result = await RunProcedure(obj.ClassDef, procedure, memberArgs, obj.InstanceEnv, receiver, callerFrames)
                 ?? new Vb6Value(Vb6Value.ValueType.EmptyVariant);
+            return GetResult(result);
         }
         if (receiver.Value is Control || receiver.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form })
-            return await CallControlByName(receiver, name, kind, callArgs, callerFrames);
+        {
+            var result = await CallControlByName(receiver, name, kind, callArgs, callerFrames);
+            // CallByName shares the property getters. A String read through VbGet is a Variant (#7539).
+            return kind == 3 && result.Type == Vb6Value.ValueType.String && result.HasFixedType
+                ? result.AsVariant()
+                : GetResult(result);
+        }
         if (receiver.Value is VbCollection collection)
         {
             if (kind == 2 && (name.Equals("Count", StringComparison.OrdinalIgnoreCase)
@@ -134,7 +142,7 @@ public partial class BasicInterpreter
         }
         if (receiver.Value is VbErr err && name.Equals("Number", StringComparison.OrdinalIgnoreCase)
             && kind == 2 && callArgs.Count == 3)
-            return new Vb6Value(err.Number);
+            return GetResult(new Vb6Value(err.Number));
         throw new NotImplementedException("CallByName for this member/call type is not implemented (#4520)");
     }
 }

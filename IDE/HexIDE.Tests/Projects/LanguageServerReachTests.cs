@@ -344,6 +344,25 @@ public sealed class LanguageServerReachTests : IDisposable
         reach.MayTell(Uri(Path.Combine(folder, "Notes.txt"))).Should().BeFalse("and by its long name");
     }
 
+    // #7658: a path naming a refused path is judged by its text before anything is expanded. One naming none is still expanded,
+    // so a short name finds a held place written long even when the project also refuses a member.
+    [AvaloniaFact(Skip = @"Needs Windows and a short name GetFullPath expands, C:\PROGRA~1", SkipUnless = nameof(HasShortName))]
+    public void A_short_name_still_finds_a_held_place_when_its_project_also_refuses_a_member()
+    {
+        // Nothing is written: the project is only on the model, and the place is asked about by its text.
+        var folder = Path.Combine(Path.GetFullPath(ShortName), "HexIDE-7658-" + Guid.NewGuid().ToString("N"));
+        var project = new ProjectDefinition(VBProjectType.EXE, "Sample") { AbsolutePath = Path.Combine(folder, "Sample.vbp") };
+        project.AddModule(new ModuleDefinition(project, "Module1", ModuleKind.StandardModule) { AbsolutePath = Path.Combine(folder, "Module1.bas") });
+        project.RecordRefusedMember(@"\\192.0.2.1\hexide\Remote.bas", @"\\192.0.2.1\hexide\Remote.bas");
+        loaded.Add(project);
+        var reach = Reach();
+        var shortFolder = ShortName + folder[Path.GetFullPath(ShortName).Length..];
+
+        reach.MayTell(Path.Combine(shortFolder, "Notes.txt")).Should().BeFalse("a file beside it, by its short name");
+        reach.MayTell(Path.Combine(folder, "Notes.txt")).Should().BeFalse("and by its long name");
+        reach.MayTell(@"\\192.0.2.1\hexide\Remote.bas").Should().BeFalse("its refused member");
+    }
+
     [AvaloniaFact]
     public void A_held_projects_unsaved_module_is_held_by_its_name()
     {

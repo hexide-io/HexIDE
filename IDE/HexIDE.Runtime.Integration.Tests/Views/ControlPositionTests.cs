@@ -349,6 +349,62 @@ public class ControlPositionTests
     }
 
     [AvaloniaFact]
+    public void Simple_combo_Move_keeps_the_existing_width_floor()
+    {
+        var run = RunComboWidth("Style = 1", "C.Move 120, 120, 383");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("w = 390 Single");
+    }
+
+    // VB6 SP6 native and p-code readback in #6665, oracle PR #7663 (ms6665).
+    [AvaloniaTheory]
+    [InlineData(60, 390)]
+    [InlineData(374, 390)]
+    [InlineData(382, 390)]
+    [InlineData(383, 383)]
+    [InlineData(389, 389)]
+    [InlineData(390, 390)]
+    public void Default_3D_simple_combo_compares_assigned_width_in_rounded_pixels(int assigned, int expected)
+    {
+        var run = RunComboWidth("Style = 1", $"C.Width = {assigned}");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal($"w = {expected} Single");
+    }
+
+    // The 1215-twip assignment measured in oracle PR #7663 must change the current width.
+    [AvaloniaFact]
+    public void Default_3D_simple_combo_can_grow_back_to_its_loaded_width()
+    {
+        var run = RunComboWidth("Style = 1", "C.Width = 390\nS \"small\", C.Width\nC.Width = 1215");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("small = 390 Single", "w = 1215 Single");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Style = 0")]
+    [InlineData("Style = 2")]
+    [InlineData("Style = 1\nBeginProperty Font\nName = \"Arial\"\nSize = 12\nWeight = 400\nItalic = 0\nEndProperty")]
+    [InlineData("Style = 1\nAppearance = 0")]
+    [InlineData("Style = 1", "Frame")]
+    public void Excluded_combos_keep_the_existing_width_floor(string properties, string? container = null)
+    {
+        var run = RunComboWidth(properties, "C.Width = 383", container);
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("w = 390 Single");
+    }
+
+    private static Run RunComboWidth(string properties, string assignment, string? container = null)
+    {
+        var combo = $"Begin VB.ComboBox C\nWidth = 1215\nHeight = 960\n{properties}\nEnd\n";
+        var controls = container is null ? combo : $"Begin VB.{container} Container1\n{combo}End\n";
+        return RunLoad(Form(TwipsForm, controls.ReplaceLineEndings("\r\n")), assignment + "\nS \"w\", C.Width");
+    }
+
+    [AvaloniaFact]
     public void TextBox_Move_uses_the_same_measured_floor()
     {
         var run = RunLoad(Form(TwipsForm, TextBox),

@@ -11,7 +11,8 @@ public class ListBoxLoadedHeightTests
 {
     private sealed class Sink : IDeserializeErrorSink
     {
-        public void LogError(string error) => throw new InvalidOperationException(error);
+        public List<string> Errors { get; } = new();
+        public void LogError(string error) => Errors.Add(error);
     }
 
     [Theory]
@@ -100,6 +101,64 @@ public class ListBoxLoadedHeightTests
         CheckHeight(loaded, expected, "Columns = 2", width: width);
     }
 
+    // VB6 SP6 native and p-code readback in #6665, oracle PR #7663 (ms6665, L0-L6).
+    [Theory]
+    [InlineData(0, 1000, 840)]
+    [InlineData(1, 1000, 840)]
+    [InlineData(2, 1000, 840)]
+    [InlineData(1, 1100, 1035)]
+    [InlineData(2, 1100, 1035)]
+    [InlineData(2, 600, 450)]
+    [InlineData(2, null, 450)]
+    // Applying the same rule gives the plain list's measured 645 at 765.
+    [InlineData(1, 765, 645)]
+    public void Default_list_loads_and_saves_whole_rows_with_multiselect(int multiSelect, int? loaded, int expected)
+    {
+        CheckHeight(loaded, expected, $"MultiSelect = {multiSelect}", width: 1215);
+    }
+
+    // #6665, oracle PR #7682: VB6 SP6 reads 840 in native and p-code for all three MultiSelect values.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Default_list_snaps_a_fractional_height(int multiSelect)
+    {
+        CheckHeight(null, 840, $"MultiSelect = {multiSelect}\nHeight = 1000.5", width: 1215);
+    }
+
+    // A fractional height whose whole twips already fit whole rows keeps its line until edited, as any fractional
+    // position does (#4988): 652.5 rounds half to even to 652, which the snap leaves.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Default_list_keeps_a_fractional_line_whose_whole_twips_fit(int multiSelect)
+    {
+        CheckHeight(null, 652, $"MultiSelect = {multiSelect}\nHeight = 652.5", width: 1215, saved: "652.5");
+    }
+
+    // #6665, oracle PR #7682: VB6 SP6's IDE saves 840 after refusing the trailing False.
+    // The reader keeps the readable height in either order (#4317).
+    [Theory]
+    [InlineData(0, "Height = 1000.5\nHeight = False")]
+    [InlineData(1, "Height = 1000.5\nHeight = False")]
+    [InlineData(2, "Height = 1000.5\nHeight = False")]
+    [InlineData(0, "Height = False\nHeight = 1000.5")]
+    [InlineData(1, "Height = False\nHeight = 1000.5")]
+    [InlineData(2, "Height = False\nHeight = 1000.5")]
+    public void Default_list_snaps_the_readable_height(int multiSelect, string heights)
+    {
+        CheckHeight(null, 840, $"MultiSelect = {multiSelect}\n{heights}", width: 1215, refusedHeight: true);
+    }
+
+    [Fact]
+    public void Nonintegral_multiselect_list_keeps_its_measured_height()
+    {
+        // VB6 SP6 #6665, oracle PR #7663 (ms6665, L7).
+        CheckHeight(1000, 1000, "MultiSelect = 2\nIntegralHeight = 0", width: 1215);
+    }
+
     [Theory]
     [InlineData(150)]
     [InlineData(765)]
@@ -112,7 +171,8 @@ public class ListBoxLoadedHeightTests
     [InlineData(765, "Appearance = 0")]
     [InlineData(765, "Columns = 3")]
     [InlineData(765, "Columns = 2\nAppearance = 0")]
-    [InlineData(765, "MultiSelect = 1")]
+    [InlineData(765, "MultiSelect = 2\nAppearance = 0")]
+    [InlineData(765, "MultiSelect = 2\nColumns = 2")]
     [InlineData(100, "")]
     public void Excluded_list_loads_and_saves_the_file_height(int height, string properties)
     {
@@ -123,6 +183,12 @@ public class ListBoxLoadedHeightTests
     public void Two_column_arial_list_loads_and_saves_the_file_height()
     {
         CheckHeight(765, 765, "Columns = 2\n" + Font("Arial", 12));
+    }
+
+    [Fact]
+    public void Multiselect_arial_list_loads_and_saves_the_file_height()
+    {
+        CheckHeight(765, 765, "MultiSelect = 2\n" + Font("Arial", 12));
     }
 
     [Theory]
@@ -145,24 +211,28 @@ public class ListBoxLoadedHeightTests
     private static string Font(string name, double size, int weight = 400, int italic = 0) => FormattableString.Invariant(
         $"BeginProperty Font\nName = \"{name}\"\nSize = {size}\nWeight = {weight}\nItalic = {italic}\nEndProperty");
 
-    private static void CheckHeight(int loaded, int expected, string properties, string? container = null, int width = 1500)
+    private static void CheckHeight(int? loaded, int expected, string properties, string? container = null, int width = 1500,
+        bool refusedHeight = false, string? saved = null)
     {
-        var list = $"Begin VB.ListBox List1\nWidth = {width}\nHeight = {loaded}\n{properties}\nEnd\n";
+        var height = loaded is int twips ? $"Height = {twips}\n" : "";
+        var list = $"Begin VB.ListBox List1\nWidth = {width}\n{height}{properties}\nEnd\n";
         var controls = container is null ? list : $"Begin VB.{container} Container1\n{list}End\n";
         var source = $"VERSION 5.00\nBegin VB.Form Form1\n{controls}End\nAttribute VB_Name = \"Form1\"\n";
+        var sink = new Sink();
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),
-            source.ReplaceLineEndings("\r\n"), new Sink())!;
-        form.LoadedWithErrors.Should().BeFalse();
+            source.ReplaceLineEndings("\r\n"), sink)!;
+        sink.Errors.Should().Equal(refusedHeight ? ["Property Height in List1 had an invalid value."] : []);
+        form.LoadedWithErrors.Should().Be(refusedHeight);
         form.CanSaveFaithfully.Should().BeTrue();
         var control = form.Components.Single(c => c.BaseClass is ListBoxComponentClass);
         control.GetPropertyOrDefault(VBProperties.HeightProperty).Should().BeApproximately(expected / 15d, 1e-9);
 
-        var saved = new FormSerializer().Serialize(form, "Form1.frm").frmText.ReplaceLineEndings("\n").Split('\n');
-        var heights = saved.SkipWhile(line => !line.TrimStart().StartsWith("Begin VB.ListBox List1", StringComparison.Ordinal))
+        var lines = new FormSerializer().Serialize(form, "Form1.frm").frmText.ReplaceLineEndings("\n").Split('\n');
+        var heights = lines.SkipWhile(line => !line.TrimStart().StartsWith("Begin VB.ListBox List1", StringComparison.Ordinal))
             .TakeWhile(line => line.Trim() != "End")
             .Select(line => line.TrimStart())
             .Where(line => line.StartsWith("Height ", StringComparison.Ordinal))
             .Select(line => line.Split('=')[1].Trim());
-        heights.Should().Equal(expected.ToString(CultureInfo.InvariantCulture));
+        heights.Should().Equal(saved ?? expected.ToString(CultureInfo.InvariantCulture));
     }
 }

@@ -101,6 +101,17 @@ public class ExecutionState
     public string? DeclaredViewOf(int location) =>
         declaredClasses.TryGetValue(location, out var c) ? c : null;
 
+    // Designer controls and copied ByRef arguments can have a specific declaration for reads without a class view for dispatch.
+    private readonly HashSet<int> specificReadLocations = new();
+    internal void MarkSpecificReadView(int location) => specificReadLocations.Add(location);
+    internal bool HasSpecificReadView(int location) => specificReadLocations.Contains(location);
+
+    // A slot can carry a member-read view independently of its storage rules (#7539).
+    private Dictionary<int, string>? receiverReadViews;
+    internal void SetReceiverReadView(int location, string view) =>
+        (receiverReadViews ??= new())[location] = view;
+    internal string? ReceiverReadViewOf(int location) => receiverReadViews?.GetValueOrDefault(location);
+
     /// <summary>Mark a slot as never-writable. Used for Enum members, which VB6 treats as constants.</summary>
     public void MarkReadOnly(int location) => readOnlyLocations.Add(location);
 
@@ -224,7 +235,20 @@ public class ExecutionState
     /// </summary>
     public int AllocRef(IByRefTarget target, ExecutionEnvironment env)
     {
-        var loc = Alloc(target.Read(), target.DeclaredType);
+        var value = target.Read();
+        // Carry the Control view of an aliased element or field into the parameter's read (#7539).
+        var view = target switch
+        {
+            ArrayElementRef { IsVariant: false } element => element.Array.ObjectElementView,
+            UdtFieldRef field => field.Bag.DeclaredObjectClassOf(field.Name),
+            _ => null,
+        };
+        var loc = Alloc(value, target.DeclaredType, view?.ToUpperInvariant() switch
+        {
+            "CONTROL" or "VB.CONTROL" => "Control",
+            "FORM" or "VB.FORM" => "Form",
+            _ => view,
+        });
         env.AllocatedSlots?.Add(loc);
         if (target.IsVariant)
             MarkVariant(loc);
@@ -254,6 +278,8 @@ public class ExecutionState
         declaredTypes.Remove(location);
         fixedStringWidths.Remove(location);
         declaredClasses.Remove(location);
+        specificReadLocations.Remove(location);
+        receiverReadViews?.Remove(location);
         variantLocations.Remove(location);
         declaredArrayLocations.Remove(location);
         fixedArrayLocations.Remove(location);

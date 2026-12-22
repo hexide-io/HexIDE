@@ -110,6 +110,8 @@ internal static class VB6InBoxLibraries
                     var v = m.Value.ValueKind == JsonValueKind.Number
                         ? new Vb6Value(m.Value.GetInt64())
                         : m.Name == "vbNullString" ? Vb6Value.NullString : new Vb6Value(m.Value.GetString());
+                    // #7582 measured fixed Long and String constants, including the format argument in Select Case FormatDateTime.
+                    v = v.AsFixedType();
                     members[m.Name] = v;
                     if (!bare.ContainsKey(m.Name)) bare[m.Name] = v;
                 }

@@ -204,3 +204,249 @@ Collection's.
 - `VbSet` with a non-object;
 - omitted arguments;
 - named arguments to `CallByName` itself.
+
+## The other intrinsic controls, `VbSet`, and a form's own members through CallByName (2026-12-22, #7569, SP6)
+
+**The question.** #4520 measured five controls and a form's built-in members. What do the others do, by name, by an empty name and by
+`_Default`? What does `VbSet` do? And does a form's own code answer?
+
+**The probe.** VB6 SP6, `/make` as native code and as p-code, run unelevated on the Win10 guest's console by hexide-docs. The two builds logged the same lines. A row that didn't compile was a project of its own. Each row ran under `On Error Resume Next`, in this order, on a shown `Form1`, so a later row sees what an earlier one stored.
+
+**The controls.** A read shows the value's `TypeName` and the value. A write shows the property read back.
+
+| Call | Result |
+|---|---|
+| `CallByName(Command1, "Caption", VbGet)` | String Cmd |
+| `CallByName Command1, "Caption", VbLet, "new"` | String new |
+| `CallByName(Command1, "Style", VbGet)` | Integer 1 |
+| `CallByName Command1, "Style", VbLet, 0` | **382** Set not supported at runtime |
+| `CallByName(Command1, "Value", VbGet)` | Boolean False |
+| `CallByName Command1, "Value", VbLet, 1` | Boolean False |
+| `CallByName(Command1, "Cancel", VbGet)` | Boolean False |
+| `CallByName Command1, "Cancel", VbLet, True` | Boolean True |
+| `CallByName(Command1, "Default", VbGet)` | Boolean False |
+| `CallByName Command1, "Default", VbLet, True` | Boolean True |
+| `CallByName(Command1, "", VbGet)` | Boolean False |
+| `CallByName(Command1, "_Default", VbGet)` | Boolean False |
+| `CallByName Command1, "_Default", VbLet, 1` | no error |
+| `CallByName(Command1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(Check1, "Caption", VbGet)` | String Chk |
+| `CallByName Check1, "Caption", VbLet, "new"` | String new |
+| `CallByName(Check1, "Value", VbGet)` | Integer 1 |
+| `CallByName Check1, "Value", VbLet, 1` | Integer 1 |
+| `CallByName(Check1, "Alignment", VbGet)` | Integer 0 |
+| `CallByName Check1, "Alignment", VbLet, 1` | Integer 1 |
+| `CallByName(Check1, "", VbGet)` | Integer 1 |
+| `CallByName(Check1, "_Default", VbGet)` | Integer 1 |
+| `CallByName Check1, "_Default", VbLet, 1` | no error |
+| `CallByName(Check1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(Option1, "Caption", VbGet)` | String Opt |
+| `CallByName Option1, "Caption", VbLet, "new"` | String new |
+| `CallByName(Option1, "Value", VbGet)` | Boolean False |
+| `CallByName Option1, "Value", VbLet, 1` | Boolean True |
+| `CallByName(Option1, "", VbGet)` | Boolean True |
+| `CallByName(Option1, "_Default", VbGet)` | Boolean True |
+| `CallByName Option1, "_Default", VbLet, 1` | no error |
+| `CallByName(Option1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(Label1, "Caption", VbGet)` | String Lab |
+| `CallByName Label1, "Caption", VbLet, "new"` | String new |
+| `CallByName(Label1, "AutoSize", VbGet)` | Boolean False |
+| `CallByName Label1, "AutoSize", VbLet, True` | Boolean True |
+| `CallByName(Label1, "BorderStyle", VbGet)` | Integer 0 |
+| `CallByName Label1, "BorderStyle", VbLet, 1` | Integer 1 |
+| `CallByName(Label1, "", VbGet)` | String new |
+| `CallByName(Label1, "_Default", VbGet)` | String new |
+| `CallByName Label1, "_Default", VbLet, 1` | no error |
+| `CallByName(Label1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(Frame1, "Caption", VbGet)` | String Fra |
+| `CallByName Frame1, "Caption", VbLet, "new"` | String new |
+| `CallByName(Frame1, "BorderStyle", VbGet)` | Integer 1 |
+| `CallByName Frame1, "BorderStyle", VbLet, 1` | Integer 1 |
+| `CallByName(Frame1, "", VbGet)` | String new |
+| `CallByName(Frame1, "_Default", VbGet)` | String new |
+| `CallByName Frame1, "_Default", VbLet, 1` | no error |
+| `CallByName(Frame1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(HScroll1, "Value", VbGet)` | Integer 7 |
+| `CallByName HScroll1, "Value", VbLet, 1` | Integer 1 |
+| `CallByName(HScroll1, "Min", VbGet)` | Integer 0 |
+| `CallByName HScroll1, "Min", VbLet, 2` | Integer 2 |
+| `CallByName(HScroll1, "Max", VbGet)` | Integer 100 |
+| `CallByName HScroll1, "Max", VbLet, 50` | Integer 50 |
+| `CallByName(HScroll1, "SmallChange", VbGet)` | Integer 1 |
+| `CallByName HScroll1, "SmallChange", VbLet, 3` | Integer 3 |
+| `CallByName(HScroll1, "", VbGet)` | Integer 2 |
+| `CallByName(HScroll1, "_Default", VbGet)` | Integer 2 |
+| `CallByName HScroll1, "_Default", VbLet, 1` | **380** Invalid property value |
+| `CallByName(HScroll1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(VScroll1, "Value", VbGet)` | Integer 8 |
+| `CallByName VScroll1, "Value", VbLet, 1` | Integer 1 |
+| `CallByName(VScroll1, "LargeChange", VbGet)` | Integer 1 |
+| `CallByName VScroll1, "LargeChange", VbLet, 4` | Integer 4 |
+| `CallByName(VScroll1, "", VbGet)` | Integer 1 |
+| `CallByName(VScroll1, "_Default", VbGet)` | Integer 1 |
+| `CallByName VScroll1, "_Default", VbLet, 1` | no error |
+| `CallByName(VScroll1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(Timer1, "Interval", VbGet)` | Long 300 |
+| `CallByName Timer1, "Interval", VbLet, 500` | Long 500 |
+| `CallByName(Timer1, "Enabled", VbGet)` | Boolean True |
+| `CallByName Timer1, "Enabled", VbLet, False` | Boolean False |
+| `CallByName(Timer1, "", VbGet)` | Boolean False |
+| `CallByName(Timer1, "_Default", VbGet)` | Boolean False |
+| `CallByName Timer1, "_Default", VbLet, 1` | no error |
+| `CallByName(Timer1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(Image1, "Stretch", VbGet)` | Boolean False |
+| `CallByName Image1, "Stretch", VbLet, True` | Boolean True |
+| `CallByName(Image1, "BorderStyle", VbGet)` | Integer 0 |
+| `CallByName Image1, "BorderStyle", VbLet, 1` | Integer 1 |
+| `CallByName(Image1, "", VbGet)` | Long 0 |
+| `CallByName(Image1, "_Default", VbGet)` | Long 0 |
+| `CallByName Image1, "_Default", VbLet, 1` | **13** Type mismatch |
+| `CallByName(Image1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(Shape1, "Shape", VbGet)` | Integer 0 |
+| `CallByName Shape1, "Shape", VbLet, 2` | Integer 2 |
+| `CallByName(Shape1, "BorderColor", VbGet)` | Long -2147483640 |
+| `CallByName Shape1, "BorderColor", VbLet, 255` | Long 255 |
+| `CallByName(Shape1, "", VbGet)` | Integer 2 |
+| `CallByName(Shape1, "_Default", VbGet)` | Integer 2 |
+| `CallByName Shape1, "_Default", VbLet, 1` | no error |
+| `CallByName(Shape1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(Line1, "X1", VbGet)` | Single 2100 |
+| `CallByName Line1, "X1", VbLet, 2200` | Single 2200 |
+| `CallByName(Line1, "BorderWidth", VbGet)` | Integer 1 |
+| `CallByName Line1, "BorderWidth", VbLet, 2` | Integer 2 |
+| `CallByName(Line1, "", VbGet)` | Boolean True |
+| `CallByName(Line1, "_Default", VbGet)` | Boolean True |
+| `CallByName Line1, "_Default", VbLet, 1` | no error |
+| `CallByName(Line1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(Drive1, "Drive", VbGet)` | String c: |
+| `CallByName Drive1, "Drive", VbLet, "c:"` | String c: |
+| `CallByName(Drive1, "", VbGet)` | String c: |
+| `CallByName(Drive1, "_Default", VbGet)` | String c: |
+| `CallByName Drive1, "_Default", VbLet, 1` | **68** Device unavailable |
+| `CallByName(Drive1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(Dir1, "Path", VbGet)` | String the project's folder |
+| `CallByName Dir1, "Path", VbLet, App.Path` | String the project's folder |
+| `CallByName(Dir1, "", VbGet)` | String the project's folder |
+| `CallByName(Dir1, "_Default", VbGet)` | String the project's folder |
+| `CallByName Dir1, "_Default", VbLet, 1` | **76** Path not found |
+| `CallByName(Dir1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(File1, "Pattern", VbGet)` | String *.* |
+| `CallByName File1, "Pattern", VbLet, "*.bmp"` | String *.bmp |
+| `CallByName(File1, "ListCount", VbGet)` | Integer 1 |
+| `CallByName File1, "ListCount", VbLet, 3` | **383** Set not supported (read-only property) |
+| `CallByName(File1, "", VbGet)` | String |
+| `CallByName(File1, "_Default", VbGet)` | String |
+| `CallByName File1, "_Default", VbLet, 1` | **53** File not found |
+| `CallByName(File1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(Data1, "Caption", VbGet)` | String Dat |
+| `CallByName Data1, "Caption", VbLet, "new"` | String new |
+| `CallByName(Data1, "ReadOnly", VbGet)` | Boolean False |
+| `CallByName Data1, "ReadOnly", VbLet, True` | Boolean True |
+| `CallByName(Data1, "", VbGet)` | String new |
+| `CallByName(Data1, "_Default", VbGet)` | String new |
+| `CallByName Data1, "_Default", VbLet, 1` | no error |
+| `CallByName(Data1, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(mnuA, "Caption", VbGet)` | String A |
+| `CallByName mnuA, "Caption", VbLet, "new"` | String new |
+| `CallByName(mnuA, "Checked", VbGet)` | Boolean False |
+| `CallByName mnuA, "Checked", VbLet, True` | Boolean True |
+| `CallByName(mnuA, "", VbGet)` | Boolean True |
+| `CallByName(mnuA, "_Default", VbGet)` | Boolean True |
+| `CallByName mnuA, "_Default", VbLet, 1` | no error |
+| `CallByName(mnuA, "Nope", VbGet)` | **438** Object doesn't support this property or method |
+
+**Call types, methods and arguments:**
+
+| Call | Result |
+|---|---|
+| `CallByName Command1, "Move", VbMethod, 50, 60` | 50,60 |
+| `CallByName Command1, "SetFocus", VbMethod` | Command1 |
+| `v = CallByName(Command1, "SetFocus", VbMethod)` | Empty |
+| `CallByName Label1, "Refresh", VbMethod, 1` | **450** Wrong number of arguments or invalid property assignment |
+| `CallByName(Command1, "Caption", VbMethod)` | **438** Object doesn't support this property or method |
+| `CallByName(Command1, "Refresh", VbGet)` | **438** Object doesn't support this property or method |
+| `CallByName(Command1, "Caption", 3)` | String Cmd |
+| `CallByName(Command1, "Caption", 0)` | **438** Object doesn't support this property or method |
+| `CallByName(Command1, "Caption", VbGet, 1)` | **385** Need property array index |
+| `CallByName Command1, "Caption", VbLet (no value)` | **446** Object doesn't support named arguments |
+| `CallByName Command1, "Caption", VbSet, "x"` | **438** Object doesn't support this property or method |
+| `CallByName Command1, "Name", VbLet, "x"` | **382** Set not supported at runtime |
+| `CallByName HScroll1, "Value", VbLet, 9999` | **380** Invalid property value |
+| `CallByName HScroll1, "Value", VbLet, "abc"` | **13** Type mismatch |
+| `CallByName(Command1, "Font", VbGet).Name` | Font True |
+| `CallByName(Command1, "Parent", VbGet)` | Form1 |
+| `CallByName(Command1, "Container", VbGet)` | Form1 |
+
+**`VbSet` and `VbLet` with an object.** `p` is a 16 by 16 bitmap from `LoadPicture`. For a picture, the result is its `Type`.
+
+| Call | Result |
+|---|---|
+| `CallByName Image1, "Picture", VbSet, p` | 1 |
+| `CallByName Image1, "Picture", VbLet, p` | 1 |
+| `CallByName Image1, "Picture", VbSet, Nothing` | 0 |
+| `CallByName Picture1, "Picture", VbSet, p` | 1 |
+| `CallByName Picture1, "Picture", VbLet, p` | 1 |
+| `CallByName Picture1, "Picture", VbSet, Nothing` | 0 |
+| `CallByName Command1, "Picture", VbSet, p` | 1 |
+| `CallByName Command1, "Picture", VbLet, p` | 1 |
+| `CallByName Command1, "Picture", VbSet, Nothing` | 0 |
+| `CallByName Command1, "DragIcon", VbSet, p` | **380** Invalid property value |
+| `CallByName Command1, "DragIcon", VbLet, p` | **380** Invalid property value |
+| `CallByName Command1, "DragIcon", VbSet, Nothing` | 0 |
+| `CallByName Command1, "MouseIcon", VbSet, p` | **380** Invalid property value |
+| `CallByName Command1, "MouseIcon", VbLet, p` | **380** Invalid property value |
+| `CallByName Command1, "MouseIcon", VbSet, Nothing` | 0 |
+| `CallByName Image1, "_Default", VbSet, p` | 1 |
+| `CallByName Image1, "_Default", VbLet, p` | 1 |
+| `CallByName Image1, "_Default", VbSet, Nothing` | 0 |
+| `CallByName Image1, "", VbSet, p` | 1 |
+| `CallByName Image1, "", VbLet, p` | 1 |
+| `CallByName Image1, "", VbSet, Nothing` | 0 |
+| `CallByName VbSet Font, a StdFont` | Arial 14.25 |
+| `CallByName VbLet Font, a StdFont` | Courier New |
+| `CallByName VbSet Font, Nothing` | **380** Invalid property value |
+| `CallByName VbSet Font, a Picture` | **13** Type mismatch |
+| `CallByName VbSet Container, Frame1` | Frame1 |
+| `CallByName VbSet Parent, Form2` | **383** Set not supported (read-only property) |
+
+**A form's own members.** `Form1` has `Public Pub As Variant`, `Public PubObj As Object`, `Private Priv`, `Public Function Fn(ByVal a As Long)`,
+`Public Sub Sb(ByVal a As Long)`, a Public `Prop` with Get, Let and Set, and `Private Sub Hidden()`. The first argument is `Form1`:
+
+| Member and call type | Result |
+|---|---|
+| `Pub VbGet` | String pub |
+| `Pub VbLet` | 5 |
+| `Pub VbSet Form2` | Form2 |
+| `PubObj VbSet Form2` | Form2 |
+| `PubObj VbLet Form2` | **450** Wrong number of arguments or invalid property assignment |
+| `Pub VbMethod` | **438** Object doesn't support this property or method |
+| `Priv VbGet` | **438** Object doesn't support this property or method |
+| `Fn VbMethod 3` | String Fn3 |
+| `Fn VbGet 3` | **450** Wrong number of arguments or invalid property assignment |
+| `Fn VbMethod no argument` | **449** Argument not optional |
+| `Sb VbMethod 4` | Sb4 |
+| `v = Sb VbMethod 4` | Empty |
+| `Prop VbLet 6` | Let6 |
+| `Prop VbGet` | String Let6 |
+| `Prop VbSet Form2` | SetForm2 |
+| `Hidden (Private) VbMethod` | **438** Object doesn't support this property or method |
+| `"" VbGet` | **450** Wrong number of arguments or invalid property assignment |
+| `"_Default" VbGet` | **450** Wrong number of arguments or invalid property assignment |
+| `"_Default" VbGet, "Command1"` | CommandButton |
+| `"Command1" VbGet` | CommandButton |
+| `"Command1" VbSet Nothing` | **438** Object doesn't support this property or method |
+| `"Command1" VbLet "x"` | **13** Type mismatch |
+| `"Command1_Click" VbMethod` | **438** Object doesn't support this property or method |
+
+**What it shows.**
+- **An empty name and `_Default` are the control's default member,** on every control tried.
+- **A CommandButton's `Value` set to 1 reads back False,** as a button that has been clicked and released would (reasoned).
+- **A wrong call type is 438:** `VbMethod` on a property, `VbGet` on a method, `VbSet` on a String property.
+- **A read-only or design-time property keeps its own error** when written: 383 or 382.
+- **An argument given to a property that takes none is 385,** and `VbLet` with no value is 446.
+- **`VbLet` and `VbSet` both store a picture or a Font.** An intrinsic control's object property takes either, but a form's own
+  `Public PubObj As Object` takes `VbSet` only: `VbLet` is 450.
+- **`VbMethod` is needed for a Function.** `VbGet` on one that takes an argument is 450. A Private member is 438.
+- **A form's default member needs its index:** 450 without one, and the control with one.
+
+**Not measured:** a control array's element; `CallByName` with 3 on a method; a `Property Get` with parameters; the OLE container.

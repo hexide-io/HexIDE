@@ -187,11 +187,79 @@ public class LetIntoObject4675Tests : BaseVBTestFixture
         (await form.CompareRowsAsync("Grid1_Compare", 1, 3, 0)).Should().Be(2);
     }
 
+    // VB6 SP6, native and p-code: https://github.com/hexide-io/HexIDE/issues/7567 (oracle PR #7682).
     [Fact]
-    public async Task Variant_getter_returning_object_remains_unmeasured()
+    public async Task Variant_getter_assigns_parameterless_default_like_Object()
     {
-        var run = () => RunModules("PO = 5", ("Module2", "Public Property Get PO() As Variant\nSet PO = New Collection\nEnd Property"));
-        (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Contain("#4675");
+        await ProbeVariantGetter("""
+            Dim o As Object
+            Set o = New WritableDefault
+            Hold o
+            o = 5
+            Debug.Print CStr(o.Value)
+            o.Value = 0
+            Debug.Print CStr(o.Value)
+            P = 5
+            Debug.Print CStr(o.Value)
+            """);
+        AssertDebugLog(["5", "0", "5"]);
     }
+
+    [Theory]
+    [InlineData("New D1", "449")]
+    [InlineData("New N0", "438")]
+    [InlineData("New Collection", "438")]
+    [InlineData("Nothing", "91")]
+    public async Task Variant_getter_raises_same_error_as_Object(string held, string error)
+    {
+        await ProbeVariantGetter($$"""
+            Dim o As Object
+            Set o = {{held}}
+            Hold o
+            On Error Resume Next
+            o = 5
+            Debug.Print CStr(Err.Number)
+            Err.Clear
+            P = 5
+            Debug.Print CStr(Err.Number)
+            """);
+        AssertDebugLog([error, error]);
+    }
+
+    // An object on the right is unmeasured (#7692). Before this refusal it skipped LetValue's conversion: P = n stored 0
+    // with no error where o = n raises 91, and P = w stored the object itself (Astra's review of #7567).
+    [Theory]
+    [InlineData("New WritableDefault")]
+    [InlineData("Nothing")]
+    public async Task Variant_getter_refuses_an_object_on_the_right(string right)
+    {
+        var run = () => ProbeVariantGetter($$"""
+            Dim o As Object, w As Object
+            Set o = New WritableDefault
+            Hold o
+            Set w = {{right}}
+            P = w
+            """);
+        (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Contain("#7692");
+    }
+
+    private Task ProbeVariantGetter(string code) => RunModulesAndClasses(code, [("Module2", """
+        Private held As Object
+        Public Sub Hold(ByVal value As Object)
+            Set held = value
+        End Sub
+        Public Property Get P() As Variant
+            Set P = held
+        End Property
+        """)], [("D1", D1), ("N0", "Public n As Long"), ("WritableDefault", """
+        Private storedValue As Long
+        Public Property Get Value() As Long
+        Attribute Value.VB_UserMemId = 0
+            Value = storedValue
+        End Property
+        Public Property Let Value(ByVal v As Long)
+            storedValue = v
+        End Property
+        """)]);
 
 }
