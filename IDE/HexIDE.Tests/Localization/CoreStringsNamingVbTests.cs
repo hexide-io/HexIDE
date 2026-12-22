@@ -15,8 +15,6 @@ public class CoreStringsNamingVbTests
         "Str.CodeEditor.ViewAs.Vb6",
         "Str.CodeEditor.ViewAs.Vba32",
         "Str.CodeEditor.ViewAs.Vba64",
-        "Str.ProjectConsents.Make",
-        "Str.ProjectConsents.Run",
         "Str.Tool.ObjectBrowser.Vba.NoAnswer",
         "Str.Tool.ObjectBrowser.Vba.Failed",
         "Str.Dialog.UnfaithfulSave.Body.One",
