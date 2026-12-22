@@ -64,8 +64,11 @@ on:
         type: boolean
         default: false
 
+# Read-only, and only the release job adds to it: it's the one job that writes to the repository. Every action here is
+# pinned by commit, since these jobs build, sign and upload what people download, and a moved tag would change what runs
+# in them. ReleaseBuildTests checks both (#5853).
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   # Ten seconds, and it catches the mistake that otherwise ships silently: tagging v0.2.0 while
@@ -75,7 +78,7 @@ jobs:
     name: Check the tag
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The tag's shape is checked before anything else reads it (#5924). Every script takes the tag through env:. Pasted
       # into a script's source as an expression, a quote in it would end the string and run the rest as shell, and
       # WorkflowInputTests fails on a script that does that.
@@ -87,7 +90,8 @@ jobs:
 
       # Running again for a published release would replace its downloads with a build of this commit under the old tag
       # (#5424). A draft can be re-run as often as needed until it is published. Every other job needs this one, so a
-      # refusal here comes before anything is built, signed or uploaded.
+      # refusal here comes before anything is built, signed or uploaded. This job's read-only token can't see a draft,
+      # but it does see every published release, which is all the refusal needs.
       - name: Refuse a tag whose release is already published
         env:
           GH_TOKEN: ${{ github.token }}
@@ -100,7 +104,7 @@ jobs:
     name: Check hexide.io's revocation list
     needs: preflight
     runs-on: ubuntu-latest
-    # It only reads the repository and fetches a public URL; the workflow's contents: write is for the release job.
+    # It only reads the repository and fetches a public URL.
     permissions:
       contents: read
     env:
@@ -108,8 +112,8 @@ jobs:
       # list with the root key, since a failing step would have blocked every release.
       REVOCATIONS_MUST_VERIFY: 1
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '11.0.x'
       - name: Verify the published list against the shipped root
@@ -149,10 +153,10 @@ jobs:
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '11.0.x'
       - name: Publish the packer (linux-x64, self-contained, single file)
@@ -161,7 +165,7 @@ jobs:
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false
           -o "$RUNNER_TEMP/addin-packer"
       - id: upload
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: addin-packer
           path: ${{ runner.temp }}/addin-packer/
@@ -179,10 +183,10 @@ jobs:
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '11.0.x'
       # As the Desktop publish used to build it for packing: Release, with no runtime identifier, stamped with the commit.
@@ -190,7 +194,7 @@ jobs:
         shell: bash
         run: dotnet build IDE/HexIDE.AIChat -f net11.0 -c Release -p:SourceRevisionId="$(git rev-parse --short HEAD)"
       - id: upload
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: addins-unsigned
           path: IDE/HexIDE.AIChat/bin/Release/net11.0/
@@ -367,8 +371,8 @@ jobs:
           # Intel Macs cannot run the arm64 build — Rosetta never translates arm64 to x64.
           - { name: macos-amd64,   runner: macos-26-intel,  rid: osx-x64,    os: mac }
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '11.0.x'
 
@@ -407,7 +411,7 @@ jobs:
       # staging, so the macOS seal and the Windows installer take them in as before.
       - name: Fetch the signed first-party add-ins
         if: needs.sign-addins.outputs.artifact-id != ''
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.sign-addins.outputs.artifact-id }}
           path: IDE/bin/addins-signed
@@ -599,7 +603,7 @@ jobs:
           & $compiler "/DAppVersion=$version" "/DPublishDir=$((Resolve-Path 'bin/sc').Path)" '../installer/HexIDE.iss'
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.rid == 'win-x64'
         with:
           name: hexide-windows-installer
@@ -626,7 +630,7 @@ jobs:
           tar -czf ./bin/hexide-${{ matrix.name }}.tar.gz -C ./bin/fdd-app HexIDE.app
           tar -czf ./bin/hexide-${{ matrix.name }}-selfcontained.tar.gz -C ./bin/sc-app HexIDE.app
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hexide-${{ matrix.name }}
           path: ./IDE/bin/hexide-${{ matrix.name }}*.*
@@ -639,6 +643,9 @@ jobs:
     name: Publish release
     needs: [build, revocations, hexide-pack]
     runs-on: ubuntu-latest
+    # Creating the release and uploading to it need this, and no other job has it.
+    permissions:
+      contents: write
     steps:
       # Only the guard script, for the last step before the upload. It comes first because a checkout empties the
       # workspace, which would take the downloaded artifacts with it.
