@@ -120,6 +120,24 @@ public class EndpointCredentialTests
         ShouldHoldNoSecretAtAnyLevel(log, expectedAtLeast: 1);
     }
 
+    [Fact]
+    public void A_logged_exception_that_repeats_a_secret_reaches_Warning_without_it()
+    {
+        var log = new LogRecorder<WebSocketLspTransport>();
+        var ex = new System.Net.WebSockets.WebSocketException($"could not reach {Unreachable}",
+            new HttpRequestException($"refused: token={Token}, password {Password}"));
+
+        WebSocketLspTransport.LogFailure(log, "connect", EndpointCredentials.MaskEndpoint(Unreachable), Unreachable, ex);
+
+        var shared = log.Entries.Where(e => e.Level >= LogLevel.Information).ToArray();
+        shared.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
+        ShouldHoldNoSecret(shared[0].Text, "the log is kept at Information and attached to bug reports");
+        shared[0].Text.Should().Contain("WebSocketException: could not reach ws://<redacted>@127.0.0.1:1/lsp")
+            .And.Contain("HttpRequestException: refused: token=<redacted>, password <redacted>");
+        log.Entries.Should().Contain(e => e.Level == LogLevel.Debug && e.Text.Contains(Token),
+            "the exception itself is kept at Debug, for someone diagnosing the failure");
+    }
+
     // ── The capture's lifecycle row and the window's step detail ────────────
 
     [Fact]
@@ -166,6 +184,15 @@ public class EndpointCredentialTests
             .Should().Contain(d => d != null && d.Contains("ws://<redacted>@127.0.0.1:1/lsp?token=<redacted>"));
         export.Messages.Should().Contain("https://example.invalid/docs?key=<redacted>");
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_body_loses_a_web_addresss_credentials_whether_or_not_names_are_pseudonymised(bool pseudonymise) =>
+        new ConversationRedactor(new Pseudonymiser(), pseudonymise)
+            .Body($"see {Unreachable} and https://example.invalid/docs?key={Token}")
+            .Should().Be("see ws://<redacted>@127.0.0.1:1/lsp?token=<redacted>&mode=<redacted> and "
+                         + "https://example.invalid/docs?key=<redacted>");
 
     // ── A launched server's arguments ────────────────────────────────────────
 

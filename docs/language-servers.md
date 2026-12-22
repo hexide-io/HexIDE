@@ -166,6 +166,8 @@ its log, in the Language & Debug Servers window, in the protocol capture and in 
 name, the password and the value of each query or fragment parameter read `<redacted>`. The host, port, path and
 parameter names stay. A launched server's arguments are logged at Debug only, and the log is kept at Information
 unless `HEXIDE_LOG_LEVEL` says otherwise; at Information it gives the executable and how many arguments it got.
+A key carried in the address's path, as in `wss://host/ws/<key>`, can't be told from an ordinary path segment, so it
+is shown as written.
 
 ### Adding arguments to a server without replacing it
 

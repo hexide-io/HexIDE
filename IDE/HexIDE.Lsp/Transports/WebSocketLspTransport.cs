@@ -47,6 +47,22 @@ public sealed class WebSocketLspTransport : ILspTransport
 
     public bool IsAlive => _socket is { State: WebSocketState.Open };
 
+    /// <summary>
+    /// A failure to connect or listen, logged with the endpoint masked (#7652). Warning carries each exception's type
+    /// and its message with the endpoint's secrets scrubbed, inner ones included. The exception itself goes to Debug
+    /// only: its text and its inner exceptions' text can repeat a secret, and a log is attached to bug reports.
+    /// </summary>
+    internal static void LogFailure(ILogger logger, string what, string shown, string endpoint, Exception ex)
+    {
+        var reasons = new List<string>();
+        for (var e = ex; e is not null; e = e.InnerException)
+            reasons.Add($"{e.GetType().Name}: {EndpointCredentials.Scrub(e.Message, endpoint)}");
+
+        logger.LogWarning("WebSocket LSP {What} failed ({Uri}) — LSP unavailable: {Reason}",
+            what, shown, string.Join(" -> ", reasons));
+        logger.LogDebug(ex, "WebSocket LSP {What} failed ({Uri})", what, shown);
+    }
+
     /// <summary>Why the last connect attempt failed, in this transport's words. See ILspTransport.</summary>
     public string? LastFailure { get; private set; }
 
@@ -109,7 +125,7 @@ public sealed class WebSocketLspTransport : ILspTransport
         catch (Exception ex)
         {
             // Graceful absence — the IDE runs with LSP features disabled (or, on reconnect, retries).
-            _logger.LogWarning(ex, "WebSocket LSP connect failed ({Uri}) — LSP unavailable.", _shown);
+            LogFailure(_logger, "connect", _shown, _endpoint, ex);
             LastFailure = $"could not connect to {_shown}: {EndpointCredentials.Scrub(ex.Message, _endpoint)}";
             socket.Dispose();
             return null;
@@ -175,7 +191,7 @@ public sealed class WebSocketLspTransport : ILspTransport
         {
             LastFailure = $"could not listen on {_shown}: {EndpointCredentials.Scrub(ex.Message, _endpoint)}" +
                           (refused is null ? "" : $" (the last dial was refused: {refused})");
-            _logger.LogWarning(ex, "WebSocket LSP listen failed ({Uri}) — LSP unavailable.", _shown);
+            LogFailure(_logger, "listen", _shown, _endpoint, ex);
             listener.Close();
             _listener = null;
             return null;

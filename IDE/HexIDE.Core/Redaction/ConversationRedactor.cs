@@ -65,7 +65,9 @@ public sealed partial class ConversationRedactor
     /// </param>
     /// <param name="pseudonymise">
     /// False turns every method below into an identity function, which is the opt-out for a developer who
-    /// wants real values and accepts what that means. <b>Strictly non-default, and its state must travel
+    /// wants real values and accepts what that means, with one exception: <see cref="Body"/> still masks a
+    /// credential in a web or WebSocket address, which is not a name worth keeping (#7652). No caller in the
+    /// IDE passes false. <b>Strictly non-default, and its state must travel
     /// with anything exported</b> — an export that does not say whether it was redacted is worse than one
     /// that never was, because the reader cannot tell which they are holding.
     /// </param>
@@ -124,7 +126,8 @@ public sealed partial class ConversationRedactor
     /// configuration a user wrote needs one structural step first, and <see cref="Message"/> is the entry for it.
     ///
     /// <para>
-    /// <b>A web or WebSocket address keeps its host and path, and loses its credentials</b> (#7652): a user name,
+    /// <b>A web or WebSocket address keeps its host and path, and loses its credentials</b> (#7652), whether or not
+    /// names are pseudonymised: a user name,
     /// password or parameter value is masked by <see cref="EndpointCredentials.MaskEndpoint"/>. A failure to reach a
     /// configured endpoint names it in a lifecycle row, so a token written into the address was exported as it
     /// was typed. The transports mask it where they name it now; this covers a capture recorded before that, and
@@ -133,7 +136,8 @@ public sealed partial class ConversationRedactor
     /// </remarks>
     public string Body(string json)
     {
-        if (!IsPseudonymising || json.Length == 0) return json;
+        if (json.Length == 0) return json;
+        if (!IsPseudonymising) return WithoutCredentials(json);
 
         // One pass keeps a path inside a URI or JSON field from being named a second time.
         var named = BodyValue().Replace(ReplaceRoots(json), match =>
@@ -150,8 +154,11 @@ public sealed partial class ConversationRedactor
             }
             catch (JsonException) { return match.Value; }
         });
-        return WebAddress().Replace(named, address => EndpointCredentials.MaskEndpoint(address.Value));
+        return WithoutCredentials(named);
     }
+
+    private static string WithoutCredentials(string text) =>
+        WebAddress().Replace(text, address => EndpointCredentials.MaskEndpoint(address.Value));
 
     /// <summary>What stands in for a body that carries configuration a user wrote and can't be read whole.</summary>
     public const string WithheldBody =
