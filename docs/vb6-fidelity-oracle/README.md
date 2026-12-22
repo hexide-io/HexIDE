@@ -893,6 +893,7 @@ added afterwards.
 - [The References dialog's fixed rows (2026-10-22, #1026, design-time)](the-references-dialogs-fixed-rows.md#the-references-dialogs-fixed-rows-2026-10-22-1026-design-time)
 - [The References dialog's Language line follows the library's LCID (2026-11-21, #1468, IDE, SP6)](the-references-dialogs-fixed-rows.md#the-references-dialogs-language-line-follows-the-librarys-lcid-2026-11-21-1468-ide-sp6)
 - [A form's StartUpPosition when its file has no line (2026-10-13, #932)](a-forms-startupposition-when-its-file-has-no-line.md#a-forms-startupposition-when-its-file-has-no-line-2026-10-13-932)
+- [A saved StartUpPosition out of range, and a client size under one pixel (2026-12-22, #7622, #7645, SP6)](a-forms-startupposition-when-its-file-has-no-line.md#a-saved-startupposition-out-of-range-and-a-client-size-under-one-pixel-2026-12-22-7622-7645-sp6)
 - [A form's Attribute block, and a form without one (2026-10-22, #516, #931)](a-forms-attribute-block-and-a-form-without-one.md#a-forms-attribute-block-and-a-form-without-one-2026-10-22-516-931)
 - [VB_Ext_KEY on a form survives VB6's save (2026-10-26, #1117, design-time)](vb-ext-key-on-a-form-survives-vb6s-save.md#vb_ext_key-on-a-form-survives-vb6s-save-2026-10-26-1117-design-time)
 - [ReDim Preserve (2026-10-22, #1459)](redim-preserve.md#redim-preserve-2026-10-22-1459)
