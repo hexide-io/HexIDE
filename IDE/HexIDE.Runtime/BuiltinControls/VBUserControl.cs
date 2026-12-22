@@ -189,7 +189,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
                 if (!IsShown() || Context is not { } context)
                     return;
                 context.ShowControls();
-                context.ExecuteSubIf("UserControl_Show", null, IsShown);
+                context.RaiseUserControlShow(IsShown);
             });
         }
     }

@@ -42,9 +42,9 @@ public sealed class FlatScrollBarComponentClass : InBoxComponentClass, IDesigner
         new("Arrows", MemberKind.Property, MemberOrigin.Version6, true, true),
         new("Enabled", MemberKind.Property, MemberOrigin.Version6, true, true),
         new("MousePointer", MemberKind.Property, MemberOrigin.Version6, true, true),
-        new("MouseIcon", MemberKind.Property, MemberOrigin.Version6, true, false),
+        new("MouseIcon", MemberKind.Property, MemberOrigin.Version6, true, true),
         new("hWnd", MemberKind.Property, MemberOrigin.Version6, false, false),
-        new("Refresh", MemberKind.Method, MemberOrigin.Version6, false, false),
+        new("Refresh", MemberKind.Method, MemberOrigin.Version6, false, true),
         new("Change", MemberKind.Event, MemberOrigin.Version6, false, true),
         new("Scroll", MemberKind.Event, MemberOrigin.Version6, false, true),
     ];

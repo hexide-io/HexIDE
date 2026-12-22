@@ -102,8 +102,9 @@ public static class AvaloniaMethodsInteroperability
         }
         if (c is VBListView listView && Components.InBox.ListViewComponentClass.Instance.Member(method) is not null)
             return listView.CallMember(method, args);
-        if (c is VBUpDown && (method.Equals("OLEDrag", StringComparison.OrdinalIgnoreCase)
-                              || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase)))
+        if (c is VBImageList or VBFlatScrollBar or VBUpDown && method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase))
+            throw Components.InBox.InBoxComponentClass.AboutBoxRefusal(VB6BuiltIns.ControlTypeName(c));
+        if (c is VBUpDown && method.Equals("OLEDrag", StringComparison.OrdinalIgnoreCase))
             throw new NotImplementedException($"UpDown {method} is not implemented (#1093)");
         if (c is VBAnimation animation && method.ToLowerInvariant() is "open" or "play" or "stop" or "close" or "oledrag" or "aboutbox")
             return animation.Call(method, args);
@@ -111,14 +112,18 @@ public static class AvaloniaMethodsInteroperability
         {
             if (method.Equals("SetFocus", StringComparison.OrdinalIgnoreCase))
                 throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-            if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase) && args.Count == 0)
+            if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase))
             {
+                if (args.Count != 0)
+                {
+                    var error = VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment;
+                    if (receiver is { } flatReceiver && !ExpressionExecutor.IsLateBoundMemberRead(flatReceiver))
+                        throw new VBCompileErrorException(error.Description);
+                    throw new VBRunTimeException(error);
+                }
                 c.InvalidateVisual();
                 return Vb6Value.Nothing;
             }
-            if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase)
-                || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase))
-                throw new NotImplementedException($"FlatScrollBar {method} is not implemented (#1097)");
         }
         if (c is VBDTPicker && (method.Equals("OLEDrag", StringComparison.OrdinalIgnoreCase)
                                 || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase)))
@@ -126,7 +131,8 @@ public static class AvaloniaMethodsInteroperability
         if (c is VBMaskEdBox && Components.InBox.MaskedEdBoxComponentClass.Instance.Member(method) is not null)
             throw VBMaskEdBox.Refused(method);
         if (c is VBTimer)
-            TimerMembers.RefuseMethod(method);
+            throw TimerMembers.MethodError(method, args.Count,
+                receiver is { } timerReference && ExpressionExecutor.IsLateBoundMemberRead(timerReference));
 
         if (c is VBTabStrip strip && TabStripMembers.IsOwn(method))
         {

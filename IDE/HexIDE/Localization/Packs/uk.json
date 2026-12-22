@@ -1235,6 +1235,7 @@
     "Str.Menu.File.MakeWithVb6Fallback": "Створити проєкт за допомогою VB6",
     "Str.Menu.File.MakeWith": "Створити за допомогою",
     "Str.Menu.File.MakeUses": "Типовий набір інструментів створення",
+    "Str.Menu.ToolchainSuffix": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32-розрядна",
     "Str.Menu.File.MakeWith.Bits64": "64-розрядна",

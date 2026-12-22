@@ -623,6 +623,8 @@ public class VBArray
     internal string? DeclaredEnum { get; set; }
     internal UdtTypeDef? ElementRecordType { get; set; }
     internal int? FixedStringWidth { get; set; }
+    internal bool IsLocalFixedStringArray { get; set; }
+    internal object PointerStorage => array;
 
     internal AutoNew? AutoNew { get; set; }
 

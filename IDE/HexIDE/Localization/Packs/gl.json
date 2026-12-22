@@ -1238,6 +1238,7 @@
     "Str.Menu.File.MakeWithVb6Fallback": "Crear proxecto con VB6",
     "Str.Menu.File.MakeWith": "Crear c_on",
     "Str.Menu.File.MakeUses": "Cadea de _ferramentas predeterminada",
+    "Str.Menu.ToolchainSuffix": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bitness": "{0} ({1})",
     "Str.Menu.File.MakeWith.Bits32": "32 bits",
     "Str.Menu.File.MakeWith.Bits64": "64 bits",

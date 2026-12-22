@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using HexIDE.Integration.Tests;
 using HexIDE.Runtime;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
@@ -10,12 +13,28 @@ using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Components.InBox;
 using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Running;
+using HexIDE.Runtime.Serialization;
 using HexIDE.Integration.Tests.Views;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
 
 public class FlatScrollBarRuntimeTests
 {
+    private const string FlatForm = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           ClientWidth = 3000
+           ClientHeight = 1500
+           Begin MSComCtl2.FlatScrollBar Flat1
+              Width = 1500
+              Height = 255
+           End
+        End
+        Attribute VB_Name = "Form1"
+        """;
+
     private static Vb6Value Input(object value) => value switch
     {
         string text => new Vb6Value(text), double number => new Vb6Value(number),
@@ -258,6 +277,78 @@ public class FlatScrollBarRuntimeTests
         Convert.ToInt32(result[1].Value).Should().Be(expected);
     }
 
+    // VB6 SP6 native and p-code: #7588, oracle PR #7682.
+    [AvaloniaTheory]
+    [InlineData("Orientation", "\"1\"", 0, 1)]
+    [InlineData("Orientation", "1.6", 380, 0)]
+    [InlineData("Orientation", "True", 380, 0)]
+    [InlineData("Appearance", "\"2\"", 0, 2)]
+    [InlineData("Appearance", "1.5", 0, 2)]
+    [InlineData("Appearance", "True", 380, 2)]
+    [InlineData("Arrows", "\"1\"", 0, 1)]
+    [InlineData("Arrows", "2.5", 0, 2)]
+    [InlineData("MousePointer", "\"11\"", 0, 11)]
+    [InlineData("MousePointer", "11.5", 0, 12)]
+    [InlineData("MousePointer", "True", 380, 11)]
+    public async Task Measured_enum_and_MousePointer_conversions(string member, string expression, int error, int expected)
+    {
+        var bar = Create();
+        // Start away from both the default and the value stored, so a failed store that resets the property shows.
+        if (member == "Orientation" || error != 0)
+            Bag(bar).TrySetProperty(member, new Vb6Value(member switch { "Orientation" => 0, "Appearance" => 2, _ => 11 }));
+        var context = new ModuleExecutionContext();
+        var environment = new ExecutionEnvironment();
+        context.AllocVariable(environment, "Flat1", new Vb6Value(bar), declaredClass: "MSComCtl2.FlatScrollBar");
+        var result = await ContainerRuntimeHarness.Run(context, environment, $"""
+            On Error Resume Next
+            Flat1.{member} = {expression}
+            Debug.Print Err.Number
+            Debug.Print Flat1.{member}
+            """);
+        result.Should().Equal(new Vb6Value((long)error), new Vb6Value((long)expected));
+    }
+
+    private sealed class Sink : IDeserializeErrorSink
+    {
+        public void LogError(string _) { }
+    }
+
+    // #7588, oracle PR #7682: the assignment succeeds and its readback is a Picture.
+    [AvaloniaFact]
+    public async Task MouseIcon_reads_as_Picture_after_Set_from_Form_Icon()
+    {
+        var icon = LoadPictureFileTests.Literal(Path.Join(RepoTree.Root(), "IDE", "HexIDE.Runtime.Integration.Tests",
+            "TestData", "SavePicture", "x.ico"));
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = new FormDeserializer().Deserialize(project, FlatForm.ReplaceLineEndings("\r\n"), new Sink())!;
+        project.AddForm(form);
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode($$"""
+            Sub Main()
+                Load Form1
+                Set Form1.Icon = LoadPicture({{icon}})
+                Set Form1.Flat1.MouseIcon = Form1.Icon
+                Debug.Print TypeName(Form1.Flat1.MouseIcon)
+                Unload Form1
+            End Sub
+            """);
+        project.AddModule(module);
+        var output = new List<string>();
+        var owner = new Window();
+        var program = new VBProgram(project, new VBWindowContext(new StandaloneStandardLib(owner, "")), null, VBLoader.OpenWindow);
+        VBDebugConsole.Output += output.Add;
+        try
+        {
+            await VBLoader.RunSubMain(program, TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            VBDebugConsole.Output -= output.Add;
+            owner.Close();
+        }
+        output.Should().Equal("Picture");
+    }
+
     [AvaloniaTheory]
     [InlineData("0", false, 0)]
     [InlineData("Empty", false, 0)]
@@ -382,12 +473,101 @@ public class FlatScrollBarRuntimeTests
         root.Calls.Select(c => c.Name).Should().Equal("Flat1_Change", "Flat1_Change");
     }
 
-    [AvaloniaFact]
-    public void Unmeasured_Refresh_arguments_keep_the_existing_refusal()
+    // #7588, oracle PR #7682: late-bound error 450 and the matching early-bound diagnostic.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Refresh_with_an_argument_reports_the_measured_arity_error(bool lateBound)
     {
-        var bar = Create();
-        var act = () => bar.Call("Refresh", [new Vb6Value(1)]);
-        act.Should().Throw<NotImplementedException>().WithMessage("FlatScrollBar Refresh is not implemented (#1097)");
+        var (_, _, context, environment) = ContainerRuntimeHarness.Spawn(FlatForm);
+        if (lateBound)
+        {
+            var result = await ContainerRuntimeHarness.Run(context, environment, """
+                Dim o As Object
+                Set o = Flat1
+                On Error Resume Next
+                o.Refresh 1
+                Debug.Print Err.Number
+                """);
+            Convert.ToInt32(result.Single().Value).Should().Be(450);
+        }
+        else
+        {
+            var act = () => ContainerRuntimeHarness.Run(context, environment, "On Error Resume Next\nFlat1.Refresh 1");
+            await act.Should().ThrowAsync<VBCompileErrorException>()
+                .WithMessage("*Wrong number of arguments or invalid property assignment");
+        }
+    }
+
+    // #7588 round 2: each of these expressions is a late-bound receiver.
+    [AvaloniaTheory]
+    [InlineData("Form1.Controls(\"Flat1\")")]
+    [InlineData("Form1.Controls.Item(\"Flat1\")")]
+    [InlineData("f.Flat1")]
+    public async Task Late_bound_form_lookups_make_Refresh_arity_error_trappable(string receiver)
+    {
+        var output = await ContainerRuntimeHarness.RunSubMain(FlatForm, $$"""
+            Sub Main()
+                Dim f As Object
+                Load Form1
+                Set f = Form1
+                On Error Resume Next
+                {{receiver}}.Refresh 1
+                Debug.Print Err.Number
+                On Error GoTo 0
+                Unload Form1
+            End Sub
+            """);
+        output.Should().Equal(new Vb6Value(450L));
+    }
+
+    // #7539's binding, measured for f As Form and for a form's own name (oracle PR #7698).
+    [AvaloniaTheory]
+    [InlineData("f.Flat1.Refresh 1")]
+    [InlineData("With f\n.Flat1.Refresh 1\nEnd With")]
+    [InlineData("f!Flat1.Refresh 1")]
+    public async Task A_control_reached_through_As_Form_makes_Refresh_arity_error_trappable(string statement)
+    {
+        var output = await ContainerRuntimeHarness.RunSubMain(FlatForm, $$"""
+            Sub Main()
+                Dim f As Form
+                Load Form1
+                Set f = Form1
+                On Error Resume Next
+                {{statement}}
+                Debug.Print Err.Number
+                On Error GoTo 0
+                Unload Form1
+            End Sub
+            """);
+        output.Should().Equal(new Vb6Value(450L));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1.Flat1")]
+    [InlineData("Form1!Flat1")]
+    public async Task A_control_reached_through_its_forms_own_name_keeps_Refresh_arity_a_compile_error(string receiver)
+    {
+        var act = () => ContainerRuntimeHarness.RunSubMain(FlatForm, $$"""
+            Sub Main()
+                Load Form1
+                On Error Resume Next
+                {{receiver}}.Refresh 1
+                Debug.Print Err.Number
+            End Sub
+            """);
+        await act.Should().ThrowAsync<VBCompileErrorException>()
+            .WithMessage("*Wrong number of arguments or invalid property assignment");
+    }
+
+    [AvaloniaFact]
+    public async Task AboutBox_refuses_by_design()
+    {
+        var context = new ModuleExecutionContext();
+        var environment = new ExecutionEnvironment();
+        context.AllocVariable(environment, "Flat1", new Vb6Value(Create()), declaredClass: "MSComCtl2.FlatScrollBar");
+        var act = () => ContainerRuntimeHarness.Run(context, environment, "On Error Resume Next\nFlat1.AboutBox");
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*FlatScrollBar.AboutBox*Microsoft*");
     }
 
     [AvaloniaTheory]

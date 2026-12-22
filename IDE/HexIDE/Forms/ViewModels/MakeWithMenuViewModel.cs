@@ -9,7 +9,10 @@ using HexIDE.Utils;
 
 namespace HexIDE.Forms.ViewModels;
 
-internal sealed record MakeMenuItemViewModel(string Header, ICommand Command, bool IsChecked = false);
+internal sealed record MakeMenuItemViewModel(string Header, ICommand Command, bool IsChecked = false)
+{
+    internal bool IsToolchain { get; init; }
+}
 
 /// <summary>The File menu's Make With and Make Uses lists, rebuilt for the focused project when the menu opens.</summary>
 internal sealed class MakeWithMenuViewModel(ProjectToolchainMakes makes, IMakeChoiceStore choices, IFocusedProjectUtil focus,
@@ -33,24 +36,29 @@ internal sealed class MakeWithMenuViewModel(ProjectToolchainMakes makes, IMakeCh
             var chosen = kept is { } choice ? makes.FindChoice(offered, choice) : offered.FirstOrDefault();
             var bitnesses = offered.Select(toolchain => Is32Bit(toolchain, project)).ToArray();
             var showBitness = bitnesses.Contains(true) && bitnesses.Contains(false);
-            for (var i = 0; i < offered.Count; i++)
+            var entries = offered.Select((toolchain, index) =>
             {
-                var toolchain = offered[i];
                 var header = localization.GetString(toolchain.CaptionKey);
-                if (showBitness && bitnesses[i] is { } is32Bit)
+                if (showBitness && bitnesses[index] is { } is32Bit)
                 {
                     var bits = is32Bit ? localization.GetString("Str.Menu.File.MakeWith.Bits32")
                         : localization.GetString("Str.Menu.File.MakeWith.Bits64");
                     header = string.Format(localization.GetString("Str.Menu.File.MakeWith.Bitness"), header, bits);
                 }
+                return (toolchain, header);
+            });
 
+            foreach (var (toolchain, header) in ToolchainMenuHeaders.Disambiguate(entries, localization,
+                         "Str.Menu.File.MakeWith.Unavailable"))
+            {
                 Makes.Add(new MakeMenuItemViewModel(header, new DelegateCommand(() =>
-                    ReferenceEquals(focus.FocusedOrStartupProject, project) ? makes.MakeOnceAsync(project, toolchain) : Task.CompletedTask)));
+                    ReferenceEquals(focus.FocusedOrStartupProject, project) ? makes.MakeOnceAsync(project, toolchain) : Task.CompletedTask))
+                { IsToolchain = true });
                 Choices.Add(new MakeMenuItemViewModel(header, new DelegateCommand(() =>
                 {
                     if (ReferenceEquals(focus.FocusedOrStartupProject, project))
                         makes.Choose(project, toolchain);
-                }), ReferenceEquals(chosen, toolchain)));
+                }), ReferenceEquals(chosen, toolchain)) { IsToolchain = true });
             }
 
             if (kept is { } unavailable && chosen is null)
