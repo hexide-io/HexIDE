@@ -62,3 +62,68 @@ Windows.
   3 and 4.
 - **Phase 2:** main never reached `Form_Load` and wrote nothing. It exited with code 0 and printed nothing about why.
   That wasn't investigated: main refuses most of the prefix-rule texts on purpose (slice 3, #5090).
+
+## Lower-case property names, and a decimal comma by the build's locale (2026-12-22, #7596, #7644, `/make`, native and p-code, SP6)
+
+### Lower-case property names (#7596)
+
+**Asked because** HexIDE's carried UpDown reader matches saved property names by exact case. A block saved with
+`left = 150` ran at 0, 0.
+
+**The probe.** ca, VB6 SP6 `/make`, native code and p-code, each EXE run on the Win10 guest's console. Form1 holds a Frame
+with:
+- UpDown1 saved with `left = 150`, `top = 450` and `visible = 0   'False`;
+- UpDown2 spelled as VB6 writes it, at 600, 450, with `Visible = 0`;
+- Text1, a TextBox saved with `left = 1050`, `top = 450` and `visible = 0`.
+
+UpDown3, on the form, is saved like UpDown1, at 2700, 450.
+
+**The build logged no load error.** In `Form_Activate` and after `Show`, native and p-code alike:
+
+| Control | Left, Top, Width, Height | Visible |
+|---|---|---|
+| UpDown1 | 150, 450, 255, 495 | False |
+| UpDown2 | 600, 450, 255, 495 | False |
+| Text1 | 1050, 450, 600, 285 | False |
+| UpDown3 | 2700, 450, 255, 495 | False |
+
+**So VB6 matches a saved property name whatever its case,** in an ActiveX control's block as in an intrinsic one's,
+inside a container and on the form.
+
+### A decimal comma, by the build's locale (#7644)
+
+**Asked because** #7644 reads a .frm's numbers in the invariant culture. A review of it found that a `Size = 9,75`,
+which HexIDE's main reads under de-DE, then fell back to 8. The question was what VB6 makes of a comma there.
+
+**The probe.** fa, VB6 SP6 `/make`, native code and p-code. Form1 holds Labels whose Font blocks save
+`Size = 9,75`, `9.75`, `12,5` and `8,25`, and a Line saved with `X1 = 100,5` and `X2 = 200.5`. Each was built twice:
+under the guest's en-GB, and with `Set-Culture de-DE` first. The EXE ran on the console and read each `Font.Size` and
+`X1` and `X2`. The guest's en-GB was restored afterwards, and its International values matched the copy saved before.
+
+| Saved | Built under en-GB | Built under de-DE |
+|---|---|---|
+| `Size = 9,75` | **load error**: "Property Size in Font had an invalid value." | 9.75 |
+| `Size = 9.75` | accepted | **9.75** |
+| `Size = 12,5` | load error | 12 (MS Sans Serif's nearest size, it seems; not checked) |
+| `Size = 8,25` | load error | 8.25 |
+| `X1 = 100,5` | **load error**: "Property X1 in Line1 had an invalid value." | 100 |
+| `X2 = 200.5` | accepted | 200 |
+| `Size = Infinity` | load error | load error |
+| `Size = 1.234,5` | load error | load error |
+
+A load error fails the build: "Errors during load. … could not be loaded. Build of 'fa.exe' failed." The form's `.log`
+names each line. So the en-GB values above come only from those logs. The Infinity and `1.234,5` rows are from two
+earlier builds that also held them.
+
+**What it shows:**
+- **A period is always a decimal point.** Under de-DE, where the period is the group separator, `9.75` read 9.75, not 975.
+- **The build locale's own decimal separator is also accepted.** Under de-DE, a comma reads as a decimal point. Under
+  en-GB, a comma is a load error, not a group separator.
+- **A group separator isn't accepted** in either locale: `1.234,5` was refused under de-DE too.
+- **A Line's coordinates load as whole twips**, with the comma or the period alike.
+- **The obvious guess was that a .frm is locale-free,** since VB6 writes `9.75` in its own templates. It is not, for
+  reading. What VB6's IDE writes under de-DE needs a save from the IDE, and is not measured here.
+
+**HexIDE.** Main reads a .frm's numbers in the process culture, which is invariant inside the IDE. There, `9,75` would read
+as 975, with the comma taken as a group separator (reasoned, not run). Under de-DE in Standalone it read 9.75 (measured
+by the review of #7644).
