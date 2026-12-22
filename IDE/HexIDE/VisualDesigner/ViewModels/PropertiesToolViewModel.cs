@@ -91,7 +91,9 @@ public partial class PropertiesToolViewModel : Tool
         SelectedProperty = selected != null && matches.Contains(selected) ? selected : null;
     }
 
-    private PropertyClass? lastSelectedPropertyClass;
+    // By name, since a form's BorderStyle and a label's are two properties of one name, and a row the designer can't read has none
+    // of its own. Missing either would select Caption, and the next key typed would replace it (#7855).
+    private string? lastSelectedName;
 
     public ComponentInstanceViewModel? SelectedComponentProxy
     {
@@ -215,7 +217,7 @@ public partial class PropertiesToolViewModel : Tool
                             CategorizedProperties.Add(row);
                         }
 
-                        SelectedProperty = (lastSelectedPropertyClass is { } last ? properties.GetValueOrDefault(last) : null) ??
+                        SelectedProperty = Properties.FirstOrDefault(row => row.Name.Equals(lastSelectedName, StringComparison.OrdinalIgnoreCase)) ??
                                            /* hardcoded default properties */
                                            properties.GetValueOrDefault(VBProperties.CaptionProperty) ??
                                            properties.GetValueOrDefault(VBProperties.IntervalProperty) ??
@@ -233,6 +235,12 @@ public partial class PropertiesToolViewModel : Tool
 
     private void ShowModule(ModuleDefinition? module)
     {
+        // Announced again at a change of focus, as a designer is: the row stays, for the click that moved the focus here.
+        if (module != null && ReferenceEquals(module, currentModule) && allProperties is [PropertyViewModel shown])
+        {
+            shown.UpdateValueNoRaise(module.Name);
+            return;
+        }
         currentDocumentSub?.Dispose();
         currentDocumentSub = null;
         currentDocument = null;
@@ -317,10 +325,8 @@ public partial class PropertiesToolViewModel : Tool
 
     private void OnSelectedPropertyChanged()
     {
-        if (selectedProperty?.ModelledProperty is { } property)
-        {
-            lastSelectedPropertyClass = property;
-        }
+        if (selectedProperty is { } property and not PropertyCategoryViewModel)
+            lastSelectedName = property.Name;
     }
 
     internal static bool IsPicture(PropertyClass property) =>

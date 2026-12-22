@@ -22,8 +22,9 @@ namespace HexIDE.Integration.Tests.Views;
 public sealed class PropertiesSelectionKeptTests : IDisposable
 {
     private const string Source = "VERSION 5.00\r\nBegin VB.Form Form1\r\n   ClientHeight = 3300\r\n   ClientWidth = 4000\r\n"
-        + "   Begin VB.CommandButton Command1\r\n      Caption = \"One\"\r\n      Height = 495\r\n      Left = 120\r\n      Top = 120\r\n      Width = 1215\r\n   End\r\n"
-        + "   Begin VB.CommandButton Command2\r\n      Caption = \"Two\"\r\n      Height = 495\r\n      Left = 120\r\n      Top = 720\r\n      Width = 1215\r\n   End\r\n"
+        + "   Begin VB.CommandButton Command1\r\n      Caption = \"One\"\r\n      Height = 495\r\n      HelpContextID = 5\r\n      Left = 120\r\n      Top = 120\r\n      Width = 1215\r\n   End\r\n"
+        + "   Begin VB.CommandButton Command2\r\n      Caption = \"Two\"\r\n      Height = 495\r\n      HelpContextID = 5\r\n      Left = 120\r\n      Top = 720\r\n      Width = 1215\r\n   End\r\n"
+        + "   Begin VB.Label Label1\r\n      Caption = \"Three\"\r\n      Height = 495\r\n      Left = 120\r\n      Top = 1320\r\n      Width = 1215\r\n   End\r\n"
         + "End\r\nAttribute VB_Name = \"Form1\"\r\n";
 
     private readonly EventBus bus = new();
@@ -79,6 +80,63 @@ public sealed class PropertiesSelectionKeptTests : IDisposable
         var width = grid.Properties.Single(row => row.ModelledProperty == VBProperties.WidthProperty);
         grid.SelectedProperty.Should().BeSameAs(width);
         list.SelectedItem.Should().BeSameAs(width);
+    }
+
+    // Falling back to Caption here would put the next key typed into a caption nobody chose. A form's BorderStyle and a label's
+    // are two properties of one name, and HelpContextID is a line HexIDE only carries, with no property behind its row.
+    [AvaloniaTheory]
+    [InlineData("Form1", "BorderStyle", "Label1")]
+    [InlineData("Label1", "BorderStyle", "Form1")]
+    [InlineData("Command1", "HelpContextID", "Command2")]
+    public void Selecting_another_control_keeps_the_property_of_that_name(string from, string name, string to)
+    {
+        Select(from);
+        window.UpdateLayout();
+        var list = Show("AlphabeticPropertiesTab", "AlphabeticProperties");
+        list.SelectedItem = grid.Properties.Single(row => row.Name == name);
+
+        Select(to);
+        window.UpdateLayout();
+
+        var same = grid.Properties.Single(row => row.Name == name);
+        grid.SelectedProperty.Should().BeSameAs(same);
+        list.SelectedItem.Should().BeSameAs(same);
+    }
+
+    // As VB6 does (docs/vb6-fidelity-oracle/which-property-is-selected-for-another-control.md).
+    [AvaloniaFact]
+    public void A_control_without_the_property_selects_its_caption_which_is_then_the_one_kept()
+    {
+        Select("Form1");
+        window.UpdateLayout();
+        grid.SelectedProperty = grid.Properties.Single(row => row.Name == "BorderStyle");
+
+        var selected = new[] { "Command1", "Label1" }.Select(control =>
+        {
+            Select(control);
+            window.UpdateLayout();
+            return grid.SelectedProperty?.Name;
+        }).ToArray();
+
+        selected.Should().Equal("Caption", "Caption");
+    }
+
+    [AvaloniaFact]
+    public void Announcing_the_same_module_again_keeps_its_row_and_shows_its_name_now()
+    {
+        var list = Show("AlphabeticPropertiesTab", "AlphabeticProperties");
+        var module = new ModuleDefinition(designer.FormDefinition!.Owner, "Module1", ModuleKind.StandardModule);
+        bus.Publish(new ModulePropertiesSelectedEvent(module));
+        window.UpdateLayout();
+        var row = grid.Properties.Should().ContainSingle().Subject;
+
+        module.Name = "Renamed";
+        bus.Publish(new ModulePropertiesSelectedEvent(module));
+        window.UpdateLayout();
+
+        grid.Properties.Should().ContainSingle().Which.Should().BeSameAs(row, "a click on it that moved the focus here is still on its way");
+        ((PropertyViewModel)row).Value.Should().Be("Renamed");
+        list.SelectedItem.Should().BeSameAs(row);
     }
 
     [AvaloniaTheory]
