@@ -174,10 +174,10 @@ public class WorkflowActionTests
             uses.Should().Contain(use => $"{use.Ref} {use.Comment}" == commit, "a reviewed commit nothing uses has gone stale");
     }
 
-    // The job that holds the release signing key pins its actions by commit, so a tag moved upstream can't reach the
-    // key (#4740), and so does the job building hexide-pack, which publishers run with theirs (#5317). Each commit is the
-    // release named beside it, of the reviewed major version, checked against the tag through GitHub's API: on 2026-11-23,
-    // and setup-dotnet's on 2026-11-29. Bumping one means checking the new commit the same way.
+    // publish.yml pins its actions by commit, so a tag moved upstream can't reach the signing key (#4740) or anything else
+    // a release builds and uploads (#5853). Each commit is the release named beside it, of the reviewed major version,
+    // checked against the tag through GitHub's API, all four last on 2026-12-22. Bumping one means checking the new commit
+    // the same way.
     private static readonly Dictionary<string, string> ReviewedCommits = new()
     {
         ["actions/checkout"] = "3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",

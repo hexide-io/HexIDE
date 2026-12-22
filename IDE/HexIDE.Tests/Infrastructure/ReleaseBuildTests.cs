@@ -283,14 +283,42 @@ public partial class ReleaseBuildTests
             "the draft may have been published while the run built");
     }
 
-    // The release job handles every download's bytes last, with a token that can write to the repository, so a tag moved
-    // upstream mustn't change what runs there (#5852's review).
+    // These jobs build, sign and upload what people download. A tag moved upstream mustn't change what runs in any of them:
+    // packer builds what runs beside the signing key, and addins builds what it signs (#5852's review, #5853).
     [Fact]
-    public void The_release_job_pins_its_actions_by_commit()
+    public void Every_publish_action_is_pinned_by_commit()
     {
-        var uses = Regex.Matches(PublishJob("release"), @"(?m)^\s+(?:- )?uses: (\S+)").Select(m => m.Groups[1].Value).ToArray();
+        var uses = Regex.Matches(Publish, @"(?m)^\s*(?:- )?[""']?uses[""']?\s*:\s*(.+)$").Select(m => m.Groups[1].Value.Trim()).ToArray();
 
-        uses.Should().HaveCount(3).And.OnlyContain(action => Regex.IsMatch(action, @"@[0-9a-f]{40}$"));
+        uses.Should().NotBeEmpty();
+        uses.Where(action => !Regex.IsMatch(action, @"^[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$")).Should().BeEmpty(
+            "publish.yml pins every action by commit, with the release it is beside it");
+    }
+
+    // A job with no permissions of its own takes the workflow's, so both levels are read. Only creating the release writes.
+    [Fact]
+    public void Only_the_release_job_can_write()
+    {
+        var split = Publish.IndexOf("\njobs:\n", StringComparison.Ordinal);
+        string[] Granted(string text, string indent)
+        {
+            var blocks = Regex.Matches(text, $@"(?m)^{indent}permissions:([^\n]*)\n((?:{indent}  [^\n]*\n)*)");
+            blocks.Count.Should().BeLessThanOrEqualTo(1);
+            return blocks.SelectMany(m => (m.Groups[1].Value + "\n" + m.Groups[2].Value).Split('\n'))
+                .Select(line => line.Trim()).Where(line => line.Length > 0 && !line.StartsWith('#')).ToArray();
+        }
+
+        Granted(Publish[..split], "").Should().Equal("contents: read");
+        var jobs = Regex.Matches(Publish[split..], @"(?m)^  ([a-z][\w-]*):\n").Select(m => m.Groups[1].Value).ToList();
+        jobs.Should().Contain(["preflight", "packer", "addins", "sign-addins", "build", "release"]);
+        foreach (var job in jobs)
+        {
+            var granted = Granted(PublishJob(job), "    ");
+            if (job == "release")
+                granted.Should().Equal("contents: write");
+            else if (granted.Length > 0)
+                granted.Should().Equal(["contents: read"], $"{job} only reads the repository");
+        }
     }
 
     [Fact(Skip = "The CI shell guard runs on Linux", SkipUnless = nameof(IsLinux))]

@@ -35,5 +35,5 @@ case "$state" in
     draft)
         echo "$tag has a draft release: this run replaces its assets, which is fine until it is published." ;;
     *)
-        echo "$tag has no release yet." ;;
+        echo "$tag has no published release, and no draft this token can see." ;;
 esac
