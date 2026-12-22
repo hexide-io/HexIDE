@@ -7,14 +7,22 @@ design surface or a trust surface. Tracked by [#7491](https://github.com/hexide-
 ## ADDED Requirements
 
 ### Requirement: A look SHALL be registered only by an owner granted it
-An owner SHALL register a look only when HexIDE's own grant table names that look id for it, and only a package signed
-by the first-party key SHALL hold such a grant. A look's dictionary SHALL hold only control themes keyed on the types
-in HexIDE's look allowlist, and icon images keyed on the IDE's icon keys. One key outside those SHALL refuse the whole
-look, and the refusal SHALL be logged naming the key.
+An owner SHALL register a look only when HexIDE's own grant table names that look id for it, and SHALL name it only by a
+text key the same grant gives it. Only HexIDE's own add-ins SHALL hold such a grant: the Basic provider HexIDE composes,
+and, once that provider is a package ([#3411](https://github.com/hexide-io/HexIDE/issues/3411)'s phase 3), only a package
+signed by the first-party key.
 
 #### Scenario: A signed third-party package registers a look
 - **WHEN** a package not signed by the first-party key registers a look
 - **THEN** it is refused, and no look is listed for it
+
+#### Scenario: A package takes the provider's id
+- **WHEN** a package with the Basic provider's id, which HexIDE didn't compose, registers the provider's look
+- **THEN** it is refused, whoever signed it, while the composed provider holds the grant
+
+### Requirement: A look's dictionary SHALL hold only what a look may restyle
+A look's dictionary SHALL hold only control themes keyed on the types in HexIDE's look allowlist, and icon images keyed on
+the IDE's icon keys. One key outside those SHALL refuse the whole look, and the refusal SHALL be logged naming the key.
 
 #### Scenario: A look holds a text key
 - **WHEN** a granted owner's look dictionary holds a `Str.*` key, at its top or in a merged dictionary
@@ -22,9 +30,9 @@ look, and the refusal SHALL be logged naming the key.
 
 ### Requirement: A look's themes SHALL set only presentational properties
 Every setter in a look's control themes, including those under nested selectors, SHALL set a property on HexIDE's
-allowlist of presentational properties, with a constant value or a reference to a colour theme key. A setter of any
-other property, or with any other binding, SHALL refuse the whole look, and the refusal SHALL be logged naming the
-selector and the property.
+allowlist of presentational properties, with a constant value or, for a colour, a reference to a colour theme key. A
+setter of any other property, or with any other binding, SHALL refuse the whole look, and the refusal SHALL be logged
+naming the selector and the property.
 
 #### Scenario: A look sets a button's command
 - **WHEN** a granted owner's look holds a theme for buttons that sets `Command`
@@ -33,6 +41,28 @@ selector and the property.
 #### Scenario: A look hides controls on hover
 - **WHEN** a granted owner's look sets `IsVisible` under a pointer-over selector
 - **THEN** the whole look is refused, and the log names the selector and the property
+
+### Requirement: A look's theme MAY be based on the core's own theme for the same type
+A theme MAY be based on the core look's own theme for the same control type, known by being that very theme. What the
+core's theme sets SHALL NOT be checked, since the core look sets it already; what the look's theme sets over it SHALL be.
+A theme based on any other SHALL be checked with its base, and one based on the core's theme for another type SHALL refuse
+the whole look.
+
+#### Scenario: A look builds on the core's text box
+- **WHEN** a granted owner's theme for text boxes is based on the core's theme for text boxes and sets a background
+- **THEN** it is accepted, and the text box keeps the core's Cut, Copy and Paste menu
+
+#### Scenario: A look borrows the core's theme for another control
+- **WHEN** a granted owner's theme for toggle buttons is based on the core's theme for buttons
+- **THEN** the whole look is refused, and the log names both types
+
+### Requirement: A look's theme SHALL NOT leave a control drawing nothing
+A theme with no template, its own or its base's, set whatever the control's state, SHALL refuse the whole look, since a
+theme for a type replaces the core's. So SHALL a theme that makes a control's text colour transparent or unset.
+
+#### Scenario: A look leaves out a template
+- **WHEN** a granted owner's look holds a theme for buttons with colours and no template, based on nothing
+- **THEN** the whole look is refused, and every button is still drawn
 
 ### Requirement: A look SHALL restyle only the IDE's chrome
 A look SHALL apply to the main window and to the IDE dialogs on HexIDE's allowlist. It SHALL NOT change how the form
