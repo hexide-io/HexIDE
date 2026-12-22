@@ -36,6 +36,11 @@ If the mark can't be written, the save is refused: the file is left as it was, y
 says why. Save it somewhere else with Save As. A drive that can't hold a mark at all, FAT32 or exFAT on Windows, takes
 the save without one, and the log says so.
 
+**Crash recovery keeps it too** (#7619). A backup records whether each file's code was to keep its mark. Code a restore
+puts back from the backup, because its file is gone or no longer carries a mark, is asked about before it runs, and a
+save writes a mark onto the file it gets. A backup an older version of HexIDE took doesn't say, so code it puts back
+with no file of its own is taken as downloaded.
+
 `HexIDE.Standalone --allow-downloaded` runs the code once and removes nothing.
 
 ## Language servers
@@ -101,7 +106,6 @@ These are gaps, not guarantees. Code that reaches HexIDE without a mark runs wit
 - **A save to a drive that can't hold a mark.** On Windows, FAT32 and exFAT refuse a mark with ERROR_INVALID_NAME
   (measured 2026-12-21), so a downloaded module saved there loses it. On macOS a FAT drive keeps it, in a `._` file
   beside it (measured the same day).
-- **A backup crash recovery puts back** for a file that's gone comes back without its mark (#7619).
 - **macOS: reasoned, not checked.** A test sets the attribute and reads it back, but it runs only on CI's macOS job,
   and no real download has been checked.
 - **A file changed on disk after a Yes.** A Yes is for the file by its path, so new content at the same path, read in
