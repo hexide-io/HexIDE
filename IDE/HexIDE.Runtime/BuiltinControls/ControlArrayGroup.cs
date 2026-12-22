@@ -157,6 +157,7 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         owners.AddOrUpdate(control, this);
         hosts[index] = parent;
         FormControls?.Loaded(control);
+        var placedBeforeEvents = false;
         if (control is VBUserControl userControl && templateControl is VBUserControl attachedTemplate
             && Program is { } program && bag is not null)
         {
@@ -175,6 +176,12 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
                 if (FormControls is { } form && AvaloniaInterop.TabOrder.HasTabIndex(control))
                     AvaloniaInterop.TabOrder.Append(control, form);
                 userControl.AttachLike(attachedTemplate, program, tmpl.BaseClass.ClassName);
+                if (AvaloniaInterop.UserControlMembers.Windowless(control))
+                {
+                    // #7641 Form Q: Extender.ZOrder 0 in the windowless element's Resize stands after Load.
+                    ControlStacking.PlaceUnder(control, windowless: true, parent);
+                    placedBeforeEvents = true;
+                }
                 parent.Children.Add(control);
                 await userControl.StartLoaded(attachedTemplate, bag);
             }
@@ -197,7 +204,8 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
             line.Resolve(scale);
         // Under every control of its plane already there, where VB6 puts a loaded CommandButton (measured, #1497). A
         // project UserControl's plane is its .ctl's Windowless setting, as when the form placed its template (#7631).
-        ControlStacking.PlaceUnder(control, componentClass.IsWindowless || AvaloniaInterop.UserControlMembers.Windowless(control), parent);
+        if (!placedBeforeEvents)
+            ControlStacking.PlaceUnder(control, componentClass.IsWindowless || AvaloniaInterop.UserControlMembers.Windowless(control), parent);
         if (control.Parent is null)
             parent.Children.Add(control);
         if (control is VBUserControl loaded)

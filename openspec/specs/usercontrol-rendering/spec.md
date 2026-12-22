@@ -369,6 +369,13 @@ Measured in [#6800](https://github.com/hexide-io/HexIDE/issues/6800) and [the #4
 - **AND** the element takes the template's live Left, Top, Width and Height before Resize runs
 - **AND** the element stays hidden throughout Load
 
+#### Scenario: Bringing a loaded element to the front in its creation Resize
+- **WHEN** a UserControl array element calls `Extender.ZOrder 0` in its Resize during Load
+- **THEN** a windowless element SHALL remain at the front of its plane after Load returns
+- **AND** a windowed element SHALL finish Load below its template
+
+Measured in [#7641](../../../docs/vb6-fidelity-oracle/what-zorder-does-at-run-time.md#zorder-in-a-loaded-elements-own-resize-2026-12-22-7641-make-native-and-p-code-sp6).
+
 #### Scenario: Transferring properties from the template
 - **WHEN** the template writes into the fresh Load bag
 - **THEN** the bag stores Integer, Long, String, Boolean, Single, Double, Currency, Date and Null as written
