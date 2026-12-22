@@ -696,8 +696,12 @@ public partial class CodeEditorView : UserControl
             _languageFeatures.AttachHover(TextEditor, () => _markerService?.Markers ?? [], vm.DiagnosticContent, uri =>
             {
                 if (uri.IsFile) vm.OpenHoverFile(uri);
-                else if (uri.Scheme is "http" or "https" && TopLevel.GetTopLevel(this) is { } top)
-                    _ = top.Launcher.LaunchUriAsync(uri);
+                // As a document link goes: the label is the server's, so its address is shown and asked about (#7807).
+                else if (uri.Scheme is "http" or "https")
+                {
+                    _languageFeatures?.Hover?.Dismiss(); // or the tip could cover the question
+                    vm.FollowDocumentLinkAsync(uri.AbsoluteUri).ListenErrors();
+                }
             }, () => _hoverCts?.Cancel(), handlePointer: false);
 
             // IntelliSense completion
