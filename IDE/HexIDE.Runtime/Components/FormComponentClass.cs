@@ -245,41 +245,47 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
 
     internal VBFormRuntime InstantiateWindow(ComponentInstance instance, bool menuBar, bool menus)
     {
-        var form = new VBFormRuntime()
+        var form = new VBFormRuntime();
+        try
         {
-            Title = instance.GetPropertyOrDefault(CaptionProperty),
-            Width = instance.GetPropertyOrDefault(WidthProperty),
-            Height = instance.GetPropertyOrDefault(HeightProperty) + (menuBar ? VBLoader.MenuBarHeight : 0),
-            [AttachedProperties.BackColorProperty] = instance.GetPropertyOrDefault(BackColorProperty),
-            [AttachedProperties.ForeColorProperty] = instance.GetPropertyOrDefault(ForeColorProperty),
-            [AttachedProperties.FontProperty] = instance.GetPropertyOrDefault(FontProperty),
-            [AttachedProperties.MousePointerProperty] = instance.GetPropertyOrDefault(MousePointerProperty),
-            Cursor = instance.GetPropertyOrDefault(MousePointerProperty).ToCursor(),
-            WindowStartupLocation = instance.GetPropertyOrDefault(StartUpPositionProperty).ToAvalonia(),
-            CenterOnShow = instance.GetPropertyOrDefault(StartUpPositionProperty) == VBStartupPosition.StartUpScreen,
-            ShowInTaskbar = instance.GetPropertyOrDefault(ShowInTaskbarProperty),
-            IsEnabled = instance.GetPropertyOrDefault(EnabledProperty),
-            Position = new PixelPoint((int)instance.GetPropertyOrDefault(LeftProperty), (int)instance.GetPropertyOrDefault(TopProperty))
-        };
-        if (instance.GetPropertyOrDefault(TagProperty) is {} tag)
-            form.Tag = tag;
-        AttachedProperties.SetKeyPreview(form, instance.GetPropertyOrDefault(KeyPreviewProperty));
-        VBProps.SetName(form, instance.GetPropertyOrDefault(NameProperty));
-        // The frame its Width and Height include at run time (#1072).
-        // And the window that frame is drawn as: its border, caption bar and buttons (#1575).
-        var chrome = AvaloniaInterop.FormChrome.Read(instance, menus);
-        AvaloniaInterop.FormFrame.Set(form, chrome, menuBar);
-        AvaloniaInterop.FormPosition.FromClient(form, instance.GetPropertyOrDefault(LeftProperty),
-            instance.GetPropertyOrDefault(TopProperty), chrome, menuBar);
-        chrome.Apply(form);
-        // And the icon it carries: its own, none, or the shared neutral default (#1594, #4187).
-        AvaloniaInterop.FormIcon.Read(instance).Apply(form);
-        // The state the form's file gives it, which it shows in: `WindowState = 2 'Maximized` (#1152, measured). It is kept
-        // as the line it was read with, so the designer and the file are unchanged.
-        if (VBLoader.RawNumber(instance, "WindowState") is { } state
-            && Interpreter.FormMembers.AvaloniaWindowState(state) is { } windowState)
-            form.WindowState = windowState;
-        return form;
+            form.Title = instance.GetPropertyOrDefault(CaptionProperty);
+            form.Width = instance.GetPropertyOrDefault(WidthProperty);
+            form.Height = instance.GetPropertyOrDefault(HeightProperty) + (menuBar ? VBLoader.MenuBarHeight : 0);
+            form[AttachedProperties.BackColorProperty] = instance.GetPropertyOrDefault(BackColorProperty);
+            form[AttachedProperties.ForeColorProperty] = instance.GetPropertyOrDefault(ForeColorProperty);
+            form[AttachedProperties.FontProperty] = instance.GetPropertyOrDefault(FontProperty);
+            form[AttachedProperties.MousePointerProperty] = instance.GetPropertyOrDefault(MousePointerProperty);
+            form.Cursor = instance.GetPropertyOrDefault(MousePointerProperty).ToCursor();
+            form.WindowStartupLocation = instance.GetPropertyOrDefault(StartUpPositionProperty).ToAvalonia();
+            form.CenterOnShow = instance.GetPropertyOrDefault(StartUpPositionProperty) == VBStartupPosition.StartUpScreen;
+            form.ShowInTaskbar = instance.GetPropertyOrDefault(ShowInTaskbarProperty);
+            form.IsEnabled = instance.GetPropertyOrDefault(EnabledProperty);
+            form.Position = new PixelPoint((int)instance.GetPropertyOrDefault(LeftProperty), (int)instance.GetPropertyOrDefault(TopProperty));
+            if (instance.GetPropertyOrDefault(TagProperty) is {} tag)
+                form.Tag = tag;
+            AttachedProperties.SetKeyPreview(form, instance.GetPropertyOrDefault(KeyPreviewProperty));
+            VBProps.SetName(form, instance.GetPropertyOrDefault(NameProperty));
+            // The frame its Width and Height include at run time (#1072).
+            // And the window that frame is drawn as: its border, caption bar and buttons (#1575).
+            var chrome = AvaloniaInterop.FormChrome.Read(instance, menus);
+            AvaloniaInterop.FormFrame.Set(form, chrome, menuBar);
+            AvaloniaInterop.FormPosition.FromClient(form, instance.GetPropertyOrDefault(LeftProperty),
+                instance.GetPropertyOrDefault(TopProperty), chrome, menuBar);
+            chrome.Apply(form);
+            // And the icon it carries: its own, none, or the shared neutral default (#1594, #4187).
+            AvaloniaInterop.FormIcon.Read(instance).Apply(form);
+            // The state the form's file gives it, which it shows in: `WindowState = 2 'Maximized` (#1152, measured). It is kept
+            // as the line it was read with, so the designer and the file are unchanged.
+            if (VBLoader.RawNumber(instance, "WindowState") is { } state
+                && Interpreter.FormMembers.AvaloniaWindowState(state) is { } windowState)
+                form.WindowState = windowState;
+            return form;
+        }
+        catch
+        {
+            VBLoader.CloseRefusedWindow(form.Close);
+            throw;
+        }
     }
 
     // VB6 SP6's designer resets these on a different BorderStyle (#1596, oracle PR #5216).
