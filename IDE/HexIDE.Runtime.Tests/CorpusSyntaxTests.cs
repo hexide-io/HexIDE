@@ -355,7 +355,6 @@ public class CorpusSyntaxTests : BaseVBTestFixture
     [InlineData("a}b")]
     [InlineData("a:b")]
     [InlineData("a/b", true)]
-    [InlineData("a\"]\"b")] // HexIDE's existing lookup, not a measured one: VB6 is unmeasured (#7252).
     // #7225: VB6 SP6 native and p-code measurements for direct reads: https://github.com/hexide-io/HexIDE/pull/7224
     [InlineData("a'b")]
     [InlineData("a\"b")]
@@ -400,6 +399,26 @@ public class CorpusSyntaxTests : BaseVBTestFixture
             """);
 
         (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message
+            .Should().Be("Compile error:\n\nSyntax error");
+    }
+
+    // VB6 SP6 native and p-code, b6 and b7: https://github.com/hexide-io/HexIDE/pull/7682
+    [Theory]
+    [InlineData("a\"]\"b")]
+    [InlineData("a]b")]
+    public async Task A_closing_bracket_ends_the_bang_key(string key)
+    {
+        var literal = key.Replace("\"", "\"\"");
+        var run = () => Run($$"""
+            Sub Main()
+                Dim c As New Collection
+                c.Add "found", "{{literal}}"
+                Debug.Print c![{{key}}]
+            End Sub
+            Main
+            """);
+
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.ReplaceLineEndings("\n")
             .Should().Be("Compile error:\n\nSyntax error");
     }
 

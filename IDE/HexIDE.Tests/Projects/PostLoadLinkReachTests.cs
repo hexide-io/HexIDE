@@ -130,8 +130,36 @@ public sealed class PostLoadLinkReachTests : IDisposable
             path => { read.Add(path); return false; });
         var definition = Project(project, Through(project));
 
-        trust.Unapproved(definition).Should().Equal(new UntrustedFile(Through(project), CodeOrigin.Downloaded));
+        // Said to lead away, never to be marked: nobody read a mark (#6914).
+        trust.Unapproved(definition).Should().Equal(new UntrustedFile(Through(project), CodeOrigin.OffThisComputer));
         read.Should().NotContain(path => path.Contains(@"\L\", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // A mark HexIDE read before the folder became a link stays recorded, and a Yes goes to remove the marks it read, which
+    // reads the file first. Through the link, that contacts the host, so a file that leads away isn't one of them (#6914).
+    [Fact(Skip = Skip, SkipUnless = nameof(CanStandIn))]
+    public async Task A_Yes_leaves_alone_a_marked_file_whose_path_came_to_lead_off_this_computer()
+    {
+        var project = StandIn();
+        var through = Through(project);
+        var baselines = Substitute.For<IFileBaselineStore>();
+        var removed = new List<string>();
+        var windows = Substitute.For<IWindowManager>();
+        windows.MessageBox(default!, default, default, default, default, default).ReturnsForAnyArgs(MessageBoxResult.Yes);
+        var strings = Substitute.For<ILocalizationService>();
+        strings.GetString(Arg.Any<string>()).Returns("{0}");
+        var trust = new CodeTrust(windows, strings, baselines: baselines)
+        {
+            ReadMark = path => string.Equals(path, through, StringComparison.OrdinalIgnoreCase) ? [1] : null,
+            RemoveMark = path => { removed.Add(path); return true; },
+        };
+        trust.Observe(through);
+
+        (await trust.AskAsync("Probe", trust.Unapproved(Project(project, through)))).Should().BeTrue();
+
+        baselines.ReceivedCalls().Should().BeEmpty("a mark that may be removed is one whose file is looked at first");
+        removed.Should().BeEmpty();
+        trust.Unapproved(Project(project, through)).Should().BeEmpty("the Yes still lets it run");
     }
 
     // Save As records that the code under the new name came with the old one's mark: measured contacting the host by

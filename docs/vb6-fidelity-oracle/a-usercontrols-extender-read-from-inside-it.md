@@ -268,3 +268,24 @@ A `Badge` and an `Own` are then added with `Controls.Add`. The rows gave the sam
   `Visible` was False in both.
 - **`TabIndex`, `TabStop`, `CausesValidation`, `DragMode`, `HelpContextID` and `WhatsThisHelpID`** read the same in
   ReadProperties, Resize and Show.
+
+## When `UserControl_Hide` and `UserControl_Show` run as `Visible` changes (2026-12-22, #6899, `/make`, native and p-code, SP6)
+
+**The probe.** v6899h, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on
+2026-12-22 (hexide-int). The two builds logged the same lines. Form1 holds one Badge, with nothing else on the form. `Sub Main`
+ran each statement with two `DoEvents` after it.
+
+| Statement | During it | At the `DoEvents` |
+|---|---|---|
+| `Form1.Show` | Badge Initialize, Resize; Form1 Load, Resize | Badge Show; Form1 Activate |
+| `Badge1.Visible = False` | **Badge Hide** | Form1 GotFocus |
+| `Badge1.Visible = True` | nothing | **Badge Show**; Form1 LostFocus |
+| `Extender.Visible = False`, in the control's own code | Badge Hide, before the next line ran | Form1 GotFocus |
+| `Extender.Visible = True`, there | nothing | Badge Show; Form1 LostFocus |
+| both, False then True, there | Badge Hide | Form1 GotFocus; Badge Show; Form1 LostFocus |
+| `Visible = False`, no `DoEvents`, `Visible = True` | Badge Hide | Form1 GotFocus; Badge Show; Form1 LostFocus |
+| `Form1.Hide`, then `Form1.Show` | nothing | **no Hide and no Show,** whether the control was visible or not |
+| `Unload Form1` | Form1 QueryUnload, Unload; Badge Resize, Terminate. **No Hide** | |
+
+- **Hide runs inside the assignment, and Show waits for the program's next `DoEvents`.** `Extender.Visible` read the new
+  value on the line after either.

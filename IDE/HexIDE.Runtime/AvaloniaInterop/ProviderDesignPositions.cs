@@ -34,7 +34,7 @@ internal sealed class ProviderDesignPositions : IDesignPositions
     }
 
     private static bool IsFormLeftOrTop(ComponentInstance component, PropertyClass property) =>
-        component.BaseClass.VBTypeName == "VB.Form"
+        component.VBTypeName == "VB.Form"
         && (ReferenceEquals(property, VBProperties.LeftProperty) || ReferenceEquals(property, VBProperties.TopProperty));
 
     // A value whose twips aren't finite is refused there by a throw; here it's an answer, so the IDE doesn't log it.

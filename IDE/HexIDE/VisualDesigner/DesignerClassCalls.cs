@@ -108,7 +108,7 @@ internal static class DesignerClassCalls
     /// grant and a plain control doesn't (#5742).
     /// </summary>
     internal static bool HasPages(IComponentClass componentClass) =>
-        componentClass is IDesignerPages && componentClass.IsContainer;
+        componentClass is IDesignerPages && componentClass.PinnedIsContainer();
 
     /// <summary>Lets <paramref name="instance"/>'s class read its pages, for a container on a form the designer opens.</summary>
     internal static void LoadPages(ComponentInstance instance) =>
@@ -233,7 +233,7 @@ internal static class DesignerClassCalls
         || IsSize(property);
 
     internal static bool IsFormLeftOrTop(ComponentInstance component, PropertyClass property) =>
-        component.BaseClass.VBTypeName == "VB.Form"
+        component.VBTypeName == "VB.Form"
         && (ReferenceEquals(property, VBProperties.LeftProperty) || ReferenceEquals(property, VBProperties.TopProperty));
 
     /// <summary>
@@ -396,7 +396,7 @@ internal static class DesignerClassCalls
     private static double? FormOuterSizeLimit(ComponentInstance component, PropertyClass property,
         Func<(PixelSize Bounds, double Scaling)?> primaryScreen)
     {
-        if (component.BaseClass.VBTypeName != "VB.Form" || !IsSize(property) || primaryScreen() is not { } screen)
+        if (component.VBTypeName != "VB.Form" || !IsSize(property) || primaryScreen() is not { } screen)
             return null;
 
         // Whole device-independent pixels: VB6 isn't DPI-aware, and Windows gives such a program whole pixels at 175%
@@ -454,7 +454,7 @@ internal static class DesignerClassCalls
 
     private static void Failed(object component, string contract, Exception? ex, string? warningTemplate = null)
     {
-        var name = component is IComponentClass known ? known.VBTypeName : component.GetType().FullName;
+        var name = component is IComponentClass known ? known.PinnedTypeName() : component.GetType().FullName;
         if (Reported.TryAdd((component.GetType(), contract), true))
             Log.Warning(ex, warningTemplate
                 ?? "Designer: {Class} failed its {Contract}; the designer answers as though it had none, and later "

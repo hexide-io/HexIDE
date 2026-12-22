@@ -570,3 +570,20 @@ nothing on those 16 less the Shape, which has no `Drag`.
 - **`Circle`, `Line` and `PSet` take no names.** They're statements with a syntax of their own.
 
 **Not measured:** the control's position after a 448; names through `Me` or `With`; Printer and UserControl methods; `OLE`.
+
+### Named arguments through `Me` and `With`, and to the Printer, a UserControl, an OLE container and an MDIForm (2026-12-22, #7723, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-docs). The two builds logged the same lines. All calls are early-bound.
+
+| Call | Result |
+|---|---|
+| `Me.Move Top:=700, Left:=600`; the same through `With Me.Command1`; `With Me: .ScaleX(ToScale:=5, FromScale:=1, Width:=1440)` | work |
+| an OLE container's `Move Top:=, Left:=`, `ZOrder Position:=1`, `Drag Action:=0` | work |
+| an MDIForm's `Move Top:=, Left:=`, `ZOrder Position:=0`, `Arrange Arrangement:=0` | work |
+| a UserControl's `Move`, `ZOrder` and `Drag`, with any name | **446**, "Object doesn't support named arguments" |
+| the same UserControl's own `Function Two(a, b)`, as `Two(b:=2, a:=1)` | works |
+| `Printer.ScaleX` and `Printer.TextWidth`, with any name | **446** |
+
+**`Move` moves nothing before it raises 448.** After `.Move 500, 600, 800`, both `.Move 100, Width:=700` and
+`.Move 100, , 700` raise 448 and leave Left, Top and Width at 500, 600 and 800. Run on a CommandButton, an Image, a Shape
+and a ListBox.

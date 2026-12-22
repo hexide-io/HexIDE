@@ -189,6 +189,14 @@ already exists for external-change detection.
 - **WHEN** recovered content is offered for a file that has since changed on disk
 - **THEN** the developer is told before anything is replaced
 
+#### Scenario: A designer's companion differs from its recorded baseline
+- **WHEN** recovery offers a designer backup and its companion on disk differs from the baseline recorded at capture
+- **THEN** the warning SHALL name the designer once, including when its source file also differs
+
+#### Scenario: A backup has no companion baseline
+- **WHEN** a designer backup has no recorded companion baseline, including a backup written by an older build
+- **THEN** only its source file SHALL be checked for the warning
+
 ### Requirement: Pending recovery SHALL stay reachable
 The IDE SHALL list every run whose work is waiting to be recovered, from the File menu, and SHALL let the developer
 restore or discard each one.

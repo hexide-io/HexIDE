@@ -35,7 +35,9 @@ public interface IHexIdeHost
     /// </summary>
     /// <remarks>
     /// Owned (#5594): only the host an add-in is given takes it, under the add-in's identity. A class whose role isn't
-    /// <see cref="ComponentRole.Control"/>, or that's a container, is refused unless HexIDE grants its owner that.
+    /// <see cref="ComponentRole.Control"/>, or that's a container, is refused unless HexIDE grants its owner that. The class's
+    /// role, whether it's a container and its type name are read once, and a type name is two names with a dot between, such
+    /// as <c>Acme.Gauge</c>.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// The owner may not register such a class, or another registration, its own or another owner's, holds the class's
