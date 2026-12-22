@@ -114,7 +114,8 @@ public class NoRunEngineReplyTests : IdeCompositionTestBase
     [AvaloniaFact]
     public async Task With_launches_the_reply_names_each_as_the_menu_shows_it()
     {
-        AnAddInsProjectAtStartup();
+        var project = AnAddInsProjectAtStartup();
+        Composition.RunChoices.Set(project, null);
         using var debug = Composition.HexIdeHost.RegisterDebugLaunch(Launch("Debug"));
         using var profile = Composition.HexIdeHost.RegisterDebugLaunch(Launch("Profile"));
         var menu = Composition.Root.RunWith!;
@@ -127,6 +128,23 @@ public class NoRunEngineReplyTests : IdeCompositionTestBase
             reply.Error.Should().Contain($"'Run/Start Once With/{item.Header}'");
         reply.Error.Should().Contain("as 'runner' to run_project");
         reply.Error.Should().NotContain("No add-in offers a launch");
+    }
+
+    [AvaloniaFact]
+    public async Task With_two_launches_and_no_stored_choice_the_reply_explains_the_missing_engine_and_names_both_paths()
+    {
+        var project = AnAddInsProjectAtStartup();
+        Composition.RunChoices.HasChoice(project).Should().BeFalse();
+        using var debug = Composition.HexIdeHost.RegisterDebugLaunch(Launch("Debug"));
+        using var profile = Composition.HexIdeHost.RegisterDebugLaunch(Launch("Profile"));
+
+        var reply = await Tools().RunProjectAsync(Ct);
+
+        reply.Success.Should().BeFalse();
+        reply.Error.Should().Contain(NoEngine).And.Contain("invoke_menu_item")
+            .And.Contain("'Run/Start Once With/Debug (from HexIDE.Tests)'")
+            .And.Contain("'Run/Start Once With/Profile (from HexIDE.Tests)'");
+        Composition.ProjectRunnerService.IsRunning.Should().BeFalse();
     }
 
     [AvaloniaFact]

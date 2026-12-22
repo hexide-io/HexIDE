@@ -98,8 +98,8 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 {
                     if (style is not 1)
                         throw MDIFormRunRefusal.For($"MDIForm (empty Toolbar Style {style})");
-                    if (properties.GetValueOrDefault("ButtonHeight") is not int buttonHeight
-                        || VBToolbar.SavedFlatEmptyHeight(buttonHeight) is null)
+                    // #7268's additional button heights were measured on ordinary forms only.
+                    if (properties.GetValueOrDefault("ButtonHeight") is not (582 or 1005))
                         throw MDIFormRunRefusal.For("MDIForm (empty Toolbar Style 1)", 7268);
                 }
                 var toolbarEdge = (VBAlign)toolbarAlign;

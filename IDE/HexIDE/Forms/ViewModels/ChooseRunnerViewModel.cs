@@ -13,15 +13,18 @@ internal sealed record RunnerItem(string Header, ContributedDebugLaunch? Launch)
 
 /// <summary>
 /// The first F5's question in a project two runners can run: which F5 uses from now on (#5917). The runners are named as
-/// Run &gt; F5 Runs names them, with the interpreter first and chosen to begin with, as it is what F5 ran until now.
+/// Run &gt; F5 Runs names them, with the interpreter first and chosen to begin with when it can run the project.
 /// </summary>
 internal sealed partial class ChooseRunnerViewModel : IDialog
 {
-    public ChooseRunnerViewModel(string projectName, IReadOnlyList<ContributedDebugLaunch> launches, ILocalizationService localization)
+    public ChooseRunnerViewModel(string projectName, IReadOnlyList<ContributedDebugLaunch> launches, bool engineRuns,
+        ILocalizationService localization)
     {
         Title = localization.GetString("Str.Debug.ChooseRunner.Title");
         Prompt = string.Format(localization.GetString("Str.Debug.ChooseRunner.Prompt"), projectName);
-        var runners = new List<RunnerItem> { new(RunnerQuestion.NameOf(null, localization), null) };
+        var runners = new List<RunnerItem>();
+        if (engineRuns)
+            runners.Add(new RunnerItem(RunnerQuestion.NameOf(null, localization), null));
         foreach (var launch in launches)
             runners.Add(new RunnerItem(RunnerQuestion.NameOf(launch, localization), launch));
         Runners = runners;

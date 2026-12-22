@@ -397,7 +397,10 @@ public class MDIAlignedBarsTests
     }
 
     [AvaloniaTheory]
+    [InlineData(688)]
     [InlineData(700)]
+    [InlineData(847)]
+    [InlineData(1270)]
     [InlineData(null)]
     public void An_empty_flat_toolbar_refuses_before_Initialize(int? buttonHeight)
     {

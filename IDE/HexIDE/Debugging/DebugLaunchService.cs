@@ -110,36 +110,46 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
         unavailableProfileRunner = null;
         if (choices.HasChoice(project))
             return choices.GetMakeAndStart(project) is null ? choices.Get(project) : null;
+        return ProfileRunnerFor(claims, out unavailableProfileRunner) ??
+            (project.Offers.Runs ? null : DefaultFor(project, Launches)?.Key);
+    }
+
+    private string? ProfileRunnerFor(Predicate<ContributedDebugLaunch> claims, out string? unavailableProfileRunner)
+    {
+        unavailableProfileRunner = null;
         if (_defaultRunner is { } key)
         {
             if (Find(key) is { } launch && claims(launch)) return key;
             unavailableProfileRunner = key;
         }
-        return DefaultFor(project)?.Key;
+        return null;
     }
 
     /// <summary>
-    /// The launches the first F5 asks the user to choose between, beside the interpreter, for a project the interpreter
-    /// runs and a launch runs too (#5917); null when F5 asks nothing. It asks nothing of a project with a stored choice, a
-    /// project the profile's runner runs (#5918), a project only an add-in runs, or one no launch runs.
+    /// The launches the first F5 asks the user to choose between, beside the interpreter when it runs the project (#5917),
+    /// or on their own when two or more launches run it (#6238); null when F5 asks nothing. It asks nothing of a project
+    /// with a stored choice or a project the profile's runner runs (#5918).
     /// </summary>
     /// <param name="unavailableProfileRunner">The profile's runner, when it names one that doesn't run the project.</param>
-    internal IReadOnlyList<ContributedDebugLaunch>? RunnersToAsk(ProjectDefinition project, IRunChoiceStore choices,
-        out string? unavailableProfileRunner)
+    internal IReadOnlyList<ContributedDebugLaunch>? RunnersToAsk(ProjectDefinition project, IRunChoiceStore choices, bool engineRuns,
+        out string? unavailableProfileRunner, IReadOnlyList<ContributedDebugLaunch>? offered = null)
     {
         unavailableProfileRunner = null;
         // Before any launch is asked: a stored choice is F5's state at every requery, which keeps add-in code out of it.
-        if (choices.HasChoice(project) || !project.Offers.Runs) return null;
-        var offered = For(project);
-        if (offered.Count == 0) return null;
-        return ChoiceFor(project, choices, offered.Contains, out unavailableProfileRunner) is null ? offered : null;
+        if (choices.HasChoice(project)) return null;
+        offered ??= For(project);
+        if (offered.Count < (engineRuns ? 1 : 2) || ProfileRunnerFor(offered.Contains, out unavailableProfileRunner) is not null)
+            return null;
+        if (!engineRuns && DefaultFor(project, offered) is { } own && !ReferenceEquals(own, offered[0]))
+            return [own, .. offered.Where(launch => !ReferenceEquals(launch, own))];
+        return offered;
     }
 
-    private ContributedDebugLaunch? DefaultFor(ProjectDefinition project)
+    private static ContributedDebugLaunch? DefaultFor(ProjectDefinition project, IReadOnlyList<ContributedDebugLaunch> launches)
     {
-        if (project.Offers.Runs || project.ContributedBy is not { } origin) return null;
+        if (project.ContributedBy is not { } origin) return null;
         // Several launches from the project's add-in: the first registered is its default.
-        return Launches.FirstOrDefault(launch => launch.Key.StartsWith(origin + "/", StringComparison.Ordinal));
+        return launches.FirstOrDefault(launch => launch.Key.StartsWith(origin + "/", StringComparison.Ordinal));
     }
 
     /// <summary>The launches that say they can run this project.</summary>
