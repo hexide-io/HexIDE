@@ -11,6 +11,9 @@ public partial class ModuleDefinition : INotifyPropertyChanged
     /// <summary>Source encoding retained through saves and path changes.</summary>
     public Vb6TextEncoding TextEncoding { get; set; } = Vb6TextEncoding.Source;
 
+    /// <summary>Whether the source read fell back to byte for byte, or null when unknown.</summary>
+    public bool? ReadByteForByte { get; set; }
+
     public string? UnfaithfulSaveReason { get; private set; }
     public UnfaithfulSaveCause UnfaithfulSaveCauses { get; private set; }
 

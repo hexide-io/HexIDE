@@ -126,6 +126,7 @@ public sealed class ProjectLoader
                     form.AbsolutePath = formAbsolutePath;
                     LoadedMemberPaths.Remember(form, formPath, formAbsolutePath, projectDir);
                     form.TextEncoding = formEncoding;
+                    form.ReadByteForByte = formByteForByte;
                     project.AddForm(form);
                     if (formByteForByte)
                         readByteForByte.Add(formPath);
@@ -213,6 +214,7 @@ public sealed class ProjectLoader
                 LoadedMemberPaths.Remember(module, modulePath, moduleAbsolutePath, projectDir);
                 var (moduleSource, _, moduleEncoding, moduleByteForByte) = await ReadSourceAsync(moduleAbsolutePath, ProjectEncodingRecords.Read(serializedProject.ExtensionTail, modulePath));
                 module.TextEncoding = moduleEncoding;
+                module.ReadByteForByte = moduleByteForByte;
                 // .bas/.cls: strip the VB6 header so Code is the body only (no-op for .pag/.ctl).
                 int[]? lineMap = null;
                 var oldHeaderLines = 0;
@@ -345,6 +347,7 @@ public sealed class ProjectLoader
                 LoadedMemberPaths.Remember(module, modulePath, moduleAbsolutePath, projectDir);
                 var (moduleSource, _, moduleEncoding, moduleByteForByte) = await ReadSourceAsync(moduleAbsolutePath, ProjectEncodingRecords.Read(serializedProject.ExtensionTail, modulePath));
                 module.TextEncoding = moduleEncoding;
+                module.ReadByteForByte = moduleByteForByte;
                 var ctxBlobs = await LoadCompanionBlobs(moduleAbsolutePath, projectDir, errorSink, moduleSource);
                 var parsed = FormDeserializer.Parse(moduleSource, errorSink);
                 var typeName = $"{project.Name}.{parsed?.Root.Name ?? module.Name}";
@@ -468,7 +471,8 @@ public sealed class ProjectLoader
             return false;
         errorSink.LogError("Str.ProjectLoad.MemberRefused",
             "Not opened, because it names another computer, a device or a file stream: {0}", written);
-        project.RecordRefusedMember(written, joined);
+        var refused = RefusedPath.Of(written, joined);
+        project.RecordRefusedMember(refused.Written, refused.Where);
         return true;
     }
 

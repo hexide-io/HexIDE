@@ -206,6 +206,51 @@ public class CarriedPasteTests
         return cited;
     }
 
+    // The Label caption measured in VB6 SP6 in oracle PR #6794: 65 of U+3042 and an A, in code page 932's bytes. The plain
+    // reader can't read text outside ASCII from a record, so the caption is carried as its line and record.
+    private static readonly byte[] JapaneseCaptionRecord =
+        [0x83, 0, 0, 0, .. System.Convert.FromHexString(string.Concat(Enumerable.Repeat("82A0", 65))), (byte)'A'];
+
+    private static string LabelForm(string name, string caption) =>
+        "VERSION 5.00\r\n" +
+        $"Begin VB.Form {name} \r\n" +
+        "   ClientHeight    =   3000\r\n" +
+        "   ClientWidth     =   4000\r\n" +
+        "   Begin VB.Label Label1 \r\n" +
+        $"      Caption         =   {caption}\r\n" +
+        "      Height          =   300\r\n" +
+        "      Left            =   120\r\n" +
+        "      Top             =   120\r\n" +
+        "      Width           =   1200\r\n" +
+        "   End\r\n" +
+        "End\r\n" +
+        $"Attribute VB_Name = \"{name}\"\r\n";
+
+    // A pasted control carrying a record its source couldn't read brings bytes the target's own read never decoded, so the
+    // target stops vouching for its companion's code page at a crash recovery (#6953). One with none leaves it alone.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Pasting_a_control_that_carries_an_unreadable_record_leaves_the_read_outcome_unknown(bool unreadable)
+    {
+        var sourceProject = new ProjectDefinition(VBProjectType.EXE, "Source") { Format = new Vb6ProjectFileFormat() };
+        var (source, sourceForm) = unreadable
+            ? Open(LabelForm("Form1", "$\"Form1.frx\":0000"), JapaneseCaptionRecord, sourceProject)
+            : Open(LabelForm("Form1", "\"Plain\""), project: sourceProject);
+        ((IUnreadableDesignerProperties)new Vb6ProjectFileFormat()).UnreadableProperties(sourceForm.Components.Single(c => c.BaseClass.VBTypeName == "VB.Label"))
+            .Should().HaveCount(unreadable ? 1 : 0, "the source's caption is what the paste carries");
+        Select(source, "Label1");
+        source.CopySelectedControls();
+        var targetProject = new ProjectDefinition(VBProjectType.EXE, "Target") { Format = new Vb6ProjectFileFormat() };
+        var (target, targetForm) = Open(LabelForm("Form2", "\"Kept\""), project: targetProject);
+        targetForm.ReadByteForByte = false;
+
+        target.PasteControls();
+
+        target.AllComponents.Should().Contain(c => c.Name == "Label2");
+        targetForm.ReadByteForByte.Should().Be(unreadable ? (bool?)null : false);
+    }
+
     [AvaloniaFact]
     public void A_frame_cut_and_pasted_keeps_the_control_inside_it_and_its_picture()
     {

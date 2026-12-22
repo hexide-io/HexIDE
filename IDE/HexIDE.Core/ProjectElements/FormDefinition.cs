@@ -12,6 +12,7 @@ namespace HexIDE.Runtime.ProjectElements;
 public partial class FormDefinition : INotifyPropertyChanged
 {
     private Vb6TextEncoding textEncoding = Vb6TextEncoding.Source;
+    private bool? readByteForByte;
 
     /// <summary>Source encoding retained through saves and path changes.</summary>
     /// <remarks>
@@ -30,6 +31,19 @@ public partial class FormDefinition : INotifyPropertyChanged
                 module.TextEncoding = value;
             else
                 textEncoding = value;
+        }
+    }
+
+    /// <summary>Whether the source read fell back to byte for byte, or null when unknown.</summary>
+    public bool? ReadByteForByte
+    {
+        get => OwningModule is { } module ? module.ReadByteForByte : readByteForByte;
+        set
+        {
+            if (OwningModule is { } module)
+                module.ReadByteForByte = value;
+            else
+                readByteForByte = value;
         }
     }
 

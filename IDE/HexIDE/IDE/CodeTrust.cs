@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 using HexIDE.IO;
@@ -48,34 +49,66 @@ public sealed record UntrustedFile(string Path, CodeOrigin Origin)
 /// </para>
 /// <para>
 /// A file's mark is read when HexIDE reads the file (<see cref="Observe"/>), and again before a run. A mark seen once
-/// stands for the session: saving writes a new file, which carries no mark, but its code is still the code that came
-/// with one. A later session reads the saved file, which the developer wrote, and doesn't ask.
+/// stands for the session. Until its code is allowed to run, a save writes the mark it saw onto the new file, which would
+/// otherwise carry none (<see cref="MarkToKeep(string)"/>), so an edit can't make downloaded code local (#7511). Code crash
+/// recovery puts back from a backup taken while it was to keep its mark is downloaded code again, by its file or, with no
+/// file of its own, by the member it was put back into (<see cref="Recovered"/>), so a crash can't make it local either (#7619).
 /// </para>
 /// <para>
-/// A Yes holds for those files for the rest of the session, in every project that includes them; nothing is remembered
-/// past it. A file whose mark appears later is asked about on its own.
+/// A Yes holds for those files for the rest of the session, in every project that includes them, and is remembered past
+/// it in the files themselves: the mark is removed from each file the question listed as downloaded, as Windows' Unblock
+/// does, where HexIDE read that mark itself and the file still holds what HexIDE last read or wrote. A No leaves every
+/// mark. A file whose mark appears later is asked about on its own.
 /// </para>
 /// </remarks>
 public sealed class CodeTrust
 {
     private readonly IWindowManager windows;
     private readonly ILocalizationService localization;
-    private readonly Func<string, bool> isDownloaded;
+    private readonly Func<string, bool>? isDownloaded;
+    private readonly IFileBaselineStore? baselines;
     private readonly HashSet<string> marked = new(HostFilePath.Comparer);
+    // Each mark HexIDE read itself, as its platform keeps it, for a save to write again and a Yes to remove (#7511). A file
+    // taken as marked without being read (ProjectPathReach) has none here, and nothing here touches it.
+    private readonly Dictionary<string, byte[]> readMarks = new(HostFilePath.Comparer);
     private readonly HashSet<string> approved = new(HostFilePath.Comparer);
     // What a language server may be told about, and what it may not, this session (#7484). Kept apart from what may run: a
     // Yes to a server is consent to a reader, never to running code, while a Yes to running clears the server question too.
     private readonly HashSet<string> told = new(HostFilePath.Comparer);
     private readonly HashSet<string> notTold = new(HostFilePath.Comparer);
+    // Code crash recovery put back from a backup taken while it was to keep a mark, as a member with no file of its own
+    // (#7619). Nothing names it by a path, so it is kept against the member itself, by reference and weakly, under the key it
+    // is asked about by. A member is only ever added to or removed from a project, never swapped for another object holding
+    // the same code, so the record can't be left behind while the code goes on.
+    private readonly ConditionalWeakTable<object, string> recovered = new();
     // A file's mark is recorded from the loader's read callback, which can run off the UI thread.
     private readonly Lock gate = new();
 
-    public CodeTrust(IWindowManager windows, ILocalizationService localization, Func<string, bool>? isDownloaded = null)
+    /// <param name="windows">Where the question is shown.</param>
+    /// <param name="localization">Its words.</param>
+    /// <param name="isDownloaded">Whether a file is marked, for a test; the platform's mark (<see cref="DownloadMark"/>)
+    /// otherwise.</param>
+    /// <param name="baselines">What HexIDE last read or wrote of each file. A Yes removes a mark only from a file that still
+    /// holds it, so none without them.</param>
+    public CodeTrust(IWindowManager windows, ILocalizationService localization, Func<string, bool>? isDownloaded = null,
+        IFileBaselineStore? baselines = null)
     {
         this.windows = windows;
         this.localization = localization;
-        this.isDownloaded = isDownloaded ?? DownloadMark.IsDownloaded;
+        this.isDownloaded = isDownloaded;
+        this.baselines = baselines;
     }
+
+    /// <summary>Reads a file's mark as its platform keeps it: <see cref="DownloadMark.Read"/>, or a test's own.</summary>
+    internal Func<string, byte[]?> ReadMark { get; init; } = DownloadMark.Read;
+
+    /// <summary>
+    /// Writes a mark onto a file, false where its volume can't hold one: <see cref="DownloadMark.Write"/>, or a test's own.
+    /// </summary>
+    internal Func<string, byte[], bool> WriteMark { get; init; } = DownloadMark.Write;
+
+    /// <summary>Removes a file's mark, true once it carries none: <see cref="DownloadMark.Remove"/>, or a test's own.</summary>
+    internal Func<string, bool> RemoveMark { get; init; } = DownloadMark.Remove;
 
     /// <summary>The files being asked about while the question is up, for automation to report; null otherwise.</summary>
     public IReadOnlyList<UntrustedFile>? Asking { get; private set; }
@@ -106,6 +139,30 @@ public sealed class CodeTrust
                 approved.Add(Full(to));
             if (told.Contains(Full(from)))
                 told.Add(Full(to));
+            if (readMarks.TryGetValue(Full(from), out var mark))
+                readMarks[Full(to)] = mark;
+        }
+    }
+
+    /// <summary>
+    /// The mark a save of <paramref name="from"/>'s code is to write onto the new file, whether to the same name or another
+    /// (#7511): the one HexIDE read, for as long as it is still recorded, or <see cref="DownloadMark.Fallback"/> for one
+    /// taken as marked without being read, until its code is allowed to run. Null for a file nothing marks, and for one
+    /// whose mark a Yes removed.
+    /// </summary>
+    /// <remarks>
+    /// A Yes drops the record only once it has removed the mark. One it left, because the file had changed on disk, the
+    /// removal failed, or it is an Office document's, goes on being written, so a later save can't drop a mark the Yes
+    /// didn't remove, and the next session asks.
+    /// </remarks>
+    internal byte[]? MarkToKeep(string from)
+    {
+        var full = Full(from);
+        lock (gate)
+        {
+            if (readMarks.TryGetValue(full, out var mark))
+                return mark;
+            return approved.Contains(full) || !marked.Contains(full) ? null : DownloadMark.Fallback;
         }
     }
 
@@ -124,8 +181,80 @@ public sealed class CodeTrust
             if (!found.Any(file => HostFilePath.Comparer.Equals(file.Path, path))
                 && (!ProjectPathReach.MayRead(path, folder) || IsMarked(path)))
                 found.Add(new UntrustedFile(path, CodeOrigin.Downloaded));
+        // Code put back from a backup with no file of its own, listed by the file it had, or its name (#7619). Nothing is read.
+        foreach (var member in project.Forms.Cast<object>().Concat(project.Modules))
+            if (RecoveredKey(member) is { } key && !found.Any(file => HostFilePath.Comparer.Equals(file.Path, key)))
+                found.Add(new UntrustedFile(key, CodeOrigin.Downloaded));
         lock (gate)
             return found.Where(file => !approved.Contains(file.Path)).ToList();
+    }
+
+    /// <summary>
+    /// Records that crash recovery put <paramref name="member"/>'s code back from a backup taken while that code was to keep
+    /// a download mark, as a member with no file of its own (#7619). Until a Yes allows it, it is asked about as downloaded
+    /// code, and a save writes <see cref="DownloadMark.Fallback"/> onto the file it gets (<see cref="MarkToKeep(object)"/>).
+    /// </summary>
+    /// <param name="member">The form or module the code was put back into.</param>
+    /// <param name="path">The file it had when the backup was taken, which the question names; null when it had none.</param>
+    /// <param name="name">What it is asked about by when it had no file: the name a language server knows it by.</param>
+    internal void Recovered(object member, string? path, string name)
+    {
+        var key = path is null ? name : Full(path);
+        lock (gate)
+            recovered.AddOrUpdate(member, key);
+    }
+
+    /// <summary>
+    /// Records that crash recovery put code from a backup taken while it was to keep a download mark over the file at
+    /// <paramref name="path"/>, which no longer carries one (#7619). The file is taken as marked without being read, so a save
+    /// writes <see cref="DownloadMark.Fallback"/> onto it, until its code is allowed to run.
+    /// </summary>
+    internal void RecoveredOver(string path)
+    {
+        var full = Full(path);
+        lock (gate)
+            if (!approved.Contains(full))
+                marked.Add(full);
+    }
+
+    /// <summary>
+    /// The mark a save of <paramref name="member"/>'s code is to write onto the file it gets, when crash recovery put that
+    /// code back with no file of its own (<see cref="Recovered"/>): <see cref="DownloadMark.Fallback"/> until a Yes allows it,
+    /// and null for any other member.
+    /// </summary>
+    internal byte[]? MarkToKeep(object member)
+    {
+        lock (gate)
+            return recovered.TryGetValue(member, out var key) && !approved.Contains(key) ? DownloadMark.Fallback : null;
+    }
+
+    /// <summary>
+    /// Records that <paramref name="member"/>'s code, put back by crash recovery with no file of its own, was saved at
+    /// <paramref name="to"/>. The file then stands for the code, as <see cref="Moved(string, string)"/> has a renamed file
+    /// stand for it: taken as marked, or allowed, or told about, as the code was.
+    /// </summary>
+    internal void Moved(object member, string to)
+    {
+        var full = Full(to);
+        lock (gate)
+        {
+            if (!recovered.TryGetValue(member, out var key))
+                return;
+            recovered.Remove(member);
+            if (approved.Contains(key))
+                approved.Add(full);
+            else
+                marked.Add(full);
+            if (told.Contains(key))
+                told.Add(full);
+        }
+    }
+
+    // The key a member put back by crash recovery is asked about by, while it still has no file of its own; null otherwise.
+    private string? RecoveredKey(object member)
+    {
+        lock (gate)
+            return recovered.TryGetValue(member, out var key) ? key : null;
     }
 
     /// <summary>A single file to be run, such as a debug launch file, if it came from outside this computer and hasn't been allowed.</summary>
@@ -149,12 +278,17 @@ public sealed class CodeTrust
         Asking = files;
         try
         {
-            var list = string.Join("\n", files.Select(file => "  • " + string.Format(
+            // What the question names is what it lists; a Yes removes the mark from no file it didn't name (#7511).
+            var named = files;
+            var list = string.Join("\n", named.Select(file => "  • " + string.Format(
                 localization.GetString(file.Origin == CodeOrigin.OfficeDocument ? "Str.CodeTrust.Office" : "Str.CodeTrust.Downloaded"),
                 Shown(Path.GetFileName(file.Path)))));
+            var unmarking = named.Where(file => file.Origin == CodeOrigin.Downloaded && MayUnmark(file.Path)).ToList();
+            var removes = unmarking.Count > 0 ? localization.GetString("Str.CodeTrust.RemovesMark") + "\n\n" : "";
             // HexIDE's own sentence comes first, and the name only after it, quoted on a line of its own: a project names
             // itself, so a name must never be able to read as the question's opening (#1121 review).
-            var answer = await windows.MessageBox(string.Format(localization.GetString("Str.CodeTrust.Prompt"), Shown(name, MostOfAName), list),
+            var answer = await windows.MessageBox(
+                string.Format(localization.GetString("Str.CodeTrust.Prompt"), Shown(name, MostOfAName), list, removes),
                 localization.GetString("Str.CodeTrust.Caption"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
             if (answer != MessageBoxResult.Yes)
@@ -165,6 +299,7 @@ public sealed class CodeTrust
             lock (gate)
                 foreach (var file in files)
                     approved.Add(file.Path);
+            Unmark(unmarking);
             return true;
         }
         finally
@@ -256,12 +391,55 @@ public sealed class CodeTrust
         lock (gate)
             if (marked.Contains(full))
                 return true;
-        // Read outside the lock: it touches the disk.
-        if (!isDownloaded(full))
+        // Read outside the lock: it touches the disk. The mark itself is kept, for a save to write again (#7511).
+        var mark = isDownloaded is { } given ? given(full) ? ReadMark(full) ?? DownloadMark.Fallback : null : ReadMark(full);
+        if (mark is null)
             return false;
         lock (gate)
+        {
             marked.Add(full);
+            readMarks.TryAdd(full, mark);
+        }
         return true;
+    }
+
+    // Whether a Yes may remove path's mark (#7511): HexIDE read that mark itself, so asking about the file touches no host the
+    // walk refused, and the file still holds the bytes HexIDE last read or wrote, so the Yes was about the code in it. A file
+    // HexIDE holds no bytes for, such as a debug launch file, keeps its mark, as does one that can't be read.
+    private bool MayUnmark(string path)
+    {
+        lock (gate)
+            if (!readMarks.ContainsKey(path))
+                return false;
+        if (baselines?.TryGet(path) is null)
+            return false;
+        try
+        {
+            return baselines.Matches(path, HexIDE.IO.RegularFile.ReadAllBytes(path));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    // Removes the marks a Yes named, checking each file again, since it may have changed while the question was up. One that
+    // can't be removed is asked about again next session.
+    private void Unmark(IReadOnlyList<UntrustedFile> files)
+    {
+        foreach (var file in files)
+        {
+            if (!MayUnmark(file.Path))
+                continue;
+            if (RemoveMark(file.Path))
+            {
+                lock (gate)
+                    readMarks.Remove(file.Path);
+                Serilog.Log.Information("Removed the download mark from {Path}: its code was allowed to run", file.Path);
+            }
+            else
+                Serilog.Log.Warning("The download mark on {Path} could not be removed, so it is asked about next session", file.Path);
+        }
     }
 
     // The files whose code runs: the project's own and its members'. A file it only carries, such as a text file, is never run.

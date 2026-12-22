@@ -1690,6 +1690,13 @@ apply only to the twips form without outer geometry.
 If either client dimension is absent on a sizable form (`BorderStyle` 2 or 5) with a title bar and no menu, they
 SHALL supply the default client rectangle, including for an MDI child. Other frames, a menu, a form with no title
 bar and a checkbox ListBox, whose VB6 values differ, retain their existing handling.
+On a twips `VB.UserControl` in regular MS Sans Serif 8.25 without outer geometry, the reader and writer SHALL
+supply the measured dimensions for the following direct children in that font. A ListBox with a
+readable `Width`, and no `Height`, `Style`, `IntegralHeight`, `Columns`, `Appearance` or `MultiSelect` line,
+takes 450 twips for its height. When both size lines are
+omitted, a TextBox, CommandButton or Label takes 1200 × 480 twips, and a Dropdown List takes 1200 × 315.
+A project UserControl directly on a twips `VB.Form` without outer geometry SHALL take 3000 × 1125 twips when
+both size lines are omitted and its `.ctl` does not enable `InvisibleAtRuntime`, regardless of its client rectangle or saved extents.
 Unmeasured classes, roots and scales retain their existing handling. Present unreadable or refused
 size lines follow the next requirement.
 
@@ -1719,10 +1726,23 @@ size lines follow the next requirement.
 - **WHEN** the form is loaded and saved
 - **THEN** the client rectangle holds and saves `ClientLeft = 120`, `ClientTop = 465`, `ClientWidth = 4560` and `ClientHeight = 3015`
 
+#### Scenario: A Dropdown List on a twips UserControl has no saved size
+
+- **GIVEN** a twips `VB.UserControl` without outer geometry and a direct Dropdown List child in regular MS Sans Serif 8.25 with neither size line
+- **WHEN** the `.ctl` is loaded and saved
+- **THEN** the Dropdown List holds 1200 by 315 twips and the save writes both dimensions
+
+#### Scenario: A project UserControl has saved extents and no size lines
+
+- **GIVEN** a project UserControl without `InvisibleAtRuntime` directly on a twips `VB.Form` without outer geometry, with `_ExtentX` and `_ExtentY` and neither size line
+- **WHEN** the `.frm` is loaded and saved
+- **THEN** the placement holds 3000 by 1125 twips and the save writes both dimensions and preserves the extent lines
+
 [VB6 IDE measurements in oracle PRs #6226](https://github.com/hexide-io/HexIDE/pull/6226),
 [#6236](https://github.com/hexide-io/HexIDE/pull/6236), [#6244](https://github.com/hexide-io/HexIDE/pull/6244)
 [#6628](https://github.com/hexide-io/HexIDE/pull/6628), [#6648](https://github.com/hexide-io/HexIDE/pull/6648) and
 [#6698](https://github.com/hexide-io/HexIDE/pull/6698),
+[VB6 runtime measurements in oracle PR #7663](https://github.com/hexide-io/HexIDE/pull/7663),
 [remaining cases #6229](https://github.com/hexide-io/HexIDE/issues/6229).
 
 ### Requirement: A measured outer window rectangle supplies the missing client rectangle

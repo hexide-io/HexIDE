@@ -16,16 +16,32 @@ it runs code that came from outside your computer (#1121).
   as downloaded, and the loaded projects' files from outside this computer, in one question (#6987).
 - **A Yes holds for the rest of the session**, for those files, in any project that includes them. A file marked
   later, such as one you add, is asked about on its own.
-- **A No starts nothing,** and the next start asks again.
-- **Nothing is remembered between sessions.** There's no "don't ask again".
+- **A Yes also removes the mark** from each file the question listed as downloaded, as Windows' Unblock does, so
+  HexIDE and other programs treat it as local from then on, and a later session doesn't ask (#7511). The question says
+  so when it will. It leaves a file that another program changed after HexIDE read it, an Office document, and a debug
+  launch file: the Yes wasn't about what's in them now, or the mark is someone else's gate.
+- **A No starts nothing,** leaves every mark, and the next start asks again.
+- **Nothing else is remembered between sessions.** There's no "don't ask again" beyond the Yes kept in the file.
 - **`HexIDE.Standalone` refuses a project's sources from outside this computer** (#7015), whether it's given the
   project to run in a window or with `--headless`. It can't ask, so it names the files and runs nothing unless it's also
   given `--allow-downloaded`. A program made with File > Make is the runner under the program's own name, running its
   own archive: that's your own executable, which Windows' marks cover as for any program, so it doesn't refuse.
 
-A project you created, or whose files you saved yourself in an earlier session, doesn't ask: a save writes a new file,
-which carries no mark. Within one session, though, the mark HexIDE read when it opened a file stands. Saving a
-downloaded module, or saving it under a new name, doesn't stop the question.
+**A save keeps the mark until you allow the code to run** (#7511). Saving a downloaded module, saving it under a new
+name, or saving the project to another folder writes the mark HexIDE read onto the new file, before the new file
+replaces the old one. So an edit can't make downloaded code local. A project you created doesn't ask: nothing ever
+marked it.
+
+If the mark can't be written, the save is refused: the file is left as it was, your edit stays unsaved, and HexIDE
+says why. Save it somewhere else with Save As. A drive that can't hold a mark at all, FAT32 or exFAT on Windows, takes
+the save without one, and the log says so.
+
+**Crash recovery keeps it too** (#7619). A backup records whether each file's code was to keep its mark. Code a restore
+puts back from the backup, because its file is gone or no longer carries a mark, is asked about before it runs, and a
+save writes a mark onto the file it gets. A backup an older version of HexIDE took doesn't say, so code it puts back
+with no file of its own is taken as downloaded.
+
+`HexIDE.Standalone --allow-downloaded` runs the code once and removes nothing.
 
 ## Language servers
 
@@ -35,11 +51,14 @@ other computers. So a server you've attached, one that isn't HexIDE's own, waits
 - **A project waits** while any file of its code came from outside this computer and hasn't been allowed, or while its
   project file names a member HexIDE didn't open because it names another computer, a device or a file stream. An
   answer about such a member is kept against where it leads, so two projects that write the same relative path are
-  asked about separately.
+  asked about separately. A path naming another computer leads to the same place from any project, so one answer
+  covers every project that writes it the same way, with either kind of slash. A project group's file is read
+  the same way.
 - **Until you answer, that server isn't started for the project and is told nothing about it**: not its documents, not
-  its folders or any folder holding one, not a file of it being created, renamed, deleted or changed, and not the
-  project a workspace file is made for. The Language Servers window shows it as waiting for the project's code-trust
-  answer, and its Restart button doesn't start it: a restart isn't an answer.
+  its folders or any folder holding one, not the path of a member or project it didn't open, not a file of it being
+  created, renamed, deleted or changed, and not the project a workspace file is made for. The Language Servers window
+  shows it as waiting for the project's code-trust answer, and its Restart button doesn't start it: a restart isn't an
+  answer.
 - **A server already told about a project that comes to wait is stopped**, and started again only for what it may still
   be told. That happens when you add a downloaded module to a project the server has open, for instance. If that project
   was all it served, it waits with the project.
@@ -78,16 +97,24 @@ file wrote that.
 
 These are gaps, not guarantees. Code that reaches HexIDE without a mark runs without asking.
 
-- **A language server's own watch.** HexIDE reports a held project's file changes to no server not its own. But a
-  server that registered a watch of its own for an absolute place keeps its own change notices there: it chose that
-  place, so a notice tells it only a path it could list itself.
+- **A server's trial launch.** The Language Servers window's test of a server starts it, reads what it supports and
+  stops it. A watch the server registers in those seconds isn't held back, so it could hear of a held project's file
+  changing at a place it named itself.
 - **Lines a project's file keeps but HexIDE never opens** (`Designer=`, `ResFile32=`, `Path32=`, and a `Reference=` line's
   library path) aren't checked, so a path to another computer there doesn't hold a server (#7607).
+- **A refused path written with a short name.** A path a project's or group's file names and HexIDE refused is held
+  from a server as it's written, made full by its text alone. If it's written with a short 8.3 name, such as
+  `PROGRA~1`, and a server is told about that file by its long name, the server is told: matching the two would mean
+  reading where the refused path points (#7632).
 - **Linux has no download mark.** The system writes none, so nothing is asked about there except an Office document.
 - **A mark lost before HexIDE sees the file.** An archive tool that doesn't carry the mark onto what it extracts, a
   copy through a volume that can't hold one (FAT or exFAT on Windows), a `git clone`, or a copy made by a tool that
   drops it: each leaves files HexIDE can't tell from your own.
+- **A save to a drive that can't hold a mark.** On Windows, FAT32 and exFAT refuse a mark with ERROR_INVALID_NAME
+  (measured 2026-12-21), so a downloaded module saved there loses it. On macOS a FAT drive keeps it, in a `._` file
+  beside it (measured the same day).
 - **macOS: reasoned, not checked.** A test sets the attribute and reads it back, but it runs only on CI's macOS job,
   and no real download has been checked.
 - **A file changed on disk after a Yes.** A Yes is for the file by its path, so new content at the same path, read in
-  the same session, isn't asked about again.
+  the same session, isn't asked about again. Its mark, if it has one, isn't removed: the file no longer holds what was
+  allowed.

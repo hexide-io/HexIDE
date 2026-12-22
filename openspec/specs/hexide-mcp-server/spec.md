@@ -821,6 +821,27 @@ body states its true length: a list that quietly stops reads exactly like a comp
   to continue from, and keeps requests ended together together even past the limit, saying it was cut short only
   when something matched was left out
 
+### Requirement: Capture state SHALL report configured language servers
+
+`get_lsp_capture_state`, `arm_lsp_capture`, and `clear_lsp_capture` SHALL include `servers` in their capture state.
+It SHALL list every registry registration by ordinal `id`, with `displayName`, `extensions`, the `state` enum name,
+and the last attempt step's `detail`, or null if there is none. The list SHALL be empty for a client without a
+registry. The capture's own `connections` list SHALL continue to report connections after their records are cleared.
+An empty note that names a configured server SHALL keep the explanation of a cursor from an earlier run.
+
+#### Scenario: The capture knows no connections and a registration has a detail
+- **WHEN** `list_lsp_messages` finds no known capture connections and at least one registration has a last-step detail or has failed
+- **THEN** the empty note SHALL say that nothing is recorded and give the state and verbatim detail of every such registration
+- **AND** of a failed registration it SHALL say that opening a document does not start it again
+- **AND** it SHALL point to `get_lsp_capture_state` for all configured servers
+
+#### Scenario: The requested id belongs to a registration the capture has never seen
+- **WHEN** the capture knows connections and the requested `connectionId` is unknown to the capture but matches a registration by ordinal id
+- **THEN** the empty note SHALL say the server is configured and has no connection, give its state and last-step detail if present,
+  or give the extensions of the documents that start it if the detail is absent and the server has not started
+- **AND** of a failed registration it SHALL say that opening a document does not start it again
+- **AND** it SHALL point to `get_lsp_capture_state` for all configured servers
+
 ### Requirement: The capture SHALL remain present in builds the automation server is absent from
 The recording machinery SHALL be part of the shipped application rather than of the automation server, so
 that removing the server from a distributed build does not remove the ability to record.
@@ -1367,6 +1388,20 @@ resolve for `inspect_element`, `interact` and `press_key`.
 - **WHEN** a running form's Toolbar opens a dropdown's menu, a flyout attached to its button
 - **THEN** the dump lists the menu's items under that button, and the snapshot shows the menu
 
+### Requirement: Expanding a context menu SHALL raise Opening
+When `interact expand` opens the addressed control's context menu, it SHALL raise `Opening` once before applying
+placement overrides or opening the menu. If the handler cancels, the menu SHALL stay closed with its placement
+settings intact, and the reply SHALL name `Opening` as the reason. If this build cannot raise `Opening`,
+`interact expand` SHALL attempt to open the menu and say the event was skipped in any successful reply.
+
+#### Scenario: Opening fills a context menu
+- **WHEN** `interact expand` opens a context menu whose `Opening` handler adds an item
+- **THEN** `dump_visual_tree` lists the item under the menu
+
+#### Scenario: Opening cancels a context menu
+- **WHEN** a context menu's `Opening` handler cancels `interact expand`
+- **THEN** the reply reports that the handler cancelled, and the menu stays closed
+
 ### Requirement: invoke_menu_item SHALL reach what a click on the menu reaches
 `invoke_menu_item` SHALL raise each submenu's SubmenuOpened along its path before reading that submenu's items, as
 opening it does, so a submenu filled then holds its items. It SHALL match an item whose header is a control by its
@@ -1821,7 +1856,7 @@ take this from the run engine.
 - **THEN** the refusal says to set a breakpoint and call `run_project`, and `get_debug_state` has no note about an engine
 
 ### Requirement: run_project SHALL follow F5's runner choice
-`run_project` SHALL use the startup project's effective F5 runner. If F5 would ask, the tool SHALL refuse without
+`run_project` SHALL follow the startup project's effective F5 choice. If F5 would ask, the tool SHALL refuse without
 opening the chooser. It SHALL list the choices in the same order and by the same names as the chooser. The optional
 `runner` argument SHALL select an offered name case-insensitively for this start only. A blank argument SHALL follow
 F5's choice, and an unknown name SHALL be refused with the available names.
@@ -1829,6 +1864,16 @@ F5's choice, and an unknown name SHALL be refused with the available names.
 #### Scenario: F5 has no choice yet
 - **WHEN** F5 would ask which runner to use and `run_project` is called without `runner`
 - **THEN** the reply lists the runners and explains how to pass one as `runner`, and nothing starts or is saved
+
+#### Scenario: F5 makes and starts with an installed toolchain
+- **WHEN** `run_project` is called without `runner` and F5 is set to make and start with an installed toolchain
+- **THEN** the tool SHALL refuse without starting anything and name the project, the toolchain and the localized
+  `invoke_menu_item` path under Run > Start Once With
+- **AND** the reply SHALL explain that the step tools cannot follow the built program and list the offered runners
+
+#### Scenario: F5's make-and-start choice is unavailable
+- **WHEN** `run_project` is called without `runner` and F5's chosen toolchain is unavailable
+- **THEN** the tool SHALL fall back to the IDE's engine where available and name the unavailable choice in the reply
 
 #### Scenario: A named runner for one start
 - **WHEN** `run_project` is called with an offered runner name

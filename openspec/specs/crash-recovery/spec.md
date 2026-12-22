@@ -135,12 +135,31 @@ restored. A backup holding nothing the opened project's files don't SHALL NOT be
 Such a backup is what a crash in the moment a project loads leaves, and every answer to it changes nothing.
 
 #### Scenario: A backup the files already hold
-- **WHEN** a project is opened whose backup matches its files on disk
+- **WHEN** a project is opened whose backup matches its files on disk, with designer documents compared by their
+  rendered text and companion bytes and empty companions treated as absent
 - **THEN** nothing is offered, and the backup is deleted
+
+#### Scenario: Only the designer's companion changed
+- **WHEN** a saved project's backup holds the same designer text but different companion bytes
+- **THEN** recovery offers the backup and restores the companion change when the developer chooses Restore
 
 #### Scenario: Restored work is unsaved
 - **WHEN** a saved project's work is restored
 - **THEN** its files on disk are unchanged, and the restored documents are saved only when the developer saves them
+
+### Requirement: Designer companion text SHALL use the backup's recorded read outcome
+Recovery SHALL pass the recorded source encoding to the form file reader only when the backup records a successful
+read in that encoding. For a byte-for-byte or unknown read, including older backups, recovery SHALL use the reader's
+default companion-text handling. The read outcome of the member currently on disk SHALL NOT decide how a backup is read.
+See [#6953](https://github.com/hexide-io/HexIDE/issues/6953).
+
+#### Scenario: A backup records a successful ANSI read
+- **WHEN** recovery restores a backed-up designer and its companion
+- **THEN** the reader can decode companion text outside ASCII using the backup's code page
+
+#### Scenario: A backup has no read outcome
+- **WHEN** recovery restores an older backup over a member successfully read from disk
+- **THEN** the backup uses the reader's default companion-text handling
 
 ### Requirement: Recovery SHALL follow a moved project without matching a copy
 Recovered work SHALL be matched to a saved project by its path. Where nothing is at that path any more, it SHALL be

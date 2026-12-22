@@ -59,6 +59,7 @@ from it.
   original's work.
 - **Nothing is offered when your files already hold the work.** That happens when the crash came just as a project
   was loading, or when the files were saved some other way afterwards. The copy is deleted.
+  A designer's text and companion bytes must both match for recovery to leave it alone.
 - **File → Recover Unsaved Work** lists everything still waiting, so work for a project you don't open again is not
   out of sight for good.
 
@@ -91,6 +92,12 @@ file. Restore only when the copy is the version you want.
 - **Pending `.vbp` text** opens in the project-file tab, marked modified. It does not apply settings or write the file. Save that tab to validate and apply it through the usual outside-change and unsaved-change questions, or discard it. A copy already held by the disk is left alone.
 - **A never-saved project** comes back as it was: a project with no file, holding its documents.
 - **The project's other settings are not restored.** Rendered settings such as a changed startup object or reference are not applied. Pending project-file text is offered as an edit for you to save or discard.
+
+Recovery reads companion text outside ASCII in the recorded ANSI code page when the backup records that the designer
+file was read successfully in that code page. Older backups and backups whose source text was read byte for byte
+still refuse companion text outside ASCII. See [#6953](https://github.com/hexide-io/HexIDE/issues/6953).
+So do backups of a designer created in the session, or of a contributed project's, which record no read outcome
+([#7554](https://github.com/hexide-io/HexIDE/issues/7554)).
 
 ## Clearing it by hand
 

@@ -6,8 +6,9 @@ the question asked before code that came from outside the computer runs: a file 
 downloaded, or a project read from an Office document (#1121). It is also the question asked before a language server
 not HexIDE's own is told about such a project, or about one naming a member its load refused, since a server reads the
 project's files itself and follows the paths they name (#7484, #6907). It covers what marks a file on each platform,
-which routes ask, and what each answer does. The add-in boundary is `addin-trust`'s. The user-facing account, with the gaps,
-is `docs/untrusted-code.md`.
+how a mark lasts through a save until a Yes to running the code removes it (#7511), which routes ask, and what each
+answer does. The add-in boundary is `addin-trust`'s. The user-facing account, with the gaps, is
+`docs/untrusted-code.md`.
 
 ## Requirements
 
@@ -71,10 +72,11 @@ program, the runner under its program's name running its own archive, SHALL NOT 
 - **WHEN** a program made with File > Make, whose archive is marked as downloaded, is started
 - **THEN** it runs, as any downloaded program the system lets start does
 
-### Requirement: An answer SHALL hold for the session and no longer
+### Requirement: An answer SHALL hold for the session
 A Yes SHALL let those files run for the rest of the session without asking again, in any project that includes them. A
 No SHALL start nothing, claim nothing and leave no idle Run To Cursor armed, and the next start SHALL ask again. A
-start while the question is up SHALL NOT ask a second time. Nothing SHALL be remembered past the session.
+start while the question is up SHALL NOT ask a second time. Beyond the marks a Yes removes, nothing SHALL be remembered
+past the session.
 
 #### Scenario: No
 - **WHEN** the developer answers No
@@ -86,12 +88,35 @@ start while the question is up SHALL NOT ask a second time. Nothing SHALL be rem
 
 ### Requirement: A file's mark SHALL be read when HexIDE reads the file
 HexIDE SHALL read a file's mark when it reads the file, on open, reload and Add File, and again before a run. A mark
-seen once SHALL stand for the session, through a save and a Save As, because a save writes a new file that carries no
-mark. A later session SHALL take each file as it then finds it.
+seen once SHALL stand for the session. Until the file's code is allowed to run, a save of it, to the same file or to
+another, SHALL write the mark HexIDE saw onto the new file before the new file replaces anything, so the new file is
+never unmarked.
 
 #### Scenario: Saved before running
 - **WHEN** a downloaded module is edited and saved, and F5 then starts its project in the same session
 - **THEN** HexIDE asks about the module
+
+#### Scenario: Saved, then run in a later session
+- **WHEN** a downloaded module is edited and saved, and its project is opened in a later session and started
+- **THEN** HexIDE asks about the module, whose saved file carries the mark it came with
+
+#### Scenario: Saved to another folder
+- **WHEN** a project with a downloaded module is saved to another folder
+- **THEN** that module's new file carries the mark, and its other files carry none
+
+### Requirement: Code crash recovery puts back SHALL stay downloaded code until it is allowed
+A backup for crash recovery SHALL record whether each document's code was to keep a download mark. Code a restore puts
+back from that backup SHALL be asked about as downloaded until the developer allows it to run: a member with no file of
+its own by itself, and a file that no longer carries a mark as marked. A save of it SHALL write a mark onto the file it
+gets. A backup that doesn't say, as an older build's doesn't, SHALL be taken as marked for code with no file to read.
+
+#### Scenario: A downloaded module whose file is gone
+- **WHEN** a downloaded module is edited, HexIDE stops without saving it, and its file is gone before the restore
+- **THEN** the restored module is asked about before it runs, and the file a save gives it carries a mark
+
+#### Scenario: Allowed before the crash
+- **WHEN** the module's code was allowed to run before HexIDE stopped
+- **THEN** the restored module isn't asked about, and its save writes no mark
 
 ### Requirement: What marks a file SHALL follow the platform
 On Windows, a file SHALL be marked when its `Zone.Identifier` stream names zone 3 or 4, names no zone that can be read,
@@ -148,8 +173,7 @@ own reply, for the note any tool adds about an open dialog, and for a refusal be
 ### Requirement: A project SHALL be held while its code or its refusals are unanswered
 HexIDE SHALL hold a project while any file of its code came from outside this computer and has not been allowed, or
 while its project file, or its group's file, names a member that its load refused. A refused member SHALL be named as
-the project's file wrote it, and nothing SHALL be read from where it points to decide whether to hold the project. An
-answer about a refused member SHALL be kept against where its path leads, joined by text alone, never against its text.
+the project's file wrote it, and nothing SHALL be read from where it points to decide whether to hold the project.
 
 #### Scenario: One downloaded module
 - **WHEN** a project of which `Module1.bas` is marked as downloaded is opened
@@ -159,15 +183,38 @@ answer about a refused member SHALL be kept against where its path leads, joined
 - **WHEN** a project file names a module on another computer, and its load refused that module
 - **THEN** the project is held, and nothing is read from that computer
 
+### Requirement: An answer about a refused member SHALL be kept against where its path leads
+An answer about a member a project file names, or a project a group file names, that its load refused SHALL be kept
+against where its path leads, never resolved. A relative path SHALL be joined to that file's folder by text alone.
+A path naming another computer leads there from any folder, so it SHALL be kept as it is written, in the host's
+separators, and one answer SHALL cover every file that writes it.
+
 #### Scenario: Two projects writing the same refused path
 - **WHEN** two projects in different folders each write `Common\Shared.bas`, refused, and the developer allows one
 - **THEN** the other is still held
 
+#### Scenario: Two projects naming the same module on another computer
+- **WHEN** two projects in different folders each write `\\host\share\Shared.bas`, refused, and the developer allows one
+- **THEN** the other is no longer held
+- **AND** so is a project writing it with forward slashes, as `//host/share/Shared.bas`
+- **AND** a project writing that path another way, such as through `..` or a `\\?\` prefix, is still asked about
+
 ### Requirement: A language server not HexIDE's own SHALL NOT start for, or be told about, a held project
 While a project is held, a language server not HexIDE's own SHALL NOT start for it, and nothing its registration runs
 before launch SHALL run for it. HexIDE SHALL NOT tell the server about the project's documents, its folders or any folder
-holding or inside one, its files' creation, renaming, deletion or changes, or the project a workspace artefact is made or
-imported for, and its process SHALL NOT start in the project's folder.
+holding or inside one, a path its load refused or any folder holding it, its files' creation, renaming, deletion or
+changes, or the project a workspace artefact is made or imported for, and its process SHALL NOT start in the project's
+folder.
+
+#### Scenario: The module on another computer that held the project
+- **WHEN** a held project's file names `\\host\share\Remote.bas`, refused, or its group's file names a project there,
+  and that file or its folder changes while an attached server runs
+- **THEN** that server hears nothing of it until the developer allows the project, and still hears of a file beside it
+
+#### Scenario: A refused path written with a short name
+- **WHEN** a held project's file names a refused path through a short 8.3 name, and an attached server is told about
+  that file by its long name
+- **THEN** the server may be told: a refused path is matched by its text, and nothing is read from where it points
 
 #### Scenario: Another VB6 server attached
 - **WHEN** a held project's module opens, and an attached server claims `.bas`
@@ -183,7 +230,13 @@ imported for, and its process SHALL NOT start in the project's folder.
 
 #### Scenario: A place the server chose to watch
 - **WHEN** a running server registered a watch for an absolute place of its own, and a held project's file there changes
-- **THEN** the server's own watch may report it: the server chose that place, and HexIDE reports nothing to it itself
+- **THEN** that server isn't told of it, and HexIDE's own server is
+
+#### Scenario: A server's trial launch
+- **WHEN** the Language Servers window starts a server to test it, and the server registers a watch of its own before the
+  test stops it
+- **THEN** that watch may report a held project's file changing there: a test runs only while it reads what the server
+  supports, and no registry holds its connection
 
 ### Requirement: A server told about a project that comes to be held SHALL be started again without it
 When a running server not HexIDE's own was told about a project that then comes to be held, by one of its documents or
@@ -262,3 +315,43 @@ rest of the session, until another file holds the project. Nothing SHALL be reme
 #### Scenario: No
 - **WHEN** the developer answers No to the language-server question
 - **THEN** no server not HexIDE's own is told about the project, and opening another of its documents does not ask again
+
+### Requirement: A Yes to running code SHALL remove the marks it named
+A Yes to running the code SHALL remove the mark from each file the question listed as downloaded, where HexIDE read
+that mark itself and the file still holds the bytes HexIDE last read or wrote, and the question SHALL say so whenever a
+mark will be removed. A mark that can't be removed SHALL be asked about again in the next session.
+
+#### Scenario: Yes
+- **WHEN** the developer answers Yes to running a project whose `Module1.bas` is marked as downloaded
+- **THEN** the question said a Yes removes the mark, `Module1.bas` no longer carries it, and a later session doesn't ask
+
+#### Scenario: Changed on disk
+- **WHEN** a downloaded module's file is changed by another program after HexIDE read it, and the developer answers Yes
+- **THEN** the question says nothing of removing a mark, and the file keeps it
+
+### Requirement: Nothing else SHALL remove a mark
+A No, a Yes to a language server, a run with `HexIDE.Standalone --allow-downloaded`, and a save SHALL each leave a
+file's mark. A Yes SHALL leave an Office document's mark, which is Office's own macro gate, and the mark on a debug
+launch file, whose bytes HexIDE doesn't hold.
+
+#### Scenario: A language server allowed
+- **WHEN** the developer allows a language server to read a downloaded project
+- **THEN** its files keep their marks
+
+#### Scenario: The standalone runner
+- **WHEN** `HexIDE.Standalone --headless --allow-downloaded` runs a project with a downloaded module
+- **THEN** the module keeps its mark
+
+### Requirement: A mark that can't be kept SHALL refuse the save
+When a save can't write a file's mark onto the new file, HexIDE SHALL leave the file as it was and the edit unsaved,
+and SHALL say why, suggesting Save As elsewhere. Where the volume can't hold a mark at all, the save SHALL go ahead
+without one, and HexIDE SHALL log it: on Windows the error is ERROR_INVALID_NAME, which FAT32 and exFAT give, or
+ERROR_NOT_SUPPORTED, and on macOS ENOTSUP.
+
+#### Scenario: Refused
+- **WHEN** a downloaded module is saved and its mark can't be written for any other reason
+- **THEN** its file is unchanged, the module stays unsaved, and HexIDE says why
+
+#### Scenario: A FAT32 drive
+- **WHEN** a downloaded module is saved to a FAT32 or exFAT drive on Windows
+- **THEN** it is saved without a mark, which that drive can't hold, and the log says so

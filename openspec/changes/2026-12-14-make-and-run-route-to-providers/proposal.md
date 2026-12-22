@@ -65,8 +65,9 @@ Shape A, by default, as spec deltas for the supervisor's security review:
 - **`keymap-packs`:** Alt+F5 opens Start Once With, and a binding to either retired command moves for one release.
 
 **Not yet specified:** section 5 (a library's start program) waits for the VB6 probe of the `.vbp`'s start program,
-and section 8 (prepare-on-open) for #6907's trust decision. Both stay in design.md and in tasks.md. `profiles` isn't
-touched: "the user's profile" in these deltas is the user's settings, not a profile bundle.
+and section 8 (prepare-on-open) for its delta under #6448, which takes #7605's trust rule for language servers
+(#6907). Both stay in design.md and in tasks.md. `profiles` isn't touched: "the user's profile" in these deltas is the
+user's settings, not a profile bundle.
 
 ## Impact
 

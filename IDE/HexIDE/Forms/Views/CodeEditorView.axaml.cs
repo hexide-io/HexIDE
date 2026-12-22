@@ -90,6 +90,7 @@ public partial class CodeEditorView : UserControl
     private HexIDE.Tools.CallStackToolViewModel? _callStack;
     private Action? _onFrameShown;
     private HexIDE.Runtime.Debugging.IDebugController? _debugController;
+    private Action<ResumeRefusal>? _onResumeRefused;
     private HexIDE.Debugging.ExternalDebugService? _externalDebugger;
     private Action? _onExternalDebugChanged;
     private Action<HexIDE.Runtime.Debugging.StoppedInfo>? _onDebugStopped;
@@ -654,6 +655,15 @@ public partial class CodeEditorView : UserControl
             };
             _debugController.Stopped += _onDebugStopped;
             _debugController.Continued += _onDebugContinued;
+            if (_splitOwner is null)
+            {
+                _onResumeRefused = _ =>
+                {
+                    if (_debugController.CurrentStop is { TakesEditsOnResume: false } current && vm.IsExecutingHere(current.Module))
+                        TrackEditableLines(current.EditableLines);
+                };
+                _debugController.ResumeRefused += _onResumeRefused;
+            }
             // If the interpreter is already paused (this tab was opened by the Stopped bridge after the break),
             // show the current statement immediately rather than waiting for the next event.
             if (_debugController.CurrentStop is { } stop)
@@ -963,9 +973,11 @@ public partial class CodeEditorView : UserControl
             _onExternalDebugChanged = null;
             if (_onDebugStopped is not null) _debugController.Stopped -= _onDebugStopped;
             if (_onDebugContinued is not null) _debugController.Continued -= _onDebugContinued;
+            if (_onResumeRefused is not null) _debugController.ResumeRefused -= _onResumeRefused;
             _debugController = null;
             _onDebugStopped = null;
             _onDebugContinued = null;
+            _onResumeRefused = null;
             _editableLines = null;
         }
 
@@ -2015,7 +2027,8 @@ public partial class CodeEditorView : UserControl
     {
         var editable = (_splitOwner ?? this)._editableLines;
         mayChangeLineCount = editable?.LineCountMayChange == true;
-        return editable is { First.IsDeleted: false, Last.IsDeleted: false } lines
+        return _debugController is { State: DebugState.Paused, CurrentStop.EditableLines: not null }
+            && editable is { First.IsDeleted: false, Last.IsDeleted: false } lines
             && offset >= lines.First.Offset && offset + length <= lines.Last.Offset;
     }
 
@@ -2024,7 +2037,7 @@ public partial class CodeEditorView : UserControl
     /// </summary>
     private void StartResetPrompt()
     {
-        if (_resetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning)
+        if (_resetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning || vm.TakesEditsAtCurrentStop)
             return;
         _resetPromptOpen = true;
         _preEditBody = vm.BufferBody;

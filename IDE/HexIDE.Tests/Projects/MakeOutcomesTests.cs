@@ -39,6 +39,37 @@ public class MakeOutcomesTests : IDisposable
 
     public void Dispose() => Directory.Delete(ide, true);
 
+    public static bool CanCreateSymbolicLinks => SymbolicLinks.RunTests;
+
+    // A program or project reached through a link is measured as the file it leads to (#7550). FileInfo.Length gives the
+    // link's own size, which is its target's name on Linux and zero on Windows.
+    [Fact(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
+    public async Task A_made_program_and_project_are_measured_through_links()
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-make-links-").FullName;
+        try
+        {
+            var program = Path.Join(folder, "A.exe");
+            var projectFile = Path.Join(folder, "S.vbp");
+            File.WriteAllText(program, new string('p', 22));
+            File.WriteAllText(projectFile, new string('s', 54));
+            var programLink = Path.Join(folder, "Output.exe");
+            var projectLink = Path.Join(folder, "Test.vbp");
+            File.CreateSymbolicLink(programLink, program);
+            File.CreateSymbolicLink(projectLink, projectFile);
+
+            var make = MakeOutcomes.Begin();
+            make.Made(programLink, projectLink, replaced: false, inPlace: true);
+
+            var outcome = await make.Ended;
+            (outcome.ProgramSize, outcome.ProjectSize).Should().Be((22L, 54L));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     private ProjectService Service(IProjectToolchain? toolchain = null) => new ProjectService(
         () => throw new InvalidOperationException(), windows, events, Substitute.For<IProjectManager>(),
         Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
@@ -220,6 +251,16 @@ public class MakeOutcomesTests : IDisposable
 
         make.Current.Should().Be(MakeOutcomes.Stage.AtPicker);
         reply.Should().Be(MakeReply.AtPicker);
+    }
+
+    [Fact]
+    public async Task A_Make_still_checking_the_project_reports_where_it_waits()
+    {
+        var make = new MakeOutcomes.Make(1);
+        var reply = await MakeReply.AwaitAsync(make, TestContext.Current.CancellationToken, TimeSpan.Zero);
+
+        reply.Should().Be("Make hasn't finished after 0 s, and is still checking the project. "
+                          + "A message box it opens appears in dump_visual_tree.");
     }
 
     [Vb6Format]

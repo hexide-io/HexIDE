@@ -646,5 +646,272 @@ late each time: `CallByName(Form1.List1, "List", 3, 0)`, the same on `Combo1`, a
   `As Label` and `As ComboBox` fields and reads them early, and takes a `Set` into a `VB.Control` or `VB.Label` array
   field.
 
-**HexIDE:** #7539 pins the rows it reproduces. #7617 (`Controls!Name` in a dotted chain) and #7624 (form arrays, call
-type 3 on a ComboBox, and control-class Type fields) hold the rest.
+**HexIDE:** #7539 pins the rows it reproduces, form arrays included (they moved back from #7624; see the next
+section). #7617 (`Controls!Name` in a dotted chain) and #7624 (call type 3 on a ComboBox, and control-class Type
+fields) hold the rest.
+
+#### A numeric or Boolean `Tag` through every slot, and whole arrays of objects through a Variant (2026-12-21, #7539, SP6)
+
+**The question.** Lane g's review of #7539's round 7b found that every comparison above had set `Tag = "10"`. Does a
+numeric or Boolean `Tag` read any differently through those slots? And can a whole array of controls be copied through a
+Variant into an array declared as another control class?
+
+**The probe.** One `Sub Main` project, built and run as above, native code and p-code, with identical output: 144 lines
+at 20:12Z, 154 at 20:18Z and 202 at 20:20Z, each run adding rows to the one before. `Form1` held `Label1` and a control
+array `Label2(0)`. `v` was a Variant holding 9. Every path was read three times, after `Form1.Label1.Tag` and
+`Form1.Label2(0).Tag` were set to `10`, to `"10"`, and to `True`. Every `Err` was 0.
+
+**Late** below means `X < v` was False and `Select Case X` matched `Case Is > 9`. **Early** means True and Case Else.
+
+| Read | `Tag = 10` | `Tag = "10"` | `Tag = True` |
+|---|---|---|---|
+| `TypeName(Form1.Label1.Tag)` | `String` | `String` | `String` |
+| `Form1.Label1.Tag`, `Form1.Label2.Item(0).Tag` | early | early | False, matches |
+| `o.Tag` with `o As Object`; `Form1.Controls("Label2").Item(0).Tag`; with `co As Object` set to `Form1.Controls`: `co("Label2").Item(0).Tag`, `co("Label2")(0).Tag`, `co.Item("Label2").Item(0).Tag` | late | late | False, matches |
+| with `fm As Form` set to `Form1`: `fm.Label2.Item(0).Tag`, `fm.Label2(0).Tag` | late | late | False, matches |
+| `c.Tag` in a `Sub` taking `ByVal c As Control`, passed an `As Control` variable and, separately, `Form1.Label1` | late | late | False, matches |
+| `fp.Label1.Tag` in a `Sub` taking `ByVal fp As Form`, passed `Form1` | late | late | False, matches |
+| a Function `As Control` read as `GetCtl().Tag`; one `As Form` read as `GetFrm().Label1.Tag` | late | late | False, matches |
+| `c.Tag` in a `Sub` taking `c As Control` (ByRef), passed an element of `Dim ac(0) As Control`, a Type field declared `c As Control`, and an `As Control` variable | late | late | False, matches |
+| `X(0).Label1.Tag` for `Dim X(0) As Form` and `ReDim X(0) As Form`, each `Set` to `Form1` and, separately, to a Variant holding `Form1` | late | late | False, matches |
+| the same for `Dim X(0) As Form1` and `ReDim X(0) As Form1` | early | early | False, matches |
+
+**More slots** (22:09Z, the same `Form1`, `Tag = "10"`; native code and p-code identical, every `Err` 0), from lane g's
+review of #7539's round 8:
+
+| Read | VB6 |
+|---|---|
+| with `g As Object` and, separately, `gv As Variant`, each `Set` to `Form1.Controls("Label2")`: `g(0).Tag`, `g.Item(0).Tag`, `gv(0).Tag` (`g(0) Is Form1.Label2(0)` was True) | late |
+| `z.Tag` in a `Sub` taking `z As Control` (ByRef), passed a Type field declared `c As Control` that was still `Nothing`, after `Set z = Form1.Label1` inside the `Sub`; and the field itself afterwards | late |
+| `fp.Label1.Tag` and `fp.Label2(0).Tag` in a `Sub` taking `fp As Form` (ByRef), passed an element of `Dim a(0) As Form` set to `Form1`; and `a(0).Label1.Tag` itself | late |
+
+**Whole arrays through a Variant.** `Dim s(0) As A, d() As B, x As Variant`, `Set s(0) = Form1.Label1`, `x = s`,
+`d = x`, with `Tag = "10"`:
+
+| A | B | `TypeName(x)` | `d = x` | `TypeName(d(0))`, `UBound(d)` | `d(0).Tag` |
+|---|---|---|---|---|---|
+| `Label` | `Control` | `Object()` | no error | `Label`, 0 | late |
+| `Control` | `Label` | `Object()` | no error | `Label`, 0 | early |
+| `Label` | `Object` | `Object()` | no error | `Label`, 0 | late |
+| `Label` | `Label` | `Object()` | no error | `Label`, 0 | early |
+| `Control` | `Control` | `Object()` | no error | `Label`, 0 | late |
+
+**`TypeName` and `VarType` of a Variant holding an object array** (20:28Z, a second project with a class `Class1`;
+native code and p-code identical, no errors). `Dim s(0) As T, x As Variant`, `Set s(0)` to an object of that type,
+`x = s`:
+
+| `T` | `TypeName(x)` | `VarType(x)` |
+|---|---|---|
+| `Class1`, `Object`, `Label`, `Control`, `Collection`, `Form`, `Form1`; and `Label` with no element set | `Object()` | 8201 |
+| `Variant`, its element `Set` to `Form1.Label1` | `Variant()` | 8204 |
+
+**Whole arrays of other classes through a Variant** (22:00Z and 22:01Z, two more projects whose `Form1` held `Label1`,
+`Text1` and `Command1`, each with `Tag = "10"`; native code and p-code identical). The same
+`Dim s(0) As A, d() As B, x As Variant`, `x = s`, `d = x`:
+
+| A, element | B | `d = x` | `TypeName(d(0))` | `d(0).Tag` |
+|---|---|---|---|---|
+| `TextBox`, `Text1` | `Control` | no error | `TextBox` | late |
+| `Control`, `Text1` | `TextBox` | no error | `TextBox` | early |
+| `TextBox`, `Text1` | `Object` | no error | `TextBox` | late |
+| `CommandButton`, `Command1` | `Control` | no error | `CommandButton` | late |
+| `Control`, `Command1` | `CommandButton` | no error | `CommandButton` | early |
+| `Control`, `Text1` | `Label` | no error | `TextBox` | early |
+| `TextBox`, `Text1` | `Label` | no error | `TextBox` | early |
+| `Label`, `Label1` | `TextBox` | no error | `Label` | early |
+| `Control`, `Label1` | `Object` | no error | `Label` | late |
+| `Object`, `Label1` | `Label` | no error | `Label` | early |
+| `Object`, `Label1` | `Control` | no error | `Label` | late |
+| `Label`, none set | `Control` | no error | `Nothing` | error 91 |
+| `Collection`, `New Collection` | `Control` | no error | `Collection` | error 438 |
+| `Collection`, `New Collection` | `Label` | no error | `Collection` | **crashed the process** (see below) |
+| `Label`, `Label1` | `Collection` | no error | `Label` | not read |
+| `Integer`, 7 | `Label` | **error 13**; `d` left unallocated (`UBound` raises 9) | | |
+| `Variant`, `Label1` | `Label`, and separately `Control` | **error 13**; `d` left unallocated | | |
+
+**Form and class arrays** (22:06Z, another project with a class module `Class1`; native code and p-code identical).
+Copy and `TypeName` only, with no member read after the crash below. Every copy raised no error:
+
+| A, element | B | `TypeName(d(0))` |
+|---|---|---|
+| `Label`, `Label1` | `Form1` | `Label` |
+| `Form1`, `Form1` | `Label` | `Form1` |
+| `Form`, `Form1` | `Form1` | `Form1` |
+| `Form1`, `Form1` | `Form` | `Form1` |
+| `Class1`, `New Class1` | `Label` | `Class1` |
+| `Label`, `Label1` | `Class1` | `Label` |
+| `Class1`, `New Class1` | `Collection` | `Class1` |
+| `Object`, `New Class1` | `Class1` | `Class1` |
+| `Class1`, `New Class1` | `Object` | `Class1` |
+| `Form1`, `Form1` | `Control` | `Form1` |
+
+**Unset elements** (22:09Z). `Dim s(2) As Label`, `s(0)` set to `Label1`, `s(1)` never set and `s(2)` `Set` to
+`Nothing`, copied through a Variant into an `Object()` and, separately, a `Control()`. In both, `d(1)` and `d(2)` each
+gave `TypeName` `Nothing`, `IsObject` True, `VarType` 9 and `Is Nothing` True: an element never set and one set to
+`Nothing` read the same.
+
+`UBound(d)` was 0 after every copy that succeeded. The one row native code and p-code answered differently was
+`Select Case` on a selector that raised an error under `On Error Resume Next`: native code took Case Else and p-code
+neither, as [an object used as a value](an-object-used-as-a-value.md) records.
+
+**The crash.** With a `Collection` copied into a `Label()`, reading `d(0).Tag` ended both builds' process with no error
+raised and no further output: an early-bound `Label` member read on an object that isn't a control. The probe was rerun
+without that read, and without the same read on the `Collection()` destination, to measure the rest. That is a defect,
+not behaviour to reproduce.
+
+**What it shows.**
+- **A numeric `Tag` is a String `Tag`.** `Tag = 10` stores `"10"`, and every path read it exactly as it read
+  `Tag = "10"`.
+- **A Boolean `Tag` doesn't tell the bindings apart.** `"True"` compared False with a Variant 9 and matched
+  `Case Is > 9` through early and late paths alike, so those rows check only that `Tag` holds a String.
+- **The declaration decided for form arrays,** `Dim` or `ReDim`, set directly or through a Variant: `As Form` late,
+  `As Form1` early.
+- **An array of objects in a Variant is an `Object()`,** 8201, whatever its element class.
+- **A Variant carries an array of objects into any object array.** VB6 copied an `Object()` held in a Variant whatever
+  the source and destination classes, forms, `Collection` and class modules included, without checking the elements. The
+  destination's own declaration decided how its elements read, even when an element was of another class. Only a source
+  that isn't an array of objects, `Integer()` or `Variant()`, raised 13.
+
+**What it overturned.** HexIDE's own premise. #7539's round 7 compared main's runtime with the branch's using
+`Tag = "10"` only, and found main read the paths above early, as the branch did. With `Tag = 10`, main stored the
+number, so it gave VB6's late answer on those paths where the branch didn't. Only the numeric row showed it. Round 8
+then copied whole arrays through a Variant only between the Label pairings measured first, as though VB6 checked the
+classes. It doesn't check them at all.
+
+**HexIDE:** #7539 pins these rows. `TypeName` of an object array held in a Variant (`Variant()` in HexIDE, `Object()` in
+VB6) is #7633.
+
+**Where HexIDE knowingly differs: the crash.** Reading an early-bound control member on an element that isn't a control,
+such as `d(0).Tag` with a `Collection` in a `Label()`, raises error 438, "Object doesn't support this property or
+method", where VB6 crashed. VB6's crash is a defect, and HexIDE reproduces intended behaviour rather than defects. 438
+is what a late-bound read of a missing member gives, here and in VB6 (the `Collection` in a `Control()` row above).
+
+#### Every way a slot is declared, as a specific class and as `Control`, `Form`, `Object` and `Variant` (2026-12-22, #7539, SP6)
+
+**The question.** The sections above measured binding one slot shape at a time, and each HexIDE round on #7539 that
+followed met a shape nobody had measured. Does the same rule hold in every declaration form VB6's grammar has, and in
+the forms it implies?
+
+**The probe.** 39 `Sub Main` projects, one per declaration form, built and run as above as native code and as p-code at
+01:30Z to 01:46Z. Native code and p-code gave identical output, and no `Err` was raised except the error 6 that probe C
+looks for. Each project held a class `Class1`, whose `P` returns Integer 5, a second class `Class2`, and `Form1` with
+`Label1` and a control array `Label2(0)`, each with `Tag = "10"`. `v` was a Variant holding 9. Each form was declared
+with each type below and read with one of three probes:
+- **C:** `New Class1` in the slot, then `X.P * 7000`. Early-bound, Integer times Integer overflows with error 6.
+  Late-bound, it gives 35000.
+- **L:** `Form1.Label1` in the slot, then `X.Tag < v`. True early-bound, False late-bound.
+- **F:** `Form1` in the slot, then `X.Label1.Tag < v`. True early-bound, False late-bound.
+
+**Pattern A** is: C read early through `Class1`, and late through `Object` and `Variant`; L early through `Label`, late
+through `Control`, `Object` and `Variant`; F early through `Form1`, late through `Form`, `Object` and `Variant`. `T`
+below is the declared type, and `X` the probe's object.
+
+| Declaration form | VB6 |
+|---|---|
+| `Dim s As T` in a `Sub`, `Set s = X`, read `s` | pattern A |
+| `Static s As T` | pattern A |
+| `Private m As T` at module level | pattern A |
+| `Public m As T` at module level | pattern A |
+| `Dim s(0) As T`, read `s(0)` | pattern A |
+| `Dim s() As T`, `ReDim s(0)`, read `s(0)` | pattern A |
+| `ReDim s(0) As T` (declaring), read `s(0)` | pattern A |
+| `Private m(0) As T` at module level, read `m(0)` | pattern A |
+| `Dim s As New Class1`; `Private m As New Class1` | early, both |
+| `Sub P(q As T)` (ByRef), passed a variable `Dim a As T` | pattern A |
+| `Sub P(ByVal q As T)`, passed `X` | pattern A |
+| `Sub P(Optional ByVal q As T)`, passed `X` | pattern A |
+| `Sub P(Optional ByVal q As T)`, omitted, `Set q = X` inside | pattern A |
+| `Sub P(Optional q As T)` (ByRef), omitted, `Set q = X` inside | pattern A |
+| `Sub P(ParamArray a())`, passed `X`, read `a(0)` | late, each probe |
+| `Sub P(a() As T)`, passed `Dim arr(0) As T`, read `a(0)` | pattern A |
+| `Property Set PS(ByVal q As T)` in a standard module, `Set PS = X`, read `q` | pattern A |
+| `Function F() As T`, read `F()` | pattern A |
+| `Function F() As T()`, read `F()(0)` | late, every type and probe |
+| `Property Get G() As T` in a standard module, read `G` | pattern A |
+| `Property Get G() As T` in a class `Class2`, read `o.G` (`o As Class2`) | pattern A |
+| `Function F() As T`, read `F` inside its own body after `Set F = X` | pattern A |
+| `Public M As T` in `Class2`, read `o.M` | pattern A |
+| Type member `m As T`, read `h.m` | pattern A |
+| Type member `m(0) As T`, read `h.m(0)` | pattern A |
+| Type member `d() As T`, `ReDim h.d(0)`, read `h.d(0)` | pattern A |
+| Type member `d() As T`, filled by `x = src: h.d = x` from `Dim src(0) As T`, read `h.d(0)` | pattern A |
+| Type member `m As New Class1`, read `h.m` | early |
+| nested Type: `inner As HI`, `HI` holding `m As T`, read `h.inner.m` | pattern A |
+| `For Each e In col` with `Dim e As T` over a `Collection` holding `X` | pattern A |
+| `With s` on `Dim s As T`, read `.member` | pattern A |
+| `With New Class1`, read `.P` | early |
+| `col(1)` and `col.Item(1)` of a `Collection` holding `X` (no declaration) | late, both spellings, each probe |
+| `Me.P` in `Class2`; `Me.Label1.Tag` in `Form1` | early, both |
+| `Label1` and `Label2(0)` in `Form1`'s own code; `Form1.Label2(0)` from a module | early, all three |
+| event handler parameter: `Event E(ByVal q As T)` in `Class2`, `RaiseEvent E(X)`, handler `src_E(ByVal q As T)` in `Form1` (`WithEvents src As Class2`) | pattern A |
+| `Private WithEvents we As Class2` in `Form1`, read `we.P` | early |
+| in `Form1`'s code, `P Label1` and `P Me` to a module `Sub P(q As T)` and `Sub P(ByVal q As T)` | pattern A's L and F cells, ByRef and ByVal alike |
+| `P Form1.Label1` and `P Form1` from a module to `Sub P(q As T)` (ByRef) | pattern A's L and F cells |
+
+**Measured first** (01:25Z, two smaller projects, native code and p-code identical), and the same in the matrix:
+- a `Function FC(x As Variant) As Control()` and a `Function FL(x As Variant) As Label()`, each returning an array
+  through a Variant: `FC(x)(0).Tag` and `FL(x)(0).Tag` both read late;
+- a Type member `d() As Class1` filled through a Variant, a Type member `c As New Class1`, and an omitted
+  `Optional ByVal c As Class1` set inside: each overflowed, so early;
+- in `Form1`'s code, `ReadIt Label1` and `ReadIt Me.Label1` to `Sub ReadIt(c As Control)`, and `ReadF Me` to
+  `Sub ReadF(fm As Form)`: late;
+- a `Label()` element passed to `Sub PL(c As Label)`: early.
+- `ReadIt (Label1)`, with the control in parentheses, didn't compile, native code or p-code: `Type mismatch`. The
+  parentheses pass the control's default property, its `Caption`.
+
+**What it shows.**
+- **The declaration decided, in every form.** Through a slot declared as a specific class, whether a class module, a
+  control class or a form, the read was early. Through `Control`, `Form`, `Object` or `Variant` it was late. How the
+  object reached the slot changed nothing: assigned, passed ByRef or ByVal, supplied or omitted and set later, returned,
+  iterated, raised in an event, or copied through a Variant.
+- **One exception: an array-returning Function's element, indexed directly, read late whatever its declared class.** A
+  scalar Function result declared `As Label` read early.
+- **A ParamArray element and a Collection item read late.** Neither has a declaration of its own.
+- **`Me`, a form's own controls, `As New` (local, module and Type member), `With New` and a `WithEvents` variable read
+  early.**
+
+**What it overturned.** The rule as HexIDE first wrote it for #7539's round 9 said a Function result declared as a
+specific class reads early. That holds for a scalar result, not for an element of an array result indexed straight from
+the call. Round 9 also showed why a matrix was needed: it fixed 135 of these cells and lost 12, all in forms whose
+declaration it didn't carry. Those were an omitted `Optional`, a Function's own return variable read in its body, a Type
+array filled through a Variant, a Type member `As New`, and a `WithEvents` variable.
+
+**HexIDE:** #7539 pins every cell. Type members declared as a control or form class are still refused under #3924, and
+#7624 holds them. `ReadIt (Label1)` is #7667.
+
+#### A Type's `As New` field passed on, a project-qualified class, a bang lookup through a parameter, a form's own Label member, and a class named like a control (2026-12-22, #7539, SP6)
+
+**The question.** #7539's round 10 matched the matrix above in every cell, and its review then found five shapes the
+matrix hadn't measured. These are a Type's `As New` field passed to a parameter, a class named with its project
+(`As PQ.Class1`), a `!` lookup through a parameter, a form's own `Label` member read through `As Form`, and a project
+class named `Image` or `Label`. Does the declaration still decide in each?
+
+**The probe.** Seven `Sub Main` projects, built and run as above as native code and as p-code between 04:10Z and 04:20Z.
+Native code and p-code gave identical output. The probes are the matrix's: C overflows with error 6 early-bound and
+gives 35000 late-bound, and a `Tag < v` read is True early-bound and False late-bound. `Label1.Tag` was given `"10"`,
+and again `10`, in the bang project.
+
+| Shape | VB6 |
+|---|---|
+| `Private Type T` with `m As New Class1`; `h.m.P * 7000`; `h.m` passed to `Sub RR(q As Class1)` and to `Sub RV(ByVal q As Class1)` | early, all three |
+| project `Name="PQ"`: `Dim s As PQ.Class1`; `ByVal q As PQ.Class1`; `q As PQ.Class1`; an omitted `Optional q As PQ.Class1`, set inside; `Function FQ() As PQ.Class1`, read `FQ().P` | early, all five |
+| `Form1` passed to `q As Object`, `q As Variant` and `q As Form`, then `q!Label1.Tag < v` and `q.Label1.Tag < v` | late, bang and dot alike |
+| `Form1`, and `GF()` declared `As Form1`, passed to `q As Form1`, then `q!Label1` and `q.Label1`; `Dim g As Form1`, `g!Label1`; `Form1!Label1` | early, bang and dot alike |
+| in `Form1`: `Public AliasLabel As Label`, set to `Label1`; `Property Get AL() As Label`; `Property Get ALO() As Object`. Read through `Dim fm As Form`: `fm.Label1`, `fm.AliasLabel`, `fm.AL` | late, all three |
+| the same through `Dim f1 As Form1`: `f1.AliasLabel`, `f1.AL`; `f1.ALO` | early, early; `ALO` late |
+| a project class named `Image`, or `Label`, with `P` returning Integer 5: `Dim s As Image`, `s.P`; `Dim arr(0) As Image`, `arr(0).P` | `TypeName` `Image`; `P` is 5, and `* 7000` overflows, both ways |
+
+The numeric and quoted `Tag` gave the same answers, since a `Tag` holds a String either way (above).
+
+**What it shows.**
+- **The rule held in all five shapes.** The declaration of the slot being read decided, and the way the object got there
+  didn't. That covers a Type field passed on, a qualified class name, and a Function result passed ByRef.
+- **`!` binds as `.` does.** `q!Label1` was late through `Object`, `Variant` and `Form`, and early through `Form1`.
+- **A form's own member read through `As Form` is late,** whether it's a control, a public variable declared `As Label`,
+  or a getter declared `As Label`. Through `As Form1` the member's own declaration decides: `As Label` early,
+  `As Object` late.
+- **A project's class takes the name over the control.** A class named `Image` or `Label` bound to the project's class,
+  early, in a scalar and in an array alike.
+
+**HexIDE:** #7539's last round pins these rows. A form's own member read through `As Form`, which VB6 reads late, is
+#7677.

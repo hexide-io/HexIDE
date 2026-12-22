@@ -14,7 +14,8 @@ namespace HexIDE.Runtime.Interpreter;
 /// <para>
 /// It is the interpreter's own, and deliberately not the thread's culture. The IDE pins the thread's culture to the
 /// invariant one, so that the IDE's own language cannot change what a program computes
-/// (<c>openspec/specs/localization</c>), and the parsing of source literals relies on that pin (#781). Event
+/// (<c>openspec/specs/localization</c>). Source literals don't rely on it: they parse in the invariant culture, and
+/// Standalone, which pins nothing, read them the same in every locale measured (#781, #7648). Event
 /// procedures run on the UI thread, from Avalonia's events, so a culture set at the start of a run would not reach
 /// them either.
 /// </para>
@@ -42,7 +43,7 @@ namespace HexIDE.Runtime.Interpreter;
 /// </remarks>
 public static class VbLocale
 {
-    private static readonly AsyncLocal<CultureInfo?> Scoped = new();
+    private static readonly AsyncLocal<Func<CultureInfo>?> Scoped = new();
 
     /// <summary>The cultures <see cref="ForProgram"/> had to change, by the culture they came from.</summary>
     private static readonly ConditionalWeakTable<CultureInfo, CultureInfo> Adapted = new();
@@ -65,7 +66,7 @@ public static class VbLocale
     }
 
     /// <summary>The locale the running program uses now, as <see cref="ForProgram"/> gives it.</summary>
-    public static CultureInfo Current => ForProgram(Scoped.Value ?? Default ?? CultureInfo.CurrentCulture);
+    public static CultureInfo Current => Scoped.Value?.Invoke() ?? ForProgram(Default ?? CultureInfo.CurrentCulture);
 
     /// <summary>
     /// <paramref name="culture"/> as a VB6 program reads and writes it: the same culture, but with the Gregorian
@@ -90,22 +91,35 @@ public static class VbLocale
     /// window, reach the program. <c>CultureInfo.Calendar</c> is still the culture's own calendar on the result; read
     /// <c>DateTimeFormat.Calendar</c>.
     /// </para>
+    /// <para>
+    /// Windows also supplies number separators through NLS, independently of the calendar (#7648).
+    /// Off Windows the number separators come from ICU.
+    /// </para>
     /// </remarks>
     public static CultureInfo ForProgram(CultureInfo culture) => ForProgram(culture, DateLocaleAppliesTo);
 
-    internal static CultureInfo ForProgram(CultureInfo culture, Func<CultureInfo, bool> appliesTo) =>
+    internal static CultureInfo ForProgram(CultureInfo culture, Func<CultureInfo, bool> appliesTo)
+    {
+        var numbers = WindowsNumberLocale.ForCulture(culture);
+        return CanUseUnchanged(culture, appliesTo, numbers)
+            ? culture
+            : Adapted.GetOrAdd(culture, Adapt, numbers);
+    }
+
+    private static bool CanUseUnchanged(CultureInfo culture, Func<CultureInfo, bool> appliesTo,
+        WindowsNumberLocale.Separators? numbers) =>
         culture.DateTimeFormat.Calendar is GregorianCalendar
         && culture.NumberFormat.NegativeSign == "-" && culture.NumberFormat.PositiveSign == "+"
         && !HasNonbreakingSpaces(culture.DateTimeFormat)
         && !appliesTo(culture)
-            ? culture
-            : Adapted.GetValue(culture, Adapt);
+        && (numbers is null || (numbers.Decimal == culture.NumberFormat.NumberDecimalSeparator
+            && numbers.Group == culture.NumberFormat.NumberGroupSeparator));
 
     private static bool DateLocaleAppliesTo(CultureInfo culture) => OperatingSystem.IsWindows()
         ? WindowsDateLocale.AppliesTo(culture)
         : WindowsDateTable.AppliesTo(culture);
 
-    private static CultureInfo Adapt(CultureInfo culture)
+    private static CultureInfo Adapt(CultureInfo culture, WindowsNumberLocale.Separators? numbers)
     {
         var adapted = (CultureInfo)culture.Clone();
         if (adapted.DateTimeFormat.Calendar is not GregorianCalendar)
@@ -142,6 +156,11 @@ public static class VbLocale
         dates.YearMonthPattern = OrdinarySpaces(dates.YearMonthPattern);
         dates.AMDesignator = OrdinarySpaces(dates.AMDesignator);
         dates.PMDesignator = OrdinarySpaces(dates.PMDesignator);
+        if (numbers is not null)
+        {
+            adapted.NumberFormat.NumberDecimalSeparator = numbers.Decimal;
+            adapted.NumberFormat.NumberGroupSeparator = numbers.Group;
+        }
         adapted.NumberFormat.NegativeSign = "-";
         adapted.NumberFormat.PositiveSign = "+";
         return CultureInfo.ReadOnly(adapted);
@@ -187,14 +206,23 @@ public static class VbLocale
     /// Runs the code that follows in <paramref name="culture"/> until the result is disposed. It flows into awaited
     /// work started from here, and does not reach code running beside it.
     /// </summary>
-    public static IDisposable Use(CultureInfo culture)
+    public static IDisposable Use(CultureInfo culture) => Use(() => ForProgram(culture));
+
+    internal static IDisposable Use(CultureInfo culture, string userName, Func<string, uint, string?> read)
+    {
+        var numbers = WindowsNumberLocale.Read(culture, userName, read);
+        var program = CanUseUnchanged(culture, DateLocaleAppliesTo, numbers) ? culture : Adapt(culture, numbers);
+        return Use(() => program);
+    }
+
+    private static IDisposable Use(Func<CultureInfo> forProgram)
     {
         var previous = Scoped.Value;
-        Scoped.Value = culture;
+        Scoped.Value = forProgram;
         return new Restore(previous);
     }
 
-    private sealed class Restore(CultureInfo? previous) : IDisposable
+    private sealed class Restore(Func<CultureInfo>? previous) : IDisposable
     {
         public void Dispose() => Scoped.Value = previous;
     }

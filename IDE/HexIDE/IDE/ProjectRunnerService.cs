@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -63,6 +64,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
     // A Run-To-Cursor target requested while IDLE — applied AFTER the run-start Reset (which clears the controller's
     // target), so the fresh run breaks at it. Consumed once in RunProject.
     private (DocumentIdentity Document, int Line)? _pendingRunTo;
+    private int resumeRefusals;
 
     [Notify]
     [AlsoNotify(nameof(IsRunning), nameof(CanStartDefaultProject), nameof(CanStartDefaultProjectWithFullCompile), nameof(CanBreakProject), nameof(CanContinueProject), nameof(CanStepIntoProject), nameof(CanStepOverProject), nameof(CanStepOutProject), nameof(CanRunToCursor), nameof(CanEndProject), nameof(CanRestartProject))]
@@ -232,6 +234,8 @@ public partial class ProjectRunnerService : IProjectRunnerService
         // This subscription precedes the view model's Pause notification, which raises the IDE (#4262).
         debugController.Stopped += info =>
         {
+            runScope.FinishResume(applied: true);
+            runScope.RememberStop(info);
             if (info.Reason == StopReason.Pause && externalDebugger?.IsActive != true)
             {
                 var windows = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows ?? [];
@@ -242,7 +246,17 @@ public partial class ProjectRunnerService : IProjectRunnerService
             else if (info.Reason != StopReason.Step) _pauseWindow = null;
             CommandManager.InvalidateRequerySuggested();
         };
-        debugController.Continued += CommandManager.InvalidateRequerySuggested;
+        debugController.Continued += () =>
+        {
+            runScope.FinishResume(applied: debugController.State != DebugState.Stopped);
+            CommandManager.InvalidateRequerySuggested();
+        };
+        debugController.ResumeRefused += _ =>
+        {
+            resumeRefusals++;
+            runScope.FinishResume(applied: false);
+        };
+        debugController.EditsApplied += _ => runScope.FinishResume(applied: true);
 
         // A breakpoint toggled (in the gutter or via MCP) while a run is live takes effect immediately, matching
         // VB6 — push just that document's set to the controller. Launch-time application is ApplyBreakpoints().
@@ -296,6 +310,25 @@ public partial class ProjectRunnerService : IProjectRunnerService
             if (breakpointService.GetCondition(document, line) is { } condition)
                 conditions[line] = condition;
         debugController.SetBreakpointConditions(document.Name, conditions);
+    }
+
+    private void PrepareResume()
+    {
+        if (RunningProject is not { } project || debugController.State != DebugState.Paused ||
+            debugController.CurrentStop is not { } stop)
+            return;
+
+        foreach (var document in runScope.OfferEdits(project, stop))
+            if (stop.TakesEditsOnResume)
+                PushBreakpoints(document);
+    }
+
+    private void ResumeInBox(Action resume)
+    {
+        PrepareResume();
+        resume();
+        if (debugController.State != DebugState.Paused)
+            runScope.FinishResume(applied: true);
     }
 
     private void ApplyBreakpoints(ProjectDefinition project)
@@ -477,8 +510,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         if (runChoices?.GetMakeAndStart(startupProject) is { } choice)
         {
             var wasBuilding = toolchainBuilder?.IsBuilding == true;
-            var toolchain = FindToolchain(startupProject, choice);
-            if (toolchain is null || !MakeAndStartToolchains.IsInstalled(toolchain))
+            if (!TryFindInstalledToolchain(startupProject, choice, out var toolchain))
                 FallBackFromToolchain(startupProject, toolchain, choice.Toolchain);
             else if (wasBuilding)
                 NoticeBuildInProgress();
@@ -515,6 +547,13 @@ public partial class ProjectRunnerService : IProjectRunnerService
     {
         var launch = LaunchChosenFor(project, out var unavailableProfileRunner, out var unavailableChoice);
         return (launch, unavailableProfileRunner ?? unavailableChoice);
+    }
+
+    (string Caption, string? InstalledCaptionKey)? IProjectRunnerService.GetDefaultMakeAndStart(ProjectDefinition project)
+    {
+        if (runChoices?.GetMakeAndStart(project) is not { } choice) return null;
+        var installedCaptionKey = TryFindInstalledToolchain(project, choice, out var toolchain) ? toolchain.CaptionKey : null;
+        return (MakeAndStartToolchains.Caption(localization, toolchain, choice.Toolchain), installedCaptionKey);
     }
 
     /// <inheritdoc />
@@ -609,8 +648,12 @@ public partial class ProjectRunnerService : IProjectRunnerService
     private void NoticeBuildInProgress() =>
         eventBus.Publish(new StatusMessageEvent(localization.GetString("Str.StatusBar.BuildInProgress")));
 
-    private IProjectToolchain? FindToolchain(ProjectDefinition project, (string Owner, string Toolchain) choice) =>
-        toolchains is null ? null : MakeAndStartToolchains.Find(toolchains, toolchains.For(project), choice);
+    private bool TryFindInstalledToolchain(ProjectDefinition project, (string Owner, string Toolchain) choice,
+        [NotNullWhen(true)] out IProjectToolchain? toolchain)
+    {
+        toolchain = toolchains is null ? null : MakeAndStartToolchains.Find(toolchains, toolchains.For(project), choice);
+        return toolchain is not null && MakeAndStartToolchains.IsInstalled(toolchain);
+    }
 
     // The effective F5 launch, from the user's choice or the project's add-in default. A choice whose launch is gone,
     // or no longer runs this project, falls back to the interpreter and says so; it stays chosen, for when the add-in
@@ -653,7 +696,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         if (!IsRunning)
             RunStartupProject(stepInto: true);
         else if (debugController.State == DebugState.Paused)
-            debugController.StepInto();
+            ResumeInBox(debugController.StepInto);
         else
             debugController.Pause();
     }
@@ -666,7 +709,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         if (!IsRunning)
             RunStartupProject(stepInto: true);
         else if (debugController.State == DebugState.Paused)
-            debugController.StepOver();
+            ResumeInBox(debugController.StepOver);
         else
             debugController.Pause();
     }
@@ -679,7 +722,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         if (!IsRunning)
             RunStartupProject(stepInto: true);
         else if (debugController.State == DebugState.Paused)
-            debugController.StepOut();
+            ResumeInBox(debugController.StepOut);
         else
             debugController.Pause();
     }
@@ -711,8 +754,11 @@ public partial class ProjectRunnerService : IProjectRunnerService
         }
         else if (debugController.State == DebugState.Paused)
         {
-            debugController.RunToCursor(document.Name, line);
-            debugController.Continue();
+            ResumeInBox(() =>
+            {
+                debugController.RunToCursor(document.Name, line);
+                debugController.Continue();
+            });
         }
         else
         {
@@ -733,7 +779,20 @@ public partial class ProjectRunnerService : IProjectRunnerService
                     WindowRaiser.Raise(form);
             window.Activate();
         }
+        PrepareResume();
         debugController.Continue();
+    }
+
+    public (bool Moved, bool EditRefused) SetNextStatementProject(DocumentIdentity document, int line)
+    {
+        if (RunningProject is not { } project || !document.IsIn(project))
+            return (false, false);
+
+        var previousRefusals = resumeRefusals;
+        PrepareResume();
+        var moved = debugController.SetNextStatement(document.Name, line);
+        runScope.FinishResume(applied: moved);
+        return (moved, resumeRefusals != previousRefusals);
     }
 
     public void EndProject()
@@ -770,7 +829,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         {
             if (archives?.IsActive == true || IsRunning || projectManager.StartupProject is not { } project) return false;
             if (runChoices?.GetMakeAndStart(project) is { } choice && toolchainBuilder is { } builder &&
-                FindToolchain(project, choice) is { } toolchain && MakeAndStartToolchains.IsInstalled(toolchain))
+                TryFindInstalledToolchain(project, choice, out _))
                 return !builder.IsBuilding;
             if (runEngine.Runs(project)) return true;
             if (chosenLaunch?.Kept(project) is not { } launch) return false;
