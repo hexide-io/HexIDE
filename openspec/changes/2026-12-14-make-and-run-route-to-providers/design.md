@@ -154,6 +154,10 @@ menu API. B's choice can come later, as Project Properties writing the same per-
     IDE doesn't know means, since that make checks the program's name and folder (#5622, #5930). HexIDE's runner builds
     from File > Make's packaged copy. VB6's compiler builds in place, because it writes AutoIncrementVer back into the
     project file and registers an ActiveX output where it builds (the supervisor, 2026-12-18, #7448).
+  - **In place still builds what the editor shows** (#749, supervisor's review 2026-12-22). With work unsaved, the request's
+    `ProjectFile` is a hidden copy the IDE writes beside the project's own and removes after the build. The program and the run
+    record stay the project's, and `CopiedMembers` lets the toolchain report an error in the member's own document. A project
+    with `AutoIncrementVer=1` builds its saved files instead, once the developer agrees, until #749's third slice.
 - **Diagnostics come back structured,** not as text for the IDE to parse. The VB6 log parsing moves inside the Basic
   provider's toolchain, where `Diagnostics(output)` already is. That fits the other real compiler HexIDE talks to: the
   external compiler bridge already publishes LSP-shaped diagnostics (`openspec/changes/compiler-bridge/design.md`,
