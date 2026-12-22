@@ -261,6 +261,9 @@ A `Badge` and an `Own` are then added with `Controls.Add`. The rows gave the sam
 
 - **`Index`** read 2 for `BadgeA(2)`, in each event. For the others it raised 343 at run time, and read -1 in the IDE's
   design instance.
+- **`UserControl_Show` ran again** for each placed control after `Visible` went False and then True. It didn't run during
+  the assignment: all three ran at the program's next `DoEvents`, one for each control. The probe had no Hide handler,
+  so whether and when Hide runs isn't measured.
 - **A control added at run time** read 3000 by 1125 in InitProperties, then 900 by 600, its design size, in Resize.
   `Visible` was False in both.
 - **`TabIndex`, `TabStop`, `CausesValidation`, `DragMode`, `HelpContextID` and `WhatsThisHelpID`** read the same in
