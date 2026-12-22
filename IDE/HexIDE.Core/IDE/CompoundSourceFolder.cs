@@ -466,8 +466,10 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
     // read as a link first (#7175). Nothing can exist below a missing folder, so the walk stops there.
     private static void CheckAncestors(string path)
     {
+        // Made full by text: with a "~" anywhere in the path, GetFullPath expands short names by reading the whole path,
+        // through a link this walk has yet to refuse (#6131).
         var chain = new Stack<string>();
-        for (string? current = Path.GetFullPath(path); current != null; current = Path.GetDirectoryName(current))
+        for (string? current = HexIDE.IO.LocalPath.FullPath(path); current != null; current = Path.GetDirectoryName(current))
             chain.Push(current);
         foreach (var current in chain)
         {

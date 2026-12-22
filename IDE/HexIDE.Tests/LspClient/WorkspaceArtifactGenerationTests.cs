@@ -71,6 +71,55 @@ public sealed class WorkspaceArtifactGenerationTests : IDisposable
         }
     }
 
+    // #6131: a downloaded project's folder can hold a link to another computer at the artefact's path. Resolving the path
+    // opened the link's target before the containment check refused it. A folder the walk can't read stands in for that
+    // computer. It holds a link back into the project, so a walk that goes through it ends inside, where main writes.
+    public static bool CanLink => HexIDE.Tests.Infrastructure.SymbolicLinks.RunTests;
+
+    [Fact(Skip = HexIDE.Tests.Infrastructure.SymbolicLinks.SkipReason, SkipUnless = nameof(CanLink))]
+    public async Task AnArtefactPathThroughALinkOffThisComputerIsRefusedWithoutFollowingIt()
+    {
+        using var away = new AwayFolder();
+        var link = Path.Combine(_root, "L");
+        var back = Path.Combine(away.Path, "back");
+        try
+        {
+            Directory.CreateSymbolicLink(link, away.Path);
+            Directory.CreateSymbolicLink(back, _root);
+            away.Leave();
+
+            await _service.PrepareAsync(Server("L/back/generated.json"), TestContext.Current.CancellationToken);
+
+            File.Exists(Path.Combine(_root, "generated.json")).Should().BeFalse("the path leads through another computer");
+            await _consent.DidNotReceiveWithAnyArgs().AllowAsync(default!, default!, default!, default!, default!);
+        }
+        finally
+        {
+            if (Directory.Exists(back)) Directory.Delete(back);
+            if (Directory.Exists(link)) Directory.Delete(link);
+        }
+    }
+
+    [Fact(Skip = HexIDE.Tests.Infrastructure.SymbolicLinks.SkipReason, SkipUnless = nameof(CanLink))]
+    public async Task AProjectFolderThatLeadsOffThisComputerIsNamedAsWrittenAndGetsNoArtefact()
+    {
+        using var away = new AwayFolder();
+        var link = Path.Combine(_root, "L");
+        try
+        {
+            Directory.CreateSymbolicLink(link, away.Path);
+            _workspace.Projects = [new(link, new("one", null, [], [])), new(link, new("two", null, [], []))];
+            away.Leave();
+
+            _service.GetConfigurationProblems(Server()).Should().ContainSingle()
+                .Which.Message.Should().Contain(link).And.NotContain(away.Path);
+            await _service.PrepareAsync(Server(), TestContext.Current.CancellationToken);
+
+            File.Exists(Path.Combine(away.Path, "generated.json")).Should().BeFalse();
+        }
+        finally { if (Directory.Exists(link)) Directory.Delete(link); }
+    }
+
     [Fact]
     public async Task ImportSeedLeavesAnExistingFileWithoutAskingConsent()
     {

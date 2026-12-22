@@ -113,3 +113,66 @@ wrote the same four lines to `Form1.log`.
 
 **Not measured:** a fractional line on a pixel or user scale, the refused line first then the readable one, other
 classes, and any scaling but 96 dpi.
+
+### A fractional `Height` on the other ListBox shapes (2026-12-22, #7707, `/make` and IDE, SP6)
+
+**The question.** The section above has a fractional `Height` for a plain list in the default font on a twips form. Do a
+checkbox list, `Columns = 2`, other fonts and forms on other scales treat one the same way?
+
+**The probe.** VB6 SP6 (6.00.9782) on the Win10 guest's console at 96 dpi. Every list is on the form itself.
+- **The twips form,** seven shapes, each as three lists:
+  - `Height = 1000`, the control;
+  - `Height = 1000.5`;
+  - a fraction that rounds to a height already holding whole rows, so a list that's fitted keeps it.
+- **Forms on all eight scales** (`ScaleMode` 0 to 7, with 2 twips to a unit down for 0): plain lists in MS Sans Serif 8.25
+  as 652.9, 652.5, 651.5, 650.9 and 1000.5, and a CommandButton at `Left = 121.5`, `Top = 1801.5`, `Width = 1201.5` and
+  `Height = 375.9`. 652.9 tells rounding from truncating: 653 twips is 44 pixels and is fitted to 645, where 652 is 43
+  and stays.
+- **`/make`,** native code and p-code: each value was read at load, and each `Height` again once shown.
+- **The IDE:** in a fresh vb6.exe, open Form1's designer, then Save Form1.frm As.
+- **With `Height = False` after each fractional line:** the twips form, and a pixel, a point and a user-scale form.
+
+| The list | Row, px | 1000 | 1000.5 | The fraction that fits |
+|---|---|---|---|---|
+| plain, MS Sans Serif 8.25 | 13 | 840 | 840 | 650.5 → 650 |
+| `Style = 1` (Checkbox) | 15 | 960 | 960 | 740.5 → 740 |
+| `Columns = 2` | 13 | 840 | 840 | 650.5 → 650 |
+| Small Fonts 6.75 | 11 | 885 | 885 | 395.5 → **396** |
+| Small Fonts 5.25 | 8 | 900 | 900 | 425.5 → **426** |
+| Small Fonts 3.75 | 6 | 960 | 960 | 335.5 → **336** |
+| Times New Roman 18 | 27 | 870 | 870 | 470.5 → 470 |
+
+| The form's scale | List 652.9 | 652.5 | 651.5 | 650.9 | 1000.5 | Button `Left` 121.5 | `Top` 1801.5 | `Width` 1201.5 | `Height` 375.9 |
+|---|---|---|---|---|---|---|---|---|---|
+| twips (1) | **645** | 652 | **652** | **651** | 840 | **122** | **1802** | **1202** | **376** |
+| each of the other seven (0, 2 to 7) | 652 | 652 | 651 | 650 | 840 | 121 | 1801 | 1201 | 375 |
+
+All values are twips. A program on a form that isn't twips reads them in the form's own unit, such as 56 pixels for 840
+twips, and `ScaleX` and `ScaleY` gave the twips shown. Native code, p-code and the IDE's save agreed on every row, and
+`Height` read the same once shown.
+
+**With `Height = False` after it,** each fractional line gave the same saved height in the IDE. `/make` refused all four
+forms, with a line for each refused line, as "Line 21: Property Height in PlainFrac had an invalid value.".
+
+**What it shows:**
+- **Every shape on the twips form follows the plain list's rule:** the line becomes whole twips first, a half going to the
+  even number, and the whole-row rule then uses that. 395.5 became 396 and 470.5 became 470, so it neither truncates nor
+  rounds halves up.
+- **On any other scale, the line is truncated to whole twips, then fitted.** That is what
+  [a fractional position](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-fractional-position-in-twips-and-in-a-container-that-isnt-twips-2026-11-21-4988-make-sp6)
+  found for pixels and a user scale. These rows add points, characters, inches, millimetres and centimetres.
+- **On those forms too, the file gives `Height` in twips.** A first run wrote the heights in each form's own unit, and VB6
+  read them as twips: 66.7 on the pixel form came back as 17 pixels, one row, and 500.25 on the user-scale form as 450
+  twips.
+
+**Our own wrong step:** the first values tried on the other scales were 1000.5 and 650.5, which truncating and rounding
+half to even both turn into 1000 and 650. They read as one rule for every scale until HexIDE's own answer for the point
+form disagreed.
+
+**Not measured:** these shapes combined, such as a checkbox list in Small Fonts, or on a form that isn't twips;
+`MultiSelect` 1 or 2 on them; other values of `Columns`; a list in a Frame or PictureBox; negative values on the five
+scales added here; and any scaling but 96 dpi.
+
+**In HexIDE,** read at main `c94ade99c`: a fractional line is fitted only for the plain list on a twips form, and the other
+shapes keep the rounded value unfitted. On a point, character, inch, millimetre or centimetre form, a fractional position
+or size stays fractional (#7707).

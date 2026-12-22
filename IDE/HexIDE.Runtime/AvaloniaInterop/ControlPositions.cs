@@ -227,7 +227,13 @@ internal static class ControlPositions
         return Math.Floor(Math.Max(0, pixels) + 1e-9);
     }
 
-    internal static double WindowPixels(Window form, bool vertical)
+    // A form that can't be resized yet reads the size it was shown at, whatever size the window system gives it (#7495).
+    internal static double WindowPixels(Window form, bool vertical) =>
+        FormRoot.View(form)?.Context.MdiLayout?.KeptSize is { } kept
+            ? vertical ? kept.Height : kept.Width
+            : ActualWindowPixels(form, vertical);
+
+    internal static double ActualWindowPixels(Window form, bool vertical)
     {
         var pixels = FormFrame.WindowSize(form, vertical);
         return double.IsNaN(pixels) ? vertical ? form.ClientSize.Height : form.ClientSize.Width : pixels;
@@ -239,6 +245,10 @@ internal static class ControlPositions
     private static double Origin(Control control, PropertyClass property) =>
         control is not Window && !IsSize(property) && control.Parent is Control host && RuntimeScale.Of(host) is { } scale
             ? scale.Origin(IsVertical(property)) : 0;
+
+    /// <summary>Whether the control's container measures sizes in twips.</summary>
+    internal static bool SizesAreTwips(Control control) =>
+        TwipsPerUnit(control, VBProperties.WidthProperty) == 1 && TwipsPerUnit(control, VBProperties.HeightProperty) == 1;
 
     // How many twips one of the program's units is, for this property of this control.
     private static double TwipsPerUnit(Control control, PropertyClass property)

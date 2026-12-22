@@ -4800,14 +4800,14 @@ path SHALL refuse with #5313.
 
 The MDI form SHALL use its saved client size for the menu bar, controls and workspace. A visible menu bar occupies
 the top of the client area and uses the same white brush as an ordinary form, inferred in [#7154](https://github.com/hexide-io/HexIDE/issues/7154).
-The runtime SHALL support PictureBoxes on the top, bottom and left edges, Toolbars on the top or bottom edge
+The runtime SHALL support PictureBoxes on the top, bottom, left and right edges, Toolbars on the top or bottom edge
 and a StatusBar on the bottom edge. The top edge can stack PictureBoxes and Toolbars, and the bottom edge
 can stack PictureBoxes and one StatusBar. The form also supports Timer, CommonDialog and ImageList.
 [VB6 SP6 client-area measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md).
 
 #### Scenario: An aligned PictureBox contains intrinsic controls
 
-- **WHEN** the MDI form loads an aligned PictureBox that contains unaligned intrinsic controls, including controls nested in a Frame or another PictureBox
+- **WHEN** an MDI form without a right-aligned PictureBox loads an aligned PictureBox that contains unaligned intrinsic controls, including controls nested in a Frame or another PictureBox
 - **THEN** the runtime SHALL place each control relative to its own container, return that container from `Container`, and list each control once in the MDI form's `Controls`
 - **AND** the MDI form SHALL focus its first tab stop after Activate when shown
 
@@ -4833,14 +4833,14 @@ These rows were measured in VB6 SP6 in [oracle PR #7241](https://github.com/hexi
 
 #### Scenario: Load a carried control saved without alignment directly on the MDI form
 
-- **WHEN** the MDI form has a carried, unmodelled control directly on the form whose saved `Align` is absent or `0`
+- **WHEN** an MDI form without a right-aligned PictureBox has a carried, unmodelled control directly on the form whose saved `Align` is absent or `0`
 - **THEN** the runtime SHALL use the ordinary-form control loader for that block, including its control-specific refusal before Initialize if the loader cannot create it
 
 VB6 allows a control directly on an MDI form if it aligns or is invisible at run time ([#7500](https://github.com/hexide-io/HexIDE/issues/7500)).
 
 #### Scenario: An aligned PictureBox contains a modelled common control
 
-- **WHEN** the MDI form loads an aligned PictureBox containing an unaligned modelled control such as an MSComctlLib ProgressBar or ListView
+- **WHEN** an MDI form without a right-aligned PictureBox loads an aligned PictureBox containing an unaligned modelled control such as an MSComctlLib ProgressBar or ListView
 - **THEN** the runtime SHALL use ordinary-form hosting, keep the saved Left and Top relative to the PictureBox, and return the PictureBox from `Container`
 - **AND** clicking the control SHALL run its Click handler on the MDI form
 
@@ -4848,7 +4848,7 @@ This extends the intrinsic-control measurements by inference in [#7494](https://
 
 #### Scenario: An aligned PictureBox contains a carried control
 
-- **WHEN** the MDI form loads a carried block saved inside an aligned PictureBox or a container within it
+- **WHEN** an MDI form without a right-aligned PictureBox loads a carried block saved inside an aligned PictureBox or a container within it
 - **THEN** the runtime SHALL use ordinary-form hosting, keeping the saved position relative to the immediate container and returning that container from `Container`
 - **AND** if it cannot create or host the carried control, it SHALL refuse before Initialize and name the saved container
 
@@ -4856,7 +4856,7 @@ This extends project ra's [intrinsic-control containment measurements](../../../
 
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a project UserControl or modelled control with nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left edge, a StatusBar sharing the top or right edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a project UserControl or modelled control with nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left or right edge, a right PictureBox with a saved Index or an aligned control on the left edge, a StatusBar sharing the top edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form
@@ -4876,8 +4876,16 @@ This extends project ra's [intrinsic-control containment measurements](../../../
 
 #### Scenario: Resize the MDI form's client area
 
-- **WHEN** the program resizes the loaded MDI form's client area or the window system resizes it after its first Show
+- **WHEN** the program resizes the client area of a loaded MDI form with no right-aligned PictureBox, or the window system resizes it after its first Show
 - **THEN** the MDI form's Resize SHALL run first, then each aligned PictureBox whose dimensions changed SHALL raise Resize in top, bottom, left order and from the outside in along each edge
+
+#### Scenario: Lay out a right-aligned PictureBox
+
+- **WHEN** the program shows an MDI form with one empty right-aligned PictureBox, alone or with one empty top and bottom PictureBox in right–bottom–top or top–bottom–right saved order
+- **THEN** the box SHALL keep its width, track the right edge and span the height left by the horizontal controls
+- **AND** the workspace SHALL exclude its width
+
+[#7495](https://github.com/hexide-io/HexIDE/issues/7495), [VB6 SP6 ta and tb, oracle PR #7659](https://github.com/hexide-io/HexIDE/pull/7659).
 
 #### Scenario: Stack controls on the top and bottom edges
 
@@ -4891,11 +4899,30 @@ This extends project ra's [intrinsic-control containment measurements](../../../
 
 #### Scenario: Resize the aligned controls and workspace
 
-- **WHEN** a PictureBox alone on the top edge changes Height, only that control and the left PictureBox change size, and the left box precedes the top box in the saved form
-- **THEN** the runtime SHALL raise Resize on the left PictureBox first and the top PictureBox second
+- **WHEN** an MDI form without a right PictureBox assigns Height to a PictureBox alone on the top edge and only that box and a left PictureBox that precedes it in the saved form change size
+- **THEN** the runtime SHALL raise Resize on the side PictureBox first and the top PictureBox second
 - **AND** a Height assignment to a PictureBox on a shared edge SHALL succeed when no other PictureBox changes size, with Resize only if the assigned box changes size
 - **AND** other PictureBox Width and Height assignments SHALL refuse naming #5313
 - **AND** changing a PictureBox's visibility raises Resize only on PictureBoxes whose size changes, refusing if several would resize
+
+#### Scenario: Refuse an unmeasured saved layout with a right-aligned PictureBox
+
+- **WHEN** the saved layout includes a right PictureBox with different aligned neighbours or order, a control inside any aligned box, a hidden aligned box, a saved Index, AutoSize enabled on an aligned box, or any other control directly on the form besides menus, Timer, CommonDialog and ImageList
+- **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
+
+#### Scenario: Refuse layout changes with a right-aligned PictureBox present
+
+- **WHEN** a program changes the size, visibility, alignment, place, stacking order or container of an aligned control, adds a control at run time, changes the menu bar's row count, or assigns the form's Width, Height or WindowState or sizes it with Move
+- **THEN** the runtime SHALL refuse and name the operation and #5313 without changing the aligned layout
+
+#### Scenario: Put back an MDI form with a right-aligned PictureBox that a person resizes
+
+- **WHEN** a person drags, snaps or maximizes the form after its first Show
+- **THEN** the form SHALL return to the size it had, raise no Resize, and leave the program running
+- **AND** the Immediate window SHALL say why once in a run
+- **AND** minimizing and restoring the form, or moving it to a screen with another scaling, SHALL raise no Resize and say nothing
+
+The resizes VB6 was measured on are [#7725](https://github.com/hexide-io/HexIDE/issues/7725).
 
 #### Scenario: Refuse a re-show or direct positioning on a shared edge
 

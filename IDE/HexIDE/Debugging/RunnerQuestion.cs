@@ -15,12 +15,12 @@ public sealed class RunnerQuestion(IWindowManager windows, ILocalizationService 
     public bool IsAsking { get; private set; }
 
     /// <summary>The runner chosen, its launch null for the interpreter; null when the question was cancelled or closed.</summary>
-    internal async Task<RunnerItem?> AskAsync(string projectName, IReadOnlyList<ContributedDebugLaunch> launches)
+    internal async Task<RunnerItem?> AskAsync(string projectName, IReadOnlyList<ContributedDebugLaunch> launches, bool engineRuns)
     {
         IsAsking = true;
         try
         {
-            var question = new ChooseRunnerViewModel(projectName, launches, localization);
+            var question = new ChooseRunnerViewModel(projectName, launches, engineRuns, localization);
             return await windows.ShowDialog(question) ? question.SelectedRunner : null;
         }
         finally

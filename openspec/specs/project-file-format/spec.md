@@ -604,6 +604,21 @@ and `.exe` for Standard and ActiveX EXEs (#6647, #6654).
 - **WHEN** Make with VB6 builds a saved ActiveX DLL project named `Q.vbp` without `ExeName32`
 - **THEN** it uses `Q.dll` as the output path in the project folder and asks before replacing an existing `Q.dll`
 
+### Requirement: A file a project names SHALL NOT take a Windows device's name
+
+HexIDE SHALL refuse to make a program whose file name is a Windows device's, whatever its extension, on every host: on
+Windows 10 `NUL.exe` in any folder is the null device (#5629). A form or module MAY have such a name, as in VB6, and a file
+HexIDE names after it SHALL start with an underscore.
+[VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/where-make-puts-its-output.md)
+
+#### Scenario: ExeName32 names a device
+- **WHEN** a project with `ExeName32="NUL.exe"` is made with Make Project Group, Make with VB6 or Start with VB6
+- **THEN** nothing is written, and the message names `ExeName32` and its value
+
+#### Scenario: A module named CON
+- **WHEN** Make packages a project whose module is named `CON`
+- **THEN** the package holds it as `_CON.bas`, with `VB_Name` still `CON`, and its project file names `_CON.bas`
+
 ### Requirement: Run with VB6 SHALL start only a program its build has just written
 Run with VB6 SHALL start a program only if a build that succeeded changed it: at the path the build watched, readable,
 and either new or with different bytes from just before VB6 started (#6666). Otherwise it SHALL say so and start

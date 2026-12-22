@@ -249,16 +249,20 @@ refused in the configuration.
 
 **What F5 runs.** An explicit user choice, including In the IDE, always wins. Otherwise, F5 uses the profile's
 `defaultRunner` when that launch is registered and claims the project. If the profile's launch is unavailable for
-the project, the status bar reports it once per project in the session and F5 uses the usual default. See the
+the project, F5 follows the runner prompt and usual default rules, and the status bar reports the unavailable launch
+once per project in the session when F5 starts a runner. See the
 [white-label guide](white-label.md#your-default-profile).
 
 The usual default is the interpreter for projects it runs. For a project opened by an add-in, F5 defaults to
 that same add-in's first registered debug launch, when it offers one that runs the project (#4111).
 **The first F5 asks (#5917)** when the interpreter runs the project and a contributed launch says it runs it too. It
-lists In the IDE, chosen to begin with, and each such launch, as F5 Runs names them. The answer is kept as if it had
-been chosen under F5 Runs, so later F5s run it without asking. Cancel starts nothing and keeps nothing, so the next F5
-asks again. A profile's `defaultRunner` that runs the project answers in the question's place.
-The status bar names the default launch and points to Run > F5 Runs once per project in a session.
+lists In the IDE, chosen to begin with, and each such launch, as F5 Runs names them. If only add-in launches run
+the project and at least two claim it, F5 lists those launches, selecting the project's own add-in's first eligible
+launch when offered (#6238). The answer is kept as if it had been chosen under F5 Runs, so later F5s run it without
+asking. Cancel starts nothing and keeps nothing, so the next F5 asks again. A profile's `defaultRunner` that runs
+the project answers in the question's place.
+When F5 starts a default launch, the status bar names it and points to Run > F5 Runs once per project in a session.
+The notice stays visible as the adapter starts and also names the profile runner if F5 reports it as unavailable.
 **Run > F5 Runs** lists each contributed launch that runs the startup project, with the current choice checked.
 In the IDE appears if the IDE's own run engine can start the project or In the IDE is already its stored choice.
 The choice is per project and per user, kept in the user's profile by the project file's full path, as the add-in's id

@@ -241,9 +241,11 @@ public static class AvaloniaMethodsInteroperability
     /// </summary>
     private static Vb6Value Move(Control c, IReadOnlyList<Vb6Value> args)
     {
+        var layout = MdiFormLayout.Of(c);
+        layout?.RefuseRightBoxChange(c, "Move");
         if (MdiFormLayout.OfBar(c) is not null)
             throw MDIFormRunRefusal.For($"MDIForm ({VB6BuiltIns.ControlTypeName(c)} Move)");
-        if (c is VBPictureBox && MdiFormLayout.Of(c)?.SharesEdge(c) == true)
+        if (c is VBPictureBox box && layout?.SharesEdge(box) == true)
             throw MDIFormRunRefusal.For("MDIForm (PictureBox Move on a shared edge)");
         // #1474: a TextBox's optional gap, by name or position, raises 448 before anything moves.
         if (c is VBTextBox && args.Skip(1).Any(a => a.IsMissing))
@@ -299,6 +301,8 @@ public static class AvaloniaMethodsInteroperability
         // #4793, docs/vb6-fidelity-oracle/a-forms-move.md: 384 only while shown; a never-shown form still moves.
         if (form.IsVisible && form.WindowState != WindowState.Normal)
             throw new VBRunTimeException(new VBStandardError(384, "A form can't be moved or sized while minimized or maximized"));
+        if (args.Count >= 3)
+            FormRoot.View(form)?.Context.MdiLayout?.RefuseRightBoxChange(form, "Move");
         for (var i = 0; i < args.Count; i++)
         {
             if (AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is not double twips)
@@ -328,6 +332,7 @@ public static class AvaloniaMethodsInteroperability
     /// </summary>
     private static Vb6Value ZOrder(Control c, IReadOnlyList<Vb6Value> args)
     {
+        MdiFormLayout.Of(c)?.RefuseRightBoxChange(c, "ZOrder");
         if (args.Count > 1)
             throw new NotImplementedException("The ZOrder method with more than one argument is not implemented");
         var position = 0;
