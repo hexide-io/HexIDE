@@ -136,6 +136,99 @@ public sealed class WatchedFileBatchTests : IDisposable
         (await Batch()).Should().Equal(1);
     }
 
+    // #6131: a server chooses the folder it asks to have watched, and asking whether one on another computer exists
+    // contacts that computer. The stand-in folder is there, so main watches it.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ABaseOnAnotherComputerIsRefused(bool relativePattern)
+    {
+        using var away = new AwayFolder();
+        away.Leave();
+
+        var register = () => RegisterGlob(_watcher, relativePattern
+            ? new { baseUri = new Uri(away.Path).AbsoluteUri, pattern = "*.txt" }
+            : Path.Combine(away.Path, "*.txt"));
+
+        register.Should().Throw<StreamJsonRpc.LocalRpcException>().WithMessage("*another computer*");
+    }
+
+    [Fact]
+    public async Task AWorkspaceFolderOnAnotherComputerIsLeftOutAndTheOthersAreWatched()
+    {
+        using var away = new AwayFolder();
+        using var watcher = new WatchedFileRegistrations(() => [away.Path, _root],
+            p => { _sent.Enqueue(p); return Task.CompletedTask; }, NullLogger.Instance, correctDiskCreates: false);
+        away.Leave();
+        RegisterGlob(watcher, "*.txt");
+
+        watcher.Notify(Path.Combine(away.Path, "far.txt"), 2);
+        watcher.Notify(_path, 2);
+
+        (await Uris()).Should().Equal(new Uri(Path.GetFullPath(_path)).AbsoluteUri);
+    }
+
+    public static bool OnWindows => OperatingSystem.IsWindows();
+
+    // A project opened from a share has reached it already, so a base there is allowed, and stays allowed when that project
+    // closes: refusing it then would keep the next workspace's folders from being watched. The drive reads as a network one.
+    [Fact(Skip = "Network drives are a Windows idea", SkipUnless = nameof(OnWindows))]
+    public void ABaseOnAWorkspaceFoldersShareIsAllowedAndStaysSo()
+    {
+        var driveTypeOf = HexIDE.IO.LocalPath.DriveTypeOf;
+        string[] roots = [];
+        HexIDE.IO.LocalPath.DriveTypeOf = _ => DriveType.Network;
+        try
+        {
+            using var watcher = new WatchedFileRegistrations(() => roots,
+                p => { _sent.Enqueue(p); return Task.CompletedTask; }, NullLogger.Instance);
+            var register = () => RegisterGlob(watcher, new { baseUri = new Uri(_root).AbsoluteUri, pattern = "*.txt" });
+            register.Should().Throw<StreamJsonRpc.LocalRpcException>("no workspace folder is on that share");
+
+            roots = [_root];
+            register.Should().NotThrow();
+            roots = [];
+            register.Should().NotThrow("the share was reached while its project was open");
+        }
+        finally { HexIDE.IO.LocalPath.DriveTypeOf = driveTypeOf; }
+    }
+
+    public static bool CanStandIn => HexIDE.Tests.Projects.PostLoadLinkReachTests.CanStandIn;
+
+    // A saved member's folder can have become a link to another computer. The stand-in is #6906's: a link to C:\ whose
+    // C:\PROGRA~1 the walk can't read. Main expands the short name through the link and reports Program Files.
+    [Fact(Skip = @"Needs symbolic links on Windows and C:\PROGRA~1 as a short name", SkipUnless = nameof(CanStandIn))]
+    public async Task AnEventThroughALinkOffThisComputerKeepsItsShortName()
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        var root = Path.GetFullPath(_root);
+        var link = Path.Combine(root, "L");
+        Directory.CreateSymbolicLink(link, @"C:\");
+        try
+        {
+            using var watcher = new WatchedFileRegistrations(() => [root],
+                p => { _sent.Enqueue(p); return Task.CompletedTask; }, NullLogger.Instance);
+            RegisterGlob(watcher, "**/*.bas");
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(@"C:\PROGRA~1", StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributesOf(path);
+            var member = Path.Combine(link, @"PROGRA~1\HexIDE-6131\Swapped.bas");
+
+            watcher.Notify(member, 2);
+
+            (await Uris()).Should().Equal(new Uri(member).AbsoluteUri);
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+            Directory.Delete(link);
+        }
+    }
+
+    private static void RegisterGlob(WatchedFileRegistrations watcher, object globPattern) =>
+        watcher.Register(JsonSerializer.SerializeToElement(new { registrations = new[] { new { id = "glob",
+            method = "workspace/didChangeWatchedFiles", registerOptions = new { watchers = new[] { new { globPattern } } } } } }));
+
     [Fact]
     public async Task AnEventHeldBackIsSentNothingOfAndNotCountedAsReported()
     {

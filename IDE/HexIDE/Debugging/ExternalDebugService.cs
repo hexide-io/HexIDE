@@ -91,7 +91,7 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
     public (string Uri, int Line)? CurrentLocation => Stop is not null && Frames.Count > 0 ? Location(Frames[0]) : null;
     public (string Uri, int Line)? SelectedLocation => SelectedFrame is { } frame ? Location(frame) : null;
 
-    private static (string Uri, int Line)? Location(JsonElement frame)
+    internal static (string Uri, int Line)? Location(JsonElement frame)
     {
         if (!frame.TryGetProperty("source", out var source) || source.ValueKind != JsonValueKind.Object ||
             !source.TryGetProperty("path", out var path) || path.ValueKind != JsonValueKind.String ||
@@ -101,8 +101,10 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
         try
         {
             var file = path.GetString();
+            // The adapter names this path, from a program's debug information, so it is made full as a breakpoint's is:
+            // by text, its short names expanded only where that stays on this computer (#6131).
             return file is not null && System.IO.Path.IsPathFullyQualified(file)
-                ? (new Uri(System.IO.Path.GetFullPath(file!)).AbsoluteUri, number) : null;
+                ? (new Uri(Key(file)).AbsoluteUri, number) : null;
         }
         catch (ArgumentException) { return null; }
         catch (UriFormatException) { return null; }

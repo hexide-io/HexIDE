@@ -1,3 +1,4 @@
+using HexIDE.IO;
 using HexIDE.Lsp.Messages;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -18,6 +19,9 @@ internal sealed class WatchedFileRegistrations : IDisposable
     private readonly Dictionary<string, (string Uri, int Type, string? DiskRoot)> _pending = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTime> _watchStarts = new(StringComparer.Ordinal);
     private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
+    // The shares this connection's workspace folders have been on. Each has been reached already, so it may be watched, and
+    // stays allowed once its project closes, or a base on it would stop the next workspace's folders being watched.
+    private readonly HashSet<string> _shares = new(StringComparer.OrdinalIgnoreCase);
     private readonly bool _correctDiskCreates;
     private readonly Func<string[]> _roots;
     private readonly Func<DidChangeWatchedFilesParams, Task> _send;
@@ -67,6 +71,12 @@ internal sealed class WatchedFileRegistrations : IDisposable
     private Dictionary<string, Watch[]> Resolve(JsonElement[] registrations)
     {
         var parsed = new Dictionary<string, Watch[]>(StringComparer.Ordinal);
+        var folders = _roots();
+        foreach (var folder in folders)
+            if (LocalPath.ShareOf(folder) is { } share) _shares.Add(share);
+        // A workspace folder that leads to another computer is left out, not refused: the server didn't choose it, and
+        // refusing would lose the other folders' watches.
+        folders = folders.Where(MayWatch).ToArray();
         foreach (var registration in registrations)
         {
             var id = registration.GetProperty("id").GetString() ?? throw Invalid("Missing registration id.");
@@ -80,7 +90,7 @@ internal sealed class WatchedFileRegistrations : IDisposable
                 {
                     var pattern = glob.GetString()!;
                     var absolute = Path.IsPathRooted(pattern);
-                    foreach (var root in absolute ? new[] { AbsoluteRoot(pattern) } : _roots())
+                    foreach (var root in absolute ? new[] { Judged(AbsoluteRoot(pattern)) } : folders)
                         watches.Add(Create(root, pattern, kind, absolute));
                 }
                 else
@@ -89,7 +99,7 @@ internal sealed class WatchedFileRegistrations : IDisposable
                     var uri = new Uri(baseUri.ValueKind == JsonValueKind.String
                         ? baseUri.GetString()! : baseUri.GetProperty("uri").GetString()!, UriKind.Absolute);
                     if (!uri.IsFile) throw Invalid("A watched-file base must be a file URI.");
-                    watches.Add(Create(uri.LocalPath, glob.GetProperty("pattern").GetString()!, kind, false));
+                    watches.Add(Create(Judged(uri.LocalPath), glob.GetProperty("pattern").GetString()!, kind, false));
                 }
             }
             parsed.Add(id, watches.ToArray());
@@ -158,6 +168,22 @@ internal sealed class WatchedFileRegistrations : IDisposable
                 TimeSpan.FromMilliseconds(100)), kind, absolute);
     }
 
+    // Under _gate. A folder the server chose.
+    private string Judged(string root)
+    {
+        // A server names this folder, and asking whether a folder on another computer exists contacts that computer and
+        // offers it the user's credentials. So it is judged by the walk before anything touches it (#6131).
+        if (!MayWatch(root)) throw Invalid("A watched-file base cannot be on another computer, unless a workspace folder is on the same share.");
+        return root;
+    }
+
+    // Under _gate. On this computer, or on a share a workspace folder is on.
+    private bool MayWatch(string root)
+    {
+        var full = LocalPath.FullPath(root);
+        return ProjectPathReach.MayRead(full, null) || _shares.Any(share => ProjectPathReach.MayRead(full, share));
+    }
+
     private static string ExistingWatchDirectory(string root)
     {
         var existing = root;
@@ -210,7 +236,7 @@ internal sealed class WatchedFileRegistrations : IDisposable
         foreach (var watch in _registrations.Values.SelectMany(w => w))
         {
             if ((watch.Kind & bit) == 0) continue;
-            var relative = Path.GetRelativePath(watch.Root, path).Replace(Path.DirectorySeparatorChar, '/');
+            var relative = LocalPath.RelativePath(watch.Root, path).Replace(Path.DirectorySeparatorChar, '/');
             if (relative == ".." || relative.StartsWith("../", StringComparison.Ordinal) || Path.IsPathRooted(relative)) continue;
             try
             {
@@ -228,10 +254,14 @@ internal sealed class WatchedFileRegistrations : IDisposable
     private void Queue(string path, int type, string? diskRoot)
     {
         if (type is < 1 or > 3) throw new ArgumentOutOfRangeException(nameof(type));
-        path = Path.GetFullPath(path);
+        path = LocalPath.FullPath(path);
         lock (_gate)
         {
-            if (_disposed || !Matches(path, type)) return;
+            if (_disposed) return;
+            // A member's folder can have become a link to another computer, so short names are expanded only where the walk
+            // keeps the path here or on a share already reached (#6131).
+            path = LocalPath.ExpandedIfLocal(path, LocalPath.ShareOf(path) is { } share && _shares.Contains(share) ? share : null);
+            if (!Matches(path, type)) return;
             var wasEmpty = _pending.Count == 0;
             if (_pending.TryGetValue(path, out var previous) && previous.Type == 1 && type == 2)
             {
