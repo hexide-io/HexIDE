@@ -46,6 +46,7 @@ internal interface IEditorNavigationQueries : IEditorDocumentQueries
 
 internal interface IEditorCompletionRules
 {
+    bool IsCompletionBlocked() => false;
     bool MayOpenCompletion();
     bool LettersOpenCompletion { get; }
     bool LettersSelect { get; }
@@ -288,6 +289,13 @@ internal sealed class EditorLanguageFeatures : IDisposable
         _completionWindow?.Close();
     }
 
+    public void CloseCompletionAndChoices()
+    {
+        CloseCompletion();
+        foreach (var window in CompletionSnippet.OpenChoiceWindows(area).ToArray())
+            window.Close();
+    }
+
     public void OnTextEntering(object? sender, TextInputEventArgs e)
     {
         if (e.Text is not { Length: > 0 }) return;
@@ -423,7 +431,8 @@ internal sealed class EditorLanguageFeatures : IDisposable
                         .StartsWith(word, StringComparison.OrdinalIgnoreCase)).ToArray();
                     if (word.Length > 0 && matches.Length == 1)
                     {
-                        new VbCompletionData(matches[0], rules.RefusesTyping, () => queries.DocumentUri, position).Complete(area,
+                        new VbCompletionData(matches[0], rules.RefusesTyping, () => queries.DocumentUri, position,
+                            rules.IsCompletionBlocked).Complete(area,
                             new TextSegment { StartOffset = start, Length = end - start }, EventArgs.Empty);
                         return;
                     }
@@ -431,7 +440,7 @@ internal sealed class EditorLanguageFeatures : IDisposable
                 _completionWindow = new CompletionWindow(area);
                 completionChanged?.Invoke(_completionWindow);
                 FillCompletionList(_completionWindow, items, rules.RefusesTyping, () => queries.DocumentUri, position,
-                    selectMatch ? null : item => _outlinedItem = item);
+                    selectMatch ? null : item => _outlinedItem = item, rules.IsCompletionBlocked);
                 ResolveSelectedCompletion(_completionWindow);
 
                 _completionWindow.Closed += (_, _) =>
@@ -533,7 +542,7 @@ internal sealed class EditorLanguageFeatures : IDisposable
 
     internal static void FillCompletionList(CompletionWindow window, CompletionItem[] items,
         Func<int, int, bool> refusesTyping, Func<string?>? documentUri = null, Position? requestPosition = null,
-        Action<ICompletionData?>? outlineMatch = null)
+        Action<ICompletionData?>? outlineMatch = null, Func<bool>? isCompletionBlocked = null)
     {
         var area = window.TextArea;
         var (start, end) = CompletionWord(area);
@@ -542,7 +551,8 @@ internal sealed class EditorLanguageFeatures : IDisposable
         window.CloseWhenCaretAtBeginning = false;
         window.CompletionList.IsFiltering = false;
         foreach (var item in items.OrderBy(item => item.SortText ?? item.Label, StringComparer.Ordinal))
-            window.CompletionList.CompletionData.Add(new VbCompletionData(item, refusesTyping, documentUri, requestPosition));
+            window.CompletionList.CompletionData.Add(new VbCompletionData(item, refusesTyping, documentUri, requestPosition,
+                isCompletionBlocked));
 
         void SelectWord(object? sender, EventArgs e)
         {
@@ -659,8 +669,9 @@ internal sealed class EditorLanguageFeatures : IDisposable
 /// Where the server was asked, which its ranges are relative to: the word start in the code window (#3340), the caret
 /// in the carried-file editor. Null applies every range as sent.
 /// </param>
+/// <param name="isCompletionBlocked">Whether a completion commit or snippet choice is currently blocked.</param>
 internal sealed class VbCompletionData(CompletionItem item, Func<int, int, bool> isReadOnlyRegion,
-    Func<string?>? documentUri = null, Position? requestPosition = null) : ICompletionData
+    Func<string?>? documentUri = null, Position? requestPosition = null, Func<bool>? isCompletionBlocked = null) : ICompletionData
 {
     public string Text => item.FilterText ?? item.Label;
     public object Content => KindGlyph is { } glyph
@@ -706,6 +717,7 @@ internal sealed class VbCompletionData(CompletionItem item, Func<int, int, bool>
 
     public void Complete(AvaloniaEdit.Editing.TextArea textArea, ISegment completionSegment, EventArgs e)
     {
+        if (isCompletionBlocked?.Invoke() == true) return;
         var document = textArea.Document;
         var mainOffset = completionSegment.Offset;
         var mainLength = completionSegment.Length;
@@ -773,7 +785,7 @@ internal sealed class VbCompletionData(CompletionItem item, Func<int, int, bool>
         }
         textArea.ClearSelection();
         textArea.Caret.Offset = caret;
-        snippet?.Activate(textArea, caret - mainText.Length);
+        snippet?.Activate(textArea, caret - mainText.Length, isCompletionBlocked);
 
         // A server computes its ranges for the position it was asked at, and the caret has moved on by the word typed between
         // there and here. An insert range stops at the request position, so applied as sent it put the item in front of
