@@ -48,6 +48,23 @@ with no file of its own is taken as downloaded.
 
 `HexIDE.Standalone --allow-downloaded` runs the code once and removes nothing.
 
+## Where a program is made
+
+A project file names the folder and the file name its program is made with (`Path32` and `ExeName32`). File > Make shows them
+in a save dialog. Make Project Group with its default options, Make with VB6, File > Make With and Start with VB6 show none,
+so they ask, with **No** as the default button, before they:
+
+- **make a program outside the project's folder and the open group's.** When one of those folders is a drive's root, or your
+  home folder or one that holds it, only files directly in it count as inside. The question gives the full path, following any link
+  on the way. A Yes covers making and starting that project's program in that folder, and is remembered until you forget it in
+  **Tools > Options > Outside project folders**;
+- **use a program folder on another computer** (#5930), which has a question of its own, answered separately for making a
+  program and for starting it;
+- **replace a file.** Make Project Group asks once, before its first build, and doesn't ask about a file HexIDE made there for
+  that project and that hasn't changed since. The other commands ask as they did before.
+
+If the folder or what's in it changes after you answer, HexIDE asks again, or stops without writing.
+
 ## Language servers
 
 A language server reads a project's files itself, with your rights, and follows the paths they name, which can lead to

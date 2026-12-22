@@ -118,7 +118,7 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
             ILspClient? lsp = null)
             : base(lsp ?? Substitute.For<ILspClient>(), events, windows, strings, new CodeTrust(windows, strings, _ => false), records,
                 contributed ?? TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler), new HexIDE.Projects.NetworkOutputConsent(),
-                builds ?? new BuildGuard())
+                builds ?? new BuildGuard(), Substitute.For<IProjectManager>())
         {
             this.compiler = compiler;
             this.exePath = exePath;
