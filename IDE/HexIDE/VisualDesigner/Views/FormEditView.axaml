@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
@@ -169,8 +170,9 @@
                IsEnabled="{CompiledBinding !IsReadOnly}">
             <!-- ThemeVariantScope keeps the form canvas on Light theme regardless of IDE chrome theme.
                  FlowDirection is pinned LeftToRight too: RTL is a property of the form being designed,
-                 not of the IDE chrome, so an RTL IDE language must not mirror the design canvas. -->
-            <ThemeVariantScope RequestedThemeVariant="Light" FlowDirection="LeftToRight">
+                 not of the IDE chrome, so an RTL IDE language must not mirror the design canvas.
+                 And it keeps the core look, so a look for the chrome never restyles the form's controls (#7491). -->
+            <ThemeVariantScope RequestedThemeVariant="Light" FlowDirection="LeftToRight" looks:CoreLook.Pinned="True">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                 <!-- The frame sizes itself around the client below, which is the form's Width and Height: those hold
                      VB6's ClientWidth and ClientHeight, so the frame, the padding and the caption row are drawn outside

@@ -22,7 +22,8 @@ reviews the trust slices (§2, §3).
 - [x] 1.2 Render a button under Classic.Avalonia's theme at 100%, 125% and 150%. Sample its bevel pixels, and record
       whether one-pixel edges stay unblended. Find what it takes: layout rounding, snapping, or the decorator's own
       drawing. Done 2026-12-21: unblended at both scales with nothing added (design.md §10).
-- [ ] 1.3 Dump the main window's paths with and without the spike's look, and record how many differ (design.md §16).
+- [x] 1.3 Dump the main window's paths with and without the look, and record how many differ (design.md §16). Done
+      2026-12-22 with the retro look's own themes: none of the main window's 172.
 - [x] 1.4 Load `Classic.Avalonia.Theme` through an `AddinLoadContext` for a package without its own copy, and check
       that it resolves to the host's (design.md §7, check 3). Done 2026-12-21: it does, an older request does too, and
       a newer one throws.
@@ -51,10 +52,10 @@ reviews the trust slices (§2, §3).
 - [ ] 3.4 Apply the look to the main window and to the allowlisted IDE dialogs (design.md §4), deciding as each dialog
       opens: a view model whose `IsSecurityPrompt` is true gets no look, whatever its type. A test opens a message box
       with `MessageBoxLayout.SecurityPrompt` and checks it.
-- [ ] 3.5 Add `CoreLookScope`, which sets the core's themes and icon keys before its child attaches. Wrap the form
-      design surface, the Add-Ins page, the look setting and the status bar's automation section in it, and any trust
-      view shown inside a window that gets the look. Pin Tools → Stop Automation by holding the core's themes in its own resources.
-- [ ] 3.5b Add the `ISecurityIndicator` marker, and mark the automation section and Tools → Stop Automation with it.
+- [x] 3.5 Add `CoreLook.Pinned`, which gives an element the core's themes before it's shown. Pin the form design surface,
+      every trust surface design.md §5 lists, and Tools → Stop Automation. The look setting's own pin comes with 3.6, and
+      the icon keys with 3.8.
+- [x] 3.5b Add the `CoreLook.Indicator` mark, on both automation sections and Tools → Stop Automation.
 - [ ] 3.6 Add Options → Environment → Look: the core look and each registered look, with the next-start note, the
       suspended note under high contrast, and the reason a look didn't load.
 - [ ] 3.7 Suspend the look under high contrast (design.md §8).
@@ -62,9 +63,8 @@ reviews the trust slices (§2, §3).
 
 ## 4. The guards
 
-- [ ] 4.1 The trust-surface test: with a test look active, every pinned surface draws with the core themes, and each
-      indicator is shown once its parent is open. It lists the prompts by `ISecurityPrompt`, the indicators by
-      `ISecurityIndicator`, and the trust views from their markup.
+- [x] 4.1 The trust-surface test: with a test look active, every pinned surface draws with the core themes, and each
+      indicator is shown once its parent is open. It reads the surfaces from the code, as design.md §5 says.
 - [ ] 4.2 The path test: dumps of the main window, a docked tool and Options are the same under the core look and
       under each shipped look.
 - [ ] 4.3 The scope test: a running program's form, the runtime's `MsgBox` and the designer's pictures draw the same

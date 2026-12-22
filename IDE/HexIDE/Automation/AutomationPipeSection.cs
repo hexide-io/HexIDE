@@ -37,6 +37,8 @@ internal sealed class AutomationPipeSection : Decorator
         Margin = new Thickness(1, 0, 0, 0);
         IsVisible = false;
         AutomationProperties.SetAutomationId(this, "StatusBar.AutomationPipe");
+        // Its Stop's menu included: no look may restyle what says the IDE is being driven (#7491).
+        HexIDE.Looks.CoreLook.SetIndicator(this);
 
         text = new TextBlock
         {
