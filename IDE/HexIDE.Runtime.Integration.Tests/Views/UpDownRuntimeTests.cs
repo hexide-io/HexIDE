@@ -73,6 +73,21 @@ public class UpDownRuntimeTests
         UpDown1.Max = 10
         """;
 
+    // #7644 round 3 keeps the saved UpDown member conversions under English number rules.
+    [AvaloniaTheory]
+    [InlineData("en-GB")]
+    [InlineData("de-DE")]
+    public void A_carried_minimum_matches_main_under_english(string culture)
+    {
+        using var locale = VbLocale.Use(new CultureInfo(culture, false));
+        var source = Form.Replace("Left = 3000", "Left = 3000\n      Min = 100,5\n      Max = 2000");
+        var (_, canvas, _, _) = ContainerRuntimeHarness.Spawn(source);
+        var upDown = (VBUpDown)ContainerRuntimeHarness.Child(canvas, "UpDown1");
+
+        upDown.TryGetProperty("Min", out var minimum).Should().BeTrue();
+        minimum.Value.Should().Be(1005L);
+    }
+
     // VB6 SP6 native and p-code, in-box-controls-the-updown.md, "The buddy's Change comes first wherever Value is assigned" (#2458).
     [AvaloniaTheory]
     [InlineData("Form_Load", "", 4, "T[4] U4")]

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using HexIDE.Runtime.Utils;
 using System.Collections.Generic;
@@ -273,18 +274,18 @@ public class VBLoader
                     new ComponentInstance(Components.InBox.UpDownComponentClass.Instance, upDownBlock.Name));
                 foreach (var (property, value) in upDownBlock.Properties)
                 {
-                    double Pixels() => Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture) / 15;
+                    double Pixels() => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture) / 15;
                     switch (property.ToLowerInvariant())
                     {
                         case "left": Canvas.SetLeft(upDown, Pixels()); break;
                         case "top": Canvas.SetTop(upDown, Pixels()); break;
                         case "width": upDown.Width = Pixels(); break;
                         case "height": upDown.Height = Pixels(); break;
-                        case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(upDown, Convert.ToInt32(value.Value)); break;
-                        case "orientation" when Convert.ToInt32(value.Value) is 0 or 1:
-                            upDown.Horizontal = Convert.ToInt32(value.Value) == 1;
+                        case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(upDown, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)); break;
+                        case "orientation" when Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) is (0 or 1) and var orientation:
+                            upDown.Horizontal = orientation == 1;
                             break;
-                        case "visible": upDown.IsVisible = Convert.ToInt32(value.Value) != 0; break;
+                        case "visible": upDown.IsVisible = Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) != 0; break;
                     }
                 }
                 upDown.LoadProperties(upDownBlock.Properties);
@@ -326,14 +327,15 @@ public class VBLoader
                     }
                     var value = DesignTimeValue(text);
                     properties.Add((property, value));
+                    double Pixels() => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture) / 15;
                     switch (name)
                     {
-                        case "left": Canvas.SetLeft(bar, Convert.ToDouble(value.Value) / 15); break;
-                        case "top": Canvas.SetTop(bar, Convert.ToDouble(value.Value) / 15); break;
-                        case "width": bar.Width = Convert.ToDouble(value.Value) / 15; break;
-                        case "height": bar.Height = Convert.ToDouble(value.Value) / 15; break;
-                        case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(bar, Convert.ToInt32(value.Value)); break;
-                        case "visible": bar.IsVisible = Convert.ToInt32(value.Value) != 0; break;
+                        case "left": Canvas.SetLeft(bar, Pixels()); break;
+                        case "top": Canvas.SetTop(bar, Pixels()); break;
+                        case "width": bar.Width = Pixels(); break;
+                        case "height": bar.Height = Pixels(); break;
+                        case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(bar, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)); break;
+                        case "visible": bar.IsVisible = Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) != 0; break;
                         case "tag": bar.Tag = value.Value; break;
                         case "tooltiptext": ToolTip.SetTip(bar, value.Value); break;
                     }
@@ -353,7 +355,7 @@ public class VBLoader
                     new ComponentInstance(Components.InBox.DTPickerComponentClass.Instance, pickerBlock.Name));
                 foreach (var (property, value) in pickerBlock.Properties)
                 {
-                    double Pixels() => Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture) / 15;
+                    double Pixels() => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture) / 15;
                     try
                     {
                         switch (property.ToLowerInvariant())
@@ -362,7 +364,7 @@ public class VBLoader
                             case "top": Canvas.SetTop(picker, Pixels()); break;
                             case "width": picker.Width = Pixels(); break;
                             case "height": picker.Height = Pixels(); break;
-                            case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(picker, Convert.ToInt32(value.Value)); break;
+                            case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(picker, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)); break;
                             default: throw new NotImplementedException($"Loading {pickerBlock.Name}'s {property} is not implemented until #1094 part C (DTPicker).");
                         }
                     }
@@ -697,7 +699,8 @@ public class VBLoader
                 || char.IsLetterOrDigit(line[5]))   // reject "IndexFoo"; the next char must be '=' or whitespace
                 continue;
             var eq = line.IndexOf('=');
-            if (eq >= 0 && int.TryParse(line[(eq + 1)..].Split('\'', 2)[0].Trim().TrimEnd('&'), out index))
+            if (eq >= 0 && int.TryParse(line[(eq + 1)..].Split('\'', 2)[0].Trim().TrimEnd('&'),
+                    NumberStyles.Integer, CultureInfo.InvariantCulture, out index))
                 return true;
         }
         index = 0;
@@ -748,10 +751,12 @@ public class VBLoader
         var root = FormComponentOf(definition);
         if (AvaloniaInterop.MenuMembers.IsMdiChild(root))
             throw MDIFormRunRefusal.Child();
-        var position = root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty);
-        if (position is < VBStartupPosition.StartUpManual or > VBStartupPosition.StartUpWindowsDefault)
+        // A caller can run a form even if it discarded the load diagnostic. Keep the refusal in that path too.
+        var position = root.GetPropertyOrDefault(FormDeserializer.RefusedStartUpPositionProperty)
+            ?? (int)root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty);
+        if (position is < (int)VBStartupPosition.StartUpManual or > (int)VBStartupPosition.StartUpWindowsDefault)
             throw new NotImplementedException(FormattableString.Invariant(
-                $"{definition.Name}.StartUpPosition = {(int)position} isn't a value VB6 saves (0 to 3)."));
+                $"{definition.Name}.StartUpPosition = {position} isn't a value VB6 saves (0 to 3)."));
         if (!MDIFormRootClass.IsRoot(definition.RootVBTypeName))
             return;
         MdiFormLayout.CheckControls(definition, root);
@@ -1305,12 +1310,13 @@ public class VBLoader
         return null;
     }
 
+    // #6775 keeps the legacy Boolean interpretation of carried MultiLine spellings, including NaN and Infinity.
     internal static double? ParseRawDouble(string line)
     {
-        var value = line[(line.IndexOf('=') + 1)..].Trim();
-        var end = value.IndexOfAny([' ', '\'']);
-        return double.TryParse(end < 0 ? value : value[..end], System.Globalization.NumberStyles.Float,
-            System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : null;
+        var value = line.AsSpan(line.IndexOf('=') + 1).Trim();
+        var end = value.IndexOfAny(' ', '\'');
+        return double.TryParse(end < 0 ? value : value[..end], NumberStyles.Float, CultureInfo.InvariantCulture,
+            out var number) ? number : null;
     }
 
     // The number on a property line HexIDE preserves without modelling it, such as `BorderStyle = 0  'None`.
@@ -1506,7 +1512,7 @@ public class VBLoader
         if (token.StartsWith("&H", StringComparison.OrdinalIgnoreCase)
             && long.TryParse(token[2..].TrimEnd('&'), System.Globalization.NumberStyles.HexNumber, null, out var hex))
             return new Vb6Value(hex);
-        if (double.TryParse(token, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number))
+        if (double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
             return new Vb6Value(number);
         return new Vb6Value(token);
     }
