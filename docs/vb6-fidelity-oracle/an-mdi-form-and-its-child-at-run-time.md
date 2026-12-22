@@ -387,3 +387,175 @@ A hidden child kept its `Top` and `WindowState`, and the MDI form's never change
   `Form2.Visible = False`, active; rules out the last one in load order, which was `Form3`).
 - **When no child is left to activate, the hidden one's Deactivate waits** until another child is shown.
 - **Showing a minimized child doesn't activate it.** Restoring it does.
+
+## What a child may do in its own events, a minimized neighbour, and an unload (2026-12-22, #7744, #7748, `/make`, native and p-code, SP6)
+
+**The questions.** The section on hiding a child left these open: `Hide` and `Visible` inside the child's own events, hiding
+the last visible child beside a minimized one, and unloading a child whose `Deactivate` is still waiting.
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on
+2026-12-22 (hexide-int). The two builds logged the same lines. One project for each row, from `Sub Main`, with two
+`DoEvents` after each statement unless the row says otherwise. No child holds a control. "Then" lists what ran at the
+`DoEvents`, after the statement returned.
+
+**Inside its own event, a child may hide or show itself, and nothing raises an error:**
+
+| `Form1`'s event | Statement in it | What ran |
+|---|---|---|
+| Load, from `Form1.Show` | `Me.Hide`, or `Me.Visible = False` | nothing for it; `Show` carries on, and `Form1` ends visible and active |
+| Load | `Me.Visible = True` | `Form1` Resize inside the assignment, and none later |
+| Resize, from the first `Show` | `Me.Hide`, or `Me.Visible = False` | **`Form1` ends visible,** with a second Resize during `Show`. Then `Form1` is activated, `Form2`, and `Form1` again, each with its Deactivate and focus events |
+| Resize | `Me.Visible = True` | nothing |
+| Activate | `Me.Hide`, or `Me.Visible = False` | `Form1` GotFocus, LostFocus, Deactivate; `Form2` Activate, GotFocus. `Form1` ends hidden |
+| Activate | `Me.Visible = True` | nothing |
+| Deactivate, as `Form2` is shown | `Me.Hide`, or `Me.Visible = False` | `Form1` ends hidden; `Form2` Activate, GotFocus as usual |
+| Deactivate, after `Form1.Hide` | `Me.Visible = True` | `Form1` Resize inside the assignment. Then `Form2` Activate, GotFocus, LostFocus, Deactivate; `Form1` Activate, GotFocus. `Form1` ends visible and active |
+
+**Hiding the last visible child beside a minimized one makes the minimized one active:**
+
+| Statement | Then | `ActiveForm` |
+|---|---|---|
+| `Form2.Hide`, with `Form1` minimized | `Form2` LostFocus, Deactivate; **`Form1` Activate, and no GotFocus** | `Form1` |
+| `Form2.Show` | `Form2` Resize during it; `Form1` Deactivate, with no LostFocus; `Form2` Activate, GotFocus | `Form2` |
+| `Form2.Hide`, then `Form1.WindowState = vbNormal` | `Form1` Resize during the assignment, then `Form1` GotFocus | `Form1` |
+| `Form3.Hide`, with `Form1` minimized first and `Form2` second | `Form3` LostFocus, Deactivate; **`Form1`** Activate | `Form1` |
+
+- **Of several minimized children, the one minimized first is activated.** Four projects agreed. Minimized in the order 1, 2,
+  hiding `Form3` activated `Form1`; in the order 2, 1, `Form2`. In the order 3, 1, 2, hiding the active child each time
+  activated `Form3`, then `Form1`, then `Form2`.
+- **It isn't the one active most recently** (discriminating: `Form2` was active after `Form1`, and `Form1` was still
+  chosen). Among children that aren't minimized, the most recent one is, as in the section above.
+
+**An unload drops the waiting `Deactivate`:**
+
+| Steps | What ran |
+|---|---|
+| `Form1` hidden, the only child; `Unload Form1`; `Form2.Show` | `Form1` QueryUnload, Unload; `Form2` Activate, GotFocus. **No `Form1` Deactivate** |
+| `Form1` and `Form2` hidden, `Form2` last; `Unload Form1`; `Form1.Show` | `Form2` Deactivate; `Form1` Activate, GotFocus |
+| `Form1` hidden, the only child; `Unload MDIForm1` | `MDIForm1` QueryUnload, mode 1; `Form1` QueryUnload, mode 4, Unload; `MDIForm1` Unload. No Deactivate |
+| the same, by `WM_CLOSE` | the same, with `MDIForm1` QueryUnload, mode 0 |
+
+**An unload also drops a `Deactivate` that is only queued** (#7748). `Form1` was active; then, with no `DoEvents` between them:
+
+| Statements | What ran at the `DoEvents` |
+|---|---|
+| `Form2.Show`, `Unload Form1` | `Form2` Activate, GotFocus |
+| `Form2.Show`, `Unload Form1`, `Form1.Show`, `Form1.Caption = "fresh"` | `Form2` Activate, GotFocus, LostFocus, Deactivate; `Form1` Activate, GotFocus. The caption stayed "fresh" |
+
+- Both gave the same with **two ordinary forms,** and with `Form1` hidden first.
+- So `Form1`'s LostFocus and Deactivate never ran, in the old form or the reloaded one.
+
+## A child's place, size and state (2026-12-22, `/make`, native and p-code, SP6)
+
+**The probe.** As above. The MDI form has no menu, and reads `ScaleWidth` 8940 and `ScaleHeight` 5940. A child is
+sizable, and first shows at 0, 0, 6990 by 3990.
+
+**`Left`, `Top`, `Width`, `Height` and `Move` work on a child as on an ordinary form,** measured from the workspace's corner:
+
+| Statement | Reads after | Resize |
+|---|---|---|
+| `Left = 300`, `Top = 200` | 300, 200 | none |
+| `Left = 307` | 307 | none |
+| `Width = 3000` | 3000; `ScaleWidth` 2760 | one, during it |
+| `Height = 2400` | 2400; `ScaleHeight` 1815 | one, during it |
+| `Move 100, 150`; `Move 500` | 100, 150; then 500, 150's `Top` kept | none |
+| `Move 60, 75, 2000, 1800` | 60, 75, **2040**, 1800 | one, during it |
+| `Move 0, 0, 2620, 1905` | 0, 0, 2620, 1905; scale 2385 by 1320 | one, during it |
+| `Width = 100` | **2040** | one |
+| `Height = 100` | **585**; `ScaleHeight` 0 | one |
+| `Width = -10` | error 380 | none |
+
+- **Hidden, the same.** `Left = 300` and `Width = 2500` on a hidden child took effect, and `Width` raised Resize.
+- **A child past the workspace's edge brings a scroll bar,** and the MDI form's scale loses 255: `Left = 8000` or
+  `Left = -500` gave `ScaleHeight` 5685, and `Top = 5000` gave `ScaleWidth` 8685. The MDI form raised no Resize.
+- **Minimized or maximized, each of them is error 384,** "A form can't be moved or sized while minimized or maximized".
+- **In the child's own Load,** `Left` and `Top` took effect with no event. `Move` with a size raised one Resize there, and
+  `Width` then `Height` raised two. The Show's own Resize followed.
+
+**Minimized,** the child read 0, 5520, 2400 by 420, with a scale of 0 by 0, and raised one Resize each way.
+
+**Maximized** (`WindowState = vbMaximized`):
+
+| | |
+|---|---|
+| the events, during the assignment | child Resize, MDI form Resize, child Resize |
+| the child | `WindowState` 2; -120, -465, 9180 by 6225; scale 8940 by 5640 |
+| the MDI form | `ScaleHeight` 5640, 300 less, though it has no menu; `Caption` reads **"MDIForm1 - [Form1]"** |
+| back to `vbNormal` | MDI form Resize, child Resize; the old place, size and caption |
+
+**With a menu, the MDI form's scale doesn't change.** With a menu on the MDI form, or on both it and the child, the same MDI
+form read a `ScaleHeight` of 5640 before and after, and maximizing the child raised only the child's Resize.
+
+**The MDI form's `Caption`** while its child is maximized:
+
+| Statement | `MDIForm1.Caption` reads |
+|---|---|
+| `MDIForm1.Caption = "Main"` | "Main - [Form1]" |
+| `Form1.Caption = ""` | "Main" |
+| `Form1.Caption = "Doc"` | "Main - [Doc]" |
+| the child restored, hidden or unloaded | "Main" |
+
+- **Hiding the only child while it's maximized** raised its Resize during the statement, then its LostFocus, and no Deactivate. It
+  read 0, 0 and its normal size while hidden. `Show` maximized it again.
+
+**While one child is maximized, whichever child is active is the maximized one:**
+
+| Statement, `Form2` maximized and `Form1` normal | During it | Then |
+|---|---|---|
+| `Form1.SetFocus` | `Form2` Resize, `Form1` Resize | `Form2` LostFocus, Deactivate; `Form1` Activate, GotFocus. `Form1` reads `WindowState` 2 and `Form2` 0 |
+| `Form2.Hide`, `Form2` active | `Form2` Resize, `Form1` Resize | the same order |
+| `Form2.Show`, hidden | `Form1` Resize, `Form2` Resize | `Form1` LostFocus, Deactivate; `Form2` Activate, GotFocus |
+| `Unload Form2`, `Form2` active | QueryUnload, Unload, `Form1` Resize | `Form1` Activate, GotFocus |
+| `Form2.Show`, not loaded | `Form2` Load, `Form1` Resize, `Form2` Resize | as above |
+| `Form1.WindowState = vbMinimized`, not active | `Form1` Resize | `Form2` stays maximized |
+
+- **A child first shown while another is maximized** took 7380 by 4080 when it was restored later, not 6990 by 3990.
+- **Resizing the MDI form** with a child maximized raised the child's Resize first, then the MDI form's.
+- **`WindowState` assigned in the child's Load,** or saved in its file, takes effect at Show. Saved or assigned as
+  minimized, the child is activated with no GotFocus.
+
+**`Show vbModal` on a child is error 404,** "MDI child forms cannot be shown modally". The child was shown all the same.
+
+**A child saved with `StartUpPosition` 1, 2 or 3 doesn't load in VB6:** "Property StartUpPosition in Form1 could not be
+set". With 0 it does.
+
+## `Arrange` (2026-12-22, `/make`, native and p-code, SP6)
+
+Three children, `Form3` active, in a workspace of 8940 by 5940. All events ran during the statement, and `ActiveForm`
+didn't change.
+
+| Statement | `Form1` | `Form2` | `Form3` | Resize order |
+|---|---|---|---|---|
+| shown | 0, 0, 6990 by 3990 | 390, 390 | 780, 780 | |
+| `Arrange vbTileHorizontal` (1) | 0, 3960, 8940 by 1980 | 0, 1980 | 0, 0 | 3, 2, 1 |
+| `Arrange vbTileVertical` (2) | 5940, 0, 2970 by 5940 | 2970, 0 | 0, 0 | 3, 2, 1 |
+| `Arrange vbCascade` (0) | 0, 0, 6990 by 3990 | 390, 390 | 780, 780 | 1, 2, 3 |
+
+**With `Form1` minimized,** it kept its place at 0, 5520, and the other two shared what was above it:
+
+| Statement | `Form2` | `Form3` | Resize order |
+|---|---|---|---|
+| `Arrange vbArrangeIcons` (3) | unchanged | unchanged | none |
+| 1 | 0, 2760, 8940 by 2760 | 0, 0 | 3, 2 |
+| 2 | 4470, 0, 4470 by 5520 | 0, 0 | 3, 2 |
+| 0 | 0, 0, 7380 by 3960 | 390, 390 | 2, 3 |
+| 4, or -1 | error 5 | | |
+
+- **Tiling puts the active child first,** at the top or on the left, and the one before it next.
+
+## A child that cancels the MDI form's unload (2026-12-22, `/make`, native and p-code, SP6)
+
+`Form1` and `Form2` are loaded, in that order. `Unload MDIForm1` and `WM_CLOSE` gave the same events, with
+`MDIForm1` QueryUnload in mode 1 and 0.
+
+| Who sets `Cancel` | What ran | Still loaded |
+|---|---|---|
+| `Form1` QueryUnload | `MDIForm1` QueryUnload, `Form1` QueryUnload | all three |
+| `Form2` QueryUnload | those, then `Form2` QueryUnload | all three |
+| `Form1` Unload | all three QueryUnloads, `Form1` Unload | all three |
+| `Form2` Unload | those, then `Form2` Unload | `MDIForm1` and `Form2`; **`Form1` is gone** |
+| `MDIForm1` QueryUnload | only that | both |
+| `MDIForm1` Unload | every event, `Form1` Unload included | **only `MDIForm1`** |
+
+- **None of them raised an error,** and a second unload ran in full.
+- **`Unload Form1` cancelled by `Form1` itself,** in either event, left it loaded and active.
