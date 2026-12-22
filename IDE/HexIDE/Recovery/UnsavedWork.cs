@@ -43,9 +43,15 @@ public sealed record UnsavedProject(
 /// Null when it has no file.
 /// </param>
 /// <param name="ReadByteForByte">Whether the source read fell back to byte for byte, or null when unknown.</param>
+/// <param name="Marked">
+/// Whether its code was to keep a download mark when the backup was taken (#7619), so a restore that puts the code back
+/// from <paramref name="Content"/> treats it as downloaded until it is allowed to run. Null when the backup doesn't say, as
+/// one an older build wrote doesn't, and when whoever built this record didn't name it: code put back with no file of its
+/// own is then taken as marked, and code with a file goes by that file's own mark.
+/// </param>
 public sealed record UnsavedDocument(
     string Name, string Kind, string? Path, Vb6TextEncoding Encoding, UnsavedFile? Content, string? DiskHash = null,
-    bool? ReadByteForByte = null);
+    bool? ReadByteForByte = null, bool? Marked = null);
 
 /// <summary>
 /// A file as a save would write it: its text under the file name it would have, and its binary companion when it has

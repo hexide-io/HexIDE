@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using HexIDE.Lsp;
 using HexIDE.Recovery;
 using HexIDE.Runtime.Serialization;
 using Serilog;
@@ -16,12 +17,47 @@ namespace HexIDE.Projects;
 public partial class ProjectService
 {
     /// <inheritdoc/>
-    public bool ApplyRecovered(FormDefinition form, UnsavedDocument document) =>
-        document.Content is { } content && ApplyRecovered(form, content, document.Encoding, document.ReadByteForByte);
+    public bool ApplyRecovered(FormDefinition form, UnsavedDocument document)
+    {
+        if (document.Content is not { } content || !ApplyRecovered(form, content, document.Encoding, document.ReadByteForByte))
+            return false;
+        KeepRecoveredMark(form, document);
+        return true;
+    }
 
     /// <inheritdoc/>
-    public bool ApplyRecovered(ModuleDefinition module, UnsavedDocument document) =>
-        document.Content is { } content && ApplyRecovered(module, content, document.Encoding, document.ReadByteForByte);
+    public bool ApplyRecovered(ModuleDefinition module, UnsavedDocument document)
+    {
+        if (document.Content is not { } content || !ApplyRecovered(module, content, document.Encoding, document.ReadByteForByte))
+            return false;
+        KeepRecoveredMark(module, document);
+        return true;
+    }
+
+    // Code put back from a backup taken while it was to keep a download mark is downloaded code again (#7619), whatever
+    // carries it now: a member with no file of its own is recorded by itself, and a file that no longer carries a mark is
+    // taken as marked. A backup that doesn't say, as an older build's doesn't, is taken as marked where the code has no
+    // file to read a mark from; a member read from its file has that file's own mark.
+    private void KeepRecoveredMark(FormDefinition form, UnsavedDocument document) =>
+        KeepRecoveredMark(form, form.AbsolutePath, () => DocumentWireName.For(form), document);
+
+    private void KeepRecoveredMark(ModuleDefinition module, UnsavedDocument document) =>
+        KeepRecoveredMark(module, module.AbsolutePath, () => DocumentWireName.For(module), document);
+
+    private void KeepRecoveredMark(object member, string? path, Func<string> name, UnsavedDocument document)
+    {
+        if (trust is null || document.Marked == false)
+            return;
+        if (path is null)
+            trust.Recovered(member, document.Path, name());
+        else if (document.Marked == true)
+            trust.RecoveredOver(path);
+    }
+
+    // Whether a member's code was to keep a download mark when its backup is taken (#7619): its file's, or, for code crash
+    // recovery put back with no file of its own, the member's. Asked of what CodeTrust holds already, so nothing is read.
+    private bool KeepsMark(object member, string? path) =>
+        trust is not null && (path is not null ? trust.MarkToKeep(path) : trust.MarkToKeep(member)) is not null;
 
     /// <inheritdoc/>
     public bool ApplyRecovered(FormDefinition form, UnsavedFile content) => ApplyRecovered(form, content, null, null);
@@ -115,7 +151,9 @@ public partial class ProjectService
     {
         try
         {
-            return string.Equals(render().Text, content.Text, StringComparison.Ordinal);
+            var rendered = render();
+            return string.Equals(rendered.Text, content.Text, StringComparison.Ordinal)
+                && rendered.Companion.AsSpan().SequenceEqual(content.Companion.AsSpan());
         }
         catch (RenderRefusal)
         {
@@ -140,6 +178,7 @@ public partial class ProjectService
             form.TextEncoding = document.Encoding;
             form.ReadByteForByte = document.ReadByteForByte;
             project.AddForm(form);
+            KeepRecoveredMark(form, document);
             return form;
         }
 
@@ -228,6 +267,8 @@ public partial class ProjectService
             foreach (var form in project.Forms)
                 Unsave(form.AbsolutePath, () => form.AbsolutePath = null, form.Name, document =>
                 {
+                    // Put back from its backup, with no file of its own now (#7619).
+                    KeepRecoveredMark(form, document);
                     var reread = RereadCompanion(document);
                     if (reread && ApplyRecovered(form, document))
                         return;
@@ -243,6 +284,8 @@ public partial class ProjectService
                         part.AbsolutePath = null;
                 }, module.Name, document =>
                 {
+                    // Put back from its backup, with no file of its own now (#7619).
+                    KeepRecoveredMark(module, document);
                     var reread = RereadCompanion(document);
                     if (reread && ApplyRecovered(module, document))
                         return;

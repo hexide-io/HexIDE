@@ -36,6 +36,11 @@ If the mark can't be written, the save is refused: the file is left as it was, y
 says why. Save it somewhere else with Save As. A drive that can't hold a mark at all, FAT32 or exFAT on Windows, takes
 the save without one, and the log says so.
 
+**Crash recovery keeps it too** (#7619). A backup records whether each file's code was to keep its mark. Code a restore
+puts back from the backup, because its file is gone or no longer carries a mark, is asked about before it runs, and a
+save writes a mark onto the file it gets. A backup an older version of HexIDE took doesn't say, so code it puts back
+with no file of its own is taken as downloaded.
+
 `HexIDE.Standalone --allow-downloaded` runs the code once and removes nothing.
 
 ## Language servers
@@ -47,11 +52,13 @@ other computers. So a server you've attached, one that isn't HexIDE's own, waits
   project file names a member HexIDE didn't open because it names another computer, a device or a file stream. An
   answer about such a member is kept against where it leads, so two projects that write the same relative path are
   asked about separately. A path naming another computer leads to the same place from any project, so one answer
-  covers every project that writes it the same way.
+  covers every project that writes it the same way, with either kind of slash. A project group's file is read
+  the same way.
 - **Until you answer, that server isn't started for the project and is told nothing about it**: not its documents, not
-  its folders or any folder holding one, not a file of it being created, renamed, deleted or changed, and not the
-  project a workspace file is made for. The Language Servers window shows it as waiting for the project's code-trust
-  answer, and its Restart button doesn't start it: a restart isn't an answer.
+  its folders or any folder holding one, not the path of a member or project it didn't open, not a file of it being
+  created, renamed, deleted or changed, and not the project a workspace file is made for. The Language Servers window
+  shows it as waiting for the project's code-trust answer, and its Restart button doesn't start it: a restart isn't an
+  answer.
 - **A server already told about a project that comes to wait is stopped**, and started again only for what it may still
   be told. That happens when you add a downloaded module to a project the server has open, for instance. If that project
   was all it served, it waits with the project.
@@ -95,6 +102,10 @@ These are gaps, not guarantees. Code that reaches HexIDE without a mark runs wit
   changing at a place it named itself.
 - **Lines a project's file keeps but HexIDE never opens** (`Designer=`, `ResFile32=`, `Path32=`, and a `Reference=` line's
   library path) aren't checked, so a path to another computer there doesn't hold a server (#7607).
+- **A refused path written with a short name.** A path a project's or group's file names and HexIDE refused is held
+  from a server as it's written, made full by its text alone. If it's written with a short 8.3 name, such as
+  `PROGRA~1`, and a server is told about that file by its long name, the server is told: matching the two would mean
+  reading where the refused path points (#7632).
 - **Linux has no download mark.** The system writes none, so nothing is asked about there except an Office document.
 - **A mark lost before HexIDE sees the file.** An archive tool that doesn't carry the mark onto what it extracts, a
   copy through a volume that can't hold one (FAT or exFAT on Windows), a `git clone`, or a copy made by a tool that
@@ -102,7 +113,6 @@ These are gaps, not guarantees. Code that reaches HexIDE without a mark runs wit
 - **A save to a drive that can't hold a mark.** On Windows, FAT32 and exFAT refuse a mark with ERROR_INVALID_NAME
   (measured 2026-12-21), so a downloaded module saved there loses it. On macOS a FAT drive keeps it, in a `._` file
   beside it (measured the same day).
-- **A backup crash recovery puts back** for a file that's gone comes back without its mark (#7619).
 - **macOS: reasoned, not checked.** A test sets the attribute and reads it back, but it runs only on CI's macOS job,
   and no real download has been checked.
 - **A file changed on disk after a Yes.** A Yes is for the file by its path, so new content at the same path, read in

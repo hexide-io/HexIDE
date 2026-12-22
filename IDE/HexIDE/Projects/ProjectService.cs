@@ -109,11 +109,14 @@ public partial class ProjectService : IProjectService
     /// <inheritdoc cref="OutsideSaves"/>
     internal NetworkOutputConsent NetworkOutput => networkOutput;
 
-    // A file saved under a new name holds the code that came with the old one's mark, for this session (#1121).
-    private void Saved(string? from, string to)
+    // A file saved under a new name holds the code that came with the old one's mark, for this session (#1121). A member
+    // crash recovery put back with no file holds code that came with its backup's (#7619).
+    private void Saved(string? from, string to, object? member = null)
     {
         if (from is not null)
             trust?.Moved(from, to);
+        else if (member is not null)
+            trust?.Moved(member, to);
     }
 
     /// <summary>
@@ -851,7 +854,7 @@ public partial class ProjectService : IProjectService
             {
                 Log.Warning("ProjectService: refused group project {Path} in {GroupPath}", relPath, groupPath);
                 refused.Add(relPath);
-                refusedWhere.Add(absPath);
+                refusedWhere.Add(RefusedPath.Of(relPath, absPath).Where);
                 continue;
             }
             absPath = Path.GetFullPath(absPath);
@@ -3287,9 +3290,9 @@ public partial class ProjectService : IProjectService
         //
         // Neither is correct, but a crash should fail towards the one the developer is told about.
         WriteCompanionBinary(formPath, frxContent, form);
-        AtomicWriteText(formPath, frmText, encodedText, markFrom: form.AbsolutePath);
+        AtomicWriteText(formPath, frmText, encodedText, markFrom: form.AbsolutePath, markOf: form);
         if (adoptHeader) RememberCopy(form, formPath, frmText, frxContent);
-        Saved(form.AbsolutePath, formPath);
+        Saved(form.AbsolutePath, formPath, form);
         form.AbsolutePath = formPath;
         if (adoptHeader)
         {
@@ -3458,11 +3461,12 @@ public partial class ProjectService : IProjectService
     // document (Vb6TextFile.EncodeDocument) and every refusal names it.
     //
     // markFrom names the file whose code this is, the same file for a save and the old one for a Save As, so a file from
-    // outside this computer keeps its mark until its code is allowed to run (#7511).
-    private void AtomicWriteText(string targetPath, string content, byte[] bytes, string? markFrom = null)
+    // outside this computer keeps its mark until its code is allowed to run (#7511). markOf is the member whose code it is,
+    // for code crash recovery put back with no file of its own (#7619).
+    private void AtomicWriteText(string targetPath, string content, byte[] bytes, string? markFrom = null, object? markOf = null)
     {
         var existed = File.Exists(targetPath);
-        AtomicFileWriter.WriteAllBytes(targetPath, bytes, KeepMark(markFrom, targetPath));
+        AtomicFileWriter.WriteAllBytes(targetPath, bytes, KeepMark(markFrom, markOf, targetPath));
         lspClient?.Invoke().NotifyWatchedFile(targetPath, existed ? 2 : 1);
         baselineStore.Record(targetPath, bytes);
         renderBaselines[targetPath] = FileHasher.Hash(content);
@@ -3477,9 +3481,10 @@ public partial class ProjectService : IProjectService
     /// A volume that can't hold a mark at all, as FAT32 and exFAT can't, gets the file without one and a warning in the log,
     /// as a copy there would. Any other failure refuses the save, and the file is left as it was (<see cref="MarkSaveRefusal"/>).
     /// </remarks>
-    private Action<string>? KeepMark(string? from, string target)
+    private Action<string>? KeepMark(string? from, object? member, string target)
     {
-        if (from is null || trust?.MarkToKeep(from) is not { } mark)
+        if (trust is null || (from is not null ? trust.MarkToKeep(from) : member is not null ? trust.MarkToKeep(member) : null)
+            is not { } mark)
             return null;
         return temporary =>
         {
@@ -3599,9 +3604,9 @@ public partial class ProjectService : IProjectService
         // leaving a laundered file and a crash leaving a refused one.
         if (designerPart is not null)
             WriteCompanionBinary(modulePath, companion, designerPart);
-        AtomicWriteText(modulePath, text, encodedText, markFrom: module.AbsolutePath);
+        AtomicWriteText(modulePath, text, encodedText, markFrom: module.AbsolutePath, markOf: module);
         if (adoptHeader) RememberCopy(module, modulePath, text, companion);
-        Saved(module.AbsolutePath, modulePath);
+        Saved(module.AbsolutePath, modulePath, module);
         module.AbsolutePath = modulePath;
         // Both halves are the one file, as every load gives them (#474).
         if (designerPart is not null)
@@ -3734,7 +3739,7 @@ public partial class ProjectService : IProjectService
                 var fileName = form.AbsolutePath is { } path ? Path.GetFileName(path) : form.Name + "." + ProjectFormats.Of(form.Owner).FormExtension;
                 documents.Add(new(form.Name, "Form", form.AbsolutePath, form.TextEncoding,
                     CopyOf(form, form.Owner, fileName, () => IsDirty(form), () => RenderForm(form, fileName)),
-                    DiskHashOf(form.AbsolutePath), form.ReadByteForByte));
+                    DiskHashOf(form.AbsolutePath), form.ReadByteForByte, KeepsMark(form, form.AbsolutePath)));
             }
             foreach (var module in project.Modules)
             {
@@ -3743,7 +3748,7 @@ public partial class ProjectService : IProjectService
                     : module.Name + "." + ProjectFormats.Of(module.Owner).MemberExtension(module.Kind);
                 documents.Add(new(module.Name, module.Kind.ToString(), module.AbsolutePath, module.TextEncoding,
                     CopyOf(module, module.Owner, fileName, () => IsDirty(module), () => RenderModule(module, fileName)),
-                    DiskHashOf(module.AbsolutePath), module.ReadByteForByte));
+                    DiskHashOf(module.AbsolutePath), module.ReadByteForByte, KeepsMark(module, module.AbsolutePath)));
             }
 
             // A project with no file has no project-file tab to capture.

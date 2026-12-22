@@ -827,6 +827,7 @@ public static partial class UiAutomationDriver
                     // on screen -- but it goes through ContextRequested and lands on whichever control the
                     // input layer decides, which is not necessarily the one addressed; this opens the menu
                     // belonging to the control named, and says so.
+                    // Raise Opening as ContextRequested does, so the handler can fill or cancel the menu.
                     // Focused first, and that is not cosmetic. A popup opened over an UNFOCUSED owner
                     // light-dismisses almost immediately: press_key Apps opens the Project Explorer's menu
                     // and it is gone before the next MCP call can walk it -- watched on screen, "it did pop
@@ -840,15 +841,21 @@ public static partial class UiAutomationDriver
                         Safe(() => control.Focus(), false);
                         // Avalonia ignores Open on an already-open shared menu, even for a different owner.
                         if (contextMenu.IsOpen) contextMenu.Close();
+                        if (!contextMenu.IsOpen && ContextMenuCancelOpening?.Invoke(
+                                contextMenu, BindingFlags.DoNotWrapExceptions, null, null, null) is true)
+                            return Err($"the context menu on '{LabelOf(control, peer)}' did not open: its Opening handler cancelled it, as it would cancel a right-click");
                         var atCentre = !contextMenu.IsOpen && contextMenu.Placement == PlacementMode.Pointer;
                         if (atCentre)
                             OpenContextMenuAtCentre(contextMenu, control);
                         else
                             contextMenu.Open(control);
                         var opened = PopupVerified(() => IsOpenOn(contextMenu, control), true, "context menu", LabelOf(control, peer));
-                        return atCentre && opened.Success
-                            ? opened with { Detail = opened.Detail + " at its centre, where a right-click there would open it" }
-                            : opened;
+                        if (atCentre && opened.Success)
+                            opened = opened with { Detail = opened.Detail + " at its centre, where a right-click there would open it" };
+                        if (ContextMenuCancelOpening is null && opened.Success)
+                            opened = opened with { Detail = opened.Detail + "; its Opening event was not raised, because this Avalonia "
+                                + "build has no ContextMenu.CancelOpening, so no Opening handler ran" };
+                        return opened;
                     }
                     if (FlyoutsOf(control).FirstOrDefault() is { } flyout)
                     {
@@ -1336,6 +1343,9 @@ public static partial class UiAutomationDriver
             _ => Ok($"{verb} '{label}'"),
         };
     }
+
+    private static readonly MethodInfo? ContextMenuCancelOpening = typeof(ContextMenu).GetMethod(
+        "CancelOpening", BindingFlags.Instance | BindingFlags.NonPublic, []);
 
     private static void OpenContextMenuAtCentre(ContextMenu menu, Control owner)
     {

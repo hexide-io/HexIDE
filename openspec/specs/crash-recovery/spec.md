@@ -135,8 +135,13 @@ restored. A backup holding nothing the opened project's files don't SHALL NOT be
 Such a backup is what a crash in the moment a project loads leaves, and every answer to it changes nothing.
 
 #### Scenario: A backup the files already hold
-- **WHEN** a project is opened whose backup matches its files on disk
+- **WHEN** a project is opened whose backup matches its files on disk, with designer documents compared by their
+  rendered text and companion bytes and empty companions treated as absent
 - **THEN** nothing is offered, and the backup is deleted
+
+#### Scenario: Only the designer's companion changed
+- **WHEN** a saved project's backup holds the same designer text but different companion bytes
+- **THEN** recovery offers the backup and restores the companion change when the developer chooses Restore
 
 #### Scenario: Restored work is unsaved
 - **WHEN** a saved project's work is restored

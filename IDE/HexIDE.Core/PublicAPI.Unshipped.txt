@@ -1056,6 +1056,7 @@ static HexIDE.Runtime.Debugging.StoppedInfo.operator !=(HexIDE.Runtime.Debugging
 static HexIDE.Runtime.Debugging.StoppedInfo.operator ==(HexIDE.Runtime.Debugging.StoppedInfo left, HexIDE.Runtime.Debugging.StoppedInfo right) -> bool
 static HexIDE.Runtime.Debugging.WatchBreakSpec.operator !=(HexIDE.Runtime.Debugging.WatchBreakSpec left, HexIDE.Runtime.Debugging.WatchBreakSpec right) -> bool
 static HexIDE.Runtime.Debugging.WatchBreakSpec.operator ==(HexIDE.Runtime.Debugging.WatchBreakSpec left, HexIDE.Runtime.Debugging.WatchBreakSpec right) -> bool
+static HexIDE.Runtime.ProjectElements.RefusedPath.Of(string! written, string! joined) -> HexIDE.Runtime.ProjectElements.RefusedPath!
 static HexIDE.Runtime.ProjectElements.RefusedPath.operator !=(HexIDE.Runtime.ProjectElements.RefusedPath? left, HexIDE.Runtime.ProjectElements.RefusedPath? right) -> bool
 static HexIDE.Runtime.ProjectElements.RefusedPath.operator ==(HexIDE.Runtime.ProjectElements.RefusedPath? left, HexIDE.Runtime.ProjectElements.RefusedPath? right) -> bool
 static readonly HexIDE.Language.ConditionalConstants.NoArguments -> System.Collections.Generic.IReadOnlyDictionary<string!, short>!
