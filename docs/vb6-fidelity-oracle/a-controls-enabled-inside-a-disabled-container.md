@@ -40,3 +40,30 @@ It is the guess HexIDE made before #2245.
 `FrameWithChildren`. The Frame already disabled its children's input. #2245 makes the getter follow the container
 chain while the setter retains the control's own value; headless regressions cover Frame, PictureBox,
 nested Frames and enumeration through Me.Controls.
+
+## An OCX control's Enabled inside a disabled container (2026-12-22, #7537, `/make`, native and p-code, SP6)
+
+**Asked because** HexIDE's carried UpDown reads its own `Enabled`, so inside a disabled Frame it reads True while it takes
+no input. The section above measured intrinsic controls and the SSTab, but no ActiveX control's extender.
+
+**The probe.** ea, VB6 SP6 `/make`, native code and p-code, each EXE run on the Win10 guest's console. Form1 holds:
+- Frame1, saved with `Enabled = 0`, holding UpDown1 (`MSComCtl2.UpDown`), FlatScrollBar1 (`MSComCtl2.FlatScrollBar`) and
+  Text1;
+- Picture1, saved with `Enabled = 0`, holding UpDown2 and Text2;
+- Frame3, enabled, holding UpDown3 and Text3.
+
+Each control's own block saves `Enabled = -1`. `Sub Main` read every control's `Enabled` in `Form_Load` and after `Show`.
+It then enabled Frame1 and Picture1, and then disabled Frame1, Picture1 and Frame3. **Native and p-code logged the same
+lines**, and `Err.Number` was 0.
+
+| Read | Frame1 | UpDown1 | FlatScrollBar1 | Text1 | Picture1 | UpDown2 | Text2 | Frame3 | UpDown3 | Text3 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| in `Form_Load`, and after `Show` | False | **False** | **False** | False | False | **False** | False | True | True | True |
+| Frame1 and Picture1 enabled | True | True | True | True | True | True | True | True | True | True |
+| Frame1, Picture1 and Frame3 disabled | False | **False** | **False** | False | False | **False** | False | False | **False** | False |
+
+**So an ActiveX control's `Enabled` follows its containers, as an intrinsic control's does.** This holds whether the
+container was saved disabled or disabled at run time, and for the UpDown and the FlatScrollBar alike.
+
+**HexIDE.** On main the UpDown's property bag reads its own `IsEnabled` (`IDE/HexIDE.Runtime/BuiltinControls/VBUpDown.cs:209`),
+not the container chain, so it read True inside a disabled Frame or PictureBox (#7537).

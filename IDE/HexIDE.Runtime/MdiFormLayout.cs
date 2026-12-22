@@ -57,9 +57,12 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 var end = begin.IndexOfAny('\r', '\n');
                 var type = (end < 0 ? begin : begin[..end]).ToString().Split((char[]?)null,
                     StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1) ?? component.BaseClass.VBTypeName;
-                // Nested carried blocks stay refused until #7528 hosts them in their saved container, as #7504 does on an ordinary form.
                 if (!ReferenceEquals(component, root))
+                {
+                    if (IsInsideAlignedPictureBox(component))
+                        continue;
                     throw MDIFormRunRefusal.For(RefusedShape(type, component));
+                }
 
                 if (!type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
                 {
@@ -136,7 +139,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                     if (component.BaseClass is not (UserControlComponentClass or PlaceholderComponentClass)
                         && component.GetPropertyOrDefault(VBProperties.AlignProperty) == VBAlign.vbNone
                         && VBLoader.RawNumber(component, "Align") is null or 0
-                        && IsInsideAlignedPictureBox(component))
+                        && IsInsideAlignedPictureBox(component.Container))
                         continue;
                     var name = component.Container is null || ReferenceEquals(component.Container, root)
                         ? component.BaseClass.Name : ClassName(component);
@@ -162,9 +165,9 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             && right.Any(entry => entry.Type is PictureBoxComponentClass))
             throw MDIFormRunRefusal.For("MDIForm (aligned controls on the left and right edges)");
 
-        bool IsInsideAlignedPictureBox(ComponentInstance component)
+        bool IsInsideAlignedPictureBox(ComponentInstance? owner)
         {
-            for (var container = component.Container; container is not null && !ReferenceEquals(container, root);
+            for (var container = owner; container is not null && !ReferenceEquals(container, root);
                 container = container.Container)
             {
                 if (container.BaseClass is PictureBoxComponentClass

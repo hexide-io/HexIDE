@@ -46,3 +46,40 @@ forward stayed under the other in the next frame. So a restack now invalidates t
   calls there took effect.
 - Native code.
 
+## ZOrder in a loaded element's own Resize (2026-12-22, #7641, `/make`, native and p-code, SP6)
+
+**Asked because** HexIDE's `Load` of a control-array element runs the element's Initialize, ReadProperties and Resize,
+and only then places it under every control of its plane. So a `ZOrder` the element makes in its own Resize is undone.
+Reviews of PR #7628 asked whether VB6 does the same.
+
+**The probe.** za, VB6 SP6 `/make`, native code and p-code, each EXE run on the Win10 guest's console at 96 dpi.
+- **The UserControls.** Two project UserControls, UserControl1 windowed and UserControl2 windowless, each hold a Label
+  whose Click logs the element. Each one's Resize logs itself. When a flag set around `Load` is on, element 1's Resize
+  calls `Extender.ZOrder 0`.
+- **The click.** After `Load uc1(1)` and `uc1(1).Visible = True`, the EXE clicks 5 by 3 pixels inside the template's
+  top-left corner, where the element overlaps it, with `SetCursorPos` and `mouse_event`. The form was in the foreground
+  each time.
+
+| Form | Saved | During `Load` | The click went to |
+|---|---|---|---|
+| FormP | windowed uc1(0) | uc1(1)'s Resize ran and called `ZOrder 0`, err 0 | **uc1(0)** |
+| FormQ | LabelF (a form Label), then windowless uc1(0) | the same | **uc1(1)** |
+| FormR | as FormQ | Resize ran, no `ZOrder` | **LabelF** |
+| FormS | CommandButton `Command1(0)` | none; then `Command1(1).ZOrder 0` from code after `Load` | Command1(1) |
+
+**Native and p-code logged the same lines,** apart from window handles.
+
+**What it shows:**
+- **A loaded element's Resize runs during `Load`,** and a `ZOrder` there raises no error.
+- **A windowed element's `ZOrder 0` in its own Resize doesn't stand.** It still ends under its template, as an element
+  loaded without one does.
+- **A windowless element's does stand.** Without it, the element went under LabelF, which was saved before its template.
+  With it, the element came above LabelF and took the click.
+- **`ZOrder 0` from code after `Load` stands,** as the section above measured for other controls.
+
+Why the two planes differ is not measured. A reading that fits: VB6 places a new window at the bottom after its first
+Resize, and places a windowless element before it.
+
+**HexIDE.** Main's `ControlArrayGroup.Load` places the element after its events
+(`IDE/HexIDE.Runtime/BuiltinControls/ControlArrayGroup.cs:177`, `:198`). So it matches VB6 for a windowed element, and
+undoes a windowless element's `ZOrder` that VB6 keeps.

@@ -161,6 +161,14 @@ command-line parsing. HexIDE launches processes directly, with no shell and no t
 interactive SSH prompts are unavailable. Pipe placeholders also work within each array element. Both
 `arguments` and `environment` may be omitted or null.
 
+**A key in `endpoint` or `arguments` stays out of the log** (#7652). Wherever HexIDE names a WebSocket endpoint, in
+its log, in the Language & Debug Servers window, in the protocol capture and in an exported conversation, the user
+name, the password and the value of each query or fragment parameter read `<redacted>`. The host, port, path and
+parameter names stay. A launched server's arguments are logged at Debug only, and the log is kept at Information
+unless `HEXIDE_LOG_LEVEL` says otherwise; at Information it gives the executable and how many arguments it got.
+A key carried in the address's path, as in `wss://host/ws/<key>`, can't be told from an ordinary path segment, so it
+is shown as written.
+
 ### Adding arguments to a server without replacing it
 
 The bundled VB6 server's command is something HexIDE finds when it starts: its path differs between a

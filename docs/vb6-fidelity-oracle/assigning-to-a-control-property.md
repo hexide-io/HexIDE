@@ -785,3 +785,96 @@ VB6) is #7633.
 such as `d(0).Tag` with a `Collection` in a `Label()`, raises error 438, "Object doesn't support this property or
 method", where VB6 crashed. VB6's crash is a defect, and HexIDE reproduces intended behaviour rather than defects. 438
 is what a late-bound read of a missing member gives, here and in VB6 (the `Collection` in a `Control()` row above).
+
+#### Every way a slot is declared, as a specific class and as `Control`, `Form`, `Object` and `Variant` (2026-12-22, #7539, SP6)
+
+**The question.** The sections above measured binding one slot shape at a time, and each HexIDE round on #7539 that
+followed met a shape nobody had measured. Does the same rule hold in every declaration form VB6's grammar has, and in
+the forms it implies?
+
+**The probe.** 39 `Sub Main` projects, one per declaration form, built and run as above as native code and as p-code at
+01:30Z to 01:46Z. Native code and p-code gave identical output, and no `Err` was raised except the error 6 that probe C
+looks for. Each project held a class `Class1`, whose `P` returns Integer 5, a second class `Class2`, and `Form1` with
+`Label1` and a control array `Label2(0)`, each with `Tag = "10"`. `v` was a Variant holding 9. Each form was declared
+with each type below and read with one of three probes:
+- **C:** `New Class1` in the slot, then `X.P * 7000`. Early-bound, Integer times Integer overflows with error 6.
+  Late-bound, it gives 35000.
+- **L:** `Form1.Label1` in the slot, then `X.Tag < v`. True early-bound, False late-bound.
+- **F:** `Form1` in the slot, then `X.Label1.Tag < v`. True early-bound, False late-bound.
+
+**Pattern A** is: C read early through `Class1`, and late through `Object` and `Variant`; L early through `Label`, late
+through `Control`, `Object` and `Variant`; F early through `Form1`, late through `Form`, `Object` and `Variant`. `T`
+below is the declared type, and `X` the probe's object.
+
+| Declaration form | VB6 |
+|---|---|
+| `Dim s As T` in a `Sub`, `Set s = X`, read `s` | pattern A |
+| `Static s As T` | pattern A |
+| `Private m As T` at module level | pattern A |
+| `Public m As T` at module level | pattern A |
+| `Dim s(0) As T`, read `s(0)` | pattern A |
+| `Dim s() As T`, `ReDim s(0)`, read `s(0)` | pattern A |
+| `ReDim s(0) As T` (declaring), read `s(0)` | pattern A |
+| `Private m(0) As T` at module level, read `m(0)` | pattern A |
+| `Dim s As New Class1`; `Private m As New Class1` | early, both |
+| `Sub P(q As T)` (ByRef), passed a variable `Dim a As T` | pattern A |
+| `Sub P(ByVal q As T)`, passed `X` | pattern A |
+| `Sub P(Optional ByVal q As T)`, passed `X` | pattern A |
+| `Sub P(Optional ByVal q As T)`, omitted, `Set q = X` inside | pattern A |
+| `Sub P(Optional q As T)` (ByRef), omitted, `Set q = X` inside | pattern A |
+| `Sub P(ParamArray a())`, passed `X`, read `a(0)` | late, each probe |
+| `Sub P(a() As T)`, passed `Dim arr(0) As T`, read `a(0)` | pattern A |
+| `Property Set PS(ByVal q As T)` in a standard module, `Set PS = X`, read `q` | pattern A |
+| `Function F() As T`, read `F()` | pattern A |
+| `Function F() As T()`, read `F()(0)` | late, every type and probe |
+| `Property Get G() As T` in a standard module, read `G` | pattern A |
+| `Property Get G() As T` in a class `Class2`, read `o.G` (`o As Class2`) | pattern A |
+| `Function F() As T`, read `F` inside its own body after `Set F = X` | pattern A |
+| `Public M As T` in `Class2`, read `o.M` | pattern A |
+| Type member `m As T`, read `h.m` | pattern A |
+| Type member `m(0) As T`, read `h.m(0)` | pattern A |
+| Type member `d() As T`, `ReDim h.d(0)`, read `h.d(0)` | pattern A |
+| Type member `d() As T`, filled by `x = src: h.d = x` from `Dim src(0) As T`, read `h.d(0)` | pattern A |
+| Type member `m As New Class1`, read `h.m` | early |
+| nested Type: `inner As HI`, `HI` holding `m As T`, read `h.inner.m` | pattern A |
+| `For Each e In col` with `Dim e As T` over a `Collection` holding `X` | pattern A |
+| `With s` on `Dim s As T`, read `.member` | pattern A |
+| `With New Class1`, read `.P` | early |
+| `col(1)` and `col.Item(1)` of a `Collection` holding `X` (no declaration) | late, both spellings, each probe |
+| `Me.P` in `Class2`; `Me.Label1.Tag` in `Form1` | early, both |
+| `Label1` and `Label2(0)` in `Form1`'s own code; `Form1.Label2(0)` from a module | early, all three |
+| event handler parameter: `Event E(ByVal q As T)` in `Class2`, `RaiseEvent E(X)`, handler `src_E(ByVal q As T)` in `Form1` (`WithEvents src As Class2`) | pattern A |
+| `Private WithEvents we As Class2` in `Form1`, read `we.P` | early |
+| in `Form1`'s code, `P Label1` and `P Me` to a module `Sub P(q As T)` and `Sub P(ByVal q As T)` | pattern A's L and F cells, ByRef and ByVal alike |
+| `P Form1.Label1` and `P Form1` from a module to `Sub P(q As T)` (ByRef) | pattern A's L and F cells |
+
+**Measured first** (01:25Z, two smaller projects, native code and p-code identical), and the same in the matrix:
+- a `Function FC(x As Variant) As Control()` and a `Function FL(x As Variant) As Label()`, each returning an array
+  through a Variant: `FC(x)(0).Tag` and `FL(x)(0).Tag` both read late;
+- a Type member `d() As Class1` filled through a Variant, a Type member `c As New Class1`, and an omitted
+  `Optional ByVal c As Class1` set inside: each overflowed, so early;
+- in `Form1`'s code, `ReadIt Label1` and `ReadIt Me.Label1` to `Sub ReadIt(c As Control)`, and `ReadF Me` to
+  `Sub ReadF(fm As Form)`: late;
+- a `Label()` element passed to `Sub PL(c As Label)`: early.
+- `ReadIt (Label1)`, with the control in parentheses, didn't compile, native code or p-code: `Type mismatch`. The
+  parentheses pass the control's default property, its `Caption`.
+
+**What it shows.**
+- **The declaration decided, in every form.** Through a slot declared as a specific class, whether a class module, a
+  control class or a form, the read was early. Through `Control`, `Form`, `Object` or `Variant` it was late. How the
+  object reached the slot changed nothing: assigned, passed ByRef or ByVal, supplied or omitted and set later, returned,
+  iterated, raised in an event, or copied through a Variant.
+- **One exception: an array-returning Function's element, indexed directly, read late whatever its declared class.** A
+  scalar Function result declared `As Label` read early.
+- **A ParamArray element and a Collection item read late.** Neither has a declaration of its own.
+- **`Me`, a form's own controls, `As New` (local, module and Type member), `With New` and a `WithEvents` variable read
+  early.**
+
+**What it overturned.** The rule as HexIDE first wrote it for #7539's round 9 said a Function result declared as a
+specific class reads early. That holds for a scalar result, not for an element of an array result indexed straight from
+the call. Round 9 also showed why a matrix was needed: it fixed 135 of these cells and lost 12, all in forms whose
+declaration it didn't carry. Those were an omitted `Optional`, a Function's own return variable read in its body, a Type
+array filled through a Variant, a Type member `As New`, and a `WithEvents` variable.
+
+**HexIDE:** #7539 pins every cell. Type members declared as a control or form class are still refused under #3924, and
+#7624 holds them. `ReadIt (Label1)` is #7667.

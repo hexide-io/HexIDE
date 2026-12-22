@@ -26,8 +26,7 @@ public class StdioProcessLoggingTests
                 var properties = ((IEnumerable<KeyValuePair<string, object?>>)state).ToArray();
                 var message = state.ToString()!;
                 logs.Enqueue(((LogLevel)call[0], message, properties));
-                if ((LogLevel)call[0] == level &&
-                    (level != LogLevel.Information || message.Contains("Starting language server:", StringComparison.Ordinal)))
+                if ((LogLevel)call[0] == level && IsTheLineAsked(level, message))
                 {
                     if (properties.FirstOrDefault(p => p.Key == "Server").Value is string server &&
                         signals.TryGetValue(server, out var signal))
@@ -77,9 +76,7 @@ public class StdioProcessLoggingTests
                     string.Join("; ", logs.Select(l => $"{l.Level} '{l.Message}'")));
         }
 
-        var records = logs.Where(l => l.Level == level &&
-            (level != LogLevel.Information || l.Message.Contains("Starting language server:", StringComparison.Ordinal)))
-            .ToArray();
+        var records = logs.Where(l => l.Level == level && IsTheLineAsked(level, l.Message)).ToArray();
         records.Should().HaveCount(2);
         for (var i = 0; i < records.Length; i++)
         {
@@ -92,4 +89,12 @@ public class StdioProcessLoggingTests
         if (level == LogLevel.Warning)
             records.Should().OnlyContain(l => l.Message.Contains("with code 3"));
     }
+
+    // Information has the start line among others; Debug has the start's arguments (#7652) beside stderr.
+    private static bool IsTheLineAsked(LogLevel level, string message) => level switch
+    {
+        LogLevel.Information => message.Contains("Starting language server:", StringComparison.Ordinal),
+        LogLevel.Debug => message.Contains("stderr:", StringComparison.Ordinal),
+        _ => true,
+    };
 }

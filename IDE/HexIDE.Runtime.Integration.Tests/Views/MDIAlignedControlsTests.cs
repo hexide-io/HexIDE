@@ -474,10 +474,19 @@ public class MDIAlignedControlsTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Begin MSComctlLib.Toolbar Toolbar1\r\n   Align = 0\r\nEnd", "MSComctlLib.Toolbar")]
     [InlineData("Begin VB.PictureBox Picture2\r\n   Align = 2\r\nEnd", "PictureBox")]
     public void Refusals_name_the_container_of_a_nested_control(string block, string feature) =>
         Refuses(Picture("Picture1", 1, 0, block), $"MDIForm ({feature} inside PictureBox)");
+
+    [AvaloniaFact]
+    public void A_carried_Toolbar_refuses_with_its_saved_MDI_PictureBox()
+    {
+        var run = Run("Load MDIForm1", mdiBlocks: Picture("Picture1", 1, 0, "Begin MSComctlLib.Toolbar Toolbar1\r\n   Align = 0\r\nEnd"));
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should()
+            .Be("HexIDE cannot create Toolbar1, inside Picture1 (VB.PictureBox), which isn't implemented yet (#1088).");
+        run.Log.Should().BeEmpty();
+    }
 
     [AvaloniaTheory]
     [InlineData(0)]

@@ -4753,9 +4753,17 @@ VB6 allows a control directly on an MDI form if it aligns or is invisible at run
 
 This extends the intrinsic-control measurements by inference in [#7494](https://github.com/hexide-io/HexIDE/issues/7494).
 
+#### Scenario: An aligned PictureBox contains a carried control
+
+- **WHEN** the MDI form loads a carried block saved inside an aligned PictureBox or a container within it
+- **THEN** the runtime SHALL use ordinary-form hosting, keeping the saved position relative to the immediate container and returning that container from `Container`
+- **AND** if it cannot create or host the carried control, it SHALL refuse before Initialize and name the saved container
+
+This extends project ra's [intrinsic-control containment measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#ra-focus-between-the-mdi-forms-controls-and-its-child) by inference in [#7528](https://github.com/hexide-io/HexIDE/issues/7528).
+
 #### Scenario: Refuse an unmeasured MDI configuration
 
-- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a project UserControl, carried control or nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left or right edge, a right PictureBox with a saved Index or an aligned control on the left edge, a StatusBar sharing the top edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
+- **WHEN** the saved MDI form uses an unsupported top-level control shape or alignment, a project UserControl or modelled control with nonzero Align inside a PictureBox, a Toolbar holding a Label, Image, Line or Shape, a bottom Toolbar holding controls, a Toolbar array element holding controls, an empty Toolbar with a Style other than 0 or 1, a shared left or right edge, a right PictureBox with a saved Index or an aligned control on the left edge, a StatusBar sharing the top edge, a Toolbar sharing the bottom edge with a control outside its array, multiple StatusBars on the bottom, tied saved positions on a shared edge, or a bar hidden at load
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration and #5313
 
 #### Scenario: Refuse an unmeasured empty flat Toolbar on an MDI form

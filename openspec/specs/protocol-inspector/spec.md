@@ -227,6 +227,11 @@ rule would recognise a token in it.
 - **AND** a carrier the frame limit cut short, or that is not JSON, SHALL be withheld rather than redacted by the text rule alone
 - **AND** a message of the other protocol that shares a carrier's name, and has no such configuration in it, SHALL keep its bytes
 
+#### Scenario: A credential in a web address
+- **WHEN** an exported body or detail, or a Language Servers report, contains a `ws`, `wss`, `http` or `https` address with user information or query or fragment parameters
+- **THEN** redaction SHALL mask the user information and each parameter's value with `<redacted>`
+- **AND** the scheme, host, port, path and parameter names SHALL be kept
+
 A name a server echoes back in its own fields is outside this guarantee and may survive export, and so is a value
 a server or an adapter echoes back in a log message, a diagnostic or a debuggee's output.
 
