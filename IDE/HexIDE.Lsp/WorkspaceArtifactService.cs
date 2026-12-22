@@ -154,7 +154,7 @@ public sealed class WorkspaceArtifactService : IWorkspaceArtifactService, IDispo
 
     // One descriptor/import per resolved folder; load order decides which project survives a collision (#261).
     private IEnumerable<IGrouping<string, WorkspaceArtifactContext>> ProjectFolders() =>
-        _workspace.Projects.GroupBy(project => Resolve(Path.GetFullPath(project.WorkspaceRoot)),
+        _workspace.Projects.GroupBy(project => RealFolder(project.WorkspaceRoot),
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
     public IReadOnlyList<LanguageServerConfigProblem> GetConfigurationProblems(LanguageServerRegistration server)
@@ -197,7 +197,7 @@ public sealed class WorkspaceArtifactService : IWorkspaceArtifactService, IDispo
         // Empty is nothing to describe too, so HexIDE never owns an empty file: see OwnsOrAbsent.
         if (string.IsNullOrEmpty(content))
             return !seed && File.Exists(target) && Relinquish(server, spec, project, target);
-        var consentRoot = Resolve(Path.GetFullPath(project.WorkspaceRoot));
+        var consentRoot = RealFolder(project.WorkspaceRoot);
         if (!await _consent.AllowAsync(server.Id, server.DisplayName, consentRoot, target, spec))
         {
             _log.LogInformation("Workspace artefact {Path} denied for {Server}; launching without it.", target, server.Id);
@@ -387,8 +387,14 @@ public sealed class WorkspaceArtifactService : IWorkspaceArtifactService, IDispo
             || relative.Split('/', '\\').Any(p => p.Trim() == "..")) return null;
         try
         {
+            // Resolving opens each link's final target, and a downloaded project's folder can hold a link to another
+            // computer at the artefact's path. So both paths are walked first, and one that leaves is refused with
+            // nothing past the link touched (#6131).
+            if (!MayReach(root, root)) return null;
             var realRoot = Resolve(Path.GetFullPath(root));
-            var path = Path.GetFullPath(Path.Combine(realRoot, relative.Replace('\\', Path.DirectorySeparatorChar)));
+            var joined = Path.Combine(realRoot, relative.Replace('\\', Path.DirectorySeparatorChar));
+            if (!MayReach(joined, root)) return null;
+            var path = Path.GetFullPath(joined);
             var resolved = Resolve(path);
             var prefix = Path.TrimEndingDirectorySeparator(realRoot) + Path.DirectorySeparatorChar;
             return resolved.StartsWith(prefix, OperatingSystem.IsWindows()
@@ -396,6 +402,15 @@ public sealed class WorkspaceArtifactService : IWorkspaceArtifactService, IDispo
         }
         catch (Exception) { return null; }
     }
+
+    // Whether resolving a path stays on this computer or the project's share. By text first: GetFullPath expands a short
+    // name by reading through any link on the way (#6115).
+    private static bool MayReach(string path, string root) =>
+        HexIDE.IO.ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(path), root);
+
+    // A project's folder with its links resolved, or as written when it leads to another computer (#6131).
+    private static string RealFolder(string root) =>
+        MayReach(root, root) ? Resolve(Path.GetFullPath(root)) : HexIDE.IO.LocalPath.FullPath(root);
 
     /// <summary>
     /// The path with every link in it resolved, the links inside a link's target included. On Linux and macOS a link's

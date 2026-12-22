@@ -11,13 +11,7 @@ internal static class ProfilePaths
         component.Length > 0 && !component.EndsWith('.') && !component.EndsWith(' ')
         && !component.Any(c => c < ' ' || "<>:\"|?*".Contains(c)) && !IsDeviceName(component));
 
-    internal static bool IsDeviceName(string component)
-    {
-        var stem = component.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
-        return stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$"
-            || (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal)
-                || stem.StartsWith("LPT", StringComparison.Ordinal)) && "123456789¹²³".Contains(stem[3]));
-    }
+    internal static bool IsDeviceName(string component) => HexIDE.IO.ConfinedPath.IsDeviceName(component);
 
     // A preflight only: the future loader must protect the actual reads from concurrent replacement. Each part's own
     // attributes are read through OwnAttributes, since off Windows File.GetAttributes stats a link's target as well (#7189).

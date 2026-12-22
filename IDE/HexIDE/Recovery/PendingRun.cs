@@ -158,7 +158,8 @@ internal sealed class PendingRun : IDisposable
         ],
         project.RenderedAt,
         project.Scratch,
-        project.ProjectFileEdit is { } edit ? new UnsavedFile(Path.GetFileName(edit), ReadText(edit)) : null);
+        project.ProjectFileEdit is { } edit ? new UnsavedFile(Path.GetFileName(edit), ReadText(edit)) : null,
+        project.ListedBy);
 
     /// <summary>
     /// <paramref name="project"/> has been restored or discarded. Once nothing in the run is left waiting, its folder goes.

@@ -58,6 +58,7 @@ The synchronizer SHALL reject unrepresentable or colliding portable paths, activ
 #### Scenario: Linked destination
 - **WHEN** a managed member or synchronization lock is a symbolic link
 - **THEN** synchronization fails without writing through that link
+- **AND** on Windows nothing is read through it before it is refused, short names in the path included, so a link to another computer doesn't contact that computer
 
 ### Requirement: Recover interrupted synchronization
 The synchronizer SHALL retain enough recovery state to resume or restore an interrupted installation on a later invocation. It SHALL refuse recovery over externally changed data and SHALL serialize simultaneous synchronizations of the same project.

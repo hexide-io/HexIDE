@@ -143,6 +143,9 @@ public sealed class FormControls : ICSharpAsyncProxy
     /// </summary>
     internal Func<ComponentBaseClass, string, Control?, Control>? Maker { get; set; }
 
+    internal void CheckControlAddition(string member) =>
+        FormRoot.View(Form?.FormWindow)?.Context.MdiLayout?.RefuseRightBoxChange(null, member);
+
     // The Frame or PictureBox each control added into one was added into. A container's children sit on its child host,
     // which is a part of its template, so the tree does not lead from one to the other.
     private readonly Dictionary<Control, Control> containers = [];
@@ -192,6 +195,7 @@ public sealed class FormControls : ICSharpAsyncProxy
             throw new NotImplementedException($"Controls.Add of an ActiveX control, {progId}, is not implemented (#1556)");
 
         var container = args.Count == 3 ? ContainerArgument(args[2]) : null;
+        CheckControlAddition("Controls.Add");
         var control = (Maker ?? throw new NotImplementedException("Controls.Add on this form is not implemented (#1556)"))
             (componentClass, name, container);
         VBProps.SetAddedAtRunTime(control, true);

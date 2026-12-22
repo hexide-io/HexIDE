@@ -11,7 +11,7 @@ public static class ConfinedPath
 {
     /// <summary>
     /// Whether <paramref name="name"/> is a plain file name: not empty, not <c>.</c> or <c>..</c>, not rooted, and holding
-    /// no <c>\</c>, <c>/</c> or <c>:</c>.
+    /// no <c>\</c>, <c>/</c> or <c>:</c>, nor a Windows device's name (<see cref="IsDeviceName"/>).
     /// </summary>
     /// <remarks>
     /// A backslash is refused on every host, not only on Windows: VB6's files are Windows-native, so a project carried to
@@ -21,7 +21,21 @@ public static class ConfinedPath
         !string.IsNullOrEmpty(name)
         && name is not "." and not ".."
         && name.IndexOfAny(['\\', '/', ':']) < 0
-        && !Path.IsPathRooted(name);
+        && !Path.IsPathRooted(name)
+        && !IsDeviceName(name);
+
+    /// <summary>
+    /// Whether Windows may take <paramref name="name"/> for a device, whatever its extension (#5629). On Windows 10
+    /// <c>NUL.bas</c> in any folder is <c>\\.\NUL</c>, so a write to it makes no file; build 26100 takes only a bare
+    /// <c>NUL</c> so (both measured). Asked on every host, since a file so named here couldn't be opened there.
+    /// </summary>
+    internal static bool IsDeviceName(string name)
+    {
+        var stem = name.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
+        return stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$"
+            || (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal)
+                || stem.StartsWith("LPT", StringComparison.Ordinal)) && "123456789¹²³".Contains(stem[3]));
+    }
 
     /// <summary>
     /// <paramref name="fileName"/> in <paramref name="folder"/>, as a full path, or null when <paramref name="fileName"/>

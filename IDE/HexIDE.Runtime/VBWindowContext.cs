@@ -385,6 +385,7 @@ public class VBWindowContext : IModuleExecutionRoot
         resizedAt = view.Extent;
         var startupShow = startupShowPending;
         startupShowPending = false;
+        MdiLayout?.KeepRightBoxFormSize();
         MdiLayout?.ResizeClient();
         Raise(FormEventName("Resize"), () => null, startupShowResize: startupShow);
         MdiLayout?.RaiseInitialResize();
@@ -402,6 +403,12 @@ public class VBWindowContext : IModuleExecutionRoot
     {
         if ((!shownSinceLoad && !sizeSet) || instance is not { FormLoaded: true } || FormRoot.View(Window) is not { } view)
             return;
+        // #7495: code's size changes are refused before this. What a person or the window system did is undone, not raised.
+        if (MdiLayout is { HasRightPictureBox: true } fixedSize)
+        {
+            fixedSize.PutWindowSizeBack(StandardLibrary);
+            return;
+        }
         var now = view.Extent;
         if (now == resizedAt)
             return;

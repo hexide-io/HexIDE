@@ -11,8 +11,10 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Integration.Tests;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Running;
 using HexIDE.Runtime.Serialization;
+using HexIDE.Runtime.Debugging;
 using static HexIDE.Runtime.Integration.Tests.Views.MDIChildRuntimeTests;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
@@ -126,6 +128,87 @@ public class MDIAlignedControlsTests
             Debug.Print "P{number} Resize|" & Picture{number}.Width & "|" & Picture{number}.Height
         End Sub
         """;
+
+    // #7495, ta: VB6 SP6 native and p-code, oracle PR #7659.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_right_box_between_top_and_bottom_boxes_follows_the_measured_layout(double scaling)
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            Debug.Print "Show returned"
+            DoEvents
+            Debug.Print {Geometry("MDIForm1.Picture3")}
+            Debug.Print MDIForm1.Picture2.Left & "|" & MDIForm1.Picture2.Top
+            Debug.Print MDIForm1.Picture1.Left & "|" & MDIForm1.Picture1.Top
+            Form1.Show
+            DoEvents
+            Debug.Print {Geometry("Form1", child: true)}
+            """, scaling: scaling,
+            mdiBlocks: Blocks(Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""",
+            mdiEvents: Blocks(PictureResize(1), PictureResize(2), PictureResize(3)));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(
+            "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "3600|1755",
+            "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|1815", "Show returned", "MDIForm1 Activate",
+            "3660|600|900|1815", "0|2415", "0|0",
+            "Form1 Initialize", "Form1 Load", "Form1 Resize", "Form1 Activate", "0|0|3210|1365|2970|780");
+    }
+
+    // #7495, tb: VB6 SP6 native and p-code, oracle PR #7659.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_right_box_alone_follows_the_measured_layout(double scaling)
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            Debug.Print "Show returned"
+            DoEvents
+            With MDIForm1
+                Debug.Print {Geometry(".Picture3")}
+                Form1.Show
+                DoEvents
+                Debug.Print {Geometry("Form1")}
+            End With
+            """, scaling: scaling, mdiBlocks: Blocks(Picture("Picture3", 4, 0), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""", mdiEvents: PictureResize(3));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(
+            "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "3600|2655",
+            "P3 Resize|900|2715", "Show returned", "MDIForm1 Activate", "3660|0|900|2715",
+            "Form1 Initialize", "Form1 Load", "Form1 Resize", "Form1 Activate", "0|0|2820|1875");
+    }
+
+    // #7495, tc: VB6 SP6 native and p-code, oracle PR #7659 and the round 2 measurements.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_right_box_saved_last_shows_its_boxes_in_the_measured_order(double scaling)
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            Debug.Print "Show returned"
+            DoEvents
+            With MDIForm1
+                Debug.Print {Geometry(".Picture3")}
+                Debug.Print .ScaleWidth & "|" & .ScaleHeight
+            End With
+            """, scaling: scaling,
+            mdiBlocks: Blocks(Picture("Picture1", 1, 0), Picture("Picture2", 2, 1), Picture("Picture3", 4, 2), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight""",
+            mdiEvents: Blocks(PictureResize(1), PictureResize(2), PictureResize(3)));
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(
+            "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "3600|1755",
+            "P1 Resize|4560|600", "P2 Resize|4560|300", "P3 Resize|900|1815", "Show returned", "MDIForm1 Activate",
+            "3660|600|900|1815", "3600|1755");
+    }
 
     // #7090 step 6, with the window system's 301-device-pixel height for 201 DIPs at 150%.
     [AvaloniaFact]
@@ -355,7 +438,6 @@ public class MDIAlignedControlsTests
 
     [AvaloniaTheory]
     [InlineData(0)]
-    [InlineData(4)]
     public void Unmeasured_Align_values_refuse_before_Initialize(int align) =>
         Refuses(Picture("Picture1", align, 0), $"MDIForm (PictureBox Align {align})");
 
@@ -363,6 +445,29 @@ public class MDIAlignedControlsTests
     public void Two_controls_on_the_left_edge_refuse_before_Initialize() =>
         Refuses(Blocks(Picture("Picture2", 3, 1, "Left = 900"), Picture("Picture1", 3, 0)),
             "MDIForm (two aligned controls on the left edge)");
+
+    [AvaloniaFact]
+    public void Two_boxes_on_the_right_edge_refuse_before_Initialize() =>
+        Refuses(Blocks(Picture("Picture2", 4, 1, "Left = 2760"), Picture("Picture1", 4, 0, "Left = 3660")),
+            "MDIForm (two aligned controls on the right edge)");
+
+    // #7495 round 2 leaves right-edge control arrays, positioning and Width before Show unmeasured.
+    [AvaloniaFact]
+    public void An_indexed_right_box_refuses_before_Initialize() =>
+        Refuses(Picture("Picture3", 4, 0, "Index = 0"), "MDIForm (aligned PictureBox array on the right edge)");
+
+    [AvaloniaTheory]
+    [InlineData("Left = 120", "Left")]
+    [InlineData("Top = 120", "Top")]
+    [InlineData("Move 120, 120", "Move")]
+    public void Direct_positioning_of_a_right_box_refuses(string statement, string member) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), $"MDIForm (PictureBox {member} with a box on the right edge)",
+            $"MDIForm1.Show\r\nMDIForm1.Picture3.{statement}");
+
+    [AvaloniaFact]
+    public void A_box_on_each_side_refuses_before_Initialize() =>
+        Refuses(Blocks(Picture("Picture2", 4, 1), Picture("Picture1", 3, 0)),
+            "MDIForm (aligned controls on the left and right edges)");
 
     [AvaloniaFact]
     public void Two_bottom_boxes_with_the_same_saved_outside_position_refuse_before_Initialize() =>
@@ -451,6 +556,323 @@ public class MDIAlignedControlsTests
     }
 
     [AvaloniaFact]
+    public void A_left_box_still_refuses_Width_assignment_at_the_statement() =>
+        Refuses(Picture("Picture3", 3, 0), "MDIForm (PictureBox Width assignment)",
+            "MDIForm1.Show\r\nMDIForm1.Picture3.Width = 1200");
+
+    // #7495: none of these was measured in ta, tb or tc (oracle PR #7659).
+    [AvaloniaTheory]
+    [InlineData("Picture3.AutoSize = True", "AutoSize")]
+    [InlineData("Picture3.Visible = False", "Visible")]
+    [InlineData("Picture3.Height = 1200", "Height")]
+    [InlineData("Picture3.Align = 1", "Align")]
+    [InlineData("Picture3.ZOrder 1", "ZOrder")]
+    [InlineData("Picture2.Visible = False", "Visible")]
+    [InlineData("Picture1.Left = 300", "Left")]
+    [InlineData("Picture2.Move 120, 120", "Move")]
+    public void An_unmeasured_layout_change_with_a_right_box_refuses(string statement, string member) =>
+        Refuses(Blocks(Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
+            $"MDIForm (PictureBox {member} with a box on the right edge)", $"MDIForm1.Show\r\nMDIForm1.{statement}");
+
+    [AvaloniaTheory]
+    [InlineData("box")]
+    [InlineData("MDIForm1.Picture3")]
+    public void A_right_box_refuses_Container_assignment(string receiver) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (PictureBox Container with a box on the right edge)", $"""
+            MDIForm1.Show
+            Dim box As Object
+            Set box = MDIForm1.Picture3
+            Set {receiver}.Container = MDIForm1
+            """);
+
+    [AvaloniaFact]
+    public void A_right_box_with_saved_AutoSize_refuses_before_Initialize() =>
+        Refuses(Picture("Picture3", 4, 0, "AutoSize = -1"), "MDIForm (PictureBox AutoSize with a box on the right edge)");
+
+    [AvaloniaTheory]
+    [InlineData("Visible = 0", "Visible")]
+    [InlineData("", "layout")]
+    public void An_unmeasured_saved_layout_with_a_right_box_refuses_before_Initialize(string saved, string member) =>
+        Refuses(saved.Length == 0 ? Blocks(Picture("Picture3", 4, 1), Picture("Picture1", 1, 0)) : Picture("Picture3", 4, 0, saved),
+            $"MDIForm (PictureBox {member} with a box on the right edge)");
+
+    [AvaloniaFact]
+    public void A_menu_height_change_with_a_right_box_refuses() =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (menu bar height with a box on the right edge)",
+            "MDIForm1.Show\r\nMDIForm1.mnuFile.Visible = False\r\nDoEvents");
+
+    // #7495 round 4: ta, tb and tc (oracle PR #7659) use empty boxes and only two saved orders for the three edges.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_right_box_with_an_UpDown_refuses_before_Initialize(double scaling) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0, """
+            Begin MSComCtl2.UpDown UpDown1
+               Left = 120
+               Top = 120
+               Width = 255
+               Height = 480
+            End
+            """), Menu), "MDIForm (PictureBox contents with a box on the right edge)", scaling: scaling);
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void An_unmeasured_order_of_three_boxes_refuses_before_Initialize(double scaling) =>
+        Refuses(Blocks(Picture("Picture1", 1, 0), Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Menu),
+            "MDIForm (PictureBox layout with a box on the right edge)", scaling: scaling);
+
+    // #7495 round 5: none of these was measured in ta, tb or tc (oracle PR #7659).
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_saved_WindowState_with_a_right_box_refuses_before_Initialize(double scaling) =>
+        Refuses(Blocks("   WindowState = 1", Picture("Picture3", 4, 0), Menu),
+            "MDIForm (saved WindowState with a box on the right edge)", scaling: scaling);
+
+    // #7495: ta, tb and tc (oracle PR #7659) measured some of these. None is implemented yet.
+    [AvaloniaTheory]
+    [InlineData("Width = MDIForm1.Width + 1500", "Width", "")]
+    [InlineData("Width = MDIForm1.Width - 1500", "Width", "")]
+    [InlineData("Width = MDIForm1.Width - 1", "Width", "")]
+    [InlineData("Height = MDIForm1.Height + 900", "Height", "")]
+    [InlineData("Move 300, 300, 6300, 4500", "Move", "")]
+    [InlineData("WindowState = vbMaximized", "WindowState", "")]
+    [InlineData("WindowState = vbMinimized", "WindowState", "")]
+    [InlineData("Picture3.Width = 1200", "PictureBox Width", "")]
+    [InlineData("Picture3.Width = -10", "PictureBox Width", "")]
+    [InlineData("Picture1.Height = 1200", "PictureBox Height", "")]
+    [InlineData("Picture1.Height = -10", "PictureBox Height", "")]
+    [InlineData("", "Height", "Me.Height = Me.Height + 900")]
+    [InlineData("", "PictureBox Width", "Picture3.Width = 1200")]
+    public void A_size_assigned_with_a_right_box_refuses(string statement, string member, string load) =>
+        Refuses(Blocks(Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
+            $"MDIForm ({member} with a box on the right edge)",
+            "MDIForm1.Show" + (statement.Length == 0 ? "" : $"\r\nMDIForm1.{statement}"), mdiLoad: load);
+
+    [AvaloniaTheory]
+    [InlineData(1, false)]
+    [InlineData(1.5, false)]
+    [InlineData(1, true)]
+    public void A_width_assigned_after_DoEvents_in_the_first_Resize_refuses(double scaling, bool startup)
+    {
+        var blocks = Blocks(Picture("Picture3", 4, 0), Menu);
+        const string resize = "DoEvents\r\nPicture3.Width = 1200";
+        var run = startup
+            ? RunStartup(CreateProject(null, mdiBlocks: blocks, mdiResize: resize, mdiEvents: PictureResize(3)),
+                ide: false, new DebugController(), endsByItself: false)
+            : Run("MDIForm1.Show", mdiBlocks: blocks, scaling: scaling, mdiResize: resize, mdiEvents: PictureResize(3));
+
+        AssertRefusal(run, "MDIForm (PictureBox Width with a box on the right edge)");
+        run.Log.Should().NotContain(line => line.StartsWith("P3 Resize|1200", StringComparison.Ordinal));
+    }
+
+    // #7495: a person's resize is put back without a Resize, and the program runs on.
+    [AvaloniaTheory]
+    [InlineData("drag", 1)]
+    [InlineData("drag", 1.5)]
+    [InlineData("shrink", 1)]
+    [InlineData("shrink", 1.5)]
+    [InlineData("snap", 1)]
+    [InlineData("snap", 1.5)]
+    [InlineData("maximize", 1)]
+    [InlineData("maximize", 1.5)]
+    public void A_person_resizing_a_form_with_a_right_box_finds_it_put_back(string route, double scaling)
+    {
+        Size before = default, after = default;
+        var state = WindowState.Maximized;
+        var run = Run($"""
+            MDIForm1.Show
+            DoEvents
+            Debug.Print "ready"
+            DoEvents
+            Debug.Print "running on|" & {Geometry("MDIForm1.Picture3")} & "|" & MDIForm1.Width & "|" & MDIForm1.WindowState
+            """, scaling: scaling, mdiBlocks: Blocks(Picture("Picture3", 4, 0), Menu), mdiEvents: PictureResize(3),
+            onOutput: (window, line) =>
+            {
+                if (line != "ready") return;
+                before = window.ClientSize;
+                for (var again = 0; again < 2; again++)
+                {
+                    if (route == "maximize")
+                        window.WindowState = WindowState.Maximized;
+                    else
+                        Report(window, route == "shrink" ? new Size(before.Width - 100, before.Height)
+                            : new Size(before.Width + 100, before.Height + 60),
+                            route == "snap" ? WindowResizeReason.Unspecified : WindowResizeReason.User);
+                    Dispatcher.UIThread.RunJobs();
+                }
+                window.UpdateLayout();
+                after = window.ClientSize;
+                state = window.WindowState;
+            });
+
+        run.Errors.Should().BeEmpty();
+        // At 150% the platform rounds the size asked for to whole pixels.
+        after.Width.Should().BeApproximately(before.Width, 0.5);
+        after.Height.Should().BeApproximately(before.Height, 0.5);
+        state.Should().Be(WindowState.Normal);
+        run.Log.Should().Contain("running on|3660|0|900|2715|4800|0");
+        run.Log.Count(line => line == "MDIForm1 Resize").Should().Be(1);
+        run.Log.Count(line => line.StartsWith("P3 Resize|", StringComparison.Ordinal)).Should().Be(1);
+        run.Log.Count(line => line.StartsWith("HexIDE put the MDI form back", StringComparison.Ordinal))
+            .Should().Be(1, "it says why once in a run");
+    }
+
+    // A tiling window manager keeps the size it gives. The program runs on, reads the size it had, and nothing goes round.
+    [AvaloniaTheory]
+    [InlineData(1, false)]
+    [InlineData(1.5, false)]
+    [InlineData(1, true)]
+    [InlineData(1.5, true)]
+    public void A_size_the_window_system_insists_on_is_not_read_by_the_program(double scaling, bool shownAgain)
+    {
+        const string sizes = """
+            Debug.Print "form|" & MDIForm1.Width & "|" & MDIForm1.Height & "|" & MDIForm1.ScaleWidth & "|" & MDIForm1.ScaleHeight
+            Debug.Print "P1|" & MDIForm1.Picture1.Left & "|" & MDIForm1.Picture1.Top & "|" & MDIForm1.Picture1.Width & "|" & MDIForm1.Picture1.Height
+            Debug.Print "P2|" & MDIForm1.Picture2.Left & "|" & MDIForm1.Picture2.Top & "|" & MDIForm1.Picture2.Width & "|" & MDIForm1.Picture2.Height
+            Debug.Print "P3|" & MDIForm1.Picture3.Left & "|" & MDIForm1.Picture3.Top & "|" & MDIForm1.Picture3.Width & "|" & MDIForm1.Picture3.Height
+            """;
+        var run = Run($"""
+            MDIForm1.Show
+            DoEvents
+            {sizes}
+            Debug.Print "ready"
+            {sizes}
+            DoEvents
+            {(shownAgain ? "MDIForm1.Hide\r\nMDIForm1.Show\r\nDoEvents" : "")}
+            Debug.Print "after"
+            {sizes}
+            Debug.Print "running on"
+            """, scaling: scaling, mdiBlocks: Blocks(Picture("Picture3", 4, 2), Picture("Picture2", 2, 1), Picture("Picture1", 1, 0), Menu),
+            mdiEvents: PictureResize(3),
+            onOutput: (window, line) =>
+            {
+                if (line != "ready") return;
+                var asked = 0;
+                window.Resized += (_, e) =>
+                {
+                    if (e.ClientSize.Width != 500 && ++asked < 50)
+                        Report(window, new Size(500, 400), WindowResizeReason.Unspecified);
+                };
+                Report(window, new Size(500, 400), WindowResizeReason.Unspecified);
+                Dispatcher.UIThread.RunJobs();
+                asked.Should().BeLessThan(10);
+                window.ClientSize.Should().Be(new Size(500, 400));
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log[^1].Should().Be("running on");
+        var ready = run.Log.ToList().IndexOf("ready");
+        var before = run.Log.Skip(ready - 4).Take(4).ToArray();
+        before[0].Should().StartWith("form|").And.NotContain("7500");
+        run.Log.Skip(ready + 1).Where(line => !line.StartsWith("HexIDE put", StringComparison.Ordinal)).Take(4).Should().Equal(before, "a read straight after");
+        run.Log.SkipWhile(line => line != "after").Skip(1).Take(4).Should().Equal(before, "a read after DoEvents");
+        if (!shownAgain)
+            run.Log.Count(line => line == "MDIForm1 Resize").Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Minimizing_and_restoring_a_form_with_a_right_box_raises_nothing(double scaling)
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            DoEvents
+            Debug.Print "ready"
+            DoEvents
+            Debug.Print "minimized|" & MDIForm1.WindowState
+            Debug.Print "restore"
+            DoEvents
+            Debug.Print "restored|" & {Geometry("MDIForm1.Picture3")} & "|" & MDIForm1.WindowState
+            """, scaling: scaling, mdiBlocks: Blocks(Picture("Picture3", 4, 0), Menu), mdiEvents: PictureResize(3),
+            onOutput: (window, line) =>
+            {
+                if (line is not ("ready" or "restore")) return;
+                window.WindowState = line == "ready" ? WindowState.Minimized : WindowState.Normal;
+                Dispatcher.UIThread.RunJobs();
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainInOrder("ready", "minimized|1", "restore", "restored|3660|0|900|2715|0");
+        run.Log.Count(line => line == "MDIForm1 Resize").Should().Be(1);
+        run.Log.Should().NotContain(line => line.StartsWith("HexIDE put", StringComparison.Ordinal));
+    }
+
+    // The platform reports the same size again, rounded to another screen's pixels.
+    [AvaloniaTheory]
+    [InlineData(1, 1.5)]
+    [InlineData(1.5, 1)]
+    [InlineData(1, 1.75)]
+    public void Moving_a_form_with_a_right_box_to_a_screen_with_another_scaling_changes_nothing(double from, double to)
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            DoEvents
+            Debug.Print "ready"
+            DoEvents
+            Debug.Print "running on|" & {Geometry("MDIForm1.Picture3")}
+            """, scaling: from, mdiBlocks: Blocks(Picture("Picture3", 4, 0), Menu), mdiEvents: PictureResize(3),
+            onOutput: (window, line) =>
+            {
+                if (line != "ready") return;
+                window.SetRenderScaling(to);
+                var size = new Size(Math.Round(window.Width * to) / to, Math.Round(window.Height * to) / to);
+                Report(window, size, WindowResizeReason.DpiChange);
+                Dispatcher.UIThread.RunJobs();
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("running on|3660|0|900|2715");
+        run.Log.Count(line => line == "MDIForm1 Resize").Should().Be(1);
+        run.Log.Should().NotContain(line => line.StartsWith("HexIDE put", StringComparison.Ordinal));
+    }
+
+    // Avalonia 12's Resize is internal. Deliver what the platform reports.
+    private static void Report(Window window, Size size, WindowResizeReason reason) =>
+        typeof(IWindowImpl).GetMethod("Resize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+            .Invoke(window.PlatformImpl, [size, reason]);
+
+    [AvaloniaTheory]
+    [InlineData(1, "")]
+    [InlineData(1.5, ", MDIForm1.Picture3")]
+    public void Controls_Add_with_a_right_box_refuses(double scaling, string container) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu), "MDIForm (Controls.Add with a box on the right edge)", $"""
+            MDIForm1.Show
+            Dim made As Object
+            Set made = MDIForm1.Controls.Add("VB.CommandButton", "NewButton"{container})
+            """, scaling: scaling);
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Loading_a_control_array_element_with_a_right_box_refuses(double scaling) =>
+        Refuses(Blocks(Picture("Picture3", 4, 0), Menu, """
+               Begin VB.Timer Timer1
+                  Index = 0
+                  Enabled = 0
+               End
+            """), "MDIForm (Load control array element with a box on the right edge)",
+            "MDIForm1.Show", mdiLoad: "Load Timer1(1)", scaling: scaling);
+
+    [AvaloniaFact]
+    public void Assigning_a_control_from_another_form_into_a_right_box_refuses()
+    {
+        var run = Run("""
+            Form1.Show
+            Set Form1.Text1.Container = MDIForm1.Picture3
+            """, mdiBlocks: Blocks(Picture("Picture3", 4, 0), Menu), designerLines: """
+               Begin VB.TextBox Text1
+                  Width = 900
+                  Height = 300
+               End
+            """);
+
+        AssertRefusal(run, "MDIForm (PictureBox Container with a box on the right edge)");
+    }
+
+    [AvaloniaFact]
     public void Top_height_with_a_left_neighbour_later_in_the_file_refuses() =>
         Refuses(Blocks(Picture("Picture1", 1, 1), Picture("Picture3", 3, 0)),
             "MDIForm (PictureBox Height assignment)", "MDIForm1.Show\r\nMDIForm1.Picture1.Height = 1200");
@@ -534,14 +956,66 @@ public class MDIAlignedControlsTests
         run.Errors.Should().BeEmpty();
     }
 
-    private static void Refuses(string blocks, string feature, string? statement = null, IDeserializeErrorSink? errorSink = null)
+    // #7495: a form with no right-edge box keeps the events it had, by code and by a person's hand.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_form_with_a_left_box_resizes_as_it_did(double scaling)
     {
-        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks, errorSink: errorSink);
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            MDIForm1.Width = MDIForm1.Width + 1500
+            MDIForm1.Height = MDIForm1.Height + 900
+            Debug.Print "drag"
+            DoEvents
+            Debug.Print "maximize"
+            DoEvents
+            Debug.Print "minimize"
+            DoEvents
+            Debug.Print "restore"
+            DoEvents
+            Debug.Print "end|" & MDIForm1.WindowState
+            """, scaling: scaling, mdiBlocks: Blocks(Picture("Picture3", 3, 0), Menu),
+            mdiResize: """Debug.Print ScaleWidth & "|" & ScaleHeight & "|" & WindowState""", mdiEvents: PictureResize(3),
+            onOutput: (window, line) =>
+            {
+                if (line == "drag")
+                    typeof(IWindowImpl).GetMethod("Resize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+                        .Invoke(window.PlatformImpl, [new Size(500, 400), WindowResizeReason.User]);
+                else if (line is "maximize" or "minimize" or "restore")
+                    window.WindowState = line == "maximize" ? WindowState.Maximized
+                        : line == "minimize" ? WindowState.Minimized : WindowState.Normal;
+                else
+                    return;
+                Dispatcher.UIThread.RunJobs();
+            });
+
+        run.Errors.Should().BeEmpty();
+        // Recorded from main at ec1a6781f, before right-edge boxes. These are HexIDE's events, not VB6 measurements.
+        run.Log.Should().Equal(
+            "MDIForm1 Initialize", "MDIForm1 Load|False", "MDIForm1 Resize", "3600|2655|0", "P3 Resize|900|2715",
+            "MDIForm1 Activate", "MDIForm1 Resize", "5100|2655|0", "MDIForm1 Resize", "5100|3555|0",
+            "P3 Resize|900|3615", "drag", "MDIForm1 Resize", "6540|5640|0", "P3 Resize|900|5700", "maximize",
+            "MDIForm1 Resize", "6540|5640|2", "minimize", "MDIForm1 Resize", "6540|5640|1", "restore",
+            "MDIForm1 Resize", "6540|5640|0", "end|0");
+    }
+
+    private static void Refuses(string blocks, string feature, string? statement = null, IDeserializeErrorSink? errorSink = null,
+        string mdiLoad = "", Action<VBFormRuntime, string>? onOutput = null, double scaling = 1, string mdiResize = "")
+    {
+        var run = Run(statement ?? "Load MDIForm1", mdiBlocks: blocks, errorSink: errorSink, mdiLoad: mdiLoad,
+            onOutput: onOutput, scaling: scaling, mdiResize: mdiResize);
+        AssertRefusal(run, feature);
+        if (statement is null)
+            run.Log.Should().BeEmpty();
+    }
+
+    private static void AssertRefusal(Result run, string feature)
+    {
         var refusal = run.Errors.Should().ContainSingle().Which;
         var named = refusal.Should().BeOfType<MDIFormRunRefusal>("the statement should refuse the MDI feature: {0}", refusal.Message).Which;
         named.Feature.Should().Be(feature);
         named.Message.Should().Contain(feature).And.Contain("#5313");
-        if (statement is null)
-            run.Log.Should().BeEmpty();
     }
 }
