@@ -1538,3 +1538,76 @@ bar gave it `Top` 0 and the client's full height, and showing it put both back. 
 `the same, Wrappable = 0`; rules out its buttons always staying in one row, as the wide bar measured on 12-18 did).
 
 **Not measured:** `Align` 0, 3 or 4 on an MDI form, and two bars on one side.
+
+### What sits below, or above, a bar whose buttons have wrapped (2026-12-22, #7817, `/make`, native and p-code, SP6)
+
+**The question.** A wrapped bar reads more `Height` than its rows reach ([Where a wrapping bar breaks its
+rows](#where-a-wrapping-bar-breaks-its-rows-and-its-height-2026-12-18-7356-make-native-and-p-code-sp6)). Does the next
+control on the edge start at the wrapped bar's `Height`, or where its rows end?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. Eight projects, each a form with a 6000 by 4005 client and two aligned controls. Before
+`Show`, code gave one of them the buttons A A s A A, `w2`'s in that section: "Alpha", "Alpha", a separator, "Alpha",
+"Alpha". Each bar was saved 420 high. Each step read both controls' properties and their windows' rectangles
+(`GetWindowRect`), straight after the statement and after `DoEvents`. Every `Err.Number` was 0, `ScaleHeight` stayed 4005,
+and **each window's rectangle matched its control's properties in every read.**
+
+Two top bars, BarA outside BarB. Each cell is `Top`, then `Height`:
+
+| Step | BarA, with the buttons | BarB, empty | BarA, empty | BarB, with the buttons |
+|---|---|---|---|---|
+| `Show`, straight after | 0, 390 high | 390, 420 high | 0, 630 high | 630, 390 high |
+| `Show`, after `DoEvents` | 0, 630 high | 630, 420 high | 0, 630 high | 630, 630 high |
+| the client narrowed to 1800 | 0, 1770 high | 1770, 390 high | 0, 390 high | 390, 1770 high |
+| the first hidden | 0, 1770 high, hidden | 0, 390 high | 0, 390 high, hidden | 0, 1770 high |
+| the first shown again | 0, 1770 high | 1770, 390 high | 0, 390 high | 390, 1770 high |
+| the second hidden | 0, 1770 high | 1770, 390 high, hidden | 0, 390 high | 390, 1770 high, hidden |
+| the second shown again | 0, 1770 high | 1770, 390 high | 0, 390 high | 390, 1770 high |
+| widened to 6000 | 0, 630 high | 630, 390 high | 0, 390 high | 390, 630 high |
+| narrowed to 1800 again | 0, 1770 high | 1770, 390 high | 0, 390 high | 390, 1770 high |
+
+A control array's `B(0)` and `B(1)` in place of BarA and BarB gave the same numbers, both ways round.
+
+Two bottom bars, and a top bar beside a left bar and above a PictureBox. BarA has the buttons in each:
+
+| Step | bottom BarA, outside | bottom BarB | left bar under a top BarA | PictureBox under a top BarA |
+|---|---|---|---|---|
+| `Show`, straight after | 3615, 390 high | 3195, 420 high | 390, 3615 high | 390, 600 high |
+| `Show`, after `DoEvents` | 3375, 630 high | 2955, 420 high | 630, 3375 high | 630, 600 high |
+| the client narrowed to 1800 | 2235, 1770 high | 1845, 390 high | 1770, 2235 high | 1770, 600 high |
+| the first hidden | 2235, 1770 high, hidden | 3615, 390 high | 0, 4005 high | 0, 600 high |
+| the first shown again | 2235, 1770 high | 1845, 390 high | 1770, 2235 high | 1770, 600 high |
+| the second hidden | 2235, 1770 high | 1845, 390 high, hidden | 1770, 2235 high, hidden | 1770, 600 high, hidden |
+| the second shown again | 2235, 1770 high | 1845, 390 high | 1770, 2235 high | 1770, 600 high |
+| widened to 6000 | 3375, 630 high | 2985, 390 high | 630, 3375 high | 630, 600 high |
+| narrowed to 1800 again | 2235, 1770 high | 1845, 390 high | 1770, 2235 high | 1770, 600 high |
+
+A control array gave the bottom rows too. In the last two projects BarA read as `wSep`'s BarA does.
+
+**The next control starts at the wrapped bar's `Height`** (discriminating: the client narrowed to 1800; rules out the end
+of the last row, 1245 twips). The bar's window really is 1770 high, so the space under the last row belongs to the bar. That
+holds:
+- for separate bars and for a control array;
+- on the top edge and on the bottom, where the outer bar is placed by its whole `Height` from the client's bottom;
+- for a left bar and for a PictureBox after it.
+
+**A bar hidden while wrapped closes the stack up, and showing it opens the stack again,** as bars in one row do. Widened,
+everything goes back to one row's places.
+
+**The buttons** broke as `w2`'s did: 1 and 2, then the separator alone at 599.811, then 4 and 5 at 675.2126. A sixth button
+added while narrow went on the last row, and moved nothing.
+
+**What surprised:**
+- **`Show` returns before the last layout.** Straight after it, a bar with the buttons read 390 high, and 630 after
+  `DoEvents`, when the control below moved too. Every other step read the same before and after `DoEvents`.
+- **An empty bar doesn't keep 420.** Its height went to 390 when the form was narrowed, and stayed 390 when it was widened.
+
+**What resisted explanation:**
+- **These bars read 630 in one row and 1770 in three,** 2 pixels less than the 660 and 1800 that section has for the same
+  buttons. Those bars were alone on their forms, and these aren't. No row here separates that from anything else that
+  differs.
+- **The empty outer BarA read 630 from `Show` until the form was narrowed,** though BarB, empty and inside, read 420. An
+  empty top bar saved the same way, on a form with a StatusBar, read 630 in every step, the narrowing included
+  ([Where the bar goes](in-box-controls-the-statusbar.md#where-the-bar-goes-when-an-ordinary-form-is-resized-2026-12-22-make-native-and-p-code-sp6)).
+
+**Not measured:** a wrapped left or right bar beside another control; a wrap at load; a flat bar; an MDI form; and
+`Buttons.Add` that makes a new row while another bar is below.

@@ -177,6 +177,23 @@ only `Rnd(-1)` beforehand makes it repeat; see "A form-based game's runtime surf
 2026-10-26:** what `Rnd(<0)` and `Randomize n` do to the state, bit for bit, is in
 [Rnd and Randomize](rnd-and-randomize.md).
 
+#### `Abs` at a type's minimum (2026-12-22, `/make`, native and p-code, SP6)
+
+VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. Each was assigned to a Variant under `On Error Resume Next`, and none raised an error.
+
+| Expression | Result | Type |
+|---|---|---|
+| `Abs(CVar(CInt(-32768)))` | 32768 | **Long** |
+| `Abs(CVar(-2147483647 - 1))` | 2147483648 | **Double** |
+| `Abs(-2147483647 - 1)` | **-2147483648** | Long |
+
+**A Variant widens, and a typed Long comes back negative.** So `Abs` keeps its operand's type, as the table above says,
+except where a Variant's value has no positive in that type. The last row is one row, with a constant expression as its
+operand: no error 6, and no absolute value either. Unary minus isn't the same: it raises 6 for a typed Long in p-code
+([Overflow edges](overflow-edges.md#overflow-edges-2026-10-14-234)).
+
+**Not measured:** `Abs` of a typed Integer -32768, of a Long variable holding the minimum, and in the VB6 IDE.
+
 ### Inspection intrinsics (interpreter-core Phase 3.4)
 
 `TypeName`/`VarType` (`vbEmpty=0, vbNull=1, vbInteger=2, vbLong=3, vbSingle=4, vbDouble=5, vbCurrency=6,
@@ -252,6 +269,27 @@ be `ReDim`'d again. A **fixed** array keeps its bounds and resets every element 
 String → `""`). *(HexIDE residual: a fixed array of UDT/class elements isn't reset — the `VBArray` lacks the
 interpreter context — scalar fixed arrays are faithful.)*
 
+#### Negative counts, a start before 1, and `Date$` (2026-12-22, `/make`, native and p-code, SP6)
+
+VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. Each was assigned to a Variant under `On Error Resume Next`.
+
+| Expression | Result |
+|---|---|
+| `Space(-1)`, `Space$(-1)` | **Err 5** |
+| `String(-1, "a")`, `String$(-1, 65)` | **Err 5** |
+| `Mid("abc", 1, -1)`, `Mid$("abc", 1, -1)` | **Err 5** |
+| `Mid("abc", 0)`, `Mid("abc", -1)` | **Err 5** |
+| `Left("abc", -1)`, `Right("abc", -1)` | **Err 5** |
+| `TypeName(Date$)`, `Len(Date$)` | "String", 10 |
+| `Date$ Like "##-##-####"`, `Date$ = Format$(Now, "mm-dd-yyyy")` | True, True |
+
+A negative count is an error in every one of them, not an empty string. **`Date$` is month, day, year with hyphens under
+en-GB,** whose own short date is the day first, with slashes (discriminating: `Date$ = Format$(Now, "mm-dd-yyyy")`; rules
+out the user's short date).
+
+**Not measured:** `Date$` under another locale, the byte forms (`MidB`, `LeftB`, `RightB`), and a negative length in the
+`Mid` statement.
+
 ### Date/Time intrinsics (interpreter-core Phase 3.6)
 
 Return types (verified): `Year/Month/Day/Hour/Minute/Second/Weekday/DatePart` → **Integer**;
@@ -272,6 +310,62 @@ Return types (verified): `Year/Month/Day/Hour/Minute/Second/Weekday/DatePart` �
 | `DatePart("q", …)` / `DatePart("y", #2/1#)` / `DatePart("ww", #1/1/2020#)` / `DatePart("ww", #12/31/2020#)` | `1` / `32` / `1` / `53` (vbFirstJan1 + Sunday-start) |
 | `MonthName(1[,True])` / `MonthName(12)` | `January` / `Jan` / `December` |
 | `DateValue("March 15, 2020")` / `TimeValue("2:30:45 PM")` | `2020-03-15` / `14:30:45` |
+
+#### The first day of the week under three regional settings, and arguments past an Integer (2026-12-22, #7846, `/make`, native and p-code, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). It was built and run under en-GB, then with the guest's regional setting at en-US, then de-DE. Each expression was
+assigned to a Variant under `On Error Resume Next`. The two builds logged the same lines. 5 January 2000 was a Wednesday, and 1 January 2000 a
+Saturday.
+
+| Expression | en-GB | en-US | de-DE |
+|---|---|---|---|
+| `WeekdayName(1)` | **Monday** | **Sunday** | **Montag** |
+| `WeekdayName(7)` | Sunday | Saturday | Sonntag |
+| `WeekdayName(1, True)` | Mon | Sun | Mo |
+| `WeekdayName(1, False, vbUseSystemDayOfWeek)` | Monday | Sunday | Montag |
+| `WeekdayName(1, False, vbSunday)` | Sunday | Sunday | Sonntag |
+| `WeekdayName(1, False, vbMonday)` | Monday | Monday | Montag |
+| `Weekday(#1/5/2000#)` | 4 | 4 | 4 |
+| `Weekday(#1/5/2000#, vbUseSystemDayOfWeek)` | **3** | **4** | **3** |
+| `Weekday(#1/5/2000#, vbSunday)` | 4 | 4 | 4 |
+| `WeekdayName(Weekday(#1/5/2000#))` | **Thursday** | **Wednesday** | **Donnerstag** |
+| `DatePart("w", #1/5/2000#)` | 4 | 4 | 4 |
+| `DatePart("w", #1/5/2000#, vbUseSystemDayOfWeek)` | **3** | **4** | **3** |
+| `DatePart("ww", #1/5/2000#)` | 2 | 2 | 2 |
+| `DatePart("ww", #1/5/2000#, vbUseSystemDayOfWeek)` | 2 | 2 | 2 |
+| `DatePart("ww", #1/5/2000#, vbUseSystemDayOfWeek, vbUseSystem)` | **1** | **2** | **1** |
+| `Format(#1/5/2000#, "w")` | 4 | 4 | 4 |
+| `Format(#1/5/2000#, "w", vbUseSystemDayOfWeek)` | **3** | **4** | **3** |
+| `Format(#1/5/2000#, "ww")` | 2 | 2 | 2 |
+| `Format(#1/5/2000#, "ww", vbUseSystemDayOfWeek)` | 2 | 2 | 2 |
+| `DateDiff("ww", #1/1/2000#, #1/2/2000#)` | 1 | 1 | 1 |
+| `DateDiff("ww", #1/2/2000#, #1/3/2000#)` | 0 | 0 | 0 |
+| `DateDiff("ww", #1/1/2000#, #1/2/2000#, vbUseSystemDayOfWeek)` | **0** | **1** | **0** |
+| `DateDiff("ww", #1/2/2000#, #1/3/2000#, vbUseSystemDayOfWeek)` | **1** | **0** | **1** |
+
+- **`WeekdayName` is the odd one out.** With no first day it takes the regional setting's, Monday under en-GB and de-DE
+  and Sunday under en-US. `Weekday`, `DatePart`, `DateDiff` and `Format` take Sunday in every locale.
+- **So `WeekdayName(Weekday(d))` names the wrong day under en-GB and de-DE:** Thursday for a Wednesday. That is VB6's own
+  answer. The two defaults differ.
+- **`vbUseSystemDayOfWeek` is the setting's first day** in all five functions, for the rows that tell the two days apart.
+- **`DatePart("ww")` and `Format(…, "ww")` aren't settled by this date.** 5 January 2000 is in week 2 whether weeks start
+  on a Sunday or a Monday, so those rows would read 2 even if the argument were ignored.
+- **`vbUseSystem` for the first week does change the answer:** week 1 under en-GB and de-DE, week 2 under en-US. Week 1
+  fits "the first week with four days in it" and "the first full week" alike, and this date doesn't separate them.
+
+**`DateSerial` and `TimeSerial` take Integers.** The three locales agreed.
+
+| Expression | Result |
+|---|---|
+| `TimeSerial(32767, 0, 0)` | the Date 26 September 1903 07:00:00 |
+| `TimeSerial(32768, 0, 0)`, `TimeSerial(0, 32768, 0)`, `TimeSerial(0, 0, 32768)`, `TimeSerial(-32769, 0, 0)`, `TimeSerial(9999999, 0, 0)`, `TimeSerial(32767.5, 0, 0)` | **Err 6** |
+| `DateSerial(2000, 32768, 1)`, `DateSerial(2000, 1, 32768)`, `DateSerial(32768, 1, 1)` | **Err 6** |
+
+So 6 comes from the argument, not from the date it would make (discriminating: `DateSerial(2000, 32768, 1)`; rules out 6
+being raised only for a date past the year 9999, since that one would be in 4730). `32767.5` rounds to 32768 first.
+
+**Not measured:** a first day given as 2 to 7 for the two `ww` forms; `vbFirstFourDays` and `vbFirstFullWeek`; a date in
+the last week of December; a first day outside 0 to 7; `DateSerial` at -32769.
 
 ### Format — numeric (interpreter-core Phase 3.7.1)
 
@@ -368,9 +462,11 @@ all `vb6.exe`-verified. `Format$` runs as `Format` with its result made a String
 > **Environment-dependent (not a hardcode target):** `DateSerial`'s two-digit-year window follows the OS/culture
 > setting — this machine (window 1950–2049) gives `DateSerial(30,…) = 2030` and `DateSerial(75,…) = 1975`. VB6
 > reads the registry two-digit-year setting; HexIDE uses .NET's `Calendar.ToFourDigitYear` (same default), so
-> both track the host. Not asserted in CI. `WeekdayName`'s **default** `firstdayofweek` is likewise
-> system-influenced (this machine returned `Monday` for `WeekdayName(1)`); HexIDE defaults it to the documented
-> `vbSunday`, so only the explicit-`firstdayofweek` forms are asserted.
+> both track the host. Not asserted in CI. `WeekdayName`'s **default** `firstdayofweek` follows the regional
+> setting too: this machine, under en-GB, returned `Monday` for `WeekdayName(1)`. **Later measurement, 2026-12-22:** it was
+> run under en-GB, en-US and de-DE, so it can be asserted for each (*The first day of the week under three regional
+> settings*, above). This note had HexIDE defaulting to `vbSunday`, called that the documented default, and left the
+> default unasserted. `vbSunday` isn't VB6's default for this function (#7846).
 
 ---
 

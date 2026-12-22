@@ -33,3 +33,24 @@ Automation `VarDiv` quirk, which maps a zero divisor to `DISP_E_OVERFLOW`. `\` a
 way. HexIDE cannot express the Variant row yet: it has no notion of which operands were declared (see
 *Declared variables do not retain their declared type* below), so it raises 11 for all of them.
 
+**Later measurement, 2026-12-22: the Variant row is wrong, and so is the paragraph above.** A Variant 1 / 0 is Err 11 too:
+see [below](#a-variant-1--0-is-11-not-6-2026-12-22-make-native-and-p-code-sp6).
+
+### A Variant 1 / 0 is 11, not 6 (2026-12-22, `/make`, native and p-code, SP6)
+
+VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. Each quotient was assigned to a Variant under `On Error Resume Next`.
+
+| Operands | 1 / 0 | 0 / 0 |
+|---|---|---|
+| Variants holding Integers | **Err 11** | Err 6 |
+| Variants holding Doubles | **Err 11** | Err 6 |
+| `As Double` | Err 11 | Err 6 |
+| a Variant Integer 1 over an `As Double` 0 | Err 11 | not run |
+| `As Integer` | Err 11 | not run here |
+
+**This overturns the first row of the table above,** which has `a / b` as Err 6 for a Variant `a = 1` and `b = 0`, and the
+paragraph under it that explained the row by `VarDiv`. What decides it is the dividend, not the declaration: zero over
+zero is 6 and any other number over zero is 11, for Variants and declared operands alike. That is the rule [Overflow
+edges](overflow-edges.md#overflow-edges-2026-10-14-234) measured on 2026-10-14, which left a Variant's 1 / 0 blank.
+
+**What the August row really ran isn't known.** Its probe's source isn't on this page. It would read 6 if `a` had been 0.
