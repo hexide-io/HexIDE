@@ -31,7 +31,10 @@ The executable, working directory and breakpoint source paths are resolved relat
 file. The executable must be a file path, not a shell command or a PATH lookup. Arguments stay separate
 strings; no shell expansion or variable substitution occurs. Argument contents and launch properties are
 adapter-specific and passed unchanged, so use absolute workspace paths there. Environment entries override
-inherited variables; a null value removes a variable. Lines are one-based and include source file headers.
+inherited variables; a null value removes a variable. An adapter that is a `.cmd` or `.bat` gets its arguments as they're written
+too, and one that can't be given to it safely, such as `%NAME%`, stops the launch with a reason. On Windows HexIDE sets
+`NoDefaultCurrentDirectoryInExePath` for such an adapter, so it doesn't look in the current folder for the programs it runs; a null
+value takes that out as well. Lines are one-based and include source file headers.
 Unknown top-level properties and invalid breakpoint lines are rejected. Each breakpoint entry accepts optional
 `condition`, `hitCondition` and `logMessage` strings, applying to every line in that entry. Any other value,
 null included, is refused before the adapter starts, with a message naming the option, the file and the entry.

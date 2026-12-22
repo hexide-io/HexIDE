@@ -135,6 +135,15 @@ Invalid configuration and launch failures SHALL be reported to the caller.
 - **WHEN** the configured executable does not exist
 - **THEN** startup reports the failure without returning a live adapter owner
 
+### Requirement: An adapter that is a batch file SHALL be started safely
+An adapter that is a `.cmd` or `.bat` SHALL receive each argument as it was written, or SHALL NOT be started, with a reason that
+names the adapter and not the argument. On Windows it SHALL be started with `NoDefaultCurrentDirectoryInExePath` set, unless its
+environment removes it. An adapter that is a program SHALL NOT be given that variable, since the program it debugs would inherit it.
+
+#### Scenario: An argument with an ampersand
+- **WHEN** a `.cmd` adapter's argument is a path holding `R&D`
+- **THEN** it receives the whole path as one argument
+
 ### Requirement: Bounded adapter diagnostics
 
 The process owner SHALL continuously drain standard error independently of protocol output. It SHALL retain

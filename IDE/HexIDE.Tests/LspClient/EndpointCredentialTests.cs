@@ -196,12 +196,15 @@ public class EndpointCredentialTests
 
     // ── A launched server's arguments ────────────────────────────────────────
 
+    // A full path, so the start gets as far as the log: a bare name that isn't on PATH is refused before it.
+    private static readonly string NoSuchProgram = Path.Join(Path.GetTempPath(), "hexide-no-such-executable-7652");
+
     [Fact]
     public async Task A_stdio_servers_arguments_reach_the_log_only_at_debug()
     {
         var log = new LogRecorder<StdioProcessLspTransport>();
         await using var sut = new StdioProcessLspTransport(
-            new LspServerInfo("hexide-no-such-executable-7652", $"--stdio --api-key {Token}", ""), log, serverId: "keyed");
+            new LspServerInfo(NoSuchProgram, $"--stdio --api-key {Token}", ""), log, serverId: "keyed");
 
         (await sut.ConnectAsync(new SystemTextJsonFormatter(), TestContext.Current.CancellationToken)).Should().BeNull();
 
@@ -214,7 +217,7 @@ public class EndpointCredentialTests
     [InlineData("pipe")]
     public async Task A_launched_servers_arguments_reach_the_log_only_at_debug(string transport)
     {
-        var launch = new NamedPipeLaunch("hexide-no-such-executable-7652", $"--api-key {Token} \"two words\"");
+        var launch = new NamedPipeLaunch(NoSuchProgram, $"--api-key {Token} \"two words\"");
         ILogRecorder log;
         ILspTransport sut;
         if (transport == "tcp")

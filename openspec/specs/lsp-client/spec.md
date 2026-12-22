@@ -2270,8 +2270,8 @@ Cancellation and partial-result progress are not supported.
 
 ### Requirement: Subprocess launch SHALL accept argument lists and environment overrides
 For stdio and launched pipe servers, the IDE SHALL accept nullable `arguments` as either a legacy
-command-line string or an array of strings. Arrays SHALL be forwarded through `ProcessStartInfo.ArgumentList`
-without trimming their elements. Pipe placeholders SHALL expand within each element. A nullable
+command-line string or an array of strings. Each element of an array SHALL reach the child as one argument, untrimmed.
+Pipe placeholders SHALL expand within each element. A nullable
 `environment` map SHALL override only the named inherited environment variables. Processes SHALL be launched
 without a shell or tty.
 
@@ -2282,6 +2282,42 @@ without a shell or tty.
 #### Scenario: One environment override
 - **WHEN** an entry supplies an environment variable value
 - **THEN** the child receives that value and inherits variables not named in the map
+
+### Requirement: A server's command SHALL NOT be looked for in a current folder
+A `command` that is a name SHALL be looked for beside the IDE, on Windows in the system folders, and in the folders `PATH`
+gives as full paths. A `command` that is a path but not a full one SHALL be taken from the IDE's own folder. On Windows a server SHALL be
+started with `NoDefaultCurrentDirectoryInExePath` set, unless its entry's `environment` sets it, where an empty value SHALL
+remove it.
+
+#### Scenario: A bare name
+- **WHEN** an entry's `command` is `clangd`, and the project's folder and a folder on `PATH` each hold one
+- **THEN** the one on `PATH` is started
+
+#### Scenario: A server installed as a .cmd
+- **WHEN** a server's `.cmd` runs `node`, and the project's folder holds a program of that name
+- **THEN** the one on `PATH` runs
+
+#### Scenario: Part of a path
+- **WHEN** an entry's `command` is `bin/server`, and the project's folder holds one
+- **THEN** the project's isn't started
+
+### Requirement: What the IDE fills in SHALL be one argument
+`{workspaceDir}` and `{workspaceUri}` SHALL each reach the server whole, within the argument that holds them, however the entry
+writes its arguments and whatever the folder is called, a server that is a `.cmd` or `.bat` included. Where that can't be done, or
+a shell the entry names could read the value as commands, the server SHALL NOT be started, and the reason SHALL say what to change
+without giving the arguments.
+
+#### Scenario: A space in the folder's name
+- **WHEN** `arguments` is `--root {workspaceDir}` and the project is in `My Project`
+- **THEN** the server receives `--root` and the folder's path, as two arguments
+
+#### Scenario: An ampersand in the folder's name
+- **WHEN** a server's `.cmd` is given `{workspaceDir}` and the project is in `R&D`
+- **THEN** it receives the folder's whole path
+
+#### Scenario: A shell as the command
+- **WHEN** an entry's command is `cmd /c` with `{workspaceDir}` in it, and the project is in `R&D`
+- **THEN** the server isn't started, and the reason says to name the program as the command
 
 ### Requirement: A connection's credentials SHALL NOT reach the log or a failure
 Wherever the client names a WebSocket endpoint, in its log and in the failure it reports, it SHALL mask the
