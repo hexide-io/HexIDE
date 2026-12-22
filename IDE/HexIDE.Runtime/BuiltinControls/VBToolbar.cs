@@ -391,6 +391,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
     private float HeightPadding => (style == 1 ? 0 : 60) + (LoadedAlign is 1 or 2 ? 30 : 0);
     private float lastHeight = 660;
     private float? emptyHeight;
+    private float? loadedFlatEmptyButtonHeight;
     private bool unmeasuredEmptyHeight;
 
     internal void CheckLoadedGeometry()
@@ -411,7 +412,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
     private float EmptyHeightForStyle => (float)((SavedButtonPixels + (Flat ? 2 : 6)) * 15);
 
     // #7233, oracle PR #7267: the load heights for saved Style 1, in twips.
-    internal static float? SavedFlatEmptyHeight(int? buttonHeight) => buttonHeight switch
+    private static float? SavedFlatEmptyHeight(int? buttonHeight) => buttonHeight switch
     {
         582 => 570,
         1005 => 600,
@@ -426,10 +427,19 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             return;
         if (Flat)
         {
-            var measured = SavedFlatEmptyHeight(SavedButtonHeight);
-            unmeasuredEmptyHeight = measured is null;
-            // #7268: an unmeasured ordinary bar draws at its button height plus two pixels, with an inferred 38-pixel minimum.
-            emptyHeight = measured ?? Math.Max(EmptyHeightForStyle, 570);
+            // #7268, oracle PR #7682 (sa4 to sa6): measurements on the ordinary form's top edge.
+            (float? Height, float? ButtonHeight) measured = SavedButtonHeight switch
+            {
+                688 when LoadedAlign == 1 => (420, 390.0478f),
+                847 when LoadedAlign == 1 => (510, 480.1895f),
+                1270 when LoadedAlign == 1 => (750, 720.0006f),
+                _ => (SavedFlatEmptyHeight(SavedButtonHeight), null),
+            };
+            loadedFlatEmptyButtonHeight = measured.ButtonHeight;
+            unmeasuredEmptyHeight = measured.Height is null;
+            // #7268: an unmeasured ordinary bar draws at its button height plus two pixels.
+            // Retain the inferred 38-pixel minimum below 26 pixels, the smallest button height measured by sa4 to sa6.
+            emptyHeight = measured.Height ?? (SavedButtonPixels >= 26 ? EmptyHeightForStyle : 570);
         }
         else
         {
@@ -653,7 +663,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
         null => ButtonHeight,
         582 => 329.9533f,
         1005 => 569.7643f,
-        _ => throw UnmeasuredEmptySize("ButtonHeight"),
+        _ => loadedFlatEmptyButtonHeight ?? throw UnmeasuredEmptySize("ButtonHeight"),
     };
 
     private static NotImplementedException UnmeasuredEmptySize(string member) =>

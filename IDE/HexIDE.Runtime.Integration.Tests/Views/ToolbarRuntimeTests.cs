@@ -909,9 +909,10 @@ public class ToolbarRuntimeTests
         return printed.Select(v => Convert.ToString(v.Value, CultureInfo.InvariantCulture) ?? "").ToArray();
     }
 
-    private static string EmptyToolbar(int height, int? buttonHeight, int style) => $"""
+    private static string EmptyToolbar(int height, int? buttonHeight, int style, int align = 1, int top = 0) => $"""
            Begin MSComctlLib.Toolbar Toolbar1
-              Align = 1
+              Align = {align}
+              Top = {top}
               Width = 4560
               Height = {height}
               {(buttonHeight is { } saved ? $"ButtonHeight = {saved}" : "")}
@@ -978,6 +979,62 @@ public class ToolbarRuntimeTests
         drawn.Should().Equal(expected / 15d);
     }
 
+    // #7268, oracle PR #7682 (sa4 to sa7), docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md.
+    [AvaloniaTheory]
+    [InlineData(688, 420, "390.0478", false)]
+    [InlineData(847, 510, "480.1895", false)]
+    [InlineData(1270, 750, "720.0006", false)]
+    [InlineData(582, 570, "329.9533", true)]
+    public void Empty_flat_toolbar_reads_its_measured_size_in_Load_and_after_Show(
+        int savedButtonHeight, int height, string buttonHeight, bool bottom)
+    {
+        var readTop = bottom ? """ & "|" & .Top""" : "";
+        var reads = $"""
+            Debug.Print TypeName(.Height) & "|" & .Height & "|" & TypeName(.ButtonHeight) & "|" & .ButtonHeight{readTop}
+            """;
+        var run = MDIChildRuntimeTests.Run($"""
+            Form1.Show
+            DoEvents
+            With Form1.Toolbar1
+                {reads}
+            End With
+            """, designerLines: EmptyToolbar(420, savedButtonHeight, 1, bottom ? 2 : 1, bottom ? 2595 : 0),
+            ordinaryForm: true, clientHeight: 3015, clientWidth: 4560, form1Load: $"""
+                With Toolbar1
+                    {reads}
+                End With
+                """);
+
+        run.Errors.Should().BeEmpty();
+        var size = $"Single|{height}|Single|{buttonHeight}" + (bottom ? "|2445" : "");
+        run.Log.Where(line => line.Contains('|')).Should().Equal(size, size);
+    }
+
+    // Check the placement of #7268's sa7 in the headless host at fractional render scaling.
+    [AvaloniaFact]
+    public void Empty_flat_bottom_toolbar_meets_the_client_edge_at_fractional_render_scaling()
+    {
+        const double scaling = 1.5;
+        double? gap = null;
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            DoEvents
+            Debug.Print "shown"
+            """, designerLines: EmptyToolbar(420, 582, 1, align: 2, top: 2595),
+            ordinaryForm: true, clientHeight: 3015, clientWidth: 4560, scaling: scaling, onOutput: (window, line) =>
+            {
+                if (line != "shown") return;
+                window.UpdateLayout();
+                var toolbar = window.GetVisualDescendants().OfType<VBToolbar>().Single();
+                var canvas = (Canvas)toolbar.Parent!;
+                gap = canvas.Bounds.Height - toolbar.Bounds.Bottom;
+            });
+
+        run.Errors.Should().BeEmpty();
+        gap.Should().NotBeNull();
+        Math.Round(gap!.Value * scaling, 6).Should().BeInRange(-1, 1);
+    }
+
     // #7233: recomputing on an assignment of the current Style is inferred.
     [AvaloniaFact]
     public void Assigning_the_current_style_recomputes_an_empty_toolbars_height()
@@ -1018,7 +1075,7 @@ public class ToolbarRuntimeTests
 
     // #7233 and #7268: the ordinary bar draws at the inferred height while the VB Height read remains refused.
     [AvaloniaTheory]
-    [InlineData(700, 38)]
+    [InlineData(700, 28)]
     [InlineData(1200, 47)]
     [InlineData(null, 40)]
     public void Empty_flat_toolbar_with_unmeasured_height_refuses_at_the_read(int? buttonHeight, int expectedPixels)
