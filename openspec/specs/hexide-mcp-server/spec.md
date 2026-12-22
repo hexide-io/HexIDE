@@ -1367,6 +1367,20 @@ resolve for `inspect_element`, `interact` and `press_key`.
 - **WHEN** a running form's Toolbar opens a dropdown's menu, a flyout attached to its button
 - **THEN** the dump lists the menu's items under that button, and the snapshot shows the menu
 
+### Requirement: Expanding a context menu SHALL raise Opening
+When `interact expand` opens the addressed control's context menu, it SHALL raise `Opening` once before applying
+placement overrides or opening the menu. If the handler cancels, the menu SHALL stay closed with its placement
+settings intact, and the reply SHALL name `Opening` as the reason. If this build cannot raise `Opening`,
+`interact expand` SHALL attempt to open the menu and say the event was skipped in any successful reply.
+
+#### Scenario: Opening fills a context menu
+- **WHEN** `interact expand` opens a context menu whose `Opening` handler adds an item
+- **THEN** `dump_visual_tree` lists the item under the menu
+
+#### Scenario: Opening cancels a context menu
+- **WHEN** a context menu's `Opening` handler cancels `interact expand`
+- **THEN** the reply reports that the handler cancelled, and the menu stays closed
+
 ### Requirement: invoke_menu_item SHALL reach what a click on the menu reaches
 `invoke_menu_item` SHALL raise each submenu's SubmenuOpened along its path before reading that submenu's items, as
 opening it does, so a submenu filled then holds its items. It SHALL match an item whose header is a control by its
