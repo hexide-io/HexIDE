@@ -651,12 +651,15 @@ public class DeclarationFormBindingTests
 
     // #7617, listed on #7677 too (2026-12-22 08:3xZ, vb6.exe SP6, native and p-code).
     [AvaloniaTheory]
-    [InlineData("\"10\"")]
-    [InlineData("10")]
-    public async Task A_bang_on_a_forms_Controls_in_a_chain_reads_late(string tag)
+    [InlineData("\"10\"", false)]
+    [InlineData("10", false)]
+    [InlineData("\"10\"", true)]
+    [InlineData("10", true)]
+    public async Task A_bang_on_a_forms_Controls_in_a_chain_reads_late(string tag, bool inForm)
     {
+        var form = inForm ? "Me" : "Form1";
         var actual = await PropertyAssignmentTests.RunBindingProbe(
-            $"Form1.Label1.Tag = {tag}\n{Binding("Form1.Controls!Label1.Tag")}");
+            $"{form}.Label1.Tag = {tag}\n{Binding($"{form}.Controls!Label1.Tag")}", inForm: inForm);
         actual.Should().Equal(Bound(early: false));
     }
 }
