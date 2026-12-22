@@ -79,8 +79,8 @@ public partial class BasicInterpreter
                 throw new VBRunTimeException(new VBStandardError(ex.Error.ErrNo, VbErrorMessages.ApplicationDefined));
             }
         }
-        // The measured Label read is VbGet of Tag (#7539).
-        var labelTag = control is VBLabel && kind == 2 && args.Count == 0 && name.Equals("Tag", StringComparison.OrdinalIgnoreCase);
+        // The measured Label read is of Tag, with VbGet or 3 (#7539, #7624).
+        var labelTag = control is VBLabel && kind is 2 or 3 && args.Count == 0 && name.Equals("Tag", StringComparison.OrdinalIgnoreCase);
         if (control is not (VBTextBox or VBListBox or VBComboBox or VBPictureBox or VBCommonDialog) && !labelTag)
             throw new NotImplementedException("CallByName on this control is not implemented (#4520)");
         receiver = new Vb6Value(control).ViewedAs("Object");

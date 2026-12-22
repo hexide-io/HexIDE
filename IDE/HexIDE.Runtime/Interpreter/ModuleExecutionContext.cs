@@ -78,7 +78,8 @@ public class ModuleExecutionContext
                 "textbox" => value.Value is BuiltinControls.VBTextBox,
                 "control" => value.Value is Avalonia.Controls.Control,
                 "form" => value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form },
-                _ => true,
+                // The control's own class is checked below, as a variable's is (#7624).
+                _ => !ControlObjectType.IsIntrinsic(declaredClass) || value.Value is Avalonia.Controls.Control,
             };
             if (!accepted) throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
         }

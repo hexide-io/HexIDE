@@ -635,8 +635,8 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
     [#7564](https://github.com/hexide-io/HexIDE/issues/7564), [oracle PR #7561](https://github.com/hexide-io/HexIDE/pull/7561)).
     **Divergence:** after a Variant copies a `Collection()` into a `Label()`, reading `Tag` through the
     destination raises 438 in HexIDE. Both the native and p-code VB6 builds crashed in the measured n3 case.
-    Specific control- and form-class scalar fields in a `Type` covered by #3924 still refuse
-    ([#7624](https://github.com/hexide-io/HexIDE/issues/7624)). Hex/octal String widths and
+    Scalar control- and form-class fields in a `Type`, `VB.`-qualified array fields and `CallByName` with call
+    type 3 follow the same rule since [#7624](https://github.com/hexide-io/HexIDE/issues/7624). Hex/octal String widths and
     a trailing `&` now follow the measured conversions (#788). Positions are whole twips, in the container's ScaleMode, since #933 (#791). A colour read in code is the Long, since #789. Detail
     and measurements: `vb6-fidelity-oracle/assigning-to-a-control-property.md`, "HexIDE, after #774". Reversed scroll bars now preserve their loaded Value and map thumb positions in reverse (#787).
   - ~~**A running form's `Me.Tag` leaked the runtime's internal show-completion object**~~ — **FIXED 2026-08-10.** `VBLoader.RunForm` used to park its show-completion `TaskCompletionSource` in the form window's Avalonia `Control.Tag`, which backs the VB6 `Tag` property, so `Me.Tag` (and the Locals property surface, D7) read back `"System.Threading.Tasks.TaskCompletionSource"`. The handler now captures the `tcs` in its closure (recovering the window from `sender`, since the `out` window can't be captured) instead of round-tripping through `Tag`. Surfaced by the P8/D7 Locals property surface; live-verified (run → stop → re-run cycle intact, `Me.Tag` now reads the interpreter's Tag default). **Residual, since fixed (#774):** an unset `Tag` read back `Null`, not VB6's `""`, for forms and child controls alike. A running program now reads `""`; the slot itself is still null, so the debugger's Locals window shows it as such.

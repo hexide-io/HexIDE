@@ -40,7 +40,6 @@ public class DeclarationFormBindingTests
         9 => [new("Class1", 'C', true, "Local As New "), new("Class1", 'C', true, "Module As New ")],
         15 => PatternA.Where(c => c.Early).Select(c => c with { Early = false, Detail = "ParamArray " }),
         19 => PatternA.Select(c => c with { Early = false }),
-        24 or 29 => PatternA.Where(c => c.Type is not ("Label" or "Form1")), // #3924, held by #7624.
         28 or 32 => [new("Class1", 'C', true)],
         33 => PatternA.Where(c => c.Early).SelectMany(c => new[]
         {
@@ -534,5 +533,76 @@ public class DeclarationFormBindingTests
         public Task<MessageBoxResult> MsgBox(string text, string? caption, MessageBoxButtons buttons, MessageBoxIcon icon) =>
             Task.FromResult(default(MessageBoxResult));
         public Task<string?> InputBox(string text, string? caption, string? defaultText) => Task.FromResult<string?>(null);
+    }
+
+    // The two probes of the 2026-12-21 and 2026-12-22 pages: early-bound reads give "True else", late-bound "False match".
+    private static string Binding(string expression) => $"""
+        Dim v, less, chosen
+        v = 9
+        On Error Resume Next
+        less = ({expression} < v)
+        Select Case {expression}
+            Case Is > 9: chosen = "match"
+            Case Else: chosen = "else"
+        End Select
+        If Err.Number = 0 Then Debug.Print CStr(less) & " " & chosen Else Debug.Print "error " & CStr(Err.Number)
+        """;
+
+    private static string Bound(bool early) => early ? "True else" : "False match";
+
+    // #7624 row 5, and Label's Tag beside it on the oracle page (2026-12-21 18:07Z, vb6.exe SP6, native and p-code).
+    [AvaloniaTheory]
+    [InlineData("Form1.Combo1, \"List\", 3, 0")]
+    [InlineData("Form1.List1, \"List\", 3, 0")]
+    [InlineData("Form1.Label1, \"Tag\", 3")]
+    public async Task CallByName_with_call_type_3_reads_a_control_late(string arguments)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Form1.Combo1.AddItem "10"
+            Form1.List1.AddItem "10"
+            Form1.Label1.Tag = "10"
+            {Binding($"CallByName({arguments})")}
+            """);
+        actual.Should().Equal(Bound(early: false));
+    }
+
+    // #7677's comment (2026-12-22, vb6.exe SP6, native and p-code): 3 reads as VbGet does.
+    [AvaloniaTheory]
+    [InlineData("VbGet")]
+    [InlineData("3")]
+    public async Task CallByName_reads_a_class_field_late(string callType)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Dim c As Class1
+            Set c = New Class1
+            c.N = 5
+            {Report("field", $"CallByName(c, \"N\", {callType}) * 7000")}
+            """, withClass: true);
+        actual.Should().Equal("field=35000");
+    }
+
+    // #7624 rows 6 and 7 (2026-12-21 18:07Z, vb6.exe SP6, native and p-code). The scalar Form1 field and the nested Label
+    // field are cells of Member_reads_follow_the_declaration, forms 24 and 29.
+    [AvaloniaTheory]
+    [InlineData("lb As Label", "lb", "Form1.Controls(\"Label1\")", ".Tag", "Label", true)]
+    [InlineData("cb As ComboBox", "cb", "Form1.Controls(\"Combo1\")", ".List(0)", "ComboBox", true)]
+    [InlineData("c As Control", "c", "Form1.Label1", ".Tag", "Label", false)]
+    [InlineData("vc(0) As VB.Control", "vc(0)", "Form1.Label1", ".Tag", "Label", false)]
+    [InlineData("vl(0) As VB.Label", "vl(0)", "Form1.Controls(\"Label1\")", ".Tag", "Label", true)]
+    public async Task A_control_class_field_of_a_Type_binds_by_its_declaration(
+        string declaration, string field, string source, string member, string typeName, bool early)
+    {
+        foreach (var tag in new[] { "\"10\"", "10" })
+        {
+            var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+                Form1.Label1.Tag = {tag}
+                Form1.Combo1.AddItem "10"
+                Dim hl As HL
+                Set hl.{field} = {source}
+                Debug.Print TypeName(hl.{field})
+                {Binding($"hl.{field}{member}")}
+                """, declarations: $"Private Type HL\n{declaration}\nEnd Type");
+            actual.Should().Equal([typeName, Bound(early)], "Tag = {0}", tag);
+        }
     }
 }

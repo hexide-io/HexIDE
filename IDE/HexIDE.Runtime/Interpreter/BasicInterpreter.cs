@@ -718,7 +718,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     array.IsDynamic = bounds is null;
                     array.DeclaredClass = ProjectClassFor(objectType)?.Name
                         ?? (ExpressionExecutor.IsCollectionType(objectType) ? "Collection"
-                            : objectType.Equals("Object", StringComparison.OrdinalIgnoreCase) ? null : objectType);
+                            : objectType.Equals("Object", StringComparison.OrdinalIgnoreCase) ? null
+                            : UnqualifiedVbClass(objectType));
                     if (f.AutoNewClass is { } arrayNew)
                         array.AutoNew = new AutoNew(arrayNew, f.Name);
                 }
@@ -786,9 +787,16 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                             (scalarAliasFields ??= new(StringComparer.OrdinalIgnoreCase)).Add(f.Name, measuredAlias);
                         continue;
                     }
-                    // Only these scalar object fields were measured in #3924 (native and p-code).
+                    // A field declared as one of the project's forms binds as a project class's does (#7624).
+                    if (qualifier is null && Modules.TryGet(name, out var formModule) && formModule.Kind == InterpreterModuleKind.Form)
+                    {
+                        fields[f.Name] = Vb6Value.Nothing;
+                        objectFields[f.Name] = formModule.Name;
+                        continue;
+                    }
+                    // The object fields measured in #3924, and the intrinsic control classes (#7624).
                     if ((qualifier is null || qualifier.Equals("VB", StringComparison.OrdinalIgnoreCase))
-                            && (name.Equals("TextBox", StringComparison.OrdinalIgnoreCase)
+                            && (ControlObjectType.IsIntrinsic(name)
                                 || name.Equals("Control", StringComparison.OrdinalIgnoreCase)
                                 || name.Equals("Form", StringComparison.OrdinalIgnoreCase))
                         || (qualifier is null || qualifier.Equals("stdole", StringComparison.OrdinalIgnoreCase))
@@ -838,6 +846,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         VB6InBoxTypes.TryResolve(qualifier, name, out var alias) && alias.Library.Equals("stdole", StringComparison.OrdinalIgnoreCase)
             && alias.Name is "OLE_COLOR" or "OLE_HANDLE" or "OLE_XPOS_CONTAINER" or "OLE_OPTEXCLUSIVE" or "FONTNAME" or "FONTSIZE"
             ? alias : null;
+
+    // `VB.Label` as the `Label` its elements are checked and read as, unless a project class has that name (#7624).
+    private string UnqualifiedVbClass(string typeName) =>
+        typeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) && ProjectClassFor(typeName[3..]) is null
+            ? typeName[3..] : typeName;
 
     private bool IsUdtObjectArrayType(string typeName)
     {
