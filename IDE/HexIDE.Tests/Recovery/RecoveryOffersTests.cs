@@ -784,6 +784,58 @@ public sealed class RecoveryOffersTests : IDisposable
         offers.WaitingCount.Should().Be(1);
     }
 
+    // #7737: GetFullPath asks the file system about a path that holds a short name, through any link on the way, so the
+    // judge comes before it. Nothing here can see GetFullPath ask, so the log says which check refused: main's order reports
+    // the first path as outside the temporary directory, which only GetFullPath's answer could say. The second is the shape
+    // that reached another computer, a folder above the scratch one having become the link.
+    [Theory(Skip = @"Needs symbolic links on Windows, and C:\PROGRA~1 as a short name", SkipUnless = nameof(CanStandInForARestore))]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_scratch_folder_behind_a_short_name_is_judged_before_its_path_is_expanded(bool throughALink)
+    {
+        if (throughALink)
+            Directory.CreateSymbolicLink(Path.Join(dir, "L"), @"C:\");
+        var folder = Path.Join(throughALink ? Path.Join(dir, "L") : @"C:\", "PROGRA~1", "hexide-7737-" + Guid.NewGuid().ToString("N"));
+        var backup = new UnsavedProject("Scratch", null, null, new Vb6TextEncoding(1252),
+            new UnsavedFile("Scratch.vbp", "Type=Exe\r\nName=\"Scratch\"\r\n"), [], Path.Join(folder, "Scratch.vbp"));
+        var logged = new LoggedMessages();
+        var logger = Serilog.Log.Logger;
+        using var reads = new AskedPaths(@"C:\PROGRA~1");
+        try
+        {
+            Serilog.Log.Logger = new Serilog.LoggerConfiguration().WriteTo.Sink(logged).CreateLogger();
+            (await new Session().Service.RestoreUnsavedProject(backup)).Should().BeNull();
+        }
+        finally
+        {
+            Serilog.Log.Logger = logger;
+        }
+
+        logged.Templates.Where(t => t.StartsWith("Crash recovery")).Should().ContainSingle().Which.Should().EndWith("leads off this computer");
+    }
+
+    // #7737: opening a project compares its path with each waiting backup's, whose folder can have become a link since.
+    [Fact(Skip = @"Needs symbolic links on Windows, and C:\PROGRA~1 as a short name", SkipUnless = nameof(CanStandInForARestore))]
+    public void An_old_path_that_leads_off_this_computer_is_compared_without_expanding_its_short_names()
+    {
+        Directory.CreateSymbolicLink(Path.Join(dir, "L"), @"C:\");
+        var shortName = Path.Join(dir, "L", "PROGRA~1", "Test.vbp");
+        var longName = Path.GetFullPath(shortName);
+        longName.Should().NotContain("~");
+        RecoveryOffers.SamePath(shortName, longName).Should().BeTrue("here the link stays on this computer");
+
+        using var reads = new AskedPaths(@"C:\PROGRA~1");
+
+        RecoveryOffers.SamePath(shortName, longName).Should().BeFalse("only asking the far side could tell the two are one");
+    }
+
+    private sealed class LoggedMessages : Serilog.Core.ILogEventSink
+    {
+        public List<string> Templates { get; } = [];
+
+        public void Emit(Serilog.Events.LogEvent logEvent) => Templates.Add(logEvent.MessageTemplate.Text);
+    }
+
     // An edited scratch project in a folder of its own, crashed.
     private async Task CrashedScratchIn(string folder)
     {

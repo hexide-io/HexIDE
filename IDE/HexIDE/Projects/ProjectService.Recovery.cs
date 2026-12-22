@@ -215,16 +215,17 @@ public partial class ProjectService
         // Both places a backup is rendered against are under TEMP: a never-saved project's own folder, and a scratch
         // project's. A record naming anywhere else is not followed.
         var temp = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())) + Path.DirectorySeparatorChar;
-        if (!Path.GetFullPath(directory).StartsWith(temp, StringComparison.OrdinalIgnoreCase))
-        {
-            Log.Warning("Crash recovery did not restore {Project}: {Folder} is not under the temporary directory", backup.Name, directory);
-            return null;
-        }
         // The folder can have become a link to another computer since the backup. Asking whether it's there follows the link,
-        // and an empty folder at the other end would then be written to (#7737).
+        // and an empty folder at the other end would then be written to (#7737). It's judged
+        // before GetFullPath, which goes through the link itself where the path holds a short name (#6115).
         if (!HexIDE.IO.ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(directory), temp))
         {
             Log.Warning("Crash recovery did not restore {Project}: {Folder} leads off this computer", backup.Name, directory);
+            return null;
+        }
+        if (!Path.GetFullPath(directory).StartsWith(temp, StringComparison.OrdinalIgnoreCase))
+        {
+            Log.Warning("Crash recovery did not restore {Project}: {Folder} is not under the temporary directory", backup.Name, directory);
             return null;
         }
         if (Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())

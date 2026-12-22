@@ -485,8 +485,12 @@ public sealed class RecoveryOffers : IRecoveryOffers
     private ProjectDefinition? LoadedAt(string path) =>
         projectManager.LoadedProjects.FirstOrDefault(p => p.AbsolutePath is { } loaded && SamePath(loaded, path));
 
-    private static bool SamePath(string a, string b) => string.Equals(Path.GetFullPath(a), Path.GetFullPath(b),
+    // Compared as each is written, with a short name expanded only where the path stays on this computer or its own share:
+    // GetFullPath expands one by asking the file system through any link on the way (#6115, #7737).
+    internal static bool SamePath(string a, string b) => string.Equals(Comparable(a), Comparable(b),
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
+    private static string Comparable(string path) => LocalPath.Comparable(path, LocalPath.ShareOf(FolderOf(path)));
 
     private sealed record Waiting(PendingRun Run, RecoveryRun.ProjectRecord Record);
 }
