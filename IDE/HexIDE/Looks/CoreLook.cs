@@ -5,6 +5,7 @@ using Avalonia.Data;
 using Avalonia.LogicalTree;
 using Avalonia.Styling;
 using HexIDE.Addins;
+using HexIDE.Themes;
 
 namespace HexIDE.Looks;
 
@@ -23,6 +24,11 @@ namespace HexIDE.Looks;
 /// colour set on a control around it, is put back to the window's own.
 /// </para>
 /// <para>
+/// <b>Its colours, too, unless the theme is HexIDE's.</b> A theme from anyone else can make the words and what's behind them one
+/// colour, so under one a pinned element uses HexIDE's own light or dark colours, its background included (#7825,
+/// <see cref="TrustColours"/>). The form design surface opts out: its colours are the form's.
+/// </para>
+/// <para>
 /// <b>What it can't hold</b> is the room it's given: a look's template for a control around it could leave it none. The test that
 /// opens each pinned surface under a look checks that it's shown.
 /// </para>
@@ -39,6 +45,26 @@ public static class CoreLook
     /// </summary>
     internal static readonly AttachedProperty<bool> IndicatorProperty =
         AvaloniaProperty.RegisterAttached<StyledElement, bool>("Indicator", typeof(CoreLook));
+
+    /// <summary>
+    /// Whether a pinned element takes any theme's colours all the same, as the form design surface does. Nothing a person decides
+    /// trust from may.
+    /// </summary>
+    public static readonly AttachedProperty<bool> FollowsThemeProperty =
+        AvaloniaProperty.RegisterAttached<StyledElement, bool>("FollowsTheme", typeof(CoreLook));
+
+    // What's painted behind a pinned element that can't paint its own background: an element inside it that fills it.
+    private static readonly AttachedProperty<StyledElement?> BackdropProperty =
+        AvaloniaProperty.RegisterAttached<StyledElement, StyledElement?>("Backdrop", typeof(CoreLook));
+
+    // HexIDE's own colours, found in the active theme when it isn't HexIDE's, and what was done here with them.
+    private static readonly AttachedProperty<TrustColours?> ColoursProperty =
+        AvaloniaProperty.RegisterAttached<StyledElement, TrustColours?>("Colours", typeof(CoreLook));
+
+    private static readonly AttachedProperty<ColoursInUse?> InUseProperty =
+        AvaloniaProperty.RegisterAttached<StyledElement, ColoursInUse?>("InUse", typeof(CoreLook));
+
+    private sealed record ColoursInUse(TrustColours Colours, ResourceDictionary Resources, IDisposable?[] Values);
 
     // The core's themes this element was given, so attaching can tell whether they're still there.
     private static readonly AttachedProperty<ResourceDictionary?> ThemesProperty =
@@ -61,16 +87,30 @@ public static class CoreLook
             if (change.NewValue is true)
                 Pin(element);
         });
+        ColoursProperty.Changed.AddClassHandler<StyledElement>((element, _) => UseColours(element));
     }
 
     public static bool GetPinned(StyledElement element) => element.GetValue(PinnedProperty);
 
     public static void SetPinned(StyledElement element, bool value) => element.SetValue(PinnedProperty, value);
 
+    public static bool GetFollowsTheme(StyledElement element) => element.GetValue(FollowsThemeProperty);
+
+    public static void SetFollowsTheme(StyledElement element, bool value) => element.SetValue(FollowsThemeProperty, value);
+
+    /// <summary>
+    /// Whether HexIDE's colour can be put behind <paramref name="element"/>. A check box, say, fills only its box with its own.
+    /// </summary>
+    internal static bool CanPaint(StyledElement element) =>
+        element is Panel or Border or UserControl or MenuItem || element.GetValue(BackdropProperty) is not null;
+
     /// <summary>Pins <paramref name="element"/> and marks it as one that tells the person something is driving the IDE.</summary>
-    internal static void SetIndicator(StyledElement element)
+    /// <param name="element">The element.</param>
+    /// <param name="backdrop">What inside it fills it, when it has no background of its own to paint.</param>
+    internal static void SetIndicator(StyledElement element, StyledElement? backdrop = null)
     {
         SetPinned(element, true);
+        element.SetValue(BackdropProperty, backdrop);
         element.SetValue(IndicatorProperty, true);
     }
 
@@ -84,6 +124,39 @@ public static class CoreLook
         element.Resources.MergedDictionaries.Add(themes);
         element.AttachedToLogicalTree += OnAttached;
         element.DetachedFromLogicalTree += OnDetached;
+        // Found when it's attached, and again whenever the theme changes.
+        element.Bind(ColoursProperty, element.GetResourceObservable(TrustColours.Key));
+    }
+
+    private static void UseColours(StyledElement element)
+    {
+        var colours = GetFollowsTheme(element) ? null : element.GetValue(ColoursProperty);
+        var before = element.GetValue(InUseProperty);
+        if (ReferenceEquals(before?.Colours, colours))
+            return;
+        if (before is not null)
+        {
+            element.Resources.MergedDictionaries.Remove(before.Resources);
+            foreach (var value in before.Values)
+                value?.Dispose();
+        }
+        if (colours is null)
+        {
+            element.ClearValue(InUseProperty);
+            return;
+        }
+
+        var resources = new ResourceDictionary();
+        foreach (var (key, value) in colours.Resources)
+            resources[key] = value;
+        element.Resources.MergedDictionaries.Add(resources);
+        // As a style sets them, so a menu item under the pointer still changes, and to HexIDE's own highlight.
+        var painted = element.GetValue(BackdropProperty) ?? element;
+        element.SetValue(InUseProperty, new ColoursInUse(colours, resources,
+        [
+            element.SetValue(TextElement.ForegroundProperty, colours.Foreground, BindingPriority.Style),
+            CanPaint(element) ? painted.SetValue(Border.BackgroundProperty, colours.Background, BindingPriority.Style) : null,
+        ]));
     }
 
     private static void OnAttached(object? sender, LogicalTreeAttachmentEventArgs e)
@@ -93,6 +166,8 @@ public static class CoreLook
         // are attached, in time for them.
         if (element.GetValue(ThemesProperty) is { } themes && !element.Resources.MergedDictionaries.Contains(themes))
             element.Resources.MergedDictionaries.Add(themes);
+        if (element.GetValue(InUseProperty) is { Resources: { } colours } && !element.Resources.MergedDictionaries.Contains(colours))
+            element.Resources.MergedDictionaries.Add(colours);
 
         if (element.GetValue(LookScope.RootProperty) is not { } root || ReferenceEquals(root, element))
             return;

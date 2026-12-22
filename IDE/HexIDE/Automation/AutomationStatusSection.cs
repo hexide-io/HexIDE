@@ -44,8 +44,6 @@ public sealed class AutomationStatusSection : Decorator
         Margin = new Thickness(1, 0, 0, 0);
         IsVisible = false;
         AutomationProperties.SetAutomationId(this, "StatusBar.Automation");
-        // No look may restyle what says the IDE is being driven (#7491).
-        HexIDE.Looks.CoreLook.SetIndicator(this);
         _dot = new Ellipse
         {
             Width = 6,
@@ -69,6 +67,8 @@ public sealed class AutomationStatusSection : Decorator
             BorderThickness = new Thickness(1),
             Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _dot, _text } },
         };
+        // No look may restyle what says the IDE is being driven (#7491), and no theme but HexIDE's may colour it (#7825).
+        HexIDE.Looks.CoreLook.SetIndicator(this, Child);
     }
 
     /// <summary>The dot that lights while a call runs.</summary>
