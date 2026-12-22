@@ -155,12 +155,15 @@ public class Vb6ToolchainService : IVb6ToolchainService
         // A build that may run the project's code asks about code from outside this computer first, and a No builds nothing
         // (#6812). Run with VB6 asked before it came here, whatever the toolchain declares, since it starts the program; a Yes
         // there is remembered, so this asks again only about a file that arrived since.
-        if (ProjectToolchains.RunsCode(toolchain)
-            && trust.Unapproved(project) is { Count: > 0 } files
-            && !await trust.AskAsync(project.Name, files, forRun ? CodeUse.Run : CodeUse.Build))
+        if (ProjectToolchains.RunsCode(toolchain) && trust.Unapproved(project) is { Count: > 0 } files)
         {
-            make?.NotMade("permission to build code from outside this computer was declined", false);
-            return default;
+            make?.AskingTrust(files);
+            if (!await trust.AskAsync(project.Name, files, forRun ? CodeUse.Run : CodeUse.Build))
+            {
+                make?.NotMade("permission to build code from outside this computer was declined", false);
+                return default;
+            }
+            make?.Reached(MakeOutcomes.Stage.Started);
         }
 
         // The program's name comes from the project. VB6 writes it where a path there points when it builds in place, and

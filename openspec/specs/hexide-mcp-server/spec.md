@@ -1443,6 +1443,16 @@ did, and a No SHALL be reported as declining to replace the archive, not as a ca
 - **AND** an `interact` answering No says nothing was written because replacing the archive was declined
 - **AND** an `interact` answering Yes names the program made over the earlier one
 
+### Requirement: Make's security prompt SHALL be reported while it is open
+A Make waiting on the question about code from outside this computer SHALL be reported by `invoke_menu_item` within about
+a second, naming each file and where it came from. The reply SHALL say that the decision is the person's, and SHALL NOT
+say how to answer it (#7715).
+
+#### Scenario: Make With a toolchain whose build may run downloaded code
+- **WHEN** `invoke_menu_item` runs File > Make With > VB6 compiler for a project with a downloaded module
+- **THEN** the note says no program has been made and a security prompt is open, and names the module as downloaded
+- **AND** Make goes on by itself if the person allows it
+
 ### Requirement: hover SHALL report a tip by the text it shows
 `hover` SHALL report a tooltip by its text: a string as written, and a tip that is a control by its visible text
 blocks in order. A tip with no text to read SHALL be reported as such, never by a type's name, and an open tip whose

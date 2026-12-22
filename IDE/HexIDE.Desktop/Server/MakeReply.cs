@@ -29,6 +29,17 @@ internal static class MakeReply
         $"Make is asking whether to replace {archivePath}, which is already there, and waits on that Yes/No message box: "
         + "answer it with interact. Yes makes the program, writing over it; No makes nothing.";
 
+    /// <summary>
+    /// The reply while Make waits on the security prompt before a build that may run code from outside this computer (#7715).
+    /// It used to wait until the caller gave up. As <see cref="HexIdeTools.AskingToRunReply"/> does, it describes the prompt
+    /// and doesn't say how to answer it.
+    /// </summary>
+    internal static string AskingTrust(IReadOnlyList<HexIDE.IDE.UntrustedFile> files) =>
+        "No program has been made: a security prompt is open, asking the person whether to build code that came from outside this "
+        + "computer, since the build may run it (" + string.Join(", ", files.Select(HexIdeTools.NamedWithOrigin))
+        + "). Whether to build it is their security decision. Make goes on by itself if they allow it, after this reply; if "
+        + "they decline, nothing is built, and the next Make asks again.";
+
     public static async Task<string> AwaitAsync(MakeOutcomes.Make make, CancellationToken ct, TimeSpan? limit = null)
     {
         var wait = limit ?? Limit;
@@ -39,6 +50,8 @@ internal static class MakeReply
                 return AtPicker;
             if (make.Current == MakeOutcomes.Stage.Asking && make.InStage >= PickerGrace && make.Replacing is { } archive)
                 return Asking(archive);
+            if (make.Current == MakeOutcomes.Stage.AskingTrust && make.InStage >= PickerGrace && make.AskedAbout is { } files)
+                return AskingTrust(files);
             if (Environment.TickCount64 >= deadline)
                 return $"Make hasn't finished after {wait.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s, and "
                        + (make.Current == MakeOutcomes.Stage.Writing

@@ -195,6 +195,26 @@ public sealed class MakeBuildsWithToolchainTests : IDisposable
         project.Modules[0].AbsolutePath.Should().Be(module, "the paths Make repointed are put back");
     }
 
+    // File > Make says so too while it waits on the question, and carries on once it is allowed (#7715).
+    [Vb6Format]
+    [Fact]
+    public async Task While_File_Make_asks_the_reply_says_a_security_prompt_is_open()
+    {
+        var trust = Downloaded(MessageBoxResult.No);
+        var answer = new TaskCompletionSource<MessageBoxResult>();
+        windows.MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(answer.Task);
+        var making = Service(trust, new RecordingToolchain(BuildRunsProjectCode.Runs)).MakeProject(project);
+        var make = MakeOutcomes.Latest!;
+
+        var reply = await HexIDE.Desktop.Server.MakeReply.AwaitAsync(make, TestContext.Current.CancellationToken, TimeSpan.FromSeconds(30));
+
+        reply.Should().StartWith("No program has been made: a security prompt is open").And.Contain("Module1.bas, marked as downloaded");
+        answer.SetResult(MessageBoxResult.Yes);
+        await making;
+        (await Ended()).ProgramPath.Should().Be(Program);
+    }
+
     // The untrusted-code delta's "A Make whose build runs the code".
     [Vb6Format]
     [Fact]

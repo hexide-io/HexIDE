@@ -163,6 +163,30 @@ public class Vb6ToolchainDiagnosticsTests
         outcome.BoxOpen.Should().BeFalse();
     }
 
+    // The caller used to wait until it gave up, and couldn't tell an open security prompt from a hang (#7715).
+    [Fact]
+    public async Task While_Make_with_VB6_asks_the_reply_says_a_security_prompt_is_open_and_not_how_to_answer_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var build = BuildAsking(MessageBoxResult.No);
+        var answer = new TaskCompletionSource<MessageBoxResult>();
+        _windows.MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(),
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(answer.Task);
+
+        var making = build.MakeWithVb6Async(ProjectWithTwoForms());
+        var make = MakeOutcomes.Latest!;
+        var reply = await HexIDE.Desktop.Server.MakeReply.AwaitAsync(make, ct, TimeSpan.FromSeconds(30));
+
+        reply.Should().StartWith("No program has been made: a security prompt is open")
+            .And.Contain(Path.GetFileName(Form1Path) + ", marked as downloaded").And.Contain("their security decision");
+        reply.Should().NotContainAny("interact", "dump_visual_tree", "Yes");
+        make.Ended.IsCompleted.Should().BeFalse("Make still waits on the person");
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await making).Should().BeTrue();
+        build.Builds.Should().Be(1, "Make goes on by itself once it is allowed");
+    }
+
     [Fact]
     public async Task Make_with_VB6_makes_downloaded_code_once_the_developer_says_Yes()
     {
