@@ -582,6 +582,27 @@ SHALL keep the object itself. Measurements are recorded in
 - **THEN** execution refuses untrappably naming #174
 - **AND** default writes without arguments, array bounds, control-array indexes and synchronous helper reads retain their refusals
 
+### Requirement: An omitted object argument is Nothing
+
+An optional parameter declared As Object, As Form, As Control or As Collection, or as a class or form of the project's, SHALL hold Nothing
+when the caller leaves it out, and `IsMissing` of it SHALL be False. It SHALL then behave as any object variable holding Nothing does: it can
+be Set, passed on and tested. A library's other object types, such as `As TextBox`, are the same in VB6 and are still missing here (#8198).
+The rows are measured in [an omitted argument declared as an object type](../../../docs/vb6-fidelity-oracle/ismissing-and-the-shape-of-an-omitted-argument.md#an-omitted-argument-declared-as-an-object-type-2026-12-23-8198-make-native-and-p-code-sp6).
+
+#### Scenario: A parent that wasn't given
+- **GIVEN** `Sub Init(Optional ByVal Parent As Form)`, called as `Init`
+- **WHEN** it runs `Set mParent = Parent`
+- **THEN** no error is raised, and `mParent Is Nothing` is True
+
+#### Scenario: A class that shares a library's name
+- **GIVEN** a project with a class called `VbMsgBoxResult`
+- **WHEN** an omitted parameter is declared `As VbMsgBoxResult`, and another `As VBA.VbMsgBoxResult`
+- **THEN** the first is Nothing, and the second isn't an object
+
+#### Scenario: A Variant left out
+- **WHEN** an Optional parameter with no type, or declared As Variant, is left out
+- **THEN** `IsMissing` of it is True
+
 ### Requirement: Parameterized source-class default members
 
 The interpreter SHALL route arguments on a source-class instance to its default Function/Get on a read

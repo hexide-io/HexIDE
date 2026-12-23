@@ -639,6 +639,7 @@ added afterwards.
 - [The `Empty` literal (2026-08-22, #126)](the-empty-literal.md#the-empty-literal-2026-08-22-126)
 - [The `App` object — and the difference between F5 and a compiled exe (2026-09-01, #136)](the-app-object--and-the-difference-between-f5-and-a-compiled-exe.md#the-app-object--and-the-difference-between-f5-and-a-compiled-exe-2026-09-01-136)
 - [`IsMissing`, and the shape of an omitted argument (2026-09-01)](ismissing-and-the-shape-of-an-omitted-argument.md#ismissing-and-the-shape-of-an-omitted-argument-2026-09-01)
+- [An omitted argument declared as an object type (2026-12-23, #8198, `/make`, native and p-code, SP6)](ismissing-and-the-shape-of-an-omitted-argument.md#an-omitted-argument-declared-as-an-object-type-2026-12-23-8198-make-native-and-p-code-sp6)
 - [A control VB6 cannot load renders as an empty box (2026-09-01, design-time)](a-control-vb6-cannot-load-renders-as-an-empty-box.md#a-control-vb6-cannot-load-renders-as-an-empty-box-2026-09-01-design-time)
 - [Bitwise And / Or / Xor / Not — the result-type ladder (2026-09-02, #166)](bitwise-and--or--xor--not--the-result-type-ladder.md#bitwise-and--or--xor--not--the-result-type-ladder-2026-09-02-166)
 - [Null with And, Or and Xor: a rule that fits every row (2026-11-30, #5876, SP6)](bitwise-and--or--xor--not--the-result-type-ladder.md#null-with-and-or-and-xor-a-rule-that-fits-every-row-2026-11-30-5876-sp6)
