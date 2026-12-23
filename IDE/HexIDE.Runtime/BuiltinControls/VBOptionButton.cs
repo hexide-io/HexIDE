@@ -32,6 +32,14 @@ public class VBOptionButton : RadioButton
         set => SetValue(ValueProperty, value);
     }
 
+    // An option takes the focus first, which selects it, and its Click follows its GotFocus (measured, #7947).
+    protected override void OnAccessKey(Avalonia.Interactivity.RoutedEventArgs e) => AvaloniaInterop.FocusMoves.ByUser(this, () =>
+    {
+        Focus();
+        if (IsChecked != true)
+            base.OnAccessKey(e);
+    });
+
     static VBOptionButton()
     {
         ControlKeyEvents.Attach<VBOptionButton>();

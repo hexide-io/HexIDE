@@ -1636,6 +1636,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         {
             HexIDE.IDE.CodeOrigin.OfficeDocument => "from an Office document",
             HexIDE.IDE.CodeOrigin.OffThisComputer => "not checked because it leads outside this computer",
+            HexIDE.IDE.CodeOrigin.Refused => "not opened because it names another computer, a device or a file stream",
             _ => "marked as downloaded",
         };
 

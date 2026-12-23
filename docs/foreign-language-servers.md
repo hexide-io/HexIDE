@@ -213,9 +213,9 @@ lockfile so `node_modules` can never appear in the tree even briefly.
 The `vscode-langservers-extracted` 4.10.0 wrapper loads `vscode-languageserver/node` from
 `node_modules`. The harness overrides `vscode-languageserver` to 11.0.0, which selects
 `vscode-languageserver-protocol` 3.18.5 through its own dependency (#4503).
-To fix three advisories in the wrapper's Markdown dependencies (#6984), the harness also overrides
-`css-what` to 8.1.0 (which declares Node `>=20.19.0`), and `css-select` 5.2.2 was checked to load and
-match an element with it on Node 22.
+To fix the advisories in the wrapper's Markdown dependencies (#6984, #7952), the harness also overrides
+`css-select` to 7.0.0. That brings `css-what` 8 and `domutils` 4, and all of them declare Node `>=20.19.0`.
+`node-html-parser` 6.1.13, which asks for `css-select` 5, was checked to load and match elements with it on Node 22 and 24.
 
 **Node is a harness dependency, not a shipped one.** Nothing in HexIDE requires it. A machine without Node
 skips the JSON-server tests, visibly — except where `HEXIDE_REQUIRE_FOREIGN_LSP=1` is set, which is CI, and

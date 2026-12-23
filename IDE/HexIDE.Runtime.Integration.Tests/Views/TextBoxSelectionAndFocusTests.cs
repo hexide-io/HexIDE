@@ -462,7 +462,11 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
             run.Press(PhysicalKey.Enter);
         }
         else
+        {
+            // The first leaves the popup and the second the bar, for a menu opened by mouse too (#8065).
             run.Press(PhysicalKey.Escape);
+            run.Press(PhysicalKey.Escape);
+        }
     }
 
     // A click on an UpDown leaves the focus too, though Tab stops at one.

@@ -537,11 +537,17 @@ publisher holds. It SHALL exit 0 only when every check passed, and 3 for a rotat
 ### Requirement: Revocation SHALL be re-checked hourly while add-ins are installed
 While an add-in package is installed and a revocation source is configured, the IDE SHALL fetch the list again about
 every hour, in the background, after startup's fetch. The interval SHALL NOT be configurable. The list SHALL be requested
-conditionally with the validator of the last answer that was the list in use, kept in memory only.
+conditionally with the validator of the last answer that was the list in use, kept in memory only. An answer of
+"not modified" to a request that named no such list SHALL count as a check that failed (#7905).
 
 #### Scenario: A session left open for days
 - **WHEN** a newer list is published while the IDE runs
 - **THEN** the IDE fetches it within about an hour, or at once after waking from sleep
+
+#### Scenario: A proxy that always answers "not modified"
+- **GIVEN** the first check of a session, which names no list
+- **WHEN** the answer is "not modified"
+- **THEN** the list in use stays, and Options says the last check failed
 
 #### Scenario: Checking turned off
 - **WHEN** the revocation source is set empty while the IDE runs

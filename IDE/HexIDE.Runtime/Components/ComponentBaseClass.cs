@@ -183,7 +183,12 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
         KeyboardNavigation.SetIsTabStop(control, instance.GetPropertyOrDefault(TabStopProperty));
         VBProps.SetName(control, instance.GetPropertyOrDefault(NameProperty));
         if (forRun)
+        {
             ApplyUnreadableCompanionProperties(instance, control);
+            // Most classes don't model it, so the designer's grid leaves it out and the file's own line is read: any number but 0.
+            AttachedProperties.SetCausesValidation(control, instance.TryGetProperty(CausesValidationProperty, out var validates)
+                ? validates : VBLoader.RawDouble(instance, "CausesValidation") is not 0.0);
+        }
         return control;
     }
 

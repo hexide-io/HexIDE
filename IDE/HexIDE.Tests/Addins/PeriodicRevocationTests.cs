@@ -63,6 +63,25 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
         store.IsRevoked(BuildHash.Of("bad"), null, null, isFirstParty: false, null, null).Should().NotBeNull();
     }
 
+    // A broken proxy can answer 304 to a request that named no list. Nothing was compared, so nothing was checked (#7905).
+    [Fact]
+    public void Not_modified_to_a_request_that_named_no_list_is_a_failed_check()
+    {
+        var answers = new Queue<FetchedList?>([null, Signed(List("2020-01-01T00:00:00Z", [BuildHash.Of("bad")]), null), null]);
+        var store = new RevocationStore(RootPub, _root, (_, _, _) => answers.Dequeue());
+
+        store.RefreshFromUrl(Url, TimeSpan.FromSeconds(3)).Should().Be(RevocationRefresh.Failed);
+        store.Checks.LastAttemptFailed.Should().BeTrue();
+        store.Checks.LastSucceeded.Should().BeNull();
+
+        store.RefreshFromUrl(Url, TimeSpan.FromSeconds(3)).Should().Be(RevocationRefresh.Applied);
+        var worked = store.Checks.LastSucceeded;
+        // That list came with no tag, so the next request names none either.
+        store.RefreshFromUrl(Url, TimeSpan.FromSeconds(3)).Should().Be(RevocationRefresh.Failed);
+        store.Checks.LastSucceeded.Should().Be(worked);
+        store.IsRevoked(BuildHash.Of("bad"), null, null, isFirstParty: false, null, null).Should().NotBeNull("the list in use stays");
+    }
+
     [Fact]
     public void A_pair_that_fails_verification_does_not_keep_its_validator()
     {
