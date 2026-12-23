@@ -3224,6 +3224,30 @@ as not implemented.
 - **THEN** Print # writes "Error 5" and Write # writes "#ERROR 5#"
 - **AND** implicit string coercion still raises 13
 
+### Requirement: A control where a value is wanted SHALL be its default member
+
+An intrinsic control given to a built-in function, a statement, a method, a property or a parameter that takes a value SHALL be the value of its
+default member, bound early or late: the Text of a TextBox, ListBox or ComboBox, the Caption of a Label or Frame, the Value of a CheckBox, OptionButton,
+CommandButton or scroll bar, a Shape's Shape, a Timer's Enabled, a Line's Visible, a DriveListBox's Drive, a DirListBox's Path, a FileListBox's FileName,
+and Long 0 for a PictureBox or Image with no picture. `TypeName`, `IsObject`, `Array`, `CVar`, the choices of `IIf`, `Choose` and `Switch`, a Variant
+parameter and a Collection's `Add` SHALL keep the control. A control whose default isn't implemented SHALL refuse, naming its type and #790, and SHALL
+never be converted as an object of the host's.
+Where a value is wanted, `Is` aside, Nothing SHALL raise 91, a form 450 and a control that has been removed 735. `Switch` SHALL convert its conditions
+in turn, and none after the first that holds.
+Measured in [the default member oracle](../../../docs/vb6-fidelity-oracle/a-control-where-a-value-is-wanted-is-its-default-member.md#a-control-given-to-a-function-a-statement-or-a-method-2026-12-23-8112-sp6).
+
+#### Scenario: Testing whether a box is empty
+- **WHEN** a TextBox holds no text and the program runs `If Len(Text1) = 0 Then`
+- **THEN** the condition is True, and it is False once the box holds text
+
+#### Scenario: Asking about the control itself
+- **WHEN** `TypeName(Text1)`, `IsObject(Text1)` or `TypeName(Switch(True, Text1))` runs
+- **THEN** each answers about the TextBox, not its text
+
+#### Scenario: A picture box holding a picture, given to a function
+- **WHEN** `Trim(Picture1)` or `VarType(Picture1)` runs under On Error Resume Next with a picture loaded
+- **THEN** execution refuses, naming PictureBox and #790
+
 ### Requirement: Timer, Line and empty Image defaults in Let assignments
 
 Let SHALL read a Timer's Enabled and a Line's Visible as Booleans, and an empty Image's Picture default as Long 0.
@@ -3244,7 +3268,7 @@ The rules are measured in [the intrinsic-control default oracle](../../../docs/v
 `Print #`, `Debug.Print`, paused Immediate `?` and `&` SHALL read intrinsic control defaults supported in these contexts.
 `Write #` SHALL write a Boolean control default as a Boolean and other modeled control defaults as quoted Strings,
 using Let-to-String coercion. An intrinsic control with an unimplemented default in these contexts SHALL refuse
-with #790, including Timer, Line and Image.
+with #790, such as an Image or a PictureBox holding a picture.
 The output rules are measured in [#5385](https://github.com/hexide-io/HexIDE/issues/5385).
 
 #### Scenario: Writing a numeric default and an explicit property
@@ -3256,10 +3280,9 @@ The output rules are measured in [#5385](https://github.com/hexide-io/HexIDE/iss
 
 `+ - * / \ Mod ^ = <> < > <= >= And Or Xor Eqv Imp Like Not` and unary `-`
 SHALL read modeled intrinsic control defaults, typed early-bound and Variant late-bound.
-Defaults unmodeled for operands SHALL refuse with #790, including Timer, Line and Image. `Is` SHALL compare references.
+Defaults unmodeled for operands SHALL refuse with #790, such as those of an Image or a PictureBox holding a picture. `Is` SHALL compare references.
 Integer/Boolean `Mod` SHALL follow p-code. These rules are measured in
 [#5504](https://github.com/hexide-io/HexIDE/issues/5504).
-Conditions, loop bounds, Select Case and conversion functions are outside this change.
 
 #### Scenario: Numeric and String defaults participate in addition
 - **WHEN** a CheckBox at 1 is added to 2, or a TextBox containing "12" is added to "1"
