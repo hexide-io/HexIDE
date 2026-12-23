@@ -415,6 +415,16 @@ indentation, including for newly drawn SSTabs nested inside containers.
 - **WHEN** either measured SSTab corpus form is loaded and serialized without edits
 - **THEN** its form text and companion records match the saved source exactly
 
+#### Scenario: Save an SSTab whose page wasn't changed
+- **WHEN** a form is opened in the designer and saved without showing another page of its SSTab, whether or not the SSTab was selected
+- **THEN** the save SHALL preserve the loaded `TabPicture` lines and companion records, including a missing record for the showing tab ([VB6 SP6, #7566](../../../docs/vb6-fidelity-oracle/in-box-controls-the-sstab.md#a-tabs-picture-saved-in-the-forms-frx-2026-12-22-7566-ide-and-make-native-and-p-code-sp6))
+
+#### Scenario: Draw an SSTab or show another of its pages
+- **GIVEN** the form is editable in the designer
+- **WHEN** an SSTab is added, or another of its pages is shown
+- **THEN** the designer SHALL add an empty picture record for each page that was shown and has none ([VB6 SP6 saved files](../../../docs/vb6-fidelity-oracle/in-box-controls-the-sstab.md#the-saved-files))
+- **AND** it SHALL retain any picture already saved for that page
+
 #### Scenario: Extender edit preserves the saved pages
 - **WHEN** an SSTab extender property changes in the model
 - **THEN** the writer emits the changed extender before its own-property run

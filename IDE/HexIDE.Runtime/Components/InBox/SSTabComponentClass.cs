@@ -6,7 +6,7 @@ using static HexIDE.Runtime.Components.VBProperties;
 
 namespace HexIDE.Runtime.Components.InBox;
 
-public sealed class SSTabComponentClass : InBoxComponentClass, IDesignerPages
+public sealed class SSTabComponentClass : InBoxComponentClass, IDesignerPages, IDesignerDrawnDefaults
 {
     private SSTabComponentClass() : base(
         [EnabledProperty, TabIndexProperty, TabStopProperty, ToolTipTextProperty], [],
@@ -42,6 +42,9 @@ public sealed class SSTabComponentClass : InBoxComponentClass, IDesignerPages
 
     /// <inheritdoc/>
     public void LoadPages(ComponentInstance instance) => SSTabDesignerPages.For(instance);
+
+    void IDesignerDrawnDefaults.Drawn(ComponentInstance instance, string name) =>
+        SSTabDesignerPages.For(instance).EnsureShownPicture();
 
     /// <inheritdoc/>
     public bool ShowPageAt(ComponentInstance instance, double x, double y, double width, double height,

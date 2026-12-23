@@ -223,8 +223,9 @@ public class SSTabDesignerTests : WindowTestFixture
         tab.UnknownRawProperties.Add(new("TabPicture(2)", ["TabPicture(2) = \"Original.frx\":0040"],
             new System.Collections.Generic.Dictionary<int, byte[]> { [0x40] = record }));
         vm.FlushComponentsToModel();
-        tab.UnknownRawProperties.Should().Contain(p => p.Name == "TabPicture(1)");
+        tab.UnknownRawProperties.Should().NotContain(p => p.Name == "TabPicture(1)", "no other page has been shown (#7937)");
         vm.SwitchDesignerPage(new Point(40, 8)).Should().BeTrue();
+        tab.UnknownRawProperties.Should().Contain(p => p.Name == "TabPicture(1)");
         vm.SwitchDesignerPage(new Point(260, 8)).Should().BeTrue();
         tab.UnknownRawProperties.Single(p => p.Name == "TabPicture(2)").Records![0x40]
             .Should().BeSameAs(record);
@@ -407,5 +408,20 @@ public class SSTabDesignerTests : WindowTestFixture
         text.Should().Contain("\"Renamed\"").And.NotContain("\"Command1\"");
         vm.SwitchDesignerPage(new Point(40, 8)).Should().BeTrue();
         child.RelativeLeft.Should().Be(22);
+    }
+
+    [AvaloniaFact]
+    public void RewritingPageMembershipDoesNotAddAPictureToAnUnselectedSSTab()
+    {
+        using var vm = Designer();
+        var child = vm.AllComponents.Single(c => c.Name == "Command1");
+        vm.SelectedComponent = child;
+        child.Instance.SetProperty(VBProperties.NameProperty, "Renamed");
+
+        vm.FlushComponentsToModel();
+        var (text, companion) = new FormSerializer().Serialize(vm.FormDefinition!, "Form1.frm");
+
+        text.Should().Contain("Tab(0).Control(0)=   \"Renamed\"").And.NotContain("TabPicture(");
+        companion.Should().BeNull();
     }
 }
