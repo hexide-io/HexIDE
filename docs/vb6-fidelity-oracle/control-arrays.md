@@ -316,3 +316,27 @@ number, a fractional index rounded, and 340 for an index with no element (scope:
 
 **Not measured:** `Item` on a control that isn't in an array; `Item` with no argument or with two; `Item(1.5)` and
 `Item(2.5)`, which would show whether it rounds to even as `Screen.Fonts` does.
+
+### A loaded element's TabIndex, and the order For Each gives (2026-12-22, #7954 and #8004, `/make`, native and p-code, SP6)
+
+**The question.** `Arr(1)` read TabIndex 17 above, unexplained. What does a loaded element take, and what does `Unload` do to the rest?
+(hexide-docs, sitting 9. The form's file holds, in this order and with these TabIndexes: buttons and boxes `A` 0, `T(0)` 1, `B` 2,
+Label `L(0)` 3, Frame `F` 4 holding `O(0)` 5, Image `I(0)`, ListBox `K(0)` 6, button `C` 7. Loaded and shown agreed.)
+
+Each line is every control in the order `For Each c In Form1.Controls` gave, with its TabIndex:
+
+| After | The controls |
+|---|---|
+| loading | A 0, T(0) 1, B 2, F 4, O(0) 5, K(0) 6, C 7, **L(0) 3, I(0)** |
+| `Load T(1)`, `Load T(2)` | … T(1) **8**, T(2) **9** |
+| `Load L(1)`, `Load O(1)`, `Load I(1)`, `Load K(5)` | … T(1) 8, T(2) 9, L(1) 10, O(1) 11, I(1), K(5) 12 |
+| `Unload T(1)` | … T(2) **8**, L(1) 9, O(1) 10, I(1), K(5) 11 |
+| `Load T(1)`, `T(1).TabIndex = 1` | A 0, T(0) 2, B 3, F 5, O(0) 6, K(0) 7, C 8, L(0) 4, I(0), T(2) 9, L(1) 10, O(1) 11, I(1), K(5) 12, **T(1) 1** |
+| `Unload O(1)`, `Load O(3)` | … K(5) 11, T(1) 1, O(3) 12 |
+
+- **A loaded element goes last in the tab order,** one past the highest, whatever its template has. An Image takes no number.
+- **`Unload` closes the gap.**
+- **`For Each` gives the controls with a window first, in file order, and then the ones without, `L(0)` and `I(0)`.** Ones loaded at run time
+  follow in the order they were loaded, windowed or not. The obvious guess, file order throughout, is wrong.
+
+**Not measured:** `Controls(i)` by number, and where a Shape, a Line, a Timer or a menu comes.

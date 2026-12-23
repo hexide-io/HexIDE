@@ -92,7 +92,7 @@ public static class AvaloniaMethodsInteroperability
             return RuntimeDrawing.Call(c, method, args);
         if (c is not VBUserControl && RuntimeScale.Of(c) is not null && RuntimeScale.IsConversion(method))
             return RuntimeScale.ConvertUnits(c, method, args);
-        if (c is VBMSFlexGrid grid) return FlexGridMembers.Call(grid, method, args);
+        if (c is VBMSFlexGrid grid) return FlexGridMembers.Call(grid, method, args, receiver is { } held && RuntimeScale.IsLateBound(held));
 
         if (c is VBMonthView monthView && (Components.InBox.MonthViewComponentClass.Instance.Member(method) is not null
             || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase)))

@@ -66,6 +66,9 @@ internal sealed class AddinLoadContext : AssemblyLoadContext
         }
     }
 
+    /// <summary>Every managed assembly in the package's verified file list, by simple name, with its path.</summary>
+    internal IReadOnlyDictionary<string, string> Shipped => _managedByName;
+
     /// <summary>Assemblies the package shipped that were ignored in favour of the host's copy, in the
     /// order they were first requested.</summary>
     ///

@@ -65,8 +65,7 @@ internal static class ControlPositions
 
     internal static double ToPixels(Control control, PropertyClass property, double value, bool fromMove)
     {
-        // Negative sizes measured for these targets in #4071; preserve other controls' validation.
-        if (IsSize(property) && control is (VBCommandButton or VBLabel or Window) && value < 0)
+        if (IsSize(property) && value < 0 && RefusesNegativeSize(control, property, value))
             throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
         var twips = (value - Origin(control, property)) * TwipsPerUnit(control, property);
         // #4988 / oracle PR #5161: assignment in a twips container rounds after conversion to Single.
@@ -104,6 +103,21 @@ internal static class ControlPositions
         }
         return twips / VBScaleModeExtensions.PixelToTwips;
     }
+
+    // A size under 0 is 380, and leaves the control as it was. It counts once it's a whole number of twips, so -0.5, which
+    // rounds to 0, is taken as 0 (measured on each of these, #4071 and a-controls-minimum-size.md). A form's fractions
+    // weren't measured, and a drop-down's Height can't be set at all.
+    private static bool RefusesNegativeSize(Control control, PropertyClass property, double value) => control switch
+    {
+        Window => true,
+        VBComboBox or VBDriveListBox when IsVertical(property) => false,
+        // Any size given to these is refused as unmeasured, further on (#7495).
+        VBPictureBox when MdiFormLayout.Of(control) is { HasRightPictureBox: true } layout && layout.Contains(control) => false,
+        VBCommandButton or VBLabel or VBTextBox or VBPictureBox or VBFrame or VBCheckBox or VBOptionButton or VBComboBox
+            or VBListBox or VBScrollBar or VBDriveListBox or VBDirListBox or VBFileListBox or VBShape or VBImage =>
+            Math.Abs(Math.Round(value * TwipsPerUnit(control, property), MidpointRounding.ToEven)) >= 1,
+        _ => false,
+    };
 
     // #4071, oracle PRs #4069/#4095: compare pixels rounded half up, but retain accepted whole twips.
     // Only CommandButton, TextBox and Label were measured for this rule; other controls keep their prior comparison.

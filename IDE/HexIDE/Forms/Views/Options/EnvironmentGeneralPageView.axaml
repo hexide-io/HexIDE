@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:controls="clr-namespace:HexIDE.Controls"
              xmlns:automation="clr-namespace:HexIDE.Automation"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels.Options"
              mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="300"
              x:DataType="vm:EnvironmentGeneralPageViewModel"
@@ -12,8 +13,11 @@
         <HeaderedContentControl Header="{DynamicResource Str.Options.Environment.WhenStarts.Header}" Padding="10">
             <StackPanel Orientation="Vertical" Spacing="6">
                 <CheckBox IsChecked="{CompiledBinding PromptForProjectOnStartup}" Content="{DynamicResource Str.Options.Environment.WhenStarts.PromptForProject}" />
-                <CheckBox Name="StartAutomation" automation:AutomationGuard.IsSecurityGrant="True" IsChecked="{CompiledBinding StartAutomation}" Content="{DynamicResource Str.Options.Environment.WhenStarts.StartAutomation}" />
-                <TextBlock Text="{DynamicResource Str.Options.Environment.WhenStarts.StartAutomationRisk}" TextWrapping="Wrap" Margin="20,0,0,0" />
+                <!-- Pinned together, so the risk is as readable as the box whatever the theme, on a background of its own (#7825). -->
+                <StackPanel Orientation="Vertical" Spacing="6" looks:CoreLook.Pinned="True">
+                    <CheckBox Name="StartAutomation" automation:AutomationGuard.IsSecurityGrant="True" IsChecked="{CompiledBinding StartAutomation}" Content="{DynamicResource Str.Options.Environment.WhenStarts.StartAutomation}" />
+                    <TextBlock Text="{DynamicResource Str.Options.Environment.WhenStarts.StartAutomationRisk}" TextWrapping="Wrap" Margin="20,0,0,0" />
+                </StackPanel>
             </StackPanel>
         </HeaderedContentControl>
         <HeaderedContentControl Header="{DynamicResource Str.Options.Environment.FileHandling.Header}" Padding="10">

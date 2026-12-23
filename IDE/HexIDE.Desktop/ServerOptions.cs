@@ -95,6 +95,23 @@ internal static class ServerOptions
     /// <summary><c>--no-provider</c>: start without composing the Basic provider. Debug builds only.</summary>
     public static bool NoProvider { get; private set; }
 
+    /// <summary><c>--look none</c>: start in the core look, whatever look is chosen (#7491).</summary>
+    /// <remarks>
+    /// <b>In every build.</b> It's the way out of a look that fails after its first drawing, and unlike <c>--profile none</c> it keeps
+    /// the settings, so the look can be turned off in Options for good.
+    /// </remarks>
+    public static bool NoLook { get; private set; }
+
+    /// <summary>
+    /// <c>--look</c> was given with anything but <c>none</c> (the text, or empty when nothing followed); null when the flag was
+    /// absent or valid.
+    /// </summary>
+    /// <remarks>
+    /// Refused rather than skipped, as <see cref="ServerPortInvalid"/> is: somebody who can't use the IDE with its look would get that
+    /// look again.
+    /// </remarks>
+    public static string? LookInvalid { get; private set; }
+
     /// <summary><c>--capture-lsp</c>: arm the protocol capture for every connection before any of them is
     /// made, so a conversation is recorded in full from the first handshake.</summary>
     /// <remarks>
@@ -233,6 +250,20 @@ internal static class ServerOptions
                 }
                 Profile = value;
                 return true;
+            }),
+
+        new("look", "none",
+            "Start in the standard look this once; settings are kept.",
+            value =>
+            {
+                // A value beginning `--` is the next flag, and is left for it.
+                if (value is not null && value.StartsWith("--", StringComparison.Ordinal))
+                    value = null;
+                if (value == "none")
+                    NoLook = true;
+                else
+                    LookInvalid = value ?? "";
+                return value is not null;
             }),
 
         new("server-port", "<port>",

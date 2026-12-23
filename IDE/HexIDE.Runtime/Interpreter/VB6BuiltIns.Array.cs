@@ -13,7 +13,7 @@ public partial class VB6BuiltIns
     {
         d["LBound"] = (_, a, _) => Bound(a, upper: false);
         d["UBound"] = (_, a, _) => Bound(a, upper: true);
-        d["Array"]  = (_, a, _) => MakeArray(Vb6Value.ValueType.EmptyVariant, a);   // 0-based Variant array
+        d["Array"]  = (_, a, _) => MakeArray(Vb6Value.ValueType.EmptyVariant, a);   // from 0: EvaluateFunction applies Option Base
         d["Split"]  = (_, a, text) => Split(a, text);
         d["Join"]   = (_, a, _) => Join(a);
         d["Filter"] = (_, a, text) => Filter(a, text);
@@ -27,11 +27,11 @@ public partial class VB6BuiltIns
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         // The dimension coerces as CInt does (measured, native and in the IDE): Null 94, "x" 13, and 40000, 32768, 70000&,
         // -32769 and "40000" all 6, where 32767 is 9; True, Empty, -1 and 1.5 (which rounds to 2) name no dimension of a
-        // one-dimensional array, so 9. An omitted Optional is 13, as an Error value is: it is passed, not left out, so it
-        // is not read as dimension 1.
+        // one-dimensional array, so 9. An Error value is 13 (#7992), and so is an omitted Optional: it is passed, not left
+        // out, so it is not read as dimension 1.
         if (a.Count > 1 && a[1].IsMissing)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
-        int dimension = Supplied(a, 1) ? Convert.ToInt32(NarrowNum(a[1], Vb6Value.ValueType.Integer).Value) : 1;
+        int dimension = Supplied(a, 1) ? Convert.ToInt32(NumericArgument(a[1], Vb6Value.ValueType.Integer).Value) : 1;
         // A dimension < 1 or > the array's rank is a trappable Subscript-out-of-range (Err 9, oracle-verified);
         // indexing bounds[dimension-1] directly would throw an ArgumentOutOfRangeException that On Error can't trap.
         if (dimension < 1 || dimension > array.Rank)
@@ -182,7 +182,7 @@ public partial class VB6BuiltIns
     // Null is 94, Nothing 91, an array and a string that is not a number 13, and 3E+10 is 6. An object is read as it is
     // converted. It read Nothing as 0, a binary compare, and passed Err on as an object.
     private static long CompareArgument(Vb6Value compare) =>
-        Convert.ToInt64(NarrowNum(compare, Vb6Value.ValueType.Long).Value);
+        Convert.ToInt64(NumericArgument(compare, Vb6Value.ValueType.Long).Value);
 
     // Filter's compare, measured: 0 is binary and 1 text. 2 (vbDatabaseCompare, which needs a database), any negative
     // value and True are 5. From 3 up, the rows are consistent with a Windows locale identifier: valid ones (3, 4, 5,

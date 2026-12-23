@@ -1,12 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels.Options"
              xmlns:automation="clr-namespace:HexIDE.Automation"
              mc:Ignorable="d" d:DesignWidth="460" d:DesignHeight="320"
              x:DataType="vm:DeveloperPageViewModel"
-             x:Class="HexIDE.Forms.Views.Options.DeveloperPageView">
+             x:Class="HexIDE.Forms.Views.Options.DeveloperPageView"
+             looks:CoreLook.Pinned="True">
     <DockPanel LastChildFill="True">
 
         <!-- Fixed "Here be dragons" warning banner (pinned at top; never scrolls away). -->

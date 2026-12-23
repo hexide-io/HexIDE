@@ -1,8 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:addins="clr-namespace:HexIDE.Addins"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
              x:DataType="addins:AddinToolWindowViewModel"
-             x:Class="HexIDE.Addins.AddinToolWindowView">
+             x:Class="HexIDE.Addins.AddinToolWindowView"
+             looks:CoreLook.Pinned="True">
+    <!-- Every add-in's tool window keeps the core look (#7491). An add-in can ask a security question in its own, as AI Chat's
+         approvals do, and it can't pin that itself. -->
     <!-- Hosted in code-behind (not a declarative bind): the addin's content is a single stateful Control,
          and Dock re-materialises this view on a dock move, so two views can briefly want the same control.
          The code-behind detaches it from any prior parent before adopting it, so the move just relocates it

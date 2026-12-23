@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using HexIDE.Events;
+using HexIDE.Forms.ViewModels;
 using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Lsp;
@@ -43,6 +44,9 @@ public class Vb6ToolchainService : IVb6ToolchainService
     private readonly NetworkOutputConsent networkOutput;
     private readonly ProgramPlaces places;
     private readonly BuildGuard builds;
+
+    // More than anyone could read before answering, so it's refused rather than cut: what was cut could be what matters.
+    private const int MostSwitchText = 4096;
 
     /// <summary>Whether a build of any kind holds the IDE's <see cref="BuildGuard"/>, a packaged Make's included (#7549).</summary>
     public bool IsBuilding => builds.IsHeld;
@@ -174,6 +178,38 @@ public class Vb6ToolchainService : IVb6ToolchainService
             make?.Reached(MakeOutcomes.Stage.Started);
         }
 
+        // The project file can also hand the compiler switches of its own, and one can name a file to write, whatever the project
+        // calls its program. So any the toolchain can't vouch for are shown and agreed to, before every build: a Yes isn't kept.
+        IReadOnlyList<string> switches;
+        try
+        {
+            switches = toolchain.SwitchesToAgree(projectFile);
+        }
+        catch (Exception ex)
+        {
+            await ReportThrownAsync(ex, project, make);
+            return default;
+        }
+        if (switches.Count > 0)
+        {
+            if (switches.Sum(line => CodeTrust.Whole(line).Length) > MostSwitchText)
+            {
+                make?.NotMade("the project file gives the compiler more switches than the question about them can show", true);
+                await windowManager.MessageBox(
+                    string.Format(_localization.GetString("Str.Dialog.BuildSwitches.TooLong"), CodeTrust.Shown(project.Name),
+                        CodeTrust.Shown(projectFile, most: 1024)),
+                    _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+                return default;
+            }
+            make?.AskingSwitches(switches);
+            if (!await windowManager.ShowDialog(ProgramPlacesViewModel.ForSwitches(project.Name, switches, _localization)))
+            {
+                make?.NotMade("permission to build with the project file's compiler switches was declined", false);
+                return default;
+            }
+            make?.Reached(MakeOutcomes.Stage.Started);
+        }
+
         // The program's name comes from the project. VB6 writes it where a path there points when it builds in place, and
         // the build would move it there, and Start with VB6 would start it there, so one that isn't a plain file name is
         // refused before VB6 starts (#5622).
@@ -266,7 +302,10 @@ public class Vb6ToolchainService : IVb6ToolchainService
             if (forRun && selected is not null && toolchain.Availability != ToolchainAvailability.Installed)
                 return (null, true);
             make?.Reached(MakeOutcomes.Stage.Writing);
-            outcome = await toolchain.BuildAsync(new ToolchainBuildRequest(project, projectFile, exePath, null, path => recovery = path));
+            outcome = await toolchain.BuildAsync(new ToolchainBuildRequest(project, projectFile, exePath, null, path => recovery = path)
+            {
+                AgreedSwitches = switches,
+            });
         }
         catch (Exception ex)
         {
