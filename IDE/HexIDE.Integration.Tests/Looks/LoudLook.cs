@@ -28,10 +28,10 @@ internal static class LoudLook
         LookRules.ThemeTypes.ToDictionary(type => type, Theme), typeof(LoudLook).Assembly);
 
     /// <summary>A window with the look, given its content after it, as the IDE's are.</summary>
-    internal static Window Show(Control content, double width = 900, double height = 700)
+    internal static Window Show(Control content, double width = 900, double height = 700, RegisteredLook? look = null)
     {
         var window = new Window { Width = width, Height = height };
-        LookScope.Apply(window, Create());
+        LookScope.Apply(window, look ?? Create());
         window.Content = content;
         window.Show();
         Settle(window);

@@ -74,14 +74,15 @@ reviews the trust slices (§2, §3).
 
 - [ ] 5.1 `HexIDE.Basic.Look`, MIT, binding to the core's copy of Classic.Avalonia's theme package. The packer
       refuses a look package that carries its own copy.
-- [ ] 5.2 Theme the common controls in design.md §10's first group, each with a `ClassicRenderTests` case at 100%,
+- [x] 5.2 Theme the common controls in design.md §10's first group, each with a `ClassicRenderTests` case at 100%,
       125% and 150%. First list, by reading the core themes, which parents give their item containers a theme through
-      `ItemContainerTheme`, and theme those parents too (design.md §10).
-- [ ] 5.3 For each control in §10's second and third groups (Dock, `DataGrid`, `ColorPicker`, the editor, and
+      `ItemContainerTheme`, and theme those parents too (design.md §10). Done 2026-12-22, in `RetroLookTests`. `Menu` is the
+      only such parent, and a test says so.
+- [x] 5.3 For each control in §10's second and third groups (Dock, `DataGrid`, `ColorPicker`, the editor, and
       HexIDE's own controls), decide whether to draw it in the look or leave it in the core look. Record each
-      decision in design.md, with its test.
+      decision in design.md, with its test. Done 2026-12-22 (design.md §10).
 - [ ] 5.4 The icon set, under the clean-room checklist, with provenance for each drawing (design.md §12).
-- [ ] 5.5 Fonts: the system's, per 0.1.
+- [x] 5.5 Fonts: the system's, per 0.1. Done 2026-12-22: the look names no font family.
 - [ ] 5.6 A live check in the Debug IDE at 150% scaling: the main window, a docked tool, Options, and a running
       program under the look. A person presses Allow at the add-in's first load, since automation can't answer that
       prompt.

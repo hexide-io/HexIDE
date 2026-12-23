@@ -1,0 +1,39 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+    The retro look (#7491): the IDE's chrome with Windows 95's bevels. HexIDE's registration check reads every theme here, and
+    refuses the whole look over one setter it doesn't allow (openspec/specs/ide-looks). So:
+      - a theme is keyed on the type it styles, and nothing else has a key;
+      - every colour is one of the colour theme's keys;
+      - a theme that would lose something the core's does is based on the core's, and keeps the names of its parts. The IDE's own
+        styles, the core's nested selectors and automation paths all go by those names.
+
+    Templates adapted from Avalonia 12.1.6, src/Avalonia.Themes.Simple/Controls. The check mark's outline is Classic.Avalonia's,
+    from WPF's Classic theme. On an Avalonia upgrade, compare those templates with that version's and carry its changes across.
+
+    The MIT License (MIT)
+
+    Copyright (c) AvaloniaUI OÜ
+    Copyright (c) 2024 BAndysc
+    Copyright (c) .NET Foundation and Contributors
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+    files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+    modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software
+    is furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+    OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+    LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+    IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+    -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://HexIDE.Basic.Look/Buttons.axaml" />
+        <ResourceInclude Source="avares://HexIDE.Basic.Look/Fields.axaml" />
+        <ResourceInclude Source="avares://HexIDE.Basic.Look/Lists.axaml" />
+        <ResourceInclude Source="avares://HexIDE.Basic.Look/Menus.axaml" />
+        <ResourceInclude Source="avares://HexIDE.Basic.Look/Frames.axaml" />
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

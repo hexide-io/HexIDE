@@ -149,6 +149,7 @@
     "Str.PropDesc.UseMaskColor": "האם להשתמש בצבע המסכה.",
     "Str.PropDesc.Index": "האינדקס של איבר במערך פקדים, או ריק עבור פקד יחיד.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland דרש Wayland מקורי, אך לא ניתן היה להתחבר לתצוגת Wayland: {0}. יש להגדיר את HEXIDE_PLATFORM לערך x11 או auto, או להסיר את המשתנה.",
-    "Str.Standalone.DownloadedCodeRefused": "הקוד של פרויקט זה הגיע מחוץ למחשב זה, ולכן הוא אינו מורץ כאן: {0}. כדי להריץ אותו בכל זאת, הפעילו את HexIDE.Standalone עם --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "הקוד של פרויקט זה הגיע מחוץ למחשב זה, ולכן הוא אינו מורץ כאן: {0}. כדי להריץ אותו בכל זאת, הפעילו את HexIDE.Standalone עם --allow-downloaded.",
+    "Str.Look.Retro": "רטרו"
   }
 }
