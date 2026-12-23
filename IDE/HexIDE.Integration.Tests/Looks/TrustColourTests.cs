@@ -15,6 +15,8 @@ using HexIDE.Addins;
 using HexIDE.AIChat.Views;
 using HexIDE.Automation;
 using HexIDE.Automation.Pipe;
+using HexIDE.Dap;
+using HexIDE.Debugging;
 using HexIDE.Dialogs;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Forms.Views;
@@ -110,6 +112,20 @@ public sealed class TrustColourTests : IDisposable
             // With their questions, since a button with no command is disabled and can't take the focus.
             case nameof(LanguageServerLaunchView):
                 return new LanguageServerLaunchView { DataContext = new LanguageServerLaunchViewModel("probe", "Probe", "probe.exe --stdio", new LocalizationService()) };
+            case nameof(AdapterLaunchView):
+                // Long enough to scroll, so its scroll bar is in the picture.
+                return new AdapterLaunchView
+                {
+                    DataContext = new AdapterLaunchViewModel(AdapterCommand.Of("C:\\Project\\launch.json", new DapLaunchConfiguration
+                    {
+                        Executable = "C:\\Tools\\adapter.exe",
+                        Arguments = [.. Enumerable.Range(1, 40).Select(i => $"--option-{i}")],
+                        WorkingDirectory = "C:\\Project",
+                        Environment = new() { ["NAME"] = "value" },
+                        AdapterId = "probe",
+                        Launch = JsonSerializer.SerializeToElement(new { }),
+                    }), changed: false, new CodeTrustQuestion("  • Module1.bas, marked as downloaded", true), new LocalizationService()),
+                };
             case nameof(AddinRevokedNotice):
                 return new AddinRevokedNotice { DataContext = new AddinRevokedNoticeViewModel(["Probe"], new LocalizationService()) };
             case nameof(WorkspaceArtifactConsentView):
@@ -169,7 +185,7 @@ public sealed class TrustColourTests : IDisposable
         nameof(AddinConsentDialog), nameof(AddinRevokedNotice), nameof(TrustChainView), nameof(WorkspaceArtifactConsentView),
         nameof(LanguageServerLaunchView), nameof(AddinOptionsPageView), nameof(AddinsOverviewPageView), nameof(DeveloperPageView),
         nameof(ServerChatToolsPageView), nameof(ProjectConsentsPageView), nameof(WorkspaceArtifactPageView), nameof(LookPageView),
-        nameof(ProgramPlacesView),
+        nameof(ProgramPlacesView), nameof(AdapterLaunchView),
     ];
 
     // The list above is kept by hand, and TrustSurfaceLookTests finds the views from the code and has each one pinned.
@@ -207,6 +223,7 @@ public sealed class TrustColourTests : IDisposable
     [InlineData("message box")]
     [InlineData(nameof(ProgramPlacesView))]
     [InlineData(nameof(LanguageServerLaunchView))]
+    [InlineData(nameof(AdapterLaunchView))]
     [InlineData(nameof(AddinRevokedNotice))]
     [InlineData(nameof(WorkspaceArtifactConsentView))]
     public void No_theme_hides_which_button_of_a_question_has_the_focus(string surface)

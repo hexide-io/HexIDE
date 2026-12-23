@@ -24,11 +24,13 @@ internal sealed partial class AdapterLaunchViewModel : ObservableObject, IDialog
         Executable = CodeTrust.Whole(command.Executable);
         ExecutableNote = NoteOn(command.ExecutableLead);
         Arguments = [.. command.Arguments.Select(argument => new PrivateText($"\"{CodeTrust.Whole(argument)}\""))];
+        ArgumentsHeading = string.Format(localization.GetString("Str.AdapterLaunch.Arguments"), Arguments.Count);
         WorkingDirectory = CodeTrust.Whole(command.WorkingDirectory);
         WorkingDirectoryNote = NoteOn(command.WorkingDirectoryLead);
         var removed = localization.GetString("Str.AdapterLaunch.Removed");
         Environment = [.. command.Environment.Select(variable =>
             new AdapterLaunchVariable(CodeTrust.Whole(variable.Key), new PrivateText(variable.Value is { } value ? $"\"{CodeTrust.Whole(value)}\"" : removed)))];
+        EnvironmentHeading = string.Format(localization.GetString("Str.AdapterLaunch.Environment"), Environment.Count);
         Code = code?.Files;
         RemovesMark = code is { RemovesMark: true } ? localization.GetString("Str.CodeTrust.RemovesMark") : null;
 
@@ -51,6 +53,9 @@ internal sealed partial class AdapterLaunchViewModel : ObservableObject, IDialog
     /// <summary>Each argument in quotes, so an empty one, or one with spaces at its end, can be seen.</summary>
     public IReadOnlyList<PrivateText> Arguments { get; }
 
+    /// <summary>What the list is, with how many are in it: it scrolls, and the count says there is more below.</summary>
+    public string ArgumentsHeading { get; }
+
     public bool HasArguments => Arguments.Count > 0;
     public string WorkingDirectory { get; }
 
@@ -58,6 +63,10 @@ internal sealed partial class AdapterLaunchViewModel : ObservableObject, IDialog
     public string? WorkingDirectoryNote { get; }
 
     public IReadOnlyList<AdapterLaunchVariable> Environment { get; }
+
+    /// <inheritdoc cref="ArgumentsHeading"/>
+    public string EnvironmentHeading { get; }
+
     public bool HasEnvironment => Environment.Count > 0;
 
     /// <summary>The files from outside this computer that a Yes also allows, one to a line, as the question before F5 lists them.</summary>

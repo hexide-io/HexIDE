@@ -335,7 +335,8 @@ Before a launch file starts its adapter, the IDE SHALL ask the person, unless th
 that launch file. The command is the resolved executable, the arguments in order, the working directory, and the name and
 value of each environment variable the file sets or removes, with where the executable and the working directory lead once
 links are followed. The question SHALL show all of it with nothing cut, and SHALL write a character that would start a
-line, reorder the text or not show as its code. It SHALL be a security prompt that no automation tool can answer, with
+line, reorder the text or not show as its code. Each of its lists SHALL say how many it holds, since a long one scrolls. No
+theme or look SHALL change how it is drawn. It SHALL be a security prompt that no automation tool can answer, with
 declining as its default. The IDE SHALL start the configuration it asked about, never the file read again.
 
 An add-in's launch SHALL NOT be asked about here: the person's consent to the add-in covers what its launches start.
@@ -365,6 +366,8 @@ An add-in's launch SHALL NOT be asked about here: the person's consent to the ad
 - **THEN** the agreement is kept in the user's profile, with a hash in place of the command, and never beside the launch file
   or the project
 - **AND** neither a log nor an automation reply gives an environment variable's value or an argument
+- **AND** a reply that says the question is open puts each name the launch file wrote on one line, cut short, and names at most
+  ten variables
 
 ### Requirement: A launch an add-in contributes SHALL run only when the user asks for it
 An add-in MAY contribute a debug launch: a title, which projects it runs, and what makes the launch

@@ -67,10 +67,45 @@ public class AdapterLaunchViewTests
                 top.Should().BeGreaterThanOrEqualTo(0);
                 (top + control.Bounds.Height).Should().BeLessThanOrEqualTo(window.ClientSize.Height, "{0} is in view", name);
             }
+            // The list scrolls, so a count is what says there is more below.
+            view.FindControl<TextBlock>("ArgumentsHeading")!.Text.Should().Be($"Arguments, in order ({arguments}):");
+            view.FindControl<TextBlock>("EnvironmentHeading")!.Text.Should().Be("Environment variables it is given (2):");
             view.FindControl<TextBlock>("CodeText")!.IsEffectivelyVisible.Should().Be(withCode);
             view.FindControl<TextBlock>("RemovesMarkText")!.IsEffectivelyVisible.Should().Be(withCode);
         }
         finally { window.Close(); }
+    }
+
+    // From No, the default, Tab reaches the list and then Yes, however many arguments there are, and Page Down scrolls the list.
+    [AvaloniaFact]
+    public void The_keyboard_reaches_the_list_and_Yes_without_a_stop_at_each_argument()
+    {
+        var vm = Question(60);
+        var view = new AdapterLaunchView { DataContext = vm };
+        var dialog = new DialogWindow { DataContext = vm, Content = view };
+        dialog.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var scroll = view.FindControl<ScrollViewer>("CommandScroll")!;
+            view.FindControl<Button>("NoButton")!.IsFocused.Should().BeTrue();
+
+            Press(Key.Tab, PhysicalKey.Tab);
+            scroll.IsFocused.Should().BeTrue();
+            Press(Key.PageDown, PhysicalKey.PageDown);
+            scroll.Offset.Y.Should().BeGreaterThan(100);
+
+            Press(Key.Tab, PhysicalKey.Tab);
+            view.FindControl<Button>("YesButton")!.IsFocused.Should().BeTrue();
+        }
+        finally { dialog.Close(); }
+
+        void Press(Key key, PhysicalKey physical)
+        {
+            dialog.KeyPress(key, RawInputModifiers.None, physical, null);
+            dialog.KeyRelease(key, RawInputModifiers.None, physical, null);
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     [AvaloniaTheory]

@@ -55,10 +55,11 @@ question, so you answer once ([untrusted code](untrusted-code.md)).
   folder lead somewhere else. One command is kept for each launch file, so going back to an earlier one asks again.
   To be asked about all of them again, delete that file while HexIDE is closed.
 - **Environment values and arguments are never written there.** Only a hash of the whole command is. The automation tools'
-  replies give the variables' names, but neither their values nor the arguments, since either can hold a password. The log has
+  replies name at most ten of the variables, and give neither their values nor the arguments, since either can hold a password. The log has
   none of these. A screenshot of the question shows what you see.
 - **What it doesn't notice:** a different program put at the same path, or a change to the file's `adapterId`, `launch` or
-  `breakpoints`. `launch` can name the program the adapter debugs, so read it in a launch file you didn't write.
+  `breakpoints`. `launch` can name the program the adapter debugs, so read it
+  in a launch file you didn't write ([#8170](https://github.com/hexide-io/HexIDE/issues/8170)).
 - **An add-in's launch doesn't ask.** Letting the add-in load is what agreed to what it starts.
 
 `appliesSavedEditsOnResume`, false when it is absent, says that the adapter applies the saved sources when the program

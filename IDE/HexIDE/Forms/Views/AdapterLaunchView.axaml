@@ -1,20 +1,24 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
              xmlns:automation="clr-namespace:HexIDE.Automation"
              x:DataType="vm:AdapterLaunchViewModel"
-             x:Class="HexIDE.Forms.Views.AdapterLaunchView">
+             x:Class="HexIDE.Forms.Views.AdapterLaunchView"
+             looks:CoreLook.Pinned="True">
     <UserControl.Styles>
-        <!-- What the launch file wrote, apart from HexIDE's own words, which are never in this face. -->
+        <!-- What the launch file wrote, apart from HexIDE's own words, which are never in this face. Tab stops at the list, which
+             Page Up and Page Down scroll, and not at each argument in it on the way from one button to the other. -->
         <Style Selector="SelectableTextBlock.written">
             <Setter Property="FontFamily" Value="Courier New" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="12,0,0,2" />
+            <Setter Property="KeyboardNavigation.IsTabStop" Value="False" />
         </Style>
     </UserControl.Styles>
     <StackPanel Margin="16" Spacing="12" Width="600">
         <TextBlock x:Name="PromptText" Text="{CompiledBinding Prompt}" TextWrapping="Wrap" />
-        <ScrollViewer x:Name="CommandScroll" MaxHeight="320" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="CommandScroll" MaxHeight="320" VerticalScrollBarVisibility="Auto" Focusable="True">
             <StackPanel Margin="0,0,16,0" Spacing="8">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource Str.AdapterLaunch.LaunchFile}" />
@@ -27,7 +31,7 @@
                                IsVisible="{CompiledBinding ExecutableNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </StackPanel>
                 <StackPanel IsVisible="{CompiledBinding HasArguments}">
-                    <TextBlock Text="{DynamicResource Str.AdapterLaunch.Arguments}" />
+                    <TextBlock x:Name="ArgumentsHeading" Text="{CompiledBinding ArgumentsHeading}" TextWrapping="Wrap" />
                     <ItemsControl x:Name="ArgumentList" ItemsSource="{CompiledBinding Arguments}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:PrivateText">
@@ -44,7 +48,7 @@
                                IsVisible="{CompiledBinding WorkingDirectoryNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </StackPanel>
                 <StackPanel IsVisible="{CompiledBinding HasEnvironment}">
-                    <TextBlock Text="{DynamicResource Str.AdapterLaunch.Environment}" />
+                    <TextBlock x:Name="EnvironmentHeading" Text="{CompiledBinding EnvironmentHeading}" TextWrapping="Wrap" />
                     <ItemsControl x:Name="EnvironmentList" ItemsSource="{CompiledBinding Environment}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:AdapterLaunchVariable">
