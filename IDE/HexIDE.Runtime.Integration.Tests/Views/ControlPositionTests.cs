@@ -285,6 +285,24 @@ public class ControlPositionTests
         run.Printed.Should().Equal("0 10", "380 10");
     }
 
+    // a-controls-enabled-inside-a-disabled-container.md, VB6 SP6, native and p-code: a disabled form disables its controls' windows,
+    // and a Timer and a menu have none.
+    [AvaloniaFact]
+    public void On_a_disabled_form_only_a_Timer_and_a_menu_keep_their_own_Enabled()
+    {
+        var run = RunLoad(Form(TwipsForm, TextBox + LabelAndButton + "   Begin VB.Timer Timer1\r\n      Left = 0\r\n      Top = 0\r\n   End\r\n"
+            + "   Begin VB.Menu mnuA\r\n      Caption = \"A\"\r\n      Begin VB.Menu mnuB\r\n         Caption = \"B\"\r\n      End\r\n   End\r\n"), """
+            Me.Enabled = False
+            Debug.Print Text1.Enabled & Label1.Enabled & Command1.Enabled & Timer1.Enabled & mnuA.Enabled & mnuB.Enabled
+            Text1.Enabled = True: Command1.Enabled = False
+            Debug.Print Text1.Enabled & Command1.Enabled
+            Me.Enabled = True
+            Debug.Print Text1.Enabled & Label1.Enabled & Command1.Enabled & Timer1.Enabled & mnuA.Enabled & mnuB.Enabled
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("FalseFalseFalseTrueTrueTrue", "FalseFalse", "TrueTrueFalseTrueTrueTrue");
+    }
+
     [AvaloniaFact]
     public void Loaded_zero_height_is_kept_until_assignment()
     {
