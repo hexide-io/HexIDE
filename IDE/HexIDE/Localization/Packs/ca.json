@@ -126,6 +126,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "No s'ha reprès i no s'ha desat res: no s'ha permès executar {0}.",
     "Str.Debug.SavedEdits.QuestionOpen": "No s'ha reprès: hi ha una pregunta que espera resposta. Responeu-la i després reprengueu.",
     "Str.Debug.External.EndTimeout": "L’adaptador de depuració {0} no ha respost a Finalitza i s’ha aturat després d’esperar {1} segons.",
+    "Str.Debug.External.LaunchWithdrawn": "La sessió de depuració ha finalitzat perquè el complement «{0}» ja no ofereix l'execució que la va iniciar.",
     "Str.Debug.External.BreakpointOptionNotText": "Entrada de punt d'interrupció {2} a '{1}': '{0}' ha de ser una cadena.",
     "Str.Debug.RunWith.Unavailable": "F5 està configurat per executar aquest projecte amb {0}, que ara no està disponible, de manera que s'executa a l'IDE. Per executar-lo a l'IDE d'ara endavant, trieu A l'IDE a Executa > F5 executa.",
     "Str.Debug.RunWith.Default": "F5 executa {0}. Canvieu-ho a Executa > F5 executa.",

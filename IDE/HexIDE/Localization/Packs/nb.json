@@ -127,6 +127,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Ikke fortsatt, og ingenting er lagret: kjøring av {0} ble ikke tillatt.",
     "Str.Debug.SavedEdits.QuestionOpen": "Ikke fortsatt: et spørsmål venter på svar. Svar på det, og fortsett deretter.",
     "Str.Debug.External.EndTimeout": "Feilsøkingsadapteren {0} svarte ikke på Avslutt og ble stoppet etter {1} sekunders venting.",
+    "Str.Debug.External.LaunchWithdrawn": "Feilsøkingsøkten ble avsluttet fordi tillegget '{0}' ikke lenger tilbyr oppstarten som startet den.",
     "Str.Debug.External.BreakpointOptionNotText": "Stoppunktoppføring {2} i '{1}': '{0}' må være en streng.",
     "Str.Debug.RunWith.Unavailable": "F5 er satt til å kjøre dette prosjektet med {0}, som ikke er tilgjengelig nå, så det kjøres i IDE-en. Velg I IDE-en under Kjør > F5 kjører for å kjøre det i IDE-en fra nå av.",
     "Str.Debug.RunWith.Default": "F5 kjører {0}. Endre dette under Kjør > F5 kjører.",

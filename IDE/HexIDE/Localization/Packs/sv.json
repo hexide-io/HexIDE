@@ -90,6 +90,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Fortsatte inte, och inget sparades: körning av {0} tilläts inte.",
     "Str.Debug.SavedEdits.QuestionOpen": "Fortsatte inte: en fråga väntar på svar. Svara på den och fortsätt sedan.",
     "Str.Debug.External.EndTimeout": "Felsökningsadaptern {0} svarade inte på Avsluta och stoppades efter {1} sekunders väntan.",
+    "Str.Debug.External.LaunchWithdrawn": "Felsökningssessionen avslutades eftersom tillägget '{0}' inte längre erbjuder den start som inledde den.",
     "Str.Debug.External.BreakpointOptionNotText": "Brytpunktspost {2} i '{1}': '{0}' måste vara en sträng.",
     "Str.Debug.RunWith.Unavailable": "F5 är inställd på att köra projektet med {0}, som inte är tillgänglig nu, så det körs i IDE:n. Välj I IDE:n under Kör > F5 kör för att köra det i IDE:n från och med nu.",
     "Str.Debug.RunWith.Default": "F5 kör {0}. Ändra detta under Kör > F5 kör.",

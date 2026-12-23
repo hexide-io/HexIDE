@@ -126,6 +126,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "No se reanudó ni se guardó nada: no se permitió ejecutar {0}.",
     "Str.Debug.SavedEdits.QuestionOpen": "No se reanudó: hay una pregunta pendiente de respuesta. Respóndala y, después, reanude.",
     "Str.Debug.External.EndTimeout": "El adaptador de depuración {0} no respondió a Finalizar y se detuvo tras esperar {1} segundos.",
+    "Str.Debug.External.LaunchWithdrawn": "La sesión de depuración finalizó porque el complemento «{0}» ya no ofrece el inicio que la puso en marcha.",
     "Str.Debug.External.BreakpointOptionNotText": "Entrada de punto de interrupción {2} en '{1}': '{0}' debe ser una cadena.",
     "Str.Debug.RunWith.Unavailable": "F5 está configurado para ejecutar este proyecto con {0}, que ahora no está disponible, así que se ejecuta en el IDE. Para ejecutarlo en el IDE de ahora en adelante, elija En el IDE en Ejecutar > F5 ejecuta.",
     "Str.Debug.RunWith.Default": "F5 ejecuta {0}. Cámbielo en Ejecutar > F5 ejecuta.",

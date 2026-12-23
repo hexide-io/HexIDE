@@ -127,6 +127,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Netęsta ir niekas neįrašyta: {0} paleisti neleista.",
     "Str.Debug.SavedEdits.QuestionOpen": "Netęsta: klausimas laukia atsakymo. Atsakykite į jį ir tęskite.",
     "Str.Debug.External.EndTimeout": "Derinimo adapteris {0} neatsakė į baigimo komandą ir buvo sustabdytas palaukus {1} sekundžių.",
+    "Str.Debug.External.LaunchWithdrawn": "Derinimo seansas baigtas, nes priedas „{0}“ nebesiūlo paleidimo, kuriuo jis buvo pradėtas.",
     "Str.Debug.External.BreakpointOptionNotText": "Stabdos taško įrašas {2} faile '{1}': '{0}' turi būti eilutė.",
     "Str.Debug.RunWith.Unavailable": "F5 nustatytas vykdyti šį projektą su {0}, kuris dabar nepasiekiamas, todėl projektas vykdomas IDE aplinkoje. Kad nuo šiol jis būtų vykdomas IDE aplinkoje, pasirinkite Vykdymas > F5 vykdo > IDE aplinkoje.",
     "Str.Debug.RunWith.Default": "F5 paleidžia {0}. Keiskite meniu Vykdymas > F5 vykdo.",

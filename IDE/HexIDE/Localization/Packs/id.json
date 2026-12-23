@@ -127,6 +127,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Tidak dilanjutkan, dan tidak ada yang disimpan: menjalankan {0} tidak diizinkan.",
     "Str.Debug.SavedEdits.QuestionOpen": "Tidak dilanjutkan: sebuah pertanyaan menunggu jawaban. Jawab dulu, lalu lanjutkan.",
     "Str.Debug.External.EndTimeout": "Adaptor debug {0} tidak merespons Akhiri dan dihentikan setelah menunggu {1} detik.",
+    "Str.Debug.External.LaunchWithdrawn": "Sesi debug berakhir karena add-in '{0}' tidak lagi menawarkan peluncuran yang memulainya.",
     "Str.Debug.External.BreakpointOptionNotText": "Entri titik henti {2} di '{1}': '{0}' harus berupa string.",
     "Str.Debug.RunWith.Unavailable": "F5 diatur untuk menjalankan proyek ini dengan {0}, yang sekarang tidak tersedia, jadi proyek berjalan di IDE. Untuk menjalankannya di IDE mulai sekarang, pilih Di IDE pada Jalankan > F5 menjalankan.",
     "Str.Debug.RunWith.Default": "F5 menjalankan {0}. Ubah melalui Jalankan > F5 menjalankan.",

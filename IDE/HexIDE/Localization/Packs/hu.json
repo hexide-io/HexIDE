@@ -127,6 +127,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Nem folytatódott, és semmi sem lett mentve: a(z) {0} futtatása nem lett engedélyezve.",
     "Str.Debug.SavedEdits.QuestionOpen": "Nem folytatódott: egy kérdés válaszra vár. Válaszoljon rá, majd folytassa.",
     "Str.Debug.External.EndTimeout": "A(z) {0} hibakeresési adapter nem válaszolt a Befejezés parancsra, és {1} másodperc várakozás után leállt.",
+    "Str.Debug.External.LaunchWithdrawn": "A hibakeresési munkamenet véget ért, mert a(z) „{0}” bővítmény már nem kínálja azt az indítást, amellyel elkezdődött.",
     "Str.Debug.External.BreakpointOptionNotText": "A(z) '{1}' fájl {2}. töréspont-bejegyzése: a(z) '{0}' értéke csak karakterlánc lehet.",
     "Str.Debug.RunWith.Unavailable": "Az F5 úgy van beállítva, hogy ezt a projektet ezzel futtassa: {0}, ez azonban most nem érhető el, ezért az IDE-ben fut. Ha mostantól az IDE-ben szeretné futtatni, válassza a Futtatás > F5 futtatja > Az IDE-ben elemet.",
     "Str.Debug.RunWith.Default": "Az F5 ezt futtatja: {0}. Módosítsa a Futtatás > F5 futtatja menüben.",

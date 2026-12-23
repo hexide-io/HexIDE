@@ -127,6 +127,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Not resumed, and nothing saved: running {0} wasn't allowed.",
     "Str.Debug.SavedEdits.QuestionOpen": "Not resumed: a question is waiting for an answer. Answer it, then resume.",
     "Str.Debug.External.EndTimeout": "Debug adapter {0} did not respond to End and was stopped after waiting {1} seconds.",
+    "Str.Debug.External.LaunchWithdrawn": "The debug session ended because add-in '{0}' no longer offers the launch that started it.",
     "Str.Debug.External.BreakpointOptionNotText": "Breakpoint entry {2} in '{1}': '{0}' must be a string.",
     "Str.Debug.RunWith.Unavailable": "F5 is set to run this project with {0}, which isn't available now, so it runs in the IDE. To run it in the IDE from now on, choose In the IDE under Run > F5 Runs.",
     "Str.Debug.RunWith.Default": "F5 runs {0}. Change it under Run > F5 Runs.",

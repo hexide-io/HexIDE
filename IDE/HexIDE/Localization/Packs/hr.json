@@ -160,6 +160,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Nije nastavljeno i ništa nije spremljeno: pokretanje {0} nije dopušteno.",
     "Str.Debug.SavedEdits.QuestionOpen": "Nije nastavljeno: pitanje čeka odgovor. Odgovorite na njega, a zatim nastavite.",
     "Str.Debug.External.EndTimeout": "Prilagodnik za otklanjanje pogrešaka {0} nije odgovorio na naredbu Završi i zaustavljen je nakon čekanja od {1} sekundi.",
+    "Str.Debug.External.LaunchWithdrawn": "Sesija otklanjanja pogrešaka završila je jer dodatak „{0}” više ne nudi pokretanje kojim je započeta.",
     "Str.Debug.External.BreakpointOptionNotText": "Unos točke prekida {2} u '{1}': '{0}' mora biti niz znakova.",
     "Str.Debug.RunWith.Unavailable": "F5 je postavljen da ovaj projekt pokreće s {0}, koji sada nije dostupan, pa se pokreće u IDE-u. Da biste ga odsad pokretali u IDE-u, odaberite U IDE-u pod Pokretanje > F5 pokreće.",
     "Str.Debug.RunWith.Default": "F5 pokreće {0}. Promijenite to pod Pokretanje > F5 pokreće.",
