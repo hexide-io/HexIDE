@@ -71,6 +71,12 @@ public partial class ProjectService
     private void Listed(string projectFile, string groupFile) =>
         listedBy[Path.GetFullPath(projectFile)] = Path.GetFullPath(groupFile);
 
+    // The project's path is expanded, as Listed and GroupFileFor expand it: kept as written, a short name would be a key the
+    // save never looks up, and it would ask nothing. A restore has already asked whether that file exists, so expanding it
+    // touches nothing new. Nothing has judged the group's path, so that one is made full by its text.
+    public void RecoveredListing(string projectFile, string groupFile) =>
+        listedBy.TryAdd(Path.GetFullPath(projectFile), LocalPath.FullPath(groupFile));
+
     /// <summary>The group file a project's own file is judged against: where this save writes the group, or else where the
     /// group was opened from, or else, with no group file now, the one that last listed it. Null when none ever has.</summary>
     private string? GroupFileFor(IReadOnlyList<Destination> destinations, ProjectDefinition project)

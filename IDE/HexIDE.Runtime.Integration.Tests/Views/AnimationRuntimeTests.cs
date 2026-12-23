@@ -2,7 +2,9 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
@@ -55,6 +57,29 @@ public class AnimationRuntimeTests
             Debug.Print Animation1.CausesValidation, Animation1.ToolTipText, Animation1.Tag, Animation1.HelpContextID
             Debug.Print Animation1.Width, Animation1.Height
             """)).Should().Equal("False", "False", "0", "True", "-2147483633", "0", "True", "True", "", "", "0", "2400", "1200");
+    }
+
+    // #7644 round 3 keeps main's en-GB interpretation of a carried Left with a comma.
+    [AvaloniaTheory]
+    [InlineData("en-GB")]
+    [InlineData("de-DE")]
+    public void A_carried_position_matches_main_under_english(string culture)
+    {
+        using var locale = VbLocale.Use(new CultureInfo(culture, false));
+        var thread = Thread.CurrentThread;
+        var previous = thread.CurrentCulture;
+        try
+        {
+            thread.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            var (_, canvas, _, _) = ContainerRuntimeHarness.Spawn(Form.Replace("Left = 120", "Left = 100,5"));
+            var animation = ContainerRuntimeHarness.Child(canvas, "Animation1");
+
+            Canvas.GetLeft(animation).Should().Be(1005.0 / 15);
+        }
+        finally
+        {
+            thread.CurrentCulture = previous;
+        }
     }
 
     [AvaloniaTheory]

@@ -73,6 +73,7 @@ internal static class ObjectAsValue
         FormControls => throw new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment),
         // And Forms: `v = Forms` is 450, and v stays Empty (measured, #2496).
         VbForms => throw new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment),
+        PanelPicture { AmbientPalette: true } => new Vb6Value(0L),
         PanelPicture => throw new NotImplementedException("Picture default Handle is not implemented (#2626)"),
         ICSharpProxy => throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
         _ => value,
@@ -102,6 +103,8 @@ internal static class ObjectAsValue
         StatusBarPanel panel => new Vb6Value(panel.Text),
         ImageComboItem item => new Vb6Value(item.Text),
         ImageComboItems => throw ImageComboItems.Unmeasured(),
+        // It reads as its zero handle: VarType is 3 and IsNumeric True (measured, #7699, oracle PR #7721).
+        PanelPicture { AmbientPalette: true } => new Vb6Value(0L),
         _ => value,
     };
 

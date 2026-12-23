@@ -1415,6 +1415,12 @@ automation name, or else its text, and SHALL list that name, never a type name, 
 - **WHEN** a path names an item whose header is a TextBlock and whose automation name is its text
 - **THEN** the item is reached, and a miss in that menu lists it by that name
 
+#### Scenario: A toolchain's menu header contains a slash
+- **WHEN** the path cannot be resolved segment by segment and the remainder names a toolchain entry under
+  File > Make With, File > Make Uses, Run > Start Once With or Run > F5 Runs
+- **THEN** the tool SHALL match the entire remainder as that entry's header, including any leading slash
+- **AND** a path that resolves segment by segment SHALL keep that match
+
 ### Requirement: A Make from the menu SHALL say what it made, or why it made nothing
 When `invoke_menu_item` starts a Make, its reply SHALL wait for Make to end and SHALL name the program and project it
 wrote, with their sizes and whether the program wrote over a file. Otherwise it SHALL give why nothing was written, and
@@ -1873,7 +1879,8 @@ F5's choice, and an unknown name SHALL be refused with the available names.
 #### Scenario: F5 makes and starts with an installed toolchain
 - **WHEN** `run_project` is called without `runner` and F5 is set to make and start with an installed toolchain
 - **THEN** the tool SHALL refuse without starting anything and name the project, the toolchain and the localized
-  `invoke_menu_item` path under Run > Start Once With
+  `invoke_menu_item` path under Run > Start Once With, including any suffix that identifies the chosen toolchain
+- **AND** each add-in launch SHALL be asked once whether it claims the project
 - **AND** the reply SHALL explain that the step tools cannot follow the built program and list the offered runners
 
 #### Scenario: F5's make-and-start choice is unavailable

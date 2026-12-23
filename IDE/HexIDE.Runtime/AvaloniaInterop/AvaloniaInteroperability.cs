@@ -346,12 +346,14 @@ public static class AvaloniaInteroperability
     private static bool TrySet(Control control, PropertyClass property, Vb6Value value, bool byReference, bool fromMove)
     {
         VBProps.RefuseIfRemoved(control);
+        if (ReferenceEquals(property, VBProperties.AlignProperty))
+            MdiFormLayout.Of(control)?.RefuseRightBoxChange(control, "Align");
         if (control is VBTimer && !TimerMembers.HasProperty(property.Name))
             return false;
         // Style shares its name with other controls' properties; refuse before their conversion/checks (#913).
         if (control is VBCommandButton && property.Name.Equals("Style", StringComparison.OrdinalIgnoreCase))
             throw TextBoxMembers.ReadOnlyAtRunTime("Style");
-        RefuseUnmeasuredColour(control, property);
+        CheckScrollBarColour(control, property.Name);
         if (control is VBTimer && ControlPositions.IsPosition(property))
             throw IdentityMembers.ReadOnlyAtRunTime(property.Name);
         if (control is VBImage image && ReferenceEquals(property, VBProperties.PictureProperty)
@@ -607,11 +609,14 @@ public static class AvaloniaInteroperability
         return Enum.IsDefined(type, number) ? number : throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
     }
 
-    private static void RefuseUnmeasuredColour(Control control, PropertyClass property)
+    internal static bool IsScrollBarColour(Control control, string name) => control is VBScrollBar
+        && (name.Equals("BackColor", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("ForeColor", StringComparison.OrdinalIgnoreCase));
+
+    private static void CheckScrollBarColour(Control control, string name)
     {
-        if (control is VBScrollBar && (ReferenceEquals(property, VBProperties.BackColorProperty)
-                                      || ReferenceEquals(property, VBProperties.ForeColorProperty)))
-            throw new NotImplementedException($"A scroll bar's {property.Name} is not measured (#801)");
+        if (IsScrollBarColour(control, name))
+            throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
     }
 
     public static bool TryGet(Control c, PropertyClass property, out Vb6Value value)
@@ -623,7 +628,7 @@ public static class AvaloniaInteroperability
             value = default;
             return false;
         }
-        RefuseUnmeasuredColour(c, property);
+        CheckScrollBarColour(c, property.Name);
         if (c is VBTimer timer && ReferenceEquals(property, VBProperties.IntervalProperty))
         {
             value = new Vb6Value((long)timer.Interval);
@@ -741,8 +746,7 @@ public static class AvaloniaInteroperability
         {
             if (byName.ContainsKey(property.Name))
                 continue;
-            if (c is VBScrollBar && (ReferenceEquals(property, VBProperties.BackColorProperty)
-                                    || ReferenceEquals(property, VBProperties.ForeColorProperty)))
+            if (IsScrollBarColour(c, property.Name))
                 continue;
             // A control with no Font doesn't list one, rather than listing the 438 a read of it raises (#934).
             if (ReferenceEquals(property, VBProperties.FontProperty) && ControlFont.IsAbsent(c))

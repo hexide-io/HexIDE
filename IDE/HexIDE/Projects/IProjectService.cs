@@ -187,6 +187,13 @@ public interface IProjectService
     bool RecoveredMatches(ModuleDefinition module, HexIDE.Recovery.UnsavedFile content);
 
     /// <summary>
+    /// Records, for a project about to be opened from its backup, that <paramref name="groupFile"/> listed the project file at
+    /// <paramref name="projectFile"/>, so a save of it asks as it would have in the session that ended (#6030). A listing
+    /// this session has seen for itself stands.
+    /// </summary>
+    void RecoveredListing(string projectFile, string groupFile);
+
+    /// <summary>
     /// Adds a recovered form or module that <paramref name="project"/> doesn't have, with no file, and returns it. Null
     /// when it has no content, its name is taken, or its text can't be read.
     /// </summary>

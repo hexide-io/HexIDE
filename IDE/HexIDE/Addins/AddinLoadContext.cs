@@ -58,13 +58,11 @@ internal sealed class AddinLoadContext : AssemblyLoadContext
         _managedByName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in manifest.Files)
         {
-            var ext = Path.GetExtension(f.Path);
-            if (!ext.Equals(".dll", StringComparison.OrdinalIgnoreCase) &&
-                !ext.Equals(".exe", StringComparison.OrdinalIgnoreCase))
+            // The registry refuses a package that lists an assembly outside its folder; none is mapped here either (#6416).
+            if (!AddinPackagePath.IsAssembly(f.Path) || AddinPackagePath.Inside(packageDir, f.Path) is not { } path)
                 continue;
             // Last-writer-wins on duplicate simple names is acceptable; packages are flat in practice.
-            _managedByName[Path.GetFileNameWithoutExtension(f.Path)] =
-                Path.GetFullPath(Path.Combine(packageDir, f.Path));
+            _managedByName[Path.GetFileNameWithoutExtension(path)] = path;
         }
     }
 

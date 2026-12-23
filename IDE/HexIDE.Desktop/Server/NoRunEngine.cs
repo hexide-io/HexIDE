@@ -30,16 +30,16 @@ internal static class NoRunEngine
         var who = none.Project.ContributorTitle is { } title ? $", which the add-in {title} read" : "";
         var cannot = $"No run engine in this IDE runs '{none.Project.Name}'{who} directly, so the step tools can't start it.";
         var alternatives = none.Launches.Count > 0 ? WithLaunches(none, strings, listed) : WithNoLaunch(strings);
-        if (none.MakeAndStartCaptionKeys.Count == 0)
+        if (none.MakeAndStartHeaders.Count == 0)
             return $"{cannot} {alternatives}";
 
-        var paths = none.MakeAndStartCaptionKeys.Select(key => $"'{MakeAndStartMenuPath(strings, key)}'");
+        var paths = none.MakeAndStartHeaders.Select(header => $"'{MakeAndStartMenuPath(strings, header)}'");
         return $"{cannot} To make and start it with a toolchain, invoke_menu_item with {string.Join(" or ", paths)}. {alternatives}";
     }
 
-    internal static string MakeAndStartMenuPath(ILocalizationService strings, string captionKey) =>
+    internal static string MakeAndStartMenuPath(ILocalizationService strings, string header) =>
         $"{MenuPathOf(strings, "Str.Menu.Run", "Str.Menu.Run.StartWith")}/"
-        + MenuPath.StripAccessKey(MakeAndStartToolchains.Header(strings, captionKey));
+        + MenuPath.StripAccessKey(header);
 
     private static string WithLaunches(NoEngineStartup none, ILocalizationService strings, bool listed)
     {

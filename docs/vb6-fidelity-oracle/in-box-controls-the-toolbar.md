@@ -1410,7 +1410,15 @@ The projects were built as w8 to w13. Here they're called **w10 to w15**, since 
 | w14 | A A A A p | 1-3; 4 at 599.811; **5 alone at 1170.142, 390.0473 high**, still 600 wide | 2370 |
 | w15 | A A A A s, w7's buttons, the client narrowed to 2400 (160 px) | one row | 660 |
 
-Every first row is at `Top` 30.04725, a button is 569.7638 high, and a row's `Left`s run from 0 as before.
+Every first row is at `Top` 30.04725, and a button is 569.7638 high. The `Left`s, as printed after the narrowing:
+
+| Row | Its buttons' `Left` |
+|---|---|
+| the first, w10 to w12 and w14 | 0, 569.7638, 1140.095 |
+| the only one, w13 | 0, 569.7638, 1140.095, 1709.858 |
+| the only one, w15 | 0, 569.7638, 1140.095, 1709.858, 2280.189 |
+| the second, w10 | 0, 569.7638 |
+| every other later row | 0 |
 
 **What the rows show:**
 - **A separator after a break takes a row of its own even where it fits** (w10, w11, and w7 above). In w10 it would

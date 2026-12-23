@@ -24,6 +24,8 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
 
     internal bool SaveLayoutUnmeasured { get; init; }
     internal bool FromCursor { get; init; }
+    /// <summary>A resource group's icon, whose picture is 32 by 32 whatever its image's own size (#3969).</summary>
+    internal bool FromResource { get; }
     internal bool HasInvertingPixels { get; init; }
 
     // The LoadPicture sources measured for PictureBox.Picture and Image.Picture (oracle PR #6578).
@@ -33,6 +35,9 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     // Measured on an empty OLE container's DragIcon and MouseIcon (oracle PR #5333).
     // Also measured on a form's empty MouseIcon, including after assignment (oracle PR #6477).
     internal bool EmptyHandleMeasured { get; set; }
+
+    // #7581 measured the Palette picture's Handle.
+    internal bool AmbientPalette { get; init; }
 
     /// <summary>The pixel size a PNG's IHDR declares, for one that doesn't decode (#4967); null for any other picture.</summary>
     private Avalonia.PixelSize? DeclaredSize { get; init; }
@@ -58,6 +63,7 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     internal PanelPicture(byte[] file, bool resourceIcon = false)
     {
         FileBytes = file;
+        FromResource = resourceIcon;
         bitmap = new(() =>
         {
             // A picture holding a PNG was let in by FromFile's png, so it is drawn (#4967).
@@ -250,6 +256,22 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         }
         if (selected < 0) selected = 6;
         return truncated < 0 || truncated == selected ? selected : -1;
+    }
+
+    /// <summary>An icon file cut down to the one image VB6 takes from it (#4623, #4748), or null when it can't be read.</summary>
+    internal static byte[]? SelectedIcon(byte[] file)
+    {
+        if (SelectIconEntry(file, cursor: false) is not (>= 0 and var selected)) return null;
+        if (BitConverter.ToUInt16(file, 4) == 1) return file;
+        var length = (int)BitConverter.ToUInt32(file, selected + 8);
+        var start = (int)BitConverter.ToUInt32(file, selected + 12);
+        var single = new byte[22 + length];
+        file.AsSpan(0, 4).CopyTo(single);
+        single[4] = 1;
+        file.AsSpan(selected, 12).CopyTo(single.AsSpan(6));
+        single[18] = 22;
+        file.AsSpan(start, length).CopyTo(single.AsSpan(22));
+        return single;
     }
 
     private static byte[] LoadPictureIcon(byte[] file, bool cursor, out bool hasInvertingPixels)
@@ -483,11 +505,13 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     public bool TryGetProperty(string name, out Vb6Value value)
     {
         value = default;
-        if (EmptyHandleMeasured && FileBytes.Length == 0 && name.Equals("Handle", StringComparison.OrdinalIgnoreCase))
+        if ((EmptyHandleMeasured || AmbientPalette) && FileBytes.Length == 0 && name.Equals("Handle", StringComparison.OrdinalIgnoreCase))
         {
             value = new Vb6Value(0L);
             return true;
         }
+        if (AmbientPalette && !name.Equals("Type", StringComparison.OrdinalIgnoreCase))
+            throw PaletteMember(name);
         // Empty Type is measured by #3426; native handles remain refused (#2626).
         if (FileBytes.Length == 0 && name.Equals("Type", StringComparison.OrdinalIgnoreCase))
         {
@@ -526,6 +550,11 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         throw new NotImplementedException($"Panel.Picture.{name} is not implemented (#4882)");
     }
 
-    public bool TrySetProperty(string name, Vb6Value value) => throw new NotImplementedException($"Panel.Picture.{name} is not implemented (#4882)");
-    public void Call(string method, List<Vb6Value> args) => throw new NotImplementedException($"Panel.Picture.{method} is not implemented (#4882)");
+    // Measured (#7699, oracle PR #7721): these three are 438 on the empty Palette. Its other members are unmeasured.
+    private static Exception PaletteMember(string name) => name.ToLowerInvariant() is "keeporiginalformat" or "attributes" or "curdc"
+        ? new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod)
+        : new NotImplementedException($"Ambient.Palette.{name} is not implemented (#7699)");
+
+    public bool TrySetProperty(string name, Vb6Value value) => throw (AmbientPalette ? PaletteMember(name) : new NotImplementedException($"Panel.Picture.{name} is not implemented (#4882)"));
+    public void Call(string method, List<Vb6Value> args) => throw (AmbientPalette ? PaletteMember(method) : new NotImplementedException($"Panel.Picture.{method} is not implemented (#4882)"));
 }

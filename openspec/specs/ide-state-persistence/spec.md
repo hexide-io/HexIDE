@@ -17,20 +17,46 @@ saved settings/layout are bypassed, and window/layout changes and resets stay in
 ### Requirement: Window geometry SHALL be restored
 The IDE SHALL record its window's size, position and maximised state, and restore them on the next launch.
 
+#### Scenario: Reopening after resizing
+- **WHEN** the IDE is resized or moved and then restarted
+- **THEN** it reopens with the same geometry
+
+#### Scenario: Reopening after working maximised
+- **WHEN** the IDE was maximised when it closed
+- **THEN** it reopens maximised
+
 This is the adjustment everyone makes first and notices most. Restoring the maximised state separately from
 the size matters: a window restored to its pre-maximised bounds by a developer who always works maximised
 looks like the setting did not take.
 
-The saved geometry SHALL be the normal restore bounds even while maximised. State, move and resize
-changes SHALL be saved after a 250 ms debounce so restoring waits for settled bounds; clean shutdown
-SHALL flush pending geometry. A forced stop can lose changes within that interval.
+### Requirement: Geometry changes SHALL be saved after a debounce
+State, move and resize changes SHALL be saved after a 250 ms debounce so restoring waits for settled bounds;
+clean shutdown SHALL flush pending geometry. A forced stop can lose changes within that interval.
+
+#### Scenario: Reopening after a forced stop
+- **WHEN** the IDE is restored from maximised, resized or moved, and forcibly stopped after the debounce
+- **THEN** the next launch uses the settled normal bounds
+- **AND** a maximised session retains those bounds for a later restore
+
+### Requirement: Normal restore bounds SHALL survive maximisation
+The saved geometry SHALL be the normal restore bounds even while maximised.
 Normal bounds SHALL be sampled at save time, after state transitions settle, rather than from individual
 move/resize events that can precede the maximised state notification. On a maximised launch, the saved
 normal size SHALL be applied by layout to the platform window before requesting maximisation.
+
+#### Scenario: Native maximisation reports geometry before state
+- **WHEN** the host sends maximised move/resize events while the window still reports Normal
+- **AND** the host reports Maximized before the debounce expires
+- **THEN** the saved geometry retains the previous normal bounds with the Maximized flag
+
+#### Scenario: Restoring after a maximised relaunch
+- **WHEN** the IDE launches with saved Maximized state and normal bounds of 860 by 640
+- **AND** the developer un-maximises it
+- **THEN** its normal client size is 860 by 640
+
+### Requirement: Restored normal bounds SHALL fit the working area
 Restored normal bounds, including defaults, SHALL fit the selected screen's working area, accounting
-for screen scaling and window decorations. On Windows the fit SHALL exclude invisible resize borders,
-measured by comparing GetWindowRect with DWM extended frame bounds. If that measurement is unavailable,
-and on other platforms, the fit SHALL use Avalonia FrameSize. The size SHALL NOT be reduced below the window's minimum
+for screen scaling and window decorations. The size SHALL NOT be reduced below the window's minimum
 size; when that minimum exceeds the working area, its position SHALL use that area's origin.
 A position on a disconnected monitor SHALL use the primary working area. Bounds already fitting the
 working area SHALL remain unchanged.
@@ -45,70 +71,22 @@ working area SHALL remain unchanged.
 - **WHEN** saved 860 by 640 normal bounds at (0,0) fit the working area
 - **THEN** they are restored unchanged
 
-#### Scenario: Reopening after a forced stop
-- **WHEN** the IDE is restored from maximised, resized or moved, and forcibly stopped after the debounce
-- **THEN** the next launch uses the settled normal bounds
-- **AND** a maximised session retains those bounds for a later restore
+### Requirement: Fitting restored bounds SHALL account for window decorations
+On Windows the fit SHALL exclude invisible resize borders,
+measured by comparing GetWindowRect with DWM extended frame bounds. If that measurement is unavailable,
+and on other platforms, the fit SHALL use Avalonia FrameSize.
 
-#### Scenario: Native maximisation reports geometry before state
-- **WHEN** the host sends maximised move/resize events while the window still reports Normal
-- **AND** reports Maximized before the debounce expires
-- **THEN** the saved geometry retains the previous normal bounds with the Maximized flag
+#### Scenario: Windows supplies the frame bounds
+- **WHEN** the fit can compare GetWindowRect with DWM extended frame bounds on Windows
+- **THEN** the fit excludes invisible resize borders
 
-#### Scenario: Restoring after a maximised relaunch
-- **WHEN** the IDE launches with saved Maximized state and normal bounds of 860 by 640
-- **AND** the developer un-maximises it
-- **THEN** its normal client size is 860 by 640
-
-#### Scenario: Reopening after resizing
-- **WHEN** the IDE is resized or moved and then restarted
-- **THEN** it reopens with the same geometry
-
-#### Scenario: Reopening after working maximised
-- **WHEN** the IDE was maximised when it closed
-- **THEN** it reopens maximised
+#### Scenario: Frame measurement is unavailable
+- **WHEN** the measurement is unavailable on Windows or the IDE runs on another platform
+- **THEN** the fit uses Avalonia FrameSize
 
 ### Requirement: The tool window arrangement SHALL be restored
 The IDE SHALL record which tool windows are open, where they are docked, and their sizes, and restore that
-arrangement on the next launch. It SHALL also restore floating tool windows, including their tab order,
-active tool, DIP bounds and window state, while retaining their home dock placements.
-
-Which panels a developer keeps open is a working style, not a preference to re-express each morning —
-someone who closed the toolbox because they work in code did so deliberately. Sizes matter as much as
-visibility: a properties panel restored to a default width is one the developer has to widen again before
-they can read it.
-
-#### Scenario: Reopening floating tools
-- **WHEN** the IDE exits with floating tool windows open
-- **THEN** it SHALL save each window's tool keys in tab order, active key, DIP bounds and state before closing the hosts
-- **AND** present those windows once the main window and its docking control are attached on the next launch or a layout switch, retaining the tools' home dock slots for docking back
-- **AND** a window that cannot be presented SHALL return its tools to their home dock slots
-- **AND** unknown tool keys SHALL be skipped, and windows left empty SHALL not open
-- **AND** bounds on a disconnected monitor SHALL return to the owner's screen, with the frame fitted inside its working area
-- **AND** manifests without a floating list SHALL retain their existing docked restoration behavior
-
-#### Scenario: Switching layouts with floating tools
-- **WHEN** a panel layout is replaced
-- **THEN** the outgoing layout's owned tool windows SHALL close without returning their tools into the arriving layout
-- **AND** the arriving layout SHALL present exactly one owned window per saved floating entry
-- **AND** repeated switches SHALL not leave duplicate hosts
-
-#### Scenario: Returning a restored tab group
-- **WHEN** a restored floating window closes
-- **THEN** its tools SHALL return in order to their home tab group with its saved proportion and visible height
-- **AND** a manifest without topology SHALL reconstruct the group from the floating entry for tools sharing a home region
-
-#### Scenario: Every tool in a region floats
-- **WHEN** every tool in a region is floating during layout capture
-- **THEN** each tool SHALL retain its loaded or last docked home proportion across saves
-- **AND** returning tools with zero or missing saved home proportions SHALL use their slot defaults so they remain visible
-
-#### Scenario: Cancelling exit with floating tools
-- **WHEN** the main window begins closing while tools are floating
-- **THEN** its owned hosts SHALL retain their tools until the layout is saved
-- **WHEN** the exit is cancelled
-- **THEN** each host SHALL remain visible with its tabs and caption intact
-- **AND** only a close of the host itself SHALL return its tools to the workspace
+arrangement on the next launch.
 
 #### Scenario: Toolbox home
 - **WHEN** the IDE starts without recorded state or resets its window layout
@@ -142,13 +120,50 @@ they can read it.
 - **THEN** it SHALL be recorded as open in its home region
 - **AND** a tool absent from the live tree is still recorded as closed, even if its owner reference remains
 
+Which panels a developer keeps open is a working style, not a preference to re-express each morning —
+someone who closed the toolbox because they work in code did so deliberately. Sizes matter as much as
+visibility: a properties panel restored to a default width is one the developer has to widen again before
+they can read it.
+
+### Requirement: The IDE restores floating tool windows
+It SHALL also restore floating tool windows, including their tab order,
+active tool, DIP bounds and window state, while retaining their home dock placements.
+
+#### Scenario: Reopening floating tools
+- **WHEN** the IDE exits with floating tool windows open
+- **THEN** it SHALL save each window's tool keys in tab order, active key, DIP bounds and state before closing the hosts
+- **AND** the IDE SHALL present those windows once the main window and its docking control are attached on the next launch or a layout switch, retaining the tools' home dock slots for docking back
+- **AND** a window that cannot be presented SHALL return its tools to their home dock slots
+- **AND** unknown tool keys SHALL be skipped, and windows left empty SHALL not open
+- **AND** bounds on a disconnected monitor SHALL return to the owner's screen, with the frame fitted inside its working area
+- **AND** manifests without a floating list SHALL retain their existing docked restoration behavior
+
+#### Scenario: Switching layouts with floating tools
+- **WHEN** a panel layout is replaced
+- **THEN** the outgoing layout's owned tool windows SHALL close without returning their tools into the arriving layout
+- **AND** the arriving layout SHALL present exactly one owned window per saved floating entry
+- **AND** repeated switches SHALL not leave duplicate hosts
+
+#### Scenario: Returning a restored tab group
+- **WHEN** a restored floating window closes
+- **THEN** its tools SHALL return in order to their home tab group with its saved proportion and visible height
+- **AND** a manifest without topology SHALL reconstruct the group from the floating entry for tools sharing a home region
+
+#### Scenario: Every tool in a region floats
+- **WHEN** every tool in a region is floating during layout capture
+- **THEN** each tool SHALL retain its loaded or last docked home proportion across saves
+- **AND** returning tools with zero or missing saved home proportions SHALL use their slot defaults so they remain visible
+
+#### Scenario: Cancelling exit with floating tools
+- **WHEN** the main window begins closing while tools are floating
+- **THEN** its owned hosts SHALL retain their tools until the layout is saved
+- **WHEN** the exit is cancelled
+- **THEN** each host SHALL remain visible with its tabs and caption intact
+- **AND** only a close of the host itself SHALL return its tools to the workspace
+
 ### Requirement: Restoration SHALL degrade to a usable layout
 Where recorded state cannot be applied — because it is missing, unreadable, or describes an arrangement that
 no longer makes sense — the IDE SHALL fall back to its default layout and start normally.
-
-Layout state is the kind of thing that goes stale: a panel removed from the product, a geometry describing a
-monitor no longer attached, a file truncated by a crash. None of those is a reason to fail to start, and a
-developer locked out of the IDE by its own remembered layout has no way to reset it from inside the IDE.
 
 #### Scenario: Unreadable state
 - **WHEN** the recorded layout cannot be read
@@ -162,6 +177,10 @@ developer locked out of the IDE by its own remembered layout has no way to reset
 #### Scenario: A window positioned off-screen
 - **WHEN** the recorded position is not visible on any attached display
 - **THEN** the window is placed somewhere visible
+
+Layout state is the kind of thing that goes stale: a panel removed from the product, a geometry describing a
+monitor no longer attached, a file truncated by a crash. None of those is a reason to fail to start, and a
+developer locked out of the IDE by its own remembered layout has no way to reset it from inside the IDE.
 
 ### Requirement: IDE state SHALL be stored per user, not with the project
 Window and layout state SHALL be recorded in the user's own configuration location rather than alongside any

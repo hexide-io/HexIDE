@@ -226,6 +226,12 @@ deduplicated workspace folders and source lists.
 ### Requirement: Registered watched-file notifications
 The client SHALL advertise dynamic registration only for `workspace/didChangeWatchedFiles`, including relative-pattern support. It SHALL honour registration and unregistration per connection, discard registrations on disconnect, and log and refuse unsupported methods. String globs and relative patterns with URI or WorkspaceFolder bases SHALL honour create/change/delete masks. Workspace-relative string globs SHALL follow additions and removals of workspace folders; relative patterns SHALL retain their own base. A registration that would recursively watch a filesystem root, including through the existing ancestor of a missing base, SHALL be logged and refused with `InvalidParams` without installing any part of the request. Matching disk changes and completed IDE writes SHALL be coalesced before notification, and SHALL reach only connections with matching registrations.
 
+A server chooses the folder it asks to have watched, and on Windows asking whether a folder on another computer exists contacts that computer and offers it the user's credentials. So the client SHALL judge each base by its text and its links before touching it, and SHALL refuse with `InvalidParams` one that leads to another computer, unless a workspace folder of that connection has been on the same share. A workspace folder that itself leads to another computer SHALL be left out of a string glob's folders without refusing the registration, and SHALL be logged as a warning once per connection, as SHALL one whose path cannot be read. Off Windows a mounted network folder counts as local, as it does for a project's own files (#7190).
+
+#### Scenario: A server asks to watch a folder on another computer
+- **WHEN** a registration's absolute glob or `baseUri` names a folder on a share no workspace folder has been on, or one reached through a link to it
+- **THEN** the registration is refused with `InvalidParams`, and that computer is not contacted
+
 #### Scenario: A server registers configuration files
 - **WHEN** a server registers `**/pyproject.toml` and that file changes externally
 - **THEN** the client sends a matching `FileEvent` in `workspace/didChangeWatchedFiles`
@@ -2375,6 +2381,8 @@ anyway, so it is recorded rather than defended.
 #### Scenario: Path and ownership protection
 - **WHEN** a declaration is absolute, drive-qualified, escapes via parent segments, or resolves outside the root through links
 - **THEN** the client refuses the write
+- **WHEN** the project's folder or the artefact's path leads through a link to another computer, other than the share the project was opened from
+- **THEN** the client refuses the write without opening the link's target, so on Windows that computer is not contacted
 - **WHEN** a file exists whose bytes differ from the client's last recorded write
 - **THEN** the client leaves it alone without prompting and launches the server anyway
 - **WHEN** the target is a directory, an empty file (as a FIFO or a device presents), or larger than any artefact the client writes

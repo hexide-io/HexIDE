@@ -134,7 +134,8 @@ Every package carries its root's public key as `root.pub`, and `pack` refuses a 
 intermediate. A HexIDE that doesn't trust that root still refuses the add-in, as before. It now says the add-in was
 signed under a root it doesn't carry, and shows that root's fingerprint, so a user can compare it with the
 [canonical fingerprints](#canonical-fingerprints) a newer release publishes. HexIDE shows the fingerprint only when the
-add-in's chain really verifies under that key, and never trusts it.
+add-in's chain really verifies under that key, and never trusts it. When the root is one HexIDE has retired, the message
+says so instead, and that the add-in's publisher needs to sign it again. A newer HexIDE won't trust that root either.
 
 Publish your add-in signing key's fingerprint somewhere users already trust you (your website, repo, or
 release notes). A user can then compare it against the **Publisher** row in HexIDE's trust inspector.

@@ -1758,25 +1758,28 @@ public class PropertyAssignmentTests
         value.Should().Be(expected);
     }
 
+    // vb6.exe SP6, native and p-code: https://github.com/hexide-io/HexIDE/issues/7568, oracle PR #7682.
     [AvaloniaTheory]
     [InlineData("Dim c\r\nc = HScroll1.ForeColor")]
     [InlineData("Dim c\r\nc = HScroll1.BackColor")]
     [InlineData("HScroll1.ForeColor = vbRed")]
     [InlineData("HScroll1.BackColor = vbRed")]
-    public async Task A_colour_on_a_control_VB6_gives_none_is_refused_rather_than_read_as_black(string code)
+    public async Task A_scroll_bar_colour_raises_trappable_438(string code)
     {
-        (await Refusal(code)).Should().Contain("#801");
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var debug = await RunInOracleLocale(ctx, env, "On Error Resume Next\r\n" + code + "\r\nDebug.Print Err.Number\r\n");
+        debug.Single().Value.Should().Be(438);
     }
 
     [AvaloniaTheory]
-    [InlineData("Dim v\nv = Timer1.ForeColor")]
-    [InlineData("Timer1.Parent = 5")]
-    [InlineData("Dim p As Object\nSet p = Timer1.Parent")]
-    [InlineData("Set Timer1.Parent = Nothing")]
-    [InlineData("Dim o As Object\nSet o = Timer1\nSet o.Parent = Nothing")]
-    public async Task Unmeasured_Timer_members_refuse_explicitly(string code)
+    [InlineData("Dim v\nv = Timer1.ForeColor", 438)]
+    [InlineData("Dim o As Object\nSet o = Timer1\no.Parent = 5", 9)]
+    [InlineData("Dim o As Object\nSet o = Timer1\nSet o.Parent = Nothing", 383)]
+    public async Task Invalid_Timer_member_access_raises_a_trappable_error(string code, int error)
     {
-        (await Refusal(code)).Should().Contain("#801");
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var debug = await RunInOracleLocale(ctx, env, "On Error Resume Next\n" + code + "\nDebug.Print Err.Number\n");
+        debug.Single().Value.Should().Be(error);
     }
 
     [AvaloniaFact]
