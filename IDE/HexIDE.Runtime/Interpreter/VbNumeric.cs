@@ -232,10 +232,16 @@ public static class VbNumeric
         bool wide = l.Type == VT.LongLong || r.Type == VT.LongLong;
         long a = wide ? RoundLongLongOperand(l, ctx) : RoundToLong(l, ctx);
         long b = wide ? RoundLongLongOperand(r, ctx) : RoundToLong(r, ctx);
+        if (!wide)
+            RequireLongs(a, b, ctx);
         if (b == 0)
             throw new VBRunTimeException(ctx, VBStandardError.DivisionByZero);
         CheckLongLongDivision(l, r, a, b, ctx);
-        return NarrowLong(a / b, IntResultType(l.Type, r.Type), ctx);   // C# / truncates toward zero, as VB6 \
+        long quotient = a / b;   // C# / truncates toward zero, as VB6 \
+        // The smallest Long \ -1 is 6 however it is held, where the smallest Integer in a Variant \ -1 is a Long 32768.
+        if (!wide && quotient > int.MaxValue)
+            throw new VBRunTimeException(ctx, VBStandardError.Overflow);
+        return NarrowLong(quotient, IntResultType(l.Type, r.Type), ctx, wide || !HeldByVariant(l, r));
     }
 
     public static Vb6Value Modulo(Vb6Value l, Vb6Value r, ParserRuleContext? ctx)
@@ -246,10 +252,29 @@ public static class VbNumeric
         bool wide = l.Type == VT.LongLong || r.Type == VT.LongLong;
         long a = wide ? RoundLongLongOperand(l, ctx) : RoundToLong(l, ctx);
         long b = wide ? RoundLongLongOperand(r, ctx) : RoundToLong(r, ctx);
+        if (!wide)
+            RequireLongs(a, b, ctx);
         if (b == 0)
             throw new VBRunTimeException(ctx, VBStandardError.DivisionByZero);
         CheckLongLongDivision(l, r, a, b, ctx);
-        return NarrowLong(a % b, IntResultType(l.Type, r.Type), ctx);   // C# % sign follows dividend, as VB6 Mod
+        var type = IntResultType(l.Type, r.Type);
+        bool typed = !HeldByVariant(l, r);
+        // Between typed operands p-code raises where the quotient would overflow, though the remainder is 0: the smallest
+        // Long or Integer Mod -1 is 6. A Variant on either side gives the 0.
+        if (!wide && typed && b == -1 && a == (type == VT.Integer ? short.MinValue : int.MinValue))
+            throw new VBRunTimeException(ctx, VBStandardError.Overflow);
+        return NarrowLong(a % b, type, ctx, wide || typed);   // C# % sign follows dividend, as VB6 Mod
+    }
+
+    // Not HasFixedType: a computed Double has no mark, and its quotient is as typed as a variable's.
+    private static bool HeldByVariant(Vb6Value l, Vb6Value r) => l.HeldAsVariant || r.HeldAsVariant;
+
+    // `\` and Mod take each side as a Long, rounded half to even, and 6 where it doesn't fit (#7972). That comes before a
+    // zero divisor's 11. A Double, Currency, Decimal and String alike, native and p-code. A LongLong pair has its own path.
+    private static void RequireLongs(long a, long b, ParserRuleContext? ctx)
+    {
+        if (a is < int.MinValue or > int.MaxValue || b is < int.MinValue or > int.MaxValue)
+            throw new VBRunTimeException(ctx, VBStandardError.Overflow);
     }
 
     private static void CheckLongLongDivision(Vb6Value l, Vb6Value r, long a, long b, ParserRuleContext? ctx)
@@ -298,6 +323,8 @@ public static class VbNumeric
         }
         if (v.Type == VT.Currency)
             return MakeCurrency(-ToDecimal(v, ctx), ctx);   // -1@ remains Currency (#1073)
+        if (v.Type == VT.Decimal)
+            return Vb6Value.NewDecimal(-ToDecimal(v, ctx));   // every digit kept (#7972)
         var rt = rank <= 1 ? VT.Integer : CoreType(rank);   // Byte/Boolean negate into Integer
         if (rt == VT.LongLong)
         {
