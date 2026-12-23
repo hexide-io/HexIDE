@@ -29,7 +29,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
 
     Control? IRuntimeFormView.ActiveControl => ActiveControl;
     void IRuntimeFormView.ControlFocused(Control control) => ControlFocused(control);
-    void IRuntimeFormView.BlurControl() => BlurControl();
+    void IRuntimeFormView.BlurControl(Control? next) => BlurControl(next);
     void IRuntimeFormView.RestoreControlFocus() => RestoreControlFocus();
     IDisposable IRuntimeFormView.ResizeOnce() => ResizeOnce();
     Window IRuntimeFormView.NativeWindow => this;
@@ -50,14 +50,17 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
         windowContext.MdiWorkspace?.ActiveChild?.BlurControl();
         BlurControl();
         focusedControl = control;
-        control.ExecuteSub(ComponentBaseClass.GotFocusEvent);
+        PressOrder.Raise(() => control.ExecuteSub(ComponentBaseClass.GotFocusEvent));
     }
 
-    internal void BlurControl()
+    internal void BlurControl(Control? next = null)
     {
+        if (next is not null)
+            ActiveControl = next;
         var previous = focusedControl;
         focusedControl = null;
-        previous?.ExecuteSub(ComponentBaseClass.LostFocusEvent);
+        if (previous is not null)
+            PressOrder.Raise(() => previous.ExecuteSub(ComponentBaseClass.LostFocusEvent));
     }
 
     internal void RestoreControlFocus()
@@ -99,7 +102,9 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
         {
             // #7387 (oracle PR #7396, kmt and kmn): menu navigation leaves the remembered control alone by inference.
             if (e is FocusChangedEventArgs moved
-                && FindControl(this, moved.NewFocusedElement as ILogical) is { } control and not VBMenu)
+                && FindControl(this, moved.NewFocusedElement as ILogical) is { } control and not VBMenu
+                // The control's own GotFocus has run by now, and may have moved the focus on.
+                && (FindControl(this, FocusManager?.GetFocusedElement() as ILogical) is not { } now || ReferenceEquals(now, control)))
                 ActiveControl = control;
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         windowContext = new VBWindowContext(new StandaloneStandardLib(this, "")) { Window = this };

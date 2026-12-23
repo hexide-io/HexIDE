@@ -568,7 +568,8 @@ Make with VB6 and Make Project Group SHALL ask before anything touches it, and R
 program there and starting it from there (#5930). A No SHALL make, start and touch nothing there. A Yes SHALL be kept in
 the user's profile for that project file, folder and use, never in the sidecar or the project file, which a download can
 carry. A Yes to Run covers Make; a Yes to Make SHALL NOT cover Run, since whoever controls the folder can replace the
-program after it is made. Judging the folder SHALL ask that computer nothing. Options SHALL list each kept Yes, one for
+program after it is made. Judging the folder SHALL ask that computer nothing. The question SHALL show the project's name and
+the folder with nothing hidden or reversed in them, the computer's name whole, and the end of a long folder (#7965). Options SHALL list each kept Yes, one for
 each project and folder, and the developer SHALL be able to forget it there, after which Make and Run there ask again
 (#6486).
 
@@ -630,6 +631,25 @@ never both.
 #### Scenario: The place changed after the question
 - **WHEN** a folder became a link, or a file came or changed, between the question and the write
 - **THEN** it's asked about again, or, once the build is about to start, nothing is written and a message says so
+
+### Requirement: A build SHALL ask before it passes on compiler switches HexIDE doesn't know
+A project file can give its compiler switches of its own, as VB6's `LinkSwitches` and `C2Switches` do, and a switch can name a file
+for the build to write. A toolchain SHALL say which of them it can't vouch for, and before every build the IDE SHALL show those
+lines as written, whole, in a security prompt with No the default. Only switches known to name no file SHALL pass without it, so
+one nobody thought of asks. A Yes SHALL NOT be kept. Lines too long to show SHALL be refused, and never cut. The toolchain SHALL
+read them again as the build starts, and SHALL build nothing if they aren't the ones agreed to, whoever called it.
+
+#### Scenario: Known switches
+- **WHEN** a VB6 project's only switches are `/LARGEADDRESSAWARE /SUBSYSTEM:CONSOLE`
+- **THEN** it's built with no question about them
+
+#### Scenario: Any other switch
+- **WHEN** a VB6 project with any other switch is built from File > Make, File > Make With, Run > Start Once With, or F5
+- **THEN** the question shows the line, and a No builds nothing, starts nothing and saves nothing
+
+#### Scenario: The switches changed after the answer
+- **WHEN** the project file's switches are changed between the answer and the build
+- **THEN** nothing is built, and a message says so
 
 ### Requirement: Make Project Group SHALL ask before it replaces a file HexIDE didn't make there
 With its default options, Make Project Group SHALL ask once, before its first build, about every program and archive it would

@@ -23,6 +23,10 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
 {
     private readonly ILocalizationService _localization;
     private int _nativeDialogs;
+
+    /// <summary>What gives the IDE's dialogs the look its main window has (#7491), or null in a test that makes neither.</summary>
+    internal HexIDE.Looks.LookService? Looks { get; init; }
+
     public bool IsNativeDialogOpen => _nativeDialogs > 0;
 
     internal async Task<T> TrackNativeDialog<T>(Func<Task<T>> show, string? title = null, string? suggestedFileName = null)
@@ -163,6 +167,7 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
                 WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
 
+            Looks?.Dress(window);
             var lifetime = new TaskCompletionSource();
             void OnWindowClosed(object? sender, EventArgs e) => lifetime.SetResult();
             window.Closed += OnWindowClosed;
@@ -404,7 +409,7 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
         }
         else if (Application.Current!.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var window = MakeDialogWindow(_localization.GetString("Str.WindowManager.FontTitle"), dialog);
+            var window = MakeDialogWindow(_localization.GetString("Str.WindowManager.FontTitle"), dialog, isProgramDialog);
             vm.AcceptRequested += r => { result = r; window.Close(); };
             vm.CancelRequested += window.Close;
             await window.ShowDialog(isProgramDialog ? GetTopWindow(desktop) : GetIdeDialogOwner(desktop));
@@ -532,6 +537,7 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
             // Let the window measure itself at content size, then unlock for user resizing
             window.Opened += (_, _) => window.SizeToContent = SizeToContent.Manual;
         }
+        Looks?.Dress(window);
         if (dialog is RuntimeErrorViewModel runtimeError)
         {
             // The active form owns the error, but VB6 also holds the IDE (#1297, measured SP6).
@@ -547,7 +553,7 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
     private static Task<T> HoldIdeUnder<T>(IClassicDesktopStyleApplicationLifetime desktop, Window owner, Func<Task<T>> show)
         => owner is DialogWindow { IsDialog: false } ? HoldDesktopWindows(desktop, show) : show();
 
-    internal Window MakeDialogWindow(string title, Control content)
+    internal Window MakeDialogWindow(string title, Control content, bool isProgramDialog = false)
     {
         var window = new Window
         {
@@ -562,7 +568,12 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
             ShowActivated = true
         };
         if (!ProgramBoxes.IsProgramBox(content))
+        {
             IdeDialogChrome.Apply(window);
+            // Never a running program's font dialog, which is shown as its MsgBox is.
+            if (!isProgramDialog)
+                Looks?.Dress(window);
+        }
         return window;
     }
 }

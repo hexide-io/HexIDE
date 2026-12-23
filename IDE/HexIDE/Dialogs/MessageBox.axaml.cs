@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -20,7 +22,16 @@ public partial class MessageBox : UserControl
     public int DefaultButton { get; set; }
 
     /// <summary>Whether the box asks the person a security question, which automation must not coach (#1121).</summary>
-    public bool IsSecurityPrompt { get; set; }
+    public bool IsSecurityPrompt
+    {
+        get;
+        set
+        {
+            field = value;
+            // An ordinary box may take a look; one that asks this never does (#7491).
+            if (value) HexIDE.Looks.CoreLook.SetPinned(this, true);
+        }
+    }
 
     public event Action<MessageBoxResult>? AcceptRequest;
 
@@ -69,6 +80,9 @@ public partial class MessageBox : UserControl
             current.Close();
         };
 
+        // Before the window is shown, which is when it's sized and placed: one that grew afterwards ran off the screen.
+        Fit(owner);
+        Build();
         if (owner.IsVisible)
         {
             var shown = Watch(window);
@@ -94,6 +108,8 @@ public partial class MessageBox : UserControl
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
         };
         current = again;
+        // It can open on another screen than the first did.
+        Fit(owner);
         window.Close();
         var closed = Watch(again);
         void OnOwnerClosed(object? sender, EventArgs e) => again.Close();
@@ -133,19 +149,32 @@ public partial class MessageBox : UserControl
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
+        // A box in no window of its own, as where there are no windows, hasn't been through ShowAndWait.
+        if (TopLevel.GetTopLevel(this) is { } host and not Window)
+            Fit(host);
+        Build();
+        // A default other than the first takes the focus too: a focused button answers Enter itself, so Enter would
+        // otherwise press the first button whatever the default.
+        if (DefaultButton > 0 && DefaultButton < PART_Buttons.Children.Count)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => PART_Buttons.Children[DefaultButton].Focus());
+    }
+
+    private void Build()
+    {
         // Built once: a box hidden with its owner moves to a window of its own, and is loaded again there.
         if (PART_Buttons.Children.Count > 0)
             return;
         if (Icon != MessageBoxIcon.None)
             PART_Content.Children.Add(BuildIconElement(Icon));
 
-        PART_Content.Children.Add(new TextBlock
+        var text = new TextBlock
         {
             Text = Text,
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 360,
             VerticalAlignment = VerticalAlignment.Center
-        });
+        };
+        PART_Content.Children.Add(IsSecurityPrompt ? Scrolling(text) : text);
 
         Classes.Add("ideDialog");
 
@@ -153,7 +182,7 @@ public partial class MessageBox : UserControl
         {
             var captured = result;
             // Use the active language pack, with the existing English fallback.
-            var caption = this.TryFindResource($"Str.Dialog.MessageBox.Button.{result}", out var value)
+            var caption = Application.Current?.TryFindResource($"Str.Dialog.MessageBox.Button.{result}", out var value) == true
                 && value is string translated ? translated : label;
             var btn = new Button
             {
@@ -165,11 +194,63 @@ public partial class MessageBox : UserControl
             btn.Click += (_, _) => AcceptRequest?.Invoke(captured);
             PART_Buttons.Children.Add(btn);
         }
+    }
 
-        // A default other than the first takes the focus too: a focused button answers Enter itself, so Enter would
-        // otherwise press the first button whatever the default.
-        if (DefaultButton > 0 && DefaultButton < PART_Buttons.Children.Count)
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => PART_Buttons.Children[DefaultButton].Focus());
+    // The least a security question is given on a screen too short for it: a few lines of text, and its buttons.
+    private const double LeastHeight = 160;
+
+    /// <summary>The working area and scaling of the screen a window is on, or null when that can't be told; for tests, which
+    /// have only the one screen headless Avalonia makes up.</summary>
+    internal static Func<Window, (PixelRect WorkingArea, double Scaling)?> ScreenOf { get; set; } = window =>
+        (window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary) is { } screen ? (screen.WorkingArea, screen.Scaling) : null;
+
+    // Keeps a security question whole on the screen its owner is on: no taller than the working area less a window's own frame,
+    // or than the view it's in where there are no windows. An ordinary box is as tall as its text, as it was.
+    private void Fit(TopLevel around)
+    {
+        if (!IsSecurityPrompt)
+            return;
+        var frame = around is Window { FrameSize: { } outer } && outer.Height > around.ClientSize.Height
+            ? outer.Height - around.ClientSize.Height : ManagedFrame;
+        var room = around is not Window window ? around.ClientSize.Height
+            : ScreenOf(window) is { } screen ? screen.WorkingArea.Height / screen.Scaling
+            : double.PositiveInfinity;
+        MaxHeight = Math.Max(room - frame, LeastHeight);
+    }
+
+    // A title bar and its borders, where the window can't say what its own come to. The box's own window isn't shown yet, so its
+    // owner's stand in for them.
+    private const double ManagedFrame = 40;
+
+    // A security question names every file it's about, however many (#7511), so its text scrolls and its buttons stay in view.
+    // The bar shows whenever there's more to read, and the box's own keys scroll it, since the focus is on a button.
+    private ScrollViewer Scrolling(TextBlock text)
+    {
+        var view = new ScrollViewer
+        {
+            Content = text,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            AllowAutoHide = false,
+        };
+        KeyDown += (_, e) =>
+        {
+            Action? scroll = e.Key switch
+            {
+                Key.PageDown => view.PageDown,
+                Key.PageUp => view.PageUp,
+                Key.Down => view.LineDown,
+                Key.Up => view.LineUp,
+                Key.Home => view.ScrollToHome,
+                Key.End => view.ScrollToEnd,
+                _ => null,
+            };
+            if (scroll is null || view.Extent.Height <= view.Viewport.Height)
+                return;
+            scroll();
+            e.Handled = true;
+        };
+        return view;
     }
 
     public static Control BuildIconElement(MessageBoxIcon icon)

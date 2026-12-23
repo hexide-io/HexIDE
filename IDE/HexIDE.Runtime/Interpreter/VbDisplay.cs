@@ -109,7 +109,7 @@ public static class VbDisplay
     /// twice. So the value, which is exactly <c>m × 2^e</c>, is divided by the power of ten that leaves
     /// <paramref name="precision"/> digits before the point, in integers, and the remainder decides the last digit.
     /// </remarks>
-    private static (string Digits, int Exponent) SignificantDigits(double value, int precision)
+    internal static (string Digits, int Exponent) SignificantDigits(double value, int precision)
     {
         var bits = BitConverter.DoubleToInt64Bits(value);
         var biased = (int)((bits >> 52) & 0x7FF);

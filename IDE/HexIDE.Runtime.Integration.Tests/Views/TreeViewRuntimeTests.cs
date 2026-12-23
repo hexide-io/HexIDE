@@ -11,6 +11,7 @@ using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Components.InBox;
 using HexIDE.Runtime.Serialization;
 
 using HexIDE.Integration.Tests.Views;
@@ -39,7 +40,8 @@ public class TreeViewRuntimeTests
         var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(form ?? Form);
         using (VbLocale.Use(CultureInfo.GetCultureInfo("en-GB")))
         {
-            var values = await ContainerRuntimeHarness.Run(ctx, env, code);
+            var values = await ContainerRuntimeHarness.Run(ctx, env, code,
+                appInfo: new AppInfo(ControlLibraries: [ControlLibraries.MSComctlLib]));
             return values.Select(v => Convert.ToString(v.Value, CultureInfo.InvariantCulture) ?? "").ToArray();
         }
     }
@@ -189,6 +191,92 @@ public class TreeViewRuntimeTests
             Debug.Print TreeView1.SelectedItem Is Nothing
             """);
         printed.Should().Equal("2", "root", "root\\child", "child", "True");
+    }
+
+    // #8071 measured Index order even when a hierarchy walk would reach the nodes in a different order.
+    [AvaloniaTheory]
+    [InlineData("Node", "node Is Nothing")]
+    [InlineData("Object", "node Is Nothing")]
+    [InlineData("Variant", "IsEmpty(node)")]
+    public async Task Nodes_walk_in_index_order_and_release_the_loop_variable(string type, string cleared)
+    {
+        (await Run($$"""
+            Dim node As {{type}}
+            Set node = TreeView1.Nodes.Add(, , "r1", "r1")
+            TreeView1.Nodes.Add , , "r2", "r2"
+            TreeView1.Nodes.Add "r1", 4, "r1c", "r1c"
+            TreeView1.Nodes.Add "r2", 4, "r2c", "r2c"
+            TreeView1.Nodes.Add "r1c", 4, "r1cc", "r1cc"
+            For Each node In TreeView1.Nodes
+                Debug.Print node.Index, node.Text
+            Next
+            Debug.Print {{cleared}}
+            Set node = TreeView1.Nodes(1)
+            TreeView1.Nodes.Clear
+            For Each node In TreeView1.Nodes
+                Debug.Print "unexpected node"
+            Next
+            Debug.Print {{cleared}}
+            """)).Should().Equal("1", "r1", "2", "r2", "3", "r1c", "4", "r2c", "5", "r1cc", "True", "True");
+    }
+
+    // Measured on VB6 SP6, native and p-code (#8071).
+    [AvaloniaTheory]
+    [InlineData("TreeView1.Nodes.Add , , \"r3\", \"r3\"", "r1 35606 False")]
+    [InlineData("TreeView1.Nodes.Add \"r1\", 4, \"c\", \"c\"", "r1 35606 False")]
+    [InlineData("TreeView1.Nodes.Clear", "r1 0 True")]
+    [InlineData("TreeView1.Nodes.Clear: TreeView1.Nodes.Add , , \"n\", \"n\"", "r1 35606 False")]
+    [InlineData("TreeView1.Nodes.Remove 1: TreeView1.Nodes.Remove 1", "r1 35606 False")]
+    [InlineData("TreeView1.Nodes.Remove 1: TreeView1.Nodes.Clear", "r1 35606 False")]
+    [InlineData("node.Text = \"zz\"", "r1 r2 0 True")]
+    public async Task Adding_or_removing_a_node_raises_at_next_and_clear_alone_ends_the_loop(string edit, string expected)
+    {
+        (await Run($$"""
+            Dim node As Node
+            TreeView1.Nodes.Add , , "r1", "r1"
+            TreeView1.Nodes.Add , , "r2", "r2"
+            On Error Resume Next
+            For Each node In TreeView1.Nodes
+                Debug.Print node.Key
+                If node.Key = "r1" Then {{edit}}
+            Next
+            Debug.Print Err.Number, node Is Nothing
+            """)).Should().Equal(expected.Split(' '));
+    }
+
+    [AvaloniaFact]
+    public async Task Removing_the_current_node_raises_at_next_without_resume_next()
+    {
+        (await Run("""
+            Sub Main()
+                Dim node As Node, current As Node
+                Set current = TreeView1.Nodes.Add(, , "root", "root")
+                On Error GoTo changed
+                For Each node In TreeView1.Nodes
+                    TreeView1.Nodes.Remove node.Index
+                    Debug.Print Err.Number
+            100 Next
+                Exit Sub
+            changed:
+                Debug.Print Err.Number, Err.Description, Erl, node Is current
+            End Sub
+            Main
+            """)).Should().Equal("0", "35606", "Control's collection has been modified", "100", "True");
+    }
+
+    [AvaloniaFact]
+    public async Task Removing_the_current_node_propagates_an_unhandled_error()
+    {
+        Func<Task> run = () => Run("""
+            Dim node As Node
+            TreeView1.Nodes.Add , , "root", "root"
+            For Each node In TreeView1.Nodes
+                TreeView1.Nodes.Remove node.Index
+            Next
+            """);
+        var error = await run.Should().ThrowAsync<VBRunTimeException>();
+        error.Which.Error.ErrNo.Should().Be(35606);
+        error.Which.Error.Description.Should().Be("Control's collection has been modified");
     }
 
     [AvaloniaFact]

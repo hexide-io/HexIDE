@@ -110,6 +110,31 @@ public class SnapshotComposerTests : WindowTestFixture
         return new Bitmap(png);
     }
 
+    /// <summary>
+    /// A drawn image's colours, by column and row, read in the bitmap's own format. CopyPixels gives the bytes in that order, which is
+    /// blue first on Windows and Linux and red first on macOS (#8028).
+    /// </summary>
+    internal static Avalonia.Media.Color[,] Colours(Bitmap image)
+    {
+        using var bitmap = Readable(image);
+        var size = bitmap.PixelSize;
+        var bytes = new byte[size.Width * size.Height * 4];
+        var handle = System.Runtime.InteropServices.GCHandle.Alloc(bytes, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try { bitmap.CopyPixels(new PixelRect(size), handle.AddrOfPinnedObject(), bytes.Length, size.Width * 4); }
+        finally { handle.Free(); }
+        var (red, blue) = bitmap.Format == Avalonia.Platform.PixelFormat.Rgba8888 ? (0, 2)
+            : bitmap.Format == Avalonia.Platform.PixelFormat.Bgra8888 ? (2, 0)
+            : throw new NotSupportedException($"No order known for the colours of {bitmap.Format}");
+        var colours = new Avalonia.Media.Color[size.Width, size.Height];
+        for (var x = 0; x < size.Width; x++)
+        for (var y = 0; y < size.Height; y++)
+        {
+            var at = (y * size.Width + x) * 4;
+            colours[x, y] = Avalonia.Media.Color.FromRgb(bytes[at + red], bytes[at + 1], bytes[at + blue]);
+        }
+        return colours;
+    }
+
     [AvaloniaTheory]
     [InlineData(80, 100, 20, 0, 1.0)]
     [InlineData(100, 80, 0, 20, 1.0)]

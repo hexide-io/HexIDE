@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HexIDE.Runtime.Components;
 
 namespace HexIDE.VisualDesigner.Commands;
 
@@ -9,7 +8,7 @@ internal class RemoveControlsCommand : IDesignerCommand
 {
     private readonly List<(ComponentInstanceViewModel Vm, int ComponentsIdx, int AllComponentsIdx)> _entries;
     private readonly List<(Action Restore, Action Apply)> _tabIndexChanges;
-    private readonly List<(ComponentInstance Child, ComponentInstance Container, int Index)> _containerLinks = [];
+    private readonly ContainerLinks _containerLinks;
 
     public string Description { get; }
     public DesignerUndoName DisplayName { get; }
@@ -21,33 +20,17 @@ internal class RemoveControlsCommand : IDesignerCommand
     {
         _entries = [.. entries];
         _tabIndexChanges = [.. tabIndexChanges];
-        var removed = _entries.Select(e => e.Vm.Instance).ToHashSet();
-        foreach (var container in removed.Select(child => child.Container).OfType<ComponentInstance>().Distinct())
-        {
-            if (removed.Contains(container))
-                continue;
-            for (var i = 0; i < container.ContainedControls.Count; i++)
-            {
-                var child = container.ContainedControls[i];
-                if (removed.Contains(child))
-                    _containerLinks.Add((child, container, i));
-            }
-        }
+        _containerLinks = new ContainerLinks(_entries.Select(e => e.Vm.Instance));
         Description = description;
         DisplayName = displayName;
     }
 
     // A kept container would still write removed children from ContainedControls when the form saves.
-    internal void DetachFromKeptContainers()
-    {
-        foreach (var link in _containerLinks)
-            link.Child.SetContainer(null);
-    }
+    internal void DetachFromKeptContainers() => _containerLinks.Detach();
 
     public void Undo(FormEditViewModel vm)
     {
-        foreach (var link in _containerLinks)
-            link.Child.SetContainer(link.Container, link.Index);
+        _containerLinks.Attach();
         // Re-insert in ASCENDING original-index order (per list) so each stored index is valid against the
         // progressively-restored list. Inserting in the stored selection order scrambles z-order: a high-index
         // insert into a shortened list lands too early, then a later low-index insert shifts it. (Components and
