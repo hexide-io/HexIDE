@@ -246,8 +246,12 @@ internal sealed partial class VbFiles
 
     public void Kill(string pattern)
     {
-        if (pattern.Length == 0) Fail(VBStandardError.FileNotFound);
+        // The path must end in a name (measured, #7956). `Dir "t\"` lists the folder, so a path like that must never reach
+        // Entries from here: `Kill App.Path & "\" & sName` with an empty sName would delete the program's own folder's files.
+        // Both checks are needed: what the program wrote, and the full path, which loses a last part of only dots and spaces.
+        if (pattern[(pattern.LastIndexOfAny(['\\', '/']) + 1)..].Trim().Length == 0) Fail(VBStandardError.FileNotFound);
         var full = FullPath(pattern);
+        if (Path.EndsInDirectorySeparator(full)) Fail(VBStandardError.FileNotFound);
         var names = Entries(pattern, 0);
         if (names.Length == 0) Fail(VBStandardError.FileNotFound);
         foreach (var name in names)
