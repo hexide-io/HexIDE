@@ -338,6 +338,24 @@ public sealed class AddinContributionTrustTests : IAsyncDisposable
         await run.WaitAsync(Patience, Token);
     }
 
+    // As when the add-in takes it out while the question about downloaded code is open: that answer still holds the launch, and
+    // the add-in is still trusted, so nothing else refuses it, and nothing would end its session afterwards.
+    [AvaloniaFact]
+    public async Task A_launch_taken_out_after_it_was_chosen_is_refused_before_it_is_asked_for_its_configuration()
+    {
+        var registration = ContributeLaunch();
+        var chosen = _launches.Find(Key)!;
+        registration.Dispose();
+
+        await _launches.StartAsync(chosen, _project).WaitAsync(Patience, Token);
+
+        _configurations.Should().Be(0);
+        _failures.Should().ContainSingle().Which.Should().Be("Debug adapter launch refused for add-in 'Probe Add-in'.");
+        _debugger.State.Should().Be(DapSessionState.Faulted);
+        await _log.DrainAsync();
+        _log.Snapshot().Should().BeEmpty("no adapter was started");
+    }
+
     // The add-in's code ignores the session's token here, and answers after its trust is gone.
     [AvaloniaTheory]
     [InlineData("disabled")]

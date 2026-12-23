@@ -184,6 +184,7 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
     /// that fails to be made, or is refused, ends the start as a launch file that fails does.
     /// </summary>
     /// <remarks>
+    /// A launch taken out since it was chosen is refused.
     /// The add-in's trust is checked before it is asked for the configuration, and again once it has made it, before
     /// anything is started: an add-in disabled or revoked meanwhile starts nothing, and the start fails naming it. From when
     /// it starts, the session ends if the launch is taken out.
@@ -195,6 +196,11 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
         var described = AddinProjectService.Describe(project);
         return debugger.StartAsync(launch, async token =>
         {
+            // In here, once the session knows its launch: one taken out before this is refused, and one taken out after it ends
+            // the session. A question asked before the start can hold a launch that has gone since (#3198).
+            bool offered;
+            lock (_gate) offered = _launches.Any(known => ReferenceEquals(known, launch));
+            if (!offered) throw new InvalidOperationException(debugger.RefusalOf(launch));
             launch.CheckTrust?.Invoke();
             var made = await launch.Launch.CreateConfigurationAsync(described, token);
             launch.CheckTrust?.Invoke();

@@ -35,15 +35,19 @@ public sealed partial class ExternalDebugService
         }
         if (!IsActive || stopping is not null || !ReferenceEquals(startedBy, launch)) return;
         startRefused = session is null;
-        var strings = localization ?? new LocalizationService();
         try
         {
-            Failed?.Invoke(string.Format(strings.GetString(startRefused ? "Str.Addins.DebugLaunchRefused" : "Str.Debug.External.LaunchWithdrawn"),
-                launch.Origin));
+            Failed?.Invoke(startRefused ? RefusalOf(launch) : Message("Str.Debug.External.LaunchWithdrawn", launch));
         }
         finally
         {
             _ = StopAsync();
         }
     }
+
+    /// <summary>What a start of this launch says when it's refused.</summary>
+    internal string RefusalOf(ContributedDebugLaunch launch) => Message("Str.Addins.DebugLaunchRefused", launch);
+
+    private string Message(string key, ContributedDebugLaunch launch) =>
+        string.Format((localization ?? new LocalizationService()).GetString(key), launch.Origin);
 }
