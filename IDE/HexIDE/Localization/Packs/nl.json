@@ -1338,6 +1338,7 @@
     "Str.Addins.Incompatible": "Invoegtoepassing kan niet worden geladen: vereist schema {0}, minimaal HexIDE {1}; deze build ondersteunt schema {2}, HexIDE {3}. De schema- of versievereiste wordt niet ondersteund of is ongeldig.",
     "Str.Addins.DuplicateId": "Kan invoegtoepassing niet laden: id '{0}' wordt al gebruikt door pakketmap '{1}'.",
     "Str.Addins.FileOutsidePackage": "Kan invoegtoepassing niet laden: '{0}' staat niet in de eigen map of wordt via een koppeling bereikt.",
+    "Str.Addins.FolderElsewhere": "Kan de invoegtoepassing niet laden: de map is een koppeling die naar een andere computer leidt of die niet kan worden gevolgd: {0}",
     "Str.Addins.ReservedAssemblyName": "Kan invoegtoepassing niet laden: assemblynaam '{0}' is gereserveerd voor de eigen assembly's van HexIDE.",
     "Str.Addins.ReservedId": "Kan invoegtoepassing niet laden: id '{0}' is gereserveerd voor de eigen invoegtoepassingen van HexIDE.",
     "Str.Addins.ChangedAfterVerification": "Kan de invoegtoepassing niet laden: het pakket is na verificatie op de schijf gewijzigd.",

@@ -1299,6 +1299,7 @@
     "Str.Addins.Incompatible": "Kan inte läsa in tillägget: krävt schema {0}, minst HexIDE {1}; denna version stöder schema {2}, HexIDE {3}. Schema- eller versionskravet stöds inte eller är ogiltigt.",
     "Str.Addins.DuplicateId": "Det går inte att läsa in tillägget: ID:t ”{0}” används redan av paketmappen ”{1}”.",
     "Str.Addins.FileOutsidePackage": "Det går inte att läsa in tillägget: ”{0}” finns inte i dess egen mapp eller nås via en länk.",
+    "Str.Addins.FolderElsewhere": "Det går inte att läsa in tillägget: dess mapp är en länk som leder till en annan dator, eller som inte kan följas: {0}",
     "Str.Addins.ReservedAssemblyName": "Det går inte att läsa in tillägget: sammansättningsnamnet ”{0}” är reserverat för HexIDE:s egna sammansättningar.",
     "Str.Addins.ReservedId": "Det går inte att läsa in tillägget: ID:t ”{0}” är reserverat för HexIDE:s egna tillägg.",
     "Str.Addins.ChangedAfterVerification": "Det går inte att läsa in tillägget: paketet ändrades på disken efter verifieringen.",

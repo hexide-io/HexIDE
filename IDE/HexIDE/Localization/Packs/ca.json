@@ -1347,6 +1347,7 @@
     "Str.Addins.Incompatible": "No es pot carregar el complement: requereix l'esquema {0} i HexIDE {1} com a mínim; aquesta compilació admet l'esquema {2}, HexIDE {3}. El requisit d'esquema o de versió no és admès o no és vàlid.",
     "Str.Addins.DuplicateId": "No es pot carregar el complement: la carpeta del paquet «{1}» ja utilitza l’identificador «{0}».",
     "Str.Addins.FileOutsidePackage": "No es pot carregar el complement: «{0}» no és dins de la seva pròpia carpeta o s’hi arriba a través d’un enllaç.",
+    "Str.Addins.FolderElsewhere": "No es pot carregar el complement: la seva carpeta és un enllaç que porta a un altre ordinador o que no es pot seguir: {0}",
     "Str.Addins.ReservedAssemblyName": "No es pot carregar el complement: el nom d’assemblatge «{0}» està reservat per als assemblatges propis d’HexIDE.",
     "Str.Addins.ReservedId": "No es pot carregar el complement: l’identificador «{0}» està reservat per als complements propis d’HexIDE.",
     "Str.Addins.ChangedAfterVerification": "No es pot carregar el complement: el paquet ha canviat al disc després de verificar-lo.",
