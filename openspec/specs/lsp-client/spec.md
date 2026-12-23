@@ -2287,14 +2287,24 @@ without a shell or tty.
 - **THEN** the child receives that value and inherits variables not named in the map
 
 ### Requirement: A connection's credentials SHALL NOT reach the log or a failure
-Wherever the client names a WebSocket endpoint, in its log and in the failure it reports, it SHALL mask the
-endpoint's user information and each query and fragment parameter's value. A launched server's arguments SHALL be
-logged at Debug only. This masks HexIDE's own text naming a configured endpoint, not a message that crossed the wire.
+Wherever the client names a WebSocket endpoint, in its log, in the failure it reports and in the server's own row, it SHALL
+mask the endpoint's user information and each query and fragment parameter's value. Where an endpoint can be read two ways,
+it SHALL mask what either reading calls a credential. A launched server's arguments SHALL be logged at Debug only. This masks
+HexIDE's own text naming a configured endpoint, not a message that crossed the wire.
 
 #### Scenario: A token in a WebSocket endpoint
 - **WHEN** a WebSocket entry's endpoint carries a password or a `token` query parameter and its connection fails
 - **THEN** the log, the failure, the capture's lifecycle row and the window's step detail SHALL name the endpoint with `<redacted>` in place of each
 - **AND** the host, port, path and parameter names SHALL be kept
+
+#### Scenario: A password holding a character that ends a host
+- **WHEN** an endpoint is `wss://me:abc/def@host/lsp`
+- **THEN** it is named as `wss://<redacted>@host/lsp`
+- **AND** one with a `?` or `#` before its last `@`, such as `wss://me:ab?cd@host/lsp`, is named as `wss://<redacted>`
+
+#### Scenario: A server's row in the window
+- **WHEN** the Language & Debug Servers window lists a server whose WebSocket endpoint carries a password
+- **THEN** its row shows the endpoint with `<redacted>` in place of the password
 
 #### Scenario: A key on a launched server's command line
 - **WHEN** a stdio, TCP or named-pipe entry launches a command with a key among its arguments
@@ -3159,7 +3169,7 @@ A non-external URI naming no loaded member SHALL answer `success: false` without
 ### Requirement: External document navigation requires consent
 
 External requests SHALL ask every time in the shared server-question queue, under the server's display
-name and with the full URI, escaped as it is launched. They SHALL wait out a running program or another modal without blocking
+name and with the full URI, escaped as it is launched and with its host in ASCII. They SHALL wait out a running program or another modal without blocking
 messages. No SHALL receive initial focus, so Enter and Escape decline.
 Only Yes SHALL launch the URI through the system launcher. The answer SHALL be true only
 when launched; No, dismissal, invalid URI or launch failure SHALL answer false. Only `http`, `https` and
@@ -3178,6 +3188,11 @@ a valid name, SHALL be refused with `success: false` without asking or launching
 
 - **WHEN** a server requests an external URI holding a line break, or a character that hides or reorders text
 - **THEN** the question shows it as an escape, on one line
+
+#### Scenario: A host that looks like another
+
+- **WHEN** a server requests an external URI whose host has a letter that isn't ASCII, such as a Cyrillic one
+- **THEN** the question shows the host's ASCII form, starting `xn--`
 
 #### Scenario: Only web and mail links are offered
 

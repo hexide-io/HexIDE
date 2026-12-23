@@ -167,7 +167,9 @@ name, the password and the value of each query or fragment parameter read `<reda
 parameter names stay. A launched server's arguments are logged at Debug only, and the log is kept at Information
 unless `HEXIDE_LOG_LEVEL` says otherwise; at Information it gives the executable and how many arguments it got.
 A key carried in the address's path, as in `wss://host/ws/<key>`, can't be told from an ordinary path segment, so it
-is shown as written.
+is shown as written. An `@` after the host makes the rest ambiguous, because it may end a password that holds a `/`, `?`
+or `#`. HexIDE then hides everything up to it, the host included, and the whole address if a `?` or `#` comes first
+(#7917). A password holding one of those has to be written escaped to work: `%2F`, `%3F` or `%23`.
 
 ### Adding arguments to a server without replacing it
 
