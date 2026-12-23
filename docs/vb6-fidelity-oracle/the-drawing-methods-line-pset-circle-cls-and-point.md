@@ -874,4 +874,29 @@ PictureBox and a white form, `Cls`, a red `PSet`, a blue `Line` and `CurrentX = 
 - **A form keeps its drawing when the colour doesn't change.**
 - `ForeColor` wipes nothing.
 
-**Not measured:** a form with `AutoRedraw` off, since the PictureBox covered the points that were read; an MDI child.
+**A second run** read a form away from its PictureBox, and a PictureBox whose `Picture` was green all over (`Set Picture = Image`). Each cell is the mark, then a bare spot.
+
+| Step | Form, AutoRedraw True | Form, AutoRedraw False |
+|---|---|---|
+| drawn | red, white | red, white |
+| BackColor set to the colour it has | red, white | red, white |
+| drawn again | red, white | red, white |
+| BackColor yellow | yellow, yellow | yellow, yellow |
+| after a pump | yellow, yellow | yellow, yellow |
+| after Refresh | yellow, yellow | yellow, yellow |
+
+| Step | PictureBox with a green Picture, AutoRedraw True | The same, AutoRedraw False |
+|---|---|---|
+| before drawing | green, green | green, green |
+| drawn | red, green | red, green |
+| BackColor set to the colour it has | green, green | green, green |
+| drawn again | red, green | red, green |
+| BackColor yellow | green, green | green, green |
+| after a pump | green, green | green, green |
+| drawn, then Cls | green, green | green, green |
+
+- **A form is the same with `AutoRedraw` off.**
+- **A `Picture` stays,** and shows again where the mark was, after `BackColor` and after `Cls`. `BackColor` itself doesn't show while it's covered.
+- `Cls` set `CurrentX` to 0, and `BackColor` left it at 7.
+
+**Not measured:** an MDI child, and a form's kept picture when its colour changes with `AutoRedraw` off.
