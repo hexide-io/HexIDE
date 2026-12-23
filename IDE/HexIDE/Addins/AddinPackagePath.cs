@@ -14,6 +14,30 @@ namespace HexIDE.Addins;
 internal static class AddinPackagePath
 {
     /// <summary>
+    /// Where a package's folder leads, when it's a link to another computer or one that can't be followed, and null for any other
+    /// (#7882). The folder may be a link, as a developer's is to a build's output, but opening one to another computer contacts it,
+    /// at every start. Nothing on that computer is asked anything here.
+    /// </summary>
+    /// <remarks>
+    /// The add-ins folder has been listed by now, so wherever it is has been reached already, a share included. A link from there to
+    /// the same share is followed, and a folder that isn't a link is never refused. Windows only, as <see cref="LocalPath"/> is (#7190).
+    /// </remarks>
+    public static string? LeadsElsewhere(string packageDirectory)
+    {
+        var folder = LocalPath.FullPath(packageDirectory);
+        if (!Links.IsLink(folder))
+            return null;
+        var addins = Path.GetDirectoryName(folder);
+        var share = LocalPath.ShareOf(addins) ?? LocalPath.ShareOf(LocalPath.Follow(addins, null)?.Path);
+        return LocalPath.Follow(folder, share) switch
+        {
+            { Stays: true } => null,
+            { } left => left.Path,
+            null => folder,
+        };
+    }
+
+    /// <summary>
     /// The full path of <paramref name="named"/> in <paramref name="packageDir"/>, or null when it isn't a relative path that
     /// stays inside, or when it, or a folder on the way to it, is a link. A file that isn't there keeps its path, so opening it
     /// says so. The package's own folder may be a link: that's the folder the user installed.

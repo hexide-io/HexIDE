@@ -527,7 +527,8 @@ public class FormOuterSizeTests : System.IDisposable
     {
         var captions = form4 ? new[] { "File", "Edit", "View", "Project", "Format", "Debug", "Run" }
             : new[] { "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot" };
-        return Form(Style(1), "Form1", false).Replace("2520", "3420")
+        // Form4 got down to a client 810 twips wide, which a Fixed Single form does only without these two (#7967).
+        return Form(Style(1) + "   MaxButton       =   0   'False\r\n   MinButton       =   0   'False\r\n", "Form1", false).Replace("2520", "3420")
             .Replace("ClientWidth     =   3420", "ClientWidth     =   " + (form4 ? "1500" : "2940"))
             .Replace("ScaleWidth      =   3420", "ScaleWidth      =   " + (form4 ? "1500" : "2940"))
             .Replace("End\r\nAttribute", string.Concat(captions.Select(caption =>

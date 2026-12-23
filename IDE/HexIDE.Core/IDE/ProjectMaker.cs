@@ -135,6 +135,14 @@ public interface IProjectToolchain
     ToolchainBuildInput BuildInput => ToolchainBuildInput.ProjectInPlace;
 
     /// <summary>
+    /// What <paramref name="projectFile"/> passes to the compiler that could make the build write a file the IDE hasn't judged,
+    /// such as a linker switch naming one, each line as written. The IDE shows them and asks before every build, and gives what was
+    /// agreed to as <see cref="ToolchainBuildRequest.AgreedSwitches"/>. Leave out only what is known to name no file. When it can't
+    /// tell, it throws, and nothing is built.
+    /// </summary>
+    IReadOnlyList<string> SwitchesToAgree(string projectFile) => [];
+
+    /// <summary>
     /// Builds <see cref="ToolchainBuildRequest.Project"/> into <see cref="ToolchainBuildRequest.Program"/>, or returns null
     /// when the build was stopped for running too long. It throws when it can't build at all.
     /// </summary>
@@ -200,7 +208,14 @@ public enum ToolchainBuildInput
 /// </param>
 /// <param name="KeepRecovery">Told the path of a copy of the previous program the build kept, when it couldn't put it back.</param>
 public sealed record ToolchainBuildRequest(ProjectDefinition Project, string ProjectFile, string Program, string? Sources,
-    Action<string> KeepRecovery);
+    Action<string> KeepRecovery)
+{
+    /// <summary>
+    /// The switches the developer agreed to, as <see cref="IProjectToolchain.SwitchesToAgree"/> gave them. A toolchain that gives
+    /// any refuses to build a project file that holds others.
+    /// </summary>
+    public IReadOnlyList<string> AgreedSwitches { get; init; } = [];
+}
 
 /// <summary>What one build did (#6812).</summary>
 /// <param name="Succeeded">Whether it made the program.</param>

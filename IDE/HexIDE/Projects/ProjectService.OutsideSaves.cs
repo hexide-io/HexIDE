@@ -112,10 +112,18 @@ public partial class ProjectService
         return ConfinedPath.Landing(folder, path) is { } target ? [(target, ConfinedPath.LeavesLocal(own, path))] : [];
     }
 
+    /// <summary>Whether writing <paramref name="document"/>, on its own, to <paramref name="path"/> would leave this computer;
+    /// for tests.</summary>
+    internal bool LeavesThisComputer(object document, string path)
+    {
+        var destination = new Destination(document, path);
+        return NotLocal(destination, [destination]);
+    }
+
     // Whether saving this destination would write outside this computer's own drives and its project's share. A path
     // picked in this save's own picker is the developer's choice, as it is for the question.
     private bool NotLocal(Destination destination, IReadOnlyList<Destination> destinations) =>
-        !destination.Chosen && (OwnFileLeaves(destination)
+        !destination.Chosen && (OwnFileLeaves(destination) || PickedFileLeaves(destination, destinations)
             || OutsideTargets(destination.Document, destination.Path, destinations, out _).Any(target => target.Leaves));
 
     /// <summary>
@@ -135,6 +143,23 @@ public partial class ProjectService
         }
         && Path.GetDirectoryName(LocalPath.FullPath(destination.Path)) is { } own
         && ConfinedPath.LeavesLocal(own, destination.Path);
+
+    // A member of a project with no file yet has no project folder to be judged against. Add File gives it the path it was
+    // opened from, so it's judged from its own folder, and its companion with it: a folder on the way can have become a link to
+    // another computer since. One added from a share is still saved there.
+    private bool PickedFileLeaves(Destination destination, IReadOnlyList<Destination> destinations)
+    {
+        if (destination.Document is not (FormDefinition or ModuleDefinition or RelatedDocumentDefinition))
+            return false;
+        var project = MemberProject(destination.Document);
+        if (ProjectFileFor(project, destinations) is not null
+            || Path.GetDirectoryName(LocalPath.FullPath(destination.Path)) is not { } own)
+            return false;
+        var designer = destination.Document is FormDefinition
+            || destination.Document is ModuleDefinition module && DesignerPartOf(module) is not null;
+        return ConfinedPath.LeavesLocal(own, destination.Path)
+            || designer && CompanionPathOf(project, destination.Path) is { } companion && ConfinedPath.LeavesLocal(own, companion);
+    }
 
     // A companion counts only when it's there. That is asked only of one that stays on this computer or the project's
     // share, since asking it through a link to another computer would contact that computer (#5998). One that leads

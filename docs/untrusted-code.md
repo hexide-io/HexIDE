@@ -20,10 +20,12 @@ it runs code that came from outside your computer (#1121).
 - **A Make asks when its build may run the code,** as VB6's compiler may. It asks whether to build, not whether to run,
   and says that a Yes also lets the code run for the rest of the session (#7413).
 - **Files HexIDE doesn't open are asked about too, before anything that does open them** (#7964). A project's file can
-  name a designer, a UserDocument, a resource file, or a member HexIDE couldn't load. HexIDE's own F5 never uses those, so
-  it doesn't ask about them. VB6 compiles them, and an external debugger or a language server can read them, so Make with
+  name a designer, a UserDocument, a resource file, or a member HexIDE couldn't load. HexIDE's own F5 runs no code from those,
+  so it doesn't ask about them. VB6 compiles them, and an external debugger or a language server can read them, so Make with
   VB6, Start with VB6, an external debug session and a language server wait on them as on any other file. One that names
-  another computer is listed as not opened, and nothing contacts that computer to find out.
+  another computer is listed as not opened, and nothing contacts that computer to find out. HexIDE does read a resource
+  file's text and pictures, when the project runs or a form is previewed, but not when the file is off this computer and the
+  project's own share.
 - **A file that leads off your computer is asked about unchecked.** If a member's folder becomes a link to a share after
   the project loads, looking for its mark would contact that computer. HexIDE doesn't look, and the question says the
   file wasn't checked (#6914).
@@ -72,10 +74,14 @@ before they:
   **Tools > Options > Outside project folders**;
 - **use a program folder on another computer** (#5930), which has a question of its own, answered separately for making a
   program and for starting it;
+- **give VB6's compiler or linker switches that HexIDE doesn't know.** A VB6 project file can hold some, on `LinkSwitches` and
+  `C2Switches` lines, and a switch can name a file for the build to write. The question shows the lines as written. HexIDE passes
+  on without asking only switches it knows name no file, such as `/LARGEADDRESSAWARE` and `/SUBSYSTEM:CONSOLE`. It asks before
+  every build, and doesn't remember a Yes;
 - **replace a file.** Make Project Group asks once, before its first build, and doesn't ask about a file HexIDE made there for
   that project and that hasn't changed since. The other commands ask as they did before.
 
-If the folder or what's in it changes after you answer, HexIDE asks again, or stops without writing.
+If the folder, what's in it or the switches change after you answer, HexIDE asks again, or stops without writing.
 
 ## Language servers
 
@@ -94,8 +100,9 @@ other computers. So a server you've attached, one that isn't HexIDE's own, waits
   shows it as waiting for the project's code-trust answer, and its Restart button doesn't start it: a restart isn't an
   answer.
 - **A server already told about a project that comes to wait is stopped**, and started again only for what it may still
-  be told. That happens when you add a downloaded module to a project the server has open, for instance. If that project
-  was all it served, it waits with the project.
+  be told. That happens when you add a downloaded module to a project the server has open, for instance, or when HexIDE
+  recovers a downloaded form after a crash. If that project was all it served, it waits with the project. A server that
+  can be told a folder has gone is told that instead, unless it started in that folder or has one of its documents open.
 - **HexIDE's own VB6 server serves the project throughout.** It reads the project file's entries as text and opens none
   of the paths they name. An entry in `lsp-servers.json` that reuses its name with a command of its own is treated as
   someone else's server.
@@ -119,8 +126,8 @@ other computers. So a server you've attached, one that isn't HexIDE's own, waits
 | A project read from an **Office document** | Always asked about, whatever marks the file: a project whose own file is a Word, Excel, PowerPoint, Access or Visio document. HexIDE can't open those yet; this is in place for when it can. |
 
 The files that count are the project file and each form, module, class, UserControl, property page, UserDocument, designer
-and resource file. The last three count only before something other than HexIDE uses them. A related document, such as a
-text file, isn't run, so it isn't asked about. One a `Module=` or `Class=` line names is, before VB6 builds, since VB6
+and resource file. The last three count only before something other than HexIDE uses them, since HexIDE runs no code from them.
+A related document, such as a text file, isn't run, so it isn't asked about. One a `Module=` or `Class=` line names is, before VB6 builds, since VB6
 compiles that line's file whatever it's called.
 
 The question opens with HexIDE's own sentence, and gives the project's name only after it, quoted on a line of its own.

@@ -632,6 +632,25 @@ never both.
 - **WHEN** a folder became a link, or a file came or changed, between the question and the write
 - **THEN** it's asked about again, or, once the build is about to start, nothing is written and a message says so
 
+### Requirement: A build SHALL ask before it passes on compiler switches HexIDE doesn't know
+A project file can give its compiler switches of its own, as VB6's `LinkSwitches` and `C2Switches` do, and a switch can name a file
+for the build to write. A toolchain SHALL say which of them it can't vouch for, and before every build the IDE SHALL show those
+lines as written, whole, in a security prompt with No the default. Only switches known to name no file SHALL pass without it, so
+one nobody thought of asks. A Yes SHALL NOT be kept. Lines too long to show SHALL be refused, and never cut. The toolchain SHALL
+read them again as the build starts, and SHALL build nothing if they aren't the ones agreed to, whoever called it.
+
+#### Scenario: Known switches
+- **WHEN** a VB6 project's only switches are `/LARGEADDRESSAWARE /SUBSYSTEM:CONSOLE`
+- **THEN** it's built with no question about them
+
+#### Scenario: Any other switch
+- **WHEN** a VB6 project with any other switch is built from File > Make, File > Make With, Run > Start Once With, or F5
+- **THEN** the question shows the line, and a No builds nothing, starts nothing and saves nothing
+
+#### Scenario: The switches changed after the answer
+- **WHEN** the project file's switches are changed between the answer and the build
+- **THEN** nothing is built, and a message says so
+
 ### Requirement: Make Project Group SHALL ask before it replaces a file HexIDE didn't make there
 With its default options, Make Project Group SHALL ask once, before its first build, about every program and archive it would
 write over a file already there, giving each full path, in the same question as any program outside its project's folder. No

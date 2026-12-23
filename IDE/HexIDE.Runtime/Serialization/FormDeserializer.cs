@@ -386,8 +386,8 @@ public class FormDeserializer
                 errorSink.LogError("Str.ProjectLoad.MissingRecord", "Property '{0}' in '{1}' cites a record its companion does not hold, so the form cannot be saved.", property, control);
         }
 
-        // The containers whose ScaleMode lines aren't one VB6 was measured on (#7707).
-        var unmeasuredScales = new HashSet<ComponentInstance>();
+        // The scale each component's ScaleMode lines give its controls, left out where VB6 wasn't measured on them (#7707, #7773).
+        var declaredScales = new Dictionary<ComponentInstance, VBScaleMode>();
 
         // depth: the form itself is 1, its direct children 2, and so on — the same counting the
         // unfaithful-save gate uses. parent is null only for the form.
@@ -490,8 +490,13 @@ public class FormDeserializer
             }
 
             var instance = new ComponentInstance(componentClass, serializedComponent.Name);
-            if (!DeclaresOneKnownScale(serializedComponent))
-                unmeasuredScales.Add(instance);
+            var (declaredScale, refusedScale) = DeclaredScale(serializedComponent);
+            if (declaredScale is { } controlsScale)
+                declaredScales[instance] = controlsScale;
+            // Measured on a form, and a number VB6 has no scale for on a PictureBox too (#7791). One it can't read there is
+            // reasoned from the form's. A Frame has no scale of its own, and the other roots weren't measured.
+            if (!(parent is null && rootType == "VB.Form" || componentClass is PictureBoxComponentClass))
+                refusedScale = ScaleRefusal.None;
             // A missing companion record drops the raw property below. The runtime still has to refuse a read of it, on a
             // Form or an MDIForm (#6401, #6489).
             if (parent is null
@@ -577,11 +582,16 @@ public class FormDeserializer
             double? rootScaleHeight = null;
 
             // The parent has already loaded its scale and raw lines by the time we reach its children.
-            var measuredScale = parent is null || !unmeasuredScales.Contains(parent);
+            var containerScale = VBScaleMode.Twip;
+            var measuredScale = parent is null || declaredScales.TryGetValue(parent, out containerScale);
             VBScaleMode? positionScale = parent?.BaseClass switch
             {
+                // A Frame's controls are in twips whatever the form's scale (#7771, oracle PR #7779).
+                FrameComponentClass => VBScaleMode.Twip,
+                PictureBoxComponentClass when measuredScale => containerScale,
+                FormComponentClass when rootComponent.Type == "VB.Form" && measuredScale => containerScale,
                 FormComponentClass when rootComponent.Type == "VB.Form" => (VBScaleMode)(form.Scale?.Mode ?? (int)VBScaleMode.Twip),
-                PictureBoxComponentClass => (VBScaleMode)(VBLoader.RawNumber(parent, "ScaleMode") ?? (int)VBScaleMode.Twip),
+                PictureBoxComponentClass => (VBScaleMode)(VBLoader.SavedScaleMode(parent) ?? (int)VBScaleMode.Twip),
                 _ => null,
             };
             Dictionary<PropertyClass, LoadedPosition>? loadedPositions = null;
@@ -635,6 +645,28 @@ public class FormDeserializer
                 var propertyName = CanonicalPropertyName(serializedProperty.Key, componentClass);
                 if (parent is null && propertyName is "Left" or "Top")
                     savedOuterPosition = true;
+
+                // The last line decides, so it's the one VB6 names. The load goes on, as VB6's IDE does, with what
+                // DeclaredScale answered.
+                if (refusedScale != ScaleRefusal.None && IsScaleMode(serializedProperty.Key)
+                    && !assignments.Skip(assignmentIndex + 1).Any(p => IsScaleMode(p.Key)))
+                {
+                    if (refusedScale == ScaleRefusal.NotSet)
+                        LogPropertyNotSet("ScaleMode");
+                    else
+                    {
+                        form.LoadedWithErrors = true;
+                        errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.",
+                            "ScaleMode", serializedComponent.Name);
+                    }
+                }
+
+                // Before the size limits below, which need the number. Only a control's Left was measured (#4988), so the other
+                // three, whose type is the same, still refuse such a text.
+                if (parent is not null && propertyName == "Left"
+                    && serializedComponent.Type.StartsWith("VB.", StringComparison.OrdinalIgnoreCase))
+                    serializedProperty = new(serializedProperty.Key,
+                        ReadLeft(serializedProperty.Value, rawText, positionScale, measuredScale));
 
                 // VB6 reads measurements as Single and refuses >= 2^31; only Height's negative
                 // refusal is measured (#4096, issuecomment-6915523429). Leave refused lines unset.
@@ -1228,6 +1260,9 @@ public class FormDeserializer
             {
                 if (knownNames.Contains(name) && !unparsedKnownNames.Contains(name))
                     continue;
+                // VB6 saves no line for one it couldn't read, and keeps a number it has no scale for (#7791).
+                if (refusedScale == ScaleRefusal.Unreadable && IsScaleMode(name))
+                    continue;
                 // Carried with the records it cites, so a save puts them back and rewrites its citations to wherever
                 // they land (#60).
                 var records = new Dictionary<int, byte[]>();
@@ -1358,9 +1393,13 @@ public class FormDeserializer
 
             bool ZeroOrMissing(string name) => VBLoader.RawDouble(instance, name) == 0 || !HasPropertyLine(serializedComponent, name);
 
-            // Snap the form-level ListBox shapes measured in #6227 and #6493.
-            if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
-                && savedListHeight is { } savedHeight && instance.GetPropertyOrDefault(VBProperties.HeightProperty) is >= 8 and var listHeight
+            // Snap the ListBox shapes measured in #6227 and #6493 on a form, and in #7772 (oracle PR #7779) in a Frame or a
+            // PictureBox, down to a height of two pixels.
+            if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form"
+                && (ReferenceEquals(parent, components[0])
+                    || parent?.BaseClass is FrameComponentClass or PictureBoxComponentClass && measuredScale)
+                && savedListHeight is { } savedHeight
+                && instance.GetPropertyOrDefault(VBProperties.HeightProperty) is var listHeight && listHeight >= (measuredScale ? 2 : 8)
                 && (HasPropertyLine(serializedComponent, "Style") ? VBLoader.RawDouble(instance, "Style") : 0) is (0 or 1) and var listStyle
                 && (!HasPropertyLine(serializedComponent, "IntegralHeight")
                     || VBLoader.RawDouble(instance, "IntegralHeight") is { } integralHeight && double.IsFinite(integralHeight) && integralHeight != 0)
@@ -1376,7 +1415,8 @@ public class FormDeserializer
                     && (savedHeight == Math.Truncate(savedHeight)
                         || measuredScale && WholePositionTwips(savedHeight, positionScale, measuredScale) is not null)
                     || multiSelect is (VBMultiSelect.None or VBMultiSelect.Simple or VBMultiSelect.Extended)
-                    && listStyle == 0 && ZeroOrMissing("Columns") && listFont.IsPlainDefault() && HasScale(rootComponent, VBScaleMode.Twip))
+                    && listStyle == 0 && ZeroOrMissing("Columns") && listFont.IsPlainDefault()
+                    && measuredScale && (positionScale == VBScaleMode.Twip || parent?.BaseClass is PictureBoxComponentClass))
                 && ListBoxRowHeights.Find(listFont) is { } row)
                 instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row, listStyle == 1));
 
@@ -1726,14 +1766,41 @@ public class FormDeserializer
         && !root.OrderedRawProperties.Any(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
             is "Left" or "Top" or "Width" or "Height");
 
-    // No ScaleMode line, which is twips, or one that names a scale VB6 has.
-    private static bool DeclaresOneKnownScale(VBSerializedComponent component)
+    // The scale VB6's IDE gives a container's controls (#7773, oracle PR #7779): twips with no ScaleMode line, or where the
+    // only one can't be read, which a negative or fractional number and True can't; otherwise the last line's, a number
+    // above VB6's own scales counting as a user scale. Null for what wasn't measured: a line it can't read beside others,
+    // and a number above 100. With it, whether VB6 refuses the line that decides, though its IDE loads the form (#7791).
+    private static (VBScaleMode? Scale, ScaleRefusal Refusal) DeclaredScale(VBSerializedComponent component)
     {
-        var lines = component.OrderedRawProperties.Count(p => p.Name.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase));
-        return lines == 0 || lines == 1 && component.PropertyAssignments.Any(p =>
-            p.Key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase) && TryReadNumber(p.Value, out var mode)
-            && mode == Math.Truncate(mode) && Enum.IsDefined((VBScaleMode)(int)mode));
+        var lines = component.OrderedRawProperties.Count(p => IsScaleMode(p.Name));
+        VBScaleMode? last = VBScaleMode.Twip;
+        var refusal = ScaleRefusal.None;
+        var read = 0;
+        foreach (var (key, value) in component.PropertyAssignments)
+        {
+            if (!IsScaleMode(key))
+                continue;
+            var isNumber = TryReadNumber(value, out var mode);
+            if (!isNumber || mode < 0 || mode != Math.Truncate(mode))
+                // Other texts, such as 3,5, weren't measured, so nothing is said of them and their line is kept (#7644).
+                return lines == 1
+                    ? (VBScaleMode.Twip, isNumber || value is string { Length: > 0 } text && char.IsLetter(text[0])
+                        ? ScaleRefusal.Unreadable : ScaleRefusal.None)
+                    : (null, ScaleRefusal.None);
+            if (mode > 100)
+                return (null, ScaleRefusal.None);
+            refusal = mode > (int)VBScaleMode.Centimiter ? ScaleRefusal.NotSet : ScaleRefusal.None;
+            last = refusal == ScaleRefusal.NotSet ? VBScaleMode.User : (VBScaleMode)(int)mode;
+            read++;
+        }
+        return read == lines ? (last, refusal) : (lines == 1 ? VBScaleMode.Twip : null, ScaleRefusal.None);
     }
+
+    private static bool IsScaleMode(string name) => name.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase);
+
+    // What VB6 logs of a ScaleMode it refuses: "could not be set" for a number it has no scale for, which it keeps, and "had
+    // an invalid value" for one it can't read, whose line it drops (oracle PR #7779).
+    private enum ScaleRefusal { None, NotSet, Unreadable }
 
     private static bool HasScale(VBSerializedComponent root, VBScaleMode scale) =>
         root.Type == "VB.Form" && HasScaleLines(root, scale);
@@ -2189,17 +2256,31 @@ public class FormDeserializer
         return value <= short.MaxValue;
     }
 
+    // What a control's Left holds, once VB6's reading of its text is known: a number for a text that only starts with one, and the
+    // text itself for a number too big for a Single, which is refused as unreadable. Where the container's whole twips aren't
+    // measured the text stays too, since a save would then write the number in its place.
+    private static object ReadLeft(object value, string? rawText, VBScaleMode? scale, bool measuredScale) => value switch
+    {
+        double number when float.IsInfinity((float)number) => rawText ?? value,
+        string text when rawText is [not '"', ..] && FrmNumber.TryReadStart(text, out var start)
+            && WholePositionTwips(start, scale, measuredScale) is not null => start,
+        _ => value,
+    };
+
     // The container's scale decides how a fractional .frm position becomes whole twips: a twips one rounds, and any other
     // truncates toward zero (#4988, oracle PR #5161; #7707, oracle PRs #7749 and #7755 for every scale).
-    // Only a container declaring one scale VB6 has was measured on the other five, so any other keeps its fraction there.
+    // A container whose ScaleMode lines weren't measured (DeclaredScale) keeps what was done before.
     private static double? WholePositionTwips(double twips, VBScaleMode? scale, bool measuredScale)
     {
         var truncated = Math.Truncate(twips);
         if (scale == VBScaleMode.Twip)
             return twips == truncated ? twips : Math.Round((float)twips, MidpointRounding.ToEven);
 
-        // A value that crosses a whole twip when converted to Single is unmeasured in these scales.
-        if ((scale is VBScaleMode.Pixel or VBScaleMode.User || measuredScale && scale is not null)
+        // The value becomes a Single first, so 652.99999 is 653 and 121.99999 is 121 (#7773, oracle PR #7779).
+        if (measuredScale && scale is not null)
+            return twips == truncated ? twips : Math.Truncate((float)twips);
+
+        if (scale is VBScaleMode.Pixel or VBScaleMode.User
             && (twips == truncated || Math.Truncate((float)twips) == truncated))
             return truncated;
 

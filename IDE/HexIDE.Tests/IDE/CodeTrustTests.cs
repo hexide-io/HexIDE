@@ -273,6 +273,24 @@ public class CodeTrustTests : IDisposable
         asked.Single().Split('\n')[^1].Should().Contain(written);
     }
 
+    // In the method's body, since an attribute can't hold half a surrogate pair.
+    [Fact]
+    public void Text_shown_whole_gives_the_code_of_every_character_nobody_would_see()
+    {
+        (string Text, string Shown)[] rows =
+        [
+            ("a\uD83Db", "a[U+D83D]b"), ("a\uDE00b", "a[U+DE00]b"), ("a\uD83D", "a[U+D83D]"), ("\uDE00\uD83D", "[U+DE00][U+D83D]"),
+            ("a\u202Eb", "a[U+202E]b"), ("a\u00A0b", "a[U+00A0]b"), ("a\tb\r\n", "a[U+0009]b[U+000D][U+000A]"),
+            ("a\U000E0041b", "a[U+E0041]b"), ("a\uE000b", "a[U+E000]b"),
+            // Unicode calls these marks and letters, and they show nothing here either.
+            ("a\u034Fb", "a[U+034F]b"), ("a\uFE0Fb", "a[U+FE0F]b"), ("a\u3164b", "a[U+3164]b"),
+            // Everything else is as written, U+FFFD itself and an emoji's own selector included.
+            ("a  b", "a  b"), ("caf\u00E9 \u65E5\u672C \U0001F600", "caf\u00E9 \u65E5\u672C \U0001F600"),
+            ("\u2764\uFE0F", "\u2764\uFE0F"), ("a\uFFFDb", "a\uFFFDb"),
+        ];
+        rows.Select(row => CodeTrust.Whole(row.Text)).Should().Equal(rows.Select(row => row.Shown));
+    }
+
     [AvaloniaFact]
     public async Task A_hostile_project_name_follows_HexIDE_s_own_sentence_quoted_on_one_line()
     {

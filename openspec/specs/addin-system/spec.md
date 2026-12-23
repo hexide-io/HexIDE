@@ -259,11 +259,36 @@ Third-party code fails, and it fails at startup where the damage is greatest. If
 prevented the IDE from starting, the user's only recovery would be to find and delete files by hand — from
 an IDE they cannot open.
 
+The same SHALL hold after loading. What an add-in's command, menu item, "can this run now?" check, event handler, project
+template or tool-window width throws, when the IDE calls it, SHALL be caught around that call, logged, and reported on the
+add-in's Options page by the name the user knows it by, as `ReportFailure` does. A handler that is `async` SHALL be covered
+after its first `await` too. The IDE SHALL then carry on. A catch on the UI thread as a whole is not enough: on macOS a menu
+item is a native one, whose exception never reaches it (#7890).
+
 #### Scenario: An add-in throws during initialization
 - **WHEN** an add-in throws while initializing
 - **THEN** it is recorded as failed with the reason
 - **AND** its earlier contributions and lifecycle subscriptions are removed
 - **AND** the IDE and the remaining add-ins load normally
+
+#### Scenario: A menu item or command throws
+- **WHEN** the user runs an add-in's menu item or command and it throws, at once or after an `await`
+- **THEN** the IDE carries on with the user's work intact
+- **AND** the add-in's Options page says which item failed, when, and with what message
+
+#### Scenario: A check of whether an item can run throws
+- **WHEN** an add-in's "can this run now?" check throws while its menu shows
+- **THEN** the item is unavailable, and its menu still opens
+- **AND** the failure is reported once, until the check next answers
+
+#### Scenario: An event handler throws
+- **WHEN** one add-in's event handler throws as a project opens or closes, or as a program starts or ends
+- **THEN** the project or program is unaffected, and every other add-in still hears the event
+
+#### Scenario: A project template throws
+- **WHEN** an add-in's project template throws when asked its name or whether it is supported
+- **THEN** the New Project dialog still opens and works, with the template listed under the add-in's title
+- **AND** one that throws while making its project makes none, and is reported
 
 #### Scenario: A tool-window factory throws during initialization
 - **WHEN** an add-in registers contributions and then a tool-window factory throws
@@ -294,7 +319,11 @@ The entry and every assembly a package lists SHALL be a relative path that stays
 no link below that folder, and SHALL name no device or file stream. A package naming any other SHALL NOT load, SHALL be
 refused before its entry is opened or consent is asked, and SHALL be listed with an error naming the file. This SHALL hold
 for an unsigned package in developer mode too, and SHALL be checked again when the package loads (#6416). The package's own
-folder MAY be a link.
+folder MAY be a link, but not to another computer.
+
+On Windows a package whose own folder is a link to another computer, a network drive's included, or a link that can't be
+followed, SHALL be refused at each start and when the package loads, with nothing asked of the place it leads to. Its row SHALL
+name that place (#7882). One that leads to the share the add-ins folder is itself on SHALL be followed.
 
 A package holding a link anywhere below its folder SHALL be refused before any of its files is read, its manifest included,
 and without following the link, each time the package is verified (#7804). Its row SHALL name the link.
@@ -308,9 +337,35 @@ and without following the link, each time the package is verified (#7804). Its r
 - **WHEN** a folder on the way to the entry becomes a link after discovery, and the user then allows the add-in
 - **THEN** it doesn't load, and its row names the folder
 
+#### Scenario: A package folder that is a link to another computer
+- **WHEN** HexIDE starts on Windows with a folder in `addins` that is a link to `\\server\share\probe`
+- **THEN** that computer isn't contacted, the package isn't loaded, and its row names `\\server\share\probe`
+
+#### Scenario: A package folder that is a link to a build's output
+- **WHEN** a folder in `addins` is a link to a folder on this computer
+- **THEN** the package is verified and loaded as any other
+
 #### Scenario: A signature file that is a link to another computer
 - **WHEN** HexIDE starts with a package whose `addin.sig` is a link to a file on another computer
 - **THEN** that computer isn't contacted, and the package's row names `addin.sig`
+
+### Requirement: An add-in that couldn't be checked SHALL be listed with the reason
+When something fails while HexIDE checks a package, before it loads or as it loads, the package SHALL NOT load, and SHALL be
+listed with an error that gives the reason (#7904). The failure SHALL cost only the packages checked while it lasts: a file of
+HexIDE's own that couldn't be read SHALL be read again for the next one. An add-in HexIDE ships SHALL NOT depend on that
+reading. A manifest that doesn't list its files, each with a path and a hash, SHALL be refused in the same way, for an unsigned
+package in developer mode too.
+
+#### Scenario: One of HexIDE's own files is locked at start
+- **GIVEN** two allowed add-ins from other publishers, and a file beside HexIDE that can't be read while the first is checked
+- **WHEN** HexIDE starts
+- **THEN** the first doesn't load, and its row in Options says it couldn't be checked and why
+- **AND** the second loads
+
+#### Scenario: An unsigned manifest whose files are null
+- **GIVEN** developer mode with unsigned add-ins allowed
+- **WHEN** a package's manifest says `"files": null`
+- **THEN** nothing is loaded, consent isn't asked, and its row says why
 
 ### Requirement: Add-ins SHALL be independently enabled and disabled
 The IDE SHALL let a user disable an add-in without removing it, SHALL persist that choice, and SHALL skip

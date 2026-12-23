@@ -97,7 +97,7 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
 
     /// <summary>
     /// True for a control VB6 draws on its container's own surface rather than in a window of its own: the Label, Shape,
-    /// Line and Image. Such a control is drawn under every windowed control in its container, whatever their order, and
+    /// Line, Image and OLE container. Such a control is drawn under every windowed control in its container, whatever their order, and
     /// VB6 writes it after them (measured, #1481), so each container's blocks run windowed first, then windowless, each run
     /// with its top control first.
     /// </summary>

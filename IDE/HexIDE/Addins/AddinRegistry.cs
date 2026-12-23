@@ -135,11 +135,16 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                     Log.Debug("AddinRegistry: {Dir} is disabled — skipped", fullPath);
                     continue;
                 }
+                if (AddinPackagePath.LeadsElsewhere(fullPath) is { } elsewhere)
+                {
+                    RefuseFolderElsewhere(fullPath, elsewhere);
+                    continue;
+                }
                 packages.Add((fullPath, _verifier.Verify(fullPath)));
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "AddinRegistry: failed to verify package {Dir} — skipped", packageDir);
+                RefuseUnchecked(packageDir, ShallowInfo(packageDir), ex);
             }
         }
         // Refresh before loading code or offering consent, with a short timeout and fail-open. First-party packages
@@ -160,7 +165,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "AddinRegistry: failed to load package {Dir} — skipped", packageDir);
+                RefuseUnchecked(packageDir, BuildInfo(packageDir, result), ex);
             }
         }
     }
@@ -221,9 +226,11 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             return;
         }
 
-        if (result.Manifest is not { Entry.Length: > 0 } manifest)
+        if (result.Manifest is not { Entry.Length: > 0, ListsItsFiles: true } manifest)
         {
-            _contexts.Add(new AddinContext(info) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = result.Error ?? "no manifest", PackageDirectory = packageDir });
+            var reason = result.Error ?? "no manifest";
+            _contexts.Add(new AddinContext(info with { LoadError = new AddinMessage(NotChecked, reason) })
+                { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = reason, PackageDirectory = packageDir });
             Log.Warning("AddinRegistry: {Dir} has no usable manifest ({Reason}) — skipped", packageDir, result.Error);
             return;
         }
@@ -306,7 +313,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     /// The entry's assembly name when a host assembly grants its internals to that name, read from the file's metadata
     /// without loading it. Null when it's free, or when the file can't be read as an assembly: loading it then reports why.
     /// </summary>
-    private static string? ReservedEntryName(string entryPath)
+    private string? ReservedEntryName(string entryPath)
     {
         string? name;
         try
@@ -317,7 +324,23 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         {
             return null;
         }
-        return name is not null && HostFriendAssemblies.Names.Contains(name) ? name : null;
+        return name is not null && IsReservedName(name) ? name : null;
+    }
+
+    /// <summary>Whether a host assembly grants its internals to that name; for tests, which make the reading of them fail.</summary>
+    internal Func<string, bool> IsReservedName { get; init; } = name => HostFriendAssemblies.Names.Contains(name);
+
+    private const string NotChecked = "Str.Addins.CouldNotBeChecked";
+
+    // Something threw while a package was being checked, such as one of HexIDE's own files being locked. It's refused, and
+    // listed with the reason as any other refusal is, or the add-in would only seem to have gone (#7904).
+    private void RefuseUnchecked(string packageDir, AddinInfo info, Exception error)
+    {
+        Log.Error(error, "AddinRegistry: couldn't check package {Dir} — skipped", packageDir);
+        if (_contexts.Exists(context => _packageFolders.Equals(context.PackageDirectory, packageDir)))
+            return;
+        _contexts.Add(new AddinContext(info with { LoadError = new AddinMessage(NotChecked, error.Message) })
+            { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = error.Message, PackageDirectory = packageDir });
     }
 
     // A file that is outside the package's folder, or a link in it, found before consent or, below, after it.
@@ -329,9 +352,21 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         Log.Warning("AddinRegistry: {Dir}: {Message}", packageDir, message);
     }
 
-    private void RefuseFileOutside(AddinContext ctx, string file)
+    private void RefuseFileOutside(AddinContext ctx, string file) => Refuse(ctx, new AddinMessage("Str.Addins.FileOutsidePackage", file));
+
+    // A package whose folder is a link to another computer, found before it's opened or, below, after consent. Its manifest is never
+    // read, so its row has the folder's name.
+    private void RefuseFolderElsewhere(string packageDir, string target)
     {
-        var details = new AddinMessage("Str.Addins.FileOutsidePackage", file);
+        var ctx = new AddinContext(ShallowInfo(packageDir)) { RefusedAtLoad = true, PackageDirectory = packageDir };
+        _contexts.Add(ctx);
+        RefuseFolderElsewhere(ctx, target);
+    }
+
+    private void RefuseFolderElsewhere(AddinContext ctx, string target) => Refuse(ctx, new AddinMessage("Str.Addins.FolderElsewhere", target));
+
+    private void Refuse(AddinContext ctx, AddinMessage details)
+    {
         ctx.Status = AddinStatus.Error;
         ctx.ErrorMessage = string.Format(_localization.GetString(details.Key), details.Arguments);
         ctx.Info = ctx.Info with { LoadError = details };
@@ -344,6 +379,12 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     {
         try
         {
+            // The folder itself can have become a link while consent was asked (#7882).
+            if (AddinPackagePath.LeadsElsewhere(ctx.PackageDirectory) is { } elsewhere)
+            {
+                RefuseFolderElsewhere(ctx, elsewhere);
+                return;
+            }
             // Both startup and post-consent loads must still match the discovery verification.
             var fresh = _verifier.Verify(ctx.PackageDirectory);
             if (fresh.LinkInPackage is { } link)
@@ -374,8 +415,22 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             var alc = new AddinLoadContext(ctx.PackageDirectory, manifest);
             ctx.LoadContext = alc;
             var assembly = alc.LoadFromAssemblyPath(entryPath);
-            if (!result.IsFirstParty && assembly.GetName().Name is { } loadedName && HostFriendAssemblies.Names.Contains(loadedName))
+            bool reserved;
+            try
             {
+                reserved = !result.IsFirstParty && assembly.GetName().Name is { } name && IsReservedName(name);
+            }
+            catch (Exception ex)
+            {
+                ctx.Status = AddinStatus.Error;
+                ctx.ErrorMessage = ex.Message;
+                ctx.Info = ctx.Info with { LoadError = new AddinMessage(NotChecked, ex.Message) };
+                Log.Error(ex, "AddinRegistry: couldn't check {Dir} — not loaded", ctx.PackageDirectory);
+                return;
+            }
+            if (reserved)
+            {
+                var loadedName = assembly.GetName().Name!;
                 var message = string.Format(_localization.GetString("Str.Addins.ReservedAssemblyName"), loadedName);
                 ctx.Status = AddinStatus.Error;
                 ctx.ErrorMessage = message;
@@ -414,7 +469,8 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             var origin = new AddinOrigin(ctx.Info.Id, ctx.Info.Title, ctx.Info.Chain?.IsFirstParty == true,
                 status == AddinStatus.DeveloperUnsigned) { PublisherNamespaces = ctx.Info.PublisherNamespaces };
             addin.Initialize(host.ToolWindows is AddinToolWindowService tools
-                ? new AddinOwnedHost(host, tools.ForOwner(origin), origin, () => IsWithdrawn(ctx))
+                ? new AddinOwnedHost(host, tools.ForOwner(origin, (title, thrown) => ReportThrown(origin, title, thrown)), origin,
+                    () => IsWithdrawn(ctx))
                 : host);
             ctx.InitializationWithdrawals = contributions.Complete();
             ctx.Status = status;
@@ -799,6 +855,12 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         }
         Log.Warning(exception, "AddinRegistry: {Title} ({AddinId}) reported a failure: {Message}", title, origin.Id, message);
     }
+
+    /// <summary>Reports what an add-in's own code threw while HexIDE was calling it, by the name the user knows it by: a menu
+    /// item's or command's label, or the event's (#7890).</summary>
+    internal void ReportThrown(AddinOrigin origin, AddinTitle what, Exception exception) =>
+        ReportFailure(origin, string.Format(_localization.GetString("Str.Addins.CallFailed"),
+            HexIDE.Automation.MenuPath.StripAccessKey(new RegisteredAddinTitle(what, origin).Resolve(_localization)), exception.Message), exception);
 
     internal void CheckLanguageServerLaunch(AddinOrigin owner) => CheckLaunch(owner, "Str.Addins.ServerLaunchRefused");
 
