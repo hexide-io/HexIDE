@@ -3227,6 +3227,8 @@ Label whose UseMnemonic is False, SHALL have none.
 #### Scenario: A letter that two controls share
 - **WHEN** two or more enabled, visible controls mark the letter
 - **THEN** each press SHALL go to the next of them after the focus in tab order, round and round, and click nothing
+- **AND** an OptionButton SHALL be selected as it gets the focus, as the Tab key selects it. One that shares a letter wasn't
+  measured in VB6
 
 #### Scenario: The KeyDown of the letter
 - **WHEN** a control answers to the letter

@@ -1,5 +1,6 @@
 using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -11,7 +12,8 @@ namespace HexIDE.Runtime.Integration.Tests.Views;
 
 /// <summary>
 /// Alt and a letter that a caption marks, on a running form (#7908). Every row was measured on vb6.exe SP6, native and p-code,
-/// with real keys on 2026-12-23, unless its comment says otherwise. The focus starts in the TextBox Start, first in tab order.
+/// with real keys on 2026-12-23, unless its comment says otherwise: "Where an access key goes", on the oracle page about a
+/// caption's access key. The focus starts in the TextBox Start, first in tab order.
 /// </summary>
 public class CaptionAccessKeyRunTests
 {
@@ -185,13 +187,65 @@ public class CaptionAccessKeyRunTests
         Log(run).Should().Equal("66");
     }
 
-    // Not measured in VB6: a menu that marks the same letter. It keeps it, as it did before Labels had keys.
+    // A hidden container stays visible to Avalonia. A hidden Label's key does nothing in VB6 and a hidden TextBox is passed over;
+    // that a hidden Frame and what it holds are the same follows from those, and wasn't run there.
+    [AvaloniaFact]
+    public void A_hidden_frame_has_no_key()
+    {
+        using var run = Form(Text(Start, 0) + Block("VB.Frame", "Marked", 1, extra: "Caption = \"&N\"\nVisible = 0") + Text("T1", 2));
+        run.Key(AvaloniaKey.N, KeyModifiers.Alt);
+        run.Named(Start).IsFocused.Should().BeTrue();
+        Log(run).Should().BeEmpty();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("VB.Frame")]
+    [InlineData("VB.PictureBox")]
+    public void What_a_hidden_container_holds_is_passed_over_and_has_no_key(string type)
+    {
+        using var run = Form(Text(Start, 0) + Label(1) + Block(type, "Box", 2, Button(3, "&K"), "Visible = 0") + Text("T1", 4));
+        run.Key(AvaloniaKey.K, KeyModifiers.Alt);
+        run.Named(Start).IsFocused.Should().BeTrue();
+        run.Key(AvaloniaKey.N, KeyModifiers.Alt);
+        run.Named("T1").IsFocused.Should().BeTrue();
+        Log(run).Should().Equal("Start_LostFocus", "T1_GotFocus");
+    }
+
+    // Not run in VB6: a control from Windows Common Controls or the rich text one. The Tab key stops at each here, so the letter does.
+    [AvaloniaTheory]
+    [InlineData("MSComctlLib.TreeView")]
+    [InlineData("MSComctlLib.ListView")]
+    [InlineData("MSComctlLib.TabStrip")]
+    [InlineData("RichTextLib.RichTextBox")]
+    public void A_labels_letter_stops_at_a_control_from_a_library(string type)
+    {
+        using var run = Form(Text(Start, 0) + Label(1) + Block(type, "Ocx", 2) + Button(3));
+        run.Key(AvaloniaKey.N, KeyModifiers.Alt);
+        Focused(run).Should().Be("Ocx");
+        Log(run).Should().Equal("Start_LostFocus");
+    }
+
+    // Not measured in VB6: a menu that marks the same letter. It keeps it, as it did before Labels had keys. The bar in the
+    // window is pinned, as RuntimeMenuFocusTests pins it: on macOS a running form's menu is the system's.
     [AvaloniaFact]
     public void A_menu_with_the_same_letter_keeps_it()
     {
+        var systemMenuBar = FormNativeMenu.UseSystemMenuBar;
+        FormNativeMenu.UseSystemMenuBar = false;
+        try { TheMenuKeepsItsLetter(); }
+        finally { FormNativeMenu.UseSystemMenuBar = systemMenuBar; }
+    }
+
+    private static void TheMenuKeepsItsLetter()
+    {
         using var run = Form(Text(Start, 0) + Label(1) + Text("T1", 2)
             + "Begin VB.Menu mnuNew\nCaption = \"&New\"\nBegin VB.Menu mnuItem\nCaption = \"Item\"\nEnd\nEnd\n");
-        run.Key(AvaloniaKey.N, KeyModifiers.Alt);
+        // As the keyboard sends it: the menu bar opens on the Alt key's own events.
+        run.Window.KeyPress(AvaloniaKey.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+        run.Window.KeyPress(AvaloniaKey.N, RawInputModifiers.Alt, PhysicalKey.N, "n");
+        run.Window.KeyRelease(AvaloniaKey.N, RawInputModifiers.Alt, PhysicalKey.N, "n");
+        run.Window.KeyRelease(AvaloniaKey.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
+        run.Window.GetVisualDescendants().OfType<Menu>().SelectMany(menu => menu.Items.OfType<MenuItem>()).Should().Contain(item => item.IsSubMenuOpen);
         run.Named("T1").IsFocused.Should().BeFalse();
     }
 }

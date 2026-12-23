@@ -69,9 +69,10 @@ but takes its key from the first underscore in its text whether it is doubled or
 The losses, against the table:
 - `Hex_&Kit`, `Pre_&Vex` and `Fra_&Xen` are drawn with nothing underlined.
 - A menu underlines its first marked letter where VB6 underlines its last.
+- Alt+E on the menu `Dot_&Edge` does nothing.
 
-**Every key in the table works on a running form since #7908,** which reads the letters from the caption and not from the
-AccessText. This list used to leave out that a Label's or a Frame's key did nothing at all, `&Name:` before a TextBox included.
+**Every other key in the table works on a running form since #7908,** which reads the letters from the caption and not from
+the AccessText. This list used to leave out that a Label's or a Frame's key did nothing at all, `&Name:` before a TextBox included.
 
 
 ## With Windows' keyboard cues off (2026-11-21, #919, SP6)

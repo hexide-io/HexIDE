@@ -47,9 +47,10 @@ internal static class UserControlKeys
         {
             if (e.Handled)
                 return;
-            var order = form.All.Where(TabOrder.HasTabIndex).OrderBy(TabOrder.Get).ToList();
+            // A TreeView, ListView, TabStrip or RichTextBox is a stop too, though its TabIndex isn't one code can read here.
+            var order = form.All.Where(c => TabOrder.HasTabIndex(c) || c.Focusable && TabOrder.Get(c) < int.MaxValue).OrderBy(TabOrder.Get).ToList();
             var focused = form.All.LastOrDefault(c => c.IsKeyboardFocusWithin);
-            bool Eligible(Control c) => c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible;
+            bool Eligible(Control c) => c.Focusable && c.IsEffectivelyEnabled && Shows(c);
             Control? After(Control from, bool tab = false) => order.Skip(order.IndexOf(from) + 1).Concat(order.Take(order.IndexOf(from) + 1))
                 .FirstOrDefault(c => Eligible(c) && (!tab || TabOrder.GetTabStop(c)));
             if (hasUserControls && e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None && focused is not null && After(focused, tab: true) is { } next)
@@ -91,7 +92,7 @@ internal static class UserControlKeys
             bool AnswerAccessKey(char letter)
             {
                 var sources = !hasUserControls ? [] : form.All.OfType<VBUserControl>()
-                    .Where(c => UserControlMembers.HasAccessKeys(c) && c.IsEffectivelyEnabled && c.IsEffectivelyVisible
+                    .Where(c => UserControlMembers.HasAccessKeys(c) && c.IsEffectivelyEnabled && Shows(c)
                         && c.AccessKeys.Contains(letter, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
                 // Which duplicate key wins was not measured. Leave it to the existing host handling.
                 if (sources.Length > 1)
@@ -103,7 +104,7 @@ internal static class UserControlKeys
                 // A menu on the bar keeps its letter, as it always has here. Which of the two VB6 opens was not measured.
                 if (MenuAnswers(root, letter))
                     return false;
-                var answering = order.Where(c => c.IsEffectivelyEnabled && c.IsEffectivelyVisible && Answers(c, letter)).ToList();
+                var answering = order.Where(c => c.IsEffectivelyEnabled && Shows(c) && Answers(c, letter)).ToList();
                 if (answering.Count == 0)
                     return false;
                 // A letter two or more share goes to the next of them after the focus, round and round, and never clicks.
@@ -126,6 +127,18 @@ internal static class UserControlKeys
                 }
             }
         }, RoutingStrategies.Tunnel);
+    }
+
+    // A hidden Frame or PictureBox stays visible to Avalonia, so that what it holds keeps running (VBVisibility). Neither it nor
+    // anything in it answers a key or takes the focus.
+    private static bool Shows(Control control)
+    {
+        if (!control.IsEffectivelyVisible)
+            return false;
+        for (Control? at = control; at is not null; at = VBEnabled.ContainerOrParent(at))
+            if (!VBVisibility.GetOwn(at))
+                return false;
+        return true;
     }
 
     /// <summary>The letter or digit Alt was pressed with. macOS makes another character of it, so there it's the key's.</summary>
