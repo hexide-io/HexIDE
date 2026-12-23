@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -50,19 +49,7 @@ public class BevelTests : WindowTestFixture
                 Dispatcher.UIThread.RunJobs();
             }
             using var snapshot = await SnapshotComposerTests.Drawn(SnapshotComposer.ComposeAsync(window, new PixelRect(size), [], scaling));
-            using var readable = SnapshotComposerTests.Readable(snapshot.Image);
-            var bytes = new byte[size.Width * size.Height * 4];
-            var handle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-            try { readable.CopyPixels(new PixelRect(size), handle.AddrOfPinnedObject(), bytes.Length, size.Width * 4); }
-            finally { handle.Free(); }
-            var colours = new Color[size.Width, size.Height];
-            for (var x = 0; x < size.Width; x++)
-            for (var y = 0; y < size.Height; y++)
-            {
-                var at = (y * size.Width + x) * 4;
-                colours[x, y] = Color.FromRgb(bytes[at + 2], bytes[at + 1], bytes[at]);
-            }
-            return colours;
+            return SnapshotComposerTests.Colours(snapshot.Image);
         }
         finally { window.Close(); }
     }
