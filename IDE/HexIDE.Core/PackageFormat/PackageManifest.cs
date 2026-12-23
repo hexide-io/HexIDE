@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using HexIDE.Addins;
+using HexIDE.Shared;
 
 namespace HexIDE.PackageFormat;
 
@@ -197,19 +199,21 @@ public sealed record PackageManifest
     private static string Text(JsonElement from, string name, string where) =>
         Required(from, name, where) is { ValueKind: JsonValueKind.String } value ? value.GetString()! : throw Refused($"{where}'s {name} isn't text");
 
-    // Text people read when they're deciding, so it holds nothing that hides or reorders what's shown beside it.
+    // Text people read when they're deciding, so it holds nothing that hides or reorders what's shown beside it. The joiners
+    // U+200C and U+200D stay, as add-in titles allow them: Persian and some emoji need them.
     private static string? Shown(JsonElement root, string name, int most)
     {
         if (!root.TryGetProperty(name, out _))
             return null;
         var text = Text(root, name, "package.json");
-        if (text.Length > most || text.All(c => char.IsWhiteSpace(c) || char.GetUnicodeCategory(c) == UnicodeCategory.Format))
+        var characters = HiddenText.Read(text).ToList();
+        if (text.Length > most || characters.All(c => c.Hidden || Rune.IsWhiteSpace(c.Rune)))
             throw Refused($"its {name} isn't 1 to {most} characters that can be seen");
-        foreach (var c in text)
+        foreach (var (rune, hidden) in characters)
         {
-            if (char.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
-                || c is '\u061C' or '\u200E' or '\u200F' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069'))
-                throw Refused($"its {name} holds U+{(int)c:X4}, which could change how the text around it reads");
+            if (hidden && rune.Value is not (0x200C or 0x200D)
+                || Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)
+                throw Refused($"its {name} holds U+{rune.Value:X4}, which could change how the text around it reads");
         }
         return text;
     }

@@ -203,6 +203,10 @@ public class AddinPublicApiTests
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 File.Copy(file, destination);
             }
+            // Core compiles files from here too, by a path beside its own folder.
+            Directory.CreateDirectory(Path.Combine(root, "Shared"));
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(repository, "IDE", "Shared")))
+                File.Copy(file, Path.Combine(root, "Shared", Path.GetFileName(file)));
             File.Copy(Path.Combine(repository, "IDE", "Directory.Build.props"), Path.Combine(root, "Directory.Build.props"));
             File.Copy(Path.Combine(repository, "Directory.Packages.props"), Path.Combine(root, "Directory.Packages.props"));
 
