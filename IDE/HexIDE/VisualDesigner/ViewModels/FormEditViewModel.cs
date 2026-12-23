@@ -1162,8 +1162,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             DesignerClassCalls.UnofferedLibrary(instance.BaseClass);
             return;
         }
-        if (!formDefinition.ObjectReferences.Any(library.IsNamedBy))
-            formDefinition.HeaderLines.Add(library.FormLine);
+        if (!formDefinition.ObjectReferences.Any(library.Pinned().IsNamedIn))
+            formDefinition.HeaderLines.Add(library.Pinned().FormLine);
     }
 
     /// <summary>
@@ -1969,9 +1969,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         {
             if (!ObjectReference.TryParse(line, out var reference) || !declared.Add(reference.Guid))
                 continue;
-            var library = ToolsBoxToolViewModel?.FindLibrary(reference);
-            var projectLine = library?.ProjectLine ?? ProjectLineOf(line);
-            missing.Add((reference.Guid, library?.File ?? reference.File, projectLine));
+            var named = ToolsBoxToolViewModel?.FindLibrary(reference)?.Pinned();
+            missing.Add((reference.Guid, named?.File ?? reference.File, named?.ProjectLine ?? ProjectLineOf(line)));
         }
         return missing;
     }

@@ -701,6 +701,40 @@ the registration's checks and everywhere after (#5748, #5609). A type name SHALL
 - **WHEN** an add-in registers a class whose type name holds a space or a line break
 - **THEN** the registration is refused, naming the add-in and the name
 
+### Requirement: A control library SHALL be taken at its first answers
+HexIDE SHALL read a control library's name, GUID, version, file and description once, as it registers (#7735). It SHALL match
+references, name the library's controls and write the project's and the form's `Object` lines from those answers, and never
+from a line the library gives.
+
+#### Scenario: A library that later answers differently, or throws
+- **WHEN** a registered library changes its answers or throws, and one of its controls is placed or the library is ticked in
+  the Components dialog
+- **THEN** the form or project gets the line for the library that registered
+
+### Requirement: A control library's identity SHALL be one an Object line can hold
+A library SHALL be refused unless its GUID is one in braces, its version is two hexadecimal numbers with a dot between, and
+its file is a plain file name of ASCII letters, digits, underscores, hyphens and spaces with an extension (#7735).
+
+#### Scenario: A library whose file names a folder or another computer
+- **WHEN** an owner registers a library whose file holds a path or a line break
+- **THEN** it is refused, naming the owner and the library, and nothing is looked up at that path
+
+### Requirement: A control library SHALL offer only plain controls its owner may name
+A control a library offers SHALL be left out, and the reason logged, unless its role is a plain control's and its type name
+is in a namespace its owner's grant keeps (#7735). The library's other controls SHALL still be offered.
+
+#### Scenario: A library offers a control under VB's name
+- **WHEN** a library whose owner's grant doesn't keep `VB` offers a control named `VB.CommandButton`
+- **THEN** the toolbox doesn't offer it, and offers the library's others
+
+### Requirement: A component class's own words SHALL stay inside their quotes
+Where a reply quotes a component class's text, such as its refusal to switch a page, a double quote in the text SHALL become a
+single one, a line break a space, and long text SHALL be cut short (#7735).
+
+#### Scenario: A refusal holding a double quote
+- **WHEN** a class refuses a page switch with text that holds a double quote
+- **THEN** the reply's quotes still hold the whole of the class's text
+
 ### Requirement: A component registration SHALL only add
 A class whose type name a registration holds, in any case and the owner's own included, SHALL be refused, naming both
 owners, and so SHALL a library whose name or GUID a registered library holds (#5594, #5599). A toolbox item SHALL be

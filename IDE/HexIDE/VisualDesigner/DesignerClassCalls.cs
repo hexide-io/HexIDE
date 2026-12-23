@@ -152,6 +152,34 @@ internal static class DesignerClassCalls
     internal static bool PageSwitchRefusal(ComponentInstance instance, out string? refusal) =>
         AskPages(instance, pages => pages.PageSwitchRefusal(instance), out refusal);
 
+    private const int MostQuoted = 300;
+
+    /// <summary>
+    /// A class's own <paramref name="text"/> made safe to put between double quotes in a reply (#7735): a double quote becomes a
+    /// single one, so the text can't close the quotes and go on as the IDE's words. Line breaks and other control characters
+    /// become spaces, characters that reorder or hide text are dropped, and long text is cut short with an ellipsis.
+    /// </summary>
+    internal static string Quotable(string text)
+    {
+        // By rune, not by char: a character outside the basic plane is two chars, neither of which says it's invisible, and a
+        // model reads the tag characters (U+E0020 to U+E007F) that a person never sees.
+        var quoted = new System.Text.StringBuilder(Math.Min(text.Length, MostQuoted + 1));
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var category = System.Text.Rune.GetUnicodeCategory(rune);
+            if (category == System.Globalization.UnicodeCategory.Format)
+                continue;
+            var shown = category is System.Globalization.UnicodeCategory.Control or System.Globalization.UnicodeCategory.LineSeparator
+                    or System.Globalization.UnicodeCategory.ParagraphSeparator ? " "
+                : rune.Value == '"' ? "'"
+                : rune.ToString();
+            if (quoted.Length + shown.Length > MostQuoted)
+                return quoted.Append('\u2026').ToString();
+            quoted.Append(shown);
+        }
+        return quoted.ToString();
+    }
+
     private static bool AskPages<T>(ComponentInstance instance, Func<IDesignerPages, T> question, out T answer)
     {
         answer = default!;
