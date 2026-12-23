@@ -210,3 +210,39 @@ became 555. A list *loaded* that low in a large font is given one row, so 60 was
 would defend.
 
 **Not measured:** a printer's font; a Font held by a control that has been removed.
+
+## A ListView's Font, written at run time (2026-12-22, #7585, `/make`, native and p-code, and IDE, SP6)
+
+**The question.** The sections above wrote the fonts of VB6's own controls. A ListView is an OCX: are its `Font`'s
+members written the same way, and has it the scalar aliases?
+
+**The probe.** `LvA` started as MS Sans Serif 8.25, run on the Win10 guest's console on 2026-12-22 (hexide-docs), as
+native code, as p-code and in the VB6 IDE, in this order. `f` is a `New StdFont`, and `o` the ListView in an `Object`
+variable.
+
+| Statement | `LvA.Font` then |
+|---|---|
+| `Form1.LvA.Font.Size = 14` | MS Sans Serif 13.5, plain, Weight 400, Charset 0 |
+| `Form1.LvA.Font.Name = "Arial"` | Arial 13.5, plain, Weight 400, Charset 0 |
+| `Form1.LvA.Font.Bold = True` | Arial 13.5, bold, Weight 700, Charset 0 |
+| `Form1.LvA.Font.Italic = True` | Arial 13.5, bold, italic, Weight 700, Charset 0 |
+| `Form1.LvA.Font.Underline = True` | Arial 13.5, bold, italic, underline, Weight 700, Charset 0 |
+| `Form1.LvA.Font.Strikethrough = True` | Arial 13.5, bold, italic, underline, strikethrough, Weight 700, Charset 0 |
+| `Form1.LvA.Font.Weight = 400` | Arial 13.5, italic, underline, strikethrough, Weight 400, Charset 0 |
+| `Form1.LvA.Font.Charset = 161` | Arial 13.5, italic, underline, strikethrough, Weight 400, Charset 161 |
+| `Set Form1.LvA.Font = Form1.TxB.Font` | MS Sans Serif 8.25, plain, Weight 400, Charset 0 |
+| `Form1.TxB.Font.Size = 18` | MS Sans Serif 18, plain, Weight 400, Charset 0 |
+| `Set Form1.LvA.Font = Nothing` | MS Sans Serif 8.25, plain, Weight 400, Charset 0 |
+| `Set Form1.LvA.Font = f` | MS Sans Serif 8.25, plain, Weight 400, Charset 0 |
+| `f.Size = 20` | MS Sans Serif 19.5, plain, Weight 400, Charset 0 |
+| `Form1.LvA.Font = f` | MS Sans Serif 19.5, plain, Weight 400, Charset 0 |
+| `Set Form1.LvA.Font = Form1` | **13**; MS Sans Serif 19.5, plain, Weight 400, Charset 0 |
+| `Form1.LvA.Font = Nothing` | **13**; MS Sans Serif 19.5, plain, Weight 400, Charset 0 |
+| `o.FontSize = 10` | **438**; MS Sans Serif 19.5, plain, Weight 400, Charset 0 |
+| `o.FontName = "Tahoma"` | **438**; MS Sans Serif 19.5, plain, Weight 400, Charset 0 |
+| `Set o.Font = Form1.TxB.Font` | they're the same object |
+
+- **Each member is written as a Label's is,** rounding to the bitmap font's sizes included.
+- **`Set` shares the object:** changing `TxB.Font.Size` or `f.Size` afterwards changed the ListView's.
+- **`Set LvA.Font = Nothing` is accepted,** and gives MS Sans Serif 8.25. A Label refuses it with 380.
+- **It has no `FontSize`, `FontName` or `FontBold`.** Reading or writing one through an `Object` is 438.

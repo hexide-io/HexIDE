@@ -38,13 +38,13 @@ public static class TwinBasicCompilationConstants
 
     /// <summary>
     /// The build type a project's <c>Settings</c> name in <c>project.buildType</c>, or null when it names none, has no
-    /// <c>Settings</c>, or they are not JSON.
+    /// <c>Settings</c>, holds only a path to them, or they are not JSON.
     /// </summary>
     public static string? BuildTypeOf(TwinBasicContainer project)
     {
         ArgumentNullException.ThrowIfNull(project);
         var settings = project.Root.Children.OfType<TwinBasicFile>().FirstOrDefault(f => f.Name == "Settings");
-        if (settings is null) return null;
+        if (settings is not { HoldsItsContent: true }) return null;
         try
         {
             using var json = JsonDocument.Parse(settings.Content.AsMemory(),

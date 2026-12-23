@@ -3,6 +3,7 @@ using System.Threading;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using HexIDE.Runtime;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -173,22 +174,44 @@ public class ControlPositionTests
     [InlineData(4, false, true, "480x585 390x150")]
     [InlineData(5, false, true, "630x585 390x0")]
     [InlineData(5, false, false, "240x240 0x0")]
-    public void A_form_takes_its_smallest_size_for_anything_less(int borderStyle, bool menu, bool captionBar, string expected)
+    public void A_form_takes_its_smallest_size_for_anything_less(int borderStyle, bool menu, bool captionBar, string expected) =>
+        SmallestSize(borderStyle, menu, captionBar, systemMenuBar: false).Should().Equal(expected, expected);
+
+    // On macOS a form's menus go in the system menu bar (#5065), so the form keeps the height that a bar in
+    // the window would take (#8171). VB6 has no such bar to measure.
+    [AvaloniaTheory]
+    [InlineData(0, "1890x585 1800x150")]
+    [InlineData(1, "1890x585 1800x150")]
+    [InlineData(2, "2040x585 1800x0")]
+    public void A_form_with_its_menus_in_the_system_menu_bar_keeps_the_height_a_bar_would_take(int borderStyle, string expected) =>
+        SmallestSize(borderStyle, menu: true, captionBar: true, systemMenuBar: true).Should().Equal(expected, expected);
+
+    // The menu bar's place is set here, so that the measured rows run with it in the window on every platform.
+    private static IReadOnlyList<string> SmallestSize(int borderStyle, bool menu, bool captionBar, bool systemMenuBar)
     {
         var frm = Form(TwipsForm, menu ? "   Begin VB.Menu mnuA\r\n      Caption = \"A\"\r\n   End\r\n" : "")
             .Replace("   ClientHeight", $"   BorderStyle = {borderStyle}\r\n   ClientHeight");
         if (!captionBar)
             frm = frm.Replace("   Caption         =   \"Form1\"\r\n", "").Replace("   ClientHeight", "   ControlBox = 0\r\n   ClientHeight");
-        var run = RunLoad(frm, """
-            Me.Width = 100
-            Me.Height = 100
-            Debug.Print Width & "x" & Height & " " & ScaleWidth & "x" & ScaleHeight
-            Me.Move 0, 0, 3000, 2000
-            Me.Move 0, 0, 100, 100
-            Debug.Print Width & "x" & Height & " " & ScaleWidth & "x" & ScaleHeight
-            """);
-        run.Errors.Should().BeEmpty();
-        run.Printed.Should().Equal(expected, expected);
+        var previous = FormNativeMenu.UseSystemMenuBar;
+        FormNativeMenu.UseSystemMenuBar = systemMenuBar;
+        try
+        {
+            var run = RunLoad(frm, """
+                Me.Width = 100
+                Me.Height = 100
+                Debug.Print Width & "x" & Height & " " & ScaleWidth & "x" & ScaleHeight
+                Me.Move 0, 0, 3000, 2000
+                Me.Move 0, 0, 100, 100
+                Debug.Print Width & "x" & Height & " " & ScaleWidth & "x" & ScaleHeight
+                """);
+            run.Errors.Should().BeEmpty();
+            return run.Printed;
+        }
+        finally
+        {
+            FormNativeMenu.UseSystemMenuBar = previous;
+        }
     }
 
     // The same measurements: the title bar's boxes decide the width. ControlBox, MinButton, MaxButton and Caption are the file's.
