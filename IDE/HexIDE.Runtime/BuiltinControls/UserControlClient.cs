@@ -14,7 +14,10 @@ internal sealed class UserControlClient : Canvas, ICustomHitTest
 {
     protected override Type StyleKeyOverride => typeof(Canvas);
 
-    public bool HitTest(Point point) => Background is not null
+    /// <summary>Whether a click anywhere on it is the control's.</summary>
+    internal bool TakesClicks { get; set; } = true;
+
+    public bool HitTest(Point point) => TakesClicks
         ? new Rect(Bounds.Size).Contains(point)
         : Children.Any(child => child is VBLabel { IsVisible: true, IsEffectivelyEnabled: false } && child.Bounds.Contains(point));
 }

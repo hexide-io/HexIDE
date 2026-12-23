@@ -140,6 +140,8 @@ public static class AvaloniaInteroperability
             (w, value) => FormPosition.Write(w, false, value));
         Register<Window, double>(VBProperties.TopProperty, w => FormPosition.Read(w, true) / VBScaleModeExtensions.PixelToTwips,
             (w, value) => FormPosition.Write(w, true, value));
+        Register<VBUserControl, double>(VBProperties.LeftProperty, w => Canvas.GetLeft(w).OrZero(), (c, left) => c.SetRuntimeLeft(left));
+        Register<VBUserControl, double>(VBProperties.TopProperty, w => Canvas.GetTop(w).OrZero(), (c, top) => c.SetRuntimeTop(top));
         Register<Control, double>(VBProperties.LeftProperty, w => Canvas.GetLeft(w).OrZero(), Canvas.SetLeft);
         Register<Control, double>(VBProperties.TopProperty, w => Canvas.GetTop(w).OrZero(), Canvas.SetTop);
         Register<VBUserControl, double>(VBProperties.WidthProperty, c => c.Width, (c, width) => c.SetRuntimeWidth(width));
@@ -153,6 +155,7 @@ public static class AvaloniaInteroperability
             AttachedProperties.SetMousePointer(control, value);
         });
         Register<Control, bool, FlowDirection>(VBProperties.RightToLeftProperty, Visual.FlowDirectionProperty, x => x ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, x => x == FlowDirection.RightToLeft);
+        Register<VBUserControl, double>(VBProperties.HeightProperty, c => c.Height, (c, height) => c.SetRuntimeHeight(height));
         Register<Control, double>(VBProperties.HeightProperty, Layoutable.HeightProperty);
         // Not Visual.IsVisibleProperty: hiding a CONTAINER that way unrealises everything inside it, and an
         // unrealised control dispatches no events at all. See VBVisibility.

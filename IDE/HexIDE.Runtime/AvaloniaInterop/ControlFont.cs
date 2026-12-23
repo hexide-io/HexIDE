@@ -21,6 +21,7 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
     private VBFont font;
     private bool hasRealizedWeight;
     private bool standalone;
+    private bool ofUserControl;
     private bool fromSavedBlock;
     private bool propertiesRead;
     private PropertyBagFont? requested = PropertyBagFont.Fresh;
@@ -69,6 +70,7 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
             intrinsic: IsIntrinsicOwner(control) && !FileSystemListMembers.IsFileSystemList(control))
         {
             standalone = control is VBUserControl,
+            ofUserControl = control is VBUserControl,
         };
         result.Attach(control, notify: false);
         return result;
@@ -402,7 +404,7 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
                 {
                     var sized = FontMembers.Sized(font, value);
                     var asked = Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture);
-                    if (font.FontFamilyName == "MS Sans Serif")
+                    if (font.FontFamilyName == "MS Sans Serif" && !ofUserControl)
                     {
                         // Each measured on a fresh font: 10.5 reads Arial 10.5, where FontMembers keeps the bitmap's 9.75.
                         if (asked is 1 or 9 or 10.5 or 11 or 14 or 20)
@@ -422,8 +424,9 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
                 || value.Type == Vb6Value.ValueType.String && value.Value is string flag && flag == "True":
                 var enabled = VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value is true;
                 font = FontMembers.With(font, weight: enabled ? VBFont.BoldWeight : VBFont.NormalWeight);
-                // Bold sets Weight 700 or 400, and either makes MS Sans Serif read Arial: True, False, -1, 0 and 1 alike.
-                if (font.FontFamilyName == "MS Sans Serif")
+                // Bold sets Weight 700 or 400, and either makes MS Sans Serif read Arial: True, False, -1, 0 and 1 alike. A UserControl's own
+                // Font keeps its name, and at 14 it reads 13.5 (measured, #7123).
+                if (font.FontFamilyName == "MS Sans Serif" && !ofUserControl)
                     font = new VBFont("Arial", font.Size, italic: font.Italic, charset: 0,
                         underline: font.Underline, strikethrough: font.Strikethrough, weight: font.Weight);
                 return true;
@@ -472,7 +475,7 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
                 when common || type == Vb6Value.ValueType.Single || type == Vb6Value.ValueType.Byte || type == Vb6Value.ValueType.Currency:
                 var flag = VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value is true;
                 font = member == "bold"
-                    ? new VBFont("Arial", 8.25, weight: flag ? 700 : 400)
+                    ? new VBFont(ofUserControl ? "MS Sans Serif" : "Arial", 8.25, weight: flag ? 700 : 400)
                     : FontMembers.With(font, italic: member == "italic" ? flag : null,
                         underline: member == "underline" ? flag : null,
                         strikethrough: member == "strikethrough" ? flag : null);

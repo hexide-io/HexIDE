@@ -1162,6 +1162,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw RuntimeDrawing.Refused("Late-bound " + method);
         if (target.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form)
             return await interpreter.Loading(() => form.BuiltInMembersFor(method)!);
+        if (target.Value is VbObject { ClassDef.HostedControl: true, UserControlHost: { } own })
+            return own;
+        if (target.Value is VBUserControl.RootObject root)
+            return root.Owner;
+        if (target.Value is VBUserControl)
+            throw RuntimeDrawing.Refused(method + " on a UserControl from outside it");
         if (target.Value is Control control)
             return control;
         throw new VBCompileErrorException("Method not valid without suitable object");
@@ -3841,9 +3847,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // `Screen.MousePointer = x`, where nothing the program declares is named Screen (#2431).
                 if (!leadFound && interpreter.UnclaimedLibraryObject(identifier) is { } libraryObject)
                     (leadFound, variable) = (true, libraryObject);
-                // A bare Font in form code is Me.Font, including on the left of a member assignment (#6816).
-                if (!leadFound && identifier.Equals("Font", StringComparison.OrdinalIgnoreCase)
+                // A bare Font in form code is Me.Font, including on the left of a member assignment (#6816). So is any object of a UserControl's
+                // own, such as Parent (#7123).
+                if (!leadFound
                     && FormMembers.TryBare(interpreter.ExecutionContext, currentEnv, identifier, out var form, out var member)
+                    && (form.ClassDef.HostedControl || identifier.Equals("Font", StringComparison.OrdinalIgnoreCase))
                     && member.CanGet && member.RequiredArgs == 0)
                     (leadFound, variable) = (true, await interpreter.Loading((Form: form, Name: identifier),
                         static s => FormMembers.Read(s.Form, s.Name)));
@@ -5246,6 +5254,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // Other built-in object properties (`Set Picture = ...`, #995) retain their refusal.
                 if (FormMembers.TryBare(interpreter.ExecutionContext, currentEnv, id, out var form, out _))
                 {
+                    if (form.UserControlHost is { } own && id.Equals("Font", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ControlFont.Set(own, value);
+                        return default;
+                    }
                     if (id.Equals("Font", StringComparison.OrdinalIgnoreCase) && ControlFont.HandlesFormSet(value))
                     {
                         await interpreter.Loading((Form: form, Value: value),
@@ -5623,6 +5636,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && UdtFieldName(chainMembers[^1]).Equals("Font", StringComparison.OrdinalIgnoreCase))
             {
                 ControlFont.Set(userControl.Owner, value);
+                return default;
+            }
+            if (setLead && target.Value is VBUserControl.RootObject ownRoot
+                && !UdtFieldName(chainMembers[^1]).Equals("Font", StringComparison.OrdinalIgnoreCase))
+            {
+                ownRoot.Owner.SetOwn(UdtFieldName(chainMembers[^1]), value);
                 return default;
             }
             if (setLead && target.Value is Control containerTarget
@@ -7275,6 +7294,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             && formMember.IsMethod)
         {
             var callArgs = await expressionExecutor.EvaluateMemberArgs(Vb6Value.NewObject(form), subName, context.argsCall());
+            if (form.UserControlHost is { } own)
+            {
+                own.CallOwn(subName, callArgs);
+                return ControlFlow.Nothing;
+            }
             // Loaded first, then called, so a modal Show can wait (#822).
             var window = await interpreter.Loading((Form: form, Name: subName), static s => s.Form.BuiltInMembersFor(s.Name));
             await window!.CallAsync(subName, callArgs, ModalOwner());

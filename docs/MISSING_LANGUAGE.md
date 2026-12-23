@@ -1460,6 +1460,23 @@ These rows are outside the language-name inventory; its counts have not moved.
 
 These event details are outside the language-name inventory; its counts have not moved.
 
+### A UserControl's own members, in its own code (#7123, #8207)
+
+`UserControl.BackColor`, and `BackColor` with nothing in front, are the same member. The names are VB6's own list, from its type library. One the project declares itself, as
+most do with `BackColor` or `Refresh`, is the project's. Measured: [the members page](vb6-fidelity-oracle/a-usercontrols-own-members.md).
+
+| Members | Detail |
+|---|---|
+| `BackColor`, `ForeColor`, `Enabled`, `MousePointer`, `MouseIcon`, `BackStyle`, `BorderStyle`, `Appearance` | Read and set, with VB6's conversions and errors. A MouseIcon is kept and read back, and isn't shown yet. |
+| `Width`, `Height`, `Size` | In twips on any form, and whole pixels: they can part from the form's own `Width` by up to a pixel. A new size in pixels raises Resize once, inside the statement. |
+| `Font`, `FontName`, `FontSize`, `FontBold`, `FontItalic`, `FontUnderline`, `FontStrikethru` | Read and set. `Set Font` shares the font. |
+| `Line`, `Circle`, `PSet`, `Point`, `Cls`, `CurrentX`, `CurrentY`, `AutoRedraw`, `DrawWidth`, `FillStyle`, `FillColor`, `hDC` | As on a PictureBox (#988). |
+| `Refresh`, and UserControl_Paint | Paint runs when the control is shown, grows, or changes its border, and inside `Refresh`. Not with AutoRedraw True. |
+| The scale members, `AccessKeys`, `Ambient`, `Extender`, `ContainedControls`, `Parent`, `Controls`, `Count`, `Name`, `HasDC`, `SetFocus`, `PropertyChanged` | Read, set or called where VB6 has it so. `Parent` in Initialize is error 398. |
+| Everything else in VB6's list, such as `hWnd`, `Picture`, `PaintPicture`, `TextWidth`, `Print`, `ActiveControl` and `KeyPreview` | Refused by name (#7123), bare or not. Before, a bare one became a new variable. |
+
+These rows are outside the language-name inventory; its counts have not moved.
+
 ### Control Font object (#934)
 
 | Member or surface | Detail |

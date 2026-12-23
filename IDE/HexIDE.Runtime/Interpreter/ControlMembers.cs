@@ -165,6 +165,11 @@ internal static class ControlMembers
             if (RuntimeScale.IsConversion(memberName))
                 return RuntimeScale.ConvertUnits(root.Owner, memberName,
                     evaluateMemberArgs is not null ? await evaluateMemberArgs() : await Arguments());
+            VBUserControl.CheckOwn(memberName);
+            if (VB6FormMembers.TryGetUserControl(memberName, out var own) && own.IsMethod)
+                return root.Owner.CallOwn(memberName, evaluateMemberArgs is not null ? await evaluateMemberArgs() : await Arguments());
+            if (hasArgs && FormMembers.IsControls(memberName))
+                return FormMembers.ReadControlsItem(root.Owner.Context!.FormInstance!, await Arguments());
         }
 
         // A CSharp property bag (e.g. Err.Number) resolves its own properties by name.
@@ -228,7 +233,7 @@ internal static class ControlMembers
         if (AvaloniaInterop.SSTabMembers.TryGet(control, memberIdentifier, out var tabValue))
             return tabValue;
 
-        if (RuntimeDrawing.TryGet(control, memberIdentifier, out var drawingMember))
+        if (control is not VBUserControl && RuntimeDrawing.TryGet(control, memberIdentifier, out var drawingMember))
             return drawingMember;
         // An Image's Opacity, in a run that takes RDCore's additions (#4967).
         if (RDCoreMembers.TryGet(control, memberIdentifier, out var rdcoreMember))
@@ -337,7 +342,7 @@ internal static class ControlMembers
         if (SSTabMembers.TrySet(control, memberIdentifier, value))
             return true;
 
-        if (RuntimeDrawing.TrySet(control, memberIdentifier, value))
+        if (control is not VBUserControl && RuntimeDrawing.TrySet(control, memberIdentifier, value))
             return true;
         if (RDCoreMembers.TrySet(control, memberIdentifier, value))
             return true;

@@ -83,7 +83,7 @@ internal sealed class RuntimeScale
         _ = new RuntimeScale(control, host, definition.Scale?.Mode ?? 1,
             VBLoader.RawDouble(root, "ScaleLeft") ?? 0, VBLoader.RawDouble(root, "ScaleTop") ?? 0,
             definition.Scale?.Width, definition.Scale?.Height,
-            control.Width * VBScaleModeExtensions.PixelToTwips, control.Height * VBScaleModeExtensions.PixelToTwips,
+            control.OwnSize.Width * VBScaleModeExtensions.PixelToTwips, control.OwnSize.Height * VBScaleModeExtensions.PixelToTwips,
             vertical => ClientTwips(control, vertical), VBScaleModeExtensions.PixelToTwips);
     }
 
@@ -116,7 +116,7 @@ internal sealed class RuntimeScale
             / VBScaleModeExtensions.PixelToTwips) - (vertical
                 ? box.ClientInset.Top + box.ClientInset.Bottom
                 : box.ClientInset.Left + box.ClientInset.Right),
-        VBUserControl userControl => vertical ? userControl.Height : userControl.Width,
+        VBUserControl userControl => Math.Max(0, (vertical ? userControl.OwnSize.Height : userControl.OwnSize.Width) - 2 * userControl.ClientInset),
         _ => 0,
     }) * VBScaleModeExtensions.PixelToTwips;
 

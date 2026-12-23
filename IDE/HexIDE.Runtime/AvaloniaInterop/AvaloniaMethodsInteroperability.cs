@@ -91,7 +91,7 @@ public static class AvaloniaMethodsInteroperability
         VBProps.RefuseIfRemoved(c);
         if (c is VBOLE ole)
             return OleMembers.Call(ole, method, args);
-        if (RuntimeDrawing.Of(c) is not null && RuntimeDrawing.IsMethod(method))
+        if (c is not VBUserControl && RuntimeDrawing.Of(c) is not null && RuntimeDrawing.IsMethod(method))
             return RuntimeDrawing.Call(c, method, args);
         if (c is not VBUserControl && RuntimeScale.Of(c) is not null && RuntimeScale.IsConversion(method))
             return RuntimeScale.ConvertUnits(c, method, args);
@@ -270,6 +270,8 @@ public static class AvaloniaMethodsInteroperability
         var thickness = c is VBPictureBox picture
             ? FormPictureBoxLayout.Of(picture)?.MoveThicknessProperty(picture, includesTop: args.Count >= 2)
             : null;
+        // A UserControl's new Width and Height raise one Resize (measured, #7123).
+        using var once = (c as VBUserControl)?.Moving();
         for (var i = 0; i < args.Count; i++)
         {
             var property = MoveOrder[i];

@@ -19,8 +19,14 @@ internal static class RuntimePaint
 
     internal static void Raise(Control control)
     {
+        (control as VBUserControl)?.TakePainted();
         if (RuntimeDrawing.Of(control) is not { AutoRedraw: false })
             return;
+        if (control is VBUserControl own)
+        {
+            own.ExecuteSub("UserControl_Paint");
+            return;
+        }
         if (FormRoot.View(control) is { } view)
         {
             if (!view.Context.IsMdiForm)
@@ -42,8 +48,8 @@ internal static class RuntimePaint
             return;
         Raise(window);
         if (includePictures)
-            foreach (var picture in window.GetLogicalDescendants().OfType<VBPictureBox>())
-                if (VBVisibility.Get(picture))
-                    Raise(picture);
+            foreach (var surface in window.GetLogicalDescendants().OfType<Control>().Where(c => c is VBPictureBox or VBUserControl).ToList())
+                if (VBVisibility.Get(surface))
+                    Raise(surface);
     }, DispatcherPriority.Background);
 }

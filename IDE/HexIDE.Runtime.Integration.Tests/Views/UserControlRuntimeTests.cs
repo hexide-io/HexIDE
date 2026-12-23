@@ -73,9 +73,9 @@ public class UserControlRuntimeTests
             uc.AccessKey(113);
         // A transparent one has none, so that a click on it is the form's (#7936).
         if (transparent)
-            ((Panel)uc.Child!).Background.Should().BeNull();
+            ((Panel)((Decorator)uc.Child!).Child!).Background.Should().BeNull();
         else
-            ((Panel)uc.Child!).Background.Should().BeAssignableTo<ISolidColorBrush>().Which.Color.A.Should().Be(255);
+            ((Panel)((Decorator)uc.Child!).Child!).Background.Should().BeAssignableTo<ISolidColorBrush>().Which.Color.A.Should().Be(255);
     }
 
     // #1631 part C: vb6.exe SP6 native/p-code, issuecomment-6425849231.
