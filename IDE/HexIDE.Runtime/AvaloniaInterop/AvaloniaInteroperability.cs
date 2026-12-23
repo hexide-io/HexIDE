@@ -164,6 +164,15 @@ public static class AvaloniaInteroperability
         // A disabled container masks the read, but the setter keeps the control's own value (#2245, measured).
         Register<Control, bool>(VBProperties.EnabledProperty, VBEnabled.Get, (c, value) => c.IsEnabled = value);
         Register<Control, object?>(VBProperties.TagProperty, Control.TagProperty);
+        // The controls the VB6 type library has it on, OLE apart (OleMembers): not a Label, a Frame, an Image or a Timer (#7947).
+        RegisterCausesValidation<VBTextBox>();
+        RegisterCausesValidation<VBCommandButton>();
+        RegisterCausesValidation<VBCheckBox>();
+        RegisterCausesValidation<VBOptionButton>();
+        RegisterCausesValidation<VBListBox>();
+        RegisterCausesValidation<VBComboBox>();
+        RegisterCausesValidation<VBScrollBar>();
+        RegisterCausesValidation<VBPictureBox>();
         // ToolTipText, on the ten controls HexIDE runs that VB6 gives it, and on no other: a scroll bar, Shape, Line,
         // Timer, menu or form has none (measured, #1403). The tip shown is the value, and "" where none was given.
         RegisterToolTipText<VBCommandButton>();
@@ -278,6 +287,10 @@ public static class AvaloniaInteroperability
 
         return VBColorAvaloniaExtensions.FromAvaloniaColor(solidColorBrush.Color);
     }
+
+    // Kept on every control, and a property of those VB6 gives it to.
+    private static void RegisterCausesValidation<TControl>() where TControl : Control =>
+        Register<TControl, bool>(VBProperties.CausesValidationProperty, AttachedProperties.GetCausesValidation, AttachedProperties.SetCausesValidation);
 
     private static void RegisterToolTipText<TControl>() where TControl : Control =>
         Register<TControl, string?>(VBProperties.ToolTipTextProperty, c => ToolTip.GetTip(c) as string ?? "",

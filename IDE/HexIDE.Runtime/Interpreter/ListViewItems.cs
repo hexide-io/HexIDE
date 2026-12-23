@@ -6,9 +6,16 @@ using HexIDE.Runtime.BuiltinControls;
 namespace HexIDE.Runtime.Interpreter;
 
 // Measured on vb6.exe SP6, native and p-code (docs/vb6-fidelity-oracle/in-box-controls-the-listview.md).
-internal sealed class ListViewItems(VBListView owner) : ICSharpAsyncProxy, INamedParameterSource, ICSharpPropertyBag, IListViewCollection
+internal sealed class ListViewItems(VBListView owner) : ICSharpAsyncProxy, INamedParameterSource, ICSharpPropertyBag, IListViewCollection, IIndexedControlCollection
 {
     internal List<ListViewItem> Entries { get; } = [];
+    private int changes;
+
+    IEnumerable<Vb6Value> IIndexedControlCollection.EnumerateByIndex()
+    {
+        owner.CheckSort();
+        return ControlCollectionEnumeration.ByIndex(Entries, () => changes);
+    }
 
     internal static VBRunTimeException Error(int number) => new ListViewError(number, number switch
     {
@@ -133,6 +140,7 @@ internal sealed class ListViewItems(VBListView owner) : ICSharpAsyncProxy, IName
                 Entries.Insert(owner.Sorted ? Entries.Count : at, item);
                 try { owner.ItemAdded(item); }
                 catch { Entries.Remove(item); throw; }
+                changes++;
                 if (first)
                     owner.Select(item);
                 result = new Vb6Value(item);
@@ -143,6 +151,7 @@ internal sealed class ListViewItems(VBListView owner) : ICSharpAsyncProxy, IName
                 var at = Position(args[0]);
                 var wasSelectedItem = Entries[at] == owner.SelectedItem;
                 Entries.RemoveAt(at);
+                changes++;
                 if (wasSelectedItem)
                     owner.SelectedItem = Entries.Count == 0 ? null : Entries[System.Math.Min(at, Entries.Count - 1)];
                 break;

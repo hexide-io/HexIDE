@@ -3,10 +3,10 @@
 When does a control's `Validate` run, what does `Cancel` stop, and in what order do the events of a click or a key come? HexIDE never
 raised `Validate`, and raised a click's `LostFocus` and `GotFocus` before its `MouseDown`.
 
-**The probes.** Thirteen `/make` projects, SP6, native and p-code, run on a console with real input: `SetCursorPos`, `mouse_event` and
+**The probes.** Fifteen `/make` projects, SP6, native and p-code, run on a console with real input: `SetCursorPos`, `mouse_event` and
 `keybd_event`. Each handler logs its name and `Me.ActiveControl`, in brackets below. Every step starts with the focus in `Text1`. Its
 `Validate` leaves `Cancel` alone in the first column and sets it to True in the second. **The two builds logged the same at every one of
-the 550 steps.**
+the 578 steps.**
 
 - **Driving the program:** twelve of them send their input from `Sub Main` and pump messages with `DoEvents`. The other sends it from a
   Timer and returns, so the program's own message loop handles it. The two ways logged the same at every step they share.
@@ -24,7 +24,8 @@ the 550 steps.**
 - an access key: a button's, a CheckBox's, an OptionButton's, an SSTab's or a TabStrip's tab's, and a Label's or a Frame's, which passes the
   focus on.
 
-**What doesn't ask:** `SetFocus`, Enter on a Default button, Esc on a Cancel one, a menu's shortcut, a click on the form itself, one where
+**What doesn't ask:** `SetFocus`, Enter on a Default button, Esc on a Cancel one, a menu's shortcut, a menu opened by a click or by its
+access key and an item chosen from it, a click on the form itself, one where
 a Shape or a disabled control is, showing another form, and going to another program and back.
 
 **Closing the form never asks.** With a `Validate` that always cancels, the close box, Alt+F4, `Unload Form1` from a module, and `Unload Me`
@@ -49,7 +50,8 @@ button is down.
 **The order, when it's allowed:**
 - **a click:** Validate, MouseDown, the old control's LostFocus, the new one's GotFocus, then a button's or a list's Click, then MouseUp.
   A TextBox, a PictureBox, a Label and the like have MouseUp before Click;
-- **an access key:** a CommandButton's and a CheckBox's Click comes **before** the two focus events, and an OptionButton's after;
+- **an access key:** a CommandButton's and a CheckBox's Click comes **before** the two focus events, and an OptionButton's after. The control has the
+  focus already in its Click, so a `SetFocus` there takes it on, and all the focus events follow;
 - **`ActiveControl`** is still the old control in Validate, and already the new one in LostFocus. In MouseDown it's the new one on an
   intrinsic control, a ListView, a TreeView, a MonthView and an MSFlexGrid, and still the old one on an SSTab, a TabStrip, a Slider, a
   DTPicker and a RichTextBox;
@@ -386,6 +388,26 @@ What a click on the bare form then gave, at a point where there is no control:
 
 `End` inside `Validate` ended the program at once.
 
+### An access key whose Click moves the focus on
+
+Each step starts with the focus in `TextV` or in the combo, presses Alt and the letter, and logs `ActiveControl` in the Click, before and after its `SetFocus`.
+The combo gave the same events, with its own name in `TextV`'s place.
+
+| Alt and the letter of | its Click does | Events |
+|---|---|---|
+| CmdV | nothing | CmdV Click (active CmdV); TextV LostFocus; CmdV GotFocus |
+| CmdV | `TextV.SetFocus` | CmdV Click (active CmdV); now active TextV; TextV LostFocus; CmdV GotFocus; CmdV LostFocus; TextV GotFocus |
+| CmdV | `Text1.SetFocus` | CmdV Click (active CmdV); now active Text1; TextV LostFocus; CmdV GotFocus; CmdV LostFocus; Text1 GotFocus |
+| Check1 | nothing | Check1 Click (active Check1); TextV LostFocus; Check1 GotFocus |
+| Check1 | `TextV.SetFocus` | Check1 Click (active Check1); now active TextV; TextV LostFocus; Check1 GotFocus; Check1 LostFocus; TextV GotFocus |
+| Check1 | `Text1.SetFocus` | Check1 Click (active Check1); now active Text1; TextV LostFocus; Check1 GotFocus; Check1 LostFocus; Text1 GotFocus |
+| Option1 | nothing | TextV LostFocus; Option1 GotFocus; Option1 Click (active Option1) |
+| Option1 | `TextV.SetFocus` | TextV LostFocus; Option1 GotFocus; Option1 Click (active Option1); now active TextV; Option1 LostFocus; TextV GotFocus |
+| Option1 | `Text1.SetFocus` | TextV LostFocus; Option1 GotFocus; Option1 Click (active Option1); now active Text1; Option1 LostFocus; Text1 GotFocus |
+
+With `Index` 0 saved with `CausesValidation` True, code set it to False and loaded element 1, which **read False**. Set back to True, the next one loaded read True. So a loaded
+element has what the first has at that moment.
+
 ### Each control, clicked with each button
 
 | Action | VB6 |
@@ -442,5 +464,20 @@ dropdown list.
 
 ### In HexIDE
 
-A click's events come in this order (#7948), which `TextBoxSelectionAndFocusTests` pins for a text box, a button, a CheckBox, a ListBox and a
-PictureBox. `Validate` itself isn't raised yet, and `CausesValidation` in a form file is kept but not acted on (#7947).
+`LeavingAControlTests` pins these rows, each with the handler answering at once and with it giving way at every statement, as it can under
+the IDE's debugger. `LeavingAControlForOthersTests` has the OCX controls, `Controls.Add` and the MDI form, and
+`LeavingAControlThatWaitsTests` the box, a breakpoint and a program that ends there. HexIDE differs in these:
+
+- **After a MsgBox nothing is left holding the pointer.** VB6 sends the next click to the control that was pressed before the box, wherever
+  that click is made. That's a fault of VB6's and no use to anyone, so in HexIDE it goes where it's made. If the button is still down when
+  the box is answered from the keyboard, VB6 gives a button its Click when it's let go, and HexIDE only its MouseUp;
+- **A button the handler disabled or hid raises no Click,** and one it hid doesn't get the focus.
+- **A handler that calls `SetFocus` and then waits,** at a box or a breakpoint, has those focus events before the target's MouseDown.
+- **Hiding or disabling the control with the focus** raises no Validate, and the focus doesn't move on (#7978).
+- **A click on a filled Shape** is lost, where VB6 gives it to the form (#7979).
+- **A scroll bar's Change and a dropdown list's DropDown** come after the focus events, where VB6 raises them before (#7984).
+- **A PictureBox** takes the focus only on a left press (#7982).
+- **A UserControl's own focus events,** and those of the controls inside it, aren't VB6's yet (#7936).
+- **Some in-box OCX controls:** a ListView and a Slider raise no GotFocus (#8035). An SSTab's access key works only from inside it (#8036), and a click
+  on an SSTab's own area takes the focus, which VB6 leaves where it was. `ActiveControl` in an OCX's MouseDown isn't always VB6's, and a
+  MonthView's SelChange from an arrow comes after the focus events.

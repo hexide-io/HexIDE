@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 
@@ -44,7 +45,9 @@ internal static class UserControlKeys
         }, RoutingStrategies.Tunnel);
         root.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
-            if (e.Handled)
+            // An open menu has every key: Enter chooses its item, and Escape leaves it (#8065, measured,
+            // docs/vb6-fidelity-oracle/a-menu-and-the-default-button.md).
+            if (e.Handled || (TopLevel.GetTopLevel(root)?.FocusManager?.GetFocusedElement() as ILogical)?.FindLogicalAncestorOfType<VBMenuBar>(includeSelf: true) is not null)
                 return;
             var order = form.All.Where(TabOrder.UsesFormKeyOrder).OrderBy(TabOrder.Get).ToList();
             var focused = form.All.LastOrDefault(c => c.IsKeyboardFocusWithin);
