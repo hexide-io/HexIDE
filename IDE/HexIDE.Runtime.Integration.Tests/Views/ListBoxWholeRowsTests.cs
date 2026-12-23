@@ -152,6 +152,11 @@ public class ListBoxWholeRowsTests : WindowTestFixture
                BeginProperty Font
                   Name            =   "MS Sans Serif"
                   Size            =   8.25
+                  Charset         =   0
+                  Weight          =   400
+                  Underline       =   0
+                  Italic          =   0
+                  Strikethrough   =   0
                EndProperty
                Begin VB.ListBox List1
                   {property}
