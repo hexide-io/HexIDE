@@ -180,16 +180,44 @@ public class ListBoxLoadedHeightTests
         CheckHeight(null, from651Point5, "Height = 651.5", width: 1215, saved: "651.5", form: scale);
     }
 
-    // #7707: a form whose scale isn't one line VB6 was measured on, and a fraction that crosses a whole twip as a Single off
-    // a twips form, keep what main did before it. Neither is measured, so these are HexIDE's values, not VB6's.
+    // #7773, oracle PR #7779: the last ScaleMode line decides. The IDE truncates for one VB6 doesn't have, and rounds as
+    // twips for one it can't read; /make refuses both. The value becomes a Single before it's truncated.
     [Theory]
-    [InlineData("ScaleMode = 99", "1000.5", 1000.5)]
-    [InlineData("ScaleMode = Bogus", "1000.5", 1000)]
-    [InlineData("ScaleMode = 1\nScaleMode = 5", "1000.5", 1000.5)]
-    [InlineData("ScaleMode = 5\nScaleMode = 5", "1000.5", 1000.5)]
-    [InlineData("ScaleMode = 3", "652.99999", 652.99999)]
-    [InlineData("ScaleMode = 5", "652.99999", 652.99999)]
-    public void An_unmeasured_fraction_or_scale_keeps_the_file_height(string scale, string height, double loaded)
+    [InlineData("ScaleMode = 1\nScaleMode = 5", "652.9", 652)]
+    [InlineData("ScaleMode = 5\nScaleMode = 1", "652.9", 645)]
+    [InlineData("ScaleMode = 5\nScaleMode = 5", "652.9", 652)]
+    [InlineData("ScaleMode = 99", "652.9", 652)]
+    [InlineData("ScaleMode = Bogus", "652.9", 645)]
+    [InlineData("ScaleMode = 1\nScaleMode = 5", "1000.5", 840)]
+    [InlineData("ScaleMode = 99", "1000.5", 840)]
+    [InlineData("ScaleMode = Bogus", "1000.5", 840)]
+    [InlineData("ScaleMode = 99\nScaleMode = 5", "652.9", 652)]
+    [InlineData("ScaleMode = 5\nScaleMode = 99", "652.9", 652)]
+    [InlineData("ScaleMode = 8", "652.9", 652)]
+    [InlineData("ScaleMode = 100", "652.9", 652)]
+    [InlineData("ScaleMode = -1", "652.9", 645)]
+    [InlineData("ScaleMode = 5.5", "652.9", 645)]
+    [InlineData("ScaleMode = True", "652.9", 645)]
+    [InlineData("ScaleMode = 8", "100", 255)]
+    [InlineData("ScaleMode = 5.5", "100", 255)]
+    [InlineData("ScaleMode = 1", "652.99999", 645)]
+    [InlineData("ScaleMode = 3", "652.99999", 645)]
+    [InlineData("ScaleMode = 5", "652.99999", 645)]
+    [InlineData("ScaleMode = 1", "652.9999", 645)]
+    [InlineData("ScaleMode = 3", "652.9999", 652)]
+    [InlineData("ScaleMode = 5", "652.9999", 652)]
+    public void The_scale_lines_and_a_Single_decide_a_fractional_height(string scale, string height, int expected)
+    {
+        CheckHeight(null, expected, $"Height = {height}", width: 1215, saved: expected == 652 ? height : null, form: scale);
+    }
+
+    // A line VB6 can't read beside a good one, and a number above 100, aren't measured, so these are HexIDE's values.
+    [Theory]
+    [InlineData("ScaleMode = 5\nScaleMode = Bogus", "1000.5", 1000.5)]
+    [InlineData("ScaleMode = 5\nScaleMode = Bogus", "100", 100)]
+    [InlineData("ScaleMode = 101", "1000.5", 1000.5)]
+    [InlineData("ScaleMode = 101", "100", 100)]
+    public void An_unmeasured_scale_keeps_the_file_height(string scale, string height, double loaded)
     {
         CheckHeight(null, loaded, $"Height = {height}", width: 1215, saved: height, form: scale);
     }
@@ -229,7 +257,7 @@ public class ListBoxLoadedHeightTests
     [InlineData(765, "Columns = 2\nAppearance = 0")]
     [InlineData(765, "MultiSelect = 2\nAppearance = 0")]
     [InlineData(765, "MultiSelect = 2\nColumns = 2")]
-    [InlineData(100, "")]
+    [InlineData(20, "")]
     public void Excluded_list_loads_and_saves_the_file_height(int height, string properties)
     {
         CheckHeight(height, height, properties);
@@ -256,12 +284,82 @@ public class ListBoxLoadedHeightTests
         CheckHeight(765, 765, Font(font, 8.25, weight, italic));
     }
 
+    // #7772, oracle PR #7779: on a twips form, in native code, p-code and the IDE's save.
     [Theory]
-    [InlineData("Frame")]
-    [InlineData("PictureBox")]
-    public void Nested_list_loads_and_saves_the_file_height(string container)
+    [InlineData("", 840, 645)]
+    [InlineData("MultiSelect = 1", 840, 645)]
+    [InlineData("MultiSelect = 2", 840, 645)]
+    [InlineData("Style = 1", 960, 735)]
+    [InlineData("Columns = 2", 840, 645)]
+    [InlineData("Small Fonts|6.75", 885, 720)]
+    [InlineData("Small Fonts|5.25", 900, 660)]
+    [InlineData("Small Fonts|3.75", 960, 690)]
+    [InlineData("Times New Roman|18", 870, 465)]
+    public void A_list_in_a_container_loads_and_saves_whole_rows(string shape, int from1000, int from765)
     {
-        CheckHeight(765, 765, "", container);
+        var properties = shape.Split('|') is [var name, var size] ? Font(name, double.Parse(size, CultureInfo.InvariantCulture)) : shape;
+        foreach (var container in new[] { "Frame", "PictureBox", "PictureBox|ScaleMode = 3", "PictureBox|ScaleMode = 5" })
+        {
+            CheckHeight(1000, from1000, properties, container, width: 1215);
+            CheckHeight(null, from1000, $"{properties}\nHeight = 1000.5", container, width: 1215);
+            CheckHeight(765, from765, properties, container, width: 1215);
+        }
+    }
+
+    // #7772, oracle PR #7779: each font at 765 in a container, plain and as a checkbox list, and at 100 on the form.
+    [Theory]
+    [InlineData("MS Sans Serif", 8.25, 645, 735, 255)]
+    [InlineData("MS Sans Serif", 9.75, 540, 600, 300)]
+    [InlineData("MS Sans Serif", 12, 660, 720, 360)]
+    [InlineData("MS Sans Serif", 13.5, 420, 450, 420)]
+    [InlineData("Microsoft Sans Serif", 8.25, 645, 735, 255)]
+    [InlineData("Tahoma", 8.25, 645, 735, 255)]
+    [InlineData("Tahoma", 9.75, 540, 600, 300)]
+    [InlineData("Verdana", 8.25, 645, 735, 255)]
+    [InlineData("Arial", 8.25, 690, 540, 270)]
+    [InlineData("Arial", 9.75, 540, 600, 300)]
+    [InlineData("Arial", 12, 600, 660, 330)]
+    [InlineData("Times New Roman", 12, 630, 690, 345)]
+    [InlineData("Courier New", 9.75, 540, 600, 300)]
+    [InlineData("Segoe UI", 9, 735, 570, 285)]
+    [InlineData("Small Fonts", 6.75, 720, 645, 225)]
+    [InlineData("Small Fonts", 5.25, 660, 645, 180)]
+    [InlineData("Small Fonts", 3.75, 690, 645, 150)]
+    [InlineData("Times New Roman", 18, 465, 495, 465)]
+    public void Every_font_fits_whole_rows_in_a_container_and_when_low(string font, double size, int plain, int checkbox, int low)
+    {
+        foreach (var container in new[] { "Frame", "PictureBox" })
+        {
+            CheckHeight(765, plain, Font(font, size), container, width: 1215);
+            CheckHeight(765, checkbox, "Style = 1\n" + Font(font, size), container, width: 1215);
+        }
+        CheckHeight(100, low, Font(font, size), width: 1215);
+        CheckHeight(100, 60, "Style = 1\n" + Font(font, size), width: 1215);
+    }
+
+    // #7772, oracle PR #7779: the same at 30, 66, 100 and 119 twips, on a twips form and on a pixel form.
+    [Theory]
+    [InlineData("", 255)]
+    [InlineData("Columns = 2", 255)]
+    [InlineData("Style = 1", 60)]
+    [InlineData("Small Fonts|6.75", 225)]
+    [InlineData("Times New Roman|18", 465)]
+    public void A_list_under_eight_pixels_high_loads_and_saves_whole_rows(string shape, int expected)
+    {
+        var properties = shape.Split('|') is [var name, var size] ? Font(name, double.Parse(size, CultureInfo.InvariantCulture)) : shape;
+        foreach (var height in new[] { 30, 66, 100, 119 })
+            foreach (var scale in new[] { "ScaleMode = 1", "ScaleMode = 3" })
+                CheckHeight(height, expected, properties, width: 1215, form: scale);
+    }
+
+    // #7707 and #7771, oracle PR #7755: a Frame rounds whatever its form's scale, and a PictureBox goes by its own.
+    [Theory]
+    [InlineData("Frame", "ScaleMode = 3", 645)]
+    [InlineData("Frame", "ScaleMode = 5", 645)]
+    [InlineData("PictureBox", "ScaleMode = 5", 645)]
+    public void A_list_in_a_twips_container_on_another_scale_rounds_and_fits(string container, string scale, int expected)
+    {
+        CheckHeight(null, expected, "Height = 652.9", container, width: 1215, form: scale);
     }
 
     private static string Font(string name, double size, int weight = 400, int italic = 0) => FormattableString.Invariant(
@@ -272,7 +370,8 @@ public class ListBoxLoadedHeightTests
     {
         var height = loaded is int twips ? $"Height = {twips}\n" : "";
         var list = $"Begin VB.ListBox List1\nWidth = {width}\n{height}{properties}\nEnd\n";
-        var controls = container is null ? list : $"Begin VB.{container} Container1\n{list}End\n";
+        // "PictureBox|ScaleMode = 5" is a PictureBox with that line.
+        var controls = container is null ? list : $"Begin VB.{container.Replace("|", " Container1\n")}{(container.Contains('|') ? "" : " Container1")}\n{list}End\n";
         var source = $"VERSION 5.00\nBegin VB.Form Form1\n{(form.Length == 0 ? "" : form + "\n")}{controls}End\nAttribute VB_Name = \"Form1\"\n";
         var sink = new Sink();
         var loadedForm = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),
