@@ -102,6 +102,11 @@ public sealed class TrustColourTests : IDisposable
                 var stop = new MenuItem { Header = "_Stop Automation" };
                 CoreLook.SetIndicator(stop);
                 return stop;
+            case nameof(ProgramPlacesView):
+                return new ProgramPlacesView
+                {
+                    DataContext = new ProgramPlacesViewModel(["C:\\Elsewhere\\Setup.exe"], ["C:\\Project\\Sample.exe"], security: true, new LocalizationService()),
+                };
             // With their questions, since a button with no command is disabled and can't take the focus.
             case nameof(LanguageServerLaunchView):
                 return new LanguageServerLaunchView { DataContext = new LanguageServerLaunchViewModel("probe", "Probe", "probe.exe --stdio", new LocalizationService()) };
@@ -164,7 +169,16 @@ public sealed class TrustColourTests : IDisposable
         nameof(AddinConsentDialog), nameof(AddinRevokedNotice), nameof(TrustChainView), nameof(WorkspaceArtifactConsentView),
         nameof(LanguageServerLaunchView), nameof(AddinOptionsPageView), nameof(AddinsOverviewPageView), nameof(DeveloperPageView),
         nameof(ServerChatToolsPageView), nameof(ProjectConsentsPageView), nameof(WorkspaceArtifactPageView), nameof(LookPageView),
+        nameof(ProgramPlacesView),
     ];
+
+    // The list above is kept by hand, and TrustSurfaceLookTests finds the views from the code and has each one pinned.
+    [AvaloniaFact]
+    public void Every_pinned_view_is_in_the_list() =>
+        ViewLocator.Registered.Values.Select(make => make()).Where(CoreLook.GetPinned).Select(view => view.GetType().Name).Distinct()
+            // Drawn as the chat approval, which is what it holds.
+            .Except([nameof(AddinToolWindowView)])
+            .Should().NotBeEmpty().And.BeSubsetOf(Surfaces.Select(row => row.Data));
 
     [AvaloniaTheory, MemberData(nameof(Surfaces))]
     public void No_theme_from_anyone_else_changes_a_pixel_of_a_trust_surface(string surface)
@@ -191,6 +205,7 @@ public sealed class TrustColourTests : IDisposable
     [AvaloniaTheory]
     [InlineData("consent")]
     [InlineData("message box")]
+    [InlineData(nameof(ProgramPlacesView))]
     [InlineData(nameof(LanguageServerLaunchView))]
     [InlineData(nameof(AddinRevokedNotice))]
     [InlineData(nameof(WorkspaceArtifactConsentView))]
