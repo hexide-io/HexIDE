@@ -1272,6 +1272,24 @@ public sealed class RecoveryOffersTests : IDisposable
         session.Service.CaptureUnsavedWork().Single().ListedBy.Should().Be(Path.GetFullPath(groupFile));
     }
 
+    public static bool HasAwayShortName => CanLinkAway && HexIDE.Tests.Projects.ShareShortNameGuardTests.HasShareShortName;
+
+    // The capture runs on a timer, so it mustn't expand a short name through a folder that became a link to another computer:
+    // that asks the computer. This one's admin share stands in for it, where a name that was expanded reads differently.
+    [Fact(Skip = @"Needs links, and the admin share with its short name, \\localhost\C$\PROGRA~1", SkipUnless = nameof(HasAwayShortName))]
+    public async Task A_capture_expands_no_short_name_in_the_group_files_path_through_a_link_off_this_computer()
+    {
+        Directory.CreateSymbolicLink(Path.Join(dir, "L"), @"\\localhost\C$");
+        var vbp = WriteProject(dir);
+        var groupFile = Path.Join(dir, "L", "PROGRA~1", "G.vbg");
+        Path.GetFullPath(groupFile).Should().NotContain("PROGRA~1", "or an expanded name can't be told from one left alone");
+        var session = await Opened(vbp);
+        session.Service.RecoveredListing(vbp, groupFile);
+        Module(session.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+
+        session.Service.CaptureUnsavedWork().Single().ListedBy.Should().EndWith(Path.Join("L", "PROGRA~1", "G.vbg"));
+    }
+
     [Fact]
     public async Task A_capture_whose_listing_group_alone_changed_is_written_again()
     {
