@@ -634,7 +634,6 @@ public sealed class VBProgram : IFormProgram
     /// report it.
     /// </summary>
     /// <param name="context">The form activated.</param>
-    /// <param name="posted">Post the events even while the form loads: an MDI form a child's Show brings up.</param>
     public void Activated(VBWindowContext context)
     {
         if (ReferenceEquals(active, context) || context.FormInstance is not { FormLoaded: true })

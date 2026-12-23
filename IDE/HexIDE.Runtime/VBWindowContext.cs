@@ -501,8 +501,16 @@ public class VBWindowContext : IModuleExecutionRoot
         if (windowClosed)
             return;
         windowClosed = true;
+        FormLoadChanged();
         CloseWindow?.Invoke();
     }
+
+    // This window's own: a form loaded again has a new window and context, and its object's flags are that one's.
+    private bool unloaded;
+
+    /// <summary>Whether the window's Timers run: from its form's Load to its Unload, shown or not (measured, #8066), and not once the
+    /// program's end has closed it.</summary>
+    internal bool RunsTimers => !unloaded && !windowClosed && instance is { FormLoaded: true };
 
     /// <summary>Whether the form unloaded itself during its start, as <c>Unload Me</c> in Form_Load does.</summary>
     internal bool UnloadedDuringStart => instance is { FormUnloaded: true };
@@ -606,6 +614,7 @@ public class VBWindowContext : IModuleExecutionRoot
     private async Task CompleteUnload(VbObject form)
     {
         form.FormLoaded = false;
+        unloaded = true;
         FormLoadChanged();
         await StopControls();
         form.FormUnloaded = true;
@@ -868,7 +877,7 @@ public class VBWindowContext : IModuleExecutionRoot
         }
         Events.Raise(name, async () =>
         {
-            if (interpreter is null || RunIsOver() || EnsureInstance().FormUnloaded)
+            if (interpreter is null || RunIsOver() || unloaded || EnsureInstance().FormUnloaded)
                 return;
             await Dispatch(async () =>
             {
@@ -1040,7 +1049,7 @@ public class VBWindowContext : IModuleExecutionRoot
         Events.Raise(name, async () =>
         {
             var form = EnsureInstance();
-            if (RunIsOver() || form.FormUnloaded || Program is not null && !form.FormLoaded)
+            if (RunIsOver() || unloaded || form.FormUnloaded || Program is not null && !form.FormLoaded)
                 return;
             await Dispatch(async () =>
             {
@@ -1070,7 +1079,7 @@ public class VBWindowContext : IModuleExecutionRoot
         {
             // An event that waited while the run ended runs nothing, and neither does one for a form that has unloaded,
             // whose window and controls VB6 has destroyed, or, in a program, one not loaded yet, which has none (#822).
-            if (RunIsOver() || form.FormUnloaded || Program is not null && !form.FormLoaded)
+            if (RunIsOver() || unloaded || form.FormUnloaded || Program is not null && !form.FormLoaded)
                 return;
             // Asked at its turn, not when it was raised (#1344).
             if (when is not null && !when())

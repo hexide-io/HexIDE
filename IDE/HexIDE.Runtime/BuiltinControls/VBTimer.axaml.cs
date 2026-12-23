@@ -24,8 +24,7 @@ public class VBTimer : TemplatedControl
 
     private IDisposable? timer;
 
-    // A Timer ticks on a loaded form that was never shown (measured, #8066), whose controls aren't in the visual tree yet.
-    private bool OnLoadedForm => this.FindLogicalAncestorOfType<IFormView>()?.Context.FormInstance is { FormLoaded: true };
+    internal bool IsRunning => timer is not null;
 
     /// <summary>The form's Timers start as it loads, and stop as it unloads.</summary>
     internal static void FormLoadChanged(ILogical form)
@@ -37,6 +36,12 @@ public class VBTimer : TemplatedControl
     protected override void OnAttachedToLogicalTree(LogicalTreeAttachmentEventArgs e)
     {
         base.OnAttachedToLogicalTree(e);
+        UpdateTimer(restart: false);
+    }
+
+    protected override void OnDetachedFromLogicalTree(LogicalTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromLogicalTree(e);
         UpdateTimer(restart: false);
     }
 
@@ -71,7 +76,9 @@ public class VBTimer : TemplatedControl
     private void UpdateTimer(bool restart = true)
     {
         var showing = this.IsAttachedToVisualTree();
-        var runs = IsEnabled && Interval > 0 && (showing || OnLoadedForm);
+        // A Timer ticks on a loaded form that was never shown (measured, #8066), whose controls aren't in the visual tree yet.
+        var form = this.FindLogicalAncestorOfType<IFormView>()?.Context;
+        var runs = IsEnabled && Interval > 0 && (form is { Program: not null } ? form.RunsTimers : showing || form is { RunsTimers: true });
         if (restart || !runs)
         {
             timer?.Dispose();
