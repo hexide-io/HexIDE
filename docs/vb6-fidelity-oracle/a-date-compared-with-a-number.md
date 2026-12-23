@@ -155,6 +155,22 @@ Each was compared with a Single given the same number, so True means compared as
 So a declared variable, field, element or Function result is typed, and so are a literal, a `Const`, `CDate`, and arithmetic on typed values.
 `CVDate`, `CVar`, `DateAdd`, `TimeSerial`, `TimeValue`, `IIf`, `Choose`, `Round` and arithmetic with a Variant give a Variant.
 
+### A Date's negative, its `Abs`, and a Date as a Currency or a Decimal
+
+Measured the same night, the same way, with the Date typed and in a Variant. The type decides the comparisons above: `-(-dt) = f` is a
+Date beside a Single.
+
+| | 22 December 2026 | `CDate(-1.25)` | 1 January 100 | 31 December 9999 |
+|---|---|---|---|---|
+| `-v` | Date -46378 | Date 1.25 | Date 657434 | **Double** -2958465 |
+| `Abs(v)` | Date 46378 | Date 1.25 | Date 657434 | Date 2958465 |
+| `CCur(v)` | Currency 46378 | Currency -1.25 | Currency -657434 | Currency 2958465 |
+| `CDec(v)` | Decimal 46378 | Decimal -1.25 | Decimal -657434 | Decimal 2958465 |
+
+- **The negative of a Variant's Date past the Date range is a Double,** as a sum past it is.
+- **With `dt` typed,** 22 December 2026 gave the same four answers, and `c = dt` gave the Currency 46378.
+- **HexIDE** gave a Double for the first two rows, and 0 for the last two and for `c = dt`, with no error, until #7912.
+
 ### `Select Case`
 
 **A typed Date selector turns each `Case` value into a Date,** so Null is 94, "x" 13 and "0" matches a zero Date. **A Variant one compares**, so
@@ -213,9 +229,4 @@ With a Date as the `Case` value, `dt` and `vt` as set in the first column (where
 | `ve = Empty: dt = 0` | `ve` | yes | no | no | yes | yes |
 
 **HexIDE** raised 13 for every Date beside a number, a Boolean or Empty, and for Null and for two Empty values with `<`, `>`, `<=` and `>=`.
-Since #7912, run on 2026-12-23:
-
-- **The operators:** the first table's 420 rows and the next two sections' 1,471 all match. Of the 155 under "What counts as typed", four
-  differ: `-(-dt)` and `Abs(dt)` come back as Doubles there, so they compare as a Single.
-- **`Select Case`:** 364 of 370 match, a Date selector's 310 among them. The six are a Currency selector given a Date, typed or not (five),
-  and a Variant Single given a Variant Date.
+Since #7912, run on 2026-12-23, all 2,046 comparisons logged for the sections above match, and so do all 370 of `Select Case`.

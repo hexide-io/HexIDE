@@ -89,6 +89,8 @@ public class DateComparisonTests : BaseVBTestFixture
         vt >= f -> T
         (dt + 0) = f -> F
         dt = (f + 0) -> F
+        -(-dt) = f -> F
+        f = Abs(dt) -> F
         FnD(dt) = f -> F
         CDate(dt) = f -> F
         ad(1) = f -> F
@@ -176,6 +178,51 @@ public class DateComparisonTests : BaseVBTestFixture
         vt < s -> T
         dt >= vs -> F
         """);
+
+    // A Date gave 0 as a Currency and as a Decimal, and its negative and its Abs were Doubles.
+    [Theory]
+    [InlineData("vt = DateSerial(2026, 12, 22)", "vt", "Date -46378", "Date 46378", "Currency 46378", "Decimal 46378")]
+    [InlineData("vt = CDate(-1.25)", "vt", "Date 1.25", "Date 1.25", "Currency -1.25", "Decimal -1.25")]
+    [InlineData("vt = DateSerial(9999, 12, 31)", "vt", "Double -2958465", "Date 2958465", "Currency 2958465", "Decimal 2958465")]
+    [InlineData("dt = DateSerial(2026, 12, 22)", "dt", "Date -46378", "Date 46378", "Currency 46378", "Decimal 46378")]
+    public async Task A_dates_negative_its_Abs_and_its_value_as_a_Currency_and_a_Decimal(string setup, string x, params string[] expected)
+    {
+        await Run($"""
+            {Header}Private Sub Show(ByVal v As Variant)
+                Debug.Print TypeName(v) & " " & CStr(CDbl(v))
+            End Sub
+            Private Sub Check()
+                {setup}
+                Show -{x}
+                Show Abs({x})
+                Show CCur({x})
+                Show CDec({x})
+                c = {x}
+                Show c
+            End Sub
+            Check
+
+            """);
+
+        written.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Trim()).Should().Equal([.. expected, expected[2]]);
+    }
+
+    [Theory]
+    [InlineData("c = 2.1235: dt = 2.12345678", "c", "dt", "case")]
+    [InlineData("c = 2.1235: dt = 2.12345678", "c", "Is > dt", "else")]
+    [InlineData("c = 2.1235: dt = 2.12345678", "c", "Is <= dt", "case")]
+    [InlineData("c = 2.1235: vt = CDate(46378)", "c", "Is < vt", "case")]
+    [InlineData("vc = CCur(2.1235): vt = CDate(2.12345678)", "vc", "vt", "case")]
+    [InlineData("vf = CSng(46378.3): vt = CDate(46378.3)", "vf", "vt", "case")]
+    [InlineData("vf = CSng(46378.3): dt = 46378.3", "vf", "dt", "else")]
+    [InlineData("f = 46378.3: dt = 46378.3", "f", "dt", "case")]
+    public async Task Select_Case_on_a_Single_or_a_Currency_with_a_date(string setup, string selector, string test, string expected)
+    {
+        await Run($"{Header}Private Sub Check()\nDim k As String\n{setup}\nSelect Case {selector}\nCase {test}\nk = \"case\"\nCase Else\nk = \"else\"\n"
+            + "End Select\nDebug.Print k\nEnd Sub\nCheck\n");
+
+        written.ToString().Trim().Should().Be(expected);
+    }
 
     [Theory]
     [InlineData("dt = 0", "0", "case")]

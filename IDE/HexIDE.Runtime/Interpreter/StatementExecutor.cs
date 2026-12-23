@@ -5004,8 +5004,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             return 1;
         if (s == CaseKind.Text || c == CaseKind.Text)
             return CompareText(TextOf(selector), TextOf(caseValue), text);
-        return NumberOf(selector).CompareTo(NumberOf(caseValue));
+        return NumberOf(BesideVariant(selector, caseValue)).CompareTo(NumberOf(BesideVariant(caseValue, selector)));
     }
+
+    // A Variant's Date beside another's Single or Currency compares as one, as the comparison operators have it (#7912, measured).
+    private static Vb6Value BesideVariant(Vb6Value v, Vb6Value other) =>
+        v.Type == Vb6Value.ValueType.Date && (other.Type == Vb6Value.ValueType.Single || other.Type == Vb6Value.ValueType.Currency)
+            ? VbNumeric.CoerceOnStore(v, other.Type, null) : v;
 
     private enum CaseKind { Empty, Null, Number, Text, Other }
 

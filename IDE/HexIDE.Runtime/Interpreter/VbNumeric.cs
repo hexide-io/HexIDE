@@ -299,7 +299,8 @@ public static class VbNumeric
         {
             if (!TryToDouble(v, out var d))
                 throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
-            return new Vb6Value(-d);
+            // A Date's negative is a Date, typed where the Date is (#7912, measured).
+            return v.Type != VT.Date ? new Vb6Value(-d) : TypedIfBoth(FromSerial(-d, ctx, v.HeldAsVariant), v, v);
         }
         if (v.Type == VT.Currency)
             return MakeCurrency(-ToDecimal(v, ctx), ctx);   // -1@ remains Currency (#1073)
@@ -596,6 +597,7 @@ public static class VbNumeric
         double d => FloatingToDecimal(d, 15),
         decimal m => m,
         bool bo => bo ? -1 : 0,
+        VbDate date => FloatingToDecimal(date.Serial),   // CCur, CDec and a store in a Currency gave 0 (#7912)
         _ => 0m   // EmptyVariant / null
     };
 
