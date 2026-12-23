@@ -168,12 +168,14 @@ public class RetroLookTests : WindowTestFixture
             var handle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
             try { readable.CopyPixels(new PixelRect(size), handle.AddrOfPinnedObject(), bytes.Length, size.Width * 4); }
             finally { handle.Free(); }
+            // Blue first on Windows and Linux, and red first on macOS (#8028).
+            var (red, blue) = readable.Format == Avalonia.Platform.PixelFormat.Rgba8888 ? (0, 2) : (2, 0);
             var pixels = new Color[size.Width, size.Height];
             for (var x = 0; x < size.Width; x++)
             for (var y = 0; y < size.Height; y++)
             {
                 var at = (y * size.Width + x) * 4;
-                pixels[x, y] = Color.FromRgb(bytes[at + 2], bytes[at + 1], bytes[at]);
+                pixels[x, y] = Color.FromRgb(bytes[at + red], bytes[at + 1], bytes[at + blue]);
             }
             return (pixels, place);
         }
