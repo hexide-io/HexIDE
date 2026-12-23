@@ -124,9 +124,10 @@ public class RetroLookTests : WindowTestFixture
         ["splitter"] = new(typeof(GridSplitter), () => new GridSplitter { Width = 6, Height = 30 }, root => root, Face),
     };
 
+    // Wide enough for both tabs in one row in any system's font: on Linux they took two, which left no room for the page's edges.
     private static TabControl Tabs() => new()
     {
-        Width = 120, Height = 60, ItemsSource = new[] { new TabItem { Header = "General", Content = "Page" }, new TabItem { Header = "Make" } },
+        Width = 200, Height = 90, ItemsSource = new[] { new TabItem { Header = "General", Content = "Page" }, new TabItem { Header = "Make" } },
     };
 
     private static IReadOnlyDictionary<Type, ControlTheme> Themes(IResourceDictionary dictionary)
@@ -209,6 +210,8 @@ public class RetroLookTests : WindowTestFixture
         var (left, right) = (Across(edges.Left), Across(edges.Right));
         part.Left.Should().BeApproximately(Math.Round(part.Left), 0.01, "it starts on a whole pixel");
         part.Right.Should().BeApproximately(Math.Round(part.Right), 0.01, "it ends on a whole pixel");
+        if (right.Length > 0)
+            part.Height.Should().BeGreaterThan(2 * left.Length, "a bevel with no room for an edge leaves it out");
         var y = (int)(part.Top + part.Height / 2);
         Enumerable.Range(0, left.Length).Select(i => pixels[(int)Math.Round(part.Left) + i, y]).Should().Equal(left, "of the left edge, outside in");
         Enumerable.Range(0, right.Length).Select(i => pixels[(int)Math.Round(part.Right) - 1 - i, y]).Should().Equal(right, "of the right edge, outside in");
