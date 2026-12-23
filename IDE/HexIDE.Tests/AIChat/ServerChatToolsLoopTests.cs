@@ -85,6 +85,30 @@ public sealed class ServerChatToolsLoopTests : IAsyncDisposable
         }
     }
 
+    // What the person is asked to allow says everything the call would send (#7800).
+    [AvaloniaFact]
+    public async Task TheQuestion_ShowsHiddenCharactersInTheArguments()
+    {
+        new HexIDE.Localization.LocalizationService().Apply("en");
+        var (tools, server) = await StartAsync();
+        using var client = new ChatClient(new HttpClient(new ToolCallHandler("lsp2_write", "{\"x\":\"ok\U000E0059\U000E0065\"}")));
+        var host = Substitute.For<IHexIdeHost>();
+        host.ServerChatTools.Returns(tools);
+        var chat = new ChatViewModel(host, _directory, client) { InputText = "go" };
+
+        var send = chat.SendAsync();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        ChatMessageViewModel? question;
+        while ((question = chat.Messages.FirstOrDefault(m => m.IsApproval)) is null)
+            await Task.Delay(10, timeout.Token);
+
+        question.RawContent.Should().Contain("{\"x\":\"ok\\uDB40\\uDC59\\uDB40\\uDC65\"}");
+        question.Reject();
+        await send.WaitAsync(timeout.Token);
+        server.Calls.Should().BeEmpty();
+    }
+
     [AvaloniaFact]
     public async Task AToolThatOnlyReads_RunsWithoutAQuestion()
     {
@@ -105,6 +129,9 @@ public sealed class ServerChatToolsLoopTests : IAsyncDisposable
     [Theory]
     [InlineData("""{"a":"b"}""", """{"a":"b"}""")]
     [InlineData("{\"a\":\"\u202Eb\u0007\"}", "{\"a\":\"\\u202Eb\\u0007\"}")]
+    [InlineData("a\U000E0059b", "a\\uDB40\\uDC59b")]
+    [InlineData("a\u2028b\u2029c", "a\\u2028b\\u2029c")]
+    [InlineData("\U0001F600 \u8FBB\U000E0100", "\U0001F600 \u8FBB\U000E0100")]
     public void TheQuestion_ShowsArgumentsWithoutCharactersThatHideOrReorderIt(string arguments, string shown)
     {
         ChatViewModel.ArgumentsSummary(arguments).Should().Be(shown);

@@ -77,7 +77,7 @@ public class PropertiesPaneHeightTests
                 row.Bottom.Should().BeLessThanOrEqualTo(view.Bounds.Height + 0.000001);
                 row.Bottom.Should().BeLessThanOrEqualTo(Bounds(list, view).Bottom);
             }
-            var description = view.GetVisualDescendants().OfType<Classic.Avalonia.Theme.ClassicBorderDecorator>().Single();
+            var description = view.GetVisualDescendants().OfType<HexIDE.Chrome.Bevel>().Single();
             if (height == 285)
             {
                 description.Bounds.Height.Should().Be(80);

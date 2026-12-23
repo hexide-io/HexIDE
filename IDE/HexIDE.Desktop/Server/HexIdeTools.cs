@@ -1559,7 +1559,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         + "nothing runs, and the next start asks again.";
 
     /// <summary>A file a security prompt names, with where it came from, as the prompt says it.</summary>
-    private static string NamedWithOrigin(HexIDE.IDE.UntrustedFile file) =>
+    internal static string NamedWithOrigin(HexIDE.IDE.UntrustedFile file) =>
         System.IO.Path.GetFileName(file.Path) + ", " + file.Origin switch
         {
             HexIDE.IDE.CodeOrigin.OfficeDocument => "from an Office document",
