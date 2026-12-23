@@ -207,24 +207,31 @@ public class ModuleQualifiedByRefTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(40L), new Vb6Value(50L)]);
     }
 
+    // Only Module2 has a G. VB6 doesn't compile the calls, "Method or data member not found" (measured). The read is the same name.
     [Theory]
     [InlineData("Bump Module1.G")]
     [InlineData("Bump Project1.Module1.G")]
-    public async Task A_name_the_module_does_not_declare_changes_no_other_modules_variable(string statement)
+    [InlineData("Debug.Print Module1.G")]
+    public async Task A_name_the_module_does_not_declare_is_not_another_modules(string statement)
     {
-        await RunWith($"On Error Resume Next\n    {statement}\n    Debug.Print Module2.G");
+        Func<Task> run = () => RunWith($"On Error Resume Next\n    {statement}\n    Debug.Print \"went on\"");
 
-        AssertDebugLog([new Vb6Value(7L)]);
+        await run.Should().ThrowAsync<VBMethodOrDataMemberNotFoundException>();
+        AssertDebugLog([]);
     }
 
-    [Fact]
-    public async Task A_project_name_that_is_ambiguous_is_refused_as_a_read_of_it_is()
+    // The caller's own G isn't Project1's.
+    [Theory]
+    [InlineData("")]
+    [InlineData("Dim G As Long: G = 31")]
+    public async Task A_project_name_that_is_ambiguous_is_refused_as_a_read_of_it_is(string local)
     {
-        Func<Task> run = () => RunModulesAndClasses("""
+        Func<Task> run = () => RunModulesAndClasses($"""
             Sub Bump(n As Long)
                 n = n + 1
             End Sub
             Sub Main()
+                {local}
                 Module2.G = 7
                 Bump Project1.G
                 Debug.Print Module2.G

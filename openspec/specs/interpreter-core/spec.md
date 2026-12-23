@@ -1293,7 +1293,7 @@ by value will run such a program to completion while producing the wrong answer.
 - **AND** a form's or a class's Public variable, a Const, a Property Get and an expression SHALL be passed as a copy
 - **AND** a name the module doesn't declare SHALL never reach another module's variable, and an ambiguous `Project1.G` SHALL be
   refused as a read of it is
-- **AND** a parameter given a variable's field SHALL go on being that field when the whole record is replaced
+- **AND** a parameter given a field straight in a variable's record SHALL go on being that field when the whole record is replaced
 
 #### Scenario: A qualified statement call passes an indexed With expression
 - **WHEN** a statement calls `Module2.Bar` or `Module2.Foo` inside `With x` with a measured argument from [#5866](https://github.com/hexide-io/HexIDE/issues/5866), such as `.Objs(0).Child.Items(1)`, `.Objs(0).Fn(2)`, `.Objs(0).Value + 1` or `.Objs(0).Value = 7`

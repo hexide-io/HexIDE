@@ -1121,7 +1121,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 module = inProject.Kind == BasicInterpreter.QualifierKind.Module ? inProject.Module : null;
                 members = members[1..];
             }
-            // `Project1.G`. An ambiguous name is left to the read below, which refuses it.
+            // `Project1.G`, whatever the caller's own names are. An ambiguous one is refused here.
             else if (interpreter.ProjectExports?.TryGetOwner(MemberName(members[0]), out var exporter) == true)
                 module = exporter;
         }
@@ -2899,7 +2899,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         }
 
         memberName = module.PrePass.ResolveEnumMemberName(memberName);
-        if (await interpreter.ReadVariable(module.ModuleEnv, memberName) is (true, var v))
+        // Its own only: the module's environment also finds another module's Public name, which `Module1.G` doesn't mean. VB6
+        // doesn't compile that (measured, #7920).
+        if (module.ModuleEnv.TryGetOwnVariableLocation(memberName, out _)
+            && await interpreter.ReadVariable(module.ModuleEnv, memberName) is (true, var v))
         {
             if (memberHint is not null && module.ModuleEnv.TryGetVariableLocation(memberName, out var memberLocation))
                 RefuseMismatchedVariableCharacter(memberLocation, v, memberHint);

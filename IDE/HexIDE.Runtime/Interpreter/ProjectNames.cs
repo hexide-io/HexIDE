@@ -105,9 +105,10 @@ internal sealed class ProjectNames
             && (reader.IsMdiForm ? VB6FormMembers.TryGetMdiForm(name, out _) : VB6FormMembers.TryGet(name, out _));
     }
 
-    /// <summary>The module that exports a name. False for a name none does, and for one that is ambiguous.</summary>
+    /// <summary>The module that exports a name, or false for a name none does. Throws VB6's compile error where it's ambiguous.</summary>
     internal bool TryGetOwner(string name, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ModuleInfo? owner) =>
-        owners.TryGetValue(name, out owner) && owner is not null;
+        owners.TryGetValue(name, out owner) && (owner is not null
+            ? true : throw new VBCompileErrorException("Ambiguous name detected: " + name));
 
     /// <summary>
     /// The slot of a name another module exports, read from that module's own environment, so it is the slot the module's
