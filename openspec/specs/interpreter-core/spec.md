@@ -1754,7 +1754,7 @@ its line, a continued line counting as one. Anywhere else it SHALL be the statem
 - **AND** so it is after any other statement whose last part can be left out, such as `Print #1, "x";`
 
 #### Scenario: Else and ElseIf as names
-- **WHEN** code uses `Else` or `ElseIf` as a value, an argument or a declared name, without brackets
+- **WHEN** code uses `Else` or `ElseIf`, without brackets, as a value, an argument, an Enum's member or the name in `Dim Else`
 - **THEN** it SHALL be a syntax error
 - **AND** a member after a dot or an exclamation mark, and a Type's field, SHALL be allowed the name
 

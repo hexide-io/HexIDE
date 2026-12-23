@@ -505,6 +505,7 @@ when it's given something.
 | `o.Else`, `o.Else = 1`, `z = o.Else`, `z = o.ElseIf`, `z = o.If` and `z = o.[Else]`, with `o` a Collection held As Object | builds, and raises 438 | the same |
 | `c!Else` and `c![Else]`, for a Collection's item with the key "Else" | the item | the same |
 | `Else As Long`, a field of a Private Type | builds | the same |
+| `Dim Else As Long`, `Dim ElseIf As Long`, `Static Else As Long`, `Const Else As Long = 1`, and `Sub Q(Else As Long)` | "Syntax error" | took them |
 | `[Else] As Long`, the same | "Expected: expression or end of statement" | took it |
 | `[Else] = 7` in an Enum `T`, read as `T.[Else]` and as `[Else]` | 7 both times | the same |
 
@@ -516,9 +517,9 @@ calls Foo.
 
 **HexIDE still differs** in some of these:
 - It runs what VB6 won't build: the `Else`, `ElseIf` and `Close` rows, the bare `Next`, `Bar 1,` when x is False, `z = 1: End`,
-  `: 10 Out "a"`, and `[Else]` as a Type's field.
+  `: 10 Out "a"`, `[Else]` as a Type's field, and `Else` where `As` follows it outside a Type.
 - It takes `Foo:Rem note` for a call, as it did before (#8016).
-- `GoTo 10` to `10: Foo: Next` is "Label not defined", as a jump to any statement inside a block is. Before, it ran without Foo.
+- `GoTo 10` to `10: Foo: Next` is "Label not defined", as a jump to any statement inside a block is (#8047). Before, it ran without Foo.
 
 **The colon after a line number decides.** `10 Foo: Out "a"` is a number and a label. `10: Foo: Out "a"` is a number and a call, so
 `GoTo 10` runs the call and `GoTo Foo` is "Label not defined". So it is for `: Foo:` and `z = 1: _` ⏎ `Foo:`.
