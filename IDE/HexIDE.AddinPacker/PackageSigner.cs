@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text;
 using HexIDE.Addins;
+using HexIDE.PackageFormat;
 using HexIDE.Shared;
 
 namespace HexIDE.AddinPacker;
@@ -476,6 +477,9 @@ public static class PackageSigner
 
     public static void Pack(PackRequest r)
     {
+        if (PackageId.Problem(r.Id) is { } problem)
+            throw new ArgumentException($"'{r.Id}' can't be an add-in's id: {problem}. An id is one to four parts separated by dots, "
+                + "such as com.acme.tools. Nothing was packed.");
         if (r.MinHexideVersion is { } minimum)
             _ = System.Version.Parse(minimum);
 
