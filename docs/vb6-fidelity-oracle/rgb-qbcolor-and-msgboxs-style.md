@@ -406,3 +406,23 @@ agreed.
 
 **Not measured:** the same in the IDE. A Timer doesn't tick there while a box waits, so the probe never got to its first
 step and was stopped.
+
+### The same box in the IDE (2026-12-22, #7583, SP6)
+
+**The question.** A Timer doesn't tick in the IDE while a box waits, so the section above had no IDE rows. Can a click
+get in?
+
+**The probe** (hexide-docs, on the Win10 guest). `Form1`'s button opened the box, with `Form2` beside it.
+`Form2_MouseDown` ran the steps. A click was posted to `Form2`'s window while the box waited, and then a real one was
+made on it. The same project ran as a p-code EXE.
+
+| | EXE | IDE |
+|---|---|---|
+| while the box waits, `IsWindowEnabled` of the two forms | 0, 0 | 0, 0 |
+| the posted click | `Form2_MouseDown` **runs at once,** behind the box | it runs **after the box is closed** |
+| the real click | nothing: the window is disabled | nothing |
+| the steps, in the EXE | as the Timer's above: `Enabled` False for both, `Form1.Enabled = True` works, `Form3.Show` is 401 | none ran while the box waited |
+| the box closed | both enabled | both enabled |
+
+**So in the IDE no program code runs while a box waits,** from a Timer or from a click, and nothing there can read
+`Enabled` at that moment.

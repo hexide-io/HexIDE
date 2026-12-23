@@ -98,6 +98,8 @@ public sealed class VbUdt
             throw new AutoInstanceNeeded(this, field, autoNew);
         value = typedFields.ContainsKey(field) ? value.AsFixedType()
             : variantFields.Contains(field) ? value.AsVariant()
+            // An array field is still its declared array after `R.D = v`, whatever the Variant held (measured, #8045).
+            : value is { HeldAsVariant: true, Type.IsArray: true } ? value.AsVariantSubtype()
             : value;
         if (objectFields.TryGetValue(field, out var declaredClass))
         {
