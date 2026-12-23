@@ -2460,6 +2460,20 @@ probes and its 2026-10-27 entry "A For counter written with a type character" (#
 - **WHEN** `Dim i As Long` is followed by `For i% = 1 To 2: Next`, or `Dim i As Integer` by `For i = 1 To 2: Next i&`
 - **THEN** the statement raises "Type-declaration character does not match declared data type"
 
+### Requirement: Load gives a control-array element the template's live values and the last place in the tab order
+
+`Load` of a control-array element SHALL copy the first element's run-time property values, a TextBox's MaxLength and Locked
+included (#807, #7954, [measurements](../../../docs/vb6-fidelity-oracle/control-arrays.md)). The new element SHALL be hidden, and
+its TabIndex SHALL be one more than the highest on the form. `Unload` SHALL lower every TabIndex above the element's by one.
+
+#### Scenario: Loading two boxes of an array
+
+- **GIVEN** a form with `Tx(0)` at TabIndex 0 and a button at 1
+- **WHEN** a program sets `Tx(0).MaxLength = 7` and runs `Load Tx(1)` and `Load Tx(5)`
+- **THEN** both new boxes read MaxLength 7
+- **AND** `Tx(1)` and `Tx(5)` read TabIndex 2 and 3
+- **AND** after `Unload Tx(1)`, `Tx(5)` reads 2
+
 ### Requirement: Measured intrinsic control minimum sizes
 
 Assignments to an existing intrinsic control's Width and Height SHALL apply the minimum sizes measured in the
