@@ -149,6 +149,7 @@
     "Str.PropDesc.UseMaskColor": "Maskara-kolorea erabili behar den.",
     "Str.PropDesc.Index": "Kontrol-matrizeko elementuaren indizea, edo hutsik kontrol soil baterako.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland aukerak Wayland natiboa eskatu du, baina ezin izan da Wayland pantailarik atzitu: {0}. Ezarri HEXIDE_PLATFORM aldagaiaren balioa x11 edo auto gisa, edo kendu aldagaia.",
-    "Str.Standalone.DownloadedCodeRefused": "Proiektu honen kodea ordenagailu honetatik kanpo dator, eta ez da hemen exekutatzen: {0}. Hala ere exekutatzeko, abiarazi HexIDE.Standalone --allow-downloaded aukerarekin."
+    "Str.Standalone.DownloadedCodeRefused": "Proiektu honen kodea ordenagailu honetatik kanpo dator, eta ez da hemen exekutatzen: {0}. Hala ere exekutatzeko, abiarazi HexIDE.Standalone --allow-downloaded aukerarekin.",
+    "Str.Look.Retro": "Retro"
   }
 }

@@ -74,6 +74,8 @@ A test that reaches the provider only at run time, through the application's com
 | `Looks/CoreLookTests.cs` | split |
 | `Looks/IndicatorRoomTests.cs` | split |
 | `Looks/LookActivationTests.cs` | split |
+| `Looks/LookPathTests.cs` | split |
+| `Looks/RetroLookTests.cs` | split |
 | `Looks/TrustSurfaceLookTests.cs` | split |
 | `RealComposition.cs` | split |
 | `RegionStandInFormat.cs` | provider |
