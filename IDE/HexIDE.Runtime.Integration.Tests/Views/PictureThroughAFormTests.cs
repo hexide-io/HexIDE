@@ -82,7 +82,8 @@ public class PictureThroughAFormTests
             """);
 
         run.Errors.Should().BeEmpty();
-        Printed(run).Should().Equal(">True9", ">133");
+        // MS Sans Serif has no 9 and reads 8.25 (a-fonts-fontsize-fontbold-and-the-rest.md), through Font.Size too (#7585).
+        Printed(run).Should().Equal(">True8.25", ">133");
     }
 
     [AvaloniaFact]
