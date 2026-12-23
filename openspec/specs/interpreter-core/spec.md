@@ -3599,7 +3599,7 @@ control's own area whatever its BackStyle. Measured: `docs/vb6-fidelity-oracle/a
 ### Requirement: A Shape takes no mouse events
 
 A press, a release or a move over a Shape SHALL raise the events of what is under it: the form, a Frame, a PictureBox or a Label, whichever is drawn on
-top. On a UserControl with BackStyle 0 a Shape's painted part SHALL be the control's own area. Measured: `docs/vb6-fidelity-oracle/a-click-on-a-shape-or-a-line.md`
+top. On a UserControl with BackStyle 0 that has a window a Shape's painted part SHALL be the control's own area. Measured: `docs/vb6-fidelity-oracle/a-click-on-a-shape-or-a-line.md`
 (#7979).
 
 #### Scenario: A board drawn with Shapes

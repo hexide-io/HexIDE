@@ -212,7 +212,7 @@ public class UserControlMouseTests
 
     // On another form, with more on it: what c1's handler does (1 moves it away, 2 makes it transparent and 3 hides it, in Click, and 4 to 6 hide, move and
     // turn it in MouseDown), the input, what was raised, and the form's ActiveControl after. VB6 has one more MouseMove for a control that moves, hides or
-    // turns while it's pressed, and one more for the form when it hides or turns in Click: those are left out. Where the focus goes from a hidden control is #7978's.
+    // turns while it's pressed, and sometimes one more for the form: a later probe's came and went between two builds of one program. Those are left out. Where the focus goes from a hidden control is #7978's.
     public static TheoryData<int, string, string, string> MoreRows => new()
     {
         // drag from the control onto its Label
@@ -320,8 +320,30 @@ public class UserControlMouseTests
             Focused(run).Should().Be(active);
     }
 
+    // VB6 has it on both lists of files too, and not on a DriveListBox. Its X and Y there count from inside the list's edge, and HexIDE's from its corner still.
+    [AvaloniaTheory]
+    [InlineData("DirListBox", "Dir1", true)]
+    [InlineData("FileListBox", "File1", true)]
+    [InlineData("DriveListBox", "Drive1", false)]
+    public void A_release_over_a_list_of_files_moves_it(string kind, string name, bool moves)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = new FormDeserializer().Deserialize(project, $"VERSION 5.00\nBegin VB.Form Form1\nClientWidth = 6000\nClientHeight = 4500\nBegin VB.{kind} {name}\nHeight = 930\nLeft = 120\nTop = 120\nWidth = 1000\nEnd\nEnd\n"
+            + "Attribute VB_Name = \"Form1\"\n" + Mouse("Form", "form") + (moves ? $"Private Sub {name}_MouseMove(Button As Integer, Shift As Integer, X As Single, Y As Single)\nDebug.Print \"over it \" & Button\nEnd Sub\n" : ""),
+            new UserControlKeyTests.Sink())!;
+        project.AddForm(form);
+        using var run = new UserControlKeyTests.Run(form, activate: true);
+        run.Window.Width = 400;
+        run.Window.Height = 300;
+        Drive(run, "drag 3000,3000 420,270");
+
+        run.Faults.Should().BeEmpty();
+        run.CompileErrors.Should().BeEmpty();
+        string.Join("; ", run.Lib.Printed.Select(v => v.Value)).Should().Be("form MouseDown 1 3000,3000; form MouseMove 1 420,270; form MouseUp 1 420,270" + (moves ? "; over it 0" : ""));
+    }
+
     // The form's control that has the focus, or that holds the one that has it.
-    private static string? Focused(UserControlKeyTests.Run run)
+    internal static string? Focused(UserControlKeyTests.Run run)
     {
         string? name = null;
         for (var visual = run.Window.FocusManager!.GetFocusedElement() as Visual; visual is not null; visual = visual.GetVisualParent())
