@@ -1309,6 +1309,7 @@
     "Str.Addins.Incompatible": "Lisandmoodulit ei saa laadida: nõutud skeem {0}, minimaalne HexIDE {1}; see versioon toetab skeemi {2}, HexIDE {3}. Skeemi- või versiooninõue on toetamata või vigane.",
     "Str.Addins.DuplicateId": "Lisandmoodulit ei saa laadida: tunnust „{0}” kasutab juba paketikaust „{1}”.",
     "Str.Addins.FileOutsidePackage": "Lisandmoodulit ei saa laadida: „{0}” ei asu selle enda kaustas või viib selleni link.",
+    "Str.Addins.CouldNotBeChecked": "Lisandmoodulit ei saa laadida: seda ei õnnestunud kontrollida. {0}",
     "Str.Addins.ReservedAssemblyName": "Lisandmoodulit ei saa laadida: komplekti nimi „{0}” on reserveeritud HexIDE enda komplektidele.",
     "Str.Addins.ReservedId": "Lisandmoodulit ei saa laadida: tunnus „{0}” on reserveeritud HexIDE enda lisandmoodulitele.",
     "Str.Addins.ChangedAfterVerification": "Lisandmoodulit ei saa laadida: pakett muutus kettal pärast kontrollimist.",

@@ -312,6 +312,24 @@ and without following the link, each time the package is verified (#7804). Its r
 - **WHEN** HexIDE starts with a package whose `addin.sig` is a link to a file on another computer
 - **THEN** that computer isn't contacted, and the package's row names `addin.sig`
 
+### Requirement: An add-in that couldn't be checked SHALL be listed with the reason
+When something fails while HexIDE checks a package, before it loads or as it loads, the package SHALL NOT load, and SHALL be
+listed with an error that gives the reason (#7904). The failure SHALL cost only the packages checked while it lasts: a file of
+HexIDE's own that couldn't be read SHALL be read again for the next one. An add-in HexIDE ships SHALL NOT depend on that
+reading. A manifest that doesn't list its files, each with a path and a hash, SHALL be refused in the same way, for an unsigned
+package in developer mode too.
+
+#### Scenario: One of HexIDE's own files is locked at start
+- **GIVEN** two allowed add-ins from other publishers, and a file beside HexIDE that can't be read while the first is checked
+- **WHEN** HexIDE starts
+- **THEN** the first doesn't load, and its row in Options says it couldn't be checked and why
+- **AND** the second loads
+
+#### Scenario: An unsigned manifest whose files are null
+- **GIVEN** developer mode with unsigned add-ins allowed
+- **WHEN** a package's manifest says `"files": null`
+- **THEN** nothing is loaded, consent isn't asked, and its row says why
+
 ### Requirement: Add-ins SHALL be independently enabled and disabled
 The IDE SHALL let a user disable an add-in without removing it, SHALL persist that choice, and SHALL skip
 disabled add-ins at load. Enablement SHALL be independent of whether the user has consented to the add-in. Disabling
