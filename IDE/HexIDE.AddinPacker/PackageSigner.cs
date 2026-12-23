@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text;
 using HexIDE.Addins;
 
@@ -242,6 +243,17 @@ public static class PackageSigner
         // Checked before the root key is read: a list HexIDE would ignore, wholly or in part, is never signed (#5315).
         if (RevocationListProblems(jsonBytes) is { Count: > 0 } problems)
             throw new ArgumentException($"{inJsonPath} is not signed: {string.Join("; ", problems)}");
+        // HexIDE skips a field it doesn't know, so that a newer list still reaches an older build. Here it can only be a
+        // misspelling, or a field this packer is too old for: either way the list wouldn't do what it says (#315).
+        try
+        {
+            var strict = new JsonSerializerOptions(RevocationJsonContext.Default.Options) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+            JsonSerializer.Deserialize(jsonBytes, strict.GetTypeInfo(typeof(RevocationList)));
+        }
+        catch (JsonException ex)
+        {
+            throw new ArgumentException($"{inJsonPath} is not signed: it has a field HexIDE doesn't know, and would skip ({ex.Message})");
+        }
         Directory.CreateDirectory(outDir);
         var outputs = new Dictionary<string, byte[]>();
         var keyB64 = File.ReadAllText(rootKeyPath).Trim();
@@ -267,51 +279,21 @@ public static class PackageSigner
             Console.Error.WriteLine($"Revocation list {jsonPath} does NOT verify against root {fingerprint}");
             return false;
         }
-        RevocationList? list;
-        try { list = JsonSerializer.Deserialize(jsonBytes, RevocationJsonContext.Default.RevocationList); }
-        catch (JsonException ex) { list = null; Console.Error.WriteLine(ex.Message); }
-        if (list is null)
+        if (RevocationList.Read(jsonBytes, out var problems) is not { } list)
         {
-            Console.Error.WriteLine($"Revocation list {jsonPath} verifies against root {fingerprint} but doesn't parse");
-            return false;
-        }
-        if (RevocationListProblems(jsonBytes) is { Count: > 0 } problems)
-        {
-            Console.Error.WriteLine($"Revocation list {jsonPath} verifies against root {fingerprint}, but HexIDE would ignore "
-                + $"some or all of it: {string.Join("; ", problems)}");
+            Console.Error.WriteLine($"Revocation list {jsonPath} verifies against root {fingerprint}, but HexIDE would refuse "
+                + $"it: {string.Join("; ", problems)}");
             return false;
         }
         Console.WriteLine($"Verified: revocation list issued {list.IssuedUtc} verifies against root {fingerprint}");
         return true;
     }
 
-    /// <summary>
-    /// What would make HexIDE ignore a revocation list, or part of it, without a word (#5315). That is JSON that isn't a
-    /// list, a set that is null, an issue time it can't read (so the list is never the newest), or a key fingerprint that
-    /// isn't 64 hex digits (so it revokes nothing). Empty when there is none.
-    /// </summary>
-    public static List<string> RevocationListProblems(byte[] json)
+    /// <summary>What would make HexIDE refuse a revocation list, as the IDE itself judges it
+    /// (<see cref="RevocationList.Read"/>, #5315, #315). Empty when nothing would.</summary>
+    public static IReadOnlyList<string> RevocationListProblems(byte[] json)
     {
-        RevocationList? list;
-        try { list = JsonSerializer.Deserialize(json, RevocationJsonContext.Default.RevocationList); }
-        catch (JsonException ex) { return [$"it isn't a revocation list ({ex.Message})"]; }
-        if (list?.Revoked is not { } revoked)
-            return ["it isn't a revocation list: it has no 'revoked'"];
-        var problems = new List<string>();
-        if (!DateTimeOffset.TryParse(list.IssuedUtc, CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out _))
-            problems.Add($"its issuedUtc, '{list.IssuedUtc}', isn't a time, so HexIDE would never take it as the newest list");
-        foreach (var (name, set) in new[] { ("manifestHashes", revoked.ManifestHashes), ("publisherIds", revoked.PublisherIds),
-                     ("intermediateIds", revoked.IntermediateIds), ("keyFingerprints", revoked.KeyFingerprints) })
-        {
-            if (set is null)
-                problems.Add($"'{name}' is null");
-            else if (set.Any(entry => entry is null))
-                problems.Add($"'{name}' holds a null");
-        }
-        foreach (var entry in revoked.KeyFingerprints ?? [])
-            if (entry is not null && RevocationCheck.NormalizeKeyFingerprint(entry) is null)
-                problems.Add($"'{entry}' in keyFingerprints isn't a key fingerprint: 64 hex digits, spaces allowed");
+        RevocationList.Read(json, out var problems);
         return problems;
     }
 

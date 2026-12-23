@@ -155,6 +155,10 @@ publisher's stolen key leaves the record re-issued for their new key standing.
 - **WHEN** an intermediate signer is revoked
 - **THEN** every add-in whose identity chains through it refuses to load
 
+#### Scenario: A signed record with no usable id
+- **WHEN** a publisher or intermediate record's id is missing or isn't one the packer could issue
+- **THEN** the package is refused, because revocation by id could never reach it
+
 #### Scenario: Revoking a bad first-party release
 - **WHEN** a specific first-party build is revoked
 - **THEN** that build does not load, even though it is first-party
@@ -178,7 +182,8 @@ publisher's stolen key leaves the record re-issued for their new key standing.
 ### Requirement: Revocation SHALL fail open on retrieval and closed on a known revocation
 Retrieving an updated revocation list SHALL be optional and time-bounded, and failure to retrieve one SHALL
 fall back to the last known good list and then to the list the IDE ships. The IDE SHALL refuse to load only
-on a revocation present in a validly signed list.
+on a revocation present in a validly signed list. The cached list is the only record of the newest one seen, so deleting it
+falls back to the shipped list until the next retrieval.
 
 The alternative — refusing to load add-ins when the list cannot be fetched — turns any network problem, or
 any outage of whoever hosts the list, into a broken IDE. A revocation list is a reactive control; treating
@@ -190,7 +195,22 @@ its absence as a revocation would do far more damage than the case it guards aga
 
 #### Scenario: A tampered list
 - **WHEN** a retrieved list does not verify, or is older than the one already held
-- **THEN** it is ignored
+- **THEN** it is ignored, the list already held stays in force, and the check counts as failed
+
+#### Scenario: A signed list that can't be read in full
+- **WHEN** a retrieved list verifies, but its `issuedUtc` can't be read, a set is missing, null or given twice, or an entry
+  could never match an add-in
+- **THEN** the whole list is refused and logged as an error, the check counts as failed, and the list already held stays in
+  force, so a mistake in a newer list never undoes a revocation an earlier one made
+
+#### Scenario: A changed list with an unchanged issue time
+- **WHEN** a retrieved list has the same `issuedUtc` as the one held but revokes different things
+- **THEN** the list already held stays in force, the difference is logged as an error, and the check counts as failed
+
+
+#### Scenario: An oversized answer
+- **WHEN** the server answers with more than 4 MiB
+- **THEN** the retrieval fails without reading it all, and the list already held stays in force
 
 #### Scenario: The list the IDE ships does not verify
 - **WHEN** the build's own bundled list fails root verification
@@ -485,7 +505,7 @@ publisher holds. It SHALL exit 0 only when every check passed, and 3 for a rotat
 ### Requirement: Revocation SHALL be re-checked hourly while add-ins are installed
 While an add-in package is installed and a revocation source is configured, the IDE SHALL fetch the list again about
 every hour, in the background, after startup's fetch. The interval SHALL NOT be configurable. The list SHALL be requested
-conditionally with the validator of the last list that verified, kept in memory only.
+conditionally with the validator of the last answer that was the list in use, kept in memory only.
 
 #### Scenario: A session left open for days
 - **WHEN** a newer list is published while the IDE runs
@@ -565,7 +585,7 @@ open SHALL be named in the next. An add-in whose code never loaded SHALL be revo
 ### Requirement: Options SHALL show the revocation check's state
 While an add-in package is installed, Options → Add-Ins SHALL say when the revocation list was last checked and which list
 is in use, that the last check failed and when one last worked, or that checking is off. It SHALL NOT say a list was
-checked when no check has worked. A revoked add-in's page SHALL offer no Activate or Deactivate button.
+checked when no check has worked, or when the list that came back wasn't used. A revoked add-in's page SHALL offer no Activate or Deactivate button.
 
 #### Scenario: Checking that has stopped working
 - **WHEN** the last check failed
@@ -577,7 +597,9 @@ checked when no check has worked. A revoked add-in's page SHALL offer no Activat
 
 ### Requirement: A revocation list SHALL stay readable by older builds
 The IDE SHALL skip a revocation list's unknown fields and SHALL NOT refuse a list for its `schema` number, so a list that
-adds a field still updates every older install. A build from before key revocation applies the rest of such a list and
+adds a field still updates every older install. A list SHALL always carry the three sets every list has had
+(`manifestHashes`, `publisherIds` and `intermediateIds`), and a new kind of entry SHALL go in a field of its own, because a
+build refuses a list that lacks a set or holds an entry it can't match. A build from before key revocation applies the rest of such a list and
 ignores its key fingerprints, so a malicious publisher's id SHALL be revoked as well as its key.
 
 #### Scenario: A list with a field this build doesn't know
@@ -598,10 +620,15 @@ it is stolen. `issue-publisher` SHALL issue nothing under an intermediate whose 
 - **THEN** it exits 3, and a person checks the account and the published fingerprint
 
 ### Requirement: sign-revocations SHALL refuse a list HexIDE would ignore
-`sign-revocations` SHALL refuse, before reading the root key, a list that doesn't parse, has a null set, has an issue
-time HexIDE can't read, or names a key fingerprint that isn't 64 hex digits. `verify-revocations` SHALL fail such a list
-even when its signature verifies.
+`sign-revocations` SHALL refuse, before reading the root key, a list HexIDE couldn't read in full, by the same rules HexIDE
+uses, and SHALL say what is wrong with it. It SHALL also refuse a field the packer doesn't know, which HexIDE would skip.
+`verify-revocations` SHALL fail a list HexIDE would refuse even when its signature verifies, and SHALL let an unknown field
+pass, as HexIDE does.
 
 #### Scenario: A mistyped fingerprint
 - **WHEN** a list's key fingerprint is a digit short
+- **THEN** `sign-revocations` refuses it, and nothing is signed
+
+#### Scenario: A misspelt set
+- **WHEN** a list has all its sets and also one whose name is misspelt
 - **THEN** `sign-revocations` refuses it, and nothing is signed

@@ -198,15 +198,13 @@ startup refresh's fail-open, which exists for builds already granted.
 - **Every list is verified against the root before use,** whether fetched, cached or bundled. A list that fails
   verification counts as no list: a download then fails closed, and a local-file install falls back to the
   next-newest list that verifies.
-- **No rollback.** A fetched list whose issue date isn't newer than the newest verified list already held is
-  refused, and the held one stays in use. The bundled list counts as held. Main's store already does this for the
-  startup refresh (`IDE/HexIDE/Addins/RevocationStore.cs:114-116` ignores a fetched list that isn't newer, and
-  `:229` keeps the newer of the cached and bundled lists). The offer's fetch goes through that same store, not a
-  second fetcher.
-  - **A fetch that reaches the list but finds nothing newer counts as a successful check.** The held list is then
-    the newest one HexIDE has seen.
-  - **The residual risk:** a blocker that keeps serving the held list, or an older one, hides a revocation issued
-    since. The list can't say how fresh it must be. That is #311 (open), and this design doesn't close it.
+- **No rollback.** A fetched list older than the newest verified list already held is refused, and the held one stays
+  in use. The bundled list counts as held. Main's store does this for the startup refresh (`Refresh` in
+  `IDE/HexIDE/Addins/RevocationStore.cs`), and the offer's fetch goes through that same store, not a second fetcher.
+  - **A fetch that finds the held list again counts as a successful check.** An older one counts as a failed check
+    (#315, 2026-12-22), and so does a list that can't be read in full. A download then fails closed.
+  - **The residual risk:** a blocker that keeps serving the held list hides a revocation issued since. The list can't
+    say how fresh it must be. That is #311 (open), and this design doesn't close it.
 - **Rejected:**
   - proceeding for downloads with only a warning, since that is fail-open at the consent boundary;
   - refusing local-file installs offline, since an offline machine would then never install a suite.

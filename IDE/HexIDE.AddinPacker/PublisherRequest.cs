@@ -283,7 +283,7 @@ public static partial class PublisherRequests
                 var bytes = File.ReadAllBytes(revocationsJson);
                 using var key = PackageCrypto.ImportPublicKey(root!);
                 revocations = PackageCrypto.Verify(key, bytes, File.ReadAllText(revocationsSig!).Trim())
-                    ? JsonSerializer.Deserialize(bytes, RevocationJsonContext.Default.RevocationList) : null;
+                    ? RevocationList.Read(bytes, out _) : null;
                 if (revocations is null)
                     return Report(new PublisherRequestCheck(["the revocation list doesn't verify against the root, or doesn't parse"],
                         [], null, null));
