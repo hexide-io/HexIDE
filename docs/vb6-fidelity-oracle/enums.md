@@ -333,7 +333,12 @@ Every row built, and native and p-code agreed on each.
 | `Function F() As VbMsgBoxResult`, never assigned | | the Long 0 |
 | the same, `As OLE_COLOR` too, assigned 2.6 | | the Long 3 |
 
-`ByVal c As Probe.Mode`, the project's own Enum behind the project's name, is "User-defined type not defined".
+**`Probe.Mode`, the project's own Enum behind the project's name, is that Enum.** A `Dim`, a ByVal parameter and a Function's result declared
+as it each turn 2.6 into the Long 3, whether the Enum is in the same module or another.
+
+**What was overturned, ours:** the first probe said VB6 refuses it, with "User-defined type not defined". Its Enum was below a procedure,
+where VB6 allows only comments, and there plain `As Mode` gets the same error. A module with an Enum there and no such parameter is
+"Only comments may appear after End Sub, End Function, or End Property".
 
 **What a bare name reads:**
 
