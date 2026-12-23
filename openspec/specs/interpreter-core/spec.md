@@ -2517,6 +2517,20 @@ probes and its 2026-10-27 entry "A For counter written with a type character" (#
 - **WHEN** `Dim i As Long` is followed by `For i% = 1 To 2: Next`, or `Dim i As Integer` by `For i = 1 To 2: Next i&`
 - **THEN** the statement raises "Type-declaration character does not match declared data type"
 
+### Requirement: Load gives a control-array element the template's live values and the last place in the tab order
+
+`Load` of a control-array element SHALL copy the first element's run-time property values, a TextBox's MaxLength and Locked
+included (#807, #7954, [measurements](../../../docs/vb6-fidelity-oracle/control-arrays.md)). The new element SHALL be hidden, and
+its TabIndex SHALL be one more than the highest on the form. `Unload` SHALL lower every TabIndex above the element's by one.
+
+#### Scenario: Loading two boxes of an array
+
+- **GIVEN** a form with `Tx(0)` at TabIndex 0 and a button at 1
+- **WHEN** a program sets `Tx(0).MaxLength = 7` and runs `Load Tx(1)` and `Load Tx(5)`
+- **THEN** both new boxes read MaxLength 7
+- **AND** `Tx(1)` and `Tx(5)` read TabIndex 2 and 3
+- **AND** after `Unload Tx(1)`, `Tx(5)` reads 2
+
 ### Requirement: Measured intrinsic control minimum sizes
 
 Assignments to an existing intrinsic control's Width and Height SHALL apply the minimum sizes measured in the
@@ -2525,11 +2539,15 @@ floors, with the existing whole-twip comparison for ComboBox. For CommandButton,
 comparison SHALL round to whole pixels half up, and retain the assigned whole twips when the rounded size
 reaches the floor (#4071, oracle PRs #4069 and #4095).
 Assigning either dimension SHALL enforce both dimensions on those controls; loaded zero sizes SHALL remain
-unchanged until assignment. Negative CommandButton, Label or form Width or Height assignments SHALL raise 380, "Invalid property value",
-without changing the size; Move with a negative size SHALL raise 5 before changing any position or size.
+unchanged until assignment. Negative Width or Height assignments SHALL raise 380, "Invalid property value", without
+changing the size, on a form and on every in-box control with a size but a drop-down's Height. On a control the sign SHALL
+be judged after rounding to whole twips, half to even, so -0.5 is 0 (#7967); Move with a negative size SHALL raise 5
+before changing any position or size.
 Other controls retain their existing floor comparison except for the Simple Combo Width rule below. Sizes above a floor SHALL remain unsnapped except for the measured Simple Combo Height rule below. TextBox and CommandButton floors SHALL use only the recorded
 font/border combinations, without extrapolating to other fonts. ComboBox Height assignments SHALL raise 383 except for the measured Simple Combo rule below.
-The form's desktop-dependent floor and the absent Data runtime control remain outside this implementation.
+A form's Width and Height SHALL be limited to the smallest size measured for its BorderStyle and title-bar boxes before
+Resize is raised, so Form_Resize runs once, with the size the form keeps (#7967). An MDI form's smallest size, which is
+unmeasured, an MDI child's (#7839), and the absent Data runtime control remain outside this implementation.
 The filesystem lists SHALL apply their measured floors. Assigning DriveListBox Height SHALL raise 383
 ([#164](https://github.com/hexide-io/HexIDE/issues/164)).
 
