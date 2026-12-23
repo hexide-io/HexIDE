@@ -316,7 +316,9 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     internal float ReadHeight(ToolbarItem item) => ReadHimetricTwips(Position(item).Height);
     internal bool ReadsSpecialGeometry => toolbar.ReadsSpecialGeometry &&
         (toolbar.ReadsWrappedRows || DrawingRowHeight == ButtonHeight);
-    internal static float ReadHimetricTwips(float twips) => (float)Math.Round(twips * 2540d / 1440) * (1440f / 2540);
+    internal static float ReadHimetricTwips(float twips) => ReadRoundedHimetric(RoundToHimetric(twips));
+    internal static double RoundToHimetric(double twips) => Math.Round(twips * 2540d / 1440);
+    internal static float ReadRoundedHimetric(double himetric) => (float)himetric * (1440f / 2540);
     internal float Top(ToolbarItem item) => DrawingPosition(item).Top;
     internal float DrawingRowHeight => DrawingPosition(null).Height;
     internal float RowHeight => Position(null).Height;
