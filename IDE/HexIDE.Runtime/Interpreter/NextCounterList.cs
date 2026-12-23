@@ -12,6 +12,7 @@ namespace HexIDE.Runtime.Interpreter;
 /// Only a list VB6 compiles is expanded: a Next that starts a statement, then names with an optional type character,
 /// separated by commas. <c>Next j,</c> and <c>Next , i</c> are left as they are, and stay the syntax errors vb6.exe
 /// reports. The LSP server's grammar has the same expansion, in <c>VbNextCounterList</c>.
+/// A name can be indexed in a counted For list (measured, #7884).
 /// </remarks>
 internal static class NextCounterList
 {
@@ -48,21 +49,58 @@ internal static class NextCounterList
     private static HashSet<int> Commas(IList<IToken> tokens)
     {
         var commas = new HashSet<int>();
+        var list = new List<int>();
         for (var k = 0; k < tokens.Count; k++)
         {
             if (tokens[k].Type != VB6Lexer.NEXT || !StartsStatement(tokens, k) || Skip(tokens, k + 1) == k + 1)
                 continue;
-            var p = Skip(tokens, k + 1);
-            while (IsName(tokens, p))
+            var start = Skip(tokens, k + 1);
+            if (!ReadList(tokens, start, list, allowIndexed: true))
             {
-                p = Skip(tokens, IsTypeHint(tokens, p + 1) ? p + 2 : p + 1);
-                if (p >= tokens.Count || tokens[p].Type != VB6Lexer.COMMA || !IsName(tokens, Skip(tokens, p + 1)))
-                    break;
-                commas.Add(p);
-                p = Skip(tokens, p + 1);
+                // Qualified and malformed lists keep the old expansion. Only plain array counters were measured (#7884).
+                list.Clear();
+                ReadList(tokens, start, list, allowIndexed: false);
             }
+            commas.UnionWith(list);
+            list.Clear();
         }
         return commas;
+    }
+
+    private static bool ReadList(IList<IToken> tokens, int p, List<int> commas, bool allowIndexed)
+    {
+        while (IsName(tokens, p))
+        {
+            p = Skip(tokens, IsTypeHint(tokens, p + 1) ? p + 2 : p + 1);
+            if (allowIndexed && p < tokens.Count && tokens[p].Type == VB6Lexer.LPAREN)
+                p = SkipIndex(tokens, p);
+            if (p >= tokens.Count || tokens[p].Type is VB6Lexer.NEWLINE or VB6Lexer.COLON)
+                return true;
+            if (tokens[p].Type != VB6Lexer.COMMA || !IsName(tokens, Skip(tokens, p + 1)))
+                return false;
+            commas.Add(p);
+            p = Skip(tokens, p + 1);
+        }
+        return false;
+    }
+
+    // Commas inside the index belong to the counter, including those in a nested call.
+    private static int SkipIndex(IList<IToken> tokens, int open)
+    {
+        var depth = 1;
+        for (var p = open + 1; p < tokens.Count; p++)
+        {
+            var at = tokens[p];
+            if (at.Channel != TokenConstants.DefaultChannel)
+                continue;
+            if (at.Type is VB6Lexer.NEWLINE or VB6Lexer.COLON)
+                break;
+            if (at.Type == VB6Lexer.LPAREN)
+                depth++;
+            else if (at.Type == VB6Lexer.RPAREN && --depth == 0)
+                return Skip(tokens, p + 1);
+        }
+        return open;
     }
 
     // Past white space and the hidden channel: a line continuation, a comment.
