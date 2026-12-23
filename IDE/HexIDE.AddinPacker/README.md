@@ -198,15 +198,24 @@ the release. `REVOCATIONS_MUST_VERIFY: 0` in that workflow makes it a warning in
 **What a list names.** `revoked` holds four sets: `manifestHashes` (builds), `publisherIds`, `intermediateIds` and
 `keyFingerprints`. A key fingerprint is the SHA-256 one TRUST.md and **Trust details** show: 64 hex digits, with case and
 spaces ignored. HexIDE skips fields it doesn't know and never reads `schema`, so a new field leaves older versions
-updating; they just don't apply it.
+updating; they just don't apply it. Always write the first three sets, empty or not, and give a new kind of entry a field
+of its own: HexIDE refuses a list that lacks one of them, or whose entries it can't match.
 
-**A list HexIDE would ignore is never signed.** `sign-revocations` refuses one, before it reads the root key, when:
-- it doesn't parse;
-- a set is null;
-- its `issuedUtc` isn't a time, so it would never be the newest list;
-- a key fingerprint isn't 64 hex digits, so it would revoke nothing.
+**A list HexIDE would refuse is never signed.** HexIDE takes a list wholly or not at all, so that a mistake in a new list
+can't undo a revocation an earlier one made. `sign-revocations` refuses one, before it reads the root key, when:
+- it doesn't parse, or a set is missing, null or given twice;
+- its `issuedUtc` isn't a time, so it couldn't be told from an older list;
+- an entry could never match: an id HexIDE wouldn't accept, a build hash that isn't 64 hex digits, or a key fingerprint
+  that isn't;
+- its `issuedUtc` is more than a day ahead of this computer's clock, so check the clock if it's refused wrongly;
+- it is over 4 MiB, the most HexIDE will fetch;
+- it has a field this packer doesn't know, such as a misspelt set.
 
-`verify-revocations` fails such a list, with exit 2, even when its signature verifies.
+`verify-revocations` fails such a list, with exit 2, even when its signature verifies. It lets a field it doesn't know
+pass, as HexIDE does.
+
+**Change `issuedUtc` whenever the list changes.** HexIDE takes only a newer list, and reports a failed check for a list
+that has the same time but different entries, or an older time than the one it holds.
 
 ## Replacing package output
 

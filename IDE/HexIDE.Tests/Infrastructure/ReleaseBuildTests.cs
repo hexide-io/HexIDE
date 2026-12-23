@@ -337,6 +337,46 @@ public partial class ReleaseBuildTests
         process.ExitCode.Should().Be(0, output + error);
     }
 
+    // ── hexide.io's revocation list (#4537, #315) ─────────────────────────────────────────────────────────────────
+    // The job's own script, run with stand-ins for the fetch and the packer. An older list than the one a release ships
+    // would leave every copy of it reporting that its checks fail.
+
+    [Theory(Skip = "The CI shell guard runs on Linux", SkipUnless = nameof(IsLinux))]
+    [InlineData("2099-01-01T00:00:00Z", 0, 0)]
+    [InlineData("the shipped time", 0, 0)]
+    [InlineData("2020-01-01T00:00:00Z", 0, 1)]
+    [InlineData("soon", 0, 1)]
+    [InlineData("2099-01-01T00:00:00Z", 2, 1)]
+    public async Task The_release_refuses_a_published_list_that_fails_or_is_older_than_the_one_it_ships(string issued, int packerExit, int expected)
+    {
+        var shipped = Regex.Match(File.ReadAllText(Path.Combine(RepoTree.Root(), "IDE", "HexIDE", "Addins", "Trust", "revocations.json")),
+            "\"issuedUtc\": \"([^\"]+)\"").Groups[1].Value;
+        shipped.Should().NotBeEmpty();
+        var step = Regex.Match(PublishJob("revocations"), @"(?ms)^        run: \|\n(.*)\z").Groups[1].Value;
+        var directory = Directory.CreateTempSubdirectory("hexide-release-list-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "served.json"),
+                $$"""{ "issuedUtc": "{{(issued == "the shipped time" ? shipped : issued)}}" }""");
+            File.WriteAllText(Path.Combine(directory, "step.sh"), $$"""
+                curl() { while [ "$1" != -o ]; do shift; done; cp '{{directory}}/served.json' "$2"; }
+                dotnet() { return {{packerExit}}; }
+
+                """.ReplaceLineEndings("\n") + Regex.Replace(step, "(?m)^          ", ""));
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "bash", ArgumentList = { Path.Combine(directory, "step.sh") }, WorkingDirectory = RepoTree.Root(),
+                Environment = { ["REVOCATIONS_MUST_VERIFY"] = "1" }, RedirectStandardOutput = true, RedirectStandardError = true,
+            })!;
+            var output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+            var error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+
+            process.ExitCode.Should().Be(expected, await output + await error);
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
     // ── The tag is checked before anything reads it (#5924) ───────────────────────────────────────────────────────
     // The tag names the release, its links and the macOS bundle's version. Its shape is checked first, in the preflight
     // every other job waits for, and WorkflowInputTests keeps every script taking it through env:.

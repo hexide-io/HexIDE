@@ -30,7 +30,7 @@ public sealed class RecoveryOffersTests : IDisposable
     // A start time no running process has, so the crashed run reads as over though its id is this process's.
     private static readonly DateTime LongAgo = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-    private readonly string dir = Path.Join(Path.GetTempPath(), "hexide-restore-" + Guid.NewGuid().ToString("N"));
+    private readonly string dir = Path.Join(TestRunDirectory.Root, "hexide-restore-" + Guid.NewGuid().ToString("N"));
     private readonly string root;
     private readonly List<RecoveryDialogViewModel> shown = [];
     private readonly List<string> messages = [];
@@ -1650,7 +1650,7 @@ public sealed class RecoveryOffersTests : IDisposable
                     new UnsavedDocument("Module2", nameof(ModuleKind.StandardModule), local, encoding,
                         new UnsavedFile("Module2.bas", "Attribute VB_Name = \"Module2\"\r\nPublic Sub Edited()\r\nEnd Sub\r\n")),
                 ],
-                Path.Join(Path.GetTempPath(), "hexide-6908-" + Guid.NewGuid().ToString("N"), "Scratch.vbp"));
+                Path.Join(dir, "hexide-6908-" + Guid.NewGuid().ToString("N"), "Scratch.vbp"));
             var session = new Session();
             var asked = new List<string>();
             session.Service.FileExists = path =>

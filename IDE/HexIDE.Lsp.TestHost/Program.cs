@@ -60,6 +60,23 @@ public static class Program
             File.Move(output + ".tmp", output);
             return;
         }
+        if (args[0] == "start")
+        {
+            // ToolStartTests: starts a server by the name it's given, as HexIDE does from whatever folder it's in, and says
+            // why it couldn't. A test can't do this itself: a process has one current folder, and the tests share theirs.
+            var launch = new NamedPipeLaunch(args[2], "");
+            await using ILspTransport starts = args[1] switch
+            {
+                "stdio" => new StdioProcessLspTransport(new LspServerInfo(args[2], "", ""), NullLogger<StdioProcessLspTransport>.Instance),
+                "pipe" => new NamedPipeLspTransport($"hexide-{Guid.NewGuid():N}"[..19], NamedPipeRole.Connect,
+                    NullLogger<NamedPipeLspTransport>.Instance, launch, connectTimeout: TimeSpan.FromSeconds(3)),
+                _ => new TcpLspTransport("tcp://127.0.0.1:0", TcpRole.Listen, NullLogger<TcpLspTransport>.Instance, launch,
+                    connectTimeout: TimeSpan.FromSeconds(3)),
+            };
+            await starts.ConnectAsync(new SystemTextJsonFormatter());
+            Console.WriteLine(starts.LastFailure ?? "started");
+            return;
+        }
         if (args[0] == "teardown-probe")
         {
             // NamedPipeShutdownTests: a server still bringing up. It says it is running, waits for the test to start

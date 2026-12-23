@@ -14,6 +14,7 @@ internal static class ProviderBoundary
     {
         ["HexIDE"] = ProjectKind.Product,
         ["HexIDE.Core"] = ProjectKind.Product,
+        ["HexIDE.Chrome"] = ProjectKind.Product,
         ["HexIDE.Imaging"] = ProjectKind.Product,
         ["HexIDE.Pdf"] = ProjectKind.Product,
         ["HexIDE.Desktop"] = ProjectKind.Product,

@@ -68,7 +68,7 @@ public class VBLoader
         var mdi = MDIFormRootClass.IsRoot(element.RootVBTypeName);
         var ordinaryForm = element.RootVBTypeName == "VB.Form" && !AvaloniaInterop.MenuMembers.IsMdiChild(element);
         var useSavedCarriedContainers = element.RootVBTypeName == "VB.Form" || mdi;
-        RefuseUnsupportedControls(element, runtimeBlocks.Keys, runtimeComponents, useSavedCarriedContainers);
+        RefuseUnsupportedControls(element, runtimeBlocks, runtimeComponents, useSavedCarriedContainers);
         if (ordinaryForm)
             FormToolbarArrayLayout.CheckControls(runtimeComponents);
         var mdiWindow = mdi ? windowContext?.Window as Window : null;
@@ -150,7 +150,8 @@ public class VBLoader
             placed[component] = control;
             if (control is IVBContainerControl { ChildHost: { } childHost })
                 AvaloniaInterop.ContainerMembers.Register(childHost, new Vb6Value(control));
-            RegisterSavedOwner(control, component.Container is { } owner ? placed.GetValueOrDefault(owner) : null);
+            var savedOwner = component.Container is { } owner ? placed.GetValueOrDefault(owner) : null;
+            RegisterSavedOwner(control, savedOwner);
             if (AvaloniaInterop.UserControlMembers.IsUserControl(control))
             {
                 // The extender's file properties are carried raw until the designer models them (group 2).
@@ -161,11 +162,17 @@ public class VBLoader
                 AvaloniaInterop.UserControlMembers.Configure(control);
             }
             if (control is VBUserControl userControl && program is not null)
+            {
+                var formHost = element.RootVBTypeName == "VB.Form";
+                var mdiToolbar = mdi && savedOwner is VBToolbar toolbar && toolbar.Parent == canvas;
+                if (formHost && savedOwner is VBUserControl holder && AvaloniaInterop.UserControlMembers.IsContainer(holder))
+                    userControl.SavedAmbientContainer = holder;
                 userControl.Attach(program, component.BaseClass.ClassName,
-                    element.RootVBTypeName == "VB.Form" ? form : null,
+                    formHost || mdiToolbar ? form : null,
                     element.RootVBTypeName is "VB.Form" or "VB.UserControl" ? form : null,
                     component.GetPropertyOrDefault(VBProperties.NameProperty) ?? "",
                     RawDouble(FormComponentOf(element), "RightToLeft") is { } rtl && rtl != 0);
+            }
             AvaloniaInterop.RDCoreMembers.ApplyFormFile(control, component, rdcoreAdditions);
             if (component.GetPropertyOrDefault(VBProperties.NameProperty) is not { } name)
                 return;
@@ -482,7 +489,7 @@ public class VBLoader
         {
             var fallbackControls = new HashSet<Control>();
             foreach (var (block, placement) in carried)
-                // A saved owner with no child host can leave its carried control on the form's canvas (#7594).
+                // RefuseUnsupportedControls refuses a saved owner with no child host, inside a Toolbar too (#7594).
                 if (placement.Host == canvas && placement.Owner is not null && dialogs.TryGetValue(block, out var control))
                     fallbackControls.Add(control);
 
@@ -1359,7 +1366,7 @@ public class VBLoader
     /// with Err.Number 0, and a form whose code never names it ran as if it had never held it. This is an engine limit,
     /// so no On Error in the program can trap it. A form the designer opens is not refused: it shows what it holds.
     /// </summary>
-    private static void RefuseUnsupportedControls(FormDefinition element, ICollection<string> runtimeBlocks,
+    private static void RefuseUnsupportedControls(FormDefinition element, Dictionary<string, ComponentInstance> runtimeBlocks,
         IReadOnlyList<ComponentInstance> runtimeComponents, bool useSavedCarriedContainers)
     {
         var lines = new List<(string Text, UserControlExpansion.Refusal? Expansion)>();
@@ -1373,7 +1380,6 @@ public class VBLoader
             return component.PreservedChildSubtrees.Select(block => (Owner: component, Block: block,
                 Limit: blocked is not null && blocked.TryGetValue(block.DocumentOrder, out var reason) ? (UserControlExpansion.Limit?)reason : null));
         }).OrderBy(item => item.Block.DocumentOrder);
-        HashSet<ComponentInstance>? savedComponents = null;
         HashSet<ComponentInstance>? placeable = null;
         foreach (var (owner, block, limit) in carried)
         {
@@ -1383,13 +1389,13 @@ public class VBLoader
                     owner.GetPropertyOrDefault(VBProperties.NameProperty) ?? "")
                 : null;
             // An over-limit project control is refused even when its type name matches an in-box runtime reader.
-            if (limit is not null || !runtimeBlocks.Contains(block.Text) && RuntimeControlBlock(block.Text, "MSComCtl2.UpDown") is null
+            if (limit is not null || !runtimeBlocks.ContainsKey(block.Text) && RuntimeControlBlock(block.Text, "MSComCtl2.UpDown") is null
                 && RuntimeControlBlock(block.Text, "MSComCtl2.FlatScrollBar") is null
                 && RuntimeControlBlock(block.Text, "MSComCtl2.Animation") is null
                 && RuntimeControlBlock(block.Text, "MSComCtl2.DTPicker") is null)
                 DescribeUncreatable(block.Text, lines, limit, excluded, savedOwner);
-            else if (savedOwner is not null && (savedComponents ??= element.Components.ToHashSet()).Contains(owner)
-                && (!owner.BaseClass.IsContainer || !(placeable ??= CanvasComponents(element)).Contains(owner)))
+            else if (savedOwner is not null && (!owner.BaseClass.IsContainer
+                || !(placeable ??= CanvasComponents(element, runtimeBlocks.Values)).Contains(owner)))
             {
                 var (control, _) = new VbFrmFormatDeserializer().Deserialize(block.Text);
                 lines.Add((UncreatableControl(control.Type, control.Name, null, savedOwner), null));
@@ -1444,11 +1450,12 @@ public class VBLoader
         }
     }
 
-    // The same tree PlaceComponentTree walks. A component in the flat list can have an unavailable owner.
-    private static HashSet<ComponentInstance> CanvasComponents(FormDefinition element)
+    // The same trees PlaceComponentTree walks, a carried Toolbar's included (#7594). A component in the flat list can
+    // have an unavailable owner.
+    private static HashSet<ComponentInstance> CanvasComponents(FormDefinition element, IEnumerable<ComponentInstance> runtimeBlocks)
     {
         var components = new HashSet<ComponentInstance>();
-        var pending = new Stack<ComponentInstance>(TopLevelComponents(element));
+        var pending = new Stack<ComponentInstance>(TopLevelComponents(element).Concat(runtimeBlocks));
         while (pending.TryPop(out var component))
             if (components.Add(component))
                 foreach (var child in component.ContainedControls)

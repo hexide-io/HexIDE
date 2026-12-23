@@ -19,8 +19,8 @@ too.
 ### The `.ctl` lines
 
 VB6's save of each `.ctl` gave back the root's lines exactly as the probe had written them, apart from the spacing of one
-comment. The lines were in alphabetical order going in, and stayed in it. Whether VB6 sorts lines given out of order
-wasn't measured.
+comment. The lines were in alphabetical order going in, and stayed in it. VB6 sorts lines given out of order
+([measured 2026-12-22](#what-vb6-writes-for-each-of-a-usercontrols-settings-and-standardsizes-two-sizes-2026-12-22-7574-design-time-ide-sp6)).
 
 ```
    AccessKeys      =   "q"
@@ -111,7 +111,7 @@ was transparent there as at run time: the designer showed the form's red through
 - **StandardSize is not.** A `.pag` holding `StandardSize = 1 'Small`, or `2 'Large`, loaded with a log reading "Line
   11: The property name StandardSize in PPLarge is invalid." VB6's save dropped the line. A page with no line showed
   `0 - Custom` in the Properties window. So StandardSize only sets the page's size when chosen in the designer, and the
-  file holds the size it set. Which sizes Small and Large set wasn't measured: the rig's double-clicks on the row didn't change it.
+  file holds the size it set. Small sets 5625 × 1515 and Large 5625 × 2685 ([measured 2026-12-22](#what-vb6-writes-for-each-of-a-usercontrols-settings-and-standardsizes-two-sizes-2026-12-22-7574-design-time-ide-sp6)); this rig's double-clicks on the row didn't change it.
 - **VB6 writes `VB_Creatable = False` for a private PropertyPage,** where the probe had written True. A private
   UserControl's `VB_Creatable = True` was kept.
 - A height of 2000 twips came back as 1995, which is 133 pixels, as a form's does.
@@ -156,3 +156,102 @@ UserControl keeps menus in their slots (#6925).
 
 A loaded `.ctl` or `.pag` keeps each of these lines as the file's own text, and nothing acts on it (#1631). What a HexIDE
 save of the form above writes wasn't checked against VB6's.
+
+## What VB6 writes for each of a UserControl's settings, and StandardSize's two sizes (2026-12-22, #7574, design-time, IDE, SP6)
+
+**The question.** The sections above read back ten lines the probe had written in order. What does VB6 write for the rest,
+in which order, and does it write a setting at its default? Does setting one in the Properties window write the same? And
+what sizes are a PropertyPage's Small and Large?
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in the Win10 oracle guest, at 96 dpi, culture en-GB. Each file was opened in its designer in a fresh vb6.exe and saved with Save As:
+- **UC1** holds 34 settings changed from their defaults, written in **reverse** alphabetical order.
+- **UC2** holds `Windowless`, `InvisibleAtRuntime`, `HitBehavior = 0` and `CanGetFocus = 0`, also reversed.
+- **UC3** holds 30 settings, each written at its default.
+- **UC4** holds `ToolboxBitmap`, `Picture` and `MaskPicture`, each citing a 16 × 16 bitmap in its `.ctx`.
+- **UCX** has none, and was changed in the Properties window: `F4`, Ctrl+Shift and the property's initial, the value, Enter.
+
+**UC1's designer block as VB6 saved it:**
+
+```
+Begin VB.UserControl UC1
+   AccessKeys      =   "ab"
+   Alignable       =   -1  'True
+   Appearance      =   0  'Flat
+   AutoRedraw      =   -1  'True
+   BackColor       =   &H000000FF&
+   BackStyle       =   0  'Transparent
+   BorderStyle     =   1  'Fixed Single
+   CanGetFocus     =   0   'False
+   ClientHeight    =   2400
+   ClientLeft      =   0
+   ClientTop       =   0
+   ClientWidth     =   3600
+   ClipBehavior    =   0  'None
+   ClipControls    =   0   'False
+   ControlContainer=   -1  'True
+   DataBindingBehavior=   1  'vbSimpleBound
+   DataSourceBehavior=   1  'vbDataSource
+   DefaultCancel   =   -1  'True
+   DrawMode        =   7  'Invert
+   DrawStyle       =   2  'Dot
+   DrawWidth       =   3
+   EditAtDesignTime=   -1  'True
+   Enabled         =   0   'False
+   FillColor       =   &H0000FF00&
+   FillStyle       =   0  'Solid
+   FontTransparent =   0   'False
+   ForeColor       =   &H00FF0000&
+   ForwardFocus    =   -1  'True
+   HasDC           =   0   'False
+   HitBehavior     =   2  'Use Paint
+   KeyPreview      =   -1  'True
+   MaskColor       =   &H00FF00FF&
+   MousePointer    =   2  'Cross
+   OLEDropMode     =   1  'Manual
+   PaletteMode     =   1  'UseZOrder
+   ScaleHeight     =   160
+   ScaleMode       =   3  'Pixel
+   ScaleWidth      =   240
+   Tag             =   "t"
+End
+```
+
+- **VB6 sorts the lines alphabetically,** whatever order it read them in. That answers what the first section above left open.
+- **Every setting but RightToLeft was kept,** and no `.log` was written, so this combination loads.
+- **`DrawMode = 7`'s comment is `'Invert`.** The probe had written `'Xor Pen`, the Properties window's name for 7. VB6's
+  save doesn't use that name.
+- **A setting at its default isn't written.** All 30 of UC3's lines were dropped: Alignable, Appearance, AutoRedraw,
+  BackStyle, BorderStyle, CanGetFocus, ClipBehavior, ClipControls, ControlContainer, DataBindingBehavior,
+  DataSourceBehavior, DefaultCancel, DrawMode, DrawStyle, DrawWidth, EditAtDesignTime, Enabled, FillStyle,
+  FontTransparent, ForwardFocus, HasDC, HitBehavior, InvisibleAtRuntime, KeyPreview, MousePointer, OLEDropMode,
+  PaletteMode (3), RightToLeft, ScaleMode and Windowless.
+- **UC1's `RightToLeft = -1` was dropped too,** though True isn't its default. This guest's Windows is English, and whether
+  a right-to-left system keeps the line wasn't measured. (no rule offered)
+- **UC2** came back sorted: `CanGetFocus = 0`, the Client lines, `HitBehavior = 0  'None`, `InvisibleAtRuntime = -1`, the
+  Scale lines and `Windowless = -1`.
+
+**UC4's pictures.** The lines were saved as `MaskPicture`, `Picture` and `ToolboxBitmap`, sorted among the rest, each citing
+`SavedUC4.ctx`. The first two records came back byte for byte. **`ToolboxBitmap`'s didn't:** VB6 wrote a 16 × **15** bitmap
+where the file had 16 × 16, 786 bytes for 834.
+
+**The Properties window writes the same lines.** Setting CanGetFocus to False, ControlContainer to True and
+InvisibleAtRuntime to True on UCX added exactly those three lines, in their sorted places, and nothing else changed.
+
+**Public isn't a line but an attribute.**
+- **In an ActiveX Control project,** setting Public to True changed `Attribute VB_Exposed` from False to True, and nothing
+  else. `VB_Creatable` was True already.
+- **In a Standard EXE,** VB6 refuses it: "'UCX' can not be public in this type of project.  Use Project Properties to
+  change the project type."
+
+**A PropertyPage's StandardSize.** On a page of 4800 × 3600, choosing each in the Properties window:
+
+| StandardSize | `ClientWidth` × `ClientHeight` saved | In pixels |
+|---|---|---|
+| 1 - Small | **5625 × 1515** | 375 × 101 |
+| 2 - Large | **5625 × 2685** | 375 × 179 |
+
+The scale lines followed, and no StandardSize line was written. That overturns nothing above. It fills in the two sizes the
+first section couldn't get, because its rig double-clicked the row and this one typed the number.
+
+**Not measured:** PropertyPages and its line, MouseIcon, Palette; what the designer says when a refused combination is chosen
+in the window; StandardSize on a page whose ScaleMode isn't twips.

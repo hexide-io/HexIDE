@@ -37,6 +37,9 @@ internal sealed class StandInRunEngine : IRunEngine
 
     public Action? OnPrepare { get; set; }
 
+    /// <summary>What a start that works says it left for its first call (#7297).</summary>
+    public IReadOnlyList<DeferredProcedure> Deferred { get; set; } = [];
+
     /// <summary>The run every successful <see cref="Prepare"/> returns.</summary>
     public StandInRun Run { get; } = new();
 
@@ -53,7 +56,7 @@ internal sealed class StandInRunEngine : IRunEngine
     {
         Prepared++;
         OnPrepare?.Invoke();
-        return StartFailure is { } failure ? RunStart.Failed(failure) : RunStart.Started(Run);
+        return StartFailure is { } failure ? RunStart.Failed(failure) : RunStart.Started(Run, Deferred);
     }
 }
 

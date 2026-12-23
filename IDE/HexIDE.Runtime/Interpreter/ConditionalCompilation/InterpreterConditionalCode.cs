@@ -14,7 +14,17 @@ public sealed class InterpreterConditionalCode : IConditionalCodeReader
     public IReadOnlyList<LineRange> InactiveLines(string source, ConditionalConstants constants) =>
         InactiveLines(source, constants, host: null);
 
-    internal IReadOnlyList<LineRange> InactiveLines(string source, ConditionalConstants constants, OSPlatform? host)
+    /// <inheritdoc />
+    /// <remarks>
+    /// A short condition can take the parser minutes: 250 <c>Not</c>s, or 100 nested calls (measured, #6180; #6958 is the parser's
+    /// cost). So the parse itself asks <paramref name="stop"/>.
+    /// </remarks>
+    /// <exception cref="OperationCanceledException"><paramref name="stop"/> was cancelled before the module was read.</exception>
+    public IReadOnlyList<LineRange> InactiveLines(string source, ConditionalConstants constants, CancellationToken stop) =>
+        InactiveLines(source, constants, host: null, stop);
+
+    internal IReadOnlyList<LineRange> InactiveLines(string source, ConditionalConstants constants, OSPlatform? host,
+        CancellationToken stop = default)
     {
         var builtIns = constants.BuiltIns ?? TargetBuiltIns(constants, host);
         var compilation = new CompilationConstants(new CompilationArguments(constants.Arguments), Variants(builtIns))
@@ -24,7 +34,7 @@ public sealed class InterpreterConditionalCode : IConditionalCodeReader
         };
         try
         {
-            var result = ConditionalCompiler.Preprocess(source, compilation);
+            var result = ConditionalCompiler.Preprocess(source, compilation, stop: stop);
             return result.InactiveLines.Where(range =>
                 !result.UndeterminedLines.Any(unknown => unknown.First <= range.Last && unknown.Last >= range.First)).ToArray();
         }

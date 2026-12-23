@@ -62,13 +62,14 @@ public sealed class StartupRevocationTests
         {
             using var root = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             var list = System.Text.Encoding.UTF8.GetBytes(
-                """{"schema":1,"issuedUtc":"2099-01-01T00:00:00Z","revoked":{"manifestHashes":["bad-build"],"publisherIds":[],"intermediateIds":[]}}""");
+                """{"schema":1,"issuedUtc":"2020-01-01T00:00:00Z","revoked":{"manifestHashes":[""" + $"\"{BuildHash.Of("bad-build")}\""
+                + """],"publisherIds":[],"intermediateIds":[]}}""");
             var store = new RevocationStore(PackageCrypto.ExportPublicKey(root), dir,
                 (_, _) => (list, PackageCrypto.Sign(root, list)));
             var verifier = Substitute.For<IPackageVerifier>();
             verifier.Verify(package).Returns(new PackageVerificationResult(PackageVerdict.Verified,
                 new AddinManifest { Id = "com.hexide.aichat", Title = "AI Chat", Entry = "unused.dll" }, null, null, null)
-                { IsFirstParty = true, ManifestHash = "bad-build" });
+                { IsFirstParty = true, ManifestHash = BuildHash.Of("bad-build") });
             var settings = Substitute.For<ISettingsService>();
             settings.RevocationListUrl.Returns("https://example.invalid/list");
             using var registry = new AddinRegistry(verifier, settings, Substitute.For<IDeveloperModeService>(),
@@ -104,7 +105,7 @@ public sealed class StartupRevocationTests
             var intermediateKey = PackageCrypto.KeyFingerprint(PackageCrypto.ExportPublicKey(intermediate));
             var listed = (revokedKey == "publisher" ? publisherKey : intermediateKey).Replace(" ", "").ToLowerInvariant();
             var list = System.Text.Encoding.UTF8.GetBytes(
-                """{"schema":1,"issuedUtc":"2099-01-01T00:00:00Z","revoked":{"manifestHashes":[],"publisherIds":[],"intermediateIds":[],"keyFingerprints":["""
+                """{"schema":1,"issuedUtc":"2020-01-01T00:00:00Z","revoked":{"manifestHashes":[],"publisherIds":[],"intermediateIds":[],"keyFingerprints":["""
                 + "\"" + listed + "\"]}}");
             var store = new RevocationStore(PackageCrypto.ExportPublicKey(root), dir,
                 (_, _) => (list, PackageCrypto.Sign(root, list)));

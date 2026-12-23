@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using HexIDE.Addins;
 using Microsoft.Extensions.Logging;
+using HexIDE.Shared;
 
 namespace HexIDE.Lsp;
 
@@ -180,9 +181,11 @@ internal sealed class ServerChatToolsService(Func<IReadOnlyList<ChatToolsServer>
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning("The language server '{Id}' failed AI Chat's call to its tool '{Tool}': {Reason}", server.Id, tool.Name, ex.Message);
-            return new ServerChatToolResult(true, Cut($"The language server '{server.DisplayName}' didn't complete the call: {ex.Message}",
+            // The server's own words, as a result's are.
+            var reason = Clean(ex.Message);
+            return new ServerChatToolResult(true, Cut($"The language server '{server.DisplayName}' didn't complete the call: {reason}",
                 ServerChatToolLimits.MaxResult, out _))
-                { ReasonKey = "Str.AIChat.ServerToolCallFailed", ReasonArguments = [server.DisplayName, ex.Message] };
+                { ReasonKey = "Str.AIChat.ServerToolCallFailed", ReasonArguments = [server.DisplayName, reason] };
         }
 
         var (isError, text) = ReadResult(answer);
@@ -248,19 +251,19 @@ internal sealed class ServerChatToolsService(Func<IReadOnlyList<ChatToolsServer>
     /// A server's text without control characters other than tab and line breaks, and without format characters (the
     /// bidirectional overrides among them) other than the zero-width joiner emoji need.
     /// </summary>
-    private static string Clean(string text) => text.Any(Dropped) ? new string(text.Where(c => !Dropped(c)).ToArray()) : text;
+    private static string Clean(string text) =>
+        HiddenText.Read(text).Any(Dropped)
+            ? string.Concat(HiddenText.Read(text).Where(read => !Dropped(read)).Select(read => read.Rune.ToString()))
+            : text;
 
-    private static bool Dropped(char c) =>
-        (char.IsControl(c) && c is not ('\n' or '\r' or '\t'))
-        || (char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format && c != '\u200D');
+    private static bool Dropped((Rune Rune, bool Hidden) read) =>
+        (Rune.IsControl(read.Rune) && read.Rune.Value is not ('\n' or '\r' or '\t'))
+        || (read.Hidden && read.Rune.Value != 0x200D);
 
     private static string Cut(string text, int max, out bool cut)
     {
         cut = text.Length > max;
-        if (!cut) return text;
-        // Never between the halves of a surrogate pair.
-        var end = char.IsHighSurrogate(text[max - 1]) ? max - 1 : max;
-        return text[..end];
+        return HiddenText.Cut(text, max);
     }
 }
 

@@ -40,7 +40,12 @@ internal static class VBVisibility
         {
             if (view.Context.Program is { } program)
             {
-                if (visible) program.Show(view);
+                if (visible)
+                {
+                    if (view is MdiChildFrame child)
+                        child.Context.CheckMdiChildVisibility("Visible", showing: true);
+                    program.Show(view);
+                }
                 else program.Hide(view, reportModalError: false);
             }
             else if (visible) view.ShowForm();

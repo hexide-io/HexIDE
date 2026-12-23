@@ -318,6 +318,56 @@ public class RunWithTests : IdeCompositionTestBase
         _choices.Get(_project).Should().Be(profile ? null : Key);
     }
 
+    // The list can come from any registered engine, and by the time it's read the program is running, so nothing in it may
+    // turn that start into an error, or put an unbounded or many-line string in the reply (#7297).
+    public static TheoryData<string, string> SentByAnEngine => new()
+    {
+        { "null entry", "1 procedure doesn't compile, and stops the program when it's first called: Module1.Fine, line 3 (Syntax error)." },
+        { "null member", "2 procedures don't compile" },
+        { "null text", "2 procedures don't compile" },
+        { "null module", "2 procedures don't compile" },
+        { "long member", new string('m', 120) + "…, line 7" },
+        { "long module", new string('m', 120) + "….Bad, line 7" },
+        { "long text", $"({new string('m', 120)}…)" },
+        { "many-line member", "Module1.a b, line 7" },
+        { "many-line module", "a b.Bad, line 7" },
+        { "only null", "no pause within" },
+    };
+
+    [AvaloniaTheory]
+    [MemberData(nameof(SentByAnEngine))]
+    public async Task Run_project_says_Running_whatever_an_engine_sends_in_its_list(string sent, string expected)
+    {
+        var runner = AskingRunner(Substitute.For<IWindowManager>());
+        _choices.Set(_project, null);
+        _engine.StartFailure = null;
+        var bad = new string('m', 5000);
+        var here = new ErrorLocation("Module1", 7);
+        DeferredProcedure? entry = sent switch
+        {
+            "null entry" or "only null" => null,
+            "null member" => new(null!, "Syntax error", here),
+            "null text" => new("Bad", null!, here),
+            "null module" => new("Bad", "Syntax error", new ErrorLocation(null!, 7)),
+            "long member" => new(bad, "Syntax error", here),
+            "long module" => new("Bad", "Syntax error", new ErrorLocation(bad, 7)),
+            "long text" => new("Bad", bad, here),
+            "many-line member" => new("a\r\n\r\nb", "Syntax error", here),
+            "many-line module" => new("Bad", "Syntax error", new ErrorLocation("a\n\nb", 7)),
+            _ => throw new ArgumentException(sent),
+        };
+        _engine.Deferred = sent == "only null" ? [entry!] : [entry!, new("Fine", "Syntax error", new ErrorLocation("Module1", 3))];
+
+        var reply = await NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects).RunProjectAsync(TestContext.Current.CancellationToken);
+
+        reply.Success.Should().BeTrue(reply.Error);
+        reply.Note.Should().StartWith("Running; ").And.Contain(expected);
+        if (sent == "only null") reply.Note.Should().NotContain("compile");
+        reply.Note!.Length.Should().BeLessThan(700);
+        reply.Note.Should().NotContain("\n");
+        runner.EndProject();
+    }
+
     private const string CompilerId = "compiler";
 
     private IDisposable ChooseMakeAndStart(ToolchainAvailability availability = ToolchainAvailability.Installed)
@@ -852,6 +902,83 @@ public class RunWithTests : IdeCompositionTestBase
         runner.CanStartDefaultProject.Should().BeTrue();
         runner.StartDefaultProject();
         _status.Received(2).SetTemporaryMessage("F5 runs RDCore. Change it under Run > F5 Runs.", Arg.Any<TimeSpan>());
+    }
+
+    [AvaloniaFact]
+    public async Task F5_defaults_to_the_owners_launch_when_the_project_offers_runs_but_the_engine_declines_it()
+    {
+        _project.ContributedBy = "com.rdcore.hexide";
+        _project.Offers.Runs.Should().BeTrue();
+        _engine.RunsIt = false;
+        var claims = 0;
+        Contribute(claims: _ => { claims++; return true; });
+        List<(string[] Runners, string Chosen)> asked = [];
+        var runner = AskingRunner(Answering(-1, asked));
+        var strings = Substitute.For<ILocalizationService>();
+        strings.GetString("Str.Menu.Run.RunWith.Launch").Returns("{0} (from {1})");
+        var menu = new RunWithMenuViewModel(_launches, _choices, _projects, runner, strings, new ContributedProjects(),
+            Substitute.For<IVb6ToolchainService>(), _engine);
+
+        for (var requery = 0; requery < 3; requery++)
+            runner.CanStartDefaultProject.Should().BeTrue();
+        claims.Should().Be(1, "F5 keeps the default launch's answer across requeries");
+
+        menu.Refresh();
+        var choice = menu.Choices.Should().ContainSingle().Which;
+        choice.Header.Should().Be("RDCore (from RDCore for HexIDE)");
+        choice.IsChecked.Should().BeTrue();
+        claims.Should().Be(2, "F5 Runs uses the answer it already asked for when building its launch list");
+
+        runner.StartDefaultProject();
+
+        (await _asked.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken)).ProjectName.Should().Be("Invoices");
+        asked.Should().BeEmpty();
+        _engine.Prepared.Should().Be(0);
+        _choices.HasChoice(_project).Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public void Requery_keeps_the_owners_declined_answer_when_there_is_no_default_launch()
+    {
+        _project.ContributedBy = "com.rdcore.hexide";
+        _engine.RunsIt = false;
+        var claims = 0;
+        Contribute(claims: _ => { claims++; return false; });
+
+        for (var requery = 0; requery < 3; requery++)
+            _runner.CanStartDefaultProject.Should().BeFalse();
+
+        claims.Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public async Task One_F5_asks_each_of_the_owners_launches_once()
+    {
+        _project.ContributedBy = "owner";
+        _engine.RunsIt = false;
+        var (declined, claimed) = (0, 0);
+        _launches.Register(new AddinDebugLaunch("Declined")
+        {
+            Claims = _ => { declined++; return false; },
+            CreateConfigurationAsync = (_, _) => throw new InvalidOperationException("the launch that declined started"),
+        }, "owner", "Owner");
+        _launches.Register(new AddinDebugLaunch("Debug")
+        {
+            Claims = _ => { claimed++; return true; },
+            CreateConfigurationAsync = (project, _) =>
+            {
+                _asked.TrySetResult(project);
+                throw new InvalidOperationException("far enough");
+            },
+        }, "owner", "Owner");
+        List<(string[] Runners, string Chosen)> asked = [];
+        var runner = AskingRunner(Answering(-1, asked));
+
+        runner.StartDefaultProject();
+
+        await _asked.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        (declined, claimed).Should().Be((1, 1));
+        asked.Should().BeEmpty("only one launch runs it");
     }
 
     // Guard row (#6238): a project that offers runs, which the engine declines, with no stored choice and its own add-in's

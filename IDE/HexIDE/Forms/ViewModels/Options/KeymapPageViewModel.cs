@@ -155,7 +155,8 @@ public partial class KeymapPageViewModel : ObservableObject, IOptionsPage
                 Error = string.Format(Text("Str.Options.Keymap.InvalidImport"), Text("Str.Options.Keymap.MissingBindings"));
                 return false;
             }
-            var bindings = KeymapService.ParseOverrides(json);
+            // A retired command's binding is kept as imported, and dropped and named once when the import is applied (#7635).
+            var bindings = KeymapService.ParseOverrides(json, keepRetiredNames: true);
             _overrides = bindings;
             _dirty = true;
             Error = "";
