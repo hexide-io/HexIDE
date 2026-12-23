@@ -225,6 +225,26 @@ public class TabStopTests : WindowTestFixture
         run.Tab(1, shift: true).Should().Equal(before);
     }
 
+    // An item of the open list has the focus until the list closes, and Shift+Tab mustn't look for it there.
+    [AvaloniaTheory]
+    [InlineData("Combo1", "Combo2", PhysicalKey.Escape)]
+    [InlineData("Combo1", "Combo2", PhysicalKey.Enter)]
+    [InlineData("Combo3", "Dir1", PhysicalKey.Escape)]
+    [InlineData("Combo3", "Dir1", PhysicalKey.Enter)]
+    [InlineData("Combo3", "Dir1", PhysicalKey.F4)]
+    [InlineData("Drive1", "Command1", PhysicalKey.Escape)]
+    public void Shift_Tab_goes_back_to_a_combo_whose_list_was_opened_and_closed(string name, string after, PhysicalKey close)
+    {
+        using var run = Start(savedOff: null);
+        run.Call("Focus" + name);
+        run.Press(PhysicalKey.F4);
+        run.Press(PhysicalKey.ArrowDown);
+        run.Press(close).Should().Be(name);
+        run.Tab(1).Should().Equal(after);
+        run.Tab(1, shift: true).Should().Equal(name);
+        run.Tab(1).Should().Equal(after);
+    }
+
     // An SSTab turns off the stop of what a hidden tab holds, and gives it back.
     [AvaloniaFact]
     public void A_list_on_an_SSTab_is_a_stop_only_while_its_tab_shows()

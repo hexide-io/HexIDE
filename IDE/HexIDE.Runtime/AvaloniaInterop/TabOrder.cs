@@ -2,6 +2,7 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 
@@ -82,10 +83,11 @@ internal static class TabOrder
             if (!e.GetNewValue<bool>())
                 KeyboardNavigation.SetTabOnceActiveElement(control, null);
         });
-        // Avalonia goes straight to the part it remembers, whatever the control's own stop is.
+        // Avalonia goes straight to the part it remembers, whatever the control's own stop is. An item of an open drop-down list is
+        // no part to go back to: the list has closed by then.
         KeyboardNavigation.TabOnceActiveElementProperty.Changed.AddClassHandler<T>((control, e) =>
         {
-            if (e.NewValue is not null && !KeyboardNavigation.GetIsTabStop(control))
+            if (e.NewValue is not null && (!KeyboardNavigation.GetIsTabStop(control) || e.NewValue is Visual part && !control.IsVisualAncestorOf(part)))
                 KeyboardNavigation.SetTabOnceActiveElement(control, null);
         });
         // And its Shift+Tab goes from a part to the control itself, which gives the focus back to the part.
