@@ -61,3 +61,114 @@ then TextA's LostFocus, in that order. Nothing here explains that one.
 
 **In HexIDE before #8063** Tab and SetFocus left the focus on the UserControl itself, and what was typed was lost. A click on a control inside raised neither EnterFocus nor the
 form's GotFocus, and `ActiveControl` was the control inside.
+
+### A handler that moves the focus on, shows another form, or unloads its own (2026-12-23, #8063, `/make`, native and p-code, SP6)
+
+**The question.** A focus event's handler calls `SetFocus`, shows a form, runs `DoEvents` or unloads its own form. What becomes of the rest of the first move's events?
+
+**The probe.** Form1's tab order is Text1, m1 (Um: TextA, TextB, CommandC), Text2, c1 (Uk: an editable Combo1, TextZ), Opt1, e1 (Ue, which holds nothing), Command9. Every focus event,
+Validate, Activate and Deactivate logs. One event at a time acts, once, and logs "done" after it, with `ActiveControl`, `Screen.ActiveControl` and the control whose window has the
+focus. "=" is the same, once idle. A text box on the form has no name of its own in the window column ("window e1" is any without one). Real Tab keys. 56 steps, and native and p-code
+logged the same.
+
+**Nothing is cut short.** The new move takes the focus at once, and `ActiveControl` with it, but its events wait until every event of the first move has run:
+
+| Step | Logged |
+|---|---|
+| Tab into m1, Um EnterFocus does Text2.SetFocus | Text1 Validate ⏎ Um EnterFocus ⏎ done, active Text2, screen Text2, window e1 ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ = active Text2, screen Text2, window e1 |
+| Tab into m1, Text1 LostFocus does Text2.SetFocus | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ done, active Text2, screen Text2, window e1 ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ = active Text2, screen Text2, window e1 |
+| Tab into m1, m1 GotFocus does Text2.SetFocus | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ done, active Text2, screen Text2, window e1 ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ = active Text2, screen Text2, window e1 |
+| Tab into m1, Um.TextA GotFocus does Text2.SetFocus | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ done, active Text2, screen Text2, window e1 ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ = active Text2, screen Text2, window e1 |
+| Tab into m1, Um EnterFocus does Text1.SetFocus | Text1 Validate ⏎ Um EnterFocus ⏎ done, active Text1, screen Text1, window e1 ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text1 GotFocus ⏎ = active Text1, screen Text1, window e1 |
+| Tab into m1, Text1 LostFocus does Text1.SetFocus | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ done, active Text1, screen Text1, window e1 ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text1 GotFocus ⏎ = active Text1, screen Text1, window e1 |
+| Tab into m1, m1 GotFocus does Text1.SetFocus | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ done, active Text1, screen Text1, window e1 ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text1 GotFocus ⏎ = active Text1, screen Text1, window e1 |
+| Tab into m1, Um.TextA GotFocus does Text1.SetFocus | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ done, active Text1, screen Text1, window e1 ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text1 GotFocus ⏎ = active Text1, screen Text1, window e1 |
+| Tab into m1, Um EnterFocus does TextB.SetFocus | Text1 Validate ⏎ Um EnterFocus ⏎ done, active m1, screen m1, window m1.TextB ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um.TextB GotFocus ⏎ = active m1, screen m1, window m1.TextB |
+| Tab into m1, Text1 LostFocus does TextB.SetFocus | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ done, active m1, screen m1, window m1.TextB ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um.TextB GotFocus ⏎ = active m1, screen m1, window m1.TextB |
+| Tab into m1, m1 GotFocus does TextB.SetFocus | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ done, active m1, screen m1, window m1.TextB ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um.TextB GotFocus ⏎ = active m1, screen m1, window m1.TextB |
+| Tab into m1, Um.TextA GotFocus does TextB.SetFocus | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ done, active m1, screen m1, window m1.TextB ⏎ Um.TextA LostFocus ⏎ Um.TextB GotFocus ⏎ = active m1, screen m1, window m1.TextB |
+| Tab into m1, Um EnterFocus does Form2.Show | Text1 Validate ⏎ Um EnterFocus ⏎ done, active m1, screen Other1, window Form2.Other1 ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ = active m1, screen Other1, window Form2.Other1 |
+| Tab into m1, Text1 LostFocus does Form2.Show | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ done, active m1, screen Other1, window Form2.Other1 ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ = active m1, screen Other1, window Form2.Other1 |
+| Tab into m1, m1 GotFocus does Form2.Show | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ done, active m1, screen Other1, window Form2.Other1 ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ = active m1, screen Other1, window Form2.Other1 |
+| Tab into m1, Um.TextA GotFocus does Form2.Show | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ done, active m1, screen Other1, window Form2.Other1 ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ = active m1, screen Other1, window Form2.Other1 |
+| Tab into m1, Um EnterFocus does DoEvents | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ done, active m1, screen m1, window m1.TextA ⏎ = active m1, screen m1, window m1.TextA |
+| Tab into m1, Text1 LostFocus does DoEvents | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ done, active m1, screen m1, window m1.TextA ⏎ = active m1, screen m1, window m1.TextA |
+| Tab into m1, m1 GotFocus does DoEvents | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ done, active m1, screen m1, window m1.TextA ⏎ = active m1, screen m1, window m1.TextA |
+| Tab into m1, Um.TextA GotFocus does DoEvents | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ done, active m1, screen m1, window m1.TextA ⏎ = active m1, screen m1, window m1.TextA |
+| m1.SetFocus, Um EnterFocus does Text2.SetFocus | Um EnterFocus ⏎ done, active Text2, screen Text2, window e1 ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ = active Text2, screen Text2, window e1 |
+| m1.SetFocus, Text1 LostFocus does Text2.SetFocus | Um EnterFocus ⏎ Text1 LostFocus ⏎ done, active Text2, screen Text2, window e1 ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ = active Text2, screen Text2, window e1 |
+| m1.SetFocus, m1 GotFocus does Text2.SetFocus | Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ done, active Text2, screen Text2, window e1 ⏎ Um.TextA GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ = active Text2, screen Text2, window e1 |
+| m1.SetFocus, Um.TextA GotFocus does Text2.SetFocus | Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ done, active Text2, screen Text2, window e1 ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ = active Text2, screen Text2, window e1 |
+| Tab out of m1, Um.CommandC LostFocus does Text1.SetFocus | m1 Validate ⏎ Um.CommandC LostFocus ⏎ done, active Text1, screen Text1, window e1 ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ Text2 LostFocus ⏎ Text1 GotFocus ⏎ = active Text1, screen Text1, window e1 |
+| Tab out of m1, Um ExitFocus does Text1.SetFocus | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Um ExitFocus ⏎ done, active Text1, screen Text1, window e1 ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ Text2 LostFocus ⏎ Text1 GotFocus ⏎ = active Text1, screen Text1, window e1 |
+| Tab out of m1, m1 LostFocus does Text1.SetFocus | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ done, active Text1, screen Text1, window e1 ⏎ Text2 GotFocus ⏎ Text2 LostFocus ⏎ Text1 GotFocus ⏎ = active Text1, screen Text1, window e1 |
+| Tab out of m1, Text2 GotFocus does Text1.SetFocus | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ done, active Text1, screen Text1, window e1 ⏎ Text2 LostFocus ⏎ Text1 GotFocus ⏎ = active Text1, screen Text1, window e1 |
+| Tab out of m1, Um.CommandC LostFocus does Command9.SetFocus | m1 Validate ⏎ Um.CommandC LostFocus ⏎ done, active Command9, screen Command9, window Command9 ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ Text2 LostFocus ⏎ Command9 GotFocus ⏎ = active Command9, screen Command9, window Command9 |
+| Tab out of m1, Um ExitFocus does Command9.SetFocus | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Um ExitFocus ⏎ done, active Command9, screen Command9, window Command9 ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ Text2 LostFocus ⏎ Command9 GotFocus ⏎ = active Command9, screen Command9, window Command9 |
+| Tab out of m1, m1 LostFocus does Command9.SetFocus | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ done, active Command9, screen Command9, window Command9 ⏎ Text2 GotFocus ⏎ Text2 LostFocus ⏎ Command9 GotFocus ⏎ = active Command9, screen Command9, window Command9 |
+| Tab out of m1, Text2 GotFocus does Command9.SetFocus | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ done, active Command9, screen Command9, window Command9 ⏎ Text2 LostFocus ⏎ Command9 GotFocus ⏎ = active Command9, screen Command9, window Command9 |
+| Tab out of m1, Um.CommandC LostFocus does Form2.Show | m1 Validate ⏎ Um.CommandC LostFocus ⏎ done, active Text2, screen Other1, window Form2.Other1 ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ Text2 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ = active Text2, screen Other1, window Form2.Other1 |
+| Tab out of m1, Um ExitFocus does Form2.Show | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Um ExitFocus ⏎ done, active Text2, screen Other1, window Form2.Other1 ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ Text2 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ = active Text2, screen Other1, window Form2.Other1 |
+| Tab out of m1, m1 LostFocus does Form2.Show | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ done, active Text2, screen Other1, window Form2.Other1 ⏎ Text2 GotFocus ⏎ Text2 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ = active Text2, screen Other1, window Form2.Other1 |
+| Tab out of m1, Text2 GotFocus does Form2.Show | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ done, active Text2, screen Other1, window Form2.Other1 ⏎ Text2 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ = active Text2, screen Other1, window Form2.Other1 |
+
+**A `DoEvents` in a handler runs the rest of the move's events there,** before the handler goes on.
+
+**Another form, and back.** Going to one of the program's own forms raises the whole way out, and coming back the whole way in. EnterFocus comes first of all, before the other form's
+LostFocus and Deactivate:
+
+| Step | Logged |
+|---|---|
+| Tab into c1, whose first control is an editable ComboBox | Text2 Validate ⏎ Uk EnterFocus ⏎ Text2 LostFocus ⏎ c1 GotFocus ⏎ Uk.Combo1 GotFocus ⏎ = active c1, screen c1, window e1 |
+| Tab from c1 to Opt1, which is off | Uk.TextZ Validate ⏎ c1 Validate ⏎ Ue EnterFocus ⏎ Uk.TextZ LostFocus ⏎ Uk ExitFocus ⏎ c1 LostFocus ⏎ e1 GotFocus ⏎ Ue GotFocus ⏎ = active e1, screen e1, window e1.itself |
+| Shift+Tab from c1's TextZ | Uk.TextZ Validate ⏎ Uk.TextZ LostFocus ⏎ Uk.Combo1 GotFocus ⏎ = active c1, screen c1, window e1 |
+| Form2.Show then Form2.Hide, the focus in Text1 | Text1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ shown, active Text1, screen Other1, window Form2.Other1 ⏎ Other1 LostFocus ⏎ Form2 Deactivate ⏎ Form1 Activate ⏎ Text1 GotFocus ⏎ = active Text1, screen Text1, window e1 |
+| Form2.Show then Form1.SetFocus, the focus in Text1 | Text1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ shown, active Text1, screen Other1, window Form2.Other1 ⏎ Other1 LostFocus ⏎ Form2 Deactivate ⏎ Form1 Activate ⏎ Text1 GotFocus ⏎ = active Text1, screen Text1, window e1 |
+| Form2.Show then Form2.Hide, the focus in m1's TextB | Um.TextB LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ shown, active m1, screen Other1, window Form2.Other1 ⏎ Um EnterFocus ⏎ Other1 LostFocus ⏎ Form2 Deactivate ⏎ Form1 Activate ⏎ m1 GotFocus ⏎ Um.TextB GotFocus ⏎ = active m1, screen m1, window m1.TextB |
+| Form2.Show then Form1.SetFocus, the focus in m1's TextB | Um.TextB LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ shown, active m1, screen Other1, window Form2.Other1 ⏎ Um EnterFocus ⏎ Other1 LostFocus ⏎ Form2 Deactivate ⏎ Form1 Activate ⏎ m1 GotFocus ⏎ Um.TextB GotFocus ⏎ = active m1, screen m1, window m1.TextB |
+| Form2.Show then Form2.Hide, the focus in e1 | Ue LostFocus ⏎ Ue ExitFocus ⏎ e1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ shown, active e1, screen Other1, window Form2.Other1 ⏎ Ue EnterFocus ⏎ Other1 LostFocus ⏎ Form2 Deactivate ⏎ Form1 Activate ⏎ e1 GotFocus ⏎ Ue GotFocus ⏎ = active e1, screen e1, window e1.itself |
+| Form2.Show then Form1.SetFocus, the focus in e1 | Ue LostFocus ⏎ Ue ExitFocus ⏎ e1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ shown, active e1, screen Other1, window Form2.Other1 ⏎ Ue EnterFocus ⏎ Other1 LostFocus ⏎ Form2 Deactivate ⏎ Form1 Activate ⏎ e1 GotFocus ⏎ Ue GotFocus ⏎ = active e1, screen e1, window e1.itself |
+| Form2.Show vbModal, the focus in Text1 | Text1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ modal, active Text1, screen Other1, window Form2.Other1 ⏎ Form1 Activate ⏎ Text1 GotFocus ⏎ = active Text1, screen Text1, window e1 |
+| Form2.Show vbModal, the focus in m1's TextB | Um.TextB LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ modal, active m1, screen Other1, window Form2.Other1 ⏎ Um EnterFocus ⏎ Form1 Activate ⏎ m1 GotFocus ⏎ Um.TextB GotFocus ⏎ = active m1, screen m1, window m1.TextB |
+| Form2.Show vbModal, the focus in e1 | Ue LostFocus ⏎ Ue ExitFocus ⏎ e1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ modal, active e1, screen Other1, window Form2.Other1 ⏎ Ue EnterFocus ⏎ Form1 Activate ⏎ e1 GotFocus ⏎ Ue GotFocus ⏎ = active e1, screen e1, window e1.itself |
+
+**From one MDI child to another** the form's own LostFocus for the UserControl comes before Deactivate, and what the UserControl raises inside it comes last, after the other child's
+GotFocus. Coming back is as above. All 53 steps ran on an MDI child too, and these are the ones that differ:
+
+| Step | Logged |
+|---|---|
+| Form2.Show then Form2.Hide, the focus in m1's TextB | m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ Um.TextB LostFocus ⏎ Um ExitFocus ⏎ shown, active m1, screen Other1, window Form2.Other1 ⏎ Um EnterFocus ⏎ Other1 LostFocus ⏎ Form2 Deactivate ⏎ Form1 Activate ⏎ m1 GotFocus ⏎ Um.TextB GotFocus ⏎ = active m1, screen m1, window m1.TextB |
+| Form2.Show then Form1.SetFocus, the focus in m1's TextB | m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ Um.TextB LostFocus ⏎ Um ExitFocus ⏎ shown, active m1, screen Other1, window Form2.Other1 ⏎ Um EnterFocus ⏎ Other1 LostFocus ⏎ Form2 Deactivate ⏎ Form1 Activate ⏎ m1 GotFocus ⏎ Um.TextB GotFocus ⏎ = active m1, screen m1, window m1.TextB |
+| Form2.Show then Form2.Hide, the focus in e1 | e1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ Ue LostFocus ⏎ Ue ExitFocus ⏎ shown, active e1, screen Other1, window Form2.Other1 ⏎ Ue EnterFocus ⏎ Other1 LostFocus ⏎ Form2 Deactivate ⏎ Form1 Activate ⏎ e1 GotFocus ⏎ Ue GotFocus ⏎ = active e1, screen e1, window e1.itself |
+| Form2.Show then Form1.SetFocus, the focus in e1 | e1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ Ue LostFocus ⏎ Ue ExitFocus ⏎ shown, active e1, screen Other1, window Form2.Other1 ⏎ Ue EnterFocus ⏎ Other1 LostFocus ⏎ Form2 Deactivate ⏎ Form1 Activate ⏎ e1 GotFocus ⏎ Ue GotFocus ⏎ = active e1, screen e1, window e1.itself |
+| Tab into m1, Um EnterFocus does Form2.Show | Text1 Validate ⏎ Um EnterFocus ⏎ done, active m1, screen Other1, window Form2.Other1 ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ = active m1, screen Other1, window Form2.Other1 |
+| Tab into m1, Text1 LostFocus does Form2.Show | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ done, active m1, screen Other1, window Form2.Other1 ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ = active m1, screen Other1, window Form2.Other1 |
+| Tab into m1, m1 GotFocus does Form2.Show | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ done, active m1, screen Other1, window Form2.Other1 ⏎ Um.TextA GotFocus ⏎ m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ = active m1, screen Other1, window Form2.Other1 |
+| Tab into m1, Um.TextA GotFocus does Form2.Show | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ done, active m1, screen Other1, window Form2.Other1 ⏎ m1 LostFocus ⏎ Form1 Deactivate ⏎ Form2 Activate ⏎ Other1 GotFocus ⏎ Um.TextA LostFocus ⏎ Um ExitFocus ⏎ = active m1, screen Other1, window Form2.Other1 |
+
+**The first Show.** With m1 first in the tab order: Um EnterFocus ⏎ Form1 Activate ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ = active m1, screen m1, window m1.TextA. With e1 first: Ue EnterFocus ⏎ Form1 Activate ⏎ e1 GotFocus ⏎ Ue GotFocus ⏎ = active e1, screen e1, window e1.itself. So EnterFocus comes before the form's Activate there too.
+
+**Unload** takes the focus out of the UserControl it's in: `UserControl_LostFocus` and `UserControl_ExitFocus` run after `Form_Unload`, and nothing else does. No event of a move that was
+under way comes after it.
+
+| Step | With m1 first in the tab order | With e1 first |
+|---|---|---|
+| Unload Form1, the focus in m1's TextB | Form1 Unload ⏎ Um LostFocus ⏎ Um ExitFocus ⏎ = no Form1 | Form1 Unload ⏎ Um LostFocus ⏎ Um ExitFocus ⏎ = no Form1 |
+| Unload Form1, the focus in e1 | Form1 Unload ⏎ Um LostFocus ⏎ Ue LostFocus ⏎ Ue ExitFocus ⏎ = no Form1 | Form1 Unload ⏎ Ue LostFocus ⏎ Ue ExitFocus ⏎ = no Form1 |
+| Unload Form1, the focus in Text2 | Form1 Unload ⏎ Um LostFocus ⏎ = no Form1 | Form1 Unload ⏎ = no Form1 |
+| m1.Visible = False, the focus in its TextB | Um LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text1 GotFocus ⏎ Um.TextB LostFocus ⏎ = active Text1, screen Text1, window e1 | Um LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ Um.TextB LostFocus ⏎ = active Text2, screen Text2, window e1 |
+| e1.Visible = False, the focus in it | Ue LostFocus ⏎ Ue ExitFocus ⏎ e1 LostFocus ⏎ Command9 GotFocus ⏎ = active Command9, screen Command9, window Command9 | Ue LostFocus ⏎ Ue ExitFocus ⏎ e1 LostFocus ⏎ Text1 GotFocus ⏎ = active Text1, screen Text1, window e1 |
+
+| Step | Logged |
+|---|---|
+| Tab into m1, Um EnterFocus does Unload Form1 | Text1 Validate ⏎ Um EnterFocus ⏎ Form1 Unload ⏎ Um LostFocus ⏎ Um ExitFocus ⏎ Uk LostFocus ⏎ done, no Form1 ⏎ = no Form1 |
+| Tab into m1, Text1 LostFocus does Unload Form1 | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ Form1 Unload ⏎ Um LostFocus ⏎ Um ExitFocus ⏎ done, no Form1 ⏎ = no Form1 |
+| Tab into m1, m1 GotFocus does Unload Form1 | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Form1 Unload ⏎ Um LostFocus ⏎ Um ExitFocus ⏎ done, no Form1 ⏎ = no Form1 |
+| Tab into m1, Um.TextA GotFocus does Unload Form1 | Text1 Validate ⏎ Um EnterFocus ⏎ Text1 LostFocus ⏎ m1 GotFocus ⏎ Um.TextA GotFocus ⏎ Form1 Unload ⏎ Um LostFocus ⏎ Um ExitFocus ⏎ done, no Form1 ⏎ = no Form1 |
+| Tab out of m1, Um.CommandC LostFocus does Unload Form1 | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Form1 Unload ⏎ Um LostFocus ⏎ Um ExitFocus ⏎ done, no Form1 ⏎ = no Form1 |
+| Tab out of m1, Um ExitFocus does Unload Form1 | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Um ExitFocus ⏎ Form1 Unload ⏎ Um LostFocus ⏎ done, no Form1 ⏎ = no Form1 |
+| Tab out of m1, m1 LostFocus does Unload Form1 | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Form1 Unload ⏎ Um LostFocus ⏎ done, no Form1 ⏎ = no Form1 |
+| Tab out of m1, Text2 GotFocus does Unload Form1 | m1 Validate ⏎ Um.CommandC LostFocus ⏎ Um ExitFocus ⏎ m1 LostFocus ⏎ Text2 GotFocus ⏎ Form1 Unload ⏎ Um LostFocus ⏎ done, no Form1 ⏎ = no Form1 |
+
+- **Some of these have a `UserControl_LostFocus` for a control without the focus,** m1's when it's early in the tab order, and c1's once. Nothing measured explains those.
+- **Hiding the UserControl that has the focus** raises its own LostFocus and ExitFocus first, and the LostFocus of the text box inside it last, after the next control's GotFocus.
