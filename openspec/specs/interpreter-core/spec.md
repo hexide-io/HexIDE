@@ -4790,6 +4790,18 @@ SHALL install descriptor bounds before reading its elements, including when a sh
 - **THEN** stores through the parameter SHALL update the named storage during the call
 - **AND** the targets in [oracle PR #7042](https://github.com/hexide-io/HexIDE/pull/7042) SHALL each read back 7
 
+#### Scenario: A whole Type array field passed ByRef
+- **WHEN** a Type's array field is passed to a matching ByRef array parameter in the cases measured in [#8045](https://github.com/hexide-io/HexIDE/issues/8045)
+- **THEN** the parameter SHALL share the field without locking its array
+- **AND** stores, ReDim and Erase through the parameter SHALL reach the field
+- **AND** ReDim through the parameter of a fixed field SHALL raise 10 without changing the field's bounds or elements
+
+#### Scenario: The array field changes during the call
+- **GIVEN** a parameter sharing a direct array field such as `R.D`, as measured in [#8045](https://github.com/hexide-io/HexIDE/issues/8045)
+- **WHEN** the callee replaces the array directly or assigns `R = Q`
+- **THEN** the parameter SHALL read and write the replacement array
+- **AND** an element store through the parameter after the callee erases the field SHALL raise 9
+
 #### Scenario: Lazy Collection array fields
 - **WHEN** a Type has a fixed or dynamic Collection array field declared As New
 - **THEN** reading an untouched element creates its instance and reading after Set Nothing creates a fresh instance
