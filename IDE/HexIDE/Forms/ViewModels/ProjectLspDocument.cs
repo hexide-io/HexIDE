@@ -68,7 +68,7 @@ internal sealed class ProjectLspDocument : IDisposable
     {
         await session.FlushAsync();
         if (disposed) return;
-        var own = ProjectFormats.Of(identity.Project);
+        var own = ProjectFormats.Of(identity.Project, identity.Module);
         session.UpdateText(identity.Module is { } module ? own.CodePrefix(module) + module.Code : own.CodePrefix(identity.Form!) + identity.Form!.Code);
         await session.RenameAsync(DocumentWireName.For(identity));
         await session.NotifySavedAsync();

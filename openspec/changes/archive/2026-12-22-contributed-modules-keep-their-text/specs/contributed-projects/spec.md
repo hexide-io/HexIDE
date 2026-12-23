@@ -45,6 +45,15 @@ otherwise, and SHALL be saved in the encoding it was read in.
 - **WHEN** a plain module holds only ASCII, and the user types an `é` and saves
 - **THEN** the file is UTF-8, with no byte-order mark
 
+### Requirement: A UTF-16 or UTF-32 module SHALL be shown and never written
+A contributed project's module that begins with a UTF-16 or UTF-32 byte-order mark SHALL open as plain text and read-only, with the
+reason, whatever its extension and whatever form format its type names. A reload that finds it in another encoding SHALL make it
+editable.
+
+#### Scenario: A UTF-16 .bas where the type names VB6's form format
+- **WHEN** a contributed project whose type names VB6's form format lists a `.bas` saved as UTF-16
+- **THEN** its text shows as it is, it can't be edited, and saving the project leaves the file byte for byte as it was
+
 ### Requirement: A plain module's name and shape SHALL NOT be guessed
 Renaming a plain module SHALL be refused with a reason, since nothing in it says its name. Adding a new module SHALL be refused
 with a reason where the project's modules are all plain and its type doesn't name VB6's form format.
