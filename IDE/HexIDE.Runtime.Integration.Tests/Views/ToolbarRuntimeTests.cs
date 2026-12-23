@@ -522,14 +522,15 @@ public class ToolbarRuntimeTests
     {
         if (OperatingSystem.IsWindows()) RequireConsoleMessageFont();
         (FontFamily Family, double Size)? portableFace = OperatingSystem.IsWindows() ? null : PortableFaceForAlpha();
-        // VB6 stops at Width 2040 on the oracle machine, leaving a client 1800 wide.
+        // VB6 stops at Width 2040 on the oracle machine, leaving a client 1800 wide. A Fixed Dialog, 90 of frame, goes down to 810.
+        var dialog = clientWidth < 1800;
         var run = MDIChildRuntimeTests.Run($$"""
             Form1.Show
             Debug.Print "shown"
-            {{(narrow ? $"Form1.Width = {clientWidth + 240}" : "")}}
+            {{(narrow ? $"Form1.Width = {clientWidth + (dialog ? 90 : 240)}" : "")}}
             Debug.Print "client|" & Form1.ScaleWidth & "|" & Form1.Toolbar1.Width
             {{reads}}
-            """, designerLines: WrappingToolbar(buttons, wrappable), ordinaryForm: true, clientHeight: 3015, clientWidth: 4560,
+            """, designerLines: (dialog ? "   BorderStyle = 3\r\n" : "") + WrappingToolbar(buttons, wrappable), ordinaryForm: true, clientHeight: 3015, clientWidth: 4560,
             onOutput: (window, line) =>
             {
                 if (line != "shown") return;

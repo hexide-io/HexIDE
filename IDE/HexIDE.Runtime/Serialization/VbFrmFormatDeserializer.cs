@@ -22,6 +22,10 @@ public class VbFrmFormatDeserializer
     /// shared state and the outer one dereferenced null, so every form hosting a control that uses a
     /// property bag failed to load.
     /// </summary>
+    /// <param name="Lines">
+    /// The verbatim lines of the outermost open block, which every block inside it adds to. Only the outermost's are kept, and
+    /// copying each block's into the one around it made a deeply nested form slow to open (#7933).
+    /// </param>
     private sealed record OpenBlock(string PropertyName, List<string> Lines, Dictionary<string, object> Fields);
 
     private readonly Stack<OpenBlock> _openBlocks = new();
@@ -109,8 +113,9 @@ public class VbFrmFormatDeserializer
 
                     // Its fields in any case, as VB6 reads them: a Font block written `name = "Arial"` and
                     // `size = 12` loads as Arial 12 (measured, #819).
-                    var block = new OpenBlock(property, new List<string> { rawLine },
+                    var block = new OpenBlock(property, _openBlocks.Count > 0 ? _openBlocks.Peek().Lines : [],
                         new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase));
+                    block.Lines.Add(rawLine);
 
                     // Nest into the enclosing bag when there is one, so an inner block does not overwrite
                     // its parent's entry on the component.
@@ -135,9 +140,7 @@ public class VbFrmFormatDeserializer
 
                     // Verbatim text belongs to the enclosing block if there is one, so the parent's
                     // round-trip capture includes its children.
-                    if (_openBlocks.Count > 0)
-                        _openBlocks.Peek().Lines.AddRange(block.Lines);
-                    else
+                    if (_openBlocks.Count == 0)
                         componentStack.Peek().OrderedRawProperties.Add((block.PropertyName, block.Lines));
                 }
                 else if (_openBlocks.Count > 0)

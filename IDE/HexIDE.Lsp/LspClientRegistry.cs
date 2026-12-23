@@ -1585,6 +1585,8 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         try
         {
             if (e.Client is not null || e.Removed) return;
+            // Stopped because starting it again named what is held, and nothing has changed since (#7906).
+            if (e.StoppedForHoldAt == Volatile.Read(ref _reachChanges)) return;
 
             e.State = LanguageConnectionState.Starting;
             e.StateSince = DateTimeOffset.UtcNow;
@@ -1610,8 +1612,15 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
             if (client is VBLspClient configured)
             {
                 // The connection's own disk watchers send what they see without coming back here, so they are handed this
-                // gate, as NotifyWatchedFile applies it to HexIDE's notices (#7632).
-                configured.MayTellWatchedFile = path => !Held(e, path);
+                // gate, as NotifyWatchedFile applies it to HexIDE's notices (#7632). So does a reconnect, which opens its
+                // documents again: one left out was never told on this connection, so its close isn't either (#7906).
+                configured.MayTell = pathOrUri => !Held(e, pathOrUri);
+                configured.LeftOut = uri => e.Told.TryRemove(uri, out _);
+                configured.Reconnected = () =>
+                {
+                    if (e.State == LanguageConnectionState.Running && ReferenceEquals(e.Client, configured) && configured.IsRunning)
+                        LetGoOfHeld(e, configured);
+                };
                 await configured.UpdateServerSettingsAsync(e.Registration.Settings);
             }
 
@@ -1753,6 +1762,11 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
             e.Gate.Release();
             ConnectionsChanged?.Invoke(this, EventArgs.Empty);
         }
+
+        // A project can have come to wait while the server started, which a person can hold up. The handshake may have named
+        // it, and OnReachChanged passes over a server that is still starting (#7906).
+        if (e.State == LanguageConnectionState.Running && e.Client is { IsRunning: true } started)
+            LetGoOfHeld(e, started);
     }
 
     /// <summary>
@@ -1894,6 +1908,12 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
 
         /// <summary>The documents opened on this entry's server, and the client each was opened on (#7484).</summary>
         public readonly ConcurrentDictionary<string, ILspClient> Told = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// How many changes to what servers may be told had been heard when this one was last started again because of what is
+        /// held, and when it was stopped because that didn't help. Null for never (#7906).
+        /// </summary>
+        public int? RestartedForHoldAt, StoppedForHoldAt;
     }
 
     // ── Servers that arrive while the IDE runs (#457, #2760) ─────────────────────────────────────────
@@ -1978,21 +1998,14 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
     // person stopped, or that failed, is left as it is.
     private void OnReachChanged()
     {
+        Interlocked.Increment(ref _reachChanges);
         List<Entry> entries;
         lock (_entriesGate) entries = [.. _entries];
         foreach (var e in entries)
         {
             if (e.Registration.OwnServer || e.Removed
                 || e.State is not (LanguageConnectionState.Running or LanguageConnectionState.NotStarted)) continue;
-            if (e.Client is { IsRunning: true } client && ToldAboutHeld(e, client))
-            {
-                // Its project came to wait after the server was told about it, as when a downloaded module is added: start it
-                // again on only what it may be told, so it holds nothing of that project.
-                _ = RestartForHoldAsync(e);
-                continue;
-            }
-            if (e.Client is { IsRunning: true } running)
-                _ = UpdateFoldersAsync(e, running);
+            if (e.Client is { IsRunning: true } running && LetGoOfHeld(e, running)) continue;
             if (_open.Any(document => ClaimantsFor(document.Key, document.Value.IsProjectMember).Contains(e)))
                 _ = OpenKnownDocumentsOnAsync(e);
         }
@@ -2003,16 +2016,40 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
                 _ = AskBeforeTellingAsync(uri, known.IsProjectMember, CancellationToken.None);
     }
 
+    // How many changes OnReachChanged has heard.
+    private int _reachChanges;
+
+    // Every open of a document on a server comes through here, and asks again: the server was chosen before it started, and a
+    // project can come to wait meanwhile (#7906). Nothing is lost by leaving it out, since an answer opens it.
     private async Task OpenOnAsync(Entry e, ILspClient client, string uri, string text, CancellationToken cancellationToken)
     {
-        await client.OpenDocumentAsync(uri, text, cancellationToken);
+        if (Held(e, uri)) return;
+        // Recorded before it is sent, so a project that comes to wait during the send still finds its server.
         e.Told[uri] = client;
+        await client.OpenDocumentAsync(uri, text, cancellationToken);
     }
 
-    // Whether a server was told about a project that now waits: one of its documents, or the root it started in.
+    // Whether a server was told about a project that now waits: one of its documents, the root it started in, or a folder it
+    // can't be told has gone (#7906).
     private bool ToldAboutHeld(Entry e, ILspClient client) =>
         e.Told.Any(told => ReferenceEquals(told.Value, client) && Held(e, told.Key))
-        || (client as VBLspClient)?.SentWorkspaceRootUri is { } root && Held(e, root);
+        || client is VBLspClient sent
+            && (sent.SentWorkspaceRootUri is { } root && Held(e, root) || sent.KeptWorkspaceFolderUris.Any(folder => Held(e, folder)));
+
+    // A server told about a project that has come to wait since, as when a downloaded module is added, is started again on only
+    // what it may be told, so it holds nothing of that project. True when it was. Any other is told its folders again, which now
+    // hold a cleared project's or leave out a held one's.
+    private bool LetGoOfHeld(Entry e, ILspClient client)
+    {
+        if (_reach is null || e.Registration.OwnServer) return false;
+        if (ToldAboutHeld(e, client))
+        {
+            _ = RestartForHoldAsync(e);
+            return true;
+        }
+        _ = UpdateFoldersAsync(e, client);
+        return false;
+    }
 
     // Whether only documents of projects waiting on their code-trust answer claim this entry.
     private bool WaitsOnlyOnHeld(Entry e) =>
@@ -2028,6 +2065,20 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
             try
             {
                 if (e.Client is not { IsRunning: true } client || !ToldAboutHeld(e, client)) return;
+                var changes = Volatile.Read(ref _reachChanges);
+                if (e.RestartedForHoldAt == changes)
+                {
+                    // It was started again for this already, and nothing has changed since, so another start would name it too:
+                    // the folder a start is given and this check would have to disagree about one path. Every start ends in
+                    // this check, so it would go round for ever.
+                    _logger.LogWarning("'{Id}' was told about a project that waits for its code-trust answer again as it "
+                        + "restarted; it stays stopped until something changes.", e.Registration.Id);
+                    e.StoppedForHoldAt = changes;
+                    await StopForRestartAsync(e);
+                    ShowHeld(e);
+                    return;
+                }
+                e.RestartedForHoldAt = changes;
                 _logger.LogInformation("'{Id}' was told about a project that now waits for its code-trust answer; restarting it "
                     + "on what it may be told.", e.Registration.Id);
                 await RestartEntryAsync(e, CancellationToken.None);

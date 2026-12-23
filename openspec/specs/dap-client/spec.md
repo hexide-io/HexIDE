@@ -335,13 +335,23 @@ An add-in MAY contribute a debug launch: a title, which projects it runs, and wh
 configuration for a run. The IDE SHALL ask it for a configuration only when a run of it starts, never when a
 project opens, under the session's cancellation, and SHALL check the configuration as a launch file is
 checked, with its executable and working directory fully qualified. The session SHALL be given the saved
-gutter marks of the project, as a launch file's is.
+gutter marks of the project, as a launch file's is. When the launch is taken out, as it is when its add-in is
+disabled or loses its consent, a session it started SHALL end as End ends it, even while it is still starting,
+and the user SHALL be told why.
 
 #### Scenario: The user chooses the launch for F5
 - **WHEN** the user chooses the launch under F5 Runs, and presses F5
 - **THEN** the add-in is asked for the configuration then, and an external session starts with the project's
   saved gutter marks
 - **AND** the choice is there the next time the project opens
+
+#### Scenario: The add-in is turned off while its session is starting
+- **WHEN** an add-in is disabled after its launch started an adapter that hasn't answered `initialize`
+- **THEN** the session ends, no adapter process is left running, and Immediate names the add-in
+
+#### Scenario: The add-in is turned off during someone else's session
+- **WHEN** an add-in is disabled while a session from a launch file, or from another add-in's launch, is running
+- **THEN** that session goes on
 
 ### Requirement: F5 launch choice and profile default
 F5 SHALL honor an explicit choice first, including the interpreter. Otherwise it SHALL use the profile's

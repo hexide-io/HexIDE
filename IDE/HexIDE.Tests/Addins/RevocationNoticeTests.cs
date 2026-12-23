@@ -85,7 +85,7 @@ public sealed class RevocationNoticeTests : IDisposable
     {
         var json = Encoding.UTF8.GetBytes("{\"schema\":1,\"issuedUtc\":\"" + issued.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)
             + "\",\"revoked\":{\"manifestHashes\":[" + string.Join(",", ids.Select(id => $"\"{BuildHash.Of(id)}\"")) + "],\"publisherIds\":[],\"intermediateIds\":[]}}");
-        _next = new FetchedList(json, PackageCrypto.Sign(_key, json), null);
+        _next = new FetchedList(json, PackageCrypto.Sign(_key, json), "\"v1\"");   // a tag, so a later "not modified" is an answer to it
         _store.RefreshFromUrl(Url, TimeSpan.FromSeconds(3)).Should().Be(RevocationRefresh.Applied);
     }
 

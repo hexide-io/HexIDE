@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text;
 using HexIDE.Addins;
+using HexIDE.PackageFormat;
 using HexIDE.Shared;
 
 namespace HexIDE.AddinPacker;
@@ -242,8 +243,10 @@ public static class PackageSigner
     {
         var jsonBytes = File.ReadAllBytes(inJsonPath);
         // Checked before the root key is read: a list HexIDE would ignore, wholly or in part, is never signed (#5315).
-        if (RevocationListProblems(jsonBytes) is { Count: > 0 } problems)
+        if (RevocationList.Read(jsonBytes, out var problems) is not { } list)
             throw new ArgumentException($"{inJsonPath} is not signed: {string.Join("; ", problems)}");
+        if (DatedAhead(list) is { } ahead)
+            throw new ArgumentException($"{inJsonPath} is not signed: {ahead}");
         // HexIDE skips a field it doesn't know, so that a newer list still reaches an older build. Here it can only be a
         // misspelling, or a field this packer is too old for: either way the list wouldn't do what it says (#315).
         try
@@ -286,9 +289,18 @@ public static class PackageSigner
                 + $"it: {string.Join("; ", problems)}");
             return false;
         }
+        if (DatedAhead(list) is { } ahead)
+        {
+            Console.Error.WriteLine($"Revocation list {jsonPath} verifies against root {fingerprint}, but HexIDE would refuse it: {ahead}");
+            return false;
+        }
         Console.WriteLine($"Verified: revocation list issued {list.IssuedUtc} verifies against root {fingerprint}");
         return true;
     }
+
+    // HexIDE refuses such a list (#315). Judged by this computer's clock, so the message shows both times.
+    private static string? DatedAhead(RevocationList list) => DateTimeOffset.UtcNow is var now && list.IsDatedAhead(now)
+        ? $"its issuedUtc, {list.IssuedUtc}, is more than a day after this computer's clock, {now:yyyy-MM-ddTHH:mm:ssZ}" : null;
 
     /// <summary>What would make HexIDE refuse a revocation list, as the IDE itself judges it
     /// (<see cref="RevocationList.Read"/>, #5315, #315). Empty when nothing would.</summary>
@@ -397,8 +409,8 @@ public static class PackageSigner
     // hexide-pack checks a typed name with this before it runs a command (#5555).
     public static bool IsValidDisplayName(string displayName) =>
         !(string.IsNullOrWhiteSpace(displayName) || displayName != displayName.Trim()
-            || displayName.Length > 128 || displayName.EnumerateRunes().Any(rune => Rune.IsControl(rune)
-                || HiddenText.IsHidden(rune) || rune.Value is 0x2028 or 0x2029));
+            || displayName.Length > 128 || HiddenText.Read(displayName).Any(read => read.Hidden || Rune.IsControl(read.Rune)
+                || read.Rune.Value is 0x2028 or 0x2029));
 
     /// <summary>Reads a base64 PKCS#8 P-256 private key, never echoing key material in a refusal.</summary>
     internal static ECDsa ReadPrivateKey(string path, string label) => ReadKey(path, privateKey: true, label);
@@ -476,6 +488,9 @@ public static class PackageSigner
 
     public static void Pack(PackRequest r)
     {
+        if (PackageId.Problem(r.Id) is { } problem)
+            throw new ArgumentException($"'{r.Id}' can't be an add-in's id: {problem}. An id is one to four parts separated by dots, "
+                + "such as com.acme.tools. Nothing was packed.");
         if (r.MinHexideVersion is { } minimum)
             _ = System.Version.Parse(minimum);
 

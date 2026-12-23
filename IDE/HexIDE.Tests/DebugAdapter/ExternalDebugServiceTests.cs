@@ -21,6 +21,26 @@ public class ExternalDebugServiceTests
         public void Emit(Serilog.Events.LogEvent logEvent) => Events.Add(logEvent);
     }
 
+    // The add-in making the launch is given the token End cancels, and Cancel throws what a callback on it throws. The session
+    // was then counted as running until HexIDE restarted (#7890).
+    [AvaloniaFact]
+    public async Task End_ends_the_start_when_the_makers_callback_on_its_token_throws()
+    {
+        await using var capture = new ConversationLog();
+        var service = new ExternalDebugService(capture);
+        var run = service.StartAsync(token =>
+        {
+            token.Register(() => throw new InvalidOperationException("boom"));
+            return new TaskCompletionSource<DapLaunchConfiguration>().Task;
+        });
+        service.IsActive.Should().BeTrue();
+
+        await service.StopAsync().WaitAsync(Patience, Token);
+        await run.WaitAsync(Patience, Token);
+
+        service.IsActive.Should().BeFalse();
+    }
+
     [AvaloniaFact]
     public async Task Evaluate_returns_output_printed_while_the_dispatcher_is_busy()
     {

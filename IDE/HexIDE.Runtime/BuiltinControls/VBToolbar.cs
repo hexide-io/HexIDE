@@ -259,6 +259,8 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             Canvas.SetTop(visual, Buttons.Top(item) / 15);
             if (visual is Button button)
             {
+                // A Toolbar never takes the focus, so ActiveControl in ButtonClick is still the control being worked in (measured).
+                button.Focusable = false;
                 button.Padding = new Thickness(0);
                 button.MinWidth = 0;
                 button.MinHeight = 0;

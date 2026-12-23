@@ -99,6 +99,8 @@ Measured in VB6 SP6's IDE: [oracle PR #4350](https://github.com/hexide-io/HexIDE
 recorded in [#4179's revised decision](https://github.com/hexide-io/HexIDE/issues/4179).
 Zero and small sizes and negative positions retain their existing behaviour; size floors are separate.
 This recovery uses `FormDefinition.LoadedWithErrors`, independently of the read-only faithful-save gate.
+A `ScaleMode` VB6 refuses, on a form or a PictureBox, recovers the same way: a number it has no scale for is kept, and one it
+can't read is left out of the new file ([#7791](https://github.com/hexide-io/HexIDE/issues/7791)).
 The same flag protects a UserControl or PropertyPage for any recovered load error. Save and Save As
 ask for a new path, warn if the original is chosen, and clear the flag after writing a new file.
 Noninteractive in-place writes refuse. Make still packages a temporary copy of each and retains

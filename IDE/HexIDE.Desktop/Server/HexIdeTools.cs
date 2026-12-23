@@ -336,7 +336,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // a prefix is always restored when code is sent alone.
             if (HexIDE.IDE.DocumentContent.LeftOutLeadingRegion(document, content) is { } omitted)
             {
-                restoredHeader = HexIDE.IDE.ProjectFormats.RulesOf(document.Project)?.DescribeRegions(omitted.Text.Text, omitted.Text.PrefixLength, [omitted.Region])
+                restoredHeader = HexIDE.IDE.ProjectFormats.RulesOf(document.Project, document.Module)?.DescribeRegions(omitted.Text.Text, omitted.Text.PrefixLength, [omitted.Region])
                     ?? "read-only text";
             }
             editNote = ctx.ProjectRunnerService.CodeEditNote(edit: true);
@@ -1590,6 +1590,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         {
             HexIDE.IDE.CodeOrigin.OfficeDocument => "from an Office document",
             HexIDE.IDE.CodeOrigin.OffThisComputer => "not checked because it leads outside this computer",
+            HexIDE.IDE.CodeOrigin.Refused => "not opened because it names another computer, a device or a file stream",
             _ => "marked as downloaded",
         };
 

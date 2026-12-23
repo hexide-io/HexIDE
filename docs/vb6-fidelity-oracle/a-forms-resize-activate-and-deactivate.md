@@ -207,3 +207,19 @@ above. **Left to its own issue:** Paint (#991).
 **Not measured:** a form whose `.frm` starts it maximized or minimized. HexIDE raises the show's Resize at the size
 the form was designed at, and another when the window takes its maximized size.
 
+### Minimised, maximised and restored, on five border styles (2026-12-22, #8008, `/make`, native and p-code, SP6)
+
+**The question.** What do `Width`, `Height`, `ScaleWidth` and `ScaleHeight` read inside the Resize of each change of state?
+(hexide-docs, sitting 9, the Win10 console, a 1024 x 768 screen. Fixed Single, Sizable, None and Sizable ToolWindow, and Sizable
+with a menu. Every form had been made 6000 wide first.)
+
+| | Resizes | WindowState | Size | Scale |
+|---|---|---|---|---|
+| Sizable, first Show | one | 0 | 5235 x 3585 | 4995 x 3000 |
+| `Width = 6000` | one | 0 | 6000 x 3585 | 5760 x 3000 |
+| **`WindowState = 1`** | one | 1 | **2400 x 420** | **0 x 0** |
+| `WindowState = 0` | one | 0 | 6000 x 3585 | 5760 x 3000 |
+| `WindowState = 2`, a Fixed Single form | one | 2 | 15450 x 11010 | 15360 x 10575 |
+| `Hide`, then `Show` | none | 0 | 6000 x 3585 | 5760 x 3000 |
+
+- **Every style read 2400 x 420 and 0 x 0 while minimised,** and got its own size back.

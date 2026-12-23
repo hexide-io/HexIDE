@@ -1452,7 +1452,8 @@ did, and a No SHALL be reported as declining to replace the archive, not as a ca
 ### Requirement: Make's security prompt SHALL be reported while it is open
 A Make waiting on the question about code from outside this computer SHALL be reported by `invoke_menu_item` within about
 a second, naming each file and where it came from. One waiting on the question about a program folder on another computer
-SHALL be reported the same way, naming the folder. The reply SHALL say that the decision is the person's, and SHALL NOT
+SHALL be reported the same way, naming the folder, and so SHALL one waiting on the question about a program outside its
+project's folder, naming each file, or on the one about a project file's compiler switches, giving them. The reply SHALL say that the decision is the person's, and SHALL NOT
 say how to answer it (#7715). A Make refused because another question about code from outside this computer is already
 open SHALL say that, and SHALL NOT say the person declined.
 
@@ -1464,6 +1465,11 @@ open SHALL say that, and SHALL NOT say the person declined.
 #### Scenario: Make With a program folder on another computer
 - **WHEN** `invoke_menu_item` runs File > Make With > VB6 compiler for a project whose `Path32` names a share
 - **THEN** the note says a security prompt is open and names the folder, and nothing on that computer is touched
+
+#### Scenario: Make Project Group with a program outside its project's folder
+- **WHEN** Make Project Group is built with its default options, and a program would land outside its project's folder
+- **THEN** the Make that automation follows says a security prompt is open and names the program's full path
+- **AND** once a person allows it, that same Make goes on to be the first project's
 
 ### Requirement: hover SHALL report a tip by the text it shows
 `hover` SHALL report a tooltip by its text: a string as written, and a tip that is a control by its visible text

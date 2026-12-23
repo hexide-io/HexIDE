@@ -40,8 +40,8 @@ public static class DocumentContent
     public static CodeWindowText TextOf(DocumentIdentity document, CodeEditorViewModel? editor)
     {
         if (editor is not null) return editor.CodeWindowText;
-        var format = ProjectFormats.Of(document.Project);
-        var reader = ProjectFormats.ReaderOf(document.Project);
+        var format = ProjectFormats.Of(document.Project, document.Module);
+        var reader = ProjectFormats.ReaderOf(document.Project, document.Module);
         var prefix = document.Module is { } module ? format.CodePrefix(module) : format.CodePrefix(document.Form!);
         var text = prefix + (document.Module?.Code ?? document.Form!.Code);
         return new CodeWindowText(text, prefix.Length, reader.Regions(text, prefix.Length));
@@ -77,9 +77,9 @@ public static class DocumentContent
         if (editor is not null)
             return editor.ReplaceContent(incoming);
 
-        var format = ProjectFormats.Of(document.Project);
-        var reader = ProjectFormats.ReaderOf(document.Project);
-        var rules = ProjectFormats.RulesOf(document.Project);
+        var format = ProjectFormats.Of(document.Project, document.Module);
+        var reader = ProjectFormats.ReaderOf(document.Project, document.Module);
+        var rules = ProjectFormats.RulesOf(document.Project, document.Module);
         var prefix = document.Module is { } module ? format.CodePrefix(module) : format.CodePrefix(document.Form!);
         var whole = prefix + (document.Module?.Code ?? document.Form!.Code);
         Action<string> update = document.Module is { } target ? target.UpdateCode : document.Form!.UpdateCode;
@@ -97,8 +97,8 @@ public static class DocumentContent
     /// </summary>
     public static (CodeWindowText Text, TextRegion Region)? LeftOutLeadingRegion(DocumentIdentity document, string incoming)
     {
-        var format = ProjectFormats.Of(document.Project);
-        var reader = ProjectFormats.ReaderOf(document.Project);
+        var format = ProjectFormats.Of(document.Project, document.Module);
+        var reader = ProjectFormats.ReaderOf(document.Project, document.Module);
         var text = TextOf(document, null);
         return new CodeWindowText(incoming, 0, reader.Regions(incoming, 0)).LeadingRegion is null
             && text.LeadingRegion is { } leading && leading.End > text.PrefixLength

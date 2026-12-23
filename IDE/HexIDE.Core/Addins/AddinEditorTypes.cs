@@ -102,7 +102,7 @@ public record AddinDiagnosticsResult(IReadOnlyList<AddinDiagnostic> Diagnostics,
 }
 
 /// <param name="StartupObject">
-/// What the project starts at, as the .vbp's <c>Startup</c> says it: <c>"Sub Main"</c>, a form's name, or null for
+/// What the project starts at, in the .vbp's own words: <c>"Sub Main"</c>, a form's name, or null for
 /// neither. Its existing positional signature is part of the SDK contract.
 /// </param>
 public record AddinProjectInfo(string ProjectName, string ProjectPath, IReadOnlyList<AddinFileInfo> Files,

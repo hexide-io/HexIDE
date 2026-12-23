@@ -150,7 +150,8 @@ public class VBLoader
             placed[component] = control;
             if (control is IVBContainerControl { ChildHost: { } childHost })
                 AvaloniaInterop.ContainerMembers.Register(childHost, new Vb6Value(control));
-            RegisterSavedOwner(control, component.Container is { } owner ? placed.GetValueOrDefault(owner) : null);
+            var savedOwner = component.Container is { } owner ? placed.GetValueOrDefault(owner) : null;
+            RegisterSavedOwner(control, savedOwner);
             if (AvaloniaInterop.UserControlMembers.IsUserControl(control))
             {
                 // The extender's file properties are carried raw until the designer models them (group 2).
@@ -161,11 +162,17 @@ public class VBLoader
                 AvaloniaInterop.UserControlMembers.Configure(control);
             }
             if (control is VBUserControl userControl && program is not null)
+            {
+                var formHost = element.RootVBTypeName == "VB.Form";
+                var mdiToolbar = mdi && savedOwner is VBToolbar toolbar && toolbar.Parent == canvas;
+                if (formHost && savedOwner is VBUserControl holder && AvaloniaInterop.UserControlMembers.IsContainer(holder))
+                    userControl.SavedAmbientContainer = holder;
                 userControl.Attach(program, component.BaseClass.ClassName,
-                    element.RootVBTypeName == "VB.Form" ? form : null,
+                    formHost || mdiToolbar ? form : null,
                     element.RootVBTypeName is "VB.Form" or "VB.UserControl" ? form : null,
                     component.GetPropertyOrDefault(VBProperties.NameProperty) ?? "",
                     RawDouble(FormComponentOf(element), "RightToLeft") is { } rtl && rtl != 0);
+            }
             AvaloniaInterop.RDCoreMembers.ApplyFormFile(control, component, rdcoreAdditions);
             if (component.GetPropertyOrDefault(VBProperties.NameProperty) is not { } name)
                 return;
@@ -639,6 +646,10 @@ public class VBLoader
 
         AvaloniaInterop.UserControlKeys.Attach(root, controls);
         AvaloniaInterop.UserControlFocus.Attach(root);
+        // Avalonia runs one element's handlers for the way down in reverse, so the later of these two has a press first: the events
+        // a Validate causes are held too.
+        AvaloniaInterop.FocusMoves.Attach(root);
+        AvaloniaInterop.PressOrder.Attach(root);
         root.SizeChanged += (_, _) =>
         {
             foreach (var control in controls.All)
@@ -1266,7 +1277,7 @@ public class VBLoader
 
     // The ScaleMode a container's .frm block declares, from the line HexIDE preserves for it: `ScaleMode = 3  'Pixel`.
     internal static VBScaleMode? DeclaredScaleMode(ComponentInstance component) =>
-        RawNumber(component, "ScaleMode") is { } mode && Enum.IsDefined(typeof(VBScaleMode), mode) ? (VBScaleMode)mode : null;
+        SavedScaleMode(component) is { } mode && Enum.IsDefined(typeof(VBScaleMode), mode) ? (VBScaleMode)mode : null;
 
     /// <summary>
     /// The designer caption's image, generic-window stand-in and visibility (#2716), and the title bar BorderStyle gives
@@ -1339,6 +1350,23 @@ public class VBLoader
                 return number;
         }
         return null;
+    }
+
+    // A container's ScaleMode. VB6 goes by the last of several lines (#7773, oracle PR #7779); where one of them isn't a
+    // number it sets, which wasn't measured beside others, the first number stands as it did.
+    internal static int? SavedScaleMode(ComponentInstance component)
+    {
+        int? last = null;
+        foreach (var property in component.UnknownRawProperties)
+        {
+            if (!property.Name.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase) || property.Lines.Count == 0)
+                continue;
+            if (property.EditedValue is null && ParseRawDouble(property.Lines[0]) is { } mode and >= 0 and <= 100 && mode == Math.Truncate(mode))
+                last = (int)mode;
+            else
+                return RawNumber(component, "ScaleMode");
+        }
+        return last;
     }
 
     internal static int? RawNumberFromLine(string line)

@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Collections.Generic;
 using System.Globalization;
 using Avalonia.Headless.XUnit;
 using HexIDE.Runtime.Interpreter;
@@ -113,7 +114,7 @@ public class UserControlAmbientTests
             formSettings: settings, blocks: frame ? Block("VB.Frame", "Frame1", 0, Block("P.Dial", "uc1", 1)) : null);
         // Reported as the run's fault, as a refusal anywhere else is, not thrown past the start (#4266).
         run.Faults.Should().ContainSingle().Which.Should().BeOfType<System.NotImplementedException>()
-            .Which.Message.Should().Match($"Ambient.{member}*#7699*");
+            .Which.Message.Should().Match($"Ambient.{member}*#7589*");
     }
     // vb6.exe SP6 native and p-code: https://github.com/hexide-io/HexIDE/issues/4448 (oracle PR #4630).
     [AvaloniaTheory]
@@ -313,6 +314,9 @@ public class UserControlAmbientTests
 
     [AvaloniaTheory]
     [InlineData("Debug.Print p.hPal", "Ambient.Palette.hPal is not implemented (#7699)")]
+    [InlineData("Dim q As Object: Set q = Ambient: Debug.Print q.Palette.hPal", "Ambient.Palette.hPal is not implemented (#7699)")]
+    [InlineData("Dim q: Set q = Ambient: Debug.Print q.Palette.hPal", "Ambient.Palette.hPal is not implemented (#7699)")]
+    [InlineData("Ambient.Palette.hPal = 0", "Ambient.Palette.hPal is not implemented (#7699)")]
     [InlineData("p.Render 0, 0, 0, 1, 1, 0, 0, 1, 1, 0", "Ambient.Palette.Render is not implemented (#7699)")]
     [InlineData("Debug.Print TypeOf p Is Font", "TypeOf Ambient.Palette Is Font is not implemented (#7699)")]
     public void Ambient_Palette_refuses_what_is_unmeasured(string statement, string message)
@@ -328,9 +332,11 @@ public class UserControlAmbientTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Form", "Palette.hPal")]
     [InlineData("UserControl", "UIDead")]
+    [InlineData("TabDlg.SSTab", "UIDead")]
+    [InlineData("UserControl", "RightToLeft")]
     [InlineData("TabDlg.SSTab", "RightToLeft")]
+    [InlineData("MSComctlLib.Toolbar", "RightToLeft")]
     public void Ambient_reads_outside_the_measured_members_still_refuse(string host, string member)
     {
         using var run = RunInAmbientHost(host,
@@ -339,15 +345,80 @@ public class UserControlAmbientTests
             .Which.Message.Should().Be($"Ambient.{member} is not implemented (#7699)");
     }
 
+    // VB6 SP6 native and p-code: https://github.com/hexide-io/HexIDE/issues/7699 (oracle PR #7716).
+    [AvaloniaTheory]
+    [MemberData(nameof(MeasuredAmbientReads))]
+    public void Ambient_reads_the_measured_placement_values(string host, string expression, string expected)
+    {
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-US"));
+        using var run = RunInAmbientHost(host, $"""
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                Debug.Print {expression}
+            End Sub
+            """, measuredForm: true);
+        run.Faults.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(expected));
+    }
+
+    public static IEnumerable<TheoryDataRow<string, string, string>> MeasuredAmbientReads()
+    {
+        foreach (var host in new[] { "MDI Toolbar", "ControlContainer", "MSComctlLib.Toolbar" })
+        {
+            var mdi = host == "MDI Toolbar";
+            yield return new(host, "CStr(Ambient.BackColor)", mdi ? "65280" : "65535");
+            yield return new(host, "CStr(Ambient.ForeColor)", mdi ? "-2147483640" : "255");
+            yield return new(host, "Ambient.Font.Name", mdi ? "MS Sans Serif" : "Arial");
+            yield return new(host, "CStr(Ambient.Font.Size)", mdi ? "8.25" : "14.25");
+            yield return new(host, "Ambient.DisplayName", "Probe1");
+            yield return new(host, "CStr(Ambient.UserMode)", "True");
+            yield return new(host, "Ambient.ScaleUnits", "Twip");
+            yield return new(host, "CStr(Ambient.TextAlign)", "0");
+            yield return new(host, "CStr(Ambient.UIDead)", "False");
+            yield return new(host, "TypeName(Ambient.Palette)", "Picture");
+            yield return new(host, "CStr(Ambient.Palette.Type)", "0");
+            yield return new(host, "CStr(Ambient.Palette.Handle)", "0");
+        }
+    }
+
+    // Main already returns False here (#7699).
+    [AvaloniaFact]
+    public void Ambient_DisplayAsDefault_still_reads_false_in_an_MDI_Toolbar()
+    {
+        using var run = RunInAmbientHost("MDI Toolbar", """
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                Debug.Print Ambient.DisplayAsDefault
+            End Sub
+            """);
+        run.Faults.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(false));
+    }
+
+    // #7699: these members were left unread on both new hosts, even on US English Windows.
+    [AvaloniaTheory]
+    [MemberData(nameof(UnmeasuredAmbientReads))]
+    public void Ambient_refuses_unmeasured_members_on_the_new_hosts(string host, string member)
+    {
+        using var languages = WindowsLanguages.Use(new(1033, 1033, 1033));
+        using var run = RunInAmbientHost(host,
+            $"Private Sub UserControl_ReadProperties(PropBag As PropertyBag)\nDebug.Print Ambient.{member}\nEnd Sub\n");
+        run.Faults.Should().ContainSingle().Which.Should().BeOfType<System.NotImplementedException>()
+            .Which.Message.Should().Match($"Ambient.{member}* is not implemented (#7699)");
+    }
+
+    public static IEnumerable<TheoryDataRow<string, string>> UnmeasuredAmbientReads()
+    {
+        foreach (var host in new[] { "MDI Toolbar", "ControlContainer" })
+        foreach (var member in new[] { "LocaleID", "MessageReflect", "SupportsMnemonics", "ShowGrabHandles", "ShowHatching", "RightToLeft" })
+            yield return new(host, member);
+    }
+
     // #7699: the Toolbar on an MDIForm and the child saved in the .frm were outside the #7581 probe.
     [AvaloniaTheory]
-    [InlineData("MDI Toolbar", "Palette")]
-    [InlineData("MDI Toolbar", "BackColor")]
-    [InlineData("MDI Toolbar", "UserMode")]
-    [InlineData("ControlContainer", "Palette")]
-    [InlineData("ControlContainer", "BackColor")]
-    [InlineData("ControlContainer", "UserMode")]
     [InlineData("ControlContainer", "DisplayAsDefault")]
+    [InlineData("Frame in ControlContainer", "BackColor")]
+    [InlineData("ControlContainer in Frame", "BackColor")]
+    [InlineData("ControlContainer in .ctl", "BackColor")]
+    [InlineData("UserControl without ControlContainer", "BackColor")]
     public void Ambient_refuses_unmeasured_placements(string host, string member)
     {
         using var run = RunInAmbientHost(host,
@@ -356,10 +427,46 @@ public class UserControlAmbientTests
             .Which.Message.Should().Match($"Ambient.{member} * is not implemented (#7699)");
     }
 
-    private static Run RunInAmbientHost(string host, string probeCode)
+    // #7699, oracle PR #7721: this is the direct read, with the number and description visible to the program.
+    [AvaloniaFact]
+    public void Ambient_Palette_hPal_direct_read_raises_the_measured_error()
+    {
+        using var run = RunInAmbientHost("Form", """
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                Dim v As Variant
+                On Error Resume Next
+                v = Ambient.Palette.hPal
+                Debug.Print Err.Number, Err.Description
+            End Sub
+            """);
+        run.Faults.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(-2147467259L), new Vb6Value("Method '~' of object '~' failed"));
+    }
+
+    // #7699, oracle PR #7721: the empty LoadPicture reads its zero handle for these two intrinsics.
+    [AvaloniaTheory]
+    [InlineData("VarType(q)", "3")]
+    [InlineData("IsNumeric(q)", "True")]
+    public void Empty_LoadPicture_reads_as_its_handle_for_inspection(string expression, string expected)
+    {
+        using var run = RunInAmbientHost("Form", $"""
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+                Dim q As Object
+                Set q = LoadPicture()
+                Debug.Print CStr({expression})
+            End Sub
+            """);
+        run.Faults.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(expected));
+    }
+
+    private static Run RunInAmbientHost(string host, string probeCode, bool measuredForm = false)
     {
         const string formSettings = "BackColor = &H00C0FFFF&\nForeColor = &H000000FF&\nBeginProperty Font\nName = \"Arial\"\nSize = 12\nWeight = 400\nItalic = 0\nEndProperty\n";
+        const string measuredFormSettings = "BackColor = &H0000FFFF&\nForeColor = &H000000FF&\nBeginProperty Font\nName = \"Arial\"\nSize = 14.25\nWeight = 400\nItalic = 0\nEndProperty\n";
         const string hostSettings = "BackColor = &H0000FF00&\nForeColor = &H00FF0000&\nBeginProperty Font\nName = \"Tahoma\"\nSize = 9\nWeight = 700\nItalic = -1\nEndProperty\n";
+        var settings = host == "MDI Toolbar" ? "BackColor = &H0000FF00&\n"
+            : measuredForm ? measuredFormSettings : formSettings;
         var probe = Block("P.Inner", "Probe1", 1);
         if (host is "UserControl" or "Nested Frame")
         {
@@ -367,9 +474,21 @@ public class UserControlAmbientTests
             return new Run(hostSettings + contents, controlName: "UCHost", innerCode: probeCode, formSettings: formSettings,
                 blocks: Block("P.UCHost", "UCHost1", 0));
         }
-        if (host == "ControlContainer")
-            return new Run("ControlContainer = -1\n" + hostSettings, controlName: "UCHost", innerCode: probeCode,
-                formSettings: formSettings, blocks: Block("P.UCHost", "UCHost1", 0, probe));
+        if (host is "ControlContainer" or "Frame in ControlContainer" or "ControlContainer in Frame" or "ControlContainer in .ctl"
+            or "UserControl without ControlContainer")
+        {
+            var holder = Block("P.UCHost", "UCHost1", 0,
+                host == "Frame in ControlContainer" ? Block("VB.Frame", "Frame1", 0, probe) : probe);
+            var placement = host switch
+            {
+                "ControlContainer in Frame" => Block("VB.Frame", "Frame1", 0, holder),
+                "ControlContainer in .ctl" => Block("P.Outer", "Outer1", 0),
+                _ => holder,
+            };
+            var holderSettings = host == "UserControl without ControlContainer" ? hostSettings : "ControlContainer = -1\n" + hostSettings;
+            return new Run(holderSettings, controlName: "UCHost", innerCode: probeCode,
+                formSettings: settings, blocks: placement, outerSettings: host == "ControlContainer in .ctl" ? holder : null);
+        }
 
         var blocks = host switch
         {
@@ -377,7 +496,7 @@ public class UserControlAmbientTests
             "MSComctlLib.Toolbar" or "MDI Toolbar" => Block("MSComctlLib.Toolbar", "Toolbar1", 0, probe, "Align = 1"),
             _ => probe,
         };
-        return new Run("", controlName: "Inner", controlCode: probeCode, formSettings: formSettings, blocks: blocks,
+        return new Run("", controlName: "Inner", controlCode: probeCode, formSettings: settings, blocks: blocks,
             formType: host == "MDI Toolbar" ? "VB.MDIForm" : "VB.Form");
     }
 

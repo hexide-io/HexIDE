@@ -132,9 +132,13 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
     public Task StartAsync(Func<CancellationToken, Task<DapLaunchConfiguration>> configure) =>
         StartAsync(configure, abandonOnEnd: true);
 
-    private async Task StartAsync(Func<CancellationToken, Task<DapLaunchConfiguration>> configure, bool abandonOnEnd)
+    private async Task StartAsync(Func<CancellationToken, Task<DapLaunchConfiguration>> configure, bool abandonOnEnd,
+        ContributedDebugLaunch? launch = null)
     {
         if (IsActive) return;
+        // Before the configuration is asked for, so a launch taken out from then on ends this session (#3198).
+        startedBy = launch;
+        startRefused = false;
         HasSessionResult = true;
         IsActive = true;
         AppliesSavedEditsOnResume = false;
@@ -191,6 +195,7 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             reportExit = true;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception) when (startRefused) { } // Said already, as the launch was taken out.
         catch (DapBreakpointConditionException exception)
         {
             State = DapSessionState.Faulted;
@@ -236,6 +241,8 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             ThreadId = null;
             ClearInspection();
             ResetBreakpoints();
+            if (startRefused) State = DapSessionState.Faulted;
+            startedBy = null;
             if (State != DapSessionState.Faulted) State = DapSessionState.Ended;
             UpdateConnection();
             Changed?.Invoke();
@@ -500,7 +507,9 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
 
     private async Task StopCoreAsync()
     {
-        cancellation?.Cancel();
+        // The add-in making the launch is given this token, and what its own callbacks on it throw comes out here (#7890).
+        try { cancellation?.Cancel(); }
+        catch (AggregateException ex) { Serilog.Log.Warning(ex, "ExternalDebugService: a callback on the launch's cancellation failed"); }
         if (session is not { } current) return;
         await RemoveCursorBreakpointAsync(current);
         endStarted = Stopwatch.GetTimestamp();

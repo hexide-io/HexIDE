@@ -697,7 +697,7 @@ public class SerializationRoundTripTests
 
         var saved = await SaveStartupProject(source);
 
-        // VB6 writes Startup="Sub Main" here. #6863 leaves HexIDE's implicit Sub Main handling for a separate fix.
+        // VB6 writes Startup="Sub Main" here. HexIDE starts there too and keeps the file as it was (#8012).
         saved.Should().Be("Type=Exe\r\n" + source);
     }
 
