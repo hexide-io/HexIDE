@@ -328,14 +328,14 @@ HexIDE read every one of these as 0, so `RGB(o, 0, 0)` was black and `CInt(o)` w
 - A control, an in-box object, or a class with a `VB_UserMemId = 0` member refuses, untrappably, because HexIDE does not
   read default members yet: #790 for controls, #174 for classes. (Superseded for the in-box objects by #840: Err used as a
   value is its Number and App raises 438, as measured there.) A trappable error there would let
-  `On Error Resume Next` carry on without the value VB6 gives.
+  `On Error Resume Next` carry on without the value VB6 gives. **Since then a class's default member is read,** and the table's rows for `k3`, `k4` and `k5` hold. A control's still refuses here (#790).
 - A box hidden with its owner keeps waiting, shown again unowned, and so does a box whose owner was hidden before it
   opened. The waiting statement is abandoned only when the run that opened the box has ended, which survives a
   Restart.
 - A class's default member is found wherever VB6 writes its attribute: a Function, Sub, Property Get, Let or Set, or
   a Public variable.
 - Still not honoured by the dialog: the default-button, help-button, modality and right-to-left bits, and Escape
-  and Enter (#827). Its buttons are in English whatever the language (#828).
+  and Enter (#827). Its buttons are in English whatever the language (#828). **Since then it honours the default button, Escape and Enter (#827) and the two layout flags (#3014),** as the sections on them measured.
 
 ### Enter, Escape and the default-button bits (2026-11-21, #827, SP6)
 
