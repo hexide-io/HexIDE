@@ -192,6 +192,19 @@ internal sealed class VBMenuBar : Menu
         DrawSelection(restore, false);
     }
 
+    // A menu opened by mouse takes two Escapes, as one opened from the keyboard does (#8065, measured): the first closes its popup and leaves
+    // the bar with the keys. Avalonia closes both at once, so a second Escape pressed the form's Cancel button.
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled && e.Key == Key.Escape && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is MenuItem { IsSubMenuOpen: true } item
+            && Items.Contains(item))
+        {
+            item.Close();
+            e.Handled = true;
+        }
+    }
+
     internal double ItemWidth(Control item, string? caption = null)
     {
         var text = VBCaption.Parse(caption ?? (item as MenuItem)?.Header as string ?? "").Shown;
