@@ -100,6 +100,9 @@ public sealed class VBSSTab : Decorator, IVBContainerControl
         var command = Avalonia.Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
         if (!IsFocused)
         {
+            // #2325: Ctrl+Tab reaches a TextBox on the page without changing the selected tab.
+            if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.Control && e.Source is VBTextBox)
+                return;
             if ((e.Key == Key.Tab && (e.KeyModifiers == command || e.KeyModifiers == (command | KeyModifiers.Shift)))
                 || (e.Key == Key.PageDown && e.KeyModifiers == command))
                 e.Handled = true;
