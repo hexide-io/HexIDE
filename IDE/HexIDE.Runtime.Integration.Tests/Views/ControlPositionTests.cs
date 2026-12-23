@@ -131,6 +131,178 @@ public class ControlPositionTests
         run.Printed.Should().Equal("380|Invalid property value|True");
     }
 
+    // #7967, VB6 SP6, native and p-code, on a hidden form and a shown one: the smallest Width and Height, and what's left inside, with
+    // both of MinButton and MaxButton on. A form with no caption bar goes down to its border.
+    [AvaloniaTheory]
+    [InlineData(0, false, true, "100x100 105x105")]
+    [InlineData(0, true, true, "1890x585 1800x0")]
+    [InlineData(1, false, true, "1890x585 1800x150")]
+    [InlineData(1, true, true, "1890x585 1800x0")]
+    [InlineData(1, false, false, "100x100 75x75")]
+    [InlineData(2, false, true, "2040x585 1800x0")]
+    [InlineData(2, true, true, "2040x585 1800x0")]
+    [InlineData(2, false, false, "240x240 0x0")]
+    [InlineData(3, false, true, "900x585 810x150")]
+    [InlineData(3, false, false, "100x100 15x15")]
+    [InlineData(4, false, true, "480x585 390x150")]
+    [InlineData(5, false, true, "630x585 390x0")]
+    [InlineData(5, false, false, "240x240 0x0")]
+    public void A_form_takes_its_smallest_size_for_anything_less(int borderStyle, bool menu, bool captionBar, string expected)
+    {
+        var frm = Form(TwipsForm, menu ? "   Begin VB.Menu mnuA\r\n      Caption = \"A\"\r\n   End\r\n" : "")
+            .Replace("   ClientHeight", $"   BorderStyle = {borderStyle}\r\n   ClientHeight");
+        if (!captionBar)
+            frm = frm.Replace("   Caption         =   \"Form1\"\r\n", "").Replace("   ClientHeight", "   ControlBox = 0\r\n   ClientHeight");
+        var run = RunLoad(frm, """
+            Me.Width = 100
+            Me.Height = 100
+            Debug.Print Width & "x" & Height & " " & ScaleWidth & "x" & ScaleHeight
+            Me.Move 0, 0, 3000, 2000
+            Me.Move 0, 0, 100, 100
+            Debug.Print Width & "x" & Height & " " & ScaleWidth & "x" & ScaleHeight
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(expected, expected);
+    }
+
+    // The same measurements: the title bar's boxes decide the width. ControlBox, MinButton, MaxButton and Caption are the file's.
+    [AvaloniaTheory]
+    [InlineData(1, true, true, false, 1890)]
+    [InlineData(1, true, false, true, 1890)]
+    [InlineData(1, true, false, false, 900)]
+    [InlineData(1, false, true, true, 570)]
+    [InlineData(2, true, false, true, 2040)]
+    [InlineData(2, true, false, false, 1050)]
+    [InlineData(2, false, false, false, 720)]
+    [InlineData(3, true, true, true, 900)]
+    [InlineData(3, false, true, true, 570)]
+    [InlineData(4, true, false, false, 480)]
+    [InlineData(4, false, true, true, 150)]
+    [InlineData(5, true, false, false, 630)]
+    [InlineData(5, false, true, true, 300)]
+    public void A_forms_smallest_width_follows_its_title_bars_boxes(int borderStyle, bool controlBox, bool minButton, bool maxButton, int expected)
+    {
+        var run = RunLoad(Form(TwipsForm, "").Replace("   ClientHeight", $"""
+               BorderStyle = {borderStyle}
+               ControlBox = {(controlBox ? -1 : 0)}
+               MinButton = {(minButton ? -1 : 0)}
+               MaxButton = {(maxButton ? -1 : 0)}
+               ClientHeight
+            """.ReplaceLineEndings("\r\n")), """
+            Me.Width = 0
+            Debug.Print Width
+            Me.Move 0, 0, 3000, 2000
+            Me.Move 0, 0, 0, 0
+            Debug.Print Width & "x" & Height
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Select(line => line.Trim()).Should().Equal($"{expected}", $"{expected}x585");
+    }
+
+    // The commonest line in a Form_Resize. The size is limited before the event, so ScaleWidth is never less than the form keeps.
+    [AvaloniaFact]
+    public void Form_Resize_never_sees_less_than_the_smallest_width()
+    {
+        var run = RunLoad(Form(TwipsForm, TextBox), """
+                Me.Move 0, 0, 100, 3000
+                Me.Width = 0
+            End Sub
+            Private Sub Form_Resize()
+                Text1.Width = ScaleWidth - 200
+                Debug.Print ScaleWidth & " " & Text1.Width
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().StartWith("1800 1600").And.OnlyContain(line => line == "1800 1600");
+    }
+
+    // a-negative-or-zero-control-size.md, VB6 SP6, native and p-code: a size counts once it's a whole number of twips. -0.5 rounds
+    // to 0 and takes the control's smallest size, given here. -0.6 and -100 are 380 and change nothing.
+    [AvaloniaTheory]
+    [InlineData("PictureBox", "Width", "15")]
+    [InlineData("PictureBox", "Height", "15")]
+    [InlineData("Label", "Width", "15")]
+    [InlineData("Label", "Height", "15")]
+    [InlineData("TextBox", "Width", "150")]
+    [InlineData("TextBox", "Height", "285")]
+    [InlineData("Frame", "Width", "15")]
+    [InlineData("Frame", "Height", "15")]
+    [InlineData("CommandButton", "Width", "75")]
+    [InlineData("CommandButton", "Height", "195")]
+    [InlineData("CheckBox", "Width", "75")]
+    [InlineData("CheckBox", "Height", "195")]
+    [InlineData("OptionButton", "Width", "75")]
+    [InlineData("OptionButton", "Height", "195")]
+    [InlineData("ComboBox", "Width", "390")]
+    [InlineData("ListBox", "Width", "135")]
+    [InlineData("ListBox", "Height", "255")]
+    [InlineData("HScrollBar", "Width", "30")]
+    [InlineData("HScrollBar", "Height", "30")]
+    [InlineData("VScrollBar", "Width", "30")]
+    [InlineData("VScrollBar", "Height", "30")]
+    [InlineData("DriveListBox", "Width", "270")]
+    [InlineData("DirListBox", "Width", "135")]
+    [InlineData("DirListBox", "Height", "315")]
+    [InlineData("FileListBox", "Width", "105")]
+    [InlineData("FileListBox", "Height", "90")]
+    [InlineData("Shape", "Width", "15")]
+    [InlineData("Shape", "Height", "15")]
+    [InlineData("Image", "Width", "15")]
+    [InlineData("Image", "Height", "15")]
+    public void A_size_under_0_is_380_once_rounded(string type, string dimension, string smallest)
+    {
+        var picture = type is "Image" ? "Stretch = -1\n" : "";
+        var run = RunLoad(Form(TwipsForm, $"Begin VB.{type} C\n{picture}Width = 1500\nHeight = 1500\nEnd\n".ReplaceLineEndings("\r\n")), $"""
+            Dim was As Single, v As Variant
+            On Error Resume Next
+            C.Width = 900: C.Height = 1200
+            was = C.{dimension}
+            For Each v In Array(-0.6, -1, -100)
+                Err.Clear
+                C.{dimension} = v
+                Debug.Print Err.Number & " " & (C.{dimension} = was)
+            Next
+            Err.Clear
+            C.{dimension} = -0.5
+            Debug.Print Err.Number & " " & C.{dimension}
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("380 True", "380 True", "380 True", $"0 {smallest}");
+    }
+
+    // The size is in the container's own units, and a ScaleMode of pixels makes -0.02 a third of a twip, which is 0.
+    [AvaloniaFact]
+    public void A_size_under_0_is_judged_in_twips_whatever_the_ScaleMode()
+    {
+        var run = RunLoad(Form(PixelForm, TextBox), """
+            On Error Resume Next
+            Text1.Width = -0.02
+            Debug.Print Err.Number & " " & Text1.Width
+            Err.Clear
+            Text1.Width = -0.1
+            Debug.Print Err.Number & " " & Text1.Width
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("0 10", "380 10");
+    }
+
+    // a-controls-enabled-inside-a-disabled-container.md, VB6 SP6, native and p-code: a disabled form disables its controls' windows,
+    // and a Timer and a menu have none.
+    [AvaloniaFact]
+    public void On_a_disabled_form_only_a_Timer_and_a_menu_keep_their_own_Enabled()
+    {
+        var run = RunLoad(Form(TwipsForm, TextBox + LabelAndButton + "   Begin VB.Timer Timer1\r\n      Left = 0\r\n      Top = 0\r\n   End\r\n"
+            + "   Begin VB.Menu mnuA\r\n      Caption = \"A\"\r\n      Begin VB.Menu mnuB\r\n         Caption = \"B\"\r\n      End\r\n   End\r\n"), """
+            Me.Enabled = False
+            Debug.Print Text1.Enabled & Label1.Enabled & Command1.Enabled & Timer1.Enabled & mnuA.Enabled & mnuB.Enabled
+            Text1.Enabled = True: Command1.Enabled = False
+            Debug.Print Text1.Enabled & Command1.Enabled
+            Me.Enabled = True
+            Debug.Print Text1.Enabled & Label1.Enabled & Command1.Enabled & Timer1.Enabled & mnuA.Enabled & mnuB.Enabled
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("FalseFalseFalseTrueTrueTrue", "FalseFalse", "TrueTrueFalseTrueTrueTrue");
+    }
+
     [AvaloniaFact]
     public void Loaded_zero_height_is_kept_until_assignment()
     {

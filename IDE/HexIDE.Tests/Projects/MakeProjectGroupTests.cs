@@ -13,13 +13,14 @@ using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Sidecar;
 using HexIDE.Runtime.Making;
+using HexIDE.Tests.Infrastructure;
 
 namespace HexIDE.Tests.Projects;
 
 // Dialog and stop behaviour measured in #5190; see docs/vb6-fidelity-oracle/make-project-group.md.
 public class MakeProjectGroupTests : IDisposable
 {
-    private readonly string root = Directory.CreateTempSubdirectory("hexide-group-").FullName;
+    private readonly string root = ResolvedTemp.CreateDirectory("hexide-group-");
     private readonly IWindowManager windows = Substitute.For<IWindowManager>();
     private readonly IEventBus events = Substitute.For<IEventBus>();
     private readonly IProjectManager manager = Substitute.For<IProjectManager>();

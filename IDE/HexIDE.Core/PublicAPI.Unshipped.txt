@@ -202,6 +202,7 @@ HexIDE.IDE.IProjectToolchain.CanStartWhatItMade.get -> bool
 HexIDE.IDE.IProjectToolchain.CaptionKey.get -> string!
 HexIDE.IDE.IProjectToolchain.Id.get -> string!
 HexIDE.IDE.IProjectToolchain.RunsProjectCode.get -> HexIDE.IDE.BuildRunsProjectCode
+HexIDE.IDE.IProjectToolchain.SwitchesToAgree(string! projectFile) -> System.Collections.Generic.IReadOnlyList<string!>!
 HexIDE.IDE.IProjectToolchain.TargetArchitecture(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> System.Runtime.InteropServices.Architecture
 HexIDE.IDE.IQuotedDesignerText
 HexIDE.IDE.IQuotedDesignerText.UnwritableQuotedProperties(HexIDE.Runtime.ProjectElements.FormDefinition! form, string! fileName) -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -328,6 +329,8 @@ HexIDE.IDE.ToolchainBuildInput.PackagedCopy = 1 -> HexIDE.IDE.ToolchainBuildInpu
 HexIDE.IDE.ToolchainBuildInput.ProjectInPlace = 0 -> HexIDE.IDE.ToolchainBuildInput
 HexIDE.IDE.ToolchainBuildRequest
 HexIDE.IDE.ToolchainBuildRequest.<Clone>$() -> HexIDE.IDE.ToolchainBuildRequest!
+HexIDE.IDE.ToolchainBuildRequest.AgreedSwitches.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HexIDE.IDE.ToolchainBuildRequest.AgreedSwitches.init -> void
 HexIDE.IDE.ToolchainBuildRequest.Deconstruct(out HexIDE.Runtime.ProjectElements.ProjectDefinition! Project, out string! ProjectFile, out string! Program, out string? Sources, out System.Action<string!>! KeepRecovery) -> void
 HexIDE.IDE.ToolchainBuildRequest.Equals(HexIDE.IDE.ToolchainBuildRequest? other) -> bool
 HexIDE.IDE.ToolchainBuildRequest.KeepRecovery.get -> System.Action<string!>!

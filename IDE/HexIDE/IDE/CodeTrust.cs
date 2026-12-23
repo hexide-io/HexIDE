@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -523,11 +524,16 @@ public sealed class CodeTrust
     // Whether a Yes may remove path's mark (#7511): HexIDE read that mark itself, so asking about the file touches no host the
     // walk refused, and the file still holds the bytes HexIDE last read or wrote, so the Yes was about the code in it. A file
     // HexIDE holds no bytes for, such as a debug launch file, keeps its mark, as does one that can't be read.
+    //
+    // Judged by the walk now, too: its folder can have become a link to another computer since HexIDE read it, and this is asked
+    // before the question is shown. A file on the share its project was opened from is still read there.
     private bool MayUnmark(string path)
     {
         lock (gate)
             if (!readMarks.ContainsKey(path))
                 return false;
+        if (!ProjectPathReach.MayRead(path, Path.GetDirectoryName(path)))
+            return false;
         if (baselines?.TryGet(path) is null)
             return false;
         try
@@ -602,5 +608,30 @@ public sealed class CodeTrust
         }
         var line = shown.ToString().TrimEnd();
         return line.Length <= most ? line : HiddenText.Cut(line, most - 1) + "…";
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with nothing left out, whatever its length. A project or launch file can come from anywhere, so
+    /// a character that would start a line, reorder the text or not show at all is written as its code, such as [U+202E].
+    /// </summary>
+    internal static string Whole(string text)
+    {
+        var shown = new StringBuilder(text.Length);
+        var index = 0;
+        foreach (var (rune, hidden) in HiddenText.Read(text))
+        {
+            // Half a surrogate pair is read as U+FFFD, so its own code comes from the text.
+            var code = rune == Rune.ReplacementChar ? text[index] : rune.Value;
+            index += rune.Utf16SequenceLength;
+            if (code == ' ' || !hidden && code == rune.Value && IsPlain(Rune.GetUnicodeCategory(rune)))
+                shown.Append(rune.ToString());
+            else
+                shown.Append("[U+").Append(code.ToString("X4", CultureInfo.InvariantCulture)).Append(']');
+        }
+        return shown.ToString();
+
+        static bool IsPlain(UnicodeCategory category) => category is not (UnicodeCategory.Control or UnicodeCategory.Format
+            or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.SpaceSeparator
+            or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned);
     }
 }

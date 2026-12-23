@@ -32,7 +32,7 @@ public static partial class Links
         path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         if (!OperatingSystem.IsWindows())
             return new FileInfo(path).LinkTarget is not null;
-        using var entry = CreateFile(path, ReadAttributes, ShareRead | ShareWrite | ShareDelete, IntPtr.Zero, OpenExisting,
+        using var entry = CreateFile(Extended(path), ReadAttributes, ShareRead | ShareWrite | ShareDelete, IntPtr.Zero, OpenExisting,
             BackupSemantics | OpenReparsePoint, IntPtr.Zero);
         if (entry.IsInvalid)
         {
@@ -56,6 +56,13 @@ public static partial class Links
         GetFileInformationByHandleEx(entry, 9 /* FileAttributeTagInfo */, out var tag, 8)
             ? (tag.Attributes & ReparsePointAttribute) != 0 && (tag.ReparseTag & NameSurrogate) != 0
             : throw new IOException(Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError()));
+
+    // Windows says a path of 260 characters or more isn't there, unless it's spelled this way (measured 2026-12-23). .NET spells one
+    // so itself when it opens a file, so a link there would be followed after this had found nothing.
+    private static string Extended(string path) =>
+        path.Length < 260 || path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\\.\", StringComparison.Ordinal) ? path
+            : path.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + path[2..]
+            : @"\\?\" + path;
 
     private const uint ReadAttributes = 0x80, ShareRead = 1, ShareWrite = 2, ShareDelete = 4, OpenExisting = 3;
     private const uint BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;

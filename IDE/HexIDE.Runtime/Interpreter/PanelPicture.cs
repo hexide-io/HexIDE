@@ -484,10 +484,18 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     internal static Vb6Value Load(IReadOnlyList<Vb6Value> args, VbFiles files, bool png = false)
     {
         // Clearing with LoadPicture() keeps an AutoSize PictureBox's dimensions (#922).
-        if (args.Count == 0)
+        // So does every other way of naming no file: "", vbNullString, vbNullChar, an empty Variant, or no first argument, whatever
+        // follows it (measured, #7942).
+        var path = args.Count == 0 || args[0].IsMissing || args[0].Type == Vb6Value.ValueType.EmptyVariant ? "" : args[0].Value as string;
+        if (path is "" or "\0")
             return new Vb6Value(new PanelPicture([]) { ControlPictureIdentityMeasured = true, EmptyLoadPicture = true });
-        if (args.Count != 1 || args[0].Type != Vb6Value.ValueType.String || args[0].Value is not string { Length: > 0 } path)
-            throw new NotImplementedException("This LoadPicture argument combination is unmeasured (#4882)");
+        if (args.Count == 1 && path is null && (args[0].IsNull || args[0].Type == Vb6Value.ValueType.Object && args[0].Value is null))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        if (args.Count != 1 || path is null)
+            throw new NotImplementedException("LoadPicture with a size, a colour depth or a name that isn't text is not implemented (#992)");
+        // Never cut short here: what checks a path and what opens it must see the same one.
+        if (path.Contains('\0'))
+            throw new NotImplementedException("LoadPicture of a name with a null character in it is not implemented (#992)");
         try
         {
             var fullPath = files.FullPath(path);
