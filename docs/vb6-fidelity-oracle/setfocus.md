@@ -88,5 +88,5 @@ Disabled, invisible and TabStop False controls, and Labels, are passed over in t
 - **A TextBox saved with `Enabled = 0` is disabled when it runs.** Its component didn't declare Enabled, so the saved
   value was dropped and the control ran enabled. The Frame and the scroll bars had the same gap, and it is fixed for
   them too.
-- **A control that can't take the focus** is refused as not implemented, pending a measurement of 438.
+- **A control that can't take the focus** is refused as not implemented, pending a measurement of 438. **Since then a Label reports the missing member,** as an assignment to any member it lacks does.
 

@@ -43,7 +43,7 @@ one Label at Left 120, Top 120, 360 x 360. The program logs each step under `On 
 
 **In HexIDE (#1071):**
 - **Move on a control** does this, the check included. Move on a control with an omitted argument (`Move 1, , 3`) or
-  with none is not measured, and stops the run. A form's Move was measured and built by #1569: [A form's
+  with none was not measured here, and stops the run. **Measured since, and it is 448** ([Named arguments](named-arguments.md)): HexIDE raises it for a TextBox, and #7584 has the other controls. A form's Move was measured and built by #1569: [A form's
   Move](a-forms-move.md#a-forms-move-2026-10-26-1569).
 - **ScaleWidth and ScaleHeight on a form** read the client area in whole pixels, in the form's ScaleMode. Setting them
   is #990. On a form with a menu bar they are the area below the bar, as in VB6 (#1127): the window is the form's
