@@ -28,13 +28,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     private readonly List<AddinContext> _contexts = [];
     private readonly string _stateFilePath;
     private readonly string _addinsDirectory;
-    // How package folders are compared (#6048). On Linux, addins/A and addins/a are two packages, and neither one's status
-    // or choice is the other's. Windows and macOS file systems ignore case by default, so there two such folders can't
-    // both exist, and a choice saved under another spelling of a folder must still apply: a disabled add-in coming back
-    // on would be worse than the mix-up this prevents.
-    private static readonly StringComparer PackageFolders =
-        OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
-
+    private readonly PackageFolderComparer _packageFolders;
     private readonly HashSet<string> _disabled;
     private IHexIdeHost? _host;
     private bool _disposed;
@@ -91,7 +85,8 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         _revocations = revocations;
         _stateFilePath = stateFilePath;
         _addinsDirectory = addinsDirectory;
-        _disabled = _recoveryMode ? new HashSet<string>(PackageFolders) : LoadDisabledSet();
+        _packageFolders = PackageFolderComparer.For(addinsDirectory);
+        _disabled = _recoveryMode ? new HashSet<string>(_packageFolders) : LoadDisabledSet();
     }
 
     // ── IAddinLoader ─────────────────────────────────────────────
@@ -219,10 +214,22 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             return;
         }
 
-        if (result.Manifest is not { } manifest)
+        if (result.Manifest is not { Entry.Length: > 0 } manifest)
         {
             _contexts.Add(new AddinContext(info) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = result.Error ?? "no manifest", PackageDirectory = packageDir });
             Log.Warning("AddinRegistry: {Dir} has no usable manifest ({Reason}) — skipped", packageDir, result.Error);
+            return;
+        }
+
+        // A file the package would load from outside its own folder (#6416). Verification refuses such a path, but a package
+        // that failed it still gets here in developer mode. Refused before anything opens it, and so before consent.
+        if (AddinPackagePath.FirstOutside(packageDir, manifest) is { } outside)
+        {
+            var details = new AddinMessage("Str.Addins.FileOutsidePackage", outside);
+            var message = string.Format(_localization.GetString(details.Key), details.Arguments);
+            info = info with { LoadError = details };
+            _contexts.Add(new AddinContext(info) { RefusedAtLoad = true, Status = AddinStatus.Error, ErrorMessage = message, PackageDirectory = packageDir });
+            Log.Warning("AddinRegistry: {Dir}: {Message}", packageDir, message);
             return;
         }
 
@@ -230,7 +237,8 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         // (#7526). Refused here, so it's never offered for consent, and again on the assembly as loaded, which is the name
         // the runtime's friend check reads. A package the first-party key signed may: the automation add-in keeps such a
         // grant (openspec/changes/2026-12-12-automation-as-an-addin).
-        if (!result.IsFirstParty && ReservedEntryName(Path.Combine(packageDir, manifest.Entry)) is { } reservedName)
+        if (!result.IsFirstParty && AddinPackagePath.Inside(packageDir, manifest.Entry) is { } entryFile
+            && ReservedEntryName(entryFile) is { } reservedName)
         {
             var message = string.Format(_localization.GetString("Str.Addins.ReservedAssemblyName"), reservedName);
             info = info with { LoadError = new AddinMessage("Str.Addins.ReservedAssemblyName", reservedName) };
@@ -329,7 +337,18 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                 return;
             }
 
-            var entryPath = Path.Combine(ctx.PackageDirectory, manifest.Entry);
+            // Checked again: a folder in the package can have become a link since discovery, while consent was asked (#6416).
+            var outside = AddinPackagePath.FirstOutside(ctx.PackageDirectory, manifest);
+            if (outside is not null || AddinPackagePath.Inside(ctx.PackageDirectory, manifest.Entry) is not { } entryPath)
+            {
+                var details = new AddinMessage("Str.Addins.FileOutsidePackage", outside ?? manifest.Entry);
+                ctx.Status = AddinStatus.Error;
+                ctx.ErrorMessage = string.Format(_localization.GetString(details.Key), details.Arguments);
+                ctx.Info = ctx.Info with { LoadError = details };
+                Log.Warning("AddinRegistry: {Title}: {Message}", ctx.Info.Title, ctx.ErrorMessage);
+                return;
+            }
+
             var alc = new AddinLoadContext(ctx.PackageDirectory, manifest);
             ctx.LoadContext = alc;
             var assembly = alc.LoadFromAssemblyPath(entryPath);
@@ -418,7 +437,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                 ctx.Info.Title, ctx.Info.Version, ctx.Info.Author,
                 result.IsVerified ? result.PublisherDisplayName : null,
                 _localization,
-                result.Chain, _windowManager, result.UnrecognisedRootFingerprint);
+                result.Chain, _windowManager, result.UnrecognisedRootFingerprint, result.UnrecognisedRootIsRetired);
 
             bool allowed;
             try
@@ -681,7 +700,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     {
         var norm = Path.GetFullPath(assemblyPath);
         var ctx = _contexts.FirstOrDefault(c =>
-            PackageFolders.Equals(c.Info.AssemblyPath, norm));
+            _packageFolders.Equals(c.Info.AssemblyPath, norm));
         if (ctx is not null)
             return ctx.Status;
         return _disabled.Contains(norm) ? AddinStatus.Disabled : AddinStatus.Loaded;
@@ -699,14 +718,14 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                 _disabled.Add(norm);
 
             if (!enabled)
-                foreach (var addin in _contexts.Where(c => PackageFolders.Equals(c.Info.AssemblyPath, norm)))
+                foreach (var addin in _contexts.Where(c => _packageFolders.Equals(c.Info.AssemblyPath, norm)))
                     if (RemoveContributions(addin) is { } contributions)
                         withdrawn.Add((addin, contributions));
 
             SaveDisabledSet();
 
             var ctx = _contexts.FirstOrDefault(c =>
-                PackageFolders.Equals(c.Info.AssemblyPath, norm));
+                _packageFolders.Equals(c.Info.AssemblyPath, norm));
             // A revoked add-in stays Revoked, whether revoked at load or mid-session: toggling it records the choice for the
             // next start and changes nothing now (#5577).
             if (ctx is not null && ctx.Status != AddinStatus.Revoked && !ctx.RevokedMidSession)
@@ -854,6 +873,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
               {
                   VerifiedDeclaration = result.VerifiedDeclaration, PublisherNamespaces = result.PublisherNamespaces,
                   UnrecognisedRootFingerprint = result.UnrecognisedRootFingerprint,
+                  UnrecognisedRootIsRetired = result.UnrecognisedRootIsRetired,
               }
             : ShallowInfo(packageDir);
 
@@ -874,16 +894,16 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         try
         {
             if (!File.Exists(_stateFilePath))
-                return new HashSet<string>(PackageFolders);
+                return new HashSet<string>(_packageFolders);
 
             var json = File.ReadAllText(_stateFilePath);
             var data = JsonSerializer.Deserialize<AddinStateData>(json);
-            return new HashSet<string>(data?.Disabled ?? [], PackageFolders);
+            return new HashSet<string>(data?.Disabled ?? [], _packageFolders);
         }
         catch (Exception ex)
         {
             Log.Warning(ex, "AddinRegistry: Failed to read {Path}, using defaults", _stateFilePath);
-            return new HashSet<string>(PackageFolders);
+            return new HashSet<string>(_packageFolders);
         }
     }
 

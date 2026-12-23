@@ -1,8 +1,10 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using HexIDE.Imaging;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Components.InBox;
@@ -16,6 +18,7 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
     private int min, max = 32767, current, smallChange = 1, largeChange = 1;
     private int orientation = 1, appearance = 1, arrows;
     private long mousePointer;
+    private PanelPicture? mouseIcon;
 
     private readonly DispatcherTimer repeat = new();
     private int pressed;
@@ -176,12 +179,13 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
             "orientation" => new Vb6Value((long)orientation), "appearance" => new Vb6Value((long)appearance),
             "arrows" => new Vb6Value((long)arrows), "mousepointer" => new Vb6Value(mousePointer),
             "enabled" => new Vb6Value(VBEnabled.Get(this)),
-            "hwnd" or "mouseicon" => throw Unimplemented(name),
+            "mouseicon" => new Vb6Value(mouseIcon ?? throw Unimplemented(name)),
+            "hwnd" => throw new NotImplementedException("FlatScrollBar hWnd is not implemented (#1081)"),
             "tabstop" or "causesvalidation" => throw Missing(name),
             _ => default,
         };
         return name.ToLowerInvariant() is "value" or "_value" or "[_value]" or "min" or "max" or "smallchange" or "largechange"
-            or "orientation" or "appearance" or "arrows" or "mousepointer" or "enabled";
+            or "orientation" or "appearance" or "arrows" or "mousepointer" or "mouseicon" or "enabled";
     }
 
     public bool TrySetProperty(string name, Vb6Value value)
@@ -214,7 +218,7 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
             case "appearance": appearance = Enum(value, 2); break;
             case "arrows": arrows = Enum(value, 2); break;
             case "mousepointer":
-                var pointer = Integral(value);
+                var pointer = EnumNumber(value);
                 if (pointer is not (>= 0 and <= 15 or 99)) throw Invalid();
                 mousePointer = pointer;
                 Cursor = ((VBCursorType)pointer).ToCursor();
@@ -224,7 +228,12 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
                 break;
             case "hwnd": throw new VBRunTimeException(new VBStandardError(383, "Set not supported (read-only property)"));
             case "tabstop" or "causesvalidation": throw Missing(name);
-            case "mouseicon": throw Unimplemented(name);
+            case "mouseicon":
+                if (value.Value is not PanelPicture { FromCursor: false } picture
+                    || FrxImageHelper.DetectKind(picture.FileBytes) != FrxImageHelper.FrxBlobKind.Icon)
+                    throw Unimplemented("MouseIcon assignment");
+                mouseIcon = picture;
+                break;
             default: return false;
         }
         InvalidateVisual();
@@ -238,15 +247,15 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
             var name = property.ToLowerInvariant();
             if (name is "orientation" or "appearance" or "arrows")
             {
-                var low = Convert.ToInt32(value.Value) & 0xffff;
+                var low = Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) & 0xffff;
                 if (name == "orientation") orientation = low <= 1 ? low : throw Invalid();
                 else if (name == "appearance") appearance = low <= 2 ? low : throw Invalid();
                 else arrows = low <= 2 ? low : throw Invalid();
             }
             else if (name == "mousepointer")
-                TrySetProperty(name, new Vb6Value(Convert.ToInt64(value.Value)));
+                TrySetProperty(name, new Vb6Value(Convert.ToInt64(value.Value, CultureInfo.InvariantCulture)));
             else if (name is "min" or "max" or "smallchange" or "largechange" or "value" or "enabled")
-                TrySetProperty(name, new Vb6Value(Convert.ToInt32(value.Value)));
+                TrySetProperty(name, new Vb6Value(Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)));
             else if (name is not ("left" or "top" or "width" or "height" or "tabindex" or "visible" or "tag" or "tooltiptext"))
                 throw Unimplemented("saved " + property);
         }
@@ -268,18 +277,21 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
         var number = Integer(value);
         return number > 0 ? number : throw Invalid();
     }
-    private static long Integral(Vb6Value value)
+    private static long EnumNumber(Vb6Value value)
     {
-        if (value.Type != Vb6Value.ValueType.Integer && value.Type != Vb6Value.ValueType.Long)
-            throw Unimplemented("numeric conversion");
-        return Convert.ToInt64(value.Value);
+        if (value.Type == Vb6Value.ValueType.Integer || value.Type == Vb6Value.ValueType.Long)
+            return Convert.ToInt64(value.Value);
+        // #7588, oracle PR #7682: convert these inputs as CInt before applying the member's range.
+        if (value.Type == Vb6Value.ValueType.String || value.Type == Vb6Value.ValueType.Double || value.Type == Vb6Value.ValueType.Boolean)
+            return Convert.ToInt32(VB6BuiltIns.NarrowNum(value, Vb6Value.ValueType.Integer).Value);
+        throw Unimplemented("numeric conversion");
     }
     private static int Enum(Vb6Value value, int maximum)
     {
-        var number = Integral(value);
+        var number = EnumNumber(value);
         return number >= 0 && number <= maximum ? (int)number : throw Invalid();
     }
     private static VBRunTimeException Invalid() => new(VBStandardError.InvalidPropertyValue);
     private static VBRunTimeException Missing(string name) => new(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod, name);
-    private static NotImplementedException Unimplemented(string name) => new($"FlatScrollBar {name} is not implemented (#1097)");
+    private static NotImplementedException Unimplemented(string name) => new($"FlatScrollBar {name} is not implemented (#7700)");
 }

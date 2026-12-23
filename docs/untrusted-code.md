@@ -14,6 +14,11 @@ it runs code that came from outside your computer (#1121).
   and Run with VB6. Starting an external debug session asks too. A launch file names the program it starts, and that
   program usually runs your loaded project's code, so the question covers the launch file you pick, when it's marked
   as downloaded, and the loaded projects' files from outside this computer, in one question (#6987).
+- **A Make asks when its build may run the code,** as VB6's compiler may. It asks whether to build, not whether to run,
+  and says that a Yes also lets the code run for the rest of the session (#7413).
+- **A file that leads off your computer is asked about unchecked.** If a member's folder becomes a link to a share after
+  the project loads, looking for its mark would contact that computer. HexIDE doesn't look, and the question says the
+  file wasn't checked (#6914).
 - **A Yes holds for the rest of the session**, for those files, in any project that includes them. A file marked
   later, such as one you add, is asked about on its own.
 - **A Yes also removes the mark** from each file the question listed as downloaded, as Windows' Unblock does, so

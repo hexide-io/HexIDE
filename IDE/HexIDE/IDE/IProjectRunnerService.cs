@@ -49,10 +49,10 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     (ContributedDebugLaunch? Launch, string? UnavailableKey) GetDefaultRunner(ProjectDefinition project);
 
     /// <summary>
-    /// The caption of F5's make-and-start choice, or null when there is no such choice. The caption key is returned
+    /// The caption of F5's make-and-start choice, or null when there is no such choice. The menu header is returned
     /// only when the toolchain is installed and offered under Start Once With.
     /// </summary>
-    internal (string Caption, string? InstalledCaptionKey)? GetDefaultMakeAndStart(ProjectDefinition project) => null;
+    internal (string Caption, string? InstalledHeader)? GetDefaultMakeAndStart(ProjectDefinition project) => null;
 
     /// <summary>Starts a project with the given launch or, with null, in the IDE, without saving a choice.</summary>
     void StartWithRunner(ProjectDefinition project, ContributedDebugLaunch? launch);
@@ -153,5 +153,5 @@ public interface IProjectRunnerService : INotifyPropertyChanged
 /// <param name="Launches">The launches add-ins offer for it, in the order the Run menu lists them. Empty when none does.</param>
 public sealed record NoEngineStartup(ProjectDefinition Project, IReadOnlyList<HexIDE.Debugging.ContributedDebugLaunch> Launches)
 {
-    internal IReadOnlyList<string> MakeAndStartCaptionKeys { get; init; } = [];
+    internal IReadOnlyList<string> MakeAndStartHeaders { get; init; } = [];
 }

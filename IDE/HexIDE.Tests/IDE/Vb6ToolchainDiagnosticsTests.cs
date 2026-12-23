@@ -125,6 +125,7 @@ public class Vb6ToolchainDiagnosticsTests
 
         await build.RunWithVb6Async(ProjectWithTwoForms());
 
+        AskedWith("Str.CodeTrust.Prompt");
         build.Builds.Should().Be(0);
         await _windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
@@ -156,6 +157,7 @@ public class Vb6ToolchainDiagnosticsTests
         build.Builds.Should().Be(0);
         await _windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
+        AskedWith("Str.CodeTrust.BuildPrompt");
         var outcome = await ReportedMake(before);
         outcome.WhyNot.Should().Be("permission to build code from outside this computer was declined");
         outcome.BoxOpen.Should().BeFalse();
@@ -172,6 +174,11 @@ public class Vb6ToolchainDiagnosticsTests
         await _windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
     }
+
+    // Which of the two questions was asked: about building, or about running, as Run with VB6 starts what it makes (#7413).
+    private void AskedWith(string key) => _windows.ReceivedCalls()
+        .Where(call => call.GetArguments() is [_, "Str.CodeTrust.Caption", ..])
+        .Should().ContainSingle().Which.GetArguments()[0].Should().Be(key);
 
     private Vb6ToolchainService Build(int exitCode, string output = "") =>
         WithVb6ExePath(() => new StubbedBuild(

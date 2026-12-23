@@ -116,9 +116,8 @@ public sealed class RefusedPathGuardTests : IDisposable
         var host = @"\\" + Host;
         if (text.StartsWith(host, StringComparison.OrdinalIgnoreCase) && (text.Length == host.Length || text[host.Length] == '\\'))
             return true;
-        var name = text[(text.LastIndexOf('\\') + 1)..];
-        return name.EndsWith(":secret", StringComparison.OrdinalIgnoreCase)
-            || Path.GetFileNameWithoutExtension(name).Equals("NUL", StringComparison.OrdinalIgnoreCase);
+        return text.Split('\\').Any(name => name.EndsWith(":secret", StringComparison.OrdinalIgnoreCase)
+            || Path.GetFileNameWithoutExtension(name).Equals("NUL", StringComparison.OrdinalIgnoreCase));
     }
 
     [Theory]
@@ -129,6 +128,8 @@ public sealed class RefusedPathGuardTests : IDisposable
     [InlineData(@"\\192.0.2.10\hexide\Other.bas", false)]
     [InlineData(@"C:\p\NUL.cls", true)]
     [InlineData(@"C:\p\Hidden.bas:secret", true)]
+    [InlineData(@"C:\p\NUL.bas\Below.bas", true)]
+    [InlineData(@"C:\p\Hidden.bas:secret\Below.bas", true)]
     [InlineData(@"C:\p\Local.bas", false)]
     [InlineData(@"C:\p\Nullable.bas", false)]
     public void The_guard_tells_a_refused_place_by_its_text(string path, bool forbidden)
@@ -206,6 +207,9 @@ public sealed class RefusedPathGuardTests : IDisposable
 
         /// <summary>Whether a read named this path, which shows the route ran its reads.</summary>
         public bool Saw(string path) => Seen.Any(read => string.Equals(read.Path, path, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Whether any read named such a path.</summary>
+        public bool AnyOf(Func<string, bool> which) => Seen.Any(read => which(read.Path));
 
         /// <summary>Every read seen, for a failure message.</summary>
         public string Described => string.Join("; ", Seen.Select(read => $"{read.Seam}: {read.Path}"));
@@ -356,6 +360,69 @@ public sealed class RefusedPathGuardTests : IDisposable
             session.Reach.MayTell(path).Should().BeFalse($"{path} is refused");
             (await session.Reach.AskAsync("Some Server", path, TestContext.Current.CancellationToken)).Should().BeFalse();
         }
+
+        NothingReadFromARefusedPath();
+    }
+
+    // Whether a folder made in the temporary directory gets a short name.
+    public static bool HasShortNames { get; } = FindsShortNames();
+
+    private static bool FindsShortNames()
+    {
+        if (!OperatingSystem.IsWindows())
+            return false;
+        var parent = Directory.CreateTempSubdirectory("hexide-short-").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Join(parent, "AskedAboutByShortName"));
+            return Directory.Exists(Path.Join(parent, "ASKEDA~1"));
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    // The refused paths are recorded under the folder's long name, and the server asks by its short one, so no text matches
+    // (#7713). The folder is expanded, to find the project it belongs to, and the device and the stream aren't read.
+    [AvaloniaTheory(Skip = "No short names here.", SkipUnless = nameof(HasShortNames))]
+    [InlineData("")]
+    [InlineData(@"\Below.bas")]
+    public async Task A_server_asking_about_a_refused_device_or_stream_by_another_short_name_is_held_without_reading_it(string below)
+    {
+        var folder = Path.Join(directory, "AskedAboutByShortName");
+        var session = new Session(reads);
+        await session.Service.OpenProject(WriteProject(folder, "Asked"));
+        var shortFolder = Path.Join(directory, "ASKEDA~1");
+        reads.Clear();
+
+        foreach (var name in new[] { "NUL.bas", "Hidden.bas:secret", "Hidden.bas:other", "h:secret" })
+        {
+            var path = Path.Join(shortFolder, name) + below;
+            session.Reach.MayTell(path).Should().BeFalse($"{path} is in the held project's folder");
+            (await session.Reach.AskAsync("Some Server", path, TestContext.Current.CancellationToken)).Should().BeFalse();
+        }
+
+        reads.Saw(shortFolder).Should().BeTrue("the folder is what's expanded");
+        reads.AnyOf(path => path.IndexOf(':', 2) >= 0).Should().BeFalse("no stream is read, refused or not");
+        NothingReadFromARefusedPath();
+    }
+
+    // Nothing is below a refused member's file, but a server can ask. It's told nothing, wherever the refused path leads.
+    [AvaloniaFact]
+    public async Task A_server_asking_about_a_path_below_a_refused_one_is_held_without_a_read()
+    {
+        var folder = Path.Join(directory, "Above");
+        var session = new Session(reads);
+        await session.Service.OpenProject(WriteProject(folder, "Above"));
+        var project = session.Manager.LoadedProjects.Should().ContainSingle().Subject;
+        project.RefusedMembers.Should().HaveCount(Refused(".bas").Count());
+        reads.Clear();
+
+        foreach (var refused in project.RefusedMembers)
+            foreach (var below in new[] { "Below.bas", Path.Join("Deeper", "Below~1.bas") })
+            {
+                var path = Path.Join(refused.Where, below);
+                session.Reach.MayTell(path).Should().BeFalse($"{path} is below a refused path");
+                (await session.Reach.AskAsync("Some Server", path, TestContext.Current.CancellationToken)).Should().BeFalse();
+            }
 
         NothingReadFromARefusedPath();
     }

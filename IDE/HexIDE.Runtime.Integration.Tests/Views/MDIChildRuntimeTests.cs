@@ -754,7 +754,8 @@ public class MDIChildRuntimeTests
 
     internal sealed record Result(List<string> Log, List<Exception> Errors);
 
-    private static Result RunStartup(ProjectDefinition project, bool ide, DebugController debug, Action? onBreak = null)
+    internal static Result RunStartup(ProjectDefinition project, bool ide, DebugController debug, Action? onBreak = null,
+        bool endsByItself = true)
     {
         var run = new Result([], []);
         using var cancel = new CancellationTokenSource();
@@ -781,6 +782,8 @@ public class MDIChildRuntimeTests
             Dispatcher.UIThread.RunJobs();
             onBreak?.Invoke();
             Dispatcher.UIThread.RunJobs();
+            if (!endsByItself)
+                return run;
             task.IsCompleted.Should().BeTrue("unloading both forms ends the run");
             task.GetAwaiter().GetResult();
         }
@@ -883,7 +886,7 @@ public class MDIChildRuntimeTests
         return run;
     }
 
-    private static ProjectDefinition CreateProject(string? main, string designerLines = "", bool cancelChild = false,
+    internal static ProjectDefinition CreateProject(string? main, string designerLines = "", bool cancelChild = false,
         bool ordinaryForm = false, bool otherClientSize = false, string mdiBlocks = "", string mdiResize = "",
         string mdiEvents = "", string mdiLoad = "", string mdiActivate = "", string childActivate = "",
         bool childLoadVisible = false, string form1Resize = "", string form1Events = "", IDeserializeErrorSink? errorSink = null,

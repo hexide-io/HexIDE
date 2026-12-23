@@ -256,8 +256,7 @@ internal sealed class EditorLanguageFeatures : IDisposable
     // /var/folders/... on macOS, where /var links to /private/var, comes back as /private/var/folders/...,
     // and AreSame alone sent that through the cross-file branch (#6334). So both paths are followed through
     // links, only here, on a navigation, since it reads the disk. A location names whatever path the server
-    // chooses, so the walk is LocalPath.Follow's, which touches nothing past a step that leaves this computer,
-    // not SourcePaths.SameSourcePath's, which contacts a network host (#6131).
+    // chooses, so the walk is LocalPath.Follow's, which touches nothing past a step that leaves this computer.
     private static bool IsThisDocument(string location, string? document)
     {
         if (LspDocumentUri.AreSame(location, document)) return true;

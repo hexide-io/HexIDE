@@ -43,7 +43,7 @@ public static class Vb6ProjectType
     {
         var project = new ProjectDefinition(VBProjectType.EXE, name);
 
-        if (format?.NewRootClass("VB.Form") is not { Role: ComponentRole.Form } formClass)
+        if (format?.NewRootClass("VB.Form") is not { } formClass || formClass.PinnedRole() != ComponentRole.Form)
             throw new InvalidOperationException(format is null
                 ? "The Standard EXE template makes its form in the format it's given, and was given none."
                 : $"The format {format.GetType().FullName} gives no form class for a Standard EXE project's Form1.");

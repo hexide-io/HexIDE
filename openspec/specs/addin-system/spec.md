@@ -289,6 +289,22 @@ Making contexts unloadable is what a future live-unload capability would need.
 - **WHEN** an assembly that the package does not declare is present in the add-in's folder
 - **THEN** it is never loaded from that folder
 
+### Requirement: An add-in SHALL load only files inside its own folder
+The entry and every assembly a package lists SHALL be a relative path that stays inside the package's folder, reached through
+no link below that folder, and SHALL name no device or file stream. A package naming any other SHALL NOT load, SHALL be
+refused before its entry is opened or consent is asked, and SHALL be listed with an error naming the file. This SHALL hold
+for an unsigned package in developer mode too, and SHALL be checked again when the package loads (#6416). The package's own
+folder MAY be a link.
+
+#### Scenario: An unsigned entry above the package
+- **GIVEN** developer mode with unsigned add-ins allowed
+- **WHEN** a package's manifest names its entry `../Other.dll`
+- **THEN** nothing is loaded, consent isn't asked, and its row names `../Other.dll`
+
+#### Scenario: A folder that becomes a link while consent is asked
+- **WHEN** a folder on the way to the entry becomes a link after discovery, and the user then allows the add-in
+- **THEN** it doesn't load, and its row names the entry
+
 ### Requirement: Add-ins SHALL be independently enabled and disabled
 The IDE SHALL let a user disable an add-in without removing it, SHALL persist that choice, and SHALL skip
 disabled add-ins at load. Enablement SHALL be independent of whether the user has consented to the add-in. Disabling
@@ -539,6 +555,19 @@ the registered factory below that package's details.
 - **WHEN** a refused duplicate has the same add-in id as a package that contributed an Options page
 - **THEN** the contributed control appears only on the winning package's row, even if the folders differ only in case
 
+### Requirement: Package folders SHALL be told apart as the add-ins folder tells them apart
+The status and the enabled choice of an add-in SHALL belong to its package folder. Whether two folder names that differ only
+in case are one folder SHALL follow how the add-ins folder itself treats case, not the operating system (#6094). Finding
+that out SHALL write nothing there.
+
+#### Scenario: Turning off a refused duplicate where case is told apart
+- **WHEN** `addins/A` is loaded, `addins/a` was refused as its duplicate, and the user turns off the row of `addins/a`
+- **THEN** `addins/A` stays loaded, now and at the next start
+
+#### Scenario: A choice saved under another spelling where case is ignored
+- **WHEN** an add-in was turned off under another spelling of its folder's name
+- **THEN** it stays off
+
 ### Requirement: Add-in Options details SHALL follow the active IDE language
 The add-in Options page SHALL localize publisher, fallback metadata, toggle, consent, trust reasons
 and status text. It SHALL refresh these properties and load messages when the IDE language changes and
@@ -641,6 +670,23 @@ grant keeps, so only the Basic provider registers one today.
 #### Scenario: An add-in registers a control library
 - **WHEN** a signed third-party add-in registers a control library
 - **THEN** it is refused, and the Components dialog doesn't list it
+
+### Requirement: A component class SHALL be taken at its first answers
+HexIDE SHALL read a component class's role, whether it's a container and its type name once, and SHALL use those answers for
+the registration's checks and everywhere after (#5748, #5609). A type name SHALL be two names with a dot between, such as
+`Acme.Gauge`, each a letter followed by letters, digits and underscores. A class with any other SHALL be refused.
+
+#### Scenario: A plain control later says it's a container
+- **WHEN** an add-in without the grant registers a control whose class then answers that it's a container
+- **THEN** the designer doesn't offer it as a drop target, and it gets no page call
+
+#### Scenario: A control later gives another type name
+- **WHEN** a registered control's class then gives another type name, and a form holding it is saved
+- **THEN** the form's file names the type it registered
+
+#### Scenario: A type name with a line break
+- **WHEN** an add-in registers a class whose type name holds a space or a line break
+- **THEN** the registration is refused, naming the add-in and the name
 
 ### Requirement: A component registration SHALL only add
 A class whose type name a registration holds, in any case and the owner's own included, SHALL be refused, naming both

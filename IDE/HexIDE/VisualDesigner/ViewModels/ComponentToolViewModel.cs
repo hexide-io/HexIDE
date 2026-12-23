@@ -39,7 +39,7 @@ public partial class ComponentToolViewModel : ObservableObject
     public IControlLibrary? Library { get; init; }
 
     /// <summary>The type name a control placed from this button takes: <c>ComctlLib.ProgressBar</c> from COMCTL32.OCX's.</summary>
-    public string? VBTypeName => LibraryTypeName ?? BaseClass?.VBTypeName;
+    public string? VBTypeName => LibraryTypeName ?? BaseClass?.PinnedTypeName();
 
     /// <summary>The library's own type name for the control, where this button places one from a library.</summary>
     public string? LibraryTypeName { get; init; }

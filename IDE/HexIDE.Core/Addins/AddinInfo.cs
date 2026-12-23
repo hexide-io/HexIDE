@@ -34,6 +34,10 @@ public record AddinInfo(
     /// <summary>For a refused package whose chain verifies only under the root it carries: that root's fingerprint
     /// (<see cref="PackageVerificationResult.UnrecognisedRootFingerprint"/>, #5316). Null otherwise.</summary>
     public string? UnrecognisedRootFingerprint { get; init; }
+
+    /// <summary>True when that root is one HexIDE used before and has retired
+    /// (<see cref="PackageVerificationResult.UnrecognisedRootIsRetired"/>, #6360).</summary>
+    public bool UnrecognisedRootIsRetired { get; init; }
 }
 
 public enum AddinStatus

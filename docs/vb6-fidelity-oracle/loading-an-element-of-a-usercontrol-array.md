@@ -110,3 +110,36 @@ then unloaded.
 
 **So an element whose Show never ran gets no Hide** (discriminating: `Load, Visible = True, Unload`; rules out Hide
 following the `Visible` property). Neither assignment of `Visible` raised anything while the form was still loading.
+
+### An element unloaded from another's Show, Hide or Terminate (2026-12-22, #7760, SP6)
+
+**The question.** When a handler in one element unloads another element, or itself, in what order do the events come, and
+does any element's Hide or Terminate come twice?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-docs). The two builds logged the same lines. `uc1(0)` is on the form, and `Form_Load` loads `uc1(1)` and `uc1(2)` and sets each
+Visible. The program then shows the form and unloads it. Each element logs Show, Hide and Terminate with its index, which it
+read in InitProperties or ReadProperties. One handler per project runs `Unload Form1.uc1(n)` under
+`On Error Resume Next`, once, and logs `Err.Number` and `uc1.Count` after it. Every project is a run of its own.
+
+Without any such handler, the form's showing logs `show0, show1, show2`, and its unload `hide0, terminate0, hide1,
+terminate1, hide2, terminate2`.
+
+| The handler | Runs | Logged | The Unload's error, and `uc1.Count` after it |
+|---|---|---|---|
+| element 0's Show | `Unload uc1(1)` | `show0, terminate1, show2`; at form unload, 0 and 2 only | 0, 2 |
+| element 1's Show | `Unload uc1(2)` | `show0, show1, terminate2`; at form unload, 0 and 1 only | 0, 2 |
+| element 0's Hide | `Unload uc1(1)` | `hide0, hide1, terminate1, terminate0, hide2, terminate2` | 0, 2 |
+| element 1's Hide | `Unload uc1(1)`, itself | `hide0, terminate0, hide1`, and the program ended there | 0, 1 |
+| element 2's Hide | `Unload uc1(1)` | the usual six | **340**, 1 |
+| element 0's Terminate | `Unload uc1(1)` | the usual six, with `hide1, terminate1` inside the Unload | 0, 2 |
+| element 1's Terminate | `Unload uc1(1)`, itself | the usual six | 0, 1 |
+| element 2's Terminate | `Unload uc1(1)` | the usual six | **340**, 1 |
+
+**What it shows.**
+- **No element's Hide or Terminate comes twice,** whichever handler unloads it.
+- **The Unload raises the element's events before the next line runs,** inside a handler too.
+- **An element unloaded before its own Show gets no Show,** and gets Terminate alone.
+- **An element the form has already torn down has left the array:** unloading it again is 340, "Control array element
+  doesn't exist". Unloading itself from its own Terminate is no error.
+- **An element that unloads itself in Hide ends the program.** In both builds the Unload returned with no error, nothing more was
+  logged, and the process was gone. Why wasn't looked into. It reads as a VB6 crash, not as a rule to follow.
