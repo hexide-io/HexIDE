@@ -1580,9 +1580,22 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// </summary>
     internal static string AskingToRunReply(IReadOnlyList<HexIDE.IDE.UntrustedFile> asking) =>
         "Not started: a security prompt is open, asking the person whether to run code that came from outside this computer ("
-        + string.Join(", ", asking.Select(NamedWithOrigin))
+        + NamedWithOrigins(asking)
         + "). Whether to run it is their security decision. The run starts by itself if they allow it; if they decline, "
         + "nothing runs, and the next start asks again.";
+
+    /// <summary>The most files a reply names from a security prompt, which lists them all (#8048).</summary>
+    internal const int MostNamedFiles = 5;
+
+    /// <summary>
+    /// The files a security prompt names, for a reply that says it's open: how many when there are more than
+    /// <see cref="MostNamedFiles"/>, and the first of them. A project of a thousand downloaded files gave all of them in every reply.
+    /// </summary>
+    internal static string NamedWithOrigins(IReadOnlyList<HexIDE.IDE.UntrustedFile> files) =>
+        files.Count <= MostNamedFiles
+            ? string.Join(", ", files.Select(NamedWithOrigin))
+            : $"{files.Count} files, all listed in the prompt; the first {MostNamedFiles} are "
+              + string.Join(", ", files.Take(MostNamedFiles).Select(NamedWithOrigin));
 
     /// <summary>A file a security prompt names, with where it came from, as the prompt says it.</summary>
     internal static string NamedWithOrigin(HexIDE.IDE.UntrustedFile file) =>
@@ -1600,7 +1613,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// </summary>
     internal static string AskingToResumeReply(IReadOnlyList<HexIDE.IDE.UntrustedFile> asking) =>
         "Not resumed: a security prompt is open, asking the person whether to run code that came from outside this computer ("
-        + string.Join(", ", asking.Select(NamedWithOrigin))
+        + NamedWithOrigins(asking)
         + "), which this resume would save for the debug adapter to apply. Whether to run it is their security decision. If "
         + "they allow it, the edited modules are saved and the program resumes by itself; if they decline, nothing is saved, "
         + "the program stays paused, and Immediate says why.";
