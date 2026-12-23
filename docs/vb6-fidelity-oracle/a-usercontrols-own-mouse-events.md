@@ -39,4 +39,37 @@ MouseMoves each form raised as it was shown. The numbers below are Button, then 
 
 - **HitTest is only for a windowless control.** In a `BackStyle` 0 control with a window its handler never ran, and the form got the click.
 
+### The release: onto another control, and when a handler changes things first (the same day)
+
+Another program, 77 steps with real input. Native and p-code wrote the same lines, except that a Form_MouseMove after a control changed in its Click came once in one and twice in the other.
+
+**Pressed on a client area and released on a control.** From the UserControl's own area onto each kind of control in it, and from the form onto each kind on it, the control under the
+pointer has a MouseMove with Button 0 and its own coordinates: a Label, TextBox, CheckBox, OptionButton, ListBox, CommandButton, Frame, PictureBox and Image. A scroll bar and a ComboBox
+have no such event. The one that was pressed has no Click, and the focus stays with it.
+
+**A control with `BackStyle` 0 and a window:**
+
+| Input | VB6 |
+|---|---|
+| move over, or click, **its disabled Label** | **the control's own** MouseMove, or MouseDown, MouseUp, Click and MouseMove, and the control gets the focus |
+| the same on a Shape with a solid fill, or on one its code made with `Load` | the control's own too |
+| press on the Shape, release on the disabled Label | MouseDown, MouseMove, MouseUp, **Click** |
+| the same where there's nothing | the form's |
+
+**A control that changes in its own handler,** clicked at 900, 900, which is 7260, 1020 on the form:
+
+| What it does | VB6 |
+|---|---|
+| Click moves it away | its MouseDown, MouseUp, Click, then **Form_MouseMove** `0 7260 1020` |
+| Click sets `BackStyle` 0, or `Extender.Visible` False | the same, with the Form_MouseMove once or twice |
+| MouseDown hides it, or sets `BackStyle` 0 | its MouseDown, MouseMove `1 900 900`, MouseUp `1 900 900`, **no Click**, Form_MouseMove |
+| MouseDown moves it away | its MouseDown, MouseMove `1 -1740 -480`, MouseUp `1 -1740 -480`, no Click, Form_MouseMove |
+
+**Two that overlap:** a press on the one behind, released where the one in front covers it, gives the one behind its MouseUp and no Click, and the one in front a MouseMove. A click
+where both are is the front one's.
+
+**`ScaleMode` 0,** 160 by 80 across 2400 by 1200 twips: a click gave `60 60` for 900, 900 in the element on the form and in the one made by `Load`.
+
+**In HexIDE** the MouseMoves Windows adds because a window moved, hid or changed under a still pointer aren't raised: the ones with Button 1 in the last table, and the second Form_MouseMove.
+
 **In HexIDE before #7936** none of UserControl_MouseDown, MouseUp, MouseMove, Click and DblClick ran.
