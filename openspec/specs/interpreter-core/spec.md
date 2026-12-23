@@ -3214,6 +3214,24 @@ Focus on a menu item SHALL preserve that value.
 Measured focus on ordinary forms in [oracle PR #7396](https://github.com/hexide-io/HexIDE/pull/7396),
 cases kmt and kmn. The form's own `ActiveControl` follows by inference.
 
+### Requirement: Access keys on a running form
+Alt and a letter that a control's caption marks SHALL answer on every running form, for each letter the caption marks and
+whether or not it's underlined, as measured in [#7908](https://github.com/hexide-io/HexIDE/issues/7908). A disabled or hidden control, and a
+Label whose UseMnemonic is False, SHALL have none.
+
+#### Scenario: A Label or a Frame
+- **WHEN** the letter belongs to one Label or Frame
+- **THEN** the focus SHALL move to the next control in tab order that the Tab key would stop at, wrapping to the first
+- **AND** a CommandButton or a CheckBox there SHALL be clicked, its Click before its GotFocus
+
+#### Scenario: A letter that two controls share
+- **WHEN** two or more enabled, visible controls mark the letter
+- **THEN** each press SHALL go to the next of them after the focus in tab order, round and round, and click nothing
+
+#### Scenario: The KeyDown of the letter
+- **WHEN** a control answers to the letter
+- **THEN** the control that had the focus SHALL get no KeyDown for it
+
 ### Requirement: App logging SHALL implement the measured file modes
 App.StartLogging and App.LogEvent SHALL implement the file output and mode/path values measured in
 [#2552](https://github.com/hexide-io/HexIDE/issues/2552). App.LogMode SHALL be a Long and App.LogPath a String;

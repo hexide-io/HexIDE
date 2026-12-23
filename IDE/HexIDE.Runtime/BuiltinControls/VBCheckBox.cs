@@ -25,6 +25,15 @@ public class VBCheckBox : CheckBox
         set => SetValue(ValueProperty, value);
     }
 
+    /// <summary>Alt and a letter its caption marks. Click comes before the focus moves (measured, #7947).</summary>
+    protected override void OnAccessKey(Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        base.OnAccessKey(e);
+        Focus();
+    }
+
+    internal void PressAccessKey() => OnAccessKey(new Avalonia.Interactivity.RoutedEventArgs());
+
     protected override void OnClick()
     {
         base.OnClick();   // toggles IsChecked (user interaction only — a programmatic IsChecked/Value set skips this)

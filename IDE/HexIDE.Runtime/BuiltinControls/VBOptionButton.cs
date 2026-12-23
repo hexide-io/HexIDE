@@ -162,6 +162,16 @@ public class VBOptionButton : RadioButton
         }
     }
 
+    /// <summary>Alt and a letter its caption marks. It takes the focus first, which selects it (measured, #7947).</summary>
+    protected override void OnAccessKey(Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        Focus();
+        if (IsChecked != true)
+            base.OnAccessKey(e);
+    }
+
+    internal void PressAccessKey() => OnAccessKey(new Avalonia.Interactivity.RoutedEventArgs());
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);

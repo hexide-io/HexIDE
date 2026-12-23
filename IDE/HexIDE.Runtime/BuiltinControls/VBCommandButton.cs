@@ -27,6 +27,15 @@ public class VBCommandButton : Button
     private ContentPresenter? captionPresenter;
     private ClassicBorderDecorator? buttonEdge;
 
+    /// <summary>Alt and a letter its caption marks. Click comes before the focus moves (measured, #7947).</summary>
+    protected override void OnAccessKey(Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        base.OnAccessKey(e);
+        Focus();
+    }
+
+    internal void PressAccessKey() => OnAccessKey(new Avalonia.Interactivity.RoutedEventArgs());
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         if (buttonEdge != null)
