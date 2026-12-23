@@ -104,6 +104,9 @@ public partial class ProjectRunnerService : IProjectRunnerService
     /// <inheritdoc />
     public ErrorLocation? FailureLocation => reportedFailure?.Failure.Location;
 
+    private IReadOnlyList<DeferredProcedure> deferredUntilFirstCall = [];
+    IReadOnlyList<DeferredProcedure> IProjectRunnerService.DeferredUntilFirstCall => runHandle is null ? [] : deferredUntilFirstCall;
+
     private (ProjectDefinition Project, RunFailure Failure)? reportedFailure;
     (ProjectDefinition Project, RunFailure Failure)? IProjectRunnerService.ReportedFailure => reportedFailure;
 
@@ -438,6 +441,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
                 return;
             }
 
+            deferredUntilFirstCall = start.DeferredUntilFirstCall;
             var run = start.Run!;
             RunHandle = new ActionDisposable(run.End);
             failure = await run.RunToEndAsync();

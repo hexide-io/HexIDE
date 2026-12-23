@@ -293,6 +293,29 @@ public sealed class RunEngineRegistrationTests : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    // #7297: what a registered engine left for its first call reaches the runner, which holds it while that program runs.
+    [AvaloniaFact]
+    public void What_an_engine_left_for_its_first_call_reaches_the_runner_while_the_program_runs()
+    {
+        var engines = Service(Grant("a"));
+        var engine = Engine();
+        var left = new List<DeferredProcedure> { new("Bad", "Syntax error", new ErrorLocation("Module1", 4)) };
+        engine.Prepare(default!).ReturnsForAnyArgs(RunStart.Started(new HeldRun([]), left));
+        left.Clear();
+        var debugger = new DebuggerForwarder(engines);
+        var runner = Runner(new RunEngineForwarder(engines, debugger), debugger);
+        using var registration = engines.Register(_ => engine, Owner("a"));
+        IProjectRunnerService service = runner;
+        service.DeferredUntilFirstCall.Should().BeEmpty();
+
+        runner.RunProject(Project());
+
+        service.DeferredUntilFirstCall.Should().Equal(new DeferredProcedure("Bad", "Syntax error", new ErrorLocation("Module1", 4)));
+        runner.EndProject();
+        Dispatcher.UIThread.RunJobs();
+        service.DeferredUntilFirstCall.Should().BeEmpty("no program is running");
+    }
+
     // #7311's fail direction: an engine with no separate compile step leaves the overload to IRunEngine's default, and
     // Start With Full Compile then starts the program as F5 would.
     [AvaloniaFact]

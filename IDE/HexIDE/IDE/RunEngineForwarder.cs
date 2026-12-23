@@ -117,7 +117,7 @@ internal sealed class RunEngineForwarder : IRunEngine, IDesignerRunEngine
             return start;
         var tracked = new TrackedRun(registered, run);
         registered.ActiveRun = tracked;
-        return RunStart.Started(tracked);
+        return RunStart.Started(tracked, start.DeferredUntilFirstCall);
     }
 
     /// <summary>
