@@ -149,6 +149,7 @@
     "Str.PropDesc.UseMaskColor": "Of de maskerkleur wordt gebruikt.",
     "Str.PropDesc.Index": "Index van het element in de besturingselementmatrix, of leeg voor een los besturingselement.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland vereiste native Wayland, maar er kon geen Wayland-scherm worden bereikt: {0}. Stel HEXIDE_PLATFORM in op x11 of auto, of verwijder de variabele.",
-    "Str.Standalone.DownloadedCodeRefused": "De code van dit project is van buiten deze computer afkomstig en wordt hier daarom niet uitgevoerd: {0}. Start HexIDE.Standalone met --allow-downloaded om de code toch uit te voeren."
+    "Str.Standalone.DownloadedCodeRefused": "De code van dit project is van buiten deze computer afkomstig en wordt hier daarom niet uitgevoerd: {0}. Start HexIDE.Standalone met --allow-downloaded om de code toch uit te voeren.",
+    "Str.Look.Retro": "Retro"
   }
 }

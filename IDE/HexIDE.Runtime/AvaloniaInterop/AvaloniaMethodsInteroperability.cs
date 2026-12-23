@@ -282,6 +282,7 @@ public static class AvaloniaMethodsInteroperability
             if (!AvaloniaInteroperability.TrySetFromMove(c, property, args[i]))
                 throw new NotImplementedException($"The Move method is not implemented for {VBProps.GetName(c) ?? c.GetType().Name}");
         }
+        ControlPositions.EnforceMinimumAfterMove(c);
         return Vb6Value.Nothing;
     }
 

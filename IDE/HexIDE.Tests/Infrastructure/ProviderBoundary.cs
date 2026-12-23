@@ -33,6 +33,8 @@ internal static class ProviderBoundary
         ["HexIDE.TwinBasic"] = ProjectKind.Product,
         ["HexIDE.TestAddin"] = ProjectKind.Product,
         ["HexIDE.Runtime"] = ProjectKind.Provider,
+        // The provider's look for the IDE's chrome (#7491): control themes, and no interpreter.
+        ["HexIDE.Basic.Look"] = ProjectKind.Provider,
         ["HexIDE.Standalone"] = ProjectKind.Provider,
         ["HexIDE.VbLspServer"] = ProjectKind.Provider,
         ["HexIDE.Tests"] = ProjectKind.IdeTest,
@@ -191,6 +193,20 @@ public class ProviderBoundaryTests
 #endif
         var message = ProviderBoundary.Compare(rows, listed, checkRemoved);
         (message.Length == 0).Should().BeTrue("{0}\nThe regenerated listing is at {1}.", message, written);
+    }
+
+    // The rows above leave out a provider's reference to another, and the runner is one: with this one, every program made with
+    // HexIDE would carry a look it can't show.
+    [Fact]
+    public void Only_the_desktop_app_references_the_providers_look()
+    {
+        var ide = Path.Join(ProviderTestSort.Root(), "IDE");
+        var referencing = Directory.EnumerateFiles(ide, "*.csproj", SearchOption.AllDirectories)
+            .Where(path => XDocument.Load(path).Descendants().Any(element => element.Name.LocalName == "ProjectReference"
+                && ((string?)element.Attribute("Include") ?? "").EndsWith("HexIDE.Basic.Look.csproj", StringComparison.OrdinalIgnoreCase)))
+            .Select(Path.GetFileNameWithoutExtension);
+
+        referencing.Should().Equal("HexIDE.Desktop");
     }
 
     [Fact]

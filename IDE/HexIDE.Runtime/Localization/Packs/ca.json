@@ -149,6 +149,7 @@
     "Str.PropDesc.UseMaskColor": "Si s'utilitza el color de màscara.",
     "Str.PropDesc.Index": "Índex de l’element de la matriu de controls, o buit per a un control simple.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland requeria Wayland natiu, però no s’ha pogut accedir a cap pantalla Wayland: {0}. Establiu HEXIDE_PLATFORM a x11 o auto, o suprimiu la variable.",
-    "Str.Standalone.DownloadedCodeRefused": "El codi d'aquest projecte prové de fora d'aquest ordinador, així que no s'executa aquí: {0}. Per executar-lo igualment, inicieu HexIDE.Standalone amb --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "El codi d'aquest projecte prové de fora d'aquest ordinador, així que no s'executa aquí: {0}. Per executar-lo igualment, inicieu HexIDE.Standalone amb --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

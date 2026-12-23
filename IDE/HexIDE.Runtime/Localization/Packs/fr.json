@@ -149,6 +149,7 @@
     "Str.PropDesc.UseMaskColor": "Indique si la couleur du masque est utilisée.",
     "Str.PropDesc.Index": "Indice de l’élément du tableau de contrôles, ou vide pour un contrôle simple.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland imposait Wayland natif, mais aucun affichage Wayland n’a pu être joint : {0}. Définissez HEXIDE_PLATFORM sur x11 ou auto, ou supprimez la variable.",
-    "Str.Standalone.DownloadedCodeRefused": "Le code de ce projet provient de l'extérieur de cet ordinateur ; il n'est donc pas exécuté ici : {0}. Pour l'exécuter quand même, lancez HexIDE.Standalone avec --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "Le code de ce projet provient de l'extérieur de cet ordinateur ; il n'est donc pas exécuté ici : {0}. Pour l'exécuter quand même, lancez HexIDE.Standalone avec --allow-downloaded.",
+    "Str.Look.Retro": "Rétro"
   }
 }

@@ -506,11 +506,11 @@ public class VBWindowContext : IModuleExecutionRoot
     }
 
     // This window's own: a form loaded again has a new window and context, and its object's flags are that one's.
-    private bool unloaded;
+    internal bool Unloaded { get; private set; }
 
     /// <summary>Whether the window's Timers run: from its form's Load to its Unload, shown or not (measured, #8066), and not once the
     /// program's end has closed it.</summary>
-    internal bool RunsTimers => !unloaded && !windowClosed && instance is { FormLoaded: true };
+    internal bool RunsTimers => !Unloaded && !windowClosed && instance is { FormLoaded: true };
 
     /// <summary>Whether the form unloaded itself during its start, as <c>Unload Me</c> in Form_Load does.</summary>
     internal bool UnloadedDuringStart => instance is { FormUnloaded: true };
@@ -614,10 +614,11 @@ public class VBWindowContext : IModuleExecutionRoot
     private async Task CompleteUnload(VbObject form)
     {
         form.FormLoaded = false;
-        unloaded = true;
+        Unloaded = true;
         FormLoadChanged();
         await StopControls();
         form.FormUnloaded = true;
+        form.FormUnloads++;
         HoldControls(form);
         // A form's own hide clears ownership first: Avalonia hides a window's owned windows with it, and an unloaded owner
         // must not take the modal form it owns off the screen (#4618 review).
@@ -877,7 +878,7 @@ public class VBWindowContext : IModuleExecutionRoot
         }
         Events.Raise(name, async () =>
         {
-            if (interpreter is null || RunIsOver() || unloaded || EnsureInstance().FormUnloaded)
+            if (interpreter is null || RunIsOver() || EnsureInstance().FormUnloaded)
                 return;
             await Dispatch(async () =>
             {
@@ -1046,10 +1047,11 @@ public class VBWindowContext : IModuleExecutionRoot
     {
         if (interpreter is null)
             return;
+        var unloads = instance?.FormUnloads ?? 0;
         Events.Raise(name, async () =>
         {
             var form = EnsureInstance();
-            if (RunIsOver() || unloaded || form.FormUnloaded || Program is not null && !form.FormLoaded)
+            if (RunIsOver() || form.FormUnloads != unloads || form.FormUnloaded || Program is not null && !form.FormLoaded)
                 return;
             await Dispatch(async () =>
             {
@@ -1072,6 +1074,7 @@ public class VBWindowContext : IModuleExecutionRoot
         var form = EnsureInstance();
         if (onDispatch is null && form.FindEventHandler(name) is null)
             return;
+        var unloads = form.FormUnloads;
         // The event is the form's: its own procedure of that name, run on its instance (#822). A context that was never
         // started, as a test's is, runs the declarations first; a started one ran them in StartAsync. The arguments are
         // worked out inside the dispatch, so one HexIDE can't work out is refused as the run's error (#974).
@@ -1079,7 +1082,8 @@ public class VBWindowContext : IModuleExecutionRoot
         {
             // An event that waited while the run ended runs nothing, and neither does one for a form that has unloaded,
             // whose window and controls VB6 has destroyed, or, in a program, one not loaded yet, which has none (#822).
-            if (RunIsOver() || unloaded || form.FormUnloaded || Program is not null && !form.FormLoaded)
+            // The reload case was measured in VB6 for Form_LostFocus and Form_Deactivate only (#7748).
+            if (RunIsOver() || form.FormUnloads != unloads || form.FormUnloaded || Program is not null && !form.FormLoaded)
                 return;
             // Asked at its turn, not when it was raised (#1344).
             if (when is not null && !when())
@@ -1120,6 +1124,9 @@ public class VBWindowContext : IModuleExecutionRoot
             Work().ListenErrors();
             return;
         }
+        // A tick left from before an unload doesn't stand for the reloaded form's own (#7748).
+        if (coalescing == EventCoalescing.Timer && unloads > 0)
+            key = $"{key ?? name} #{unloads}";
         // One handler at a time: at once if nothing runs or the running handler's own code raised it, else in turn (#766).
         Events.Raise(key ?? name, Work, coalescing, coalescing == EventCoalescing.Timer ? form : null);
     }

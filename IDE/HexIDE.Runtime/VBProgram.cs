@@ -636,7 +636,8 @@ public sealed class VBProgram : IFormProgram
     /// <param name="context">The form activated.</param>
     public void Activated(VBWindowContext context)
     {
-        if (ReferenceEquals(active, context) || context.FormInstance is not { FormLoaded: true })
+        // A window whose form has unloaded can still report an activation, when that form is loaded again in another.
+        if (ReferenceEquals(active, context) || context.Unloaded || context.FormInstance is not { FormLoaded: true })
             return;
         var previous = active;
         active = context;

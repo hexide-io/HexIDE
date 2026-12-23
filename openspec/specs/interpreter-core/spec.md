@@ -2595,6 +2595,19 @@ unmeasured, an MDI child's (#7839), and the absent Data runtime control remain o
 The filesystem lists SHALL apply their measured floors. Assigning DriveListBox Height SHALL raise 383
 ([#164](https://github.com/hexide-io/HexIDE/issues/164)).
 
+Assigning Left or Top or calling Move SHALL enforce both measured floors on a TextBox, CommandButton, CheckBox
+or HScrollBar and the width floor on the default Dropdown Combo, even if the position stays the same
+([#7911](https://github.com/hexide-io/HexIDE/issues/7911)). The default ComboBox SHALL retain its read-only height.
+
+#### Scenario: A saved narrow TextBox moves on a Pixel form
+
+- **GIVEN** a Pixel form with a TextBox saved at Left 8 and Width 81 twips
+- **THEN** its initial Width reads 5.4 pixels
+- **WHEN** Left is assigned 10.5 pixels
+- **THEN** the Width reads 10 pixels
+- **WHEN** the form switches to Twips
+- **THEN** the TextBox reads Left 158 and Width 150
+
 #### Scenario: The default TextBox is assigned a tiny size
 
 - **WHEN** a TextBox in MS Sans Serif 8.25 with its default border receives Width 7 and Height 7 on a twips form
@@ -3224,6 +3237,30 @@ as not implemented.
 - **THEN** Print # writes "Error 5" and Write # writes "#ERROR 5#"
 - **AND** implicit string coercion still raises 13
 
+### Requirement: A control where a value is wanted SHALL be its default member
+
+An intrinsic control given to a built-in function, a statement, a method, a property or a parameter that takes a value SHALL be the value of its
+default member, bound early or late: the Text of a TextBox, ListBox or ComboBox, the Caption of a Label or Frame, the Value of a CheckBox, OptionButton,
+CommandButton or scroll bar, a Shape's Shape, a Timer's Enabled, a Line's Visible, a DriveListBox's Drive, a DirListBox's Path, a FileListBox's FileName,
+and Long 0 for a PictureBox or Image with no picture. `TypeName`, `IsObject`, `Array`, `CVar`, the choices of `IIf`, `Choose` and `Switch`, a Variant
+parameter and a Collection's `Add` SHALL keep the control. A control whose default isn't implemented SHALL refuse, naming its type and #790, and SHALL
+never be converted as an object of the host's.
+Where a value is wanted, `Is` aside, Nothing SHALL raise 91, a form 450 and a control that has been removed 735. `Switch` SHALL convert its conditions
+in turn, and none after the first that holds.
+Measured in [the default member oracle](../../../docs/vb6-fidelity-oracle/a-control-where-a-value-is-wanted-is-its-default-member.md#a-control-given-to-a-function-a-statement-or-a-method-2026-12-23-8112-sp6).
+
+#### Scenario: Testing whether a box is empty
+- **WHEN** a TextBox holds no text and the program runs `If Len(Text1) = 0 Then`
+- **THEN** the condition is True, and it is False once the box holds text
+
+#### Scenario: Asking about the control itself
+- **WHEN** `TypeName(Text1)`, `IsObject(Text1)` or `TypeName(Switch(True, Text1))` runs
+- **THEN** each answers about the TextBox, not its text
+
+#### Scenario: A picture box holding a picture, given to a function
+- **WHEN** `Trim(Picture1)` or `VarType(Picture1)` runs under On Error Resume Next with a picture loaded
+- **THEN** execution refuses, naming PictureBox and #790
+
 ### Requirement: Timer, Line and empty Image defaults in Let assignments
 
 Let SHALL read a Timer's Enabled and a Line's Visible as Booleans, and an empty Image's Picture default as Long 0.
@@ -3244,7 +3281,7 @@ The rules are measured in [the intrinsic-control default oracle](../../../docs/v
 `Print #`, `Debug.Print`, paused Immediate `?` and `&` SHALL read intrinsic control defaults supported in these contexts.
 `Write #` SHALL write a Boolean control default as a Boolean and other modeled control defaults as quoted Strings,
 using Let-to-String coercion. An intrinsic control with an unimplemented default in these contexts SHALL refuse
-with #790, including Timer, Line and Image.
+with #790, such as an Image or a PictureBox holding a picture.
 The output rules are measured in [#5385](https://github.com/hexide-io/HexIDE/issues/5385).
 
 #### Scenario: Writing a numeric default and an explicit property
@@ -3256,10 +3293,9 @@ The output rules are measured in [#5385](https://github.com/hexide-io/HexIDE/iss
 
 `+ - * / \ Mod ^ = <> < > <= >= And Or Xor Eqv Imp Like Not` and unary `-`
 SHALL read modeled intrinsic control defaults, typed early-bound and Variant late-bound.
-Defaults unmodeled for operands SHALL refuse with #790, including Timer, Line and Image. `Is` SHALL compare references.
+Defaults unmodeled for operands SHALL refuse with #790, such as those of an Image or a PictureBox holding a picture. `Is` SHALL compare references.
 Integer/Boolean `Mod` SHALL follow p-code. These rules are measured in
 [#5504](https://github.com/hexide-io/HexIDE/issues/5504).
-Conditions, loop bounds, Select Case and conversion functions are outside this change.
 
 #### Scenario: Numeric and String defaults participate in addition
 - **WHEN** a CheckBox at 1 is added to 2, or a TextBox containing "12" is added to "1"
@@ -3462,6 +3498,8 @@ Switching between forms by Show, SetFocus, Hide of the active form or a window-s
 raise the old control's LostFocus, the old form's Deactivate, the new form's Activate, then the new
 control's GotFocus (#3932, the same measured rows). These events SHALL wait until the running handler
 returns, Form_Load included (#8066).
+Unload SHALL discard the window's posted Form_LostFocus and Form_Deactivate, even if the form
+loads again before the queue is drained ([#7748, measured on ordinary forms and MDI children](https://github.com/hexide-io/HexIDE/issues/7748)).
 
 #### Scenario: Show another form and return by Hide
 - **WHEN** Form1's handler shows Form2 and prints a line after Show
@@ -3473,6 +3511,14 @@ returns, Form_Load included (#8066).
 - **WHEN** an empty form is shown and then another of the program's forms is activated
 - **THEN** the empty form raises Activate followed by GotFocus on showing
 - **AND** it raises LostFocus followed by Deactivate on the switch
+
+#### Scenario: Unload a form before its posted focus events run
+- **GIVEN** Form1 is active and neither form has focusable controls
+- **WHEN** a program shows Form2, unloads Form1 and calls DoEvents
+- **THEN** Form2 raises Activate and GotFocus and Form1's posted LostFocus and Deactivate are discarded
+- **WHEN** the program also shows Form1 again before DoEvents and sets its caption
+- **THEN** Form2 raises Activate, GotFocus, LostFocus and Deactivate, followed by Form1's Activate and GotFocus
+- **AND** Form1 retains the caption set after its reload
 
 ### Requirement: An accepted file dialog SHALL move the current folder
 
@@ -3493,7 +3539,7 @@ its drive the current drive, unless `Flags` holds `cdlOFNNoChangeDir` (#7870,
 
 A TextBox and a MaskEdBox SHALL keep their caret and selection when the focus leaves and when it comes back, by Tab as by any other way (#8025, #8027,
 [measured](../../../docs/vb6-fidelity-oracle/a-text-boxs-selection-and-the-focus.md)). While the focus is elsewhere the selection SHALL be drawn only when
-HideSelection is False. A ComboBox with an edit box SHALL select all its text each time the focus comes to it. A click on a Toolbar or an UpDown SHALL
+HideSelection is False. A ComboBox with an edit box SHALL select all its text each time the focus comes to it. That edit box SHALL take a press anywhere in the ComboBox but its border and its button, above or below the text too, and only the button SHALL open the list (#8140). A click on a Toolbar or an UpDown SHALL
 leave the focus where it is. So SHALL a menu, which raises no LostFocus or GotFocus as it opens and closes (#8037); while one is open, a letter SHALL
 choose its item and never a control on the form, even after the menu's own Click has moved the focus.
 
