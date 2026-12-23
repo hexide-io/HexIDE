@@ -338,33 +338,6 @@ public class ByRefArrayFieldTests : BaseVBTestFixture
         AssertDebugLog([expected]);
     }
 
-    // Found beside VB6 with 660 random sequences of stores, ReDims, Erases and record copies made during a call.
-    [Theory]
-    [InlineData("R.D", "ReDim a(2 To 4)", "0 2 4")]
-    [InlineData("R.D()", "ReDim a(2 To 4)", "0 2 4")]
-    [InlineData("R.D()", "a(1) = 5", "0 0 1")]
-    [InlineData("R.F", "ReDim a(4 To 6)", "10 0 2")]
-    [InlineData("R.F", "ReDim Preserve a(1)", "10 0 2")]
-    public async Task A_Variant_parameter_shares_the_array_field_and_its_fixed_bounds(string argument, string change, string expected)
-    {
-        await Run(Records + $$"""
-            Sub Change(a As Variant)
-                On Error Resume Next
-                {{change}}
-                Debug.Print Err.Number & " " & LBound({{argument.TrimEnd('(', ')')}}) & " " & UBound({{argument.TrimEnd('(', ')')}})
-            End Sub
-            Sub Main()
-                ReDim R.D(1)
-                R.F(1) = 9
-                Change {{argument}}
-                Debug.Print R.D(LBound(R.D)) & R.D(UBound(R.D)) & R.F(1)
-            End Sub
-            Main
-            """);
-
-        AssertDebugLog([expected, change == "a(1) = 5" ? "059" : "009"]);
-    }
-
     // An array that came through a Variant leaves the field the array it was declared as: its elements keep their type, one of
     // them passed ByRef still locks it, and both spellings still pass the field.
     [Theory]
@@ -398,6 +371,7 @@ public class ByRefArrayFieldTests : BaseVBTestFixture
                 Touch R.D(1)
                 Debug.Print R.D(1) & " " & UBound(R.D)
                 Grow R.D, 2
+                Debug.Print UBound(R.D)
                 Grow R.D(), 3
                 Debug.Print UBound(R.D)
                 On Error Resume Next
@@ -407,25 +381,7 @@ public class ByRefArrayFieldTests : BaseVBTestFixture
             Main
             """);
 
-        AssertDebugLog([new Vb6Value(10L), "7 1", new Vb6Value(3L), new Vb6Value(6L)]);
-    }
-
-    [Theory]
-    [InlineData("R.D")]
-    [InlineData("R.D()")]
-    [InlineData("R.F()")]
-    public async Task A_ParamArray_shares_the_array_field_with_or_without_parentheses(string argument)
-    {
-        await Run(Records + $"""
-            Sub Change(ParamArray a() As Variant)
-                a(0)(1) = 5
-            End Sub
-            ReDim R.D(1)
-            Change {argument}
-            Debug.Print {argument.TrimEnd('(', ')')}(1)
-            """);
-
-        AssertDebugLog([new Vb6Value(5L)]);
+        AssertDebugLog([new Vb6Value(10L), "7 1", new Vb6Value(2L), new Vb6Value(3L), new Vb6Value(6L)]);
     }
 
     [Theory]

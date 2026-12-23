@@ -435,8 +435,7 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   A matching ByRef array parameter shares the field, including a fixed-length String array
   ([#8045, measured native and p-code](https://github.com/hexide-io/HexIDE/issues/8045)). ReDim and Erase through
   the parameter reach the field, and ReDim of a fixed field raises 10. The parameter follows the array now held
-  by the field during a call, including after `R = Q` replaces the record holding `R.D`. A `Variant` parameter and a
-  ParamArray share the field too, with or without parentheses (`R.D()`). Replacing the whole record while the
+  by the field during a call, including after `R = Q` replaces the record holding `R.D`. Replacing the whole record while the
   parameter holds a field of an array's element, of a `With` or of a nested record remains
   [#8031](https://github.com/hexide-io/HexIDE/issues/8031).
   Array fields have indexed reads/writes and whole-array store checks. Constant-expression Type-field bounds

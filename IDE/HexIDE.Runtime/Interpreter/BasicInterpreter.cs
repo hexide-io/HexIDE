@@ -3211,10 +3211,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // A UDT field (#1451) or an array element (#1455) is shared the same way, by a slot that reads and writes it
                 // for the whole call: given to a ByRef parameter of its type, or an untyped or Variant one. One of another type
                 // is VB6's compile error "ByRef argument type mismatch" (measured), and is copied here, as a variable is.
-                var target = arg.Ref ?? arg.ArrayFieldWithParentheses;
-                // A Type's array field matches by its whole array type, just as an array variable does (#8045). A Variant parameter
-                // shares it too, and a fixed one still refuses a ReDim there.
-                var arrayField = target is UdtFieldRef { IsVariant: false } ? arg.Value.Value as VBArray : null;
+                var target = arg.Ref ?? (p.IsArray ? arg.ArrayFieldWithParentheses : null);
+                // A Type's array field matches by its whole array type, just as an array variable does (#8045).
+                var arrayField = p.IsArray && target is UdtFieldRef { IsVariant: false } ? arg.Value.Value as VBArray : null;
                 bool refAliasable = !aliasable && p.ByRef && target is not null
                     && (p.DeclaredType is null || p.DeclaredType == Vb6Value.ValueType.EmptyVariant
                         || p.DeclaredType == (arrayField is not null ? arg.Value.Type : target.DeclaredType));
@@ -3329,7 +3328,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         var state = ExecutionContext.State;
         if (arg.Location is { } location && !state.IsConstant(location) && !state.IsReadOnly(location) && !state.IsParamArray(location))
             return new SlotRef(state, location);
-        if ((arg.Ref ?? arg.ArrayFieldWithParentheses) is { } target)
+        if (arg.Ref is { } target)
         {
             var refSlot = state.AllocRef(target, callee);
             refSlots.Add(refSlot);

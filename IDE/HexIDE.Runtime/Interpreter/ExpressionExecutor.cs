@@ -3052,7 +3052,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                         captureReference(reference);
                     continue;
                 }
-                // `Grow R.D()` names the whole field, for an array parameter or a Variant one (#8045).
+                // `Grow R.D()` names the whole field for an array parameter (#8045).
                 if (captureReference is not null && m == members[^1] && !current.HeldAsVariant
                     && current.Value is VBArray && groups is [null] && indexed.ambiguousIdentifier() is not null
                     && indexed.typeHint() is null && indexed.dictionaryCallStmt() is null)
