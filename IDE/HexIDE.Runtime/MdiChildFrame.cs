@@ -263,13 +263,42 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         PressOrder.Raise(() => control.ExecuteSub(ComponentBaseClass.GotFocusEvent));
     }
 
+    public Control? FocusedControl => focusedControl;
+
+    public bool FocusMoved(Control? control)
+    {
+        if (control is not null)
+            ActiveControl = control;
+        if (!IsActive)
+            return false;
+        if (control is not null)
+            workspace?.ParentForm.BlurControl();
+        focusedControl = control;
+        return true;
+    }
+
+    /// <summary>Another child is taking the focus. What a UserControl raises inside itself comes when the returned action is run, after
+    /// that child's GotFocus; the form's own LostFocus comes now (measured, #8063).</summary>
+    internal Action? BlurForAnotherChild()
+    {
+        if (focusedControl is not VBUserControl left)
+        {
+            BlurControl();
+            return null;
+        }
+        focusedControl = null;
+        return UserControlFocus.LeaveForAnotherChild(this, left);
+    }
+
     public void BlurControl(Control? next = null)
     {
         if (next is not null)
             ActiveControl = next;
         var previous = focusedControl;
         focusedControl = null;
-        if (previous is not null)
+        if (previous is VBUserControl left)
+            UserControlFocus.Leave(this, left);
+        else if (previous is not null)
             PressOrder.Raise(() => previous.ExecuteSub(ComponentBaseClass.LostFocusEvent));
     }
 

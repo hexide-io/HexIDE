@@ -288,8 +288,21 @@ public class VBWindowContext : IModuleExecutionRoot
         FirstFocusableControl()?.Focus();
     }
 
+    // With a UserControl on the form, not one inside it: its TabIndex is its own (#8063).
     internal Control? FirstFocusableControl() =>
-        Window is null ? null : UserControlFocus.Stops(EnsureInstance().Controls).FirstOrDefault();   // Not one inside a UserControl, whose TabIndex is its own.
+        Window is null ? null
+        : EnsureInstance().Controls is { } own && own.All.Any(UserControlMembers.IsUserControl) ? UserControlFocus.Stops(own).FirstOrDefault()
+        : Window.GetLogicalDescendants().OfType<Control>()
+            .Where(c => TabOrder.HasTabStop(c) && TabOrder.GetTabStop(c)
+                && c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
+            .OrderBy(TabOrder.Get).FirstOrDefault();
+
+    /// <summary>The form is shown for the first time: a UserControl that is to have its focus is entered before Activate (measured, #8063).</summary>
+    internal void EnterFirstControl()
+    {
+        if (!initiallyFocused && Window is IRuntimeFormView view && FirstFocusableControl() is VBUserControl first)
+            UserControlFocus.Entering(view, first);
+    }
 
     private bool formFocused;
 
@@ -592,6 +605,8 @@ public class VBWindowContext : IModuleExecutionRoot
 
     private async Task CompleteUnload(VbObject form)
     {
+        if (Window is IRuntimeFormView leaving)
+            await UserControlFocus.Unloading(leaving);
         form.FormLoaded = false;
         await StopControls();
         form.FormUnloaded = true;

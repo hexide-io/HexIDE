@@ -19,7 +19,7 @@ internal static class UserControlKeys
         var hasUserControls = form.All.Any(UserControlMembers.IsUserControl);
         // Keep valid file indices, including holes left by controls with no TabIndex. Out-of-range indices take
         // the free places in form order, as cmdOut (17 -> 3) and Command1 (16 -> 8) did in the measured probe.
-        var indexed = form.All.Where(TabOrder.HasTabIndex).ToList();
+        var indexed = form.All.Where(c => TabOrder.HasTabIndex(c) || TabOrder.Get(c) < int.MaxValue).ToList();   // A grid's saved one counts too.
         var used = indexed.Where(c => TabOrder.Get(c) < indexed.Count).Select(TabOrder.Get).ToHashSet();
         foreach (var control in indexed.Where(c => hasUserControls && TabOrder.Get(c) >= indexed.Count))
         {
@@ -126,9 +126,11 @@ internal static class UserControlKeys
         for (var level = path.Count - 1; level >= 0; level--)
         {
             var controls = level == 0 ? form : (path[level - 1] as VBUserControl)?.Context?.FormInstance?.Controls;
-            var place = TabOrder.Get(path[level]);
+            // Two controls with one TabIndex go in file order.
+            var order = (controls?.All ?? []).OrderBy(TabOrder.Get).ToList();
+            var place = order.IndexOf(path[level]);
             var stops = UserControlFocus.Stops(controls).Where(c => !ReferenceEquals(c, path[level])).ToList();
-            var next = back ? stops.FindLast(c => TabOrder.Get(c) < place) : stops.Find(c => TabOrder.Get(c) > place);
+            var next = back ? stops.FindLast(c => order.IndexOf(c) < place) : stops.Find(c => order.IndexOf(c) > place);
             if (level == 0)
                 next ??= back ? stops.LastOrDefault() : stops.FirstOrDefault();
             if (next is not null)

@@ -292,9 +292,12 @@ internal sealed class MdiWorkspace : Canvas
         if (Unloading)
             return;
         using var posting = (next ?? previous)?.Context.Events.Posting();
+        if (next is not null)
+            UserControlFocus.Entering(next);
+        Action? leaving = null;
         if (previous is not null && !unloading)
         {
-            previous.BlurControl();
+            leaving = previous.BlurForAnotherChild();
             previous.Context.BlurForm();
             if (!ReferenceEquals(previous, pendingDeactivate))
                 previous.Context.ExecuteFormEvent("Deactivate");
@@ -308,15 +311,18 @@ internal sealed class MdiWorkspace : Canvas
                 ParentForm.BlurControl();
                 next.RestoreControlFocus();
                 next.Context.FocusFormWithoutControl(raiseEvent: false);
+                leaving?.Invoke();
                 return;
             }
             deferred?.Context.ExecuteFormEvent("Deactivate");
             ParentForm.BlurControl();
+            next.Context.EnterFirstControl();
             next.Context.ExecuteFormEvent("Activate");
             next.Context.FocusFirstControl();
             next.RestoreControlFocus();
             next.Context.FocusFormWithoutControl();
         }
+        leaving?.Invoke();
     }
 
     private void UpdateMenuBar()

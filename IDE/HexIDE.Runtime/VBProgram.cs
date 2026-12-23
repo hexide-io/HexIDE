@@ -644,11 +644,15 @@ public sealed class VBProgram : IFormProgram
         // shown before it is activated, so a Show's Resize has run by then. An MDI form shown by a child's Show inside its
         // own Load is not that exception: its Activate waits for the Load (oracle PR #7187, qj and qk).
         using var posting = context.Loading && !posted ? null : Events.Posting();
+        // A UserControl the focus comes back to is entered before anything else (measured, #8063).
+        if (context.Window is IRuntimeFormView returning)
+            AvaloniaInterop.UserControlFocus.Entering(returning);
         // Own both ends of the control focus switch: native focus can arrive before or after activation (#3932).
         (previous?.Window as IRuntimeFormView)?.BlurControl();
         previous?.BlurForm();
         previous?.ExecuteFormEvent("Deactivate");
         context.ShowControls();
+        context.EnterFirstControl();
         context.ExecuteFormEvent("Activate");
         context.FocusFirstControl();
         (context.Window as IRuntimeFormView)?.RestoreControlFocus();
