@@ -38,11 +38,11 @@ public partial class VB6BuiltIns
         // QBColor(n) for n in 0 to 15, coerced as CInt does (7.5 is 8, 40000 is 6), and 5 outside it. A Long, as RGB.
         d["QBColor"] = (_, a, _) =>
         {
-            var n = Convert.ToInt32(NarrowNum(a[0], VT.Integer).Value);
+            var n = Convert.ToInt32(NumericArgument(a[0], VT.Integer).Value);
             if (n is < 0 or > 15) throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
             return new Vb6Value(QBColors[n]);
         };
     }
 
-    private static long ColorComponent(Vb6Value v) => Convert.ToInt32(NarrowNum(v, VT.Integer).Value);
+    private static long ColorComponent(Vb6Value v) => Convert.ToInt32(NumericArgument(v, VT.Integer).Value);
 }
