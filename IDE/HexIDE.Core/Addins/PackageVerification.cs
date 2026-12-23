@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using HexIDE.IO;
 
 namespace HexIDE.Addins;
 
@@ -36,6 +37,20 @@ public static class PackageVerification
     public static PackageVerificationResult Verify(string packageDirectory, string? rootPublicKeyBase64,
                                                    string? firstPartyPublicKeyBase64 = null)
     {
+        // Before the first read. Opening a link, or even asking whether what it names is there, reaches that place, another
+        // computer included, and this runs at every start for packages that end up refused too (#7804).
+        try
+        {
+            if (FirstLink(packageDirectory) is { } link)
+                return new(PackageVerdict.Untrusted, null, null, null, $"'{link}' is a link, and a package may not hold one")
+                    { LinkInPackage = link };
+        }
+        catch (DirectoryNotFoundException) { return new(PackageVerdict.Untrusted, null, null, null, "addin.json not found"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return new(PackageVerdict.Untrusted, null, null, null, $"package not fully enumerable: {ex.Message}");
+        }
+
         var manifestPath = Path.Combine(packageDirectory, "addin.json");
         if (!File.Exists(manifestPath))
             return new(PackageVerdict.Untrusted, null, null, null, "addin.json not found");
@@ -278,6 +293,32 @@ public static class PackageVerification
         catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException)
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// The first link anywhere in the package, as a path within it, or null when there is none. The listing follows none. The
+    /// package's own folder may be a link: that's the folder the user installed. A folder with no manifest isn't a package, so
+    /// it is searched no further.
+    /// </summary>
+    private static string? FirstLink(string packageDirectory)
+    {
+        var entries = FolderEntries.List(packageDirectory);
+        if (!entries.Exists(entry => string.Equals(Path.GetFileName(entry.Path), "addin.json", StringComparison.OrdinalIgnoreCase)))
+            return null;
+        var folders = new Stack<string>();
+        while (true)
+        {
+            foreach (var entry in entries)
+            {
+                if (Links.IsLink(entry))
+                    return Path.GetRelativePath(packageDirectory, entry.Path).Replace('\\', '/');
+                if (entry.IsDirectory)
+                    folders.Push(entry.Path);
+            }
+            if (!folders.TryPop(out var next))
+                return null;
+            entries = FolderEntries.List(next);
         }
     }
 

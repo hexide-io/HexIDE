@@ -15,7 +15,7 @@ namespace HexIDE.Runtime.Integration.Tests.Views;
 // VB6 SP6, native and p-code: re2 and rf2 in docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
 public class MDIWindowListTests
 {
-    private const string OwnItems = """
+    internal const string OwnItems = """
               Begin VB.Menu mnuCascade
                  Caption = "&Cascade"
               End
@@ -40,7 +40,7 @@ public class MDIWindowListTests
         Next
         """;
 
-    private static string Menus(string ownItems = "") => $"""
+    internal static string Menus(string ownItems = "") => $"""
            Begin VB.Menu mnuFile
               Caption = "&File"
            End
@@ -252,7 +252,7 @@ public class MDIWindowListTests
         window.GetVisualDescendants().OfType<Menu>().SelectMany(menu => menu.Items.OfType<MenuItem>())
             .Single(item => Equals(item.Header, "&Window"));
 
-    private static string[] VisibleItems(VBFormRuntime window) =>
+    internal static string[] VisibleItems(VBFormRuntime window) =>
         WindowMenu(window).Items.OfType<Control>().Where(control => control.IsVisible).Select(control =>
         {
             if (control is Separator)

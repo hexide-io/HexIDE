@@ -12,13 +12,16 @@ public static class ConditionalCompiler
     /// <summary>
     /// <paramref name="source"/> with its conditional compilation applied under <paramref name="constants"/>. A directive's
     /// error is a compile error, raised here, as the module loads and before anything runs, naming
-    /// <paramref name="moduleName"/> and the line.
+    /// <paramref name="moduleName"/> and the line. A run never passes <paramref name="stop"/>: it needs the answer, however
+    /// long that takes. The code window's greying does (#6180).
     /// </summary>
-    public static PreprocessedSource Preprocess(string source, CompilationConstants constants, string? moduleName = null)
+    /// <exception cref="OperationCanceledException"><paramref name="stop"/> was cancelled while a condition was read.</exception>
+    public static PreprocessedSource Preprocess(string source, CompilationConstants constants, string? moduleName = null,
+        CancellationToken stop = default)
     {
         try
         {
-            return HexIDE.Language.ConditionalCompilation.Preprocess(source, new Evaluator(constants));
+            return HexIDE.Language.ConditionalCompilation.Preprocess(source, new Evaluator(constants, stop));
         }
         catch (ConditionalCompilationException e)
         {
@@ -26,12 +29,12 @@ public static class ConditionalCompiler
         }
     }
 
-    private sealed class Evaluator(CompilationConstants constants) : IConstantEvaluator<VB6Parser.ValueStmtContext, Vb6Value>
+    private sealed class Evaluator(CompilationConstants constants, CancellationToken stop) : IConstantEvaluator<VB6Parser.ValueStmtContext, Vb6Value>
     {
-        public VB6Parser.ValueStmtContext? Parse(string text) => ConstantExpression.TryParse(text);
+        public VB6Parser.ValueStmtContext? Parse(string text) => ConstantExpression.TryParse(text, stop: stop);
 
         VB6Parser.ValueStmtContext? IConstantEvaluator<VB6Parser.ValueStmtContext, Vb6Value>.ParseWithSource(
-            string text, Func<int, ReadOnlyMemory<char>> prefixAt) => ConstantExpression.TryParse(text, prefixAt);
+            string text, Func<int, ReadOnlyMemory<char>> prefixAt) => ConstantExpression.TryParse(text, prefixAt, stop);
 
         public Vb6Value Evaluate(VB6Parser.ValueStmtContext expression, Func<string, Vb6Value> lookup) =>
             Reported(() => ConstantExpression.Evaluate(expression, lookup, constants.CallsReadZero));

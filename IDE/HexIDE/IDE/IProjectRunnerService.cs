@@ -144,6 +144,12 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     // The runner has already released the project when it reports a failed start or an ended run.
     internal (ProjectDefinition Project, RunFailure Failure)? ReportedFailure => null;
 
+    /// <summary>
+    /// The procedures the program now running was started without, since they don't compile (#7297). Each raises its error
+    /// when it's first called. Empty when nothing runs in the IDE. For automation: the IDE itself says nothing, as VB6 doesn't.
+    /// </summary>
+    internal IReadOnlyList<DeferredProcedure> DeferredUntilFirstCall => [];
+
     /// <summary>The project currently running, or null when nothing is.</summary>
     ProjectDefinition? RunningProject { get; }
 }

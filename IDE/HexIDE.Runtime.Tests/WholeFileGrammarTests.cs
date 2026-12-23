@@ -355,7 +355,7 @@ public class WholeFileGrammarTests
     {
         try
         {
-            new SyntaxChecker().Run(ConditionalCompiler.Preprocess(source, CompilationConstants.Vb6).Text);
+            new SyntaxChecker().Run(ConditionalCompiler.Preprocess(source, CompilationConstants.Vb6, stop: TestContext.Current.CancellationToken).Text);
             return null;
         }
         catch (VBCompileErrorException e)

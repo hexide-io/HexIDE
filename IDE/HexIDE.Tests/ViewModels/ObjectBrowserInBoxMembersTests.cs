@@ -133,10 +133,7 @@ public class ObjectBrowserInBoxMembersTests
         library.Name.Returns("Acme");
         library.Guid.Returns(AcmeGuid);
         library.Version.Returns("1.0");
-        library.IsNamedBy(Arg.Any<ObjectReference>()).Returns(call => call.Arg<ObjectReference>().Names(AcmeGuid));
-        library.IsNamedBy(Arg.Any<VbReference>()).Returns(call =>
-            string.Equals(call.Arg<VbReference>().Guid, AcmeGuid, StringComparison.OrdinalIgnoreCase)
-            && call.Arg<VbReference>().Version == "1.0");
+        library.File.Returns("ACME.OCX");
         var registry = new ComponentRegistry { Grants = [new("acme", Composed: true) { TypeNamespaces = ["Acme"] }] };
         registry.RegisterLibrary(library, () => [gauge], new HexIDE.Addins.AddinOrigin("acme", "Acme") { IsComposed = true });
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
