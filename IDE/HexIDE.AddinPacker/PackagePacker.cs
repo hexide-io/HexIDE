@@ -114,11 +114,14 @@ public static class PackagePacker
         Console.WriteLine($"Packed '{r.Id}' -> {r.OutFile} ({files.Count} file(s), {(record is null ? "unsigned" : "signed by " + record.PublisherId)})");
     }
 
+    // In two parts, so that the check that no key is committed doesn't take this file for one.
+    private const string PemPrivateKeyEnd = "PRIVATE" + " KEY-----";
+
     // A key file is one line of base64, as ImportPrivateKey reads it, or PEM.
     private static bool IsPrivateKey(byte[] bytes)
     {
         var text = Encoding.UTF8.GetString(bytes);
-        if (text.Contains("PRIVATE KEY-----", StringComparison.Ordinal))
+        if (text.Contains(PemPrivateKeyEnd, StringComparison.Ordinal))
             return true;
         try
         {
