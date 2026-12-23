@@ -124,12 +124,13 @@ public sealed class Vb6ToolchainDiagnosticsTests : IDisposable
 
     private StubbedBuild BuildAsking(MessageBoxResult answer) => BuildAsking(answer, out _);
 
-    private StubbedBuild BuildAsking(MessageBoxResult answer, out CodeTrust trust)
+    private StubbedBuild BuildAsking(MessageBoxResult answer, out CodeTrust trust, string? marked = null)
     {
         _windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(),
             Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt).Returns(answer);
         var strings = Localization();
-        var asks = trust = new CodeTrust(_windows, strings, path => string.Equals(path, Form1Path, StringComparison.OrdinalIgnoreCase));
+        var asks = trust = new CodeTrust(_windows, strings, path =>
+            marked is null ? string.Equals(path, Form1Path, StringComparison.OrdinalIgnoreCase) : Path.GetFileName(path) == marked);
         return (StubbedBuild)WithVb6ExePath(() => new StubbedBuild(
             _lsp, _windows, strings, new Vb6CompilerRun(0, ""), asks));
     }
@@ -178,6 +179,25 @@ public sealed class Vb6ToolchainDiagnosticsTests : IDisposable
         var outcome = await ReportedMake(before);
         outcome.WhyNot.Should().Be("permission to build code from outside this computer was declined");
         outcome.BoxOpen.Should().BeFalse();
+    }
+
+    // VB6 compiles a designer, which HexIDE keeps as a line and never opens, so both of VB6's builds ask about one (#7964).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_VB6_build_asks_about_a_downloaded_designer_HexIDE_never_opens(bool run)
+    {
+        var build = BuildAsking(MessageBoxResult.No, out _, marked: "Report.dsr");
+        var project = ProjectWithTwoForms();
+        project.UnknownPreSectionLines.Add((0, "Designer=Report.dsr"));
+
+        if (run)
+            await build.RunWithVb6Async(project);
+        else
+            await build.MakeWithVb6Async(project);
+
+        AskedWith(run ? "Str.CodeTrust.Prompt" : "Str.CodeTrust.BuildPrompt");
+        build.Builds.Should().Be(0);
     }
 
     // The caller used to wait until it gave up, and couldn't tell an open security prompt from a hang (#7715).
