@@ -178,7 +178,7 @@ public class FormSerializer
                   + "component claimed by two parents. Refusing to write a corrupted .frm.");
 
             var inBox = component.BaseClass as InBoxComponentClass;
-            vb.Begin(inBox?.TypeNameOf(component) ?? component.BaseClass.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty)!,
+            vb.Begin(inBox?.TypeNameOf(component) ?? component.VBTypeName, component.GetPropertyOrDefault(VBProperties.NameProperty)!,
                 unwritableQuotedProperties is null ? null : PropertyText.AddressedName(component));
             vb.BeginSortedProperties();
             WriteAllProperties(vb, component, citations, EncodeTextRecord, isSubMenu, formFont: formFont);
@@ -402,9 +402,12 @@ public class FormSerializer
         "Copy Pen", "Merge Pen Not", "Merge Pen"
     ];
 
-    private static string? LoadedComment(ComponentInstance instance, string name, object? value) =>
+    private static FormDeserializer.LoadedPropertyComment? LoadedPropertyText(ComponentInstance instance, string name, object? value) =>
         instance.GetPropertyOrDefault(FormDeserializer.LoadedPropertyCommentsProperty) is { } comments
-        && comments.TryGetValue(name, out var loaded) && Equals(value, loaded.Value) ? loaded.Text : null;
+        && comments.TryGetValue(name, out var loaded) && Equals(value, loaded.Value) ? loaded : null;
+
+    private static string? LoadedComment(ComponentInstance instance, string name, object? value) =>
+        LoadedPropertyText(instance, name, value)?.Text;
 
     private static bool IsUnchangedInheritedFont(ComponentInstance instance, VBFont controlFont, VBFont? formFont) =>
         controlFont == formFont && controlFont == instance.GetPropertyOrDefault(FormDeserializer.InheritedFontProperty);
@@ -576,12 +579,19 @@ public class FormSerializer
                         continue;
                     }
 
+                    var loaded = LoadedPropertyText(instance, prop.Name, boxedValue);
+                    if (loaded?.VerbatimLine is { } coordinate)
+                    {
+                        vb.WriteVerbatimProperty(prop.Name, [coordinate]);
+                        continue;
+                    }
+
                     // Enums carry VB6's own name for the value as a trailing comment. Vb6EnumNames returns
                     // null for anything it cannot name — an unattributed member, or a number outside the
                     // enum, which a designer file may perfectly well contain — and the writer then emits a
                     // bare value. A missing comment is a difference; a wrong one is a lie.
                     vb.WriteProperty(prop.Name, prop.PropertyType, boxedValue,
-                        LoadedComment(instance, prop.Name, boxedValue) ?? Vb6EnumNames.For(boxedValue));
+                        loaded?.Text ?? Vb6EnumNames.For(boxedValue));
                 }
             }
         }

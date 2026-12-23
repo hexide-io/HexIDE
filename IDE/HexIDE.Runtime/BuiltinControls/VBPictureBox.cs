@@ -97,6 +97,8 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
         set
         {
             // Validate before replacing the picture. Initial loading sets AutoSize afterwards (#922).
+            if (AutoSize)
+                MdiFormLayout.Of(this)?.RefuseRightBoxChange(this, "AutoSize");
             var size = AutoSize ? PictureBoxComponentClass.AutoSizePixels(value, ClientBorderStyle) : null;
             SetValue(PictureDataProperty, value);
             ApplyAutoSize(size);
@@ -105,6 +107,7 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
 
     internal void SetRuntimeAutoSize(bool value)
     {
+        MdiFormLayout.Of(this)?.RefuseRightBoxChange(this, "AutoSize");
         var size = value && !AutoSize ? PictureBoxComponentClass.AutoSizePixels(PictureData, ClientBorderStyle) : null;
         AutoSize = value;
         ApplyAutoSize(size);

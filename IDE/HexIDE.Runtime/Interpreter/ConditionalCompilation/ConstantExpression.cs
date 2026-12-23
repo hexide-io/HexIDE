@@ -34,11 +34,14 @@ internal static class ConstantExpression
     /// The expression <paramref name="text"/> holds, or null where it holds none: a line whose expression does not parse is
     /// not a directive to vb6.exe, which compiles it as code, or skips it in an inactive branch (measured, <c>#If (( Then</c>).
     /// </summary>
-    internal static VB6Parser.ValueStmtContext? TryParse(string text)
+    internal static VB6Parser.ValueStmtContext? TryParse(string text, Func<int, ReadOnlyMemory<char>>? prefixAt = null)
     {
         if (text.Length == 0)
             return null;
-        var lexer = new VB6Lexer(new AntlrInputStream(text));
+        var input = prefixAt is not null && text.Contains('\t')
+            ? new SourceLiteralText.DirectiveInput(text, prefixAt)
+            : new AntlrInputStream(text);
+        var lexer = new VB6Lexer(input);
         lexer.RemoveErrorListeners();
         lexer.AddErrorListener(Refusal.Instance);
         // #990 reserves Scale in ordinary code. Its use as a directive name is unmeasured;

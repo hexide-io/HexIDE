@@ -425,6 +425,21 @@ whole chain verifies under it. Such a package SHALL be refused like any other un
 - **WHEN** a package's chain leads to the root it carries, but a file's hash doesn't match
 - **THEN** the refusal names the hash mismatch, not the root
 
+### Requirement: A refusal SHALL say when the root is one HexIDE has retired
+HexIDE SHALL keep the fingerprints of the roots it has retired, apart from the roots it trusts. When a refused package's
+whole chain verifies under the root it carries and that root's fingerprint is on the retired list, the refusal SHALL say
+the root is no longer used and that the add-in's publisher needs to sign it again. The verdict SHALL stay the same, and
+the retired list SHALL never make a package trusted.
+
+#### Scenario: A package signed under a retired root
+- **WHEN** a package's whole chain verifies under the root it carries, and HexIDE has retired that root
+- **THEN** the package is refused as any unverified one is, and Options → Add-Ins says its publisher needs to sign it
+  again, not that a newer HexIDE may trust it
+
+#### Scenario: A retired root's key copied into another package
+- **WHEN** a package carries a retired root's public key, but its chain wasn't signed under it
+- **THEN** the package is refused as an invalid signature, and nothing says the root is retired
+
 ### Requirement: A root key a package carries SHALL never be trusted
 The verifier SHALL NOT trust, remember or decide anything by a root key a package carries. Nothing SHALL offer to trust
 it, and no message SHALL say such an add-in is genuine, because a newer HexIDE's root and a forger's look alike.

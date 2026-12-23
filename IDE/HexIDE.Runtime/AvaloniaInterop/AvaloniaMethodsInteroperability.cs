@@ -102,8 +102,9 @@ public static class AvaloniaMethodsInteroperability
         }
         if (c is VBListView listView && Components.InBox.ListViewComponentClass.Instance.Member(method) is not null)
             return listView.CallMember(method, args);
-        if (c is VBUpDown && (method.Equals("OLEDrag", StringComparison.OrdinalIgnoreCase)
-                              || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase)))
+        if (c is VBImageList or VBFlatScrollBar or VBUpDown && method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase))
+            throw Components.InBox.InBoxComponentClass.AboutBoxRefusal(VB6BuiltIns.ControlTypeName(c));
+        if (c is VBUpDown && method.Equals("OLEDrag", StringComparison.OrdinalIgnoreCase))
             throw new NotImplementedException($"UpDown {method} is not implemented (#1093)");
         if (c is VBAnimation animation && method.ToLowerInvariant() is "open" or "play" or "stop" or "close" or "oledrag" or "aboutbox")
             return animation.Call(method, args);
@@ -111,14 +112,18 @@ public static class AvaloniaMethodsInteroperability
         {
             if (method.Equals("SetFocus", StringComparison.OrdinalIgnoreCase))
                 throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-            if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase) && args.Count == 0)
+            if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase))
             {
+                if (args.Count != 0)
+                {
+                    var error = VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment;
+                    if (receiver is { } flatReceiver && !ExpressionExecutor.IsLateBoundMemberRead(flatReceiver))
+                        throw new VBCompileErrorException(error.Description);
+                    throw new VBRunTimeException(error);
+                }
                 c.InvalidateVisual();
                 return Vb6Value.Nothing;
             }
-            if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase)
-                || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase))
-                throw new NotImplementedException($"FlatScrollBar {method} is not implemented (#1097)");
         }
         if (c is VBDTPicker && (method.Equals("OLEDrag", StringComparison.OrdinalIgnoreCase)
                                 || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase)))
@@ -126,7 +131,8 @@ public static class AvaloniaMethodsInteroperability
         if (c is VBMaskEdBox && Components.InBox.MaskedEdBoxComponentClass.Instance.Member(method) is not null)
             throw VBMaskEdBox.Refused(method);
         if (c is VBTimer)
-            TimerMembers.RefuseMethod(method);
+            throw TimerMembers.MethodError(method, args.Count,
+                receiver is { } timerReference && ExpressionExecutor.IsLateBoundMemberRead(timerReference));
 
         if (c is VBTabStrip strip && TabStripMembers.IsOwn(method))
         {
@@ -241,9 +247,11 @@ public static class AvaloniaMethodsInteroperability
     /// </summary>
     private static Vb6Value Move(Control c, IReadOnlyList<Vb6Value> args)
     {
+        var layout = MdiFormLayout.Of(c);
+        layout?.RefuseRightBoxChange(c, "Move");
         if (MdiFormLayout.OfBar(c) is not null)
             throw MDIFormRunRefusal.For($"MDIForm ({VB6BuiltIns.ControlTypeName(c)} Move)");
-        if (c is VBPictureBox && MdiFormLayout.Of(c)?.SharesEdge(c) == true)
+        if (c is VBPictureBox box && layout?.SharesEdge(box) == true)
             throw MDIFormRunRefusal.For("MDIForm (PictureBox Move on a shared edge)");
         // #1474: a TextBox's optional gap, by name or position, raises 448 before anything moves.
         if (c is VBTextBox && args.Skip(1).Any(a => a.IsMissing))
@@ -303,6 +311,8 @@ public static class AvaloniaMethodsInteroperability
         // #4793, docs/vb6-fidelity-oracle/a-forms-move.md: 384 only while shown; a never-shown form still moves.
         if (form.IsVisible && form.WindowState != WindowState.Normal)
             throw new VBRunTimeException(new VBStandardError(384, "A form can't be moved or sized while minimized or maximized"));
+        if (args.Count >= 3)
+            FormRoot.View(form)?.Context.MdiLayout?.RefuseRightBoxChange(form, "Move");
         for (var i = 0; i < args.Count; i++)
         {
             if (AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is not double twips)
@@ -332,6 +342,7 @@ public static class AvaloniaMethodsInteroperability
     /// </summary>
     private static Vb6Value ZOrder(Control c, IReadOnlyList<Vb6Value> args)
     {
+        MdiFormLayout.Of(c)?.RefuseRightBoxChange(c, "ZOrder");
         if (args.Count > 1)
             throw new NotImplementedException("The ZOrder method with more than one argument is not implemented");
         var position = 0;

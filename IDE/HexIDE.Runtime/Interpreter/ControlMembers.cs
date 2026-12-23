@@ -178,9 +178,15 @@ internal static class ControlMembers
         if (control is VBShape or VBLine && memberIdentifier.Equals("MousePointer", StringComparison.OrdinalIgnoreCase))
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
 
-        if (control is VBTimer && TimerMembers.TryGet(control, memberIdentifier, out var timerValue,
-                throughObject: string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)))
-            return timerValue;
+        if (control is VBTimer)
+        {
+            TimerMembers.RefuseUnmeasuredRead(memberName, parenthesized: memberName != memberIdentifier);
+            if (TimerMembers.TryGet(control, memberIdentifier, out var timerValue,
+                    throughObject: ExpressionExecutor.IsLateBoundMemberRead(variable)))
+                return timerValue;
+        }
+        if (AvaloniaInteroperability.IsScrollBarColour(control, memberName))
+            throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
 
         AvaloniaInterop.UserControlMembers.Check(variable, memberIdentifier, reading: true);
         if (AvaloniaInterop.UserControlMembers.TryGet(control, memberIdentifier, out var userControlValue))
@@ -244,10 +250,15 @@ internal static class ControlMembers
     {
         var control = (Control)variable.Value!;
         var throughObject = variable.HeldAsVariant || string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
-        if (MdiFormLayout.OfBar(control) is not null
+        if (MdiFormLayout.OfBar(control) is { } barLayout
             && (memberIdentifier.ToLowerInvariant() is "width" or "left" or "top"
                 || control is VBStatusBar && memberIdentifier.ToLowerInvariant() is "align" or "height"))
+        {
+            barLayout.RefuseRightBoxChange(control, memberIdentifier);
             throw MDIFormRunRefusal.For($"MDIForm ({VB6BuiltIns.ControlTypeName(control)} {memberIdentifier} assignment)");
+        }
+        if (memberIdentifier.Equals("Container", StringComparison.OrdinalIgnoreCase))
+            UserControlContainers.CheckRightBoxContainerChange(control, value);
         if (control is VBCommonDialog dialog && dialog.TrySetProperty(memberIdentifier, value, throughObject)) return true;
         // FlatScrollBar's typed stores report Null differently through Object (#1097, oracle PR #5507).
         if (control is VBFlatScrollBar && throughObject && value.IsNull
@@ -281,7 +292,7 @@ internal static class ControlMembers
             }
         }
         if (control is VBTimer)
-            TimerMembers.CheckWrite(memberIdentifier);
+            TimerMembers.CheckWrite(memberIdentifier, value, ExpressionExecutor.IsLateBoundMemberRead(variable));
 
         UserControlMembers.Check(variable, memberIdentifier);
         if (UserControlMembers.TrySet(control, memberIdentifier, value))

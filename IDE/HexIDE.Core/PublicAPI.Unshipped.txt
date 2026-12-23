@@ -1,6 +1,8 @@
 #nullable enable
 HexIDE.Addins.AddinInfo.UnrecognisedRootFingerprint.get -> string?
 HexIDE.Addins.AddinInfo.UnrecognisedRootFingerprint.init -> void
+HexIDE.Addins.AddinInfo.UnrecognisedRootIsRetired.get -> bool
+HexIDE.Addins.AddinInfo.UnrecognisedRootIsRetired.init -> void
 HexIDE.Addins.AddinLaunchConfiguration.AppliesSavedEditsOnResume.get -> bool
 HexIDE.Addins.AddinLaunchConfiguration.AppliesSavedEditsOnResume.init -> void
 HexIDE.Addins.AddinProjectComponent
@@ -58,6 +60,8 @@ HexIDE.Addins.ObjectBrowserLibrary.Name.init -> void
 HexIDE.Addins.ObjectBrowserLibrary.ObjectBrowserLibrary(string! Name, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HexIDE.Addins.LibraryMember!>?>!>! Members) -> void
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootFingerprint.get -> string?
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootFingerprint.init -> void
+HexIDE.Addins.PackageVerificationResult.UnrecognisedRootIsRetired.get -> bool
+HexIDE.Addins.PackageVerificationResult.UnrecognisedRootIsRetired.init -> void
 HexIDE.Addins.RevokedSets.KeyFingerprints.get -> string![]!
 HexIDE.Addins.RevokedSets.KeyFingerprints.init -> void
 HexIDE.Addins.ServerChatToolResult.ReasonArguments.get -> object![]?
@@ -553,6 +557,7 @@ HexIDE.Runtime.BuiltinTypes.VBCursorType.SizeNWSE = 8 -> HexIDE.Runtime.BuiltinT
 HexIDE.Runtime.BuiltinTypes.VBCursorType.SizeWE = 9 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
 HexIDE.Runtime.BuiltinTypes.VBCursorType.UpArrow = 10 -> HexIDE.Runtime.BuiltinTypes.VBCursorType
 HexIDE.Runtime.Components.ComponentInstance.SetPreservedChildText(int index, string! text) -> void
+HexIDE.Runtime.Components.ComponentInstance.VBTypeName.get -> string!
 HexIDE.Runtime.Components.ComponentMember
 HexIDE.Runtime.Components.ComponentMember.ComponentMember(string! Name, HexIDE.Runtime.Components.ComponentMemberKind Kind, bool HexIdeOnly) -> void
 HexIDE.Runtime.Components.ComponentMember.HexIdeOnly.get -> bool
