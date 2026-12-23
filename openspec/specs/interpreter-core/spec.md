@@ -2476,6 +2476,19 @@ The form's desktop-dependent floor and the absent Data runtime control remain ou
 The filesystem lists SHALL apply their measured floors. Assigning DriveListBox Height SHALL raise 383
 ([#164](https://github.com/hexide-io/HexIDE/issues/164)).
 
+Assigning Left or Top or calling Move SHALL enforce both measured floors on a TextBox, CommandButton, CheckBox
+or HScrollBar and the width floor on the default Dropdown Combo, even if the position stays the same
+([#7911](https://github.com/hexide-io/HexIDE/issues/7911)). The default ComboBox SHALL retain its read-only height.
+
+#### Scenario: A saved narrow TextBox moves on a Pixel form
+
+- **GIVEN** a Pixel form with a TextBox saved at Left 8 and Width 81 twips
+- **THEN** its initial Width reads 5.4 pixels
+- **WHEN** Left is assigned 10.5 pixels
+- **THEN** the Width reads 10 pixels
+- **WHEN** the form switches to Twips
+- **THEN** the TextBox reads Left 158 and Width 150
+
 #### Scenario: The default TextBox is assigned a tiny size
 
 - **WHEN** a TextBox in MS Sans Serif 8.25 with its default border receives Width 7 and Height 7 on a twips form
