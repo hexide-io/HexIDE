@@ -5067,8 +5067,25 @@ and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). Hide, Show
 The fitted cascade wraps and applies to other saved
 `Client` values by design. Pointer activation and the minimize and restore buttons use the same transitions as the
 corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line SHALL refuse with #5313 before
-Initialize. Maximizing or showing a child modally, assigning its `Left`, `Top`, `Width` or
-`Height`, calling `Move` or `Arrange`, and a child's cancellation of a parent unload SHALL refuse with #5313.
+Initialize. Maximizing or showing a child modally, calling `Arrange`, and a child's cancellation of a parent unload
+SHALL refuse with #5313.
+
+#### Scenario: Set the bounds of an MDI child
+
+- **WHEN** a program assigns an MDI child's `Left`, `Top`, `Width` or `Height`, or calls `Move`
+- **THEN** the bounds SHALL use whole twips relative to the workspace, with a minimum outer size of 2040 by 585 twips for a sizable child, 630 by 585 for a sizable tool window and none for the other border styles
+- **AND** the outer bounds SHALL read back in twips, with `ScaleWidth` and `ScaleHeight` derived from the whole-pixel extent less the frame
+- **AND** a size that changes in whole pixels SHALL raise one child Resize within the statement, including while hidden or in Load, while a smaller change or a position change alone raises none
+- **AND** a shown child outside the workspace by a whole pixel, counted from half of one, SHALL update its scroll bars without raising the parent's Resize or changing activation or stacking
+- **AND** a minimized child SHALL retain its normal bounds and raise error 384 after `Move` checks argument types or a property assignment converts its value
+- **AND** `Move` SHALL validate all arguments before applying any bounds and follow the ordinary form's named-argument rules
+
+#### Scenario: Open an MDI child of each BorderStyle
+
+- **WHEN** an MDI child is shown with a fixed border, or with none
+- **THEN** it SHALL open at its saved client size with a frame of 90 by 435 twips, or of nothing, where a sizable child opens at the size the workspace gives it with a frame of 240 by 585 twips
+
+The bounds, event order and errors come from the [SP6 oracle](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md#a-childs-place-size-and-state-2026-12-22-make-native-and-p-code-sp6) and [#7839](https://github.com/hexide-io/HexIDE/issues/7839).
 
 #### Scenario: Use a member a plain Form has and an MDI form lacks
 

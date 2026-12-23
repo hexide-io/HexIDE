@@ -70,9 +70,7 @@ internal static class ControlPositions
         // #4988 / oracle PR #5161: assignment in a twips container rounds after conversion to Single.
         if (control is not Window && (control.Parent is not Control host || VBProps.GetScaleMode(host) == VBScaleMode.Twip))
             twips = (float)twips;
-        if (double.IsNaN(twips) || twips < int.MinValue - 0.5 || twips >= int.MaxValue + 0.5)
-            throw new VBRunTimeException(VBStandardError.Overflow);
-        twips = Math.Round(twips, MidpointRounding.ToEven);
+        twips = RoundTwips(twips);
         // A form's outer size: the window takes the client area that is left inside the frame, and keeps a menu bar above
         // it (#1072, #1127).
         if (control is Window form && IsSize(property))
@@ -117,6 +115,13 @@ internal static class ControlPositions
             Math.Abs(Math.Round(value * TwipsPerUnit(control, property), MidpointRounding.ToEven)) >= 1,
         _ => false,
     };
+
+    internal static double RoundTwips(double twips)
+    {
+        if (double.IsNaN(twips) || twips < int.MinValue - 0.5 || twips >= int.MaxValue + 0.5)
+            throw new VBRunTimeException(VBStandardError.Overflow);
+        return Math.Round(twips, MidpointRounding.ToEven);
+    }
 
     // #4071, oracle PRs #4069/#4095: compare pixels rounded half up, but retain accepted whole twips.
     // Only CommandButton, TextBox and Label were measured for this rule; other controls keep their prior comparison.
