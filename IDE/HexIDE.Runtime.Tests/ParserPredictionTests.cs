@@ -27,6 +27,39 @@ public class ParserPredictionTests : BaseVBTestFixture
         vb.PrePass.topLevelBlocks.Should().NotBeEmpty();
     }
 
+    // #7988: a colon that ends a block's last line belongs to whatever closes the block. Shared between the two, it sent the whole
+    // module to the LL pass, and a module of 3,600 lines took 7 seconds to load.
+    [Theory]
+    [InlineData("x = 1:")]
+    [InlineData("x = 1: ")]
+    [InlineData("x = 1::")]
+    [InlineData("x = 1: ' a remark")]
+    [InlineData("Foo:\nx = 1: Foo:")]
+    [InlineData("If x = 1 Then\nx = 2:\nElseIf x = 2 Then\nx = 3:\nElse\nx = 4:\nEnd If")]
+    [InlineData("Select Case x\nCase 1\nx = 2:\nCase 2: x = 3:\nCase Else\nx = 4:\nEnd Select")]
+    [InlineData("Do\nx = 1:\nLoop Until x = 1")]
+    [InlineData("Do While x = 1\nx = 2:\nLoop")]
+    [InlineData("While x = 1\nx = 2:\nWend")]
+    [InlineData("For x = 1 To 2\ny = x:\nNext")]
+    [InlineData("For Each x In Array(1)\ny = x:\nNext")]
+    [InlineData("With Err\nx = 1:\nEnd With")]
+    [InlineData("x = 1:\n10")]
+    [InlineData("x = 1:\n10::")]
+    [InlineData("x = 1:\nSkip: If x = 1 Then\nx = 2:\nDone: End If")]
+    public async Task AColonAtABlocksEnd_ParsesInOnePass(string body)
+    {
+        foreach (var (header, end) in new[] { ("Sub P()", "End Sub"), ("Function P()", "End Function"), ("Property Get P()", "End Property") })
+        {
+            var code = $"Sub Foo()\nEnd Sub\n{header}\nDim x, y\n{body}\n{end}\nDebug.Print \"done\":\n";
+            var vb = new BasicInterpreter(new MockStdLib(debug, written, dialogs), context, new ExecutionEnvironment(), code);
+
+            vb.ModuleParsePredictionMode.Should().BeSameAs(PredictionMode.SLL, header);
+        }
+
+        await Run($"Sub Foo()\nEnd Sub\nSub P()\nDim x, y\n{body}\nEnd Sub\nP\nDebug.Print \"done\"");
+        AssertDebugLog([new("done")]);
+    }
+
     [Fact]
     public async Task CallAndArrayAmbiguity_StillRuns()
     {
