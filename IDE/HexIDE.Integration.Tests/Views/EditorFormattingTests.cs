@@ -277,8 +277,10 @@ public sealed class EditorFormattingTests
                 var page = window.GetVisualDescendants().OfType<UserControl>()
                     .FirstOrDefault(view => ReferenceEquals(view.DataContext, node.Page));
                 page.Should().NotBeNull($"{node.Title} must be rendered");
+                // The Add-Ins page shows the folder they're installed in, and a folder's name may hold an underscore.
+                var folder = (node.Page as AddinsOverviewPageViewModel)?.InstallationDirectory;
                 offenders.AddRange(page!.GetVisualDescendants().OfType<TextBlock>()
-                    .Where(text => text is not AccessText && text.Text is { } value && Regex.IsMatch(value, @"_\p{L}"))
+                    .Where(text => text is not AccessText && text.Text is { } value && value != folder && Regex.IsMatch(value, @"_\p{L}"))
                     .Select(text => $"{node.Title}: {text.Name} ({text.Text})"));
             }
 
