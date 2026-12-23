@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using HexIDE.Addins;
@@ -65,6 +66,9 @@ public static class PackagePacker
 
         var files = contributions.Select(each => each.Path).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
             .Select(path => (Path: path, Bytes: File.ReadAllBytes(Path.Combine(r.SrcDir, path)))).ToList();
+        // Any private key, not only the one that signs this package, and whether or not one does.
+        if (files.FirstOrDefault(file => IsPrivateKey(file.Bytes)) is { Path: { } keyFile })
+            throw new InvalidOperationException($"'{keyFile}' is a private key, which would be published inside the package. Nothing was packed.");
         var record = r.TrustDir is null ? null
             : JsonSerializer.Deserialize(File.ReadAllBytes(Path.Combine(r.TrustDir, PackageEnvelope.Publisher)), AddinJsonContext.Default.PublisherRecord);
         var manifest = Manifest(r, record?.PublisherId, files, contributions);
@@ -93,8 +97,38 @@ public static class PackagePacker
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         // CreateNew: a file that has come since is someone else's.
         using (var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write))
-            archive.WriteTo(file);
+        {
+            try
+            {
+                archive.WriteTo(file);
+                file.Flush();
+            }
+            catch
+            {
+                // Part of a package is no use to anyone, and the next run would refuse to write over it.
+                file.Dispose();
+                File.Delete(output);
+                throw;
+            }
+        }
         Console.WriteLine($"Packed '{r.Id}' -> {r.OutFile} ({files.Count} file(s), {(record is null ? "unsigned" : "signed by " + record.PublisherId)})");
+    }
+
+    // A key file is one line of base64, as ImportPrivateKey reads it, or PEM.
+    private static bool IsPrivateKey(byte[] bytes)
+    {
+        var text = Encoding.UTF8.GetString(bytes);
+        if (text.Contains("PRIVATE KEY-----", StringComparison.Ordinal))
+            return true;
+        try
+        {
+            using var key = PackageCrypto.ImportPrivateKey(text.Trim());
+            return true;
+        }
+        catch (Exception ex) when (ex is FormatException or CryptographicException)
+        {
+            return false;
+        }
     }
 
     private static string Normalised(string path) => path.Replace('\\', '/');
@@ -106,7 +140,8 @@ public static class PackagePacker
         var firstParty = trust is null ? null : Path.Combine(trust, "hexide-firstparty.pub");
         try
         {
-            PackageArchive.Read(archive, root ?? "", File.Exists(firstParty) ? File.ReadAllText(firstParty).Trim() : null, latest);
+            // The packer holds no revocation list. HexIDE asks its own when somebody installs the package.
+            PackageArchive.Read(archive, root ?? "", File.Exists(firstParty) ? File.ReadAllText(firstParty).Trim() : null, latest, (_, _) => null);
         }
         catch (PackageRefusedException ex)
         {
@@ -157,7 +192,7 @@ public static class PackagePacker
     private static void Add(ZipArchive zip, string path, byte[] bytes)
     {
         var entry = zip.CreateEntry(path, CompressionLevel.Optimal);
-        // The same files make the same archive, whoever packs them and when.
+        // The same files make the same archive, whenever it's packed. .NET also writes which system it ran on.
         entry.LastWriteTime = new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
         const int regularFile = 0x81A4; // 0100644
         entry.ExternalAttributes = regularFile << 16;

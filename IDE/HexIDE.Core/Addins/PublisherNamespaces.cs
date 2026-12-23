@@ -17,8 +17,8 @@ namespace HexIDE.Addins;
 /// (null), and today's rule applies to it, with a notice.
 /// </para>
 /// <para>
-/// An entry that isn't a name followed by <c>.</c>, or that is <c>hexide.</c> or under it, grants nothing and is dropped:
-/// <c>hexide/</c> and <c>hexide.</c> are core's whatever a record says. A record whose entries are all dropped issues no
+/// An entry that isn't a name followed by <c>.</c>, or that is <c>hexide.</c>, <c>local.</c> or under either, grants nothing and
+/// is dropped: <c>hexide/</c> and <c>hexide.</c> are core's whatever a record says, and <c>local.</c> is every unsigned package's. A record whose entries are all dropped issues no
 /// namespace at all, so it grants no prefix, rather than falling back to the rule for records without the field.
 /// </para>
 /// </remarks>

@@ -39,7 +39,8 @@ public sealed class VerifiedPackage
     public ImmutableDictionary<string, byte[]> Envelope { get; }
 
     /// <summary>What it installs, by path. These are the bytes whose digests matched, so what is written or read next can't be
-    /// another file that took their place.</summary>
+    /// another file that took their place. Nobody has read them as themes or keymaps yet: whoever installs them does, and refuses
+    /// the package if one isn't what its manifest calls it (A8, point 14).</summary>
     public ImmutableDictionary<string, byte[]> Files { get; }
 }
 
@@ -49,8 +50,7 @@ public sealed class VerifiedPackage
 /// </summary>
 /// <remarks>
 /// The order matters. What the archive lists is checked first, then the signatures, over the envelope alone. Only then are the files
-/// it installs expanded, and each must match the digest the manifest gives. Whether the package has been revoked is the caller's to
-/// ask, since that takes a list.
+/// it installs expanded, and each must match the digest the manifest gives.
 /// </remarks>
 public static class PackageArchive
 {
@@ -61,9 +61,11 @@ public static class PackageArchive
     /// <param name="rootPublicKey">The root this HexIDE trusts.</param>
     /// <param name="firstPartyPublicKey">HexIDE's own publisher key, which alone may sign a <c>hexide.</c> id.</param>
     /// <param name="running">The version of HexIDE that is reading it.</param>
+    /// <param name="revoked">Why the package is revoked, or null when it isn't. It's given the manifest's digest and who signed it,
+    /// null for an unsigned package. It's asked once the signatures hold, before anything the package installs is expanded.</param>
     /// <exception cref="PackageRefusedException">HexIDE won't take it, for the reason given.</exception>
     public static VerifiedPackage Read(Stream archive, string rootPublicKey, string? firstPartyPublicKey, Version running,
-        PackageLimits? limits = null)
+        Func<string, TrustChain?, string?> revoked, PackageLimits? limits = null)
     {
         limits ??= new PackageLimits();
         if (archive.Length > limits.ArchiveBytes)
@@ -72,7 +74,7 @@ public static class PackageArchive
         {
             archive.Position = 0;
             using var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
-            return Read(zip, rootPublicKey, firstPartyPublicKey, running, limits);
+            return Read(zip, archive.Length, rootPublicKey, firstPartyPublicKey, running, revoked, limits);
         }
         // What a damaged or made-up archive makes the ZIP reader throw isn't one type, and none of it may reach the caller as
         // anything but a refusal.
@@ -82,9 +84,10 @@ public static class PackageArchive
         }
     }
 
-    private static VerifiedPackage Read(ZipArchive zip, string rootPublicKey, string? firstPartyPublicKey, Version running, PackageLimits limits)
+    private static VerifiedPackage Read(ZipArchive zip, long archiveBytes, string rootPublicKey, string? firstPartyPublicKey, Version running,
+        Func<string, TrustChain?, string?> revoked, PackageLimits limits)
     {
-        var (envelopeEntries, fileEntries, folders) = List(zip, limits);
+        var (envelopeEntries, fileEntries, folders) = List(zip, archiveBytes, limits);
 
         var budget = limits.ExpandedBytes;
         var envelope = envelopeEntries.ToImmutableDictionary(entry => entry.FullName, entry => Expand(entry, limits.EnvelopeFileBytes, ref budget, limits), StringComparer.Ordinal);
@@ -97,11 +100,15 @@ public static class PackageArchive
         // a package unsigned.
         var chain = envelope.Count == 1 ? Unsigned(manifest) : Signed(envelope, manifest, manifestHash, rootPublicKey, firstPartyPublicKey);
 
+        if (revoked(manifestHash, chain) is { } reason)
+            throw Refused($"it has been revoked: {PackageRefusedException.Shown(reason)}");
+
         // Compared exactly, never folded: what the manifest calls dark.json isn't Dark.json on every disk (#314).
         var listed = manifest.Files.Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
         if (fileEntries.FirstOrDefault(entry => !listed.Contains(entry.FullName)) is { } extra)
             throw Refused($"it holds '{extra.FullName}', which its manifest doesn't list");
-        if (folders.FirstOrDefault(folder => !listed.Any(path => path.StartsWith(folder, StringComparison.Ordinal))) is { } empty)
+        var used = manifest.Files.SelectMany(file => PackagePath.Folders(file.Path)).ToHashSet(StringComparer.Ordinal);
+        if (folders.FirstOrDefault(folder => !used.Contains(folder[..^1])) is { } empty)
             throw Refused($"it holds the folder '{empty}', which has nothing its manifest lists");
 
         var entries = fileEntries.ToDictionary(entry => entry.FullName, StringComparer.Ordinal);
@@ -119,13 +126,14 @@ public static class PackageArchive
     }
 
     // Every name and kind of entry, before any is expanded.
-    private static (List<ZipArchiveEntry> Envelope, List<ZipArchiveEntry> Files, List<string> Folders) List(ZipArchive zip, PackageLimits limits)
+    private static (List<ZipArchiveEntry> Envelope, List<ZipArchiveEntry> Files, List<string> Folders) List(ZipArchive zip, long archiveBytes, PackageLimits limits)
     {
         if (zip.Entries.Count > limits.Entries)
             throw Refused($"it has {zip.Entries.Count:N0} entries, and the most is {limits.Entries:N0}");
         var (envelope, files, folders) = (new List<ZipArchiveEntry>(), new List<ZipArchiveEntry>(), new List<string>());
         var names = new PackageNameSet();
-        var folderNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var taken = 0L;
+        var (folderNames, fileNames) = (new HashSet<string>(StringComparer.OrdinalIgnoreCase), new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         foreach (var entry in zip.Entries)
         {
             var isFolder = entry.FullName.EndsWith('/');
@@ -138,13 +146,20 @@ public static class PackageArchive
             var type = (entry.ExternalAttributes >> 16) & typeBits;
             if (type != 0 && type != (isFolder ? folder : regular))
                 throw Refused($"'{shown}' is a link, a device or another special file");
+            // Entries can share the bytes they're expanded from, so what they say they take is held to what there is. Without this,
+            // a small archive could list one long stream thousands of times.
+            if ((taken += entry.CompressedLength) > archiveBytes)
+                throw Refused("its entries say they take more room than the archive has");
+            if (entry.CompressedLength > entry.Length + entry.Length / 64 + 1024)
+                throw Refused($"'{shown}' takes more room than what it holds");
             if (entry.IsEncrypted)
                 throw Refused($"'{shown}' is encrypted");
             if (entry.CompressionMethod is not (ZipCompressionMethod.Stored or ZipCompressionMethod.Deflate))
                 throw Refused($"'{shown}' is compressed in a way a package may not use");
             if (isFolder)
             {
-                if (entry.Length != 0 || entry.CompressedLength != 0 && entry.CompressionMethod == ZipCompressionMethod.Stored)
+                // Deflated, nothing is two bytes.
+                if (entry.Length != 0 || entry.CompressedLength > (entry.CompressionMethod == ZipCompressionMethod.Stored ? 0 : 2))
                     throw Refused($"the folder '{shown}' has contents of its own");
                 if (!folderNames.Add(name) || PackageEnvelope.Holds(name))
                     throw Refused($"it holds '{shown}' as a folder, and another entry of that name");
@@ -156,6 +171,7 @@ public static class PackageArchive
             if (!PackageEnvelope.Holds(name))
             {
                 files.Add(entry);
+                fileNames.Add(name);
                 continue;
             }
             if (!PackageEnvelope.FileNames.Contains(name) && name != PackageEnvelope.Root)
@@ -163,7 +179,7 @@ public static class PackageArchive
             envelope.Add(entry);
         }
         // A folder named as a file is.
-        if (folders.FirstOrDefault(folder => files.Any(file => string.Equals(file.FullName, folder[..^1], StringComparison.OrdinalIgnoreCase))) is { } both)
+        if (folders.FirstOrDefault(folder => fileNames.Contains(folder[..^1])) is { } both)
             throw Refused($"it holds '{both[..^1]}' as a file and as a folder");
         return (envelope, files, folders);
     }
@@ -217,6 +233,9 @@ public static class PackageArchive
             throw Refused($"its signature doesn't hold: {error}");
         if (signed.UnrecognisedRoot is { } root)
             throw Refused($"it's signed under a root this HexIDE doesn't carry, whose key's fingerprint is {root}");
+        // No signature covers it and the manifest can't list it, so it's held to the one thing it may be.
+        if (!SigningChain.IsSameKey(Text(PackageEnvelope.Root), rootPublicKey))
+            throw Refused("its root.pub isn't the root that signed it");
 
         var isFirstParty = SigningChain.IsSameKey(signed.Publisher.PublicKey, firstPartyPublicKey);
         if (!Issued(manifest.Id, signed.Publisher, isFirstParty))

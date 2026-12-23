@@ -16,7 +16,7 @@ public class PackageArchiveTests
     private static VerifiedPackage Read(IEnumerable<RawEntry> entries, PackageLimits? limits = null, string? root = null, string? firstParty = null)
     {
         using var archive = RawZip.Write(entries);
-        return PackageArchive.Read(archive, root ?? Chain.RootKey, firstParty, Running, limits);
+        return PackageArchive.Read(archive, root ?? Chain.RootKey, firstParty, Running, (_, _) => null, limits);
     }
 
     private static PackageRefusedException Refused(IEnumerable<RawEntry> entries, string why, PackageLimits? limits = null, string? root = null) =>
@@ -79,6 +79,11 @@ public class PackageArchiveTests
         { "dark?.json", "holds '?'" },
         { "themes/nul.json", "Windows keeps for a device" },
         { "COM1/dark.json", "Windows keeps for a device" },
+        { "PACKAG~1.JSO", "another file's short name" },
+        { "themes/DARK~12.json", "another file's short name" },
+        { "THEMES~1/dark.json", "another file's short name" },
+        { "package.sig/dark.json", "in a folder named 'package.sig'" },
+        { "Publisher.json/dark.json", "in a folder named 'Publisher.json'" },
         { "themes/d\u0430rk.json", "outside ASCII" },
         { "themes/dark\u202Enosj", "outside ASCII" },
         { "themes/dark\u0007.json", "outside ASCII" },
@@ -100,6 +105,7 @@ public class PackageArchiveTests
         { "themes/dark.json", "themes/DARK.json", "clashes with 'themes/dark.json'" },
         { "themes", "themes/dark.json", "clashes with 'themes'" },
         { "themes/dark.json", "Themes", "clashes with 'themes/dark.json'" },
+        { "themes/dark.json", "Themes/light.json", "clashes with 'themes/dark.json'" },
     };
 
     // One file on one disk and two on another, or a file where a folder is needed (A8, point 7).
@@ -176,7 +182,7 @@ public class PackageArchiveTests
     {
         var notOne = new MemoryStream("Not a ZIP archive, whatever it's called"u8.ToArray());
 
-        FluentActions.Invoking(() => PackageArchive.Read(notOne, Chain.RootKey, null, Running)).Should().Throw<PackageRefusedException>().WithMessage("*can't be read as a ZIP archive*");
+        FluentActions.Invoking(() => PackageArchive.Read(notOne, Chain.RootKey, null, Running, (_, _) => null)).Should().Throw<PackageRefusedException>().WithMessage("*can't be read as a ZIP archive*");
     }
 
     // Wherever it's cut short, and whichever single byte is changed, it's refused as a package or read as the same one. Nothing else
@@ -199,7 +205,7 @@ public class PackageArchiveTests
         {
             try
             {
-                var package = PackageArchive.Read(new MemoryStream(bytes), Chain.RootKey, null, Running);
+                var package = PackageArchive.Read(new MemoryStream(bytes), Chain.RootKey, null, Running, (_, _) => null);
                 package.Files["themes/dark.json"].Should().Equal(Package.Dark);
                 package.Manifest.Id.Should().Be("acme.themes");
                 package.Chain.Should().NotBeNull();
@@ -246,6 +252,67 @@ public class PackageArchiveTests
     [Fact]
     public void An_envelope_file_over_its_limit_is_refused() =>
         Refused(Package.Unsigned(), "'package.json' expands to more than 100 bytes", new PackageLimits { EnvelopeFileBytes = 100 });
+
+    // Thousands of entries could be expanded from the same bytes, so a small archive would take hours to read.
+    [Fact]
+    public void Entries_that_share_their_bytes_are_refused() =>
+        Refused([new RawEntry("package.json", Package.Manifest(files: [("themes/a.json", Noise), ("themes/b.json", Noise)])),
+            new RawEntry("themes/a.json", Noise), new RawEntry("themes/b.json", Noise) { DataOf = "themes/a.json" }], "more room than the archive has");
+
+    [Fact]
+    public void An_entry_padded_to_more_than_it_holds_is_refused() =>
+        // 2,000 empty blocks before the one that ends the stream.
+        Refused(Package.Unsigned(files: new RawEntry("themes/dark.json", [.. Enumerable.Repeat(new byte[] { 0, 0, 0, 0xFF, 0xFF }, 2000).SelectMany(b => b), 3, 0])
+            { Method = 8, Raw = true, SaysLength = 0 }), "takes more room than what it holds");
+
+    [Fact]
+    public void Names_that_only_look_like_short_ones_are_taken() =>
+        Read([new RawEntry("package.json", Package.Manifest(files: [("themes/dark~.json", Noise), ("themes/a~b.json", Noise), ("~themes/1.json", Noise)])),
+            new RawEntry("themes/dark~.json", Noise), new RawEntry("themes/a~b.json", Noise), new RawEntry("~themes/1.json", Noise)]).Files.Should().HaveCount(3);
+
+    // Asked once it's known who signed it, and before anything it installs is expanded.
+    [Fact]
+    public void A_revoked_package_is_refused_before_its_files_are_read()
+    {
+        var asked = new List<(string Hash, string? Publisher)>();
+        using var archive = RawZip.Write(Package.Signed(Chain).Select(entry => entry.Name == "themes/dark.json" ? entry with { Content = [1] } : entry));
+
+        FluentActions.Invoking(() => PackageArchive.Read(archive, Chain.RootKey, null, Running, (hash, chain) =>
+        {
+            asked.Add((hash, chain?.Publisher.Id));
+            return "its publisher's key was stolen";
+        })).Should().Throw<PackageRefusedException>().WithMessage("*revoked: its publisher's key was stolen*");
+        asked.Should().Equal((PackageCrypto.Sha256Hex(Package.Manifest("acme.themes", "acme")), "acme"));
+    }
+
+    [Fact]
+    public void An_unsigned_package_can_be_revoked_too()
+    {
+        using var archive = RawZip.Write(Package.Unsigned());
+        FluentActions.Invoking(() => PackageArchive.Read(archive, "", null, Running, (hash, chain) =>
+            chain is null && hash == PackageCrypto.Sha256Hex(Package.Manifest()) ? "why" : null)).Should().Throw<PackageRefusedException>().WithMessage("*revoked: why*");
+    }
+
+    // No signature covers root.pub, and nothing lists it, so it can't be a place for anything else.
+    [Fact]
+    public void A_root_key_file_that_isnt_the_roots_is_refused()
+    {
+        Refused(Package.Signed(Chain, change: envelope => envelope["root.pub"] = [.. "MZ"u8, .. Noise]), "its root.pub isn't the root that signed it");
+        Refused(Package.Signed(Chain, change: envelope => envelope["root.pub"] = Encoding.ASCII.GetBytes(new TestChain().RootKey)), "its root.pub isn't the root that signed it");
+    }
+
+    [Fact]
+    public void A_folder_entry_that_is_a_link_is_refused() =>
+        Refused([.. Package.Unsigned(), new RawEntry("themes/", []) { Method = 0, Attributes = 0xA1FFu << 16 }], "is a link, a device or another special file");
+
+    [Fact]
+    public void Two_entries_for_one_folder_are_refused() =>
+        Refused([.. Package.Unsigned(), new RawEntry("themes/", []) { Method = 0, Attributes = 0x41EDu << 16 },
+            new RawEntry("Themes/", []) { Method = 0, Attributes = 0x41EDu << 16 }], "'Themes/' as a folder, and another entry of that name");
+
+    [Fact]
+    public void A_folder_named_as_a_file_is_refused() =>
+        Refused([.. Package.Unsigned(), new RawEntry("Themes/Dark.json/", []) { Method = 0, Attributes = 0x41EDu << 16 }], "'Themes/Dark.json' as a file and as a folder");
 
     [Fact]
     public void Too_many_entries_are_refused() =>

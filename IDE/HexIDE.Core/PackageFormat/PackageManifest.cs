@@ -88,7 +88,8 @@ public sealed record PackageManifest
         Only(root, Fields, "package.json");
 
         var minimum = Text(root, "minHexideVersion", "package.json");
-        if (!System.Version.TryParse(minimum, out var needed))
+        // Version.TryParse takes spaces and line breaks around a number, and this is shown to people.
+        if (!minimum.All(c => char.IsAsciiDigit(c) || c == '.') || !System.Version.TryParse(minimum, out var needed))
             throw Refused($"minHexideVersion is '{PackageRefusedException.Shown(minimum)}', which isn't a version");
         // A part that isn't given means zero, so 1.4 and 1.4.0 are one version, as addin.json's are.
         needed = new Version(needed.Major, needed.Minor, Math.Max(0, needed.Build), Math.Max(0, needed.Revision));
@@ -155,7 +156,8 @@ public sealed record PackageManifest
     {
         var contributions = ImmutableArray.CreateBuilder<PackageContribution>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        var unused = files.Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
+        var listed = files.Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
+        var unused = new HashSet<string>(listed, StringComparer.Ordinal);
         foreach (var entry in Items(root, "contributions"))
         {
             var where = $"contributions[{contributions.Count}]";
@@ -173,7 +175,7 @@ public sealed record PackageManifest
             var payload = Required(entry, "payload", where);
             Only(payload, ["path"], $"{where}'s payload");
             var path = Text(payload, "path", $"{where}'s payload");
-            if (!files.Any(file => file.Path == path))
+            if (!listed.Contains(path))
                 throw Refused($"{where}'s payload is '{PackageRefusedException.Shown(path)}', which isn't in files");
             unused.Remove(path);
             contributions.Add(new PackageContribution(id, kind, path));
@@ -201,8 +203,8 @@ public sealed record PackageManifest
         if (!root.TryGetProperty(name, out _))
             return null;
         var text = Text(root, name, "package.json");
-        if (string.IsNullOrWhiteSpace(text) || text.Length > most)
-            throw Refused($"its {name} isn't 1 to {most} characters");
+        if (text.Length > most || text.All(c => char.IsWhiteSpace(c) || char.GetUnicodeCategory(c) == UnicodeCategory.Format))
+            throw Refused($"its {name} isn't 1 to {most} characters that can be seen");
         foreach (var c in text)
         {
             if (char.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
@@ -240,14 +242,17 @@ internal sealed class PackageNameSet
     {
         if (files.TryGetValue(path, out var same) || folders.TryGetValue(path, out same))
             return same;
-        for (var slash = path.IndexOf('/'); slash >= 0; slash = path.IndexOf('/', slash + 1))
+        foreach (var folder in PackagePath.Folders(path))
         {
-            if (files.TryGetValue(path[..slash], out var file))
+            if (files.TryGetValue(folder, out var file))
                 return file;
+            // Themes and themes are one folder on one disk, and two on another.
+            if (folders.TryGetValue(folder, out var within) && !within.StartsWith(folder, StringComparison.Ordinal))
+                return within;
         }
         files.Add(path, path);
-        for (var slash = path.IndexOf('/'); slash >= 0; slash = path.IndexOf('/', slash + 1))
-            folders.TryAdd(path[..slash], path);
+        foreach (var folder in PackagePath.Folders(path))
+            folders.TryAdd(folder, path);
         return null;
     }
 }

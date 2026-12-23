@@ -45,10 +45,11 @@ pack-package --src <dir> (--theme <file> | --keymap <file>)... --id <id> --title
   `--src`, and its name without the extension becomes its id in the package.
 - **Without `--trust`, the package is unsigned,** and its `--id` begins with `local.`. No publisher can be issued that
   namespace. With `--trust`, the id is under a namespace issued to you.
-- **What it writes is what HexIDE takes.** The archive is made in memory and read back by the checks HexIDE makes. If they
-  refuse it, the packer says why and writes nothing.
-- **It never replaces a file,** and it refuses one that is, or holds, your private key.
-- **The same files make the same package,** whoever packs them and when, apart from the signature.
+- **What it writes passes the checks HexIDE makes on a package's archive, manifest and signature.** It's made in memory and
+  read back by them. If they refuse it, the packer says why and writes nothing. It doesn't read a theme or a keymap itself, so
+  try yours in HexIDE first.
+- **It never replaces a file,** and it refuses to pack a private key.
+- **The same files make the same package** on the same kind of system, apart from the signature.
 
 ## Requesting a publisher record
 

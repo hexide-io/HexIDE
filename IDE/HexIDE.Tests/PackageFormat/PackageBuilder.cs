@@ -19,6 +19,10 @@ internal sealed record RawEntry(string Name, byte[] Content)
     public uint? SaysLength { get; init; }
     /// <summary>What the header beside the data calls it, when that isn't <see cref="Name"/>.</summary>
     public string? LocalName { get; init; }
+    /// <summary>Whether <see cref="Content"/> is already what the archive holds, however it's said to be compressed.</summary>
+    public bool Raw { get; init; }
+    /// <summary>Another entry, whose data this one is expanded from.</summary>
+    public string? DataOf { get; init; }
 }
 
 /// <summary>Writes a ZIP archive field by field. .NET's own writer can't make most of what these tests must have refused.</summary>
@@ -31,9 +35,14 @@ internal static class RawZip
         var written = new List<(RawEntry Entry, uint At, byte[] Data, uint Crc)>();
         foreach (var entry in entries)
         {
-            var data = entry.Method == 8 ? Deflated(entry.Content) : entry.Content;
+            var data = entry.Method == 8 && !entry.Raw ? Deflated(entry.Content) : entry.Content;
             var crc = Crc(entry.Content);
             var name = Encoding.UTF8.GetBytes(entry.LocalName ?? entry.Name);
+            if (entry.DataOf is { } other)
+            {
+                written.Add((entry, written.Single(each => each.Entry.Name == other).At, data, crc));
+                continue;
+            }
             written.Add((entry, (uint)stream.Position, data, crc));
             writer.Write(0x04034B50u);
             Header(entry, data, crc);

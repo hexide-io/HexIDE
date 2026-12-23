@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using HexIDE.AddinPacker;
 using HexIDE.Addins;
 using HexIDE.PackageFormat;
@@ -38,7 +39,7 @@ public sealed class PackagePackerTests : IDisposable
     private static VerifiedPackage Read(string file, string root = "", string? firstParty = null)
     {
         using var archive = File.OpenRead(file);
-        return PackageArchive.Read(archive, root, firstParty, new Version(1, 0, 0, 0));
+        return PackageArchive.Read(archive, root, firstParty, new Version(1, 0, 0, 0), (_, _) => null);
     }
 
     [Fact]
@@ -105,6 +106,20 @@ public sealed class PackagePackerTests : IDisposable
         File.Copy(Path.Combine(trust, "firstparty.key"), Path.Combine(source, "themes", "spare.json"));
 
         Refuses(Request("hexide.themes", trust, themes: ["themes/spare.json"]), "holds, your private key");
+    }
+
+    // Nothing else in the packer looks inside a file of an unsigned package.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void No_private_key_is_packed_signed_or_not(bool pem)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        File.WriteAllText(Path.Combine(source, "themes", "mine.json"), pem ? key.ExportPkcs8PrivateKeyPem() : PackageCrypto.ExportPrivateKey(key) + "\n");
+
+        Refuses(Request(themes: ["themes/mine.json"]), "'themes/mine.json' is a private key");
+        PackageSigner.GenerateDevTrust(trust);
+        Refuses(Request("hexide.themes", trust, themes: ["themes/mine.json"]), "'themes/mine.json' is a private key");
     }
 
     [Fact]
