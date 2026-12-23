@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -83,20 +84,13 @@ public sealed class CodeTrust
     private readonly ILocalizationService localization;
     private readonly Func<string, bool>? isDownloaded;
     private readonly IFileBaselineStore? baselines;
-    private readonly HashSet<string> marked = new(HostFilePath.Comparer);
+    private readonly Evidence evidence;
     // Each mark HexIDE read itself, as its platform keeps it, for a save to write again and a Yes to remove (#7511). A file
     // taken as marked without being read (ProjectPathReach) has none here, and nothing here touches it.
     private readonly Dictionary<string, byte[]> readMarks = new(HostFilePath.Comparer);
-    private readonly HashSet<string> approved = new(HostFilePath.Comparer);
-    // What a language server may be told about, and what it may not, this session (#7484). Kept apart from what may run: a
-    // Yes to a server is consent to a reader, never to running code, while a Yes to running clears the server question too.
-    private readonly HashSet<string> told = new(HostFilePath.Comparer);
+    // The files a language server was answered No about this session, so they aren't asked about again. It holds nothing back
+    // by itself: what isn't told waits either way.
     private readonly HashSet<string> notTold = new(HostFilePath.Comparer);
-    // Code crash recovery put back from a backup taken while it was to keep a mark, as a member with no file of its own
-    // (#7619). Nothing names it by a path, so it is kept against the member itself, by reference and weakly, under the key it
-    // is asked about by. A member is only ever added to or removed from a project, never swapped for another object holding
-    // the same code, so the record can't be left behind while the code goes on.
-    private readonly ConditionalWeakTable<object, string> recovered = new();
     // A file's mark is recorded from the loader's read callback, which can run off the UI thread.
     private readonly Lock gate = new();
 
@@ -113,6 +107,94 @@ public sealed class CodeTrust
         this.localization = localization;
         this.isDownloaded = isDownloaded;
         this.baselines = baselines;
+        evidence = new Evidence(() => HoldsMore?.Invoke());
+    }
+
+    /// <summary>
+    /// What holds a project's code back, and what lets it go: the one place either is written, so nothing can hold a project
+    /// without <see cref="HoldsMore"/> saying so (#7906). Every member is called under <see cref="gate"/>.
+    /// </summary>
+    /// <remarks>
+    /// A language server may be told about a project until something here holds it. Two ways of holding one were added after
+    /// the gate that asks, each right by itself, and the gate went on giving the answer it had kept.
+    /// </remarks>
+    private sealed class Evidence(Action holdsMore)
+    {
+        private readonly HashSet<string> marked = new(HostFilePath.Comparer);
+        private readonly HashSet<string> approved = new(HostFilePath.Comparer);
+        // What a language server may be told about this session (#7484). Kept apart from what may run: a Yes to a server is
+        // consent to a reader, never to running code, while a Yes to running clears the server question too.
+        private readonly HashSet<string> told = new(HostFilePath.Comparer);
+        // Code crash recovery put back from a backup taken while it was to keep a mark, as a member with no file of its own
+        // (#7619). Nothing names it by a path, so it is kept against the member itself, by reference and weakly, under the
+        // key it is asked about by. A member is only ever added to or removed from a project, never swapped for another
+        // object holding the same code, so the record can't be left behind while the code goes on.
+        private readonly ConditionalWeakTable<object, string> recovered = new();
+
+        /// <summary>Counts every change, so an answer worked out before one can be told from the current one.</summary>
+        public int Version { get; private set; }
+
+        public bool IsMarked(string path) => marked.Contains(path);
+
+        public bool IsApproved(string path) => approved.Contains(path);
+
+        public bool IsTold(string path) => told.Contains(path);
+
+        /// <summary>The key a member put back by crash recovery is asked about by, while it has no file of its own; else null.</summary>
+        public string? RecoveredKey(object member) => recovered.TryGetValue(member, out var key) ? key : null;
+
+        /// <summary>Takes a file as one from outside this computer.</summary>
+        public void Mark(string path)
+        {
+            if (marked.Add(path))
+                Hold();
+        }
+
+        /// <summary>Takes a member with no file of its own as code from outside this computer.</summary>
+        public void Recover(object member, string key)
+        {
+            recovered.AddOrUpdate(member, key);
+            Hold();
+        }
+
+        /// <summary>Lets a file's code run, which lets a language server be told about it too.</summary>
+        public void Approve(string path)
+        {
+            if (approved.Add(path))
+                Version++;
+        }
+
+        /// <summary>Lets a language server be told about a file.</summary>
+        public void Tell(string path)
+        {
+            if (told.Add(path))
+                Version++;
+        }
+
+        /// <summary>A recovered member has a file of its own now, which stands for it.</summary>
+        public void Settle(object member)
+        {
+            if (recovered.Remove(member))
+                Version++;
+        }
+
+        private void Hold()
+        {
+            Version++;
+            holdsMore();
+        }
+    }
+
+    /// <summary>
+    /// Raised when something came to hold code back, which can hold a project a language server was already told about (#7906).
+    /// It is raised under this class's lock, on whichever thread found it, so a handler only notes it.
+    /// </summary>
+    internal event Action? HoldsMore;
+
+    /// <summary>Changes whenever what is held, allowed or told changes, for a reader that keeps an answer.</summary>
+    internal int EvidenceVersion
+    {
+        get { lock (gate) return evidence.Version; }
     }
 
     /// <summary>Reads a file's mark as its platform keeps it: <see cref="DownloadMark.Read"/>, or a test's own.</summary>
@@ -148,13 +230,13 @@ public sealed class CodeTrust
         // name is on, is taken as marked without being read, as Unapproved takes it.
         if (!ProjectPathReach.MayRead(Full(from), Path.GetDirectoryName(Full(to))) || IsMarked(from))
             lock (gate)
-                marked.Add(Full(to));
+                evidence.Mark(Full(to));
         lock (gate)
         {
-            if (approved.Contains(Full(from)))
-                approved.Add(Full(to));
-            if (told.Contains(Full(from)))
-                told.Add(Full(to));
+            if (evidence.IsApproved(Full(from)))
+                evidence.Approve(Full(to));
+            if (evidence.IsTold(Full(from)))
+                evidence.Tell(Full(to));
             if (readMarks.TryGetValue(Full(from), out var mark))
                 readMarks[Full(to)] = mark;
         }
@@ -178,7 +260,7 @@ public sealed class CodeTrust
         {
             if (readMarks.TryGetValue(full, out var mark))
                 return mark;
-            return approved.Contains(full) || !marked.Contains(full) ? null : DownloadMark.Fallback;
+            return evidence.IsApproved(full) || !evidence.IsMarked(full) ? null : DownloadMark.Fallback;
         }
     }
 
@@ -209,7 +291,7 @@ public sealed class CodeTrust
             if (RecoveredKey(member) is { } key && !found.Any(file => HostFilePath.Comparer.Equals(file.Path, key)))
                 found.Add(new UntrustedFile(key, CodeOrigin.Downloaded));
         lock (gate)
-            return found.Where(file => !approved.Contains(file.Path)).ToList();
+            return found.Where(file => !evidence.IsApproved(file.Path)).ToList();
     }
 
     /// <summary>
@@ -224,7 +306,7 @@ public sealed class CodeTrust
     {
         var key = path is null ? name : Full(path);
         lock (gate)
-            recovered.AddOrUpdate(member, key);
+            evidence.Recover(member, key);
     }
 
     /// <summary>
@@ -236,8 +318,8 @@ public sealed class CodeTrust
     {
         var full = Full(path);
         lock (gate)
-            if (!approved.Contains(full))
-                marked.Add(full);
+            if (!evidence.IsApproved(full))
+                evidence.Mark(full);
     }
 
     /// <summary>
@@ -248,7 +330,7 @@ public sealed class CodeTrust
     internal byte[]? MarkToKeep(object member)
     {
         lock (gate)
-            return recovered.TryGetValue(member, out var key) && !approved.Contains(key) ? DownloadMark.Fallback : null;
+            return evidence.RecoveredKey(member) is { } key && !evidence.IsApproved(key) ? DownloadMark.Fallback : null;
     }
 
     /// <summary>
@@ -261,15 +343,15 @@ public sealed class CodeTrust
         var full = Full(to);
         lock (gate)
         {
-            if (!recovered.TryGetValue(member, out var key))
+            if (evidence.RecoveredKey(member) is not { } key)
                 return;
-            recovered.Remove(member);
-            if (approved.Contains(key))
-                approved.Add(full);
+            evidence.Settle(member);
+            if (evidence.IsApproved(key))
+                evidence.Approve(full);
             else
-                marked.Add(full);
-            if (told.Contains(key))
-                told.Add(full);
+                evidence.Mark(full);
+            if (evidence.IsTold(key))
+                evidence.Tell(full);
         }
     }
 
@@ -277,7 +359,7 @@ public sealed class CodeTrust
     private string? RecoveredKey(object member)
     {
         lock (gate)
-            return recovered.TryGetValue(member, out var key) ? key : null;
+            return evidence.RecoveredKey(member);
     }
 
     /// <summary>A single file to be run, such as a debug launch file, if it came from outside this computer and hasn't been allowed.</summary>
@@ -287,7 +369,7 @@ public sealed class CodeTrust
         if (!IsMarked(full))
             return null;
         lock (gate)
-            return approved.Contains(full) ? null : new UntrustedFile(full, CodeOrigin.Downloaded);
+            return evidence.IsApproved(full) ? null : new UntrustedFile(full, CodeOrigin.Downloaded);
     }
 
     /// <summary>Why a build that would ask while another question is open made nothing, for its outcome (#7715).</summary>
@@ -330,7 +412,7 @@ public sealed class CodeTrust
             }
             lock (gate)
                 foreach (var file in files)
-                    approved.Add(file.Path);
+                    evidence.Approve(file.Path);
             Unmark(unmarking);
             return true;
         }
@@ -361,31 +443,31 @@ public sealed class CodeTrust
             found.AddRange(group.RefusedProjects.Select(refused => new UntrustedFile(refused.Where, CodeOrigin.Refused)
                 { Written = refused.Written }));
         lock (gate)
-            return found.Where(file => !told.Contains(file.Path)).DistinctBy(file => file.Path, HostFilePath.Comparer).ToList();
+            return found.Where(file => !evidence.IsTold(file.Path)).DistinctBy(file => file.Path, HostFilePath.Comparer).ToList();
     }
 
-    /// <summary>Whether every one of <paramref name="evidence"/> was answered No this session, so it isn't asked again.</summary>
-    public bool NotTold(IReadOnlyList<UntrustedFile> evidence)
+    /// <summary>Whether every one of <paramref name="files"/> was answered No this session, so it isn't asked again.</summary>
+    public bool NotTold(IReadOnlyList<UntrustedFile> files)
     {
         lock (gate)
-            return evidence.Count > 0 && evidence.All(file => notTold.Contains(file.Path));
+            return files.Count > 0 && files.All(file => notTold.Contains(file.Path));
     }
 
     /// <summary>
     /// Asks whether the language server <paramref name="serverName"/> may start for <paramref name="projectName"/>, while
-    /// <paramref name="evidence"/> waits on the answer (#7484). True for Yes, false for No, and null without asking while another
+    /// <paramref name="files"/> wait on the answer (#7484). True for Yes, false for No, and null without asking while another
     /// question is up. Either answer holds for the session and no longer. A Yes lets language servers be told about the
     /// project; it never lets its code run, which <see cref="AskAsync"/> still asks about.
     /// </summary>
-    public async Task<bool?> AskBeforeTellingAsync(string serverName, string projectName, IReadOnlyList<UntrustedFile> evidence)
+    public async Task<bool?> AskBeforeTellingAsync(string serverName, string projectName, IReadOnlyList<UntrustedFile> files)
     {
         if (Asking is not null)
             return null;
-        Asking = evidence;
+        Asking = files;
         try
         {
-            var lines = evidence.Take(MostListed).Select(Listed).ToList();
-            if (evidence.Count > MostListed)
+            var lines = files.Take(MostListed).Select(Listed).ToList();
+            if (files.Count > MostListed)
                 lines.Add("  • …");
             // HexIDE's own words come first, and the names only after them, quoted, as AskAsync's do.
             var answer = await windows.MessageBox(string.Format(localization.GetString("Str.CodeTrust.ReaderPrompt"),
@@ -394,8 +476,11 @@ public sealed class CodeTrust
                 layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
             var yes = answer == MessageBoxResult.Yes;
             lock (gate)
-                foreach (var file in evidence)
-                    (yes ? told : notTold).Add(file.Path);
+                foreach (var file in files)
+                    if (yes)
+                        evidence.Tell(file.Path);
+                    else
+                        notTold.Add(file.Path);
             Serilog.Log.Information("A language server for {Name}, which holds files from outside this computer or names them, was {Answer}",
                 projectName, yes ? "allowed" : "declined");
             return yes;
@@ -422,7 +507,7 @@ public sealed class CodeTrust
     {
         var full = Full(path);
         lock (gate)
-            if (marked.Contains(full))
+            if (evidence.IsMarked(full))
                 return true;
         // Read outside the lock: it touches the disk. The mark itself is kept, for a save to write again (#7511).
         var mark = isDownloaded is { } given ? given(full) ? ReadMark(full) ?? DownloadMark.Fallback : null : ReadMark(full);
@@ -430,7 +515,7 @@ public sealed class CodeTrust
             return false;
         lock (gate)
         {
-            marked.Add(full);
+            evidence.Mark(full);
             readMarks.TryAdd(full, mark);
         }
         return true;
@@ -439,11 +524,16 @@ public sealed class CodeTrust
     // Whether a Yes may remove path's mark (#7511): HexIDE read that mark itself, so asking about the file touches no host the
     // walk refused, and the file still holds the bytes HexIDE last read or wrote, so the Yes was about the code in it. A file
     // HexIDE holds no bytes for, such as a debug launch file, keeps its mark, as does one that can't be read.
+    //
+    // Judged by the walk now, too: its folder can have become a link to another computer since HexIDE read it, and this is asked
+    // before the question is shown. A file on the share its project was opened from is still read there.
     private bool MayUnmark(string path)
     {
         lock (gate)
             if (!readMarks.ContainsKey(path))
                 return false;
+        if (!ProjectPathReach.MayRead(path, Path.GetDirectoryName(path)))
+            return false;
         if (baselines?.TryGet(path) is null)
             return false;
         try
@@ -506,17 +596,42 @@ public sealed class CodeTrust
     internal static string Shown(string text, int most = 80)
     {
         var shown = new StringBuilder();
-        foreach (var rune in text.EnumerateRunes())
+        foreach (var (rune, hidden) in HiddenText.Read(text))
         {
             if (Rune.IsControl(rune) || Rune.IsWhiteSpace(rune))
             {
                 if (shown.Length > 0 && shown[^1] != ' ')
                     shown.Append(' ');
             }
-            else if (!HiddenText.IsHidden(rune))
+            else if (!hidden)
                 shown.Append(rune.ToString());
         }
         var line = shown.ToString().TrimEnd();
         return line.Length <= most ? line : HiddenText.Cut(line, most - 1) + "…";
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with nothing left out, whatever its length. A project or launch file can come from anywhere, so
+    /// a character that would start a line, reorder the text or not show at all is written as its code, such as [U+202E].
+    /// </summary>
+    internal static string Whole(string text)
+    {
+        var shown = new StringBuilder(text.Length);
+        var index = 0;
+        foreach (var (rune, hidden) in HiddenText.Read(text))
+        {
+            // Half a surrogate pair is read as U+FFFD, so its own code comes from the text.
+            var code = rune == Rune.ReplacementChar ? text[index] : rune.Value;
+            index += rune.Utf16SequenceLength;
+            if (code == ' ' || !hidden && code == rune.Value && IsPlain(Rune.GetUnicodeCategory(rune)))
+                shown.Append(rune.ToString());
+            else
+                shown.Append("[U+").Append(code.ToString("X4", CultureInfo.InvariantCulture)).Append(']');
+        }
+        return shown.ToString();
+
+        static bool IsPlain(UnicodeCategory category) => category is not (UnicodeCategory.Control or UnicodeCategory.Format
+            or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.SpaceSeparator
+            or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned);
     }
 }

@@ -85,6 +85,35 @@ public class UnseenCommandTests : IDisposable
     }
 
     [Fact]
+    public void StoresOverOneFileKeepEachOthersRecords()
+    {
+        // The startup load, the Language Servers window and the add-ins' servers each have one, all open at once.
+        var (startup, window) = (Store(), Store());
+
+        startup.Record("rumdl", "rumdl server");
+        window.Record("ruff", "ruff server");
+
+        var nextSession = Store();
+        nextSession.IsNewOrChanged("rumdl", "rumdl server").Should().BeFalse("the window's record mustn't drop the startup load's");
+        nextSession.IsNewOrChanged("ruff", "ruff server").Should().BeFalse();
+        startup.IsNewOrChanged("ruff", "ruff server").Should().BeFalse("another store recorded it, in this session");
+    }
+
+    [Fact]
+    public void AStoresOldRecordDoesNotReplaceAnothersNewOne()
+    {
+        var (startup, window) = (Store(), Store());
+        startup.Record("rumdl", "rumdl server");
+        window.Record("rumdl", "rumdl server --verbose");
+
+        startup.IsNewOrChanged("rumdl", "rumdl server").Should().BeTrue("another store has since seen a different command");
+        startup.Record("ruff", "ruff server");
+
+        Store().IsNewOrChanged("rumdl", "rumdl server --verbose").Should().BeFalse();
+        Store().IsNewOrChanged("rumdl", "rumdl server").Should().BeTrue("the later command is the one that was last seen");
+    }
+
+    [Fact]
     public void ChangingTheExecutableIsAnnouncedAgain()
     {
         var store = Store();

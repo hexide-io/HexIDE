@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
+             xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
+             x:DataType="vm:ProgramPlacesViewModel"
+             x:Class="HexIDE.Forms.Views.ProgramPlacesView"
+             looks:CoreLook.Pinned="True">
+    <StackPanel Margin="16" Spacing="12" Width="560">
+        <ScrollViewer x:Name="PlacesScroll" MaxHeight="320" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{CompiledBinding Sections}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ProgramPlacesSection">
+                        <StackPanel Margin="0,0,16,12" Spacing="4">
+                            <TextBlock Text="{CompiledBinding Heading}" TextWrapping="Wrap" />
+                            <ItemsControl ItemsSource="{CompiledBinding Paths}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{CompiledBinding}" TextWrapping="Wrap" Margin="12,0,0,4" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+        <TextBlock x:Name="QuestionText" Text="{CompiledBinding Question}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button x:Name="YesButton" Content="{DynamicResource Str.Dialog.MessageBox.Button.Yes}"
+                    Command="{CompiledBinding YesCommand}" />
+            <Button x:Name="NoButton" Content="{DynamicResource Str.Dialog.MessageBox.Button.No}"
+                    Command="{CompiledBinding NoCommand}" IsCancel="True" IsDefault="True" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

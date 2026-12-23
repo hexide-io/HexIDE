@@ -521,6 +521,11 @@ public sealed partial class ConversationRedactor
 
         var authorityStart = mark + 3;
         var authorityEnd = endpoint.IndexOfAny(['/', '?', '#'], authorityStart);
+        // A password or key holding one of those ends the host part early, and its first part would be taken for a host and a
+        // port, which is kept (#7917). So what is before the last @ is one name, whatever it holds.
+        if (authorityEnd >= 0 && EndpointCredentials.LateAt(endpoint, authorityEnd) is { } late)
+            return endpoint[..authorityStart] + _names.For(endpoint[authorityStart..late]) + "@"
+                + Endpoint("x://" + endpoint[(late + 1)..])["x://".Length..];
         var authority = authorityEnd < 0 ? endpoint[authorityStart..] : endpoint[authorityStart..authorityEnd];
         var tail = authorityEnd < 0 ? string.Empty : endpoint[authorityEnd..];
 

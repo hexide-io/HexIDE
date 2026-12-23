@@ -110,3 +110,36 @@ other way HexIDE's serializer has emitted a project VB6 reads differently from H
 
 ---
 
+## What starts when `Startup=` is missing, or names nothing (2026-12-23, #8012, `/make`, native and p-code, SP6, and the IDE)
+
+**The question.** `Startup="Form1"` with no `Form1` runs `Sub Main`, above. What if there's a form as well, what if there's no `Startup=` line at
+all, and what does a save write? (hexide-docs, sitting 9, for hexide-frm. `Sub Main` and each `Form_Load` wrote a line to a file. F5,
+native code and p-code gave the same answer for every project.)
+
+**No line and a line that names nothing aren't the same.**
+
+| `Startup=` | The project has | What ran | After Save Project |
+|---|---|---|---|
+| **no line** | `Sub Main`, no form | `Sub Main` | `"Sub Main"` |
+| **no line** | `Sub Main` and `Form1` | **`Form1`** | `"Form1"` |
+| **no line** | `Form1` | `Form1` | `"Form1"` |
+| **no line** | `Form2`, then `Form1`, and `Sub Main` | **`Form2`**, and without the `Sub Main` too | `"Form2"` |
+| **no line** | neither | the message | |
+| `"Form9"` | `Sub Main` and `Form1` | **`Sub Main`** | `"Sub Main"` |
+| `"Form9"` | `Form1` | **the message** | `"Sub Main"` |
+| `"Form9"` | neither | the message | `"Sub Main"` |
+| `"(None)"` | `Sub Main`, with `Form1` or without | `Sub Main` | `"Sub Main"` |
+| `"(None)"` | `Form1` | the message | `"Sub Main"` |
+| `""` | `Sub Main` and `Form1` | `Sub Main` | `"Sub Main"` |
+
+- **With no line, the first `Form=` in the file starts,** even beside a `Sub Main`. `Sub Main` runs only where there's no form.
+- **With a line that names nothing, only `Sub Main` will do.** A form in the project isn't used.
+- **The message** is `Must have startup form or Sub Main()`. `/make` exits with 1. F5 shows it in a box, and OK then opens Project Properties.
+- **Opening the project says nothing** in any of these.
+- **Project Properties shows the same choice,** `Sub Main` included where there isn't one.
+- **An ActiveX EXE and an ActiveX DLL** with one class and a `Sub Main` build with no line and with `"Form9"`. The EXE runs `Sub Main` when it's started by itself, and
+  a save writes `"Sub Main"`, measured with no line.
+
+**The save** followed a comment typed in the module and a second module added, which is what makes VB6 write the `.vbp` again.
+
+**Not measured:** a form that's listed but whose file is missing, beside a `Startup=` that names nothing.

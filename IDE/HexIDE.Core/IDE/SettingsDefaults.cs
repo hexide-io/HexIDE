@@ -51,6 +51,8 @@ public static class SettingsDefaults
     /// </summary>
     public const bool StartAutomation = false;
     public const string ActiveTheme = "Classic";
+    /// <summary>Empty is the core look (#7491).</summary>
+    public const string ActiveLook = "";
     public const string ActiveKeymap = "Default";
     /// <summary>"system" follows the OS UI culture each launch; a specific pack id (e.g. "en") pins it.</summary>
     public const string ActiveLanguage = "system";

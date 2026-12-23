@@ -14,6 +14,15 @@ public partial class ModuleDefinition : INotifyPropertyChanged
     /// <summary>Whether the source read fell back to byte for byte, or null when unknown.</summary>
     public bool? ReadByteForByte { get; set; }
 
+    /// <summary>
+    /// Whether this module is plain text rather than a VB6 file, so it has no header and nothing is added as it's saved (#7797).
+    /// </summary>
+    /// <remarks>
+    /// Decided as the module is read from its file, and kept until it's next read: an edit that makes the text look like a VB6 file's
+    /// changes nothing. Only a project an add-in's type opened has any.
+    /// </remarks>
+    internal bool IsPlainText { get; set; }
+
     public string? UnfaithfulSaveReason { get; private set; }
     public UnfaithfulSaveCause UnfaithfulSaveCauses { get; private set; }
 
@@ -21,6 +30,13 @@ public partial class ModuleDefinition : INotifyPropertyChanged
     {
         UnfaithfulSaveCauses |= cause;
         UnfaithfulSaveReason ??= developerReason;
+    }
+
+    /// <summary>Takes back what an earlier read of the file refused, as its new text is read (#7797).</summary>
+    internal void ForgetRefusalByFormat()
+    {
+        UnfaithfulSaveCauses &= ~UnfaithfulSaveCause.RefusedByFormat;
+        if (CanSaveFaithfully) UnfaithfulSaveReason = null;
     }
 
     public bool CanSaveFaithfully => UnfaithfulSaveCauses == UnfaithfulSaveCause.None;

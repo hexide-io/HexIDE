@@ -3,11 +3,15 @@ using System.Globalization;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using HexIDE.Runtime.AvaloniaInterop;
 
 namespace HexIDE.Runtime.BuiltinControls;
@@ -17,6 +21,11 @@ internal sealed class VBMenuBar : Menu
     protected override Type StyleKeyOverride => typeof(Menu);
     private double clientWidth;
     private IInputElement? focusBeforeMenu;
+    private bool closing;
+    private IInputElement? item;
+    private Interactive? root;
+    /// <summary>The bar whose menu has the keyboard. A program has one at a time.</summary>
+    internal static VBMenuBar? InUse { get; private set; }
     internal int AppliedRows { get; private set; }
 
     internal VBMenuBar()
@@ -39,13 +48,109 @@ internal sealed class VBMenuBar : Menu
         // A pointer press can focus a menu item before the interaction handler opens the bar.
         AddHandler(GotFocusEvent, (_, e) =>
         {
-            if (OwnsFocus(e.NewFocusedElement) && !OwnsFocus(e.OldFocusedElement))
-                focusBeforeMenu = e.OldFocusedElement;
+            if (!OwnsFocus(e.NewFocusedElement))
+                return;
+            item = e.NewFocusedElement;
+            if (OwnsFocus(e.OldFocusedElement))
+                return;
+            focusBeforeMenu = e.OldFocusedElement;
+            InUse = this;
+            // VB6's menus never take the focus, so the box it's in goes on showing its selection (measured,
+            // docs/vb6-fidelity-oracle/a-text-boxs-selection-and-the-focus.md).
+            DrawSelection(focusBeforeMenu, true);
         }, handledEventsToo: true);
+        AddHandler(KeyDownEvent, ChooseByLetter);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        root = e.RootVisual as Interactive;
+        root?.AddHandler(GotFocusEvent, KeepKeyboard, handledEventsToo: true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        root?.RemoveHandler(GotFocusEvent, KeepKeyboard);
+        root = null;
+        Forget();
+    }
+
+    // The top menu's Click runs as it opens, and may call SetFocus. In VB6 the other control then has the focus, with its events, and the
+    // open menu still has every key (measured, the same page). Here the menu needs the focus for its keys, so it takes it back once the
+    // control has had it.
+    private void KeepKeyboard(object? sender, FocusChangedEventArgs e)
+    {
+        if (!IsOpen || closing || e.NewFocusedElement is not { } moved || OwnsFocus(moved))
+            return;
+        DrawSelection(focusBeforeMenu, false);
+        focusBeforeMenu = moved;
+        DrawSelection(moved, true);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (IsOpen && !closing && moved.IsFocused)
+                item?.Focus();
+        }, DispatcherPriority.Send);
+    }
+
+    private void Forget()
+    {
+        (focusBeforeMenu, item) = (null, null);
+        if (ReferenceEquals(InUse, this))
+            InUse = null;
+    }
+
+    // VB6's open menu takes every letter: the item that has it is chosen, and one that no item has goes nowhere (measured, the same
+    // page). Avalonia looks over the whole window instead, and clicked a button on the form (#8037).
+    private void ChooseByLetter(object? sender, KeyEventArgs e)
+    {
+        if (!IsOpen || e.Handled || (e.KeyModifiers & (KeyModifiers.Alt | KeyModifiers.Control | KeyModifiers.Meta)) != 0
+            || e.KeySymbol is not { Length: 1 } letter || !char.IsLetterOrDigit(letter[0]))
+            return;
+        e.Handled = true;
+        ItemsControl level = this;
+        while (level.Items.OfType<MenuItem>().FirstOrDefault(menu => menu.IsSubMenuOpen) is { } open)
+            level = open;
+        // An MDI form's list of its children is made of plain items, among the program's own.
+        var matches = level.Items.OfType<MenuItem>().Where(menu => menu is { IsVisible: true, IsEnabled: true, Header: string caption }
+            && VBCaption.Parse(caption, VBCaption.KeyChoice.First) is { AccessKey: { } at } parsed
+            && char.ToUpperInvariant(parsed.Shown[at]) == char.ToUpperInvariant(letter[0])).ToList();
+        if (matches is [{ HasSubMenu: true } submenu])
+        {
+            submenu.Open();
+            submenu.Items.OfType<MenuItem>().FirstOrDefault(menu => menu is { IsVisible: true, IsEnabled: true })?.Focus(NavigationMethod.Tab);
+        }
+        else if (matches is [{ } item])
+        {
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Close();
+        }
+        else if (matches.Count > 1)
+            // Two items with one letter: it goes to the next of them, as Windows' menus do (not measured on VB6).
+            matches[(matches.FindIndex(menu => menu.IsFocused) + 1) % matches.Count].Focus(NavigationMethod.Tab);
     }
 
     private bool OwnsFocus(IInputElement? element) =>
         ReferenceEquals(element, this) || element is ILogical logical && this.IsLogicalAncestorOf(logical);
+
+    private static void DrawSelection(IInputElement? element, bool drawn)
+    {
+        if (element is TextBox box && box.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault() is { } presenter)
+            presenter.ShowSelectionHighlight = drawn || box.IsFocused || box.IsInactiveSelectionHighlightEnabled;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="control"/> gets the focus from <paramref name="from"/> only because a menu gives it back, or passes it on
+    /// from one of its popups to the next. In VB6 the focus never left it.
+    /// </summary>
+    internal static bool GivesBack(Control control, IInputElement? from) =>
+        InUse is { focusBeforeMenu: Visual before } bar && (ReferenceEquals(before, control) || control.IsVisualAncestorOf(before))
+        && (bar.IsOpen || bar.closing || bar.OwnsFocus(from));
+
+    /// <summary>The element that has the focus as VB6 sees it: under a menu, the one that had it before.</summary>
+    internal static IInputElement? Underlying(IInputElement? focused) =>
+        (focused as ILogical)?.FindLogicalAncestorOfType<VBMenuBar>(includeSelf: true) is { } bar ? bar.focusBeforeMenu : focused;
 
     // #7387, oracle PR #7396 (1218c, kmt and kmn): in VB6, after Escape, keys go back to the text box or to
     // the form with no focused control. Mouse dismissal and choosing an item use the same close path by inference.
@@ -56,19 +161,35 @@ internal sealed class VBMenuBar : Menu
         if (!IsOpen)
             return;
 
+        // For all of it: Avalonia gives the focus back itself while the popup of a chosen item closes.
+        closing = true;
+        try
+        {
+            CloseAndRestore();
+        }
+        finally
+        {
+            closing = false;
+            Forget();
+        }
+    }
+
+    private void CloseAndRestore()
+    {
         var focusManager = TopLevel.GetTopLevel(this)?.FocusManager;
         var restore = focusBeforeMenu;
-        focusBeforeMenu = null;
         var hadFocus = OwnsFocus(focusManager?.GetFocusedElement());
         base.Close();
 
-        if (!hadFocus || IsOpen || focusManager is null
-            || focusManager.GetFocusedElement() is { } focused && !OwnsFocus(focused))
-            return;
-        if (restore is null)
-            focusManager.Focus(null, NavigationMethod.Unspecified, KeyModifiers.None);
-        else
-            restore.Focus();
+        if (hadFocus && !IsOpen && focusManager is not null
+            && (focusManager.GetFocusedElement() is not { } focused || OwnsFocus(focused)))
+        {
+            if (restore is null)
+                focusManager.Focus(null, NavigationMethod.Unspecified, KeyModifiers.None);
+            else
+                restore.Focus();
+        }
+        DrawSelection(restore, false);
     }
 
     internal double ItemWidth(Control item, string? caption = null)

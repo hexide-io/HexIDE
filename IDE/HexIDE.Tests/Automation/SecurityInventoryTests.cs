@@ -31,7 +31,7 @@ public class SecurityInventoryTests
         ["FileConflictViewModel"] = "chooses between two versions of a file the person is editing",
         ["FindReplaceViewModel"] = "finds and replaces text",
         ["LanguageRevertGateViewModel"] = "keeps or reverts a display language change",
-        ["MakeProjectGroupViewModel"] = "chooses which projects a group make builds; a folder on another computer is asked about separately",
+        ["MakeProjectGroupViewModel"] = "chooses which projects a group make builds; where each program goes is asked about separately",
         ["NewProjectViewModel"] = "chooses a template for a new project",
         ["OptionsViewModel"] = "the Options dialog; its grants are marked control by control",
         ["PrintScopeViewModel"] = "chooses the source and line numbers for a PDF before the save picker asks for a destination",
@@ -79,6 +79,7 @@ public class SecurityInventoryTests
     [InlineData(typeof(HexIDE.Forms.ViewModels.WorkspaceArtifactConsentViewModel))]
     [InlineData(typeof(HexIDE.AIChat.Views.ChatMessageViewModel))]
     [InlineData(typeof(HexIDE.Forms.ViewModels.LanguageServerLaunchViewModel))]
+    [InlineData(typeof(HexIDE.Forms.ViewModels.ProgramPlacesViewModel))]
     public void The_consents_are_marked(Type prompt) =>
         typeof(ISecurityPrompt).IsAssignableFrom(prompt).Should().BeTrue();
 

@@ -166,6 +166,30 @@ public class MDIWindowListTests
         run.Log.Count(line => line == "Window Click").Should().Be(1);
     }
 
+    // The list's own numbers are letters of the menu too (#8037).
+    [AvaloniaFact]
+    public void Pressing_an_items_number_activates_its_child()
+    {
+        var run = Run("""
+            Form1.Show
+            DoEvents
+            Form2.Show
+            DoEvents
+            Debug.Print "before menu"
+            """, mdiBlocks: Menus(), mdiEvents: WindowClick, input: window =>
+        {
+            var menu = WindowMenu(window);
+            Click(menu);
+            window.KeyPressQwerty(PhysicalKey.Digit1, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            menu.IsSubMenuOpen.Should().BeFalse();
+        });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.SkipWhile(line => line != "before menu").Take(4).Should().Equal(
+            "before menu", "Window Click", "Form2 Deactivate", "Form1 Activate");
+    }
+
     [AvaloniaFact]
     public void A_child_loaded_hidden_joins_only_when_shown()
     {

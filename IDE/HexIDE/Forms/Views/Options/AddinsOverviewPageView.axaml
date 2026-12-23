@@ -1,9 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels.Options"
              xmlns:addins="clr-namespace:HexIDE.Addins;assembly=HexIDE.Core"
              x:DataType="vm:AddinsOverviewPageViewModel"
-             x:Class="HexIDE.Forms.Views.Options.AddinsOverviewPageView">
+             x:Class="HexIDE.Forms.Views.Options.AddinsOverviewPageView"
+             looks:CoreLook.Pinned="True">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="12">
             <TextBlock Text="{DynamicResource Str.Options.Node.AddIns}" FontWeight="Bold" FontSize="15" />

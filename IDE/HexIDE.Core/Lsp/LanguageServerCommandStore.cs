@@ -57,6 +57,10 @@ public sealed class LanguageServerCommandStore
     /// <summary>The shape this store understands. A file declaring a later one is not read.</summary>
     public const int SupportedVersion = 1;
 
+    // The startup load, the Language Servers window and the add-ins' servers each have a store over the same file. Each used to
+    // write back only what it had read itself, so whichever recorded last dropped what the others had.
+    private static readonly Lock OneFile = new();
+
     private readonly string _filePath;
     private readonly Dictionary<string, string> _byId = new(StringComparer.Ordinal);
 
@@ -66,7 +70,8 @@ public sealed class LanguageServerCommandStore
     public LanguageServerCommandStore(string filePath)
     {
         _filePath = filePath;
-        Load();
+        lock (OneFile)
+            Load();
     }
 
     public static string DefaultFilePath()
@@ -83,16 +88,28 @@ public sealed class LanguageServerCommandStore
     /// unreadable case fails towards the nuisance.
     /// </para>
     /// </summary>
-    public bool IsNewOrChanged(string id, string command) =>
-        !_byId.TryGetValue(id, out var seen) || !string.Equals(seen, command, StringComparison.Ordinal);
-
-    /// <summary>Records this command as seen, and persists immediately.</summary>
-    public void Record(string id, string command)
+    public bool IsNewOrChanged(string id, string command)
     {
-        _byId[id] = command;
-        Save();
+        lock (OneFile)
+        {
+            // Another store may have recorded it, or something else, since this one last read the file.
+            Load();
+            return !_byId.TryGetValue(id, out var seen) || !string.Equals(seen, command, StringComparison.Ordinal);
+        }
     }
 
+    /// <summary>Records this command as seen, and persists immediately, with whatever another store has recorded since.</summary>
+    public void Record(string id, string command)
+    {
+        lock (OneFile)
+        {
+            Load();
+            _byId[id] = command;
+            Save();
+        }
+    }
+
+    // Takes in what the file says now. What it says of an entry is later than what this store knew of it.
     private void Load()
     {
         try
@@ -112,10 +129,9 @@ public sealed class LanguageServerCommandStore
         }
         catch
         {
-            // Deliberately silent and deliberately empty: an unreadable store means every command is
-            // announced again, which is exactly what an attacker deleting this file would achieve, and is
-            // the outcome that costs a person a notice rather than costing them a silent launch.
-            _byId.Clear();
+            // Deliberately silent, and nothing is taken from it: a store unreadable at the start means every
+            // command is announced again, which is exactly what an attacker deleting this file would achieve,
+            // and is the outcome that costs a person a notice rather than costing them a silent launch.
         }
     }
 
@@ -131,12 +147,10 @@ public sealed class LanguageServerCommandStore
                 Entries = _byId.Select(kv => new SeenCommand { Id = kv.Key, Command = kv.Value }).ToArray(),
             };
 
-            // Written through a temp file and moved into place: a store truncated by an interrupted write
-            // would re-announce everything, which is noisy rather than dangerous, but is still avoidable.
-            var temporary = _filePath + ".tmp";
-            File.WriteAllBytes(
-                temporary, JsonSerializer.SerializeToUtf8Bytes(file, SeenCommandJsonContext.Default.SeenCommandFile));
-            File.Move(temporary, _filePath, overwrite: true);
+            // Whole or not at all: a store truncated by an interrupted write would re-announce everything, which is noisy
+            // rather than dangerous, but is still avoidable.
+            AtomicFileWriter.WriteAllBytes(
+                _filePath, JsonSerializer.SerializeToUtf8Bytes(file, SeenCommandJsonContext.Default.SeenCommandFile));
         }
         catch
         {

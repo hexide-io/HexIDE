@@ -53,7 +53,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
     public void A_list_not_modified_since_the_last_check_leaves_the_active_list_and_says_unchanged()
     {
         var validators = new List<string?>();
-        var answers = new Queue<FetchedList?>([Signed(List("2099-01-01T00:00:00Z", [BuildHash.Of("bad")]), "\"v1\""), null]);
+        var answers = new Queue<FetchedList?>([Signed(List("2020-01-01T00:00:00Z", [BuildHash.Of("bad")]), "\"v1\""), null]);
         var store = new RevocationStore(RootPub, _root, (_, _, validator) => { validators.Add(validator); return answers.Dequeue(); });
 
         store.RefreshFromUrl(Url, TimeSpan.FromSeconds(3)).Should().Be(RevocationRefresh.Applied);
@@ -67,9 +67,9 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
     public void A_pair_that_fails_verification_does_not_keep_its_validator()
     {
         var validators = new List<string?>();
-        var tampered = new FetchedList(List("2099-01-01T00:00:00Z", [BuildHash.Of("bad")]), PackageCrypto.Sign(_key, List("2000-01-01T00:00:00Z")),
+        var tampered = new FetchedList(List("2020-01-01T00:00:00Z", [BuildHash.Of("bad")]), PackageCrypto.Sign(_key, List("2000-01-01T00:00:00Z")),
             "\"tampered\"");
-        var answers = new Queue<FetchedList?>([tampered, Signed(List("2099-01-01T00:00:00Z", [BuildHash.Of("bad")]), "\"v2\"")]);
+        var answers = new Queue<FetchedList?>([tampered, Signed(List("2020-01-01T00:00:00Z", [BuildHash.Of("bad")]), "\"v2\"")]);
         var store = new RevocationStore(RootPub, _root, (_, _, validator) => { validators.Add(validator); return answers.Dequeue(); });
 
         store.RefreshFromUrl(Url, TimeSpan.FromSeconds(3)).Should().Be(RevocationRefresh.Failed);
@@ -231,7 +231,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
         session.Menus.ToolsItems.Should().ContainSingle();
         session.Launches.Launches.Should().ContainSingle();
 
-        Publish(session.Store, List("2099-01-01T00:00:00Z", [BuildHash.Of("probe")]));
+        Publish(session.Store, List("2020-01-01T00:00:00Z", [BuildHash.Of("probe")]));
         var revoked = session.Registry.ApplyRevocations();
 
         revoked.Select(info => info.Id).Should().Equal("probe");
@@ -248,7 +248,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
     public void After_a_revocation_nothing_the_add_in_registers_or_subscribes_runs()
     {
         var session = Load(firstParty: false);
-        Publish(session.Store, List("2099-01-01T00:00:00Z", [BuildHash.Of("probe")]));
+        Publish(session.Store, List("2020-01-01T00:00:00Z", [BuildHash.Of("probe")]));
         session.Registry.ApplyRevocations();
 
         session.Probe.Host.RegisterDebugLaunch(Launch("Probe after revocation"));
@@ -323,7 +323,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
         session.Templates.Templates.Should().ContainSingle();
         session.Menus.ToolsItems.Should().HaveCount(2);
 
-        Publish(session.Store, List("2099-01-01T00:00:00Z", [BuildHash.Of("probe")]));
+        Publish(session.Store, List("2020-01-01T00:00:00Z", [BuildHash.Of("probe")]));
         session.Registry.ApplyRevocations();
 
         EverythingIsTakenOut(session);
@@ -339,7 +339,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
             lockWasFree = Task.Run(() => session.Registry.GetReportedFailure("probe")).Wait(TimeSpan.FromSeconds(5)));
         session.Registry.TrackContribution(new AddinOrigin("probe", "Probe Add-in"), contribution);
 
-        Publish(session.Store, List("2099-01-01T00:00:00Z", [BuildHash.Of("probe")]));
+        Publish(session.Store, List("2020-01-01T00:00:00Z", [BuildHash.Of("probe")]));
         session.Registry.ApplyRevocations();
 
         lockWasFree.Should().BeTrue("the other thread must acquire the trust lock before Dispose returns");
@@ -397,7 +397,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
         switch (how)
         {
             case "revoke":
-                Publish(session.Store, List("2099-01-01T00:00:00Z", [BuildHash.Of("probe")]));
+                Publish(session.Store, List("2020-01-01T00:00:00Z", [BuildHash.Of("probe")]));
                 session.Registry.ApplyRevocations();
                 break;
             case "disable": session.Registry.SetEnabled(session.Context.PackageDirectory, false); break;
@@ -430,7 +430,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
         switch (how)
         {
             case "revoke":
-                Publish(session.Store, List("2099-01-01T00:00:00Z", [BuildHash.Of("probe")]));
+                Publish(session.Store, List("2020-01-01T00:00:00Z", [BuildHash.Of("probe")]));
                 session.Registry.ApplyRevocations();
                 break;
             case "disable": session.Registry.SetEnabled(session.Context.PackageDirectory, false); break;
@@ -448,7 +448,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
     {
         var session = Load(firstParty: true);
 
-        Publish(session.Store, List("2099-01-01T00:00:00Z", publishers: ["acme"]));
+        Publish(session.Store, List("2020-01-01T00:00:00Z", publishers: ["acme"]));
 
         session.Registry.ApplyRevocations().Should().BeEmpty();
         session.Registry.GetStatus(session.Context.PackageDirectory).Should().Be(AddinStatus.Loaded);
@@ -460,7 +460,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
     {
         var session = Load(firstParty: false);
 
-        Publish(session.Store, List("2099-01-01T00:00:00Z", [BuildHash.Of("someone-else")]));
+        Publish(session.Store, List("2020-01-01T00:00:00Z", [BuildHash.Of("someone-else")]));
 
         session.Registry.ApplyRevocations().Should().BeEmpty();
         session.Registry.GetStatus(session.Context.PackageDirectory).Should().Be(AddinStatus.Loaded);
@@ -475,7 +475,7 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
     {
         var session = Load(firstParty: false);
         session.Probe.Host.Events.RunStarted += () => session.Probe.Ran++;   // after Initialize: only the owned host's guard stops it
-        Publish(session.Store, List("2099-01-01T00:00:00Z", [BuildHash.Of("probe")]));
+        Publish(session.Store, List("2020-01-01T00:00:00Z", [BuildHash.Of("probe")]));
         session.Registry.ApplyRevocations();
 
         session.Registry.SetEnabled(session.Context.PackageDirectory, false);
@@ -532,8 +532,8 @@ public sealed class PeriodicRevocationTests : IAsyncDisposable
         windows.ShowDialog(Arg.Any<IDialog>()).Returns(_ =>
         {
             Publish(store, byKey
-                ? List("2099-01-01T00:00:00Z", keys: [publisherKey.Replace(" ", "").ToLowerInvariant()])
-                : List("2099-01-01T00:00:00Z", [BuildHash.Of("first"), BuildHash.Of("second")]));
+                ? List("2020-01-01T00:00:00Z", keys: [publisherKey.Replace(" ", "").ToLowerInvariant()])
+                : List("2020-01-01T00:00:00Z", [BuildHash.Of("first"), BuildHash.Of("second")]));
             if (jobRanDuringThePrompt) registry.ApplyRevocations();
             return Task.FromResult(true);
         });

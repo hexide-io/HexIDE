@@ -84,7 +84,8 @@ the copy. Restoring puts the copy in the IDE in place of the newer file's conten
 it over the file. Restore only when the copy is the version you want.
 
 The warning names a designer document if its source file or companion changed on disk. A backup from an older
-build, or one with no recorded companion baseline, checks only the source file. See [#7668](https://github.com/hexide-io/HexIDE/issues/7668).
+build, or one with no recorded companion baseline, checks only the source file. See [#7668](https://github.com/hexide-io/HexIDE/issues/7668). If the project has been
+moved, its files are checked where they are now ([#7739](https://github.com/hexide-io/HexIDE/issues/7739)).
 
 ## What a restore does
 

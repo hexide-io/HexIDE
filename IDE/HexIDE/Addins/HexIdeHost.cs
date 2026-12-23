@@ -221,6 +221,22 @@ internal sealed class HexIdeHost(
         return handle;
     }
 
+    /// <summary>The looks add-ins offer (#7491), which the setting that selects one reads.</summary>
+    internal AddinLookService Looks { get; init; } = new();
+
+    // As resources: only an add-in's own host registers a look, with the add-in as its owner (#7491).
+    public IDisposable RegisterLook(AddinLook look) =>
+        throw new InvalidOperationException("A look is registered only through the host an add-in is given.");
+
+    // Taken off the list, as the add-in's other contributions are, when it is disabled or its consent is revoked.
+    internal IDisposable RegisterLook(AddinLook look, AddinOrigin origin, System.Reflection.Assembly caller)
+    {
+        var handle = Looks.Register(look, origin, caller);
+        if (Registry is AddinRegistry addins) addins.TrackContribution(origin, handle);
+        AddinInitializationScope.Record(handle.Dispose);
+        return handle;
+    }
+
     // As resources: only an add-in's own host registers language packs, with the add-in as their owner (#5394).
     public IDisposable RegisterLanguagePacks(Uri folder) =>
         throw new InvalidOperationException("Language packs are registered only through the host an add-in is given.");

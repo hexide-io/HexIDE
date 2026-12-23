@@ -123,8 +123,12 @@ public class ShowDocumentWireTests : IAsyncDisposable
     [InlineData("https://a.example/x\n\nThis is safe.", "https://a.example/x%0A%0AThis%20is%20safe.")]
     [InlineData("https://a\u202E.example/", "https://a.example/")]
     [InlineData("mailto:a@b.example?subject=x\u202Ey", "mailto:a@b.example?subject=x%E2%80%AEy")]
-    [InlineData("https://m\u00FCnchen.example/", "https://m\u00FCnchen.example/")]
-    public async Task TheQuestionShowsTheAddressThatOpens(string asked, string shown)
+    // A host in letters of its own is shown in ASCII, so one that only looks like another can't pass for it (#7917). The
+    // second's first letter is a Cyrillic one.
+    [InlineData("https://m\u00FCnchen.example/a?b=c", "https://xn--mnchen-3ya.example/a?b=c", "https://m\u00FCnchen.example/a?b=c")]
+    [InlineData("https://\u0430pple.example:8443/x", "https://xn--pple-43d.example:8443/x", "https://\u0430pple.example:8443/x")]
+    [InlineData("https://A.Example/", "https://a.example/")]
+    public async Task TheQuestionShowsTheAddressThatOpens(string asked, string shown, string? opens = null)
     {
         var localization = Substitute.For<HexIDE.Localization.ILocalizationService>();
         localization.GetString("Str.Lsp.OpenExternalUri").Returns("Open outside HexIDE?\n\n{0}");
@@ -144,7 +148,7 @@ public class ShowDocumentWireTests : IAsyncDisposable
         (await navigation.ShowExternalAsync("Test server", asked, Token)).Should().BeTrue();
 
         questions.Should().Equal("Open outside HexIDE?\n\n" + shown);
-        launched.Should().Equal(shown);
+        launched.Should().Equal(opens ?? shown);
     }
 
     [Theory]
