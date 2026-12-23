@@ -73,6 +73,9 @@ public class VBListBox : ListBox
     internal bool Sorted { get; init; }
     private bool HasColumns => columns > 0;
     private bool DrawRuntimeRows => !designer && (savedStyle == 0 || HasChecks);
+    // A disabled list's rows keep the theme's margins. A multi-column list's don't, as its columns would change width and
+    // leave another item at the top (#7788).
+    private bool RowsReachEdges => DrawRuntimeRows && (HasColumns || VBEnabled.IsEnabledForDrawing(this));
 
     internal void UseDesignerLayout()
     {
@@ -109,7 +112,7 @@ public class VBListBox : ListBox
         {
             ClearValue(PaddingProperty);
             rowMargins = Padding;
-            if (VBEnabled.IsEnabledForDrawing(this)) Padding = new Thickness(0, Padding.Top, 0, Padding.Bottom);
+            if (RowsReachEdges) Padding = new Thickness(0, Padding.Top, 0, Padding.Bottom);
             rowsNeedPadding = true;
         }
     }
@@ -431,9 +434,8 @@ public class VBListBox : ListBox
         ClearValue(PaddingProperty);
         rowMargins = Padding;
         var measured = ListBoxRowHeights.Find(AttachedProperties.GetFont(this)) is not null;
-        var enabled = VBEnabled.IsEnabledForDrawing(this);
-        Padding = new Thickness(!DrawRuntimeRows || !enabled ? Padding.Left : 0, measured ? 0 : Padding.Top,
-            !DrawRuntimeRows || !enabled ? Padding.Right : 0, Padding.Bottom);
+        Padding = new Thickness(RowsReachEdges ? 0 : Padding.Left, measured ? 0 : Padding.Top,
+            RowsReachEdges ? 0 : Padding.Right, Padding.Bottom);
         foreach (var container in GetRealizedContainers())
             ApplyRowHeight(container);
     }
@@ -466,7 +468,7 @@ public class VBListBox : ListBox
         if (!DrawRuntimeRows) return padding;
         // Bare lists keep their zero inset; loaded fonts retain the existing themed row padding.
         var inner = AttachedProperties.GetFont(this) is null ? default : padding;
-        if (!VBEnabled.IsEnabledForDrawing(this)) return inner;
+        if (!RowsReachEdges) return inner;
         return new Thickness(HasChecks ? 0 : inner.Left + rowMargins.Left, inner.Top,
             HasChecks ? 0 : inner.Right + rowMargins.Right, inner.Bottom);
     }

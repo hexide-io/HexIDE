@@ -21,8 +21,12 @@ namespace HexIDE.Runtime.Integration.Tests.Views;
 
 public class DisabledContainerDrawingTests
 {
+    // Saved with its _version line, as VB6 saves one, it is kept as its file has it and made by another path than the one above.
+    private const string CarriedFlatScrollBar = "MSComCtl2.FlatScrollBar, carried";
+
     // #7788, VB6 SP6 native and p-code (oracle PR #7812): disabling the container changes zero child pixels.
-    // The input assertions record HexIDE's existing behavior through the window's pointer and key routes.
+    // The input assertions record HexIDE's existing behavior through the window's pointer and key routes. The DTPicker's row says
+    // little: HexIDE neither draws nor feeds one yet (#1094), so it guards only that disabling the Frame changes nothing.
     [AvaloniaTheory]
     [InlineData("VB.CommandButton")]
     [InlineData("VB.HScrollBar")]
@@ -46,6 +50,7 @@ public class DisabledContainerDrawingTests
     [InlineData("MSComCtl2.DTPicker")]
     [InlineData("MSComCtl2.UpDown")]
     [InlineData("MSComCtl2.FlatScrollBar")]
+    [InlineData(CarriedFlatScrollBar)]
     [InlineData("VB.CommandButton", "PictureBox")]
     [InlineData("VB.TextBox", "PictureBox")]
     [InlineData("VB.ListBox", "PictureBox")]
@@ -92,6 +97,7 @@ public class DisabledContainerDrawingTests
     [InlineData("VB.FileListBox")]
     [InlineData("MSComCtl2.UpDown")]
     [InlineData("MSComCtl2.FlatScrollBar")]
+    [InlineData(CarriedFlatScrollBar)]
     public void Own_disabled_drawing_follows_assignments_while_container_stays_disabled(string type)
     {
         using var run = Start(type);
@@ -111,6 +117,32 @@ public class DisabledContainerDrawingTests
         run.Call("EnableChild");
         AssertSamePixels(enabled, Capture(run.Window, child), "re-enabling only the child");
         child.IsEffectivelyEnabled.Should().BeFalse();
+        run.Errors.Should().BeEmpty();
+    }
+
+    // Disabling a one-column list narrowed its columns and left the pixel offset alone, so another item was at the top. The top
+    // item isn't measured in VB6 here; that it doesn't move is what main has while only the container is disabled.
+    [AvaloniaTheory]
+    [InlineData(900, false)]
+    [InlineData(2100, false)]
+    [InlineData(900, true)]
+    [InlineData(2100, true)]
+    public void Disabling_a_list_with_columns_keeps_its_top_item(int width, bool containerFirst)
+    {
+        using var run = OptionTabStopTests.Start(FormSource("VB.ListBox")
+            .Replace("Width = 2100", $"Width = {width}\n    Columns = 1").Replace("For i = 1 To 12", "For i = 1 To 116"));
+        run.Window.UpdateLayout();
+        run.Call("ScrollChild");
+        run.Printed.Clear();
+        if (containerFirst)
+            run.Call("DisableHolder");
+        run.Call("ReadTop");
+        run.Call("DisableChild");
+        run.Call("ReadTop");
+        run.Call("EnableChild");
+        run.Call("ReadTop");
+        run.Printed.Should().HaveCount(3).And.OnlyContain(top => top == run.Printed[0]);
+        run.Printed[0].Should().NotBe("0");
         run.Errors.Should().BeEmpty();
     }
 
@@ -189,7 +221,7 @@ public class DisabledContainerDrawingTests
                 run.Errors.Clear();
             }
             else
-                run.Printed.Should().Equal(type == "MSComCtl2.FlatScrollBar" ? "438" : "5");
+                run.Printed.Should().Equal(type is "MSComCtl2.FlatScrollBar" or CarriedFlatScrollBar ? "438" : "5");
             after.IsFocused.Should().BeTrue();
         }
         routed.Should().Be(0);
@@ -221,6 +253,9 @@ public class DisabledContainerDrawingTests
             "VB.CommandButton" or "VB.CheckBox" or "VB.OptionButton" or "VB.Label" or "VB.Frame" => "Caption = \"&X Sample\"",
             _ => "",
         };
+        var carried = type == CarriedFlatScrollBar;
+        if (carried)
+            (type, properties) = ("MSComCtl2.FlatScrollBar", "_version = 393216");
         var child = $"""
             Begin {type} Child1
                 Left = 450
@@ -302,6 +337,12 @@ public class DisabledContainerDrawingTests
                 On Error Resume Next
                 {childName}.SetFocus
                 Debug.Print CStr(Err.Number)
+            End Sub
+            Public Sub ScrollChild()
+                {(type == "VB.ListBox" ? "Child1.TopIndex = 78" : "")}
+            End Sub
+            Public Sub ReadTop()
+                {(type == "VB.ListBox" ? "Debug.Print CStr(Child1.TopIndex)" : "")}
             End Sub
             {load}
             """;
