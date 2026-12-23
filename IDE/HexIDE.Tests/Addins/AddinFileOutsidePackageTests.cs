@@ -112,7 +112,7 @@ public sealed class AddinFileOutsidePackageTests : IDisposable
         using var registry = Load(entry!, consented: false);
 
         registry.GetStatus(Package).Should().Be(AddinStatus.Error);
-        registry.GetAll().Should().ContainSingle().Which.LoadError.Should().BeNull();
+        registry.GetAll().Should().ContainSingle().Which.LoadError!.Key.Should().Be("Str.Addins.CouldNotBeChecked");
         await registry.PromptPendingConsentAsync();
         await _windows.DidNotReceive().ShowDialog(Arg.Any<IDialog>());
     }

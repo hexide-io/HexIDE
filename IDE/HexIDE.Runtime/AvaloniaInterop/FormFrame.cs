@@ -17,6 +17,8 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 /// <item>the border, across and down: 240 for Sizable and Sizable ToolWindow, 90 for the fixed styles, and none for None;</item>
 /// <item>a caption bar, 345 more down, unless ControlBox is False and the Caption is empty. Then Fixed Single and Fixed
 /// ToolWindow have a border of 30;</item>
+/// <item>a smallest size, which an assignment of less gives instead (#7967). With a caption bar it's 585 high, and wide enough for
+/// the bar's boxes inside the border. Without one it's the border itself;</item>
 /// <item>a one-row menu bar, 300 more down, and 285 for each further row (#4978). A borderless form with a menu has Fixed Single's border and caption bar.</item>
 /// </list>
 /// </para>
@@ -33,6 +35,7 @@ internal static class FormFrame
     private sealed class State
     {
         public (double Across, double Down) Frame = Of(borderStyle: 2, captionBar: true, menu: false);
+        public (double Across, double Down) Smallest;
 
         // The value a program last assigned Width and Height, and the client size in pixels it gave the window: VB6 reads
         // back what was assigned while the window keeps that size (measured: 4000 reads 4000 on a window of 267 pixels).
@@ -66,11 +69,32 @@ internal static class FormFrame
         return (border, border + (captionBar ? CaptionBar : 0) + (menu ? MenuBar : 0));
     }
 
+    /// <summary>The smallest Width and Height a form with this window takes, in twips.</summary>
+    /// <remarks>
+    /// Measured for all six styles with every mix of ControlBox, MinButton and MaxButton, hidden and shown. The caption's text makes
+    /// no difference. A Fixed Dialog and the tool windows have no minimize or maximize box, whatever those two say.
+    /// </remarks>
+    internal static (double Across, double Down) Smallest(FormChrome chrome, bool menu)
+    {
+        var (across, down) = Of(chrome.BorderStyle, chrome.CaptionBar, menu);
+        if (!chrome.CaptionBar)
+            return (across, down);
+        var bar = chrome.BorderStyle switch
+        {
+            4 or 5 => chrome.ControlBox ? 390 : 60,
+            _ when !chrome.ControlBox => 480,
+            1 or 2 when chrome.MinButton || chrome.MaxButton => 1800,
+            _ => 810,
+        };
+        return (across + bar, 585);
+    }
+
     /// <summary>Give <paramref name="window"/> the frame its form's file describes.</summary>
     public static void Set(Window window, FormChrome chrome, bool menu)
     {
         var state = states.GetOrCreateValue(window);
         state.Frame = Of(chrome.BorderStyle, chrome.CaptionBar, menu);
+        state.Smallest = Smallest(chrome, menu);
         state.WindowWidth = window.Width;
         state.WindowHeight = window.Height;
         // A user's drag and a DPI change give the window a size of their own. Unspecified is not one: Win32 reports it for
@@ -142,6 +166,10 @@ internal static class FormFrame
     public static double ClientFor(Window window, bool vertical, double twips)
     {
         var state = states.GetOrCreateValue(window);
+        // Limited here, before Resize is raised, as VB6 limits it: left to the window system, the event ran twice, first with
+        // a ScaleWidth of 0. An MDI form's smallest size wasn't measured.
+        if (FormRoot.View(window)?.Context.MdiLayout is null)
+            twips = Math.Max(twips, vertical ? state.Smallest.Down : state.Smallest.Across);
         var frame = (vertical ? state.Frame.Down : state.Frame.Across) / VBScaleModeExtensions.PixelToTwips;
         var client = Math.Max(0, Math.Round(twips / VBScaleModeExtensions.PixelToTwips) - frame);
         FormRoot.View(window)?.Context.MdiLayout?.RefuseRightBoxChange(window, vertical ? "Height" : "Width");

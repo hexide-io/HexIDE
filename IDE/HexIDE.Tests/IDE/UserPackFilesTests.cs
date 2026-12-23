@@ -40,6 +40,28 @@ public sealed class UserPackFilesTests : IDisposable
         offered.Should().Contain("xx-own").And.NotContain("xx-linked");
     }
 
+    // Windows finds a path of up to 259 characters as it's written, and says a longer one isn't there.
+    [Theory(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(RunLinks))]
+    [InlineData(259)]
+    [InlineData(260)]
+    [InlineData(300)]
+    public void Nor_is_one_whose_path_is_long(int length)
+    {
+        // Made long by its folders: one name can't be this long on Linux.
+        var packs = Packs;
+        while (length - packs.Length > 60)
+            packs = Path.Combine(packs, new string('d', 40));
+        Directory.CreateDirectory(packs);
+        File.WriteAllText(Path.Combine(packs, "xx-own.json"), "{}");
+        var link = Path.Combine(packs, new string('l', length - packs.Length - 1 - ".json".Length) + ".json");
+        link.Should().HaveLength(length);
+        File.CreateSymbolicLink(link, Target);
+
+        UserPackFiles.List(packs).Should().ContainSingle().Which.Should().EndWith("xx-own.json");
+        new ThemeService(packs).AvailableThemes.Should().Contain("xx-own").And.NotContain(Path.GetFileNameWithoutExtension(link));
+        FluentActions.Invoking(() => UserPackFiles.OpenRead(link)).Should().Throw<IOException>().WithMessage("*is a link*");
+    }
+
     [Theory(Skip = "The record of a followed link is Linux's", SkipUnless = nameof(OnLinux))]
     [InlineData("theme")]
     [InlineData("keymap")]

@@ -59,6 +59,16 @@ internal static class MakeReply
         + "the project's folder (" + string.Join(", ", files) + "). Whether to is their security decision. Make goes on by itself if "
         + "they allow it, after this reply; if they decline, nothing is written, and the next Make asks again.";
 
+    /// <summary>
+    /// The reply while Make waits on the security prompt before it passes the project file's own switches to the compiler. It
+    /// doesn't say how to answer either.
+    /// </summary>
+    internal static string AskingSwitches(IReadOnlyList<string> switches) =>
+        "No program has been made: a security prompt is open, asking the person whether to build with the compiler switches in the "
+        + "project file (" + string.Join(", ", switches.Select(line => HexIDE.IDE.CodeTrust.Shown(line, most: 200)))
+        + "), since a switch can make the build write a file anywhere. Whether to is their security decision. Make goes on by itself "
+        + "if they allow it, after this reply; if they decline, nothing is built, and the next Make asks again.";
+
     public static async Task<string> AwaitAsync(MakeOutcomes.Make make, CancellationToken ct, TimeSpan? limit = null)
     {
         var wait = limit ?? Limit;
@@ -75,6 +85,8 @@ internal static class MakeReply
                 return AskingFolder(folder);
             if (make.Current == MakeOutcomes.Stage.AskingPlaces && make.InStage >= PickerGrace && make.AskedPlaces is { } places)
                 return AskingPlaces(places);
+            if (make.Current == MakeOutcomes.Stage.AskingSwitches && make.InStage >= PickerGrace && make.AskedSwitches is { } switches)
+                return AskingSwitches(switches);
             if (Environment.TickCount64 >= deadline)
                 return $"Make hasn't finished after {wait.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s, and "
                        + (make.Current == MakeOutcomes.Stage.Writing
