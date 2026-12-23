@@ -140,6 +140,10 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             && debugController.CurrentStop is { TakesEditsOnResume: true }
             && runScope.RunningProject is { } project && OpenDocument?.IsIn(project) == true;
 
+    internal bool WritesCodeThroughAtCurrentStop =>
+        (debugController.CurrentStop is { EditableLines: not null } stop && IsExecutingHere(stop.Module))
+        || TakesEditsAtCurrentStop;
+
     /// <summary>VB6-faithful Edit-and-Continue affordance: the interpreter can't apply an edit to a running program
     /// live, so editing while running/paused pops VB6's own reset prompt. OK → request a project reset (the edit
     /// then stands); Cancel → the edit is left cancelled and the run continues. Returns true if a reset was requested.
@@ -335,9 +339,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             if (identity is { } document)
                 runScope.RecordEdit(document, BufferBody);
             // TextChanged runs after the undo group has replayed, including any HeaderWrite that restores bufferPrefix.
-            if (debugController.CurrentStop is { EditableLines: not null } stop && IsExecutingHere(stop.Module))
-                FlushCodeToDefinition(onlyWhereAhead: true);
-            else if (TakesEditsAtCurrentStop)
+            if (WritesCodeThroughAtCurrentStop)
                 FlushCodeToDefinition(onlyWhereAhead: true);
         };
 
@@ -489,7 +491,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         }));
     }
 
-    private void FlushCodeToDefinition(bool onlyWhereAhead)
+    internal void FlushCodeToDefinition(bool onlyWhereAhead)
     {
         // Split at the prefix, not the whole buffer: the model keeps holding the code section, and
         // writing the composed text back would put the designer block into Code, where the

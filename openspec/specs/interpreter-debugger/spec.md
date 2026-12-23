@@ -361,6 +361,8 @@ a way to apply other edits by restarting the project.
   snippet's linked fields can't rewrite it; after OK the snippet can still be filled in (#7678)
 - **AND** neither pane opens or applies a completion while the prompt is open
 - **AND** an automatic single-match Complete Word edit SHALL use the same reset-prompt rules as a list commit, including after a delayed server reply (#7777)
+- **AND** if any edit in a completion requires a reset, the prompt SHALL open before any part of the completion changes the code, caret, selection or undo history. Only OK applies the completion and activates its snippet placeholders.
+- **AND** the same prompt decision SHALL cover the line break and indentation from Enter or the space from Space when that key accepts the completion.
 
 #### Scenario: Edit the body at a deferred compile halt
 - **GIVEN** a deferred compile halt with editable lines for the procedure body

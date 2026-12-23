@@ -1,20 +1,25 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.CodeCompletion;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
+using HexIDE.Automation;
 using HexIDE.Bookmarks;
 using HexIDE.Debugging;
+using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Forms.Views;
 using HexIDE.IDE;
@@ -446,7 +451,7 @@ public class ResetPromptTests : IDisposable
         }
 
         var completed = before.Insert(offset, "Form");
-        vm.Document.Text.Should().Be(completed);
+        vm.Document.Text.Should().Be(before);
         Prompts().Should().Be(1);
         CompletionLists(editor).Should().BeEmpty();
         Answer(result);
@@ -457,6 +462,415 @@ public class ResetPromptTests : IDisposable
         runner!.IsRunning.Should().Be(!reset);
         debugger.State.Should().Be(reset ? DebugState.Stopped : DebugState.Running);
         Prompts().Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, MessageBoxResult.Cancel)]
+    [InlineData(true, MessageBoxResult.Ok)]
+    [InlineData(false, MessageBoxResult.Cancel)]
+    [InlineData(false, MessageBoxResult.Ok)]
+    public async Task A_snippet_completion_asks_before_inserting_or_selecting_placeholders(bool single, MessageBoxResult result)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        var offset = InCode(vm);
+        editor.CaretOffset = offset + "Unload".Length;
+        vm.Document.UndoStack.ClearAll();
+
+        await CommitAfterReply(editor, single, new CompletionItem("UnloadForm", CompletionItemKind.Snippet,
+            InsertText: "${1:Unload${2:Form}} ${1}$0", InsertTextFormat: 2));
+
+        Prompts().Should().Be(1);
+        vm.Document.Text.Should().Be(before);
+        editor.CaretOffset.Should().Be(offset + "Unload".Length);
+        editor.SelectedText.Should().BeEmpty();
+        vm.Document.UndoStack.CanUndo.Should().BeFalse();
+        Answer(result);
+
+        var reset = result == MessageBoxResult.Ok;
+        runner!.IsRunning.Should().Be(!reset);
+        Prompts().Should().Be(1);
+        if (reset)
+        {
+            vm.Document.Text.Should().Be(before.Remove(offset, "Unload".Length).Insert(offset, "UnloadForm UnloadForm"));
+            editor.SelectedText.Should().Be("UnloadForm");
+            return;
+        }
+        vm.Document.Text.Should().Be(before);
+        editor.SelectedText.Should().BeEmpty();
+        vm.Document.UndoStack.CanUndo.Should().BeFalse();
+        answer = new();
+        windows[^1].KeyTextInput("z");
+        Dispatcher.UIThread.RunJobs();
+        vm.Document.Text.Should().Be(before.Insert(offset + "Unload".Length, "z"));
+        Answer(MessageBoxResult.Cancel);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, MessageBoxResult.Cancel)]
+    [InlineData(true, MessageBoxResult.Ok)]
+    [InlineData(false, MessageBoxResult.Cancel)]
+    [InlineData(false, MessageBoxResult.Ok)]
+    public async Task A_completion_at_a_deferred_halt_asks_before_any_of_its_edits(bool single, MessageBoxResult result)
+    {
+        var vm = OpenForm(completion: true);
+        var editor = Show(vm);
+        Halt(vm);
+        using var resetRun = eventBus.Subscribe<EndProjectRequestedEvent>(_ =>
+        {
+            debugController.IsSessionActive.Returns(false);
+            debugController.State.Returns(DebugState.Stopped);
+            debugController.CurrentStop.Returns((StoppedInfo?)null);
+            debugController.Continued += Raise.Event<Action>();
+            runScope.RunningProject = null;
+        });
+        var before = vm.Document.Text;
+        var body = vm.FormDefinition!.Code;
+        var offset = InCode(vm) + "Unload".Length;
+        editor.CaretOffset = offset;
+        var declaration = before.IndexOf("Private Sub", StringComparison.Ordinal);
+        var line = vm.Document.GetLineByOffset(declaration).LineNumber - 1;
+        const string inserted = "Private count As Long\r\n";
+        var atDeclaration = new HexIDE.Lsp.Messages.Range(new Position(line, 0), new Position(line, 0));
+        var match = new CompletionItem("UnloadForm", CompletionItemKind.Function,
+            AdditionalTextEdits: [new TextEdit(atDeclaration, inserted)]);
+
+        await CommitAfterReply(editor, single, match);
+
+        Prompts().Should().Be(1);
+        vm.Document.Text.Should().Be(before);
+        vm.FormDefinition.Code.Should().Be(body);
+        editor.CaretOffset.Should().Be(offset);
+        Answer(result);
+
+        var reset = result == MessageBoxResult.Ok;
+        vm.Document.Text.Should().Be(reset ? before.Insert(offset, "Form").Insert(declaration, inserted) : before);
+        vm.FormDefinition.Code.Should().Be(reset ? vm.BufferBody : body);
+        editor.CaretOffset.Should().Be(reset ? offset + "Form".Length + inserted.Length : offset);
+        debugController.State.Should().Be(reset ? DebugState.Stopped : DebugState.Paused);
+        Prompts().Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, MessageBoxResult.Cancel)]
+    [InlineData(true, MessageBoxResult.Ok)]
+    [InlineData(false, MessageBoxResult.Cancel)]
+    [InlineData(false, MessageBoxResult.Ok)]
+    public async Task A_completion_offsets_its_edits_from_the_code_after_a_header_refresh(bool single, MessageBoxResult result)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        var offset = InCode(vm) + "Unload".Length;
+        editor.CaretOffset = offset;
+        vm.Document.UndoStack.ClearAll();
+
+        await CommitAfterReply(editor, single, new CompletionItem("UnloadForm", CompletionItemKind.Function));
+
+        Prompts().Should().Be(1);
+        vm.Document.Text.Should().Be(before);
+        vm.Document.UndoStack.CanUndo.Should().BeFalse();
+        var prefix = FormCodeText.Prefix(vm.FormDefinition!).Replace("\"Orders\"", "\"Orders and more\"");
+        vm.RefreshPrefix(prefix);
+        Answer(result);
+
+        var reset = result == MessageBoxResult.Ok;
+        var expected = reset ? before.Insert(offset, "Form") : before;
+        vm.Document.Text.Should().Be(expected.Replace("\"Orders\"", "\"Orders and more\""));
+        editor.CaretOffset.Should().Be(offset + " and more".Length + (reset ? "Form".Length : 0));
+        Prompts().Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_completion_is_discarded_if_the_code_changes_before_OK(bool single)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        editor.CaretOffset = InCode(vm) + "Unload".Length;
+
+        await CommitAfterReply(editor, single, new CompletionItem("UnloadForm", CompletionItemKind.Function));
+
+        Prompts().Should().Be(1);
+        vm.Document.Text.Should().Be(before);
+        const string replacement = "Option Explicit\r\n";
+        vm.ReplaceBody(replacement);
+        Answer(MessageBoxResult.Ok);
+        vm.BufferBody.Should().Be(replacement);
+        runner!.IsRunning.Should().BeFalse();
+        Prompts().Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.Enter, MessageBoxResult.Cancel)]
+    [InlineData(PhysicalKey.Enter, MessageBoxResult.Ok)]
+    [InlineData(PhysicalKey.Space, MessageBoxResult.Cancel)]
+    [InlineData(PhysicalKey.Space, MessageBoxResult.Ok)]
+    [InlineData(PhysicalKey.Tab, MessageBoxResult.Ok)]
+    public async Task The_accepting_key_and_completion_ask_once_before_either_writes(PhysicalKey key, MessageBoxResult result)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        editor.CaretOffset = InCode(vm) + "Unload".Length;
+        var before = vm.Document.Text;
+        var offset = editor.CaretOffset;
+
+        await CommitAfterReply(editor, single: false, new CompletionItem("UnloadForm", CompletionItemKind.Function), key);
+        var completed = vm.Document.Text;
+        var finalCaret = editor.CaretOffset;
+        Prompts().Should().Be(0);
+        switch (key)
+        {
+            case PhysicalKey.Enter:
+                completed.Should().Be(before.Insert(offset, "Form\r\n    "));
+                break;
+            case PhysicalKey.Space:
+                completed.Should().Be(before.Insert(offset, "Form "));
+                break;
+            case PhysicalKey.Tab:
+                completed.Should().Be(before.Insert(offset, "Form"));
+                break;
+        }
+
+        vm.ReplaceBody(before[vm.BufferPrefixLength..]);
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        editor.CaretOffset = offset;
+        vm.Document.UndoStack.ClearAll();
+
+        await CommitAfterReply(editor, single: false, new CompletionItem("UnloadForm", CompletionItemKind.Function), key);
+
+        Prompts().Should().Be(1);
+        vm.Document.Text.Should().Be(before);
+        editor.CaretOffset.Should().Be(offset);
+        vm.Document.UndoStack.CanUndo.Should().BeFalse();
+        Answer(result);
+
+        var reset = result == MessageBoxResult.Ok;
+        vm.Document.Text.Should().Be(reset ? completed : before);
+        editor.CaretOffset.Should().Be(reset ? finalCaret : offset);
+        if (!reset) vm.Document.UndoStack.CanUndo.Should().BeFalse();
+        runner!.IsRunning.Should().Be(!reset);
+        Prompts().Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Enter_checks_the_line_count_limit_for_the_whole_completion(bool mayChangeLineCount)
+    {
+        var vm = OpenForm(completion: true);
+        var editor = Show(vm);
+        Halt(vm, mayChangeLineCount);
+        var before = vm.Document.Text;
+        var offset = InCode(vm) + "Unload".Length;
+        editor.CaretOffset = offset;
+
+        await CommitAfterReply(editor, single: false, new CompletionItem("UnloadForm", CompletionItemKind.Function),
+            PhysicalKey.Enter);
+
+        if (mayChangeLineCount)
+        {
+            Prompts().Should().Be(0);
+            vm.Document.Text.Should().Be(before.Insert(offset, "Form\r\n    "));
+            return;
+        }
+
+        Prompts().Should().Be(1);
+        vm.Document.Text.Should().Be(before);
+        editor.CaretOffset.Should().Be(offset);
+        Answer(MessageBoxResult.Cancel);
+        vm.Document.Text.Should().Be(before);
+    }
+
+    private async Task CommitAfterReply(TextEditor editor, bool single, CompletionItem match, PhysicalKey key = PhysicalKey.Tab)
+    {
+        lsp.ClearReceivedCalls();
+        if (single)
+        {
+            await CompleteWordAfterReply(editor, match);
+            return;
+        }
+        await CompleteWordAfterReply(editor, match, new CompletionItem("UnloadOther", CompletionItemKind.Function));
+        CompletionLists(editor).Should().ContainSingle();
+        PressCompletionKey(key);
+    }
+
+    private void PressCompletionKey(PhysicalKey key)
+    {
+        windows[^1].KeyPressQwerty(key, RawInputModifiers.None);
+        if (key == PhysicalKey.Space) windows[^1].KeyTextInput(" ");
+        windows[^1].KeyReleaseQwerty(key, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.Enter, "\r\n    ")]
+    [InlineData(PhysicalKey.Space, " ")]
+    public async Task With_nothing_selected_the_accepting_key_is_an_ordinary_edit(PhysicalKey key, string added)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        var offset = InCode(vm) + "Unload".Length;
+        editor.CaretOffset = offset;
+
+        await CompleteWordAfterReply(editor, new CompletionItem("Other", CompletionItemKind.Function));
+        var list = CompletionLists(editor).Should().ContainSingle().Which.CompletionList;
+        list.SelectedItem.Should().BeNull();
+        PressCompletionKey(key);
+
+        Prompts().Should().Be(1);
+        CompletionLists(editor).Should().BeEmpty();
+        vm.Document.Text.Should().Be(before.Insert(offset, added));
+        Answer(MessageBoxResult.Cancel);
+        vm.Document.Text.Should().Be(before);
+    }
+
+    [AvaloniaFact]
+    public void Enter_in_a_snippet_choice_picker_does_not_add_a_line_break()
+    {
+        debugController.IsSessionActive.Returns(false);
+        var vm = OpenForm(completion: true);
+        var editor = Show(vm);
+        var before = vm.Document.Text;
+        var offset = InCode(vm);
+        AcceptChoiceSnippet(editor, offset);
+        CompletionLists(editor).Should().ContainSingle().Which.CompletionList.SelectItem("Show");
+
+        PressCompletionKey(PhysicalKey.Enter);
+
+        vm.Document.Text.Should().Be(before.Remove(offset, "Unload".Length).Insert(offset, "Show"));
+        Prompts().Should().Be(0);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(MessageBoxResult.Cancel)]
+    [InlineData(MessageBoxResult.Ok)]
+    public async Task A_list_committed_in_the_second_pane_asks_before_editing(MessageBoxResult result)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        Show(vm);
+        var editor = Split();
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        var offset = InCode(vm) + "Unload".Length;
+        editor.CaretOffset = offset;
+
+        await CommitAfterReply(editor, single: false, new CompletionItem("UnloadForm", CompletionItemKind.Function));
+
+        Prompts().Should().Be(1);
+        vm.Document.Text.Should().Be(before);
+        editor.CaretOffset.Should().Be(offset);
+        Answer(result);
+
+        var reset = result == MessageBoxResult.Ok;
+        vm.Document.Text.Should().Be(reset ? before.Insert(offset, "Form") : before);
+        editor.CaretOffset.Should().Be(reset ? offset + "Form".Length : offset);
+        runner!.IsRunning.Should().Be(!reset);
+        Prompts().Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Pointer_and_automation_can_commit_a_list_item_without_a_prompt(bool automation)
+    {
+        debugController.IsSessionActive.Returns(false);
+        var vm = OpenForm(completion: true);
+        var editor = Show(vm);
+        var before = vm.Document.Text;
+        var offset = InCode(vm) + "Unload".Length;
+        editor.CaretOffset = offset;
+        await CompleteWordAfterReply(editor, new CompletionItem("UnloadForm", CompletionItemKind.Function),
+            new CompletionItem("UnloadOther", CompletionItemKind.Function));
+        var popup = CompletionLists(editor).Should().ContainSingle().Which;
+        Dispatcher.UIThread.RunJobs();
+        var item = popup.CompletionList.GetVisualDescendants().OfType<ListBoxItem>()
+            .Single(container => container.Content is VbCompletionData { Text: "UnloadForm" });
+
+        if (automation)
+        {
+            var outcome = UiAutomationDriver.Interact(item, "double_click", null);
+            outcome.Success.Should().BeTrue(outcome.Error ?? "");
+        }
+        else
+        {
+            var root = TopLevel.GetTopLevel(item)!;
+            var point = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), root)!.Value;
+            for (var click = 0; click < 2; click++)
+            {
+                root.MouseDown(point, MouseButton.Left);
+                root.MouseUp(point, MouseButton.Left);
+                if (!popup.IsOpen) break;
+            }
+        }
+        Dispatcher.UIThread.RunJobs();
+
+        vm.Document.Text.Should().Be(before.Insert(offset, "Form"));
+        CompletionLists(editor).Should().BeEmpty();
+        Prompts().Should().Be(0);
+    }
+
+    [AvaloniaFact]
+    public async Task A_related_document_completion_does_not_ask_to_reset()
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(debugger: debugger);
+        Show(vm);
+        StartInterpreterWithForm(vm, debugger);
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "tot");
+            var settings = Substitute.For<ISettingsService>();
+            settings.AutoListMembers.Returns(true);
+            lsp.IsRunning.Returns(true);
+            lsp.SupportsCapability(Arg.Any<string>(), "completionProvider").Returns(true);
+            using var model = new RelatedDocumentEditorViewModel(lsp, windowManager,
+                Substitute.For<ILocalizationService>(), settings, editors: null).Initialize(
+                new RelatedDocumentDefinition(vm.FormDefinition!.Owner, "carried.cpp", path));
+            var view = new RelatedDocumentEditorView { DataContext = model };
+            var window = new Window { Content = view, Width = 900, Height = 600 };
+            windows.Add(window);
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var editor = view.FindControl<TextEditor>("TextEditor")!;
+            editor.CaretOffset = 3;
+            editor.TextArea.Focus();
+
+            await CompleteWordAfterReply(editor, new CompletionItem("total", CompletionItemKind.Variable),
+                new CompletionItem("totalCount", CompletionItemKind.Variable));
+            CompletionLists(editor).Should().ContainSingle();
+            PressCompletionKey(PhysicalKey.Tab);
+
+            editor.Text.Should().Be("total");
+            Prompts().Should().Be(0);
+            runner!.IsRunning.Should().BeTrue();
+            window.Close();
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [AvaloniaTheory]
@@ -504,7 +918,7 @@ public class ResetPromptTests : IDisposable
         windows[^1].KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
 
-        vm.Document.Text.Should().Be(before.Insert(offset, "Form"));
+        vm.Document.Text.Should().Be(before);
         Prompts().Should().Be(1);
         Answer(MessageBoxResult.Cancel);
         vm.Document.Text.Should().Be(before);
@@ -542,6 +956,49 @@ public class ResetPromptTests : IDisposable
         Prompts().Should().Be(0);
     }
 
+    [AvaloniaFact]
+    public async Task A_refused_list_item_writes_nothing_and_asks_nothing()
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        var offset = before.IndexOf("Caption", StringComparison.Ordinal);
+        editor.CaretOffset = offset + "Caption".Length;
+        await CompleteWordAfterReply(editor, new CompletionItem("CaptionLonger", CompletionItemKind.Property),
+            new CompletionItem("CaptionOther", CompletionItemKind.Property));
+        CompletionLists(editor).Should().ContainSingle();
+
+        PressCompletionKey(PhysicalKey.Enter);
+
+        vm.Document.Text.Should().Be(before);
+        CompletionLists(editor).Should().BeEmpty();
+        Prompts().Should().Be(0);
+    }
+
+    [AvaloniaFact]
+    public async Task An_empty_list_insertion_does_not_ask_to_reset()
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        editor.CaretOffset = InCode(vm) - 2;
+        await CompleteWordAfterReply(editor,
+            new CompletionItem("Empty", CompletionItemKind.Function, InsertText: ""));
+        CompletionLists(editor).Should().ContainSingle();
+
+        PressTab();
+
+        vm.Document.Text.Should().Be(before);
+        CompletionLists(editor).Should().BeEmpty();
+        Prompts().Should().Be(0);
+    }
+
     [AvaloniaTheory]
     [InlineData(MessageBoxResult.Cancel)]
     [InlineData(MessageBoxResult.Ok)]
@@ -556,7 +1013,7 @@ public class ResetPromptTests : IDisposable
         AcceptChoiceSnippet(editor, offset);
         Prompts().Should().Be(1);
         var edited = before.Remove(offset, "Unload".Length).Insert(offset, "Hide");
-        vm.Document.Text.Should().Be(edited);
+        vm.Document.Text.Should().Be(before);
         var openWhilePrompting = CompletionLists(editor).Count();
         Answer(result);
 

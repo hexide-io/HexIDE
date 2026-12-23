@@ -1884,9 +1884,15 @@ public partial class CodeEditorView : UserControl
     // ── IntelliSense completion ──────────────────────────────────────────────
 
     private bool _lastPositionTextChanged;
+    private bool _completionSpacePending;
 
     private void OnTextEntering(object? sender, TextInputEventArgs e)
     {
+        if (_completionSpacePending && e.Text == " ")
+        {
+            e.Handled = true;
+            return;
+        }
         _lastPositionTextChanged = false;
         if (e.Text is { Length: > 0 }) ArmTypedEdit();
         if (e.Text is { Length: > 0 })
@@ -1968,18 +1974,12 @@ public partial class CodeEditorView : UserControl
     private void ArmResetPrompt()
     {
         ArmTypedEdit();
-        if (!TryArmResetPrompt()) return;
+        if (IsResetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning)
+            return;
+        _resetPromptArmed = true;
         // Disarmed once this input has been handled. The edit it makes, if it makes one, is applied before then:
         // AvaloniaEdit writes typed text and edit keys synchronously inside the event that delivered them.
         Avalonia.Threading.Dispatcher.UIThread.Post(() => _resetPromptArmed = false);
-    }
-
-    private bool TryArmResetPrompt()
-    {
-        if (IsResetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning)
-            return false;
-        _resetPromptArmed = true;
-        return true;
     }
 
     private bool _typedEditArmed;
@@ -2026,13 +2026,15 @@ public partial class CodeEditorView : UserControl
         if (!_resetPromptArmed)
             return;
         // One key can make several changes. Leave the arm set until a change needs the prompt.
-        if (IsWithinEditableLines(e.Offset, e.RemovalLength, out var mayChangeLineCount)
-            && (mayChangeLineCount
-                || CodeBufferText.LineBreaks(e.RemovedText.Text) == CodeBufferText.LineBreaks(e.InsertedText.Text)))
+        if (CanEditWithoutReset(e.Offset, e.RemovalLength, e.RemovedText.Text, e.InsertedText.Text))
             return;
         _resetPromptArmed = false;
         StartResetPrompt();
     }
+
+    private bool CanEditWithoutReset(int offset, int length, string removed, string inserted) =>
+        IsWithinEditableLines(offset, length, out var mayChangeLineCount)
+        && (mayChangeLineCount || CodeBufferText.LineBreaks(removed) == CodeBufferText.LineBreaks(inserted));
 
     private bool IsWithinEditableLines(int offset, int length, out bool mayChangeLineCount)
     {
@@ -2050,14 +2052,75 @@ public partial class CodeEditorView : UserControl
     {
         if (IsResetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning || vm.TakesEditsAtCurrentStop)
             return;
-        var owner = _splitOwner ?? this;
-        owner._resetPromptOpen = true;
-        owner._languageFeatures?.CloseCompletionAndChoices();
-        owner._secondPane?._languageFeatures?.CloseCompletionAndChoices();
+        BeginResetPrompt();
         _preEditBody = vm.BufferBody;
         // Kept relative to the code, like the code itself: the header can change length before the answer comes.
         _preEditCaret = TextEditor.CaretOffset - vm.BufferPrefixLength;
         _ = ShowResetPromptAsync(vm);
+    }
+
+    private CodeEditorView BeginResetPrompt()
+    {
+        var owner = _splitOwner ?? this;
+        owner._resetPromptOpen = true;
+        owner._languageFeatures?.CloseCompletionAndChoices();
+        owner._secondPane?._languageFeatures?.CloseCompletionAndChoices();
+        return owner;
+    }
+
+    private bool TryDeferCompletion(CodeEditorViewModel vm, TextDocument document, IReadOnlyList<CompletionEdit> edits,
+        int mainOffset, Key key, Func<int, bool> apply)
+    {
+        if (IsResetPromptOpen || !vm.IsProjectRunning || vm.TakesEditsAtCurrentStop)
+            return false;
+        var keyText = key switch { Key.Return => "\n", Key.Space => " ", _ => null };
+        var editNeedsReset = edits.Any(edit => (edit.Length != 0 || edit.Text.Length != 0)
+            && !CanEditWithoutReset(edit.Offset, edit.Length, document.GetText(edit.Offset, edit.Length), edit.Text));
+        if (!editNeedsReset && (keyText is null || CanEditWithoutReset(mainOffset, 0, "", keyText)))
+            return false;
+
+        ApplyCompletionAfterResetAsync(vm, document, key, apply).ListenErrors();
+        return true;
+    }
+
+    private async Task ApplyCompletionAfterResetAsync(CodeEditorViewModel vm, TextDocument document, Key key, Func<int, bool> apply)
+    {
+        var body = vm.BufferBody;
+        var prefix = vm.BufferPrefixLength;
+        // OK clears the stop before the edit lands. Keep the definition in sync if that stop was taking code edits.
+        var updatesDefinition = vm.WritesCodeThroughAtCurrentStop;
+        var owner = BeginResetPrompt();
+        // Some input paths deliver the space as a separate TextInput even when KeyDown was handled.
+        _completionSpacePending = key == Key.Space;
+        try
+        {
+            var reset = await vm.ConfirmResetWhileRunningAsync(
+                TopLevel.GetTopLevel(this) is Window { IsVisible: true, WindowState: not WindowState.Minimized } window ? window : null);
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                _completionSpacePending = false;
+                if (!reset || DataContext != vm || TextEditor.Document != document || vm.BufferBody != body)
+                    return;
+
+                using var input = TrackTypedEdits();
+                // Only the header can move the accepted ranges. Keep the popup gate held through the write (#7678),
+                // so a snippet starts its fields without showing a choice picker over the reset.
+                if (!apply(vm.BufferPrefixLength - prefix))
+                    return;
+                var area = TextEditor.TextArea;
+                if (key == Key.Return)
+                    area.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Return });
+                else if (key == Key.Space)
+                    area.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = " " });
+                if (updatesDefinition)
+                    vm.FlushCodeToDefinition(onlyWhereAhead: true);
+            });
+        }
+        finally
+        {
+            _completionSpacePending = false;
+            owner._resetPromptOpen = false;
+        }
     }
 
     /// <summary>
@@ -2962,9 +3025,8 @@ public partial class CodeEditorView : UserControl
     private sealed class CodeWindowCompletionRules(CodeEditorView view, CodeEditorViewModel vm) : IEditorCompletionRules
     {
         public bool IsCompletionBlocked() => view.IsResetPromptOpen;
-        public IDisposable? ArmResetPromptForCompletion() => view.TryArmResetPrompt()
-            ? new ActionDisposable(() => view._resetPromptArmed = false)
-            : null;
+        public bool TryDeferCompletion(TextDocument document, IReadOnlyList<CompletionEdit> edits, int mainOffset,
+            Key key, Func<int, bool> apply) => view.TryDeferCompletion(vm, document, edits, mainOffset, key, apply);
         public bool MayOpenCompletion() => !IsCompletionBlocked() && vm.Settings.AutoListMembers && !view.CaretIsInFreeText();
         public bool LettersOpenCompletion => vm.Settings.ListMembersAsYouType;
         public bool LettersSelect => false;
