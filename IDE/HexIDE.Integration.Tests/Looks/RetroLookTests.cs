@@ -413,6 +413,29 @@ public class RetroLookTests : WindowTestFixture
         finally { window.Close(); }
     }
 
+    // A dialog is on the window's colour, where a caption that hid the line behind the control's showed as a patch.
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    public async Task A_group_boxs_frame_stops_for_its_caption_and_nothing_is_painted_behind_it(double scaling)
+    {
+        var box = new Border
+        {
+            Width = 120, Height = 70, Background = Brushes.Magenta,
+            Child = new HeaderedContentControl { Width = 100, Height = 50, Header = new Panel { Width = 30, Height = 14 } },
+        };
+
+        var (pixels, caption) = await RetroLookTests.Drawn(box, root => Find<ContentPresenter>(root, "PART_HeaderPresenter"), scaling);
+
+        bool[] Marked(int x) => [.. Enumerable.Range((int)caption.Top, (int)caption.Height).Select(y => pixels[x, y] != Colors.Magenta)];
+        var (left, right) = ((int)Math.Ceiling(caption.Left), (int)Math.Floor(caption.Right));
+        for (var x = left; x < right; x++)
+            Marked(x).Should().OnlyContain(drawn => !drawn, "nothing is drawn {0} pixels into the caption", x - left);
+        Marked(left - 3).Should().Contain(true, "the line runs up to the caption");
+        Marked(right + 3).Should().Contain(true, "and goes on after it");
+    }
+
     // As the Properties window's rows ask, which are too short to spare a pixel.
     [AvaloniaFact]
     public void A_text_box_that_asks_for_no_edge_gives_its_text_the_room_the_core_look_does()

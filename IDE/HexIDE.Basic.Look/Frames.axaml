@@ -1,7 +1,8 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
-                    xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome">
+                    xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
+                    xmlns:look="clr-namespace:HexIDE.Basic.Look">
     <!-- Scroll bars, group boxes, progress, tool tips and the bevel's own colours. Notices: Retro.axaml. -->
 
     <ControlTheme x:Key="{x:Type chrome:Bevel}" TargetType="chrome:Bevel">
@@ -125,19 +126,18 @@
         </Style>
     </ControlTheme>
 
-    <!-- A group box: an etched frame that starts halfway down its caption, which sits on it. -->
+    <!-- A group box: an etched frame that starts halfway down its caption, and stops for it. -->
     <ControlTheme x:Key="{x:Type HeaderedContentControl}" TargetType="HeaderedContentControl"
                   BasedOn="{StaticResource {x:Type HeaderedContentControl}}">
-        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Grid RowDefinitions="auto *">
-                    <chrome:Bevel Name="groove" Shape="Etched" BorderThickness="2" Grid.RowSpan="2" Margin="0,7,0,0" />
+                    <chrome:Bevel Name="groove" Shape="Etched" BorderThickness="2" Grid.RowSpan="2" Margin="0,7,0,0"
+                                  look:CaptionGap.Of="{Binding #PART_HeaderPresenter}" />
                     <ContentPresenter Name="PART_HeaderPresenter"
                                       Margin="8,0,8,0"
                                       Padding="2,0"
                                       HorizontalAlignment="Left"
-                                      Background="{TemplateBinding Background}"
                                       Content="{TemplateBinding Header}"
                                       ContentTemplate="{TemplateBinding HeaderTemplate}"
                                       HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
