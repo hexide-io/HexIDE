@@ -267,6 +267,45 @@
   `&H80000012`. It does so each time, though the control had that Appearance already.
 - **What was drawn with AutoRedraw True stays** through a new Width, ForeColor, BorderStyle or Enabled. A new BackColor and Cls take it away.
 
+### Drawing, beside a PictureBox (#5515)
+
+**The fourth probe.** The same eleven statements on a UserControl, through its own bare methods, and on a borderless PictureBox of the same 2400 by 1800 twips, with AutoRedraw True, 27 times
+with something set first. Every pixel was read back through `Point`, and the two came out the same each time, pixel by pixel. Native and p-code gave the same counts.
+
+`Line (10, 10)-(50, 30) ⏎ Line (60, 10)-(90, 40), , B ⏎ Line (95, 5)-(99, 45), &HFF&, BF ⏎ Circle (30, 30), 12 ⏎ Circle (70, 30), 12, vbBlue, , , 0.5 ⏎ Circle (120, 40), 20, vbRed, -1, -3 ⏎ PSet (5, 5) ⏎ DrawWidth = 3 ⏎ Line (5, 85)-(80, 88) ⏎ Line -(120, 100) ⏎ Line Step(-10, -30)-Step(30, 20), vbGreen, B`
+
+| Set first | Statements | Where it ended, and pixels not white, on both |
+|---|---|---|
+| plain |  | at 140 90, 1219 drawn |
+| FillStyle 0 | `FillStyle = 0 ⏎ FillColor = vbYellow` | at 140 90, 3224 drawn |
+| FillStyle 1 | `FillStyle = 1 ⏎ FillColor = vbYellow` | at 140 90, 1219 drawn |
+| FillStyle 2 | `FillStyle = 2 ⏎ FillColor = vbYellow` | at 140 90, 1470 drawn |
+| FillStyle 3 | `FillStyle = 3 ⏎ FillColor = vbYellow` | at 140 90, 1445 drawn |
+| FillStyle 4 | `FillStyle = 4 ⏎ FillColor = vbYellow` | at 140 90, 1470 drawn |
+| FillStyle 5 | `FillStyle = 5 ⏎ FillColor = vbYellow` | at 140 90, 1471 drawn |
+| FillStyle 6 | `FillStyle = 6 ⏎ FillColor = vbYellow` | at 140 90, 1668 drawn |
+| FillStyle 7 | `FillStyle = 7 ⏎ FillColor = vbYellow` | at 140 90, 1722 drawn |
+| DrawStyle 1 | `DrawStyle = 1` | at 140 90, 1123 drawn |
+| DrawStyle 2 | `DrawStyle = 2` | at 140 90, 1007 drawn |
+| DrawStyle 3 | `DrawStyle = 3` | at 140 90, 1009 drawn |
+| DrawStyle 4 | `DrawStyle = 4` | at 140 90, 1063 drawn |
+| DrawStyle 5 | `DrawStyle = 5` | at 140 90, 117 drawn |
+| DrawStyle 6 | `DrawStyle = 6` | at 140 90, 1195 drawn |
+| DrawMode 1 | `Line (0, 0)-(80, 60), &H804020, BF ⏎ DrawMode = 1` | at 140 90, 5936 drawn |
+| DrawMode 6 | `Line (0, 0)-(80, 60), &H804020, BF ⏎ DrawMode = 6` | at 140 90, 5931 drawn |
+| DrawMode 7 | `Line (0, 0)-(80, 60), &H804020, BF ⏎ DrawMode = 7` | at 140 90, 5522 drawn |
+| DrawMode 9 | `Line (0, 0)-(80, 60), &H804020, BF ⏎ DrawMode = 9` | at 140 90, 5936 drawn |
+| DrawMode 15 | `Line (0, 0)-(80, 60), &H804020, BF ⏎ DrawMode = 15` | at 140 90, 4941 drawn |
+| DrawMode 16 | `Line (0, 0)-(80, 60), &H804020, BF ⏎ DrawMode = 16` | at 140 90, 4717 drawn |
+| User scale | `Scale (0, 0)-(100, 50)` | at 140 90, 1173 drawn |
+| User scale, up | `Scale (-20, 100)-(120, -10)` | at 140.0083 89.97778, 1176 drawn |
+| BorderStyle 1 | `BorderStyle = 1` | at 140 90, 2323 drawn |
+| BorderStyle 1, Appearance 0 | `Appearance = 0 ⏎ BorderStyle = 1 ⏎ BackColor = vbWhite ⏎ ForeColor = vbBlack` | at 140 90, 1775 drawn |
+| CurrentX and Cls | `CurrentX = 40 ⏎ CurrentY = 50 ⏎ Line -(70, 70) ⏎ Cls ⏎ Line -(70, 70)` | at 140 90, 1287 drawn |
+| ForeColor | `ForeColor = vbMagenta` | at 140 90, 1219 drawn |
+
+So a UserControl draws as a borderless PictureBox does, whatever is set.
+
 **A trap in a form written by hand.** VB6 saves `_ExtentX` and `_ExtentY` for each UserControl on a form. Without them the control's own Width and Height start at 0, so `UserControl.Width = 3000` gave a control 3000 by 0. The first run of this probe did that.
 
 **In HexIDE before #7123** most of the bare names became new variables, and nearly all of those behind `UserControl.` were refused.
