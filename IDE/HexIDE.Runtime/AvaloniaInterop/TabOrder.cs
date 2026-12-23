@@ -1,4 +1,5 @@
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using HexIDE.Runtime.BuiltinControls;
@@ -67,5 +68,36 @@ internal static class TabOrder
             option.SetTabStopFromCode(tabStop);
         else
             KeyboardNavigation.SetIsTabStop(c, tabStop);
+    }
+
+    /// <summary>
+    /// Makes a control that holds parts, a ListBox's items or a combo's edit box, one stop for Tab and Shift+Tab, or none with its
+    /// TabStop False, wherever that's set: in the form file, by code or for a hidden tab's controls (measured, #8058 and #8026).
+    /// </summary>
+    internal static void AsOneStop<T>() where T : Control
+    {
+        KeyboardNavigation.IsTabStopProperty.Changed.AddClassHandler<T>((control, e) =>
+        {
+            KeyboardNavigation.SetTabNavigation(control, e.GetNewValue<bool>() ? KeyboardNavigationMode.Once : KeyboardNavigationMode.None);
+            if (!e.GetNewValue<bool>())
+                KeyboardNavigation.SetTabOnceActiveElement(control, null);
+        });
+        // Avalonia goes straight to the part it remembers, whatever the control's own stop is.
+        KeyboardNavigation.TabOnceActiveElementProperty.Changed.AddClassHandler<T>((control, e) =>
+        {
+            if (e.NewValue is not null && !KeyboardNavigation.GetIsTabStop(control))
+                KeyboardNavigation.SetTabOnceActiveElement(control, null);
+        });
+        // And its Shift+Tab goes from a part to the control itself, which gives the focus back to the part.
+        InputElement.KeyDownEvent.AddClassHandler<T>((control, e) =>
+        {
+            if (e.Handled || e.Key != Key.Tab || e.KeyModifiers != KeyModifiers.Shift || ReferenceEquals(e.Source, control))
+                return;
+            var options = new FindNextElementOptions { FocusedElement = control };
+            if ((TopLevel.GetTopLevel(control)?.FocusManager as FocusManager)?.FindNextElement(NavigationDirection.Previous, options) is not { } previous)
+                return;
+            e.Handled = true;
+            previous.Focus(NavigationMethod.Tab, e.KeyModifiers);
+        });
     }
 }

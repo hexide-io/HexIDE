@@ -60,6 +60,7 @@ public class VBComboBox : ComboBox
     static VBComboBox()
     {
         ControlKeyEvents.Attach<VBComboBox>();
+        AvaloniaInterop.TabOrder.AsOneStop<VBComboBox>();
         // One GotFocus as the combo is entered, whether the combo or its text box takes the focus (measured, #1101).
         AttachedEvents.AttachFocusEvents<VBComboBox>();
     }
@@ -72,6 +73,8 @@ public class VBComboBox : ComboBox
     public VBComboBox(VBComboStyle comboStyle)
     {
         ComboStyle = comboStyle;
+        // Its edit box and a Simple Combo's list are one stop with it (measured, #8026). A default for the type had no effect.
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Once);
         IsEditable = !IsDropdownList;
         if (IsSimpleCombo)
         {

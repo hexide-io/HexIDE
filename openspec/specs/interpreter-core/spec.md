@@ -3795,6 +3795,11 @@ Enter and Esc on a form holding controls SHALL follow the CommandButton Default 
 - **THEN** each form key event precedes its control event, before the character effect
 - **AND** a form KeyAscii replacement is the value received by the control
 
+#### Scenario: A list or a combo is one tab stop
+- **WHEN** Tab or Shift+Tab is pressed in or beside a ListBox or ComboBox of any style, with items or without
+- **THEN** the control is one stop, and the next press leaves it for the control before or after it
+- **AND** with `TabStop` False, saved or set in code, Tab and Shift+Tab pass it, while a click and `SetFocus` still focus it
+
 #### Scenario: Tab and button arrows navigate
 - **WHEN** Tab moves focus or an unmodified button arrow navigates
 - **THEN** neither raises key events on the button
