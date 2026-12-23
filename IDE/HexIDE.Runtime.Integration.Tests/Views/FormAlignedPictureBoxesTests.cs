@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
@@ -103,9 +104,44 @@ public class FormAlignedPictureBoxesTests
                 Set Picture1.Picture = Picture2.Picture
                 Debug.Print "after|" & Picture1.Picture.Type & "|" & Picture1.Height
             End Sub
-            """, picture2Resize: "If Picture1.Height = 300 Then Set Picture1.Picture = LoadPicture()");
+            """, picture2Resize: """
+            If Picture1.Height = 300 Then
+                Set Picture1.Picture = LoadPicture()
+                Debug.Print "inside|" & Picture1.Picture.Type
+            End If
+            """);
 
-        run.Log.Should().Contain("after|0|300");
+        run.Log.Where(line => line.StartsWith("inside|", StringComparison.Ordinal) || line.StartsWith("after|", StringComparison.Ordinal))
+            .Should().Equal("inside|0", "after|0|300");
+    }
+
+    [AvaloniaFact]
+    public void A_picture_a_Resize_handler_gives_stays_the_same_object()
+    {
+        var other = LoadPictureFileTests.Literal(Path.Join(RepoTree.Root(), "IDE", "HexIDE.Runtime.Integration.Tests", "TestData",
+            "SavePicture", "x24.bmp"));
+        var blocks = string.Join("\n", Picture(1, 1, 0, 12015, 1215, extra: "AutoSize = -1"),
+            Picture(2, 3, 1, 900, 1800, top: 1215, extra: """Picture = "Form1.frx":0000"""));
+        var run = Run(blocks, """
+            Form1.Show
+            Form1.Assign
+            """, menu: false, boxes: 2, clientWidth: 12000, frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()), code: """
+            Public Sub Assign()
+                Set Picture1.Picture = Picture2.Picture
+                Debug.Print "after|" & (Picture1.Picture Is Picture2.Picture)
+            End Sub
+            """, picture2Resize: $"""
+            If Picture1.Height = 300 Then
+                Dim p As Object
+                Set p = LoadPicture({other})
+                Set Picture2.Picture = p
+                Set Picture1.Picture = p
+                Debug.Print "inside|" & (Picture1.Picture Is p)
+            End If
+            """);
+
+        run.Log.Where(line => line.StartsWith("inside|", StringComparison.Ordinal) || line.StartsWith("after|", StringComparison.Ordinal))
+            .Should().Equal("inside|True", "after|True");
     }
 
     // Only a box that isn't aligned, or is at the top, was measured (#922).
