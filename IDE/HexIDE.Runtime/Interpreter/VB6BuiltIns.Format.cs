@@ -1,16 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace HexIDE.Runtime.Interpreter;
 
 // Phase 3.7 — Format / Format$. Numeric formatting (facets 3.7.1 + 3.7.2), verified against vb6.exe:
-//  * Rounds HALF-AWAY-FROM-ZERO on a decimal view of the value (Format(2.5,"0")="3") — NOT CInt's banker's.
-//  * '0' forces a digit; '#' shows one only when significant; ',' groups; '%' scales x100; other chars literal.
+//  * Rounds HALF-AWAY-FROM-ZERO on the value's decimal digits (Format(2.5,"0")="3") — NOT CInt's banker's.
+//  * '0' forces a digit; '#' shows one only when significant; ',' groups; '%' scales x100; other chars are text, and
+//    stay where they are among the digits: "(000) 000-0000".
+//  * The first code in a mask decides whether it is a number's, a date's or a String's (KindOf). After it, the others' codes
+//    are text: "0 metres", "yyyy 0".
 //  * Sections "pos;neg;zero;null" route by sign — the negative section receives the ABSOLUTE value (so it must
-//    supply its own sign/parens); a pure-literal section (e.g. "zero") is emitted verbatim.
-//  * Scientific "0.00E+00": E+ always shows the exponent sign, E- only for a negative exponent.
+//    supply its own sign/parens). An empty one uses the first's mask, and the zero section goes by the rounded number.
+//  * Scientific "0.00E+00": E+ always shows the exponent sign, E- only for a negative exponent. An 'e' with no sign after
+//    it is a letter, dropped where it ends a number's section.
 //  * A trailing ',' at the end of the integer part scales down by 1000 each ("#,##0," of 1234567 -> "1,235").
 // Date, string and Boolean masks land in 3.7.3 / 3.7.4. (Format$ awaits the $-type-hint dispatch.)
 public partial class VB6BuiltIns
@@ -39,14 +44,15 @@ public partial class VB6BuiltIns
         bool parens = FigureFlag(a, 3, false);
         bool grouping = FigureFlag(a, 4, true);
         if (a[0].IsNull || a[0].Type == Vb6Value.ValueType.EmptyVariant) return new Vb6Value("");
-        decimal value = a[0].Value is VbDate date ? (decimal)date.Serial : NumToDecimal(a[0]);
-        if (kind == "Percent") value *= 100m;
-        bool negative = value < 0m;
+        if (NonFinite(a[0]) is { } spelled) return new Vb6Value(spelled);
+        var value = FigureOf(a[0]);
         var nf = VbLocale.Current.NumberFormat;
         string mask = (grouping ? "#,##" : "") + (leading || kind == "Percent" ? "0" : "#");
         int width = digits == -1 ? 2 : digits == 256 ? 0 : digits;
         if (width > 0) mask += "." + new string('0', width);
-        string number = FormatPlainNumeric(Math.Abs(value), mask);
+        if (kind == "Percent") value = value with { Exponent = value.Exponent + 2 };
+        bool negative = value.Negative && !new NumericMask(mask).Shown(value).IsZero;
+        string number = FormatPlainNumeric(value with { Negative = false }, mask);
         if (digits == 256) number += nf.NumberDecimalSeparator;
         string result = (kind == "Currency" ? nf.CurrencySymbol : "") + number
             + (kind == "Percent" ? "%" : "");
@@ -92,75 +98,140 @@ public partial class VB6BuiltIns
         var v = a[0];
         if (v.Type == Vb6Value.ValueType.Error)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        if (Supplied(a, 1) && a[1].IsNull)
+            throw new VBRunTimeException(VBStandardError.InvalidUseOfNull);
         string fmt = Supplied(a, 1) && a[1].Type != Vb6Value.ValueType.EmptyVariant ? AsStr(a[1]) : "";
 
+        bool nothing = v.IsNull || v.Type == Vb6Value.ValueType.EmptyVariant;
+        if (nothing || v.Value is "")
+            return new Vb6Value(FormatOfNothing(fmt, nothing));
+        // [Red] and the like disappear, and so does a '*' with the character after it. A mask of brackets alone is no mask.
+        string named = fmt.ToLowerInvariant();
+        fmt = WithoutBracketsAndFills(fmt, out bool fills);
         if (fmt.Length == 0)
-            return new Vb6Value(GeneralNumberOrString(v));
+            return new Vb6Value(fills ? "" : GeneralNumberOrString(v));
+
+        var kind = KindOf(fmt);
+        if (kind == MaskKind.Text)
+            return new Vb6Value(FormatString(AsStr(v), SplitSections(fmt)[0]));   // the second is for a value with no text
+        // A String that is no number, date, Boolean or percentage is given back as it is, under a named format too.
+        if (v.WithoutOddBytes("VB6BuiltIns.Format text use").Value is string text && !TryFigure(text, out _))
+            return new Vb6Value(text);
 
         var cc = VbLocale.Current;
-        string fmtKey = fmt.Trim().ToLowerInvariant();
-        // Standard shares the measured fixed-mask expansion; other named formats keep their existing path.
-        if (fmtKey == "standard" && OutOfDecimalRangeNumeric(v) != null)
-            return new Vb6Value(FormatNumericSections(v, "#,##0.00"));
-        if (fmtKey is "general number" or "fixed" or "standard" or "percent" or "scientific" or "currency"
-            && OutOfDecimalRangeNumeric(v) is { } sciNamed)
-            return new Vb6Value(sciNamed);
-        switch (fmtKey)
+        if (named is "fixed" or "standard" or "percent" or "scientific" or "currency" && NonFinite(v) is { } spelled)
+            return new Vb6Value(spelled);
+        switch (named)
         {
             // "General Number", "General Date" and the c token write exactly what CStr writes (measured, #772).
             case "general number": return new Vb6Value(v.Value is float or double ? VbDisplay.ToText(v) : GeneralNumber(v));
-            case "fixed":          return new Vb6Value(FormatPlainNumeric(NumToDecimal(v), "0.00"));
-            case "standard":       return new Vb6Value(FormatPlainNumeric(NumToDecimal(v), "#,##0.00"));
-            case "percent":        return new Vb6Value(FormatPlainNumeric(NumToDecimal(v), "0.00%"));
-            case "scientific":     return new Vb6Value(FormatScientific(NumToDecimal(v), "0.00E+00"));
-            case "currency":       return new Vb6Value(FormatPlainNumeric(NumToDecimal(v),
-                                        cc.NumberFormat.CurrencySymbol + "#,##0.00"));
+            case "fixed":          return new Vb6Value(FormatPlainNumeric(FigureOf(v), "0.00"));
+            case "standard":       return new Vb6Value(FormatPlainNumeric(FigureOf(v), "#,##0.00"));
+            case "percent":        return new Vb6Value(FormatPlainNumeric(FigureOf(v), "0.00%"));
+            case "scientific":     return new Vb6Value(FormatScientific(FigureOf(v), "0.00E+00", exponentAt: 4));
+            case "currency":       return new Vb6Value(FormatPlainNumeric(FigureOf(v), "#,##0.00", cc.NumberFormat.CurrencySymbol));
             // Named date/time formats resolve through the current culture's patterns (locale-dependent).
-            case "general date":   return new Vb6Value(VbDisplay.ToText(new Vb6Value(AsSerialDate(v))));
-            case "long date":      return new Vb6Value(AsDate(v).ToString("D", cc));
-            case "medium date":    return new Vb6Value(AsDate(v).ToString("dd-MMM-yy", cc));
-            case "short date":     return new Vb6Value(AsDate(v).ToString("d", cc));
-            case "long time":      return new Vb6Value(AsDate(v).ToString("T", cc));
-            case "medium time":    return new Vb6Value(AsDate(v).ToString("hh:mm tt", cc));
-            case "short time":     return new Vb6Value(AsDate(v).ToString("HH:mm", cc));
+            case "general date":   return new Vb6Value(VbDisplay.ToText(new Vb6Value(DateOf(v))));
+            case "long date":      return new Vb6Value(DateOf(v).Instant.ToString("D", cc));
+            case "medium date":    return new Vb6Value(DateOf(v).Instant.ToString("dd-MMM-yy", cc));
+            case "short date":     return new Vb6Value(DateOf(v).Instant.ToString("d", cc));
+            case "long time":      return new Vb6Value(DateOf(v).Instant.ToString("T", cc));
+            case "medium time":    return new Vb6Value(DateOf(v).Instant.ToString("hh:mm tt", cc));
+            case "short time":     return new Vb6Value(DateOf(v).Instant.ToString("HH:mm", cc));
             // Boolean named formats (nonzero / True -> the first word).
             case "yes/no":         return new Vb6Value(ToBoolNum(v) ? "Yes" : "No");
             case "true/false":     return new Vb6Value(ToBoolNum(v) ? "True" : "False");
             case "on/off":         return new Vb6Value(ToBoolNum(v) ? "On" : "Off");
         }
 
-        // A custom mask with an (unquoted) digit placeholder is numeric — even for a Date value (its serial).
-        // A non-numeric string under a numeric mask is returned unchanged (verified: Format("abc","0.00")="abc").
-        if (HasUnquotedPlaceholder(fmt))
+        // A number's mask formats a Date as its serial. One with no code in it is only text to a number, by the same sections.
+        if (kind != MaskKind.Date)
+            return new Vb6Value(FormatNumericSections(v, fmt, textOnly: kind == MaskKind.None));
+
+        // Under a date's mask a number is read as its OLE serial. It has one section: "Day 0;0;0" prints as "Day 0" does.
+        return new Vb6Value(FormatDate(DateOf(v).Instant, SplitSections(fmt)[0], Fdow(a, 2), Supplied(a, 3) ? AsInt(a[3]) : 1));
+    }
+
+    // The date a String or a number is, as CDate reads it, or failing that the serial of a String only a mask reads as a
+    // number: "True" and "5%". True itself is the day -1, where CDate refuses it (measured, #8001).
+    private static VbDate DateOf(Vb6Value v)
+    {
+        if (v.Value is bool b) return new VbDate(b ? -1 : 0);
+        if (v.Value is not string s) return AsSerialDate(v);
+        try { return AsSerialDate(v); }
+        catch (VBRunTimeException) when (TryFigure(s, out var figure)) { return AsSerialDate(new Vb6Value(figure.ToDouble())); }
+    }
+
+    private enum MaskKind { None, Number, Date, Text }
+
+    /// <summary>
+    /// What a mask is for, which its first code decides for all of it, later sections included. A digit placeholder or a
+    /// point makes it a number's, and a date letter, a ':' or a '/' a date's. The others' codes are then text: 5 under
+    /// "0 metres" is "5 metres", and under "Day 0" is "4a4 0". (Measured with each letter, #8001.)
+    /// </summary>
+    private static MaskKind KindOf(string mask)
+    {
+        for (int i = 0; i < mask.Length; i++)
         {
-            if (v.WithoutOddBytes("VB6BuiltIns.Format text use").Value is string ns && !decimal.TryParse(ns, NumberStyles.Any, cc, out _))
-                return new Vb6Value(ns);
-            return new Vb6Value(FormatNumericSections(v, fmt));
+            char c = mask[i];
+            if (c == '"') { i++; while (i < mask.Length && mask[i] != '"') i++; }
+            else if (c == '\\') i++;
+            else if (c is '0' or '#' or '.') return MaskKind.Number;
+            else if (c is '@' or '&' or '<' or '>' or '!') return MaskKind.Text;
+            else if (c is ':' or '/' || "cdhmnqswy".IndexOf(char.ToLowerInvariant(c)) >= 0 || Match(mask, i, "ttttt")) return MaskKind.Date;
+            else if (MatchAmPm(mask, i) || Match(mask, i, "AM/PM") || Match(mask, i, "am/pm") || Match(mask, i, "A/P") || Match(mask, i, "a/p")) return MaskKind.Date;
         }
+        return MaskKind.None;
+    }
 
-        // String masks (@ & < >) take the value's string form.
-        if (HasStringToken(fmt))
-            return new Vb6Value(FormatString(AsStr(v), fmt));
+    /// <summary>
+    /// A mask without its [...] parts, whatever is in them, and without each '*' and the character after it, except in
+    /// quotes or after a backslash (measured, #8001). <paramref name="fills"/> is whether there was a '*', or a '[' that
+    /// nothing closes, which takes the rest of the mask.
+    /// </summary>
+    private static string WithoutBracketsAndFills(string mask, out bool fills)
+    {
+        fills = false;
+        if (mask.AsSpan().IndexOfAny('[', '*') < 0) return mask;
+        var sb = new StringBuilder();
+        for (int i = 0; i < mask.Length; i++)
+        {
+            char c = mask[i];
+            if (c == '"') { sb.Append(c); i++; while (i < mask.Length) { sb.Append(mask[i]); if (mask[i] == '"') break; i++; } }
+            else if (c == '\\') { sb.Append(c); i++; if (i < mask.Length) sb.Append(mask[i]); }
+            else if (c == '*') { fills = true; i++; }
+            else if (c == '[') { i = mask.IndexOf(']', i); if (i < 0) { fills = true; break; } }
+            else sb.Append(c);
+        }
+        return sb.ToString();
+    }
 
-        // A Date value, or any value under a date mask (a number is read as its OLE serial), formats as a date.
-        if (v.Value is VbDate dtv)
-            return new Vb6Value(FormatDate(dtv.Instant, fmt, Fdow(a, 2), Supplied(a, 3) ? AsInt(a[3]) : 1));
-        if (IsDateMask(fmt))
-            return new Vb6Value(FormatDate(AsDate(v), fmt, Fdow(a, 2), Supplied(a, 3) ? AsInt(a[3]) : 1));
-
-        return new Vb6Value(GeneralNumberOrString(v));
+    /// <summary>
+    /// Null, Empty or "" under a mask: an empty String and never an error, named formats and dates included. A text mask's
+    /// second section is for all three, and a numeric mask's fourth for Null and Empty alone (all measured, #8001).
+    /// </summary>
+    private static string FormatOfNothing(string fmt, bool nullOrEmpty)
+    {
+        fmt = WithoutBracketsAndFills(fmt, out _);
+        if (KindOf(fmt) == MaskKind.Text)
+            return SplitSections(fmt) is { Count: >= 2 } texts ? RenderLiterals(texts[1]) : "";
+        var sections = NumberSections(fmt);
+        return nullOrEmpty && sections.Count >= 4 ? SectionText(new Figure(false, "", 0), sections, 3, textOnly: false) : "";
     }
 
     // ---- numeric ----
 
     // General Number: the value's shortest decimal, current-culture decimal point, no grouping.
     private static string GeneralNumber(Vb6Value v) =>
+        v.Value is string ? FigureOf(v).ToText() :
         OutOfDecimalRangeNumeric(v)
         ?? NumToDecimal(v).ToString("0.#############################", VbLocale.Current);
 
     private static string GeneralNumberOrString(Vb6Value v) => v.Value switch
     {
-        string s => s,
+        // A String is written as what it reads as: "007" is "7", "5%" "0.05" and "6:00" "06:00:00" (measured, #8001).
+        string s => TryNumber(s.Trim(), out var figure) ? figure.ToText()
+            : TryReadDate(s.Trim(), out _) ? VbDisplay.ToText(new Vb6Value(DateOf(v))) : s,
         bool b => b ? "True" : "False",
         // With no mask, a Single, a Double and a Date come out exactly as CStr makes them (measured): 7 or 15
         // significant digits, E notation where CStr uses it, and a date without a midnight time (#772, #771).
@@ -239,19 +310,6 @@ public partial class VB6BuiltIns
         return sb.ToString();
     }
 
-    private static bool IsDateMask(string mask)
-    {
-        if (ContainsAmPm(mask)) return true;
-        for (int i = 0; i < mask.Length; i++)
-        {
-            char c = mask[i];
-            if (c == '"') { i++; while (i < mask.Length && mask[i] != '"') i++; continue; }
-            if (c == '\\') { i++; continue; }
-            if ("ymdhnsqwtc".IndexOf(char.ToLowerInvariant(c)) >= 0) return true;
-        }
-        return false;
-    }
-
     private static bool ContainsAmPm(string mask)
     {
         for (int i = 0; i < mask.Length; i++)
@@ -275,83 +333,53 @@ public partial class VB6BuiltIns
     private static bool ToBoolNum(Vb6Value v)
     {
         if (v.Value is bool b) return b;
-        try { return NumToDecimal(v) != 0m; }
-        catch (OverflowException) { return true; }        // out-of-decimal-range magnitude is nonzero
+        if (NonFinite(v) is not null) return true;
+        try { return !FigureOf(v).IsZero; }
         catch (VBRunTimeException) { return false; }
     }
 
-    private static bool HasStringToken(string mask)
-    {
-        for (int i = 0; i < mask.Length; i++)
-        {
-            char c = mask[i];
-            if (c == '"') { i++; while (i < mask.Length && mask[i] != '"') i++; continue; }
-            if (c == '\\') { i++; continue; }
-            if (c is '@' or '&' or '<' or '>') return true;
-        }
-        return false;
-    }
-
-    // String mask: '@' = char-or-space, '&' = char-or-nothing, '!' = left-align (default is right-align),
-    // '<'/'>' force lower/upper case. Excess characters overflow (never truncated). Verified vs vb6.exe:
-    // Format("abc","@@@@@")="  abc", Format("abc","&&&&&")="abc", Format("abc","!@@@@@")="abc  ".
+    /// <summary>
+    /// A String under '@' and '&' places. One shorter than the places leaves the first of them empty, or with a '!' in the
+    /// mask the last: an empty '@' is a space, and an empty '&' nothing. A longer one goes on after the whole mask, so
+    /// "abcd" under "@x@y" is "axbycd", or with a '!' only its last characters are used. '<' and '>' change the case of the
+    /// String and not of the mask's own text, and both together change nothing. (All measured, #8001.)
+    /// </summary>
     private static string FormatString(string s, string mask)
     {
-        bool leftAlign = IndexOfUnquoted(mask, '!') >= 0;
-
-        int P = 0;
+        int places = 0;
+        bool left = false, lower = false, upper = false;
         for (int i = 0; i < mask.Length; i++)
         {
             char c = mask[i];
             if (c == '"') { i++; while (i < mask.Length && mask[i] != '"') i++; }
             else if (c == '\\') i++;
-            else if (c is '@' or '&') P++;
+            else if (c is '@' or '&') places++;
+            else if (c == '!') left = true;
+            else if (c == '<') lower = true;
+            else if (c == '>') upper = true;
         }
-
-        int L = s.Length;
-        string overflowPrefix = "", overflowSuffix = "", chars;
-        int empLead, empTrail;
-        if (leftAlign)
-        {
-            int used = Math.Min(L, P);
-            chars = s.Substring(0, used);
-            overflowSuffix = L > P ? s.Substring(P) : "";
-            empLead = 0; empTrail = P - used;
-        }
-        else
-        {
-            int overflow = Math.Max(0, L - P);
-            overflowPrefix = s.Substring(0, overflow);
-            chars = s.Substring(overflow);
-            empLead = P - chars.Length; empTrail = 0;
-        }
+        // Invariant casing, as UCase and LCase have. Whether VB6 cases by the locale (tr-TR's dotted I) is unmeasured
+        // for all four, and they must agree with each other whichever it is (#797).
+        if (lower != upper) s = upper ? s.ToUpperInvariant() : s.ToLowerInvariant();
+        if (left && s.Length > places) s = s[^places..];
+        int next = left ? 0 : Math.Min(0, s.Length - places);   // below 0 for each empty place in front
 
         var sb = new StringBuilder();
-        sb.Append(overflowPrefix);
-        int ph = 0, ci = 0;
         for (int i = 0; i < mask.Length; i++)
         {
             char c = mask[i];
-            if (c == '"') { i++; while (i < mask.Length && mask[i] != '"') { sb.Append(mask[i]); i++; } continue; }
-            if (c == '\\') { i++; if (i < mask.Length) sb.Append(mask[i]); continue; }
-            if (c is '<' or '>' or '!') continue;               // modifiers, not literals
-            if (c is '@' or '&')
+            if (c == '"') { i++; while (i < mask.Length && mask[i] != '"') { sb.Append(mask[i]); i++; } }
+            else if (c == '\\') { i++; if (i < mask.Length) sb.Append(mask[i]); }
+            else if (c is '@' or '&')
             {
-                bool empty = ph < empLead || ph >= P - empTrail;
-                if (empty) { if (c == '@') sb.Append(' '); }    // '&' emits nothing
-                else sb.Append(chars[ci++]);
-                ph++;
+                if (next >= 0 && next < s.Length) sb.Append(s[next]);
+                else if (c == '@') sb.Append(' ');
+                next++;
             }
-            else sb.Append(c);                                  // literal
+            else if (c is not ('<' or '>' or '!')) sb.Append(c);
         }
-        sb.Append(overflowSuffix);
-
-        string result = sb.ToString();
-        // Invariant casing, as UCase and LCase have. Whether VB6 cases by the locale (tr-TR's dotted I) is unmeasured
-        // for all four, and they must agree with each other whichever it is (#797).
-        if (IndexOfUnquoted(mask, '>') >= 0) result = result.ToUpperInvariant();
-        if (IndexOfUnquoted(mask, '<') >= 0) result = result.ToLowerInvariant();
-        return result;
+        if (next < s.Length) sb.Append(s, next, s.Length - next);
+        return sb.ToString();
     }
 
     private static int RunLength(string s, int i, char lc)
@@ -361,140 +389,297 @@ public partial class VB6BuiltIns
         return n;
     }
 
-    // Routes the value to its section (pos;neg;zero;null) then formats it. The negative section is fed the
-    // absolute value; a section with no placeholder is a literal.
-    private static string FormatNumericSections(Vb6Value v, string fmt)
+    /// <summary>
+    /// The value under the section its sign chooses: positive, negative or zero. An empty second or third section uses the
+    /// first one's mask, and a negative number then gets a minus before everything, "-$5". A number its section would show
+    /// as zeros counts as zero, so 0.001 under "0.00;-0.00;zero" is "zero", and -0.001 under "0.00" has no minus. A
+    /// scientific mask never rounds a number to zero. (All measured, #8001.)
+    /// </summary>
+    private static string FormatNumericSections(Vb6Value v, string fmt, bool textOnly)
     {
-        if (OutOfDecimalRangeNumeric(v) is { } sci)
-        {
-            Vb6Value.TryNumericToDouble(v, out var number);
-            if (!double.IsFinite(number)) return sci;
-            var largeSections = SplitSections(fmt);
-            bool ownSign = number < 0 && largeSections.Count >= 2;
-            string largeSection = largeSections[ownSign ? 1 : 0];
-            // Preserve the scientific path and the unmeasured scaling-mask behaviour.
-            if (IsScientific(largeSection) || IndexOfUnquoted(largeSection, '%') >= 0) return sci;
-            int last = Math.Max(largeSection.LastIndexOf('0'), largeSection.LastIndexOf('#'));
-            if (last >= 0 && last + 1 < largeSection.Length && largeSection[last + 1] == ',') return sci;
-            if (!HasUnquotedPlaceholder(largeSection)) return sci;
-            string digits = Math.Abs(number).ToString("E14", CultureInfo.InvariantCulture);
-            int e = digits.IndexOf('E');
-            int exponent = int.Parse(digits.Substring(e + 1), CultureInfo.InvariantCulture);
-            digits = digits.Substring(0, e).Replace(".", "").PadRight(exponent + 1, '0');
-            return FormatPlainNumeric(number < 0 && !ownSign ? -1m : 1m, largeSection, digits);
-        }
+        if (NonFinite(v) is { } spelled) return spelled;
+        var value = FigureOf(v);
+        var sections = textOnly ? SplitSections(fmt) : NumberSections(fmt);
+        bool Has(int i) => i < sections.Count && sections[i].Length > 0;
+
+        int own = value.Negative && Has(1) ? 1 : 0;
+        if (value.IsZero || !IsScientific(sections, own) && HasNumberCode(sections[own]) && new NumericMask(sections[own]).Shown(value).IsZero)
+            return SectionText(new Figure(false, "", 0), sections, Has(2) ? 2 : 0, textOnly);
+        return SectionText(own == 1 ? value with { Negative = false } : value, sections, own, textOnly);
+    }
+
+    private static string SectionText(Figure value, List<string> sections, int at, bool textOnly)
+    {
+        string section = sections[at];
+        if (IsScientific(sections, at)) return FormatScientific(value, section, ExponentAt(section, IsNumberBefore(sections, at)));
+        if (HasNumberCode(section)) return FormatPlainNumeric(value, section);
+        // A section with no number in it still shows a minus, unless it is empty: -5 under "Total" is "-Total" (measured).
+        return (value.Negative && section.Length > 0 ? VbLocale.Current.NumberFormat.NegativeSign : "") + RenderLiterals(section, commas: textOnly);
+    }
+
+    // The sections of a number's mask. One that is only an 'e' is empty, so a zero under "0;(0);e" is "0".
+    private static List<string> NumberSections(string fmt)
+    {
         var sections = SplitSections(fmt);
-        decimal val = NumToDecimal(v);
-        string section;
-        decimal sv;
-        if (val > 0m) { section = sections[0]; sv = val; }
-        else if (val < 0m)
-        {
-            if (sections.Count >= 2) { section = sections[1]; sv = -val; }   // abs; section supplies the sign
-            else { section = sections[0]; sv = val; }                        // single section -> formatter adds '-'
-        }
-        else { section = sections.Count >= 3 ? sections[2] : sections[0]; sv = 0m; }
-
-        if (!HasUnquotedPlaceholder(section))
-            return RenderLiterals(section);
-        return IsScientific(section) ? FormatScientific(sv, section) : FormatPlainNumeric(sv, section);
+        for (int i = 0; i < sections.Count; i++)
+            if (!IsScientific(sections, i)) sections[i] = WithoutEndingE(sections[i]);
+        return sections;
     }
 
-    private static string FormatPlainNumeric(decimal value, string fmt, string? expandedDigits = null)
+    /// <summary>
+    /// A section without an unquoted 'e' that ends it, which VB6 takes for the start of an exponent and drops: "none" is
+    /// "non", "ee" is "e", and "zero" and "non\e" are whole (measured in the first, third and fourth sections).
+    /// </summary>
+    private static string WithoutEndingE(string section)
     {
-        var nf = VbLocale.Current.NumberFormat;
-        if (fmt.IndexOf('%') >= 0) value *= 100m;
-
-        // Split into leading literals / number pattern / trailing literals around the placeholder run.
-        int first = -1, last = -1;
-        for (int i = 0; i < fmt.Length; i++)
-            if (fmt[i] is '0' or '#') { if (first < 0) first = i; last = i; }
-        string prefix = fmt.Substring(0, first);
-        string middle = fmt.Substring(first, last - first + 1);
-        string suffix = fmt.Substring(last + 1);
-
-        // A trailing comma at the end of the integer part scales the value down by 1000 each; a comma after the
-        // fraction is simply dropped. Either way the commas leave the literal suffix.
-        int lead = 0;
-        while (lead < suffix.Length && suffix[lead] == ',') lead++;
-        if (lead > 0)
+        if (section.Length == 0 || section[^1] is not ('e' or 'E')) return section;
+        for (int i = 0; i < section.Length; i++)
         {
-            if (middle.IndexOf('.') < 0) value /= Pow10m(3 * lead);
-            suffix = suffix.Substring(lead);
+            if (section[i] == '\\') i++;
+            else if (section[i] == '"') { i++; while (i < section.Length && section[i] != '"') i++; }
+            else if (i == section.Length - 1) return section[..^1];
         }
-
-        bool negative = value < 0m;
-        decimal abs = Math.Abs(value);
-
-        int dot = middle.IndexOf('.');
-        string intMask = dot >= 0 ? middle.Substring(0, dot) : middle;
-        string fracPh = OnlyPlaceholders(dot >= 0 ? middle.Substring(dot + 1) : "");
-        int fracLen = fracPh.Length;
-        int minInt = CountChar(intMask, '0');
-        bool grouping = intMask.IndexOf(',') >= 0;
-
-        // VB6 rounds to the value's precision and zero-pads a FIXED mask beyond that precision (Format(0.5, twenty
-        // zeros) = "0.5" + 19 zeros); it never errors. Cap the rounding/scaling at a long-safe fractional width —
-        // deeper digits are zeros for any Single/Double/Currency value anyway — then pad the rest. This avoids both
-        // Math.Round's 28-digit limit (ArgumentOutOfRangeException) and the decimal→long overflow for a wide mask.
-        int calcFrac = Math.Min(fracLen, 18);
-        abs = Math.Round(abs, calcFrac, MidpointRounding.AwayFromZero);
-        decimal truncated = Math.Truncate(abs);
-        string intDigits = (expandedDigits ?? (truncated == 0m ? "" : truncated.ToString("F0", CultureInfo.InvariantCulture)))
-            .PadLeft(minInt, '0');
-
-        string fracOut = "";
-        if (fracLen > 0)
-        {
-            long scaled = (long)((abs - truncated) * Pow10m(calcFrac));
-            string fracDigits = scaled.ToString(CultureInfo.InvariantCulture).PadLeft(calcFrac, '0').PadRight(fracLen, '0');
-            int show = fracLen;
-            while (show > 0 && fracPh[show - 1] == '#' && fracDigits[show - 1] == '0') show--;
-            fracOut = fracDigits.Substring(0, show);
-        }
-
-        var sb = new StringBuilder();
-        if (negative) sb.Append(nf.NegativeSign);
-        sb.Append(RenderLiterals(prefix));
-        sb.Append(grouping ? GroupThousands(intDigits, nf.NumberGroupSeparator) : intDigits);
-        if (fracOut.Length > 0) { sb.Append(nf.NumberDecimalSeparator); sb.Append(fracOut); }
-        sb.Append(RenderLiterals(suffix));
-        return sb.ToString();
+        return section;
     }
 
-    // Mantissa in [1,10) x 10^exp. E+ always prints the exponent sign; E- prints it only when negative.
-    private static string FormatScientific(decimal value, string fmt)
+    /// <summary>
+    /// A number as the masks see it: its sign, its significant digits with no zeros at either end, and the power of ten of
+    /// the first, so 123.45 is "12345" and 2, and 0 is no digits. A Double keeps 15 digits and a Single 7, as CStr writes
+    /// them; a Currency, a Decimal and a numeric String keep all of theirs. Working in digits lets a mask write any number
+    /// VB6 can hold, where a Decimal ends at 7.9E+28 and loses digits below 1E-13 (measured, #2118, #8001).
+    /// </summary>
+    private readonly record struct Figure(bool Negative, string Digits, int Exponent)
     {
-        bool negative = value < 0m;
-        double abs = (double)Math.Abs(value);
+        public bool IsZero => Digits.Length == 0;
 
-        int e = IndexOfUnquoted(fmt, 'E');
-        char eChar = 'E';
-        if (e < 0) { e = IndexOfUnquoted(fmt, 'e'); eChar = 'e'; }
-        string mantMask = fmt.Substring(0, e);
+        /// <summary>This rounded to <paramref name="places"/> after the point, a half away from zero.</summary>
+        public Figure Rounded(int places)
+        {
+            int keep = Exponent + 1 + places;
+            if (keep >= Digits.Length) return this;
+            if (keep < 0 || Digits[keep] < '5')
+                return keep <= 0 ? this with { Digits = "", Exponent = 0 } : this with { Digits = Digits[..keep].TrimEnd('0') };
+            var kept = Digits[..keep].TrimEnd('9');   // the 9s carry
+            return kept.Length == 0 ? this with { Digits = "1", Exponent = Exponent + 1 }
+                : this with { Digits = kept[..^1] + (char)(kept[^1] + 1) };
+        }
 
-        string afterE = fmt.Substring(e + 1);
-        char signChar = '+';
-        int si = 0;
-        if (afterE.Length > 0 && (afterE[0] == '+' || afterE[0] == '-')) { signChar = afterE[0]; si = 1; }
-        string expMask = afterE.Substring(si);
-        int minExpDigits = CountChar(expMask, '0');
+        // In the invariant culture: a Swedish minus in the exponent is not one a parser reads.
+        private string Written => IsZero ? "0"
+            : string.Create(CultureInfo.InvariantCulture, $"{(Negative ? "-" : "")}{Digits}E{Exponent + 1 - Digits.Length}");
 
-        int exp = abs == 0 ? 0 : (int)Math.Floor(Math.Log10(abs));
-        int mantFrac = OnlyPlaceholders(mantMask.Contains('.') ? mantMask[(mantMask.IndexOf('.') + 1)..] : "").Length;
-        // The 15-digit Decimal value, as the fixed masks see it (#4017): .NET 11's (decimal) cast keeps more digits, so
-        // 2.675 became 2.67499999... and rounded to 2.67E+00, where .NET 10 gave 2.68E+00.
-        decimal mant = abs == 0 ? 0m : Math.Round(VbNumeric.FloatingToDecimal(abs / Math.Pow(10, exp)), mantFrac, MidpointRounding.AwayFromZero);
-        if (mant >= 10m) { mant /= 10m; exp++; mant = Math.Round(mant, mantFrac, MidpointRounding.AwayFromZero); }
+        public double ToDouble() => double.Parse(Written, CultureInfo.InvariantCulture);
 
-        string expSign = exp < 0 ? "-" : (signChar == '+' ? "+" : "");
-        string expDigits = Math.Abs(exp).ToString(CultureInfo.InvariantCulture).PadLeft(minExpDigits, '0');
+        public string ToText() => Exponent >= -28 && decimal.TryParse(Written, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact)
+            ? exact.ToString("0.#############################", VbLocale.Current) : VbDisplay.ToText(new Vb6Value(ToDouble()));
 
-        var sb = new StringBuilder();
-        if (negative) sb.Append(VbLocale.Current.NumberFormat.NegativeSign);
-        sb.Append(FormatPlainNumeric(mant, mantMask));
-        sb.Append(eChar).Append(expSign).Append(expDigits);
-        return sb.ToString();
+        /// <summary>The digit in the place of 10 to the <paramref name="power"/>.</summary>
+        public char At(int power) => Exponent - power is >= 0 and var i && i < Digits.Length ? Digits[i] : '0';
+    }
+
+    private static Figure FigureOf(Vb6Value v)
+    {
+        if (v.Value is bool b) return b ? new Figure(true, "1", 0) : default(Figure) with { Digits = "" };
+        if (v.Value is decimal m) return FigureOf(m);
+        if (v.WithoutOddBytes("VB6BuiltIns.Format text use").Value is string s)
+            return TryFigure(s, out var figure) ? figure : throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        if (!Vb6Value.TryNumericToDouble(v, out var d)) throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        return FigureOf(d, v.Value is float ? 7 : 15);
+    }
+
+    private static Figure FigureOf(double value, int precision)
+    {
+        if (value == 0) return new Figure(false, "", 0);
+        var (digits, exponent) = VbDisplay.SignificantDigits(Math.Abs(value), precision);
+        return new Figure(value < 0, digits, exponent);
+    }
+
+    private static Figure FigureOf(decimal value)
+    {
+        var text = Math.Abs(value).ToString("F28", CultureInfo.InvariantCulture);   // every digit a Decimal can hold
+        int point = text.IndexOf('.');
+        var all = text.Remove(point, 1);
+        var digits = all.TrimStart('0');
+        return digits.Length == 0 ? new Figure(false, "", 0)
+            : new Figure(value < 0m, digits.TrimEnd('0'), point - 1 - (all.Length - digits.Length));
+    }
+
+    /// <summary>
+    /// The number a mask reads in a String: one <see cref="TryNumber"/> reads, "True" and "False", or the serial of a date
+    /// or a time (measured, #8001).
+    /// </summary>
+    private static bool TryFigure(string s, out Figure figure)
+    {
+        s = s.Trim();
+        if (TryNumber(s, out figure)) return true;
+        if (bool.TryParse(s, out var b)) figure = FigureOf(new Vb6Value(b));
+        else if (TryReadDate(s, out var date)) figure = FigureOf(VbDate.FromDateTime(OnZeroDateIfTimeOnly(date)).Serial, 15);
+        else return false;
+        return true;
+    }
+
+    // A number CDbl reads, "&H10" and "1D2" included, to a Decimal's digits, or a percentage, which CDbl refuses (measured).
+    private static bool TryNumber(string s, out Figure figure)
+    {
+        figure = new Figure(false, "", 0);
+        if (s.EndsWith('%'))
+        {
+            s = s[..^1].TrimEnd();
+            if (s.EndsWith('%') || !TryNumber(s, out figure)) return false;
+            if (!figure.IsZero) figure = figure with { Exponent = figure.Exponent - 2 };
+            return true;
+        }
+        var digits = WithoutThousandsAfterDigit(s);   // "1.5,2003" is 1.52003, as CDbl has it
+        // A Decimal keeps more digits than a Double, but it parses "1E-30" as 0, so it is only for text it can hold exactly.
+        if (decimal.TryParse(digits, NumberStyles.Any & ~NumberStyles.AllowExponent, VbLocale.Current, out var m) && m != 0 && m.Scale < 28) figure = FigureOf(m);
+        else if (double.TryParse(digits, NumberStyles.Any, VbLocale.Current, out var d) && double.IsFinite(d)) figure = FigureOf(d, 15);
+        else
+        {
+            try { figure = FigureOf(ToNum(new Vb6Value(s)), 15); }
+            catch (VBRunTimeException) { return false; }
+        }
+        return true;
+    }
+
+    private static string? NonFinite(Vb6Value v) =>
+        Vb6Value.TryNumericToDouble(v, out var d) && !double.IsFinite(d) ? OutOfDecimalRangeNumeric(v) : null;
+
+    /// <summary>
+    /// A numeric section, read into its parts in order: a digit placeholder, the point, or text. Digits fill the integer's
+    /// placeholders from the right and the fraction's from the left, and text among them stays where it is, so 5 under
+    /// "0:00" is "0:05". Digits with no placeholder left go at the first one, or at the point where there is none. The first
+    /// '0' pads every place after it. A comma or a '%' before the first placeholder is text, as is a second point.
+    /// </summary>
+    private sealed class NumericMask
+    {
+        private const char Text = 't';
+        private readonly List<(char Kind, char Character)> parts = new();
+        private readonly bool grouped;
+        private readonly int padded;
+
+        /// <summary>The digit places it has before the point, and after it.</summary>
+        public int Integers { get; }
+        public int Places { get; }
+
+        /// <summary>The power of ten it changes the number by.</summary>
+        public int Scale { get; }
+
+        public NumericMask(string section, string prefix = "")
+        {
+            foreach (char c in prefix) parts.Add((Text, c));
+            bool point = false;
+            int commas = 0, percents = 0;   // commas since the last integer placeholder
+            for (int i = 0; i < section.Length; i++)
+            {
+                char c = section[i];
+                if (c == '"')
+                    for (i++; i < section.Length && section[i] != '"'; i++) parts.Add((Text, section[i]));
+                else if (c == '\\')
+                {
+                    if (++i < section.Length) parts.Add((Text, section[i]));
+                }
+                else if (c is '0' or '#')
+                {
+                    parts.Add((c, c));
+                    if (point) { Places++; continue; }
+                    if (commas > 0 && Integers > 0) grouped = true;
+                    Integers++;
+                    if (c == '0' || padded > 0) padded++;
+                    commas = 0;
+                }
+                else if (c == '.' && !point) { point = true; parts.Add(('.', c)); }
+                else if (c == ',' && (point || Integers > 0)) { if (!point) commas++; }
+                else
+                {
+                    if (c == '%' && (point || Integers > 0)) percents++;
+                    parts.Add((Text, c));
+                }
+            }
+            // Each comma after the integer's last placeholder scales by a thousand, and each '%' by a hundred.
+            Scale = 2 * percents - 3 * commas;
+        }
+
+        /// <summary>The number as this mask shows it: scaled, and rounded to the places it has.</summary>
+        public Figure Shown(Figure value) =>
+            value.IsZero ? value : (value with { Exponent = value.Exponent + Scale }).Rounded(Places);
+
+        /// <summary>
+        /// The text for a number <see cref="Shown"/> gave. Before an exponent, <paramref name="written"/> is how many digits
+        /// the number has to show: a '#' in front of the point is then a '0', and one after it shows a zero among those.
+        /// </summary>
+        public string Render(Figure shown, int? written = null)
+        {
+            var nf = VbLocale.Current.NumberFormat;
+            // Past the digits the number has, a mask gets zeros, on either side of the point (measured, #2118).
+            int total = Math.Max(shown.IsZero ? 0 : shown.Exponent + 1, written is null ? padded : Integers), left = Integers, place = 0;
+            int places = Places;
+            for (int i = parts.Count - 1; i >= 0 && places > 0 && parts[i].Kind != '.'; i--)
+            {
+                if (parts[i].Kind == '0' || parts[i].Kind == '#' && (shown.At(-places) != '0' || Integers + places <= written)) break;
+                if (parts[i].Kind == '#') places--;
+            }
+
+            var sb = new StringBuilder();
+            void Whole(int down)   // the digits still to write, to 10 to the power of this
+            {
+                for (; total > down; total--)
+                {
+                    sb.Append(shown.At(total - 1));
+                    if (grouped && total > 1 && (total - 1) % 3 == 0) sb.Append(nf.NumberGroupSeparator);
+                }
+            }
+
+            if (shown.Negative && !shown.IsZero) sb.Append(nf.NegativeSign);
+            bool point = false;
+            foreach (var (kind, character) in parts)
+            {
+                if (kind == Text) sb.Append(character);
+                else if (kind == '.')
+                {
+                    Whole(0);
+                    sb.Append(nf.NumberDecimalSeparator);   // even with no digit after it: 5 under "0.##" is "5." (measured)
+                    point = true;
+                }
+                else if (!point) Whole(--left);
+                else if (++place <= places) sb.Append(shown.At(-place));
+            }
+            return sb.ToString();
+        }
+    }
+
+    // The prefix is text, whatever is in it: a locale's currency symbol can hold a mask's own characters, as "kr." does.
+    private static string FormatPlainNumeric(Figure value, string section, string prefix = "")
+    {
+        var mask = new NumericMask(section, prefix);
+        return mask.Render(mask.Shown(value));
+    }
+
+    /// <summary>
+    /// A number under a mask with an exponent, which shows as many digits before the point as the mask has places there, so
+    /// 12345 under "##0.0E+0" is "123.5E+2", and under ".00E+00" is ".12E+05". "E+" always shows the exponent's sign, and
+    /// "E-" only a minus. A '%' changes the number even after the exponent. (All measured, #8001.)
+    /// </summary>
+    private static string FormatScientific(Figure value, string fmt, int exponentAt)
+    {
+        int e = exponentAt, end = e + 2;
+        while (end < fmt.Length && (fmt[end] is '0' or '#')) end++;
+        string after = fmt[end..];
+
+        var mask = new NumericMask(fmt[..e]);
+        // 500 is written with three digits, so "0.##E+00" shows its zeros, "5.00E+02". 5000 has more than there are places,
+        // and a number that is rounded loses them: "5.E+03" (measured).
+        int written = Math.Max(value.Digits.Length, value.Exponent + 1);
+        if (written > mask.Integers + mask.Places) written = 0;
+        int first = mask.Integers - 1;   // the power of ten of the first digit shown
+        var mantissa = (value with { Negative = false, Exponent = first }).Rounded(mask.Places);
+        int exponent = value.IsZero ? 0 : value.Exponent + mask.Scale + 2 * CountUnquoted(after, '%') - first
+            + (mantissa.IsZero ? 0 : mantissa.Exponent - first);   // 9.999 rounds to 10, which is one power up
+        mantissa = mantissa with { Exponent = first };
+
+        return (value.Negative ? VbLocale.Current.NumberFormat.NegativeSign : "") + mask.Render(mantissa, written)
+            + fmt[e] + (exponent < 0 ? "-" : fmt[e + 1] == '+' ? "+" : "")
+            + Math.Abs(exponent).ToString(CultureInfo.InvariantCulture).PadLeft(CountUnquoted(fmt[(e + 2)..end], '0'), '0')
+            + RenderLiterals(after, commas: false);
     }
 
     private static decimal NumToDecimal(Vb6Value v)
@@ -507,11 +692,8 @@ public partial class VB6BuiltIns
         throw new VBRunTimeException(VBStandardError.TypeMismatch);
     }
 
-    // The decimal-based numeric engine can't represent a magnitude beyond decimal range (|x| > ~7.9e28) or a
-    // non-finite double — `(decimal)d` would throw an UNCATCHABLE OverflowException. VB6 doesn't error there: it
-    // renders General Number / no-mask / Scientific in scientific notation (matched here via G15). Returns that
-    // string for an out-of-range/non-finite value, or null when the value IS decimal-representable (the precise
-    // engine then handles it unchanged). Fixed masks expand the 15 significant digits in FormatNumericSections.
+    // General Number's text for a value a Decimal can't hold: scientific notation, as VB6 writes it, or the spelling of a
+    // non-finite Double. Null for any other value.
     private static string? OutOfDecimalRangeNumeric(Vb6Value v)
     {
         if (!Vb6Value.TryNumericToDouble(v, out var d)) return null;
@@ -524,30 +706,38 @@ public partial class VB6BuiltIns
 
     // ---- mask helpers (quote/escape aware) ----
 
-    private static bool IsScientific(string mask) => IndexOfUnquoted(mask, 'E') >= 0 || IndexOfUnquoted(mask, 'e') >= 0;
+    private static bool IsScientific(List<string> sections, int at) => ExponentAt(sections[at], IsNumberBefore(sections, at)) >= 0;
 
-    private static bool HasUnquotedPlaceholder(string s)
-    {
-        for (int i = 0; i < s.Length; i++)
-        {
-            char c = s[i];
-            if (c == '"') { i++; while (i < s.Length && s[i] != '"') i++; }
-            else if (c == '\\') i++;
-            else if (c is '0' or '#') return true;
-        }
-        return false;
-    }
+    private static bool IsNumberBefore(List<string> sections, int at) => sections.Take(at).Any(HasNumberCode);
 
-    private static int IndexOfUnquoted(string s, char ch)
+    /// <summary>
+    /// Where a section's exponent starts: an unquoted 'E' or 'e' with a sign after it, once the mask is known to be a
+    /// number's, or -1. A digit place or a point before it makes it one, in this section or an earlier one, so 5 under
+    /// "E-00" is "E-05", and -5 under "0;e-" is "e2". Any other 'e' is a letter, as in "0 metres". (Measured, #8001.)
+    /// </summary>
+    private static int ExponentAt(string section, bool isNumber)
     {
-        for (int i = 0; i < s.Length; i++)
+        for (int i = 0; i < section.Length - 1; i++)
         {
-            char c = s[i];
-            if (c == '"') { i++; while (i < s.Length && s[i] != '"') i++; }
+            char c = section[i];
+            if (c == '"') { i++; while (i < section.Length && section[i] != '"') i++; }
             else if (c == '\\') i++;
-            else if (c == ch) return i;
+            else if (c is '0' or '#' or '.') isNumber = true;
+            else if (isNumber && (c is 'E' or 'e') && (section[i + 1] is '+' or '-')) return i;
         }
         return -1;
+    }
+
+    private static bool HasNumberCode(string s)
+    {
+        for (int i = 0; i < s.Length; i++)
+        {
+            char c = s[i];
+            if (c == '"') { i++; while (i < s.Length && s[i] != '"') i++; }
+            else if (c == '\\') i++;
+            else if (c is '0' or '#' or '.') return true;
+        }
+        return false;
     }
 
     private static List<string> SplitSections(string s)
@@ -567,7 +757,7 @@ public partial class VB6BuiltIns
     }
 
     // Emits a literal run: "..." contents verbatim, \x -> x, everything else as itself.
-    private static string RenderLiterals(string s)
+    private static string RenderLiterals(string s, bool commas = true)
     {
         var sb = new StringBuilder();
         for (int i = 0; i < s.Length; i++)
@@ -575,44 +765,21 @@ public partial class VB6BuiltIns
             char c = s[i];
             if (c == '"') { i++; while (i < s.Length && s[i] != '"') { sb.Append(s[i]); i++; } }
             else if (c == '\\') { i++; if (i < s.Length) sb.Append(s[i]); }
-            else sb.Append(c);
+            else if (c != ',' || commas) sb.Append(c);
         }
         return sb.ToString();
     }
 
-    private static string OnlyPlaceholders(string s)
-    {
-        var sb = new StringBuilder();
-        foreach (var c in s) if (c is '0' or '#') sb.Append(c);
-        return sb.ToString();
-    }
-
-    private static int CountChar(string s, char c)
+    private static int CountUnquoted(string s, char wanted)
     {
         int n = 0;
-        foreach (var ch in s) if (ch == c) n++;
-        return n;
-    }
-
-    private static decimal Pow10m(int n)
-    {
-        decimal r = 1m;
-        for (int i = 0; i < n; i++) r *= 10m;
-        return r;
-    }
-
-    private static string GroupThousands(string digits, string sep)
-    {
-        if (digits.Length <= 3) return digits;
-        var sb = new StringBuilder();
-        int firstGroup = digits.Length % 3;
-        if (firstGroup == 0) firstGroup = 3;
-        sb.Append(digits, 0, firstGroup);
-        for (int i = firstGroup; i < digits.Length; i += 3)
+        for (int i = 0; i < s.Length; i++)
         {
-            sb.Append(sep);
-            sb.Append(digits, i, 3);
+            char c = s[i];
+            if (c == '"') { i++; while (i < s.Length && s[i] != '"') i++; }
+            else if (c == '\\') i++;
+            else if (c == wanted) n++;
         }
-        return sb.ToString();
+        return n;
     }
 }

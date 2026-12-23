@@ -47,7 +47,7 @@ public static class VbDisplay
         null => "",
         // An object stands for its default member: Err its Number, and one with none is 438 (ObjectAsValue). Its CLR
         // type name, which the last arm gave, is never right (#436).
-        VbObject or ICSharpProxy => ToText(ObjectAsValue.Scalar(value, null), culture),
+        VbObject or ICSharpProxy or Avalonia.Controls.Control => ToText(ObjectAsValue.Scalar(value, null), culture),
         VBArray => throw new VBRunTimeException(VBStandardError.TypeMismatch),
         string s => s,
         float f => Floating(f, 7, culture),
@@ -109,7 +109,7 @@ public static class VbDisplay
     /// twice. So the value, which is exactly <c>m × 2^e</c>, is divided by the power of ten that leaves
     /// <paramref name="precision"/> digits before the point, in integers, and the remainder decides the last digit.
     /// </remarks>
-    private static (string Digits, int Exponent) SignificantDigits(double value, int precision)
+    internal static (string Digits, int Exponent) SignificantDigits(double value, int precision)
     {
         var bits = BitConverter.DoubleToInt64Bits(value);
         var biased = (int)((bits >> 52) & 0x7FF);

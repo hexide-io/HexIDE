@@ -543,6 +543,9 @@ public class VBWindowContext : IModuleExecutionRoot
         // No event, no error, and its instance stays (measured, #822).
         if (!form.FormLoaded)
             return true;
+        // Unload Me in the Validate of a control being left (measured, #7947).
+        if (validating > 0)
+            throw new VBRunTimeException(VBStandardError.UnableToUnloadWithinThisContext);
         if (Window is MdiChildFrame { Workspace: { } childWorkspace })
             childWorkspace.CheckChildUnload();
         unloading = true;
@@ -595,6 +598,7 @@ public class VBWindowContext : IModuleExecutionRoot
         form.FormLoaded = false;
         await StopControls();
         form.FormUnloaded = true;
+        form.FormUnloads++;
         HoldControls(form);
         // A form's own hide clears ownership first: Avalonia hides a window's owned windows with it, and an unloaded owner
         // must not take the modal form it owns off the screen (#4618 review).
@@ -870,6 +874,57 @@ public class VBWindowContext : IModuleExecutionRoot
         });
     }
 
+    // Validates running now, inside which the form can't be unloaded.
+    private int validating;
+
+    /// <summary>
+    /// Runs a Validate handler, whose last argument is Cancel, for a move of the focus (#7947). <paramref name="completed"/> has
+    /// whether it cancelled, or null when the handler never finished, as after an error it doesn't handle.
+    /// </summary>
+    internal void ExecuteValidate(string name, IReadOnlyList<Vb6Value> args, Action<bool?> completed) =>
+        Events.Raise(name, async () =>
+        {
+            bool? cancelled = null;
+            try
+            {
+                cancelled = await RunValidate(name, args);
+            }
+            finally
+            {
+                completed(cancelled);
+            }
+        });
+
+    /// <summary>Runs a Validate handler for the statement that asked for it, ValidateControls, and says whether it cancelled.</summary>
+    internal async Task<bool> ExecuteValidateAsync(string name, IReadOnlyList<Vb6Value> args) =>
+        interpreter is not null && await Events.Run(name, () => RunValidate(name, args)) == true;
+
+    private async Task<bool?> RunValidate(string name, IReadOnlyList<Vb6Value> args)
+    {
+        bool? cancelled = null;
+        if (interpreter is null || RunIsOver() || EnsureInstance().FormUnloaded)
+            return null;
+        await Dispatch(async () =>
+        {
+            if (!started)
+                await EnsureDeclarations();
+            // Cancel is a Boolean, so 0.25 or 5 assigned to it is True.
+            var values = args.ToList();
+            var callArgs = args.Select((arg, i) => new CallArg(arg, null, i == args.Count - 1 ? new EditArgument(values, i) : null)).ToList();
+            validating++;
+            try
+            {
+                await interpreter.RaiseFormEvent(EnsureInstance(), name, callArgs);
+            }
+            finally
+            {
+                validating--;
+            }
+            cancelled = Convert.ToDouble(values[^1].Value, System.Globalization.CultureInfo.InvariantCulture) != 0;
+        });
+        return cancelled;
+    }
+
     public async Task ExecuteEditEventAsync(string name, IList<Vb6Value> args)
     {
         if (interpreter is null) return;
@@ -971,10 +1026,11 @@ public class VBWindowContext : IModuleExecutionRoot
     {
         if (interpreter is null)
             return;
+        var unloads = instance?.FormUnloads ?? 0;
         Events.Raise(name, async () =>
         {
             var form = EnsureInstance();
-            if (RunIsOver() || form.FormUnloaded || Program is not null && !form.FormLoaded)
+            if (RunIsOver() || form.FormUnloads != unloads || form.FormUnloaded || Program is not null && !form.FormLoaded)
                 return;
             await Dispatch(async () =>
             {
@@ -997,6 +1053,7 @@ public class VBWindowContext : IModuleExecutionRoot
         var form = EnsureInstance();
         if (onDispatch is null && form.FindEventHandler(name) is null)
             return;
+        var unloads = form.FormUnloads;
         // The event is the form's: its own procedure of that name, run on its instance (#822). A context that was never
         // started, as a test's is, runs the declarations first; a started one ran them in StartAsync. The arguments are
         // worked out inside the dispatch, so one HexIDE can't work out is refused as the run's error (#974).
@@ -1004,7 +1061,8 @@ public class VBWindowContext : IModuleExecutionRoot
         {
             // An event that waited while the run ended runs nothing, and neither does one for a form that has unloaded,
             // whose window and controls VB6 has destroyed, or, in a program, one not loaded yet, which has none (#822).
-            if (RunIsOver() || form.FormUnloaded || Program is not null && !form.FormLoaded)
+            // The reload case was measured in VB6 for Form_LostFocus and Form_Deactivate only (#7748).
+            if (RunIsOver() || form.FormUnloads != unloads || form.FormUnloaded || Program is not null && !form.FormLoaded)
                 return;
             // Asked at its turn, not when it was raised (#1344).
             if (when is not null && !when())
@@ -1045,6 +1103,9 @@ public class VBWindowContext : IModuleExecutionRoot
             Work().ListenErrors();
             return;
         }
+        // A tick left from before an unload doesn't stand for the reloaded form's own (#7748).
+        if (coalescing == EventCoalescing.Timer && unloads > 0)
+            key = $"{key ?? name} #{unloads}";
         // One handler at a time: at once if nothing runs or the running handler's own code raised it, else in turn (#766).
         Events.Raise(key ?? name, Work, coalescing, coalescing == EventCoalescing.Timer ? form : null);
     }

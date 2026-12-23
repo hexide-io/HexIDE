@@ -490,7 +490,7 @@ public class ClassicRenderTests
     }
 
     /// <summary>WCAG 2.x relative-luminance contrast ratio.</summary>
-    private static double ContrastRatio(Color a, Color b)
+    internal static double ContrastRatio(Color a, Color b)
     {
         static double Channel(byte v)
         {
