@@ -186,7 +186,7 @@
 | o1.Go | own Let BackColor ⏎ own Get BackColor ⏎ bare 16711680 ⏎ own Let Enabled ⏎ own Get Enabled ⏎ bare False ⏎ own Refresh ⏎ Own Paint ⏎ True ⏎ own Let Enabled |
 | o1.Height = 2000 from the form | Own Resize 1 in, 2400 x 1995 ⏎ Own Resize 2 in, 2400 x 600 ⏎ Own Resize 2 out, 2400 x 600 ⏎ Own Resize 1 out, 2400 x 600 ⏎ next 600 ⏎ Own Paint |
 | o1.Width = 3000 from the form | Own Resize 1 in, 3000 x 600 ⏎ Own Resize 1 out, 3000 x 600 ⏎ next 3000 x 600 |
-| o1.Move from the form | Own Resize 1 in, 2700 x 900 ⏎ Own Resize 2 in, 2700 x 600 ⏎ Own Resize 2 out, 2700 x 600 ⏎ Own Resize 1 out, 2700 x 600 ⏎ next 2700 x 600 ⏎ Own Paint |
+| o1.Move from the form, straight after it, so this Paint is for both | Own Resize 1 in, 2700 x 900 ⏎ Own Resize 2 in, 2700 x 600 ⏎ Own Resize 2 out, 2700 x 600 ⏎ Own Resize 1 out, 2700 x 600 ⏎ next 2700 x 600 ⏎ Own Paint |
 | Load o2(1) | Own ReadProperties 2400 x 600 ⏎ Own Resize 1 in, 2400 x 600 ⏎ Own Resize 1 out, 2400 x 600 ⏎ next 2400 x 600 |
 | x1.Go | outer's parent Form1, controls 1 ⏎ nested, parent Outer, 2, Outer |
 

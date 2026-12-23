@@ -348,3 +348,16 @@ So the last page always starts on a whole row, whatever moves the list there, an
 
 **With `Columns = 2`,** 8 rows high, 60 items: `TopIndex = 59` gave 48 and Scroll 48. `Width = 3000` left it at 48 with no Scroll, and `TopIndex = 59` again changed nothing. The columns
 are as wide as before in proportion: a click 1300 twips in was in the first column at 3000 wide, and in the second at 2400.
+
+**A new font or height while it's scrolled** (40 changes on four lists, the same day, native and p-code alike). One column: `TopIndex` stays, or goes back to the last it can be. With
+columns, nine rows high, it goes to the start of the column that now holds the item that was first:
+
+| Change | Rows after it | `Columns = 2`, from 9, 27, 45 and 54 | `Columns = 3`, `IntegralHeight` False |
+|---|---|---|---|
+| `FontSize = 12` | 6 | 6, 24, 42, 54 | the same |
+| `FontSize = 24` | 2, and 3 | 8, 26, 44, 54 | 9, 27, 45, 54 |
+| `Height = 1500` | 6 and then 5, and 6 | 5, 20, 40, 50 | 6, 24, 42, 54 |
+| `Height = 3000` | 13 | 0, 26, 39, 52 | the same |
+| `FontSize = 6`, `FontBold`, `Width = 3600`, or `Width = 0` and back | | no change | no change |
+
+`FontSize = 6` leaves nine rows because a font that small is still 8.25 high for MS Sans Serif in these lists (reasoned from the count, not read back).
