@@ -594,3 +594,26 @@ FileListBox and DriveListBox, and as the form's own KeyPress with no control to 
 **In HexIDE, one deliberate difference (#7939).** KeyPress gets the same numbers. When the handler leaves the number alone, HexIDE types the character itself, ł or an emoji, where VB6 types `l` or `??`, so that no text is lost.
 
 **Not measured:** a double-byte code page, and an emoji with only one of its two events changed.
+
+### KeyPress above 127 (2026-12-23, #7939, `/make`, native and p-code, SP6)
+
+**The question.** `KeyAscii` is an Integer. For `é` and `€`, is it the code page's byte or the Unicode number? (hexide-docs,
+sitting 9, for hexide-mcp. A TextBox on the Win10 console, UK keyboard, code page 1252. The two builds logged the same lines.)
+
+| Typed | `KeyAscii` | What `Text` gained, by `AscW` |
+|---|---|---|
+| `£`, Shift+3; `¬`, Shift+backquote | 163; 172 | 163; 172 |
+| `é`, AltGr+E | 233 | 233 |
+| `€`, AltGr+4 | **128** | **8364** |
+| `Ÿ`, by `SendInput` as Unicode | **159** | **376** |
+| `Ł`, the same way | **76** | 76, an `L` |
+| `Ω` | 79 | 79, an `O` |
+| `Ж` | 63 | 63, a `?` |
+
+- **It's the code page's byte,** and the character typed is that byte's. One the code page lacks arrives as Windows' best fit,
+  or `?`, and that is what's typed.
+- **A handler that sets 201 on `é`** types `É`, 201. **One that sets 0** types nothing, and there is no Change.
+- **A ComboBox at Style 0** gave the same for `é` and `€`.
+- **With `KeyPreview`,** the form's KeyPress gets the same number first, 233 and 128.
+
+**Not measured:** another code page or keyboard.

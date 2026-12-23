@@ -165,6 +165,38 @@ public class MenuPathTests
         public void Execute(object? parameter) => Runs++;
     }
 
+    // #7638: a trailing path separator still reaches the IDE's Options dialog beside an add-in's Options/ entry.
+    [AvaloniaFact]
+    public void A_trailing_slash_still_reaches_Options_beside_an_add_in_command()
+    {
+        var menu = ToolsMenu();
+        var tools = (MenuItem)menu.Items[0]!;
+        var options = new Recorder();
+        ((MenuItem)tools.Items[0]!).Command = options;
+        var addin = new Recorder();
+        tools.Items.Add(new MenuItem { Header = "Options/", Command = addin });
+
+        var result = MenuPath.Resolve(menu.Items, "Tools/Options/");
+
+        result.Error.Should().BeNull();
+        result.Command!.Execute(result.CommandParameter);
+        options.Runs.Should().Be(1);
+        addin.Runs.Should().Be(0);
+    }
+
+    [AvaloniaFact]
+    public void A_slash_in_an_add_in_command_is_not_a_literal_path_remainder()
+    {
+        var menu = ToolsMenu();
+        var tools = (MenuItem)menu.Items[0]!;
+        tools.Items.Add(new MenuItem { Header = "Options/extra", Command = new Recorder() });
+
+        var result = MenuPath.Resolve(menu.Items, "Tools/Options/extra");
+
+        result.Error.Should().Be("No item 'extra' in menu 'Options...'. It has no items.");
+        result.Command.Should().BeNull();
+    }
+
     // #544: an ItemsSource-backed submenu holds view models until it opens, and used to answer "no items".
     [AvaloniaFact]
     public void Reaches_an_entry_of_a_submenu_bound_to_ItemsSource_before_it_opens()

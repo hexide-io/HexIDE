@@ -259,11 +259,36 @@ Third-party code fails, and it fails at startup where the damage is greatest. If
 prevented the IDE from starting, the user's only recovery would be to find and delete files by hand — from
 an IDE they cannot open.
 
+The same SHALL hold after loading. What an add-in's command, menu item, "can this run now?" check, event handler, project
+template or tool-window width throws, when the IDE calls it, SHALL be caught around that call, logged, and reported on the
+add-in's Options page by the name the user knows it by, as `ReportFailure` does. A handler that is `async` SHALL be covered
+after its first `await` too. The IDE SHALL then carry on. A catch on the UI thread as a whole is not enough: on macOS a menu
+item is a native one, whose exception never reaches it (#7890).
+
 #### Scenario: An add-in throws during initialization
 - **WHEN** an add-in throws while initializing
 - **THEN** it is recorded as failed with the reason
 - **AND** its earlier contributions and lifecycle subscriptions are removed
 - **AND** the IDE and the remaining add-ins load normally
+
+#### Scenario: A menu item or command throws
+- **WHEN** the user runs an add-in's menu item or command and it throws, at once or after an `await`
+- **THEN** the IDE carries on with the user's work intact
+- **AND** the add-in's Options page says which item failed, when, and with what message
+
+#### Scenario: A check of whether an item can run throws
+- **WHEN** an add-in's "can this run now?" check throws while its menu shows
+- **THEN** the item is unavailable, and its menu still opens
+- **AND** the failure is reported once, until the check next answers
+
+#### Scenario: An event handler throws
+- **WHEN** one add-in's event handler throws as a project opens or closes, or as a program starts or ends
+- **THEN** the project or program is unaffected, and every other add-in still hears the event
+
+#### Scenario: A project template throws
+- **WHEN** an add-in's project template throws when asked its name or whether it is supported
+- **THEN** the New Project dialog still opens and works, with the template listed under the add-in's title
+- **AND** one that throws while making its project makes none, and is reported
 
 #### Scenario: A tool-window factory throws during initialization
 - **WHEN** an add-in registers contributions and then a tool-window factory throws
@@ -294,7 +319,14 @@ The entry and every assembly a package lists SHALL be a relative path that stays
 no link below that folder, and SHALL name no device or file stream. A package naming any other SHALL NOT load, SHALL be
 refused before its entry is opened or consent is asked, and SHALL be listed with an error naming the file. This SHALL hold
 for an unsigned package in developer mode too, and SHALL be checked again when the package loads (#6416). The package's own
-folder MAY be a link.
+folder MAY be a link, but not to another computer.
+
+On Windows a package whose own folder is a link to another computer, a network drive's included, or a link that can't be
+followed, SHALL be refused at each start and when the package loads, with nothing asked of the place it leads to. Its row SHALL
+name that place (#7882). One that leads to the share the add-ins folder is itself on SHALL be followed.
+
+A package holding a link anywhere below its folder SHALL be refused before any of its files is read, its manifest included,
+and without following the link, each time the package is verified (#7804). Its row SHALL name the link.
 
 #### Scenario: An unsigned entry above the package
 - **GIVEN** developer mode with unsigned add-ins allowed
@@ -303,14 +335,45 @@ folder MAY be a link.
 
 #### Scenario: A folder that becomes a link while consent is asked
 - **WHEN** a folder on the way to the entry becomes a link after discovery, and the user then allows the add-in
-- **THEN** it doesn't load, and its row names the entry
+- **THEN** it doesn't load, and its row names the folder
+
+#### Scenario: A package folder that is a link to another computer
+- **WHEN** HexIDE starts on Windows with a folder in `addins` that is a link to `\\server\share\probe`
+- **THEN** that computer isn't contacted, the package isn't loaded, and its row names `\\server\share\probe`
+
+#### Scenario: A package folder that is a link to a build's output
+- **WHEN** a folder in `addins` is a link to a folder on this computer
+- **THEN** the package is verified and loaded as any other
+
+#### Scenario: A signature file that is a link to another computer
+- **WHEN** HexIDE starts with a package whose `addin.sig` is a link to a file on another computer
+- **THEN** that computer isn't contacted, and the package's row names `addin.sig`
+
+### Requirement: An add-in that couldn't be checked SHALL be listed with the reason
+When something fails while HexIDE checks a package, before it loads or as it loads, the package SHALL NOT load, and SHALL be
+listed with an error that gives the reason (#7904). The failure SHALL cost only the packages checked while it lasts: a file of
+HexIDE's own that couldn't be read SHALL be read again for the next one. An add-in HexIDE ships SHALL NOT depend on that
+reading. A manifest that doesn't list its files, each with a path and a hash, SHALL be refused in the same way, for an unsigned
+package in developer mode too.
+
+#### Scenario: One of HexIDE's own files is locked at start
+- **GIVEN** two allowed add-ins from other publishers, and a file beside HexIDE that can't be read while the first is checked
+- **WHEN** HexIDE starts
+- **THEN** the first doesn't load, and its row in Options says it couldn't be checked and why
+- **AND** the second loads
+
+#### Scenario: An unsigned manifest whose files are null
+- **GIVEN** developer mode with unsigned add-ins allowed
+- **WHEN** a package's manifest says `"files": null`
+- **THEN** nothing is loaded, consent isn't asked, and its row says why
 
 ### Requirement: Add-ins SHALL be independently enabled and disabled
 The IDE SHALL let a user disable an add-in without removing it, SHALL persist that choice, and SHALL skip
 disabled add-ins at load. Enablement SHALL be independent of whether the user has consented to the add-in. Disabling
 an add-in, or revoking its consent, SHALL take out at once every menu item, command, tool window, Options page, project
 template and language server it registered, whenever it registered them, and SHALL take out at once any it registers
-afterwards. Its code SHALL stay loaded until restart.
+afterwards. While it is disabled or without consent, none of its event handlers SHALL run. Its code SHALL stay loaded until
+restart.
 
 These are different questions — "do I trust this?" and "do I want it running right now?" — and collapsing
 them makes both worse. A user disabling an add-in to isolate a problem should not have to re-make a trust
@@ -327,6 +390,11 @@ decision to turn it back on.
 #### Scenario: Disabling an add-in during a session
 - **WHEN** a user disables a loaded add-in that opened a tool window after it started
 - **THEN** the tool window, and its menus, commands and Options page, are taken out at once
+
+#### Scenario: A project opened after an add-in is disabled
+- **WHEN** a user disables a loaded add-in, or withdraws its consent, and then opens a project
+- **THEN** the add-in isn't told of the project
+- **AND** if the user enables it again in the same session, it is told of the next one
 
 ### Requirement: An add-in SHALL see a document's whole file, and SHALL NOT change its header
 The content an add-in reads for a form, module or class SHALL be the whole file as the code window holds it,
@@ -687,6 +755,40 @@ the registration's checks and everywhere after (#5748, #5609). A type name SHALL
 #### Scenario: A type name with a line break
 - **WHEN** an add-in registers a class whose type name holds a space or a line break
 - **THEN** the registration is refused, naming the add-in and the name
+
+### Requirement: A control library SHALL be taken at its first answers
+HexIDE SHALL read a control library's name, GUID, version, file and description once, as it registers (#7735). It SHALL match
+references, name the library's controls and write the project's and the form's `Object` lines from those answers, and never
+from a line the library gives.
+
+#### Scenario: A library that later answers differently, or throws
+- **WHEN** a registered library changes its answers or throws, and one of its controls is placed or the library is ticked in
+  the Components dialog
+- **THEN** the form or project gets the line for the library that registered
+
+### Requirement: A control library's identity SHALL be one an Object line can hold
+A library SHALL be refused unless its GUID is one in braces, its version is two hexadecimal numbers with a dot between, and
+its file is a plain file name of ASCII letters, digits, underscores, hyphens and spaces with an extension (#7735).
+
+#### Scenario: A library whose file names a folder or another computer
+- **WHEN** an owner registers a library whose file holds a path or a line break
+- **THEN** it is refused, naming the owner and the library, and nothing is looked up at that path
+
+### Requirement: A control library SHALL offer only plain controls its owner may name
+A control a library offers SHALL be left out, and the reason logged, unless its role is a plain control's and its type name
+is in a namespace its owner's grant keeps (#7735). The library's other controls SHALL still be offered.
+
+#### Scenario: A library offers a control under VB's name
+- **WHEN** a library whose owner's grant doesn't keep `VB` offers a control named `VB.CommandButton`
+- **THEN** the toolbox doesn't offer it, and offers the library's others
+
+### Requirement: A component class's own words SHALL stay inside their quotes
+Where a reply quotes a component class's text, such as its refusal to switch a page, a double quote in the text SHALL become a
+single one, a line break a space, and long text SHALL be cut short (#7735).
+
+#### Scenario: A refusal holding a double quote
+- **WHEN** a class refuses a page switch with text that holds a double quote
+- **THEN** the reply's quotes still hold the whole of the class's text
 
 ### Requirement: A component registration SHALL only add
 A class whose type name a registration holds, in any case and the owner's own included, SHALL be refused, naming both

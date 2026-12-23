@@ -7,6 +7,11 @@ documentation are in [IHexIdeHost.cs](../IDE/HexIDE.Core/Addins/IHexIdeHost.cs).
 
 ## Reporting a failure after loading
 
+HexIDE catches what your commands, menu items, checks, event handlers and project templates throw, and reports it for
+you on your add-in's page in Options → Add-ins. That includes an `async` handler, after its `await`. It can't catch what
+your own windows and controls throw while Avalonia is drawing them or passing them input, nor what you post to the UI
+thread yourself: an exception there still ends HexIDE, so catch those yourself.
+
 Call `host.ReportFailure(message, exception)` when a loaded add-in encounters a failure the user should
 see. The exception is optional. For example, report a language-server registration failure from a later
 project-open callback:

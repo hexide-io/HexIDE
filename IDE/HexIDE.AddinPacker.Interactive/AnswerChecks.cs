@@ -1,4 +1,5 @@
 using HexIDE.Addins;
+using HexIDE.PackageFormat;
 
 namespace HexIDE.AddinPacker.Interactive;
 
@@ -23,6 +24,9 @@ public static class AnswerChecks
             case OptionKind.PublisherId:
                 return PublisherId.IsValid(value) ? null
                     : "expected 3 to 64 lowercase letters or digits, joined by single dots or hyphens, such as acme.tools";
+            case OptionKind.PackageId:
+                return PackageId.Problem(value) is { } idProblem
+                    ? idProblem + ". An id is one to four parts separated by dots, such as com.acme.tools" : null;
             case OptionKind.DisplayName:
                 return PackageSigner.IsValidDisplayName(value) ? null
                     : "expected 1 to 128 characters, with no space at either end and no control or invisible characters";

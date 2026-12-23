@@ -113,11 +113,20 @@ internal sealed class Win32Resources
         catch (EndOfStreamException) { return null; }
     }
 
+    /// <summary>
+    /// The resource file <paramref name="project"/>'s <c>ResFile32</c> names, or null when it names none or one the project may
+    /// not read: a device, a file stream, or somewhere off this computer and the share the project was opened from. Judged as a
+    /// member's path is, and made full by its text, since expanding a short name in it would ask the computer it names.
+    /// </summary>
     internal static string? PathFor(ProjectElements.ProjectDefinition project)
     {
-        var value = project.PreSectionValue("ResFile32");
-        return project.AbsolutePath is { } path && value is not null
-            ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, SerializedProject.ToHostPath(value)))
-            : null;
+        if (project.PreSectionValue("ResFile32") is not { } value || project.AbsolutePath is not { } path)
+            return null;
+        var folder = Path.GetDirectoryName(path)!;
+        var resolved = HexIDE.IO.LocalPath.FullPath(Path.Combine(folder, SerializedProject.ToHostPath(value)));
+        if (HexIDE.IO.ProjectPathReach.MayOpen(value, resolved, folder))
+            return resolved;
+        Serilog.Log.Warning("{Project}'s resource file wasn't read: {Path} isn't a path its project may read", project.Name, value);
+        return null;
     }
 }

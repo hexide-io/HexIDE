@@ -20,7 +20,16 @@ public partial class MessageBox : UserControl
     public int DefaultButton { get; set; }
 
     /// <summary>Whether the box asks the person a security question, which automation must not coach (#1121).</summary>
-    public bool IsSecurityPrompt { get; set; }
+    public bool IsSecurityPrompt
+    {
+        get;
+        set
+        {
+            field = value;
+            // An ordinary box may take a look; one that asks this never does (#7491).
+            if (value) HexIDE.Looks.CoreLook.SetPinned(this, true);
+        }
+    }
 
     public event Action<MessageBoxResult>? AcceptRequest;
 
@@ -155,7 +164,13 @@ public partial class MessageBox : UserControl
             // Use the active language pack, with the existing English fallback.
             var caption = this.TryFindResource($"Str.Dialog.MessageBox.Button.{result}", out var value)
                 && value is string translated ? translated : label;
-            var btn = new Button { Content = caption, MinWidth = 75, IsDefault = PART_Buttons.Children.Count == DefaultButton };
+            var btn = new Button
+            {
+                Content = caption, MinWidth = 75,
+                IsDefault = PART_Buttons.Children.Count == DefaultButton,
+                // Escape answers as closing the box does, and a box with no close has no button for it (#7776).
+                IsCancel = result == AnswerOnClose(Buttons),
+            };
             btn.Click += (_, _) => AcceptRequest?.Invoke(captured);
             PART_Buttons.Children.Add(btn);
         }

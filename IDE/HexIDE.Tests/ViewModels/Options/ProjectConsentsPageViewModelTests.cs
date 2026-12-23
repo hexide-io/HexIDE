@@ -137,8 +137,8 @@ public sealed class ProjectConsentsPageViewModelTests : IDisposable
         var page = new ProjectConsentsPageViewModel(Saves(), programs);
 
         page.Grants.Select(grant => (grant.Use, grant.Target)).Should().BeEquivalentTo([
-            ("Make and Run with VB6 may use the program in this folder", HexIDE.IO.LocalPath.FullPath(shared)),
-            ("Make with VB6 may write the program in this folder", HexIDE.IO.LocalPath.FullPath(other)),
+            ("HexIDE may make and start the program in this folder", HexIDE.IO.LocalPath.FullPath(shared)),
+            ("HexIDE may make the program in this folder", HexIDE.IO.LocalPath.FullPath(other)),
         ]);
 
         page.ForgetCommand.Execute(page.Grants.Single(grant => grant.Target.Contains(".170", StringComparison.Ordinal)));

@@ -176,7 +176,9 @@ internal sealed class ProjectToolchains
                 .Select(registration => (IProjectToolchain)new ContainedToolchain(registration))];
     }
 
-    internal string? OwnerIdOf(IProjectToolchain toolchain) => (toolchain as ContainedToolchain)?.OwnerId;
+    internal string? OwnerIdOf(IProjectToolchain toolchain) => OwnerOf(toolchain)?.Id;
+
+    internal static AddinOrigin? OwnerOf(IProjectToolchain toolchain) => (toolchain as ContainedToolchain)?.Owner;
 
     /// <summary>
     /// The first toolchain for <paramref name="project"/>'s type that builds the project in place, can start what it made and is
@@ -274,7 +276,7 @@ internal sealed class ProjectToolchains
     {
         private IProjectToolchain Inner => registration.Toolchain;
 
-        internal string OwnerId => registration.Owner.Id;
+        internal AddinOrigin Owner => registration.Owner;
 
         public string Id => registration.Id;
 
@@ -309,6 +311,21 @@ internal sealed class ProjectToolchains
         // Fails towards the project in place, the make that checks the program's name and folder: a throw counts as that.
         public ToolchainBuildInput BuildInput =>
             Call(registration, () => Inner.BuildInput, ToolchainBuildInput.ProjectInPlace, nameof(BuildInput));
+
+        // Fails closed: a throw goes on to the caller, which builds nothing.
+        public IReadOnlyList<string> SwitchesToAgree(string projectFile)
+        {
+            try
+            {
+                return Inner.SwitchesToAgree(projectFile) ?? [];
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Project toolchains: SwitchesToAgree threw in the toolchain {Toolchain} of {Addin} ({AddinId}); nothing is built",
+                    registration.Id, registration.Owner.Title, registration.Owner.Id);
+                throw;
+            }
+        }
 
         public async Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request)
         {

@@ -151,3 +151,48 @@ The folder, empty-path and missing-program rows repeat #2522's above and agree w
 - **A live object is read through its default member:** a Collection's `Item` needs an argument, so 450.
 
 **Not measured:** an object whose default member takes no argument.
+
+### Objects with a default member, and more programs that can't start (2026-12-22, #7583, `/make`, native and p-code, SP6)
+
+**The question.** The sections above left an object whose default member takes no argument, a program that needs
+elevation, and Win32 errors beyond "not found" and "access denied".
+
+**The probe** (hexide-docs). On the Win10 guest's console, unelevated. Every window style was 0. The two builds agreed.
+An object in a Variant gave the same answer as one `As Object`.
+
+**Objects as the PathName:**
+
+| Object | Result |
+|---|---|
+| a class whose default property returns `"cmd /c exit"`, as a String or a Variant | the ID |
+| one whose default returns an object with such a default | the ID |
+| one whose default returns 5 | 53: it looks for a program called `5` |
+| one whose default returns Null; Empty | 94; 5 |
+| one whose default needs an argument | **449** "Argument not optional" |
+| one whose default raises 1234 | 1234 |
+| a class with no default; `App` | 438 |
+| a TextBox holding `cmd /c exit`; a Label captioned so | the ID |
+| a ListBox with nothing selected | 5: its default is empty text |
+| a CommandButton, Timer, CheckBox, PictureBox or Shape; `Err`; a `New StdFont` | 53: each default's value is looked for as a program |
+| a form | 450 |
+
+So an object is read through its default member, step by step, and the result goes through CStr.
+
+**Programs:**
+
+| PathName | Result |
+|---|---|
+| `regedit.exe` by its full path, which needs elevation | 5 |
+| `cmd /c rem` and 32,000 characters; 40,000 | the ID; **5** |
+| `cmd /c exit`, a NUL and more text | the ID |
+| a **Tab** before `cmd /c exit` | **5** |
+| spaces only; `""` in quotes | 5 |
+| an opening quote with no closing one | 53 |
+| `cmd. /c exit` | 53 |
+| a name holding `<` or `\|`; a drive, a server or a folder that isn't there; a path through a file; a 300-character name | 53 |
+
+- **5 and 53 are still the only answers for a program that doesn't start.**
+- **A leading Tab isn't skipped,** though spaces are ([the first section](#shell-2026-10-28-2522) splits the line as
+  Windows does). Reasoned: Windows takes an empty first argument from it.
+
+**Not measured:** the Win32 error behind each row; a 16-bit program.

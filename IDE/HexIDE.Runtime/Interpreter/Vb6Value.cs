@@ -623,6 +623,8 @@ public class VBArray
     internal string? DeclaredEnum { get; set; }
     internal UdtTypeDef? ElementRecordType { get; set; }
     internal int? FixedStringWidth { get; set; }
+    internal bool IsLocalFixedStringArray { get; set; }
+    internal object PointerStorage => array;
 
     internal AutoNew? AutoNew { get; set; }
 
@@ -632,6 +634,9 @@ public class VBArray
     public bool IsDynamic { get; set; } = true;
 
     public bool IsDefined => bounds.Count > 0;
+
+    /// <summary>Moves a new one-dimensional array's bounds to start at <paramref name="lower"/>, its elements unmoved.</summary>
+    internal void StartAt(int lower) => bounds[0] = (lower, lower + bounds[0].ubound - bounds[0].lbound);
 
     // A ParamArray's elements (#2462), each read and written through the argument it stands for while the call runs.
     private IByRefTarget[]? aliases;

@@ -41,7 +41,11 @@ public class ProjectGroupDefinition : INotifyPropertyChanged
     public IReadOnlyList<RefusedPath> RefusedProjects => refusedProjectsView ??= refusedProjects.AsReadOnly();
 
     /// <summary>Records a project the group's opening refused, as its file wrote it and where that leads, joined by text alone.</summary>
-    public void RecordRefusedProject(string written, string where) => refusedProjects.Add(new RefusedPath(written, where));
+    public void RecordRefusedProject(string written, string where)
+    {
+        refusedProjects.Add(new RefusedPath(written, where));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RefusedProjects)));
+    }
 
     private readonly List<RefusedPath> refusedProjects = [];
     private System.Collections.ObjectModel.ReadOnlyCollection<RefusedPath>? refusedProjectsView;

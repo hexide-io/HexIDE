@@ -13,10 +13,6 @@ A relative path given on the command line — a project to open, or a user data 
 against the working directory HexIDE was started in, as it would be for any other program run from that
 shell.
 
-HexIDE moves its working directory to its own folder as it starts. Paths SHALL be resolved against the
-directory it was started in, not the one it moved to; resolved after the move, a relative project path named
-a file beside the executable, and the IDE opened nothing and reported nothing.
-
 #### Scenario: A relative project path from another directory
 - **WHEN** HexIDE is started from a directory `D` with the argument `sub/Project.vbp`
 - **THEN** the project opened is `D/sub/Project.vbp`
@@ -24,6 +20,10 @@ a file beside the executable, and the IDE opened nothing and reported nothing.
 #### Scenario: A relative user data directory
 - **WHEN** HexIDE is started from a directory `D` with `--user-data-dir profile`
 - **THEN** per-user files are kept in `D/profile`, not beside the executable
+
+HexIDE moves its working directory to its own folder as it starts. Paths SHALL be resolved against the
+directory it was started in, not the one it moved to; resolved after the move, a relative project path named
+a file beside the executable, and the IDE opened nothing and reported nothing.
 
 ### Requirement: Desktop startup does not depend on window activation
 The desktop main window SHALL initialize its startup project hook, dock layout-save handler and add-in
@@ -47,16 +47,8 @@ path beginning `/`. Recognized slash-prefixed flags SHALL continue to take prece
 Desktop SHALL accept `--platform <name>` in Debug and Release, overriding `HEXIDE_PLATFORM`.
 Desktop and windowed Standalone SHALL read that variable and use the same backend selection: `x11` (default)
 uses platform detection, `auto` tries Wayland with the detected backend as fallback, and `wayland`
-requires Wayland without fallback. If required Wayland initialization throws Avalonia’s Wayland exception
-on Linux, both launchers SHALL report one localized line on stderr, including Avalonia’s message,
-and exit 2 without a core dump. The diagnostic SHALL identify the selection source: `--platform wayland`
-SHALL suggest `--platform x11` or `--platform auto`; `HEXIDE_PLATFORM=wayland` SHALL suggest setting
-`HEXIDE_PLATFORM` to `x11` or `auto`, or unsetting it. Desktop SHALL write the same line to the IDE log.
-Standalone SHALL write only to stderr and SHALL NOT create an IDE log folder.
-Other exceptions SHALL propagate unchanged. Selection SHALL leave Windows and macOS platform detection unchanged.
-Values SHALL be case-insensitive. An absent Desktop selection SHALL use the environment variable;
-an absent environment selection or an unrecognized value SHALL select `x11`. A flag without a value
-SHALL be ignored.
+requires Wayland without fallback. Selection SHALL leave Windows and macOS platform detection unchanged.
+Values SHALL be case-insensitive.
 
 #### Scenario: A made program opts in
 - **WHEN** a Standalone program starts on Linux with `HEXIDE_PLATFORM=auto`
@@ -66,6 +58,22 @@ SHALL be ignored.
 - **WHEN** Desktop starts with `--platform x11` and `HEXIDE_PLATFORM=wayland`
 - **THEN** it uses the existing platform detection path
 
+### Requirement: Linux platform selection defaults
+An absent Desktop selection SHALL use the environment variable;
+an absent environment selection or an unrecognized value SHALL select `x11`.
+A flag without a value SHALL be ignored.
+
+#### Scenario: No platform is selected
+- **WHEN** Desktop has no selection and the environment has no selection
+- **THEN** Desktop selects `x11`
+
+### Requirement: Required Wayland initialization failures have startup diagnostics
+If required Wayland initialization throws Avalonia’s Wayland exception on Linux, both launchers SHALL
+report one localized line on stderr, including Avalonia’s message, and exit 2 without a core dump.
+Desktop SHALL write the same line to the IDE log.
+Standalone SHALL write only to stderr and SHALL NOT create an IDE log folder.
+Other exceptions SHALL propagate unchanged.
+
 #### Scenario: Diagnosis requires Wayland
 - **WHEN** Desktop starts on Linux with `--platform wayland` and Wayland cannot initialize
 - **THEN** startup exits 2 with the same diagnostic on stderr and in the IDE log, rather than silently using X11
@@ -74,32 +82,59 @@ SHALL be ignored.
 - **WHEN** Standalone starts on Linux with `HEXIDE_PLATFORM=wayland` and Wayland initialization throws Avalonia’s Wayland exception
 - **THEN** startup exits 2 with the environment-source diagnostic on stderr and creates no IDE log folder
 
+### Requirement: The Wayland diagnostic identifies the selection source
+The diagnostic SHALL identify the selection source: `--platform wayland` SHALL suggest `--platform x11`
+or `--platform auto`; `HEXIDE_PLATFORM=wayland` SHALL suggest setting `HEXIDE_PLATFORM` to `x11` or `auto`,
+or unsetting it.
+
+#### Scenario: The flag selected unavailable Wayland
+- **WHEN** Desktop starts on Linux with `--platform wayland` and required Wayland initialization throws Avalonia’s Wayland exception
+- **THEN** the diagnostic suggests `--platform x11` or `--platform auto`
+
+#### Scenario: The environment selected unavailable Wayland
+- **WHEN** the launcher selects Wayland on Linux through `HEXIDE_PLATFORM=wayland` and required Wayland initialization throws Avalonia’s Wayland exception
+- **THEN** the diagnostic suggests setting `HEXIDE_PLATFORM` to `x11` or `auto`, or unsetting it
+
 ### Requirement: Standalone can run a Sub Main project without a display
 
 Standalone SHALL accept `--headless <project.vbp> [--command <text>] [--allow-downloaded]`, the options in either
-order and each at most once, and run the project on Avalonia's headless platform. `Command$` SHALL return the option's value verbatim if supplied and the project's
-`Command32` otherwise. Stdout SHALL stay empty, including when the program uses `Debug.Print`. The runner
-SHALL write one line to stderr for a failure and no stderr for success. [#6390](https://github.com/hexide-io/HexIDE/issues/6390)
-
-#### Scenario: The program finishes
-- **WHEN** `Sub Main` returns or the program executes `End`
-- **THEN** the runner exits 0
+order and each at most once, and run the project on Avalonia's headless platform.
+[#6390](https://github.com/hexide-io/HexIDE/issues/6390)
 
 #### Scenario: The program needs a window
 - **WHEN** the startup object is a form, or a form or dialog opens during the run
 - **THEN** the runner exits 4 with `window: <what>` on stderr
 - **AND** a startup form's code does not run
 
+#### Scenario: The project's code came from outside this computer
+- **WHEN** any of the project's code files is marked as downloaded and `--allow-downloaded` isn't given
+- **THEN** the runner exits 6 with `trust: code from outside this computer: <files>; run with --allow-downloaded to run it
+  anyway` on stderr, before any of the project's code runs (#7015, `untrusted-code`)
+
+### Requirement: Standalone headless command text
+`Command$` SHALL return the option's value verbatim if supplied and the project's `Command32` otherwise.
+
+#### Scenario: A headless run supplies command text
+- **WHEN** a headless run supplies `--command <text>`
+- **THEN** `Command$` returns the option's value verbatim
+
+#### Scenario: A headless run omits command text
+- **WHEN** a headless run omits `--command`
+- **THEN** `Command$` returns the project's `Command32`
+
+### Requirement: Standalone headless console output and exit status
+Stdout SHALL stay empty, including when the program uses `Debug.Print`. The runner
+SHALL write one line to stderr for a failure and no stderr for success.
+
+#### Scenario: The program finishes
+- **WHEN** `Sub Main` returns or the program executes `End`
+- **THEN** the runner exits 0
+
 #### Scenario: The run fails
 - **WHEN** the project fails to load, a compile error is raised, a run-time error goes unhandled, or HexIDE faults
 - **THEN** the runner reports `load: <reason>` and exits 3, `compile: <message>` and exits 2,
   `run-time <n>: <description>` and exits 1, or `internal: <exception type>: <message>` and exits 5, respectively
 - **AND** the run-time error's number is the number exposed by `Err.Number`
-
-#### Scenario: The project's code came from outside this computer
-- **WHEN** any of the project's code files is marked as downloaded and `--allow-downloaded` isn't given
-- **THEN** the runner exits 6 with `trust: code from outside this computer: <files>; run with --allow-downloaded to run it
-  anyway` on stderr, before any of the project's code runs (#7015, `untrusted-code`)
 
 ### Requirement: A made program's arguments are its own
 

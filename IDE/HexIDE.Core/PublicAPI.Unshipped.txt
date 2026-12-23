@@ -5,6 +5,17 @@ HexIDE.Addins.AddinInfo.UnrecognisedRootIsRetired.get -> bool
 HexIDE.Addins.AddinInfo.UnrecognisedRootIsRetired.init -> void
 HexIDE.Addins.AddinLaunchConfiguration.AppliesSavedEditsOnResume.get -> bool
 HexIDE.Addins.AddinLaunchConfiguration.AppliesSavedEditsOnResume.init -> void
+HexIDE.Addins.AddinLook
+HexIDE.Addins.AddinLook.<Clone>$() -> HexIDE.Addins.AddinLook!
+HexIDE.Addins.AddinLook.AddinLook(string! Id, string! NameKey, System.Uri! Dictionary) -> void
+HexIDE.Addins.AddinLook.Deconstruct(out string! Id, out string! NameKey, out System.Uri! Dictionary) -> void
+HexIDE.Addins.AddinLook.Dictionary.get -> System.Uri!
+HexIDE.Addins.AddinLook.Dictionary.init -> void
+HexIDE.Addins.AddinLook.Equals(HexIDE.Addins.AddinLook? other) -> bool
+HexIDE.Addins.AddinLook.Id.get -> string!
+HexIDE.Addins.AddinLook.Id.init -> void
+HexIDE.Addins.AddinLook.NameKey.get -> string!
+HexIDE.Addins.AddinLook.NameKey.init -> void
 HexIDE.Addins.AddinProjectComponent
 HexIDE.Addins.AddinProjectComponent.AddinProjectComponent() -> void
 HexIDE.Addins.AddinProjectComponent.FileName.get -> string!
@@ -32,6 +43,7 @@ HexIDE.Addins.IHexIdeHost.RegisterDesignPositions(HexIDE.Runtime.Components.IDes
 HexIDE.Addins.IHexIdeHost.RegisterDesignerPictures(System.Func<HexIDE.Runtime.Components.IDesignerDrawingSurface!, HexIDE.Runtime.Components.IDesignerPictures!>! pictures) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterLanguageEditing(HexIDE.Language.LanguageEditing! editing) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterLanguagePacks(System.Uri! folder) -> System.IDisposable!
+HexIDE.Addins.IHexIdeHost.RegisterLook(HexIDE.Addins.AddinLook! look) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterObjectBrowserLibrary(HexIDE.Addins.ObjectBrowserLibrary! library) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterResources(System.Uri! dictionary) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterRunEngine(System.Func<HexIDE.IDE.RunEngineServices!, HexIDE.IDE.IRunEngine!>! engine) -> System.IDisposable!
@@ -62,6 +74,7 @@ HexIDE.Addins.PackageVerificationResult.UnrecognisedRootFingerprint.get -> strin
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootFingerprint.init -> void
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootIsRetired.get -> bool
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootIsRetired.init -> void
+HexIDE.Addins.RevocationList.IsDatedAhead(System.DateTimeOffset now) -> bool
 HexIDE.Addins.RevokedSets.KeyFingerprints.get -> string![]!
 HexIDE.Addins.RevokedSets.KeyFingerprints.init -> void
 HexIDE.Addins.ServerChatToolResult.ReasonArguments.get -> object![]?
@@ -71,6 +84,17 @@ HexIDE.Addins.ServerChatToolResult.ReasonKey.init -> void
 HexIDE.IDE.BuildRunsProjectCode
 HexIDE.IDE.BuildRunsProjectCode.Runs = 0 -> HexIDE.IDE.BuildRunsProjectCode
 HexIDE.IDE.BuildRunsProjectCode.RunsNone = 1 -> HexIDE.IDE.BuildRunsProjectCode
+HexIDE.IDE.DeferredProcedure
+HexIDE.IDE.DeferredProcedure.<Clone>$() -> HexIDE.IDE.DeferredProcedure!
+HexIDE.IDE.DeferredProcedure.Deconstruct(out string! Member, out string! Text, out HexIDE.IDE.ErrorLocation Location) -> void
+HexIDE.IDE.DeferredProcedure.DeferredProcedure(string! Member, string! Text, HexIDE.IDE.ErrorLocation Location) -> void
+HexIDE.IDE.DeferredProcedure.Equals(HexIDE.IDE.DeferredProcedure? other) -> bool
+HexIDE.IDE.DeferredProcedure.Location.get -> HexIDE.IDE.ErrorLocation
+HexIDE.IDE.DeferredProcedure.Location.init -> void
+HexIDE.IDE.DeferredProcedure.Member.get -> string!
+HexIDE.IDE.DeferredProcedure.Member.init -> void
+HexIDE.IDE.DeferredProcedure.Text.get -> string!
+HexIDE.IDE.DeferredProcedure.Text.init -> void
 HexIDE.IDE.ErrorLocation
 HexIDE.IDE.ErrorLocation.Deconstruct(out string! Module, out int Line) -> void
 HexIDE.IDE.ErrorLocation.Equals(HexIDE.IDE.ErrorLocation other) -> bool
@@ -178,6 +202,7 @@ HexIDE.IDE.IProjectToolchain.CanStartWhatItMade.get -> bool
 HexIDE.IDE.IProjectToolchain.CaptionKey.get -> string!
 HexIDE.IDE.IProjectToolchain.Id.get -> string!
 HexIDE.IDE.IProjectToolchain.RunsProjectCode.get -> HexIDE.IDE.BuildRunsProjectCode
+HexIDE.IDE.IProjectToolchain.SwitchesToAgree(string! projectFile) -> System.Collections.Generic.IReadOnlyList<string!>!
 HexIDE.IDE.IProjectToolchain.TargetArchitecture(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> System.Runtime.InteropServices.Architecture
 HexIDE.IDE.IQuotedDesignerText
 HexIDE.IDE.IQuotedDesignerText.UnwritableQuotedProperties(HexIDE.Runtime.ProjectElements.FormDefinition! form, string! fileName) -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -281,6 +306,7 @@ HexIDE.IDE.RunPreparation.Deconstruct(out bool CompileEverythingFirst) -> void
 HexIDE.IDE.RunPreparation.Equals(HexIDE.IDE.RunPreparation? other) -> bool
 HexIDE.IDE.RunPreparation.RunPreparation(bool CompileEverythingFirst) -> void
 HexIDE.IDE.RunStart
+HexIDE.IDE.RunStart.DeferredUntilFirstCall.get -> System.Collections.Generic.IReadOnlyList<HexIDE.IDE.DeferredProcedure!>!
 HexIDE.IDE.RunStart.Failure.get -> HexIDE.IDE.RunFailure?
 HexIDE.IDE.RunStart.Run.get -> HexIDE.IDE.IEngineRun?
 HexIDE.IDE.RunningForm
@@ -303,6 +329,8 @@ HexIDE.IDE.ToolchainBuildInput.PackagedCopy = 1 -> HexIDE.IDE.ToolchainBuildInpu
 HexIDE.IDE.ToolchainBuildInput.ProjectInPlace = 0 -> HexIDE.IDE.ToolchainBuildInput
 HexIDE.IDE.ToolchainBuildRequest
 HexIDE.IDE.ToolchainBuildRequest.<Clone>$() -> HexIDE.IDE.ToolchainBuildRequest!
+HexIDE.IDE.ToolchainBuildRequest.AgreedSwitches.get -> System.Collections.Generic.IReadOnlyList<string!>!
+HexIDE.IDE.ToolchainBuildRequest.AgreedSwitches.init -> void
 HexIDE.IDE.ToolchainBuildRequest.Deconstruct(out HexIDE.Runtime.ProjectElements.ProjectDefinition! Project, out string! ProjectFile, out string! Program, out string? Sources, out System.Action<string!>! KeepRecovery) -> void
 HexIDE.IDE.ToolchainBuildRequest.Equals(HexIDE.IDE.ToolchainBuildRequest? other) -> bool
 HexIDE.IDE.ToolchainBuildRequest.KeepRecovery.get -> System.Action<string!>!
@@ -424,6 +452,7 @@ HexIDE.Language.IBracketReader.Brackets(string! source) -> System.Collections.Ge
 HexIDE.Language.IConditionalCodeReader
 HexIDE.Language.IConditionalCodeReader.DefaultTarget(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> string?
 HexIDE.Language.IConditionalCodeReader.InactiveLines(string! source, HexIDE.Language.ConditionalConstants! constants) -> System.Collections.Generic.IReadOnlyList<HexIDE.Language.LineRange>!
+HexIDE.Language.IConditionalCodeReader.InactiveLines(string! source, HexIDE.Language.ConditionalConstants! constants, System.Threading.CancellationToken stop) -> System.Collections.Generic.IReadOnlyList<HexIDE.Language.LineRange>!
 HexIDE.Language.IConditionalCodeReader.ServerGreys(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> bool
 HexIDE.Language.IDeclarationReader
 HexIDE.Language.IDeclarationReader.Declarations(string! source) -> System.Collections.Generic.IReadOnlyList<HexIDE.Lsp.Messages.DocumentSymbol!>!
@@ -872,6 +901,8 @@ HexIDE.Runtime.ProjectElements.ProjectDefinition.RecordRefusedMember(string! wri
 HexIDE.Runtime.ProjectElements.ProjectDefinition.ReferencesRead.get -> bool
 HexIDE.Runtime.ProjectElements.ProjectDefinition.ReferencesRead.set -> void
 HexIDE.Runtime.ProjectElements.ProjectDefinition.RefusedMembers.get -> System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.ProjectElements.RefusedPath!>!
+HexIDE.Runtime.ProjectElements.ProjectDefinition.SubMainIsImplied.get -> bool
+HexIDE.Runtime.ProjectElements.ProjectDefinition.SubMainIsImplied.set -> void
 HexIDE.Runtime.ProjectElements.RefusedPath
 HexIDE.Runtime.ProjectElements.RefusedPath.<Clone>$() -> HexIDE.Runtime.ProjectElements.RefusedPath!
 HexIDE.Runtime.ProjectElements.RefusedPath.Deconstruct(out string! Written, out string! Where) -> void
@@ -882,12 +913,19 @@ HexIDE.Runtime.ProjectElements.RefusedPath.Where.init -> void
 HexIDE.Runtime.ProjectElements.RefusedPath.Written.get -> string!
 HexIDE.Runtime.ProjectElements.RefusedPath.Written.init -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
+const HexIDE.Addins.RevocationList.MaxBytes = 4194304 -> int
+override HexIDE.Addins.AddinLook.Equals(object? obj) -> bool
+override HexIDE.Addins.AddinLook.GetHashCode() -> int
+override HexIDE.Addins.AddinLook.ToString() -> string!
 override HexIDE.Addins.LibraryMember.Equals(object? obj) -> bool
 override HexIDE.Addins.LibraryMember.GetHashCode() -> int
 override HexIDE.Addins.LibraryMember.ToString() -> string!
 override HexIDE.Addins.ObjectBrowserLibrary.Equals(object? obj) -> bool
 override HexIDE.Addins.ObjectBrowserLibrary.GetHashCode() -> int
 override HexIDE.Addins.ObjectBrowserLibrary.ToString() -> string!
+override HexIDE.IDE.DeferredProcedure.Equals(object? obj) -> bool
+override HexIDE.IDE.DeferredProcedure.GetHashCode() -> int
+override HexIDE.IDE.DeferredProcedure.ToString() -> string!
 override HexIDE.IDE.ErrorLocation.GetHashCode() -> int
 override HexIDE.IDE.HostedFormRequest.Equals(object? obj) -> bool
 override HexIDE.IDE.HostedFormRequest.GetHashCode() -> int
@@ -975,6 +1013,8 @@ override HexIDE.Runtime.Debugging.WatchBreakSpec.GetHashCode() -> int
 override HexIDE.Runtime.ProjectElements.RefusedPath.Equals(object? obj) -> bool
 override HexIDE.Runtime.ProjectElements.RefusedPath.GetHashCode() -> int
 override HexIDE.Runtime.ProjectElements.RefusedPath.ToString() -> string!
+static HexIDE.Addins.AddinLook.operator !=(HexIDE.Addins.AddinLook? left, HexIDE.Addins.AddinLook? right) -> bool
+static HexIDE.Addins.AddinLook.operator ==(HexIDE.Addins.AddinLook? left, HexIDE.Addins.AddinLook? right) -> bool
 static HexIDE.Addins.LibraryMember.operator !=(HexIDE.Addins.LibraryMember? left, HexIDE.Addins.LibraryMember? right) -> bool
 static HexIDE.Addins.LibraryMember.operator ==(HexIDE.Addins.LibraryMember? left, HexIDE.Addins.LibraryMember? right) -> bool
 static HexIDE.Addins.ObjectBrowserLibrary.operator !=(HexIDE.Addins.ObjectBrowserLibrary? left, HexIDE.Addins.ObjectBrowserLibrary? right) -> bool
@@ -982,6 +1022,9 @@ static HexIDE.Addins.ObjectBrowserLibrary.operator ==(HexIDE.Addins.ObjectBrowse
 static HexIDE.Addins.RevocationCheck.IsKeyRevoked(HexIDE.Addins.RevocationList! list, string? keyFingerprint) -> bool
 static HexIDE.Addins.RevocationCheck.NormalizeKeyFingerprint(string? fingerprint) -> string?
 static HexIDE.Addins.RevocationCheck.Reason(HexIDE.Addins.RevocationList! list, string? manifestHash, string? publisherId, string? intermediateId, bool isFirstParty, string? publisherKeyFingerprint, string? intermediateKeyFingerprint) -> string?
+static HexIDE.Addins.RevocationList.Read(byte[]! json, out System.Collections.Generic.IReadOnlyList<string!>! problems) -> HexIDE.Addins.RevocationList?
+static HexIDE.IDE.DeferredProcedure.operator !=(HexIDE.IDE.DeferredProcedure? left, HexIDE.IDE.DeferredProcedure? right) -> bool
+static HexIDE.IDE.DeferredProcedure.operator ==(HexIDE.IDE.DeferredProcedure? left, HexIDE.IDE.DeferredProcedure? right) -> bool
 static HexIDE.IDE.ErrorLocation.Note(System.Exception! error, string! module, int line, string? statement = null) -> bool
 static HexIDE.IDE.ErrorLocation.Of(System.Exception? error) -> HexIDE.IDE.ErrorLocation?
 static HexIDE.IDE.ErrorLocation.StatementOf(System.Exception? error) -> string?
@@ -1003,6 +1046,7 @@ static HexIDE.IDE.RunPreparation.operator !=(HexIDE.IDE.RunPreparation? left, He
 static HexIDE.IDE.RunPreparation.operator ==(HexIDE.IDE.RunPreparation? left, HexIDE.IDE.RunPreparation? right) -> bool
 static HexIDE.IDE.RunStart.Failed(HexIDE.IDE.RunFailure! failure) -> HexIDE.IDE.RunStart!
 static HexIDE.IDE.RunStart.Started(HexIDE.IDE.IEngineRun! run) -> HexIDE.IDE.RunStart!
+static HexIDE.IDE.RunStart.Started(HexIDE.IDE.IEngineRun! run, System.Collections.Generic.IEnumerable<HexIDE.IDE.DeferredProcedure!>! deferredUntilFirstCall) -> HexIDE.IDE.RunStart!
 static HexIDE.IDE.RunningForm.operator !=(HexIDE.IDE.RunningForm? left, HexIDE.IDE.RunningForm? right) -> bool
 static HexIDE.IDE.RunningForm.operator ==(HexIDE.IDE.RunningForm? left, HexIDE.IDE.RunningForm? right) -> bool
 static HexIDE.IDE.ToolchainBuildRequest.operator !=(HexIDE.IDE.ToolchainBuildRequest? left, HexIDE.IDE.ToolchainBuildRequest? right) -> bool

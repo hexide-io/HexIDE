@@ -31,7 +31,7 @@ public partial class VB6BuiltIns
         if (!Supplied(a, 0) || a.Count > 5)
             throw new NotImplementedException("Formatting with this argument list is not implemented yet");
         int digits = Supplied(a, 1)
-            ? Convert.ToInt32(NarrowNum(a[1], Vb6Value.ValueType.Integer).Value) : -1;
+            ? Convert.ToInt32(NumericArgument(a[1], Vb6Value.ValueType.Integer).Value) : -1;
         if (digits == -2 || (kind == "Currency" && digits == 256)) throw InvalidCall();
         if (digits < -2 || (digits > 99 && digits != 256))
             throw new NotImplementedException("Formatting with this number of decimal digits is not implemented yet");
@@ -56,7 +56,7 @@ public partial class VB6BuiltIns
     private static bool FigureFlag(IReadOnlyList<Vb6Value> a, int index, bool defaultValue)
     {
         if (!Supplied(a, index)) return defaultValue;
-        int flag = Convert.ToInt32(NarrowNum(a[index], Vb6Value.ValueType.Integer).Value);
+        int flag = Convert.ToInt32(NumericArgument(a[index], Vb6Value.ValueType.Integer).Value);
         return flag switch
         {
             -2 => defaultValue, -1 => true, 0 => false, 5 => throw InvalidCall(),
@@ -68,7 +68,7 @@ public partial class VB6BuiltIns
     {
         if (a.Count < 1) throw InvalidCall();
         int format = Supplied(a, 1)
-            ? Convert.ToInt32(NarrowNum(a[1], Vb6Value.ValueType.Integer).Value) : 0;
+            ? Convert.ToInt32(NumericArgument(a[1], Vb6Value.ValueType.Integer).Value) : 0;
         if (format is < 0 or > 4) throw InvalidCall();
         if (a[0].Type == Vb6Value.ValueType.Null) return new Vb6Value("");
         // Empty is the zero date; True is serial -1 (measured, #2516).
@@ -144,9 +144,9 @@ public partial class VB6BuiltIns
 
         // A Date value, or any value under a date mask (a number is read as its OLE serial), formats as a date.
         if (v.Value is VbDate dtv)
-            return new Vb6Value(FormatDate(dtv.Instant, fmt));
+            return new Vb6Value(FormatDate(dtv.Instant, fmt, Fdow(a, 2), Supplied(a, 3) ? AsInt(a[3]) : 1));
         if (IsDateMask(fmt))
-            return new Vb6Value(FormatDate(AsDate(v), fmt));
+            return new Vb6Value(FormatDate(AsDate(v), fmt, Fdow(a, 2), Supplied(a, 3) ? AsInt(a[3]) : 1));
 
         return new Vb6Value(GeneralNumberOrString(v));
     }
@@ -174,7 +174,7 @@ public partial class VB6BuiltIns
     // w/ww, q, c, ttttt, plus AMPM · AM/PM · am/pm · A/P · a/p. Pinned against vb6.exe: 'h' is 24-hour unless an AM/PM
     // token is present; 'm'/'mm' right after an 'h'/'hh' token means MINUTE (else month); 'n' is always minute;
     // 'w' uses the vbSunday base; 'y' alone is the day of the year.
-    private static string FormatDate(DateTime dt, string mask)
+    private static string FormatDate(DateTime dt, string mask, int fdow, int firstWeek)
     {
         var dfi = VbLocale.Current.DateTimeFormat;
         bool ampm = ContainsAmPm(mask);
@@ -223,7 +223,7 @@ public partial class VB6BuiltIns
                     sb.Append(dt.Second.ToString(run >= 2 ? "00" : "0"));
                     afterHour = false; break;
                 case 'w':
-                    sb.Append(run >= 2 ? WeekOfYear(dt).ToString() : (((int)dt.DayOfWeek) + 1).ToString());
+                    sb.Append(run >= 2 ? WeekOfYear(dt, fdow, firstWeek).ToString() : WeekdayNum(dt, fdow).ToString());
                     afterHour = false; break;
                 case 'q':
                     sb.Append(((dt.Month - 1) / 3 + 1).ToString());

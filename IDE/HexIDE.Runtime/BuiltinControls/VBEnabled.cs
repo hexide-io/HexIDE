@@ -14,8 +14,14 @@ internal static class VBEnabled
     internal static Control? ContainerOrParent(Control control) =>
         control.GetValue(OwnerProperty) ?? control.Parent as Control;
 
+    /// <summary>
+    /// A control's Enabled as a program reads it: False in a disabled container, or on a disabled form. A menu and a Timer have
+    /// no window for one to disable, so theirs is their own (measured, #2245 and a-controls-enabled-inside-a-disabled-container.md).
+    /// </summary>
     public static bool Get(Control control)
     {
+        if (control is VBMenu or VBMenuSeparator or VBTimer)
+            return control.IsEnabled;
         for (Control? current = control; current is not null; current = ContainerOrParent(current))
         {
             if (!current.IsEnabled)

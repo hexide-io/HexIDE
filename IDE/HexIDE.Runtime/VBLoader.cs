@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using HexIDE.Runtime.Utils;
 using System.Collections.Generic;
@@ -67,7 +68,7 @@ public class VBLoader
         var mdi = MDIFormRootClass.IsRoot(element.RootVBTypeName);
         var ordinaryForm = element.RootVBTypeName == "VB.Form" && !AvaloniaInterop.MenuMembers.IsMdiChild(element);
         var useSavedCarriedContainers = element.RootVBTypeName == "VB.Form" || mdi;
-        RefuseUnsupportedControls(element, runtimeBlocks.Keys, runtimeComponents, useSavedCarriedContainers);
+        RefuseUnsupportedControls(element, runtimeBlocks, runtimeComponents, useSavedCarriedContainers);
         if (ordinaryForm)
             FormToolbarArrayLayout.CheckControls(runtimeComponents);
         var mdiWindow = mdi ? windowContext?.Window as Window : null;
@@ -142,11 +143,15 @@ public class VBLoader
         void OnPlaced(ComponentInstance component, Control control, Canvas host)
         {
             if (control is VBCommonDialog dialog)
+            {
                 dialog.host = standardLibrary ?? throw new NotImplementedException("A CommonDialog needs a dialog host (#4148)");
+                dialog.Files = program?.Interpreter.BuiltIns.Files;
+            }
             placed[component] = control;
             if (control is IVBContainerControl { ChildHost: { } childHost })
                 AvaloniaInterop.ContainerMembers.Register(childHost, new Vb6Value(control));
-            RegisterSavedOwner(control, component.Container is { } owner ? placed.GetValueOrDefault(owner) : null);
+            var savedOwner = component.Container is { } owner ? placed.GetValueOrDefault(owner) : null;
+            RegisterSavedOwner(control, savedOwner);
             if (AvaloniaInterop.UserControlMembers.IsUserControl(control))
             {
                 // The extender's file properties are carried raw until the designer models them (group 2).
@@ -157,11 +162,17 @@ public class VBLoader
                 AvaloniaInterop.UserControlMembers.Configure(control);
             }
             if (control is VBUserControl userControl && program is not null)
+            {
+                var formHost = element.RootVBTypeName == "VB.Form";
+                var mdiToolbar = mdi && savedOwner is VBToolbar toolbar && toolbar.Parent == canvas;
+                if (formHost && savedOwner is VBUserControl holder && AvaloniaInterop.UserControlMembers.IsContainer(holder))
+                    userControl.SavedAmbientContainer = holder;
                 userControl.Attach(program, component.BaseClass.ClassName,
-                    element.RootVBTypeName == "VB.Form" ? form : null,
+                    formHost || mdiToolbar ? form : null,
                     element.RootVBTypeName is "VB.Form" or "VB.UserControl" ? form : null,
                     component.GetPropertyOrDefault(VBProperties.NameProperty) ?? "",
                     RawDouble(FormComponentOf(element), "RightToLeft") is { } rtl && rtl != 0);
+            }
             AvaloniaInterop.RDCoreMembers.ApplyFormFile(control, component, rdcoreAdditions);
             if (component.GetPropertyOrDefault(VBProperties.NameProperty) is not { } name)
                 return;
@@ -285,11 +296,11 @@ public class VBLoader
                         }
                     }
                     else if (property == "TabIndex")
-                        Avalonia.Input.KeyboardNavigation.SetTabIndex(upDown, Convert.ToInt32(value.Value));
-                    else if (property == "Orientation" && Convert.ToInt32(value.Value) is 0 or 1)
-                        upDown.Horizontal = Convert.ToInt32(value.Value) == 1;
+                        Avalonia.Input.KeyboardNavigation.SetTabIndex(upDown, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture));
+                    else if (property == "Orientation" && Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) is (0 or 1) and var orientation)
+                        upDown.Horizontal = orientation == 1;
                     else if (property == "Visible")
-                        upDown.IsVisible = Convert.ToInt32(value.Value) != 0;
+                        upDown.IsVisible = Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) != 0;
                 }
                 upDown.LoadProperties(upDownBlock.Properties);
                 VBProps.SetName(upDown, upDownBlock.Name);
@@ -330,14 +341,15 @@ public class VBLoader
                     }
                     var value = DesignTimeValue(text);
                     properties.Add((property, value));
+                    double Pixels() => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture) / 15;
                     switch (name)
                     {
-                        case "left": Canvas.SetLeft(bar, Convert.ToDouble(value.Value) / 15); break;
-                        case "top": Canvas.SetTop(bar, Convert.ToDouble(value.Value) / 15); break;
-                        case "width": bar.Width = Convert.ToDouble(value.Value) / 15; break;
-                        case "height": bar.Height = Convert.ToDouble(value.Value) / 15; break;
-                        case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(bar, Convert.ToInt32(value.Value)); break;
-                        case "visible": bar.IsVisible = Convert.ToInt32(value.Value) != 0; break;
+                        case "left": Canvas.SetLeft(bar, Pixels()); break;
+                        case "top": Canvas.SetTop(bar, Pixels()); break;
+                        case "width": bar.Width = Pixels(); break;
+                        case "height": bar.Height = Pixels(); break;
+                        case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(bar, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)); break;
+                        case "visible": bar.IsVisible = Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) != 0; break;
                         case "tag": bar.Tag = value.Value; break;
                         case "tooltiptext": ToolTip.SetTip(bar, value.Value); break;
                     }
@@ -366,7 +378,7 @@ public class VBLoader
                             case "Top": Canvas.SetTop(picker, Pixels()); break;
                             case "Width": picker.Width = Pixels(); break;
                             case "Height": picker.Height = Pixels(); break;
-                            case "TabIndex": Avalonia.Input.KeyboardNavigation.SetTabIndex(picker, Convert.ToInt32(value.Value)); break;
+                            case "TabIndex": Avalonia.Input.KeyboardNavigation.SetTabIndex(picker, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)); break;
                             default: throw new NotImplementedException($"Loading {pickerBlock.Name}'s {property} is not implemented until #1094 part C (DTPicker).");
                         }
                     }
@@ -477,7 +489,7 @@ public class VBLoader
         {
             var fallbackControls = new HashSet<Control>();
             foreach (var (block, placement) in carried)
-                // A saved owner with no child host can leave its carried control on the form's canvas (#7594).
+                // RefuseUnsupportedControls refuses a saved owner with no child host, inside a Toolbar too (#7594).
                 if (placement.Host == canvas && placement.Owner is not null && dialogs.TryGetValue(block, out var control))
                     fallbackControls.Add(control);
 
@@ -634,6 +646,7 @@ public class VBLoader
 
         AvaloniaInterop.UserControlKeys.Attach(root, controls);
         AvaloniaInterop.UserControlFocus.Attach(root);
+        AvaloniaInterop.PressOrder.Attach(root);
         root.SizeChanged += (_, _) =>
         {
             foreach (var control in controls.All)
@@ -701,7 +714,8 @@ public class VBLoader
                 || char.IsLetterOrDigit(line[5]))   // reject "IndexFoo"; the next char must be '=' or whitespace
                 continue;
             var eq = line.IndexOf('=');
-            if (eq >= 0 && int.TryParse(line[(eq + 1)..].Split('\'', 2)[0].Trim().TrimEnd('&'), out index))
+            if (eq >= 0 && int.TryParse(line[(eq + 1)..].Split('\'', 2)[0].Trim().TrimEnd('&'),
+                    NumberStyles.Integer, CultureInfo.InvariantCulture, out index))
                 return true;
         }
         index = 0;
@@ -752,10 +766,12 @@ public class VBLoader
         var root = FormComponentOf(definition);
         if (AvaloniaInterop.MenuMembers.IsMdiChild(root))
             throw MDIFormRunRefusal.Child();
-        var position = root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty);
-        if (position is < VBStartupPosition.StartUpManual or > VBStartupPosition.StartUpWindowsDefault)
+        // A caller can run a form even if it discarded the load diagnostic. Keep the refusal in that path too.
+        var position = root.GetPropertyOrDefault(FormDeserializer.RefusedStartUpPositionProperty)
+            ?? (int)root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty);
+        if (position is < (int)VBStartupPosition.StartUpManual or > (int)VBStartupPosition.StartUpWindowsDefault)
             throw new NotImplementedException(FormattableString.Invariant(
-                $"{definition.Name}.StartUpPosition = {(int)position} isn't a value VB6 saves (0 to 3)."));
+                $"{definition.Name}.StartUpPosition = {position} isn't a value VB6 saves (0 to 3)."));
         if (!MDIFormRootClass.IsRoot(definition.RootVBTypeName))
             return;
         MdiFormLayout.CheckControls(definition, root);
@@ -1258,7 +1274,7 @@ public class VBLoader
 
     // The ScaleMode a container's .frm block declares, from the line HexIDE preserves for it: `ScaleMode = 3  'Pixel`.
     internal static VBScaleMode? DeclaredScaleMode(ComponentInstance component) =>
-        RawNumber(component, "ScaleMode") is { } mode && Enum.IsDefined(typeof(VBScaleMode), mode) ? (VBScaleMode)mode : null;
+        SavedScaleMode(component) is { } mode && Enum.IsDefined(typeof(VBScaleMode), mode) ? (VBScaleMode)mode : null;
 
     /// <summary>
     /// The designer caption's image, generic-window stand-in and visibility (#2716), and the title bar BorderStyle gives
@@ -1309,12 +1325,13 @@ public class VBLoader
         return null;
     }
 
+    // #6775 keeps the legacy Boolean interpretation of carried MultiLine spellings, including NaN and Infinity.
     internal static double? ParseRawDouble(string line)
     {
-        var value = line[(line.IndexOf('=') + 1)..].Trim();
-        var end = value.IndexOfAny([' ', '\'']);
-        return double.TryParse(end < 0 ? value : value[..end], System.Globalization.NumberStyles.Float,
-            System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : null;
+        var value = line.AsSpan(line.IndexOf('=') + 1).Trim();
+        var end = value.IndexOfAny(' ', '\'');
+        return double.TryParse(end < 0 ? value : value[..end], NumberStyles.Float, CultureInfo.InvariantCulture,
+            out var number) ? number : null;
     }
 
     // The number on a property line HexIDE preserves without modelling it, such as `BorderStyle = 0  'None`.
@@ -1330,6 +1347,23 @@ public class VBLoader
                 return number;
         }
         return null;
+    }
+
+    // A container's ScaleMode. VB6 goes by the last of several lines (#7773, oracle PR #7779); where one of them isn't a
+    // number it sets, which wasn't measured beside others, the first number stands as it did.
+    internal static int? SavedScaleMode(ComponentInstance component)
+    {
+        int? last = null;
+        foreach (var property in component.UnknownRawProperties)
+        {
+            if (!property.Name.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase) || property.Lines.Count == 0)
+                continue;
+            if (property.EditedValue is null && ParseRawDouble(property.Lines[0]) is { } mode and >= 0 and <= 100 && mode == Math.Truncate(mode))
+                last = (int)mode;
+            else
+                return RawNumber(component, "ScaleMode");
+        }
+        return last;
     }
 
     internal static int? RawNumberFromLine(string line)
@@ -1350,7 +1384,7 @@ public class VBLoader
     /// with Err.Number 0, and a form whose code never names it ran as if it had never held it. This is an engine limit,
     /// so no On Error in the program can trap it. A form the designer opens is not refused: it shows what it holds.
     /// </summary>
-    private static void RefuseUnsupportedControls(FormDefinition element, ICollection<string> runtimeBlocks,
+    private static void RefuseUnsupportedControls(FormDefinition element, Dictionary<string, ComponentInstance> runtimeBlocks,
         IReadOnlyList<ComponentInstance> runtimeComponents, bool useSavedCarriedContainers)
     {
         var lines = new List<(string Text, UserControlExpansion.Refusal? Expansion)>();
@@ -1364,7 +1398,6 @@ public class VBLoader
             return component.PreservedChildSubtrees.Select(block => (Owner: component, Block: block,
                 Limit: blocked is not null && blocked.TryGetValue(block.DocumentOrder, out var reason) ? (UserControlExpansion.Limit?)reason : null));
         }).OrderBy(item => item.Block.DocumentOrder);
-        HashSet<ComponentInstance>? savedComponents = null;
         HashSet<ComponentInstance>? placeable = null;
         foreach (var (owner, block, limit) in carried)
         {
@@ -1374,13 +1407,13 @@ public class VBLoader
                     owner.GetPropertyOrDefault(VBProperties.NameProperty) ?? "")
                 : null;
             // An over-limit project control is refused even when its type name matches an in-box runtime reader.
-            if (limit is not null || !runtimeBlocks.Contains(block.Text) && RuntimeControlBlock(block.Text, "MSComCtl2.UpDown") is null
+            if (limit is not null || !runtimeBlocks.ContainsKey(block.Text) && RuntimeControlBlock(block.Text, "MSComCtl2.UpDown") is null
                 && RuntimeControlBlock(block.Text, "MSComCtl2.FlatScrollBar") is null
                 && RuntimeControlBlock(block.Text, "MSComCtl2.Animation") is null
                 && RuntimeControlBlock(block.Text, "MSComCtl2.DTPicker") is null)
                 DescribeUncreatable(block.Text, lines, limit, excluded, savedOwner);
-            else if (savedOwner is not null && (savedComponents ??= element.Components.ToHashSet()).Contains(owner)
-                && (!owner.BaseClass.IsContainer || !(placeable ??= CanvasComponents(element)).Contains(owner)))
+            else if (savedOwner is not null && (!owner.BaseClass.IsContainer
+                || !(placeable ??= CanvasComponents(element, runtimeBlocks.Values)).Contains(owner)))
             {
                 var (control, _) = new VbFrmFormatDeserializer().Deserialize(block.Text);
                 lines.Add((UncreatableControl(control.Type, control.Name, null, savedOwner), null));
@@ -1435,11 +1468,12 @@ public class VBLoader
         }
     }
 
-    // The same tree PlaceComponentTree walks. A component in the flat list can have an unavailable owner.
-    private static HashSet<ComponentInstance> CanvasComponents(FormDefinition element)
+    // The same trees PlaceComponentTree walks, a carried Toolbar's included (#7594). A component in the flat list can
+    // have an unavailable owner.
+    private static HashSet<ComponentInstance> CanvasComponents(FormDefinition element, IEnumerable<ComponentInstance> runtimeBlocks)
     {
         var components = new HashSet<ComponentInstance>();
-        var pending = new Stack<ComponentInstance>(TopLevelComponents(element));
+        var pending = new Stack<ComponentInstance>(TopLevelComponents(element).Concat(runtimeBlocks));
         while (pending.TryPop(out var component))
             if (components.Add(component))
                 foreach (var child in component.ContainedControls)
@@ -1510,7 +1544,7 @@ public class VBLoader
         if (token.StartsWith("&H", StringComparison.OrdinalIgnoreCase)
             && long.TryParse(token[2..].TrimEnd('&'), System.Globalization.NumberStyles.HexNumber, null, out var hex))
             return new Vb6Value(hex);
-        if (double.TryParse(token, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number))
+        if (double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
             return new Vb6Value(number);
         return new Vb6Value(token);
     }

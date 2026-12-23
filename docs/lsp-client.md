@@ -213,8 +213,8 @@ more matching `-`, `*` or `_` markers, with optional spaces, render as thin sepa
 Setext headings and HTML remain outside the supported subset.
 The renderer owns the advertised `contentFormat` preference: `["markdown", "plaintext"]`.
 `vb` and `vba` fences use the editor's font and shared VB6 colours; other fences use its font
-without highlighting. Raw HTML is literal text. HTTP(S) links open through the browser only on
-click. A file link opens only a document the project already holds, and does nothing for any other file.
+without highlighting. Raw HTML is literal text. An HTTP(S) link, once clicked, goes the way a document link
+does: HexIDE shows its address and asks before the browser opens it (#7807). A file link opens only a document the project already holds, and does nothing for any other file.
 Command links remain inert text. Plain-text content stays literal. Typing closes the hover tip, as does
 opening completion or signature help; moving into the tip keeps its links reachable (#3042).
 
@@ -370,7 +370,7 @@ The window also offers Add and Edit for user language-server definitions and Cus
 ones (#1209). Its field form validates through the configuration loader and previews the full command
 before Save records it as seen. The JSONC file remains authoritative: saves patch only changed values,
 preserve unrelated entries and comments, and refuse a file changed since the form opened. See
-[editing connections](language-servers.md#editing-in-the-window). File watching and Test connection remain deferred.
+[editing connections](language-servers.md#editing-in-the-window). Each definition also has a [Test](language-servers.md#testing-an-entry) button. File watching remains deferred.
 
 Server-card labels share a content-sized column, keeping their values aligned with a gap even
 for longer translations. State ages refresh once per second while the view is visible; the
@@ -1358,6 +1358,14 @@ a server anything:
 - **Claimants leave out held servers.** `ClaimantsFor` drops a server not HexIDE's own from a held project's document,
   so no open, change, save, close or request reaches it. File operations and the IDE's watched-file notices are
   filtered the same way.
+- **The registry asks again as each document is sent, and as each server finishes starting** (#7906). A server is chosen
+  before it starts, and a start can wait for a person, so a project can come to be held in between. A server whose
+  handshake named that project's folder is told the folder has gone, or is started again if it doesn't hear of folder
+  changes or was rooted there. If that start names it too, the server is stopped and stays so until what servers may be
+  told changes.
+- **A connection that comes back asks for each document it would open again.** A project can come to be held while a
+  WebSocket connection is down. Its documents are then forgotten on that connection rather than opened, so nothing else
+  names them either, and an answer opens them with the text they have then.
 - **So are the connection's own watches** (#7632). A server can register a watch on any folder it names, and what the
   connection's disk watcher sees there goes to the server without coming back through the registry. So the registry
   hands each connection it makes its own held check, and the watcher asks it as each batch is sent. An event held back
@@ -1866,8 +1874,8 @@ can request its configuration again. New connections read the current value on t
 that editor, applies the optional selection using zero-based LSP positions (clamped to the buffer),
 and takes focus only when `takeFocus` is true. The response is `{ success: true }` for a loaded member;
 unknown URIs without `external: true` return `{ success: false }` without opening anything.
-An external request asks every time in the shared server-question queue, showing the full URI under the
-server's display name. No receives initial focus, so Enter and Escape decline. Only Yes invokes the
+An external request asks every time in the shared server-question queue, showing the full URI, escaped as it's launched and with its host in ASCII (#7917), under
+the server's display name. One whose host isn't a valid name is refused (#7807). No receives initial focus, so Enter and Escape decline. Only Yes invokes the
 system launcher; No, dismissal, an invalid URI or launch failure returns `{ success: false }`. A successful launch returns `{ success: true }`. Only `http`, `https`
 and `mailto` links are offered: any other scheme, such as a `file:` URI naming a program, is refused with
 `{ success: false }` without asking, because the system launcher would run it.

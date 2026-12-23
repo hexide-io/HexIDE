@@ -76,6 +76,9 @@ public sealed class PackerCliRefusalTests : IDisposable
         { "genkeys-release with a bad name", ["genkeys-release", "--root-out", "r", "--intermediate-out", "i",
             "--firstparty-out", "f", "--public-out", "p", "--intermediate-id", "hexide-x", "--intermediate-name", " X",
             "--firstparty-id", "com.x", "--firstparty-name", "Y"], "error: invalid display name (expected 1", false },
+        { "genkeys-release with a hidden character in a name", ["genkeys-release", "--root-out", "r", "--intermediate-out", "i",
+            "--firstparty-out", "f", "--public-out", "p", "--intermediate-id", "hexide-x", "--intermediate-name", "X\U000E0059Y",
+            "--firstparty-id", "com.x", "--firstparty-name", "Y"], "error: invalid display name (expected 1", false },
         { "sign-publisher without --out", SignPublisher[..^2], SignPublisherOnce, true },
         { "sign-publisher with --out twice", [.. SignPublisher, "--out", "o2"], SignPublisherOnce, true },
         { "sign-publisher with an unknown option", [.. SignPublisher, "--colour", "red"], SignPublisherOnce, true },
@@ -91,6 +94,10 @@ public sealed class PackerCliRefusalTests : IDisposable
         { "verify-revocations with an unknown option", ["verify-revocations", "--json", "j", "--sig", "s", "--root", "r",
             "--x", "y"], VerifyOnce, true },
         { "pack without --trust", Pack[..^2], "error: missing required --trust\n", true },
+        // Not as before the move: the id was taken as it came until #7823.
+        { "pack with a bad id", ["pack", "--src", "s", "--out", "o", "--id", "com.acme/x", "--title", "T", "--version", "1.0.0",
+            "--entry", "e.dll", "--trust", "t"], "error: 'com.acme/x' can't be an add-in's id: part 2 holds '/', U+002F, and only "
+            + "a to z, 0 to 9 and - are allowed. An id is one to four parts separated by dots, such as com.acme.tools. Nothing was packed.\n", true },
         { "pack with a bad minimum version", [.. Pack, "--min-hexide-version", "x"], "error: ", false },
         { "pack with an unknown capability", [.. Pack, "--capability", "bogus"],
             "error: invalid capabilities declaration (Parameter 'r')\n", true },

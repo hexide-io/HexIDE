@@ -30,7 +30,7 @@ public sealed class RecoveryOffersTests : IDisposable
     // A start time no running process has, so the crashed run reads as over though its id is this process's.
     private static readonly DateTime LongAgo = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-    private readonly string dir = Path.Join(Path.GetTempPath(), "hexide-restore-" + Guid.NewGuid().ToString("N"));
+    private readonly string dir = Path.Join(TestRunDirectory.Root, "hexide-restore-" + Guid.NewGuid().ToString("N"));
     private readonly string root;
     private readonly List<RecoveryDialogViewModel> shown = [];
     private readonly List<string> messages = [];
@@ -719,6 +719,195 @@ public sealed class RecoveryOffersTests : IDisposable
         Directory.Exists(run).Should().BeFalse();
     }
 
+    // #7737: at start, before any dialog, each file a scratch backup holds was looked for and read, wherever its path had
+    // come to lead. The stand-in is PostLoadMemberExistsTests': the file is moved to a folder the walk can't read past, and a
+    // link left in its place, so main reads it through the link, finds the backup's own bytes and drops the backup.
+    [Theory(Skip = "Needs symbolic links on Windows", SkipUnless = nameof(CanLinkAway))]
+    [InlineData("Test.vbp")]
+    [InlineData("Module1.bas")]
+    [InlineData("Form1.frx")]
+    public async Task A_scratch_file_through_a_link_off_this_computer_is_not_read_at_start(string name)
+    {
+        var project = Path.Join(dir, "P");
+        var first = await Opened(WriteProject(project));
+        first.Project.Forms[0].Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 1, 2, 3, 4 });
+        (await first.Service.SaveForm(first.Project.Forms[0], saveAs: false)).Should().BeTrue();
+        first.Project.WorkingDirectory = Path.GetDirectoryName(first.Project.AbsolutePath);
+        var run = Crash(first);
+        RecoveryRun.Read(run)!.Projects.Single().Documents.Should().Contain(d => d.Companion != null);
+        var away = LinkAway(project, name);
+
+        using var reads = new AskedPaths(away);
+        var offers = Offers(new Session());
+        await offers.OfferAtStartAsync();
+
+        shown.Should().ContainSingle("a file that leads off this computer doesn't show the work is already saved");
+        Directory.Exists(run).Should().BeTrue();
+        reads.Asked.Should().NotContain(Path.Join(project, name));
+    }
+
+    // #7737: restoring asked where the scratch project's own file is, too. The folder still holds the project's other files,
+    // so nothing is put back over them, and the work stays waiting, as when the project file has been deleted.
+    [Fact(Skip = "Needs symbolic links on Windows", SkipUnless = nameof(CanLinkAway))]
+    public async Task Restoring_a_scratch_project_whose_file_leads_off_this_computer_does_not_ask_about_it()
+    {
+        var project = Path.Join(dir, "P");
+        await CrashedScratchIn(project);
+        var away = LinkAway(project, "Test.vbp");
+
+        using var reads = new AskedPaths(away);
+        var offers = Offers(new Session());
+        answers.Enqueue(Restore);
+        await offers.OfferAtStartAsync();
+
+        reads.Asked.Should().NotContain(Path.Join(project, "Test.vbp"));
+        messages.Should().ContainSingle().Which.Should().StartWith("Str.Dialog.Recovery.Failed");
+        offers.WaitingCount.Should().Be(1);
+    }
+
+    // #7737: with the scratch folder itself replaced by a link to an empty folder, main wrote the backup's files through it.
+    [Fact(Skip = "Needs symbolic links on Windows", SkipUnless = nameof(CanLinkAway))]
+    public async Task Restoring_a_scratch_project_writes_nothing_through_a_link_off_this_computer()
+    {
+        var project = Path.Join(dir, "P");
+        await CrashedScratchIn(project);
+        Directory.Delete(project, recursive: true);
+        var away = Directory.CreateDirectory(Path.Join(dir, "away")).FullName;
+        Directory.CreateSymbolicLink(project, away);
+
+        using var reads = new AskedPaths(away);
+        var offers = Offers(new Session());
+        answers.Enqueue(Restore);
+        await offers.OfferAtStartAsync();
+
+        shown.Should().ContainSingle();
+        Directory.EnumerateFileSystemEntries(away).Should().BeEmpty("the folder stands in for one on another computer");
+        messages.Should().ContainSingle().Which.Should().StartWith("Str.Dialog.Recovery.Failed");
+        offers.WaitingCount.Should().Be(1);
+    }
+
+    // #7737: GetFullPath asks the file system about a path that holds a short name, through any link on the way, so the
+    // judge comes before it. Nothing here can see GetFullPath ask, so the log says which check refused: main's order reports
+    // the first path as outside the temporary directory, which only GetFullPath's answer could say. The second is the shape
+    // that reached another computer, a folder above the scratch one having become the link.
+    [Theory(Skip = @"Needs symbolic links on Windows, and C:\PROGRA~1 as a short name", SkipUnless = nameof(CanStandInForARestore))]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_scratch_folder_behind_a_short_name_is_judged_before_its_path_is_expanded(bool throughALink)
+    {
+        if (throughALink)
+            Directory.CreateSymbolicLink(Path.Join(dir, "L"), @"C:\");
+        var folder = Path.Join(throughALink ? Path.Join(dir, "L") : @"C:\", "PROGRA~1", "hexide-7737-" + Guid.NewGuid().ToString("N"));
+        var backup = new UnsavedProject("Scratch", null, null, new Vb6TextEncoding(1252),
+            new UnsavedFile("Scratch.vbp", "Type=Exe\r\nName=\"Scratch\"\r\n"), [], Path.Join(folder, "Scratch.vbp"));
+        var logged = new LoggedMessages();
+        var logger = Serilog.Log.Logger;
+        using var reads = new AskedPaths(@"C:\PROGRA~1");
+        try
+        {
+            Serilog.Log.Logger = new Serilog.LoggerConfiguration().WriteTo.Sink(logged).CreateLogger();
+            (await new Session().Service.RestoreUnsavedProject(backup)).Should().BeNull();
+        }
+        finally
+        {
+            Serilog.Log.Logger = logger;
+        }
+
+        logged.Templates.Where(t => t.StartsWith("Crash recovery")).Should().ContainSingle().Which.Should().EndWith("leads off this computer");
+    }
+
+    // #7737: opening a project compares its path with each waiting backup's, whose folder can have become a link since.
+    [Fact(Skip = @"Needs symbolic links on Windows, and C:\PROGRA~1 as a short name", SkipUnless = nameof(CanStandInForARestore))]
+    public void An_old_path_that_leads_off_this_computer_is_compared_without_expanding_its_short_names()
+    {
+        Directory.CreateSymbolicLink(Path.Join(dir, "L"), @"C:\");
+        var shortName = Path.Join(dir, "L", "PROGRA~1", "Test.vbp");
+        var longName = Path.GetFullPath(shortName);
+        longName.Should().NotContain("~");
+        RecoveryOffers.SamePath(shortName, longName).Should().BeTrue("here the link stays on this computer");
+
+        using var reads = new AskedPaths(@"C:\PROGRA~1");
+
+        RecoveryOffers.SamePath(shortName, longName).Should().BeFalse("only asking the far side could tell the two are one");
+    }
+
+    private sealed class LoggedMessages : Serilog.Core.ILogEventSink
+    {
+        public List<string> Templates { get; } = [];
+
+        public void Emit(Serilog.Events.LogEvent logEvent) => Templates.Add(logEvent.MessageTemplate.Text);
+    }
+
+    // An edited scratch project in a folder of its own, crashed.
+    private async Task CrashedScratchIn(string folder)
+    {
+        var first = await Opened(WriteProject(folder));
+        first.Project.WorkingDirectory = folder;
+        Module(first.Project, "Module1").UpdateCode("Public Sub Edited()" + Environment.NewLine + "End Sub" + Environment.NewLine);
+        Crash(first);
+    }
+
+    // #7737: opening a project looks for the one a waiting backup names, to tell a moved project from a copy.
+    [Fact(Skip = "Needs symbolic links on Windows", SkipUnless = nameof(CanLinkAway))]
+    public async Task An_old_path_that_leads_off_this_computer_is_not_asked_about_and_its_work_stays_waiting()
+    {
+        var original = Path.Join(dir, "A");
+        var first = await Opened(WriteProject(original));
+        Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        Crash(first);
+        var copy = Path.Join(dir, "B");
+        Directory.CreateDirectory(copy);
+        foreach (var file in Directory.EnumerateFiles(original))
+            File.Copy(file, Path.Join(copy, Path.GetFileName(file)));
+        var away = LinkAway(original, "Test.vbp");
+
+        var second = new Session();
+        var offers = Offers(second);
+        await second.Service.OpenProject(Path.Join(copy, "Test.vbp"));
+        using var reads = new AskedPaths(away);
+        await offers.OfferForAsync(second.Project);
+
+        reads.Asked.Should().NotContain(Path.Join(original, "Test.vbp"));
+        shown.Should().BeEmpty("nothing says the original has gone, so this may be a copy");
+        offers.WaitingCount.Should().Be(1);
+    }
+
+    // Moves a file to a folder of its own, and leaves a link to it.
+    private string LinkAway(string folder, string name)
+    {
+        var away = Directory.CreateDirectory(Path.Join(dir, "away")).FullName;
+        File.Move(Path.Join(folder, name), Path.Join(away, name));
+        File.CreateSymbolicLink(Path.Join(folder, name), Path.Join(away, name));
+        return away;
+    }
+
+    // Records what an offer looks for, with a folder that stands in for another computer.
+    private sealed class AskedPaths : IDisposable
+    {
+        private readonly Func<string, FileAttributes> attributes = HexIDE.IO.LocalPath.Attributes;
+        private readonly Func<string, bool> exists = RecoveryOffers.FileExists;
+
+        public AskedPaths(string away)
+        {
+            HexIDE.IO.LocalPath.Attributes = path => path.StartsWith(away, StringComparison.OrdinalIgnoreCase)
+                ? throw new IOException("stands in for a computer the walk won't contact")
+                : attributes(path);
+            RecoveryOffers.FileExists = path =>
+            {
+                Asked.Add(path);
+                return exists(path);
+            };
+        }
+
+        public List<string> Asked { get; } = [];
+
+        public void Dispose()
+        {
+            HexIDE.IO.LocalPath.Attributes = attributes;
+            RecoveryOffers.FileExists = exists;
+        }
+    }
+
     [Fact]
     public async Task An_edited_scratch_project_is_still_offered_at_start()
     {
@@ -1216,6 +1405,38 @@ public sealed class RecoveryOffersTests : IDisposable
             .Should().Be(changedOnDisk ? "Str.Dialog.Recovery.ChangedOnDisk: Form1" : null);
     }
 
+    // #7739: a moved project's files were looked for in the folder it had left, so no change was ever named.
+    [Theory]
+    [InlineData("Form1.frm", "Form1")]
+    [InlineData("Form1.frx", "Form1")]
+    [InlineData("Module1.bas", "Module1")]
+    [InlineData(null, null)]
+    public async Task A_moved_project_warns_when_a_file_changed_on_disk_in_its_new_folder(string? changed, string? named)
+    {
+        var original = Path.Join(dir, "A");
+        var first = await Opened(WriteProject(original));
+        var form = first.Project.Forms.Single();
+        form.Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 1, 2, 3, 4 });
+        (await first.Service.SaveForm(form, saveAs: false)).Should().BeTrue();
+        form.Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 5, 6, 7, 8 });
+        Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        Crash(first);
+        var moved = Path.Join(dir, "B");
+        Directory.Move(original, moved);
+        if (changed == "Form1.frx")
+            ChangeLastByte(Path.Join(moved, changed), 9);
+        else if (changed is not null)
+            File.AppendAllText(Path.Join(moved, changed), "' changed outside\r\n");
+
+        var second = new Session();
+        Offers(second, second.Bus);
+        await second.Service.OpenProject(Path.Join(moved, "Test.vbp"));
+
+        var item = shown.Should().ContainSingle().Which.Items.Should().ContainSingle().Which;
+        item.Origin.Should().StartWith("Str.Dialog.Recovery.MovedFrom");
+        item.ChangedOnDisk.Should().Be(named is null ? null : "Str.Dialog.Recovery.ChangedOnDisk: " + named);
+    }
+
     [Fact]
     public async Task An_outside_companion_edit_is_named_even_when_the_backup_clears_the_icon()
     {
@@ -1461,7 +1682,7 @@ public sealed class RecoveryOffersTests : IDisposable
                     new UnsavedDocument("Module2", nameof(ModuleKind.StandardModule), local, encoding,
                         new UnsavedFile("Module2.bas", "Attribute VB_Name = \"Module2\"\r\nPublic Sub Edited()\r\nEnd Sub\r\n")),
                 ],
-                Path.Join(Path.GetTempPath(), "hexide-6908-" + Guid.NewGuid().ToString("N"), "Scratch.vbp"));
+                Path.Join(dir, "hexide-6908-" + Guid.NewGuid().ToString("N"), "Scratch.vbp"));
             var session = new Session();
             var asked = new List<string>();
             session.Service.FileExists = path =>
@@ -1557,6 +1778,35 @@ public sealed class RecoveryOffersTests : IDisposable
             new CodeTrust(second.Windows, Substitute.For<ILocalizationService>()).Unapproved(second.Project)
                 .Select(file => Path.GetFileName(file.Path)).Should().Equal(["Saved1.bas"], "a later session reads it and asks");
         }
+    }
+
+    // #7906: the project says it has the form, and whoever hears that asks. A language server not HexIDE's own must not be
+    // told about it on the strength of an answer given before its record was made.
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public async Task A_downloaded_form_that_comes_back_is_held_from_language_servers_as_soon_as_the_project_has_it()
+    {
+        var vbp = WriteProject(dir);
+        var form1 = Path.Join(dir, "Form1.frm");
+        var first = await Opened(vbp, Trusting(form1));
+        first.Project.Forms.Single().UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        Crash(first);
+        File.Delete(form1);
+        var second = Trusting();
+        var offers = Offers(second);
+        answers.Enqueue(Restore);
+        await second.Service.OpenProject(vbp);
+        var reach = new LanguageServerReach(() => second.Manager, second.Trust!, Substitute.For<ILocalizationService>(),
+            new ProjectLspWorkspace(() => second.Manager));
+        reach.MayTell(dir).Should().BeTrue("nothing in it is downloaded yet");
+        var heard = new List<bool>();
+        reach.Changed += () => heard.Add(reach.MayTell(dir));
+
+        await offers.OfferForAsync(second.Project);
+
+        var form = second.Project.Forms.Single();
+        form.AbsolutePath.Should().BeNull();
+        heard.Should().NotBeEmpty().And.NotContain(true);
+        reach.MayTell(HexIDE.Lsp.DocumentWireName.For(form)).Should().BeFalse();
     }
 
     [Fact]

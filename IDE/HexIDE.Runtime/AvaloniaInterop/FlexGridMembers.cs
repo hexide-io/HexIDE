@@ -7,7 +7,7 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 
 internal static class FlexGridMembers
 {
-    internal static Vb6Value Read(VBMSFlexGrid grid, string name, IReadOnlyList<Vb6Value> args)
+    internal static Vb6Value Read(VBMSFlexGrid grid, string name, IReadOnlyList<Vb6Value> args, bool throughObject = false)
     {
         if (args.Count != 0 && !IsIndexed(name)) throw Refused(name);
         var model = grid.Model;
@@ -42,19 +42,19 @@ internal static class FlexGridMembers
             "fillstyle" => new Vb6Value(model.FillStyle),
             "allowbigselection" => new Vb6Value(model.AllowBigSelection),
             "clip" => new Vb6Value(model.Clip),
-            "textarray" when args.Count == 1 => new Vb6Value(model.GetTextArray(Index(args[0]))),
+            "textarray" when args.Count == 1 => new Vb6Value(model.GetTextArray(CellIndex(args[0], throughObject))),
             "colwidth" when args.Count == 1 => new Vb6Value(model.GetColWidth(Index(args[0]))),
             "rowheight" when args.Count == 1 => new Vb6Value(model.GetRowHeight(Index(args[0]))),
             "colalignment" when args.Count == 1 => new Vb6Value(model.GetAlignment(Index(args[0]))),
             "fixedalignment" when args.Count == 1 => new Vb6Value(model.GetAlignment(Index(args[0]), true)),
             "text" => new Vb6Value(model.Text),
-            "textmatrix" when args.Count == 2 => new Vb6Value(model.GetText(Index(args[0]), Index(args[1]))),
+            "textmatrix" when args.Count == 2 => new Vb6Value(model.GetText(CellIndex(args[0], throughObject), CellIndex(args[1], throughObject))),
             "formatstring" => new Vb6Value(model.FormatString),
             _ => throw Refused(name),
         };
     }
 
-    internal static void Write(VBMSFlexGrid grid, string name, IReadOnlyList<Vb6Value> args, Vb6Value value)
+    internal static void Write(VBMSFlexGrid grid, string name, IReadOnlyList<Vb6Value> args, Vb6Value value, bool throughObject = false)
     {
         if (args.Count != 0 && !IsIndexed(name)) throw Refused(name);
         var model = grid.Model;
@@ -99,7 +99,7 @@ internal static class FlexGridMembers
                 case "leftcol": grid.SetFirstCell(model.TopRow, Index(value)); break;
                 case "rows": model.Rows = Index(value); break;
                 case "cols": model.Cols = Index(value); break;
-                case "row": model.Row = Index(value); break;
+                case "row": model.Row = CellIndex(value, throughObject); break;
                 case "col": model.Col = Index(value); break;
                 case "fixedrows": model.FixedRows = Index(value); break;
                 case "fixedcols": model.FixedCols = Index(value); break;
@@ -108,15 +108,17 @@ internal static class FlexGridMembers
                 case "selectionmode": model.SelectionMode = Index(value); break;
                 case "fillstyle": model.FillStyle = Index(value); break;
                 case "allowbigselection": model.AllowBigSelection = value.Value is bool b ? b : throw Refused(name); break;
-                case "clip": model.Clip = Text(value); break;
-                case "textarray" when args.Count == 1: model.SetTextArray(Index(args[0]), Text(value)); break;
+                case "clip": model.Clip = ScalarText(value, throughObject); break;
+                case "textarray" when args.Count == 1: model.SetTextArray(CellIndex(args[0], throughObject), ScalarText(value, throughObject)); break;
                 case "colwidth" when args.Count == 1: model.SetColWidth(Index(args[0]), Index(value)); break;
                 case "rowheight" when args.Count == 1: model.SetRowHeight(Index(args[0]), Index(value)); break;
                 case "rowheightmin": model.SetRowHeightMin(Index(value)); break;
                 case "colalignment" when args.Count == 1: model.SetColAlignment(Index(args[0]), Index(value)); break;
-                case "text": model.Text = Text(value); break;
-                case "textmatrix" when args.Count == 2: model.SetText(Index(args[0]), Index(args[1]), Text(value)); break;
-                case "formatstring": model.FormatString = Text(value); break;
+                case "text": model.Text = CellText(value, throughObject); break;
+                case "textmatrix" when args.Count == 2:
+                    model.SetText(CellIndex(args[0], throughObject), CellIndex(args[1], throughObject), CellText(value, throughObject));
+                    break;
+                case "formatstring": model.FormatString = ScalarText(value, throughObject); break;
                 default: throw Refused(name);
             }
         }
@@ -142,12 +144,12 @@ internal static class FlexGridMembers
         grid.RefreshView();
     }
 
-    internal static Vb6Value Call(VBMSFlexGrid grid, string name, IReadOnlyList<Vb6Value> args)
+    internal static Vb6Value Call(VBMSFlexGrid grid, string name, IReadOnlyList<Vb6Value> args, bool throughObject = false)
     {
         switch (name.ToLowerInvariant())
         {
             case "additem" when args.Count is 1 or 2:
-                grid.Model.AddItem(Text(args[0]), args.Count == 2 ? Index(args[1]) : null);
+                grid.Model.AddItem(ScalarText(args[0], throughObject), args.Count == 2 ? Index(args[1]) : null);
                 break;
             case "removeitem" when args.Count == 1:
                 grid.Model.RemoveItem(Index(args[0]));
@@ -198,6 +200,26 @@ internal static class FlexGridMembers
         long n when n >= int.MinValue && n <= int.MaxValue => (int)n,
         _ => throw Refused("numeric conversion"),
     };
+
+    // TextMatrix's and TextArray's index, and Row: a Long, as CLng makes one (measured, #8079). Through Object, Null is 13.
+    private static int CellIndex(Vb6Value value, bool throughObject) => throughObject && value.IsNull
+        ? throw new VBRunTimeException(VBStandardError.TypeMismatch)
+        : Index(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Long, null));
+
+    // A cell holds any value as CStr writes it, and reads back a String (measured, #8079). Through Object, Null is 13. An object
+    // has become its value by now, or raised the error an early-bound assignment does.
+    private static string CellText(Vb6Value value, bool throughObject)
+    {
+        if (throughObject && value.IsNull)
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        return (string)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.String, null).WithoutOddBytes("FlexGridMembers cell text").Value!;
+    }
+
+    // The other members that take a cell's text weren't measured with an array or an error.
+    private static string ScalarText(Vb6Value value, bool throughObject) =>
+        value.IsNull || value.Type == Vb6Value.ValueType.EmptyVariant || VbNumeric.IsDeclarableScalar(value.Type)
+            ? CellText(value, throughObject) : throw Refused("text conversion");
+
     private static string Text(Vb6Value value) => value.WithoutOddBytes("FlexGridMembers text use").Value is string s ? s : throw Refused("text conversion");
     internal static NotImplementedException Refused(string name) => new($"MSFlexGrid.{name} is not implemented (#1099)");
 }

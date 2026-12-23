@@ -9,6 +9,10 @@
     <NoWarn>$(NoWarn);AVLN3001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\HiddenText.cs" Link="Shared\HiddenText.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia" />
     <ProjectReference Include="..\HexIDE.Core\HexIDE.Core.csproj" />
   </ItemGroup>

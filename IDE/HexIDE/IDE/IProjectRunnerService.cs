@@ -49,10 +49,10 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     (ContributedDebugLaunch? Launch, string? UnavailableKey) GetDefaultRunner(ProjectDefinition project);
 
     /// <summary>
-    /// The caption of F5's make-and-start choice, or null when there is no such choice. The caption key is returned
+    /// The caption of F5's make-and-start choice, or null when there is no such choice. The menu header is returned
     /// only when the toolchain is installed and offered under Start Once With.
     /// </summary>
-    internal (string Caption, string? InstalledCaptionKey)? GetDefaultMakeAndStart(ProjectDefinition project) => null;
+    internal (string Caption, string? InstalledHeader)? GetDefaultMakeAndStart(ProjectDefinition project) => null;
 
     /// <summary>Starts a project with the given launch or, with null, in the IDE, without saving a choice.</summary>
     void StartWithRunner(ProjectDefinition project, ContributedDebugLaunch? launch);
@@ -144,6 +144,12 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     // The runner has already released the project when it reports a failed start or an ended run.
     internal (ProjectDefinition Project, RunFailure Failure)? ReportedFailure => null;
 
+    /// <summary>
+    /// The procedures the program now running was started without, since they don't compile (#7297). Each raises its error
+    /// when it's first called. Empty when nothing runs in the IDE. For automation: the IDE itself says nothing, as VB6 doesn't.
+    /// </summary>
+    internal IReadOnlyList<DeferredProcedure> DeferredUntilFirstCall => [];
+
     /// <summary>The project currently running, or null when nothing is.</summary>
     ProjectDefinition? RunningProject { get; }
 }
@@ -153,5 +159,5 @@ public interface IProjectRunnerService : INotifyPropertyChanged
 /// <param name="Launches">The launches add-ins offer for it, in the order the Run menu lists them. Empty when none does.</param>
 public sealed record NoEngineStartup(ProjectDefinition Project, IReadOnlyList<HexIDE.Debugging.ContributedDebugLaunch> Launches)
 {
-    internal IReadOnlyList<string> MakeAndStartCaptionKeys { get; init; } = [];
+    internal IReadOnlyList<string> MakeAndStartHeaders { get; init; } = [];
 }

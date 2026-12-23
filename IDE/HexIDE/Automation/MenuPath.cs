@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
+using HexIDE.Forms.ViewModels;
 
 namespace HexIDE.Automation;
 
@@ -50,20 +51,28 @@ public static class MenuPath
 
     /// <summary>One entry of a menu, whatever it is made of.</summary>
     private readonly record struct Entry(
-        string Header, MenuItem? Item, ICommand? Command, object? Parameter, IEnumerable<object?> Children, bool Visible);
+        string Header, MenuItem? Item, ICommand? Command, object? Parameter, IEnumerable<object?> Children, bool Visible,
+        bool AllowsLiteralSlash)
+    {
+        public Result ToResult() => new(Item, null, Header, Command, Parameter);
+    }
 
     public static Result Resolve(IEnumerable<object?> menuBarItems, string path)
     {
-        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Length == 0)
+        var segments = path.Split('/');
+        if (segments.All(string.IsNullOrEmpty))
             return new Result(null, "Path is empty");
 
         IEnumerable<object?> items = menuBarItems;
         MenuItem? parent = null;
         Entry? found = null;
-        foreach (var segment in segments)
+        Entry? literal = null;
+        var remainderStart = 0;
+        for (var i = 0; i < segments.Length; i++)
         {
-            var entries = items.Select(i => EntryOf(i, parent)).OfType<Entry>().ToList();
+            var segment = segments[i];
+            if (segment.Length == 0) continue;
+            var entries = items.Select(item => EntryOf(item, parent)).OfType<Entry>().ToList();
 
             // The segment as typed is what the menu displays, and a displayed underscore is literal: stripping
             // the segment as well lost it, so "Remove My_App" could not reach the item showing exactly that
@@ -78,10 +87,23 @@ public static class MenuPath
                     ? unmarked
                     : entries.FirstOrDefault(e => string.Equals(
                         WithoutEllipsis(e.Header), WithoutEllipsis(stripped), StringComparison.OrdinalIgnoreCase));
+
+            // A toolchain header can contain slashes of its own. Keep empty segments in the remainder
+            // and use the literal header only if the normal walk cannot resolve the path.
+            if (remainderStart < segments.Length - 1 && entries.Any(e => e.AllowsLiteralSlash))
+            {
+                var remainder = string.Join("/", segments, remainderStart, segments.Length - remainderStart);
+                var fallback = entries.FirstOrDefault(e => e.AllowsLiteralSlash && e.Visible && Named(e, remainder));
+                if (fallback.Header is not null)
+                    literal = fallback;
+            }
             var where = found is null ? "the menu bar" : $"menu '{found.Value.Header}'";
 
             if (match.Header is null)
             {
+                if (literal is { } fallback)
+                    return fallback.ToResult();
+
                 var visible = entries.Where(e => e.Visible).Select(e => e.Header).ToList();
                 var holds = visible.Count == 0 ? "It has no items." : $"It holds: {string.Join(", ", visible)}";
                 return new Result(null, $"No item '{segment}' in {where}. {holds}");
@@ -101,10 +123,10 @@ public static class MenuPath
             if (match.Item is { HasSubMenu: true, IsSubMenuOpen: false } submenu)
                 submenu.RaiseEvent(new RoutedEventArgs(MenuItem.SubmenuOpenedEvent, submenu));
             items = match.Children;
+            remainderStart = i + 1;
         }
 
-        var hit = found!.Value;
-        return new Result(hit.Item, null, hit.Header, hit.Command, hit.Parameter);
+        return found!.Value.ToResult();
     }
 
     /// <summary>
@@ -148,9 +170,10 @@ public static class MenuPath
         if (item is null)
             return null;
 
+        var allowsLiteralSlash = item is MakeMenuItemViewModel { IsToolchain: true } or RunMenuItemViewModel { IsToolchain: true };
         if ((item as MenuItem ?? parent?.ContainerFromItem(item) as MenuItem) is { } menuItem)
             return new Entry(HeaderOf(menuItem), menuItem,
-                menuItem.Command, menuItem.CommandParameter, menuItem.Items, menuItem.IsVisible);
+                menuItem.Command, menuItem.CommandParameter, menuItem.Items, menuItem.IsVisible, allowsLiteralSlash);
 
         var type = item.GetType();
         if (type.GetProperty("Header")?.GetValue(item)?.ToString() is not { } header)
@@ -159,6 +182,6 @@ public static class MenuPath
             type.GetProperty("Command")?.GetValue(item) as ICommand,
             type.GetProperty("CommandParameter")?.GetValue(item),
             type.GetProperty("Items")?.GetValue(item) as IEnumerable<object?> ?? [],
-            Visible: true);
+            Visible: true, AllowsLiteralSlash: allowsLiteralSlash);
     }
 }

@@ -19,6 +19,10 @@
        every package it builds with is code trusted with that key. hexide-pack (HexIDE.AddinPacker.Interactive) holds
        the prompts and their package, and calls PackerCli.Run (#5555, PackerFrontEndBoundaryTests). -->
   <ItemGroup>
+    <Compile Include="..\Shared\HiddenText.cs" Link="Shared\HiddenText.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\HexIDE.Core\HexIDE.Core.csproj" />
   </ItemGroup>
 

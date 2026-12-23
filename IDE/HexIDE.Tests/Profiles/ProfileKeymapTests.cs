@@ -64,6 +64,30 @@ public sealed class ProfileKeymapTests : IDisposable
         ApplicationCommands.PasteCommand.Gestures.Should().Equal(gestures["PasteCommand"]);
     }
 
+    // A profile's binding to a retired command is dropped and named once, as a pack's or an override's is (#7635).
+    [AvaloniaFact]
+    public void RetiredProfileBindingIsDroppedAndNamedOnce()
+    {
+        var profile = Profile("\"RunWithVb6Command\":\"Alt+F8\"");
+        var keymaps = new KeymapService(root);
+        var localization = Substitute.For<HexIDE.Localization.ILocalizationService>();
+        localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        localization.GetString("Str.StatusBar.KeyBindingRetired").Returns("Shortcut {0} was retired. Use {1}.");
+        var status = Substitute.For<HexIDE.IDE.IStatusBarService>();
+        keymaps.Apply(profile, new SettingsService(SettingsPath, profile));
+        keymaps.ReportMigrationNoticesTo(new SettingsService(SettingsPath, profile), status, localization);
+
+        CommandKeyMapping.Table.Where(pair => pair.Value.Gestures.Contains(KeyGesture.Parse("Alt+F8"))).Should().BeEmpty();
+        status.Received(1).SetTemporaryMessage(Arg.Is<string>(message => message.StartsWith("Shortcut Alt+F8 was retired.",
+            StringComparison.Ordinal)), Arg.Any<TimeSpan>());
+
+        status.ClearReceivedCalls();
+        var reopened = new KeymapService(root);
+        reopened.Apply(profile, new SettingsService(SettingsPath, profile));
+        reopened.ReportMigrationNoticesTo(new SettingsService(SettingsPath, profile), status, localization);
+        status.DidNotReceiveWithAnyArgs().SetTemporaryMessage(default!, default);
+    }
+
     [AvaloniaTheory]
     [InlineData("Default")]
     [InlineData("VB6")]

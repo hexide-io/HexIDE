@@ -134,11 +134,11 @@ public sealed partial class UserTranslationsService : IUserTranslationsService
         _kept.Clear();
         var canonical = Canonical;
 
-        string[] files;
+        List<string> files;
         try
         {
             if (!Directory.Exists(_dir)) return;
-            files = Directory.GetFiles(_dir, "*.json");
+            files = UserPackFiles.List(_dir);
         }
         catch (Exception ex)
         {

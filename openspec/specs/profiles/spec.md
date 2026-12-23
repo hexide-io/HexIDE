@@ -53,6 +53,7 @@ deep merging or persisting unedited defaults.
 
 ### Requirement: Profiles can name a default F5 runner
 A manifest MAY specify `defaultRunner` as an add-in launch key in the form `<add-in id>/<title>`.
+The first slash ends the id, in which a slash is written `%2F` and a percent sign `%25`. The title is written as it is.
 The loader SHALL refuse a non-string value with `InvalidType` and a key without non-blank text on
 both sides of the first slash with `InvalidValue`. A valid key SHALL be retained in the session's profile
 snapshot even when the launch is unavailable. Built-in profiles SHALL omit this member.
@@ -77,6 +78,7 @@ or explicitly excluded with a reason next to the loader's allowlist.
 
 - the integers `tabWidth`, `gridWidth` and `gridHeight`;
 - the names `activeTheme`, `activeKeymap` and `activeLanguage`, and the non-blank string `editorFontFamily`;
+- `activeLook`, the id of the look the IDE starts with, or empty for none, which selects nothing unless something trusted offers it;
 - the number `editorFontSize` (6–72) and the integer `stickyScrollDepth` (1–10), matching Options;
 - `true` or `false` for `requireVariableDeclaration`, `autoListMembers`, `listMembersAsYouType`, `autoQuickInfo`, `autoIndent`,
   `formatOnSave`, `showGrid`, `alignToGrid`, `promptForProjectOnStartup`, `isStandardToolbarVisible`,

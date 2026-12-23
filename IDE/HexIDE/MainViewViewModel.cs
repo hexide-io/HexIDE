@@ -16,6 +16,7 @@ using Avalonia.VisualTree;
 using HexIDE.Controls;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
+using HexIDE.Forms.ViewModels.Options;
 using HexIDE.IDE;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
@@ -62,7 +63,6 @@ public partial class MainViewViewModel : ObservableObject
     private readonly DockFactory dockFactory;
     private readonly IProjectRunnerService projectRunnerService;
     private readonly IEventBus eventBus;
-    private readonly IVb6ToolchainService vb6Toolchain;
     private readonly IRecentProjectsService recentProjectsService;
     private readonly IFindReplaceService findReplaceService;
     private readonly ISettingsService settingsService;
@@ -260,7 +260,6 @@ public partial class MainViewViewModel : ObservableObject
     public string SaveFormAsMenuHeader => FormatHeader("Str.Menu.File.SaveFormAsFormat", "Str.Menu.File.SaveFormAsFallback", FocusedProjectUtil.FocusedForm?.Name);
     public string RemoveProjectMenuHeader => FormatHeader("Str.Menu.File.RemoveProjectFormat", "Str.Menu.File.RemoveProjectFallback", FocusedProjectUtil.FocusedOrStartupProject?.Name);
     public string MakeProjectMenuHeader => FormatHeader("Str.Menu.File.MakeProjectFormat", "Str.Menu.File.MakeProjectFallback", FocusedProjectUtil.FocusedOrStartupProject?.Name);
-    public string MakeWithVb6MenuHeader => FormatHeader("Str.Menu.File.MakeWithVb6Format", "Str.Menu.File.MakeWithVb6Fallback", FocusedProjectUtil.FocusedOrStartupProject?.Name);
     public string RemoveFormMenuHeader => FormatHeader("Str.Menu.Project.RemoveFormFormat", "Str.Menu.Project.RemoveFormFallback", RemovableDocument?.Name);
     public string ProjectPropertiesMenuHeader => FormatHeader("Str.Menu.Project.PropertiesFormat", "Str.Menu.Project.PropertiesFallback", FocusedProjectUtil.FocusedOrStartupProject?.Name);
 
@@ -319,7 +318,7 @@ public partial class MainViewViewModel : ObservableObject
     private static readonly string[] DynamicMenuHeaders =
     [
         nameof(SaveProjectMenuHeader), nameof(SaveFormMenuHeader), nameof(SaveFormAsMenuHeader),
-        nameof(RemoveProjectMenuHeader), nameof(MakeProjectMenuHeader), nameof(MakeWithVb6MenuHeader),
+        nameof(RemoveProjectMenuHeader), nameof(MakeProjectMenuHeader),
         nameof(RemoveFormMenuHeader), nameof(ProjectPropertiesMenuHeader),
         nameof(BrandHomeMenuHeader), nameof(BrandSupportMenuHeader),
     ];
@@ -351,6 +350,9 @@ public partial class MainViewViewModel : ObservableObject
     public class DockFactory : Factory
     {
         internal event Action<IDockable, bool>? KeyboardFocusRequested;
+
+        /// <summary>Gives a window that floats tools the look the main one has (#7491), or null with the core look.</summary>
+        internal Action<Window>? DressFloating { get; set; }
 
         internal void FocusDockable(IDock dock, IDockable dockable, bool reactivating = false)
         {
@@ -545,6 +547,7 @@ public partial class MainViewViewModel : ObservableObject
                 {
                     if (e.Property == IsActiveProperty) UpdateChrome();
                 };
+                factory.DressFloating?.Invoke(this);
             }
 
             private void UpdateChrome()
@@ -1750,7 +1753,6 @@ public partial class MainViewViewModel : ObservableObject
         DockFactory dockFactory,
         IProjectRunnerService projectRunnerService,
         IEventBus eventBus,
-        IVb6ToolchainService vb6Toolchain,
         IRecentProjectsService recentProjectsService,
         IFindReplaceService findReplaceService,
         ISettingsService settingsService,
@@ -1836,7 +1838,6 @@ public partial class MainViewViewModel : ObservableObject
         dockFactory.KeyboardFocusRequested += (dockable, reactivating) => KeyboardFocusRequested?.Invoke(dockable, reactivating);
         this.projectRunnerService = projectRunnerService;
         this.eventBus = eventBus;
-        this.vb6Toolchain = vb6Toolchain;
         this.recentProjectsService = recentProjectsService;
         this.findReplaceService = findReplaceService;
         this.settingsService = settingsService;
@@ -2222,20 +2223,11 @@ public partial class MainViewViewModel : ObservableObject
                   && projectManager.LoadedProjects.Any(projectService.CanMake));
         projectManager.ProjectLoaded += _ => MakeProjectGroupCommand.RaiseCanExecutedChanged();
         projectManager.ProjectUnloaded += _ => MakeProjectGroupCommand.RaiseCanExecutedChanged();
-        // Both hand the type's toolchain the project's file, so they ask what Make asks, and that the toolchain is installed.
-        RunWithVb6Command = new DelegateCommand(
-            () => vb6Toolchain.RunWithVb6Async(FocusedProjectUtil.FocusedOrStartupProject!).ListenErrors(),
-            () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.Makes: true } project && vb6Toolchain.IsAvailableFor(project));
-        MakeWithVb6Command = new DelegateCommand(
-            () => vb6Toolchain.MakeWithVb6Async(FocusedProjectUtil.FocusedOrStartupProject!).ListenErrors(),
-            () => FocusedProjectUtil.FocusedOrStartupProject is { Offers.Makes: true } project && vb6Toolchain.IsAvailableFor(project));
         // A maker comes and goes with its provider (#5621), so what Make offers is asked again when one does.
         projectService.MakersChanged += () =>
         {
             MakeProjectCommand.RaiseCanExecutedChanged();
             MakeProjectGroupCommand.RaiseCanExecutedChanged();
-            RunWithVb6Command.RaiseCanExecutedChanged();
-            MakeWithVb6Command.RaiseCanExecutedChanged();
         };
 
         AddFormCommand = new DelegateCommand(
@@ -2311,8 +2303,6 @@ public partial class MainViewViewModel : ObservableObject
                 ProjectPropertiesCommand.RaiseCanExecutedChanged();
                 MakeProjectCommand.RaiseCanExecutedChanged();
                 RemoveProjectCommand.RaiseCanExecutedChanged();
-                RunWithVb6Command.RaiseCanExecutedChanged();
-                MakeWithVb6Command.RaiseCanExecutedChanged();
                 AddFormCommand.RaiseCanExecutedChanged();
                 AddModuleCommand.RaiseCanExecutedChanged();
                 AddClassModuleCommand.RaiseCanExecutedChanged();
@@ -2578,10 +2568,6 @@ public partial class MainViewViewModel : ObservableObject
 
     public DelegateCommand MakeProjectGroupCommand { get; }
 
-    public DelegateCommand RunWithVb6Command { get; }
-
-    public DelegateCommand MakeWithVb6Command { get; }
-
     public void MakeProject() => projectService.MakeProject().ListenErrors();
 
     public void OpenOptions() => OpenOptionsAt(null);
@@ -2589,7 +2575,11 @@ public partial class MainViewViewModel : ObservableObject
     public void OpenAddInManager() => OpenOptionsAt("Str.Options.Node.AddIns");
 
     private void OpenOptionsAt(string? initialNodeKey) => windowManager.ShowDialog(new OptionsViewModel(settingsService, themeService, keymapService, languageSwitch, addinRegistry, addinOptionsService, developerModeService, localization, eventBus, initialNodeKey, windowManager,
-        projectService.ConfirmAddinWithdrawal, LanguageServers.ChatToolsCandidates));
+        projectService.ConfirmAddinWithdrawal, LanguageServers.ChatToolsCandidates, LookPage));
+
+    // The window manager has the service that dresses its dialogs, and Options is one of them (#7491).
+    private IOptionsPage? LookPage() => windowManager is WindowManager { Looks: { } looks } && LookPageViewModel.HasChoice(settingsService, looks)
+        ? new LookPageViewModel(settingsService, looks, localization) : null;
 
     public void About()
     {

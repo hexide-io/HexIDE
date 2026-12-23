@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
+using HexIDE.IO;
 
 namespace HexIDE.Addins;
 
@@ -18,7 +20,7 @@ public static class PackageVerification
 {
     /// <summary>The signing envelope (manifest + chain + signatures) — present in every package and
     /// therefore not part of the hashed payload inventory.</summary>
-    private static readonly HashSet<string> s_envelopeFiles = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> s_envelopeFiles = new(StringComparer.Ordinal)
     {
         "addin.json", "addin.sig",
         "publisher.json", "publisher.sig",
@@ -35,6 +37,20 @@ public static class PackageVerification
     public static PackageVerificationResult Verify(string packageDirectory, string? rootPublicKeyBase64,
                                                    string? firstPartyPublicKeyBase64 = null)
     {
+        // Before the first read. Opening a link, or even asking whether what it names is there, reaches that place, another
+        // computer included, and this runs at every start for packages that end up refused too (#7804).
+        try
+        {
+            if (FirstLink(packageDirectory) is { } link)
+                return new(PackageVerdict.Untrusted, null, null, null, $"'{link}' is a link, and a package may not hold one")
+                    { LinkInPackage = link };
+        }
+        catch (DirectoryNotFoundException) { return new(PackageVerdict.Untrusted, null, null, null, "addin.json not found"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return new(PackageVerdict.Untrusted, null, null, null, $"package not fully enumerable: {ex.Message}");
+        }
+
         var manifestPath = Path.Combine(packageDirectory, "addin.json");
         if (!File.Exists(manifestPath))
             return new(PackageVerdict.Untrusted, null, null, null, "addin.json not found");
@@ -58,6 +74,8 @@ public static class PackageVerification
 
         if (manifest is null || string.IsNullOrEmpty(manifest.Entry))
             return new(PackageVerdict.Untrusted, manifest, null, null, "addin.json invalid (no entry)") { ManifestHash = manifestHash };
+        if (!manifest.ListsItsFiles)
+            return new(PackageVerdict.Untrusted, manifest, null, null, "addin.json invalid (no list of its files)") { ManifestHash = manifestHash };
 
         // Carry the manifest + hash on every result so developer mode can still resolve and identify
         // the entry even when verification fails.
@@ -117,6 +135,9 @@ public static class PackageVerification
         try { inter = JsonSerializer.Deserialize(interBytes, AddinJsonContext.Default.IntermediateRecord); }
         catch (Exception ex) { return Untrusted($"intermediate.json unreadable: {ex.Message}"); }
         if (inter is null || string.IsNullOrEmpty(inter.PublicKey)) return Untrusted("intermediate.json invalid");
+        // Revocation matches ids, so a signed record without a proper one could never be revoked by it (#315). The packer
+        // has never issued one.
+        if (!HexIDE.Addins.PublisherId.IsValid(inter.IntermediateId)) return Untrusted("intermediate.json has no valid intermediateId");
 
         // 2. publisher record signed by the intermediate.
         try
@@ -130,6 +151,7 @@ public static class PackageVerification
         try { pub = JsonSerializer.Deserialize(pubBytes, AddinJsonContext.Default.PublisherRecord); }
         catch (Exception ex) { return Untrusted($"publisher.json unreadable: {ex.Message}"); }
         if (pub is null || string.IsNullOrEmpty(pub.PublicKey)) return Untrusted("publisher.json invalid");
+        if (!HexIDE.Addins.PublisherId.IsValid(pub.PublisherId)) return Untrusted("publisher.json has no valid publisherId");
 
         if (!string.Equals(pub.IntermediateId, inter.IntermediateId, StringComparison.Ordinal))
             return Untrusted("publisher record does not reference this intermediate");
@@ -146,15 +168,25 @@ public static class PackageVerification
 
         // 4. integrity: every listed file exists and matches its hash; the entry must be listed.
         var entryListed = false;
-        var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Names are compared exactly, never folded (#314). On a case-sensitive disk a folded match lets an unlisted libfoo.so
+        // pass as the listed LIBFOO.so, and native probing finds it by name.
+        var listed = new HashSet<string>(StringComparer.Ordinal);
+        var spellings = s_envelopeFiles.ToDictionary(name => name, StringComparer.OrdinalIgnoreCase);
         foreach (var f in manifest.Files)
         {
-            var rel = f.Path.Replace('\\', '/');
+            var rel = f.Path;
 
             // Same traversal guard as the entry: a listed payload path must stay inside the package, or
             // the hash below (and any later native/managed probe of that path) would reach outside it.
-            if (!IsSafeRelative(rel))
+            if (!IsSafeRelative(rel.Replace('\\', '/')))
                 return Untrusted($"unsafe file path in manifest: {f.Path}");
+            if (!IsNormalised(rel))
+                return Untrusted($"file path in manifest isn't in its plain form: {f.Path}");
+
+            // Two names that differ only by case are two files on one disk and one file on another, so what was hashed would
+            // depend on the machine.
+            if (!spellings.TryAdd(rel, rel) && spellings[rel] != rel)
+                return Untrusted($"file names differ only by case: {spellings[rel]} and {rel}");
 
             listed.Add(rel);
 
@@ -168,7 +200,7 @@ public static class PackageVerification
             if (!string.Equals(actual, f.Sha256, StringComparison.OrdinalIgnoreCase))
                 return Untrusted($"hash mismatch: {f.Path}");
 
-            if (string.Equals(rel, manifest.Entry.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(rel, manifest.Entry, StringComparison.Ordinal))
                 entryListed = true;
         }
         if (!entryListed) return Untrusted("entry assembly is not in the manifest file list");
@@ -189,7 +221,8 @@ public static class PackageVerification
         }
         foreach (var file in packageFiles)
         {
-            var rel = Path.GetRelativePath(packageDirectory, file).Replace('\\', '/');
+            // Only this system's own separator becomes '/'. On Linux a backslash is part of a file's name.
+            var rel = Path.GetRelativePath(packageDirectory, file).Replace(Path.DirectorySeparatorChar, '/');
             if (s_envelopeFiles.Contains(rel) || listed.Contains(rel)) continue;
             return Untrusted($"unlisted file in package: {rel}");
         }
@@ -201,8 +234,7 @@ public static class PackageVerification
 
         // First-party is pinned to the publisher's KEY, not the publisherId string: only a package
         // signed by the first-party private key (which only HexIDE holds) matches.
-        var isFirstParty = !string.IsNullOrEmpty(firstPartyPublicKeyBase64)
-            && string.Equals(pub.PublicKey, firstPartyPublicKeyBase64, StringComparison.Ordinal);
+        var isFirstParty = IsSameKey(pub.PublicKey, firstPartyPublicKeyBase64);
 
         // Logo: honour the manifest's logoPath ONLY when it names a listed (hence hash-verified),
         // in-package, traversal-free file. A logoPath that is rooted, contains "..", or is not in the
@@ -212,7 +244,7 @@ public static class PackageVerification
         string? logoPath = null;
         if (!string.IsNullOrEmpty(manifest.LogoPath))
         {
-            var logoRel = manifest.LogoPath.Replace('\\', '/');
+            var logoRel = manifest.LogoPath;
             if (IsSafeRelative(logoRel) && listed.Contains(logoRel))
                 logoPath = logoRel;
         }
@@ -266,6 +298,32 @@ public static class PackageVerification
         }
     }
 
+    /// <summary>
+    /// The first link anywhere in the package, as a path within it, or null when there is none. The listing follows none. The
+    /// package's own folder may be a link: that's the folder the user installed. A folder with no manifest isn't a package, so
+    /// it is searched no further.
+    /// </summary>
+    private static string? FirstLink(string packageDirectory)
+    {
+        var entries = FolderEntries.List(packageDirectory);
+        if (!entries.Exists(entry => string.Equals(Path.GetFileName(entry.Path), "addin.json", StringComparison.OrdinalIgnoreCase)))
+            return null;
+        var folders = new Stack<string>();
+        while (true)
+        {
+            foreach (var entry in entries)
+            {
+                if (Links.IsLink(entry))
+                    return Path.GetRelativePath(packageDirectory, entry.Path).Replace('\\', '/');
+                if (entry.IsDirectory)
+                    folders.Push(entry.Path);
+            }
+            if (!folders.TryPop(out var next))
+                return null;
+            entries = FolderEntries.List(next);
+        }
+    }
+
     /// <summary>A safe package-relative path: not rooted, not absolute, and with no <c>..</c> segment that
     /// could escape the package directory.</summary>
     private static bool IsSafeRelative(string rel)
@@ -276,6 +334,26 @@ public static class PackageVerification
             if (segment == "..")
                 return false;
         return true;
+    }
+
+    /// <summary>The one form the packer writes: <c>/</c> between parts, no empty, <c>.</c> or <c>..</c> part, and no
+    /// <c>:</c>, which names an alternate stream on Windows. Each file then has one spelling, so no two can fold together.</summary>
+    private static bool IsNormalised(string rel) =>
+        !rel.Contains('\\') && !rel.Contains(':') && rel.Split('/').All(part => part is not ("" or "." or ".."));
+
+    /// <summary>Whether both are the same key, however each was encoded. False when the pinned key is absent or unreadable.</summary>
+    private static bool IsSameKey(string key, string? pinned)
+    {
+        if (string.IsNullOrEmpty(pinned))
+            return false;
+        try
+        {
+            return string.Equals(PackageCrypto.KeyFingerprint(key), PackageCrypto.KeyFingerprint(pinned), StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException)
+        {
+            return false;
+        }
     }
 
     private static bool TryReadBytes(string dir, string name, out byte[] bytes)

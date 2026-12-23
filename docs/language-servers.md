@@ -72,7 +72,7 @@ changes while the form is open, saving refuses to overwrite it and asks you to r
 New entries put each property on its own line, using the surrounding indentation, with `id` first
 and the remaining fields in the order below. New properties added to existing entries also use their
 own lines and documentation order. New entries use inline arrays when neighboring entries do.
-Cancel writes nothing. Test connection and automatic refresh of hand-edits are not available yet.
+Cancel writes nothing. The window does not refresh by itself after a hand edit yet.
 
 ## Testing an entry
 
@@ -136,7 +136,7 @@ and the JSON path. Non-ASCII text before the fault counts as characters, rather 
 | `extensions` | yes | The file extensions this server **serves**. A document must match one of these; a language label can further narrow routing. |
 | `languageId` | yes | What this server wants those files **called**, in the protocol sense. It also narrows routing for explicitly labelled archive sources, and `vb6` lets a `.cls` claim take the project's class modules; see below. |
 | `transport` | yes | `stdio`, `pipe`, `websocket` or `tcp`. A pipe entry without `command` owns only its connection; closing it leaves the server running. |
-| `command` | for `stdio` | The executable to launch. Optional on `pipe` or `tcp` — see *Starting the server yourself* below. |
+| `command` | for `stdio` | The executable to launch: a path, or the name of a program on `PATH`. See [Which program a command names](#which-program-a-command-names). Optional on `pipe` or `tcp` — see *Starting the server yourself* below. |
 | `arguments` | no | Command-line string or array of strings. Part of the command's identity — see *A command you have not run before*. |
 | `environment` | no | Map of environment variable names to string values, layered over the inherited environment for a launched stdio or pipe server. |
 | `workingDirectory` | no | Empty means the server runs in whichever project is open, which is usually what you want. |
@@ -167,7 +167,9 @@ name, the password and the value of each query or fragment parameter read `<reda
 parameter names stay. A launched server's arguments are logged at Debug only, and the log is kept at Information
 unless `HEXIDE_LOG_LEVEL` says otherwise; at Information it gives the executable and how many arguments it got.
 A key carried in the address's path, as in `wss://host/ws/<key>`, can't be told from an ordinary path segment, so it
-is shown as written.
+is shown as written. An `@` after the host makes the rest ambiguous, because it may end a password that holds a `/`, `?`
+or `#`. HexIDE then hides everything up to it, the host included, and the whole address if a `?` or `#` comes first
+(#7917). A password holding one of those has to be written escaped to work: `%2F`, `%3F` or `%23`.
 
 ### Adding arguments to a server without replacing it
 
@@ -401,6 +403,28 @@ A launched pipe server gets two seconds to exit before that kill, even during br
 has answered, HexIDE first attempts `shutdown` (with its own two-second deadline) and `exit`. Before
 that reply, neither is sent. A pipe server HexIDE did not launch is left running: teardown closes only
 the connection, without `shutdown` or `exit` (#313).
+
+**Each is one argument, whatever the folder is called.** In the string form HexIDE splits your line first and fills it in
+afterwards, so quotes around a placeholder are fine and not needed.
+
+**A folder name can stop a server that starts through a shell.** HexIDE refuses to start it, and the reason names the folder:
+- **A `.cmd` or `.bat`:** a folder with a `%` in its name. If another argument in the entry holds a double quote, that can also
+  refuse a folder with `&`, `|`, `<`, `>` or `^` in its name.
+- **`cmd /c` as the command:** a folder with any of `&`, `|`, `<`, `>`, `^` or `%` in its name.
+- **`sh -c`, `bash -c`, PowerShell and the like:** a folder with anything but letters, digits, spaces and common path
+  punctuation in its name. A script's own arguments aren't checked: `bash server.sh {workspaceDir}`, or
+  `powershell -File server.ps1 {workspaceDir}`.
+
+To avoid all of them, name the server's own program as the `command`, or its `.cmd` rather than `cmd /c`.
+
+### Which program a command names
+
+A `command` is a path, or the name of a program. HexIDE looks for a name beside itself, then on Windows in the system
+folders, then on `PATH`. It doesn't look in the project's folder, and it skips any folder on `PATH` that isn't a full path. A path
+that isn't a full one, such as `bin/server`, is taken from HexIDE's own folder.
+
+On Windows, HexIDE also sets `NoDefaultCurrentDirectoryInExePath` for a server, so a `.cmd` doesn't look in the current folder for
+the programs it runs. To take that out, set it to an empty string in the entry's `environment`.
 
 ### `workingDirectory` is a different question
 

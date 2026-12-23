@@ -98,6 +98,20 @@ public sealed class HeadlessRunTests : IDisposable
         await CheckExit(4, $"window: {window}");
     }
 
+    // VB6 starts at Sub Main for each (#8012).
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("Form9", null)]
+    [InlineData("Form9", "")]
+    [InlineData("(None)", "")]
+    public async Task Main_runs_where_no_startup_form_is_named(string? startup, string? formCode)
+    {
+        WriteProject("Open \"ran.txt\" For Output As #1\r\nClose #1", startup, formCode: formCode);
+
+        await CheckExit(0, "");
+        File.Exists(Path.Combine(directory, "ran.txt")).Should().BeTrue();
+    }
+
     [Fact]
     public async Task A_startup_form_is_refused_before_its_code_runs()
     {
@@ -209,12 +223,12 @@ public sealed class HeadlessRunTests : IDisposable
 
     private string ProjectPath => Path.Combine(directory, "Test.vbp");
 
-    private void WriteProject(string main, string startup = "Sub Main", string declarations = "", string? formCode = null)
+    private void WriteProject(string main, string? startup = "Sub Main", string declarations = "", string? formCode = null)
     {
         Directory.CreateDirectory(Path.Combine(directory, "Source"));
         File.WriteAllText(ProjectPath, "Type=Exe\r\nModule=Module1; Source\\Module1.bas\r\n" +
             (formCode is null ? "" : "Form=Source\\Form1.frm\r\n") +
-            $"Startup=\"{startup}\"\r\nName=\"Test\"\r\nCommand32=\"from project\"\r\n");
+            (startup is null ? "" : $"Startup=\"{startup}\"\r\n") + "Name=\"Test\"\r\nCommand32=\"from project\"\r\n");
         File.WriteAllText(Path.Combine(directory, "Source", "Module1.bas"),
             $"Attribute VB_Name = \"Module1\"\r\n{declarations}\r\nSub Main()\r\n{main.ReplaceLineEndings("\r\n")}\r\nEnd Sub\r\n");
         if (formCode is not null)

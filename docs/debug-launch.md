@@ -31,7 +31,10 @@ The executable, working directory and breakpoint source paths are resolved relat
 file. The executable must be a file path, not a shell command or a PATH lookup. Arguments stay separate
 strings; no shell expansion or variable substitution occurs. Argument contents and launch properties are
 adapter-specific and passed unchanged, so use absolute workspace paths there. Environment entries override
-inherited variables; a null value removes a variable. Lines are one-based and include source file headers.
+inherited variables; a null value removes a variable. An adapter that is a `.cmd` or `.bat` gets its arguments as they're written
+too, and one that can't be given to it safely, such as `%NAME%`, stops the launch with a reason. On Windows HexIDE sets
+`NoDefaultCurrentDirectoryInExePath` for such an adapter, so it doesn't look in the current folder for the programs it runs; a null
+value takes that out as well. Lines are one-based and include source file headers.
 Unknown top-level properties and invalid breakpoint lines are rejected. Each breakpoint entry accepts optional
 `condition`, `hitCondition` and `logMessage` strings, applying to every line in that entry. Any other value,
 null included, is refused before the adapter starts, with a message naming the option, the file and the entry.
@@ -253,8 +256,10 @@ the project, F5 follows the runner prompt and usual default rules, and the statu
 once per project in the session when F5 starts a runner. See the
 [white-label guide](white-label.md#your-default-profile).
 
-The usual default is the interpreter for projects it runs. For a project opened by an add-in, F5 defaults to
-that same add-in's first registered debug launch, when it offers one that runs the project (#4111).
+F5 defaults to the IDE's run engine when it can run the project and no add-in default applies. For a project
+opened by an add-in, F5 defaults to that add-in's first registered debug launch that claims the project if
+the project type does not offer IDE runs or the engine declines the project (#4111, #7702). The add-in is matched by its
+whole id, so an add-in whose id only starts the same way is never taken for the project's own.
 **The first F5 asks (#5917)** when the interpreter runs the project and a contributed launch says it runs it too. It
 lists In the IDE, chosen to begin with, and each such launch, as F5 Runs names them. If only add-in launches run
 the project and at least two claim it, F5 lists those launches, selecting the project's own add-in's first eligible
@@ -266,7 +271,9 @@ The notice stays visible as the adapter starts and also names the profile runner
 **Run > F5 Runs** lists each contributed launch that runs the startup project, with the current choice checked.
 In the IDE appears if the IDE's own run engine can start the project or In the IDE is already its stored choice.
 The choice is per project and per user, kept in the user's profile by the project file's full path, as the add-in's id
-and the launch's title. Choosing In the IDE records an empty value, and no choice leaves the default in effect. It isn't
+and the launch's title, each on its own. One kept before #7702 as a single text is still read, unless it holds a second
+`/`: that could name either of two add-ins' launches, so it counts as no choice.
+A choice made since in a HexIDE from before #7702 stands over the launch kept here. Choosing In the IDE records an empty value, and no choice leaves the default in effect. It isn't
 kept in the `.user.hexproj` sidecar, which sits beside the project where a download can carry it: a shipped sidecar's
 `runWith` would choose F5's runner for the user (#5922). One an older version wrote there is left in place, unread.
 **Run > Start Once With** runs a launch once without changing what F5 runs, and is shown while an add-in offers a launch
@@ -281,4 +288,5 @@ Start With Full Compile run in the IDE, whatever F5 runs.
 Disposing the handle `RegisterDebugLaunch` returns takes the launch out, as do a failed initialisation of its add-in,
 turning the add-in off and revoking its consent. A run starts only while the add-in may start what it contributed,
 checked before it is asked for the configuration and again before what it made is started; a run refused there ends with
-the reason and starts no adapter.
+the reason and starts no adapter. A session the launch has started ends when the launch is taken out, as End ends it, and
+Immediate says why (#3198). A session from a launch file, or from another launch, goes on.

@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+             xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
              xmlns:vb="clr-namespace:HexIDE"
              xmlns:utils="clr-namespace:HexIDE.Utils"
              xmlns:controls="clr-namespace:HexIDE.Controls"
@@ -87,10 +88,11 @@
                               ExecutingCommand="{CompiledBinding OpenProject}" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.MakeProjectCommand}"
                               ExecutingCommand="{CompiledBinding MakeProjectCommand}" />
-        <input:CommandBinding Command="{x:Static vb:ApplicationCommands.RunWithVb6Command}"
-                              ExecutingCommand="{CompiledBinding RunWithVb6Command}" />
-        <input:CommandBinding Command="{x:Static vb:ApplicationCommands.MakeWithVb6Command}"
-                              ExecutingCommand="{CompiledBinding MakeWithVb6Command}" />
+        <!-- Keep the submenu shortcuts at the retired commands' positions to preserve conflict precedence (#7635). -->
+        <input:CommandBinding Command="{x:Static vb:ApplicationCommands.OpenStartOnceWithCommand}"
+                              Executed="OpenStartOnceWithSubmenu" CanExecute="CanOpenStartOnceWithSubmenu" />
+        <input:CommandBinding Command="{x:Static vb:ApplicationCommands.OpenMakeWithCommand}"
+                              Executed="OpenMakeWithSubmenu" CanExecute="CanOpenMakeWithSubmenu" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.RemoveProjectCommand}"
                               ExecutingCommand="{CompiledBinding RemoveProjectCommand}" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.MakeProjectGroupCommand}"
@@ -135,11 +137,15 @@
     <UserControl.Styles>
         <!-- A toolbar button shows only an icon, so its automation name fell back to the icon's type,
              "Avalonia.Controls.Shapes.Path", on every button. Its tooltip is the name a person sees. (#526) -->
-        <Style Selector="ClassicBorderDecorator.toolbar :is(Button)">
+        <Style Selector="chrome|Bevel.toolbar :is(Button)">
             <Setter Property="AutomationProperties.Name" Value="{Binding $self.(ToolTip.Tip)}" />
         </Style>
     </UserControl.Styles>
     <Panel HorizontalAlignment="Left" VerticalAlignment="Top">
+        <!-- The status bar's row takes its height before the rest is laid out, and it's last, so it's drawn over the rest. Nothing
+             too large for its place can crowd it out or cover it: it's where the IDE says it's being driven, and a look may
+             restyle everything above it (#7491). -->
+        <Grid RowDefinitions="*,Auto">
         <DockPanel>
             <StackPanel Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
                         Orientation="Vertical" DockPanel.Dock="Top">
@@ -153,12 +159,12 @@
                         <MenuItem Header="{DynamicResource Str.Toolbar.Customize}" IsEnabled="False" />
                     </MenuFlyout>
                 </StackPanel.ContextFlyout>
-                <ClassicBorderDecorator x:Name="MainMenuHost" BorderStyle="ThinRaised" BorderThickness="1" DockPanel.Dock="Top" />
-                <ClassicBorderDecorator BorderStyle="ThinRaised" BorderThickness="1" DockPanel.Dock="Top"
-                                        IsVisible="{CompiledBinding Settings.IsStandardToolbarVisible}"
-                                        HorizontalAlignment="Left"
-                                        AutomationProperties.AutomationId="StandardToolbar"
-                                        Classes="toolbar">
+                <chrome:Bevel x:Name="MainMenuHost" Shape="ThinRaised" BorderThickness="1" DockPanel.Dock="Top" />
+                <chrome:Bevel Shape="ThinRaised" BorderThickness="1" DockPanel.Dock="Top"
+                              IsVisible="{CompiledBinding Settings.IsStandardToolbarVisible}"
+                              HorizontalAlignment="Left"
+                              AutomationProperties.AutomationId="StandardToolbar"
+                              Classes="toolbar">
                     <StackPanel Orientation="Horizontal" Margin="0,1">
                         <Button Width="22" Height="22" Padding="3" ToolTip.Tip="{DynamicResource Str.Toolbar.Tip.AddProject}" x:Name="AddProjectButton" AutomationProperties.AutomationId="Standard.AddProject">
                             <Button.Flyout>
@@ -249,12 +255,12 @@
                         <TextBlock VerticalAlignment="Center" Text="{CompiledBinding FocusedProjectUtil.FocusedComponentSize}" />
                         <Border Width="20" />
                     </StackPanel>
-                </ClassicBorderDecorator>
-                <ClassicBorderDecorator BorderStyle="ThinRaised" BorderThickness="1" DockPanel.Dock="Top"
-                                        IsVisible="{CompiledBinding Settings.IsEditToolbarVisible}"
-                                        HorizontalAlignment="Left"
-                                        AutomationProperties.AutomationId="EditToolbar"
-                                        Classes="toolbar">
+                </chrome:Bevel>
+                <chrome:Bevel Shape="ThinRaised" BorderThickness="1" DockPanel.Dock="Top"
+                              IsVisible="{CompiledBinding Settings.IsEditToolbarVisible}"
+                              HorizontalAlignment="Left"
+                              AutomationProperties.AutomationId="EditToolbar"
+                              Classes="toolbar">
                     <StackPanel Orientation="Horizontal" Margin="0,1">
                         <Button Width="22" Height="22" Padding="3" Focusable="False" Command="{x:Static vb:ApplicationCommands.ListPropertiesMethodsCommand}" ToolTip.Tip="{DynamicResource Str.Toolbar.Tip.ListPropertiesMethods}" AutomationProperties.AutomationId="Edit.ListPropertiesMethods">
                             <Path Data="{StaticResource Geo.Listproperties}" Fill="{DynamicResource IconInk}" Width="16" Height="16" Stretch="Uniform" />
@@ -296,12 +302,12 @@
                             <Path Data="{StaticResource Geo.Clearallbookmarks}" Fill="{DynamicResource IconInk}" Width="16" Height="16" Stretch="Uniform" />
                         </Button>
                     </StackPanel>
-                </ClassicBorderDecorator>
-                <ClassicBorderDecorator BorderStyle="ThinRaised" BorderThickness="1" DockPanel.Dock="Top"
-                                        IsVisible="{CompiledBinding Settings.IsDebugToolbarVisible}"
-                                        HorizontalAlignment="Left"
-                                        AutomationProperties.AutomationId="DebugToolbar"
-                                        Classes="toolbar">
+                </chrome:Bevel>
+                <chrome:Bevel Shape="ThinRaised" BorderThickness="1" DockPanel.Dock="Top"
+                              IsVisible="{CompiledBinding Settings.IsDebugToolbarVisible}"
+                              HorizontalAlignment="Left"
+                              AutomationProperties.AutomationId="DebugToolbar"
+                              Classes="toolbar">
                     <StackPanel Orientation="Horizontal" Margin="0,1">
                         <Button Width="22" Height="22" Padding="3" Command="{x:Static vb:ApplicationCommands.StartDefaultProjectCommand}" ToolTip.Tip="{DynamicResource Str.Toolbar.Tip.Start}" AutomationProperties.AutomationId="Debug.Start">
                             <Path Classes="play" Data="{StaticResource Geo.Play}" Fill="{StaticResource IconRun}" Width="16" Height="16" Stretch="Uniform" />
@@ -344,12 +350,12 @@
                             <Path Data="{StaticResource Geo.Callstack}" Fill="{DynamicResource IconInk}" Width="16" Height="16" Stretch="Uniform" />
                         </Button>
                     </StackPanel>
-                </ClassicBorderDecorator>
-                <ClassicBorderDecorator BorderStyle="ThinRaised" BorderThickness="1" DockPanel.Dock="Top"
-                                        IsVisible="{CompiledBinding Settings.IsFormEditorToolbarVisible}"
-                                        HorizontalAlignment="Left"
-                                        AutomationProperties.AutomationId="FormEditorToolbar"
-                                        Classes="toolbar">
+                </chrome:Bevel>
+                <chrome:Bevel Shape="ThinRaised" BorderThickness="1" DockPanel.Dock="Top"
+                              IsVisible="{CompiledBinding Settings.IsFormEditorToolbarVisible}"
+                              HorizontalAlignment="Left"
+                              AutomationProperties.AutomationId="FormEditorToolbar"
+                              Classes="toolbar">
                     <StackPanel Orientation="Horizontal" Margin="0,1">
                         <Button Width="22" Height="22" Padding="3" Command="{x:Static vb:ApplicationCommands.BringToFrontCommand}" ToolTip.Tip="{DynamicResource Str.Toolbar.Tip.BringToFront}" AutomationProperties.AutomationId="FormEditor.BringToFront">
                             <Path Data="{StaticResource Geo.Bringtofront}" Fill="{DynamicResource IconInk}" Width="16" Height="16" Stretch="Uniform" />
@@ -395,56 +401,8 @@
                             <Path Data="{StaticResource Geo.Lockcontrols}" Fill="{DynamicResource IconInk}" Width="16" Height="16" Stretch="Uniform" />
                         </ToggleButton>
                     </StackPanel>
-                </ClassicBorderDecorator>
+                </chrome:Bevel>
             </StackPanel>
-
-            <!-- Status bar (Win98-style sunken panels) -->
-            <ClassicBorderDecorator DockPanel.Dock="Bottom" BorderStyle="Raised" BorderThickness="1"
-                                    Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
-                                    Height="22"
-                                    AutomationProperties.AutomationId="StatusBar">
-                <DockPanel x:Name="StatusBarPanel" Margin="2,1">
-                    <!-- INS/OVR panel (rightmost) -->
-                    <ClassicBorderDecorator DockPanel.Dock="Right" BorderStyle="Sunken" BorderThickness="1"
-                                            MinWidth="50" Margin="1,0,0,0">
-                        <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" Margin="4,0"
-                                   FontSize="11"
-                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.WindowTextBrushKey}}">
-                            <TextBlock.Text>
-                                <MultiBinding Converter="{x:Static utils:StatusBarConverters.InsertModeConverter}">
-                                    <Binding Path="StatusBar.InsertMode" />
-                                    <DynamicResource ResourceKey="Str.StatusBar.Insert" />
-                                    <DynamicResource ResourceKey="Str.StatusBar.Overtype" />
-                                </MultiBinding>
-                            </TextBlock.Text>
-                        </TextBlock>
-                    </ClassicBorderDecorator>
-                    <!-- Ln / Col panel -->
-                    <ClassicBorderDecorator DockPanel.Dock="Right" BorderStyle="Sunken" BorderThickness="1"
-                                            MinWidth="120" Margin="1,0,0,0">
-                        <TextBlock VerticalAlignment="Center" Margin="4,0"
-                                   FontSize="11"
-                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.WindowTextBrushKey}}">
-                            <TextBlock.Text>
-                                <MultiBinding Converter="{x:Static utils:StatusBarConverters.LinColConverter}">
-                                    <Binding Path="StatusBar.Line" />
-                                    <Binding Path="StatusBar.Column" />
-                                    <DynamicResource ResourceKey="Str.StatusBar.LineColumn" />
-                                </MultiBinding>
-                            </TextBlock.Text>
-                        </TextBlock>
-                    </ClassicBorderDecorator>
-                    <!-- Message panel (fills remaining space) -->
-                    <ClassicBorderDecorator BorderStyle="Sunken" BorderThickness="1"
-                                            Margin="0,0,1,0">
-                        <TextBlock Text="{CompiledBinding StatusBar.Message}"
-                                   VerticalAlignment="Center" Margin="4,0"
-                                   FontSize="11"
-                                   TextTrimming="CharacterEllipsis"
-                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.WindowTextBrushKey}}" />
-                    </ClassicBorderDecorator>
-                </DockPanel>
-            </ClassicBorderDecorator>
 
             <!-- The documents a run printed, above the status bar (#7107). -->
             <printing:PrintedDocumentsBar DockPanel.Dock="Bottom" DataContext="{CompiledBinding PrintedDocuments}" />
@@ -464,6 +422,55 @@
                 </DockControl.Styles>
             </DockControl>
         </DockPanel>
+
+            <!-- Status bar (Win98-style sunken panels) -->
+            <chrome:Bevel Grid.Row="1" Shape="ThinRaised" BorderThickness="1"
+                          Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
+                          Height="22"
+                          AutomationProperties.AutomationId="StatusBar">
+                <DockPanel x:Name="StatusBarPanel" Margin="2,1">
+                    <!-- INS/OVR panel (rightmost) -->
+                    <chrome:Bevel DockPanel.Dock="Right" Shape="ThinSunken" BorderThickness="1"
+                                  MinWidth="50" Margin="1,0,0,0">
+                        <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" Margin="4,0"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.WindowTextBrushKey}}">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static utils:StatusBarConverters.InsertModeConverter}">
+                                    <Binding Path="StatusBar.InsertMode" />
+                                    <DynamicResource ResourceKey="Str.StatusBar.Insert" />
+                                    <DynamicResource ResourceKey="Str.StatusBar.Overtype" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </chrome:Bevel>
+                    <!-- Ln / Col panel -->
+                    <chrome:Bevel DockPanel.Dock="Right" Shape="ThinSunken" BorderThickness="1"
+                                  MinWidth="120" Margin="1,0,0,0">
+                        <TextBlock VerticalAlignment="Center" Margin="4,0"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.WindowTextBrushKey}}">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static utils:StatusBarConverters.LinColConverter}">
+                                    <Binding Path="StatusBar.Line" />
+                                    <Binding Path="StatusBar.Column" />
+                                    <DynamicResource ResourceKey="Str.StatusBar.LineColumn" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </chrome:Bevel>
+                    <!-- Message panel (fills remaining space) -->
+                    <chrome:Bevel Shape="ThinSunken" BorderThickness="1"
+                                  Margin="0,0,1,0">
+                        <TextBlock Text="{CompiledBinding StatusBar.Message}"
+                                   VerticalAlignment="Center" Margin="4,0"
+                                   FontSize="11"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.WindowTextBrushKey}}" />
+                    </chrome:Bevel>
+                </DockPanel>
+            </chrome:Bevel>
+        </Grid>
 
         <controls:MDIHostPanel Name="PART_ModalHost" IsVisible="{Binding #PART_ModalHost.Children.Count}">
             <Panel.Background>

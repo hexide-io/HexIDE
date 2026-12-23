@@ -43,7 +43,7 @@ it.
 - **What is requested:** `https://hexide.io/revocations.json` and its signature,
   `https://hexide.io/revocations.json.sig`. They are plain downloads with no identifier, settings or project
   information. After the first, the list is asked for with an `If-None-Match` header carrying the tag hexide.io gave
-  for the last list that verified, so an unchanged list isn't downloaded again. HexIDE keeps that tag in memory only.
+  for the list in use, so an unchanged list isn't downloaded again. HexIDE keeps that tag in memory only.
   hexide.io sees the requests' address and time, as any website does.
 - **When:** at every start with at least one add-in installed, before any add-in loads, and then about every hour
   while HexIDE runs. A default install counts, because HexIDE ships with the AI Chat add-in. At startup HexIDE
@@ -53,6 +53,11 @@ it.
   language servers and the rest of what it contributed, and it hears no more events. Its code stays loaded until
   HexIDE closes, so a notice names the add-in and offers to close HexIDE, through the usual prompts to save. The next
   start refuses it.
+- **A list HexIDE can't use:** HexIDE takes a list wholly or not at all. One that isn't signed by the root, can't be read in
+  full, or is older than the list in use changes nothing, and the check counts as failed. Nor is a list used that says it
+  was issued more than a day from now: the newest list wins, so a false one dated years ahead would keep every later list
+  out. If your computer's clock is more than a day slow, checks fail for the same reason, and what was already revoked stays
+  revoked.
 - **Seeing it work:** Options → Add-Ins says when the list was last checked and which list is in use, that the last
   check failed and when one last worked, or that checking is off.
 - **Turning it off:** set `revocationListUrl` to `""` in `settings.json`, in HexIDE's settings directory (see
