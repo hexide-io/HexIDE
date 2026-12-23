@@ -3840,10 +3840,12 @@ If the result stays unchanged, the control SHALL retain the original Unicode
 text, including characters the ANSI page can only approximate. A result one handler
 changed and a later one changed back SHALL count as changed. Each half of a surrogate
 pair SHALL deliver a KeyPress of its own, whether the halves arrive together or, as Windows
-sends them, apart. The pair SHALL be inserted intact when both were left unchanged and it
-fits. Otherwise only changed, nonzero replacements SHALL be inserted. A TextBox inside a
-UserControl SHALL follow its own handler's result, and a form's KeyPreview SHALL see the
-form's own controls placed in a UserControl. On a multibyte code page,
+sends them, apart, and no KeyPress SHALL run before the second half has arrived. The pair,
+which VB6 can't type, SHALL be inserted intact where it fits unless either KeyPress sets 0.
+A control's handlers, and the KeyPreview that sees its keys first, SHALL be those of the
+module that declares it, wherever it is placed: a form's control in a UserControl hears the
+form. In a UserControl, a control no module declares SHALL keep the character typed whatever
+its handler sets. On a multibyte code page,
 the runtime SHALL retain the existing typing path for non-ASCII input and the
 refusal for non-ASCII handler results. The measurements and the Unicode
 preservation decision are recorded in [#7939](https://github.com/hexide-io/HexIDE/issues/7939).

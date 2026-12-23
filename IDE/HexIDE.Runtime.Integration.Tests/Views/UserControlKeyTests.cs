@@ -71,13 +71,13 @@ public partial class UserControlKeyTests
         internal readonly List<VBCompileErrorException> CompileErrors = [];
         internal readonly List<VBRunTimeException> RunTimeErrors = [];
         internal Control Named(string name) => Window.GetLogicalDescendants().OfType<Control>().Single(c => VBProps.GetName(c) == name);
-        internal Run(string settings, string formCode = "", string controlCode = "", string child = "", bool plain = false, string? blocks = null, bool activate = false, string formSettings = "", IReadOnlyDictionary<int, byte[]>? frxBlobs = null, string controlName = "Dial", string? innerCode = null, string formType = "VB.Form", string? outerSettings = null)
-            : this(BuildForm(settings, formCode, controlCode, child, plain, blocks, formSettings, frxBlobs, controlName, innerCode, formType, outerSettings), activate)
+        internal Run(string settings, string formCode = "", string controlCode = "", string child = "", bool plain = false, string? blocks = null, bool activate = false, string formSettings = "", IReadOnlyDictionary<int, byte[]>? frxBlobs = null, string controlName = "Dial", string? innerCode = null, string formType = "VB.Form", string? outerSettings = null, string outerCode = "")
+            : this(BuildForm(settings, formCode, controlCode, child, plain, blocks, formSettings, frxBlobs, controlName, innerCode, formType, outerSettings, outerCode), activate)
         {
         }
 
         private static FormDefinition BuildForm(string settings, string formCode, string controlCode, string child, bool plain,
-            string? blocks, string formSettings, IReadOnlyDictionary<int, byte[]>? frxBlobs, string controlName, string? innerCode, string formType, string? outerSettings)
+            string? blocks, string formSettings, IReadOnlyDictionary<int, byte[]>? frxBlobs, string controlName, string? innerCode, string formType, string? outerSettings, string outerCode)
         {
             var project = new ProjectDefinition(VBProjectType.EXE, "P");
             var registry = new Dictionary<string, ComponentBaseClass>();
@@ -97,7 +97,7 @@ public partial class UserControlKeyTests
                 AddControl("Inner", "", innerCode);
             AddControl(controlName, settings, controlCode);
             if (outerSettings is not null)
-                AddControl("Outer", outerSettings, "");
+                AddControl("Outer", outerSettings, outerCode);
             if (plain)
                 AddControl("Plain", "", controlCode);
             var form = new FormDeserializer().Deserialize(project,

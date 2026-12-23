@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
@@ -70,14 +69,27 @@ internal static class TextBoxKeyEvents
         };
     }
 
+    // The module that declares the control, whose handlers and KeyPreview hear its keys. One placed in a UserControl belongs to the
+    // form, or the UserControl, that UserControl is on (#7939). Where none declares it, the nearest.
+    private static (IModuleExecutionRoot? Root, bool Declares) ModuleOf(Control box)
+    {
+        var name = VBProps.GetName(box) ?? "";
+        IModuleExecutionRoot? nearest = null;
+        foreach (var root in box.GetLogicalAncestors().OfType<IModuleExecutionRoot>())
+        {
+            nearest ??= root;
+            var context = root is VBUserControl control ? control.Context : (root as IFormView)?.Context;
+            if (context is not null && context.ExecutionContext.TryInspectVariable(context.InstanceEnv, name, out var declared)
+                && (ReferenceEquals(declared.Value, box) || declared.Value is ControlArrayGroup group && group.Elements.Values.Contains(box)))
+                return (root, true);
+        }
+        return (nearest, false);
+    }
+
     /// <param name="changed">Called when a handler gives the code back as another, even if a later one changes it back.</param>
     internal static void Deliver(Control box, EventClass ev, int code, int? shift, Action<int> completed, Action? changed = null)
     {
-        var root = box.FindLogicalAncestorOfType<IModuleExecutionRoot>();
-        // A form's control placed in a UserControl is still the form's, KeyPreview and all.
-        if (root is VBUserControl holder && ControlEvents.DeclaringRoot(box) is VBWindowContext declaring && !ReferenceEquals(declaring, holder.Context)
-            && FormRoot.View(declaring.Window) is IModuleExecutionRoot form)
-            root = form;
+        var (root, declares) = ModuleOf(box);
         void Control(int value)
         {
             if (value == 0)
@@ -106,6 +118,13 @@ internal static class TextBoxKeyEvents
                 args.Add(new Vb6Value(current));
                 if (shift is { } mask)
                     args.Add(new Vb6Value(mask));
+                // Which module a control made at run time belongs to isn't certain in a UserControl: its handler runs, unheeded.
+                if (!declares && handler.Root is VBUserControl)
+                {
+                    handler.Root.ExecuteSub(handler.Name, args);
+                    Next(i + 1, current);
+                    return;
+                }
                 handler.Root.ExecuteKeyboardEvent(handler.Name, args, writable, result =>
                 {
                     if (result != current)
@@ -134,13 +153,13 @@ internal static class TextBoxKeyEvents
 
     internal static bool HasNonAscii(string text) => text.Any(character => character > 127);
 
-    // The first half of an emoji that its KeyPress left alone. Windows sends the second as input of its own.
-    private static readonly ConditionalWeakTable<Control, StrongBox<char>> Halves = new();
+    // The first half of an emoji, until the second arrives: Windows sends each as input of its own. No handler runs between them.
+    private static (Control Target, char High)? firstHalf;
 
     /// <summary>
     /// Raises KeyPress for each character of the input, with its code in the program's ANSI code page, and types what comes of it
     /// (#7939): nothing for 0, the character of a code a handler chose, and otherwise what was typed, whatever its code reads as.
-    /// Each half of an emoji is a character here, as in VB6, and the emoji is typed when both were left alone.
+    /// Each half of an emoji raises a KeyPress, as in VB6. The emoji, which VB6 can't type, goes in whole unless either is set to 0.
     /// </summary>
     /// <param name="deliver">Raises one KeyPress: the code, what to call when a handler changes it, and what to call with the result.</param>
     /// <param name="type">Types text into the control, or null for a form with no control to type into.</param>
@@ -149,6 +168,8 @@ internal static class TextBoxKeyEvents
         if (e.Text is not { Length: > 0 } text)
             return;
         var ansi = VB6BuiltIns.AnsiText();
+        var held = firstHalf;
+        firstHalf = null;
         if (type is not null)
         {
             // #1509: multibyte KeyAscii is unmeasured. Leave the entire input to the host as before.
@@ -156,32 +177,47 @@ internal static class TextBoxKeyEvents
                 return;
             e.Handled = true;
         }
-        foreach (var unit in text)
+        if (text is [var half] && char.IsSurrogate(half))
         {
+            if (char.IsHighSurrogate(half))
+            {
+                firstHalf = (target, half);
+                return;
+            }
+            if (held is not { } first || !ReferenceEquals(first.Target, target))
+                return;
+            text = new string([first.High, half]);
+        }
+        for (var i = 0; i < text.Length; i++)
+        {
+            var unit = text[i];
             if (type is null)
             {
                 // A form with no focused control has no text effect and still leaves control characters to its key route.
                 if (unit >= ' ' && (ansi.IsSingleByte || unit <= 127))
                     deliver(VB6BuiltIns.AscInCodePage(unit, ansi), () => { }, _ => { });
-                continue;
             }
-            var changed = false;
-            deliver(VB6BuiltIns.AscInCodePage(unit, ansi), () => changed = true, result =>
+            else if (char.IsSurrogatePair(text, i))
             {
-                var half = Halves.TryGetValue(target, out var waiting) ? waiting.Value : (char?)null;
-                Halves.Remove(target);
-                if (changed)
+                var pair = text.Substring(i++, 2);
+                var (left, refused) = (2, false);
+                foreach (var one in pair)
+                    deliver(VB6BuiltIns.AscInCodePage(one, ansi), () => { }, result =>
+                    {
+                        refused |= result == 0;
+                        if (--left == 0 && !refused)
+                            type(pair);
+                    });
+            }
+            else
+            {
+                var changed = false;
+                deliver(VB6BuiltIns.AscInCodePage(unit, ansi), () => changed = true, result =>
                 {
-                    if (ReplacementText(result, ansi) is { } replacement)
-                        type(replacement);
-                }
-                else if (char.IsHighSurrogate(unit))
-                    Halves.Add(target, new StrongBox<char>(unit));
-                else if (!char.IsLowSurrogate(unit))
-                    type(unit.ToString());
-                else if (half is { } first)
-                    type(new string([first, unit]));
-            });
+                    if ((changed ? ReplacementText(result, ansi) : unit.ToString()) is { } typed)
+                        type(typed);
+                });
+            }
         }
     }
 

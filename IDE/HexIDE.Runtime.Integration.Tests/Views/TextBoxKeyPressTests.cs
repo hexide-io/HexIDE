@@ -106,12 +106,13 @@ public class TextBoxKeyPressTests
 
     [AvaloniaTheory]
     [InlineData("ł", "KeyAscii = Asc(\"L\")", "L", "P108,C")]
-    [InlineData("😀", "KeyAscii = Asc(\"L\")", "LL", "P63,C,P63,C")]
-    [InlineData("😀", "If Seen = 1 Then KeyAscii = Asc(\"L\")", "L", "P63,C,P63")]
-    [InlineData("😀", "If Seen = 2 Then KeyAscii = Asc(\"L\")", "L", "P63,P63,C")]
+    [InlineData("😀", "KeyAscii = Asc(\"L\")", "😀", "P63,P63,C")]
+    [InlineData("😀", "If Seen = 1 Then KeyAscii = Asc(\"L\")", "😀", "P63,P63,C")]
+    [InlineData("😀", "If Seen = 2 Then KeyAscii = Asc(\"L\")", "😀", "P63,P63,C")]
+    [InlineData("😀", "If Seen = 1 Then DoEvents", "😀", "P63,P63,C")]
     [InlineData("😀", "If Seen = 1 Then KeyAscii = 0", "", "P63,P63")]
     [InlineData("😀", "If Seen = 2 Then KeyAscii = 0", "", "P63,P63")]
-    public void A_changed_pair_never_types_an_unchanged_half(string typed, string handler, string expected, string events) =>
+    public void An_emoji_goes_in_whole_unless_a_KeyPress_is_set_to_0(string typed, string handler, string expected, string events) =>
         RunAnsiKey(typed, expected, events, keyPress: handler);
 
     [AvaloniaTheory]
@@ -144,10 +145,43 @@ public class TextBoxKeyPressTests
     // Windows sends each half as input of its own.
     [AvaloniaTheory]
     [InlineData("", "a😀b")]
+    [InlineData("If Seen = 2 Then DoEvents", "a😀b")]
     [InlineData("If Seen = 2 Then KeyAscii = 0", "ab")]
     [InlineData("If Seen = 3 Then KeyAscii = 0", "ab")]
     public void An_emoji_whose_halves_arrive_apart_is_typed_whole_or_not_at_all(string handler, string expected) =>
         RunAnsiKey("a😀b", expected, expected.Length > 2 ? "P97,C,P63,P63,C,P98,C" : "P97,C,P63,P63,P98,C", keyPress: handler, apart: true);
+
+    // Each half is held for the box it was typed into, so halves of two emoji never meet.
+    [AvaloniaFact]
+    public void Halves_typed_into_two_boxes_make_no_emoji()
+    {
+        using var run = new UserControlKeyTests.Run("", blocks: UserControlKeyTests.Block("VB.TextBox", "One", 0)
+            + UserControlKeyTests.Block("VB.TextBox", "Two", 1));
+        var (one, two) = (Box(run, "One"), Box(run, "Two"));
+        (one.Text, two.Text) = ("", "");
+        foreach (var (box, half) in new[] { (one, "😀"[0]), (two, "😀"[1]), (one, "😀"[1]), (one, "😀"[0]), (one, 'x'), (one, "😀"[1]) })
+        {
+            box.Focus();
+            run.Window.KeyTextInput(half.ToString());
+            Dispatcher.UIThread.RunJobs();
+        }
+        (one.Text + "|" + two.Text).Should().Be("x|");
+    }
+
+    // The outer UserControl declares the TextBox and puts it in the inner one, which has a handler of the same name.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_TextBox_placed_in_a_nested_UserControl_hears_the_module_that_declares_it(bool innerHandler)
+    {
+        const string handler = "Private Sub Inside_KeyPress(KeyAscii As Integer)\nDebug.Print \"{0}\" & KeyAscii\nKeyAscii = {1}\nEnd Sub\n";
+        using var run = new UserControlKeyTests.Run("ControlContainer = -1", controlName: "Inner",
+            controlCode: innerHandler ? string.Format(handler, "inner ", 65) : "",
+            outerSettings: UserControlKeyTests.Block("P.Inner", "Holder", 0, UserControlKeyTests.Block("VB.TextBox", "Inside", 0)),
+            outerCode: string.Format(handler, "outer ", 163), blocks: UserControlKeyTests.Block("P.Outer", "Outer1", 0));
+        Type(run, "Inside", "é", "£");
+        run.Lib.Printed.Select(value => value.Value).Should().Equal("outer 233");
+    }
 
     // The control's handler asked for an l, though the ł typed reads as one too.
     [AvaloniaFact]
@@ -180,12 +214,15 @@ public class TextBoxKeyPressTests
         run.Lib.Printed.Select(value => value.Value).Should().Equal(events.Split(','));
     }
 
+    private static VBTextBox Box(UserControlKeyTests.Run run, string name) =>
+        run.Window.GetVisualDescendants().OfType<VBTextBox>().Single(b => VBProps.GetName(b) == name);
+
     private static void Type(UserControlKeyTests.Run run, string name, string text, string expected)
     {
         try
         {
             Vb6TextEncoding.SimulateHostCodePage(1252);
-            var box = run.Window.GetVisualDescendants().OfType<VBTextBox>().Single(b => VBProps.GetName(b) == name);
+            var box = Box(run, name);
             box.Text = "";
             box.Focus();
             Dispatcher.UIThread.RunJobs();
