@@ -534,7 +534,7 @@ public class CodeTrustTests : IDisposable
         engine.Prepared.Should().Be(1);
         runner.EndProject();
 
-        _ = runner.MayStartExternalSessionAsync(File("launch.json"));
+        _ = MayStart(File("launch.json"));
         runner.AskingToRun!.Select(file => Path.GetFileName(file.Path)).Should().Equal("Report.dsr");
     }
 
