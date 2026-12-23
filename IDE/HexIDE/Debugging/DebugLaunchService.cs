@@ -76,7 +76,7 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
     /// <summary>Adds an add-in's launch.</summary>
     /// <param name="originId">The add-in's id, which keys the remembered choice of the launch.</param>
     /// <param name="origin">The add-in's title, which names the launch in the Run menu.</param>
-    /// <returns>What takes it out again.</returns>
+    /// <returns>What takes it out again, and ends the session it started, if that's running (#3198).</returns>
     /// <exception cref="ArgumentException">It has no title, or nothing makes its configuration.</exception>
     /// <exception cref="InvalidOperationException">The add-in contributed a launch with that title already.</exception>
     public IDisposable Register(AddinDebugLaunch launch, string originId, string origin) => Register(launch, originId, origin, null);
@@ -106,7 +106,9 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
         {
             bool removed;
             lock (_gate) removed = _launches.Remove(contributed);
-            if (removed) LaunchesChanged?.Invoke();
+            if (!removed) return;
+            try { debugger.EndIfStartedBy(contributed); }
+            finally { LaunchesChanged?.Invoke(); }
         });
         // An add-in whose initialisation fails has its launch taken out with its other contributions.
         AddinInitializationScope.Record(handle.Dispose);
@@ -214,16 +216,23 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
     /// that fails to be made, or is refused, ends the start as a launch file that fails does.
     /// </summary>
     /// <remarks>
+    /// A launch taken out since it was chosen is refused.
     /// The add-in's trust is checked before it is asked for the configuration, and again once it has made it, before
-    /// anything is started: an add-in disabled or revoked meanwhile starts nothing, and the start fails naming it.
+    /// anything is started: an add-in disabled or revoked meanwhile starts nothing, and the start fails naming it. From when
+    /// it starts, the session ends if the launch is taken out.
     /// </remarks>
     public Task StartAsync(ContributedDebugLaunch launch, ProjectDefinition project)
     {
         ArgumentNullException.ThrowIfNull(launch);
         ArgumentNullException.ThrowIfNull(project);
         var described = AddinProjectService.Describe(project);
-        return debugger.StartAsync(async token =>
+        return debugger.StartAsync(launch, async token =>
         {
+            // In here, once the session knows its launch: one taken out before this is refused, and one taken out after it ends
+            // the session. A question asked before the start can hold a launch that has gone since (#3198).
+            bool offered;
+            lock (_gate) offered = _launches.Any(known => ReferenceEquals(known, launch));
+            if (!offered) throw new InvalidOperationException(debugger.RefusalOf(launch));
             launch.CheckTrust?.Invoke();
             var made = await launch.Launch.CreateConfigurationAsync(described, token);
             launch.CheckTrust?.Invoke();

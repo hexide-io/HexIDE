@@ -90,6 +90,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/CompanionTextReadTests.cs` | split |
 | `Projects/ConflictingFormNamesTests.cs` | split |
 | `Projects/ContributedFormTests.cs` | split |
+| `Projects/ContributedModuleTextTests.cs` | split |
 | `Projects/ContributedProjectFileTests.cs` | split |
 | `Projects/ContributedProjectTests.cs` | split |
 | `Projects/DesignerHalfSaveTests.cs` | split |
@@ -124,6 +125,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/OuterLineFormSaveTests.cs` | split |
 | `Projects/OwnFileLinkSaveTests.cs` | split |
 | `Projects/PostLoadMemberExistsTests.cs` | split |
+| `Projects/ProgramPlaceTests.cs` | split |
 | `Projects/ProjectFileEditingTests.cs` | split |
 | `Projects/ProjectFileFormatSeamTests.cs` | split |
 | `Projects/ProjectFilePickerTests.cs` | split |

@@ -291,7 +291,12 @@ public partial class ProjectDefinition : INotifyPropertyChanged
     public IReadOnlyList<RefusedPath> RefusedMembers => refusedMembersView ??= refusedMembers.AsReadOnly();
 
     /// <summary>Records a member the load refused, as the project's file wrote it and where that leads, joined by text alone.</summary>
-    public void RecordRefusedMember(string written, string where) => refusedMembers.Add(new RefusedPath(written, where));
+    public void RecordRefusedMember(string written, string where)
+    {
+        refusedMembers.Add(new RefusedPath(written, where));
+        // One recorded on a project already open holds it from here on, and a language server may have been told about it (#7906).
+        OnPropertyChanged(nameof(RefusedMembers));
+    }
 
     // The folder those lines, and each related document's original line, name their files relative to: the folder of
     // the project file they were read from. It stays put when the project file moves, so a Save As to another folder

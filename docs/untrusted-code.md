@@ -29,7 +29,8 @@ it runs code that came from outside your computer (#1121).
 - **Nothing else is remembered between sessions.** There's no "don't ask again" beyond the Yes kept in the file.
 - **`HexIDE.Standalone` refuses a project's sources from outside this computer** (#7015), whether it's given the
   project to run in a window or with `--headless`. It can't ask, so it names the files and runs nothing unless it's also
-  given `--allow-downloaded`. A program made with File > Make is the runner under the program's own name, running its
+  given `--allow-downloaded`. A project packed as a `.dll` is asked about by that file's own mark, before it's unpacked
+  (#7951). A program made with File > Make is the runner under the program's own name, running its
   own archive: that's your own executable, which Windows' marks cover as for any program, so it doesn't refuse.
 
 **A save keeps the mark until you allow the code to run** (#7511). Saving a downloaded module, saving it under a new
@@ -48,6 +49,24 @@ with no file of its own is taken as downloaded.
 
 `HexIDE.Standalone --allow-downloaded` runs the code once and removes nothing.
 
+## Where a program is made
+
+A project file names the folder and the file name its program is made with (`Path32` and `ExeName32`). HexIDE's own Make shows
+a save dialog. Two things show none: Make Project Group with its default options, and building with VB6, whether from File > Make,
+File > Make With, Run > Start Once With, or F5 when it's set to make and start. So they ask, with **No** as the default button,
+before they:
+
+- **make a program outside the project's folder and the open group's.** When one of those folders is a drive's root, or your
+  home folder or one that holds it, only files directly in it count as inside. The question gives the full path, following any link
+  on the way. A Yes covers making and starting that project's program in that folder, and is remembered until you forget it in
+  **Tools > Options > Outside project folders**;
+- **use a program folder on another computer** (#5930), which has a question of its own, answered separately for making a
+  program and for starting it;
+- **replace a file.** Make Project Group asks once, before its first build, and doesn't ask about a file HexIDE made there for
+  that project and that hasn't changed since. The other commands ask as they did before.
+
+If the folder or what's in it changes after you answer, HexIDE asks again, or stops without writing.
+
 ## Language servers
 
 A language server reads a project's files itself, with your rights, and follows the paths they name, which can lead to
@@ -65,8 +84,9 @@ other computers. So a server you've attached, one that isn't HexIDE's own, waits
   shows it as waiting for the project's code-trust answer, and its Restart button doesn't start it: a restart isn't an
   answer.
 - **A server already told about a project that comes to wait is stopped**, and started again only for what it may still
-  be told. That happens when you add a downloaded module to a project the server has open, for instance. If that project
-  was all it served, it waits with the project.
+  be told. That happens when you add a downloaded module to a project the server has open, for instance, or when HexIDE
+  recovers a downloaded form after a crash. If that project was all it served, it waits with the project. A server that
+  can be told a folder has gone is told that instead, unless it started in that folder or has one of its documents open.
 - **HexIDE's own VB6 server serves the project throughout.** It reads the project file's entries as text and opens none
   of the paths they name. An entry in `lsp-servers.json` that reuses its name with a command of its own is treated as
   someone else's server.

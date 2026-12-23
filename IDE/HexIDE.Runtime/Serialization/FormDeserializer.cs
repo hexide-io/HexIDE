@@ -357,13 +357,14 @@ public class FormDeserializer
         var tabIndexes = new List<(int Saved, Action<int>? Write)>();
         var mdiChildLines = rootComponent.OrderedRawProperties.Find(p => p.Name.Equals("MDIChild", StringComparison.OrdinalIgnoreCase)).RawLines;
         var isMdiChild = mdiChildLines is { Count: > 0 } && MenuMembers.IsMdiChildLine(mdiChildLines[0]);
+        var aligned = new AlignedControls(rootComponent, extraComponents, () => AlignedControlSearches++);
         var expansion = projectControlExpansion;
         var limits = expansionLimits ?? UserControlExpansion.DefaultLimits(rootType);
         var remainingControls = limits.Controls;
         var expandedCopyBlocked = false;
         if (limits.RereadCopyControls is { } copyBudget)
         {
-            var ownControls = CountLocalControls(rootComponent, extraComponents, isMdiChild);
+            var ownControls = CountLocalControls(rootComponent, extraComponents, isMdiChild, aligned);
             expandedCopyBlocked = ownControls > copyBudget;
             remainingControls = Math.Min(remainingControls, copyBudget - ownControls);
         }
@@ -385,8 +386,8 @@ public class FormDeserializer
                 errorSink.LogError("Str.ProjectLoad.MissingRecord", "Property '{0}' in '{1}' cites a record its companion does not hold, so the form cannot be saved.", property, control);
         }
 
-        // The containers whose ScaleMode lines aren't one VB6 was measured on (#7707).
-        var unmeasuredScales = new HashSet<ComponentInstance>();
+        // The scale each component's ScaleMode lines give its controls, left out where VB6 wasn't measured on them (#7707, #7773).
+        var declaredScales = new Dictionary<ComponentInstance, VBScaleMode>();
 
         // depth: the form itself is 1, its direct children 2, and so on — the same counting the
         // unfaithful-save gate uses. parent is null only for the form.
@@ -466,8 +467,8 @@ public class FormDeserializer
                 // warning used to tell the user, as the project opened, that a control which works did not (#1084, #2327).
                 if (exceededLimit is { } limit)
                     new UserControlExpansion.Refusal(serializedComponent.Name, serializedComponent.Type, limit).Log(errorSink);
-                else if (RunsWhenCarried(serializedComponent, rootComponent, extraComponents,
-                    parent.BaseClass is FormComponentClass, isMdiChild))
+                else if (RunsWhenCarried(serializedComponent, rootType, extraComponents,
+                    parent.BaseClass is FormComponentClass, isMdiChild, aligned))
                     parent.SetProperty(CarriedRuntimeControlCountProperty,
                         UserControlExpansion.AddControls(parent.GetPropertyOrDefault(CarriedRuntimeControlCountProperty), 1));
                 else
@@ -489,8 +490,8 @@ public class FormDeserializer
             }
 
             var instance = new ComponentInstance(componentClass, serializedComponent.Name);
-            if (!DeclaresOneKnownScale(serializedComponent))
-                unmeasuredScales.Add(instance);
+            if (DeclaredScale(serializedComponent) is { } declaredScale)
+                declaredScales[instance] = declaredScale;
             // A missing companion record drops the raw property below. The runtime still has to refuse a read of it, on a
             // Form or an MDIForm (#6401, #6489).
             if (parent is null
@@ -576,11 +577,16 @@ public class FormDeserializer
             double? rootScaleHeight = null;
 
             // The parent has already loaded its scale and raw lines by the time we reach its children.
-            var measuredScale = parent is null || !unmeasuredScales.Contains(parent);
+            var containerScale = VBScaleMode.Twip;
+            var measuredScale = parent is null || declaredScales.TryGetValue(parent, out containerScale);
             VBScaleMode? positionScale = parent?.BaseClass switch
             {
+                // A Frame's controls are in twips whatever the form's scale (#7771, oracle PR #7779).
+                FrameComponentClass => VBScaleMode.Twip,
+                PictureBoxComponentClass when measuredScale => containerScale,
+                FormComponentClass when rootComponent.Type == "VB.Form" && measuredScale => containerScale,
                 FormComponentClass when rootComponent.Type == "VB.Form" => (VBScaleMode)(form.Scale?.Mode ?? (int)VBScaleMode.Twip),
-                PictureBoxComponentClass => (VBScaleMode)(VBLoader.RawNumber(parent, "ScaleMode") ?? (int)VBScaleMode.Twip),
+                PictureBoxComponentClass => (VBScaleMode)(VBLoader.SavedScaleMode(parent) ?? (int)VBScaleMode.Twip),
                 _ => null,
             };
             Dictionary<PropertyClass, LoadedPosition>? loadedPositions = null;
@@ -1357,9 +1363,13 @@ public class FormDeserializer
 
             bool ZeroOrMissing(string name) => VBLoader.RawDouble(instance, name) == 0 || !HasPropertyLine(serializedComponent, name);
 
-            // Snap the form-level ListBox shapes measured in #6227 and #6493.
-            if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
-                && savedListHeight is { } savedHeight && instance.GetPropertyOrDefault(VBProperties.HeightProperty) is >= 8 and var listHeight
+            // Snap the ListBox shapes measured in #6227 and #6493 on a form, and in #7772 (oracle PR #7779) in a Frame or a
+            // PictureBox, down to a height of two pixels.
+            if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form"
+                && (ReferenceEquals(parent, components[0])
+                    || parent?.BaseClass is FrameComponentClass or PictureBoxComponentClass && measuredScale)
+                && savedListHeight is { } savedHeight
+                && instance.GetPropertyOrDefault(VBProperties.HeightProperty) is var listHeight && listHeight >= (measuredScale ? 2 : 8)
                 && (HasPropertyLine(serializedComponent, "Style") ? VBLoader.RawDouble(instance, "Style") : 0) is (0 or 1) and var listStyle
                 && (!HasPropertyLine(serializedComponent, "IntegralHeight")
                     || VBLoader.RawDouble(instance, "IntegralHeight") is { } integralHeight && double.IsFinite(integralHeight) && integralHeight != 0)
@@ -1375,7 +1385,8 @@ public class FormDeserializer
                     && (savedHeight == Math.Truncate(savedHeight)
                         || measuredScale && WholePositionTwips(savedHeight, positionScale, measuredScale) is not null)
                     || multiSelect is (VBMultiSelect.None or VBMultiSelect.Simple or VBMultiSelect.Extended)
-                    && listStyle == 0 && ZeroOrMissing("Columns") && listFont.IsPlainDefault() && HasScale(rootComponent, VBScaleMode.Twip))
+                    && listStyle == 0 && ZeroOrMissing("Columns") && listFont.IsPlainDefault()
+                    && measuredScale && (positionScale == VBScaleMode.Twip || parent?.BaseClass is PictureBoxComponentClass))
                 && ListBoxRowHeights.Find(listFont) is { } row)
                 instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row, listStyle == 1));
 
@@ -1725,13 +1736,27 @@ public class FormDeserializer
         && !root.OrderedRawProperties.Any(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
             is "Left" or "Top" or "Width" or "Height");
 
-    // No ScaleMode line, which is twips, or one that names a scale VB6 has.
-    private static bool DeclaresOneKnownScale(VBSerializedComponent component)
+    // The scale VB6's IDE gives a container's controls (#7773, oracle PR #7779): twips with no ScaleMode line, or where the
+    // only one can't be read, which a negative or fractional number and True can't; otherwise the last line's, a number
+    // above VB6's own scales counting as a user scale. Null for what wasn't measured: a line it can't read beside others,
+    // and a number above 100.
+    private static VBScaleMode? DeclaredScale(VBSerializedComponent component)
     {
         var lines = component.OrderedRawProperties.Count(p => p.Name.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase));
-        return lines == 0 || lines == 1 && component.PropertyAssignments.Any(p =>
-            p.Key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase) && TryReadNumber(p.Value, out var mode)
-            && mode == Math.Truncate(mode) && Enum.IsDefined((VBScaleMode)(int)mode));
+        VBScaleMode? last = VBScaleMode.Twip;
+        var read = 0;
+        foreach (var (key, value) in component.PropertyAssignments)
+        {
+            if (!key.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!TryReadNumber(value, out var mode) || mode < 0 || mode != Math.Truncate(mode))
+                return lines == 1 ? VBScaleMode.Twip : null;
+            if (mode > 100)
+                return null;
+            last = mode > (int)VBScaleMode.Centimiter ? VBScaleMode.User : (VBScaleMode)(int)mode;
+            read++;
+        }
+        return read == lines ? last : lines == 1 ? VBScaleMode.Twip : null;
     }
 
     private static bool HasScale(VBSerializedComponent root, VBScaleMode scale) =>
@@ -1870,10 +1895,9 @@ public class FormDeserializer
         && component.PropertyAssignments.FindLast(p => p.Key.Equals("Align", StringComparison.OrdinalIgnoreCase)).Value is 1 or 2
         && component.PropertyAssignments.FindLast(p => p.Key.Equals("Index", StringComparison.OrdinalIgnoreCase)).Value is int;
 
-    private static bool RunsWhenCarried(VBSerializedComponent component, VBSerializedComponent root,
-        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool directlyOnRoot, bool isMdiChild)
+    private static bool RunsWhenCarried(VBSerializedComponent component, string rootType,
+        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool directlyOnRoot, bool isMdiChild, AlignedControls aligned)
     {
-        var rootType = root.Type;
         var holdsControls = component.SubComponents.Count != 0;
         var inArray = component.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase));
         if (inArray && component.Type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
@@ -1895,7 +1919,7 @@ public class FormDeserializer
         {
             null or 1 or 2 => true,
             int edge and (0 or 3 or 4) => rootType == "VB.Form" && !isMdiChild
-                && CanRunSavedHeldToolbar(component, root, edge, extraComponents),
+                && CanRunSavedHeldToolbar(component, edge, aligned),
             _ => false,
         };
         return canRunAtAlignment
@@ -1924,8 +1948,7 @@ public class FormDeserializer
         }
     }
 
-    private static bool CanRunSavedHeldToolbar(VBSerializedComponent toolbar, VBSerializedComponent root, int align,
-        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents)
+    private static bool CanRunSavedHeldToolbar(VBSerializedComponent toolbar, int align, AlignedControls aligned)
     {
         object? Saved(string name) => toolbar.PropertyAssignments.FindLast(p => p.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
         if (Saved("Visible") is 0
@@ -1934,7 +1957,7 @@ public class FormDeserializer
             return false;
         if (align == 0)
             return true;
-        if (Saved("Style") is 1 || Saved("Wrappable") is 0 || root.SubComponents.Any(HasAlignedControl))
+        if (Saved("Style") is 1 || Saved("Wrappable") is 0 || aligned.AnyBut(toolbar))
             return false;
 
         for (var index = 1; index <= count; index++)
@@ -1942,11 +1965,35 @@ public class FormDeserializer
                 || button.GetValueOrDefault("Caption") is not (null or ""))
                 return false;
         return true;
+    }
 
-        bool HasAlignedControl(VBSerializedComponent other) =>
-            other != toolbar && HasAlignment(other) || other.SubComponents.Any(HasAlignedControl);
+    /// <summary>How often a form's aligned controls were looked for, for a test: once at most for each form read (#7932).</summary>
+    internal int AlignedControlSearches { get; private set; }
 
-        bool HasAlignment(VBSerializedComponent other)
+    /// <summary>
+    /// Whether a form holds a control aligned to an edge, beside the one that asks. Looked for once, when first asked: every
+    /// held side Toolbar asks, and a form can hold thousands (#7932). The first two are enough to answer for any of them.
+    /// </summary>
+    private sealed class AlignedControls(VBSerializedComponent root, IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents,
+        Action searching)
+    {
+        private VBSerializedComponent[]? firstTwo;
+
+        internal bool AnyBut(VBSerializedComponent asking)
+        {
+            if (firstTwo is null)
+            {
+                searching();
+                firstTwo = [.. root.SubComponents.SelectMany(AndBelow).Where(HasAlignment).Take(2)];
+            }
+            return firstTwo.Any(control => control != asking);
+        }
+
+        // As deep as a form nests, which is cut to VB6's limit before this is asked.
+        private static IEnumerable<VBSerializedComponent> AndBelow(VBSerializedComponent control) =>
+            control.SubComponents.SelectMany(AndBelow).Prepend(control);
+
+        private bool HasAlignment(VBSerializedComponent other)
         {
             if (other.Type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
             {
@@ -1969,7 +2016,7 @@ public class FormDeserializer
     }
 
     private static int CountLocalControls(VBSerializedComponent root,
-        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool isMdiChild)
+        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool isMdiChild, AlignedControls aligned)
     {
         // Reserve space for the reread definition's own controls before spending any ancestor's budget on placements.
         var count = 0;
@@ -1981,7 +2028,7 @@ public class FormDeserializer
             var componentClass = ModelledClass(component, extraComponents);
             if (componentClass is null)
             {
-                if (RunsWhenCarried(component, root, extraComponents, directlyOnRoot, isMdiChild))
+                if (RunsWhenCarried(component, root.Type, extraComponents, directlyOnRoot, isMdiChild, aligned))
                     count = UserControlExpansion.AddControls(count, 1);
                 continue;
             }
@@ -2168,15 +2215,18 @@ public class FormDeserializer
 
     // The container's scale decides how a fractional .frm position becomes whole twips: a twips one rounds, and any other
     // truncates toward zero (#4988, oracle PR #5161; #7707, oracle PRs #7749 and #7755 for every scale).
-    // Only a container declaring one scale VB6 has was measured on the other five, so any other keeps its fraction there.
+    // A container whose ScaleMode lines weren't measured (DeclaredScale) keeps what was done before.
     private static double? WholePositionTwips(double twips, VBScaleMode? scale, bool measuredScale)
     {
         var truncated = Math.Truncate(twips);
         if (scale == VBScaleMode.Twip)
             return twips == truncated ? twips : Math.Round((float)twips, MidpointRounding.ToEven);
 
-        // A value that crosses a whole twip when converted to Single is unmeasured in these scales.
-        if ((scale is VBScaleMode.Pixel or VBScaleMode.User || measuredScale && scale is not null)
+        // The value becomes a Single first, so 652.99999 is 653 and 121.99999 is 121 (#7773, oracle PR #7779).
+        if (measuredScale && scale is not null)
+            return twips == truncated ? twips : Math.Truncate((float)twips);
+
+        if (scale is VBScaleMode.Pixel or VBScaleMode.User
             && (twips == truncated || Math.Truncate((float)twips) == truncated))
             return truncated;
 

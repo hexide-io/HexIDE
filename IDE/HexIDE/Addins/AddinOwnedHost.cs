@@ -13,6 +13,14 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
     : IHexIdeHost
 {
     private readonly Func<bool> _withdrawn = withdrawn ?? (() => false);
+    private readonly AddinCalls _calls = CallsOf(host, origin, withdrawn);
+
+    private static AddinCalls CallsOf(IHexIdeHost host, AddinOrigin origin, Func<bool>? withdrawn) =>
+        new(withdrawn ?? (() => false), (name, exception) =>
+        {
+            if (host.Registry is AddinRegistry addins) addins.ReportThrown(origin, name, exception);
+            else host.ReportFailure($"'{name.Text}' failed: {exception.Message}", exception);
+        });
 
     // Initialize's registrations are in its rollback ledger too, so a handle may be disposed twice; each of these five kinds'
     // handles ignores a second Dispose.
@@ -23,9 +31,9 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
     }
 
     public IToolWindowContributor ToolWindows { get; } = new TrackedToolWindows(tools, handle => Track(host, origin, handle));
-    public IMenuContributor Menus { get; } = new OwnedMenus(host.Menus, origin, withdrawn ?? (() => false),
+    public IMenuContributor Menus { get; } = new OwnedMenus(host.Menus, origin, CallsOf(host, origin, withdrawn),
         handle => Track(host, origin, handle));
-    public IAddinEvents Events { get; } = new OwnedEvents(host.Events, withdrawn ?? (() => false));
+    public IAddinEvents Events { get; } = new OwnedEvents(host.Events, CallsOf(host, origin, withdrawn));
     public IAddinRegistry Registry => host.Registry;
     public IEditorAccess Editor => host.Editor;
     public IProjectAccess Project => host.Project;
@@ -49,33 +57,30 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
         HexIDE.Automation.Pipe.AutomationGrants grants) =>
         grants.Serve(origin, handler, _withdrawn) is { } registration ? Track(host, origin, registration) : null;
     public IDisposable RegisterCommand(string id, string label, Action onInvoke, string? gesture = null, Func<bool>? canExecute = null) =>
-        Track(host, origin, host.RegisterCommand(id, label, Guard(onInvoke, _withdrawn), gesture, Guard(canExecute, _withdrawn)));
+        Track(host, origin, host.RegisterCommand(id, label, _calls.Guard(onInvoke, new AddinTitle(label)), gesture,
+            _calls.Guard(canExecute, new AddinTitle(label))));
     public IDisposable RegisterCommand(string id, AddinTitle label, Action onInvoke, string? gesture = null, Func<bool>? canExecute = null) =>
         Track(host, origin, host is HexIdeHost concrete
-            ? concrete.RegisterCommand(id, label, Guard(onInvoke, _withdrawn), gesture, Guard(canExecute, _withdrawn), origin)
-            : host.RegisterCommand(id, label, Guard(onInvoke, _withdrawn), gesture, Guard(canExecute, _withdrawn)));
+            ? concrete.RegisterCommand(id, label, _calls.Guard(onInvoke, label), gesture, _calls.Guard(canExecute, label), origin)
+            : host.RegisterCommand(id, label, _calls.Guard(onInvoke, label), gesture, _calls.Guard(canExecute, label)));
 
     // A withdrawn add-in's command or menu item never runs, if anything of it outlives the withdrawal, and one that says when it
     // can run says no. One with no such check is left without one, as registered: running it does nothing.
-    private static Action Guard(Action onInvoke, Func<bool> withdrawn) => () => { if (!withdrawn()) onInvoke(); };
-    private static Func<bool>? Guard(Func<bool>? canExecute, Func<bool> withdrawn) =>
-        canExecute is null ? null : () => !withdrawn() && canExecute();
-
-    private sealed class OwnedMenus(IMenuContributor menus, AddinOrigin owner, Func<bool> withdrawn,
+    private sealed class OwnedMenus(IMenuContributor menus, AddinOrigin owner, AddinCalls calls,
         Func<IDisposable, IDisposable> track) : IMenuContributor
     {
         [MethodImpl(MethodImplOptions.NoInlining)]
         public IDisposable Add(string parentPath, string label, object? icon, Action onInvoke, Func<bool>? canExecute = null) =>
             track(menus is AddinMenuService service
-                ? service.AddOwned(owner, parentPath, new AddinTitle(label), icon, Guard(onInvoke, withdrawn), Guard(canExecute, withdrawn),
-                    Assembly.GetCallingAssembly())
-                : menus.Add(parentPath, label, icon, Guard(onInvoke, withdrawn), Guard(canExecute, withdrawn)));
+                ? service.AddOwned(owner, parentPath, new AddinTitle(label), icon, calls.Guard(onInvoke, new AddinTitle(label)),
+                    calls.Guard(canExecute, new AddinTitle(label)), Assembly.GetCallingAssembly())
+                : menus.Add(parentPath, label, icon, calls.Guard(onInvoke, new AddinTitle(label)), calls.Guard(canExecute, new AddinTitle(label))));
         [MethodImpl(MethodImplOptions.NoInlining)]
         public IDisposable Add(string parentPath, AddinTitle label, object? icon, Action onInvoke, Func<bool>? canExecute = null) =>
             track(menus is AddinMenuService service
-                ? service.AddOwned(owner, parentPath, label, icon, Guard(onInvoke, withdrawn), Guard(canExecute, withdrawn),
+                ? service.AddOwned(owner, parentPath, label, icon, calls.Guard(onInvoke, label), calls.Guard(canExecute, label),
                     Assembly.GetCallingAssembly())
-                : menus.Add(parentPath, label, icon, Guard(onInvoke, withdrawn), Guard(canExecute, withdrawn)));
+                : menus.Add(parentPath, label, icon, calls.Guard(onInvoke, label), calls.Guard(canExecute, label)));
     }
 
     private sealed class TrackedToolWindows(IToolWindowContributor tools, Func<IToolWindowHandle, IToolWindowHandle> track)
@@ -106,9 +111,10 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
         }
     }
 
-    // Each handler is wrapped so a withdrawn add-in stops hearing events, including ones it subscribed after Initialize, which
+    // Each handler is wrapped so that one that throws is caught, and the next add-in still hears the event (#7890), and so that a
+    // withdrawn add-in stops hearing events, including ones it subscribed after Initialize, which
     // nothing recorded to take out. Unsubscribing finds the wrapper the handler was given.
-    private sealed class OwnedEvents(IAddinEvents events, Func<bool> withdrawn) : IAddinEvents
+    private sealed class OwnedEvents(IAddinEvents events, AddinCalls calls) : IAddinEvents
     {
         private readonly Dictionary<Delegate, List<Delegate>> _wrappers = [];
 
@@ -137,32 +143,32 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
 
         public event Action<AddinProjectEventArgs>? ProjectLoaded
         {
-            add { if (value is not null) events.ProjectLoaded += Wrap(value, args => { if (!withdrawn()) value(args); }); }
+            add { if (value is not null) events.ProjectLoaded += Wrap(value, calls.Guard(value, new AddinTitle(nameof(ProjectLoaded)))); }
             remove => events.ProjectLoaded -= Unwrap(value);
         }
         public event Action<AddinProjectEventArgs>? ProjectUnloaded
         {
-            add { if (value is not null) events.ProjectUnloaded += Wrap(value, args => { if (!withdrawn()) value(args); }); }
+            add { if (value is not null) events.ProjectUnloaded += Wrap(value, calls.Guard(value, new AddinTitle(nameof(ProjectUnloaded)))); }
             remove => events.ProjectUnloaded -= Unwrap(value);
         }
         public event Action<AddinFileEventArgs>? FileOpened
         {
-            add { if (value is not null) events.FileOpened += Wrap(value, args => { if (!withdrawn()) value(args); }); }
+            add { if (value is not null) events.FileOpened += Wrap(value, calls.Guard(value, new AddinTitle(nameof(FileOpened)))); }
             remove => events.FileOpened -= Unwrap(value);
         }
         public event Action<AddinFileEventArgs>? FileClosed
         {
-            add { if (value is not null) events.FileClosed += Wrap(value, args => { if (!withdrawn()) value(args); }); }
+            add { if (value is not null) events.FileClosed += Wrap(value, calls.Guard(value, new AddinTitle(nameof(FileClosed)))); }
             remove => events.FileClosed -= Unwrap(value);
         }
         public event Action? RunStarted
         {
-            add { if (value is not null) events.RunStarted += Wrap(value, () => { if (!withdrawn()) value(); }); }
+            add { if (value is not null) events.RunStarted += Wrap(value, calls.Guard(value, new AddinTitle(nameof(RunStarted)))); }
             remove => events.RunStarted -= Unwrap(value);
         }
         public event Action? RunStopped
         {
-            add { if (value is not null) events.RunStopped += Wrap(value, () => { if (!withdrawn()) value(); }); }
+            add { if (value is not null) events.RunStopped += Wrap(value, calls.Guard(value, new AddinTitle(nameof(RunStopped)))); }
             remove => events.RunStopped -= Unwrap(value);
         }
     }
@@ -173,7 +179,18 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
     public IDisposable RegisterControlLibrary(IControlLibrary library, Func<IReadOnlyList<IComponentClass>> controls) =>
         host is HexIdeHost concrete ? concrete.RegisterControlLibrary(library, controls, origin) : host.RegisterControlLibrary(library, controls);
     public IDisposable RegisterProjectTemplate(IAddinProjectTemplate template) =>
-        Track(host, origin, host.RegisterProjectTemplate(template));
+        Track(host, origin, host.RegisterProjectTemplate(new OwnedTemplate(template, _calls, origin.Title)));
+
+    // The New Project dialog asks for the name and whether it's supported as it opens and closes, so one that throws there
+    // mustn't stop the dialog. One that can't make its project still fails, and says why on the add-in's Options page (#7890).
+    private sealed class OwnedTemplate(IAddinProjectTemplate template, AddinCalls calls, string addin) : IAddinProjectTemplate
+    {
+        public string Name => calls.Ask(() => template.Name, addin, new AddinTitle("IAddinProjectTemplate.Name"));
+        public bool Supported => calls.Ask(() => template.Supported, false, new AddinTitle(Name));
+        public ProjectDefinition Create(string name) => calls.Make(() => template.Create(name), new AddinTitle(Name));
+        public ProjectDefinition Create(string name, IProjectFileFormat format) =>
+            calls.Make(() => template.Create(name, format), new AddinTitle(Name));
+    }
     public IAddinServerConnection RegisterLanguageServer(AddinLanguageServer server) =>
         host is HexIdeHost concrete ? concrete.RegisterLanguageServer(server, origin) : host.RegisterLanguageServer(server);
     public IDisposable RegisterDebugLaunch(AddinDebugLaunch launch) =>

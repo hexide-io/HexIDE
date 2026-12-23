@@ -52,6 +52,63 @@ public class FileSystemTests : BaseVBTestFixture, IDisposable
         AssertDebugLog([new Vb6Value(expected)]);
     }
 
+    /// <summary>
+    /// A path with no name at its end deletes nothing and raises 53 (#7956; vb6.exe SP6, native and p-code, 2026-12-23,
+    /// docs/vb6-fidelity-oracle/filesystem.md, "Kill given a folder and no name"). It used to delete every normal file in the
+    /// folder.
+    /// </summary>
+    [Theory]
+    [InlineData(@"sub\")]
+    [InlineData("sub/")]
+    [InlineData(@"sub\\")]
+    [InlineData(@"sub\ ")]
+    [InlineData(@"sub\   ")]
+    [InlineData(@"sub\.")]
+    [InlineData(@"sub\ .")]
+    [InlineData(@"sub\...")]
+    [InlineData(@"sub\. .")]
+    [InlineData(@"sub\..")]
+    [InlineData(@"sub\..\")]
+    [InlineData(@".\")]
+    [InlineData(".")]
+    [InlineData(" ")]
+    [InlineData("sub")]
+    public async Task Kill_of_a_folder_and_no_name_deletes_nothing(string path)
+    {
+        var before = Listing();
+        await Execute($"On Error Resume Next\nKill \"{path}\"\nDebug.Print Err.Number\nErr.Clear\nKill CurDir & \"\\\" & \"{path}\"\nDebug.Print Err.Number");
+        Listing().Should().Equal(before);
+        AssertDebugLog([Long(53), Long(53)]);
+    }
+
+    [Fact]
+    public async Task Kill_of_the_programs_folder_and_an_empty_name_deletes_nothing()
+    {
+        var before = Listing();
+        await Execute("""
+            Dim sName As String
+            On Error Resume Next
+            Kill CurDir & "\" & sName
+            Debug.Print Err.Number
+            """);
+        Listing().Should().Equal(before);
+        AssertDebugLog([Long(53)]);
+    }
+
+    [Fact]
+    public async Task Kill_still_deletes_what_a_name_or_a_pattern_in_a_folder_matches()
+    {
+        File.WriteAllText(Path.Combine(dir, "sub", "keep.log"), "k");
+        await Execute(@"Kill ""sub\in.txt""");
+        Listing().Should().Contain("sub/keep.log").And.NotContain("sub/in.txt");
+        await Execute(@"Kill ""sub\*""");
+        Listing().Should().NotContain("sub/keep.log").And.Contain("a.txt");
+    }
+
+    private string[] Listing() => Directory.EnumerateFileSystemEntries(dir, "*", new EnumerationOptions
+            { RecurseSubdirectories = true, AttributesToSkip = 0 })
+        .Select(path => Path.GetRelativePath(dir, path).Replace('\\', '/')).Order(StringComparer.Ordinal).ToArray();
+
     [Theory]
     [InlineData("MkDir \"empty\"",75)]
     [InlineData("MkDir \"a.txt\"",75)]

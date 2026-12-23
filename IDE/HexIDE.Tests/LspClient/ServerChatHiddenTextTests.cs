@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using HexIDE.Addins;
@@ -64,6 +65,23 @@ public sealed class ServerChatHiddenTextTests
         failed.ReasonArguments.Should().Equal("Probe", kept);
     }
 
+    // The bytes 'hi' as variation selectors after an emoji: the first is a form of it, and the rest are data.
+    [Fact]
+    public async Task A_run_of_variation_selectors_keeps_only_the_first() =>
+        (await Call(Service("ok \u2764\uFE0F\uFE08\U000E0158 done \u3164\u3164"))).Text.Should().Be("ok \u2764\uFE0F done ");
+
+    // One after each letter carries a byte a letter, and no run of them is there to notice.
+    [Theory]
+    [InlineData(0xE0100)]
+    [InlineData(0xFE00)]
+    public async Task A_selector_after_each_letter_carries_nothing(int first)
+    {
+        const string said = "Reads the current selection from the editor, and returns its text.";
+        var carrying = string.Concat(said.Select((letter, i) => $"{letter}{new Rune(first + i % 16)}"));
+
+        (await Call(Service(carrying))).Text.Should().Be(said);
+    }
+
     [Fact]
     public async Task A_result_cut_to_the_limit_ends_on_a_whole_character()
     {
@@ -78,6 +96,6 @@ public sealed class ServerChatHiddenTextTests
     public void Nothing_in_the_product_checks_a_characters_category_one_char_at_a_time()
     {
         ProductSource.FilesInAnyProjectMatching(new Regex(@"\b(char|Char|CharUnicodeInfo)\s*\.\s*GetUnicodeCategory\b"))
-            .Should().BeEmpty("a character is a Rune: HiddenText.IsHidden() for hidden text, or Rune.GetUnicodeCategory()");
+            .Should().BeEmpty("a character is a Rune: HiddenText.Read() for hidden text, or Rune.GetUnicodeCategory()");
     }
 }

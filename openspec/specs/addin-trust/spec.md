@@ -416,6 +416,16 @@ private key material.
 - **WHEN** any of these checks fails
 - **THEN** issuance fails before writing publisher files
 
+### Requirement: The packer SHALL sign only an id the package format allows
+
+`pack` SHALL refuse an add-in id unless it is one to four parts separated by dots, at most 100 characters in all. Each part SHALL
+start with a lower-case letter, hold only `a` to `z`, `0` to `9` and `-`, be at most 40 characters, and not be a Windows device
+name. The refusal SHALL come before any key is read or file written, and SHALL say which part is wrong and why.
+
+#### Scenario: An id with a slash
+- **WHEN** `pack` is given the id `com.acme/tools`
+- **THEN** it refuses, naming part 2 and the `/`, and writes nothing
+
 ### Requirement: Package output replacement preserves user files
 
 `pack` SHALL accept new or empty output folders and unchanged signed packages matching the supplied

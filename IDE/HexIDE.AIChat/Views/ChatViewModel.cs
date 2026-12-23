@@ -469,11 +469,11 @@ public sealed class ChatViewModel : INotifyPropertyChanged
     {
         var args = string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson.Trim();
         var shown = new StringBuilder();
-        foreach (var rune in args.EnumerateRunes())
+        foreach (var (rune, hidden) in HiddenText.Read(args))
         {
             if (shown.Length >= MaxArgumentsShown) return shown.Append('…').ToString();
             var text = rune.ToString();
-            if (Rune.IsControl(rune) || HiddenText.IsHidden(rune) || rune.Value is 0x2028 or 0x2029)
+            if (Rune.IsControl(rune) || hidden || rune.Value is 0x2028 or 0x2029)
                 // Both halves of one outside the basic plane, as JSON writes it.
                 foreach (var half in text)
                     shown.Append("\\u").Append(((int)half).ToString("X4", System.Globalization.CultureInfo.InvariantCulture));

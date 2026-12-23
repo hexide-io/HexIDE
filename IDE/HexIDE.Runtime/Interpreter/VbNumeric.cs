@@ -122,7 +122,7 @@ public static class VbNumeric
         if (l.Type == VT.Date || r.Type == VT.Date)
         {
             bool widen = (l.Type == VT.Date && l.HeldAsVariant) || (r.Type == VT.Date && r.HeldAsVariant);
-            return FromSerial(SerialOf(l) + SerialOf(r), ctx, widen);   // Date + anything -> Date (adds serial days)
+            return TypedIfBoth(FromSerial(SerialOf(l) + SerialOf(r), ctx, widen), l, r);   // Date + anything -> Date (adds serial days)
         }
         return Arith(l, r, ctx, '+');
     }
@@ -135,12 +135,17 @@ public static class VbNumeric
         if (ld && rd)
             return new Vb6Value(SerialOf(l) - SerialOf(r));      // Date - Date -> Double (day difference)
         if (ld || rd)
-            return FromSerial(SerialOf(l) - SerialOf(r), ctx, ld && l.HeldAsVariant);   // Date - n (or n - Date) -> Date
+            return TypedIfBoth(FromSerial(SerialOf(l) - SerialOf(r), ctx, ld && l.HeldAsVariant), l, r);   // Date - n (or n - Date) -> Date
         return Arith(l, r, ctx, '-');
     }
 
     public static Vb6Value Mul(Vb6Value l, Vb6Value r, ParserRuleContext? ctx) =>
         Arith(ReadString(l, ctx), ReadString(r, ctx), ctx, '*');
+
+    // A Date's and a Currency's arithmetic is typed where both operands are, as every other type's is: (dt + 0) compared with a
+    // Single is a typed Date compared with one (#7912, measured).
+    private static Vb6Value TypedIfBoth(Vb6Value result, Vb6Value l, Vb6Value r) =>
+        l.HasFixedType && r.HasFixedType ? result.AsFixedType() : result;
 
     private static Vb6Value Arith(Vb6Value l, Vb6Value r, ParserRuleContext? ctx, char op)
     {
@@ -168,7 +173,7 @@ public static class VbNumeric
                 res = op == '+' ? a + b : op == '-' ? a - b : a * b;
             }
             catch (OverflowException) { throw new VBRunTimeException(ctx, VBStandardError.Overflow); }
-            return rt == VT.Currency ? MakeCurrency(res, ctx) : Vb6Value.NewDecimal(res);
+            return rt == VT.Currency ? TypedIfBoth(MakeCurrency(res, ctx), l, r) : Vb6Value.NewDecimal(res);
         }
         if (rt == VT.Single || rt == VT.Double)
         {
@@ -232,10 +237,16 @@ public static class VbNumeric
         bool wide = l.Type == VT.LongLong || r.Type == VT.LongLong;
         long a = wide ? RoundLongLongOperand(l, ctx) : RoundToLong(l, ctx);
         long b = wide ? RoundLongLongOperand(r, ctx) : RoundToLong(r, ctx);
+        if (!wide)
+            RequireLongs(a, b, ctx);
         if (b == 0)
             throw new VBRunTimeException(ctx, VBStandardError.DivisionByZero);
         CheckLongLongDivision(l, r, a, b, ctx);
-        return NarrowLong(a / b, IntResultType(l.Type, r.Type), ctx);   // C# / truncates toward zero, as VB6 \
+        long quotient = a / b;   // C# / truncates toward zero, as VB6 \
+        // The smallest Long \ -1 is 6 however it is held, where the smallest Integer in a Variant \ -1 is a Long 32768.
+        if (!wide && quotient > int.MaxValue)
+            throw new VBRunTimeException(ctx, VBStandardError.Overflow);
+        return NarrowLong(quotient, IntResultType(l.Type, r.Type), ctx, wide || !HeldByVariant(l, r));
     }
 
     public static Vb6Value Modulo(Vb6Value l, Vb6Value r, ParserRuleContext? ctx)
@@ -246,10 +257,29 @@ public static class VbNumeric
         bool wide = l.Type == VT.LongLong || r.Type == VT.LongLong;
         long a = wide ? RoundLongLongOperand(l, ctx) : RoundToLong(l, ctx);
         long b = wide ? RoundLongLongOperand(r, ctx) : RoundToLong(r, ctx);
+        if (!wide)
+            RequireLongs(a, b, ctx);
         if (b == 0)
             throw new VBRunTimeException(ctx, VBStandardError.DivisionByZero);
         CheckLongLongDivision(l, r, a, b, ctx);
-        return NarrowLong(a % b, IntResultType(l.Type, r.Type), ctx);   // C# % sign follows dividend, as VB6 Mod
+        var type = IntResultType(l.Type, r.Type);
+        bool typed = !HeldByVariant(l, r);
+        // Between typed operands p-code raises where the quotient would overflow, though the remainder is 0: the smallest
+        // Long or Integer Mod -1 is 6. A Variant on either side gives the 0.
+        if (!wide && typed && b == -1 && a == (type == VT.Integer ? short.MinValue : int.MinValue))
+            throw new VBRunTimeException(ctx, VBStandardError.Overflow);
+        return NarrowLong(a % b, type, ctx, wide || typed);   // C# % sign follows dividend, as VB6 Mod
+    }
+
+    // Not HasFixedType: a computed Double has no mark, and its quotient is as typed as a variable's.
+    private static bool HeldByVariant(Vb6Value l, Vb6Value r) => l.HeldAsVariant || r.HeldAsVariant;
+
+    // `\` and Mod take each side as a Long, rounded half to even, and 6 where it doesn't fit (#7972). That comes before a
+    // zero divisor's 11. A Double, Currency, Decimal and String alike, native and p-code. A LongLong pair has its own path.
+    private static void RequireLongs(long a, long b, ParserRuleContext? ctx)
+    {
+        if (a is < int.MinValue or > int.MaxValue || b is < int.MinValue or > int.MaxValue)
+            throw new VBRunTimeException(ctx, VBStandardError.Overflow);
     }
 
     private static void CheckLongLongDivision(Vb6Value l, Vb6Value r, long a, long b, ParserRuleContext? ctx)
@@ -294,10 +324,13 @@ public static class VbNumeric
         {
             if (!TryToDouble(v, out var d))
                 throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
-            return new Vb6Value(-d);
+            // A Date's negative is a Date, typed where the Date is (#7912, measured).
+            return v.Type != VT.Date ? new Vb6Value(-d) : TypedIfBoth(FromSerial(-d, ctx, v.HeldAsVariant), v, v);
         }
         if (v.Type == VT.Currency)
             return MakeCurrency(-ToDecimal(v, ctx), ctx);   // -1@ remains Currency (#1073)
+        if (v.Type == VT.Decimal)
+            return Vb6Value.NewDecimal(-ToDecimal(v, ctx));   // every digit kept (#7972)
         var rt = rank <= 1 ? VT.Integer : CoreType(rank);   // Byte/Boolean negate into Integer
         if (rt == VT.LongLong)
         {
@@ -591,6 +624,7 @@ public static class VbNumeric
         double d => FloatingToDecimal(d, 15),
         decimal m => m,
         bool bo => bo ? -1 : 0,
+        VbDate date => FloatingToDecimal(date.Serial),   // CCur, CDec and a store in a Currency gave 0 (#7912)
         _ => 0m   // EmptyVariant / null
     };
 

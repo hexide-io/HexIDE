@@ -169,8 +169,10 @@ public sealed class LanguageServerRegistrationFactory(
             "tcp" => new TransportChoice(create, LanguageConnectionTransport.Tcp,
                 $"{entry.Endpoint?.Trim()} ({(string.Equals(entry.TcpRole?.Trim(), "listen", StringComparison.OrdinalIgnoreCase) ? "listen" : "connect")})"),
 
+            // Masked here, where it becomes something to show: the window's row reads it, and so does whatever reads the row
+            // (#7917). The transport has the address as typed.
             "websocket" => new TransportChoice(create, LanguageConnectionTransport.WebSocket,
-                entry.Endpoint?.Trim()),
+                entry.Endpoint is { } endpoint ? EndpointCredentials.MaskEndpoint(endpoint.Trim()) : null),
 
             // The role belongs with the name: connecting to a pipe and owning one fail in opposite ways,
             // and "nothing dialled in" reads identically to "nothing was listening" without it.
