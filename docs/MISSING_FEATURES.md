@@ -82,7 +82,7 @@
 
 | Item | Shortcut | Status | Notes |
 |---|---|---|---|
-| Code | F7 | Done | Opens code editor for active form/module and focuses its text area (#3393) |
+| Code | F7 | Done | Uses the focused Project Explorer's View Code button for availability and destination, including during a run. From other tools it prefers the active document's code, then the Explorer selection. Opens the code window with focus in its text area (#3393, #7876). SP6 measured [module](vb6-fidelity-oracle/which-property-the-properties-window-marks.md), [form and project rows](vb6-fidelity-oracle/which-property-is-selected-for-another-control.md) |
 | Object | Shift+F7 | Done | Opens form designer for active form. Disabled throughout an in-box run; designer tabs return at End with their undo history, selection, area and order (#870). Other View commands and their keys retain their normal availability when suspension removes the focused designer (headless checked; supervisor live check pending). External debug sessions keep their existing behaviour |
 | Definition | — | Done | LSP go-to-definition. Carried files offer it when their claiming server advertises it (#266 stage 3a; [live-checked on 2026-12-03](https://github.com/hexide-io/HexIDE/pull/6275#issuecomment-7385056765)) |
 | Last Position | Ctrl+Shift+F2 | Done | Eight-entry, cyclic history of edited lines, Definition/Find origins and run-start positions; fixed line numbers; reopens closed code windows (#69). [Measured behaviour](vb6-fidelity-oracle/view-last-position.md), with lifetime edges in [oracle PR #5426](https://github.com/hexide-io/HexIDE/pull/5426) |
@@ -564,7 +564,7 @@ The former Add-In Manager dialog has been replaced by Options → Add-Ins, which
 | Shift+F2 | View Definition | Done | Routed GoToDefinitionCommand; F12 also remains available (#3) |
 | F2 | Object Browser | Done | OpenObjectBrowserCommand on F2; next and previous bookmark have no default gesture, so nothing else takes it |
 | Ctrl+Shift+F2 | Last Position | Done | View > Last Position; Clear All Bookmarks has no default key (#69) |
-| F7 | View Code | Done | ViewCodeCommand on F7 |
+| F7 | View Code | Done | Also works from the Project Explorer, following the selection and availability of its View Code button (#7876) |
 | Ctrl+F2 | Next Procedure | Missing | Procedure navigation shortcut |
 
 ---

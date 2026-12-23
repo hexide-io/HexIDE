@@ -133,6 +133,20 @@ public partial class MainView : UserControl
     private bool CanOpenSubmenu(string name, Action<MainViewViewModel> refresh) =>
         DataContext is MainViewViewModel vm && _menuRenderer?.CanOpenSubmenu(name, () => refresh(vm)) == true;
 
+    private void CanViewCode(object? sender, CanExecuteRoutedEventArgs e)
+    {
+        e.CanExecute = DataContext is MainViewViewModel vm && vm.ViewCodeCommand.CanExecute(FromProjectExplorer(e));
+        e.Handled = true;
+    }
+
+    private void ViewCode(object? sender, ExecutedRoutedEventArgs e)
+    {
+        if (DataContext is MainViewViewModel vm) vm.ViewCodeCommand.Execute(FromProjectExplorer(e));
+    }
+
+    private static bool FromProjectExplorer(RoutedEventArgs e) =>
+        (e.Source as Visual)?.FindAncestorOfType<ProjectToolView>(includeSelf: true) is not null;
+
     private void FocusPausedIde()
     {
         if (TopLevel.GetTopLevel(this) is not Window window) return;
