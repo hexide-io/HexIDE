@@ -37,6 +37,8 @@ public class GrammarParityTests
     {
         ["signedLiteral"] = "Metadata-only signed values after #1073 removed signs from the interpreter lexer tokens. "
                           + "The LSP grammar already handles those signs in integerLiteral, doubleLiteral and octalLiteral.",
+        ["headSep"] = "The separator before a closing line's label, which keeps `: Foo: Next` a call (#7969). The LSP grammar "
+                    + "gets it with the rest of that change in #7991; nothing there reads labels.",
         ["continueStmt"] = "A HexIDE grammar extension. VB6 has no Continue statement at all, so there is "
                          + "nothing for the LSP grammar to carry and nothing to upstream.",
     };

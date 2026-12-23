@@ -1473,7 +1473,7 @@ public partial class ProjectService : IProjectService
     {
         if (path is null || project.WorkingDirectory is not { } scratch)
             return false;
-        var relative = Path.GetRelativePath(scratch, path);
+        var relative = LocalPath.RelativePath(LocalPath.Comparable(scratch), LocalPath.Comparable(path));
         return !Path.IsPathRooted(relative) && relative != ".."
             && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
@@ -3897,7 +3897,7 @@ public partial class ProjectService : IProjectService
                 documents.Add(new(form.Name, "Form", form.AbsolutePath, form.TextEncoding,
                     CopyOf(form, form.Owner, fileName, () => IsDirty(form), () => RenderForm(form, fileName)),
                     DiskHashOf(form.AbsolutePath), form.ReadByteForByte, KeepsMark(form, form.AbsolutePath),
-                    CompanionDiskBaselineOf(form.Owner, form.AbsolutePath)));
+                    CompanionDiskBaselineOf(form, form.Owner, form.AbsolutePath)));
             }
             foreach (var module in project.Modules)
             {
@@ -3907,7 +3907,7 @@ public partial class ProjectService : IProjectService
                 documents.Add(new(module.Name, module.Kind.ToString(), module.AbsolutePath, module.TextEncoding,
                     CopyOf(module, module.Owner, fileName, () => IsDirty(module), () => RenderModule(module, fileName)),
                     DiskHashOf(module.AbsolutePath), module.ReadByteForByte, KeepsMark(module, module.AbsolutePath),
-                    DesignerPartOf(module) is not null ? CompanionDiskBaselineOf(module.Owner, module.AbsolutePath) : null));
+                    DesignerPartOf(module) is not null ? CompanionDiskBaselineOf(module, module.Owner, module.AbsolutePath) : null));
             }
 
             // A project with no file has no project-file tab to capture.
@@ -3947,10 +3947,23 @@ public partial class ProjectService : IProjectService
 
     private string? DiskHashOf(string? path) => path is null ? null : baselineStore.TryGet(path)?.Hash;
 
-    private HexIDE.Recovery.CompanionBaseline? CompanionDiskBaselineOf(ProjectDefinition project, string? path) =>
-        path is not null && CompanionPathOf(project, path) is { } companion && DiskHashOf(companion) is { } hash
-            ? new(Path.GetFileName(companion), hash)
-            : null;
+    // An add-in's format names the companion, so once the add-in has gone the name its last capture had is used, as the
+    // document's own copy is (CopyOf). Its hash is still the one recorded when the file was last read or written (#7739).
+    private HexIDE.Recovery.CompanionBaseline? CompanionDiskBaselineOf(object document, ProjectDefinition project, string? path)
+    {
+        if (path is null)
+            return null;
+        var companion = CompanionPathOf(project, path);
+        if (companion is not null)
+            lastCompanions.AddOrUpdate(document, new LastCompanion(path, companion));
+        else if (lastCompanions.TryGetValue(document, out var last) && last.Path == path)
+            companion = last.Companion;
+        return companion is not null && DiskHashOf(companion) is { } hash ? new(Path.GetFileName(companion), hash) : null;
+    }
+
+    private readonly ConditionalWeakTable<object, LastCompanion> lastCompanions = new();
+
+    private sealed record LastCompanion(string Path, string Companion);
 
     /// <summary>Whether <paramref name="project"/>'s file is in the scratch folder the IDE made for it, as <c>--newproject</c> saves it.</summary>
     private static bool IsInScratchFolder(ProjectDefinition project) =>

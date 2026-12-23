@@ -1,0 +1,39 @@
+<!-- Kept in the core look, so a look that draws badly can still be read about and turned off here (#7491). -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="clr-namespace:HexIDE.Converters"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
+             xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels.Options"
+             x:DataType="vm:LookPageViewModel"
+             x:Class="HexIDE.Forms.Views.Options.LookPageView"
+             looks:CoreLook.Pinned="True">
+    <HeaderedContentControl Header="{DynamicResource Str.Options.Look.GroupHeader}" Padding="10" VerticalAlignment="Top">
+        <StackPanel Spacing="10">
+            <DockPanel>
+                <AccessText x:Name="LookLabel" VerticalAlignment="Center" Margin="0,0,10,0" Text="{DynamicResource Str.Options.Look.LookLabel}" />
+                <ComboBox ItemsSource="{CompiledBinding Choices}"
+                          AutomationProperties.Name="{CompiledBinding #LookLabel.Text, Converter={x:Static converters:AccessKeyNameConverter.Instance}, ConverterParameter=TrimColon}"
+                          SelectedItem="{CompiledBinding SelectedLook}"
+                          HorizontalAlignment="Left"
+                          MinWidth="160">
+                    <ComboBox.Styles>
+                        <Style Selector="ComboBoxItem" x:DataType="vm:LookChoice">
+                            <Setter Property="AutomationProperties.Name" Value="{CompiledBinding Name}" />
+                        </Style>
+                    </ComboBox.Styles>
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LookChoice">
+                            <TextBlock Text="{CompiledBinding Name}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <TextBlock Name="Notice" Text="{CompiledBinding Notice}" TextWrapping="Wrap"
+                       IsVisible="{CompiledBinding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Text="{DynamicResource Str.Options.Addin.RestartNote}" TextWrapping="Wrap" />
+            <!-- A look that fails before the first drawing is remembered and skipped. One that fails later isn't, and this page may be
+                 out of reach then, so the way out is named here beforehand. -->
+            <TextBlock Text="{DynamicResource Str.Options.Look.Recover}" TextWrapping="Wrap" />
+        </StackPanel>
+    </HeaderedContentControl>
+</UserControl>

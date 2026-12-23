@@ -51,21 +51,24 @@ public sealed class FormControls : ICSharpAsyncProxy
     /// <summary>The form's controls, in the order <c>Controls</c> holds them.</summary>
     internal IReadOnlyList<Control> All => controls;
 
-    /// <summary>An element loaded at run time, which goes at the end (measured, menus' and controls' alike).</summary>
+    /// <summary>
+    /// An element loaded at run time, which goes at the end (measured, menus' and controls' alike), and at the end of the tab
+    /// order (measured, tabindex-and-tabstop-at-run-time.md). A project UserControl takes its place once it's configured (#6701).
+    /// </summary>
     internal void Loaded(Control control)
     {
         controls.Add(control);
         Owners.AddOrUpdate(control, this);
+        if (control is not BuiltinControls.VBUserControl && AvaloniaInterop.TabOrder.HasTabIndex(control))
+            AvaloniaInterop.TabOrder.Append(control, this);
     }
 
-    /// <summary>An element unloaded at run time, which goes out.</summary>
+    /// <summary>An element unloaded at run time, which goes out and closes its gap in the tab order.</summary>
     internal void Unloaded(Control control)
     {
-        if (controls.Remove(control))
-        {
-            Owners.Remove(control);
-            TabOrder.CloseGap(control, this);
-        }
+        controls.Remove(control);
+        Owners.Remove(control);
+        CloseTabGap(control);
     }
 
     /// <summary>The default member, <c>Controls(i)</c>, <c>Controls("Name")</c> and <c>Controls!Name</c>: Item.</summary>
@@ -273,6 +276,16 @@ public sealed class FormControls : ICSharpAsyncProxy
             Unloaded(gone);
         }
         return null;
+    }
+
+    private void CloseTabGap(Control gone)
+    {
+        if (!HasTabIndex(gone))
+            return;
+        var tab = KeyboardNavigation.GetTabIndex(gone);
+        foreach (var other in controls.Where(c => HasTabIndex(c) && KeyboardNavigation.GetTabIndex(c) is var index
+                                                  && index > tab && index < int.MaxValue))
+            KeyboardNavigation.SetTabIndex(other, KeyboardNavigation.GetTabIndex(other) - 1);
     }
 
     private Control RemoveTarget(Vb6Value what)

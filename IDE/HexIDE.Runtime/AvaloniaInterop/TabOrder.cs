@@ -46,15 +46,6 @@ internal static class TabOrder
         KeyboardNavigation.SetTabIndex(control, last + 1);
     }
 
-    internal static void CloseGap(Control control, FormControls form)
-    {
-        if (!HasTabIndex(control))
-            return;
-        var index = Get(control);
-        foreach (var other in form.All.Where(c => HasTabIndex(c) && Get(c) > index))
-            KeyboardNavigation.SetTabIndex(other, Get(other) - 1);
-    }
-
     /// <summary>Move <paramref name="control"/> to <paramref name="place"/> in its form's order.</summary>
     public static void Set(Control control, int place)
     {

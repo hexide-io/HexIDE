@@ -7,6 +7,21 @@ namespace HexIDE.Runtime.Tests;
 public class ClassMemberAccessTests : BaseVBTestFixture
 {
     private const string Class1 = """
+        Private Const HiddenConst As Long = 4
+        Private Hidden As Long
+        Private HiddenObject As Object
+        Dim Dimmed As Long
+        Public Shown As Long
+        Public ShownObject As Object
+
+        Private Sub Class_Initialize()
+            Hidden = 3
+        End Sub
+
+        Public Function Peek() As Long
+            Peek = Hidden
+        End Function
+
         Private Sub P()
             Debug.Print "ran P"
         End Sub
@@ -44,6 +59,7 @@ public class ClassMemberAccessTests : BaseVBTestFixture
         """;
 
     private Task RunClassMember(string statements) => RunModulesAndClasses($"""
+        Public Elsewhere As Long
         Sub Main()
             Dim o As Object, v As Variant, c As Class1, x As Long
             Set c = New Class1
@@ -72,6 +88,61 @@ public class ClassMemberAccessTests : BaseVBTestFixture
     {
         await RunClassMember(statement + "\nDebug.Print Err.Number");
         AssertDebugLog([new Vb6Value(438L)]);
+    }
+
+    // The oracle page above, "A member the class doesn't have, and its Private variable" (#7910), native and p-code. Set c and
+    // the If follow from its other reads, and weren't measured. The read used to be a compile error, which On Error can't trap.
+    [Theory]
+    [InlineData("x = o.Foo")]
+    [InlineData("x = v.Foo")]
+    [InlineData("o.Foo = 1")]
+    [InlineData("v.Foo = 1")]
+    [InlineData("o.Foo(1) = 2")]
+    [InlineData("o.Foo")]
+    [InlineData("v.Foo")]
+    [InlineData("Call o.Foo")]
+    [InlineData("Call v.Foo(1)")]
+    [InlineData("x = o.Foo(1)")]
+    [InlineData("x = o.Hidden")]
+    [InlineData("x = v.Hidden")]
+    [InlineData("o.Hidden = 5")]
+    [InlineData("Set o.HiddenObject = c")]
+    [InlineData("x = o.Dimmed")]
+    [InlineData("x = o.HiddenConst")]
+    [InlineData("x = o.Elsewhere")]
+    [InlineData("Set o.Foo = c")]
+    [InlineData("Set v.Foo = c")]
+    [InlineData("Set c = o.Foo")]
+    [InlineData("With o: x = .Foo: End With")]
+    [InlineData("With o: .Foo = 1: End With")]
+    [InlineData("If o.Foo Then x = 1")]
+    public async Task LateBoundMissingMember_Raises438AndTheProgramGoesOn(string statement)
+    {
+        await RunClassMember(statement + "\nDebug.Print Err.Number\nDebug.Print Err.Description\nDebug.Print o.ViaObjectMe");
+        AssertDebugLog([new Vb6Value(438L), "Object doesn't support this property or method", new Vb6Value(438L)]);
+    }
+
+    [Fact]
+    public async Task A_Private_variable_keeps_its_value_and_a_Public_one_is_still_reached_late_bound()
+    {
+        await RunClassMember("""
+            o.Hidden = 5
+                o.Shown = 6
+                Debug.Print c.Peek & " " & o.Shown & " " & v.Shown
+                Set o.ShownObject = c
+                Debug.Print o.ShownObject.Shown
+            """);
+        AssertDebugLog(["3 6 6", new Vb6Value(6L)]);
+    }
+
+    [Theory]
+    [InlineData("x = c.Foo")]
+    [InlineData("With c: x = .Foo: End With")]
+    public async Task EarlyBoundMissingMemberRead_IsStillTheCompileError(string statement)
+    {
+        Func<Task> run = () => RunClassMember(statement);
+        (await run.Should().ThrowAsync<VBMethodOrDataMemberNotFoundException>())
+            .Which.Message.ReplaceLineEndings("\n").Should().Be("Compile error:\n\nMethod or data member not found (Foo)");
     }
 
     [Fact]

@@ -62,10 +62,14 @@ before they:
   **Tools > Options > Outside project folders**;
 - **use a program folder on another computer** (#5930), which has a question of its own, answered separately for making a
   program and for starting it;
+- **give VB6's compiler or linker switches that HexIDE doesn't know.** A VB6 project file can hold some, on `LinkSwitches` and
+  `C2Switches` lines, and a switch can name a file for the build to write. The question shows the lines as written. HexIDE passes
+  on without asking only switches it knows name no file, such as `/LARGEADDRESSAWARE` and `/SUBSYSTEM:CONSOLE`. It asks before
+  every build, and doesn't remember a Yes;
 - **replace a file.** Make Project Group asks once, before its first build, and doesn't ask about a file HexIDE made there for
   that project and that hasn't changed since. The other commands ask as they did before.
 
-If the folder or what's in it changes after you answer, HexIDE asks again, or stops without writing.
+If the folder, what's in it or the switches change after you answer, HexIDE asks again, or stops without writing.
 
 ## Language servers
 
@@ -84,8 +88,9 @@ other computers. So a server you've attached, one that isn't HexIDE's own, waits
   shows it as waiting for the project's code-trust answer, and its Restart button doesn't start it: a restart isn't an
   answer.
 - **A server already told about a project that comes to wait is stopped**, and started again only for what it may still
-  be told. That happens when you add a downloaded module to a project the server has open, for instance. If that project
-  was all it served, it waits with the project.
+  be told. That happens when you add a downloaded module to a project the server has open, for instance, or when HexIDE
+  recovers a downloaded form after a crash. If that project was all it served, it waits with the project. A server that
+  can be told a folder has gone is told that instead, unless it started in that folder or has one of its documents open.
 - **HexIDE's own VB6 server serves the project throughout.** It reads the project file's entries as text and opens none
   of the paths they name. An entry in `lsp-servers.json` that reuses its name with a command of its own is treated as
   someone else's server.
@@ -124,8 +129,9 @@ These are gaps, not guarantees. Code that reaches HexIDE without a mark runs wit
 - **A server's trial launch.** The Language Servers window's test of a server starts it, reads what it supports and
   stops it. A watch the server registers in those seconds isn't held back, so it could hear of a held project's file
   changing at a place it named itself.
-- **Lines a project's file keeps but HexIDE never opens** (`Designer=`, `ResFile32=`, `Path32=`, and a `Reference=` line's
-  library path) aren't checked, so a path to another computer there doesn't hold a server (#7607).
+- **Lines a project's file keeps but HexIDE doesn't open with the project** (`Designer=`, `ResFile32=`, `Path32=`, and a
+  `Reference=` line's library path) don't hold a server, whatever they name (#7607). HexIDE itself reads the `ResFile32=` file
+  only when the project runs or a form is previewed, and not when it's off this computer and the project's own share.
 - **A refused path written with a short name.** A path a project's or group's file names and HexIDE refused is held
   from a server as it's written, made full by its text alone. If it's written with a short 8.3 name, such as
   `PROGRA~1`, and a server is told about that file by its long name, the server is told: matching the two would mean

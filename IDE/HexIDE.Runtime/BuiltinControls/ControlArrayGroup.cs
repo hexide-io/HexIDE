@@ -145,6 +145,12 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         var control = componentClass is UserControlComponentClass userControlClass && templateControl is VBUserControl { Context: not null }
             ? userControlClass.InstantiateForRuntime(tmpl)
             : componentClass.InstantiateForRun(tmpl);
+        // Neither is among a TextBox's modelled properties, which the snapshot copied (#7954).
+        if (control is VBTextBox box && templateControl is VBTextBox firstBox)
+        {
+            box.MaxLength = firstBox.MaxLength;
+            box.IsReadOnly = firstBox.IsReadOnly;
+        }
         // Its form file's RDCore members, as the template had them when it was placed (#4967).
         AvaloniaInterop.RDCoreMembers.ApplyFormFile(control, tmpl, VBProps.GetRDCoreAdditions(parent));
         if (control is VBCommonDialog dialog && elements[templateIndex] is VBCommonDialog sourceDialog)
@@ -159,14 +165,7 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         elements[index] = control;
         owners.AddOrUpdate(control, this);
         hosts[index] = parent;
-        if (FormControls is { } form)
-        {
-            form.Loaded(control);
-            // #6701 measured the loaded UserControl taking the next TabIndex after the placed controls.
-            // #7880 measured the same for a TextBox.
-            if (AvaloniaInterop.TabOrder.HasTabIndex(control))
-                AvaloniaInterop.TabOrder.Append(control, form);
-        }
+        FormControls?.Loaded(control);
         var placedBeforeEvents = false;
         if (control is VBUserControl userControl && templateControl is VBUserControl attachedTemplate
             && Program is { } program && bag is not null)
@@ -182,6 +181,9 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
             try
             {
                 AvaloniaInterop.UserControlMembers.Configure(control);
+                // #6701 measured the loaded UserControl taking the next TabIndex after the placed controls.
+                if (FormControls is { } form && AvaloniaInterop.TabOrder.HasTabIndex(control))
+                    AvaloniaInterop.TabOrder.Append(control, form);
                 userControl.AttachLike(attachedTemplate, program, tmpl.BaseClass.ClassName);
                 if (AvaloniaInterop.UserControlMembers.Windowless(control))
                 {

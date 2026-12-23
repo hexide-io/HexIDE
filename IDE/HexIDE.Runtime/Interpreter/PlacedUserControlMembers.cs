@@ -48,17 +48,50 @@ internal static class PlacedUserControlMembers
             return;
         }
 
-        if (instance.ClassDef.Kind != InterpreterModuleKind.Class || name is null
-            || FindProcedure(instance, name, access) is not { } procedure)
+        if (instance.ClassDef.Kind != InterpreterModuleKind.Class || name is null)
             return;
-
         // #6826, oracle PR #6831: Object and Variant hide Private and Friend, even inside the class.
-        if (RuntimeScale.IsLateBound(reference))
-            RefuseNonPublicClassMember(instance, procedure, context);
-        else if (procedure.IsPrivate && (instance.ClassDef != caller || ReferenceEquals(instance, callerInstance))
+        if (IsLateBoundClass(reference, instance))
+        {
+            // `x = o.DoIt` runs a Sub, and gives Empty (#7910).
+            if (HasPublicMember(instance, name, access)
+                || access == Access.Read && IsPublic(instance.ClassDef.PrePass.Procedures.GetValueOrDefault(name)))
+                return;
+            // A property that can't be used this way is 450, and anything else isn't there at all (#7910, measured).
+            var property = instance.ClassDef.PrePass.Properties.GetValueOrDefault(name);
+            throw new VBRunTimeException(context, IsPublic(property?.Get) || IsPublic(property?.Let) || IsPublic(property?.Set)
+                ? VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment
+                : VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+        }
+        if (FindProcedure(instance, name, access) is not { } procedure)
+            return;
+        if (procedure.IsPrivate && (instance.ClassDef != caller || ReferenceEquals(instance, callerInstance))
             && (reference.DeclaredAs is null || reference.DeclaredAs.Equals(instance.ClassName, StringComparison.OrdinalIgnoreCase)))
             throw new VBCompileErrorException("Method or data member not found");
     }
+
+    /// <summary>A class read or stored through an Object or a Variant, so VB6 looks its members up as the statement runs.</summary>
+    internal static bool IsLateBoundClass(Vb6Value reference, VbObject instance) =>
+        instance.ClassDef is { Kind: InterpreterModuleKind.Class, HostedControl: false } && RuntimeScale.IsLateBound(reference);
+
+    /// <summary>
+    /// Whether a class has no variable of its own called <paramref name="name"/>. Its instance's environment also finds other
+    /// modules' Public names and the program's own objects, such as App, which are no members of the class.
+    /// </summary>
+    internal static bool LacksOwnVariable(VbObject instance, string name) =>
+        instance.ClassDef is { Kind: InterpreterModuleKind.Class, HostedControl: false } && !DeclaresVariable(instance, name);
+
+    private static bool DeclaresVariable(VbObject instance, string name)
+    {
+        var declared = instance.ClassDef.PrePass;
+        return declared.PublicVariables.Contains(name) || declared.PrivateVariables.Contains(name)
+            || declared.WithEventsNames.Contains(name) || declared.ModuleConsts.ContainsKey(name);
+    }
+
+    /// <summary>Whether a class declares <paramref name="name"/> itself, as a variable, a constant, a procedure or a property.</summary>
+    internal static bool Declares(VbObject instance, string name) =>
+        DeclaresVariable(instance, name) || instance.ClassDef.PrePass.Properties.ContainsKey(name)
+        || instance.ClassDef.PrePass.Procedures.ContainsKey(name);
 
     internal static void RefuseNonPublicClassMember(VbObject instance, ProcedureInfo procedure, ParserRuleContext? context = null)
     {

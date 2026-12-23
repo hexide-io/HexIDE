@@ -12,7 +12,7 @@ using HexIDE.Runtime.Interpreter;
 namespace HexIDE.Runtime;
 
 // Ordinary-form PictureBox alignment measured in VB6 SP6, native and p-code (#7126, oracle PR #7166).
-internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureBox Control, VBAlign Edge)[] pictures)
+internal sealed class FormPictureBoxLayout(Window window, Menu menu, Canvas canvas, (VBPictureBox Control, VBAlign Edge)[] pictures)
 {
     private bool raisedInitialResize;
 
@@ -43,7 +43,7 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureB
 
         return pictures.Count == 0 || carriedBlocks.Any(block => block.Split('\n').Any(HasSavedAlignment))
             ? null
-            : new FormPictureBoxLayout(window, menu, pictures.Select(picture => (picture.Value, picture.Key.Edge)).ToArray());
+            : new FormPictureBoxLayout(window, menu, canvas, pictures.Select(picture => (picture.Value, picture.Key.Edge)).ToArray());
     }
 
     internal static bool HasSavedAlignment(string line)
@@ -58,7 +58,37 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, (VBPictureB
 
     // Apply the saved client's layout at load. The first event pass is at Show or a size assignment from VB.
     // A Visible assignment can also start that pass (#7168).
-    internal void PlaceAtLoad() => ResizeClient(raiseEvents: false);
+    internal void PlaceAtLoad()
+    {
+        // #922, oracle PR #6663: AutoSize supplies the top box's height and the form supplies its width.
+        foreach (var (picture, edge) in pictures)
+            if (edge == VBAlign.vbAlignTop && picture.AutoSize
+                && PictureBoxComponentClass.AutoSizePixels(picture.PictureData, picture.ClientBorderStyle,
+                    PictureBoxComponentClass.AutoSizeContext.Load) is { } fitted)
+                picture.Height = fitted.Height;
+
+        ResizeClient(raiseEvents: false);
+    }
+
+    internal bool TryFitTopBox(VBPictureBox control, double height)
+    {
+        if (control.Parent != canvas)
+            return false;
+
+        var index = Array.FindIndex(pictures, picture => picture.Control == control && picture.Edge == VBAlign.vbAlignTop);
+        if (index < 0)
+            return false;
+
+        var shown = RuntimePaint.Form(control) is { IsShown: true };
+        var grew = height > control.Height;
+        // The layout leaves a hidden box the height it has, and gives it that when it shows.
+        if (!VBVisibility.GetOwn(control))
+            control.Height = height;
+        Layout(raiseEvents: shown, index, height);
+        if (shown && grew)
+            RuntimePaint.Post(control);
+        return true;
+    }
 
     internal void Shown()
     {

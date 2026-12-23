@@ -185,7 +185,14 @@ public partial class DISetup
                 return new HexIDE.Tools.Diagnostics.DiagnosticsToolViewModel(registry, client, documents, editors, localization, projects);
             })
             .Bind().As(Singleton).To<HexIDE.Tools.ProtocolInspector.ProtocolInspectorToolViewModel>()
-            .Bind().As(Singleton).To<WindowManager>()
+            .Bind().As(Singleton).To(ctx =>
+            {
+                ctx.Inject<ILocalizationService>(out var localization);
+                ctx.Inject<HexIDE.Looks.LookService>(out var looks);
+                return new WindowManager(localization) { Looks = looks };
+            })
+            .Bind().As(Singleton).To(_ => new HexIDE.Looks.LookStartMark(() => UserDataPath.For("look-starts")))
+            .Bind().As(Singleton).To<HexIDE.Looks.LookService>()
             .Bind().As(Singleton).To(ctx =>
             {
                 ctx.Inject<IWindowManager>(out var windows);
@@ -715,6 +722,7 @@ public partial class DISetup
             .Bind().As(Singleton).To<AddinResourceService>()
             .Bind().As(Singleton).To<AddinLanguagePackService>()
             .Bind().As(Singleton).To<AddinObjectBrowserLibraryService>()
+            .Bind().As(Singleton).To(_ => new AddinLookService())
             .Bind<IPackageVerifier>().As(Singleton).To<PackageVerifier>()
             .Bind<IAddinRegistry, IAddinLoader>().As(Singleton).To(ctx =>
             {
@@ -750,12 +758,14 @@ public partial class DISetup
                 ctx.Inject<AddinLanguageEditingService>(out var languageEditing);
                 ctx.Inject<AddinRunEngineService>(out var runEngines);
                 ctx.Inject<AddinObjectBrowserLibraryService>(out var libraries);
+                ctx.Inject<AddinLookService>(out var looks);
                 return new HexIdeHost(menus, toolWindows, events, registry, editor, project, diagnostics, commands, templates,
                     options, components, runner, languageServers, debugLaunches, contributedProjects, resources, languagePacks,
                     languageEditing, runEngines)
                 {
                     // The Object Browser reads the same table (#6215).
                     ObjectBrowserLibraries = libraries,
+                    Looks = looks,
                 };
             })
             .Root<MainViewViewModel>("Root")
@@ -799,6 +809,7 @@ public partial class DISetup
             .Root<IWindowStateService>("WindowStateService")
             .Root<IAddinRegistry>("AddinRegistry")
             .Root<IAddinLoader>("AddinLoader")
+            .Root<HexIDE.Looks.LookService>("LookService", kind: RootKinds.Internal)
             .Root<IHexIdeHost>("HexIdeHost")
             .Root<ToolBoxToolViewModel>("ToolBoxViewModel")
             .Root<TranslationEditorViewModel>("TranslationEditorViewModel")
