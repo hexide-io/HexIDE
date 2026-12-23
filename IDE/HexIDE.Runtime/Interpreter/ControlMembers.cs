@@ -266,7 +266,14 @@ internal static class ControlMembers
         throw new VBMethodOrDataMemberNotFoundException(memberIdentifier, variable.Type);
     }
 
-    internal static bool TryWrite(Vb6Value variable, string memberIdentifier, IReadOnlyList<Vb6Value>? args, Vb6Value value)
+    /// <summary>Writes a control's property. A control that can no longer have the focus after it passes the focus on (#7978).</summary>
+    internal static bool TryWrite(Vb6Value variable, string memberIdentifier, IReadOnlyList<Vb6Value>? args, Vb6Value value) =>
+        (memberIdentifier.Equals("Enabled", StringComparison.OrdinalIgnoreCase) || memberIdentifier.Equals("Visible", StringComparison.OrdinalIgnoreCase))
+            && variable.Value is Control control && FormRoot.View(control) is null
+            ? FocusMoves.Changing(control, () => WriteMember(variable, memberIdentifier, args, value))
+            : WriteMember(variable, memberIdentifier, args, value);
+
+    private static bool WriteMember(Vb6Value variable, string memberIdentifier, IReadOnlyList<Vb6Value>? args, Vb6Value value)
     {
         var control = (Control)variable.Value!;
         var throughObject = variable.HeldAsVariant || string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);

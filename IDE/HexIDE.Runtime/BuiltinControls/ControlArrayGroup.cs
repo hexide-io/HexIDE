@@ -263,7 +263,11 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         // #7560: standalone Unload runs the element's events before removing it, with Hide only when shown.
         if (control is VBUserControl userControl && !await VBWindowContext.StopControl(userControl, standaloneUnload: true))
             return;
-        RemoveElement(index, control);
+        AvaloniaInterop.FocusMoves.Changing(control, () =>
+        {
+            RemoveElement(index, control);
+            return true;
+        }, unload: true);
     }
 
     private void RemoveElement(int index, Control control)

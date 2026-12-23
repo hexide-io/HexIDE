@@ -3615,6 +3615,26 @@ form inside its Validate SHALL raise error 365.
 - **THEN** the button has MouseDown and the focus once the handler allows it, and no Click
 - **AND** the next click anywhere is an ordinary one
 
+### Requirement: The focus moves on from a control that can't keep it
+
+When code disables or hides the control with the focus, or a container of it, or unloads it, the focus SHALL go to the next control in the tab
+order that can have it, and round to the first, before the statement ends. LostFocus and GotFocus SHALL come after the running handler, and an
+unloaded control SHALL have no LostFocus. With no control to go to, no control is active and the form SHALL have the focus, with its GotFocus. The
+next statement that lets a control have the focus, by its own or a container's Enabled or Visible, SHALL then give it to that control, whatever its
+TabStop, and to the first in the tab order where a container brings several. So SHALL it on a form shown with no control that can have it. This holds on the active form, when no Validate handler has a say. With one, on a form that isn't the active one, on an MDI form or its child, and for a
+UserControl, VB6 has rules of its own, which aren't built: the focus stays as it was there. Measured: `docs/vb6-fidelity-oracle/setfocus.md` (#7978).
+
+#### Scenario: A button that disables itself
+
+- **WHEN** Command1_Click runs `Command1.Enabled = False` and Text1 is next in the tab order
+- **THEN** ActiveControl is Text1 in the next statement, and Command1_LostFocus and Text1_GotFocus run once the handler has ended
+
+#### Scenario: Every control disabled, then enabled
+
+- **WHEN** Text1 has the focus, and one loop disables every control and a second enables them all
+- **THEN** ActiveControl is Nothing after the first loop
+- **AND** it is the first control that the second loop enabled after that loop
+
 ### Requirement: A click raises MouseDown before the focus events
 
 A click that moves the focus SHALL raise the target's MouseDown, the old control's LostFocus, the new control's GotFocus, then a button's

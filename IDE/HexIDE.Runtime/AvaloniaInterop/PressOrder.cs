@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -53,6 +54,23 @@ internal static class PressOrder
     {
         holds++;
         return Holding;
+    }
+
+    /// <summary>Drops the focus events raised from here until the scope is disposed: VB6 raises none for the change going through.</summary>
+    internal static IDisposable Drop()
+    {
+        holds++;
+        return new Dropping(held?.Count ?? 0);
+    }
+
+    private sealed class Dropping(int kept) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (held?.Count > kept)
+                held = new Queue<Action>(held.Take(kept));
+            Release();
+        }
     }
 
     /// <summary>Raises a focus event now, or once the action that caused it has gone through.</summary>
