@@ -280,16 +280,18 @@ public class MakeProjectGroupTests : IDisposable
 
     [Vb6Format]
     [Fact]
-    public async Task Default_options_keep_the_existing_archive_question_and_stop_if_declined()
+    public async Task Default_options_ask_about_an_archive_already_there_and_stop_if_declined()
     {
         var archive = Path.ChangeExtension(ProjectOutputPath.OutputExePath(projects[0]), "dll");
         File.WriteAllText(archive, "existing archive");
-        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning)
-            .Returns(MessageBoxResult.No);
+        ProgramPlacesViewModel? question = null;
+        windows.ShowDialog(Arg.Any<IDialog>()).Returns(call => (question = call.Arg<IDialog>() as ProgramPlacesViewModel) is null);
 
         await service.MakeProjectGroup();
 
-        await windows.Received(1).MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning);
+        // In the group's one question, before its first build.
+        question.Should().NotBeNull();
+        question!.Sections.Should().ContainSingle().Which.Paths.Should().Equal(archive);
         File.ReadAllText(archive).Should().Be("existing archive");
         File.Exists(ProjectOutputPath.OutputExePath(projects[1])).Should().BeFalse();
     }
@@ -306,7 +308,7 @@ public class MakeProjectGroupTests : IDisposable
         await service.MakeProjectGroup();
 
         await windows.Received(1).MessageBox($"{program} would be its own archive.", icon: MessageBoxIcon.Information);
-        await windows.DidNotReceive().MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning);
+        await windows.DidNotReceive().ShowDialog(Arg.Any<ProgramPlacesViewModel>());
         File.ReadAllText(program).Should().Be("native library");
         File.Exists(ProjectOutputPath.OutputExePath(projects[1])).Should().BeFalse();
     }

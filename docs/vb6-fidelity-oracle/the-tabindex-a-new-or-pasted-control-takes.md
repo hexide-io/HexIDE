@@ -278,3 +278,14 @@ question. Names and Index are from the saved files.
   their TabIndexes in the old one.
 
 **Not measured:** Yes to any question, and an array with a gap in it.
+
+### An array with a gap in it (2026-12-23, #1480, design-time, IDE, SP6)
+
+The question the section above left: is the Index a copy takes the lowest free one, or one past the highest? (hexide-docs, sitting 9.)
+
+| On the form | Copied | Pasted, in order |
+|---|---|---|
+| `cmdA(0)`, `cmdA(4)` | `cmdA(0)` | `cmdA(1)`, `cmdA(2)`, `cmdA(3)`, then **`cmdA(5)`** |
+| `cmdA(2)`, `cmdA(4)` | `cmdA(2)` | **`cmdA(0)`**, `cmdA(1)`, `cmdA(3)` |
+
+**The lowest free one, from 0.** With the rows above, a paste keeps its own Index where that's free, and otherwise takes the lowest that is. It never asked.

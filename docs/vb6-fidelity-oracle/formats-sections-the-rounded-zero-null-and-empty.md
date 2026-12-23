@@ -186,10 +186,9 @@ The 15-digit rounding in [Format of a number beyond Decimal's range](format-of-a
 
 **Also:** `Round(-0.001, 2)` is Double 0, and `Str$` of it is ` 0`, so it isn't a negative zero that shows.
 
-### Not measured
+**Later the same day,** in [Format's masks for text, brackets and exponents](formats-masks-for-text-brackets-and-exponents.md): a date mask ignores its later
+sections, `Format(-5, "d;m")` being `25`, and a fifth section is never used.
 
-- **Date masks with more than one section,** and any mask with five.
-- **A locale other than en-GB.**
+**Not measured:** a locale other than en-GB.
 
-**In HexIDE,** #8001 follows these rows but for four: `[0]` losing its brackets, `*0*` and `!0` printing no number, and `e-` or `nonE-0` in
-a third or fourth section (reported by its author, rdcore, 2026-12-23).
+**In HexIDE,** #8001 follows these rows but for `e-` and `nonE-0` in a third or fourth section (reported by its author, rdcore, 2026-12-23).

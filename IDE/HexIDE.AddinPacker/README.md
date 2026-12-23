@@ -207,6 +207,7 @@ can't undo a revocation an earlier one made. `sign-revocations` refuses one, bef
 - its `issuedUtc` isn't a time, so it couldn't be told from an older list;
 - an entry could never match: an id HexIDE wouldn't accept, a build hash that isn't 64 hex digits, or a key fingerprint
   that isn't;
+- its `issuedUtc` is more than a day ahead of this computer's clock, so check the clock if it's refused wrongly;
 - it is over 4 MiB, the most HexIDE will fetch;
 - it has a field this packer doesn't know, such as a misspelt set.
 

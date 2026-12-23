@@ -41,6 +41,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
     private readonly ProjectMakers makers;
     private readonly ProjectToolchains toolchains;
     private readonly NetworkOutputConsent networkOutput;
+    private readonly ProgramPlaces places;
     private readonly BuildGuard builds;
 
     /// <summary>Whether a build of any kind holds the IDE's <see cref="BuildGuard"/>, a packaged Make's included (#7549).</summary>
@@ -54,8 +55,9 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
     public Vb6ToolchainService(ILspClient lspClient, IEventBus eventBus, IWindowManager windowManager, ILocalizationService localization,
         CodeTrust trust, ProjectRunRecords runRecords, ContributedProjects contributed, NetworkOutputConsent networkOutput,
-        BuildGuard builds)
+        BuildGuard builds, IProjectManager projects)
     {
+        places = new ProgramPlaces(networkOutput, windowManager, localization, projects);
         this.builds = builds;
         this.trust = trust;
         this.networkOutput = networkOutput;
@@ -204,13 +206,34 @@ public class Vb6ToolchainService : IVb6ToolchainService
             return default;
         }
 
-        if (FileExists(exePath) && !(forRun && IsLastRunExe(projectFile, exePath, toolchain)))
+        // No save dialog showed the path, so a program made outside the project's folder and its group's is asked about, with
+        // the replacing of what's there in the same question. The Yes is kept for that folder.
+        var place = places.Judge(projectFile, exePath);
+        var exists = FileExists(exePath);
+        var replaces = exists && !(forRun && IsLastRunExe(projectFile, exePath, toolchain));
+        var landsIn = Path.GetDirectoryName(place.Lands) ?? place.Lands;
+        if (place.Place == ProgramPlace.Outside && !networkOutput.AllowsOutside(projectFile, landsIn))
         {
-            make?.Asking(exePath);
+            if (!await places.AskAsync([place.Lands], replaces ? [place.Lands] : [], security: true, make))
+            {
+                make?.NotMade("permission to make the program outside the project's folder was declined", false);
+                return default;
+            }
+            networkOutput.GrantOutside(projectFile, landsIn);
+        }
+        else if (replaces)
+        {
+            // Away from the project's folder the question gives the whole path, and only a person answers it.
+            var away = place.Place != ProgramPlace.Inside;
+            if (away)
+                make?.AskingPlaces([exePath]);
+            else
+                make?.Asking(exePath);
             if (await windowManager.MessageBox(
-                    string.Format(_localization.GetString("Str.FilePicker.ReplaceExisting"), Path.GetFileName(exePath)),
+                    string.Format(_localization.GetString("Str.FilePicker.ReplaceExisting"),
+                        away ? CodeTrust.Shown(exePath, most: 1024) : Path.GetFileName(exePath)),
                     buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
-                    layout: MessageBoxLayout.SecondButtonDefault) != MessageBoxResult.Yes)
+                    layout: MessageBoxLayout.SecondButtonDefault | (away ? MessageBoxLayout.SecurityPrompt : 0)) != MessageBoxResult.Yes)
             {
                 make?.NotMade($"replacing {exePath} was declined", false);
                 return default;
@@ -223,8 +246,18 @@ public class Vb6ToolchainService : IVb6ToolchainService
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         await Task.Delay(150);
 
-        // Read last, just before VB6 starts, so nothing the IDE does first can put a file there unseen.
-        var before = FileExists(exePath) ? new ProgramBefore(true, HashOf(exePath)) : new ProgramBefore(false, null);
+        // Read last, just before VB6 starts, so nothing the IDE does first can put a file there unseen. Judged again before it's
+        // read, too: the folder can have become a link since the question, or a file come that nobody agreed to replace.
+        var moved = places.Judge(projectFile, exePath) != place;
+        var before = !moved && FileExists(exePath) ? new ProgramBefore(true, HashOf(exePath)) : new ProgramBefore(false, null);
+        if (moved || before.Existed && !exists)
+        {
+            make?.NotMade($"where {exePath} leads, or what is there, changed after it was asked about, so nothing was written", true);
+            await windowManager.MessageBox(
+                string.Format(_localization.GetString("Str.Dialog.ProgramPlace.Changed"), CodeTrust.Shown(exePath, most: 1024)),
+                _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            return default;
+        }
 
         string? recovery = null;
         ToolchainResult? outcome;
