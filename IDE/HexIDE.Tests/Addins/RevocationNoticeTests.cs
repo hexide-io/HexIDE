@@ -308,6 +308,24 @@ public sealed class RevocationNoticeTests : IDisposable
         page.CanRevokeConsent.Should().BeFalse();
     }
 
+    // #7757: the publisher line reads the status too, so an open page must announce that it changed.
+    [Fact]
+    public async Task A_page_open_when_its_developer_build_is_revoked_stops_calling_it_one()
+    {
+        var probe = Add("probe", loaded: true, AddinStatus.DeveloperUnsigned);
+        using var page = new AddinOptionsPageViewModel(_registry, probe.Info, localization: new LocalizationService());
+        page.Publisher.Should().Be("Unsigned (developer build)");
+        var changed = new List<string?>();
+        page.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        _windows.ShowDialog(Arg.Any<IDialog>()).Returns(false);
+
+        Revoke(_now, "probe");
+        await _registry.ApplyRevocationsAndNotifyAsync();
+
+        page.Publisher.Should().Be("Not verified");
+        changed.Should().Contain(nameof(page.Publisher));
+    }
+
     // The add-in's own control on that open page goes too, so none of a revoked add-in's controls stays usable (#6049).
     [Fact]
     public async Task A_page_open_when_its_add_in_is_revoked_drops_the_add_in_s_own_control()

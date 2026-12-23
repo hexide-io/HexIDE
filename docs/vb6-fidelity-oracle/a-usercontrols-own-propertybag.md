@@ -217,3 +217,34 @@ rules out name order for the control's own properties.
   Font, and a Font block with lines missing.
 - **The bag of an instance added at run time,** which raises `InitProperties` instead.
 - **What happens after the IDE's load-error dialog.**
+
+### A saved Font block written to a standalone PropertyBag (2026-12-22, #7585, `/make`, native and p-code, SP6)
+
+**The question.** A UserControl reads its saved Font in `ReadProperties`. If it writes that object to a
+`New PropertyBag`, what goes in?
+
+**The probe** (hexide-docs). Seven instances of one UserControl on a form, each with the Font block below.
+`ReadProperties` read `"Font"`, kept the object and gave it to `UserControl.Font`, and `WriteProperties` wrote it back.
+A method then wrote three fonts to new bags, the one read, `UserControl.Font` and `Ambient.Font`, and read each back.
+The two builds agreed.
+
+| The saved block | The bag's `Contents` | Read back |
+|---|---|---|
+| Arial 12, Weight 700, Italic | 56 bytes | Arial 12, Bold, Italic, Weight 700 |
+| MS Sans Serif 8.25 | 64 bytes | the same font |
+| Tahoma 8.25, Underline, Strikethrough, Charset 161 | 56 bytes | the same font |
+| only `Name = "Arial"` and `Size = 12` | 56 bytes | Arial 12, Weight 400, plain |
+| `"No Such Face"` 12, Weight 550 | 64 bytes | **MS Sans Serif** 12, Weight 400 |
+| Arial 12.4, Weight 400 | 56 bytes | Arial **12.75** |
+| no block | 40 bytes | Nothing: the object was never set |
+
+- **It writes as any StdFont does,** with no error, and the font read from the bag and `UserControl.Font` gave the same
+  bytes.
+- **The first row's bytes,** in hex:
+  `93B20000 38000000 0900 01006600 00000000 00006600 0352E30B918FCE119DE300AA004BB851 01 0000 02 BC02 C0D40100 05 417269616C 0000`.
+  That's the entry's header, the StdFont class, version 1, the charset, a flags byte (2 is italic, 4 underline and 8
+  strikethrough), the weight, the size in ten-thousandths of a point, and the name with its length.
+- **The font passed as its own default isn't written:** `WriteProperty "F", f, f` left the bag empty. With
+  `Ambient.Font` as the default it was written.
+
+**Not measured:** the same in the IDE, where `/runexit` waited on something and never ran the project.

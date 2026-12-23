@@ -8,6 +8,8 @@ using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Tests.Infrastructure;
+using NSubstitute.ClearExtensions;
 
 namespace HexIDE.Tests.Addins;
 
@@ -20,11 +22,13 @@ namespace HexIDE.Tests.Addins;
 public sealed class RunEngineRegistrationTests : IDisposable
 {
     private readonly IRunningProgram programBefore = RunningProgram.Current;
-    private readonly string root = Path.Combine(Path.GetTempPath(), "hexide-run-engine-" + Guid.NewGuid().ToString("N"));
+    private readonly string root = Path.Combine(TestRunDirectory.Root, "hexide-run-engine-" + Guid.NewGuid().ToString("N"));
+    private WeakReference? probeContext;
 
     public void Dispose()
     {
         RunningProgram.Current = programBefore;
+        DuplicateAddinTests.WaitForProbeUnload(probeContext);
         try { Directory.Delete(root, true); } catch { /* best effort: Windows may still hold the loaded probe */ }
     }
 
@@ -384,6 +388,7 @@ public sealed class RunEngineRegistrationTests : IDisposable
     public async Task Disabling_its_package_withdraws_it_through_the_registrys_lock_from_another_thread()
     {
         var (addins, package) = await LoadedProbe();
+        using var _ = addins;
         var owner = new AddinOrigin(ProbeId, "Probe own", IsFirstParty: true);
         var engines = Service(new RegistrationGrant(ProbeId, Composed: false) { RunEngine = true });
         var registration = Ide(engines, addins).RegisterRunEngine(_ => Engine(), owner);
@@ -434,7 +439,7 @@ public sealed class RunEngineRegistrationTests : IDisposable
         var windows = Substitute.For<IWindowManager>();
         windows.ShowDialog(Arg.Any<IDialog>()).Returns(Task.FromResult(true));
         var localization = new LocalizationService();
-        var loader = Substitute.For<IHexIdeHost>();
+        var loader = DuplicateAddinTests.ProbeHost();
         loader.ToolWindows.Returns(new AddinToolWindowService(localization));
         loader.Menus.Returns(new AddinMenuService(localization));
         var addins = new AddinRegistry(verifier, Substitute.For<ISettingsService>(), Substitute.For<IDeveloperModeService>(), windows,
@@ -443,6 +448,8 @@ public sealed class RunEngineRegistrationTests : IDisposable
         addins.LoadAll(loader);
         await addins.PromptPendingConsentAsync();
         addins.GetStatus(package).Should().Be(AddinStatus.Loaded);
+        probeContext = DuplicateAddinTests.ProbeLoadContext(root);
+        loader.ClearSubstitute();
         return (addins, package);
     }
 }

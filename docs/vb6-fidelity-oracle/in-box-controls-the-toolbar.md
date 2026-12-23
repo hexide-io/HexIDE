@@ -1538,3 +1538,38 @@ bar gave it `Top` 0 and the client's full height, and showing it put both back. 
 `the same, Wrappable = 0`; rules out its buttons always staying in one row, as the wide bar measured on 12-18 did).
 
 **Not measured:** `Align` 0, 3 or 4 on an MDI form, and two bars on one side.
+
+### Its sizes on a form scaled in pixels or a user scale (2026-12-22, #7717, `/make`, native and p-code, and `/runexit`, SP6)
+
+**The question.** A control's sizes read in its container's unit. Do a Toolbar's, its `ButtonWidth` and `ButtonHeight`,
+and each Button's place?
+
+**The probe** (hexide-docs). A form 6000 by 3000 twips with BarA (`Align = 1`, 660 high, buttons "One" and "Two"), BarB
+(`Align = 1`, saved 420 high, no buttons) and BarC (`Align = 0`, 3000 wide, 660 high, two buttons). It was built three
+times, in pixels, in a user scale of 100 by 50, and in twips, and read after Show on the guest's console.
+`GetWindowRect` gave the real sizes.
+
+| Read | Twips | Pixels | 100 by 50 | The window, in pixels |
+|---|---|---|---|---|
+| BarA `Left`, `Top`, `Width`, `Height` | 0, 660, 6000, 660 | 0, 44, 400, 44 | 0, 11, 100, 11 | 0, 44, 400, 44 |
+| BarA `ButtonWidth`, `ButtonHeight` | 434.8347, 569.7638 | 28.98898, 37.98425 | 7.247244, 9.496063 | |
+| BarA's second Button: `Left`, `Top`, `Width`, `Height` | 434.8347, 30.04725, 434.8347, 569.7638 | 28.98898, 2.00315, 28.98898, 37.98425 | 7.247244, 0.5007874, 7.247244, 9.496063 | |
+| BarB `Width`, `Height` | 6000, 660 | 400, 44 | 100, 11 | 400, 44 |
+| BarC `Width`, `Height` | 3000, 660 | 200, 44 | 50, 11 | **400**, 44 |
+
+- **Every size is in the form's unit,** the bar's, the buttons' and each Button's alike. None is left in twips.
+- **Changing the form's `ScaleMode` at run time changes what they all read,** to the values in the other columns.
+- **Writes take the same unit:** `BarC.Width = 90` made the bar 90 pixels wide on the pixel form, 360 on the 100 by 50
+  form and 6 on the twips form.
+- **`Height = 60` on BarA, and `ButtonWidth = 100` with `ButtonHeight = 40`, raised nothing and changed nothing.**
+
+**Two oddities:**
+- **A placeholder's `Width` doesn't follow the scale.** `Buttons(2).Style = 4` then `Buttons(2).Width = 50` read back 50
+  on every form, and still 50 after `ScaleMode` changed.
+- **BarC's window was as wide as the form as loaded,** though its `Width` read the saved 3000 twips. Assigning `Width`
+  put the two together.
+
+**The IDE agreed with the EXE** on the pixel and user-scale forms in every row but one. BarB, with no buttons, read a
+`ButtonHeight` of 21.99735 pixels in the EXE and 37.98476 in the IDE.
+
+**Not measured:** a bar inside a PictureBox with its own scale; a bar on an MDI form.

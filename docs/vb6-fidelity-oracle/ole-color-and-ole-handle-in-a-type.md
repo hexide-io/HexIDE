@@ -78,3 +78,15 @@ local one as Line 4. Why the two differ wasn't explored.
 
 **HexIDE, on main at `01e6fc9a1` (2026-12-14), read and not run:** `VB6InBoxTypes.TryResolve` resolves stdole's names
 whatever the project references, so each of these declarations runs (#6864).
+
+### stdole's other names without its reference, as a Type's field and as a variable (2026-12-22, #7583, `/make`, native and p-code, SP6)
+
+Thirteen names, each in two projects with no OLE Automation reference: as the one field of a `Public Type`, and as a
+local `Dim` (hexide-docs, on the Win10 guest).
+
+`OLE_COLOR`, `stdole.OLE_COLOR`, `OLE_HANDLE`, `OLE_XPOS_PIXELS`, `OLE_TRISTATE`, `OLE_CANCELBOOL`, `OLE_OPTEXCLUSIVE`,
+`OLE_ENABLEDEFAULTBOOL`, `StdFont`, `StdPicture`, `IFontDisp`, `Font` and `Picture`: **every one of the 26 projects
+failed with "User-defined type not defined".** `/make` named the Type's line for the field, and the `Dim`'s for the
+variable.
+
+So a Type's field is no exception: stdole's names all go with the reference.
