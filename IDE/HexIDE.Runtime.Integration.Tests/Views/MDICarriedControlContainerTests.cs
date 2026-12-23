@@ -257,6 +257,27 @@ public class MDICarriedControlContainerTests
         run.Log.Should().NotContain("Form1 Initialize");
     }
 
+    // #7594: VB6's designer can't write this file, so the refusal is HexIDE's own rule.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_carried_UpDown_without_a_child_host_inside_a_Toolbar_refuses_on_MDI_forms_and_children(bool mdiForm)
+    {
+        var toolbar = $"""
+            Begin MSComctlLib.Toolbar Toolbar1
+                Align = 1
+                Width = 4560
+                Height = 1050
+            {Holder("VB.CommandButton")}
+            End
+            """;
+        var run = Run(mdiForm ? "Load MDIForm1" : "Load Form1", mdiBlocks: mdiForm ? toolbar : "",
+            designerLines: mdiForm ? "" : toolbar, errorSink: Substitute.For<IDeserializeErrorSink>());
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should()
+            .Be("HexIDE cannot create UpDown1, inside Holder (VB.CommandButton).");
+    }
+
     // #7528 applies the containment measured for intrinsic controls in project ra (oracle PR #7241).
     [AvaloniaTheory]
     [InlineData("Picture1", "Begin VB.Image Image1")]

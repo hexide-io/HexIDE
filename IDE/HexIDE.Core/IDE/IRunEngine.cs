@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using HexIDE.Runtime.ProjectElements;
 
@@ -102,10 +103,11 @@ public sealed record RunFailure(string Text, ErrorLocation? Location)
 /// <summary>What <see cref="IRunEngine.Prepare(ProjectDefinition)"/> answers: a program ready to run, or why there is none.</summary>
 public sealed class RunStart
 {
-    private RunStart(IEngineRun? run, RunFailure? failure)
+    private RunStart(IEngineRun? run, RunFailure? failure, IReadOnlyList<DeferredProcedure> deferred)
     {
         Run = run;
         Failure = failure;
+        DeferredUntilFirstCall = deferred;
     }
 
     /// <summary>The program, or null when the start failed.</summary>
@@ -114,12 +116,34 @@ public sealed class RunStart
     /// <summary>Why the start failed, or null when it did not.</summary>
     public RunFailure? Failure { get; }
 
+    /// <summary>
+    /// The procedures that don't compile and that the engine left to raise their errors when they're first called (#7297).
+    /// Empty when the engine left none, or doesn't say.
+    /// </summary>
+    public IReadOnlyList<DeferredProcedure> DeferredUntilFirstCall { get; }
+
     /// <summary>The start worked.</summary>
-    public static RunStart Started(IEngineRun run) => new(run, null);
+    public static RunStart Started(IEngineRun run) => new(run, null, []);
+
+    /// <summary>
+    /// The start worked, leaving <paramref name="deferredUntilFirstCall"/> to raise their errors when they're first called.
+    /// </summary>
+    /// <param name="run">The program.</param>
+    /// <param name="deferredUntilFirstCall">The procedures left, in the order to list them. Copied.</param>
+    public static RunStart Started(IEngineRun run, IEnumerable<DeferredProcedure> deferredUntilFirstCall) =>
+        new(run, null, Array.AsReadOnly([.. deferredUntilFirstCall]));
 
     /// <summary>The start never became a run.</summary>
-    public static RunStart Failed(RunFailure failure) => new(null, failure);
+    public static RunStart Failed(RunFailure failure) => new(null, failure, []);
 }
+
+/// <summary>A procedure that doesn't compile, which a run started without (#7297). Its error is raised at its first call.</summary>
+/// <param name="Member">
+/// The procedure, as the call stack names it: its name, with the accessor for a property's, as in <c>Total(Get)</c>.
+/// </param>
+/// <param name="Text">The error's words.</param>
+/// <param name="Location">Its module and the line the error is on, counted from the top of the file as the code window numbers it.</param>
+public sealed record DeferredProcedure(string Member, string Text, ErrorLocation Location);
 
 /// <summary>How a start asks an engine to build the program (#7311).</summary>
 /// <param name="CompileEverythingFirst">

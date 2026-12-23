@@ -156,6 +156,39 @@ CommonDialog's existing enumeration restrictions remain unchanged.
 - **WHEN** that index is unloaded and reloaded before its turn
 - **THEN** the replacement control is visited
 
+### Requirement: Load and Unload SHALL use the control array of the object they name
+
+Where the operand of `Load` or `Unload` names an array element through an object, `Form2.Cmd(1)`, `Me.Cmd(1)`,
+`f.Cmd(1)` or a With's `.Cmd(1)`, the interpreter SHALL load the element into, or unload it from, that object's array. It
+SHALL NOT use an array or variable of the same name that the running code can see (#7852). It SHALL evaluate the object
+once, and SHALL NOT read the element first. A form's elements loaded and unloaded from a module are
+[measured](../../../docs/vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md).
+
+#### Scenario: Two forms with an array of the same name
+- **GIVEN** Form1 and Form2 each have `Cmd(0)`
+- **WHEN** Form1's code runs `Load Form2.Cmd(1)`
+- **THEN** Form2 has two elements and Form1 has one
+- **WHEN** Form1's code has loaded its own `Cmd(1)` and runs `Unload Form2.Cmd(1)` with no such element on Form2
+- **THEN** error 340 is raised and Form1's element stays
+
+#### Scenario: A standard module
+- **WHEN** a standard module runs `Load Form1.Cmd(1)`
+- **THEN** Form1 has the element, though the module can see no `Cmd` of its own
+
+### Requirement: Select Case SHALL compare the measured Variant intrinsics as Variants
+
+The interpreter SHALL treat the results of `Round`, `CDec`, `DateDiff`, `DatePart`, `DateAdd`, `TimeSerial`, `RTrim`,
+`StrConv`, `MidB` and `Command` as Variants, and those of `Int` and `Fix` as Variants when their argument is one (#7843,
+[SP6 measurements](../../../docs/vb6-fidelity-oracle/a-typed-selector-and-a-variant-one.md#the-rest-of-the-intrinsics-and-a-test-for-doubles-2026-11-21-985-sp6)).
+
+#### Scenario: A String that looks like a number
+- **WHEN** `RTrim("10")` is the selector of `Case Is > 9`
+- **THEN** the Case matches, as numbers, where `Mid$("10", 1)`, a typed String, compares as text and doesn't
+
+#### Scenario: A number against a String
+- **WHEN** `Round(10.2)` is the selector of `Case Is > "-1"`
+- **THEN** the Case matches, as text
+
 ### Requirement: GoSub and computed branches execute at procedure-level labels
 
 The interpreter SHALL execute GoSub, Return, On selector GoTo and On selector GoSub using nested passes of the procedure's top-level statement driver, following [#4726's measured rows G1–G35 and G41–G42](https://github.com/hexide-io/HexIDE/issues/4726). It SHALL preserve the existing label lookup and debugger gates.
@@ -1207,10 +1240,34 @@ checks first. This does not extend to reproducing VB6's *defects*, which is a se
 - **AND** above &HFFFFFFFF CInt, CByte and Val retain low 32 bits, CLng raises 6, and the other conversions read the whole value
 - **AND** numeric conversions refuse a trailing `&` with error 13 (the literal form remains valid)
 
-#### Scenario: A For body changes its integral numeric counter
-- **WHEN** a Long or Variant counter in `For i = 1 To 10` is incremented by the body
+#### Scenario: A For body changes its counter
+- **WHEN** a counter of any numeric type, a Date or a Variant in `For i = 1 To 10` is incremented by the body (#7845)
 - **THEN** Next reads the variable back and adds the step, giving passes 1, 3, 5, 7, 9 and leaving 11
 - **AND** resetting the counter to 0 at 3 in `For i = 1 To 3` repeats 1, 2, 3 until execution exits
+
+#### Scenario: A For body leaves a Variant counter holding something else
+- **WHEN** the body leaves a Variant counter holding a String, a Boolean, Empty, a Date or a Decimal (#7845)
+- **THEN** Next adds the step to the Double the String spells, to -1 or 0 for the Boolean, to 0 for Empty, and to the Date or Decimal
+- **AND** Null raises 94, and an object, Nothing, an array, an Error value or text that isn't a number raises 13
+
+#### Scenario: The first day of the week comes from the locale
+- **WHEN** a program gives `vbUseSystemDayOfWeek` to `Weekday`, `WeekdayName`, `DatePart("w")`, `DateDiff("ww")` or `Format(d, "w")`,
+  or leaves the first day out of `WeekdayName` (#7846)
+- **THEN** the week starts on the regional setting's first day, so `WeekdayName(1)` is Monday under en-GB and Sunday under en-US
+- **AND** the others start on Sunday when it is left out
+
+#### Scenario: The week of the year
+- **WHEN** a program reads `DatePart("ww", d, firstDay, firstWeek)` or `Format(d, "ww", firstDay, firstWeek)` (#7877)
+- **THEN** week 1 holds 1 January for `vbFirstJan1`, which is also what leaving it out means
+- **AND** it is the first week with four days in the new year for `vbFirstFourDays`, so the last days of December can be in week 1
+- **AND** it is the first full week for `vbFirstFullWeek`, and the regional setting's rule for `vbUseSystem`
+- **AND** a first day outside 0 to 7, or a first week outside 0 to 3, raises 5
+
+#### Scenario: An argument out of its range
+- **WHEN** an argument of `DateSerial` or `TimeSerial` rounds to a value past an Integer (#7846)
+- **THEN** the call raises 6
+- **AND** `Space` and `String` with a negative count, and `Mid` with a negative length, raise 5 (#7874)
+- **AND** `Abs` of a typed Integer's or Long's minimum raises 6, and of a Variant holding it gives the next wider type
 
 ### Requirement: The value model SHALL implement VB6's scalar types with their real ranges
 The runtime SHALL provide VB6's distinct numeric types with their documented ranges and a working date type,
@@ -3291,6 +3348,21 @@ returns, except for Show inside Form_Load's measured inline activation and initi
 - **THEN** the empty form raises Activate followed by GotFocus on showing
 - **AND** it raises LostFocus followed by Deactivate on the switch
 
+### Requirement: An accepted file dialog SHALL move the current folder
+
+When `ShowOpen` or `ShowSave` returns a file, the interpreter SHALL make the file's folder the program's current folder, and
+its drive the current drive, unless `Flags` holds `cdlOFNNoChangeDir` (#7870,
+[measured](../../../docs/vb6-fidelity-oracle/in-box-controls-the-commondialog.md#showopen-and-showsave) for `ShowOpen`).
+`FilterIndex` SHALL come back 0 when there is no filter, and 1 when there is one.
+
+#### Scenario: A file opened by its title
+- **WHEN** a person picks a file in another folder and the program runs `Open CommonDialog1.FileTitle For Output As #1`
+- **THEN** the file is written in the folder picked
+
+#### Scenario: The folder is kept
+- **WHEN** `Flags` holds `cdlOFNNoChangeDir`, or the person cancels
+- **THEN** `CurDir` is what it was
+
 ### Requirement: CommonDialog uses managed colour and print dialogs
 The runtime SHALL route ShowColor and Action 3 to the host's managed colour chooser for measured Flags 0
 and 1, and ShowPrinter and Action 5 to the host's managed print dialog for measured Flags 0 with default
@@ -4819,6 +4891,29 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **THEN** the interpreter SHALL post the old child's Deactivate and the new child's Activate in that order
 - **AND** the parent's ActiveForm identifies the active child
 
+#### Scenario: Hide an MDI child and show it again
+
+- **WHEN** a program hides a child using `Hide` or `Visible = False`
+- **THEN** the child SHALL read Visible False and retain its position and WindowState
+- **AND** hiding an inactive child SHALL leave activation alone
+- **AND** hiding the active child SHALL make the most recently active visible, unminimized child active, posting the old child's LostFocus if the form had focus, its Deactivate, then the new child's Activate and GotFocus if the form takes focus
+- **AND** `Show` or `Visible = True` on the hidden child SHALL raise Resize during the statement and post Activate if it is unminimized and has no pending Deactivate of its own
+- **AND** showing a minimized child SHALL leave activation alone
+- **AND** `SetFocus` on a hidden child SHALL raise run-time error 5 at the statement
+
+#### Scenario: Hide the last visible MDI child
+
+- **WHEN** a program hides the active child and no other child is shown
+- **THEN** ActiveForm SHALL read Nothing and the child SHALL receive LostFocus if the form had focus
+- **AND** its Deactivate SHALL wait until another child is activated and run before that child's Activate
+- **AND** showing the same child again first SHALL raise Resize during the statement, restore ActiveForm and discard the pending Deactivate without another Activate
+
+#### Scenario: Refuse unmeasured MDI child visibility transitions
+
+- **WHEN** a program attempts Hide or Visible False during the child's own Load, Resize, Activate or Deactivate, or Visible True in those events would re-show a child hidden since its first Show
+- **OR** it hides the last visible, unminimized child while another is shown minimized, or unloads a child while the Deactivate of a child that handles it is pending
+- **THEN** the runtime SHALL refuse with [#7744](https://github.com/hexide-io/HexIDE/issues/7744)
+
 #### Scenario: Minimize and restore a child
 
 - **WHEN** a statement minimizes the active child or restores a minimized child
@@ -4839,10 +4934,12 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **AND** the current child stays active
 
 The measured child lifecycle, activation and frame values come from the [SP6 oracle](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md)
-and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). The fitted cascade wraps and applies to other saved
+and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). Hide, Show and Visible ordering also comes from
+[oracle PR #7716](https://github.com/hexide-io/HexIDE/pull/7716) and the SP6 oracle's qi steps 4 and 5.
+The fitted cascade wraps and applies to other saved
 `Client` values by design. Pointer activation and the minimize and restore buttons use the same transitions as the
 corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line SHALL refuse with #5313 before
-Initialize. Maximizing, hiding or showing a child modally, assigning its `Left`, `Top`, `Width` or
+Initialize. Maximizing or showing a child modally, assigning its `Left`, `Top`, `Width` or
 `Height`, calling `Move` or `Arrange`, and a child's cancellation of a parent unload SHALL refuse with #5313.
 
 #### Scenario: Use a member a plain Form has and an MDI form lacks
@@ -5174,6 +5271,12 @@ A top-level menu on an MDI form saved with `WindowList = True` SHALL list childr
 shown, up to nine, numbered by caption. The active child's entry SHALL be checked. An unloaded child leaves the
 list. The menu SHALL show a separator before the list if its own items include a visible item.
 [VB6 SP6 WindowList measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#re2-and-rf2-the-windowlist-menu).
+
+#### Scenario: Hide and show a listed child
+
+- **WHEN** a listed child hides
+- **THEN** its entry SHALL leave the list and the newly active child's entry SHALL be checked, if one is active
+- **AND** when the hidden child is shown again, it SHALL join at the end of the list
 
 #### Scenario: More than nine children are shown
 

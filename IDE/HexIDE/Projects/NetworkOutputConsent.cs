@@ -86,19 +86,22 @@ public sealed class NetworkOutputConsent
     /// <summary>
     /// Whether <paramref name="use"/> may go ahead for the program at <paramref name="exePath"/>: its folder stays on this
     /// computer or the project's share, or it was agreed before, or the developer agrees now. Asked before anything touches
-    /// the folder, so a No leaves it untouched. A Yes is kept in the profile.
+    /// the folder, so a No leaves it untouched. A Yes is kept in the profile. A <paramref name="make"/> given says it waits
+    /// while the question is open, so automation isn't left with no answer (#7715).
     /// </summary>
     internal async Task<bool> MayUseAsync(IWindowManager windows, ILocalizationService strings, ProjectDefinition project,
-        string exePath, NetworkOutputUse use)
+        string exePath, NetworkOutputUse use, MakeOutcomes.Make? make = null)
     {
         if (project.AbsolutePath is not { } projectFile || Path.GetDirectoryName(exePath) is not { } folder
             || !IsOtherComputers(projectFile, folder) || Allows(projectFile, folder, use))
             return true;
         var prompt = use == NetworkOutputUse.Run ? "Str.Dialog.NetworkOutput.Run" : "Str.Dialog.NetworkOutput.Make";
+        make?.AskingFolder(folder);
         if (await windows.MessageBox(string.Format(strings.GetString(prompt), project.Name, folder),
                 buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
                 layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt) != MessageBoxResult.Yes)
             return false;
+        make?.Reached(MakeOutcomes.Stage.Started);
         Grant(projectFile, folder, use);
         return true;
     }

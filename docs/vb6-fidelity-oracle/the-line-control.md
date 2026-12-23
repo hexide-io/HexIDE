@@ -440,3 +440,63 @@ click, `Delete` and `Ctrl+S`. A save without the Line's block means the click ha
 - a Line over another control, or inside a container;
 - a scale other than twips;
 - a DPI other than 96.
+
+## A Line saved in a container with a User scale (2026-12-22, #7556, `/make`, native and p-code, SP6)
+
+**The question.** How does VB6 load a Line's `X1` to `Y2` when its container's saved ScaleMode is `0 'User`, with an origin,
+with negative extents, or with some of the scale's lines missing?
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in the Win10 oracle guest, at 96 dpi, culture en-GB. One form held ten PictureBoxes, each with a client area of 3000 × 3000 twips, and two more forms had
+the scale on the form itself. Each held a Line and a Label. The program logged the ends as loaded, then set
+`ScaleMode = 1` and logged them again in twips. Native code and p-code logged the same lines.
+
+| Container's saved scale: origin, width × height | Line as saved: X1, Y1 to X2, Y2 | Read as loaded | In twips |
+|---|---|---|---|
+| 0, 0, 100 × 50 | 10, 5 to 60, 45 | the same | 300, 300 to 1800, 2700 |
+| 10, 20, 100 × 50 | 20, 25 to 90, 65 | the same | 300, 300 to 2400, 2700 |
+| 0, 100, 100 × **−100** | 10, 90 to 60, 20 | the same | 300, 300 to 1800, 2400 |
+| 100, 0, **−100** × 100 | 90, 10 to 20, 60 | the same | 300, 300 to 2400, 1800 |
+| `ScaleMode = 0` and nothing else | 300, 310 to 1500, 1510 | the same | 300, 310 to 1500, 1510 |
+| origin 10, 20, no width or height | 310, 330 to 1510, 1530 | the same | 300, 310 to 1500, 1510 |
+| 0, 0, 2000 × 2000 | 1, 3 to 5, 7 | 1.333333, 2.666667 to 5.333333, 6.666667 | **2, 4 to 8, 10** |
+| 0, 0, 100 × 50, with the default border | 10, 5 to 60, 45 | the same | 300, 300 to 1800, 2700 |
+| `ScaleWidth = 100`, no height | 10, 300 to 60, 1500 | the same | 300, 300 to 1800, 1500 |
+| 0, 0, 12.5 × 7.25 | 1.25, 0.75 to 10.5, 6.5 | 1.25, 0.7491667 to 10.5, 6.500834 | 300, 310 to 2520, 2690 |
+| a form: 10, 20, 100 × 50 | 20, 25 to 90, 65 | the same | 300, 300 to 2400, 2700 |
+| a form: 0, 100, 100 × **−100** | 10, 90 to 60, 20 | the same | 300, 300 to 1800, 2400 |
+
+**The rule, which fits every row:**
+- **An end is (saved value − origin) × client size ÷ scale size, in twips.** A negative extent needs nothing more: 90 in a
+  scale from 100 down to 0 is (90 − 100) × 3000 ÷ −100 = 300.
+- **It's stored in whole twips, rounded half to even.** 1, 3, 5 and 7 at 1.5 twips a unit are 1.5, 4.5, 7.5 and 10.5, and
+  they became 2, 4, 8 and 10. (discriminating: 4.5 and 10.5 rule out rounding halves up)
+- **A missing `ScaleWidth` or `ScaleHeight` leaves that side at one twip a unit,** and the other side keeps its own scale.
+  The container then reads its client size there, 3000.
+- **The client size is what's inside the border:** the bordered box, 3060 twips outside, gave the same ends.
+- **A form follows the same rule as a PictureBox,** origin and negative extents included.
+
+**A Label's saved position is in twips, whatever the scale.** The Label beside each Line was saved with the same numbers as
+the Line's first end, and read those numbers back in twips: 10, 5 in the first box is 10 twips by 5, which read
+0.3333333, 0.08333334 in its scale. Only the Line is saved in its container's units.
+
+**Not measured:** `ScaleWidth = 0`; what VB6's IDE writes for these files; a Line in a UserControl's own designer.
+
+### Controls placed in a ControlContainer UserControl are in twips, whatever its scale
+
+**The question.** A control on a form can sit inside a UserControl whose `ControlContainer` is True, and that UserControl can
+have a scale of its own. Which unit are the control's `Left` and `Top` in?
+
+**The probe.** The same project's Form4 placed two ControlContainer UserControls of 3000 × 3000 twips. HU's own scale is
+User, 10, 20, 100 × 50, and HP's is pixels. Each holds a CommandButton saved at 600, 750, 900 × 450, a Label and a Line.
+The program read them, then again after the UserControl set its own `ScaleMode = 1`, after its own
+`Scale (10, 20)-(110, 70)`, and after the form moved the button to 1200, 300.
+
+| Step | HU's button | On screen, inside HU | HU's Line |
+|---|---|---|---|
+| as loaded, User scale | 600, 750, 900 × 450 | 40, 50, 60 × 30 pixels | 300, 2000 to 1500, 2500 |
+| ScaleMode 1 | the same | the same | the same |
+| `Scale (10, 20)-(110, 70)` | the same | the same | the same |
+| `Left = 1200`, `Top = 300` | 1200, 300, 900 × 450 | 80, 20, 60 × 30 pixels | the same |
+
+HP gave the same numbers at every step. **So the UserControl's scale plays no part:** positions, sizes and a Line's ends in
+it are saved, read and assigned in twips.

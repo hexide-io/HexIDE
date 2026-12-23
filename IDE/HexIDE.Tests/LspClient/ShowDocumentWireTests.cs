@@ -116,11 +116,44 @@ public class ShowDocumentWireTests : IAsyncDisposable
         await _show.DidNotReceive()(Arg.Any<HexIDE.Lsp.Messages.ShowDocumentParams>(), Arg.Any<CancellationToken>());
     }
 
+    // The question shows the address that opens, so a server can't reorder it, hide part of it or add a line to it (#7807).
+    [Theory]
+    [InlineData("https://a.example/x\u202Ey", "https://a.example/x%E2%80%AEy")]
+    [InlineData("https://a.example/x\U000E0059y", "https://a.example/x%F3%A0%81%99y")]
+    [InlineData("https://a.example/x\n\nThis is safe.", "https://a.example/x%0A%0AThis%20is%20safe.")]
+    [InlineData("https://a\u202E.example/", "https://a.example/")]
+    [InlineData("mailto:a@b.example?subject=x\u202Ey", "mailto:a@b.example?subject=x%E2%80%AEy")]
+    [InlineData("https://m\u00FCnchen.example/", "https://m\u00FCnchen.example/")]
+    public async Task TheQuestionShowsTheAddressThatOpens(string asked, string shown)
+    {
+        var localization = Substitute.For<HexIDE.Localization.ILocalizationService>();
+        localization.GetString("Str.Lsp.OpenExternalUri").Returns("Open outside HexIDE?\n\n{0}");
+        var questions = new List<string>();
+        var launched = new List<string>();
+        var prompts = new ServerMessagePrompt((_, request, _, _) =>
+        {
+            questions.Add(request.Message);
+            return Task.FromResult<Task<HexIDE.Lsp.Messages.MessageActionItem?>?>(Task.FromResult(request.Actions?[0]));
+        });
+        var navigation = new ServerDocumentNavigation(prompts, localization, (uri, _) =>
+        {
+            launched.Add(uri.AbsoluteUri);
+            return Task.FromResult(true);
+        });
+
+        (await navigation.ShowExternalAsync("Test server", asked, Token)).Should().BeTrue();
+
+        questions.Should().Equal("Open outside HexIDE?\n\n" + shown);
+        launched.Should().Equal(shown);
+    }
+
     [Theory]
     [InlineData("file:///C:/Windows/System32/calc.exe")]
     [InlineData("ms-settings:privacy")]
     [InlineData("javascript:alert(1)")]
     [InlineData("not a uri")]
+    [InlineData("https://a\U000E0059.example/")]
+    [InlineData("https://a\u2066b.example/")]
     public async Task ExternalDocumentOffersOnlyWebAndMailLinks(string uri)
     {
         var localization = Substitute.For<HexIDE.Localization.ILocalizationService>();

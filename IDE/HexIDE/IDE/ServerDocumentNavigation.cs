@@ -22,10 +22,17 @@ internal sealed class ServerDocumentNavigation(ServerMessagePrompt prompts, ILoc
             Log.Warning("Refused a server's request to launch {Uri}: only http, https and mailto links are launched", uri);
             return false;
         }
+        if (!HasValidHost(target))
+        {
+            Log.Warning("Refused a server's request to launch {Uri}: its host isn't a valid name", uri);
+            return false;
+        }
         var yes = new MessageActionItem(localization.GetString("Str.Dialog.MessageBox.Button.Yes"));
         var no = new MessageActionItem(localization.GetString("Str.Dialog.MessageBox.Button.No"));
         var answer = await prompts.ShowAsync(title, new(3,
-            string.Format(localization.GetString("Str.Lsp.OpenExternalUri"), uri), [yes, no]), token, defaultAction: 1);
+            // The address as it's launched, not as the server wrote it: a line break or a character that hides or reorders
+            // text is an escape in this one (#7807).
+            string.Format(localization.GetString("Str.Lsp.OpenExternalUri"), target.AbsoluteUri), [yes, no]), token, defaultAction: 1);
         if (answer != yes) return false;
         token.ThrowIfCancellationRequested();
         try { return await launch(target, token); }
@@ -34,5 +41,13 @@ internal sealed class ServerDocumentNavigation(ServerMessagePrompt prompts, ILoc
             Log.Warning(error, "Could not launch a server-requested URI");
             return false;
         }
+    }
+
+    // A host is the one part of an address that isn't escaped, and .NET accepts one that no name can be, such as one
+    // holding a character that shows nothing. Asking for its ASCII form is what finds that out.
+    private static bool HasValidHost(Uri target)
+    {
+        try { return target.IdnHost is not null; }
+        catch (UriFormatException) { return false; }
     }
 }

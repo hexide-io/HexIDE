@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:visualDesigner="clr-namespace:HexIDE.VisualDesigner"
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+             xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:DataType="visualDesigner:ToolBoxToolViewModel"
              x:Class="HexIDE.VisualDesigner.Views.ToolBoxToolView">
@@ -12,12 +13,12 @@
     </Design.DataContext>
 
     <DockPanel>
-        <ClassicBorderDecorator DockPanel.Dock="Top" BorderStyle="Raised" BorderThickness="3"
-                                Background="{DynamicResource ActiveTitleBarBrush}">
+        <chrome:Bevel DockPanel.Dock="Top" Shape="Window" BorderThickness="3"
+                      Background="{DynamicResource ActiveTitleBarBrush}">
             <TextBlock VerticalAlignment="Center" TextAlignment="Center"
                        Foreground="{DynamicResource {x:Static commonControls:SystemColors.ActiveCaptionTextBrushKey}}"
                        Text="{DynamicResource Str.Toolbox.Tab.General}" />
-        </ClassicBorderDecorator>
+        </chrome:Bevel>
         <ItemsControl ItemsSource="{CompiledBinding Components}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="visualDesigner:ComponentToolViewModel">

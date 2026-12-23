@@ -4,6 +4,7 @@ using System.IO.Pipes;
 using HexIDE.Processes;
 using Microsoft.Extensions.Logging;
 using StreamJsonRpc;
+using HexIDE.Shared;
 
 namespace HexIDE.Lsp;
 
@@ -347,6 +348,7 @@ public sealed class NamedPipeLspTransport : ILspTransport
         LastFailure = null;
         string? arguments = null;
         string[]? argumentList = null;
+        _fillDirectory = _fillUri = null;
         if (_launch?.ArgumentList is { } list)
         {
             var resolved = new List<string>();
@@ -384,6 +386,13 @@ public sealed class NamedPipeLspTransport : ILspTransport
                     await client.ConnectAsync(timeoutCts.Token);
                     break;
             }
+        }
+        catch (ToolStartException refused)
+        {
+            LastFailure = $"could not start '{_launch!.FileName}': {refused.Message}";
+            _logger.LogWarning("{Failure}.", LastFailure);
+            await DisposeAsync();
+            return null;
         }
         catch (Exception ex)
         {
@@ -441,8 +450,13 @@ public sealed class NamedPipeLspTransport : ILspTransport
     private NamedPipeClientStream CreateDialler() =>
         new(serverName: ".", _pipeName, PipeDirection.InOut, Options);
 
+    // What {workspaceDir} and {workspaceUri} become for this start, where the arguments ask for them.
+    private string? _fillDirectory;
+    private string? _fillUri;
+
     /// <summary>
-    /// The launch arguments with their placeholders filled in, or null when one of them cannot be.
+    /// The launch arguments with their own placeholders filled in and the workspace's found, or null when one of them
+    /// cannot be.
     /// </summary>
     /// <remarks>
     /// Null is a refusal, not an empty string. Substituting nothing for <c>{workspaceUri}</c> hands the
@@ -484,12 +498,12 @@ public sealed class NamedPipeLspTransport : ILspTransport
                 return null;
             }
 
-            arguments = arguments.Replace("{workspaceUri}", uri, StringComparison.Ordinal);
+            _fillUri = uri;
         }
 
-        return wantsDir
-            ? arguments.Replace("{workspaceDir}", directory, StringComparison.Ordinal)
-            : arguments;
+        // Put in by ToolStart as the server's started, since how depends on what reads the arguments.
+        if (wantsDir) _fillDirectory = directory;
+        return arguments;
     }
 
     /// <summary>
@@ -538,24 +552,12 @@ public sealed class NamedPipeLspTransport : ILspTransport
         if (_launch is null)
             return;
 
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = _launch.FileName,
-            Arguments = argumentList is null ? arguments ?? _launch.Arguments : "",
-            WorkingDirectory = WorkingDirectory(),
-            UseShellExecute = false,
-            CreateNoWindow = true,
-
-            // The protocol rides the pipe; both streams carry the server's own words.
-            // Redirect what is read; read what is redirected, so neither can block the child.
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-        };
-
-        if (argumentList is not null)
-            foreach (var argument in argumentList) startInfo.ArgumentList.Add(argument);
-        if (_launch.Environment is not null)
-            foreach (var (key, value) in _launch.Environment) startInfo.Environment[key] = value;
+        var startInfo = ToolStart.Info(_launch.FileName, arguments ?? _launch.Arguments, argumentList, WorkingDirectory(),
+            _launch.Environment?.Select(variable => KeyValuePair.Create(variable.Key, (string?)variable.Value)), _fillDirectory, _fillUri);
+        // The protocol rides the pipe; both streams carry the server's own words.
+        // Redirect what is read; read what is redirected, so neither can block the child.
+        startInfo.RedirectStandardError = true;
+        startInfo.RedirectStandardOutput = true;
 
         // Kept so a failure reported from the connect catch can name it without re-resolving.
         _launchCwd = startInfo.WorkingDirectory;

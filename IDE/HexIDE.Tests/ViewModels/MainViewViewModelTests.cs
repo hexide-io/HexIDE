@@ -672,7 +672,6 @@ public class MainViewViewModelTests : IDisposable
             dockFactory,
             runner,
             placementEvents ?? _eventBus,
-            _vb6Toolchain,
             _recentProjects,
             _findReplace,
             _settingsService,
@@ -1713,7 +1712,6 @@ public class MainViewViewModelTests : IDisposable
         toolchain.Id.Returns("example.builder");
         toolchain.CaptionKey.Returns("Str.Example.Builder");
         using var registration = types.Toolchains.Register(toolchain, type, owner, owner.Id);
-        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(true);
         _focusedProjectUtil.FocusedOrStartupProject.Returns(new ProjectDefinition(VBProjectType.EXE, "Ledger")
         {
             ContributedBy = offersEverything ? type : null,
@@ -1732,7 +1730,6 @@ public class MainViewViewModelTests : IDisposable
     [InlineData(nameof(ProjectOffers.SetsComponents))]
     public void A_project_short_of_one_thing_loses_only_what_needs_it(string denied)
     {
-        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(true);
         _focusedProjectUtil.FocusedOrStartupProject.Returns(new ProjectDefinition(VBProjectType.EXE, "Ledger")
         {
             Offers = HexIDE.Tests.Projects.ProjectOffersTests.Without(denied),
@@ -1750,8 +1747,6 @@ public class MainViewViewModelTests : IDisposable
         (shell.AddUserControlCommand, nameof(ProjectOffers.ChangesMembership)),
         (shell.AddPropertyPageCommand, nameof(ProjectOffers.ChangesMembership)),
         (shell.AddFileCommand, nameof(ProjectOffers.ChangesMembership)),
-        (shell.RunWithVb6Command, nameof(ProjectOffers.Makes)),
-        (shell.MakeWithVb6Command, nameof(ProjectOffers.Makes)),
         (shell.MakeProjectCommand, nameof(ProjectOffers.Makes)),
         (shell.ProjectPropertiesCommand, nameof(ProjectOffers.SetsProperties)),
         (shell.ProjectReferencesCommand, nameof(ProjectOffers.SetsReferences)),
@@ -2086,6 +2081,7 @@ public class MainViewViewModelTests : IDisposable
 
     // Decision 2 on #3411 (11-22): File > Make, Make Project Group, Make with VB6 and Start with VB6 come from the project
     // type's maker, which its provider registers (#5621). With none, all four are greyed, as F5 is with no run engine.
+    // #7635 retires the two dedicated toolchain commands.
     [AvaloniaFact]
     public void Nothing_that_makes_a_program_is_offered_for_a_project_whose_type_has_no_maker()
     {
@@ -2093,12 +2089,9 @@ public class MainViewViewModelTests : IDisposable
         _focusedProjectUtil.FocusedOrStartupProject.Returns(project);
         _projectManager.LoadedProjects.Returns([project, TestHelpers.CreateProject()]);
         _projectService.CanMake(Arg.Any<ProjectDefinition?>()).Returns(false);
-        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(false);
 
         _sut.MakeProjectCommand.CanExecute(null).Should().BeFalse();
         _sut.MakeProjectGroupCommand.CanExecute(null).Should().BeFalse();
-        _sut.MakeWithVb6Command.CanExecute(null).Should().BeFalse();
-        _sut.RunWithVb6Command.CanExecute(null).Should().BeFalse();
     }
 
     [AvaloniaFact]
@@ -2107,12 +2100,10 @@ public class MainViewViewModelTests : IDisposable
         var asked = new List<string>();
         _sut.MakeProjectCommand.CanExecuteChanged += (_, _) => asked.Add("Make");
         _sut.MakeProjectGroupCommand.CanExecuteChanged += (_, _) => asked.Add("Make Project Group");
-        _sut.MakeWithVb6Command.CanExecuteChanged += (_, _) => asked.Add("Make with VB6");
-        _sut.RunWithVb6Command.CanExecuteChanged += (_, _) => asked.Add("Start with VB6");
 
         _projectService.MakersChanged += Raise.Event<System.Action>();
 
-        asked.Should().BeEquivalentTo(["Make", "Make Project Group", "Make with VB6", "Start with VB6"]);
+        asked.Should().BeEquivalentTo(["Make", "Make Project Group"]);
     }
 
     // --- RemoveProjectCommand ---
@@ -2131,55 +2122,6 @@ public class MainViewViewModelTests : IDisposable
         _focusedProjectUtil.FocusedOrStartupProject.Returns((ProjectDefinition?)null);
 
         _sut.RemoveProjectCommand.CanExecute(null).Should().BeFalse();
-    }
-
-    // --- RunWithVb6Command ---
-
-    [AvaloniaFact]
-    public void RunWithVb6Command_CanExecute_WhenProjectAndToolchainAvailable()
-    {
-        _focusedProjectUtil.FocusedOrStartupProject.Returns(TestHelpers.CreateProject());
-        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(true);
-
-        _sut.RunWithVb6Command.CanExecute(null).Should().BeTrue();
-    }
-
-    [AvaloniaFact]
-    public void RunWithVb6Command_CannotExecute_WhenToolchainUnavailable()
-    {
-        _focusedProjectUtil.FocusedOrStartupProject.Returns(TestHelpers.CreateProject());
-        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(false);
-
-        _sut.RunWithVb6Command.CanExecute(null).Should().BeFalse();
-    }
-
-    [AvaloniaFact]
-    public void RunWithVb6Command_CannotExecute_WhenNoProject()
-    {
-        _focusedProjectUtil.FocusedOrStartupProject.Returns((ProjectDefinition?)null);
-        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(true);
-
-        _sut.RunWithVb6Command.CanExecute(null).Should().BeFalse();
-    }
-
-    // --- MakeWithVb6Command ---
-
-    [AvaloniaFact]
-    public void MakeWithVb6Command_CanExecute_WhenProjectAndToolchainAvailable()
-    {
-        _focusedProjectUtil.FocusedOrStartupProject.Returns(TestHelpers.CreateProject());
-        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(true);
-
-        _sut.MakeWithVb6Command.CanExecute(null).Should().BeTrue();
-    }
-
-    [AvaloniaFact]
-    public void MakeWithVb6Command_CannotExecute_WhenToolchainUnavailable()
-    {
-        _focusedProjectUtil.FocusedOrStartupProject.Returns(TestHelpers.CreateProject());
-        _vb6Toolchain.IsAvailableFor(Arg.Any<ProjectDefinition?>()).Returns(false);
-
-        _sut.MakeWithVb6Command.CanExecute(null).Should().BeFalse();
     }
 
     [AvaloniaTheory]

@@ -30,4 +30,5 @@ and saved a PropertyPage with `HelpContextID = 7`; the saved file retained that 
 `StandardSize = 1 'Small` reported that StandardSize was an invalid property name, and VB6's save
 omitted the line. Only the resulting dimensions belong in the file. The Small and Large dimensions
 were not measured because the probe could not change the Properties window row. HexIDE models
-HelpContextID and omits StandardSize on save; it does not invent either preset's dimensions.
+HelpContextID and omits StandardSize on save; it does not invent either preset's dimensions. The two were measured on
+2026-12-22: [Small is 5625 × 1515 twips and Large 5625 × 2685](a-usercontrols-own-properties-in-the-designer-and-the-files.md#what-vb6-writes-for-each-of-a-usercontrols-settings-and-standardsizes-two-sizes-2026-12-22-7574-design-time-ide-sp6).

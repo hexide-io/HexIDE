@@ -106,13 +106,6 @@
         "command": "application.MakeProjectCommand"
       },
       {
-        "kind": "Command",
-        "id": "file.makewithvb6fallback",
-        "labelKey": "Str.Menu.File.MakeWithVb6Fallback",
-        "labelBinding": "MakeWithVb6MenuHeader",
-        "command": "application.MakeWithVb6Command"
-      },
-      {
         "kind": "Provider",
         "id": "file.makewith",
         "labelKey": "Str.Menu.File.MakeWith",
@@ -1061,16 +1054,6 @@
         "id": "run.restart",
         "labelKey": "Str.Menu.Run.Restart",
         "command": "application.RestartProjectCommand"
-      },
-      {
-        "kind": "Separator",
-        "id": "run.separator8"
-      },
-      {
-        "kind": "Command",
-        "id": "run.startwithvb6",
-        "labelKey": "Str.Menu.Run.StartWithVB6",
-        "command": "application.RunWithVb6Command"
       }
     ]
   },

@@ -18,7 +18,7 @@ public static class ControlLibraryReferences
     {
         var referenced = new List<T>();
         foreach (var reference in project.ObjectReferences.Concat(project.Forms.SelectMany(f => f.ObjectReferences)))
-            if (libraries.FirstOrDefault(l => l.IsNamedBy(reference)) is { } library && !referenced.Contains(library))
+            if (libraries.FirstOrDefault(l => l.Pinned().IsNamedIn(reference)) is { } library && !referenced.Contains(library))
                 referenced.Add(library);
         return referenced;
     }
@@ -38,11 +38,11 @@ public static class ControlLibraryReferences
             .Select(entry => entry.slot).ToList();
         for (var i = 0; i < project.References.Count; i++)
             foreach (var library in references)
-                if (library.IsNamedBy(project.References[i]))
+                if (library.Pinned().IsNamedIn(project.References[i]))
                     entries.Add((i < referenceSlots.Count ? referenceSlots[i] : -1, 1, library));
         var afterForms = project.KnownLineKeys.FindLastIndex(key => key.Equals("Form", StringComparison.OrdinalIgnoreCase)) + 1;
         foreach (var (hint, line) in project.UnknownPreSectionLines)
-            if (ObjectReference.TryParse(line, out var reference) && controls.FirstOrDefault(l => l.IsNamedBy(reference)) is { } library)
+            if (ObjectReference.TryParse(line, out var reference) && controls.FirstOrDefault(l => l.Pinned().IsNamedIn(reference)) is { } library)
                 entries.Add((hint == ProjectDefinition.AfterFormsHint ? afterForms : hint, 0, library));
         // Unknown lines precede the recognised key at their slot; ties retain their read order (#2265).
         foreach (var entry in entries.OrderBy(entry => entry.Slot).ThenBy(entry => entry.Kind))

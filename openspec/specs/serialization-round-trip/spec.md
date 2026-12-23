@@ -1689,7 +1689,11 @@ any client position lines are readable. The client rectangle default and duplica
 apply only to the twips form without outer geometry.
 If either client dimension is absent on a sizable form (`BorderStyle` 2 or 5) with a title bar and no menu, they
 SHALL supply the default client rectangle, including for an MDI child. Other frames, a menu, a form with no title
-bar and a checkbox ListBox, whose VB6 values differ, retain their existing handling.
+bar and a checkbox ListBox, whose VB6 values differ, retain their existing handling for omissions.
+The same default SHALL apply to a saved
+`ClientWidth` of at most 1 twip or `ClientHeight` of at most 0 twips on forms eligible for that default.
+The reader SHALL refuse a `VB.Form` whose client dimension is still negative after the default and any outer
+geometry have been applied, identifying the form, property and saved value. Other designers SHALL load as before.
 On a twips `VB.UserControl` in regular MS Sans Serif 8.25 without outer geometry, the reader and writer SHALL
 supply the measured dimensions for the following direct children in that font. A ListBox with a
 readable `Width`, and no `Height`, `Style`, `IntegralHeight`, `Columns`, `Appearance` or `MultiSelect` line,
@@ -1697,7 +1701,7 @@ takes 450 twips for its height. When both size lines are
 omitted, a TextBox, CommandButton or Label takes 1200 × 480 twips, and a Dropdown List takes 1200 × 315.
 A project UserControl directly on a twips `VB.Form` without outer geometry SHALL take 3000 × 1125 twips when
 both size lines are omitted and its `.ctl` does not enable `InvisibleAtRuntime`, regardless of its client rectangle or saved extents.
-Unmeasured classes, roots and scales retain their existing handling. Present unreadable or refused
+Unmeasured omissions in other classes, roots and scales retain their existing handling. Other unreadable or refused
 size lines follow the next requirement.
 
 #### Scenario: A control has no saved height
@@ -1725,6 +1729,21 @@ size lines follow the next requirement.
 - **GIVEN** a twips `VB.Form` with `ClientLeft = 60`, `ClientTop = 345` and `ClientHeight = 2010`, and no `ClientWidth` or outer geometry
 - **WHEN** the form is loaded and saved
 - **THEN** the client rectangle holds and saves `ClientLeft = 120`, `ClientTop = 465`, `ClientWidth = 4560` and `ClientHeight = 3015`
+
+#### Scenario: A saved client dimension triggers the default rectangle
+
+- **GIVEN** a standalone twips `VB.Form` without outer geometry eligible for the default client rectangle, with `ClientWidth` at most 1 twip or `ClientHeight` at most 0 twips
+- **WHEN** the form is loaded
+- **THEN** the whole client rectangle takes the same values as for an omitted size line
+- **AND** `StartUpPosition = 0` opens the 4800 by 3600 twip window at the origin, while `StartUpPosition = 2` centres it
+
+[VB6 runtime measurements for #7675](https://github.com/hexide-io/HexIDE/issues/7675).
+
+#### Scenario: A negative client dimension has no measured default
+
+- **GIVEN** a `VB.Form` with a negative `ClientWidth` or `ClientHeight` that neither the default rectangle nor its outer geometry replaces
+- **WHEN** the form is loaded
+- **THEN** the reader refuses the load and reports the form, property and saved value with [#6229](https://github.com/hexide-io/HexIDE/issues/6229)
 
 #### Scenario: A Dropdown List on a twips UserControl has no saved size
 

@@ -104,6 +104,59 @@ public class RootScaleTests
         properties["ScaleWidth"].Should().Be("335");
     }
 
+    // #7769: VB6 SP6's IDE wrote these for a 9300 by 4500 twip client.
+    [Theory]
+    [InlineData(4, "77.5", "18.75")]
+    [InlineData(5, "6.458", "3.125")]
+    [InlineData(6, "164.042", "79.375")]
+    [InlineData(7, "16.404", "7.938")]
+    // More decimals than VB6 writes, as HexIDE used to, are the same size and stay as written.
+    [InlineData(5, "6.458333", "3.125")]
+    public void An_unedited_form_keeps_its_scale_lines(int scaleMode, string scaleWidth, string scaleHeight)
+    {
+        var form = Load(Scaled(scaleMode, scaleWidth, scaleHeight));
+
+        var properties = RootProperties(Save(form));
+
+        properties["ScaleWidth"].Should().Be(scaleWidth);
+        properties["ScaleHeight"].Should().Be(scaleHeight);
+    }
+
+    // #7769, oracle PR #7779: three decimals, and an exact tie rounds up.
+    [Theory]
+    [InlineData(5, 4410, "3.063")]
+    [InlineData(5, 6210, "4.313")]
+    [InlineData(5, 4590, "3.188")]
+    [InlineData(2, 4515, "225.75")]
+    [InlineData(4, 4515, "18.813")]
+    [InlineData(6, 4515, "79.64")]
+    [InlineData(7, 4515, "7.964")]
+    [InlineData(7, 4500, "7.938")]
+    public void A_resized_form_writes_its_scale_as_VB6_does(int scaleMode, int clientHeight, string scaleHeight)
+    {
+        var form = Load(Scaled(scaleMode, "1", "1"));
+        form.Components.Single(c => c.BaseClass is FormComponentClass).SetProperty(HeightProperty, clientHeight / 15d);
+
+        RootProperties(Save(form))["ScaleHeight"].Should().Be(scaleHeight);
+    }
+
+    [Fact]
+    public void Resizing_one_axis_leaves_the_other_scale_line_alone()
+    {
+        var form = Load(Scaled(6, "164.042", "79.375"));
+        var root = form.Components.Single(c => c.BaseClass is FormComponentClass);
+        root.SetProperty(HeightProperty, 5760 / 15d);
+
+        var properties = RootProperties(Save(form));
+
+        properties["ScaleHeight"].Should().Be("101.6", "the axis that changed is worked out again");
+        properties["ScaleWidth"].Should().Be("164.042");
+    }
+
+    private static string Scaled(int scaleMode, string scaleWidth, string scaleHeight) =>
+        Root($"   ScaleHeight     =   {scaleHeight}\r\n   ScaleMode       =   {scaleMode}\r\n   ScaleWidth      =   {scaleWidth}\r\n")
+            .Replace("4800", "9300").Replace("3600", "4500");
+
     [Fact]
     public void ScaleMode_IsStillPreservedVerbatim_CommentAndAll()
     {

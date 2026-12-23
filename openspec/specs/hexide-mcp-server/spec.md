@@ -1449,6 +1449,22 @@ did, and a No SHALL be reported as declining to replace the archive, not as a ca
 - **AND** an `interact` answering No says nothing was written because replacing the archive was declined
 - **AND** an `interact` answering Yes names the program made over the earlier one
 
+### Requirement: Make's security prompt SHALL be reported while it is open
+A Make waiting on the question about code from outside this computer SHALL be reported by `invoke_menu_item` within about
+a second, naming each file and where it came from. One waiting on the question about a program folder on another computer
+SHALL be reported the same way, naming the folder. The reply SHALL say that the decision is the person's, and SHALL NOT
+say how to answer it (#7715). A Make refused because another question about code from outside this computer is already
+open SHALL say that, and SHALL NOT say the person declined.
+
+#### Scenario: Make With a toolchain whose build may run downloaded code
+- **WHEN** `invoke_menu_item` runs File > Make With > VB6 compiler for a project with a downloaded module
+- **THEN** the note says no program has been made and a security prompt is open, and names the module as downloaded
+- **AND** Make goes on by itself if the person allows it
+
+#### Scenario: Make With a program folder on another computer
+- **WHEN** `invoke_menu_item` runs File > Make With > VB6 compiler for a project whose `Path32` names a share
+- **THEN** the note says a security prompt is open and names the folder, and nothing on that computer is touched
+
 ### Requirement: hover SHALL report a tip by the text it shows
 `hover` SHALL report a tooltip by its text: a string as written, and a tip that is a control by its visible text
 blocks in order. A tip with no text to read SHALL be reported as such, never by a type's name, and an open tip whose
@@ -1890,6 +1906,17 @@ F5's choice, and an unknown name SHALL be refused with the available names.
 - **WHEN** `run_project` starts a runner
 - **THEN** the reply names it and reports the observed state, and a fallback from an unavailable F5 choice says which choice was unavailable
 - **AND** a launch reply points to `get_debug_state` for later state, or says when no session became active within the wait
+
+### Requirement: run_project SHALL say which procedures wait to fail
+When the program `run_project` started in the IDE is still running or paused as the reply is made, and its engine left
+procedures that don't compile to their first call, the note SHALL say how many, and name each by module and member as
+`get_call_stack` does, with its error's line and words. It SHALL list at most ten, then say how many more, and SHALL say
+nothing when there are none (#7297).
+
+#### Scenario: An event procedure that doesn't parse
+- **WHEN** `run_project` starts a form whose `Command1_Click` has a syntax error in its body
+- **THEN** the note says the program is running, and that one procedure doesn't compile, naming `Form1.Command1_Click`
+  and the error's line
 
 ### Requirement: Run-control replies SHALL say what the program printed
 For interpreter sessions, a successful reply from `run_project`, `stop_project`, `continue_program`,

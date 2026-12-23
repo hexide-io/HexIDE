@@ -151,3 +151,62 @@ Label1's font as it was, though Label1 took the form's font when the form loaded
 
 **Not measured:** `Set Font = ...` unqualified; a bare `Font` in a UserControl's or a class's code; a bare `Font` in a
 form that has a control named `Font`.
+
+### Every member written, on nine controls and a form, and `Set` to Nothing (2026-12-22, #7585, `/make`, native and p-code, SP6)
+
+**The question.** The section on a free-standing StdFont left "the same assignments on a control's Font". HexIDE refuses
+most of them, and `Underline` and `Strikethrough` reads (#7585). It also refuses `Set Me.Font = Nothing`, which wasn't
+measured.
+
+**The probe** (hexide-docs). A Label, TextBox, CommandButton, CheckBox, OptionButton, Frame, ListBox, ComboBox and
+PictureBox, each twice: once with no Font block, and once with Arial 12, bold and underlined. Every row read all eight
+members back through `Font`, then `FontName`, `FontSize`, `FontBold`, `FontItalic`, `FontUnderline` and
+`FontStrikethru`. Built and run on the Win10 guest's console. The two builds agreed.
+
+**The nine kinds of control gave the same answers in every row:**
+
+| Assignment, in this order | Saved with no Font block | Saved as Arial 12, bold, underlined |
+|---|---|---|
+| as loaded | MS Sans Serif 8.25, Weight 400, nothing else set | Arial 12, Weight 700, Underline True |
+| `Font.Underline = True`, `Font.Strikethrough = True`, `Font.Italic = True` | each reads True | each reads True |
+| `Font.Bold = True` | Weight 700 | Weight 700 |
+| `Font.Size = 14` | **13.5** | **14.25** |
+| `Font.Bold = False` | Weight 400 | Weight 400 |
+| `Font.Weight = 700`, then `400` | Bold True, then False | Bold True, then False |
+| `Font.Charset = 161` | **the name becomes Arial**, Charset 161 | Arial, Charset 161 |
+| `Font.Underline = False` | False, the rest unchanged | the same |
+
+**The scalar aliases always agreed with the object,** and the object is live both ways: `CmA.FontUnderline = True`
+showed in a variable holding `CmA.Font`, and `f.Size = 18` through that variable showed in `CmA.FontSize`.
+
+**Values,** each assigned to Arial 12 with nothing else set. A Label, a TextBox and the form gave the same in every row:
+
+| Member | Taken | Refused |
+|---|---|---|
+| `Size` | 0.5, 1 and 1.4 as 1.5; 8.4 as 8.25; 9; 10.3 as 10.5; `CCur(11)` and `CDate(11)` as 11.25; 1638; 1639 as 1638.75; 2160; 3000; `"12"` | 380: 0, -1, Empty, True. 6: 70000. 13: `"abc"`, `""`, Null, a form, an array, an Error value |
+| `Bold` | True for 5, 0.4, 0.6, `"True"` and `"1"`; False for 0 and Empty | 13: `"x"`, Null, a form, an array, an Error value |
+| `Underline` | True for 5 and 0.6; False for Empty | 13: `"x"`, Null |
+| `Weight` | 400 for 0, 1, 100, 300, 549, 550, 550.5 and Empty; 700 for 551, 600, 900, 1000 and `"700"` | 380: -1, 1001, 32767, True. 6: 40000. 13: `"x"`, Null |
+| `Charset` | 0 for 0, 1 and Empty; 2, as Wingdings; 128, as MS PGothic; 161; 204; 238; 255; `"161"` | 380: 256, -1. 6: 40000. 13: Null |
+
+- **A refused value changes nothing.**
+- **Null is 13 for every member,** as for a free-standing StdFont, and not 94.
+- **Between a charset and a name, order matters.** In the row after `Charset = 128`, `Name = "Arial"` was assigned while
+  the Charset was still 128, and the name read MS PGothic.
+
+**`Set` and `Let` of the whole Font:**
+
+| Statement | Result |
+|---|---|
+| `Set Form1.Font = Nothing`, the same through `As Object`, and `Set Me.Font = Nothing` | **380**, font unchanged |
+| `Set` a Label's or a PictureBox's `Font = Nothing` | 380, font unchanged |
+| `Form1.Font = Nothing`, a Let | 13 |
+| `Set Form1.Font = Form1` | 13 |
+| `Set Form1.Font = New StdFont` | MS Sans Serif 8.25, plain. The controls keep their own fonts |
+| `Set LbA.Font = TxA.Font`, then `TxA.Font.Size = 14` and `.Underline = True` | both controls change: they share the object |
+
+**A list's height after its font grows:** a ListBox 495 high, given `Font.Size = 18`, became **60** high. A ComboBox
+became 555. A list *loaded* that low in a large font is given one row, so 60 was a surprise. Measured, but no rule I
+would defend.
+
+**Not measured:** a printer's font; a Font held by a control that has been removed.
