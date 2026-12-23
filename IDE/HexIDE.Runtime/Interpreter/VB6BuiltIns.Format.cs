@@ -31,7 +31,7 @@ public partial class VB6BuiltIns
         if (!Supplied(a, 0) || a.Count > 5)
             throw new NotImplementedException("Formatting with this argument list is not implemented yet");
         int digits = Supplied(a, 1)
-            ? Convert.ToInt32(NarrowNum(a[1], Vb6Value.ValueType.Integer).Value) : -1;
+            ? Convert.ToInt32(NumericArgument(a[1], Vb6Value.ValueType.Integer).Value) : -1;
         if (digits == -2 || (kind == "Currency" && digits == 256)) throw InvalidCall();
         if (digits < -2 || (digits > 99 && digits != 256))
             throw new NotImplementedException("Formatting with this number of decimal digits is not implemented yet");
@@ -56,7 +56,7 @@ public partial class VB6BuiltIns
     private static bool FigureFlag(IReadOnlyList<Vb6Value> a, int index, bool defaultValue)
     {
         if (!Supplied(a, index)) return defaultValue;
-        int flag = Convert.ToInt32(NarrowNum(a[index], Vb6Value.ValueType.Integer).Value);
+        int flag = Convert.ToInt32(NumericArgument(a[index], Vb6Value.ValueType.Integer).Value);
         return flag switch
         {
             -2 => defaultValue, -1 => true, 0 => false, 5 => throw InvalidCall(),
@@ -68,7 +68,7 @@ public partial class VB6BuiltIns
     {
         if (a.Count < 1) throw InvalidCall();
         int format = Supplied(a, 1)
-            ? Convert.ToInt32(NarrowNum(a[1], Vb6Value.ValueType.Integer).Value) : 0;
+            ? Convert.ToInt32(NumericArgument(a[1], Vb6Value.ValueType.Integer).Value) : 0;
         if (format is < 0 or > 4) throw InvalidCall();
         if (a[0].Type == Vb6Value.ValueType.Null) return new Vb6Value("");
         // Empty is the zero date; True is serial -1 (measured, #2516).
