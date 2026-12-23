@@ -83,8 +83,6 @@ public class CorpusBehaviourTests
         ["qualifier-depth/value-position-project-module-enum-member"] = "PROJECT-QUALIFIER: VBVariableNotDefinedException",
         ["qualifier-depth/value-position-project-member"] = "PROJECT-QUALIFIER: VBVariableNotDefinedException",
 
-        // Two singletons, each its own cause.
-        ["aggregate-visibility/two-private-enums-same-name"] = "PRIVATE-ENUM-AGGREGATION: member not found",
         ["continuation-basics/cont-declare-header-wrapped"] = "DECLARE-NOT-CALLABLE: header wrapped, Sub not defined",
 
         // ---- REFUSES CODE VB6 RAN. A false rejection at run time rather than parse time — the parse ---
