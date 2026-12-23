@@ -1202,7 +1202,8 @@ The supported layouts and measured errors are listed in the SavePicture statemen
 
 Issue #2325 delivers the measured keyboard events through the form-first KeyPreview path.
 The authority is the [VB6 SP6 console measurements](vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md),
-with native and p-code agreeing. Enter and Esc go to a Default or Cancel button (#4371); with neither, a button's or list's
+with native and p-code agreeing. Enter and Esc go to a Default or Cancel button (#4371), or to an open menu
+([#8065](https://github.com/hexide-io/HexIDE/issues/8065)); with neither, a button's or list's
 key events for them are [#4418](https://github.com/hexide-io/HexIDE/issues/4418). This is not the complete keyboard-input implementation.
 
 | Member | Status | Detail | Source |
