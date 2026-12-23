@@ -110,6 +110,24 @@ public class RuntimeStackingTests : WindowTestFixture
             .And.NotBe(Red);
     }
 
+    // Measured in VB6 with an empty one (#7943).
+    [AvaloniaFact]
+    public void An_OLE_container_is_drawn_under_a_CommandButton_and_in_file_order_with_a_Label()
+    {
+        var (window, canvas) = Run(
+            Box("VB.OLE", "OleA", "&H00FFFFFF&", 10, 110, 100, 40) +
+            Box("VB.CommandButton", "CmdA", "", 40, 125, 81, 33) +
+            Box("VB.Label", "LabelA", "&H0000FFFF&", 10, 170, 100, 40) +
+            Box("VB.OLE", "OleB", "&H00FFFFFF&", 40, 185, 100, 40) +
+            Box("VB.OLE", "OleC", "&H00FFFFFF&", 150, 170, 100, 40) +
+            Box("VB.Label", "LabelC", "&H0000FFFF&", 180, 185, 100, 40));
+
+        var face = At(window, canvas, 115, 150);
+        At(window, canvas, 60, 140).Should().Be(face, "the button covers it where they overlap").And.NotBe(Colors.White);
+        At(window, canvas, 70, 200).Should().Be(Yellow, "LabelA comes first, so it covers OleB");
+        At(window, canvas, 210, 200).Should().Be(Colors.White, "OleC comes first, so it covers LabelC");
+    }
+
     [AvaloniaFact]
     public void A_Label_and_a_Line_stack_in_file_order()
     {
