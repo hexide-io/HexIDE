@@ -379,6 +379,9 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
             var member = name.ToLowerInvariant();
             if (member == "enabled" && PlacedUserControlMembers.IsUnexposed(new Vb6Value(owner), name))
                 throw MissingMember();
+            // Measured in the control's own Click and MouseDown (#7936), not while it's being made.
+            if (member == "visible" && owner.containerEventsConnected)
+                return AvaloniaInteroperability.TrySet(owner, VBProperties.VisibleProperty, value);
             var height = owner.Height;
             if (PlacementProperty(member) is not { } property
                 || member == "tag" && value.Type != Vb6Value.ValueType.String

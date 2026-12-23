@@ -5,10 +5,13 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -313,11 +316,18 @@ public class UserControlMouseTests
         run.CompileErrors.Should().BeEmpty();
         run.RunTimeErrors.Should().BeEmpty();
         string.Join("; ", run.Lib.Printed.Select(v => v.Value)).Should().Be(expected);
-        if (active == "")
-            return;
-        run.Lib.Printed.Clear();
-        await run.Code("Debug.Print Me.ActiveControl.Name");
-        run.Lib.Printed.Single().Value.Should().Be(active);
+        if (active != "")
+            Focused(run).Should().Be(active);
+    }
+
+    // The form's control that has the focus, or that holds the one that has it.
+    private static string? Focused(UserControlKeyTests.Run run)
+    {
+        string? name = null;
+        for (var visual = run.Window.FocusManager!.GetFocusedElement() as Visual; visual is not null; visual = visual.GetVisualParent())
+            if (visual is Control control && VBProps.GetName(control) is { } found)
+                name = found;
+        return name;
     }
 
     private static readonly (string Kind, string Name, int Left, int Top, int Height)[] Every =

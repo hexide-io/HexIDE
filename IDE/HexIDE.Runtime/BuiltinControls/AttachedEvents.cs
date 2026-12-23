@@ -305,8 +305,8 @@ public static class AttachedEvents
     {
         if (TopLevel.GetTopLevel(client) is not { } window || MessageBoxFormHold.IsInputHeld(client))
             return;
-        var hit = window.InputHitTest(e.GetPosition(window));
-        for (var visual = hit as Visual; visual is not null; visual = visual.GetVisualParent())
+        var hit = UnderNow(window, e.GetPosition(window));
+        for (var visual = hit; visual is not null; visual = visual.GetVisualParent())
         {
             if (visual is Canvas canvas && Clients.TryGetValue(canvas, out var move))
             {
@@ -319,6 +319,15 @@ public static class AttachedEvents
                 RaiseMouse(control, e, ComponentBaseClass.MouseMoveEvent, hit, () => client.IsEffectivelyVisible);
             return;
         }
+    }
+
+    // What's under a point now. The renderer answers for the last frame it drew, in which a control that a handler has moved is still where it was.
+    private static Visual? UnderNow(TopLevel window, Point at)
+    {
+        window.UpdateLayout();
+        return window.GetVisualsAt(at, visual => visual.IsVisible && visual is IInputElement { IsHitTestVisible: true, IsEffectivelyEnabled: true }
+            && (visual is not Control control || VBProps.GetName(control) is null
+                || window.TransformToVisual(control) is { } move && new Rect(control.Bounds.Size).Contains(at.Transform(move)))).FirstOrDefault();
     }
 
     /// <summary>Whether a press or release on <paramref name="control"/> is to go no further: a box holds its form, or the
