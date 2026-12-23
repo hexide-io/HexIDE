@@ -54,6 +54,11 @@ public sealed record ProcedureInfo(
     /// </summary>
     public string? Accessor { get; init; }
 
+    /// <summary>The name a watch context and an error's place use: <c>X</c>, or <c>X(Get)</c> for an accessor.</summary>
+    internal string ContextName => ContextNameOf(Name, Accessor);
+
+    internal static string ContextNameOf(string name, string? accessor) => accessor is null ? name : $"{name}({accessor})";
+
     internal DeferredCompile? DeferredCompile { get; init; }
 
     internal ProcedureInfo RebuildBody(VB6Parser.BlockContext? body, Antlr4.Runtime.ParserRuleContext declaration) =>

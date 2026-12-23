@@ -804,7 +804,7 @@ public class VBWindowContext : IModuleExecutionRoot
                 var line = procedure.Declaration?.Start.Line ?? 1;
                 var error = new VBCompileErrorException(
                     "Procedure declaration does not match description of event or procedure having the same name") { Line = line };
-                HexIDE.IDE.ErrorLocation.Note(error, module.Name, line);
+                ErrorPlace.Note(error, module.Name, line, procedure.ContextName);
                 Log.Error("Event procedure {Procedure} in {Module}, line {Line}: {Message}", procedure.Name, module.Name, line, error.Message);
                 throw error;
             }

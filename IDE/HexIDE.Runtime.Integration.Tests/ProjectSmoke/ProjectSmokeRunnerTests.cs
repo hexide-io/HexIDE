@@ -151,8 +151,28 @@ public class ProjectSmokeRunnerTests
             if (expected == "ran to completion") File.ReadAllText(marker).Should().Contain("executed");
             if (expected == "refused") result.Detail.Should().Contain(code is null ? "no startup path" : "AppActivate");
             if (expected == "crashed") result.Detail.Should().Contain("Run-time error '5'");
+            // Written by the worker and read back here, in a field of its own (#6609). Only an error has a place.
+            result.At.Should().Be(expected is not ("refused" or "crashed") ? null : code is null ? "not known"
+                : form ? "module Form1, procedure Form_Load, line 7" : "module Module1, procedure Main, line 3");
+            result.StartupFormShown.Should().Be(form ? false : null, "the form unloads in its Load, and Sub Main has no startup form");
         }
         finally { Directory.Delete(directory, true); }
+    }
+
+    // The reasons real programs stop are grouped by Detail's wording, so the place never goes into it (#6609).
+    [Fact]
+    public void The_place_is_kept_apart_from_the_reason()
+    {
+        var refusal = new NotImplementedException("AppActivate not implemented");
+        var crash = new VBRunTimeException(new VBStandardError(5, "x"));
+        ErrorPlace.Note(refusal, "Module1", 4, "Main");
+        ErrorPlace.Note(crash, "Module1", 5, "");
+
+        SmokeStage.FromException(refusal).Should().Be(
+            new SmokeStage("refused", "AppActivate not implemented") { At = "module Module1, procedure Main, line 4" });
+        SmokeStage.FromException(crash).Should().Be(
+            new SmokeStage("crashed", crash.ToString()) { At = "module Module1, outside any procedure, line 5" });
+        SmokeStage.FromException(new NotImplementedException("x")).At.Should().Be("not known");
     }
 
     [Fact]
@@ -332,12 +352,52 @@ public class ProjectSmokeRunnerTests
                 showSeconds: load == "Do\r\nLoop" ? 5 : ProjectSmokeRunner.ShowSeconds,
                 timerSeconds: expected == "timer did not fire" ? 5 : ProjectSmokeRunner.TimerSeconds);
             result.Status.Should().Be(expected, result.Detail);
-            if (expected == "crashed") result.Detail.Should().Contain("Run-time error '5'");
+            if (expected == "crashed")
+            {
+                result.Detail.Should().Contain("Run-time error '5'");
+                result.At.Should().StartWith("module Form1, procedure Timer1_Timer, line ");
+                result.StartupFormShown.Should().BeTrue();
+            }
             else
             {
+                result.StartupFormShown.Should().BeNull("the runner stopped it, so the program didn't stop itself");
                 result.Detail.Should().Be(watched);
                 result.Failed.Should().BeFalse();
             }
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    // #6609: whether the program stopped before its startup form showed. Another form's window, open by then, isn't an answer, and nor
+    // is one that opens after the error. An MDI child has no window of its own to go by.
+    [Theory]
+    [InlineData("Load", false, false, false)]
+    [InlineData("Load", true, false, false)]
+    [InlineData("Timer1_Timer", true, false, true)]
+    [InlineData("Load", false, true, null)]
+    public async Task A_stop_says_whether_the_startup_form_had_shown(string stopsIn, bool splash, bool mdiChild, bool? shown)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-startup-shown-").FullName;
+        try
+        {
+            var project = Path.Join(directory, "Test.vbp");
+            File.WriteAllText(project, "Type=Exe\r\nForm=Form1.frm\r\nForm=Splash.frm\r\n" + (mdiChild ? "Form=Parent.frm\r\n" : "")
+                + "Startup=\"Form1\"\r\nName=\"Test\"\r\n");
+            File.WriteAllText(Path.Join(directory, "Splash.frm"),
+                "VERSION 5.00\r\nBegin VB.Form Splash \r\n   Caption = \"Splash\"\r\nEnd\r\nAttribute VB_Name = \"Splash\"\r\n");
+            File.WriteAllText(Path.Join(directory, "Parent.frm"),
+                "VERSION 5.00\r\nBegin VB.MDIForm Parent \r\n   Caption = \"Parent\"\r\nEnd\r\nAttribute VB_Name = \"Parent\"\r\n");
+            File.WriteAllText(Path.Join(directory, "Form1.frm"),
+                "VERSION 5.00\r\nBegin VB.Form Form1 \r\n   Caption = \"Test\"\r\n" + (mdiChild ? "   MDIChild = -1  'True\r\n" : "")
+                + "   Begin VB.Timer Timer1 \r\n      Interval = 100\r\n   End\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n"
+                + "Private Sub Form_Load()\r\n" + (splash ? "Splash.Show\r\n" : "") + (stopsIn == "Load" ? "AppActivate \"x\"\r\n" : "") + "End Sub\r\n"
+                + "Private Sub Timer1_Timer()\r\nAppActivate \"x\"\r\nEnd Sub\r\n");
+
+            var result = await ProjectSmokeRunner.Run(project, startupSeconds: 30);
+
+            result.Status.Should().Be("refused", result.Detail);
+            result.At.Should().Contain(stopsIn == "Load" ? "procedure Form_Load" : "procedure Timer1_Timer");
+            result.StartupFormShown.Should().Be(shown);
         }
         finally { Directory.Delete(directory, true); }
     }
@@ -518,6 +578,7 @@ public class ProjectSmokeRunnerTests
 
             result.Status.Should().Be("crashed");
             result.Detail.Should().Contain("Block If without End If");
+            result.At.Should().Be("module Module1, procedure Broken, line 10", "the deferral is added without losing the place");
             CheckBrokenSub(result);
             File.ReadAllText(Path.Join(directory, "main.txt")).TrimEnd().Should().Be("main");
         }

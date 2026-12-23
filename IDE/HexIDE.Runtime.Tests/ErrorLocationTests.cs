@@ -12,13 +12,15 @@ namespace HexIDE.Runtime.Tests;
 /// </summary>
 public class ErrorLocationTests : BaseVBTestFixture
 {
-    private async Task<ErrorLocation?> RaisedAt(Func<Task> run)
+    private static async Task<ErrorLocation?> RaisedAt(Func<Task> run) => ErrorLocation.Of(await Raised(run));
+
+    private static async Task<Exception> Raised(Func<Task> run)
     {
         Exception? raised = null;
         try { await run(); }
         catch (Exception e) { raised = e; }
         raised.Should().NotBeNull("the program raises");
-        return ErrorLocation.Of(raised);
+        return raised!;
     }
 
     [Fact]
@@ -126,6 +128,48 @@ public class ErrorLocationTests : BaseVBTestFixture
                 + statement + "\nEnd Sub\n")));
 
         at.Should().Be(new ErrorLocation("Broken", 6));
+    }
+
+    // The place with its procedure, as a run with no code window reports it (#6609). RunModules' first text is a module's own
+    // statements, in no procedure.
+    [Theory]
+    [InlineData("Module2.Divide", "Public Sub Divide()\n    Dim d\n    d = 1 / d\nEnd Sub", "module Module2, procedure Divide, line 3")]
+    [InlineData("Debug.Print Module2.Total", "Public Property Get Total()\n    Err.Raise 5\nEnd Property", "module Module2, procedure Total(Get), line 2")]
+    [InlineData("Module2.Total = 1", "Public Property Let Total(ByVal v)\n    Err.Raise 5\nEnd Property", "module Module2, procedure Total(Let), line 2")]
+    [InlineData("Module2.Refused", "Public Sub Refused()\n    AppActivate \"x\"\nEnd Sub", "module Module2, procedure Refused, line 2")]
+    [InlineData("Module2.Handled", "Public Sub Handled()\n    On Error GoTo H\n    Err.Raise 5\nH:\n    Err.Raise 6\nEnd Sub",
+        "module Module2, procedure Handled, line 5")]
+    [InlineData("Module2.Tested", "Public Sub Tested()\n    Dim d\n    If False Then\n    ElseIf 1 / d Then\n    End If\nEnd Sub",
+        "module Module2, procedure Tested, line 4")]
+    [InlineData("\nErr.Raise 5", "Public Sub Unused()\nEnd Sub", "module Module1, outside any procedure, line 2")]
+    // The parser stops at a line of a module it can't read, so there's no procedure to name.
+    [InlineData("Debug.Print 1", "Public Sub Broken()\n    x = = 1\nEnd Sub", "module Module2, procedure not known, line 2")]
+    public async Task The_place_names_the_procedure_the_error_was_raised_in(string main, string other, string place)
+    {
+        ErrorPlace.Describe(await Raised(() => RunModules(main + "\n", ("Module2", other + "\n")))).Should().Be(place);
+    }
+
+    [Fact]
+    public void A_place_nothing_noted_is_said_to_be_unknown()
+    {
+        ErrorPlace.Of(new VBCompileErrorException("Must have startup form or Sub Main()")).Should().BeNull();
+        ErrorPlace.Describe(new InvalidOperationException("x")).Should().Be("not known");
+    }
+
+    // The innermost place is the one kept, and an error noted without a procedure is never given a caller's.
+    [Fact]
+    public void A_procedure_is_only_ever_given_with_its_own_line()
+    {
+        var error = new InvalidOperationException("x");
+        ErrorLocation.Note(error, "Inner", 3);
+        ErrorPlace.Note(error, "Outer", 9, "Main");
+        ErrorPlace.Describe(error).Should().Be("module Inner, procedure not known, line 3");
+
+        var noted = new InvalidOperationException("y");
+        ErrorPlace.Note(noted, "Inner", 3, "Callee");
+        ErrorPlace.Note(noted, "Outer", 9, "Main");
+        ErrorPlace.NameProcedure(noted, "Main");
+        ErrorPlace.Describe(new InvalidOperationException("wrapped", noted)).Should().Be("module Inner, procedure Callee, line 3");
     }
 
     [Fact]
