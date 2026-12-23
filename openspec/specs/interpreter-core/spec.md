@@ -3029,16 +3029,23 @@ to 2 when omitted. Values outside 0–9 SHALL raise 5. These styles and defaults
 [the Shell oracle](../../../docs/vb6-fidelity-oracle/shell.md).
 PathName SHALL convert scalar values through CStr; Empty paths and directories SHALL raise 5,
 Null SHALL raise 94, arrays and Error values SHALL raise 13, Nothing SHALL raise 91, and a
-Collection SHALL raise 450. Other live objects and unmeasured PathName types (including UDTs
-and unsigned Automation values) SHALL refuse explicitly as not implemented.
-Windows launch errors 2/3 SHALL raise 53 and 5/193/216 SHALL raise 5 regardless of file content
+Collection or form SHALL raise 450. Any other object SHALL refuse explicitly as not implemented,
+without starting a process, until its default member is read
+([#8046](https://github.com/hexide-io/HexIDE/issues/8046), and
+[#790](https://github.com/hexide-io/HexIDE/issues/790) for a control). So SHALL unmeasured PathName
+types, including UDTs and unsigned Automation values. The command SHALL end at the first NUL and
+skip leading spaces. A leading Tab, an empty quoted program name, or a command line of 32,767
+characters or more SHALL raise 5 on every platform.
+Windows launch errors 2/3 SHALL raise 53 and 5/87/193/206/216/740 SHALL raise 5 regardless of file content
 or association; batch files SHALL launch and return their process ID. Unix SHALL retain direct
 launching: ENOENT for a missing program SHALL raise 53, and EACCES/ENOEXEC on an existing file
 SHALL raise 5 regardless of content or execute permissions. Other launch failures, including an
 existing Unix script with a missing interpreter, SHALL refuse explicitly, naming the native error.
 These additional measurements are recorded in [#4406](https://github.com/hexide-io/HexIDE/issues/4406)
 and [oracle PR #4721](https://github.com/hexide-io/HexIDE/pull/4721), extending
-[the Shell oracle](../../../docs/vb6-fidelity-oracle/shell.md).
+[the Shell oracle](../../../docs/vb6-fidelity-oracle/shell.md). The NUL, Tab, form and
+additional launch measurements are in [#7829](https://github.com/hexide-io/HexIDE/issues/7829) and
+[oracle PR #7811](https://github.com/hexide-io/HexIDE/pull/7811).
 
 #### Scenario: A program launches a helper
 - **WHEN** code calls `Shell` with a quoted executable path, arguments and an accepted explicit style
