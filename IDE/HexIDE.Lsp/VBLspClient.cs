@@ -466,7 +466,7 @@ public sealed class VBLspClient : ILspClient
         var watched = new WatchedFileRegistrations(
             () => _workspace?.Folders.Select(f => f.Directory).ToArray() ?? [],
             p => rpc.NotifyWithParameterObjectAsync(WatchedFileRegistrations.Method, p), _logger,
-            mayTell: path => MayTellWatchedFile?.Invoke(path) ?? true);
+            mayTell: path => MayTell?.Invoke(path) ?? true);
         receiver.WatchedFiles = watched;
         _watchedFiles = watched;
         rpc.Disconnected += (_, _) => watched.Dispose();
@@ -531,6 +531,13 @@ public sealed class VBLspClient : ILspClient
     /// The server has no memory of it either way, and resetting would put the client's count behind the
     /// session's, so the next change would arrive with a version the server had already seen.
     /// </para>
+    ///
+    /// <para>
+    /// One the server may no longer be told about is forgotten instead (#7906). A project can come to wait for its
+    /// code-trust answer while the connection is down. Forgotten rather than passed over: a refresh, an import and a close
+    /// each go through what is tracked and would name it, and the text would go stale, since no change reaches a server
+    /// that is held back. An answer opens it afresh.
+    /// </para>
     /// </summary>
     private async Task ReopenTrackedDocumentsAsync()
     {
@@ -540,6 +547,12 @@ public sealed class VBLspClient : ILspClient
             // Skipped if an open already reached this connection between its handshake and here, so that no
             // server is opened on a document twice; and taken as tracked NOW, so a change recorded since the
             // loop began is what is sent.
+            if (MayTell?.Invoke(uri) == false)
+            {
+                Forget(uri);
+                LeftOut?.Invoke(uri);
+                continue;
+            }
             if (MarkOpened(uri) is not { } document) continue;
             await SendDidOpenAsync(uri, document.Version, document.Text);
 
@@ -671,6 +684,7 @@ public sealed class VBLspClient : ILspClient
                     if (_initialized && _transport.IsAlive)
                     {
                         _logger.LogInformation("VB LSP reconnected.");
+                        Reconnected?.Invoke();
                         return;
                     }
                 }
@@ -1163,11 +1177,7 @@ public sealed class VBLspClient : ILspClient
 
     private async Task CloseDocumentCoreAsync(string uri, CancellationToken cancellationToken)
     {
-        _semanticResults.TryRemove(uri, out _);
-        _openDocuments.TryRemove(uri, out _);
-        _sentDocumentVersions.TryRemove(uri, out _);
-        if (_writtenOpens.TryRemove(uri, out var written)) written.TrySetCanceled();
-        ForgetPullState(uri);
+        Forget(uri);
         var rpc = _rpc;
         if (rpc is null || !_initialized) return;
         if (ServerCapabilities.AcceptsOpenClose(_capabilities?.Value))
@@ -1177,6 +1187,16 @@ public sealed class VBLspClient : ILspClient
             catch (Exception ex) { WarnRequestFailedOnce("textDocument/didClose", ex, cancellationToken); }
         }
         PullWorkspaceDiagnosticsInBackground(coalesce: true);
+    }
+
+    // Everything kept about a document because it is open.
+    private void Forget(string uri)
+    {
+        _semanticResults.TryRemove(uri, out _);
+        _openDocuments.TryRemove(uri, out _);
+        _sentDocumentVersions.TryRemove(uri, out _);
+        if (_writtenOpens.TryRemove(uri, out var written)) written.TrySetCanceled();
+        ForgetPullState(uri);
     }
 
     // ── Diagnostics this server will only give when asked ────────────────────────────────────────────
@@ -1342,7 +1362,8 @@ public sealed class VBLspClient : ILspClient
             if (coalesce) await Task.Delay(50, cancellation.Token);
             var parameters = new WorkspaceDiagnosticParams(
                 ServerCapabilities.DiagnosticIdentifier(AdvertisedCapabilities),
-                _pullResultIds.Select(p => new PreviousResultId(p.Key, p.Value)).ToArray());
+                // Kept from before a reconnect, which asks this before it has opened anything again (#7906).
+                _pullResultIds.Where(p => MayTell?.Invoke(p.Key) ?? true).Select(p => new PreviousResultId(p.Key, p.Value)).ToArray());
             var raw = await InvokeRequestAsync<JsonElement?>(rpc, "workspace/diagnostic", parameters,
                 cancellation.Token);
             lock (_pullPublishGate)
@@ -1394,7 +1415,9 @@ public sealed class VBLspClient : ILspClient
     /// </remarks>
     private void PullDiagnosticsInBackground(string uri)
     {
-        if (!CanServeQuietly("diagnosticProvider")) return;
+        // Not about one the server hasn't been opened on, which a refresh asked for before a reconnect's replay would be: the
+        // replay asks about each document it opens, and leaves out those of a project held since (#7906).
+        if (!CanServeQuietly("diagnosticProvider") || !IsOpenOnThisConnection(uri)) return;
         var generation = _pullGeneration.AddOrUpdate(uri, 1, (_, n) => n + 1);
         _ = PullDiagnosticsAsync(uri, generation);
     }
@@ -3079,11 +3102,21 @@ public sealed class VBLspClient : ILspClient
     private WatchedFileRegistrations? _watchedFiles;
 
     /// <summary>
-    /// Whether this server may be told about a file changing at a path, which the registry sets as it makes the connection
-    /// (#7632). Asked as each batch of watched-file events is sent, the disk's as well as HexIDE's own, so the answer is the
-    /// one in force then. Null tells it everything, as for a connection no registry made.
+    /// Whether this server may be told about a path or a document's URI, which the registry sets as it makes the connection
+    /// (#7632). Asked for what the connection sends without going back through the registry, as it is sent, so the answer is
+    /// the one in force then: each batch of watched-file events, the disk's as well as HexIDE's own, and what a reconnect
+    /// opens again (#7906). Null tells it everything, as for a connection no registry made.
     /// </summary>
-    internal Func<string, bool>? MayTellWatchedFile { get; set; }
+    internal Func<string, bool>? MayTell { get; set; }
+
+    /// <summary>Called with each document a reconnect forgot rather than opened again, since <see cref="MayTell"/> refused it.</summary>
+    internal Action<string>? LeftOut { get; set; }
+
+    /// <summary>
+    /// Called once a lost connection is up again and its documents are open. Its handshake named the workspace afresh, and
+    /// the registry passes over a connection that is down when something comes to be held (#7906).
+    /// </summary>
+    internal Action? Reconnected { get; set; }
 
     public void NotifyWatchedFile(string path, int type) => _watchedFiles?.Notify(path, type);
 

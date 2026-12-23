@@ -1361,7 +1361,11 @@ a server anything:
 - **The registry asks again as each document is sent, and as each server finishes starting** (#7906). A server is chosen
   before it starts, and a start can wait for a person, so a project can come to be held in between. A server whose
   handshake named that project's folder is told the folder has gone, or is started again if it doesn't hear of folder
-  changes or was rooted there.
+  changes or was rooted there. If that start names it too, the server is stopped and stays so until what servers may be
+  told changes.
+- **A connection that comes back asks for each document it would open again.** A project can come to be held while a
+  WebSocket connection is down. Its documents are then forgotten on that connection rather than opened, so nothing else
+  names them either, and an answer opens them with the text they have then.
 - **So are the connection's own watches** (#7632). A server can register a watch on any folder it names, and what the
   connection's disk watcher sees there goes to the server without coming back through the registry. So the registry
   hands each connection it makes its own held check, and the watcher asks it as each batch is sent. An event held back

@@ -263,7 +263,8 @@ folder.
 When a server not HexIDE's own was told about a project that then comes to be held, by one of its documents, the folder
 it started in, or a folder it can't be told has gone, HexIDE SHALL stop that server and start it again only for what it
 may be told. A server that only a held project's documents claim SHALL then wait. A person's Restart SHALL NOT start such
-a server either.
+a server either. A server that is told about a held project again as it is started again SHALL be stopped, SHALL say why,
+and SHALL NOT start until what servers may be told changes.
 
 #### Scenario: A downloaded module joins
 - **WHEN** a downloaded module is added to the only project whose modules an attached server has open
@@ -278,13 +279,19 @@ a server either.
   given that project's folder when it started
 - **THEN** that server is started again without the folder
 
+#### Scenario: Starting it again doesn't help
+- **WHEN** a server started again because of a held project is told about that project by the start itself
+- **THEN** it is stopped and says it waits, and neither opening a document nor Restart starts it
+- **AND** an answer, or a project loading, unloading or changing, lets it start
+
 #### Scenario: Restart on a waiting server
 - **WHEN** the developer chooses Restart on a server waiting for a project's code-trust answer
 - **THEN** the server isn't started, and still says why it waits
 
 ### Requirement: Whatever comes to hold a project SHALL take effect at once
 HexIDE SHALL judge what a server may be told by what holds the project at that moment, whichever part of HexIDE found it,
-and SHALL judge it again as each document is sent and as each server finishes starting (#7906).
+and SHALL judge it again as each document is sent, as each server finishes starting, and as a lost connection comes back
+(#7906).
 
 #### Scenario: A module replaced by a downloaded one
 - **WHEN** a module of an open project is replaced on disk by a downloaded file, and HexIDE reads it again
@@ -297,6 +304,11 @@ and SHALL judge it again as each document is sent and as each server finishes st
 #### Scenario: Held while the server starts
 - **WHEN** a downloaded module is added to a project while an attached server is still starting for one of its documents
 - **THEN** the document isn't sent, and a server whose handshake named the project's folder doesn't keep it
+
+#### Scenario: Held while the connection is down
+- **WHEN** a project comes to be held while an attached server's connection is lost, and the connection then comes back
+- **THEN** the server is told nothing of the project's documents, though it had them open before
+- **AND** once the developer allows the project, each is opened there with the text it has then
 
 ### Requirement: HexIDE's own server SHALL serve a held project
 HexIDE's own server, started as HexIDE locates it and with HexIDE's own arguments, SHALL serve a held project as it

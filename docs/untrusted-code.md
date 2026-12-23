@@ -65,8 +65,9 @@ other computers. So a server you've attached, one that isn't HexIDE's own, waits
   shows it as waiting for the project's code-trust answer, and its Restart button doesn't start it: a restart isn't an
   answer.
 - **A server already told about a project that comes to wait is stopped**, and started again only for what it may still
-  be told. That happens when you add a downloaded module to a project the server has open, for instance. If that project
-  was all it served, it waits with the project.
+  be told. That happens when you add a downloaded module to a project the server has open, for instance, or when HexIDE
+  recovers a downloaded form after a crash. If that project was all it served, it waits with the project. A server that
+  can be told a folder has gone is told that instead, unless it started in that folder or has one of its documents open.
 - **HexIDE's own VB6 server serves the project throughout.** It reads the project file's entries as text and opens none
   of the paths they name. An entry in `lsp-servers.json` that reuses its name with a command of its own is treated as
   someone else's server.
