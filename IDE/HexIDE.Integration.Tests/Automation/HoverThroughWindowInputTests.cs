@@ -7,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using HexIDE.Automation;
 using HexIDE.Bookmarks;
@@ -713,8 +714,10 @@ public class HoverThroughWindowInputTests
         finally { window.Close(); vm.Dispose(); File.Delete(path); }
     }
 
-    [AvaloniaFact]
-    public async Task RelatedDiagnosticLocationsStayOpenAndNavigateOnClick()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RelatedDiagnosticLocationsStayOpenAndNavigateOnClick(bool replaceTipBeforeExit)
     {
         var editors = Substitute.For<IEditorService>();
         const string target = "file:///tmp/related.bas";
@@ -734,7 +737,9 @@ public class HoverThroughWindowInputTests
                     RelatedInformation: [new(new(target, range), "first site"), new(new(unknown, range), "second site")])]));
             Dispatcher.UIThread.RunJobs();
             ((CodeEditorView)window.Content!).TriggerQuickInfo();
-            await WaitForTip(editor);
+            // Quick Info first shows diagnostics alone, then replaces the popup when the server answers (#5584).
+            await WaitForTip(editor, () => ToolTip.GetTip(editor) is ToolTip { Content: StackPanel { Children.Count: 2 } },
+                "the related tooltip with the server's quick info");
             var tip = ToolTip.GetTip(editor).Should().BeOfType<ToolTip>().Subject;
             var panel = ((StackPanel)tip.Content!).Children.OfType<StackPanel>().First();
             ((TextBlock)panel.Children[0]).Text.Should().Contain("primary");
@@ -743,14 +748,41 @@ public class HoverThroughWindowInputTests
             var links = rows.Select(r => (HyperlinkButton)r.Children[0]).ToArray();
             links.Select(l => l.Content).Should().Equal("Module2:5", unknown + ":5");
             rows.Select(r => ((TextBlock)r.Children[1]).Text).Should().Equal("first site", "second site");
-            UiAutomationDriver.Hover(links[0], null, null, null, out _).Success.Should().BeTrue();
+            var firstLink = links[0];
+            // Before the popup is drawn, a move to its link can hit the editor underneath (#5584).
+            await WaitForTip(editor, () =>
+                firstLink.TranslatePoint(new Rect(firstLink.Bounds.Size).Center, window) is { } point
+                && window.InputHitTest(point) is Visual hit
+                && (ReferenceEquals(hit, firstLink) || firstLink.IsVisualAncestorOf(hit)),
+                "the related link to take pointer input");
+            var hover = UiAutomationDriver.Hover(firstLink, null, null, null, out _);
+            hover.Success.Should().BeTrue(hover.Error);
             await Settle(250);
+            firstLink.IsPointerOver.Should().BeTrue(hover.Detail);
             ToolTip.GetIsOpen(editor).Should().BeTrue();
+            ToolTip.GetTip(editor).Should().BeSameAs(tip);
             editors.DidNotReceive().NavigateTo(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>());
             foreach (var link in links) link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             editors.Received(1).NavigateTo(target, 5, 3);
             editors.Received(1).NavigateTo(unknown, 5, 3);
-            UiAutomationDriver.EndHover(links[0]);
+
+            if (replaceTipBeforeExit)
+            {
+                var view = editor.TextArea.TextView;
+                var lineAbove = new TextViewPosition(caret.Line - 1, 1);
+                var y = view.GetVisualPosition(lineAbove, AvaloniaEdit.Rendering.VisualYPosition.TextMiddle).Y - view.ScrollOffset.Y;
+                var point = view.TranslatePoint(new Point(view.Bounds.Width / 2, y), editor)!.Value;
+                hover = UiAutomationDriver.Hover(editor, point.X, point.Y, null, out var landing);
+                hover.Success.Should().BeTrue(hover.Error);
+                landing!.Value.ThroughWindowInput.Should().BeTrue(hover.Detail);
+                landing.Value.Receiver.Should().BeSameAs(editor, hover.Detail);
+                await WaitForTip(editor, () => ToolTip.GetIsOpen(editor) && ToolTip.GetTip(editor) is "Sub Foo()",
+                    "quick info over unmarked text");
+                TopLevel.GetTopLevel(firstLink).Should().BeNull();
+            }
+
+            // A replaced link has no top level to send the leave to (#5584).
+            UiAutomationDriver.EndHover(window);
             await WaitForTip(editor, () => ToolTip.GetTip(editor) is null, "related tooltip to close after exit");
         }
         finally { window.Close(); vm.Dispose(); }
