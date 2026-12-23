@@ -199,6 +199,56 @@ public class MDIChildRuntimeTests
             "MDIForm1 Unload", "MDIForm1 Terminate", "Form1 Terminate");
     }
 
+    // #7748 and oracle PR #7780: the old child's LostFocus and Deactivate never reach DoEvents.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Posted_child_focus_events_end_with_the_unloaded_window(bool reload)
+    {
+        var run = RunQueuedActivation(reload, ordinaryForm: false);
+
+        Printed(run, [.. InitialShow, "Form1 GotFocus", "Form2 Initialize", "Form2 Load", "Form2 Resize",
+            "Form1 QueryUnload|1", "Form1 Unload", .. AfterQueuedUnload(reload)]);
+    }
+
+    internal static Result RunQueuedActivation(bool reload, bool ordinaryForm) => Run($"""
+        Form1.Show
+        DoEvents
+        Form2.Show
+        Unload Form1
+        {(reload ? "Form1.Show\nForm1.Caption = \"fresh\"" : "")}
+        Debug.Print "before DoEvents"
+        DoEvents
+        Debug.Print Form2.Caption
+        {(reload ? "Debug.Print Form1.Caption" : "")}
+        """, ordinaryForm: ordinaryForm, logQueuedActivation: true);
+
+    internal static string[] AfterQueuedUnload(bool reload) => reload
+        ? ["Form1 Load", "Form1 Resize", "before DoEvents", "Form2 Activate", "Form2 GotFocus",
+            "Form2 LostFocus", "Form2 Deactivate", "Form1 Activate", "Form1 GotFocus", "Form2", "fresh"]
+        : ["before DoEvents", "Form2 Activate", "Form2 GotFocus", "Form2"];
+
+    [AvaloniaFact]
+    public void A_child_reloaded_with_no_pending_events_raises_its_new_events()
+    {
+        var run = Run("""
+            Form1.Show
+            DoEvents
+            Form2.Show
+            DoEvents
+            Unload Form1
+            Form1.Show
+            Form1.Caption = "fresh"
+            DoEvents
+            Debug.Print Form1.Caption
+            """, logQueuedActivation: true);
+
+        Printed(run, [.. InitialShow, "Form1 GotFocus", "Form2 Initialize", "Form2 Load", "Form2 Resize",
+            "Form1 LostFocus", "Form1 Deactivate", "Form2 Activate", "Form2 GotFocus", "Form1 QueryUnload|1",
+            "Form1 Unload", "Form1 Load", "Form1 Resize", "Form2 LostFocus", "Form2 Deactivate", "Form1 Activate",
+            "Form1 GotFocus", "fresh"]);
+    }
+
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(1.5)]
@@ -1161,7 +1211,7 @@ public class MDIChildRuntimeTests
         int? clientWidth = null, string form1Load = "", string form2Blocks = "", int mdiClientWidth = 4560,
         int mdiClientHeight = 3015, string? userControlName = null, bool userControlPlaceholder = false,
         string? userControlSource = null, bool thirdChild = false, bool logChildFocus = false, string form1Activate = "",
-        string form1Deactivate = "", string form2Deactivate = "", bool form1Deactivates = true)
+        string form1Deactivate = "", string form2Deactivate = "", bool form1Deactivates = true, bool logQueuedActivation = false)
     {
         var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
             mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible, form1Resize: form1Resize,
@@ -1170,7 +1220,7 @@ public class MDIChildRuntimeTests
             userControlName: userControlName, userControlPlaceholder: userControlPlaceholder,
             userControlSource: userControlSource, thirdChild: thirdChild, logChildFocus: logChildFocus,
             form1Activate: form1Activate, form1Deactivate: form1Deactivate, form2Deactivate: form2Deactivate,
-            form1Deactivates: form1Deactivates);
+            form1Deactivates: form1Deactivates, logQueuedActivation: logQueuedActivation);
 
         var run = new Result([], []);
         var owner = new Window();
@@ -1238,7 +1288,7 @@ public class MDIChildRuntimeTests
         int mdiClientWidth = 4560, int mdiClientHeight = 3015, string? userControlName = null,
         bool userControlPlaceholder = false, string? userControlSource = null, bool thirdChild = false,
         bool logChildFocus = false, string form1Activate = "", string form1Deactivate = "", string form2Deactivate = "",
-        bool form1Deactivates = true)
+        bool form1Deactivates = true, bool logQueuedActivation = false)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
         var components = new Dictionary<string, ComponentBaseClass>(StringComparer.OrdinalIgnoreCase);
@@ -1308,8 +1358,9 @@ public class MDIChildRuntimeTests
             var extraEvents = prefix == "MDIForm" ? mdiEvents : name == "Form1" ? form1Events : "";
             var loadBody = prefix == "MDIForm" ? mdiLoad : name == "Form1" ? form1Load : "";
             var activateBody = prefix == "MDIForm" ? mdiActivate : name == "Form1" ? childActivate + form1Activate : childActivate;
-            var deactivateBody = name == "Form1" ? form1Deactivate : name == "Form2" ? form2Deactivate : "";
-            var focusEvents = logChildFocus && prefix == "Form" ? $"""
+            var deactivateBody = name == "Form1" ? logQueuedActivation ? "Me.Caption = \"changed\"" : form1Deactivate
+                : name == "Form2" ? form2Deactivate : "";
+            var focusEvents = (logChildFocus || logQueuedActivation) && prefix == "Form" ? $"""
                 Private Sub Form_GotFocus()
                     Debug.Print "{name} GotFocus"
                 End Sub
