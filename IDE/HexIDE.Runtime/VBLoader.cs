@@ -639,6 +639,7 @@ public class VBLoader
 
         AvaloniaInterop.UserControlKeys.Attach(root, controls);
         AvaloniaInterop.UserControlFocus.Attach(root);
+        AvaloniaInterop.PressOrder.Attach(root);
         root.SizeChanged += (_, _) =>
         {
             foreach (var control in controls.All)

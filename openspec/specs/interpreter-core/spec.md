@@ -3363,6 +3363,32 @@ its drive the current drive, unless `Flags` holds `cdlOFNNoChangeDir` (#7870,
 - **WHEN** `Flags` holds `cdlOFNNoChangeDir`, or the person cancels
 - **THEN** `CurDir` is what it was
 
+### Requirement: A text box SHALL keep its caret and selection as the focus moves
+
+A TextBox and a MaskEdBox SHALL keep their caret and selection when the focus leaves and when it comes back, by Tab as by any other way (#8025, #8027,
+[measured](../../../docs/vb6-fidelity-oracle/a-text-boxs-selection-and-the-focus.md)). While the focus is elsewhere the selection SHALL be drawn only when
+HideSelection is False. A ComboBox with an edit box SHALL select all its text each time the focus comes to it. A click on a Toolbar or an UpDown SHALL
+leave the focus where it is. So SHALL a menu, which raises no LostFocus or GotFocus as it opens and closes (#8037); while one is open, a letter SHALL
+choose its item and never a control on the form.
+
+#### Scenario: Tab into a text box and type
+- **WHEN** the caret is after the third character of `abcdefgh`, a person tabs into the box and types x
+- **THEN** the box holds `abcxdefgh`
+
+#### Scenario: A Copy button
+- **WHEN** text is selected in a text box and a person clicks a CommandButton whose Click reads SelText
+- **THEN** it reads the selected text
+
+### Requirement: A click raises MouseDown before the focus events
+
+A click that moves the focus SHALL raise the target's MouseDown, the old control's LostFocus, the new control's GotFocus, then a button's
+or a list's Click, then MouseUp (#7948, [measured](../../../docs/vb6-fidelity-oracle/validate-and-leaving-a-control.md)). ActiveControl SHALL be
+the new control from MouseDown on.
+
+#### Scenario: Clicking a button from a text box
+- **WHEN** Command1 is clicked with the focus in Text1
+- **THEN** Command1_MouseDown, Text1_LostFocus, Command1_GotFocus, Command1_Click and Command1_MouseUp run in that order
+
 ### Requirement: CommonDialog uses managed colour and print dialogs
 The runtime SHALL route ShowColor and Action 3 to the host's managed colour chooser for measured Flags 0
 and 1, and ShowPrinter and Action 5 to the host's managed print dialog for measured Flags 0 with default

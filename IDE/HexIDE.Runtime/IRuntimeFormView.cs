@@ -8,7 +8,9 @@ internal interface IRuntimeFormView : IFormView
 {
     Control? ActiveControl { get; }
     void ControlFocused(Control control);
-    void BlurControl();
+    /// <summary>The control with the focus is losing it, to <paramref name="next"/> where that is another of the form's: the form's
+    /// ActiveControl is that one already in the LostFocus (measured, #7948).</summary>
+    void BlurControl(Control? next = null);
     void RestoreControlFocus();
     IDisposable? ResizeOnce();
 

@@ -207,6 +207,26 @@ public class VBComboBox : ComboBox
         box.VerticalContentAlignment = VerticalAlignment.Center;
         ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Disabled);
         ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Hidden);
+        box.ClearSelectionOnLostFocus = false;
+        box.IsInactiveSelectionHighlightEnabled = false;
+    }
+
+    // Unlike a TextBox, a combo's edit box selects all its text each time the focus comes to it, by Tab, from code or by a click
+    // (measured, docs/vb6-fidelity-oracle/a-text-boxs-selection-and-the-focus.md). Avalonia does that here too, but a press then puts the
+    // caret down, so it's done again after one. In VB6 the focus never goes to a menu, so when one closes the selection is as it was.
+    protected override void OnGotFocus(FocusChangedEventArgs e)
+    {
+        var (start, end) = (editBox?.SelectionStart ?? 0, editBox?.SelectionEnd ?? 0);
+        base.OnGotFocus(e);
+        if (editBox is not { } box)
+            return;
+        if (!VBMenuBar.IsReturning)
+        {
+            AvaloniaInterop.PressOrder.Raise(box.SelectAll);
+            return;
+        }
+        box.CaretIndex = start;
+        (box.SelectionStart, box.SelectionEnd) = (start, end);
     }
 
     private void UpdateSimpleLayout()
@@ -338,11 +358,12 @@ public class VBComboBox : ComboBox
         if (textBeforePick is null)
             this.ExecuteSub(ComponentBaseClass.ClickEvent);
         else
-            this.ExecuteSubIf(ComponentBaseClass.ClickEvent, () =>
+            // Behind the focus events the press is still holding (#7948).
+            AvaloniaInterop.PressOrder.Raise(() => this.ExecuteSubIf(ComponentBaseClass.ClickEvent, () =>
             {
                 textBeforePick = null;
                 return true;
-            });
+            }));
     }
 
     /// <summary><c>ListIndex = n</c> from code: Click when it moves the selection, and none when it doesn't (measured).</summary>

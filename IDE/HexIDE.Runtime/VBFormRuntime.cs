@@ -29,7 +29,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
 
     Control? IRuntimeFormView.ActiveControl => ActiveControl;
     void IRuntimeFormView.ControlFocused(Control control) => ControlFocused(control);
-    void IRuntimeFormView.BlurControl() => BlurControl();
+    void IRuntimeFormView.BlurControl(Control? next) => BlurControl(next);
     void IRuntimeFormView.RestoreControlFocus() => RestoreControlFocus();
     IDisposable IRuntimeFormView.ResizeOnce() => ResizeOnce();
     Window IRuntimeFormView.NativeWindow => this;
@@ -50,14 +50,17 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
         windowContext.MdiWorkspace?.ActiveChild?.BlurControl();
         BlurControl();
         focusedControl = control;
-        control.ExecuteSub(ComponentBaseClass.GotFocusEvent);
+        PressOrder.Raise(() => control.ExecuteSub(ComponentBaseClass.GotFocusEvent));
     }
 
-    internal void BlurControl()
+    internal void BlurControl(Control? next = null)
     {
+        if (next is not null)
+            ActiveControl = next;
         var previous = focusedControl;
         focusedControl = null;
-        previous?.ExecuteSub(ComponentBaseClass.LostFocusEvent);
+        if (previous is not null)
+            PressOrder.Raise(() => previous.ExecuteSub(ComponentBaseClass.LostFocusEvent));
     }
 
     internal void RestoreControlFocus()
