@@ -1405,6 +1405,38 @@ public sealed class RecoveryOffersTests : IDisposable
             .Should().Be(changedOnDisk ? "Str.Dialog.Recovery.ChangedOnDisk: Form1" : null);
     }
 
+    // #7739: a moved project's files were looked for in the folder it had left, so no change was ever named.
+    [Theory]
+    [InlineData("Form1.frm", "Form1")]
+    [InlineData("Form1.frx", "Form1")]
+    [InlineData("Module1.bas", "Module1")]
+    [InlineData(null, null)]
+    public async Task A_moved_project_warns_when_a_file_changed_on_disk_in_its_new_folder(string? changed, string? named)
+    {
+        var original = Path.Join(dir, "A");
+        var first = await Opened(WriteProject(original));
+        var form = first.Project.Forms.Single();
+        form.Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 1, 2, 3, 4 });
+        (await first.Service.SaveForm(form, saveAs: false)).Should().BeTrue();
+        form.Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 5, 6, 7, 8 });
+        Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        Crash(first);
+        var moved = Path.Join(dir, "B");
+        Directory.Move(original, moved);
+        if (changed == "Form1.frx")
+            ChangeLastByte(Path.Join(moved, changed), 9);
+        else if (changed is not null)
+            File.AppendAllText(Path.Join(moved, changed), "' changed outside\r\n");
+
+        var second = new Session();
+        Offers(second, second.Bus);
+        await second.Service.OpenProject(Path.Join(moved, "Test.vbp"));
+
+        var item = shown.Should().ContainSingle().Which.Items.Should().ContainSingle().Which;
+        item.Origin.Should().StartWith("Str.Dialog.Recovery.MovedFrom");
+        item.ChangedOnDisk.Should().Be(named is null ? null : "Str.Dialog.Recovery.ChangedOnDisk: " + named);
+    }
+
     [Fact]
     public async Task An_outside_companion_edit_is_named_even_when_the_backup_clears_the_icon()
     {
