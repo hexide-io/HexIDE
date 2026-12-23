@@ -164,6 +164,7 @@ registry as execution reaches them, and SHALL NOT depend on any resolution perfo
 - **THEN** the interpreter SHALL resolve the name from the module that declares that Type or procedure
 - **AND** an unqualified name takes the module's own Type or Enum first, then a unique visible Public Type
 - **AND** a library's Enum, such as `VbMsgBoxResult` or `VBA.VbMsgBoxResult`, makes the field or result a Long
+- **AND** an array result starts with no elements, an Enum's being a `Long()`
 - **AND** a module qualifier selects the named module and checks visibility
 - **AND** nested Types resolve their fields from their own declaring modules
 

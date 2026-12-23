@@ -6603,11 +6603,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private static int ArrayBound(Vb6Value value) => value.Type == Vb6Value.ValueType.LongLong
         ? throw new NotImplementedException("A LongLong array bound is unmeasured (#1548)") : Subscript(value);
 
-    private async Task ResolveOwnTypeBoundsAhead(UdtTypeDef def, VB6Parser.VariableSubStmtContext variable)
+    private async Task ResolveOwnTypeBoundsAhead(UdtTypeDef def, VB6Parser.VariableSubStmtContext variable, int depth = 0)
     {
-        if ((!def.IsPrivate && currentModule.Kind != InterpreterModuleKind.Standard)
-            || !currentModule.PrePass.Types.Values.Contains(def)
-            || !def.Fields.Any(f => f.BoundSyntax != null && f.ResolvedBounds is null))
+        if (depth > 64 || (!def.IsPrivate && currentModule.Kind != InterpreterModuleKind.Standard)
+            || !currentModule.PrePass.Types.Values.Contains(def))
+            return;
+        // A Type in one of its fields may be waiting too (measured, #8021).
+        foreach (var field in def.Fields)
+            if (interpreter.ResolveFieldType(def, field).NestedType is { } nested)
+                await ResolveOwnTypeBoundsAhead(nested, variable, depth + 1);
+        if (!def.Fields.Any(f => f.BoundSyntax != null && f.ResolvedBounds is null))
             return;
         var type = currentModule.PrePass.DeclarationItems.OfType<VB6Parser.TypeStmtContext>()
             .First(t => currentModule.PrePass.Types[t.ambiguousIdentifier().CachedText()] == def);

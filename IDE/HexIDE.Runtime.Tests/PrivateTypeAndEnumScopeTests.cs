@@ -586,6 +586,68 @@ public class PrivateTypeAndEnumScopeTests : BaseVBTestFixture
         AssertDebugLog([new(2L)]);
     }
 
+    // An array result starts with no elements and holds what's assigned, whether it's of a Type or of an Enum, which is a Long.
+    [Theory]
+    [InlineData("Point", "Function", 2)]
+    [InlineData("Point", "Property Get", 2)]
+    [InlineData("Module2.Point", "Function", 2.5)]
+    [InlineData("Module2.Point", "Property Get", 2.5)]
+    [InlineData("E", "Function", 3L)]
+    [InlineData("E", "Property Get", 3L)]
+    [InlineData("VbMsgBoxResult", "Function", 3L)]
+    [InlineData("Long", "Function", 3L)]
+    public async Task An_array_result_starts_unallocated_and_takes_an_array(string type, string accessor, object element)
+    {
+        var record = type.EndsWith("Point", StringComparison.Ordinal);
+        var end = accessor.Split(' ')[0];
+        await RunModules($$"""
+            {{Point("Private", "Integer")}}{{EnumDeclaration(2)}}
+            Dim b() As {{type}}
+            On Error Resume Next
+            b = Never()
+            Debug.Print Err.Number
+            Err.Clear
+            Debug.Print UBound(b)
+            Debug.Print Err.Number
+            Err.Clear
+            b = Full()
+            Debug.Print Err.Number, UBound(b), b(1){{(record ? ".X" : "")}}
+            {{(record ? "" : "Debug.Print IsArray(Never()), TypeName(Never()), TypeName(Full())")}}
+            Private {{accessor}} Never() As {{type}}()
+            End {{end}}
+            Private {{accessor}} Full() As {{type}}()
+                Dim a() As {{type}}
+                ReDim a(1)
+                a(1){{(record ? ".X = 2.5" : " = 2.6")}}
+                Full = a
+            End {{end}}
+            """, ("Module2", Point("Public", "Double")));
+        var value = element switch { int i => new Vb6Value(i), double d => new Vb6Value(d), _ => new Vb6Value((long)element) };
+        List<Vb6Value> expected = [new(0L), new(9L), new(0L), new(1L), value];
+        if (!record)
+            expected.AddRange([true, "Long()", "Long()"]);
+        AssertDebugLog([.. expected]);
+    }
+
+    // The bound is in a Type the variable's own Type has a field of, and all of them are below the variable.
+    [Theory]
+    [InlineData("Private Const kN = 2\nPrivate s As Seg\n", "s")]
+    [InlineData("Private s As Seg\nPrivate Const kN = 2\n", "s")]
+    [InlineData("Private Const kN = 2\nPrivate s(3) As Seg\n", "s(2)")]
+    public async Task A_nested_Types_bound_is_found_from_a_variable_above_it(string declarations, string record)
+    {
+        await RunModules(declarations + $$"""
+            Private Type Point
+                X(kN) As Integer
+            End Type
+            Private Type Seg
+                A As Point
+            End Type
+            Debug.Print UBound({{record}}.A.X)
+            """, ("Module2", "Public Type Point\nX(5) As Integer\nEnd Type\n"));
+        AssertDebugLog([new(2L)]);
+    }
+
     [Theory]
     [InlineData("Private Const C1 = Module2.E.kA\n")]
     [InlineData("Private a(Module2.E.kA) As Long\n")]

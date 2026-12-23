@@ -673,11 +673,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     }
 
     internal Vb6Value NewUdtArray(UdtTypeDef def, IReadOnlyList<(int, int)>? bounds, bool dynamic = true)
-        => NewUdtArray(def, bounds, dynamic, 0);
+        => NewUdtArray(def, bounds, dynamic, 0, new FieldTypes());
 
-    private Vb6Value NewUdtArray(UdtTypeDef def, IReadOnlyList<(int, int)>? bounds, bool dynamic, int depth)
+    // The fields' types are looked up once for the array, not once for each element: a name searches every module (#8021).
+    private Vb6Value NewUdtArray(UdtTypeDef def, IReadOnlyList<(int, int)>? bounds, bool dynamic, int depth, FieldTypes known)
     {
-        Vb6Value MakeElement() => Vb6Value.NewUdt(NewUdt(def, depth));
+        Vb6Value MakeElement() => Vb6Value.NewUdt(NewUdt(def, depth, known));
         var type = new Vb6Value.ValueType(Vb6Value.ValueType.UserDefinedType, true);
         var array = bounds is null ? VBArray.Unallocated(Vb6Value.ValueType.UserDefinedType, MakeElement)
             : new VBArray(Vb6Value.ValueType.UserDefinedType, bounds, MakeElement);
@@ -685,6 +686,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         array.IsDynamic = dynamic;
         return new Vb6Value(type).WithArray(array);
     }
+
+    private sealed class FieldTypes()
+        : Dictionary<UdtField, (UdtTypeDef? NestedType, bool IsEnum)>(ReferenceEqualityComparer.Instance);
 
     // Field names are resolved where the Type was declared, including when that Type is nested in a foreign record (#8021).
     internal (UdtTypeDef? NestedType, bool IsEnum) ResolveFieldType(UdtTypeDef def, UdtField field)
@@ -696,7 +700,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return (null, IsEnumType(name, def.DeclaringModule));
     }
 
-    private VbUdt NewUdt(UdtTypeDef def, int depth)
+    private VbUdt NewUdt(UdtTypeDef def, int depth, FieldTypes? known = null)
     {
         var typeName = def.Name;
         // EnsureTypeBounds runs the owner's declarations where possible; the allocation's executor resolves its own
@@ -720,12 +724,17 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             int? fixedWidth = null;
             if (f.FixedLength is { } length)
                 fixedWidth = FixedLengthString.Width(length, def.DeclaringModule.ModuleEnv, ExecutionContext.State);
-            var (nestedDef, isEnum) = ResolveFieldType(def, f);
+            if (known is null || !known.TryGetValue(f, out var fieldType))
+            {
+                fieldType = ResolveFieldType(def, f);
+                known?.Add(f, fieldType);
+            }
+            var (nestedDef, isEnum) = fieldType;
             if (f.IsArray)
             {
                 var bounds = f.ResolvedBounds ?? f.Bounds;
                 if (nestedDef is not null)
-                    fields[f.Name] = NewUdtArray(nestedDef, bounds, bounds is null, depth + 1);
+                    fields[f.Name] = NewUdtArray(nestedDef, bounds, bounds is null, depth + 1, known ?? new FieldTypes());
                 else if (f.UdtTypeName is { } objectType && !isEnum
                     && (ProjectClassFor(objectType) is not null
                         || objectType.Equals("Object", StringComparison.OrdinalIgnoreCase)
@@ -838,7 +847,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             else if (f.ScalarType is { } scalar)
                 fields[f.Name] = new Vb6Value(scalar);
             else if (f.UdtTypeName is not null)
-                fields[f.Name] = nestedDef is not null ? Vb6Value.NewUdt(NewUdt(nestedDef, depth + 1))
+                fields[f.Name] = nestedDef is not null ? Vb6Value.NewUdt(NewUdt(nestedDef, depth + 1, known))
                     : isEnum ? new Vb6Value(0L)   // an Enum-typed field is a Long
                     : throw new VBCompileErrorException("User-defined type not defined");
             else
@@ -2603,7 +2612,10 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             var scalarEnumReturn = returnsEnum && !proc.ReturnType.IsArray;
             if (proc.IsFunction)
             {
-                var seed = SeedDeclaredReturnValue(proc, returnedDef, scalarEnumReturn);
+                // An array of an Enum is a Long(), checked as one is (measured, #8021).
+                if (returnsEnum && proc.ReturnType.IsArray)
+                    checkedArrayReturn = LongArray;
+                var seed = SeedDeclaredReturnValue(proc, returnedDef, returnsEnum);
                 if (proc.ReturnType.IsArray && seed.Value is VBArray { ElementType: var element } && element == Vb6Value.ValueType.Object)
                     checkedArrayReturn = seed.Type;
                 ExecutionContext.AllocVariable(callee, proc.Name, seed,
@@ -2675,14 +2687,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 ret = ExecutionContext.TryGetVariable(callee, proc.Name, out var rv)
                     // Coerce the function's value to its declared return type (banker's round + range-check).
                     ? (proc.Body is { } body && VbNumeric.IsCoreNumeric(proc.ReturnType) ? VbNumeric.Narrow(rv, proc.ReturnType, body) : rv)
-                    : SeedDeclaredReturnValue(proc, returnedDef, scalarEnumReturn);
+                    : SeedDeclaredReturnValue(proc, returnedDef, returnsEnum);
             // A Function or Property Get declared as a scalar or an Enum returns a typed value, and an untyped, Variant or
             // Object one a Variant's (measured: #987, `F() * 7000` with `F` As Integer returning 5 is 6, and `FV() * 7000`
             // is 35000; #1005, `GetColor()` As an Enum is a typed Long, and `GetObj().P` As Object is late-bound). A class,
             // UDT, array or Collection return keeps its value; a project class return reads through its declared view (#4601).
             if (ret is { } returned)
                 ret = returnedDef is not null ? returned
-                    : returnsEnum || proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType)
+                    : scalarEnumReturn || proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType)
                     ? returned.AsFixedType()
                     : proc.ReturnUdtTypeName is { } className && ProjectClassFor(className) is { } declaredClass
                         ? returned.ViewedAs(declaredClass.Name)
@@ -2790,10 +2802,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// <c>Dim … As Class</c>), not a UDT-typed null, so <c>Set x = obj.Fn()</c> assigns Nothing rather than
     /// raising 424. Other named objects and scalar aliases start as Dim does (#4622); everything else uses
     /// the primitive default.</summary>
-    private Vb6Value SeedDeclaredReturnValue(ProcedureInfo proc, UdtTypeDef? returnedDef, bool scalarEnumReturn)
-        => returnedDef is not null ? Vb6Value.NewUdt(NewUdt(returnedDef, 0))
-            : scalarEnumReturn ? new Vb6Value(0L)
+    private Vb6Value SeedDeclaredReturnValue(ProcedureInfo proc, UdtTypeDef? returnedDef, bool returnsEnum)
+        // An array result starts with no elements, whatever it's of (measured, #8021).
+        => returnedDef is not null
+                ? proc.ReturnType.IsArray ? NewUdtArray(returnedDef, null) : Vb6Value.NewUdt(NewUdt(returnedDef, 0))
+            : returnsEnum ? proc.ReturnType.IsArray ? new Vb6Value(LongArray) : new Vb6Value(0L)
             : SeedReturnValue(proc);
+
+    private static readonly Vb6Value.ValueType LongArray = new(Vb6Value.ValueType.Long, true);
 
     private Vb6Value SeedReturnValue(ProcedureInfo proc)
         => proc.ReturnUdtTypeName is { } rn
