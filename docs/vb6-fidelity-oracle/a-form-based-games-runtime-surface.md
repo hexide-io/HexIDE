@@ -56,6 +56,30 @@ logs `Err.Number`; tick 1 of the timer sends synthetic mouse messages and reads 
 | event order on show | `Form_Initialize`, `Form_Load`, `Form_Resize`, `Form_Activate`, `Form_Paint` |
 | `Unload Me` from the timer | `Form_QueryUnload` UnloadMode **1** (vbFormCode), `Form_Unload`, `Form_Terminate`; the program ends |
 
+**Every change of a CheckBox's `Value` raises its Click (2026-12-23, `/make`, native and p-code, SP6).** The two rows above had only 0 to 1, and HexIDE took the rule to be that one change.
+
+| From | `Check1.Value =` | VB6 |
+|---|---|---|
+| 0, 1, 0, 2, 1, 2 | 1, 0, 2, 1, 2, 0, in turn | one Click each time, and `Value` reads the new one inside it |
+| 0, 1, 2 | the same value | no Click |
+| 2 | `Check1 = 1`, its default member | Click, 1 |
+| 0, while disabled; 1, while hidden | 1; 0 | Click, both times |
+| any | `True`, or 3 | error 380, and no Click |
+
+- **A mouse click on a greyed one** gives 0, then 1, 0 and 1, with a Click each time.
+- **A `Value` saved in the form,** 1 or 2, raised no Click as the form loaded and showed. Neither did an OptionButton saved as True.
+- **An OptionButton:** `Opt1.Value = True` raised Click, and again didn't. Selecting `Opt2` raised only its own Click. `Opt2.Value = False` raised none, and `Opt1.Value = True` after that did.
+
+**An event handler's leftover `Err` reaches the statement that raised the event** (the same day, a program of its own). Each handler ran `On Error Resume Next` and `Err.Raise 5`, a Sub 7 and a Function 6:
+
+| Statement, after `Err.Clear` | `Err` after it |
+|---|---|
+| `Form1.Text1.Text = "x"`, `Form1.Check1.Value = 1`, `Form1.List1.ListIndex = 1`, `Form1.HScroll1.Value = 3`, `Form1.Width = Form1.Width + 300`, and `Unload Form1`, which Form_Unload cancels | 5 |
+| `Form1.Sb` | 7 |
+| `n = Form1.Fn` | 6 |
+
+HexIDE gives the same.
+
 A compile-only pair settled one more question. A class whose method calls a form's `Public Sub ShowResult`
 **unqualified** fails `/make`: `Compile Error in File '...\Class1.cls', Line 3 : Sub or Function not defined`
 (Line 3 is the call, 0-based in the code view, as the section on `/out` describes). `Form1.ShowResult 1` builds.
