@@ -1533,3 +1533,5 @@ added afterwards.
 - [A name and a colon that aren't at the start of a line (2026-12-23, #7969)](line-continuations-and-statement-separators.md#a-name-and-a-colon-that-arent-at-the-start-of-a-line-2026-12-23-7969)
 - [LoadPicture of no file: `""`, `vbNullString`, an empty Variant and the rest (2026-12-23, #7942, SP6)](loadpicture-file-kinds-and-file-errors.md#every-way-of-naming-no-file-2026-12-23-7942-sp6)
 - [ReDim and Erase of what isn't an array (2026-12-23, #7913)](redim-and-erase-of-what-isnt-an-array.md#redim-and-erase-of-what-isnt-an-array-2026-12-23-7913)
+- [A label on a statement inside a block (2026-12-23, #8047, SP6)](a-label-on-a-closing-or-middle-line-of-a-block.md#a-label-on-a-statement-inside-a-block-2026-12-23-8047-sp6)
+- [When a `With`'s own object goes, if the `With` is left early (2026-12-23, #8047, SP6)](class_terminate-lifecycle.md#when-a-withs-own-object-goes-if-the-with-is-left-early-2026-12-23-8047-sp6)
