@@ -1342,6 +1342,7 @@
     "Str.Addins.ServerLaunchRefused": "Zagon jezikovnega strežnika za dodatek »{0}« je bil zavrnjen.",
     "Str.Addins.DebugLaunchRefused": "Zagon razhroščevalnega vmesnika za dodatek »{0}« je bil zavrnjen.",
     "Str.Addins.Incompatible": "Dodatka ni mogoče naložiti: zahtevana shema {0}, najmanj HexIDE {1}; ta gradnja podpira shemo {2}, HexIDE {3}. Zahteva za shemo ali različico ni podprta ali ni veljavna.",
+    "Str.Addins.CallFailed": "»{0}« ni uspelo: {1}",
     "Str.Addins.DuplicateId": "Dodatka ni mogoče naložiti: identifikator »{0}« že uporablja mapa paketa »{1}«.",
     "Str.Addins.FileOutsidePackage": "Dodatka ni mogoče naložiti: »{0}« ni v njegovi lastni mapi ali pa je dosegljiv prek povezave.",
     "Str.Addins.FolderElsewhere": "Dodatka ni mogoče naložiti: njegova mapa je povezava, ki vodi v drug računalnik ali ji ni mogoče slediti: {0}",

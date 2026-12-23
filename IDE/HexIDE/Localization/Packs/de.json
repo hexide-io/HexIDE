@@ -1370,6 +1370,7 @@
     "Str.Addins.ServerLaunchRefused": "Der Start des Sprachservers für das Add-in „{0}“ wurde verweigert.",
     "Str.Addins.DebugLaunchRefused": "Der Start des Debugadapters für das Add-in „{0}“ wurde verweigert.",
     "Str.Addins.Incompatible": "Add-In kann nicht geladen werden: erforderliches Schema {0}, mindestens HexIDE {1}; dieser Build unterstützt Schema {2}, HexIDE {3}. Die Schema- oder Versionsanforderung wird nicht unterstützt oder ist ungültig.",
+    "Str.Addins.CallFailed": "„{0}“ fehlgeschlagen: {1}",
     "Str.Addins.DuplicateId": "Add-In kann nicht geladen werden: Die ID „{0}“ wird bereits vom Paketordner „{1}“ verwendet.",
     "Str.Addins.FileOutsidePackage": "Add-In kann nicht geladen werden: „{0}“ liegt nicht in seinem eigenen Ordner oder wird über eine Verknüpfung erreicht.",
     "Str.Addins.FolderElsewhere": "Das Add-In kann nicht geladen werden: Sein Ordner ist ein Link, der zu einem anderen Computer führt oder dem nicht gefolgt werden kann: {0}",

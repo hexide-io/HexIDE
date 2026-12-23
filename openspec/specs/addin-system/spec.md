@@ -259,11 +259,36 @@ Third-party code fails, and it fails at startup where the damage is greatest. If
 prevented the IDE from starting, the user's only recovery would be to find and delete files by hand — from
 an IDE they cannot open.
 
+The same SHALL hold after loading. What an add-in's command, menu item, "can this run now?" check, event handler, project
+template or tool-window width throws, when the IDE calls it, SHALL be caught around that call, logged, and reported on the
+add-in's Options page by the name the user knows it by, as `ReportFailure` does. A handler that is `async` SHALL be covered
+after its first `await` too. The IDE SHALL then carry on. A catch on the UI thread as a whole is not enough: on macOS a menu
+item is a native one, whose exception never reaches it (#7890).
+
 #### Scenario: An add-in throws during initialization
 - **WHEN** an add-in throws while initializing
 - **THEN** it is recorded as failed with the reason
 - **AND** its earlier contributions and lifecycle subscriptions are removed
 - **AND** the IDE and the remaining add-ins load normally
+
+#### Scenario: A menu item or command throws
+- **WHEN** the user runs an add-in's menu item or command and it throws, at once or after an `await`
+- **THEN** the IDE carries on with the user's work intact
+- **AND** the add-in's Options page says which item failed, when, and with what message
+
+#### Scenario: A check of whether an item can run throws
+- **WHEN** an add-in's "can this run now?" check throws while its menu shows
+- **THEN** the item is unavailable, and its menu still opens
+- **AND** the failure is reported once, until the check next answers
+
+#### Scenario: An event handler throws
+- **WHEN** one add-in's event handler throws as a project opens or closes, or as a program starts or ends
+- **THEN** the project or program is unaffected, and every other add-in still hears the event
+
+#### Scenario: A project template throws
+- **WHEN** an add-in's project template throws when asked its name or whether it is supported
+- **THEN** the New Project dialog still opens and works, with the template listed under the add-in's title
+- **AND** one that throws while making its project makes none, and is reported
 
 #### Scenario: A tool-window factory throws during initialization
 - **WHEN** an add-in registers contributions and then a tool-window factory throws

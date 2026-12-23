@@ -1297,6 +1297,7 @@
     "Str.Addins.ServerLaunchRefused": "'{0}' eklentisinin dil sunucusunun başlatılması reddedildi.",
     "Str.Addins.DebugLaunchRefused": "'{0}' eklentisinin hata ayıklama bağdaştırıcısının başlatılması reddedildi.",
     "Str.Addins.Incompatible": "Eklenti yüklenemiyor: gerekli şema {0}, en düşük HexIDE {1}; bu derleme şema {2}, HexIDE {3} destekler. Şema veya sürüm gereksinimi desteklenmiyor ya da geçersiz.",
+    "Str.Addins.CallFailed": "'{0}' başarısız oldu: {1}",
     "Str.Addins.DuplicateId": "Eklenti yüklenemiyor: '{0}' kimliği zaten '{1}' paket klasörü tarafından kullanılıyor.",
     "Str.Addins.FileOutsidePackage": "Eklenti yüklenemiyor: '{0}' kendi klasörünün içinde değil veya bir bağlantı üzerinden erişiliyor.",
     "Str.Addins.FolderElsewhere": "Eklenti yüklenemiyor: klasörü, başka bir bilgisayara giden veya izlenemeyen bir bağlantı: {0}",

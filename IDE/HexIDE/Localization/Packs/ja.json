@@ -1369,6 +1369,7 @@
     "Str.Addins.ServerLaunchRefused": "アドイン「{0}」の言語サーバーの起動が拒否されました。",
     "Str.Addins.DebugLaunchRefused": "アドイン「{0}」のデバッグ アダプターの起動が拒否されました。",
     "Str.Addins.Incompatible": "アドインを読み込めません。必要なスキーマは {0}、HexIDE の最低バージョンは {1} です。このビルドはスキーマ {2}、HexIDE {3} に対応しています。スキーマまたはバージョンの要件が未対応または無効です。",
+    "Str.Addins.CallFailed": "「{0}」が失敗しました: {1}",
     "Str.Addins.DuplicateId": "アドインを読み込めません: ID「{0}」はパッケージフォルダー「{1}」で既に使用されています。",
     "Str.Addins.FileOutsidePackage": "アドインを読み込めません: 「{0}」はアドイン自身のフォルダー内にないか、リンクを経由しています。",
     "Str.Addins.FolderElsewhere": "アドインを読み込めません。フォルダーが、別のコンピューターにつながるリンク、またはたどれないリンクになっています: {0}",

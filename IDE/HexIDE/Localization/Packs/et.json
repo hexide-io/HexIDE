@@ -1312,6 +1312,7 @@
     "Str.Addins.ServerLaunchRefused": "Lisandmooduli „{0}” keeleserveri käivitamine keelati.",
     "Str.Addins.DebugLaunchRefused": "Lisandmooduli „{0}” silumisadapteri käivitamine keelati.",
     "Str.Addins.Incompatible": "Lisandmoodulit ei saa laadida: nõutud skeem {0}, minimaalne HexIDE {1}; see versioon toetab skeemi {2}, HexIDE {3}. Skeemi- või versiooninõue on toetamata või vigane.",
+    "Str.Addins.CallFailed": "„{0}” ebaõnnestus: {1}",
     "Str.Addins.DuplicateId": "Lisandmoodulit ei saa laadida: tunnust „{0}” kasutab juba paketikaust „{1}”.",
     "Str.Addins.FileOutsidePackage": "Lisandmoodulit ei saa laadida: „{0}” ei asu selle enda kaustas või viib selleni link.",
     "Str.Addins.FolderElsewhere": "Lisandmoodulit ei saa laadida: selle kaust on link, mis viib teise arvutisse või mida ei saa järgida: {0}",

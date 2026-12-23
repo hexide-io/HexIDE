@@ -1346,6 +1346,7 @@
     "Str.Addins.ServerLaunchRefused": "Priedo „{0}“ kalbos serverio paleidimas atmestas.",
     "Str.Addins.DebugLaunchRefused": "Priedo „{0}“ derinimo adapterio paleidimas atmestas.",
     "Str.Addins.Incompatible": "Nepavyko įkelti priedo: reikia schemos {0}, bent HexIDE {1}; ši versija palaiko schemą {2}, HexIDE {3}. Schemos arba versijos reikalavimas nepalaikomas arba netinkamas.",
+    "Str.Addins.CallFailed": "„{0}“ nepavyko: {1}",
     "Str.Addins.DuplicateId": "Nepavyko įkelti priedo: identifikatorių „{0}“ jau naudoja paketo aplankas „{1}“.",
     "Str.Addins.FileOutsidePackage": "Nepavyko įkelti priedo: „{0}“ nėra jo paties aplanke arba pasiekiamas per saitą.",
     "Str.Addins.FolderElsewhere": "Priedo įkelti negalima: jo aplankas yra saitas, vedantis į kitą kompiuterį arba kurio negalima sekti: {0}",

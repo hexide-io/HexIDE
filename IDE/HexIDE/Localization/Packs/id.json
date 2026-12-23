@@ -1336,6 +1336,7 @@
     "Str.Addins.ServerLaunchRefused": "Peluncuran server bahasa untuk add-in '{0}' ditolak.",
     "Str.Addins.DebugLaunchRefused": "Peluncuran adaptor debug untuk add-in '{0}' ditolak.",
     "Str.Addins.Incompatible": "Tidak dapat memuat add-in: skema yang diperlukan {0}, minimum HexIDE {1}; build ini mendukung skema {2}, HexIDE {3}. Persyaratan skema atau versi tidak didukung atau tidak valid.",
+    "Str.Addins.CallFailed": "'{0}' gagal: {1}",
     "Str.Addins.DuplicateId": "Tidak dapat memuat add-in: ID '{0}' sudah digunakan oleh folder paket '{1}'.",
     "Str.Addins.FileOutsidePackage": "Tidak dapat memuat add-in: '{0}' tidak berada di dalam foldernya sendiri, atau dicapai melalui tautan.",
     "Str.Addins.FolderElsewhere": "Tidak dapat memuat add-in: foldernya adalah tautan yang mengarah ke komputer lain, atau yang tidak dapat diikuti: {0}",

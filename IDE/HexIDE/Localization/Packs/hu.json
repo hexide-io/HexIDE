@@ -1346,6 +1346,7 @@
     "Str.Addins.ServerLaunchRefused": "A(z) „{0}” bővítmény nyelvi kiszolgálójának indítása megtagadva.",
     "Str.Addins.DebugLaunchRefused": "A(z) „{0}” bővítmény hibakeresési adapterének indítása megtagadva.",
     "Str.Addins.Incompatible": "A bővítmény nem tölthető be: szükséges séma: {0}, minimális HexIDE: {1}; ez a fordítás a(z) {2} sémát és a(z) {3} HexIDE-verziót támogatja. A séma- vagy verziókövetelmény nem támogatott vagy érvénytelen.",
+    "Str.Addins.CallFailed": "A(z) „{0}” sikertelen: {1}",
     "Str.Addins.DuplicateId": "A bővítmény nem tölthető be: a(z) „{0}” azonosítót már a(z) „{1}” csomagmappa használja.",
     "Str.Addins.FileOutsidePackage": "A bővítmény nem tölthető be: a(z) „{0}” nincs a saját mappájában, vagy hivatkozáson keresztül érhető el.",
     "Str.Addins.FolderElsewhere": "A bővítmény nem tölthető be: a mappája olyan hivatkozás, amely másik számítógépre vezet, vagy amely nem követhető: {0}",

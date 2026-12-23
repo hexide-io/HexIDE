@@ -1307,6 +1307,7 @@
     "Str.Addins.ServerLaunchRefused": "Pornirea serverului de limbaj pentru programul de completare „{0}” a fost refuzată.",
     "Str.Addins.DebugLaunchRefused": "Pornirea adaptorului de depanare pentru programul de completare „{0}” a fost refuzată.",
     "Str.Addins.Incompatible": "Nu se poate încărca programul de completare: necesită schema {0}, minimum HexIDE {1}; această versiune acceptă schema {2}, HexIDE {3}. Cerința de schemă sau versiune nu este acceptată ori este nevalidă.",
+    "Str.Addins.CallFailed": "„{0}” a eșuat: {1}",
     "Str.Addins.DuplicateId": "Programul de completare nu poate fi încărcat: ID-ul „{0}” este deja utilizat de folderul pachetului „{1}”.",
     "Str.Addins.FileOutsidePackage": "Programul de completare nu poate fi încărcat: „{0}” nu se află în propriul folder sau este accesat printr-o legătură.",
     "Str.Addins.FolderElsewhere": "Programul de completare nu poate fi încărcat: folderul său este o legătură care duce la alt computer sau care nu poate fi urmată: {0}",

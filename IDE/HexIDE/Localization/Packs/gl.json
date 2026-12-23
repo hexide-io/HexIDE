@@ -1345,6 +1345,7 @@
     "Str.Addins.ServerLaunchRefused": "Rexeitouse o inicio do servidor de linguaxe do complemento «{0}».",
     "Str.Addins.DebugLaunchRefused": "Rexeitouse o inicio do adaptador de depuración do complemento «{0}».",
     "Str.Addins.Incompatible": "Non se pode cargar o complemento: require o esquema {0} e HexIDE {1} como mínimo; esta compilación admite o esquema {2}, HexIDE {3}. O requisito de esquema ou versión non se admite ou non é válido.",
+    "Str.Addins.CallFailed": "Fallou «{0}»: {1}",
     "Str.Addins.DuplicateId": "Non se pode cargar o complemento: o cartafol do paquete «{1}» xa utiliza o identificador «{0}».",
     "Str.Addins.FileOutsidePackage": "Non se pode cargar o complemento: «{0}» non está dentro do seu propio cartafol ou chégase a el a través dunha ligazón.",
     "Str.Addins.FolderElsewhere": "Non se pode cargar o complemento: o seu cartafol é unha ligazón que leva a outro ordenador ou que non se pode seguir: {0}",

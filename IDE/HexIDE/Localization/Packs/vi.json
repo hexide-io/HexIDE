@@ -1297,6 +1297,7 @@
     "Str.Addins.ServerLaunchRefused": "Đã từ chối khởi chạy máy chủ ngôn ngữ cho phần bổ trợ '{0}'.",
     "Str.Addins.DebugLaunchRefused": "Đã từ chối khởi chạy bộ điều hợp gỡ lỗi cho phần bổ trợ '{0}'.",
     "Str.Addins.Incompatible": "Không thể tải phần bổ trợ: lược đồ yêu cầu {0}, HexIDE tối thiểu {1}; bản dựng này hỗ trợ lược đồ {2}, HexIDE {3}. Yêu cầu lược đồ hoặc phiên bản không được hỗ trợ hoặc không hợp lệ.",
+    "Str.Addins.CallFailed": "'{0}' thất bại: {1}",
     "Str.Addins.DuplicateId": "Không thể tải phần bổ trợ: ID '{0}' đã được thư mục gói '{1}' sử dụng.",
     "Str.Addins.FileOutsidePackage": "Không thể tải phần bổ trợ: '{0}' không nằm trong thư mục riêng của nó hoặc được truy cập qua một liên kết.",
     "Str.Addins.FolderElsewhere": "Không thể tải bổ trợ: thư mục của nó là một liên kết dẫn đến máy tính khác hoặc không thể đi theo: {0}",
