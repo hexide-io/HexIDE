@@ -1632,14 +1632,20 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     if (formMember.IsMethod && formMember.RequiredArgs == 0)
                         return await interpreter.Loading((Form: form, Name: identifier), static s => FormMembers.Call(s.Form, s.Name, []));
                 }
-                if (interpreter.BuiltIns.TryGetBuiltInConstant(identifier, out var builtInConst))
+                var hasBuiltInConst = interpreter.BuiltIns.TryGetBuiltInConstant(identifier, out var builtInConst);
+                // #7925: a callable project name wins. The declaration index keeps ordinary constant reads out of
+                // the cross-module resolver, and declaration expressions keep their own constant-expression rules.
+                if (hasBuiltInConst && (!interpreter.MayShadowLibraryConstant(identifier, currentModule)
+                    || IsDeclarationExpression(ctx)))
                     return builtInConst;
                 // A bare name in an expression may be a zero-argument (or all-optional) Function call — this
                 // module's, or another module's Public Function (via the cross-module resolver).
                 if (interpreter.TryResolveProcedure(identifier, currentModule, out var owner, out var proc)
-                    && proc.IsFunction
+                    && (hasBuiltInConst ? proc.CanShadowLibraryConstant : proc.IsFunction)
                     && await interpreter.RunNamed(owner, proc, [], env, stmtFrames) is { } fnResult)
                     return fnResult;
+                if (hasBuiltInConst)
+                    return builtInConst;
                 if (interpreter.GlobalMember(identifier) is { } global)
                     return await interpreter.CallLibraryMember(global, identifier, [])
                         ?? throw new VBSubOrFunctionNotDefinedException(identifier);
@@ -1759,6 +1765,17 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             throw new NotImplementedException($"{ctx} is not supported");
         }
+    }
+
+    private static bool IsDeclarationExpression(IParseTree node)
+    {
+        for (var parent = node.Parent; parent is not null and not VB6Parser.BlockStmtContext; parent = parent.Parent)
+        {
+            if (parent is VB6Parser.ConstSubStmtContext or VB6Parser.EnumerationStmt_ConstantContext
+                or VB6Parser.VariableSubStmtContext or VB6Parser.TypeStmt_ElementContext or VB6Parser.ArgDefaultValueContext)
+                return true;
+        }
+        return false;
     }
 
     private bool TryGetMemberArgSlot(string name, out int slot)

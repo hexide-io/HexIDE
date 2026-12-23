@@ -1522,6 +1522,19 @@ program that compiles and runs.
 - **WHEN** `Class_Initialize` makes a bare `Reset` call and its class defines a private Sub named `Reset`
 - **THEN** the interpreter SHALL call that Sub on the current instance
 
+### Requirement: A bare procedure read takes precedence over a library constant
+When a bare name in an executable expression reaches procedure lookup, the interpreter SHALL call a
+visible project Function or Property Get ahead of a library constant of the same name if the procedure
+has no parameters or every parameter is Optional.
+A parameterless Declare Function SHALL also take precedence and use the existing Declare call handling.
+The current module's procedures are visible at any visibility, and other standard modules contribute
+their Public procedures. This order follows the [VB6 SP6 measurements](https://github.com/hexide-io/HexIDE/issues/7925).
+
+#### Scenario: A class reads its own Color getter
+- **GIVEN** a class defines `Property Get Color() As Long`
+- **WHEN** code in the class reads `Color` as a bare name in an expression
+- **THEN** the interpreter SHALL run the getter on the current instance and return its value
+
 ### Requirement: CallByName SHALL dispatch class and implemented in-box members
 `CallByName` SHALL support Collection `Count` without arguments, `Add` with one to three arguments,
 `Remove` and `Item` with one index through VbMethod (#4688, measured native and p-code; oracle PR #4690),
