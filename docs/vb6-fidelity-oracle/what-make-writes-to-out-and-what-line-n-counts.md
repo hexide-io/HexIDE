@@ -54,7 +54,8 @@ syntax half rests on f3 alone, so it is consistent rather than confirmed.
 
 **The message wording follows the position, not the statement.** The same malformed text gives `Syntax
 error` inside a procedure body (a2, a5) and `Expected: expression` in the declarations section (a4, a6, a7).
-Recorded, not explained.
+Recorded, not explained. A line after a procedure's end was [measured on 2026-12-22](what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#a-syntax-error-outside-any-procedure-at-f5-and-ctrlf5-2026-12-22-7370-ide-sp6):
+it's treated as part of that procedure.
 
 **Two projects in one group may NOT share a `Name=`.** A `.vbg` whose members have different filenames,
 folders, modules and executables, but both `Name="Project1"`, is refused at load:

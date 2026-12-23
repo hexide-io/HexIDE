@@ -164,7 +164,7 @@ driven by hand, its steps were replayed from the console agent's log.
 | *The TabIndex a new or pasted control takes* (#925) | the same: the save is byte-identical |
 | *Where VB6's designer puts a control's block* (#1481) | the same: every control block |
 | *Drawn in the VB6 IDE's designer* (#926) | the same, every row |
-| *Member attributes: where VB6 attaches them, and what its IDE writes* (#273) | the same: 22 of the hand-written shapes, and every save in *Which saves write a module*, two files to the release build's hash; the Procedure Attributes dialog's rows not run again ([on SP6](member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#on-sp6-the-load-and-save-shapes-and-which-saves-write-a-module-2026-11-21-1675-ide-sp6)) |
+| *Member attributes: where VB6 attaches them, and what its IDE writes* (#273) | the same: every hand-written shape, 22 of them and then [the other eleven](member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#on-sp6-the-eleven-shapes-left-2026-12-22-1675-ide-sp6), and every save in *Which saves write a module*, two files to the release build's hash; the Procedure Attributes dialog's rows not run again ([on SP6](member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#on-sp6-the-load-and-save-shapes-and-which-saves-write-a-module-2026-11-21-1675-ide-sp6)) |
 - [A local of the stale name changes nothing (2026-11-21, #1013, IDE, SP6)](member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#a-local-of-the-stale-name-changes-nothing-2026-11-21-1013-ide-sp6)
 - [In a class module, too (2026-11-23, #1013, IDE, SP6)](member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#in-a-class-module-too-2026-11-23-1013-ide-sp6)
 - [File > Make after a retype, with no save (2026-11-22, #749, IDE, SP6)](member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#file--make-after-a-retype-with-no-save-2026-11-22-749-ide-sp6)
@@ -733,6 +733,7 @@ added afterwards.
 - [A name holding a Windows-1252 letter (2026-12-08, #6599, `/make`, native and p-code, SP6)](a-name-holding-a-windows-1252-letter.md#a-name-holding-a-windows-1252-letter-2026-12-08-6599-make-native-and-p-code-sp6)
 - [Member attributes: where VB6 attaches them, and what its IDE writes (2026-10-13, #273)](member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#member-attributes-where-vb6-attaches-them-and-what-its-ide-writes-2026-10-13-273)
 - [On SP6: the load-and-save shapes and which saves write a module (2026-11-21, #1675, IDE, SP6)](member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#on-sp6-the-load-and-save-shapes-and-which-saves-write-a-module-2026-11-21-1675-ide-sp6)
+- [On SP6: the eleven shapes left (2026-12-22, #1675, IDE, SP6)](member-attributes-where-vb6-attaches-them-and-what-its-ide-writes.md#on-sp6-the-eleven-shapes-left-2026-12-22-1675-ide-sp6)
 - [Procedure Attributes: a description on code page 932, and the escapes the dialog reads (2026-12-08, #6196, IDE, SP6)](procedure-attributes-a-description-on-code-page-932-and-the-escapes-the-dialog-reads.md#procedure-attributes-a-description-on-code-page-932-and-the-escapes-the-dialog-reads-2026-12-08-6196-ide-sp6)
 - [Procedure Attributes: every control character, and the escapes and split characters on code page 932 (2026-12-08, #6196, IDE, SP6)](procedure-attributes-every-control-character-and-the-escapes-and-split-characters-on-code-page-932.md#procedure-attributes-every-control-character-and-the-escapes-and-split-characters-on-code-page-932-2026-12-08-6196-ide-sp6)
 - [Resume Next into a block (2026-10-12, #839)](resume-next-into-a-block.md#resume-next-into-a-block-2026-10-12-839)
@@ -1183,6 +1184,7 @@ added afterwards.
 - [A form's smallest size, by border style and title-bar buttons (2026-12-23, #7967, `/make`, native and p-code, SP6)](a-forms-move.md#a-forms-smallest-size-by-border-style-and-title-bar-buttons-2026-12-23-7967-make-native-and-p-code-sp6)
 - [A date's fraction of a second (2026-10-26, #783)](a-dates-fraction-of-a-second.md#a-dates-fraction-of-a-second-2026-10-26-783)
 - [A Date outside the Date range, and Date arithmetic across its edges (2026-11-30, #5951, SP6)](a-date-outside-the-date-range.md#a-date-outside-the-date-range-and-date-arithmetic-across-its-edges-2026-11-30-5951-sp6)
+- [What the Locals and Watches windows show for a Date outside the range (2026-12-22, #7555, IDE, SP6)](a-date-outside-the-date-range.md#what-the-locals-and-watches-windows-show-for-one-2026-12-22-7555-ide-sp6)
 - [Where a floating-point intermediate is narrowed: comparisons, conversions and calls (2026-11-21, #1214, SP6)](where-a-floating-point-intermediate-is-narrowed.md#where-a-floating-point-intermediate-is-narrowed-comparisons-conversions-and-calls-2026-11-21-1214-sp6)
 - [The rest of the narrowing points: `\`, Mod, a For limit, a subscript, a Single, Sgn, Log, Exp and Sin (2026-11-21, #1214, SP6)](where-a-floating-point-intermediate-is-narrowed.md#the-rest--mod-a-for-limit-a-subscript-a-single-sgn-log-exp-and-sin-2026-11-21-1214-sp6)
 - [Floating-point intermediates keep the x87's precision until stored (2026-11-21, #1214, SP6)](floating-point-intermediates-keep-the-x87s-precision-until-stored.md#floating-point-intermediates-keep-the-x87s-precision-until-stored-2026-11-21-1214-sp6)
@@ -1208,6 +1210,7 @@ added afterwards.
 - [Start With Full Compile, Ctrl+F5 (2026-12-18, #7311, IDE, SP6)](a-compile-error-met-while-a-program-runs.md#start-with-full-compile-ctrlf5-2026-12-18-7311)
 - [What `/make` says for a syntax error or an unbalanced block (2026-11-20, #4415, SP6)](what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#what-make-says-for-a-syntax-error-or-an-unbalanced-block-2026-11-20-4415-sp6)
 - [Syntax errors at F5, and typed into the code window (2026-11-21, #830, SP6)](what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#the-same-mistakes-at-f5-and-typed-into-the-code-window-2026-11-21-830-sp6)
+- [A syntax error outside any procedure, at F5 and Ctrl+F5 (2026-12-22, #7370, IDE, SP6)](what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#a-syntax-error-outside-any-procedure-at-f5-and-ctrlf5-2026-12-22-7370-ide-sp6)
 
 - [A UserControl's containers, drawing and events](usercontrol-containers-drawing-and-events.md) (#1631, part C).
 - [A control wider than the UserControl, Frame or PictureBox that holds it (2026-12-22, #7790, `/make`, native and p-code, SP6)](usercontrol-containers-drawing-and-events.md#a-control-wider-than-the-usercontrol-frame-or-picturebox-that-holds-it-2026-12-22-7790-make-native-and-p-code-sp6)
@@ -1223,6 +1226,7 @@ added afterwards.
 - [A breakpoint through edits above it, an Undo, and its own line's deletion (2026-11-21, #1053, IDE, SP6)](a-breakpoint-through-edits-above-it.md#a-breakpoint-through-edits-above-it-an-undo-and-its-own-lines-deletion-2026-11-21-1053-ide-sp6)
 - [A bookmark through edits above it, an Undo, and its own line's deletion (2026-11-23, #5334, IDE, SP6)](a-bookmark-through-edits-above-it.md#a-bookmark-through-edits-above-it-an-undo-and-its-own-lines-deletion-2026-11-23-5334-ide-sp6)
 - [Step Out across idle, and stepping through a startup Sub Main or form (2026-11-18, #4449, IDE)](break-on-an-idle-program-and-a-step-off-an-event-handler.md#step-out-across-idle-and-stepping-through-a-startup-sub-main-or-form-2026-11-18-4449-ide)
+- [Stepping from a Ctrl+Break in a modal wait, nested modal waits, and an ordinary Step Out (2026-12-22, #7552, IDE, SP6)](break-on-an-idle-program-and-a-step-off-an-event-handler.md#stepping-from-a-ctrlbreak-in-a-modal-wait-nested-modal-waits-and-an-ordinary-step-out-2026-12-22-7552-ide-sp6)
 - [Where Step Into stops around Dim, Static, Const and ReDim (2026-11-21, #4326, IDE, SP6)](where-step-into-stops-around-dim-static-const-and-redim.md#where-step-into-stops-around-dim-static-const-and-redim-2026-11-21-4326-ide-sp6)
 - [A multiple selection in the designer, and Align (2026-10-26, #2181, design-time, IDE)](a-multiple-selection-in-the-designer-and-align.md#a-multiple-selection-in-the-designer-and-align-2026-10-26-2181-design-time-ide)
 - [A UserControl's own properties at run time (2026-10-26, #1631)](a-usercontrols-own-properties-at-run-time.md#a-usercontrols-own-properties-at-run-time-2026-10-26-1631)
@@ -1380,6 +1384,7 @@ added afterwards.
 - [A label on a closing or middle line of a block (2026-10-28, #2529)](a-label-on-a-closing-or-middle-line-of-a-block.md#a-label-on-a-closing-or-middle-line-of-a-block-2026-10-28-2529)
 - [Me in the Locals window (2026-10-28, #2329)](me-in-the-locals-window.md#me-in-the-locals-window-2026-10-28-2329)
 - [Object rows in the Locals window (2026-10-28, #2700)](object-rows-in-the-locals-window.md#object-rows-in-the-locals-window-2026-10-28-2700)
+- [A Font in the Locals and Watches windows (2026-12-22, #7571, IDE, SP6)](object-rows-in-the-locals-window.md#a-font-in-the-locals-and-watches-windows-2026-12-22-7571-ide-sp6)
 - [List Members and Complete Word: Enter, Tab and Space (2026-11-04, #3056)](list-members-and-complete-word-enter-tab-and-space.md#list-members-and-complete-word-enter-tab-and-space-2026-11-04-3056)
 - [Find Next: where the next search starts (2026-11-21, #704, design-time, IDE, SP6)](find-next-where-the-next-search-starts.md#find-next-where-the-next-search-starts-2026-11-21-704-design-time-ide-sp6)
 - [Direction Down, and Use Pattern Matching (2026-11-21, #704, SP6)](find-next-where-the-next-search-starts.md#direction-down-and-use-pattern-matching-2026-11-21-704-sp6)

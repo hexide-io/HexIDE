@@ -105,3 +105,57 @@ Measured with the same values through the interpreter's tests:
   the edge raised 6, where VB6 gives a Double, and `d = v + 1` raised 6, not 13.
 
 #5951 takes the functions; the Variant arithmetic is #5969.
+
+## What the Locals and Watches windows show for one (2026-12-22, #7555, IDE, SP6)
+
+**The question.** A PropertyBag can hand a program a Date with any serial. What do the Locals window and a watch show for
+one that is outside the range?
+
+**The probe:**
+- **The IDE:** VB6.EXE 6.00.9782 (SP6), in a logged-on console session under en-GB.
+- **The program:** a Standard EXE that starts from `Sub Main`. It makes eight Dates with the bag of runs 1 and 2 above.
+  Each is held in a Variant (`v…`) and then assigned to a Date variable (`d…`), and the program reaches `Stop`.
+- **What was read:** each window's rows, copied with Ctrl+C and checked against a screenshot. The program also logged
+  each value's `CStr` and `CDbl` before the `Stop`.
+
+| Serial | `CStr` | Locals | Watches |
+|---|---|---|---|
+| 36527 | `02/01/2000` | `#02/01/2000#` | `02/01/2000` |
+| 2958465 | `31/12/9999` | `#31/12/9999#` | `31/12/9999` |
+| -657434 | `01/01/100` | `#01/01/100#` | `01/01/100` |
+| **2958466** | error 5 | **`##`** | **nothing** |
+| **-657435** | error 5 | **`##`** | **nothing** |
+| **1E+300** | error 5 | **`##`** | **nothing** |
+| **+Infinity** | error 5 | **`##`** | **nothing,** but see below |
+| a quiet NaN | `01/01/0 0-6699:0-14:0-8` | `#01/01/0 0-6699:0-14:0-8#` | `01/01/0 0-6699:0-14:0-8` |
+
+- **The Type column** read `Variant/Date` for the Variants and `Date` for the Date variables, in both windows.
+- **A Variant and a Date variable read alike** in every row except +Infinity's in Watches.
+- **Assigning any of the eight to a Date variable raised nothing.** The errors 5 above are `CStr`'s.
+
+**Readings:**
+- **Both windows show `CStr`'s text.** Locals puts `#` round it and Watches doesn't. That fits all eight rows, NaN's
+  garbage and the unpadded year 100 included. Where `CStr` raises 5 there is no text, so Locals shows the two `#` alone
+  and Watches shows an empty cell. Neither shows an error, a serial or the range's nearest date.
+- **It isn't the form a date is written in in source.** 2 January 2000 is `#1/2/2000#` there, and Locals reads
+  `#02/01/2000#`.
+
+**Only en-GB was run,** so what the windows show under another regional format is not measured. That they follow it is
+reasoned, from the text being `CStr`'s and `CStr`
+[following the user's settings](a-running-programs-locale-is-the-users-regional-settings.md).
+
+**What was overturned:** every guess written down before the run for an out-of-range Date. They were the bare serial,
+`<Invalid procedure call or argument>` and `<Overflow>`.
+
+**What resisted explanation:** the Date variable holding +Infinity, in Watches.
+- With 16 watches added, and that one added last, it read **`<Overflow>` with the Type `Integer`.** That came back in a
+  second run.
+- With four watches, and that one added first, it read as its neighbours do: nothing, with the Type `Date`.
+- The Variant holding the same value read as nothing in all three runs.
+- Whether the count, the order or something else decides it wasn't tested. It isn't a rule to copy.
+
+**In HexIDE** (read from the code, not run): Locals and Watches show the serial, as `#2958466#`, and Locals shows a Date
+in the range as `#2000-01-02 00:00:00#` (#7555, D9 in `docs/debugger-vb6-divergences.md`). NaN's text is a defect, as
+above, and not something to copy.
+
+**Not measured:** a Date with a time of day, or the zero date, in either window; a Date inside a Type or an array.
