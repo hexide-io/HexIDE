@@ -3319,14 +3319,16 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             {
                 // Optional defaults evaluate in the OWNER module's context (a default may name an owner-module
                 // helper); an empty With scope (a leading `.X` in a default is Error 91).
-                // Three cases, and VB6 distinguishes all three (measured — see the IsMissing section of
+                // Four cases, and VB6 distinguishes them all (measured — see the IsMissing section of
                 // docs/vb6-fidelity-oracle/ismissing-and-the-shape-of-an-omitted-argument.md):
                 //   a default    → that value, and IsMissing is False
                 //   a non-Variant declared type → that type's zero, and IsMissing is False
+                //   As Object, or As a class → Nothing, and IsMissing is False (#8198)
                 //   an untyped or As Variant parameter → Missing (#866, native and in the IDE)
                 var value = p.Default != null
                     ? await new ExpressionExecutor(this, callee, owner, new Stack<Vb6Value>()).EvaluateValue(p.Default.valueStmt())
                     : p.DeclaredType is { } declared && declared != Vb6Value.ValueType.EmptyVariant ? new Vb6Value(declared)
+                    : p.DeclaredObject || NamesObjectType(p) ? Vb6Value.Nothing
                     : Vb6Value.Missing;
                 // A default converts into the parameter's type too (measured, #874: `Optional x As String = 5` is "5",
                 // `As Date = "1/2/2003"` that date, `As Boolean = 1` True, and `As Integer = 2.5` 2).
@@ -3342,6 +3344,23 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 throw ArgumentLeftOut(p, proc);
             }
         }
+    }
+
+    // Whether a parameter is declared as a class or a form of the project's, by its name or as `Project1.Thing`, or As Form, As Control
+    // or As Collection. A library's other types aren't covered yet, `As TextBox` included: left out, one is still missing (#8198).
+    private bool NamesObjectType(ParamInfo p)
+    {
+        if (p.IsArray)
+            return false;
+        // `As Collection` is the one type with neither a name nor a scalar type here that doesn't read as a Variant.
+        if (p.TypeName is not { } name)
+            return p.DeclaredType is null && !p.ReadsAsVariant;
+        if (name.ToUpperInvariant() is "FORM" or "VB.FORM" or "CONTROL" or "VB.CONTROL" or "VBA.COLLECTION")
+            return true;
+        if (name.StartsWith(ProjectName + ".", StringComparison.OrdinalIgnoreCase))
+            name = name[(ProjectName.Length + 1)..];
+        return ProjectFormNames.Contains(name)
+            || Modules.TryGet(name, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form;
     }
 
     private static VBCompileErrorException ArgumentLeftOut(ParamInfo parameter, ProcedureInfo proc) =>

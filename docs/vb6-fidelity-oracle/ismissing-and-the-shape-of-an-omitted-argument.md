@@ -63,3 +63,45 @@ This page first recorded one row, a string concatenation. Each row here was a pr
 
 A missing argument is an Error value whose number is 448, "Named argument not found", and it behaves as one.
 
+## An omitted argument declared as an object type (2026-12-23, #8198, `/make`, native and p-code, SP6)
+
+**The question.** The table above has an omitted `As Variant` and an omitted scalar. What is an omitted `Optional p As Object`, or `As` a class?
+
+**The probe.** One `Sub` for each type and use, called with nothing, under `On Error Resume Next`. 103 rows, and native code and p-code agreed on all
+of them.
+
+**`Object`, `Collection`, a class of the project's, `Form`, `Control`, `TextBox` and `StdFont` all gave this:**
+
+| Use | VB6 |
+|---|---|
+| `p Is Nothing` | True |
+| `IsMissing(p)` | **False** |
+| `TypeName(p)`, `VarType(p)` | "Nothing", 9 |
+| `IsObject(p)`, `IsEmpty(p)` | True, False |
+| `Set q = p`, into `q As Object`, and `Set v = p`, into a Variant | no error, and each is Nothing |
+| `v = p` | **91** |
+| `r = p.Name` | **91** (a Collection has no `Name`, so it wasn't asked) |
+| `Take(p)`, with `ByVal a As Object` | `a` is Nothing |
+| `TakeV(p)`, with `a As Variant` | `a` is Nothing, and `IsMissing(a)` is False |
+
+**An omitted `As Variant` in the same uses:**
+
+| Use | VB6 |
+|---|---|
+| `p Is Nothing` | **424** |
+| `IsMissing(p)`, `TypeName(p)`, `VarType(p)` | True, "Error", 10 |
+| `Set q = p`, into `q As Object` | 424 |
+| `Set v = p`, into a Variant | **13** |
+| `v = p` | no error, and `v` is the same Error value |
+| `r = p.Name` | 424 |
+| `Take(p)`, with `ByVal a As Object` | 424 |
+| `TakeV(p)`, with `a As Variant` | `IsMissing(a)` is True |
+
+**What the rows show:** only a Variant can be missing. An object parameter that's left out is an ordinary object variable holding Nothing, as
+a scalar one is its type's zero. `(discriminating: `IsMissing(p)`; rules out every omitted argument being missing)`
+
+**Every way of leaving it out gives the same.** `Sub Show(Optional a As Long, Optional p As Object, Optional c As Long)`, and the like in a class called
+`Thing`, logged `TypeName(p)`. All of these are "Nothing": `Show`, `Call Show`, `Show 1`, `Show 1, , 3`, `Show c:=3`, the same through a class's
+method, early and late bound, a Property Get with a second, optional index, and `CallByName` of either. `Show` after `Show 1, t` is Nothing too.
+`As MainForm`, a form of the project's, and `As Proj5.Thing` and `As Proj5.MainForm`, with the project's name in front, are also Nothing,
+and `IsMissing` of each is False. So are `As VB.Form`, `As VB.Control` and `As VBA.Collection`, with the library's name in front.
