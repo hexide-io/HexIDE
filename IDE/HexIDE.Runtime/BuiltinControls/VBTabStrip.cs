@@ -213,8 +213,12 @@ public sealed class VBTabStrip : Control
         }
         if (match is not null)
         {
-            Focus();
-            SelectFromKeyboard(match);
+            AvaloniaInterop.FocusMoves.ByUser(this, () =>
+            {
+                Focus();
+                // Behind the focus events, where a button's and an SSTab's access key has its Click first (measured, #7948).
+                AvaloniaInterop.PressOrder.Raise(() => SelectFromKeyboard(match));
+            });
             e.Handled = true;
         }
     }

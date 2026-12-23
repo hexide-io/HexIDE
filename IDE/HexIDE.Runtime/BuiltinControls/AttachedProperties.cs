@@ -63,6 +63,11 @@ public class AttachedProperties
     public static bool GetKeyPreview(AvaloniaObject element) => element.GetValue(KeyPreviewProperty);
     public static void SetKeyPreview(AvaloniaObject element, bool value) => element.SetValue(KeyPreviewProperty, value);
 
+    // Whether taking the focus validates the control a person leaves, and then makes this one the next to be asked (#7947).
+    public static readonly AttachedProperty<bool> CausesValidationProperty = AvaloniaProperty.RegisterAttached<VBProps, Control, bool>("CausesValidation", true);
+    public static bool GetCausesValidation(AvaloniaObject element) => element.GetValue(CausesValidationProperty);
+    public static void SetCausesValidation(AvaloniaObject element, bool value) => element.SetValue(CausesValidationProperty, value);
+
     // Cursor loses the VB value: Default, Arrow, Icon and Custom can all draw the same pointer (#769).
     public static readonly AttachedProperty<VBCursorType> MousePointerProperty = AvaloniaProperty.RegisterAttached<VBProps, Control, VBCursorType>("MousePointer", VBCursorType.Default);
     public static VBCursorType GetMousePointer(AvaloniaObject element) => element.GetValue(MousePointerProperty);

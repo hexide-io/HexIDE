@@ -577,6 +577,8 @@ public sealed class VBProgram : IFormProgram
             {
                 held.Add((otherView, otherView.HeldBy));
                 otherView.HeldBy = ReferenceEquals(other, context) ? null : view;
+                if (otherView is Avalonia.Controls.Control root)
+                    AvaloniaInterop.FocusMoves.InputTaken(root);
             }
         modals.Add(context);
         var over = interpreter.BuiltIns.WatchRunEnd?.Invoke();

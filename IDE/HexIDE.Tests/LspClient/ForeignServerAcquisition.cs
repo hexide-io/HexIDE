@@ -416,11 +416,13 @@ internal static class ForeignServerAcquisition
             }
 
             // `ci`, never `install`: it installs exactly the locked tree and refuses if the lockfile and
-            // the manifest disagree, which is the whole reason the lockfile is committed.
+            // the manifest disagree, which is the whole reason the lockfile is committed. No package's install script
+            // runs: nothing fetched for a test executes before a test starts it (#8111).
+            const string arguments = "ci --ignore-scripts --no-audit --no-fund";
             var npm = new System.Diagnostics.ProcessStartInfo
             {
                 FileName = OperatingSystem.IsWindows() ? "cmd.exe" : "npm",
-                Arguments = OperatingSystem.IsWindows() ? "/c npm ci --no-audit --no-fund" : "ci --no-audit --no-fund",
+                Arguments = OperatingSystem.IsWindows() ? $"/c npm {arguments}" : arguments,
                 WorkingDirectory = install,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
