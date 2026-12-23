@@ -447,6 +447,9 @@ public static class VbNumeric
             if (double.IsFinite(serial) && !VbDate.InRange(serial))
                 throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
         }
+        // A String into Currency shares CCur's decimal reader (#7985).
+        if (target == VT.Currency && v.Type == VT.String)
+            return VB6BuiltIns.NarrowDecimalString(v, target, ctx);
         // Narrow's ToDouble answers 0.0 for a String rather than parsing it, so `Dim i As Integer : i = "12"`
         // would silently store 0 and `i = "abc"` would too. ToNum is the interpreter's own already-pinned
         // string→number rule, Err 13 and all. Routed only for Strings, so the Currency/Decimal paths below
@@ -454,7 +457,9 @@ public static class VbNumeric
         if (target == VT.LongLong)
             return ToLongLong(v, ctx);
         if (v.Type == VT.String)
-            return Narrow(new Vb6Value(VB6BuiltIns.ToNum(v, allowCurrency: target == VT.Long)), target, ctx);
+            // An Integer or a Byte reads "&HFFFF" by its own width, as CInt and CByte do (measured, #7985).
+            return Narrow(new Vb6Value(VB6BuiltIns.ToNum(v, target == VT.Integer || target == VT.Byte ? target : null,
+                allowCurrency: target == VT.Long)), target, ctx);
         return Narrow(v, target, ctx);
     }
 

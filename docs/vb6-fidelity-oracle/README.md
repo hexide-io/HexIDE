@@ -1562,6 +1562,7 @@ added afterwards.
 - [A name and a colon that aren't at the start of a line (2026-12-23, #7969)](line-continuations-and-statement-separators.md#a-name-and-a-colon-that-arent-at-the-start-of-a-line-2026-12-23-7969)
 - [LoadPicture of no file: `""`, `vbNullString`, an empty Variant and the rest (2026-12-23, #7942, SP6)](loadpicture-file-kinds-and-file-errors.md#every-way-of-naming-no-file-2026-12-23-7942-sp6)
 - [ReDim and Erase of what isn't an array (2026-12-23, #7913)](redim-and-erase-of-what-isnt-an-array.md#redim-and-erase-of-what-isnt-an-array-2026-12-23-7913)
+- [A number stored from text (2026-12-23, #7985)](a-string-in-arithmetic.md#a-number-stored-from-text-2026-12-23-7985)
 - [A form's saved client size, in whole pixels (2026-12-23, #8132, `/make`, native and p-code, SP6)](a-forms-saved-client-size-in-whole-pixels.md#a-forms-saved-client-size-in-whole-pixels-2026-12-23-8132-make-native-and-p-code-sp6)
 - [A control's or form's number property has its declared type when it's read by name (2026-12-23, #8110, `/make`, native and p-code, SP6)](a-number-property-read-by-name-has-its-declared-type.md#a-controls-or-forms-number-property-has-its-declared-type-when-its-read-by-name-2026-12-23-8110-make-native-and-p-code-sp6)
 - [An index on a variable that holds no object (2026-12-23, #8052, `/make`, native and p-code, SP6)](an-index-on-a-variable-that-holds-no-object.md#an-index-on-a-variable-that-holds-no-object-2026-12-23-8052-make-native-and-p-code-sp6)

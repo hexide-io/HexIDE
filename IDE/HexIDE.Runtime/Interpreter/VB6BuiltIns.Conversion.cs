@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Collections.Generic;
+using Antlr4.Runtime;
 using VT = HexIDE.Runtime.Interpreter.Vb6Value.ValueType;
 
 namespace HexIDE.Runtime.Interpreter;
@@ -72,21 +73,24 @@ public partial class VB6BuiltIns
         }
         v = RefuseNonScalar(v);
         if (v.Type == VT.String && (target == VT.Currency || target == VT.Decimal))
-        {
-            // Preserve decimal digits and exact half-to-even rounding (measured, #1531).
-            // Other accepted forms (hex, octal, exponents) retain the Double reader.
-            try
-            {
-                var number = decimal.TryParse(WithoutThousandsAfterDigit(AsStr(v).Trim()), NumberStyle & ~NumberStyles.AllowExponent,
-                    VbLocale.Current, out var parsed)
-                    ? Vb6Value.NewDecimal(parsed)
-                    : new Vb6Value(ToNum(v));
-                return VbNumeric.Narrow(number, target, null);
-            }
-            catch (OverflowException) { throw new VBRunTimeException(VBStandardError.Overflow); }
-        }
+            return NarrowDecimalString(v, target, null);
         var num = v.Type == VT.String || v.Type == VT.Boolean ? new Vb6Value(ToNum(v, target, allowCurrency: target == VT.Long)) : v;
         return VbNumeric.Narrow(num, target, null);
+    }
+
+    internal static Vb6Value NarrowDecimalString(Vb6Value v, VT target, ParserRuleContext? ctx)
+    {
+        // Preserve decimal digits and exact half-to-even rounding (measured, #1531).
+        // Other accepted forms (hex, octal, exponents) retain the Double reader.
+        try
+        {
+            var number = decimal.TryParse(WithoutThousandsAfterDigit(AsStr(v).Trim()), NumberStyle & ~NumberStyles.AllowExponent,
+                VbLocale.Current, out var parsed)
+                ? Vb6Value.NewDecimal(parsed)
+                : new Vb6Value(ToNum(v));
+            return VbNumeric.Narrow(number, target, ctx);
+        }
+        catch (OverflowException) { throw new VBRunTimeException(ctx, VBStandardError.Overflow); }
     }
 
     /// <summary>
