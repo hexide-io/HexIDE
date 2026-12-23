@@ -274,7 +274,7 @@ public static class AttachedEvents
     {
         if (MessageBoxFormHold.IsInputHeld(control))
             return;
-        if (control is VBListBox list && !list.IsMultiSelect && list.IsScrollBarSource(source ?? e.Source)
+        if (control is VBListBox list && list.IsScrollBarSource(source ?? e.Source)
             && (eventClass == ComponentBaseClass.MouseDownEvent || eventClass == ComponentBaseClass.MouseUpEvent))
             return;
         if (!OwnsThePointerEvent(control, source ?? e.Source) || VBProps.GetName(control) is null)
