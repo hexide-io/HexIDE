@@ -149,6 +149,7 @@
     "Str.PropDesc.UseMaskColor": "Использовать ли цвет маски.",
     "Str.PropDesc.Index": "Индекс элемента массива элементов управления или пустое значение для отдельного элемента.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland потребовал собственный Wayland, но подключиться к дисплею Wayland не удалось: {0}. Задайте HEXIDE_PLATFORM значение x11 или auto либо удалите переменную.",
-    "Str.Standalone.DownloadedCodeRefused": "Код этого проекта получен не с этого компьютера, поэтому здесь он не запускается: {0}. Чтобы всё равно запустить его, запустите HexIDE.Standalone с параметром --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "Код этого проекта получен не с этого компьютера, поэтому здесь он не запускается: {0}. Чтобы всё равно запустить его, запустите HexIDE.Standalone с параметром --allow-downloaded.",
+    "Str.Look.Retro": "Ретро"
   }
 }
