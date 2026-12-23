@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
+using HexIDE.Packages;
 using Serilog;
 
 namespace HexIDE.Addins;
@@ -34,6 +35,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     private bool _disposed;
     private bool _hasPackages;
     private RevocationMonitor? _revocationMonitor;
+    private readonly PackageStore? _dataPackages;
     private readonly object _serverTrustGate = new();
     private readonly HashSet<string> _revokedConsent = new(StringComparer.Ordinal);
     // What each add-in contributed that is taken out when it is disabled or its consent is revoked: its language servers,
@@ -60,9 +62,18 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
     public AddinRegistry(IPackageVerifier verifier, ISettingsService settings, IDeveloperModeService devMode,
                          IWindowManager windowManager, ILocalizationService localization)
+        : this(verifier, settings, devMode, windowManager, localization, new RevocationStore(), null)
+    {
+    }
+
+    /// <summary>With the revocation list and the installed packages it shares with the rest of the IDE. One check, at start and every
+    /// hour, serves add-ins and packages both (openspec/changes/2026-11-03-package-format/design.md, A8, point 10).</summary>
+    internal AddinRegistry(IPackageVerifier verifier, ISettingsService settings, IDeveloperModeService devMode,
+                           IWindowManager windowManager, ILocalizationService localization,
+                           RevocationStore revocations, PackageStore? dataPackages)
         : this(verifier, settings, devMode, windowManager, localization,
-               new ConsentStore(), new RevocationStore(), DefaultStateFilePath(),
-               BundledAddinsPath.Directory)
+               new ConsentStore(), revocations, DefaultStateFilePath(),
+               BundledAddinsPath.Directory, dataPackages)
     {
     }
 
@@ -74,8 +85,9 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     internal AddinRegistry(IPackageVerifier verifier, ISettingsService settings, IDeveloperModeService devMode,
                            IWindowManager windowManager, ILocalizationService localization,
                            ConsentStore consent, RevocationStore revocations, string stateFilePath,
-                           string addinsDirectory)
+                           string addinsDirectory, PackageStore? dataPackages = null)
     {
+        _dataPackages = dataPackages;
         _verifier = verifier;
         _settings = settings;
         _devMode = devMode;
@@ -101,6 +113,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         if (!Directory.Exists(dir))
         {
             Log.Debug("AddinRegistry: addins/ folder not found at {Dir} — skipping", dir);
+            RefreshRevocations();
             return;
         }
 
@@ -119,6 +132,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         catch (Exception ex)
         {
             Log.Error(ex, "AddinRegistry: cannot enumerate {Dir} — no add-ins loaded", dir);
+            RefreshRevocations();
             return;
         }
         // Verify every folder before loading any code, so a verified package wins over an unsigned copy.
@@ -150,8 +164,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         // Refresh before loading code or offering consent, with a short timeout and fail-open. First-party packages
         // count too: a build revocation applies to them, and a default install has nothing else (#5572).
         _hasPackages = packages.Any(package => package.Result.Manifest is not null);
-        if (_hasPackages && !string.IsNullOrWhiteSpace(_settings.RevocationListUrl))
-            _revocations.RefreshFromUrl(_settings.RevocationListUrl, TimeSpan.FromSeconds(3));
+        RefreshRevocations();
 
         var owners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         // Guard EACH package: a third-party package that can't be read/verified/loaded (a locked .sig held by AV on
@@ -169,6 +182,17 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             }
         }
     }
+
+    // Data packages were read against the list already held, so a newer one is asked about them again.
+    private void RefreshRevocations()
+    {
+        if (!AnyInstalled || string.IsNullOrWhiteSpace(_settings.RevocationListUrl))
+            return;
+        if (_revocations.RefreshFromUrl(_settings.RevocationListUrl, TimeSpan.FromSeconds(3)) == RevocationRefresh.Applied)
+            _dataPackages?.ApplyRevocations();
+    }
+
+    private bool AnyInstalled => _hasPackages || _dataPackages is { Installed.Length: > 0 };
 
     private void LoadPackage(string packageDir, PackageVerificationResult result, bool allowUnsigned, IHexIdeHost host,
         Dictionary<string, string> owners)
@@ -569,16 +593,32 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     // ── Hourly revocation check (#5577) ──────────────────────────
 
     /// <summary>
-    /// Starts checking the revocation list every hour, as startup did once, while any add-in package is installed. Called
-    /// once startup has loaded the add-ins; tests never start it, so no test waits on a timer or reaches the network.
+    /// Starts checking the revocation list every hour, as startup did once, while any add-in or data package is installed.
+    /// Called once startup has loaded the add-ins; tests never start it, so no test waits on a timer or reaches the network.
     /// </summary>
     public void StartRevocationChecks()
     {
-        if (_recoveryMode || !_hasPackages || _revocationMonitor is not null)
+        if (_recoveryMode)
             return;
-        _revocationMonitor = new RevocationMonitor(CheckRevocations);
+        if (_dataPackages is not null)
+            _dataPackages.Changed += Watch;
+        Watch();
+    }
+
+    // The first package of a session may be installed long after startup.
+    private void Watch()
+    {
+        lock (_serverTrustGate)
+        {
+            if (_disposed || _revocationMonitor is not null || !AnyInstalled)
+                return;
+            _revocationMonitor = new RevocationMonitor(CheckRevocations);
+        }
         _revocationMonitor.Start();
     }
+
+    /// <summary>Whether the hourly check is running.</summary>
+    internal bool ChecksRevocations => _revocationMonitor is not null;
 
     // Off the UI thread, never holding the gate: the fetch can take its full timeout. The address is read each time, so an
     // empty revocationListUrl stops the checks without a restart.
@@ -592,6 +632,8 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         // Nothing awaits this task, so a failure is logged here, or nobody would know a newer list wasn't applied.
         _ = Dispatcher.UIThread.InvokeAsync(async () =>
         {
+            try { _dataPackages?.ApplyRevocations(); }
+            catch (Exception ex) { Log.Error(ex, "AddinRegistry: couldn't withdraw a revoked package mid-session"); }
             try { await ApplyRevocationsAndNotifyAsync(); }
             catch (Exception ex) { Log.Error(ex, "AddinRegistry: couldn't apply a newer revocation list mid-session"); }
         });
@@ -754,6 +796,8 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
 
     public void Dispose()
     {
+        if (_dataPackages is not null)
+            _dataPackages.Changed -= Watch;
         _revocationMonitor?.Dispose();
         lock (_serverTrustGate) _disposed = true;
         foreach (var ctx in _contexts)

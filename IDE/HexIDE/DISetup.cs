@@ -724,6 +724,13 @@ public partial class DISetup
             .Bind().As(Singleton).To<AddinObjectBrowserLibraryService>()
             .Bind().As(Singleton).To(_ => new AddinLookService())
             .Bind<IPackageVerifier>().As(Singleton).To<PackageVerifier>()
+            // One list, whatever asks about it: add-ins and packages.
+            .Bind().As(Singleton).To(_ => new RevocationStore())
+            .Bind().As(Singleton).To(ctx =>
+            {
+                ctx.Inject<RevocationStore>(out var revocations);
+                return HexIDE.Packages.PackageStore.ForUser(revocations);
+            })
             .Bind<IAddinRegistry, IAddinLoader>().As(Singleton).To(ctx =>
             {
                 // Use the production constructor rather than searching the test-only path overloads.
@@ -732,7 +739,9 @@ public partial class DISetup
                 ctx.Inject<IDeveloperModeService>(out var developerMode);
                 ctx.Inject<IWindowManager>(out var windows);
                 ctx.Inject<ILocalizationService>(out var localization);
-                return new AddinRegistry(verifier, settings, developerMode, windows, localization);
+                ctx.Inject<RevocationStore>(out var revocations);
+                ctx.Inject<HexIDE.Packages.PackageStore>(out var packages);
+                return new AddinRegistry(verifier, settings, developerMode, windows, localization, revocations, packages);
             })
             // Built here, not by Pure.DI, for the optional run engines tests leave out (#4204): DI gives it the composition's,
             // the ones the IDE's runner and debugger forward to (#5616).

@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.IO.Compression;
 using System.Text;
 using HexIDE.Addins;
+using HexIDE.IO;
 
 namespace HexIDE.PackageFormat;
 
@@ -84,6 +85,61 @@ public static class PackageArchive
         }
     }
 
+    /// <summary>Reads a package back from the folder it was installed in, by the checks its archive had.</summary>
+    /// <remarks>Each file is asked for by the name the envelope or the manifest gives it, and the folder is never listed. So a file that
+    /// nobody listed isn't read, and does nothing. Nothing is reached through a link inside the folder.</remarks>
+    /// <inheritdoc cref="Read(Stream, string, string?, Version, Func{string, TrustChain?, string?}, PackageLimits?)"/>
+    public static VerifiedPackage ReadFolder(string folder, string rootPublicKey, string? firstPartyPublicKey, Version running,
+        Func<string, TrustChain?, string?> revoked, PackageLimits? limits = null)
+    {
+        limits ??= new PackageLimits();
+        try
+        {
+            if (Links.IsLink(folder))
+                throw Refused("its folder is a link");
+            var budget = limits.ExpandedBytes;
+            var envelope = ImmutableDictionary.CreateBuilder<string, byte[]>(StringComparer.Ordinal);
+            foreach (var name in PackageEnvelope.FileNames.Append(PackageEnvelope.Root))
+            {
+                if (Take(folder, name, limits.EnvelopeFileBytes, ref budget) is { } bytes)
+                    envelope.Add(name, bytes);
+            }
+            var (manifest, manifestHash, chain) = Identify(envelope.ToImmutable(), rootPublicKey, firstPartyPublicKey, running, revoked);
+
+            foreach (var within in manifest.Files.SelectMany(file => PackagePath.Folders(file.Path)).Distinct(StringComparer.Ordinal))
+            {
+                if (Links.IsLink(Path.Join(folder, within)))
+                    throw Refused($"its folder '{within}' is a link");
+            }
+            var files = ImmutableDictionary.CreateBuilder<string, byte[]>(StringComparer.Ordinal);
+            foreach (var file in manifest.Files)
+                files.Add(file.Path, Checked(file, Take(folder, file.Path, limits.ExpandedBytes, ref budget) ?? throw Refused($"its file '{file.Path}' is missing")));
+            return new VerifiedPackage(manifest, manifestHash, chain, envelope.ToImmutable(), files.ToImmutable());
+        }
+        // As in Read: a made-up key can make the platform's own code throw a type of its own.
+        catch (Exception ex) when (ex is not (PackageRefusedException or OutOfMemoryException))
+        {
+            throw Refused($"its files can't be read: {ex.Message}");
+        }
+    }
+
+    private static byte[]? Take(string folder, string name, long most, ref long budget)
+    {
+        var path = Path.Join(folder, name);
+        if (Links.IsLink(path))
+            throw Refused($"its file '{name}' is a link");
+        if (!File.Exists(path))
+            return null;
+        RegularFile.ThrowIfIrregular(path);
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (file.Length > Math.Min(most, budget))
+            throw Refused($"its file '{name}' is {file.Length:N0} bytes, which is more than a package may hold");
+        var bytes = new byte[file.Length];
+        file.ReadExactly(bytes);
+        budget -= bytes.Length;
+        return bytes;
+    }
+
     private static VerifiedPackage Read(ZipArchive zip, long archiveBytes, string rootPublicKey, string? firstPartyPublicKey, Version running,
         Func<string, TrustChain?, string?> revoked, PackageLimits limits)
     {
@@ -91,17 +147,7 @@ public static class PackageArchive
 
         var budget = limits.ExpandedBytes;
         var envelope = envelopeEntries.ToImmutableDictionary(entry => entry.FullName, entry => Expand(entry, limits.EnvelopeFileBytes, ref budget, limits), StringComparer.Ordinal);
-        if (!envelope.TryGetValue(PackageEnvelope.Manifest, out var manifestBytes))
-            throw Refused("it has no package.json");
-        var manifest = PackageManifest.Read(manifestBytes, running);
-        var manifestHash = PackageCrypto.Sha256Hex(manifestBytes);
-
-        // Any other envelope file makes it a signed package, and then nothing but a whole chain will do. A bad signature never makes
-        // a package unsigned.
-        var chain = envelope.Count == 1 ? Unsigned(manifest) : Signed(envelope, manifest, manifestHash, rootPublicKey, firstPartyPublicKey);
-
-        if (revoked(manifestHash, chain) is { } reason)
-            throw Refused($"it has been revoked: {PackageRefusedException.Shown(reason)}");
+        var (manifest, manifestHash, chain) = Identify(envelope, rootPublicKey, firstPartyPublicKey, running, revoked);
 
         // Compared exactly, never folded: what the manifest calls dark.json isn't Dark.json on every disk (#314).
         var listed = manifest.Files.Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
@@ -117,13 +163,33 @@ public static class PackageArchive
         {
             if (!entries.TryGetValue(file.Path, out var entry))
                 throw Refused($"its manifest lists '{file.Path}', which it doesn't hold");
-            var bytes = Expand(entry, limits.ExpandedBytes, ref budget, limits);
-            if (!string.Equals(PackageCrypto.Sha256Hex(bytes), file.Sha256, StringComparison.Ordinal))
-                throw Refused($"'{file.Path}' isn't the file its manifest lists");
-            files.Add(file.Path, bytes);
+            files.Add(file.Path, Checked(file, Expand(entry, limits.ExpandedBytes, ref budget, limits)));
         }
         return new VerifiedPackage(manifest, manifestHash, chain, envelope, files.ToImmutable());
     }
+
+    /// <summary>What is said of a package that has been revoked, for <paramref name="reason"/>.</summary>
+    internal static string Revoked(string reason) => $"it has been revoked: {PackageRefusedException.Shown(reason)}";
+
+    // What a package is and who signed it, from its envelope alone.
+    private static (PackageManifest Manifest, string Hash, TrustChain? Chain) Identify(ImmutableDictionary<string, byte[]> envelope,
+        string rootPublicKey, string? firstPartyPublicKey, Version running, Func<string, TrustChain?, string?> revoked)
+    {
+        if (!envelope.TryGetValue(PackageEnvelope.Manifest, out var bytes))
+            throw Refused("it has no package.json");
+        var manifest = PackageManifest.Read(bytes, running);
+        var hash = PackageCrypto.Sha256Hex(bytes);
+
+        // Any other envelope file makes it a signed package, and then nothing but a whole chain will do. A bad signature never makes
+        // a package unsigned.
+        var chain = envelope.Count == 1 ? Unsigned(manifest) : Signed(envelope, manifest, hash, rootPublicKey, firstPartyPublicKey);
+
+        return revoked(hash, chain) is { } reason ? throw Refused(Revoked(reason)) : (manifest, hash, chain);
+    }
+
+    private static byte[] Checked(PackageFile file, byte[] bytes) =>
+        string.Equals(PackageCrypto.Sha256Hex(bytes), file.Sha256, StringComparison.Ordinal)
+            ? bytes : throw Refused($"'{file.Path}' isn't the file its manifest lists");
 
     // Every name and kind of entry, before any is expanded.
     private static (List<ZipArchiveEntry> Envelope, List<ZipArchiveEntry> Files, List<string> Folders) List(ZipArchive zip, long archiveBytes, PackageLimits limits)
