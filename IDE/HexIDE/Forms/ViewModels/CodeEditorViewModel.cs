@@ -198,8 +198,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     public bool IsReadOnlyDocument => IsReadOnly;
 
     public string? ReadOnlyReason => moduleDefinition is { CanSaveFaithfully: false } module
-        ? string.Format(localization.GetString("Str.ContributedProject.DesignerModuleReadOnly"),
-            Path.GetFileName(module.AbsolutePath) ?? module.Name, module.Owner.ContributorTitle ?? module.Owner.Name)
+        ? HexIDE.Projects.ContributedProjects.ReadOnlyReason(module, localization)
         : formDefinition?.UnfaithfulSaveReason;
 
     public ObservableCollection<string> ObjectNames    { get; } = new();
@@ -274,13 +273,13 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     private ProjectDefinition? OwnerProject => moduleDefinition?.Owner ?? formDefinition?.Owner;
 
     private IProjectFileFormat Format => ProjectFormats.Of(OwnerProject
-        ?? throw new InvalidOperationException("No project owns this code, so no project file format reads it."));
+        ?? throw new InvalidOperationException("No project owns this code, so no project file format reads it."), moduleDefinition);
 
-    private IReadOnlyRegionReader RegionReader => ProjectFormats.ReaderOf(OwnerProject);
+    private IReadOnlyRegionReader RegionReader => ProjectFormats.ReaderOf(OwnerProject, moduleDefinition);
 
-    private IReadOnlyRegionRules? RegionRules => ProjectFormats.RulesOf(OwnerProject);
+    private IReadOnlyRegionRules? RegionRules => ProjectFormats.RulesOf(OwnerProject, moduleDefinition);
 
-    private IReadOnlyRegionWriter? RegionWriter => ProjectFormats.WriterOf(OwnerProject);
+    private IReadOnlyRegionWriter? RegionWriter => ProjectFormats.WriterOf(OwnerProject, moduleDefinition);
 
     public CodeEditorViewModel(IWindowManager windowManager,
         IEditorService editorService,
@@ -436,6 +435,13 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             if (formDefinition is null || !ReferenceEquals(e.Designer, formDefinition)) return;
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsReadOnly)));
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsFormReadOnly)));
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(ReadOnlyReason)));
+        }));
+        AutoDispose(this.eventBus.Subscribe<ModuleReadOnlyChangedEvent>(e =>
+        {
+            if (moduleDefinition is null || !ReferenceEquals(e.Module, moduleDefinition)) return;
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsReadOnly)));
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsModuleReadOnly)));
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(ReadOnlyReason)));
         }));
         AutoDispose(this.eventBus.Subscribe<FormMovedEvent>(e =>
@@ -2271,9 +2277,9 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             var form = module is not null ? module.FormPart : identity.Form;
             if (module is { CanSaveFaithfully: false } || form is { CanSaveFaithfully: false }) return Refuse(target.Uri);
             // The target's own project decides its prefix and its regions, and it needn't be this window's (#4053).
-            var targetFormat = ProjectFormats.Of(identity.Project);
-            var targetReader = ProjectFormats.ReaderOf(identity.Project);
-            var targetRules = ProjectFormats.RulesOf(identity.Project);
+            var targetFormat = ProjectFormats.Of(identity.Project, module);
+            var targetReader = ProjectFormats.ReaderOf(identity.Project, module);
+            var targetRules = ProjectFormats.RulesOf(identity.Project, module);
             var prefix = editor?.bufferPrefix ?? (module is not null ? targetFormat.CodePrefix(module) : targetFormat.CodePrefix(form!));
             var document = editor?.Document ?? new TextDocument(prefix + (module?.Code ?? form!.Code));
             var (local, server) = versions[i];

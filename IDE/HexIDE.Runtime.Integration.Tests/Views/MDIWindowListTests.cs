@@ -15,7 +15,7 @@ namespace HexIDE.Runtime.Integration.Tests.Views;
 // VB6 SP6, native and p-code: re2 and rf2 in docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
 public class MDIWindowListTests
 {
-    private const string OwnItems = """
+    internal const string OwnItems = """
               Begin VB.Menu mnuCascade
                  Caption = "&Cascade"
               End
@@ -40,7 +40,7 @@ public class MDIWindowListTests
         Next
         """;
 
-    private static string Menus(string ownItems = "") => $"""
+    internal static string Menus(string ownItems = "") => $"""
            Begin VB.Menu mnuFile
               Caption = "&File"
            End
@@ -166,6 +166,30 @@ public class MDIWindowListTests
         run.Log.Count(line => line == "Window Click").Should().Be(1);
     }
 
+    // The list's own numbers are letters of the menu too (#8037).
+    [AvaloniaFact]
+    public void Pressing_an_items_number_activates_its_child()
+    {
+        var run = Run("""
+            Form1.Show
+            DoEvents
+            Form2.Show
+            DoEvents
+            Debug.Print "before menu"
+            """, mdiBlocks: Menus(), mdiEvents: WindowClick, input: window =>
+        {
+            var menu = WindowMenu(window);
+            Click(menu);
+            window.KeyPressQwerty(PhysicalKey.Digit1, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            menu.IsSubMenuOpen.Should().BeFalse();
+        });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.SkipWhile(line => line != "before menu").Take(4).Should().Equal(
+            "before menu", "Window Click", "Form2 Deactivate", "Form1 Activate");
+    }
+
     [AvaloniaFact]
     public void A_child_loaded_hidden_joins_only_when_shown()
     {
@@ -252,7 +276,7 @@ public class MDIWindowListTests
         window.GetVisualDescendants().OfType<Menu>().SelectMany(menu => menu.Items.OfType<MenuItem>())
             .Single(item => Equals(item.Header, "&Window"));
 
-    private static string[] VisibleItems(VBFormRuntime window) =>
+    internal static string[] VisibleItems(VBFormRuntime window) =>
         WindowMenu(window).Items.OfType<Control>().Where(control => control.IsVisible).Select(control =>
         {
             if (control is Separator)

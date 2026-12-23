@@ -23,11 +23,18 @@
   The designer (`SpawnComponentsForDesigner`), property-page editor and form preview do not attach a UserControl
   interpreter: design-time ReadProperties/Show and build-time callbacks remain unavailable. Runtime UserMode is True
   and ShowHatching False. A UserControl's .ctl constituent reads the host UserControl's colours and Font, and one
-  on an SSTab page or in a Toolbar on an ordinary form reads the form's. Palette is a Picture with Handle 0.
-  Its hPal, Render and other unmeasured members still refuse, as do UIDead and RightToLeft on
-  the newly covered hosts, RightToLeft on a right-to-left form, host-dependent Ambient on an MDIForm Toolbar,
-  and Ambient on a child placed inside a ControlContainer in the .frm ([#7699](https://github.com/hexide-io/HexIDE/issues/7699)).
-  LocaleID reads 1033 whatever the user locale, as measured in [#4266](https://github.com/hexide-io/HexIDE/issues/4266).
+  on an SSTab page, in a Toolbar on an ordinary form, or placed directly in a ControlContainer on a form reads
+  the form's. An MDIForm Toolbar supplies the MDIForm's BackColor, ForeColor &H80000008 and MS Sans Serif 8.25.
+  UIDead reads False in both Toolbars and in the ControlContainer placement. Palette is a Picture with Handle 0.
+  A direct hPal read raises -2147467259. Reads of hPal through an Object, hPal writes, Render and TypeOf with other
+  types still refuse. UIDead still refuses inside another UserControl's .ctl or on an SSTab page. RightToLeft
+  still refuses there, in Toolbars and in the ControlContainer placement. LocaleID, MessageReflect,
+  SupportsMnemonics, ShowGrabHandles and ShowHatching still refuse in the MDIForm Toolbar and the ControlContainer
+  placement, which also refuses DisplayAsDefault. A child in a Frame inside the holder, a holder inside a Frame,
+  and a holder in another UserControl's .ctl still refuse Ambient reads
+  ([#7699](https://github.com/hexide-io/HexIDE/issues/7699)).
+  RightToLeft on a right-to-left form still refuses ([#7589](https://github.com/hexide-io/HexIDE/issues/7589)).
+  On the hosts where it was measured, LocaleID reads 1033 whatever the user locale ([#4266](https://github.com/hexide-io/HexIDE/issues/4266)).
   It refuses where the system locale or an interface language differs from US English, or off Windows, because
   which of those VB6 follows is unmeasured ([#7699](https://github.com/hexide-io/HexIDE/issues/7699)). A refusal or error raised while a form loads its
   UserControls is reported as any event's is (#4266). Form BackColor/ForeColor changes now raise synchronous AmbientChanged only when the colour changes;
@@ -482,8 +489,9 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   Friend previously followed Public visibility because a single project has no outside clients. The probe showed
   that calls and reads through Object or Variant raise 438 for Private and Friend members, including inside the class.
   An early-bound call or read from outside the class or through Me to a Private member raises VB6's compile error at execution.
-  Friend members remain accessible through the class's own type within the project. Direct member assignments and
-  early-bound Private access to another instance from inside its class remain unmeasured for this rule.
+  Friend members remain accessible through the class's own type within the project. A store into a
+  member with no accessor for it runs its Get or Function, and the result takes the value ([#7910](https://github.com/hexide-io/HexIDE/issues/7910)).
+  Early-bound Private access to another instance from inside its class remains unmeasured for this rule.
   [VB6 measurements](vb6-fidelity-oracle/a-classs-private-and-friend-members-called-from-outside.md).
 
 ### Found while auditing — bugs, not classification
@@ -519,8 +527,9 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   or Variant. Known but unimplemented members, such as TextBox.LinkItem and hWnd on Frame and TextBox, refuse
   untrappably with their class and member name ([#7123](https://github.com/hexide-io/HexIDE/issues/7123)).
   Existing resolved members retain their dispatch, including hidden
-  AddItem. Set assignments, forms, classes, UserControls, OCX controls and CallByName
-  keep their own paths. The Timer member table raises 438 for missing members and the measured method calls, and
+  AddItem. Set assignments, UserControls, OCX controls and CallByName
+  keep their own paths. A member a class or a form doesn't have raises 438 through Object or a Variant, read, set or
+  called ([#7910](https://github.com/hexide-io/HexIDE/issues/7910)). The Timer member table raises 438 for missing members and the measured method calls, and
   scroll-bar BackColor and ForeColor raise 438 on reads and writes
   ([#7568](https://github.com/hexide-io/HexIDE/issues/7568), [oracle PR #7682](https://github.com/hexide-io/HexIDE/pull/7682)).
   A Let of a form into a Timer's Parent raises 450 where VB6 raises 13, or a compile error early-bound; other
@@ -616,7 +625,7 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
     remain unexplained and unchanged. Container/Parent on controls added at run time remain outside this
     slice. Menu Container was not measured here.
   - **Assigning to a control property converts** to the property's type, with VB6's range checks (#768, #774). Palette colours retain their OLE Long and paint their low RGB bytes (#786; [measurement](vb6-fidelity-oracle/assigning-to-a-control-property.md#what-a-palette-colour-paints-as-2026-11-21-786-sp6)). Refused as
-    not implemented rather than answered wrong: an array or an unsupported control on the right (#790). Part of [#790](https://github.com/hexide-io/HexIDE/issues/790) now dispatches intrinsic Let reads/writes through Text (TextBox/ListBox/ComboBox), Caption (Label/Frame), Value (CommandButton/CheckBox/OptionButton/scroll bars), and Shape (written through As Object only), as [measured](vb6-fidelity-oracle/a-control-where-a-value-is-wanted-is-its-default-member.md#each-intrinsic-controls-default-member-2026-11-21-790-sp6). [#5549](https://github.com/hexide-io/HexIDE/issues/5549) reads an empty PictureBox as Long 0. Let also reads Timer.Enabled and Line.Visible directly or through As Object, and writes Timer.Enabled directly and Line.Visible through As Object. An empty Image reads as Long 0 in Let, directly or through As Object. Defaults for PictureBox or Image with a picture present, default writes to PictureBox or Image, and defaults for file controls, Menu, Data and OLE remain refused, as do direct Shape and Line default writes. `Print #`, `Debug.Print`, Immediate `?`, `Write #` and `&` now read the modeled defaults ([#5385 measurements](https://github.com/hexide-io/HexIDE/issues/5385)). Arithmetic, comparison, bitwise, Like, Not and unary negation also read modeled defaults ([#5504 measurements](https://github.com/hexide-io/HexIDE/issues/5504)). Output, concatenation and operators still refuse Timer, Line and Image defaults (#790). Conditions, loop bounds, Select Case and conversion functions retain their existing behaviour. A class
+    not implemented rather than answered wrong: an array or an unsupported control on the right (#790). Part of [#790](https://github.com/hexide-io/HexIDE/issues/790) now dispatches intrinsic Let reads/writes through Text (TextBox/ListBox/ComboBox), Caption (Label/Frame), Value (CommandButton/CheckBox/OptionButton/scroll bars), and Shape (written through As Object only), as [measured](vb6-fidelity-oracle/a-control-where-a-value-is-wanted-is-its-default-member.md#each-intrinsic-controls-default-member-2026-11-21-790-sp6). [#5549](https://github.com/hexide-io/HexIDE/issues/5549) reads an empty PictureBox as Long 0. Let also reads Timer.Enabled and Line.Visible directly or through As Object, and writes Timer.Enabled directly and Line.Visible through As Object. An empty Image reads as Long 0 in Let, directly or through As Object. Defaults for PictureBox or Image with a picture present, default writes to PictureBox or Image, and defaults for Menu, Data and OLE remain refused, as do direct Shape and Line default writes. `Print #`, `Debug.Print`, Immediate `?`, `Write #` and `&` now read the modeled defaults ([#5385 measurements](https://github.com/hexide-io/HexIDE/issues/5385)). Arithmetic, comparison, bitwise, Like, Not and unary negation also read modeled defaults ([#5504 measurements](https://github.com/hexide-io/HexIDE/issues/5504)). [#8112](https://github.com/hexide-io/HexIDE/issues/8112) reads the same defaults, with Timer, Line, an empty Image and the file controls, wherever else a value is wanted: functions, conditions, loop bounds, Select Case, subscripts, typed parameters, methods and properties. A class
     instance on the right reads its default at the async Let boundary (#174), or raises 438 if it has none;
     synchronous coercion still refuses defaults, and Err stands for its Number (#840). A control's
     `Tag` stores a String since [#7539](https://github.com/hexide-io/HexIDE/issues/7539). Early-bound `Tag` and

@@ -326,6 +326,54 @@ public sealed class ServerReachRoutingTests
         await first.Received().StopAsync();
     }
 
+    // #7906: the server is chosen, then started, and a start can wait for a person. The project it was chosen for can come to
+    // wait meanwhile. By each route that starts a server for documents: an open, and a server registered while one is open.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_document_whose_project_came_to_wait_while_the_server_started_is_not_sent(bool registeredLater)
+    {
+        var reach = new FakeReach();
+        var external = Server();
+        var starting = new TaskCompletionSource();
+        var started = new TaskCompletionSource();
+        var theirs = new LanguageServerRegistration("theirs", "Their Server", DocumentLanguage.Vb6Extensions, DocumentLanguage.Vb6,
+            () => external, BeforeLaunch: async _ => { starting.TrySetResult(); await started.Task; });
+        await using var registry = new LspClientRegistry(registeredLater ? [] : [theirs], Substitute.For<ILogger<LspClientRegistry>>(),
+            reach: reach);
+        var opening = registry.OpenDocumentAsync(HeldToo, "", isProjectMember: true, TestContext.Current.CancellationToken);
+        var added = registeredLater ? registry.Add(theirs).Opened : Task.CompletedTask;
+        await starting.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        reach.Hold(HeldToo);
+        started.SetResult();
+        await Task.WhenAll(opening, added).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        await external.DidNotReceive().OpenDocumentAsync(HeldToo, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        reach.Asked.Should().BeGreaterThan(0, "the person is asked, and a Yes opens it");
+        reach.Clear(HeldToo);
+        await WaitFor(() => external.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(ILspClient.OpenDocumentAsync)));
+    }
+
+    [Fact]
+    public async Task A_project_that_comes_to_wait_while_its_document_is_being_sent_still_finds_the_server_it_was_sent_to()
+    {
+        var reach = new FakeReach();
+        var external = Server();
+        var sent = new TaskCompletionSource();
+        external.OpenDocumentAsync(HeldToo, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(sent.Task);
+        var (registry, _, _) = Registry(reach, external, Server());
+        await using var _r = registry;
+        var opening = registry.OpenDocumentAsync(HeldToo, "", isProjectMember: true, TestContext.Current.CancellationToken);
+        await WaitFor(() => external.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(ILspClient.OpenDocumentAsync)));
+
+        reach.Hold(HeldToo);
+
+        await WaitFor(() => external.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(ILspClient.StopAsync)));
+        sent.SetResult();
+        await opening;
+    }
+
     [Fact]
     public async Task A_server_told_only_about_a_project_that_comes_to_wait_is_stopped_and_waits_with_it()
     {

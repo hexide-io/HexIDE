@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using HexIDE.Shared;
 
 namespace HexIDE.Dap;
 
@@ -41,22 +42,13 @@ public sealed class DapProcess : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         options.Validate();
-        var info = new ProcessStartInfo(options.FileName)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        if (options.WorkingDirectory is { } directory) info.WorkingDirectory = directory;
-        foreach (var argument in options.Arguments)
-        {
-            ArgumentNullException.ThrowIfNull(argument);
-            info.ArgumentList.Add(argument);
-        }
-        foreach (var (name, value) in options.Environment)
-            if (value is null) info.Environment.Remove(name); else info.Environment[name] = value;
+        foreach (var argument in options.Arguments) ArgumentNullException.ThrowIfNull(argument);
+        ProcessStartInfo info;
+        try { info = ToolStart.Info(options.FileName, null, options.Arguments, options.WorkingDirectory ?? "", options.Environment, adapter: true); }
+        catch (ToolStartException refused) { throw new IOException($"could not start '{options.FileName}': {refused.Message}", refused); }
+        info.RedirectStandardInput = true;
+        info.RedirectStandardOutput = true;
+        info.RedirectStandardError = true;
 
         var process = new Process { StartInfo = info };
         options.Capture?.Note("Starting DAP process.");

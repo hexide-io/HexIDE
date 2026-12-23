@@ -149,6 +149,7 @@
     "Str.PropDesc.UseMaskColor": "Ali se uporablja barva maske.",
     "Str.PropDesc.Index": "Indeks elementa polja kontrolnikov ali prazno za samostojen kontrolnik.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland je zahteval izvorni Wayland, vendar ni bilo mogoče doseči zaslona Wayland: {0}. Nastavite HEXIDE_PLATFORM na x11 ali auto ali odstranite spremenljivko.",
-    "Str.Standalone.DownloadedCodeRefused": "Koda tega projekta izvira od zunaj tega računalnika, zato se tukaj ne zažene: {0}. Če jo želite vseeno zagnati, zaženite HexIDE.Standalone z --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "Koda tega projekta izvira od zunaj tega računalnika, zato se tukaj ne zažene: {0}. Če jo želite vseeno zagnati, zaženite HexIDE.Standalone z --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

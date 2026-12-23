@@ -78,15 +78,23 @@ public partial class VB6BuiltIns
 
     private static Vb6Value Abs(Vb6Value v) => v.Value switch
     {
+        _ when v.IsNull => Vb6Value.Null,
+        _ when v.Type == VT.EmptyVariant => new Vb6Value(0),      // an Integer, as True's 1 is (measured, #7874)
+        bool b => new Vb6Value(b ? 1 : 0),
         byte b => new Vb6Value(b),
+        // A type's minimum has no positive in that type: a Variant widens and a typed one is 6 (measured, #7874). VB6 gives a
+        // constant expression, Abs(-2147483647 - 1), back as it is, which this doesn't follow.
+        int i when i == short.MinValue && !v.HeldAsVariant => throw new VBRunTimeException(VBStandardError.Overflow),
         int i => new Vb6Value(Math.Abs(i)),
         long l when v.Type == VT.LongLong => l == long.MinValue
             ? throw new VBRunTimeException(VBStandardError.Overflow)
             : Vb6Value.NewLongLong(Math.Abs(l)),
+        long l when l == int.MinValue => v.HeldAsVariant ? new Vb6Value(-(double)l) : throw new VBRunTimeException(VBStandardError.Overflow),
         long l => new Vb6Value(Math.Abs(l)),
         float f => new Vb6Value(Math.Abs(f)),
         double d => new Vb6Value(Math.Abs(d)),
         decimal m => v.Type == VT.Currency ? Vb6Value.NewCurrency(Math.Abs(m)) : Vb6Value.NewDecimal(Math.Abs(m)),
+        VbDate date => new Vb6Value(new VbDate(Math.Abs(date.Serial))),   // still a Date (#7912, measured)
         _ => new Vb6Value(Math.Abs(AsDouble(v)))
     };
 

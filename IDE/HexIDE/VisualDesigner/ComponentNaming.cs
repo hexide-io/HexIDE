@@ -193,7 +193,7 @@ public static class ComponentNaming
     }
 
     /// <summary>The names on the <c>Begin</c> lines of every block preserved on <paramref name="formComponents"/>.</summary>
-    private static IEnumerable<string> PreservedNames(IEnumerable<ComponentInstance> formComponents) =>
+    internal static IEnumerable<string> PreservedNames(IEnumerable<ComponentInstance> formComponents) =>
         formComponents.SelectMany(c => c.PreservedChildSubtrees).SelectMany(preserved => NamesDeclaredBy(preserved.Text));
 
     /// <summary>The names of the controls a preserved block declares: its own, and those nested in it.</summary>

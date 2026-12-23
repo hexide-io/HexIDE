@@ -18,8 +18,9 @@ worse than one that is obviously incomplete.
 >   The measured non-object Variant, Nothing and Collection paths are covered by #257; a form member through
 >   Object likewise raises 438 when absent.
 >
-> `For Each` walks arrays, a Collection, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and control
-> arrays (CommonDialog retains #4148's restrictions). User classes dispatch their -4 enumeration member (#4679).
+> `For Each` walks arrays, a Collection, a form or its Controls, Forms, TabStrip Tabs, ImageList Images, ListView
+> ListItems, ColumnHeaders and ListSubItems, TreeView Nodes and control arrays (CommonDialog retains #4148's
+> restrictions). User classes dispatch their -4 enumeration member (#4679).
 > A UserControl or an unsupported proxy reaches the interpreter's not-implemented refusal.
 >
 > Separately, some of the engine's own refusals carry no message of their own. Such a run does end, and its dialog
@@ -155,6 +156,39 @@ CommonDialog's existing enumeration restrictions remain unchanged.
 - **THEN** error 340 names that index; under On Error Resume Next the error is recorded and the walk continues at the next index
 - **WHEN** that index is unloaded and reloaded before its turn
 - **THEN** the replacement control is visited
+
+### Requirement: Load and Unload SHALL use the control array of the object they name
+
+Where the operand of `Load` or `Unload` names an array element through an object, `Form2.Cmd(1)`, `Me.Cmd(1)`,
+`f.Cmd(1)` or a With's `.Cmd(1)`, the interpreter SHALL load the element into, or unload it from, that object's array. It
+SHALL NOT use an array or variable of the same name that the running code can see (#7852). It SHALL evaluate the object
+once, and SHALL NOT read the element first. A form's elements loaded and unloaded from a module are
+[measured](../../../docs/vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md).
+
+#### Scenario: Two forms with an array of the same name
+- **GIVEN** Form1 and Form2 each have `Cmd(0)`
+- **WHEN** Form1's code runs `Load Form2.Cmd(1)`
+- **THEN** Form2 has two elements and Form1 has one
+- **WHEN** Form1's code has loaded its own `Cmd(1)` and runs `Unload Form2.Cmd(1)` with no such element on Form2
+- **THEN** error 340 is raised and Form1's element stays
+
+#### Scenario: A standard module
+- **WHEN** a standard module runs `Load Form1.Cmd(1)`
+- **THEN** Form1 has the element, though the module can see no `Cmd` of its own
+
+### Requirement: Select Case SHALL compare the measured Variant intrinsics as Variants
+
+The interpreter SHALL treat the results of `Round`, `CDec`, `DateDiff`, `DatePart`, `DateAdd`, `TimeSerial`, `RTrim`,
+`StrConv`, `MidB` and `Command` as Variants, and those of `Int` and `Fix` as Variants when their argument is one (#7843,
+[SP6 measurements](../../../docs/vb6-fidelity-oracle/a-typed-selector-and-a-variant-one.md#the-rest-of-the-intrinsics-and-a-test-for-doubles-2026-11-21-985-sp6)).
+
+#### Scenario: A String that looks like a number
+- **WHEN** `RTrim("10")` is the selector of `Case Is > 9`
+- **THEN** the Case matches, as numbers, where `Mid$("10", 1)`, a typed String, compares as text and doesn't
+
+#### Scenario: A number against a String
+- **WHEN** `Round(10.2)` is the selector of `Case Is > "-1"`
+- **THEN** the Case matches, as text
 
 ### Requirement: GoSub and computed branches execute at procedure-level labels
 
@@ -612,6 +646,29 @@ element type with "Can't change data types of array elements". These refusals fo
 - **THEN** it raises "Can't change data types of array elements"
 - **AND** the scalar Variant control `Dim Arr` still accepts the ReDim and stores "Hello" in a `String()`
 
+### Requirement: ReDim and Erase of a name that isn't an array
+
+ReDim or Erase of a name declared as anything but an array or a Variant SHALL raise "Expected array" as the statement runs,
+before the variable is changed. Reached through an untyped parameter, or on a Variant that holds no array, Erase SHALL raise
+13, and so SHALL ReDim through an untyped parameter that stands for such a variable, whose value the caller keeps. These are
+[measured in VB6 SP6](../../../docs/vb6-fidelity-oracle/redim-and-erase-of-what-isnt-an-array.md).
+
+#### Scenario: ReDim of a Long
+- **GIVEN** `Dim n As Long` holding 5
+- **WHEN** execution reaches `ReDim n(3)`, `ReDim n(3) As Long` or `ReDim Preserve n(3)`
+- **THEN** it raises "Expected array" and stores nothing
+
+#### Scenario: ReDim through an untyped parameter
+- **GIVEN** `Sub P(a)` called with a Long variable holding 5
+- **WHEN** the procedure executes `ReDim a(3)`
+- **THEN** it raises 13, which the procedure can trap, and the caller's variable is still 5
+- **AND** with a Variant variable, or the value alone, it makes a Variant array
+
+#### Scenario: ReDim of a Variant
+- **GIVEN** a Variant holding a number, a Date or an object
+- **WHEN** execution reaches `ReDim v(3)`
+- **THEN** v holds a Variant array with upper bound 3
+
 ### Requirement: ReDim declaring a procedure-local array
 
 A plain ReDim of a name not found during procedure execution SHALL declare a dynamic array in that
@@ -814,6 +871,23 @@ lookup rules below; ambiguous unmatched languages SHALL refuse as not implemente
 - **WHEN** the counted string for an ID has length zero
 - **THEN** the reader reports no string for that ID
 
+### Requirement: A Set reaches a control's property through its form
+
+`Set` of a control's object property SHALL do what it does by the control's own name when the control is reached through more than
+one member: `Me`, a form's name or variable, `Forms(n)`, `Controls("name")`, `Parent`, or an element of a control array. Everything
+before the last member SHALL be read once, before the property is set. A property that isn't implemented by the control's own name
+SHALL be answered the same way through its form. `Set` of a control's `Container` SHALL refuse as not implemented
+([#7857](https://github.com/hexide-io/HexIDE/issues/7857)).
+
+#### Scenario: A module gives a form's control a font
+- **WHEN** a standard module runs `Set Form1.Label1.Font = Form1.Text1.Font`
+- **THEN** the label draws in that font
+- **AND** a later change to `Form1.Text1.Font` shows on both controls
+
+#### Scenario: An element of a control array
+- **WHEN** code runs `Set Form1.Label1(NextIndex()).Font = f`
+- **THEN** `NextIndex` runs once
+
 ### Requirement: LoadPicture recognises measured file content and errors
 
 `LoadPicture` SHALL load BMP, ICO, JPEG and GIF content, independent of extension, following the
@@ -824,7 +898,10 @@ Missing files in existing folders SHALL raise 53, missing folders 76 and directo
 `File not found: '<path>'`, `Path not found: '<path>'` and `Path/File access error: '<path>'` respectively.
 The description SHALL preserve the passed path; relative-path spelling remains unmeasured.
 Recognised but undecodable images and other I/O failures
-SHALL retain their not-implemented refusals. No-argument clearing and other argument refusals remain unchanged.
+SHALL retain their not-implemented refusals. `LoadPicture` SHALL return an empty Picture, with no error, for every
+[measured way of naming no file](../../../docs/vb6-fidelity-oracle/loadpicture-file-kinds-and-file-errors.md#every-way-of-naming-no-file-2026-12-23-7942-sp6):
+no arguments, an omitted or empty first one, `vbNullString` and an unassigned String or Variant, whatever follows it. `Null` and
+`Nothing` SHALL raise 13. Other argument shapes SHALL refuse as not implemented.
 An empty Picture SHALL report Integer Type 0 and Long Width and Height 0, as measured in
 [#992](../../../docs/vb6-fidelity-oracle/loadpicture-file-kinds-and-file-errors.md#an-empty-picture-and-what-savepicture-writes-2026-11-21-992-sp6).
 
@@ -1207,10 +1284,34 @@ checks first. This does not extend to reproducing VB6's *defects*, which is a se
 - **AND** above &HFFFFFFFF CInt, CByte and Val retain low 32 bits, CLng raises 6, and the other conversions read the whole value
 - **AND** numeric conversions refuse a trailing `&` with error 13 (the literal form remains valid)
 
-#### Scenario: A For body changes its integral numeric counter
-- **WHEN** a Long or Variant counter in `For i = 1 To 10` is incremented by the body
+#### Scenario: A For body changes its counter
+- **WHEN** a counter of any numeric type, a Date or a Variant in `For i = 1 To 10` is incremented by the body (#7845)
 - **THEN** Next reads the variable back and adds the step, giving passes 1, 3, 5, 7, 9 and leaving 11
 - **AND** resetting the counter to 0 at 3 in `For i = 1 To 3` repeats 1, 2, 3 until execution exits
+
+#### Scenario: A For body leaves a Variant counter holding something else
+- **WHEN** the body leaves a Variant counter holding a String, a Boolean, Empty, a Date or a Decimal (#7845)
+- **THEN** Next adds the step to the Double the String spells, to -1 or 0 for the Boolean, to 0 for Empty, and to the Date or Decimal
+- **AND** Null raises 94, and an object, Nothing, an array, an Error value or text that isn't a number raises 13
+
+#### Scenario: The first day of the week comes from the locale
+- **WHEN** a program gives `vbUseSystemDayOfWeek` to `Weekday`, `WeekdayName`, `DatePart("w")`, `DateDiff("ww")` or `Format(d, "w")`,
+  or leaves the first day out of `WeekdayName` (#7846)
+- **THEN** the week starts on the regional setting's first day, so `WeekdayName(1)` is Monday under en-GB and Sunday under en-US
+- **AND** the others start on Sunday when it is left out
+
+#### Scenario: The week of the year
+- **WHEN** a program reads `DatePart("ww", d, firstDay, firstWeek)` or `Format(d, "ww", firstDay, firstWeek)` (#7877)
+- **THEN** week 1 holds 1 January for `vbFirstJan1`, which is also what leaving it out means
+- **AND** it is the first week with four days in the new year for `vbFirstFourDays`, so the last days of December can be in week 1
+- **AND** it is the first full week for `vbFirstFullWeek`, and the regional setting's rule for `vbUseSystem`
+- **AND** a first day outside 0 to 7, or a first week outside 0 to 3, raises 5
+
+#### Scenario: An argument out of its range
+- **WHEN** an argument of `DateSerial` or `TimeSerial` rounds to a value past an Integer (#7846)
+- **THEN** the call raises 6
+- **AND** `Space` and `String` with a negative count, and `Mid` with a negative length, raise 5 (#7874)
+- **AND** `Abs` of a typed Integer's or Long's minimum raises 6, and of a Variant holding it gives the next wider type
 
 ### Requirement: The value model SHALL implement VB6's scalar types with their real ranges
 The runtime SHALL provide VB6's distinct numeric types with their documented ranges and a working date type,
@@ -1285,6 +1386,15 @@ by value will run such a program to completion while producing the wrong answer.
 - **WHEN** `Module2.Bar .Objs(0).Value`, `Module2.Bar .Objs(0).Child.X` or `Module2.Foo .Objs(0).Child.X, 1` appears inside `With x`, as measured in [#5866](https://github.com/hexide-io/HexIDE/issues/5866)
 - **THEN** the interpreter calls the named procedure in `Module2`, passing the value the whole chain reads from `x.Objs(0)` as its first argument, and `1` as `Foo`'s second
 - **AND** a trailing comment or a colon followed by another statement leaves the preceding call's argument intact
+
+#### Scenario: A variable written with its module's name is passed by reference
+- **WHEN** `Bump Module2.G`, `Bump Project1.Module2.G` or `Bump Project1.G` passes a standard module's variable, its element or a
+  field of its Type to a ByRef parameter that the procedure changes
+- **THEN** the variable SHALL hold the changed value afterwards, as it does for `Bump G` (#7920, measured)
+- **AND** a form's or a class's Public variable, a Const, a Property Get and an expression SHALL be passed as a copy
+- **AND** a name the module doesn't declare SHALL never reach another module's variable, and an ambiguous `Project1.G` SHALL be
+  refused as a read of it is
+- **AND** a parameter given a field straight in a variable's record SHALL go on being that field when the whole record is replaced
 
 #### Scenario: A qualified statement call passes an indexed With expression
 - **WHEN** a statement calls `Module2.Bar` or `Module2.Foo` inside `With x` with a measured argument from [#5866](https://github.com/hexide-io/HexIDE/issues/5866), such as `.Objs(0).Child.Items(1)`, `.Objs(0).Fn(2)`, `.Objs(0).Value + 1` or `.Objs(0).Value = 7`
@@ -1549,6 +1659,22 @@ program that never fails.
 - **THEN** it SHALL raise trappable error 424 (Object required)
 - **AND** a Nothing receiver SHALL raise 91, while an unknown Collection member or a missing form member through Object SHALL raise 438
 
+#### Scenario: A member a class doesn't have
+- **GIVEN** an instance of a class with no `Foo`, held in an `Object` or a Variant, under `On Error Resume Next`
+- **WHEN** `Foo` is read, set or called through it
+- **THEN** it SHALL raise trappable error 438 and the program goes on (#7910)
+- **AND** a variable or Const the class doesn't declare Public SHALL do the same, and keep its value
+- **AND** so SHALL a name that only other modules declare, ambiguous or not
+- **AND** through a variable of the class's own type, reading, setting or calling a member it doesn't have is the compile error
+
+#### Scenario: A member that is there but can't be used that way
+- **WHEN** a class's Public member is stored in, set or read through an `Object` or a Variant, and has no accessor for it
+- **THEN** a Property with only a Get SHALL be run, and the value stored in the returned object's default member, as measured
+- **AND** otherwise it SHALL raise 450, or 451 where the Get ran and what it returned can't take the value (#7910)
+- **AND** through a variable of the class's own type the Get, or a Function, SHALL be run the same way, and what it returned SHALL be
+  91 for Nothing and 424 for a value
+- **AND** only an accessor that the result shows SHALL take the value: a Private or a Friend Let never does through an `Object`
+
 #### Scenario: The line an error was raised on
 - **WHEN** an error is raised on line 20 of a numbered procedure or below it with no number between, or in a procedure
   it called there, and that procedure's handler reads `Erl`
@@ -1729,6 +1855,38 @@ round, an If, Select Case or With is done, and a procedure returns, as vb6.exe d
 #### Scenario: Jumping to an Else line
 - **WHEN** a true If's Then part jumps to `30 Else`
 - **THEN** the Else part does not run, and the program goes on after End If
+
+### Requirement: A name and a colon SHALL be a label only at the start of a line
+A name followed by a colon SHALL be a line label where nothing but a line number, with no colon of its own, stands before it on
+its line, a continued line counting as one. Anywhere else it SHALL be the statement it names, a call or a statement such as
+`Reset`, and no jump SHALL reach it. These are
+[measured in VB6 SP6](../../../docs/vb6-fidelity-oracle/line-continuations-and-statement-separators.md).
+
+#### Scenario: A call in a Case's line
+- **WHEN** execution reaches `Case 1: Foo: Bar`, `Else: Foo: Bar`, `Do: Foo: Bar: Loop` or `z = 1: Foo:`
+- **THEN** it calls Foo, and then Bar where there is one
+
+#### Scenario: A label at the start of a line
+- **WHEN** a line reads `Foo: Bar` or `10 Foo: Bar`, and `GoTo Foo` runs
+- **THEN** execution goes to that line and calls Bar, without calling Foo
+
+#### Scenario: A call on the line that closes a block
+- **WHEN** a loop's last line reads `10: Foo: Next` or `: Foo: Next`
+- **THEN** each pass calls Foo, and `Next` closes the loop
+
+#### Scenario: A call after Else and a colon
+- **WHEN** `If x Then Bar Else: Foo` runs
+- **THEN** it calls Bar with no argument when x is True, and Foo alone when it's False
+- **AND** so it is after any other statement whose last part can be left out, such as `Print #1, "x";`
+
+#### Scenario: Else and ElseIf as names
+- **WHEN** code uses `Else` or `ElseIf`, without brackets, as a value, an argument, an Enum's member or the name in `Dim Else`
+- **THEN** it SHALL be a syntax error
+- **AND** a member after a dot or an exclamation mark, and a Type's field, SHALL be allowed the name
+
+#### Scenario: A jump to a name that isn't a label
+- **WHEN** a procedure has `GoTo Foo`, and `Foo:` stands only after a colon
+- **THEN** it raises "Label not defined"
 
 ### Requirement: One Next SHALL close every loop it lists
 A Next that lists several counters, `Next j, i`, SHALL close one loop per name, innermost first, exactly as
@@ -2403,6 +2561,20 @@ probes and its 2026-10-27 entry "A For counter written with a type character" (#
 - **WHEN** `Dim i As Long` is followed by `For i% = 1 To 2: Next`, or `Dim i As Integer` by `For i = 1 To 2: Next i&`
 - **THEN** the statement raises "Type-declaration character does not match declared data type"
 
+### Requirement: Load gives a control-array element the template's live values and the last place in the tab order
+
+`Load` of a control-array element SHALL copy the first element's run-time property values, a TextBox's MaxLength and Locked
+included (#807, #7954, [measurements](../../../docs/vb6-fidelity-oracle/control-arrays.md)). The new element SHALL be hidden, and
+its TabIndex SHALL be one more than the highest on the form. `Unload` SHALL lower every TabIndex above the element's by one.
+
+#### Scenario: Loading two boxes of an array
+
+- **GIVEN** a form with `Tx(0)` at TabIndex 0 and a button at 1
+- **WHEN** a program sets `Tx(0).MaxLength = 7` and runs `Load Tx(1)` and `Load Tx(5)`
+- **THEN** both new boxes read MaxLength 7
+- **AND** `Tx(1)` and `Tx(5)` read TabIndex 2 and 3
+- **AND** after `Unload Tx(1)`, `Tx(5)` reads 2
+
 ### Requirement: Measured intrinsic control minimum sizes
 
 Assignments to an existing intrinsic control's Width and Height SHALL apply the minimum sizes measured in the
@@ -2411,13 +2583,30 @@ floors, with the existing whole-twip comparison for ComboBox. For CommandButton,
 comparison SHALL round to whole pixels half up, and retain the assigned whole twips when the rounded size
 reaches the floor (#4071, oracle PRs #4069 and #4095).
 Assigning either dimension SHALL enforce both dimensions on those controls; loaded zero sizes SHALL remain
-unchanged until assignment. Negative CommandButton, Label or form Width or Height assignments SHALL raise 380, "Invalid property value",
-without changing the size; Move with a negative size SHALL raise 5 before changing any position or size.
+unchanged until assignment. Negative Width or Height assignments SHALL raise 380, "Invalid property value", without
+changing the size, on a form and on every in-box control with a size but a drop-down's Height. On a control the sign SHALL
+be judged after rounding to whole twips, half to even, so -0.5 is 0 (#7967); Move with a negative size SHALL raise 5
+before changing any position or size.
 Other controls retain their existing floor comparison except for the Simple Combo Width rule below. Sizes above a floor SHALL remain unsnapped except for the measured Simple Combo Height rule below. TextBox and CommandButton floors SHALL use only the recorded
 font/border combinations, without extrapolating to other fonts. ComboBox Height assignments SHALL raise 383 except for the measured Simple Combo rule below.
-The form's desktop-dependent floor and the absent Data runtime control remain outside this implementation.
+A form's Width and Height SHALL be limited to the smallest size measured for its BorderStyle and title-bar boxes before
+Resize is raised, so Form_Resize runs once, with the size the form keeps (#7967). An MDI form's smallest size, which is
+unmeasured, an MDI child's (#7839), and the absent Data runtime control remain outside this implementation.
 The filesystem lists SHALL apply their measured floors. Assigning DriveListBox Height SHALL raise 383
 ([#164](https://github.com/hexide-io/HexIDE/issues/164)).
+
+Assigning Left or Top or calling Move SHALL enforce both measured floors on a TextBox, CommandButton, CheckBox
+or HScrollBar and the width floor on the default Dropdown Combo, even if the position stays the same
+([#7911](https://github.com/hexide-io/HexIDE/issues/7911)). The default ComboBox SHALL retain its read-only height.
+
+#### Scenario: A saved narrow TextBox moves on a Pixel form
+
+- **GIVEN** a Pixel form with a TextBox saved at Left 8 and Width 81 twips
+- **THEN** its initial Width reads 5.4 pixels
+- **WHEN** Left is assigned 10.5 pixels
+- **THEN** the Width reads 10 pixels
+- **WHEN** the form switches to Twips
+- **THEN** the TextBox reads Left 158 and Width 150
 
 #### Scenario: The default TextBox is assigned a tiny size
 
@@ -2972,16 +3161,23 @@ to 2 when omitted. Values outside 0–9 SHALL raise 5. These styles and defaults
 [the Shell oracle](../../../docs/vb6-fidelity-oracle/shell.md).
 PathName SHALL convert scalar values through CStr; Empty paths and directories SHALL raise 5,
 Null SHALL raise 94, arrays and Error values SHALL raise 13, Nothing SHALL raise 91, and a
-Collection SHALL raise 450. Other live objects and unmeasured PathName types (including UDTs
-and unsigned Automation values) SHALL refuse explicitly as not implemented.
-Windows launch errors 2/3 SHALL raise 53 and 5/193/216 SHALL raise 5 regardless of file content
+Collection or form SHALL raise 450. Any other object SHALL refuse explicitly as not implemented,
+without starting a process, until its default member is read
+([#8046](https://github.com/hexide-io/HexIDE/issues/8046), and
+[#790](https://github.com/hexide-io/HexIDE/issues/790) for a control). So SHALL unmeasured PathName
+types, including UDTs and unsigned Automation values. The command SHALL end at the first NUL and
+skip leading spaces. A leading Tab, an empty quoted program name, or a command line of 32,767
+characters or more SHALL raise 5 on every platform.
+Windows launch errors 2/3 SHALL raise 53 and 5/87/193/206/216/740 SHALL raise 5 regardless of file content
 or association; batch files SHALL launch and return their process ID. Unix SHALL retain direct
 launching: ENOENT for a missing program SHALL raise 53, and EACCES/ENOEXEC on an existing file
 SHALL raise 5 regardless of content or execute permissions. Other launch failures, including an
 existing Unix script with a missing interpreter, SHALL refuse explicitly, naming the native error.
 These additional measurements are recorded in [#4406](https://github.com/hexide-io/HexIDE/issues/4406)
 and [oracle PR #4721](https://github.com/hexide-io/HexIDE/pull/4721), extending
-[the Shell oracle](../../../docs/vb6-fidelity-oracle/shell.md).
+[the Shell oracle](../../../docs/vb6-fidelity-oracle/shell.md). The NUL, Tab, form and
+additional launch measurements are in [#7829](https://github.com/hexide-io/HexIDE/issues/7829) and
+[oracle PR #7811](https://github.com/hexide-io/HexIDE/pull/7811).
 
 #### Scenario: A program launches a helper
 - **WHEN** code calls `Shell` with a quoted executable path, arguments and an accepted explicit style
@@ -3041,6 +3237,30 @@ as not implemented.
 - **THEN** Print # writes "Error 5" and Write # writes "#ERROR 5#"
 - **AND** implicit string coercion still raises 13
 
+### Requirement: A control where a value is wanted SHALL be its default member
+
+An intrinsic control given to a built-in function, a statement, a method, a property or a parameter that takes a value SHALL be the value of its
+default member, bound early or late: the Text of a TextBox, ListBox or ComboBox, the Caption of a Label or Frame, the Value of a CheckBox, OptionButton,
+CommandButton or scroll bar, a Shape's Shape, a Timer's Enabled, a Line's Visible, a DriveListBox's Drive, a DirListBox's Path, a FileListBox's FileName,
+and Long 0 for a PictureBox or Image with no picture. `TypeName`, `IsObject`, `Array`, `CVar`, the choices of `IIf`, `Choose` and `Switch`, a Variant
+parameter and a Collection's `Add` SHALL keep the control. A control whose default isn't implemented SHALL refuse, naming its type and #790, and SHALL
+never be converted as an object of the host's.
+Where a value is wanted, `Is` aside, Nothing SHALL raise 91, a form 450 and a control that has been removed 735. `Switch` SHALL convert its conditions
+in turn, and none after the first that holds.
+Measured in [the default member oracle](../../../docs/vb6-fidelity-oracle/a-control-where-a-value-is-wanted-is-its-default-member.md#a-control-given-to-a-function-a-statement-or-a-method-2026-12-23-8112-sp6).
+
+#### Scenario: Testing whether a box is empty
+- **WHEN** a TextBox holds no text and the program runs `If Len(Text1) = 0 Then`
+- **THEN** the condition is True, and it is False once the box holds text
+
+#### Scenario: Asking about the control itself
+- **WHEN** `TypeName(Text1)`, `IsObject(Text1)` or `TypeName(Switch(True, Text1))` runs
+- **THEN** each answers about the TextBox, not its text
+
+#### Scenario: A picture box holding a picture, given to a function
+- **WHEN** `Trim(Picture1)` or `VarType(Picture1)` runs under On Error Resume Next with a picture loaded
+- **THEN** execution refuses, naming PictureBox and #790
+
 ### Requirement: Timer, Line and empty Image defaults in Let assignments
 
 Let SHALL read a Timer's Enabled and a Line's Visible as Booleans, and an empty Image's Picture default as Long 0.
@@ -3061,7 +3281,7 @@ The rules are measured in [the intrinsic-control default oracle](../../../docs/v
 `Print #`, `Debug.Print`, paused Immediate `?` and `&` SHALL read intrinsic control defaults supported in these contexts.
 `Write #` SHALL write a Boolean control default as a Boolean and other modeled control defaults as quoted Strings,
 using Let-to-String coercion. An intrinsic control with an unimplemented default in these contexts SHALL refuse
-with #790, including Timer, Line and Image.
+with #790, such as an Image or a PictureBox holding a picture.
 The output rules are measured in [#5385](https://github.com/hexide-io/HexIDE/issues/5385).
 
 #### Scenario: Writing a numeric default and an explicit property
@@ -3073,10 +3293,9 @@ The output rules are measured in [#5385](https://github.com/hexide-io/HexIDE/iss
 
 `+ - * / \ Mod ^ = <> < > <= >= And Or Xor Eqv Imp Like Not` and unary `-`
 SHALL read modeled intrinsic control defaults, typed early-bound and Variant late-bound.
-Defaults unmodeled for operands SHALL refuse with #790, including Timer, Line and Image. `Is` SHALL compare references.
+Defaults unmodeled for operands SHALL refuse with #790, such as those of an Image or a PictureBox holding a picture. `Is` SHALL compare references.
 Integer/Boolean `Mod` SHALL follow p-code. These rules are measured in
 [#5504](https://github.com/hexide-io/HexIDE/issues/5504).
-Conditions, loop bounds, Select Case and conversion functions are outside this change.
 
 #### Scenario: Numeric and String defaults participate in addition
 - **WHEN** a CheckBox at 1 is added to 2, or a TextBox containing "12" is added to "1"
@@ -3279,6 +3498,8 @@ Switching between forms by Show, SetFocus, Hide of the active form or a window-s
 raise the old control's LostFocus, the old form's Deactivate, the new form's Activate, then the new
 control's GotFocus (#3932, the same measured rows). These events SHALL wait until the running handler
 returns, except for Show inside Form_Load's measured inline activation and initial focus (#2436).
+Unload SHALL discard the window's posted Form_LostFocus and Form_Deactivate, even if the form
+loads again before the queue is drained ([#7748, measured on ordinary forms and MDI children](https://github.com/hexide-io/HexIDE/issues/7748)).
 
 #### Scenario: Show another form and return by Hide
 - **WHEN** Form1's handler shows Form2 and prints a line after Show
@@ -3290,6 +3511,82 @@ returns, except for Show inside Form_Load's measured inline activation and initi
 - **WHEN** an empty form is shown and then another of the program's forms is activated
 - **THEN** the empty form raises Activate followed by GotFocus on showing
 - **AND** it raises LostFocus followed by Deactivate on the switch
+
+#### Scenario: Unload a form before its posted focus events run
+- **GIVEN** Form1 is active and neither form has focusable controls
+- **WHEN** a program shows Form2, unloads Form1 and calls DoEvents
+- **THEN** Form2 raises Activate and GotFocus and Form1's posted LostFocus and Deactivate are discarded
+- **WHEN** the program also shows Form1 again before DoEvents and sets its caption
+- **THEN** Form2 raises Activate, GotFocus, LostFocus and Deactivate, followed by Form1's Activate and GotFocus
+- **AND** Form1 retains the caption set after its reload
+
+### Requirement: An accepted file dialog SHALL move the current folder
+
+When `ShowOpen` or `ShowSave` returns a file, the interpreter SHALL make the file's folder the program's current folder, and
+its drive the current drive, unless `Flags` holds `cdlOFNNoChangeDir` (#7870,
+[measured](../../../docs/vb6-fidelity-oracle/in-box-controls-the-commondialog.md#showopen-and-showsave) for `ShowOpen`).
+`FilterIndex` SHALL come back 0 when there is no filter, and 1 when there is one.
+
+#### Scenario: A file opened by its title
+- **WHEN** a person picks a file in another folder and the program runs `Open CommonDialog1.FileTitle For Output As #1`
+- **THEN** the file is written in the folder picked
+
+#### Scenario: The folder is kept
+- **WHEN** `Flags` holds `cdlOFNNoChangeDir`, or the person cancels
+- **THEN** `CurDir` is what it was
+
+### Requirement: A text box SHALL keep its caret and selection as the focus moves
+
+A TextBox and a MaskEdBox SHALL keep their caret and selection when the focus leaves and when it comes back, by Tab as by any other way (#8025, #8027,
+[measured](../../../docs/vb6-fidelity-oracle/a-text-boxs-selection-and-the-focus.md)). While the focus is elsewhere the selection SHALL be drawn only when
+HideSelection is False. A ComboBox with an edit box SHALL select all its text each time the focus comes to it. That edit box SHALL take a press anywhere in the ComboBox but its border and its button, above or below the text too, and only the button SHALL open the list (#8140). A click on a Toolbar or an UpDown SHALL
+leave the focus where it is. So SHALL a menu, which raises no LostFocus or GotFocus as it opens and closes (#8037); while one is open, a letter SHALL
+choose its item and never a control on the form, even after the menu's own Click has moved the focus.
+
+#### Scenario: Tab into a text box and type
+- **WHEN** the caret is after the third character of `abcdefgh`, a person tabs into the box and types x
+- **THEN** the box holds `abcxdefgh`
+
+#### Scenario: A Copy button
+- **WHEN** text is selected in a text box and a person clicks a CommandButton whose Click reads SelText
+- **THEN** it reads the selected text
+
+### Requirement: Leaving a control raises its Validate first
+
+Before a press of any mouse button on an enabled control, or a Tab, arrow or access key, takes a person from one of a form's controls
+to another whose CausesValidation is True, the runtime SHALL raise Validate on the last control that took the focus while its own
+CausesValidation was True, whether or not it has the focus now (#7947,
+[measured](../../../docs/vb6-fidelity-oracle/validate-and-leaving-a-control.md)). Going back to that control SHALL ask nothing. When
+the handler sets Cancel, the target SHALL have no mouse, click or focus event, and the focus SHALL be with the control that was asked.
+SetFocus, a Default or Cancel button's key, a menu's shortcut, a press on the form itself, another form and closing the form SHALL raise
+none. Leaving a UserControl SHALL ask the control inside it, then the UserControl. A CommandButton has no Validate event. Each form, an
+MDI form and each of its children included, SHALL have its own control to ask, and a press SHALL ask in the form it's made on.
+
+A handler that waits, at a MsgBox or a breakpoint or behind a running handler, SHALL keep the press or key back until it answers, and
+SHALL leave nothing holding the pointer. ValidateControls SHALL raise the same Validate, and error 380 when it cancels. Unload of the
+form inside its Validate SHALL raise error 365.
+
+#### Scenario: A Cancel button that skips the check
+- **WHEN** Text1's Validate always sets Cancel and a CommandButton with CausesValidation False is clicked
+- **THEN** the button has its Click and no Validate is raised
+- **AND** a click on another TextBox next raises Text1's Validate, and the focus returns from the button to Text1
+
+#### Scenario: A box inside Validate
+- **WHEN** a button is pressed, Text1's Validate shows a MsgBox, and the mouse button is let go before the box is answered
+- **THEN** the button has MouseDown and the focus once the handler allows it, and no Click
+- **AND** the next click anywhere is an ordinary one
+
+### Requirement: A click raises MouseDown before the focus events
+
+A click that moves the focus SHALL raise the target's MouseDown, the old control's LostFocus, the new control's GotFocus, then a button's
+or a list's Click, then MouseUp (#7948, [measured](../../../docs/vb6-fidelity-oracle/validate-and-leaving-a-control.md)). ActiveControl SHALL be
+the new control from MouseDown on. A CommandButton's and a CheckBox's access key SHALL give it the focus and
+raise Click before the two focus events, so that a SetFocus in that Click takes the focus on, and an
+OptionButton's after them. Tab SHALL pass over the form's menu bar.
+
+#### Scenario: Clicking a button from a text box
+- **WHEN** Command1 is clicked with the focus in Text1
+- **THEN** Command1_MouseDown, Text1_LostFocus, Command1_GotFocus, Command1_Click and Command1_MouseUp run in that order
 
 ### Requirement: CommonDialog uses managed colour and print dialogs
 The runtime SHALL route ShowColor and Action 3 to the host's managed colour chooser for measured Flags 0
@@ -3536,7 +3833,7 @@ Setting either to True SHALL clear that role on the other CommandButtons of the 
 in file order SHALL win on load. A button MAY hold both roles. An enabled, visible holder SHALL take
 plain Enter or Esc in the tunnel phase, before any control or KeyPreview key event, including KeyUp.
 Enter on a focused CommandButton SHALL click that button instead. An open ComboBox list SHALL retain
-both keys. A hidden or disabled holder SHALL retain True without taking keys. With no receiver, a
+both keys, and so SHALL an open menu (#8065, [measured](../../../docs/vb6-fidelity-oracle/a-menu-and-the-default-button.md)). A hidden or disabled holder SHALL retain True without taking keys. With no receiver, a
 TextBox SHALL raise KeyDown, KeyPress and KeyUp with 13 or 27, leaving single-line text unchanged;
 Enter in a multi-line box SHALL insert its CRLF. These are [#4371's measured rows](https://github.com/hexide-io/HexIDE/issues/4371),
 including oracle PR #4376, and the [key-event oracle](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md).
@@ -3554,6 +3851,10 @@ including its pixel measurements from oracle PR #4577).
 #### Scenario: A dialog takes Enter before KeyPreview
 - **WHEN** a TextBox or ListBox has focus, KeyPreview is True and an eligible Default CommandButton exists
 - **THEN** Enter raises only that button's Click, with no form or control key event
+
+#### Scenario: Escape leaves an open menu
+- **WHEN** a form with a Cancel button has its menu open and a person presses Escape twice, then once more
+- **THEN** the menu closes with no button clicked, and the third Escape clicks Cancel
 
 #### Scenario: Moving the role and disabling its holder
 - **WHEN** a program sets Command2.Default True while Command1 holds Default
@@ -3839,6 +4140,16 @@ on RemoveItem/Clear. Direct or typed assignment SHALL raise "Can't assign to rea
 - **WHEN** AddItem "c", 0 inserts into a sorted or unsorted list
 - **THEN** NewIndex is 0
 - **AND** removing any item resets NewIndex to -1
+
+### Requirement: Clearing a ComboBox
+
+`ComboBox.Clear` SHALL empty the list, clear the selection and empty `Text` without raising `Change`
+or `Click`, as measured in [#7931](https://github.com/hexide-io/HexIDE/issues/7931).
+
+#### Scenario: Clear with or without a selection
+- **WHEN** code calls `Clear` on a Style 0 or 1 ComboBox with a selected item, typed text or an already empty list and text, or on a Style 2 ComboBox with a selected item
+- **THEN** `Text` is empty, `ListIndex` is -1 and `ListCount` is 0
+- **AND** neither `Change` nor `Click` is raised
 
 ### Requirement: Per-item Long data
 
@@ -4819,6 +5130,29 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **THEN** the interpreter SHALL post the old child's Deactivate and the new child's Activate in that order
 - **AND** the parent's ActiveForm identifies the active child
 
+#### Scenario: Hide an MDI child and show it again
+
+- **WHEN** a program hides a child using `Hide` or `Visible = False`
+- **THEN** the child SHALL read Visible False and retain its position and WindowState
+- **AND** hiding an inactive child SHALL leave activation alone
+- **AND** hiding the active child SHALL make the most recently active visible, unminimized child active, posting the old child's LostFocus if the form had focus, its Deactivate, then the new child's Activate and GotFocus if the form takes focus
+- **AND** `Show` or `Visible = True` on the hidden child SHALL raise Resize during the statement and post Activate if it is unminimized and has no pending Deactivate of its own
+- **AND** showing a minimized child SHALL leave activation alone
+- **AND** `SetFocus` on a hidden child SHALL raise run-time error 5 at the statement
+
+#### Scenario: Hide the last visible MDI child
+
+- **WHEN** a program hides the active child and no other child is shown
+- **THEN** ActiveForm SHALL read Nothing and the child SHALL receive LostFocus if the form had focus
+- **AND** its Deactivate SHALL wait until another child is activated and run before that child's Activate
+- **AND** showing the same child again first SHALL raise Resize during the statement, restore ActiveForm and discard the pending Deactivate without another Activate
+
+#### Scenario: Refuse unmeasured MDI child visibility transitions
+
+- **WHEN** a program attempts Hide or Visible False during the child's own Load, Resize, Activate or Deactivate, or Visible True in those events would re-show a child hidden since its first Show
+- **OR** it hides the last visible, unminimized child while another is shown minimized, or unloads a child while the Deactivate of a child that handles it is pending
+- **THEN** the runtime SHALL refuse with [#7744](https://github.com/hexide-io/HexIDE/issues/7744)
+
 #### Scenario: Minimize and restore a child
 
 - **WHEN** a statement minimizes the active child or restores a minimized child
@@ -4839,10 +5173,12 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **AND** the current child stays active
 
 The measured child lifecycle, activation and frame values come from the [SP6 oracle](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md)
-and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). The fitted cascade wraps and applies to other saved
+and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). Hide, Show and Visible ordering also comes from
+[oracle PR #7716](https://github.com/hexide-io/HexIDE/pull/7716) and the SP6 oracle's qi steps 4 and 5.
+The fitted cascade wraps and applies to other saved
 `Client` values by design. Pointer activation and the minimize and restore buttons use the same transitions as the
 corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line SHALL refuse with #5313 before
-Initialize. Maximizing, hiding or showing a child modally, assigning its `Left`, `Top`, `Width` or
+Initialize. Maximizing or showing a child modally, assigning its `Left`, `Top`, `Width` or
 `Height`, calling `Move` or `Arrange`, and a child's cancellation of a parent unload SHALL refuse with #5313.
 
 #### Scenario: Use a member a plain Form has and an MDI form lacks
@@ -5138,6 +5474,12 @@ A top-level menu on an MDI form saved with `WindowList = True` SHALL list childr
 shown, up to nine, numbered by caption. The active child's entry SHALL be checked. An unloaded child leaves the
 list. The menu SHALL show a separator before the list if its own items include a visible item.
 [VB6 SP6 WindowList measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#re2-and-rf2-the-windowlist-menu).
+
+#### Scenario: Hide and show a listed child
+
+- **WHEN** a listed child hides
+- **THEN** its entry SHALL leave the list and the newly active child's entry SHALL be checked, if one is active
+- **AND** when the hidden child is shown again, it SHALL join at the end of the list
 
 #### Scenario: More than nine children are shown
 

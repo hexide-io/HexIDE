@@ -272,7 +272,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     internal static MdiFormLayout? OfBar(Control control) =>
         control is VBToolbar or VBStatusBar && Of(control) is { } layout && layout.Contains(control) ? layout : null;
 
-    private bool Contains(Control control) => controls.Any(entry => entry.Control == control);
+    internal bool Contains(Control control) => controls.Any(entry => entry.Control == control);
 
     internal bool SharesEdge(Control control) =>
         controls.Any(entry => entry.Control == control && sharedEdges.Contains(entry.Edge));

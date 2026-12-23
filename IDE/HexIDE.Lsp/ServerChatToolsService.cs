@@ -252,11 +252,13 @@ internal sealed class ServerChatToolsService(Func<IReadOnlyList<ChatToolsServer>
     /// bidirectional overrides among them) other than the zero-width joiner emoji need.
     /// </summary>
     private static string Clean(string text) =>
-        text.EnumerateRunes().Any(Dropped) ? string.Concat(text.EnumerateRunes().Where(rune => !Dropped(rune))) : text;
+        HiddenText.Read(text).Any(Dropped)
+            ? string.Concat(HiddenText.Read(text).Where(read => !Dropped(read)).Select(read => read.Rune.ToString()))
+            : text;
 
-    private static bool Dropped(Rune rune) =>
-        (Rune.IsControl(rune) && rune.Value is not ('\n' or '\r' or '\t'))
-        || (HiddenText.IsHidden(rune) && rune.Value != 0x200D);
+    private static bool Dropped((Rune Rune, bool Hidden) read) =>
+        (Rune.IsControl(read.Rune) && read.Rune.Value is not ('\n' or '\r' or '\t'))
+        || (read.Hidden && read.Rune.Value != 0x200D);
 
     private static string Cut(string text, int max, out bool cut)
     {

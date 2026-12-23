@@ -92,6 +92,13 @@ internal class Vb6Toolchain : IProjectToolchain
     // output at its final location, which a packaged copy would lose. Said outright, though it's the default.
     public ToolchainBuildInput BuildInput => ToolchainBuildInput.ProjectInPlace;
 
+    /// <summary>
+    /// What the project file has VB6 pass to its compiler and linker, unless it's known to name no file. LINK takes the last of a
+    /// repeated switch, and these come after VB6's own, so <c>/OUT:</c> among them puts the program somewhere the IDE never judged,
+    /// over whatever is there (measured, native code and p-code).
+    /// </summary>
+    public IReadOnlyList<string> SwitchesToAgree(string projectFile) => Vb6BuildSwitches.Unvouched(File.ReadAllBytes(projectFile));
+
     public Vb6Toolchain()
     {
         var envPath = Environment.GetEnvironmentVariable("VB6_EXE");
@@ -107,6 +114,10 @@ internal class Vb6Toolchain : IProjectToolchain
     public async Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        // Read again here, from the file VB6 is about to read: one that nobody was asked about, or that changed since, builds nothing.
+        if (!SwitchesToAgree(request.ProjectFile).SequenceEqual(request.AgreedSwitches))
+            throw new InvalidOperationException(
+                "the project file gives VB6 compiler or linker switches that weren't agreed to, or that changed since, so nothing was built.");
         if (await BuildAndPublishAsync(request.Project, request.ProjectFile, request.Program, request.KeepRecovery) is not { } run)
             return null;
         return run.ExitCode == 0

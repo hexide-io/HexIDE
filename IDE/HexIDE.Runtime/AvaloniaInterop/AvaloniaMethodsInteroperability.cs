@@ -31,7 +31,10 @@ public static class AvaloniaMethodsInteroperability
         }),
         ["Clear"] = new(0, 0, (c, _) =>
         {
-            ((ItemsControl)c).Items.Clear();
+            if (c is VBComboBox combo)
+                combo.ClearFromCode();
+            else
+                ((ItemsControl)c).Items.Clear();
             return Vb6Value.Nothing;
         }),
     };
@@ -92,7 +95,7 @@ public static class AvaloniaMethodsInteroperability
             return RuntimeDrawing.Call(c, method, args);
         if (c is not VBUserControl && RuntimeScale.Of(c) is not null && RuntimeScale.IsConversion(method))
             return RuntimeScale.ConvertUnits(c, method, args);
-        if (c is VBMSFlexGrid grid) return FlexGridMembers.Call(grid, method, args);
+        if (c is VBMSFlexGrid grid) return FlexGridMembers.Call(grid, method, args, receiver is { } held && RuntimeScale.IsLateBound(held));
 
         if (c is VBMonthView monthView && (Components.InBox.MonthViewComponentClass.Instance.Member(method) is not null
             || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase)))
@@ -280,6 +283,7 @@ public static class AvaloniaMethodsInteroperability
             if (!AvaloniaInteroperability.TrySetFromMove(c, property, args[i]))
                 throw new NotImplementedException($"The Move method is not implemented for {VBProps.GetName(c) ?? c.GetType().Name}");
         }
+        ControlPositions.EnforceMinimumAfterMove(c);
         return Vb6Value.Nothing;
     }
 
@@ -398,6 +402,14 @@ public static class AvaloniaMethodsInteroperability
             var owner = args.Count > 1 && !args[1].IsMissing ? args[1].Value as VbObject : callingForm;
             await program.ShowModal(view, owner is { FormLoaded: true, FormWindow: IRuntimeFormView { NativeWindow: { IsVisible: true } window } }
                 ? window : null);
+            return Vb6Value.Nothing;
+        }
+        // Early-bound, late-bound and as a statement alike. A Validate that cancels is 380 (measured, #7947).
+        if (FormRoot.View(c) is { } validated && args.Count == 0
+            && method.Equals("ValidateControls", StringComparison.OrdinalIgnoreCase))
+        {
+            if (await FocusMoves.Refuses(validated.Context))
+                throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
             return Vb6Value.Nothing;
         }
         return Call(c, method, args, receiver);

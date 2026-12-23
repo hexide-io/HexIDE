@@ -1162,8 +1162,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             DesignerClassCalls.UnofferedLibrary(instance.BaseClass);
             return;
         }
-        if (!formDefinition.ObjectReferences.Any(library.IsNamedBy))
-            formDefinition.HeaderLines.Add(library.FormLine);
+        if (!formDefinition.ObjectReferences.Any(library.Pinned().IsNamedIn))
+            formDefinition.HeaderLines.Add(library.Pinned().FormLine);
     }
 
     /// <summary>
@@ -1758,7 +1758,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         if (DesignerClipboard.Contents is not { Count: > 0 } entries) return;
 
         // Plan the whole paste before editing the form. Names determine which carried blocks will actually be copied.
-        var namesInUse = ComponentNaming.NamesInUse(AllComponents.Select(c => c.Instance));
+        var kept = new PastedNames(entries, AllComponents.Select(c => c.Instance).ToList());
+        var namesInUse = kept.InUse;
         var planned = new Dictionary<DesignerClipboard.ClipboardEntry, (string Name, List<ComponentInstance.PreservedSubtree> Carried)>(
             ReferenceEqualityComparer.Instance);
         var target = PasteTarget();
@@ -1786,14 +1787,14 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             if (level > FormNesting.MaxControlLevel)
                 return false;
 
-            var newName = FreeName(entry.BaseClass, namesInUse);
+            var newName = kept.Has(entry) ? entry.Name! : FreeName(entry.BaseClass, namesInUse);
             namesInUse.Add(newName);
             var carried = new List<ComponentInstance.PreservedSubtree>();
-            foreach (var block in entry.PreservedChildren)
+            foreach (var (at, block) in entry.PreservedChildren.Index())
             {
                 var text = block.Text;
                 var names = ComponentNaming.NamesDeclaredBy(text).ToList();
-                if (names.Any(namesInUse.Contains))
+                if (!kept.HasCarried(entry, at) && names.Any(namesInUse.Contains))
                 {
                     if (ComponentNaming.RenameSingleCarriedControl(text, namesInUse) is not { } renamed)
                         continue;
@@ -1829,6 +1830,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             // carried control whose name is taken gets the next default name (#1458's measured No answer for ImageList).
             // Blocks declaring several controls still go only where every name is free.
             newInstance.UnknownRawProperties.AddRange(entry.UnknownProperties);
+            if (kept.NewIndexOf(entry) is { } newIndex)
+                newInstance.SetUntypedProperty(VBProperties.DesignIndexProperty, newIndex.ToString(CultureInfo.InvariantCulture));
             // A project UserControl keeps its TabIndex as property text (#6535, oracle PR #6534).
             if (!hasTabIndex)
             {
@@ -1969,9 +1972,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         {
             if (!ObjectReference.TryParse(line, out var reference) || !declared.Add(reference.Guid))
                 continue;
-            var library = ToolsBoxToolViewModel?.FindLibrary(reference);
-            var projectLine = library?.ProjectLine ?? ProjectLineOf(line);
-            missing.Add((reference.Guid, library?.File ?? reference.File, projectLine));
+            var named = ToolsBoxToolViewModel?.FindLibrary(reference)?.Pinned();
+            missing.Add((reference.Guid, named?.File ?? reference.File, named?.ProjectLine ?? ProjectLineOf(line)));
         }
         return missing;
     }
@@ -2104,8 +2106,9 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     }
 
     /// <summary>
-    /// The name a control added or pasted takes: its class's prefix and the lowest number from 1 that no name on the form
-    /// has, a preserved control's included, in any case (#854). VB6's designer names a new control and a pasted one so,
+    /// The name a control added takes, and one pasted where its own is taken (<see cref="PastedNames"/>): its class's prefix
+    /// and the lowest number from 1 that no name on the form has, a preserved control's included, in any case (#854). VB6's
+    /// designer names a new control and a pasted one so,
     /// filling a gap a file left or a delete made (measured, #540): beside Command1 and Command3 the next is Command2, and
     /// beside Text5 it is Text1.
     /// </summary>

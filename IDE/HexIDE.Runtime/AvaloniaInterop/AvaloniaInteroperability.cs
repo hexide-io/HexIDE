@@ -161,6 +161,15 @@ public static class AvaloniaInteroperability
         // A disabled container masks the read, but the setter keeps the control's own value (#2245, measured).
         Register<Control, bool>(VBProperties.EnabledProperty, VBEnabled.Get, (c, value) => c.IsEnabled = value);
         Register<Control, object?>(VBProperties.TagProperty, Control.TagProperty);
+        // The controls the VB6 type library has it on, OLE apart (OleMembers): not a Label, a Frame, an Image or a Timer (#7947).
+        RegisterCausesValidation<VBTextBox>();
+        RegisterCausesValidation<VBCommandButton>();
+        RegisterCausesValidation<VBCheckBox>();
+        RegisterCausesValidation<VBOptionButton>();
+        RegisterCausesValidation<VBListBox>();
+        RegisterCausesValidation<VBComboBox>();
+        RegisterCausesValidation<VBScrollBar>();
+        RegisterCausesValidation<VBPictureBox>();
         // ToolTipText, on the ten controls HexIDE runs that VB6 gives it, and on no other: a scroll bar, Shape, Line,
         // Timer, menu or form has none (measured, #1403). The tip shown is the value, and "" where none was given.
         RegisterToolTipText<VBCommandButton>();
@@ -296,6 +305,10 @@ public static class AvaloniaInteroperability
             Register<TControl, bool>(VBProperties.TabStopProperty, c => TabOrder.GetTabStop(c), (c, stop) => TabOrder.SetTabStop(c, stop));
     }
 
+    // Kept on every control, and a property of those VB6 gives it to.
+    private static void RegisterCausesValidation<TControl>() where TControl : Control =>
+        Register<TControl, bool>(VBProperties.CausesValidationProperty, AttachedProperties.GetCausesValidation, AttachedProperties.SetCausesValidation);
+
     private static void RegisterToolTipText<TControl>() where TControl : Control =>
         Register<TControl, string?>(VBProperties.ToolTipTextProperty, c => ToolTip.GetTip(c) as string ?? "",
             (c, tip) => ToolTip.SetTip(c, string.IsNullOrEmpty(tip) ? null : tip));
@@ -367,10 +380,18 @@ public static class AvaloniaInteroperability
         }
         if (control is VBPictureBox box && ReferenceEquals(property, VBProperties.PictureProperty))
         {
+            if (byReference && value == Vb6Value.Nothing && box.TryClearRuntimePicture())
+            {
+                controlPictures.Remove(box);
+                return true;
+            }
             if (value.Value is not PanelPicture picture)
                 throw UnmeasuredAssignment(property, value);
-            box.PictureData = picture.DrawingBytes;
-            RememberPicture(box, box.PictureData, value, byReference);
+            var drawn = picture.DrawingBytes;
+            box.PictureData = drawn;
+            // Fitting it raises Resize, whose handler can have given the box another picture, which was remembered then.
+            if (ReferenceEquals(box.PictureData, drawn))
+                RememberPicture(box, drawn, value, byReference);
             return true;
         }
         // #7168: a Frame ignores its PictureBox's Align assignment. Keep the refusal for unmeasured conversions.
@@ -452,6 +473,9 @@ public static class AvaloniaInteroperability
                     AttachedProperties.ClearUnreadableCompanionProperty(control, property.Name);
                     prop.SetUntyped(control, converted);
                     ControlPositions.EnforceOtherDimension(control, property);
+                    if (!fromMove && (ReferenceEquals(property, VBProperties.LeftProperty)
+                        || ReferenceEquals(property, VBProperties.TopProperty)))
+                        ControlPositions.EnforceMinimumAfterMove(control);
                 }
                 if (ambientChanged)
                     FormAmbients.Changed(control, ambient!);
@@ -641,7 +665,7 @@ public static class AvaloniaInteroperability
         }
         if (ReferenceEquals(property, VBProperties.PictureProperty) && c is VBPictureBox or VBImage)
         {
-            value = new Vb6Value(PictureOf(c, c is VBPictureBox box ? box.PictureData : ((VBImage)c).Picture));
+            value = new Vb6Value(PictureOf(c, c is VBPictureBox box ? box.PictureForProgram : ((VBImage)c).Picture));
             return true;
         }
         if (ReferenceEquals(property, VBProperties.AlignProperty) && c is VBPictureBox { LoadedAlign: { } align })

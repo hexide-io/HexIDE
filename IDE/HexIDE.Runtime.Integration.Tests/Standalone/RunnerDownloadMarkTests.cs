@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Standalone;
@@ -53,6 +54,72 @@ public sealed class RunnerDownloadMarkTests : IDisposable
         var files = HexIDE.IO.ProjectCodeFiles.Downloaded(project, _ => true);
 
         files.Select(Path.GetFileName).Should().Equal("Test.vbp", "Module1.bas");
+    }
+
+    // The archive isn't one here, so unpacking it would throw: the refusal comes before anything opens it.
+    [Fact]
+    public void A_downloaded_archive_is_refused_before_it_is_unpacked()
+    {
+        var archive = Path.Combine(directory, "Test.dll");
+        File.WriteAllText(archive, "not an archive");
+        var asked = new List<string>();
+
+        var (project, error) = Program.Load(archive, allowDownloaded: false, program: null, path => { asked.Add(path); return true; });
+
+        project.Should().BeNull();
+        error.Should().Be("This project's code came from outside this computer, so it isn't run here: " + HexIDE.IO.LocalPath.Comparable(archive) +
+            ". To run it anyway, start HexIDE.Standalone with --allow-downloaded.");
+        asked.Should().Equal(HexIDE.IO.LocalPath.Comparable(archive));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void An_archive_nothing_marks_or_the_caller_allows_is_loaded(bool marked, bool allowed)
+    {
+        var (project, error) = Program.Load(Pack("Test.dll"), allowed, program: null, _ => marked);
+
+        error.Should().BeNull();
+        project!.Modules.Should().ContainSingle().Which.Name.Should().Be("Module1");
+    }
+
+    // A made program is the user's own executable, and Windows asks about a downloaded one as it starts (#7015).
+    [Fact]
+    public void A_made_program_loads_its_own_marked_archive_and_asks_about_nothing()
+    {
+        Pack("Made.dll", "Made.vbp");
+
+        var (project, error) = Program.Load(given: null, allowDownloaded: false, Path.Combine(directory, "Made.exe"),
+            path => throw new InvalidOperationException("asked about " + path));
+
+        error.Should().BeNull();
+        project!.Modules.Should().ContainSingle();
+    }
+
+    public static bool OnWindows => OperatingSystem.IsWindows();
+
+    // The mark's reader throws, so a file it's asked about would fail here: the link is judged by its text.
+    [Fact(Skip = "only Windows is kept from following a link to another computer (#7190)", SkipUnless = nameof(OnWindows))]
+    public void An_archive_that_leads_to_another_computer_is_refused_without_being_read()
+    {
+        var link = Path.Combine(directory, "Test.dll");
+        File.CreateSymbolicLink(link, @"\\203.0.113.228\s\Test.dll");
+
+        var (project, error) = Program.Load(link, allowDownloaded: false, program: null, path => throw new InvalidOperationException("read " + path));
+
+        project.Should().BeNull();
+        error.Should().Contain("came from outside this computer").And.Contain("Test.dll");
+    }
+
+    private string Pack(string archive, string project = "Test.vbp")
+    {
+        Load();
+        var path = Path.Combine(directory, archive);
+        using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+        zip.CreateEntryFromFile(Path.Combine(directory, "Test.vbp"), project);
+        zip.CreateEntryFromFile(Path.Combine(directory, "Module1.bas"), "Module1.bas");
+        return path;
     }
 
     private ProjectDefinition Load()

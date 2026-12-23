@@ -395,7 +395,14 @@ public class SerializedProject
         }
         if (System.IO.Path.IsPathFullyQualified(path) && !DrivePath(path) && !path.StartsWith(@"\\")
             && !DrivePath(toDirectory))
-            return ToProjectFilePath(System.IO.Path.GetRelativePath(toDirectory, path));
+        {
+            // Two forward slashes name another computer as two backslashes do. By text, as RebasePath is, and expanded only
+            // where the walk keeps it: GetRelativePath expands a short name by asking that computer.
+            var share = HexIDE.IO.LocalPath.ShareOf(toDirectory);
+            return ToProjectFilePath(HexIDE.IO.LocalPath.RelativePath(
+                HexIDE.IO.LocalPath.ExpandedIfLocal(HexIDE.IO.LocalPath.FullPath(toDirectory), share),
+                HexIDE.IO.LocalPath.ExpandedIfLocal(HexIDE.IO.LocalPath.FullPath(path), share)));
+        }
         return RebasePath(path, fromDirectory, toDirectory);
     }
 

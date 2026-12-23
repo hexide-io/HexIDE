@@ -25,7 +25,7 @@ namespace HexIDE.Addins;
 /// </remarks>
 internal static class HostFriendAssemblies
 {
-    private static readonly Lazy<IReadOnlySet<string>> BesideHost = new(() => GrantsBeside(HostDirectory()));
+    private static readonly KeptOnceRead<IReadOnlySet<string>> BesideHost = new(() => GrantsBeside(HostDirectory()));
 
     /// <summary>Every name a host HexIDE assembly grants its internals to, without regard to case.</summary>
     public static IReadOnlySet<string> Names
@@ -96,6 +96,18 @@ internal static class HostFriendAssemblies
     private static bool IsHexIde(Assembly assembly) =>
         assembly.GetName().Name is { } name
         && (name.Equals("HexIDE", StringComparison.OrdinalIgnoreCase) || name.StartsWith("HexIDE.", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// What <paramref name="read"/> gave, kept once it works. A read that throws isn't kept, as <see cref="Lazy{T}"/> would keep it:
+    /// a file locked for a moment at start then refuses the add-ins checked in that moment, not every one until HexIDE closes
+    /// (#7904).
+    /// </summary>
+    internal sealed class KeptOnceRead<T>(Func<T> read) where T : class
+    {
+        private T? kept;
+
+        public T Value => kept ??= read();
+    }
 
     // The application's own folder, where the host's assemblies are deployed.
     private static string HostDirectory() => AppContext.BaseDirectory;

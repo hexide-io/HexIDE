@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels.Options"
@@ -7,7 +8,8 @@
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
              mc:Ignorable="d" d:DesignWidth="460" d:DesignHeight="320"
              x:DataType="vm:AddinOptionsPageViewModel"
-             x:Class="HexIDE.Forms.Views.Options.AddinOptionsPageView">
+             x:Class="HexIDE.Forms.Views.Options.AddinOptionsPageView"
+             looks:CoreLook.Pinned="True">
     <!-- Add-in details, core settings, and the add-in's contributed control. -->
     <StackPanel Orientation="Vertical" Spacing="8" VerticalAlignment="Top">
         <!-- Publisher logo (a verified, hash-checked in-package PNG) beside the title/description.

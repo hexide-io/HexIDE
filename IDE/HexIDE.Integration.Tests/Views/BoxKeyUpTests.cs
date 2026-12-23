@@ -70,18 +70,24 @@ public class BoxKeyUpTests
             });
     }
 
+    // #7776: as a program's box does, and as closing the box does. A box with no close ignores it.
     [AvaloniaTheory]
-    [InlineData(MessageBoxButtons.YesNo, false)]
-    [InlineData(MessageBoxButtons.YesNo, true)]
-    [InlineData(MessageBoxButtons.OkCancel, false)]
-    [InlineData(MessageBoxButtons.OkCancel, true)]
-    public Task Escape_leaves_an_ide_box_open(MessageBoxButtons buttons, bool release) =>
+    [InlineData(MessageBoxButtons.Ok, false, MessageBoxResult.None)]
+    [InlineData(MessageBoxButtons.Ok, true, MessageBoxResult.Ok)]
+    [InlineData(MessageBoxButtons.OkCancel, false, MessageBoxResult.None)]
+    [InlineData(MessageBoxButtons.OkCancel, true, MessageBoxResult.Cancel)]
+    [InlineData(MessageBoxButtons.YesNoCancel, true, MessageBoxResult.Cancel)]
+    [InlineData(MessageBoxButtons.YesNo, false, MessageBoxResult.None)]
+    [InlineData(MessageBoxButtons.YesNo, true, MessageBoxResult.None)]
+    public Task Escape_answers_an_ide_box_as_closing_it_does(MessageBoxButtons buttons, bool release, MessageBoxResult expected) =>
         WithDesktopBox((manager, _, ide) => manager.MessageBox("IDE message", null, buttons, MessageBoxIcon.None, ide),
-            (box, pending) =>
+            async (box, pending) =>
             {
                 SendKeys(box, pending, Key.Escape, 1, release);
-                pending.IsCompleted.Should().BeFalse();
-                return Task.CompletedTask;
+                if (expected == MessageBoxResult.None)
+                    pending.IsCompleted.Should().BeFalse();
+                else
+                    (await pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Should().Be(expected);
             });
 
     // #827: program boxes share the complete-press rule, with VB6's Escape answer.

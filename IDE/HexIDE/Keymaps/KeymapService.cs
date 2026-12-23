@@ -64,8 +64,7 @@ public sealed class KeymapService : IKeymapService
         {
             if (!Static.IsRecoveryMode && Directory.Exists(packDirectory))
             {
-                foreach (var path in Directory.EnumerateFiles(packDirectory, "*.json")
-                             .OrderBy(path => path, StringComparer.Ordinal))
+                foreach (var path in UserPackFiles.List(packDirectory))
                 {
                     var name = Path.GetFileNameWithoutExtension(path);
                     if (names.Contains(name, StringComparer.OrdinalIgnoreCase))
@@ -164,7 +163,7 @@ public sealed class KeymapService : IKeymapService
         try
         {
             using var stream = _packPaths.TryGetValue(keymapName, out var path)
-                ? File.OpenRead(path)
+                ? UserPackFiles.OpenRead(path)
                 : keymapName == "VB6"
                     ? AssetLoader.Open(new Uri("avares://HexIDE/Keymaps/Packs/VB6.json"))
                     : throw new InvalidOperationException($"Unknown keymap '{keymapName}'.");
@@ -206,7 +205,7 @@ public sealed class KeymapService : IKeymapService
         if (keymapName == "Default") return new Dictionary<string, IReadOnlyList<KeyGesture>>(_defaultKeymap);
         var result = new Dictionary<string, IReadOnlyList<KeyGesture>>(_defaults);
         using var stream = _packPaths.TryGetValue(keymapName, out var path)
-            ? File.OpenRead(path)
+            ? UserPackFiles.OpenRead(path)
             : keymapName == "VB6"
                 ? AssetLoader.Open(new Uri("avares://HexIDE/Keymaps/Packs/VB6.json"))
                 : throw new InvalidOperationException($"Unknown keymap '{keymapName}'.");

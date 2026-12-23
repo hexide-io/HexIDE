@@ -47,7 +47,16 @@ public partial class AddinToolWindowView : UserControl
         document.GetVisibleBounds(out _, out _, out var documentWidth, out _);
         if (!(width > 0) || !(documentWidth > 0)) return;
 
-        var required = minimum.MeasureMinimumUsableWidth() + Math.Max(0, width - Bounds.Width);
+        double usable;
+        try { usable = minimum.MeasureMinimumUsableWidth(); }
+        catch (Exception ex)
+        {
+            // This runs in a layout pass, where nothing else would catch it. Not asked again, or every pass would fail (#7890).
+            tool.SizedDocks.Add(dock);
+            tool.Failed?.Invoke(ex);
+            return;
+        }
+        var required = usable + Math.Max(0, width - Bounds.Width);
         if (!double.IsFinite(required) || required <= 0) return;
         tool.SizedDocks.Add(dock);
         var growth = Math.Min(Math.Max(0, required - width), Math.Max(0, documentWidth - DocumentMinimum(document)));

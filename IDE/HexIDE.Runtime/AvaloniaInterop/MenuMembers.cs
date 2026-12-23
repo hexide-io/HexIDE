@@ -18,8 +18,9 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 /// <list type="bullet">
 /// <item>Caption reads as a String with its ampersand, and Checked, Enabled and Visible as Booleans. Checked takes any
 /// number, as True when it is not 0.</item>
-/// <item>Checked on a menu with sub-items, or on a separator, is 387, "'Checked' property can't be set on this control".
-/// A separator's Enabled is 387 as well, and reads True.</item>
+/// <item>Checked set to True on a menu with sub-items, on a separator, or on a menu on the bar itself is 387, "'Checked' property
+/// can't be set on this control". So is a separator's Enabled set to False, and it reads True. The value each already has is
+/// taken without an error.</item>
 /// <item>A Caption of "-" on an item is 395, "Cannot use separator bar as menu name for this control". A separator takes
 /// a new caption and becomes an item, which HexIDE refuses as not implemented.</item>
 /// <item>Hiding the last visible menu under a menu is 387, "'Visible' property can't be set on this control", whether
@@ -90,13 +91,14 @@ internal static class MenuMembers
         if (ReferenceEquals(property, VBProperties.CheckedProperty))
         {
             var isChecked = (bool)AvaloniaInteroperability.ConvertForAssignment(property, value)!;
-            if (menu is not VBMenu item || item.ItemCount > 0)
+            if (isChecked && (menu is not VBMenu { ItemCount: 0 } || menu.Parent is Menu))
                 throw CantSet("Checked");
-            item.Checked = isChecked;
+            if (menu is VBMenu item)
+                item.Checked = isChecked;
             return true;
         }
         if (ReferenceEquals(property, VBProperties.EnabledProperty) && menu is VBMenuSeparator)
-            throw CantSet("Enabled");
+            return (bool)AvaloniaInteroperability.ConvertForAssignment(property, value)! ? true : throw CantSet("Enabled");
         if (ReferenceEquals(property, VBProperties.VisibleProperty))
         {
             var visible = (bool)AvaloniaInteroperability.ConvertForAssignment(property, value)!;

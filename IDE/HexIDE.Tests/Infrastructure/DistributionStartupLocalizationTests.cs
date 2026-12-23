@@ -124,9 +124,37 @@ public class DistributionStartupLocalizationTests
     [InlineData("--user-data-dir", null, "répertoire")]
     [InlineData("--server-port", "bad-port", "port")]
     [InlineData("--session", null, "session")]
+    [InlineData("--look", null, "none")]
+    [InlineData("--look", "retro", "none")]
+    [InlineData("--look", "NONE", "none")]
     [InlineData("--ansi-code-page", "bad-code-page", "page de codes")]
     public void FlagRefusalsUseFrenchAndKeepTheFlagAndProduct(string flag, string? value, string detail)
         => CheckFlagRefusal(flag, value, detail);
+
+    // Its value is what makes it safe to give: a flag after it is never taken for one.
+    [Theory]
+    [InlineData(true, false, "--look", "none", "--newproject")]
+    [InlineData(true, false, "/look", "none", "--newproject")]
+    [InlineData(false, true, "--look", "--newproject")]
+    [InlineData(false, false, "--newproject")]
+    public void Look_none_starts_without_the_look_and_nothing_else_is_taken_for_it(bool without, bool refused, params string[] args)
+    {
+        var properties = typeof(ServerOptions).GetProperties(BindingFlags.Public | BindingFlags.Static)
+            .Where(p => p.SetMethod != null).ToDictionary(p => p, p => p.GetValue(null));
+        try
+        {
+            foreach (var property in properties.Keys)
+                property.SetValue(null, property.PropertyType.IsValueType ? Activator.CreateInstance(property.PropertyType) : null);
+            ServerOptions.ParseArgs(args, Environment.CurrentDirectory);
+            ServerOptions.NoLook.Should().Be(without);
+            (ServerOptions.LookInvalid is not null).Should().Be(refused);
+            ServerOptions.NewProject.Should().BeTrue();
+        }
+        finally
+        {
+            foreach (var (property, valueBefore) in properties) property.SetValue(null, valueBefore);
+        }
+    }
 
     public static bool OnWindows => OperatingSystem.IsWindows();
 

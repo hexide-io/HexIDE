@@ -5,7 +5,7 @@ namespace HexIDE.Tests.Infrastructure;
 /// <summary>Reads the product's own source, for a test that holds a line the compiler can't.</summary>
 internal static class ProductSource
 {
-    private static readonly string[] Projects = ["HexIDE", "HexIDE.Core", "HexIDE.Lsp", "HexIDE.Desktop", "HexIDE.Browser"];
+    private static readonly string[] Projects = ["HexIDE", "HexIDE.Core", "HexIDE.Lsp", "HexIDE.Dap", "HexIDE.Desktop", "HexIDE.Browser"];
     private static readonly Regex Comments = new(@"//[^\n]*|/\*.*?\*/", RegexOptions.Singleline);
 
     /// <summary>The product files whose code, comments aside, matches <paramref name="names"/>, apart from those named.</summary>

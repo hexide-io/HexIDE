@@ -101,8 +101,8 @@ that throws is contained. Task 3.1 moves it onto `IHexIdeHost` (supervisor, 2026
 **Moved in 3.1.2 (#6179).** `IHexIdeHost.RegisterLanguageEditing` is public and baselined: 131 lines, as measured. The grant still
 names only `hexide.basic`, and each answer is copied and checked before the IDE uses it. `ConditionalConstants` went out
 with the VB family's shape, documented as that family's inputs, and takes another shape when a second family's owner is
-granted language editing (supervisor, 2026-12-02). A helper that never returns still isn't contained, so a guard test
-keeps the grant to the Basic provider until #6180 gives helpers a time budget.
+granted language editing (supervisor, 2026-12-02). Helpers have a time budget since #6180, but a stuck one is only waited
+for, not stopped, so a guard test still keeps the grant to the Basic provider: another owner's is reviewed first.
 
 **A second exception: the run engine's registration is internal in phase 2 too (#5616).** It's `IRunEngineRegistration` in Core,
 implemented by the owned host an add-in receives and refused by the IDE's own. On `IHexIdeHost` it would bring the
@@ -118,7 +118,7 @@ moves `RegisterRunEngine` onto `IHexIdeHost`, so `IRunEngineRegistration` is gon
 measured, against the 31 and 418 estimated. `RunningProgram` and `EmptyRunningProgram`, which the API doesn't reach, move
 out of the guarded `IRunningProgram.cs`. A guard test keeps the `RunEngine` grant to the Basic provider, naming what
 changes before another owner's: one engine serves every project, and its questions run on the UI thread with no time
-budget (#6180).
+budget (#5619). #6180 budgeted the editing helpers only.
 
 **The designer asks the engine too (2.4e-2, #5633).** Previewing a form and saying which carried controls run are facts
 about the engine, so an engine answers them through `IDesignerRunEngine`, an optional contract beside `IRunEngine`. Like

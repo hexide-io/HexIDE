@@ -34,6 +34,13 @@ internal sealed record RegistrationGrant(string OwnerId, bool Composed)
     public bool CoversResourceKey(string key) => ResourceKeys.Any(family => Matches(family, key));
 
     /// <summary>
+    /// The looks it may register, by id (#7491): each its owner's id, a slash and a name, as <c>hexide.basic/retro</c>. A look
+    /// holds themes for the IDE's own controls, which no other grant allows, so <see cref="LookRules"/> says which types and
+    /// what they may set, and only HexIDE's own add-ins are given one: the provider it composes, or a first-party signed package.
+    /// </summary>
+    public IReadOnlyList<string> Looks { get; init; } = [];
+
+    /// <summary>
     /// The text keys its language packs may supply (#5394): whole keys, or prefixes that end in <c>*</c>. Each is a
     /// <c>Str.</c> key under an area of the IDE's text it alone holds.
     /// </summary>
@@ -174,6 +181,8 @@ internal static class RegistrationGrants
                 "Str.PropDesc.*", "Str.ProjectType.*", "Str.ProjectLoad.*", "Str.MakeProject.*", "Str.Vb6Toolchain.*",
                 "Str.ProjectRunner.NotImplementedYet", "Str.ProjectRunner.NotRunByDesign",
                 "Str.Standalone.WaylandUnavailableEnvironment", "Str.Standalone.DownloadedCodeRefused",
+                // Its look's name (#7491), whole, so the IDE's own Str.Look.* text stays the IDE's.
+                "Str.Look.Retro",
             ],
             // Its controls draw themselves in the designer (#5591).
             DesignerPictures = true,
@@ -199,6 +208,9 @@ internal static class RegistrationGrants
             BundledLanguageServers = [HexIDE.Lsp.LanguageServerDefaults.BundledVb6Id],
             // VBA's built-in functions in the Object Browser, which it asks its server for under vb/ (#6215).
             ObjectBrowserLibraries = ["VBA"],
+            // Its retro look for the IDE's chrome (#7491). As HexIDE's own code it's trusted as HexIDE is, and the grant moves to
+            // the signed package with the rest of these in phase 3.
+            Looks = ["hexide.basic/retro"],
             Namespaces = ["vb."],
         },
 

@@ -671,6 +671,6 @@ public static partial class PublisherRequests
 
     // A ledger folder's name, shown in a refusal without control characters, so it can't forge a line of output.
     private static string Printable(string text) =>
-        string.Concat(HiddenText.Cut(text, 80).EnumerateRunes()
-            .Select(rune => Rune.IsControl(rune) || HiddenText.IsHidden(rune) ? "?" : rune.ToString()));
+        string.Concat(HiddenText.Read(HiddenText.Cut(text, 80))
+            .Select(read => read.Hidden || Rune.IsControl(read.Rune) ? "?" : read.Rune.ToString()));
 }

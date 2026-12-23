@@ -83,3 +83,20 @@ Resize, and places a windowless element before it.
 **HexIDE.** Main's `ControlArrayGroup.Load` places the element after its events
 (`IDE/HexIDE.Runtime/BuiltinControls/ControlArrayGroup.cs:177`, `:198`). So it matches VB6 for a windowed element, and
 undoes a windowless element's `ZOrder` that VB6 keeps.
+
+## An OLE container between a Label and a CommandButton (2026-12-23, #7943, the IDE and F5, SP6)
+
+**The question.** Is the OLE container drawn with the controls that have a window, above every Label, or with the ones that don't?
+(hexide-docs, sitting 9, for hexide-frm. `Label1`, `OLE1` and `Command1`, each overlapping the next, saved in three orders, opened in the
+designer, saved again and run.)
+
+| In the file | On top, of the Label and the OLE container |
+|---|---|
+| `Label1`, `OLE1`, `Command1` | `Label1` |
+| `OLE1`, `Label1`, `Command1` | `OLE1` |
+| `Command1`, `Label1`, `OLE1` | `Label1` |
+
+- **It stacks with the windowless controls:** between it and a Label, the first in the file is on top. `Command1` was above both every time.
+- **VB6's save writes `Command1` first,** and keeps the other two as they were. The designer and the running form agreed.
+
+The obvious guess from its window was that it stacks with the CommandButton.

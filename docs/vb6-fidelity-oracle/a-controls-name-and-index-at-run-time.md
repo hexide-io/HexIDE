@@ -76,7 +76,7 @@ native and p-code identical:
 So late-bound, a member that isn't there is always 438, read, written or called, on a control, a form or a class.
 Early-bound it is the compile error "Method or data member not found", which is why HexIDE raises that. HexIDE at the
 time of measuring, for comparison: the reads were that compile error, which `On Error` cannot trap; the writes, a trappable
-461; the call, refused as not implemented (#1433).
+461; the call, refused as not implemented (#1433). A class kept that compile error and that 461 until #7910.
 
 ### In HexIDE (#1431)
 

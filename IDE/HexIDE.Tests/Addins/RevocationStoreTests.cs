@@ -113,7 +113,7 @@ public sealed class RevocationStoreTests : IDisposable
         var pub = PackageCrypto.ExportPublicKey(root);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new RevocationList
         {
-            IssuedUtc = "2090-01-01T00:00:00Z",
+            IssuedUtc = "2020-01-01T00:00:00Z",
             Revoked = new RevokedSets { ManifestHashes = [BuildHash.Of("previous")] },
         }, RevocationJsonContext.Default.RevocationList);
         var store = new RevocationStore(pub, _dir, (_, _) => (bytes, PackageCrypto.Sign(root, bytes)));
@@ -126,7 +126,7 @@ public sealed class RevocationStoreTests : IDisposable
         File.SetAttributes(sigPath, FileAttributes.ReadOnly);
         bytes = JsonSerializer.SerializeToUtf8Bytes(new RevocationList
         {
-            IssuedUtc = "2091-01-01T00:00:00Z",
+            IssuedUtc = "2021-01-01T00:00:00Z",
             Revoked = new RevokedSets { ManifestHashes = [BuildHash.Of("next")] },
         }, RevocationJsonContext.Default.RevocationList);
         InterruptedStream? interrupted = null;

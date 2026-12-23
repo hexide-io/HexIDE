@@ -35,6 +35,41 @@ claimed or the program built.
 - **WHEN** F5 starts a project none of whose files is marked and which no Office document holds
 - **THEN** it runs without asking
 
+### Requirement: The question SHALL show every file it covers, and its buttons, on any screen
+A Yes covers every file the question names, so the question SHALL name each one, however many there are. It SHALL say what
+a Yes does, and how many files it covers, before the list. Where the text is taller than the screen allows, it SHALL
+scroll by mouse and by keyboard, and the buttons SHALL stay in view (#7962). The question before a language server is told
+about a project SHALL be laid out the same way. It MAY list only the first ten, since a Yes to it unmarks nothing, but SHALL
+still say how many there are. A path either question shows SHALL have its computer's name whole, since the end of that name
+says whose computer it is.
+
+#### Scenario: A hundred downloaded modules on a short screen
+- **WHEN** a project with 100 downloaded modules is run on a screen with 1280 by 672 to spare, at 100% or 150%
+- **THEN** the question fits it with Yes and No in view, and says it covers 100 files and removes their marks
+- **AND** scrolling to the end shows the last file, with No still focused
+
+### Requirement: A file only another program compiles SHALL be asked about before that program is used
+A project's file can name code HexIDE doesn't load: a designer, a UserDocument, a resource file, a member its load couldn't
+read or refused, or a file on a `Module=` or `Class=` line that HexIDE carries as a document. Before VB6 or another
+toolchain builds the project, before an external debug session starts, and before a language server not HexIDE's own is told
+about it, HexIDE SHALL ask about each of those that came from outside this computer. HexIDE's own run takes no code from
+any of them, only a resource file's text and pictures, so it SHALL NOT ask about them. Each path SHALL be judged before
+anything asks about the file, and one leading to another computer SHALL be named as not opened, with that computer asked nothing (#7964).
+
+#### Scenario: A downloaded designer
+- **WHEN** a project nothing marks names a designer marked as downloaded, and Make with VB6 is chosen
+- **THEN** HexIDE asks, naming the designer, and a No builds nothing
+- **AND** F5 runs the project without asking
+
+#### Scenario: A designer on another computer
+- **WHEN** a project names a designer as `\\host\share\Report.dsr`, and Start with VB6 is chosen
+- **THEN** the question names that path as not opened, and nothing contacts the host
+- **AND** a Yes to running the code lets no language server be told about that path
+
+#### Scenario: A designer HexIDE never read
+- **WHEN** the developer allows a project whose designer is marked as downloaded
+- **THEN** the designer's mark stays, since HexIDE has no copy to say the Yes was about, and the next session asks again
+
 ### Requirement: Every route that runs the code SHALL ask
 The question SHALL be asked by every route that runs a project's code: F5, F8, Run To Cursor, Start With Full Compile,
 Restart, an add-in's launch and Run with VB6. Starting an external debug session SHALL ask too, because a launch file
@@ -78,12 +113,17 @@ Run with VB6's is, SHALL be asked about as a run (#7413).
 ### Requirement: The standalone runner SHALL refuse a project's sources from outside this computer
 When `HexIDE.Standalone` is given a project's sources to run, in a window or with `--headless`, it SHALL read the same
 marks the IDE asks on, for the same files. When any of them came from outside this computer, it SHALL run none of the
-project's code, and SHALL name the files and the `--allow-downloaded` option, unless it was given that option. A made
+project's code, and SHALL name the files and the `--allow-downloaded` option, unless it was given that option. Given a
+project packed as a `.dll`, it SHALL read that file's own mark before it unpacks it (#7951). A made
 program, the runner under its program's name running its own archive, SHALL NOT be refused (#7015).
 
 #### Scenario: A headless run of a downloaded module
 - **WHEN** `HexIDE.Standalone --headless` is given a project whose `Module1.bas` is marked as downloaded
 - **THEN** it exits with 6 before any code runs, naming `Module1.bas` and `--allow-downloaded`
+
+#### Scenario: A downloaded project packed as a .dll
+- **WHEN** `HexIDE.Standalone` is given a project packed as a `.dll` that is marked as downloaded
+- **THEN** nothing is unpacked or run, and it names that `.dll` and `--allow-downloaded`
 
 #### Scenario: The caller allows it
 - **WHEN** the same run is also given `--allow-downloaded`
@@ -193,7 +233,8 @@ own reply, for the note any tool adds about an open dialog, and for a refusal be
 
 ### Requirement: A project SHALL be held while its code or its refusals are unanswered
 HexIDE SHALL hold a project while any file of its code came from outside this computer and has not been allowed, or
-while its project file, or its group's file, names a member that its load refused. A refused member SHALL be named as
+while its project file, or its group's file, names a member that its load refused. A designer, a UserDocument and a
+resource file count as its members here, though no load opens one (#7964). A refused member SHALL be named as
 the project's file wrote it, and nothing SHALL be read from where it points to decide whether to hold the project.
 
 #### Scenario: One downloaded module
@@ -260,9 +301,11 @@ folder.
   supports, and no registry holds its connection
 
 ### Requirement: A server told about a project that comes to be held SHALL be started again without it
-When a running server not HexIDE's own was told about a project that then comes to be held, by one of its documents or
-by the folder it started in, HexIDE SHALL stop that server and start it again only for what it may be told. A server
-that only a held project's documents claim SHALL then wait. A person's Restart SHALL NOT start such a server either.
+When a server not HexIDE's own was told about a project that then comes to be held, by one of its documents, the folder
+it started in, or a folder it can't be told has gone, HexIDE SHALL stop that server and start it again only for what it
+may be told. A server that only a held project's documents claim SHALL then wait. A person's Restart SHALL NOT start such
+a server either. A server that is told about a held project again as it is started again SHALL be stopped, SHALL say why,
+and SHALL NOT start until what servers may be told changes.
 
 #### Scenario: A downloaded module joins
 - **WHEN** a downloaded module is added to the only project whose modules an attached server has open
@@ -272,9 +315,41 @@ that only a held project's documents claim SHALL then wait. A person's Restart S
 - **WHEN** a downloaded module is added to one project while an attached server also has another project's module open
 - **THEN** that server is started again, and is sent only the other project's module
 
+#### Scenario: A server that doesn't hear of folder changes
+- **WHEN** one project of a group comes to be held, and an attached server that never asked to hear of folder changes was
+  given that project's folder when it started
+- **THEN** that server is started again without the folder
+
+#### Scenario: Starting it again doesn't help
+- **WHEN** a server started again because of a held project is told about that project by the start itself
+- **THEN** it is stopped and says it waits, and neither opening a document nor Restart starts it
+- **AND** an answer, or a project loading, unloading or changing, lets it start
+
 #### Scenario: Restart on a waiting server
 - **WHEN** the developer chooses Restart on a server waiting for a project's code-trust answer
 - **THEN** the server isn't started, and still says why it waits
+
+### Requirement: Whatever comes to hold a project SHALL take effect at once
+HexIDE SHALL judge what a server may be told by what holds the project at that moment, whichever part of HexIDE found it,
+and SHALL judge it again as each document is sent, as each server finishes starting, and as a lost connection comes back
+(#7906).
+
+#### Scenario: A module replaced by a downloaded one
+- **WHEN** a module of an open project is replaced on disk by a downloaded file, and HexIDE reads it again
+- **THEN** the project is held, and a server already told about it is started again without it
+
+#### Scenario: A form crash recovery puts back
+- **WHEN** crash recovery puts back a downloaded form whose file is gone, while an attached server runs
+- **THEN** the server is told nothing of the form, from the moment the project has it
+
+#### Scenario: Held while the server starts
+- **WHEN** a downloaded module is added to a project while an attached server is still starting for one of its documents
+- **THEN** the document isn't sent, and a server whose handshake named the project's folder doesn't keep it
+
+#### Scenario: Held while the connection is down
+- **WHEN** a project comes to be held while an attached server's connection is lost, and the connection then comes back
+- **THEN** the server is told nothing of the project's documents, though it had them open before
+- **AND** once the developer allows the project, each is opened there with the text it has then
 
 ### Requirement: HexIDE's own server SHALL serve a held project
 HexIDE's own server, started as HexIDE locates it and with HexIDE's own arguments, SHALL serve a held project as it

@@ -11,8 +11,10 @@ public static class MakeOutcomes
     /// <summary>Where a Make has got to. <see cref="Asking"/> is the Yes/No box that asks before replacing the program
     /// or its archive (#2718, #4505); a Yes continues the build. <see cref="AskingTrust"/> is the security prompt before a
     /// build that may run code from outside this computer (#7715), and <see cref="AskingFolder"/> the one before using a program
-    /// folder on another computer (#5930). A person answers both.</summary>
-    public enum Stage { Started, AtPicker, Writing, Asking, AskingTrust, AskingFolder, Finished }
+    /// folder on another computer (#5930). <see cref="AskingPlaces"/> is the one before making a program outside its project's
+    /// folder, and <see cref="AskingSwitches"/> the one before passing on compiler switches from the project file. A person
+    /// answers all four.</summary>
+    public enum Stage { Started, AtPicker, Writing, Asking, AskingTrust, AskingFolder, AskingPlaces, AskingSwitches, Finished }
 
     /// <summary>What a Make ended with: the program and project it wrote, or <see cref="WhyNot"/>.</summary>
     /// <param name="Replaced">A file was already at <see cref="ProgramPath"/> and Make wrote over it.</param>
@@ -32,6 +34,8 @@ public static class MakeOutcomes
         private string? replacing;
         private IReadOnlyList<HexIDE.IDE.UntrustedFile>? askedAbout;
         private string? askedFolder;
+        private IReadOnlyList<string>? askedPlaces;
+        private IReadOnlyList<string>? askedSwitches;
 
         internal Make(int number) => Number = number;
 
@@ -53,6 +57,12 @@ public static class MakeOutcomes
 
         /// <summary>The folder on another computer that the security prompt names, once it has asked.</summary>
         internal string? AskedFolder => Volatile.Read(ref askedFolder);
+
+        /// <summary>The files the question about writing outside a project's folder names, once it has asked.</summary>
+        internal IReadOnlyList<string>? AskedPlaces => Volatile.Read(ref askedPlaces);
+
+        /// <summary>The compiler switches the question before the build shows, once it has asked.</summary>
+        internal IReadOnlyList<string>? AskedSwitches => Volatile.Read(ref askedSwitches);
 
         internal void Reached(Stage next)
         {
@@ -78,6 +88,21 @@ public static class MakeOutcomes
         {
             Volatile.Write(ref askedFolder, folder);
             Reached(Stage.AskingFolder);
+        }
+
+        /// <summary>Make is about to ask whether to write <paramref name="files"/>, some of them outside their project's folder,
+        /// and waits on the answer.</summary>
+        internal void AskingPlaces(IReadOnlyList<string> files)
+        {
+            Volatile.Write(ref askedPlaces, files);
+            Reached(Stage.AskingPlaces);
+        }
+
+        /// <summary>Make is about to ask whether to build with <paramref name="switches"/>, and waits on the answer.</summary>
+        internal void AskingSwitches(IReadOnlyList<string> switches)
+        {
+            Volatile.Write(ref askedSwitches, switches);
+            Reached(Stage.AskingSwitches);
         }
 
         internal void Made(string programPath, string projectPath, bool replaced, bool inPlace = false)

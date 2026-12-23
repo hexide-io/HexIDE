@@ -111,7 +111,7 @@ public static class DesignPositions
         if (container.BaseClass is PictureBoxComponentClass picture)
         {
             var inset = picture.ClientInset(container);
-            return Scale.Of(VBLoader.RawNumber(container, "ScaleMode") ?? (int)VBScaleMode.Twip,
+            return Scale.Of(VBLoader.SavedScaleMode(container) ?? (int)VBScaleMode.Twip,
                 VBLoader.RawDouble(container, "ScaleLeft") ?? 0, VBLoader.RawDouble(container, "ScaleTop") ?? 0,
                 VBLoader.RawDouble(container, "ScaleWidth"), VBLoader.RawDouble(container, "ScaleHeight"),
                 (container.GetPropertyOrDefault(VBProperties.WidthProperty) - inset.Left - inset.Right) * PixelTwips,

@@ -1,0 +1,22 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia" xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome">
+    <ControlTheme x:Key="{x:Type chrome:Bevel}" TargetType="chrome:Bevel">
+        <Setter Property="Highlight" Value="{DynamicResource {x:Static commonControls:SystemColors.ControlLightLightBrushKey}}" />
+        <Setter Property="DarkShadow" Value="{DynamicResource {x:Static commonControls:SystemColors.ControlDarkDarkBrushKey}}" />
+        <Setter Property="Frame" Value="Transparent" />
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Name="Edges" Shape="Raised" BorderThickness="2" Padding="1" Background="{TemplateBinding Background}">
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" />
+                </chrome:Bevel>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Background" Value="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}" />
+        <Style Selector="^:pressed /template/ chrome|Bevel#Edges">
+            <Setter Property="Shape" Value="Pressed" />
+            <Setter Property="BorderThickness" Value="3" />
+            <Setter Property="Highlight" Value="{DynamicResource {x:Static commonControls:SystemColors.ControlLightLightBrushKey}}" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

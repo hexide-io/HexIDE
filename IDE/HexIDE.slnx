@@ -4,6 +4,7 @@
   <Project Path="HexIDE.Dap.Parity/HexIDE.Dap.Parity.csproj" />
   <Project Path="HexIDE/HexIDE.csproj" />
   <Project Path="HexIDE.AIChat/HexIDE.AIChat.csproj" />
+  <Project Path="HexIDE.Basic.Look/HexIDE.Basic.Look.csproj" />
   <Project Path="HexIDE.TestAddin/HexIDE.TestAddin.csproj" />
   <Project Path="HexIDE.Desktop/HexIDE.Desktop.csproj" />
   <Project Path="HexIDE.Lsp/HexIDE.Lsp.csproj" />

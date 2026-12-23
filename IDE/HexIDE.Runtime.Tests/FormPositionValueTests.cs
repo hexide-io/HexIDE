@@ -25,6 +25,144 @@ public class FormPositionValueTests
     private static FormDefinition Load(string source) => new FormDeserializer().Deserialize(
         new ProjectDefinition(VBProjectType.EXE, "P"), source, new NullSink())!;
 
+    private sealed class Sink : IDeserializeErrorSink
+    {
+        public List<string> Errors { get; } = [];
+        public void LogError(string error) => Errors.Add(error);
+    }
+
+    private static string Buttons(string container, params string[] lefts) => "VERSION 5.00\r\nBegin VB.Form Form1 \r\n" + ClientSize
+        + container + string.Concat(lefts.Select((left, i) => $"   Begin VB.CommandButton K{i} \r\n{HeightLine}\r\n      Left            =   {left}\r\n      Width           =   1215\r\n   End\r\n"))
+        + (container.Contains("Begin ") ? "   End\r\n" : "") + "End\r\n";
+
+    private static double LeftTwips(FormDefinition form, string name) => Math.Round(
+        form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == name)
+            .GetPropertyOrDefault(VBProperties.LeftProperty) * VBScaleModeExtensions.PixelToTwips, 6);
+
+    // Every Left that VB6 accepted, native code and p-code alike, from the two oracle pages: "What an accepted text reads as" in
+    // a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md, and more-texts-a-frm-line-can-hold.md.
+    public static TheoryData<string, double> AcceptedLefts => new()
+    {
+        { "--5", 0 }, { "---5", 0 }, { "--5.5", 0 }, { "1.5.2", 2 }, { "1.5.2.", 2 }, { "1.2.3.4", 1 }, { "1..5", 1 },
+        { "5-", 5 }, { "+5", 5 }, { "5e", 5 }, { "5.", 5 }, { "1e", 1 }, { ".5", 0 }, { "1e3", 1000 }, { "-5", -5 },
+        { "5E", 5 }, { "+-5", 0 }, { "1e2e3", 100 }, { "5e2", 500 }, { "-+5", 0 }, { ".e5", 0 }, { "5E2", 500 }, { "++5", 0 },
+        { "e5", 0 }, { "5e+2", 500 }, { ".5.5", 0 }, { ".", 0 }, { "5e-1", 0 }, { "5..", 5 }, { "-", 0 }, { "1e+", 1 },
+        { "1.5e", 2 }, { "+", 0 }, { "1e-", 1 }, { "5-5", 5 }, { "-.", 0 }, { "5.e2", 500 }, { "5+", 5 }, { "-5-", -5 },
+        { "1.2.3e2", 1 }, { "1-2", 1 }, { "--5.5e1", 0 }, { "00012", 12 },
+    };
+
+    [Theory]
+    [MemberData(nameof(AcceptedLefts))]
+    public void A_Left_is_the_number_its_text_starts_with_and_an_untouched_form_keeps_the_text(string text, double twips)
+    {
+        var sink = new Sink();
+        var source = Buttons("", text + "  'source");
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink)!;
+
+        LeftTwips(form, "K0").Should().Be(twips);
+        sink.Errors.Should().BeEmpty();
+        form.CanSaveFaithfully.Should().BeTrue();
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Be(source);
+    }
+
+    // The reader's list and the measured rows say the same, so neither can grow alone.
+    [Fact]
+    public void Only_the_shapes_of_measured_texts_are_read()
+    {
+        var measured = AcceptedLefts.Select(row => row.Data.Item1)
+            .Where(text => !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _));
+
+        FrmNumber.MeasuredStarts.Should().BeEquivalentTo(measured.Select(text => FrmNumber.Shape(text)).Distinct());
+    }
+
+    // VB6's rule would give each of these a value, and VB6 wasn't asked. Add one to AcceptedLefts once it has been.
+    [Theory]
+    [InlineData("--")]
+    [InlineData("----5")]
+    [InlineData("--.5")]
+    [InlineData("--5-")]
+    [InlineData("-5.5.5")]
+    [InlineData("+5-")]
+    [InlineData("1.5-")]
+    [InlineData("5--")]
+    [InlineData("-5e")]
+    [InlineData("5E+")]
+    [InlineData("5E2E3")]
+    [InlineData("1.5e+")]
+    [InlineData("5e+-2")]
+    [InlineData("1e2-")]
+    [InlineData("5e5.5")]
+    [InlineData("-e5")]
+    [InlineData("E5")]
+    [InlineData("e")]
+    [InlineData("..")]
+    [InlineData("..5")]
+    [InlineData("1.2.3.4.5")]
+    public void A_shape_VB6_wasnt_asked_about_is_still_refused_and_kept(string text) =>
+        A_Left_that_VB6_refuses_is_logged_and_keeps_its_line(text);
+
+    // Too big for a Single, or holding a character no number has. The last four are refused as before, and not measured.
+    [Theory]
+    [InlineData("1e39")]
+    [InlineData("-1e39")]
+    [InlineData("(5)")]
+    [InlineData("NaN")]
+    [InlineData("&H10")]
+    [InlineData("1,5")]
+    [InlineData("1D2")]
+    [InlineData("5abc")]
+    [InlineData("\"500\"")]
+    [InlineData("1e39-")]
+    [InlineData("5e&")]
+    [InlineData("\"5-\"")]
+    [InlineData("5\u0665")]
+    public void A_Left_that_VB6_refuses_is_logged_and_keeps_its_line(string text)
+    {
+        var sink = new Sink();
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), Buttons("", text), sink)!;
+
+        LeftTwips(form, "K0").Should().Be(0);
+        sink.Errors.Should().Equal("Property Left in K0 had an invalid value.");
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Contain($"Left            =   {text}\r\n");
+    }
+
+    // The two measured rules together: the number at the start, then the container's whole twips. VB6 wasn't asked for the pair.
+    [Theory]
+    [InlineData("   Begin VB.Frame Box \r\n      Height          =   600\r\n      Width           =   600\r\n", "1.5.2", 2)]
+    [InlineData("   Begin VB.PictureBox Box \r\n      Height          =   600\r\n      ScaleMode       =   3  'Pixel\r\n      Width           =   600\r\n", "1.5.2", 1)]
+    [InlineData("   Begin VB.PictureBox Box \r\n      Height          =   600\r\n      Width           =   600\r\n", "1.5.2", 2)]
+    public void In_a_container_the_number_becomes_that_containers_whole_twips(string container, string text, double twips)
+    {
+        var source = Buttons(container, text);
+        var form = Load(source);
+
+        LeftTwips(form, "K0").Should().Be(twips);
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Contain($"Left            =   {text}\r\n");
+    }
+
+    // Where a fraction's own rule isn't measured, neither is this, and the number alone would replace the text on a save.
+    [Fact]
+    public void On_a_UserControl_such_a_text_is_still_refused_and_kept()
+    {
+        var sink = new Sink();
+        var source = Buttons("", "1.5.2").Replace("VB.Form Form1", "VB.UserControl Form1");
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink)!;
+
+        sink.Errors.Should().Equal("Property Left in K0 had an invalid value.");
+        new FormSerializer().Serialize(form, "Form1.ctl").frmText.Should().Contain("Left            =   1.5.2\r\n");
+    }
+
+    // VB6 takes each line it can read in turn, and it can read both of these.
+    [Fact]
+    public void Of_two_lines_the_last_decides_though_its_text_only_starts_with_a_number()
+    {
+        var form = Load(Buttons("", "100\r\n      Left            =   7-"));
+
+        LeftTwips(form, "K0").Should().Be(7);
+        form.CanSaveFaithfully.Should().BeTrue();
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Be(Buttons("", "7-"));
+    }
+
     [Fact]
     public void Unchanged_fractional_positions_save_byte_for_byte()
     {
@@ -170,15 +308,27 @@ public class FormPositionValueTests
         button.GetPropertyOrDefault(VBProperties.TopProperty).Should().BeApproximately(top / 15d, 1e-10);
     }
 
-    // #7707: VB6 wasn't measured on a scale declared twice, or one it doesn't have, so the fraction stays as main left it.
+    // #7773, oracle PR #7779: the last line decides, a number above VB6's scales truncates as a user scale, and one it can't
+    // read is twips. The last two rows aren't measured, so their fraction stays as main left it.
     [Theory]
-    [InlineData("Form", "1", "5")]
-    [InlineData("Form", "5", "5")]
-    [InlineData("Form", "99", null)]
-    [InlineData("PictureBox", "5", "1")]
-    [InlineData("PictureBox", "5", "5")]
-    [InlineData("PictureBox", "99", null)]
-    public void An_ambiguous_or_unknown_scale_leaves_the_fraction(string container, string first, string? second)
+    [InlineData("Form", "1", "5", 121)]
+    [InlineData("Form", "5", "1", 122)]
+    [InlineData("Form", "5", "5", 121)]
+    [InlineData("Form", "99", null, 121)]
+    [InlineData("Form", "Bogus", null, 122)]
+    [InlineData("PictureBox", "1", "5", 121)]
+    [InlineData("PictureBox", "5", "1", 122)]
+    [InlineData("PictureBox", "99", null, 121)]
+    [InlineData("Form", "99", "5", 121)]
+    [InlineData("Form", "5", "99", 121)]
+    [InlineData("Form", "8", null, 121)]
+    [InlineData("Form", "100", null, 121)]
+    [InlineData("Form", "-1", null, 122)]
+    [InlineData("Form", "5.5", null, 122)]
+    [InlineData("Form", "True", null, 122)]
+    [InlineData("Form", "5", "Bogus", 121.5)]
+    [InlineData("Form", "101", null, 121.5)]
+    public void The_scale_lines_decide_a_fractional_position(string container, string first, string? second, double left)
     {
         var line = (container == "Form" ? "   " : "      ") + "ScaleMode       =   ";
         var source = Held(container, 5);
@@ -186,7 +336,48 @@ public class FormPositionValueTests
         var form = Load(source.Replace(line + "5\r\n", line + first + "\r\n" + (second is null ? "" : line + second + "\r\n")));
 
         var button = form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Command2");
-        button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().BeApproximately(121.5 / 15, 1e-10);
+        button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().BeApproximately(left / 15, 1e-10);
+    }
+
+    // #7771, oracle PRs #7755 and #7779: a Frame's controls are in twips on a form in any scale.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void A_Frames_controls_round_on_a_form_in_any_scale(int scaleMode)
+    {
+        var form = Load(Held("Frame", scaleMode));
+
+        double Twips(string name, PropertyClass<double> property) => Math.Round(15
+            * form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == name).GetPropertyOrDefault(property), 9);
+        Twips("Command1", VBProperties.LeftProperty).Should().Be(-121);
+        Twips("Command1", VBProperties.TopProperty).Should().Be(-122);
+        Twips("Command1", VBProperties.WidthProperty).Should().Be(1202);
+        Twips("Command1", VBProperties.HeightProperty).Should().Be(376);
+        Twips("Command2", VBProperties.LeftProperty).Should().Be(122);
+    }
+
+    // #7773, oracle PR #7779: the value becomes a Single before it's truncated.
+    [Theory]
+    [InlineData(1, 122, 1202, 653)]
+    [InlineData(3, 121, 1202, 653)]
+    [InlineData(5, 121, 1202, 653)]
+    public void A_fraction_becomes_a_Single_before_it_is_whole_twips(int scaleMode, int left, int width, int height)
+    {
+        var form = Load(Source.Replace(ClientSize, ClientSize + $"   ScaleMode = {scaleMode}\r\n")
+            .Replace(LeftLine, "      Left            =   121.99999")
+            .Replace(WidthLine, "      Width           =   1201.99999")
+            .Replace(HeightLine, "      Height          =   652.99999"));
+
+        var button = form.Components[1];
+        button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().BeApproximately(left / 15d, 1e-10);
+        button.GetPropertyOrDefault(VBProperties.WidthProperty).Should().BeApproximately(width / 15d, 1e-10);
+        button.GetPropertyOrDefault(VBProperties.HeightProperty).Should().BeApproximately(height / 15d, 1e-10);
     }
 
     // Loading changes only the model: an unedited form saves its own text, and an edit touches only the lines it's about.
@@ -202,6 +393,8 @@ public class FormPositionValueTests
     [InlineData("PictureBox", 2)]
     [InlineData("PictureBox", 5)]
     [InlineData("TwipsPictureBoxOnInches", 5)]
+    [InlineData("Frame", 1)]
+    [InlineData("Frame", 5)]
     public void A_form_in_any_scale_keeps_the_lines_nobody_edited(string container, int scaleMode)
     {
         var source = Held(container, scaleMode);
@@ -228,7 +421,7 @@ public class FormPositionValueTests
         var tab = onForm ? 0 : 1;
         var buttons = Button("Command1", indent, "-120.9", "1201.5", tab) + Button("Command2", indent, "121.5000", "1301.9", tab + 1);
         var body = onForm ? buttons
-            : "   Begin VB.PictureBox Holder \r\n      Height          =   3000\r\n      Left            =   120\r\n"
+            : $"   Begin VB.{(container == "Frame" ? "Frame" : "PictureBox")} Holder \r\n      Height          =   3000\r\n      Left            =   120\r\n"
                 + (container == "PictureBox" ? Scale("      ") : "")
                 + $"      TabIndex        =   0\r\n      Top             =   120\r\n      Width           =   4500\r\n{buttons}   End\r\n";
         // The form's size in its own units, exact in every scale: a save writes other sizes with more digits than VB6 does.
