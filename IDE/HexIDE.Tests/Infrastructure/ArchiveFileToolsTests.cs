@@ -192,6 +192,26 @@ public sealed class ArchiveFileToolsTests : IDisposable
         tab.IsReadOnlyDocument.Should().BeFalse();
     }
 
+    [AvaloniaTheory]
+    [InlineData(8u, "linked file", "(Linked)")]
+    [InlineData(4u, "in a way HexIDE doesn't know", "(UnknownFlags)")]
+    public async Task An_entry_that_holds_no_text_of_its_own_says_so_to_automation(uint flags, string note, string status)
+    {
+        var path = Path.Combine(directory, "links.twinproj");
+        using (var output = File.Create(path))
+            HexIDE.TwinBasic.TwinBasicContainerWriter.Write(new(1, new("Project", 0, 0, 0,
+                [new HexIDE.TwinBasic.TwinBasicFile("main.twin", 0, flags, 0, [.. "outside.twin"u8], [])])), output);
+        await archives.Open(path);
+        var atLine = await tools.OpenFileAsync("/main.twin", line: 1);
+        atLine.Success.Should().BeFalse();
+        atLine.Error.Should().Contain(status).And.NotContain("outside.twin");
+        tabs.Should().BeEmpty();
+        var reply = await tools.OpenFileAsync("/main.twin");
+        reply.Success.Should().BeTrue(reply.Error);
+        reply.Note.Should().Contain(note).And.Contain("read-only").And.NotContain("editable").And.NotContain("language server");
+        tabs.OfType<ArchiveDocumentViewModel>().Single().Document.Text.Should().BeEmpty();
+    }
+
     [AvaloniaFact]
     public async Task Duplicate_entry_paths_refuse_without_opening_and_project_selects_the_archive()
     {
