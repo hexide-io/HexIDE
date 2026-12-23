@@ -456,6 +456,22 @@ grammar VB6;
             or LIKE or IS or AND or OR or XOR or EQV or IMP;
     }
 
+    // Whether a label can stand here: nothing is before it on its line but a line number. After a colon VB6 reads the same words as
+    // a call, whatever the colon follows (measured, #7969): a `Case 1:`, an `Else:`, another label, or a line number's own colon.
+    private bool AtLineHead()
+    {
+        var i = -1;
+        while (Before() == WS) i--;
+        if (Before() == INTEGERLITERAL)
+        {
+            i--;
+            while (Before() == WS) i--;
+        }
+        return Before() is null or NEWLINE;
+
+        int? Before() => TokenStream.LT(i)?.Type;
+    }
+
     // After factoring ifBlockBody, keep a closing line's head outside its body (#223, #3210).
     private bool IfClosingHeadAhead()
     {
@@ -672,8 +688,9 @@ trailingLineNumbers
 
 // What may stand at the head of a LINE, before the first statement on it.
 //
-// The whole point is that this is reachable only after a `lineSep` — a separator containing a real line
-// break — and never after a `colonSep`. VB6 allows a label only at the head of a line: `Skip: x = 1` is
+// Inside a block this is reachable only after a `lineSep` — a separator containing a real line
+// break — and never after a `colonSep`. A block's own first line can follow a colon, as in `Case 1: Foo: Bar`, and
+// `lineLabel` asks about that itself (#7969). VB6 allows a label only at the head of a line: `Skip: x = 1` is
 // legal and `z = 1: Here: z = 2` is not, and the second is not merely refused, it is READ AS A CALL
 // ("Sub or Function not defined"). So a head reachable after a colon would not just over-accept, it would
 // invent a jump target the program does not have. That is why `block` distinguishes its two separators.
@@ -1556,8 +1573,11 @@ letterrange
 // thing in a procedure before `End Sub`. The two never compete: a label sharing its line cannot be a
 // blockStmt because there is no separator after it, and a label alone on its line cannot be a lineHead
 // because no statement follows it.
+//
+// `block` starts with a lineHead, and a block can start after a colon: `Case 1: Foo: Bar`. So where a label may stand is asked here,
+// once, for every way to it. Without it each of those calls was read as a label and never made (#7969).
 lineLabel
-   : labelName WS? COLON (WS? COLON)*
+   : {AtLineHead()}? labelName WS? COLON (WS? COLON)*
    ;
 
 // WHICH NAMES MAY BE A LABEL. This list is measured, one probe per word, and it is not derivable from

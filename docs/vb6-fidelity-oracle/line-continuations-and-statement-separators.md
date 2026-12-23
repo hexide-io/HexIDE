@@ -436,3 +436,37 @@ Thirteen false acceptances retired, no regressions. The general lesson is the on
 recording from a new direction: the fix that follows from the diagnosis is not always the fix that fits the
 code, and the cheapest way to find out is to try it and count.
 
+### A name and a colon that aren't at the start of a line (2026-12-23, #7969)
+
+VB6 SP6, `/make`, native code and p-code alike. Each row is a program of its own, with `Sub Foo()` printing "Foo" and `Out` printing
+its argument. `Foo:` is a label only where nothing but a line number stands before it on its line. Anywhere else it calls `Foo`,
+whatever the colon before it follows.
+
+| Written | VB6 prints | HexIDE before #7969 |
+|---|---|---|
+| `Case 1: Foo: Out "a"`, and `Case Else: Foo: Out "a"` | Foo, a | a |
+| `Else: Foo: Out "a"` in a block If | Foo, a | a |
+| `Do: Foo: z = z + 1: Loop Until z > 1` | Foo, Foo | nothing |
+| `While z < 2: Foo: z = z + 1: Wend`, and `Do While` | Foo, Foo | nothing |
+| `For i = 1 To 2: Foo: Out "a": Next` | Foo, a, Foo, a | a, a |
+| `With Err: Foo: Out "a": End With` | Foo, a | a |
+| `Sub One(): Foo: Out "a": End Sub` | Foo, a | a |
+| `10: Foo: Out "a"` | Foo, a | a |
+| `: Foo: Out "a"` | Foo, a | a |
+| `Case 1: Foo:`, `z = 1: Foo:`, `If True Then Foo:`, `End With: Foo:`, with nothing after the last colon | Foo | nothing |
+| `Case 1: Bar: Foo: Bar: Out "a"` | Bar, Foo, Bar, a | Foo, Bar, a |
+| `Case 1: Reset: …`, with a file open | the file is closed: `Print #1` then raises 52 | it stayed open |
+| `z = 1: Foo: Out "a"`, `z = 1:: Foo: Out "a"`, `Here: Foo: Out "a"` | Foo, a | the same |
+| `If True Then Foo: Out "a"`, `Else Foo: Out "a"` on one line | Foo, a | the same |
+| `End Select: Foo: Out "a"`, and after `End If`, `Next`, `Loop` and `Wend` | Foo, a | the same |
+
+**A continued line is one line.** `Foo:` at the start of its second half is a call, as in `Case 1: _` ⏎ `Foo: Out "a"`, `z = 1: _` ⏎
+`Foo: Out "a"` and `If True Then _` ⏎ `Foo: Out "a"`. After a line that holds only ` _`, it's still at the start, and a label. So it
+is after `10 _`.
+
+**These are labels:** `Foo: Out "a"` after any spaces and tabs, `10 Foo: Out "a"`, `10<tab>Foo: Out "a"`, `Foo _` ⏎ `: Out "a"`, and
+`Foo:` on the line below a `Case 1:`, with a remark after that colon or without. `GoTo`, `GoSub`, `On Error GoTo`, `On 1 GoTo` and
+`Resume` all reach one. `Reset:` at the start of a line is one too, and the file stays open.
+
+**The colon after a line number decides.** `10 Foo: Out "a"` is a number and a label. `10: Foo: Out "a"` is a number and a call, so
+`GoTo 10` runs the call and `GoTo Foo` is "Label not defined". So it is for `: Foo:` and `z = 1: _` ⏎ `Foo:`.
