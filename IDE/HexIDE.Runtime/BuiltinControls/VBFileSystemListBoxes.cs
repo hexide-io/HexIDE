@@ -222,6 +222,12 @@ internal sealed class VBFileListBox : VBFileSystemListBox
         SetPattern(name, name.IndexOfAny(['*', '?', ';']) < 0 ? name : null);
     }
 
+    internal void RequireFileName(string name)
+    {
+        if (!File.Exists(Files.FullPath(name, DirectoryPath)))
+            throw new VBRunTimeException(VBStandardError.FileNotFound);
+    }
+
     internal void SetAttributes(bool hidden, bool system)
     {
         if (hidden == Hidden && system == SystemFiles)

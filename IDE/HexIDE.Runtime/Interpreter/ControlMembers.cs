@@ -286,6 +286,8 @@ internal static class ControlMembers
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (control is ICSharpPropertyBag bag && bag.TrySetProperty(memberIdentifier, value)) return true;
         VBProps.RefuseIfRemoved(control);
+        if (ExpressionExecutor.IsLateBoundMemberRead(variable))
+            value = VB6ControlMembers.ForLateBoundLet(VB6BuiltIns.ControlTypeName(control), memberIdentifier, value);
         if (control is VBOLE ole)
             OleMembers.CheckWrite(ole, memberIdentifier, args, value);
         if (throughObject && control is VBUserControl && FormMembers.IsCoordinateMember(memberIdentifier))

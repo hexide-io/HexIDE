@@ -275,8 +275,8 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         else if (menu is Menu plainBar && control.IsVisible
             && !plainBar.Items.OfType<Control>().Any(other => !ReferenceEquals(other, control) && other.IsVisible))
             AvaloniaInterop.MenuMembers.ChangeBar(plainBar, 0);
-        if (hosts.TryGetValue(index, out var host))
-            host.Children.Remove(control);
+        // Where it sits now: CallByName can have moved it into a Frame since (#7569). hosts keeps where Load puts the next one.
+        (control.Parent as Canvas ?? hosts.GetValueOrDefault(index))?.Children.Remove(control);
         if (menu is not null)
         {
             menu.Items.Remove(control);

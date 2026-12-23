@@ -66,9 +66,11 @@ public static class AvaloniaMethodsInteroperability
     {
         if (ResolveMethod(control, name) is { } method) return (method.Min, method.Max);
         if (ListMembers.IsList(control) && ListMembers.IsExtension(control, name)) return (1, 2);
+        // Both units have a default, though the type library doesn't say so (measured: one argument is enough).
+        if (control is VBPictureBox && RuntimeScale.IsConversion(name)) return (1, 3);
         if (VB6FormMembers.TryGet(name, out var member) && member.IsMethod
             && (name.Equals("Refresh", StringComparison.OrdinalIgnoreCase)
-                || control is VBPictureBox && (RuntimeDrawing.IsMethod(name) || RuntimeScale.IsConversion(name)
+                || control is VBPictureBox && (RuntimeDrawing.IsMethod(name)
                     || name.Equals("TextWidth", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("TextHeight", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("PaintPicture", StringComparison.OrdinalIgnoreCase))))
