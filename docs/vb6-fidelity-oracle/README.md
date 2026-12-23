@@ -816,6 +816,8 @@ added afterwards.
 - [Choosing a menu item leaves Checked to the program (2026-10-18, #1158; measured by #1159)](choosing-a-menu-item-leaves-checked-to-the-program.md#choosing-a-menu-item-leaves-checked-to-the-program-2026-10-18-1158-measured-by-1159)
 - [What VB6 writes for a menu in a .frm (2026-11-16, #4141, IDE)](what-vb6-writes-for-a-menu-in-a-frm.md#what-vb6-writes-for-a-menu-in-a-frm-2026-11-16-4141-ide)
 - [SetFocus (2026-10-15, #1061)](setfocus.md#setfocus-2026-10-15-1061)
+- [Validate, and leaving a control (2026-12-23, #7947 and #7948)](validate-and-leaving-a-control.md#validate-and-leaving-a-control-2026-12-23-7947-and-7948)
+- [A text box's selection and the focus (2026-12-23, SP6)](a-text-boxs-selection-and-the-focus.md#a-text-boxs-selection-and-the-focus-2026-12-23-sp6)
 - [The Line control (2026-10-15, #163)](the-line-control.md#the-line-control-2026-10-15-163)
 - [The filesystem controls in VB6's designer (2026-11-21, #164, SP6)](the-filesystem-controls-in-vb6s-designer.md#the-filesystem-controls-in-vb6s-designer-2026-11-21-164-sp6)
 - [The designer's FileListBox lists files (2026-11-21, #164, SP6)](the-filesystem-controls-in-vb6s-designer.md#the-designers-filelistbox-lists-files-2026-11-21-164-sp6)
