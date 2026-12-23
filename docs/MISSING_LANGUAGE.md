@@ -1437,6 +1437,17 @@ These preparatory binding entries are outside the language-name inventory; its c
 
 These event details are outside the language-name inventory; its counts have not moved.
 
+### Validate and leaving a control (#7947, #7948)
+
+| Name | Detail |
+|---|---|
+| `Validate` | Raised before a person's click, Tab, arrow or access key leaves the last control that took the focus with CausesValidation True, on a form, an MDI child, in a control array, inside a UserControl, on a control made with `Controls.Add` and through `WithEvents`. Cancel stops the whole action, on the in-box OCX controls too, and puts the focus back. `Unload Me` inside it is error 365. [Measured](vb6-fidelity-oracle/validate-and-leaving-a-control.md), 558 steps. **Differs:** hiding or disabling the control with the focus raises none, and a button the handler disables has no Click. |
+| `CausesValidation` | Read from the form file on any control, and read and set in code on the intrinsic controls VB6's type library has it on. In code it's refused on an in-box OCX control. The designer's Properties window lists it only for a scroll bar, a PictureBox and an OLE container. A placed UserControl's reads and assignments in code are still refused. |
+| `ValidateControls` | A form's method: raises the same Validate, and 380 when it cancels. |
+| The order of a click | MouseDown, the old control's LostFocus, the new one's GotFocus, then a button's or list's Click, then MouseUp. **Differs:** a scroll bar's Change and a dropdown list's DropDown come after the focus events, where VB6 has them before. |
+
+These rows are outside the language-name inventory; its counts have not moved.
+
 ### Control Font object (#934)
 
 | Member or surface | Detail |
