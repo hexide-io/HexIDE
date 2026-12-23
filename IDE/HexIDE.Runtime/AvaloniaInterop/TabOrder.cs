@@ -23,13 +23,19 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 /// </summary>
 internal static class TabOrder
 {
+    // Whether a control has a place in the tab order: an Image, Shape, Line, Timer, menu or CommonDialog has none.
     /// <summary>Whether the control has a TabIndex: every control VB6 gives one that HexIDE runs.</summary>
     public static bool HasTabIndex(Control c) =>
+        UsesFormKeyOrder(c) || c is VBToolbar or VBTreeView or VBListView or VBTabStrip or VBRichTextBox or VBMaskEdBox
+            or VBMSFlexGrid or VBFlatScrollBar or VBImageCombo or VBMonthView or VBOLE;
+
+    // #7880 measured the indices. Keep the existing candidates for the form's own keyboard routing.
+    internal static bool UsesFormKeyOrder(Control c) =>
         UserControlMembers.HasTabIndex(c) || c is VBCheckBox or VBComboBox or VBCommandButton or VBFrame or VBScrollBar or VBLabel or VBListBox or VBOptionButton
             or VBPictureBox or VBTextBox or VBProgressBar or VBSlider or VBStatusBar or VBSSTab or VBUpDown or VBAnimation or VBDTPicker;
 
-    /// <summary>Whether the control has a TabStop: those with a TabIndex but the Label, the Frame and the ProgressBar.</summary>
-    public static bool HasTabStop(Control c) => (UserControlMembers.IsUserControl(c) ? UserControlMembers.HasTabStop(c) : HasTabIndex(c)) && c is not (VBLabel or VBFrame or VBProgressBar or VBStatusBar);
+    /// <summary>Whether to use the control's TabStop in initial focus selection and the shared bindings.</summary>
+    public static bool HasTabStop(Control c) => (UserControlMembers.IsUserControl(c) ? UserControlMembers.HasTabStop(c) : UsesFormKeyOrder(c)) && c is not (VBLabel or VBFrame or VBProgressBar or VBStatusBar);
 
     public static int Get(Control c) => KeyboardNavigation.GetTabIndex(c);
 
@@ -38,6 +44,15 @@ internal static class TabOrder
         var last = form.All.Where(c => !ReferenceEquals(c, control) && HasTabIndex(c))
             .Select(Get).Where(index => index < int.MaxValue).DefaultIfEmpty(-1).Max();
         KeyboardNavigation.SetTabIndex(control, last + 1);
+    }
+
+    internal static void CloseGap(Control control, FormControls form)
+    {
+        if (!HasTabIndex(control))
+            return;
+        var index = Get(control);
+        foreach (var other in form.All.Where(c => HasTabIndex(c) && Get(c) > index))
+            KeyboardNavigation.SetTabIndex(other, Get(other) - 1);
     }
 
     /// <summary>Move <paramref name="control"/> to <paramref name="place"/> in its form's order.</summary>

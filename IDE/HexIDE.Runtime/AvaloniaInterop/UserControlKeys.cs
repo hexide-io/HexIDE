@@ -46,7 +46,7 @@ internal static class UserControlKeys
         {
             if (e.Handled)
                 return;
-            var order = form.All.Where(TabOrder.HasTabIndex).OrderBy(TabOrder.Get).ToList();
+            var order = form.All.Where(TabOrder.UsesFormKeyOrder).OrderBy(TabOrder.Get).ToList();
             var focused = form.All.LastOrDefault(c => c.IsKeyboardFocusWithin);
             bool Eligible(Control c) => c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible;
             Control? After(Control from, bool tab = false) => order.Skip(order.IndexOf(from) + 1).Concat(order.Take(order.IndexOf(from) + 1))

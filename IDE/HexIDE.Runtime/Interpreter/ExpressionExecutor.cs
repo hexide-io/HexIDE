@@ -2498,7 +2498,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             // These four are the invisible control's extender, answered by the shared control bindings.
         }
-        else if (variable.Value is ICSharpAsyncProxy proxy)
+        else if (variable.Value is ICSharpAsyncProxy proxy
+            && !(variable.Value is Control tabControl && MemberArgs(member) is null
+                && MemberName(member).Equals("TabIndex", StringComparison.OrdinalIgnoreCase)
+                && TabOrder.HasTabIndex(tabControl)))
             return await AsBound(variable, MemberName(member), async () =>
                 await interpreter.CallProxy(proxy, MemberName(member), await EvaluateMemberArgs(variable, MemberName(member), MemberArgs(member)))
                     ?? throw new VBSubOrFunctionNotDefinedException(MemberName(member)));

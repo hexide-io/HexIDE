@@ -159,7 +159,14 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         elements[index] = control;
         owners.AddOrUpdate(control, this);
         hosts[index] = parent;
-        FormControls?.Loaded(control);
+        if (FormControls is { } form)
+        {
+            form.Loaded(control);
+            // #6701 measured the loaded UserControl taking the next TabIndex after the placed controls.
+            // #7880 measured the same for a TextBox.
+            if (AvaloniaInterop.TabOrder.HasTabIndex(control))
+                AvaloniaInterop.TabOrder.Append(control, form);
+        }
         var placedBeforeEvents = false;
         if (control is VBUserControl userControl && templateControl is VBUserControl attachedTemplate
             && Program is { } program && bag is not null)
@@ -175,9 +182,6 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
             try
             {
                 AvaloniaInterop.UserControlMembers.Configure(control);
-                // #6701 measured the loaded UserControl taking the next TabIndex after the placed controls.
-                if (FormControls is { } form && AvaloniaInterop.TabOrder.HasTabIndex(control))
-                    AvaloniaInterop.TabOrder.Append(control, form);
                 userControl.AttachLike(attachedTemplate, program, tmpl.BaseClass.ClassName);
                 if (AvaloniaInterop.UserControlMembers.Windowless(control))
                 {
