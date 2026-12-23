@@ -782,6 +782,7 @@ added afterwards.
 - [A UserControl's own mouse events with real input (2026-12-23, #7936, `/make`, native and p-code, SP6)](a-usercontrols-own-mouse-events.md)
 - [Clicks on a windowless control, and a handler that changes what's under the pointer (the same day)](a-usercontrols-own-mouse-events.md#clicks-on-a-windowless-control-and-a-handler-that-changes-whats-under-the-pointer-the-same-day)
 - [The focus inside a UserControl: where it goes, and the events (2026-12-23, #8063, `/make`, native and p-code, SP6)](the-focus-inside-a-usercontrol.md)
+- [What a handler reads, and does, while a form comes back or unloads (2026-12-23, #8063, `/make`, native and p-code, SP6)](the-focus-inside-a-usercontrol.md#what-a-handler-reads-and-does-while-a-form-comes-back-or-unloads-2026-12-23-8063-make-native-and-p-code-sp6)
 - [A handler that moves the focus on, shows another form, or unloads its own (2026-12-23, #8063, `/make`, native and p-code, SP6)](the-focus-inside-a-usercontrol.md#a-handler-that-moves-the-focus-on-shows-another-form-or-unloads-its-own-2026-12-23-8063-make-native-and-p-code-sp6)
 - [A UserControl's own keys, and its KeyPreview (2026-12-23, #8195, `/make`, native and p-code, SP6)](a-usercontrols-own-keys-and-keypreview.md)
 - [A click on a Shape or a Line with real input (2026-12-23, #7979, `/make`, native and p-code, SP6)](a-click-on-a-shape-or-a-line.md)

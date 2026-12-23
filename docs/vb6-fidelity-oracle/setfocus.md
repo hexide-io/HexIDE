@@ -167,7 +167,20 @@ logged the same lines.
 | Arr(2), then Form2 shown and active | `Unload Arr(2)` | Arr(2)'s Validate, and **the focus goes to Form1's Cmd1 at once,** from Form2 |
 | Text1 or In1, then Form2 shown modally | Form2 does `Form1.Text1.Enabled = False` or `Form1.Frame1.Visible = False` | when Form2 closes, **Cmd1, the first in the tab order,** not the next. No Validate, and Cmd1 GotFocus alone |
 
-**In HexIDE** a disabled or hidden control that Validate kept counts as the active one, for the form and for `Screen`, but what's typed doesn't reach it. A Text2 that Validate hides isn't given the
-focus. `Unload` on a form that isn't active asks nobody, and the focus stays where it is until that form is active again.
+### With no `Validate` handler on the form
 
-**In HexIDE before #7978:** the control loses the focus and nothing takes it, so the keyboard is dead until a click.
+The first table's 18 programs again, the same day, on a form with no `Validate` handler at all: each logged the same lines, without the Validate ones. Six more:
+
+| Focus in | Statement | Active | After the handler |
+|---|---|---|---|
+| Text1 | `Text1.Visible = False` | Text2 | Text1 LostFocus, Text2 GotFocus |
+| Cmd1 | `Cmd1.Visible = False` ⏎ `Cmd1.Visible = True` | Text1 after each: it doesn't come back | Cmd1 LostFocus, Text1 GotFocus |
+| Text1 | `Text1.Enabled = False` ⏎ `Text1.Enabled = True` ⏎ `Text1.SetFocus` | Text1 | Text1 LostFocus, Text2 GotFocus and LostFocus, Text1 GotFocus |
+| Arr(2), made by `Load` | `Arr(2).Enabled = False` ⏎ `Unload Arr(2)` | Cmd1 after each | Cmd1 GotFocus. **No LostFocus:** Arr(2) has gone by the time it would come |
+| Text1 | `Text1.Enabled = True` ⏎ `Text1.Visible = True` ⏎ `Cmd1.Enabled = False` ⏎ `Text2.Visible = False` | Text1 | nothing |
+| Text1, with everything else disabled | `Text1.Visible = False` ⏎ `Text1.Visible = True` ⏎ `Text1.SetFocus` | **Text1 again once it's visible,** before the SetFocus | Text1 LostFocus, Text1 GotFocus |
+
+Whether the last row's GotFocus is for `Visible = True` or for the `SetFocus` wasn't asked.
+
+**In HexIDE** the focus moves on for these, on the active form (#7978). With a `Validate` that would be asked, on a form that isn't active, on an MDI form or its child and for a UserControl,
+the control loses the focus and nothing takes it, so the keyboard is dead until a click. That was so everywhere before.
