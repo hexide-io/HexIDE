@@ -36,6 +36,7 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
     public bool CanEvaluate => IsActive && !IsEvaluating && !IsBusy && Stop is { } stop &&
         IsCurrent(stop) && SelectedFrame is not null;
     public DapSessionState State { get; private set; } = DapSessionState.Ended;
+    internal string? SessionFaultMessage => session?.Snapshot.Failure?.Message;
     public DapStop? Stop { get; private set; }
     public int? ThreadId { get; private set; }
     public IReadOnlyList<JsonElement> Frames { get; private set; } = [];
@@ -45,6 +46,8 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
     public event Action? Changed;
     public event Action<string>? Output;
     public event Action<string>? Failed;
+
+    internal Action<DapSession>? BeforeStartupThreads { get; set; }
 
     public bool IsCurrent(DapStop stop) => session?.IsCurrent(stop) == true;
     public long WatchVersion => inspectionVersion;
@@ -184,9 +187,21 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             Connection = Connection with { Capabilities = current.Capabilities };
             if (current.Snapshot.State is DapSessionState.Running or DapSessionState.Stopped)
             {
-                var threads = await current.ThreadsAsync(cancellation.Token);
-                if (threads.Body!.Value.GetProperty("threads").GetArrayLength() > 0)
-                    ThreadId ??= threads.Body.Value.GetProperty("threads")[0].GetProperty("id").GetInt32();
+                BeforeStartupThreads?.Invoke(current);
+                try
+                {
+                    var threads = await current.ThreadsAsync(cancellation.Token);
+                    if (threads.Body!.Value.GetProperty("threads").GetArrayLength() > 0)
+                        ThreadId ??= threads.Body.Value.GetProperty("threads")[0].GetProperty("id").GetInt32();
+                }
+                catch (Exception) when (!cancellation.IsCancellationRequested)
+                {
+                    // The program may have ended meanwhile, with its end still behind output not yet read. So read all that came
+                    // before the answer, and only then ask whether it has (#7683). A program still running did fail to start.
+                    try { await current.WaitForDeliveryAsync(); }
+                    catch (IOException) { await current.Completion; }
+                    if (current.Snapshot.State != DapSessionState.Ended) throw;
+                }
             }
             Changed?.Invoke();
             await current.Completion;

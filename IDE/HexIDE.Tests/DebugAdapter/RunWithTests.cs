@@ -268,11 +268,15 @@ public class RunWithTests : IdeCompositionTestBase
         List<(string[] Runners, string Chosen)> asked = [];
         var runner = AskingRunner(Answering(-1, asked), launches, debugger: debugger);
         var tools = NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects);
+        // Pauses and terminal states wake the reply as soon as they arrive. Running uses the whole wait.
+        if (mode != "start-running") tools.LaunchReplyWait = TimeSpan.FromSeconds(60);
         var ct = TestContext.Current.CancellationToken;
         try
         {
             var name = choice == "named" ? "rdcore (from rdcore for hexide)" : null;
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
             var reply = await Task.Run(() => tools.RunProjectAsync(ct, name), ct);
+            TestContext.Current.TestOutputHelper?.WriteLine($"run_project reply in {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} ms");
 
             var succeeded = state != "Faulted";
             reply.Success.Should().Be(succeeded, reply.Error);
