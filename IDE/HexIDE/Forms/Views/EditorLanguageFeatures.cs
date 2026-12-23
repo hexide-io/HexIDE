@@ -49,6 +49,7 @@ internal interface IEditorCompletionRules
     bool IsCompletionBlocked() => false;
     bool TryDeferCompletion(TextDocument document, IReadOnlyList<CompletionEdit> edits, int mainOffset,
         Key key, Func<int, bool> apply) => false;
+    void OnCompletionRefused(Key key) { }
     bool MayOpenCompletion();
     bool LettersOpenCompletion { get; }
     bool LettersSelect { get; }
@@ -59,7 +60,7 @@ internal interface IEditorCompletionRules
     IReadOnlyList<string>? FixedSignatureTriggers { get; }
 }
 
-internal readonly record struct CompletionEdit(int Offset, int Length, string Text);
+internal readonly record struct CompletionEdit(int Offset, int Length, string Text, string? RemovedText = null);
 
 /// <summary>Language-server interactions attached to one text area, with editor-specific editing rules.</summary>
 internal sealed class EditorLanguageFeatures : IDisposable
@@ -728,7 +729,17 @@ internal sealed class VbCompletionData(CompletionItem item, Func<int, int, bool>
 
     public void Complete(AvaloniaEdit.Editing.TextArea textArea, ISegment completionSegment, EventArgs e)
     {
-        if (isCompletionBlocked?.Invoke() == true) return;
+        var acceptingKey = e as KeyEventArgs;
+        if (!TryComplete(textArea, completionSegment, acceptingKey) && acceptingKey is not null)
+        {
+            acceptingKey.Handled = true;
+            rules?.OnCompletionRefused(acceptingKey.Key);
+        }
+    }
+
+    private bool TryComplete(TextArea textArea, ISegment completionSegment, KeyEventArgs? acceptingKey)
+    {
+        if (isCompletionBlocked?.Invoke() == true) return false;
         var document = textArea.Document;
         var mainOffset = completionSegment.Offset;
         var mainLength = completionSegment.Length;
@@ -741,13 +752,13 @@ internal sealed class VbCompletionData(CompletionItem item, Func<int, int, bool>
                 if (range is not null || insert.Start != replace.Start || insert.Start.Line != insert.End.Line
                     || replace.Start.Line != replace.End.Line || insert.End.Character > replace.End.Character
                     || !Resolve(new TextEdit(replace, main.NewText), out _, out _))
-                    return;
+                    return false;
                 range = insert;
             }
-            else if (main.Insert is not null || main.Replace is not null) return;
+            else if (main.Insert is not null || main.Replace is not null) return false;
             range = ReachCaret(range);
             if (range is null || !Resolve(new TextEdit(range, main.NewText), out mainOffset, out mainLength))
-                return;
+                return false;
             mainText = main.NewText;
         }
 
@@ -761,7 +772,7 @@ internal sealed class VbCompletionData(CompletionItem item, Func<int, int, bool>
         var snippet = item.InsertTextFormat == 2
             ? CompletionSnippet.Parse(mainText, CompletionSnippet.Variables(textArea, documentUri?.Invoke()), indentation) : null;
         if (item.InsertTextFormat == 2 && snippet is null)
-            return;
+            return false;
         if (snippet is null && indentation is not null)
             mainText = new CompletionSnippet(mainText, []).AdjustIndentation(indentation).Text;
         mainText = snippet?.Text ?? mainText;
@@ -769,7 +780,7 @@ internal sealed class VbCompletionData(CompletionItem item, Func<int, int, bool>
         foreach (var edit in item.AdditionalTextEdits ?? [])
         {
             if (!Resolve(edit, out var offset, out var length))
-                return;
+                return false;
             edits.Add(new(offset, length, edit.NewText));
         }
 
@@ -781,20 +792,19 @@ internal sealed class VbCompletionData(CompletionItem item, Func<int, int, bool>
             if (isReadOnlyRegion(edit.Offset, edit.Length)
                 || (i > 0 && (edits[i - 1].Offset + edits[i - 1].Length > edit.Offset
                               || edits[i - 1].Offset == edit.Offset)))
-                return;
+                return false;
         }
 
-        var acceptingKey = e as KeyEventArgs;
         if (rules?.TryDeferCompletion(document, edits, mainOffset, acceptingKey?.Key ?? Key.None, Apply) == true)
         {
             if (acceptingKey is not null) acceptingKey.Handled = true;
-            return;
+            return true;
         }
-        Apply(0);
+        return Apply(0);
 
         bool Apply(int prefixChange)
         {
-            if (prefixChange != 0 && edits.Any(edit => isReadOnlyRegion(edit.Offset + prefixChange, edit.Length)))
+            if (edits.Any(edit => isReadOnlyRegion(edit.Offset + prefixChange, edit.Length)))
                 return false;
             var caret = mainOffset + prefixChange + mainText.Length;
             using (document.RunUpdate())

@@ -555,6 +555,109 @@ public class ResetPromptTests : IDisposable
         Prompts().Should().Be(1);
     }
 
+    private const string LinkedSnippet = "${1:Unload} Me\r\nEnd Sub\r\n\r\nPrivate Sub Other()\r\n    $1$0";
+    private const string NestedLinkedSnippet = "${1:${2:Unload}} Me\r\nEnd Sub\r\n\r\nPrivate Sub Other()\r\n    $1$0";
+
+    [AvaloniaTheory]
+    [InlineData(true, LinkedSnippet)]
+    [InlineData(false, LinkedSnippet)]
+    [InlineData(true, NestedLinkedSnippet)]
+    [InlineData(false, NestedLinkedSnippet)]
+    [InlineData(true, null)]
+    [InlineData(false, null)]
+    public async Task A_completion_at_a_deferred_halt_asks_before_writing_a_linked_range(bool single, string? snippet)
+    {
+        var vm = OpenForm(completion: true);
+        debugController.IsSessionActive.Returns(false);
+        if (snippet is null)
+        {
+            vm.ReplaceBody(vm.BufferBody + "\r\nPrivate Sub Other()\r\n    Unload Me\r\nEnd Sub\r\n");
+            vm.Settings.LinkedEditing.Returns(true);
+            lsp.SupportsCapability(Arg.Any<string>(), "linkedEditingRangeProvider").Returns(true);
+            var first = vm.Document.GetLocation(InCode(vm));
+            var second = vm.Document.GetLocation(vm.Document.Text.LastIndexOf("Unload Me", StringComparison.Ordinal));
+            lsp.RequestLinkedEditingRangesAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>())
+                .Returns(new LinkedEditingRanges([RangeAt(first), RangeAt(second)]));
+        }
+        var editor = Show(vm);
+        var offset = InCode(vm) + "Unload".Length;
+        if (snippet is not null)
+        {
+            AcceptChoiceSnippet(editor, InCode(vm), snippet);
+            editor.SelectedText.Should().Be("Unload");
+        }
+        debugController.IsSessionActive.Returns(true);
+        Halt(vm);
+        editor.CaretOffset = offset;
+        editor.TextArea.ClearSelection();
+        if (snippet is null)
+        {
+            var deadline = System.Diagnostics.Stopwatch.StartNew();
+            while (deadline.Elapsed < TimeSpan.FromSeconds(10) && !LinkedRangesAreMarked())
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            LinkedRangesAreMarked().Should().BeTrue();
+        }
+        var before = vm.Document.Text;
+        before.Split("Unload Me", StringSplitOptions.None).Should().HaveCount(3);
+        var body = vm.FormDefinition!.Code;
+        vm.Document.UndoStack.ClearAll();
+
+        await CommitAfterReply(editor, single, new CompletionItem("UnloadForm", CompletionItemKind.Function));
+
+        Prompts().Should().Be(1);
+        vm.Document.Text.Should().Be(before);
+        vm.FormDefinition.Code.Should().Be(body);
+        editor.CaretOffset.Should().Be(offset);
+        vm.Document.UndoStack.CanUndo.Should().BeFalse();
+        Answer(MessageBoxResult.Cancel);
+        vm.Document.Text.Should().Be(before);
+        vm.FormDefinition.Code.Should().Be(body);
+        editor.CaretOffset.Should().Be(offset);
+        debugController.State.Should().Be(DebugState.Paused);
+        Prompts().Should().Be(1);
+
+        bool LinkedRangesAreMarked() => editor.TextArea.TextView.BackgroundRenderers
+            .OfType<HexIDE.Controls.DocumentHighlightRenderer>().Any(renderer => renderer.Segments.Count() == 2);
+
+        static HexIDE.Lsp.Messages.Range RangeAt(TextLocation word) =>
+            new(new(word.Line - 1, word.Column - 1), new(word.Line - 1, word.Column - 1 + "Unload".Length));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_completion_checks_read_only_protection_again_after_OK(bool single)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        var body = vm.FormDefinition!.Code;
+        var prefix = vm.BufferPrefixLength;
+        var offset = InCode(vm) + "Unload".Length;
+        editor.CaretOffset = offset;
+        vm.Document.UndoStack.ClearAll();
+
+        await CommitAfterReply(editor, single, new CompletionItem("UnloadForm", CompletionItemKind.Function));
+
+        Prompts().Should().Be(1);
+        vm.Document.Text.Should().Be(before);
+        vm.FormDefinition.MarkUnfaithfulToSave(UnfaithfulSaveCause.UnreadableDuplicateProperty, "Test form is read-only.");
+        eventBus.Publish(new FormReadOnlyChangedEvent(vm.FormDefinition));
+        vm.IsReadOnly.Should().BeTrue();
+        vm.BufferPrefixLength.Should().Be(prefix);
+        Answer(MessageBoxResult.Ok);
+
+        vm.Document.Text.Should().Be(before);
+        vm.FormDefinition.Code.Should().Be(body);
+        editor.CaretOffset.Should().Be(offset);
+        vm.Document.UndoStack.CanUndo.Should().BeFalse();
+        runner!.IsRunning.Should().BeFalse();
+        Prompts().Should().Be(1);
+    }
+
     [AvaloniaTheory]
     [InlineData(true, MessageBoxResult.Cancel)]
     [InlineData(true, MessageBoxResult.Ok)]
@@ -978,6 +1081,42 @@ public class ResetPromptTests : IDisposable
         Prompts().Should().Be(0);
     }
 
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.Enter)]
+    [InlineData(PhysicalKey.Space)]
+    public async Task A_refused_list_item_consumes_its_accepting_key_in_writable_code(PhysicalKey key)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        var offset = InCode(vm) + "Unload".Length;
+        editor.CaretOffset = offset;
+        vm.Document.UndoStack.ClearAll();
+        var header = vm.Document.GetLocation(InHeader(vm));
+        var protectedRange = new HexIDE.Lsp.Messages.Range(new(header.Line - 1, header.Column - 1),
+            new(header.Line - 1, header.Column));
+        var match = new CompletionItem("UnloadForm", CompletionItemKind.Function,
+            AdditionalTextEdits: [new TextEdit(protectedRange, "x")]);
+        vm.IsReadOnlyRegion(offset, 0).Should().BeFalse();
+        vm.IsReadOnlyRegion(InHeader(vm), 1).Should().BeTrue();
+
+        await CommitAfterReply(editor, single: false, match, key);
+
+        vm.Document.Text.Should().Be(before);
+        editor.CaretOffset.Should().Be(offset);
+        vm.Document.UndoStack.CanUndo.Should().BeFalse();
+        CompletionLists(editor).Should().BeEmpty();
+        Prompts().Should().Be(0);
+
+        PressCompletionKey(key);
+        Prompts().Should().Be(1);
+        Answer(MessageBoxResult.Cancel);
+        vm.Document.Text.Should().Be(before);
+    }
+
     [AvaloniaFact]
     public async Task An_empty_list_insertion_does_not_ask_to_reset()
     {
@@ -1130,6 +1269,37 @@ public class ResetPromptTests : IDisposable
         if (reset) return;
         snippetEditor.TextArea.Focus();
         AssertTabEditsNormally(snippetEditor);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task Cancelling_a_completion_ends_the_snippet_that_was_active_before_the_run(bool single, bool split)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        if (split) editor = Split();
+        editor.TextArea.Focus();
+        AcceptChoiceSnippet(editor, InCode(vm), "${1:Unload} ${2:Here}$0");
+        editor.SelectedText.Should().Be("Unload");
+        await StartInterpreterAtBreakpoint(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        var offset = before.IndexOf("Unload Here", StringComparison.Ordinal) + "Unload".Length;
+        editor.CaretOffset = offset;
+
+        await CommitAfterReply(editor, single, new CompletionItem("UnloadForm", CompletionItemKind.Function));
+
+        Prompts().Should().Be(1);
+        vm.Document.Text.Should().Be(before);
+        editor.CaretOffset.Should().Be(offset);
+        Answer(MessageBoxResult.Cancel);
+        vm.Document.Text.Should().Be(before);
+        AssertRunAfterAnswer(debugger, reset: false);
+        AssertTabEditsNormally(editor);
     }
 
     [AvaloniaFact]
