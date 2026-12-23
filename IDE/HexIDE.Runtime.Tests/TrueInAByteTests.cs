@@ -65,9 +65,9 @@ public class TrueInAByteTests : BaseVBTestFixture
     [InlineData("n = True", "n", "0 | -1")]
     [InlineData("c = True", "c", "0 | -1")]
     [InlineData("", "CInt(True) & CLng(True) & CSng(True) & CDbl(True) & CCur(True) & CDec(True)", "0 | -1-1-1-1-1-1")]
-    // The loop's limit and its step are 255.
-    [InlineData("For b = 250 To True: n = n + 1: Next", "n & \",\" & b", "6 | 6,255")]
-    [InlineData("bo = True: For b = 0 To 255 Step bo: n = n + 1: Next", "n & \",\" & b", "6 | 2,255")]
+    // The loop's limit and its step are 255. A Next that fails under Resume Next never ends the loop, so ten passes do.
+    [InlineData("For b = 250 To True: n = n + 1: If n > 9 Then Exit For\nNext", "n & \",\" & b", "6 | 6,255")]
+    [InlineData("bo = True: For b = 0 To 255 Step bo: n = n + 1: If n > 9 Then Exit For\nNext", "n & \",\" & b", "6 | 2,255")]
     public async Task True_is_255_in_a_Byte(string statement, string read, params string[] expected)
     {
         await Run($"{Declared}{statement}\nDebug.Print Err.Number & \" | \" & {read}\n{Procedures}");
