@@ -641,6 +641,13 @@ public class FormDeserializer
                 if (parent is null && propertyName is "Left" or "Top")
                     savedOuterPosition = true;
 
+                // Before the size limits below, which need the number. Only a control's Left was measured (#4988), so the other
+                // three, whose type is the same, still refuse such a text.
+                if (parent is not null && propertyName == "Left"
+                    && serializedComponent.Type.StartsWith("VB.", StringComparison.OrdinalIgnoreCase))
+                    serializedProperty = new(serializedProperty.Key,
+                        ReadLeft(serializedProperty.Value, rawText, positionScale, measuredScale));
+
                 // VB6 reads measurements as Single and refuses >= 2^31; only Height's negative
                 // refusal is measured (#4096, issuecomment-6915523429). Leave refused lines unset.
                 if (propertyName is "Left" or "Top" or "Width" or "Height"
@@ -2212,6 +2219,17 @@ public class FormDeserializer
         // #4988: the sign above this range depends on the VB6 property type and is unmeasured here.
         return value <= short.MaxValue;
     }
+
+    // What a control's Left holds, once VB6's reading of its text is known: a number for a text that only starts with one, and the
+    // text itself for a number too big for a Single, which is refused as unreadable. Where the container's whole twips aren't
+    // measured the text stays too, since a save would then write the number in its place.
+    private static object ReadLeft(object value, string? rawText, VBScaleMode? scale, bool measuredScale) => value switch
+    {
+        double number when float.IsInfinity((float)number) => rawText ?? value,
+        string text when rawText is [not '"', ..] && FrmNumber.TryReadStart(text, out var start)
+            && WholePositionTwips(start, scale, measuredScale) is not null => start,
+        _ => value,
+    };
 
     // The container's scale decides how a fractional .frm position becomes whole twips: a twips one rounds, and any other
     // truncates toward zero (#4988, oracle PR #5161; #7707, oracle PRs #7749 and #7755 for every scale).

@@ -1641,10 +1641,11 @@ before it SHALL keep its default and be saved as written. VB6 measurements:
 
 ### Requirement: Fractional control positions keep their source text until edited
 
-The `.frm` reader SHALL apply the immediate form or PictureBox's scale to fractional `Left`, `Top`,
-`Width` and `Height`. In twips it SHALL convert to Single and round half to even. In pixels and user
-scale it SHALL truncate toward zero. For a position loaded by these rules, the writer SHALL preserve
-the source line while its value and container are unchanged. Otherwise it SHALL write whole twips.
+The `.frm` reader SHALL turn a control's fractional `Left`, `Top`, `Width` and `Height` into whole twips by
+the scale of the form, PictureBox or Frame it sits in, a Frame's always being twips. It SHALL convert to
+Single, then round half to even in twips and truncate toward zero in any other scale. For a position loaded
+by these rules, the writer SHALL preserve the source line while its value and container are unchanged.
+Otherwise it SHALL write whole twips.
 
 #### Scenario: A fractional position in a twips form
 
@@ -1664,9 +1665,37 @@ and [VB6 IDE save measurements](https://github.com/hexide-io/HexIDE/pull/5916) f
 
 #### Scenario: The saved position is outside the measured rules
 
-- **GIVEN** a control in a Frame or another unmeasured container, a container in scale mode 2 or 4 through 7, or a pixel or user-scale position whose truncation depends on Single precision
+- **GIVEN** a control on a UserControl's or PropertyPage's own surface, or in a container whose `ScaleMode` lines weren't measured
 - **WHEN** the form is loaded and saved
 - **THEN** the position retains its existing handling
+
+### Requirement: A Left whose text only starts with a number reads as VB6 reads it
+
+For a built-in control's `Left` whose text isn't a number, the `.frm` reader SHALL use the longest number the text starts
+with, or 0 where it starts with none, in the shapes of text VB6 was measured on and where whole twips are measured. It SHALL
+refuse any other shape, and any `Left` too big for a Single, keeping its line. While the position is unchanged, a save SHALL
+write the text as it stood.
+
+#### Scenario: A second decimal point
+
+- **GIVEN** a CommandButton with `Left = 1.5.2` in a twips form
+- **WHEN** the form is loaded and saved
+- **THEN** the button's Left holds 2 twips and the save writes `Left = 1.5.2`
+
+#### Scenario: Two signs
+
+- **GIVEN** a CommandButton with `Left = --5`
+- **WHEN** the form is loaded
+- **THEN** the button's Left holds 0 twips and nothing is reported
+
+#### Scenario: A shape VB6 wasn't asked about
+
+- **GIVEN** a CommandButton with `Left = -5.5.5`
+- **WHEN** the form is loaded and saved
+- **THEN** the reader reports an invalid value and the save preserves the line
+
+The examples follow the [VB6 measurements](../../../docs/vb6-fidelity-oracle/more-texts-a-frm-line-can-hold.md) for #4988. What
+isn't measured is [#7893](https://github.com/hexide-io/HexIDE/issues/7893).
 
 ### Requirement: Missing saved size lines use measured VB6 load defaults
 
