@@ -34,6 +34,7 @@ public partial class OptionsViewModel : ObservableObject, IDialog
     private readonly IEventBus _eventBus;
     private readonly Func<string, Task<bool>>? _confirmAddinWithdrawal;
     private readonly Func<IReadOnlyList<HexIDE.Lsp.ServerChatToolsCandidate>>? _serverChatTools;
+    private readonly Func<IOptionsPage?>? _lookPage;
     private readonly string _originalTheme;
     private readonly string _originalLanguage;
     private readonly List<IOptionsPage> _pages = [];
@@ -67,10 +68,12 @@ public partial class OptionsViewModel : ObservableObject, IDialog
                             AddinOptionsService addinOptions, IDeveloperModeService devMode,
                             ILocalizationService localization, IEventBus eventBus, string? initialNodeKey = null, IWindowManager? windows = null,
                             Func<string, Task<bool>>? confirmAddinWithdrawal = null,
-                            Func<IReadOnlyList<HexIDE.Lsp.ServerChatToolsCandidate>>? serverChatTools = null)
+                            Func<IReadOnlyList<HexIDE.Lsp.ServerChatToolsCandidate>>? serverChatTools = null,
+                            Func<IOptionsPage?>? lookPage = null)
     {
         _confirmAddinWithdrawal = confirmAddinWithdrawal;
         _serverChatTools = serverChatTools;
+        _lookPage = lookPage;
         _settings = settings;
         _themeService = themeService;
         _keymapService = keymapService;
@@ -102,7 +105,11 @@ public partial class OptionsViewModel : ObservableObject, IDialog
     {
         var environment = Group("Str.Options.Node.Environment")
             .Add(Leaf(new EnvironmentGeneralPageViewModel(_settings, windows, _localization), "Str.Options.Node.General"))
-            .Add(Leaf(new ThemePageViewModel(_settings, _themeService), "Str.Options.Node.Theme"))
+            .Add(Leaf(new ThemePageViewModel(_settings, _themeService), "Str.Options.Node.Theme"));
+        // Beside the theme, when there's a look to choose (#7491).
+        if (_lookPage?.Invoke() is { } looks)
+            environment.Add(Leaf(looks, "Str.Options.Node.Look"));
+        environment
             .Add(Leaf(new LanguagePageViewModel(_settings, _languageSwitch, _localization, CustomizeLanguage), "Str.Options.Node.Language"))
             .Add(Leaf(new KeymapPageViewModel(_settings, _keymapService, _localization, windows), "Str.Options.Node.Keymap"))
             .Add(Leaf(new ToolbarsPageViewModel(_settings), "Str.Options.Node.Toolbars"));
