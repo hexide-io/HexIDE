@@ -280,12 +280,12 @@ public sealed class FormControls : ICSharpAsyncProxy
 
     private void CloseTabGap(Control gone)
     {
-        if (!HasTabIndex(gone))
+        if (!TabOrder.HasTabIndex(gone))
             return;
-        var tab = KeyboardNavigation.GetTabIndex(gone);
-        foreach (var other in controls.Where(c => HasTabIndex(c) && KeyboardNavigation.GetTabIndex(c) is var index
+        var tab = Avalonia.Input.KeyboardNavigation.GetTabIndex(gone);
+        foreach (var other in controls.Where(c => TabOrder.HasTabIndex(c) && Avalonia.Input.KeyboardNavigation.GetTabIndex(c) is var index
                                                   && index > tab && index < int.MaxValue))
-            KeyboardNavigation.SetTabIndex(other, KeyboardNavigation.GetTabIndex(other) - 1);
+            Avalonia.Input.KeyboardNavigation.SetTabIndex(other, Avalonia.Input.KeyboardNavigation.GetTabIndex(other) - 1);
     }
 
     private Control RemoveTarget(Vb6Value what)

@@ -23,8 +23,7 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 /// </summary>
 internal static class TabOrder
 {
-    // Whether a control has a place in the tab order: an Image, Shape, Line, Timer, menu or CommonDialog has none.
-    /// <summary>Whether the control has a TabIndex: every control VB6 gives one that HexIDE runs.</summary>
+    /// <summary>Whether the control has a TabIndex: every control VB6 gives one that HexIDE runs. An Image, Shape, Line, Timer, menu or CommonDialog has none.</summary>
     public static bool HasTabIndex(Control c) =>
         UsesFormKeyOrder(c) || c is VBToolbar or VBTreeView or VBListView or VBTabStrip or VBRichTextBox or VBMaskEdBox
             or VBMSFlexGrid or VBFlatScrollBar or VBImageCombo or VBMonthView or VBOLE;
