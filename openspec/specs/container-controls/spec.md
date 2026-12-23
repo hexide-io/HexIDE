@@ -102,6 +102,11 @@ controls that happen to overlap it.
 - **THEN** nothing it holds responds to the user
 - **AND** a contained control's Enabled reads False, including through nested containers and Me.Controls
 
+#### Scenario: What has no window keeps its own Enabled
+- **WHEN** a program disables a form, a container or a menu
+- **THEN** a Timer and a menu item read the Enabled they were given (#7970)
+- **AND** every other control on a disabled form reads False
+
 #### Scenario: An ordinary form loads with a disabled Frame or PictureBox
 - **WHEN** a program reads Enabled on an UpDown in a Frame or PictureBox saved disabled, or on a FlatScrollBar in a Frame saved disabled
 - **THEN** it reads False in Form_Load and after Show

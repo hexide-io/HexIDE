@@ -32,6 +32,14 @@ public class VBOptionButton : RadioButton
         set => SetValue(ValueProperty, value);
     }
 
+    // An option takes the focus first, which selects it, and its Click follows its GotFocus (measured, #7947).
+    protected override void OnAccessKey(Avalonia.Interactivity.RoutedEventArgs e) => AvaloniaInterop.FocusMoves.ByUser(this, () =>
+    {
+        Focus();
+        if (IsChecked != true)
+            base.OnAccessKey(e);
+    });
+
     static VBOptionButton()
     {
         ControlKeyEvents.Attach<VBOptionButton>();
@@ -60,7 +68,7 @@ public class VBOptionButton : RadioButton
             if (!option.clickAfterFocus)
                 return;
             option.clickAfterFocus = false;
-            option.ExecuteSub(ComponentBaseClass.ClickEvent);
+            AvaloniaInterop.PressOrder.Raise(() => option.ExecuteSub(ComponentBaseClass.ClickEvent));
         }, handledEventsToo: true);
         // The TabStop the form or code gave it, kept apart from the stop the group allows.
         KeyboardNavigation.IsTabStopProperty.Changed.AddClassHandler<VBOptionButton>((option, e) =>

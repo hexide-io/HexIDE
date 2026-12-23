@@ -436,3 +436,90 @@ Thirteen false acceptances retired, no regressions. The general lesson is the on
 recording from a new direction: the fix that follows from the diagnosis is not always the fix that fits the
 code, and the cheapest way to find out is to try it and count.
 
+### A name and a colon that aren't at the start of a line (2026-12-23, #7969)
+
+VB6 SP6, `/make`, native code and p-code alike. Each row is a program of its own, with `Sub Foo()` printing "Foo" and `Out` printing
+its argument. `Foo:` is a label only where nothing but a line number stands before it on its line. Anywhere else it calls `Foo`,
+whatever the colon before it follows.
+
+| Written | VB6 prints | HexIDE before #7969 |
+|---|---|---|
+| `Case 1: Foo: Out "a"`, and `Case Else: Foo: Out "a"` | Foo, a | a |
+| `Else: Foo: Out "a"` in a block If | Foo, a | a |
+| `Do: Foo: z = z + 1: Loop Until z > 1` | Foo, Foo | nothing |
+| `While z < 2: Foo: z = z + 1: Wend`, and `Do While` | Foo, Foo | nothing |
+| `For i = 1 To 2: Foo: Out "a": Next` | Foo, a, Foo, a | a, a |
+| `With Err: Foo: Out "a": End With` | Foo, a | a |
+| `Sub One(): Foo: Out "a": End Sub` | Foo, a | a |
+| `10: Foo: Out "a"` | Foo, a | a |
+| `: Foo: Out "a"` | Foo, a | a |
+| `Case 1: Foo:`, `z = 1: Foo:`, `If True Then Foo:`, `End With: Foo:`, with nothing after the last colon | Foo | nothing |
+| `Case 1: Bar: Foo: Bar: Out "a"` | Bar, Foo, Bar, a | Foo, Bar, a |
+| `Case 1: Reset: …`, with a file open | the file is closed: `Print #1` then raises 52 | it stayed open |
+| `z = 1: Foo: Out "a"`, `z = 1:: Foo: Out "a"`, `Here: Foo: Out "a"` | Foo, a | the same |
+| `If True Then Foo: Out "a"`, `Else Foo: Out "a"` on one line | Foo, a | the same |
+| `End Select: Foo: Out "a"`, and after `End If`, `Next`, `Loop` and `Wend` | Foo, a | the same |
+
+**A continued line is one line.** `Foo:` at the start of its second half is a call, as in `Case 1: _` ⏎ `Foo: Out "a"`, `z = 1: _` ⏎
+`Foo: Out "a"` and `If True Then _` ⏎ `Foo: Out "a"`. After a line that holds only ` _`, it's still at the start, and a label. So it
+is after `10 _`.
+
+**These are labels:** `Foo: Out "a"` after any spaces and tabs, `10 Foo: Out "a"`, `10<tab>Foo: Out "a"`, `Foo _` ⏎ `: Out "a"`, and
+`Foo:` on the line below a `Case 1:`, with a remark after that colon or without. `GoTo`, `GoSub`, `On Error GoTo`, `On 1 GoTo` and
+`Resume` all reach one. `Reset:` at the start of a line is one too, and the file stays open.
+
+**On the line that closes a block** a call after a colon is the body's last statement, and the closing word still closes it. `n` is how
+often the body runs. It's the same for `Loop`, `Wend`, `End With`, `End If`, `End Select` and the next `Case`.
+
+| Written | VB6 prints | HexIDE before #7969 |
+|---|---|---|
+| `For i = 1 To 1` ⏎ `10: Foo: Next`, and `: Foo: Next` | Foo | nothing |
+| the same with `For i = 1 To 0` | nothing | the same |
+| `For i = 1 To 1`, `For j = 1 To 2` ⏎ `10: Foo: Next j, i` | Foo, Foo | nothing |
+| `For i = 1 To 2` ⏎ `z = 1` ⏎ `10: Foo: Next` | Foo, Foo | nothing |
+| `10 Skip: Next` | nothing: `Skip` is a label | the same |
+| `: Skip: Next`, with no `Sub Skip` | **"Sub or Function not defined"** | took it for a label |
+| `For i = 1 To 2` ⏎ `GoTo 10` ⏎ `10: Foo: Next` | Foo, Foo | nothing |
+| `10: Foo: Else`, `: Foo: Else`, and with `ElseIf True Then` | **"Syntax error"** | ran, without Foo |
+
+**`Else` ends the Then part of a single-line `If`, whatever stands before it.** `Sub Bar(Optional ByVal v As Variant)` prints "Bar", or "Bar!"
+when it's given something.
+
+| Written | True | False | HexIDE before #7969 |
+|---|---|---|---|
+| `If x Then Bar Else: Foo: Out "e"`, and with `Module1.Bar` | Bar | Foo, e | Bar!, Foo, e when True, and nothing when False |
+| `If x Then Randomize Else: Foo: Out "e"`, and with `DoEvents` | nothing | Foo, e | Foo, e when True, and nothing when False |
+| the same ending in `Else: Foo:`, after `Bar`, `Beep`, `Reset`, `Exit Sub`, `z = 1`, `Print #1,` or `Write #1,` | | Foo | nothing when False |
+| `If x Then Bar Else` | Bar | nothing | Bar! when True |
+| `If True Then Resume Else: Foo:` in a handler | resumes | | wouldn't run |
+| `If x Then Close Else: Foo:` | **"Syntax error"** | | ran |
+| the same ending after `Print #1, "x";`, `Print #1, "x",`, `Erase a`, `For i = 1 To 2: z = z + 1: Next i`, `Do: … Loop Until z > 1`, `While … Wend` or `With Err: z = 1: End With` | nothing | Foo | nothing when False |
+| the same after a bare `Next`, of a `For` or a `For Each`, after `Bar 1,`, or after `z = 1: End` | **"Syntax error"** | **"Syntax error"** | ran, and without Foo |
+| `If x Then If True Then Bar Else: Foo:` | Bar | nothing: the `Else` is the inner `If`'s | Bar! when True |
+
+**`Else` is no name, but for a member's or a Type's field.** Each of these is a line of its own.
+
+| Written | VB6 | HexIDE before #7969 |
+|---|---|---|
+| `z = Else`, `Dim Else`, `o.Add Else:=1`, and `Else = 1` in an Enum | "Syntax error", and in the Enum "Expected: line number or label or statement or end of statement" | took all four |
+| `o.Else`, `o.Else = 1`, `z = o.Else`, `z = o.ElseIf`, `z = o.If` and `z = o.[Else]`, with `o` a Collection held As Object | builds, and raises 438 | the same |
+| `c!Else` and `c![Else]`, for a Collection's item with the key "Else" | the item | the same |
+| `Else As Long`, a field of a Private Type | builds | the same |
+| `Dim Else As Long`, `Dim ElseIf As Long`, `Static Else As Long`, `Const Else As Long = 1`, and `Sub Q(Else As Long)` | "Syntax error" | took them |
+| `[Else] As Long`, the same | "Expected: expression or end of statement" | took it |
+| `[Else] = 7` in an Enum `T`, read as `T.[Else]` and as `[Else]` | 7 both times | the same |
+
+**`10 Out "a"` after a colon** is a "Syntax error", as `: 10 Out "a"`, `z = 1: 10 Out "a"` and `: 10 Next`. `10:: Out "a"` and
+`10:: Foo: Out "a"` run, and so does `Here:: Foo: Out "a"`, which prints Foo and a.
+
+**A `Rem` right after the colon** changes nothing: `Foo:Rem note` at the start of a line is a label, that `GoTo` reaches, and `z = 1: Foo:Rem note`
+calls Foo.
+
+**HexIDE still differs** in some of these:
+- It runs what VB6 won't build: the `Else`, `ElseIf` and `Close` rows, the bare `Next`, `Bar 1,` when x is False, `z = 1: End`,
+  `: 10 Out "a"`, `[Else]` as a Type's field, and `Else` where `As` follows it outside a Type.
+- It takes `Foo:Rem note` for a call, as it did before (#8016).
+- `GoTo 10` to `10: Foo: Next` is "Label not defined", as a jump to any statement inside a block is (#8047). Before, it ran without Foo.
+
+**The colon after a line number decides.** `10 Foo: Out "a"` is a number and a label. `10: Foo: Out "a"` is a number and a call, so
+`GoTo 10` runs the call and `GoTo Foo` is "Label not defined". So it is for `: Foo:` and `z = 1: _` ⏎ `Foo:`.

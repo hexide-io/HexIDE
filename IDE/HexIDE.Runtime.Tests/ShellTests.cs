@@ -6,6 +6,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading.Tasks;
 using HexIDE.IDE;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -149,12 +150,121 @@ public class ShellTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value((long)error)]);
     }
 
-    [Fact]
-    public async Task OtherLiveObjectsRemainUnmeasured()
+    // An object's default member is VB6's PathName, and isn't read yet (#8046). Nothing may start meanwhile.
+    [Theory]
+    [InlineData("Shell o, 0")]
+    [InlineData("shell o, 0")]
+    [InlineData("Shell \"nosuchprogram_x.exe\", o")]
+    public async Task ClassDefaultRefusesWithoutStartingAProcess(string statement)
     {
-        Func<Task> run = () => RunClasses("Dim o As New Widget\nShell o",
-            ("Widget", "Public Property Get Value() As String\nAttribute Value.VB_UserMemId = 0\nValue = \"missing.exe\"\nEnd Property"));
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*PathName default member*#4406*");
+        var before = ShellLaunches.All;
+        Func<Task> run = () => RunClasses("Dim o As New Widget\n" + statement,
+            ("Widget", $"Public Property Get Value() As String\nAttribute Value.VB_UserMemId = 0\nValue = {Literal(Command)}\nEnd Property"));
+        await run.Should().ThrowAsync<Exception>();
+        ShellLaunches.All.Should().Equal(before);
+    }
+
+    // vb6.exe SP6, native and p-code: docs/vb6-fidelity-oracle/shell.md (oracle PR #7811, issue #7829).
+    [Fact]
+    public async Task FormIs450()
+    {
+        const string code = "On Error Resume Next\nShell Me, 0\nDebug.Print Err.Number";
+        var vb = new BasicInterpreter(new MockStdLib(debug), context, rootEnv, code,
+            primaryKind: InterpreterModuleKind.Form);
+        context.AllocVariable(rootEnv, "Me", Vb6Value.NewObject(vb.NewFormInstance(vb.PrimaryModule)));
+        await vb.Execute();
+        AssertDebugLog([new Vb6Value(450L)]);
+    }
+
+    [Fact]
+    public async Task ControlRefusesWithoutStartingAProcess()
+    {
+        context.AllocVariable(rootEnv, "Text1", new Vb6Value(new VBTextBox { Text = Command }));
+        var before = ShellLaunches.All;
+        Func<Task> run = () => Run("Shell Text1, 0");
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#790*");
+        ShellLaunches.All.Should().Equal(before);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EmptyProgramNameIs5(bool leadingTab)
+    {
+        var before = ShellLaunches.All;
+        var expression = leadingTab ? $"Chr(9) & {Literal(Command)}" : Literal("\"\"");
+        await Run($"On Error Resume Next\nShell {expression}, 0\nDebug.Print Err.Number");
+        AssertDebugLog([new Vb6Value(5L)]);
+        ShellLaunches.All.Should().Equal(before);
+    }
+
+    // The child writes its arguments down, so a suffix that reached it would show (#7829).
+    [Fact]
+    public async Task NulEndsCommand()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hexide-shell-{Guid.NewGuid():N}.txt");
+        var command = OperatingSystem.IsWindows()
+            ? $"cmd /c >\"{path}\" echo kept"
+            : $"/bin/sh -c \"echo $0 $* >{path}\" kept";
+        try
+        {
+            await Run($"Debug.Print Shell({Literal(command)} & Chr(0) & \" ignored\", 0)");
+            await AssertMeasuredLaunch();
+            ShellLaunches.All.Last().Command.Should().Be(command);
+            (await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken)).Trim().Should().Be("kept");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task CommandWith32000ArgumentCharactersStarts()
+    {
+        await Run($"Debug.Print Shell({Literal(Command)} & \" \" & String$(32000, \"x\"), 0)");
+        await AssertMeasuredLaunch();
+    }
+
+    [Fact]
+    public async Task CommandWith40000ArgumentCharactersIs5()
+    {
+        await Run($"On Error Resume Next\nShell {Literal(Command)} & \" \" & String$(40000, \"x\"), 0\nDebug.Print Err.Number");
+        AssertDebugLog([new Vb6Value(5L)]);
+    }
+
+    [Theory]
+    [InlineData(2, 53)]
+    [InlineData(3, 53)]
+    [InlineData(5, 5)]
+    [InlineData(87, 5)]
+    [InlineData(193, 5)]
+    [InlineData(206, 5)]
+    [InlineData(216, 5)]
+    [InlineData(740, 5)]
+    public void MeasuredWindowsLaunchError(int nativeError, int error) =>
+        VB6BuiltIns.ShellWindowsLaunchError(nativeError).ErrNo.Should().Be(error);
+
+    [Fact]
+    public void UnmeasuredWindowsLaunchErrorRefuses()
+    {
+        var map = () => VB6BuiltIns.ShellWindowsLaunchError(123);
+        map.Should().Throw<NotImplementedException>().WithMessage("*process launch error 123*#8046*");
+    }
+
+    private async Task AssertMeasuredLaunch()
+    {
+        var launch = ShellLaunches.All.Last();
+        try
+        {
+            launch.ProcessId.Should().BeGreaterThan(0);
+            launch.WindowStyle.Should().Be(0);
+            AssertDebugLog([new Vb6Value((double)launch.ProcessId)]);
+        }
+        finally
+        {
+            await WaitForHelper(launch.ProcessId);
+        }
     }
 
     [UnixOnlyFact]
@@ -303,7 +413,7 @@ public class ShellTests : BaseVBTestFixture
             if (!OperatingSystem.IsWindows())
                 File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
             Func<Task> run = () => Run($"Shell {Literal(path)}, 1");
-            await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*process launch error 2*#4406*");
+            await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*process launch error 2*#8046*");
         }
         finally
         {

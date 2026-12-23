@@ -246,3 +246,46 @@ Check2 at 240, 960 inside Frame1. What VB6 had selected was read from the Proper
 - **An SSTab showing a tab other than its first.**
 - **A selection that holds the form** and a control.
 - **Which control a cut or a Delete selects,** beyond the two cases above.
+
+## What a paste names a control, an array element included (2026-12-23, #1480, design-time, IDE, SP6)
+
+**The question.** The rows above are copies onto the same form. What does a cut and pasted control come back as, what about an
+element of a control array, and what about a paste into another form? (hexide-docs, sitting 9, for hexide-frm.)
+
+**The probe.** `Form1` holds `cmdA(0)`, `cmdA(1)`, `Command1`, `Command2`, `cmdOK`, and `Frame1` with `chkB(0)` and `chkB(1)`. `Form2` holds `Command1` and `cmdOK`.
+Each control's caption is its own name, so a copy shows its source. Real clicks and keys, a fresh project for each row, No to every
+question. Names and Index are from the saved files.
+
+| Did | Pasted into | Asked | The paste became |
+|---|---|---|---|
+| cut `cmdA(1)` | Form1 | nothing | **`cmdA(1)`** |
+| cut `cmdA(0)` | Form1 | nothing | `cmdA(0)` |
+| copied `cmdA(1)` | Form1 | **nothing** | **`cmdA(2)`** |
+| cut `cmdA(1)`, pasted twice | Form1 | nothing | `cmdA(1)`, then `cmdA(2)` |
+| copied `cmdA(1)` | Form2 | nothing | **`cmdA(1)`, with its Index,** though Form2 had no `cmdA` |
+| copied `Command2` | Form2 | nothing | `Command2` |
+| copied `Command1` and `Command2` | Form2 | twice | `Command1`'s copy is `Command2`, and `Command2`'s is `Command3` |
+| cut `Frame1` | Form1 | nothing | `Frame1`, holding `chkB(0)` and `chkB(1)` |
+| cut `Command2` | Form1 | nothing | `Command2` |
+
+- **A free name is kept, and a free Index with it.** So event code for a cut control runs again after the paste.
+- **An array element never asks.** Where its Index is taken it takes another. These rows can't tell the lowest free one from one past
+  the highest.
+- **Names are settled one control at a time.** Form2 had no `Command2`, and `Command2`'s copy was asked about because `Command1`'s copy had just
+  taken the name.
+- **TabIndex:** the cut closes its gap, and the paste takes the next after the highest, as above.
+- **In the file,** each paste is written first on its form. A cut Frame's two boxes came back in the other order, `chkB(1)` before `chkB(0)`, with
+  their TabIndexes in the old one.
+
+**Not measured:** Yes to any question, and an array with a gap in it.
+
+### An array with a gap in it (2026-12-23, #1480, design-time, IDE, SP6)
+
+The question the section above left: is the Index a copy takes the lowest free one, or one past the highest? (hexide-docs, sitting 9.)
+
+| On the form | Copied | Pasted, in order |
+|---|---|---|
+| `cmdA(0)`, `cmdA(4)` | `cmdA(0)` | `cmdA(1)`, `cmdA(2)`, `cmdA(3)`, then **`cmdA(5)`** |
+| `cmdA(2)`, `cmdA(4)` | `cmdA(2)` | **`cmdA(0)`**, `cmdA(1)`, `cmdA(3)` |
+
+**The lowest free one, from 0.** With the rows above, a paste keeps its own Index where that's free, and otherwise takes the lowest that is. It never asked.

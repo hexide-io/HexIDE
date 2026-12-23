@@ -133,3 +133,18 @@ hold it? (hexide-docs, on the Win10 guest. The IDE and both builds agreed.)
 - **`CInt(e)` works and `n = e` doesn't.** An explicit conversion takes the number out of an Error value, and an
   assignment never does.
 - **`CDate` and `CDec` part from the other conversions:** they refuse it.
+
+### An Error value as a function's argument (2026-12-23, #7992, `/make`, native and p-code, SP6, and the IDE)
+
+**The question.** `CInt(CVErr(5))` is 5, above. Do the built-in functions take the number out of an Error value the same way?
+(hexide-docs, sitting 9, for rdcore.)
+
+**No: 13, Type mismatch, in every one of these.**
+
+- `UBound(b, CVErr(1))`, `UBound(b, CVErr(2))` and `LBound(b, CVErr(1))`, with `Dim b(1 To 3) As Long`
+- `RGB(CVErr(5), 0, 0)`, `RGB(0, CVErr(5), 0)` and `QBColor(CVErr(5))`
+- `Partition(CVErr(5), 0, 10, 2)` and `Partition(5, CVErr(0), 10, 2)`
+- `FormatNumber(1, CVErr(2))`, `FormatPercent(1, 0, CVErr(1))` and `FormatDateTime(#1/2/2003#, CVErr(1))`
+- `StrComp("a", "A", CVErr(1))`, `InStr(1, "aA", "A", CVErr(1))` and `Filter(Array("a"), "A", True, CVErr(1))`
+- `Error(CVErr(5))` and `Error$(CVErr(5))`
+- `Format(CVErr(5))`, `Format(1, CVErr(5))`, `Chr$(CVErr(65))` and `String$(2, CVErr(65))`

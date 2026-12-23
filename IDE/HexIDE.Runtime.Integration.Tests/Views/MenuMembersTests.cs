@@ -71,6 +71,30 @@ public class MenuMembersTests : WindowTestFixture
         printed.Should().Equal("Menu Object Menu Menu", "0 2 3", "&Beginner|True|True|True", "Boolean String", "- True False");
     }
 
+    // menus-at-run-time-and-the-menu-bar.md, VB6 SP6, native and p-code: the menu above greys, and what's in it still reads its own.
+    [AvaloniaFact]
+    public async Task Enabled_is_the_menus_own_under_a_disabled_menu()
+    {
+        const string read = "Debug.Print mnuGame.Enabled & mnuNew.Enabled & mnuSep1.Enabled & mnuLevel(1).Enabled\r\n";
+        var printed = await Printed(read + "mnuGame.Enabled = False\r\n" + read + "mnuNew.Enabled = False\r\n" + read
+            + "mnuGame.Enabled = True\r\n" + read);
+        printed.Should().Equal("TrueTrueTrueTrue", "FalseTrueTrueTrue", "FalseFalseTrueTrue", "TrueFalseTrueTrue");
+    }
+
+    // The same page: 387 is for the value it can't have. The one it has already is taken.
+    [AvaloniaTheory]
+    [InlineData("mnuGame.Checked = False", "0")]
+    [InlineData("mnuGame.Checked = True", "387")]
+    [InlineData("mnuSep1.Checked = False", "0")]
+    [InlineData("mnuSep1.Checked = True", "387")]
+    [InlineData("mnuSep1.Enabled = True", "0")]
+    [InlineData("mnuSep1.Enabled = False", "387")]
+    public async Task A_menu_refuses_only_the_value_it_cannot_have(string statement, string error)
+    {
+        var printed = await Printed("On Error Resume Next\r\n" + statement + "\r\nDebug.Print CStr(Err.Number)");
+        printed.Should().Equal(error);
+    }
+
     [AvaloniaFact]
     public async Task A_menu_is_written_as_vb6_exe_wrote_it()
     {

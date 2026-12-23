@@ -74,6 +74,8 @@ public static class PackageVerification
 
         if (manifest is null || string.IsNullOrEmpty(manifest.Entry))
             return new(PackageVerdict.Untrusted, manifest, null, null, "addin.json invalid (no entry)") { ManifestHash = manifestHash };
+        if (!manifest.ListsItsFiles)
+            return new(PackageVerdict.Untrusted, manifest, null, null, "addin.json invalid (no list of its files)") { ManifestHash = manifestHash };
 
         // Carry the manifest + hash on every result so developer mode can still resolve and identify
         // the entry even when verification fails.

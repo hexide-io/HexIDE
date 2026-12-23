@@ -1473,7 +1473,7 @@ public partial class ProjectService : IProjectService
     {
         if (path is null || project.WorkingDirectory is not { } scratch)
             return false;
-        var relative = Path.GetRelativePath(scratch, path);
+        var relative = LocalPath.RelativePath(LocalPath.Comparable(scratch), LocalPath.Comparable(path));
         return !Path.IsPathRooted(relative) && relative != ".."
             && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
@@ -3940,7 +3940,8 @@ public partial class ProjectService : IProjectService
                 documents,
                 projectPath,
                 IsInScratchFolder(project), projectFileEdit,
-                project.AbsolutePath is not null && GroupFileFor([], project) is { } groupFile ? Path.GetFullPath(groupFile) : null));
+                project.AbsolutePath is not null && GroupFileFor([], project) is { } groupFile
+                    ? LocalPath.Comparable(groupFile, LocalPath.ShareOf(Path.GetDirectoryName(LocalPath.FullPath(groupFile)))) : null));
         }
         return captured;
     }

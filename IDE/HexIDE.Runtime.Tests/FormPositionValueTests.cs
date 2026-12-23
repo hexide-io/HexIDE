@@ -25,6 +25,144 @@ public class FormPositionValueTests
     private static FormDefinition Load(string source) => new FormDeserializer().Deserialize(
         new ProjectDefinition(VBProjectType.EXE, "P"), source, new NullSink())!;
 
+    private sealed class Sink : IDeserializeErrorSink
+    {
+        public List<string> Errors { get; } = [];
+        public void LogError(string error) => Errors.Add(error);
+    }
+
+    private static string Buttons(string container, params string[] lefts) => "VERSION 5.00\r\nBegin VB.Form Form1 \r\n" + ClientSize
+        + container + string.Concat(lefts.Select((left, i) => $"   Begin VB.CommandButton K{i} \r\n{HeightLine}\r\n      Left            =   {left}\r\n      Width           =   1215\r\n   End\r\n"))
+        + (container.Contains("Begin ") ? "   End\r\n" : "") + "End\r\n";
+
+    private static double LeftTwips(FormDefinition form, string name) => Math.Round(
+        form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == name)
+            .GetPropertyOrDefault(VBProperties.LeftProperty) * VBScaleModeExtensions.PixelToTwips, 6);
+
+    // Every Left that VB6 accepted, native code and p-code alike, from the two oracle pages: "What an accepted text reads as" in
+    // a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md, and more-texts-a-frm-line-can-hold.md.
+    public static TheoryData<string, double> AcceptedLefts => new()
+    {
+        { "--5", 0 }, { "---5", 0 }, { "--5.5", 0 }, { "1.5.2", 2 }, { "1.5.2.", 2 }, { "1.2.3.4", 1 }, { "1..5", 1 },
+        { "5-", 5 }, { "+5", 5 }, { "5e", 5 }, { "5.", 5 }, { "1e", 1 }, { ".5", 0 }, { "1e3", 1000 }, { "-5", -5 },
+        { "5E", 5 }, { "+-5", 0 }, { "1e2e3", 100 }, { "5e2", 500 }, { "-+5", 0 }, { ".e5", 0 }, { "5E2", 500 }, { "++5", 0 },
+        { "e5", 0 }, { "5e+2", 500 }, { ".5.5", 0 }, { ".", 0 }, { "5e-1", 0 }, { "5..", 5 }, { "-", 0 }, { "1e+", 1 },
+        { "1.5e", 2 }, { "+", 0 }, { "1e-", 1 }, { "5-5", 5 }, { "-.", 0 }, { "5.e2", 500 }, { "5+", 5 }, { "-5-", -5 },
+        { "1.2.3e2", 1 }, { "1-2", 1 }, { "--5.5e1", 0 }, { "00012", 12 },
+    };
+
+    [Theory]
+    [MemberData(nameof(AcceptedLefts))]
+    public void A_Left_is_the_number_its_text_starts_with_and_an_untouched_form_keeps_the_text(string text, double twips)
+    {
+        var sink = new Sink();
+        var source = Buttons("", text + "  'source");
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink)!;
+
+        LeftTwips(form, "K0").Should().Be(twips);
+        sink.Errors.Should().BeEmpty();
+        form.CanSaveFaithfully.Should().BeTrue();
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Be(source);
+    }
+
+    // The reader's list and the measured rows say the same, so neither can grow alone.
+    [Fact]
+    public void Only_the_shapes_of_measured_texts_are_read()
+    {
+        var measured = AcceptedLefts.Select(row => row.Data.Item1)
+            .Where(text => !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _));
+
+        FrmNumber.MeasuredStarts.Should().BeEquivalentTo(measured.Select(text => FrmNumber.Shape(text)).Distinct());
+    }
+
+    // VB6's rule would give each of these a value, and VB6 wasn't asked. Add one to AcceptedLefts once it has been.
+    [Theory]
+    [InlineData("--")]
+    [InlineData("----5")]
+    [InlineData("--.5")]
+    [InlineData("--5-")]
+    [InlineData("-5.5.5")]
+    [InlineData("+5-")]
+    [InlineData("1.5-")]
+    [InlineData("5--")]
+    [InlineData("-5e")]
+    [InlineData("5E+")]
+    [InlineData("5E2E3")]
+    [InlineData("1.5e+")]
+    [InlineData("5e+-2")]
+    [InlineData("1e2-")]
+    [InlineData("5e5.5")]
+    [InlineData("-e5")]
+    [InlineData("E5")]
+    [InlineData("e")]
+    [InlineData("..")]
+    [InlineData("..5")]
+    [InlineData("1.2.3.4.5")]
+    public void A_shape_VB6_wasnt_asked_about_is_still_refused_and_kept(string text) =>
+        A_Left_that_VB6_refuses_is_logged_and_keeps_its_line(text);
+
+    // Too big for a Single, or holding a character no number has. The last four are refused as before, and not measured.
+    [Theory]
+    [InlineData("1e39")]
+    [InlineData("-1e39")]
+    [InlineData("(5)")]
+    [InlineData("NaN")]
+    [InlineData("&H10")]
+    [InlineData("1,5")]
+    [InlineData("1D2")]
+    [InlineData("5abc")]
+    [InlineData("\"500\"")]
+    [InlineData("1e39-")]
+    [InlineData("5e&")]
+    [InlineData("\"5-\"")]
+    [InlineData("5\u0665")]
+    public void A_Left_that_VB6_refuses_is_logged_and_keeps_its_line(string text)
+    {
+        var sink = new Sink();
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), Buttons("", text), sink)!;
+
+        LeftTwips(form, "K0").Should().Be(0);
+        sink.Errors.Should().Equal("Property Left in K0 had an invalid value.");
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Contain($"Left            =   {text}\r\n");
+    }
+
+    // The two measured rules together: the number at the start, then the container's whole twips. VB6 wasn't asked for the pair.
+    [Theory]
+    [InlineData("   Begin VB.Frame Box \r\n      Height          =   600\r\n      Width           =   600\r\n", "1.5.2", 2)]
+    [InlineData("   Begin VB.PictureBox Box \r\n      Height          =   600\r\n      ScaleMode       =   3  'Pixel\r\n      Width           =   600\r\n", "1.5.2", 1)]
+    [InlineData("   Begin VB.PictureBox Box \r\n      Height          =   600\r\n      Width           =   600\r\n", "1.5.2", 2)]
+    public void In_a_container_the_number_becomes_that_containers_whole_twips(string container, string text, double twips)
+    {
+        var source = Buttons(container, text);
+        var form = Load(source);
+
+        LeftTwips(form, "K0").Should().Be(twips);
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Contain($"Left            =   {text}\r\n");
+    }
+
+    // Where a fraction's own rule isn't measured, neither is this, and the number alone would replace the text on a save.
+    [Fact]
+    public void On_a_UserControl_such_a_text_is_still_refused_and_kept()
+    {
+        var sink = new Sink();
+        var source = Buttons("", "1.5.2").Replace("VB.Form Form1", "VB.UserControl Form1");
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink)!;
+
+        sink.Errors.Should().Equal("Property Left in K0 had an invalid value.");
+        new FormSerializer().Serialize(form, "Form1.ctl").frmText.Should().Contain("Left            =   1.5.2\r\n");
+    }
+
+    // VB6 takes each line it can read in turn, and it can read both of these.
+    [Fact]
+    public void Of_two_lines_the_last_decides_though_its_text_only_starts_with_a_number()
+    {
+        var form = Load(Buttons("", "100\r\n      Left            =   7-"));
+
+        LeftTwips(form, "K0").Should().Be(7);
+        form.CanSaveFaithfully.Should().BeTrue();
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Be(Buttons("", "7-"));
+    }
+
     [Fact]
     public void Unchanged_fractional_positions_save_byte_for_byte()
     {

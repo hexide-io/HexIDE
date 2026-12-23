@@ -4,7 +4,9 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using Avalonia.Controls;
 using HexIDE.IDE;
+using HexIDE.Runtime.AvaloniaInterop;
 
 namespace HexIDE.Runtime.Interpreter;
 
@@ -21,9 +23,11 @@ public partial class VB6BuiltIns
         {
             if (args[0].Value is null)
                 throw new VBRunTimeException(VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-            if (args[0].Value is VbCollection)
+            if (args[0].Value is VbCollection or VbObject { ClassDef.Kind: InterpreterModuleKind.Form } or IRuntimeFormView)
                 throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
-            throw new NotImplementedException("Shell: this object's PathName default member has not been measured (#4406)");
+            if (args[0].Type == Vb6Value.ValueType.Control || args[0].Value is Control)
+                throw new NotImplementedException("Shell: a control's PathName default member is not implemented (#790)");
+            throw new NotImplementedException("Shell: an object's default member as PathName is not implemented (#8046)");
         }
         if (args[0].Type == Vb6Value.ValueType.UserDefinedType || args[0].Value is VbUdt
             || args[0].Type == Vb6Value.ValueType.Missing
@@ -31,8 +35,12 @@ public partial class VB6BuiltIns
             || args[0].Type == Vb6Value.ValueType.Color
             || args[0].Type == Vb6Value.ValueType.File
             || args[0].Type == Vb6Value.ValueType.Nothing)
-            throw new NotImplementedException("Shell: this PathName conversion has not been measured (#4406)");
-        var command = AsStr(args[0]).TrimStart(' ', '\t');
+            throw new NotImplementedException("Shell: this PathName conversion has not been measured (#8046)");
+        // A NUL ends the command, and a leading Tab isn't skipped: it leaves the program's name empty. vb6.exe SP6, native
+        // and p-code: docs/vb6-fidelity-oracle/shell.md (#7829, oracle PR #7811).
+        var command = AsStr(args[0]).TrimStart(' ');
+        if (command.IndexOf('\0') is >= 0 and var nul)
+            command = command[..nul];
         var style = Supplied(args, 1)
             ? Convert.ToInt32(NarrowNum(args[1], Vb6Value.ValueType.Integer).Value) : 2;
         if (style is < 0 or > 9 || command.Length == 0)
@@ -40,7 +48,7 @@ public partial class VB6BuiltIns
 
         var end = command[0] == '"' ? command.IndexOf('"', 1) : command.IndexOfAny([' ', '\t']);
         var program = end < 0 ? command : command[0] == '"' ? command[1..end] : command[..end];
-        if (Directory.Exists(command) || Directory.Exists(program))
+        if (program.Length == 0 || Directory.Exists(command) || Directory.Exists(program))
             throw InvalidCall();
 
         if (OperatingSystem.IsWindows())
@@ -57,19 +65,17 @@ public partial class VB6BuiltIns
             var buffer = (launchCommand + '\0').ToCharArray();
             if (!ShellCreateProcess(null, buffer, IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null,
                     ref startup, out var process))
-            {
-                var error = Marshal.GetLastPInvokeError();
-                if (error is 2 or 3)
-                    throw new VBRunTimeException(VBStandardError.FileNotFound);
-                if (error is 5 or 193 or 216)
-                    throw InvalidCall();
-                throw new NotImplementedException($"Shell: process launch error {error} has not been measured (#4406)");
-            }
+                throw new VBRunTimeException(ShellWindowsLaunchError(Marshal.GetLastPInvokeError()));
             ShellCloseHandle(process.Thread);
             ShellCloseHandle(process.Process);
             ShellLaunches.Record((int)process.ProcessId, command, style);
             return new Vb6Value((double)process.ProcessId);
         }
+
+        // Windows' own limit: CreateProcess takes 32,767 characters with the closing NUL. Measured either side of it: 32,000
+        // start and 40,000 are 5 (#7829).
+        if (command.Length >= 32767)
+            throw InvalidCall();
 
         // Unix has no Windows show state. Launch directly; do not interpret shell operators ourselves.
         try
@@ -91,9 +97,16 @@ public partial class VB6BuiltIns
         }
         catch (Win32Exception e)
         {
-            throw new NotImplementedException($"Shell: process launch error {e.NativeErrorCode} has not been measured (#4406)");
+            throw new NotImplementedException($"Shell: process launch error {e.NativeErrorCode} has not been measured (#8046)");
         }
     }
+
+    internal static VBStandardError ShellWindowsLaunchError(int error) => error switch
+    {
+        2 or 3 => VBStandardError.FileNotFound,
+        5 or 87 or 193 or 206 or 216 or 740 => VBStandardError.InvalidProcedureCall,
+        _ => throw new NotImplementedException($"Shell: process launch error {error} has not been measured (#8046)")
+    };
 
     private static bool ShellProgramExists(string program)
     {

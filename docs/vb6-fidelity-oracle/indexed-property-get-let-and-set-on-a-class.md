@@ -138,3 +138,131 @@ properties of the same class.
 | `k.Two(zz:=1) = 5` | compile error, "Named argument not found" | 448 |
 | `k.Fr = 5`; `Set k.FrS = Form1`; `v = k.Fr` | works, in the same project | **438** |
 | `Set q.PA(1, 2) = Form1`, `Property Set PA(ParamArray a(), ByVal v As Object)` | both indexes in `a` | the same |
+
+### Members through an Object: one with no Let or Set, one that is hidden, and one that is not there (2026-12-23, #7910, SP6)
+
+**The question.** Late-bound, VB6 looks for a member as the statement runs. What does each kind of statement make of a member that
+can't take it: a property with only a Get, a Sub, a Private variable, a name the class doesn't have?
+
+**The probe.** 92 statements, each alone in a Sub under `On Error Resume Next`, through `o As Object` and then through
+`v As Variant`, both holding the same class. VB6 SP6 `/make`, native code and p-code, run in the Win10 guest on 2026-12-23. The two
+builds agreed on every line, and so did the Object and the Variant.
+
+**Storing where there's no Let.** `P` has only a Public Get and `PI(ByVal i As Long)` too. `Fn` and `F1(ByVal i As Long)` are Public
+Functions, and `DoIt` a Public Sub. The columns are what they return. "Stored" means the returned object's default Let ran with 5.
+
+| Statement | 7 | an object with a default property | Nothing | an object with no default | an object whose default takes an index |
+|---|---|---|---|---|---|
+| `o.P = 5` | 451 | stored | 438 | 438 | 449 |
+| `o.P(1) = 5` | 451 | **451** | 438 | 438 | its Let runs with 1 and 5 |
+| `o.PI(1) = 5` | 451 | stored | 438 | 438 | 449 |
+| `o.PI = 5` | 450, not run | 450, not run | | | |
+| `o.F1(1) = 5` | 451 | stored | | | |
+| `o.Fn(1) = 5` | | **451** | | | **451** |
+| `o.Fn = 5` | 450, not run | 450, not run | 450, not run | 450, not run | |
+
+- **The Get or the Function runs first,** except where the table says it doesn't.
+- **It runs twice** for the 438s of `o.P(1)` and `o.PI(1)`, and once for `o.P`.
+- **`o.DoIt = 5` is 450,** and the Sub doesn't run.
+- **An index left over goes to a property's result.** `o.P(1) = 5` reached the indexed default's Let, and `o.Fn(1) = 5` only its Get.
+
+**The rest,** none of which ran anything unless it says so:
+
+| Statement | Result |
+|---|---|
+| `o.LO = 5`, a Let and no Get | runs |
+| `x = o.LO`, and `x = o.SO`, a Set and no Get | 450 |
+| `o.LO`, `o.P` and `Call o.P`, as statements | 450 |
+| `o.SO = 5` | 450 |
+| `Set o.X = d`, X being `P`, `PI(1)`, `LO`, `DoIt`, `Fn`, `F1(1)`, or `PS`, whose Set is Private | 450 |
+| `o.PG = 5`, a Public Get and a Private Let | 451; the Get ran |
+| `o.PS = 5`, a Public Get returning an object with a default, and a Private Set | stored |
+| `o.Fr = 5`, `x = o.Fr`, `Set o.FrS = d`, Friend accessors | 438 |
+| `x = o.DoIt` | the Sub **runs**, and x is Empty |
+| `o.Pub(1) = 5` and `Set o.Pub(1) = d`, `Pub` a Public Variant that is Empty | 451 |
+| `o.Pub` as a statement | 438 |
+| `o.PubO = 5`, a Public Object variable that is Nothing | 91 |
+| a Private Sub, called or assigned | 438 |
+| a Private variable, array or Const: read, stored in, `Set` or called, in every way tried | 438, and its value is kept |
+| `Foo`, which the class doesn't have: read, called, `= 5` or `Set`, and each with `(1)` | 438 |
+| the same, where the name is **another module's Public variable**; and `o.ModSub`, `x = o.ModFn` | 438 |
+| read, called, `= 5` or `Set`, where two modules export the name | 438, and not "Ambiguous name detected" |
+| `With o`: `.Foo`, `Call .Foo`, `.Foo = 5` | 438 |
+| `With o`: `Call .DoIt`, `Call .Mk(1, Nothing)` | run |
+
+**What it shows.**
+- **438 means the object has no such member to show.** Private and Friend members, and other modules' names, count as not there.
+- **450 means it's there, but not for this:** no accessor of that kind, or the arguments it needs weren't given.
+- **451 means the Get ran, and what it returned can't take the value.**
+
+**Not measured:** a Public variable holding an array, stored into through an index; an event's name; a member read from another
+project's class.
+
+### Storing through a Get, by what it returns (2026-12-23, #7910, `/make`, native and p-code, SP6)
+
+**The question.** `x.P = 5`, where `P` has a Get and no Let, runs the Get and stores in what it returns. What does each kind of
+result do with the value, and does it matter whether `x` is declared as the class or `As Object`?
+
+**The probe.** 242 statements, each alone in a Sub under `On Error Resume Next`, or in a project of its own where VB6 wouldn't compile
+it. `P` and `PI(ByVal i As Long)` are Variant Gets, `PO` one `As Object`, and `Fn` and `F1(ByVal i As Long)` Variant Functions. Both
+builds agreed on every line, and so did `As Object` and `As Variant`.
+
+| What the Get returns | early-bound, `x As C1` | late-bound |
+|---|---|---|
+| 7 | 424 | 451 |
+| Nothing | 91 | 438 |
+| an object with no default member | 438 | 438 |
+| one whose default has a Public Let | stored | stored |
+| one whose default has a Get, and its Let is Private, Friend or missing | the default's Get runs, then 451 | the same |
+| one whose default needs an index | 449 | 449 |
+| one whose default is a Public variable | stored | stored |
+| one that implements `IFoo` and has a default of its own | its own takes the value | the same |
+
+`x.P = 5`, `x.PO = 5`, `x.PI(1) = 5` and `x.F1(1) = 5` all go by that table. So does `x.Fn = 5` early-bound. **Late-bound, `o.Fn = 5` is
+450 and `Fn` doesn't run.**
+
+**With an index the Get doesn't take,** `x.P(1) = 5`, or `x.Fn(1) = 5`:
+
+| What the Get returns | early-bound | late-bound |
+|---|---|---|
+| 7 | **13** | 451 |
+| Nothing | 91 | 438 |
+| an object with no default member | 438 | 438 |
+| one whose default needs an index, and has a Let | its Let runs with 1 and 5 | the same for a Get. **For a Function, the default's Get runs, then 451** |
+| any other default | its Get runs, then 451 | the same |
+
+**Where the result has a type,** `Property Get PD() As DLet`, or a Function:
+
+| Statement, early-bound | Result |
+|---|---|
+| `x.PD = 5`; an interface, `PF As IFoo` | the class's default takes it; the interface's does, not the object's own |
+| the default's Let is Friend | stored. Late-bound it's 451 |
+| the default's Let is Private | its Get runs, then 451 |
+| the default has no Let | compile error, "Invalid use of property" |
+| the default needs an index, and none is given | compile error, "Argument not optional" |
+| `x.PD(1) = 5`, a default with no index | its Get runs, then **13**. Late-bound it's 451 |
+| `x.PL = 5` and `x.PL(1) = 5`, `PL As Long` | compile error, "Can't assign to read-only property" |
+| `x.FL = 5`, a Function `As Long` | compile error, "Function call on left-hand side of assignment must return Variant or Object" |
+
+**Other members, early-bound:**
+
+| Statement | Compile error |
+|---|---|
+| `x.DoIt = 5`, `Set x.DoIt = d`, a Sub | "Expected Function or variable" |
+| `x.PI = 5`, with its index left out; `x.Mk(1) = 5`, a Sub that takes two | "Argument not optional" |
+| `x.SO = 5`, a Set and nothing else; `x = x.LO`, a Let and nothing else | "Invalid use of property" |
+| `x.Foo(1) = 5`, `Set x.Foo(1) = d`, `Set x.App = d`, none of them members | "Method or data member not found" |
+
+**`Set x.M = d`, early-bound, where `M` has no Property Set:**
+
+| `M` | Result |
+|---|---|
+| a Get or a Function returning a Variant or an Object | it runs. 450 if it returned an object, and **424** if it returned Empty |
+| anything with another type, or only a Let | compile error, "Invalid use of property" |
+
+Late-bound it's 450, and nothing runs.
+
+**Late-bound, by the number of arguments:** too few are 449 and too many 450, and nothing runs.
+
+**What it shows.** The first step is early- or late-bound, as `x` is. The second, into a Variant or an Object result, is always late-bound:
+that's why a Friend or a missing Let is 451 there, whatever `x` is.

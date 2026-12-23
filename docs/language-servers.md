@@ -72,7 +72,7 @@ changes while the form is open, saving refuses to overwrite it and asks you to r
 New entries put each property on its own line, using the surrounding indentation, with `id` first
 and the remaining fields in the order below. New properties added to existing entries also use their
 own lines and documentation order. New entries use inline arrays when neighboring entries do.
-Cancel writes nothing. Test connection and automatic refresh of hand-edits are not available yet.
+Cancel writes nothing. The window does not refresh by itself after a hand edit yet.
 
 ## Testing an entry
 

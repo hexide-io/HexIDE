@@ -62,3 +62,44 @@ the control's font, not 75 and 195.
   and only an assignment raised it.
 
 The probe script is the harness above with these statements; the tables are its whole output.
+
+### Fifteen controls, and a size under 0 (2026-12-22, #7967, `/make`, native and p-code, SP6)
+
+**The question.** The rule above was measured on three controls. Do the others follow it, and what do they do with a negative size?
+(hexide-docs, sitting 9. Each control's Width and Height, 72 sizes or more from 1 twip up, and 12 round 0, in the default font.)
+
+**The same rule holds: the size is rounded to whole pixels, half up, and one that reaches the minimum keeps its twips.** The minimums, in
+twips:
+
+| Control | Width | Height |
+|---|---|---|
+| PictureBox, Frame, Shape, Image | 15 | 15 |
+| TextBox | 150 | 285 |
+| CheckBox, OptionButton | 75 | 195 |
+| HScrollBar, VScrollBar | 30 | 30 |
+| ComboBox | 390 | read-only |
+| DriveListBox | 270 | read-only |
+| ListBox | 135 | 255 |
+| DirListBox | 135 | 315 |
+| FileListBox | 105 | 90 |
+
+So a TextBox takes 143, which rounds to 10 pixels, and turns 142 into 150.
+
+**A size under 0 is 380, and changes nothing. It's judged after rounding to whole twips, half to even:** 0, 0.4, -0.4 and **-0.5** are
+taken, as 0, and -0.6, -1, -7, -8, -15 and -100 are 380. All 30 dimensions, the CommandButton's and Label's among them, gave the same.
+`Move` with a negative size is 5, and -0.4 counts as negative there: a PictureBox and a CommandButton each refused it.
+
+**The three lists' heights fit whole rows when they're assigned,** as they do at load:
+
+| Asked for | ListBox | DirListBox | FileListBox |
+|---|---|---|---|
+| 465 | 450 | 315 | 285 |
+| 600 | 450 | 540 | 480 |
+| 1000 | 840 | 990 | 870 |
+| 1500 | 1425 | 1440 | 1455 |
+| 2000 | 1815 | 1890 | 1845 |
+| 3000 | 2985 | 3015 | 2820 |
+| 4000 | 3960 | 3915 | 3990 |
+
+- A size within a pixel of the smallest keeps its twips here too: 248 and 262 on a ListBox, 308 on a DirListBox.
+- **With `IntegralHeight = False`** a ListBox kept every height it was given from 307 up.

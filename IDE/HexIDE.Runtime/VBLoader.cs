@@ -646,6 +646,10 @@ public class VBLoader
 
         AvaloniaInterop.UserControlKeys.Attach(root, controls);
         AvaloniaInterop.UserControlFocus.Attach(root);
+        // Avalonia runs one element's handlers for the way down in reverse, so the later of these two has a press first: the events
+        // a Validate causes are held too.
+        AvaloniaInterop.FocusMoves.Attach(root);
+        AvaloniaInterop.PressOrder.Attach(root);
         root.SizeChanged += (_, _) =>
         {
             foreach (var control in controls.All)

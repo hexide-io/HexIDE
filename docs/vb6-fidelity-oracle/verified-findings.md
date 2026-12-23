@@ -231,7 +231,8 @@ False. `IsEmpty`/`IsNull`/`IsObject`/`IsArray` each report only their own subtyp
 > **Deferral:** `Array()`'s lower bound follows `Option Base` in VB6; HexIDE's builtin registry is static and
 > has no access to the module's `Option Base`, so `Array()` is always 0-based (correct for the default; a
 > documented divergence under `Option Base 1`). `Split`/`Join`/`Filter` are always 0-based regardless — no
-> divergence there.
+> divergence there. **2026-12-23:** measured with `Option Base 1`, in
+> [Array's lower bound under Option Base](arrays-lower-bound-under-option-base.md). #7999 is the fix.
 
 ### Mid statement + Erase (2026-08-10 doc-debt sweep)
 
@@ -328,6 +329,7 @@ Advanced numeric (3.7.2):
 > full expansion. The point of the fix (bug-hunt HIGH) was to stop `(decimal)d` throwing an **uncatchable**
 > `OverflowException`; the fixed-mask expansion is a parked refinement. **2026-10-26:** what the expansion keeps,
 > 15 significant digits and then zeros, is in [Format of a number beyond Decimal's range](format-of-a-number-beyond-decimals-range.md) (#2118).
+> **2026-12-23:** the same page has percents, currency and exponents, and #8001 is the fix for those.
 
 Date/time (3.7.3), anchor `#3/5/2020 2:07:09 PM#` (a Thursday):
 
