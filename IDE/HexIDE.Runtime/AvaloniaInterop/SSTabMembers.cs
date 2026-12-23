@@ -92,7 +92,7 @@ internal static class SSTabMembers
         if (value.Value is PanelPicture picture) return picture;
         if (value.Type == Vb6Value.ValueType.Object && value.Value is null) return new PanelPicture([]);
         // #3426 / #4297: controls supply a separate Picture object, not their identity.
-        if (value.Value is VBPictureBox box) return ControlPicture(box.PictureData, limit: VBProps.GetPictureLimit(box));
+        if (value.Value is VBPictureBox box) return ControlPicture(box.PictureForProgram, limit: VBProps.GetPictureLimit(box));
         if (value.Value is VBImage image) return ControlPicture(image.Picture, limit: VBProps.GetPictureLimit(image));
         if (value.Value is Control and not (VBTextBox or VBLabel or IFormView))
             throw new NotImplementedException("SSTab picture assignment from this control is unmeasured (#3426)");

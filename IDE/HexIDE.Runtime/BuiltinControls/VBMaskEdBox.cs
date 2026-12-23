@@ -16,6 +16,10 @@ public sealed class VBMaskEdBox : TextBox, ICSharpPropertyBag
 
     internal Task ClipboardOperation { get; private set; } = Task.CompletedTask;
 
+    static VBMaskEdBox() => VBTextBox.KeepSelection<VBMaskEdBox>();
+
+    protected override void OnGotFocus(FocusChangedEventArgs e) => VBTextBox.KeepCaret(this, e, base.OnGotFocus);
+
     public VBMaskEdBox()
     {
         IsReadOnly = true;

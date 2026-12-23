@@ -20,6 +20,7 @@ public sealed class AddinWithdrawalTests
             templates, null!, components, null!, null!, null!, null!, new AddinResourceService(), new AddinLanguagePackService(), new AddinLanguageEditingService());
         if (owned) host = new AddinOwnedHost(host, null!, new AddinOrigin("probe", "Probe"));
         object contribution = component ? Named("Probe.One") : Substitute.For<IAddinProjectTemplate>();
+        if (contribution is IAddinProjectTemplate mine) mine.Name.Returns("Mine");
         var other = component ? Named("Probe.Two") : contribution;
         // Reflection lets the regression run against the original void SDK signatures too.
         var method = typeof(IHexIdeHost).GetMethod(component ? "RegisterComponent" : "RegisterProjectTemplate")!;
@@ -42,7 +43,7 @@ public sealed class AddinWithdrawalTests
             components.Components.Should().ContainSingle(c => ReferenceEquals(c, other));
             components.Components.Should().NotContain((IComponentClass)contribution);
         }
-        else templates.Templates.Should().ContainSingle(t => ReferenceEquals(t, contribution));
+        else templates.Templates.Should().ContainSingle(t => t.Name == "Mine", "an owned host may wrap the template (#7890)");
         second!.Dispose();
         if (component)
         {

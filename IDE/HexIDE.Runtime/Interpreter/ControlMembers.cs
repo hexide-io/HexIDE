@@ -35,7 +35,7 @@ internal static class ControlMembers
         if (value.Value is not Control control)
             return new(value);
         // #5549: an empty PictureBox's default reads its picture handle as Long zero.
-        if (control is VBPictureBox { PictureData: not { Length: > 0 } })
+        if (control is VBPictureBox { PictureForProgram: not { Length: > 0 } })
             return new(WrapLateBoundDefault(value, new Vb6Value(0L)));
         // #790 implements the empty Image's measured Long zero for Let.
         if (inLet && control is VBImage { Picture: not { Length: > 0 } })
@@ -78,7 +78,7 @@ internal static class ControlMembers
         if (variable.Value is VBMSFlexGrid grid)
         {
             VBProps.RefuseIfRemoved(grid);
-            return FlexGridMembers.Read(grid, memberIdentifier, await Arguments());
+            return FlexGridMembers.Read(grid, memberIdentifier, await Arguments(), RuntimeScale.IsLateBound(variable));
         }
 
         if (variable.Value is VBTreeView capacityTree && memberIdentifier.Equals("GetVisibleCount", StringComparison.OrdinalIgnoreCase))

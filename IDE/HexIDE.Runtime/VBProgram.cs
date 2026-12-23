@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HexIDE.Runtime.Interpreter.ConditionalCompilation;
 using System.Threading.Tasks;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -327,7 +328,7 @@ public sealed class VBProgram : IFormProgram
     /// </summary>
     /// <remarks>
     /// The live focus is read while the form is shown, as before #3920: a remembered control goes stale when the
-    /// focused control unloads. In an MDI window Screen follows focus into the active child (#7242).
+    /// focused control unloads. Under an open menu it's the control the menu took it from. In an MDI window Screen follows focus into the active child (#7242).
     /// </remarks>
     public Avalonia.Controls.Control? ActiveControl
     {
@@ -337,7 +338,8 @@ public sealed class VBProgram : IFormProgram
                 return null;
             if (FormRoot.View(window) is { IsShown: false })
                 return (window as IRuntimeFormView)?.ActiveControl;
-            if (Avalonia.Controls.TopLevel.GetTopLevel(window)?.FocusManager?.GetFocusedElement() is not Avalonia.LogicalTree.ILogical focused)
+            if (VBMenuBar.Underlying(Avalonia.Controls.TopLevel.GetTopLevel(window)?.FocusManager?.GetFocusedElement())
+                is not Avalonia.LogicalTree.ILogical focused)
                 return null;
             return VBFormRuntime.FindControl(window, focused);
         }
@@ -570,6 +572,8 @@ public sealed class VBProgram : IFormProgram
             {
                 held.Add((otherView, otherView.HeldBy));
                 otherView.HeldBy = ReferenceEquals(other, context) ? null : view;
+                if (otherView is Avalonia.Controls.Control root)
+                    AvaloniaInterop.FocusMoves.InputTaken(root);
             }
         modals.Add(context);
         var over = interpreter.BuiltIns.WatchRunEnd?.Invoke();

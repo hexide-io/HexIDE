@@ -94,4 +94,50 @@ public class ToolMinimumWidthTests
         }
         finally { window.Close(); }
     }
+
+    /// <summary>An add-in's window is asked its width in a layout pass, where nothing else catches what it throws (#7890).</summary>
+    [AvaloniaFact]
+    public void A_window_that_throws_when_asked_its_width_is_reported_once_and_still_shown()
+    {
+        var content = new Unmeasurable();
+        var failures = new List<Exception>();
+        var tool = new AddinToolWindowViewModel("odd", "Odd", () => content) { Failed = failures.Add };
+        var factory = new Factory();
+        var left = new ToolDock { Proportion = 0.2, VisibleDockables = [tool], ActiveDockable = tool };
+        var documents = new DocumentDock { IsCollapsable = false, VisibleDockables = [] };
+        var columns = new ProportionalDock
+        {
+            Orientation = Orientation.Horizontal,
+            VisibleDockables = [left, new ProportionalDockSplitter(), documents],
+        };
+        var root = new RootDock { VisibleDockables = [columns], ActiveDockable = columns, DefaultDockable = columns };
+        factory.InitLayout(root);
+        var host = new DockControl { Layout = root };
+        host.DataTemplates.Add(new ViewLocator());
+        var window = new Window { Width = 1200, Height = 600, Content = host };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.Width = 1000;
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            content.Asked.Should().Be(1, "every later layout pass would fail as well");
+            failures.Should().ContainSingle().Which.Message.Should().Be("boom");
+            content.Bounds.Width.Should().BeGreaterThan(0);
+        }
+        finally { window.Close(); }
+    }
+
+    private sealed class Unmeasurable : Border, IToolWindowMinimumWidth
+    {
+        public int Asked { get; private set; }
+
+        public double MeasureMinimumUsableWidth()
+        {
+            Asked++;
+            throw new InvalidOperationException("boom");
+        }
+    }
 }

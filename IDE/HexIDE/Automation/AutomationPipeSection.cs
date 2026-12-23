@@ -59,6 +59,9 @@ internal sealed class AutomationPipeSection : Decorator
             BorderThickness = new Thickness(1),
             Child = text,
         };
+        // Its Stop's menu included: no look may restyle what says the IDE is being driven (#7491), and no theme but HexIDE's may
+        // colour it (#7825).
+        HexIDE.Looks.CoreLook.SetIndicator(this, Child);
     }
 
     /// <summary>The context menu's Stop.</summary>

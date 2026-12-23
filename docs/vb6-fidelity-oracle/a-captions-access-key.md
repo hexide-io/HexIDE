@@ -114,3 +114,45 @@ window hiding it until Alt with the setting off. Both underline in every case me
 
 - **A form shown from code after the program has started,** such as a second form, or a MsgBox.
 - **A DPI other than 96.**
+
+## Where an access key goes (2026-12-23, #7908, `/make`, native and p-code, SP6, real keys)
+
+**The question.** A Label's key moves the focus to the next control. What if that one can't take it, what if the Label comes
+last, and what if two controls share a letter? (hexide-docs, sitting 9, for hexide-mcp. Each scenario was its own form with the
+focus on a first TextBox, `Start`, run on the Win10 console. Alt and the letter were sent as key presses. The forms logged
+GotFocus and Click. The two builds logged the same lines.)
+
+**The next control that can take the focus gets it:**
+
+| After the Label, in tab order | Goes to |
+|---|---|
+| a disabled TextBox, then `T2` | `T2` |
+| a hidden TextBox, then `T2` | `T2` |
+| a TextBox with **`TabStop = False`**, then `T2` | **`T2`: it's passed over too** |
+| another Label, then `T2` | `T2` |
+| an empty Frame, then `T2` | `T2` |
+| a Frame holding a TextBox | the TextBox inside |
+| a CommandButton or a CheckBox | **clicks it:** Click, then GotFocus |
+| the Label is alone in a Frame, then `T2` outside it | `T2` |
+| nothing: the Label is last | **the form's first control that can take it,** passing over a disabled one, and clicking a CommandButton there |
+| only a disabled TextBox | nothing moves: `Start` had it |
+
+- **A Frame's own key** goes to the first control inside it.
+- **A disabled Label's key and a hidden one's do nothing.**
+
+**Two with the same letter:** each press goes to the next one after the focus, in tab order and round again. **A shared letter
+never clicks.**
+
+| In tab order, all on one letter | Three presses |
+|---|---|
+| Label, its TextBox `T1`, CommandButton | `T1`, the button, `T1` |
+| CommandButton, Label, its TextBox `T1` | the button, `T1`, the button |
+| Label, `T1`, Label, `T2` | `T1`, `T2`, `T1` |
+| two CommandButtons | first, second, first: focus only |
+| Label, CommandButton (no key), Label, `T2` | the button, `T2`, the button: focus only |
+| two Labels, the first disabled, then `T1` and `T2` | `T2`, and stays there |
+| two CommandButtons, the first disabled | the second is **clicked** on each press |
+
+So a disabled control doesn't count as sharing the letter.
+
+**Not measured:** a PictureBox or an OptionButton after the Label, and a handler that moves the focus itself.
