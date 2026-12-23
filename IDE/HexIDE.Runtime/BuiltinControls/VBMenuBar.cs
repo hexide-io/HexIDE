@@ -44,6 +44,8 @@ internal sealed class VBMenuBar : Menu
         SetValue(FontWeightProperty, FontWeight);
         UseLayoutRounding = false;
         Padding = new Thickness(0);
+        // Tab goes round the form's controls and never into its menu bar (measured, #7948).
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.None);
         ItemsPanel = new FuncTemplate<Panel?>(() => new RowsPanel(this));
         // A pointer press can focus a menu item before the interaction handler opens the bar.
         AddHandler(GotFocusEvent, (_, e) =>

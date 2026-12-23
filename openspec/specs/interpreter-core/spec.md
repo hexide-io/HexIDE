@@ -3481,11 +3481,38 @@ choose its item and never a control on the form, even after the menu's own Click
 - **WHEN** text is selected in a text box and a person clicks a CommandButton whose Click reads SelText
 - **THEN** it reads the selected text
 
+### Requirement: Leaving a control raises its Validate first
+
+Before a press of any mouse button on an enabled control, or a Tab, arrow or access key, takes a person from one of a form's controls
+to another whose CausesValidation is True, the runtime SHALL raise Validate on the last control that took the focus while its own
+CausesValidation was True, whether or not it has the focus now (#7947,
+[measured](../../../docs/vb6-fidelity-oracle/validate-and-leaving-a-control.md)). Going back to that control SHALL ask nothing. When
+the handler sets Cancel, the target SHALL have no mouse, click or focus event, and the focus SHALL be with the control that was asked.
+SetFocus, a Default or Cancel button's key, a menu's shortcut, a press on the form itself, another form and closing the form SHALL raise
+none. Leaving a UserControl SHALL ask the control inside it, then the UserControl. A CommandButton has no Validate event. Each form, an
+MDI form and each of its children included, SHALL have its own control to ask, and a press SHALL ask in the form it's made on.
+
+A handler that waits, at a MsgBox or a breakpoint or behind a running handler, SHALL keep the press or key back until it answers, and
+SHALL leave nothing holding the pointer. ValidateControls SHALL raise the same Validate, and error 380 when it cancels. Unload of the
+form inside its Validate SHALL raise error 365.
+
+#### Scenario: A Cancel button that skips the check
+- **WHEN** Text1's Validate always sets Cancel and a CommandButton with CausesValidation False is clicked
+- **THEN** the button has its Click and no Validate is raised
+- **AND** a click on another TextBox next raises Text1's Validate, and the focus returns from the button to Text1
+
+#### Scenario: A box inside Validate
+- **WHEN** a button is pressed, Text1's Validate shows a MsgBox, and the mouse button is let go before the box is answered
+- **THEN** the button has MouseDown and the focus once the handler allows it, and no Click
+- **AND** the next click anywhere is an ordinary one
+
 ### Requirement: A click raises MouseDown before the focus events
 
 A click that moves the focus SHALL raise the target's MouseDown, the old control's LostFocus, the new control's GotFocus, then a button's
 or a list's Click, then MouseUp (#7948, [measured](../../../docs/vb6-fidelity-oracle/validate-and-leaving-a-control.md)). ActiveControl SHALL be
-the new control from MouseDown on.
+the new control from MouseDown on. A CommandButton's and a CheckBox's access key SHALL give it the focus and
+raise Click before the two focus events, so that a SetFocus in that Click takes the focus on, and an
+OptionButton's after them. Tab SHALL pass over the form's menu bar.
 
 #### Scenario: Clicking a button from a text box
 - **WHEN** Command1 is clicked with the focus in Text1

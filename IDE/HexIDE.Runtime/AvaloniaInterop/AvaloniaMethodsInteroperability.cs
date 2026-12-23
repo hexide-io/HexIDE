@@ -400,6 +400,14 @@ public static class AvaloniaMethodsInteroperability
                 ? window : null);
             return Vb6Value.Nothing;
         }
+        // Early-bound, late-bound and as a statement alike. A Validate that cancels is 380 (measured, #7947).
+        if (FormRoot.View(c) is { } validated && args.Count == 0
+            && method.Equals("ValidateControls", StringComparison.OrdinalIgnoreCase))
+        {
+            if (await FocusMoves.Refuses(validated.Context))
+                throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+            return Vb6Value.Nothing;
+        }
         return Call(c, method, args, receiver);
     }
 
