@@ -135,7 +135,9 @@ A property's get, let and set count as one member name here.
   - `Enabled`: all but the Shape and the Line.
   - `TabIndex`: not on the Timer, the Menu, the Shape, the Line, the Image or the Data control.
   - `hWnd`: not on those six, nor on the Label.
-- **Fifteen controls have hidden `AddItem`, `RemoveItem` and `Clear` methods,** a Timer and a TextBox included. The Shape and the Line also have a hidden `Drag`. Late-bound, these names exist, so they won't raise 438 for being missing. What calling one does wasn't measured.
+- **Fifteen controls have hidden `AddItem`, `RemoveItem` and `Clear` methods,** a Timer and a TextBox included. The Shape and the Line also have a hidden `Drag`. Late-bound, these names exist, so the guess here was
+  that they wouldn't raise 438. **They do** (2026-12-22): 438 with the right number of arguments, and 450 with the wrong
+  number. See [Every name a control's list leaves out, written and called](callbyname.md#every-name-a-controls-list-leaves-out-written-and-called-and-the-hidden-methods-2026-12-22-7569-make-native-and-p-code-sp6).
 - **No Timer, HScrollBar or VScrollBar has `BackColor`**, which is #801's case from the other side.
 - **`Print` isn't in the library.** VB6 compiles it as its own syntax on a PictureBox, as on a Form.
 - **Every control's member at ID 0 is `_Default`.** Which property it stands for is in "Each intrinsic control's default member" (#790), on `a-control-where-a-value-is-wanted-is-its-default-member.md`.
@@ -196,4 +198,4 @@ The positive controls:
 
 **Not measured:**
 - **Names in no intrinsic class's list,** other than `Foo` above: a Form's own `Hide` or `Show`, say.
-- **Writes and calls** of the unlisted names. The reads above were value reads and `Set`s.
+- **Writes and calls** of the unlisted names, until 2026-12-22: [Every name a control's list leaves out, written and called](callbyname.md#every-name-a-controls-list-leaves-out-written-and-called-and-the-hidden-methods-2026-12-22-7569-make-native-and-p-code-sp6) has them.

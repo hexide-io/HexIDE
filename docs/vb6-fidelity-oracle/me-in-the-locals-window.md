@@ -95,6 +95,9 @@ Value. `Item 2`'s rows read `Index` `2` and `Left` `1440`, the second button.
 
 **`Me`'s `Item 5`, expanded,** read `Index` `2`, `Left` `1440`, and the same `hWnd` as Command1's `Item 2`.
 
+**A `Font` row, expanded,** was measured on 2026-12-22, on a Label:
+[its eight rows](object-rows-in-the-locals-window.md#a-font-in-the-locals-and-watches-windows-2026-12-22-7571-ide-sp6).
+
 So:
 
 - **`Me` lists the form's members and its controls as one list, sorted by name with case ignored** (`hDC` after

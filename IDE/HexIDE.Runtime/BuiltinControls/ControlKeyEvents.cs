@@ -90,11 +90,10 @@ internal static class ControlKeyEvents
                 ascii =>
                 {
                     var replacement = ascii != 0 && ascii != keyAscii;
-                    var suppressed = ascii == 0 || ascii is < 0 or > 127 || replacement;
+                    var suppressed = ascii == 0 || replacement;
                     if (Button(control) && e.Key == Key.Space)
                         Spaces.GetOrCreateValue(control).Suppressed = suppressed;
                     e.Handled |= suppressed;
-                    CheckAscii(ascii);
                     if (replacement)
                         throw new NotImplementedException("Changing KeyAscii for a synthesized Space or Ctrl+A is not implemented (#2325)");
                 });
@@ -103,8 +102,11 @@ internal static class ControlKeyEvents
 
     private static void Text(Control control, TextInputEventArgs e)
     {
-        if (e.Handled || Forwarded.Contains(e) || !Eligible(control)
-            || control is not VBComboBox && !AttachedEvents.OwnsThePointerEvent(control, e.Source) || string.IsNullOrEmpty(e.Text))
+        if (e.Handled || Forwarded.Contains(e) || string.IsNullOrEmpty(e.Text)
+            || control is not VBComboBox && !AttachedEvents.OwnsThePointerEvent(control, e.Source))
+            return;
+        // #7939 measured non-ASCII input and the Space replacement on a Simple Combo. Keep its other key paths.
+        if (!Eligible(control) && (e.Text != " " && !TextBoxKeyEvents.HasNonAscii(e.Text) || !VB6BuiltIns.AnsiText().IsSingleByte))
             return;
         if (Button(control) && e.Text == " ")
         {
@@ -112,35 +114,22 @@ internal static class ControlKeyEvents
             return;
         }
         foreach (var character in e.Text)
-            if (character > 127 || character is '\r' or '\x1b' or '\t')
-                return; // Incoming ANSI conversion is unmeasured, as on the TextBox.
-        e.Handled = true;
-        foreach (var character in e.Text)
-            TextBoxKeyEvents.Deliver(control, ComponentBaseClass.KeyPressEvent, character, null, ascii =>
+            if (character is '\r' or '\x1b' or '\t')
+                return;
+        TextBoxKeyEvents.DeliverText(control, e, (code, changed, completed) =>
+            TextBoxKeyEvents.Deliver(control, ComponentBaseClass.KeyPressEvent, code, null, completed, changed), text =>
+        {
+            var forwarded = new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = text };
+            Forwarded.Add(forwarded);
+            try
             {
-                CheckAscii(ascii);
-                if (ascii == 0)
-                    return;
-                var forwarded = new TextInputEventArgs
-                {
-                    RoutedEvent = InputElement.TextInputEvent, Text = ((char)ascii).ToString(),
-                };
-                Forwarded.Add(forwarded);
-                try
-                {
-                    (e.Source as InputElement ?? control).RaiseEvent(forwarded);
-                }
-                finally
-                {
-                    Forwarded.Remove(forwarded);
-                }
-            });
-    }
-
-    private static void CheckAscii(int ascii)
-    {
-        if (ascii is < 0 or > 127)
-            throw new NotImplementedException("Non-ASCII KeyAscii conversion is not implemented (#2325)");
+                (e.Source as InputElement ?? control).RaiseEvent(forwarded);
+            }
+            finally
+            {
+                Forwarded.Remove(forwarded);
+            }
+        });
     }
 
     internal static void AttachFormKeys(Control form, VBWindowContext context)
@@ -152,11 +141,11 @@ internal static class ControlKeyEvents
         // An MDI parent has no form key events and lets input tunnel to the child.
         bool ReceivesOwnKeys() => !context.IsMdiForm
             && VBFormRuntime.FindControl(form, TopLevel.GetTopLevel(form)?.FocusManager?.GetFocusedElement() as ILogical) is null;
-        void Deliver(EventClass ev, int code, int? shift = null)
+        void Deliver(EventClass ev, int code, int? shift = null, Action<int>? completed = null)
         {
             IReadOnlyList<Vb6Value> args = shift is { } mask
                 ? [new Vb6Value(code), new Vb6Value(mask)] : [new Vb6Value(code)];
-            context.ExecuteKeyboardEvent($"Form_{ev.Name}", args, 0, _ => { });
+            context.ExecuteKeyboardEvent($"Form_{ev.Name}", args, 0, completed ?? (_ => { }));
         }
         form.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
@@ -188,8 +177,8 @@ internal static class ControlKeyEvents
         form.AddHandler(InputElement.TextInputEvent, (_, e) =>
         {
             if (e.Handled || string.IsNullOrEmpty(e.Text) || !ReceivesOwnKeys()) return;
-            foreach (var character in e.Text)
-                if (character is >= ' ' and <= '\x7f') Deliver(ComponentBaseClass.KeyPressEvent, character);
+            TextBoxKeyEvents.DeliverText(form, e, (code, _, completed) =>
+                Deliver(ComponentBaseClass.KeyPressEvent, code, completed: completed), type: null);
         }, RoutingStrategies.Tunnel);
     }
 }
