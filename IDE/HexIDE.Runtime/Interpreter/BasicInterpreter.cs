@@ -1565,6 +1565,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // What a module's #If can name besides its own #Consts: the project's arguments and the built-ins (#1112).
     private readonly CompilationConstants compilationConstants;
     private readonly bool compileOnDemand;
+    private readonly List<HexIDE.IDE.DeferredProcedure> deferredProcedures = [];
+
+    /// <summary>
+    /// The procedures that don't parse and wait for their first call (#7204), module by module as the program was built. The
+    /// constructor parses every module, so this is complete once it returns.
+    /// </summary>
+    internal IReadOnlyList<HexIDE.IDE.DeferredProcedure> DeferredProcedures => deferredProcedures;
     internal VbaBitness VbaBitness => compilationConstants.VbaBitness;
     internal bool IsVba64 => VbaBitness == VbaBitness.Bit64;
 
@@ -1590,7 +1597,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         };
         var source = ConditionalCompiler.Preprocess(moduleCode, compilationConstants, name).Text;
         pp.Visit(compileOnDemand ? ParseOnDemand(source, name, pp) : Parse(source, name));
-        if (compileOnDemand && ProcedureDeferred is { } report)
+        if (compileOnDemand)
         {
             foreach (var procedure in pp.Procedures.Values)
                 Report(procedure);
@@ -1606,7 +1613,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 if (procedure?.DeferredCompile?.Error is not { } error)
                     return;
                 var member = procedure.Accessor is { } accessor ? $"{procedure.Name}({accessor})" : procedure.Name;
-                report(name, member, procedure.Declaration!.Start.Line, error.Line, error.Message);
+                var declared = procedure.Declaration!.Start.Line;
+                deferredProcedures.Add(new HexIDE.IDE.DeferredProcedure(member, error.Message, new HexIDE.IDE.ErrorLocation(name, error.Line ?? declared)));
+                ProcedureDeferred?.Invoke(name, member, declared, error.Line, error.Message);
             }
         }
         return new ModuleInfo(name, kind, pp, env)

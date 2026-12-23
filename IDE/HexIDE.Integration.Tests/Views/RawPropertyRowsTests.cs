@@ -64,7 +64,13 @@ public class RawPropertyRowsTests
             var texts = item.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).ToArray();
             texts.Select(t => t.Text).Should().Equal("Caption", "(binary)");
             view.TryFindResource(SystemColors.GrayTextBrushKey, out var grey).Should().BeTrue();
+            // The row is selected, so its name is drawn in the highlight. The value stays grey, as both are in any other row.
+            view.TryFindResource(SystemColors.HighlightTextBrushKey, out var highlightText).Should().BeTrue();
+            texts.Select(t => (object?)t.Foreground).Should().Equal(highlightText, grey);
+            list.SelectedItem = null;
+            window.UpdateLayout();
             texts.Should().OnlyContain(t => Equals(t.Foreground, grey));
+            list.SelectedItem = row;
 
             item.Focus().Should().BeTrue();
             window.KeyTextInput("replacement");
@@ -114,7 +120,10 @@ public class RawPropertyRowsTests
                 .Where(t => t.IsEffectivelyVisible && ReferenceEquals(t.DataContext, row)).ToArray();
             texts.Select(t => t.Text).Should().BeEquivalentTo(["CarriedValue", "5"]);
             view.TryFindResource(SystemColors.GrayTextBrushKey, out var grey).Should().BeTrue();
-            texts.Should().OnlyContain(t => Equals(t.Foreground, grey));
+            // The selected row's name is drawn in the highlight.
+            view.TryFindResource(SystemColors.HighlightTextBrushKey, out var highlightText).Should().BeTrue();
+            texts.Single(t => t.Text == "CarriedValue").Foreground.Should().Be(highlightText);
+            texts.Single(t => t.Text == "5").Foreground.Should().Be(grey);
             list.GetVisualDescendants().Where(c => grid.CategorizedProperties.Any(r => ReferenceEquals(c.DataContext, r)))
                 .Should().NotContain(c => c is TextBox || c is ComboBox || c is Button);
             list.SelectedItem.Should().BeSameAs(row);

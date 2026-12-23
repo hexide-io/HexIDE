@@ -416,10 +416,9 @@ public class FormInstanceTests
         run.Printed.Should().Equal("loaded", "returned");
     }
 
-    // Another form's control array, reached through the form's name, keeps the refusal it had on main. Load makes the
-    // element, so evaluating Form2.Box1(1) first, as #6403's indexed path does, would raise a trappable 340 instead.
+    // Load makes the element, so evaluating Form2.Box1(1) first, as #6403's indexed path does, would raise 340 instead.
     [AvaloniaFact]
-    public void Load_keeps_the_refusal_for_another_forms_control_array_element()
+    public void Load_reaches_another_forms_control_array_element()
     {
         const string form2 = """
             VERSION 5.00
@@ -444,13 +443,12 @@ public class FormInstanceTests
             Private Sub Form_Load()
                 On Error Resume Next
                 Load Form2.Box1(1)
-                Debug.Print "not reached " & Err.Number
+                Debug.Print Err.Number & " " & Form2.Box1.Count
             End Sub
             """);
 
-        run.Printed.Should().BeEmpty();
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be("Load is only supported for control arrays; 'Box1' is not one");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("0 2");
     }
 
     [AvaloniaFact]

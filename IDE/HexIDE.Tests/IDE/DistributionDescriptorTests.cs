@@ -299,6 +299,7 @@ public sealed class DistributionDescriptorTests
     [InlineData("""{"schemaVersion":1,"id":"a","name":"{0}"}""", "'name'")]
     [InlineData("""{"schemaVersion":1,"id":"a","name":" A"}""", "'name'")]
     [InlineData("""{"schemaVersion":1,"id":"a","name":"A\u202EB"}""", "format")]
+    [InlineData("""{"schemaVersion":1,"id":"a","name":"A\uDB40\uDC59B"}""", "format")]
     [InlineData("""{"schemaVersion":1,"id":"a","name":"A","links":{"home":"http://a.example/"}}""", "https")]
     [InlineData("""{"schemaVersion":1,"id":"a","name":"A","links":{"home":"https://u:p@a.example/"}}""", "https")]
     [InlineData("""{"schemaVersion":1,"id":"a","name":"A","links":{"docs":"https://a.example/"}}""", "docs")]

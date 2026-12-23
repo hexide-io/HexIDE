@@ -130,7 +130,7 @@ public class ToolbarDeclarationTests
             index.Should().Be(elements.Length, band.Id);
         }
         var style = view.Descendants().Single(e => e.Name.LocalName == "Style"
-            && Attribute(e, "Selector") == "ClassicBorderDecorator.toolbar :is(Button)");
+            && Attribute(e, "Selector") == "chrome|Bevel.toolbar :is(Button)");
         style.Elements().Should().ContainSingle(e => Attribute(e, "Property") == "AutomationProperties.Name"
             && Attribute(e, "Value") == "{Binding $self.(ToolTip.Tip)}");
     }

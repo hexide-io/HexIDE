@@ -495,13 +495,17 @@ public sealed class VBProgram : IFormProgram
     /// </remarks>
     internal void Hide(IFormView view, bool reportModalError = true)
     {
-        if (view is MdiChildFrame)
-            throw Running.MDIFormRunRefusal.For("Form.Hide (MDI child)");
         var underModal = modals.Count > 0 && !ReferenceEquals(modals[^1], view.Context);
         var modalBeneath = underModal && modals.Contains(view.Context);
         var modalError = underModal && (reportModalError || modalBeneath);
         if (modalError)
             throw new VBRunTimeException(VBStandardError.CodeMustCloseTopmostModalFormFirst);
+        if (view is MdiChildFrame child)
+        {
+            child.Context.CheckMdiChildVisibility(reportModalError ? "Hide" : "Visible", showing: false);
+            child.HideForm();
+            return;
+        }
         var next = ReferenceEquals(active, view.Context) ? NextShown(view.Context) : null;
         view.HideForm();
         ActivateNext(next);

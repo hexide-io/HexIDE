@@ -309,6 +309,57 @@ public class CarriedControlContainerTests
             """);
     }
 
+    // #7594: VB6's designer can't save a control inside a CommandButton, so this refusal is HexIDE's own rule, not
+    // measured VB6 behaviour. The Toolbar's contents come from a reader of their own.
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Carried_controls_without_a_child_host_inside_a_Toolbar_are_all_refused_before_placement(bool insideFrame,
+        bool winsock)
+    {
+        var holder = Container("VB.CommandButton", UpDown + "\n" + UpDown.Replace("UpDown1", "UpDown2"));
+        var contents = insideFrame ? UserControlKeyTests.Block("VB.Frame", "Frame1", 1, holder) : holder;
+        var form = ReadForm(UserControlKeyTests.Block("VB.TextBox", "Text1", 0) + Toolbar(contents)
+            + (winsock ? UserControlKeyTests.Block("MSWinsockLib.Winsock", "Winsock1", 2) : ""), InitializeMarker);
+        // Each line sorts by its block's place in its own read, so the form's Winsock falls between the Toolbar's two.
+        var winsockLine = winsock ? "\nHexIDE cannot create Winsock1 (MSWinsockLib.Winsock), which isn't implemented yet (#6394)." : "";
+        await AssertRefusedBeforePlacement(form, "HexIDE cannot create UpDown1, inside Holder (VB.CommandButton)." + winsockLine
+            + "\nHexIDE cannot create UpDown2, inside Holder (VB.CommandButton).");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("MSComCtl2.UpDown")]
+    [InlineData("MSComCtl2.Animation")]
+    [InlineData("MSComCtl2.DTPicker")]
+    public void A_carried_control_in_a_Toolbars_CommandButton_refuses_with_its_saved_container(string type) =>
+        Refusal(Toolbar(Container("VB.CommandButton", UserControlKeyTests.Block(type, "Child1", 1))))
+            .Should().Be("HexIDE cannot create Child1, inside Holder (VB.CommandButton).");
+
+    // The Toolbar's reader declines a bar whose CommandButton holds a Frame, so the whole bar is refused.
+    [AvaloniaFact]
+    public void An_UpDown_in_a_Frame_in_a_Toolbars_CommandButton_refuses_with_the_whole_bar() =>
+        Refusal(Toolbar(Container("VB.CommandButton", UserControlKeyTests.Block("VB.Frame", "Frame1", 1, UpDown))))
+            .Should().StartWith("HexIDE cannot create Toolbar1 (MSComctlLib.Toolbar)");
+
+    // The check reaches the Toolbar's own children too, and leaves a valid placement alone.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_UpDown_a_Toolbar_can_host_still_runs(bool insideFrames)
+    {
+        var contents = insideFrames
+            ? UserControlKeyTests.Block("VB.Frame", "Outer", 1, UserControlKeyTests.Block("VB.PictureBox", "Inner", 2, UpDown))
+            : UpDown;
+        using var run = new UserControlKeyTests.Run(ReadForm(Toolbar(contents)), activate: true);
+        await run.Code($"Debug.Print UpDown1.Container Is {(insideFrames ? "Inner" : "Toolbar1")}");
+        run.Faults.Should().BeEmpty();
+        run.CompileErrors.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(new Vb6Value(true));
+    }
+
     // #7504 round 3: even within an uncreatable subtree, the refusal names the immediate saved parent.
     [AvaloniaFact]
     public async Task A_refusal_names_each_controls_immediate_saved_parent()

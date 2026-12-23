@@ -9,12 +9,15 @@ namespace HexIDE.Debugging;
 /// <summary>A launch an add-in contributed, under the name of the add-in that did.</summary>
 /// <param name="Key">
 /// What a project's choice of it is remembered as: the add-in's id and the launch's title, which stay the same from one
-/// session to the next, as the instance does not, and as the add-in's title need not.
+/// session to the next, as the instance does not, and as the add-in's title need not. See <see cref="KeyOf"/>.
 /// </param>
 /// <param name="Origin">The add-in's title, for display.</param>
 public sealed record ContributedDebugLaunch(string Key, string Origin, AddinDebugLaunch Launch)
 {
     public string Title => Launch.Title;
+
+    /// <summary>The id of the add-in that contributed it.</summary>
+    internal string OriginId { get; init; } = "";
 
     /// <summary>
     /// Throws when the add-in may not start what it contributed now, as when it is disabled or its consent is revoked; null
@@ -22,8 +25,21 @@ public sealed record ContributedDebugLaunch(string Key, string Origin, AddinDebu
     /// </summary>
     internal Action? CheckTrust { get; init; }
 
+    /// <summary>
+    /// The key of an add-in's launch: its id, <c>/</c> and the launch's title. Nothing stops an id or a title holding a
+    /// <c>/</c>, so the id's own is written <c>%2F</c> (and its <c>%</c>, <c>%25</c>): the first <c>/</c> always ends the id,
+    /// and no two add-ins' launches share a key (#7702).
+    /// </summary>
+    internal static string KeyOf(string originId, string title) =>
+        originId.Replace("%", "%25", StringComparison.Ordinal).Replace("/", "%2F", StringComparison.Ordinal) + "/" + title;
+
+    /// <summary>The add-in's id and the launch's title a key names, or null for text that is no key.</summary>
+    internal static (string OriginId, string Title)? Named(string key) => key.IndexOf('/') is var at and >= 0
+        ? (key[..at].Replace("%2F", "/", StringComparison.Ordinal).Replace("%25", "%", StringComparison.Ordinal), key[(at + 1)..])
+        : null;
+
     /// <summary>The launch title a remembered key names, to say which launch a choice was when it is gone.</summary>
-    public static string TitleOf(string key) => key.IndexOf('/') is var at and >= 0 ? key[(at + 1)..] : key;
+    public static string TitleOf(string key) => Named(key)?.Title ?? key;
 }
 
 /// <summary>
@@ -74,7 +90,10 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
         if (launch.CreateConfigurationAsync is null || launch.Claims is null)
             throw new ArgumentException("A launch needs what makes its configuration, and what says which projects it runs.", nameof(launch));
 
-        var contributed = new ContributedDebugLaunch(originId + "/" + launch.Title, origin, launch) { CheckTrust = checkTrust };
+        var contributed = new ContributedDebugLaunch(ContributedDebugLaunch.KeyOf(originId, launch.Title), origin, launch)
+        {
+            OriginId = originId, CheckTrust = checkTrust,
+        };
         lock (_gate)
         {
             if (_launches.Any(known => known.Key == contributed.Key))
@@ -101,17 +120,28 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
     }
 
     /// <summary>The effective F5 choice, without persisting a default as the user's choice.</summary>
-    public string? ChoiceFor(ProjectDefinition project, IRunChoiceStore choices) =>
-        ChoiceFor(project, choices, launch => Claims(launch, project), out _);
+    public string? ChoiceFor(ProjectDefinition project, IRunChoiceStore choices, bool engineRuns) =>
+        ChoiceFor(project, choices, engineRuns, AskOnce(project), out _);
 
-    internal string? ChoiceFor(ProjectDefinition project, IRunChoiceStore choices, Predicate<ContributedDebugLaunch> claims,
-        out string? unavailableProfileRunner)
+    /// <summary>
+    /// Asks each launch whether it runs this project the first time its answer is wanted, and never again: what one F5 decides
+    /// by, however many questions it puts to them.
+    /// </summary>
+    internal Predicate<ContributedDebugLaunch> AskOnce(ProjectDefinition project)
+    {
+        var described = AddinProjectService.Describe(project);
+        var answers = new Dictionary<ContributedDebugLaunch, bool>(ReferenceEqualityComparer.Instance);
+        return launch => answers.TryGetValue(launch, out var kept) ? kept : answers[launch] = Claims(launch, described);
+    }
+
+    internal string? ChoiceFor(ProjectDefinition project, IRunChoiceStore choices, bool engineRuns,
+        Predicate<ContributedDebugLaunch> claims, out string? unavailableProfileRunner)
     {
         unavailableProfileRunner = null;
         if (choices.HasChoice(project))
             return choices.GetMakeAndStart(project) is null ? choices.Get(project) : null;
         return ProfileRunnerFor(claims, out unavailableProfileRunner) ??
-            (project.Offers.Runs ? null : DefaultFor(project, Launches)?.Key);
+            (project.Offers.Runs && engineRuns ? null : DefaultFor(project, Launches, claims)?.Key);
     }
 
     private string? ProfileRunnerFor(Predicate<ContributedDebugLaunch> claims, out string? unavailableProfileRunner)
@@ -140,16 +170,18 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
         offered ??= For(project);
         if (offered.Count < (engineRuns ? 1 : 2) || ProfileRunnerFor(offered.Contains, out unavailableProfileRunner) is not null)
             return null;
-        if (!engineRuns && DefaultFor(project, offered) is { } own && !ReferenceEquals(own, offered[0]))
+        if (!engineRuns && DefaultFor(project, offered, static _ => true) is { } own && !ReferenceEquals(own, offered[0]))
             return [own, .. offered.Where(launch => !ReferenceEquals(launch, own))];
         return offered;
     }
 
-    private static ContributedDebugLaunch? DefaultFor(ProjectDefinition project, IReadOnlyList<ContributedDebugLaunch> launches)
+    private static ContributedDebugLaunch? DefaultFor(ProjectDefinition project, IReadOnlyList<ContributedDebugLaunch> launches,
+        Predicate<ContributedDebugLaunch> claims)
     {
         if (project.ContributedBy is not { } origin) return null;
-        // Several launches from the project's add-in: the first registered is its default.
-        return launches.FirstOrDefault(launch => launch.Key.StartsWith(origin + "/", StringComparison.Ordinal));
+        // Several launches from the project's add-in: the first registered that claims the project is its default. By the whole
+        // id, so no launch of an add-in whose id only starts with this one is asked (#7702).
+        return launches.FirstOrDefault(launch => string.Equals(launch.OriginId, origin, StringComparison.Ordinal) && claims(launch));
     }
 
     /// <summary>The launches that say they can run this project.</summary>
