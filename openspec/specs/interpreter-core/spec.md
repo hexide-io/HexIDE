@@ -847,6 +847,23 @@ lookup rules below; ambiguous unmatched languages SHALL refuse as not implemente
 - **WHEN** the counted string for an ID has length zero
 - **THEN** the reader reports no string for that ID
 
+### Requirement: A Set reaches a control's property through its form
+
+`Set` of a control's object property SHALL do what it does by the control's own name when the control is reached through more than
+one member: `Me`, a form's name or variable, `Forms(n)`, `Controls("name")`, `Parent`, or an element of a control array. Everything
+before the last member SHALL be read once, before the property is set. A property that isn't implemented by the control's own name
+SHALL be answered the same way through its form. `Set` of a control's `Container` SHALL refuse as not implemented
+([#7857](https://github.com/hexide-io/HexIDE/issues/7857)).
+
+#### Scenario: A module gives a form's control a font
+- **WHEN** a standard module runs `Set Form1.Label1.Font = Form1.Text1.Font`
+- **THEN** the label draws in that font
+- **AND** a later change to `Form1.Text1.Font` shows on both controls
+
+#### Scenario: An element of a control array
+- **WHEN** code runs `Set Form1.Label1(NextIndex()).Font = f`
+- **THEN** `NextIndex` runs once
+
 ### Requirement: LoadPicture recognises measured file content and errors
 
 `LoadPicture` SHALL load BMP, ICO, JPEG and GIF content, independent of extension, following the
@@ -857,7 +874,10 @@ Missing files in existing folders SHALL raise 53, missing folders 76 and directo
 `File not found: '<path>'`, `Path not found: '<path>'` and `Path/File access error: '<path>'` respectively.
 The description SHALL preserve the passed path; relative-path spelling remains unmeasured.
 Recognised but undecodable images and other I/O failures
-SHALL retain their not-implemented refusals. No-argument clearing and other argument refusals remain unchanged.
+SHALL retain their not-implemented refusals. `LoadPicture` SHALL return an empty Picture, with no error, for every
+[measured way of naming no file](../../../docs/vb6-fidelity-oracle/loadpicture-file-kinds-and-file-errors.md#every-way-of-naming-no-file-2026-12-23-7942-sp6):
+no arguments, an omitted or empty first one, `vbNullString` and an unassigned String or Variant, whatever follows it. `Null` and
+`Nothing` SHALL raise 13. Other argument shapes SHALL refuse as not implemented.
 An empty Picture SHALL report Integer Type 0 and Long Width and Height 0, as measured in
 [#992](../../../docs/vb6-fidelity-oracle/loadpicture-file-kinds-and-file-errors.md#an-empty-picture-and-what-savepicture-writes-2026-11-21-992-sp6).
 

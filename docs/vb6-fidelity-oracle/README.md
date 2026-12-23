@@ -1496,3 +1496,4 @@ added afterwards.
 - [What follows `Print` with no space, after a form, an object or `Me` (2026-12-14, #6926, `/make`, native and p-code, SP6)](five-constructs-vb6-builds-that-hexides-grammars-refused.md#what-follows-print-with-no-space-after-a-form-an-object-or-me-2026-12-14-6926-make-native-and-p-code-sp6)
 - [A `Type` member named `Scale`, `Circle` or `PSet`, and its uses (2026-11-30, #5873, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#a-type-member-named-scale-circle-or-pset-and-its-uses-2026-11-30-5873-sp6)
 - [What the single-line `If` forms of #5872 do when run (2026-11-30, #5872, SP6)](more-constructs-vb6-builds-that-hexides-grammars-refused.md#what-the-single-line-if-forms-of-5872-do-when-run-2026-11-30-5872-sp6)
+- [LoadPicture of no file: `""`, `vbNullString`, an empty Variant and the rest (2026-12-23, #7942, SP6)](loadpicture-file-kinds-and-file-errors.md#every-way-of-naming-no-file-2026-12-23-7942-sp6)

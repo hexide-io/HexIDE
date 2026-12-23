@@ -5285,64 +5285,81 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             else
                 target = WithTargetOrError(context);
+            // Everything before the last member is read first. A control reached through its form, `Set Form1.Picture1.Picture = p`,
+            // then takes a Set as it does by its own name (measured, #7858).
+            var lead = target;
+            var chainMembers = membersCall.iCS_S_MemberCall();
+            if (objectValue && chainMembers.Length > 1)
+            {
+                if (setLead)
+                    (target, chainMembers) = (await expressionExecutor.ResolveMemberChain(target, chainMembers[..^1], 0, context), chainMembers[^1..]);
+                else if (leadPart is not null
+                    && TryResolveModuleReceiver(leadPart.GetText(), chainMembers, out var qualifier, out var firstMember)
+                    && chainMembers.Length > firstMember + 1)
+                {
+                    target = (Vb6Value)(await expressionExecutor.ResolveQualifiedMemberValue(qualifier, chainMembers[firstMember..^1], context))!;
+                    (setLead, chainMembers) = (true, chainMembers[^1..]);
+                }
+            }
+            var ownMember = setLead && chainMembers.Length == 1 && !MemberHasArgs(chainMembers[0]);
+            // Every member of a removed control is 735, whatever it's given (measured, #1060).
+            if (ownMember && target.Value is Control removable and not VBUserControl)
+                VBProps.RefuseIfRemoved(removable);
             if (setLead && target.Value is VBPictureBox or VBImage
-                && membersCall.iCS_S_MemberCall() is { Length: 1 } iconMembers && IsDragIcon(iconMembers[0])
+                && chainMembers is { Length: 1 } iconMembers && IsDragIcon(iconMembers[0])
                 && ControlDragIcon.TrySet((Control)target.Value, value))
                 return default;
             if (!objectValue)
                 throw new VBRunTimeException(context, VBStandardError.ObjectRequired);
             if (setLead && target.Value is VBListView or ListViewItem or ListViewTextObject
-                && membersCall.iCS_S_MemberCall().Length == 1
-                && !MemberHasArgs(membersCall.iCS_S_MemberCall()[0])
-                && ((ICSharpPropertyBag)target.Value).TrySetProperty(UdtFieldName(membersCall.iCS_S_MemberCall()[0]), value))
+                && chainMembers.Length == 1
+                && !MemberHasArgs(chainMembers[0])
+                && ((ICSharpPropertyBag)target.Value).TrySetProperty(UdtFieldName(chainMembers[0]), value))
                 return default;
-            if (setLead && target.Value is VBTabStrip or Components.InBox.TabStripTab
-                && membersCall.iCS_S_MemberCall() is { Length: > 0 } tabMembers)
+            if (setLead && (lead.Value is VBTabStrip or Components.InBox.TabStripTab || target.Value is VBTabStrip or Components.InBox.TabStripTab))
             {
-                var receiver = tabMembers.Length == 1 ? target
-                    : await expressionExecutor.ResolveMemberChain(target, tabMembers[..^1], 0, context);
-                var tabName = UdtFieldName(tabMembers[^1]);
-                if (await TabStripMembers.Set(receiver.Value, tabName, value, interpreter, currentModule, currentEnv))
+                var tabName = UdtFieldName(chainMembers[0]);
+                if (await TabStripMembers.Set(target.Value, tabName, value, interpreter, currentModule, currentEnv))
                     return default;
-                if (receiver.Value is Components.InBox.TabStripTab tab && tab.TrySetProperty(tabName, value))
+                if (target.Value is Components.InBox.TabStripTab tab && tab.TrySetProperty(tabName, value))
                     return default;
             }
             if (setLead && target.Value is Control fontControl && ControlFont.AppliesTo(fontControl)
-                && membersCall.iCS_S_MemberCall().Length == 1
-                && UdtFieldName(membersCall.iCS_S_MemberCall()[0]).Equals("Font", StringComparison.OrdinalIgnoreCase))
+                && chainMembers.Length == 1
+                && UdtFieldName(chainMembers[0]).Equals("Font", StringComparison.OrdinalIgnoreCase))
             {
                 ControlFont.Set(fontControl, value);
                 return default;
             }
             if (setLead && target.Value is VBTreeView treeView
-                && membersCall.iCS_S_MemberCall().Length == 1
-                && !MemberHasArgs(membersCall.iCS_S_MemberCall()[0]))
+                && chainMembers.Length == 1
+                && !MemberHasArgs(chainMembers[0]))
             {
-                treeView.SetObjectProperty(UdtFieldName(membersCall.iCS_S_MemberCall()[0]), value);
+                treeView.SetObjectProperty(UdtFieldName(chainMembers[0]), value);
                 return default;
             }
             if (setLead && target.Value is Components.InBox.TreeNode treeNode
-                && membersCall.iCS_S_MemberCall().Length == 1
-                && !MemberHasArgs(membersCall.iCS_S_MemberCall()[0]))
+                && chainMembers.Length == 1
+                && !MemberHasArgs(chainMembers[0]))
             {
-                treeNode.SetObjectProperty(UdtFieldName(membersCall.iCS_S_MemberCall()[0]), value);
+                treeNode.SetObjectProperty(UdtFieldName(chainMembers[0]), value);
                 return default;
             }
-            if (setLead && target.Value is VBToolbar toolbar && membersCall.iCS_S_MemberCall().Length == 1)
+            if (setLead && target.Value is VBToolbar toolbar && chainMembers.Length == 1)
             {
-                var name = UdtFieldName(membersCall.iCS_S_MemberCall()[0]);
+                var name = UdtFieldName(chainMembers[0]);
                 if (VBToolbar.IsImageListMember(name)
                     && toolbar.TrySetProperty(name, value)) return default;
                 VBToolbar.RefusePending(name);
                 if (name.Equals("Buttons", StringComparison.OrdinalIgnoreCase)) throw ToolbarItems.Error(383);
             }
-            if (setLead && target.Value is ToolbarItem item && membersCall.iCS_S_MemberCall().Length == 1
-                && UdtFieldName(membersCall.iCS_S_MemberCall()[0]).Equals("Tag", StringComparison.OrdinalIgnoreCase))
+            if (setLead && target.Value is ToolbarItem item && chainMembers.Length == 1
+                && UdtFieldName(chainMembers[0]).Equals("Tag", StringComparison.OrdinalIgnoreCase))
             {
                 item.TrySetProperty("Tag", value);
                 return default;
             }
-            if (setLead && membersCall.iCS_S_MemberCall() is { Length: 1 } setMembers)
+            if (setLead && chainMembers is { Length: 1 } setMembers)
             {
                 var member = UdtFieldName(setMembers[0]);
                 target = PlacedUserControlMembers.Resolve(target, member, PlacedUserControlMembers.Access.Set);
@@ -5351,6 +5368,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     UserControlMembers.Check(target, member);
                     if (setControl is VBPictureBox or VBImage && member.Equals("Picture", StringComparison.OrdinalIgnoreCase))
                     {
+                        if (value.Value is ControlFont)
+                            throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
                         AvaloniaInteroperability.TrySet(setControl, VBProperties.PictureProperty, value, byReference: true);
                         return ControlFlow.Nothing;
                     }
@@ -5358,7 +5377,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         return ControlFlow.Nothing;
                 }
             }
-            if (setLead && target.Value is VBSSTab setTab && membersCall.iCS_S_MemberCall() is { Length: 1 } sstabMembers)
+            if (setLead && target.Value is VBSSTab setTab && chainMembers is { Length: 1 } sstabMembers)
             {
                 var name = UdtFieldName(sstabMembers[0]);
                 if (SSTabMembers.IsIndexed(name) && sstabMembers[0].iCS_S_ProcedureOrArrayCall() is { } indexed)
@@ -5368,11 +5387,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 if (SSTabMembers.TrySet(setTab, name, value)) return default;
             }
-            if (setLead && target.Value is VBStatusBar or StatusBarPanel or StatusBarPanels)
+            if (setLead && (lead.Value is VBStatusBar or StatusBarPanel or StatusBarPanels || target.Value is VBStatusBar or StatusBarPanel or StatusBarPanels))
             {
-                var parts = membersCall.iCS_S_MemberCall();
-                if (parts.Length > 1) target = await expressionExecutor.ResolveMemberChain(target, parts[..^1], 0, context);
-                var name = UdtFieldName(parts[^1]);
+                var name = UdtFieldName(chainMembers[0]);
                 if (target.Value is StatusBarPanel panel && name.Equals("Tag", StringComparison.OrdinalIgnoreCase))
                 {
                     await panel.SetTag(interpreter, value);
@@ -5382,30 +5399,18 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (target.Value is VBStatusBar bar && StatusBarMembers.TrySet(bar, name, value) == true) return default;
                 throw new NotImplementedException($"Set on StatusBar member {name} is not implemented (#4882)");
             }
-            if (setLead && target.Value is VBImageList or ImageListImages or ImageListImage or VBUpDown or ImageComboModel or VBImageCombo or ImageComboItems or ImageComboItem)
+            if (setLead && (lead.Value is VBImageList or ImageListImages or ImageListImage or VBUpDown or ImageComboModel or VBImageCombo or ImageComboItems or ImageComboItem || target.Value is VBImageList or ImageListImages or ImageListImage or VBUpDown or ImageComboModel or VBImageCombo or ImageComboItems or ImageComboItem))
             {
-                var imageMembers = membersCall.iCS_S_MemberCall();
-                var receiver = await expressionExecutor.ResolveMemberChain(target, imageMembers[..^1], 0, context);
-                if (receiver.Value is ICSharpPropertyBag bag && bag.TrySetProperty(UdtFieldName(imageMembers[^1]), value))
+                if (target.Value is ICSharpPropertyBag bag && bag.TrySetProperty(UdtFieldName(chainMembers[0]), value))
                     return default;
                 throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
             }
             // `Set s.ActiveForm = Nothing` is 382, naming the member, as a Let of it is (measured, #2431).
-            if (setLead && target.Value is VbScreen screen && membersCall.iCS_S_MemberCall().Length == 1)
+            if (setLead && target.Value is VbScreen screen && chainMembers.Length == 1)
             {
-                screen.TrySetProperty(UdtFieldName(membersCall.iCS_S_MemberCall()[0]), value);
+                screen.TrySetProperty(UdtFieldName(chainMembers[0]), value);
                 return default;
             }
-            var chainMembers = membersCall.iCS_S_MemberCall();
-            if (!setLead && leadPart is not null && chainMembers.Length > 1
-                && TryResolveModuleReceiver(leadPart.GetText(), chainMembers, out var qualifier, out var firstMember)
-                && chainMembers.Length > firstMember + 1)
-            {
-                target = (Vb6Value)(await expressionExecutor.ResolveQualifiedMemberValue(qualifier, chainMembers[firstMember..^1], context))!;
-                setLead = true;
-            }
-            else if (setLead && chainMembers.Length > 1)
-                target = await expressionExecutor.ResolveMemberChain(target, chainMembers[..^1], 0, context);
             if (setLead && target.Value is VBFlatScrollBar flat && !MemberHasArgs(chainMembers[^1])
                 && FormMembers.IsMouseIcon(UdtFieldName(chainMembers[^1])))
             {
@@ -5495,8 +5500,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 await interpreter.ReleaseRef(old);
                 return default;
             }
-            if (setLead && chainMembers.Length > 1)
-                target = PlacedUserControlMembers.Resolve(target, UdtFieldName(chainMembers[^1]), PlacedUserControlMembers.Access.Set);
             if (setLead && target.Value is VBUserControl.Extender)
                 throw VBUserControl.Extender.Refused($"Assignment to Extender.{UdtFieldName(chainMembers[^1])}");
             if (setLead && target.Value is VBUserControl.RootObject && UdtFieldName(chainMembers[^1]).Equals("Extender", StringComparison.OrdinalIgnoreCase))
@@ -5509,7 +5512,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             if (setLead && target.Value is Control containerTarget
                 && UdtFieldName(chainMembers[^1]).Equals("Container", StringComparison.OrdinalIgnoreCase))
+            {
                 UserControlContainers.CheckRightBoxContainerChange(containerTarget, value);
+                // VB6 moves the control. 91 would say there's no control to move.
+                throw new NotImplementedException("Assigning a control's Container is not implemented (#7857)");
+            }
+            // 91 would say there's no control to give it to.
+            if (ownMember && target.Value is Control && UdtFieldName(chainMembers[0]) is var pictureMember
+                && (FormMembers.IsIconProperty(pictureMember) || pictureMember.Equals("Picture", StringComparison.OrdinalIgnoreCase)
+                    || pictureMember.Equals("DragIcon", StringComparison.OrdinalIgnoreCase)))
+                throw new NotImplementedException($"Assigning a picture to {pictureMember} here is not implemented (#7123)");
             if (!setLead || target.Value is not VbObject targetObj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var setMember = chainMembers[^1];
