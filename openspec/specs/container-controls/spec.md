@@ -634,22 +634,6 @@ another aligned control isn't measured.
 - **WHEN** code turns AutoSize on and then makes it visible
 - **THEN** its Height reads 300 twips before and after it shows, and the controls below it move up to it
 
-### Requirement: A BorderStyle change on a fitted PictureBox SHALL refit its picture
-A runtime change between BorderStyle 0 and 1 SHALL redraw the border and refit an AutoSize PictureBox with a
-supported picture outside an MDI form or child. This applies to unaligned boxes and top-aligned boxes in the
-ordinary form's layout. BorderStyle 1 uses the saved Appearance.
-Assignments without AutoSize or a picture SHALL continue to refuse as not implemented.
-
-#### Scenario: Removing and restoring the Fixed Single border
-- **GIVEN** an undocked AutoSize PictureBox fitted to a 32 by 16 pixel bitmap
-- **WHEN** code changes BorderStyle from 1 to 0
-- **THEN** Width and Height read 480 and 240 twips
-- **WHEN** code restores BorderStyle 1
-- **THEN** Width and Height read 540 and 300 twips with 3-D Appearance, or 510 and 270 twips with flat Appearance
-- **AND** ScaleWidth and ScaleHeight read 480 and 240 twips after each change
-
-[VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md), [#922](https://github.com/hexide-io/HexIDE/issues/922).
-
 ### Requirement: Runtime Picture and DragIcon retain assigned Picture objects
 A PictureBox and an Image SHALL return the retained Picture object on each read for the cases below.
 The accepted kinds and DragIcon defaults are measured in [oracle PR #6578](https://github.com/hexide-io/HexIDE/pull/6578).

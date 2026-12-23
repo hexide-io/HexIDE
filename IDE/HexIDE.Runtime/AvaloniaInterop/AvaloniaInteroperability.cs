@@ -374,16 +374,12 @@ public static class AvaloniaInteroperability
             }
             if (value.Value is not PanelPicture picture)
                 throw UnmeasuredAssignment(property, value);
-            box.PictureData = picture.DrawingBytes;
-            RememberPicture(box, box.PictureData, value, byReference);
+            var drawn = picture.DrawingBytes;
+            box.PictureData = drawn;
+            // Fitting it raises Resize, whose handler can have given the box another picture, which was remembered then.
+            if (ReferenceEquals(box.PictureData, drawn))
+                RememberPicture(box, drawn, value, byReference);
             return true;
-        }
-        if (control is VBPictureBox borderedBox && ReferenceEquals(property, VBProperties.BorderStyleProperty)
-            && value.Value is byte or int or long)
-        {
-            var border = Convert.ToInt64(value.Value);
-            if (border is 0 or 1 && borderedBox.TrySetRuntimeBorderStyle((VBBorder)border))
-                return true;
         }
         // #7168: a Frame ignores its PictureBox's Align assignment. Keep the refusal for unmeasured conversions.
         if (ReferenceEquals(property, VBProperties.AlignProperty)

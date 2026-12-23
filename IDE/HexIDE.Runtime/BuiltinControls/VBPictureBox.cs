@@ -70,7 +70,8 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
         AvaloniaProperty.Register<VBPictureBox, IImage?>(nameof(Picture));
 
     public bool AutoSize { get; set; }
-    internal VBAppearance LoadedAppearance { get; init; } = VBAppearance._3D;
+    /// <summary>Whether its form's file leaves it unaligned. <see cref="LoadedAlign"/> can't say for a box inside another control.</summary>
+    internal bool IsSavedUnaligned { get; init; }
     internal VBAlign? LoadedAlign { get; set; }
     internal bool IsInFrame => Parent is Canvas host && VBEnabled.ContainerOrParent(host) is VBFrame;
     private bool pictureClearedWithNothing;
@@ -79,8 +80,8 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
     private bool IsOnMdiForm => (RuntimePaint.Form(this) ?? FormRoot.View((ControlEvents.DeclaringRoot(this) as VBWindowContext)?.Window))
         is MdiChildFrame or { Context.IsMdiForm: true };
 
-    // Where #922 measured clearing the picture and changing the border: an ordinary form's box that isn't aligned, or is at its top.
-    private bool IsWhereMeasured => !IsOnMdiForm && (LoadedAlign is null or VBAlign.vbNone
+    // Where #922 measured clearing the picture: an ordinary form's box that isn't aligned, or is at its top.
+    private bool IsWhereMeasured => !IsOnMdiForm && (LoadedAlign == VBAlign.vbNone || LoadedAlign is null && IsSavedUnaligned
         || LoadedAlign == VBAlign.vbAlignTop && FormPictureBoxLayout.Of(this) is not null);
 
     /// <summary>The picture as a program reads it, by name or as the box's own value.</summary>
@@ -136,21 +137,6 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
         var size = value && !AutoSize ? PictureBoxComponentClass.AutoSizePixels(PictureData, ClientBorderStyle) : null;
         AutoSize = value;
         ApplyAutoSize(size);
-    }
-
-    internal bool TrySetRuntimeBorderStyle(VBBorder border)
-    {
-        if (!AutoSize || !IsWhereMeasured)
-            return false;
-
-        var (style, inset) = PictureBoxComponentClass.ClientBorder(border, LoadedAppearance);
-        if (style == ClientBorderStyle || PictureBoxComponentClass.AutoSizePixels(PictureData, style) is not { } fitted)
-            return false;
-
-        ClientBorderStyle = style;
-        ClientInset = inset;
-        ApplyAutoSize(fitted);
-        return true;
     }
 
     private void ApplyAutoSize(Size? size)

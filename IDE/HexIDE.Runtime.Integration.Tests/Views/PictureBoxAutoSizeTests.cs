@@ -173,6 +173,37 @@ public class PictureBoxAutoSizeTests
         await read.Should().ThrowAsync<NotImplementedException>().WithMessage("*PictureBox.Picture*#922*");
     }
 
+    // The edge of a box inside another control isn't one its form lays out, and only an unaligned box was measured there (#922).
+    [AvaloniaTheory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    [InlineData(4, true)]
+    public async Task Clearing_the_picture_of_a_box_in_another_box_is_refused_when_it_is_aligned(int align, bool refused)
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn($"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.PictureBox Outer
+                  Width = 3000
+                  Height = 3000
+                  Begin VB.PictureBox Picture1
+                     Align = {align}
+                     Width = 1200
+                     Height = 600
+                  End
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """);
+
+        Func<Task> clear = () => ContainerRuntimeHarness.Run(ctx, env, "Set Picture1.Picture = Nothing\r\n");
+
+        if (refused) await clear.Should().ThrowAsync<NotImplementedException>();
+        else await clear.Should().NotThrowAsync();
+    }
+
     // The box stands for its picture in both of these. An empty picture, or 0, would be a value VB6 may not give.
     [AvaloniaTheory]
     [InlineData("Set SSTab1.TabPicture(0) = Picture1")]
@@ -202,10 +233,8 @@ public class PictureBoxAutoSizeTests
     }
 
     // MDI is left out of #922. During Load a box in a Frame isn't in its form's tree yet, so it's the form that declares it that says.
-    [AvaloniaTheory]
-    [InlineData("Set Picture1.Picture = Nothing")]
-    [InlineData("Picture1.BorderStyle = 0")]
-    public async Task Runtime_changes_on_an_mdi_childs_box_in_a_frame_are_refused_during_load(string assignment)
+    [AvaloniaFact]
+    public async Task Clearing_the_picture_of_an_mdi_childs_box_in_a_frame_is_refused_during_load()
     {
         var path = Path.Join(Path.GetTempPath(), Guid.NewGuid() + ".bmp");
         try
@@ -221,57 +250,12 @@ public class PictureBoxAutoSizeTests
                       Height = 600
                    End
                 End
-                """, form1Load: $"Set Picture1.Picture = LoadPicture({LoadPictureFileTests.Literal(path)})\r\nDebug.Print \"loaded\"\r\n{assignment}");
+                """, form1Load: $"Set Picture1.Picture = LoadPicture({LoadPictureFileTests.Literal(path)})\r\nDebug.Print \"loaded\"\r\nSet Picture1.Picture = Nothing");
 
             run.Log.Should().Contain("loaded");
             run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>();
         }
         finally { File.Delete(path); }
-    }
-
-    [AvaloniaTheory]
-    [InlineData(1, 540, 300, ClassicBorderStyle.Sunken, 2)]
-    [InlineData(0, 510, 270, ClassicBorderStyle.Thin, 1)]
-    public async Task Runtime_border_style_refits_the_picture(int appearance, int width, int height,
-        ClassicBorderStyle border, int inset)
-    {
-        var source = FormWithPictureBox($"AutoSize = -1\n      Appearance = {appearance}");
-        var (_, canvas, ctx, env) = ContainerRuntimeHarness.Spawn(source,
-            FrxDeserializer.Read(PictureLimitTests.Record(Bitmap32By16()), source));
-        var box = (VBPictureBox)ContainerRuntimeHarness.Child(canvas, "Picture1");
-        AssertRuntimeSize(box, width, height);
-        var picture = box.Picture;
-        const string readScale = "Debug.Print Picture1.ScaleWidth & \"|\" & Picture1.ScaleHeight\r\n";
-
-        var borderlessScale = await ContainerRuntimeHarness.Run(ctx, env, "Picture1.BorderStyle = 0\r\n" + readScale);
-
-        box.ClientBorderStyle.Should().Be(ClassicBorderStyle.None);
-        box.ClientInset.Should().Be(new Thickness(0));
-        AssertRuntimeSize(box, 480, 240);
-        borderlessScale.Single().Value.Should().Be("480|240");
-
-        var borderedScale = await ContainerRuntimeHarness.Run(ctx, env, "Picture1.BorderStyle = 1\r\n" + readScale);
-
-        box.ClientBorderStyle.Should().Be(border);
-        box.ClientInset.Should().Be(new Thickness(inset));
-        box.Picture.Should().BeSameAs(picture);
-        AssertRuntimeSize(box, width, height);
-        borderedScale.Single().Value.Should().Be("480|240");
-    }
-
-    [AvaloniaTheory]
-    [InlineData("", true)]
-    [InlineData("AutoSize = -1", false)]
-    public async Task Runtime_border_style_refuses_without_autosize_and_a_picture(string properties, bool hasPicture)
-    {
-        var source = FormWithPictureBox(properties, hasPicture: hasPicture);
-        var (_, canvas, ctx, env) = ContainerRuntimeHarness.Spawn(source,
-            hasPicture ? FrxDeserializer.Read(PictureLimitTests.Record(Bitmap32By16()), source) : null);
-        var box = (VBPictureBox)ContainerRuntimeHarness.Child(canvas, "Picture1");
-        Func<Task> assign = () => ContainerRuntimeHarness.Run(ctx, env, "Picture1.BorderStyle = 0\r\n");
-
-        await assign.Should().ThrowAsync<NotImplementedException>().WithMessage("PictureBox.BorderStyle is not implemented (#7123)");
-        AssertRuntimeSize(box, 1575, 1215);
     }
 
     [AvaloniaTheory]

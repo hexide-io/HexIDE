@@ -71,25 +71,41 @@ public class FormAlignedPictureBoxesTests
     }
 
     // A hidden box has its fitted height when it shows, and what's below it goes where that leaves it.
-    [AvaloniaTheory]
-    [InlineData("AutoSize = 0", "Picture1.AutoSize = True", 300)]
-    [InlineData("AutoSize = -1", "Picture1.BorderStyle = 0", 240)]
-    public void AutoSize_fits_a_hidden_top_box_and_it_shows_at_that_height(string saved, string assignment, int height)
+    [AvaloniaFact]
+    public void AutoSize_fits_a_hidden_top_box_and_it_shows_at_that_height()
     {
-        var blocks = string.Join("\n", Picture(1, 1, 0, 12015, 1215, extra: $"""
-            {saved}
+        var blocks = string.Join("\n", Picture(1, 1, 0, 12015, 1215, extra: """
             Visible = 0
             Picture = "Form1.frx":0000
             """), Picture(2, 3, 1, 900, 1800, top: 1215));
-        var run = Run(blocks, "Form1.Show", load: $$"""
-            {{assignment}}
-            Debug.Print "hidden|" & Picture1.Height
+        var run = Run(blocks, "Form1.Show", load: """
+            Picture1.AutoSize = True
+            Debug.Print "hidden|" & Picture1.Width & "|" & Picture1.Height
             Picture1.Visible = True
             Debug.Print "shown|" & Picture1.Width & "|" & Picture1.Height & "|" & Picture2.Top
             """, menu: false, boxes: 2, clientWidth: 12000, frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()));
 
         run.Log.Where(line => line.StartsWith("hidden|", StringComparison.Ordinal) || line.StartsWith("shown|", StringComparison.Ordinal))
-            .Should().Equal($"hidden|{height}", $"shown|12000|{height}|{height}");
+            .Should().Equal("hidden|12000|300", "shown|12000|300|300");
+    }
+
+    // Placing the box below raises its Resize while the top box is still being given its picture.
+    [AvaloniaFact]
+    public void A_picture_a_Resize_handler_clears_stays_cleared()
+    {
+        var blocks = string.Join("\n", Picture(1, 1, 0, 12015, 1215, extra: "AutoSize = -1"),
+            Picture(2, 3, 1, 900, 1800, top: 1215, extra: """Picture = "Form1.frx":0000"""));
+        var run = Run(blocks, """
+            Form1.Show
+            Form1.Assign
+            """, menu: false, boxes: 2, clientWidth: 12000, frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()), code: """
+            Public Sub Assign()
+                Set Picture1.Picture = Picture2.Picture
+                Debug.Print "after|" & Picture1.Picture.Type & "|" & Picture1.Height
+            End Sub
+            """, picture2Resize: "If Picture1.Height = 300 Then Set Picture1.Picture = LoadPicture()");
+
+        run.Log.Should().Contain("after|0|300");
     }
 
     // Only a box that isn't aligned, or is at the top, was measured (#922).
@@ -936,16 +952,17 @@ public class FormAlignedPictureBoxesTests
 
     private static MDIChildRuntimeTests.Result Run(string blocks, string main, string load = "", double scaling = 1,
         bool menu = true, bool logActivation = false, int boxes = 3, Action<VBFormRuntime>? input = null,
-        bool expectRefusal = false, int clientWidth = 4560, byte[]? frx = null)
+        bool expectRefusal = false, int clientWidth = 4560, byte[]? frx = null, string code = "", string picture2Resize = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true };
-        var handlers = new List<string>();
+        var handlers = new List<string> { code };
         var reads = new List<string>();
         for (var i = 1; i <= boxes; i++)
         {
             handlers.Add($"""
                 Private Sub Picture{i}_Resize()
                     Debug.Print "P{i} Resize|" & Picture{i}.Width & "|" & Picture{i}.Height
+                    {(i == 2 ? picture2Resize : "")}
                 End Sub
                 """);
             reads.Add($"""
