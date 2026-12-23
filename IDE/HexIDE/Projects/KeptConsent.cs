@@ -6,10 +6,11 @@ internal enum KeptConsentKind
     /// <summary>A save may write a file outside the project's or group's folder (<see cref="OutsideSaveConsent"/>).</summary>
     Save,
 
-    /// <summary>Make with VB6 may write the program in a folder on another computer (<see cref="NetworkOutputConsent"/>).</summary>
+    /// <summary>The program may be made in a folder on another computer (<see cref="NetworkOutputConsent"/>).</summary>
     Make,
 
-    /// <summary>Make and Run with VB6 may make the program in a folder on another computer and start it from there.</summary>
+    /// <summary>Make and Run with VB6 may make the program in a folder on another computer, or outside the project's folder on
+    /// this one, and start it from there.</summary>
     Run,
 }
 

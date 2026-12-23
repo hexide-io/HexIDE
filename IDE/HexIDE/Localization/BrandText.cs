@@ -68,6 +68,7 @@ internal static partial class BrandText
         "Str.MainWindow.UnsignedAddinsNotice",
         "Str.Options.Addin.PublisherUnsigned",
         "Str.Options.Addin.PublisherVerified",
+        "Str.Options.Addin.PublisherNotVerified",
         "Str.Options.Addin.TrustUnsigned",
         "Str.Options.Addin.TrustUnverified",
         "Str.Options.Addin.TrustUnrecognisedRoot",

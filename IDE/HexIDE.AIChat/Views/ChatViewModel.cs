@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Threading;
 using HexIDE.Addins;
+using HexIDE.Shared;
 
 namespace HexIDE.AIChat.Views;
 
@@ -461,20 +462,23 @@ public sealed class ChatViewModel : INotifyPropertyChanged
     internal const int MaxArgumentsShown = 1000;
 
     /// <summary>
-    /// The arguments of a call as the question shows them: control and format characters written as escapes, so nothing in
-    /// them can hide or reorder the question, and cut visibly when long.
+    /// The arguments of a call as the question shows them: characters that show nothing, break a line or reorder text are
+    /// written as escapes, so nothing in them can hide or reorder the question, and long ones are cut visibly.
     /// </summary>
     internal static string ArgumentsSummary(string? argumentsJson)
     {
         var args = string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson.Trim();
         var shown = new StringBuilder();
-        foreach (var c in args)
+        foreach (var (rune, hidden) in HiddenText.Read(args))
         {
             if (shown.Length >= MaxArgumentsShown) return shown.Append('…').ToString();
-            if (char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format)
-                shown.Append("\\u").Append(((int)c).ToString("X4", System.Globalization.CultureInfo.InvariantCulture));
+            var text = rune.ToString();
+            if (Rune.IsControl(rune) || hidden || rune.Value is 0x2028 or 0x2029)
+                // Both halves of one outside the basic plane, as JSON writes it.
+                foreach (var half in text)
+                    shown.Append("\\u").Append(((int)half).ToString("X4", System.Globalization.CultureInfo.InvariantCulture));
             else
-                shown.Append(c);
+                shown.Append(text);
         }
         return shown.ToString();
     }
@@ -540,7 +544,7 @@ public sealed class ChatViewModel : INotifyPropertyChanged
             var reason = result.ReasonKey is { } key
                 ? ChatStrings.Format(key, result.ReasonArguments ?? [])
                 : result.Text;
-            if (reason.Length > 300) reason = reason[..300] + "…";
+            if (reason.Length > 300) reason = HiddenText.Cut(reason, 300) + "…";
             Dispatcher.UIThread.Post(() => Messages.Add(new ChatMessageViewModel("assistant", reason.Length == 0
                 ? ChatStrings.Format("Str.AIChat.ToolFailedNoReason", shown)
                 : ChatStrings.Format("Str.AIChat.ToolFailed", shown, reason), isError: true)));

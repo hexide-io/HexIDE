@@ -38,6 +38,8 @@ public partial class UserControlKeyTests
         }
         public Task<HexIDE.IDE.MessageBoxResult> MsgBox(string text, string? caption, HexIDE.IDE.MessageBoxButtons buttons, HexIDE.IDE.MessageBoxIcon icon) => throw new NotImplementedException();
         public Task<string?> InputBox(string prompt, string? title, string defaultText) => throw new NotImplementedException();
+        internal HexIDE.IDE.VbFileDialogAnswer? FileAnswer;
+        public Task<HexIDE.IDE.VbFileDialogAnswer?> ShowFileDialog(HexIDE.IDE.VbFileDialogRequest request) => Task.FromResult(FileAnswer);
     }
 
     internal sealed class RunWindow : Window, IModuleExecutionRoot, IFormView
@@ -67,13 +69,13 @@ public partial class UserControlKeyTests
         internal readonly List<VBCompileErrorException> CompileErrors = [];
         internal readonly List<VBRunTimeException> RunTimeErrors = [];
         internal Control Named(string name) => Window.GetLogicalDescendants().OfType<Control>().Single(c => VBProps.GetName(c) == name);
-        internal Run(string settings, string formCode = "", string controlCode = "", string child = "", bool plain = false, string? blocks = null, bool activate = false, string formSettings = "", IReadOnlyDictionary<int, byte[]>? frxBlobs = null, string controlName = "Dial", string? innerCode = null, string formType = "VB.Form")
-            : this(BuildForm(settings, formCode, controlCode, child, plain, blocks, formSettings, frxBlobs, controlName, innerCode, formType), activate)
+        internal Run(string settings, string formCode = "", string controlCode = "", string child = "", bool plain = false, string? blocks = null, bool activate = false, string formSettings = "", IReadOnlyDictionary<int, byte[]>? frxBlobs = null, string controlName = "Dial", string? innerCode = null, string formType = "VB.Form", string? outerSettings = null)
+            : this(BuildForm(settings, formCode, controlCode, child, plain, blocks, formSettings, frxBlobs, controlName, innerCode, formType, outerSettings), activate)
         {
         }
 
         private static FormDefinition BuildForm(string settings, string formCode, string controlCode, string child, bool plain,
-            string? blocks, string formSettings, IReadOnlyDictionary<int, byte[]>? frxBlobs, string controlName, string? innerCode, string formType)
+            string? blocks, string formSettings, IReadOnlyDictionary<int, byte[]>? frxBlobs, string controlName, string? innerCode, string formType, string? outerSettings)
         {
             var project = new ProjectDefinition(VBProjectType.EXE, "P");
             var registry = new Dictionary<string, ComponentBaseClass>();
@@ -92,6 +94,8 @@ public partial class UserControlKeyTests
             if (innerCode is not null)
                 AddControl("Inner", "", innerCode);
             AddControl(controlName, settings, controlCode);
+            if (outerSettings is not null)
+                AddControl("Outer", outerSettings, "");
             if (plain)
                 AddControl("Plain", "", controlCode);
             var form = new FormDeserializer().Deserialize(project,

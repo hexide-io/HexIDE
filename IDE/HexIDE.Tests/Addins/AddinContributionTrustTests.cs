@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using HexIDE.Addins;
 using HexIDE.Bookmarks;
 using HexIDE.Conversations;
+using HexIDE.Dap;
 using HexIDE.Debugging;
 using HexIDE.Events;
 using HexIDE.IDE;
@@ -14,6 +15,7 @@ using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Sidecar;
+using HexIDE.Tests.DebugAdapter;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HexIDE.Tests.Addins;
@@ -21,11 +23,13 @@ namespace HexIDE.Tests.Addins;
 /// <summary>
 /// An add-in's debug launch and project type follow its trust as its language server does: taken out when it is disabled or
 /// its consent is revoked, and a launch starts its adapter only while the add-in may start what it contributed, checked
-/// before it is asked for its configuration and again before what it made is started.
+/// before it is asked for its configuration and again before what it made is started. A session it started ends with it
+/// (#3198).
 /// </summary>
 public sealed class AddinContributionTrustTests : IAsyncDisposable
 {
     private const string Key = "probe/Probe";
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "hexide-contribution-trust-" + Guid.NewGuid().ToString("N"));
     private readonly ConsentStore _consent;
@@ -104,6 +108,8 @@ public sealed class AddinContributionTrustTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        await _debugger.StopAsync();
+        await ExternalDebugServiceTests.WaitFor(_debugger, () => !_debugger.IsActive);
         _registry.Dispose();
         _diagnostics.Dispose();
         _events.Dispose();
@@ -128,6 +134,24 @@ public sealed class AddinContributionTrustTests : IAsyncDisposable
             });
         },
     }, origin ?? _origin);
+
+    // A launch whose adapter is the fixture's, a real process, in one of its modes: "hang" never answers initialize, so its
+    // session stays Starting, and "session" stops in its program.
+    private static AddinDebugLaunch AdapterLaunch(string mode) => new("Probe")
+    {
+        CreateConfigurationAsync = (_, _) => Task.FromResult(ExternalDebugServiceTests.Contributed(mode)),
+    };
+
+    private async Task<System.Diagnostics.Process> AdapterOnceAsync(DapSessionState state)
+    {
+        await ExternalDebugServiceTests.WaitFor(_debugger, () => _debugger.State == state && _debugger.Connection is not null);
+        await _log.DrainAsync();
+        var started = _log.Snapshot().Select(entry => System.Text.RegularExpressions.Regex.Match(entry.Detail ?? "", @"process started \(pid (\d+)\)"))
+            .Last(match => match.Success);
+        return System.Diagnostics.Process.GetProcessById(int.Parse(started.Groups[1].Value));
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private void Disable(string how)
     {
@@ -259,6 +283,107 @@ public sealed class AddinContributionTrustTests : IAsyncDisposable
         _configurations.Should().Be(1, "the add-in was trusted when it was asked");
         _failures.Should().ContainSingle().Which.Should().Be("Debug adapter launch refused for add-in 'Probe Add-in'.",
             "what it made is refused before it is started");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("disabled", "hang", DapSessionState.Starting)]
+    [InlineData("revoked", "hang", DapSessionState.Starting)]
+    [InlineData("disabled", "session", DapSessionState.Stopped)]
+    [InlineData("revoked", "session", DapSessionState.Stopped)]
+    [InlineData("withdrawn by the add-in", "session", DapSessionState.Stopped)]
+    public async Task A_session_a_launch_started_ends_with_it_and_leaves_no_adapter(string how, string mode, DapSessionState state)
+    {
+        using var launch = _host.RegisterDebugLaunch(AdapterLaunch(mode), _origin);
+        using var other = _launches.Register(AdapterLaunch("session"), "other", "Other Add-in");
+        var run = _launches.StartAsync(_launches.Find(Key)!, _project);
+        using var adapter = await AdapterOnceAsync(state);
+        // One session at a time: a start refused for that leaves this one the launch's.
+        await _launches.StartAsync(_launches.Find("other/Probe")!, _project).WaitAsync(Patience, Token);
+
+        if (how == "withdrawn by the add-in") await Task.Run(launch.Dispose, Token);
+        else Disable(how);
+        await run.WaitAsync(Patience, Token);
+
+        _debugger.IsActive.Should().BeFalse();
+        adapter.HasExited.Should().BeTrue("the adapter ends with its session");
+        _failures[0].Should().Be("The debug session ended because add-in 'Probe Add-in' no longer offers the launch that started it.");
+        // One that never answers is stopped after End's own wait, which End reports. Being killed can read as a fault or an end.
+        if (mode != "hang") _debugger.State.Should().Be(DapSessionState.Ended);
+        _failures.Skip(1).Should().HaveCount(mode == "hang" ? 1 : 0).And.OnlyContain(message => message.Contains("did not respond to End"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("by another add-in's launch")]
+    [InlineData("from a launch file")]
+    public async Task A_session_started_another_way_goes_on_when_the_add_in_loses_its_trust(string started)
+    {
+        using var launch = _host.RegisterDebugLaunch(AdapterLaunch("session"), _origin);
+        using var other = _launches.Register(AdapterLaunch("session"), "other", "Other Add-in");
+        var mine = _launches.Find(Key)!;
+        var run = started == "from a launch file"
+            ? _debugger.StartAsync(_ => Task.FromResult(DapLaunchConfiguration.FromContributed(ExternalDebugServiceTests.Contributed("session"))))
+            : _launches.StartAsync(_launches.Find("other/Probe")!, _project);
+        using var adapter = await AdapterOnceAsync(DapSessionState.Stopped);
+        // Refused, as a session is running, so it doesn't make that session this launch's.
+        await _launches.StartAsync(mine, _project).WaitAsync(Patience, Token);
+
+        Disable("disabled");
+
+        _launches.Find(Key).Should().BeNull();
+        run.IsCompleted.Should().BeFalse();
+        _debugger.State.Should().Be(DapSessionState.Stopped);
+        adapter.HasExited.Should().BeFalse();
+        _failures.Should().BeEmpty();
+        await _debugger.StopAsync();
+        await run.WaitAsync(Patience, Token);
+    }
+
+    // As when the add-in takes it out while the question about downloaded code is open: that answer still holds the launch, and
+    // the add-in is still trusted, so nothing else refuses it, and nothing would end its session afterwards.
+    [AvaloniaFact]
+    public async Task A_launch_taken_out_after_it_was_chosen_is_refused_before_it_is_asked_for_its_configuration()
+    {
+        var registration = ContributeLaunch();
+        var chosen = _launches.Find(Key)!;
+        registration.Dispose();
+
+        await _launches.StartAsync(chosen, _project).WaitAsync(Patience, Token);
+
+        _configurations.Should().Be(0);
+        _failures.Should().ContainSingle().Which.Should().Be("Debug adapter launch refused for add-in 'Probe Add-in'.");
+        _debugger.State.Should().Be(DapSessionState.Faulted);
+        await _log.DrainAsync();
+        _log.Snapshot().Should().BeEmpty("no adapter was started");
+    }
+
+    // The add-in's code ignores the session's token here, and answers after its trust is gone.
+    [AvaloniaTheory]
+    [InlineData("disabled")]
+    [InlineData("revoked")]
+    public async Task A_launch_whose_add_in_lost_its_trust_while_it_waits_for_the_configuration_ends_at_once_and_says_why(string how)
+    {
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var made = new TaskCompletionSource<AddinLaunchConfiguration>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var launch = _host.RegisterDebugLaunch(new AddinDebugLaunch("Probe")
+        {
+            CreateConfigurationAsync = (_, _) =>
+            {
+                asked.TrySetResult();
+                return made.Task;
+            },
+        }, _origin);
+        var run = _launches.StartAsync(_launches.Find(Key)!, _project);
+        await asked.Task.WaitAsync(Patience, Token);
+
+        Disable(how);
+        await run.WaitAsync(Patience, Token);
+
+        _debugger.State.Should().Be(DapSessionState.Faulted);
+        _failures.Should().ContainSingle().Which.Should().Be("Debug adapter launch refused for add-in 'Probe Add-in'.");
+        made.SetResult(ExternalDebugServiceTests.Contributed("session"));
+        await _log.DrainAsync();
+        _debugger.IsActive.Should().BeFalse();
+        _log.Snapshot().Should().BeEmpty("no adapter was started");
     }
 
     [AvaloniaTheory]

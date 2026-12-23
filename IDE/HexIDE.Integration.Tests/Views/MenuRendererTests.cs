@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -10,24 +11,342 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Data.Core;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Labs.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using HexIDE.Forms.Views;
+using HexIDE.Integration.Tests.Automation;
 using HexIDE.Keymaps;
 using Avalonia.LogicalTree;
 using HexIDE.Addins;
 using HexIDE.Forms.ViewModels;
+using HexIDE.IDE;
 using HexIDE.Menus;
 using HexIDE.Localization;
 using HexIDE.Automation;
+using HexIDE.Projects;
+using HexIDE.Runtime.ProjectElements;
 using HexIDE.Utils;
 
 namespace HexIDE.Integration.Tests.Views;
 
 public class MenuRendererTests
 {
+    [AvaloniaTheory]
+    [InlineData("run", "run.startwith", "OpenStartOnceWithCommand", Key.F5, RawInputModifiers.Alt, PhysicalKey.F5)]
+    [InlineData("file", "file.makewith", "OpenMakeWithCommand", Key.F8, RawInputModifiers.Alt, PhysicalKey.F8)]
+    public async Task Submenu_shortcut_opens_both_menus_and_focuses_the_first_item(
+        string topId, string submenuId, string commandName, Key key, RawInputModifiers modifiers, PhysicalKey physicalKey)
+    {
+        await using var owned = new RealComposition();
+        var setup = owned.Composition;
+        var project = new ProjectDefinition(VBProjectType.EXE, "ShortcutProject");
+        setup.ProjectManager.AddProject(project);
+        var toolchain = Substitute.For<IProjectToolchain>();
+        toolchain.Id.Returns("shortcut-test");
+        toolchain.CaptionKey.Returns("Str.MakeProject.RunnerToolchainCaption");
+        toolchain.Availability.Returns(ToolchainAvailability.Installed);
+        toolchain.CanStartWhatItMade.Returns(true);
+        var origin = HexIDE.Desktop.BasicProviderComposition.Origin;
+        var toolchains = setup.ContributedProjects.Toolchains;
+        using var registration = toolchains.Register(toolchain, Vb6ProjectType.Id, origin, origin.Id);
+        var view = new MainView { DataContext = setup.Root, Focusable = true };
+        var host = new Window { Content = view, Width = 1200, Height = 800 };
+        var menu = view.GetLogicalDescendants().OfType<Menu>().Single();
+        var declarations = MainMenuDeclaration.Load().ToList();
+        var topIndex = declarations.FindIndex(item => item.Id == topId);
+        var top = (MenuItem)menu.Items[topIndex]!;
+        var submenu = (MenuItem)top.Items[declarations[topIndex].Children!.ToList().FindIndex(item => item.Id == submenuId)]!;
+        var command = CommandKeyMapping.Table[commandName];
+        var original = CommandKeyMapping.Table.Values.ToDictionary(
+            routedCommand => routedCommand, routedCommand => routedCommand.Gestures.ToArray());
+        var directory = Path.Combine(Path.GetTempPath(), "HexIDE-submenu-keymap-" + Guid.NewGuid());
+        try
+        {
+            command.Gestures.Add(new KeyGesture(key, KeyModifiers.Alt));
+            host.Show();
+            view.Focus().Should().BeTrue();
+
+            host.KeyPress(key, modifiers, physicalKey, null);
+            host.KeyRelease(key, modifiers, physicalKey, null);
+            Dispatcher.UIThread.RunJobs();
+
+            top.IsSubMenuOpen.Should().BeTrue();
+            submenu.IsSubMenuOpen.Should().BeTrue();
+            submenu.ContainerFromIndex(0).Should().BeOfType<MenuItem>().Which.IsFocused.Should().BeTrue();
+
+            menu.Close();
+            registration.Dispose();
+            view.Focus().Should().BeTrue();
+            command.CanExecute(null, view).Should().BeFalse();
+            submenu.IsVisible.Should().BeFalse();
+            host.KeyPress(key, modifiers, physicalKey, null);
+            host.KeyRelease(key, modifiers, physicalKey, null);
+            Dispatcher.UIThread.RunJobs();
+            top.IsSubMenuOpen.Should().BeFalse();
+            submenu.IsSubMenuOpen.Should().BeFalse();
+        }
+        finally
+        {
+            foreach (var (routedCommand, gestures) in original)
+            {
+                routedCommand.Gestures.Clear();
+                foreach (var gesture in gestures) routedCommand.Gestures.Add(gesture);
+            }
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+            host.Close();
+            view.DataContext = null;
+        }
+    }
+
+    // Guard rows, run on main and on this change alike: with the submenus empty (no toolchain), and with a toolchain that
+    // isn't installed, the key reaches the editor as it does on main (#7635). A retired binding is dropped, so Delete deletes.
+    [AvaloniaTheory]
+    [InlineData("SelectAllCommand", "Alt+F5", Key.F5, RawInputModifiers.Alt, PhysicalKey.F5, "some code", "some code", false)]
+    [InlineData("RunWithVb6Command", "Delete", Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, "ome code", "", false)]
+    [InlineData("MakeWithVb6Command", "Delete", Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, "ome code", "", false)]
+    [InlineData("SelectAllCommand", "Alt+F5", Key.F5, RawInputModifiers.Alt, PhysicalKey.F5, "some code", "some code", true)]
+    // Bound to the submenu itself, which main doesn't have: with no choice that can run it refuses the key, and Delete
+    // deletes. Make With has no row with the toolchain, since it enables one that isn't installed (#7693).
+    [InlineData("OpenMakeWithCommand", "Delete", Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, "ome code", "", false)]
+    [InlineData("OpenStartOnceWithCommand", "Delete", Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, "ome code", "", true)]
+    [InlineData("RunWithVb6Command", "Delete", Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, "ome code", "", true)]
+    [InlineData("MakeWithVb6Command", "Delete", Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, "ome code", "", true)]
+    public async Task Disabled_toolchain_shortcuts_leave_editor_keys_available(
+        string commandName, string gesture, Key key, RawInputModifiers modifiers, PhysicalKey physicalKey,
+        string expectedText, string expectedSelection, bool uninstalledToolchain)
+    {
+        await using var owned = new RealComposition();
+        var setup = owned.Composition;
+        var window = ToolbarAutomationNameTests.ShowMainView();
+        var view = (MainView)window.Content!;
+        view.DataTemplates.Add(new ViewLocator());
+        view.DataContext = setup.Root;
+        var project = new ProjectDefinition(VBProjectType.EXE, "ShortcutProject");
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        project.AddModule(module);
+        setup.ProjectManager.AddProject(project);
+        IDisposable? registration = null;
+        if (uninstalledToolchain)
+        {
+            // Listed under Make With and Start Once With, and disabled there: what it builds with isn't installed.
+            var toolchain = Substitute.For<IProjectToolchain>();
+            toolchain.Id.Returns("not-installed");
+            toolchain.CaptionKey.Returns("Str.MakeProject.RunnerToolchainCaption");
+            toolchain.Availability.Returns(ToolchainAvailability.NotInstalled);
+            toolchain.CanStartWhatItMade.Returns(true);
+            toolchain.BuildInput.Returns(ToolchainBuildInput.ProjectInPlace);
+            var origin = HexIDE.Desktop.BasicProviderComposition.Origin;
+            registration = setup.ContributedProjects.Toolchains.Register(toolchain, Vb6ProjectType.Id, origin, origin.Id);
+        }
+        var original = CommandKeyMapping.Table.Values.ToDictionary(
+            routedCommand => routedCommand, routedCommand => routedCommand.Gestures.ToArray());
+        var directory = Directory.CreateTempSubdirectory("HexIDE-submenu-keymap-");
+        try
+        {
+            var keymaps = new KeymapService(directory.FullName);
+            keymaps.SaveOverrides(new Dictionary<string, string> { [commandName] = gesture });
+            keymaps.Apply("Default");
+            setup.EditorService.EditCode(module);
+            Dispatcher.UIThread.RunJobs();
+            var editor = view.GetVisualDescendants().OfType<CodeEditorView>().Single()
+                .FindControl<HexIDE.Controls.TextEditing.TextEditor>("TextEditor")!;
+            editor.Text = "some code";
+            editor.CaretOffset = 0;
+            editor.TextArea.Focus().Should().BeTrue();
+
+            window.KeyPress(key, modifiers, physicalKey, null);
+            window.KeyRelease(key, modifiers, physicalKey, null);
+            Dispatcher.UIThread.RunJobs();
+
+            editor.Text.Should().Be(expectedText);
+            editor.SelectedText.Should().Be(expectedSelection);
+        }
+        finally
+        {
+            foreach (var (command, gestures) in original)
+            {
+                command.Gestures.Clear();
+                foreach (var saved in gestures) command.Gestures.Add(saved);
+            }
+            directory.Delete(recursive: true);
+            registration?.Dispose();
+            setup.ProjectManager.UnloadAllProjects();
+            window.Close();
+            view.DataContext = null;
+        }
+    }
+
+    // Opening the submenu by its shortcut focuses the first choice that can run, past one that can't (#7635).
+    [AvaloniaFact]
+    public async Task Submenu_shortcut_focuses_the_first_enabled_item_past_a_disabled_one()
+    {
+        await using var owned = new RealComposition();
+        var setup = owned.Composition;
+        setup.ProjectManager.AddProject(new ProjectDefinition(VBProjectType.EXE, "ShortcutProject"));
+        IProjectToolchain Toolchain(string id, ToolchainAvailability availability)
+        {
+            var toolchain = Substitute.For<IProjectToolchain>();
+            toolchain.Id.Returns(id);
+            toolchain.CaptionKey.Returns("Str.MakeProject.RunnerToolchainCaption");
+            toolchain.Availability.Returns(availability);
+            toolchain.CanStartWhatItMade.Returns(true);
+            return toolchain;
+        }
+        var origin = HexIDE.Desktop.BasicProviderComposition.Origin;
+        var toolchains = setup.ContributedProjects.Toolchains;
+        using var missing = toolchains.Register(Toolchain("missing", ToolchainAvailability.NotInstalled),
+            Vb6ProjectType.Id, origin, origin.Id);
+        using var installed = toolchains.Register(Toolchain("installed", ToolchainAvailability.Installed),
+            Vb6ProjectType.Id, origin, origin.Id);
+        var view = new MainView { DataContext = setup.Root, Focusable = true };
+        var host = new Window { Content = view, Width = 1200, Height = 800 };
+        var command = ApplicationCommands.OpenStartOnceWithCommand;
+        var original = command.Gestures.ToArray();
+        try
+        {
+            command.Gestures.Clear();
+            command.Gestures.Add(new KeyGesture(Key.F5, KeyModifiers.Alt));
+            host.Show();
+            view.Focus().Should().BeTrue();
+
+            host.KeyPress(Key.F5, RawInputModifiers.Alt, PhysicalKey.F5, null);
+            host.KeyRelease(Key.F5, RawInputModifiers.Alt, PhysicalKey.F5, null);
+            Dispatcher.UIThread.RunJobs();
+
+            var submenu = view.GetLogicalDescendants().OfType<MenuItem>().Single(item => item.Name == "StartOnceWithMenuItem");
+            submenu.IsSubMenuOpen.Should().BeTrue();
+            var choices = submenu.GetRealizedContainers().OfType<MenuItem>()
+                .OrderBy(item => submenu.IndexFromContainer(item)).ToArray();
+            choices[0].IsEffectivelyEnabled.Should().BeFalse("the first toolchain isn't installed");
+            var focused = choices.Single(item => item.IsFocused);
+            focused.IsEffectivelyEnabled.Should().BeTrue();
+            focused.Should().BeSameAs(choices.First(item => item.IsEffectivelyEnabled));
+        }
+        finally
+        {
+            command.Gestures.Clear();
+            foreach (var gesture in original) command.Gestures.Add(gesture);
+            host.Close();
+            setup.ProjectManager.UnloadAllProjects();
+            view.DataContext = null;
+        }
+    }
+
+    // Guard row, with main's column measured: this pack gives Alt+F5 to Select All, and Start Once With holds a choice that
+    // can run. Main selects all. A pack that keeps the factory gestures must not find Alt+F5 among them (#7635).
+    [AvaloniaFact]
+    public async Task A_custom_pack_that_gave_AltF5_to_another_command_keeps_it_there()
+    {
+        await using var owned = new RealComposition();
+        var setup = owned.Composition;
+        var window = ToolbarAutomationNameTests.ShowMainView();
+        var view = (MainView)window.Content!;
+        view.DataTemplates.Add(new ViewLocator());
+        view.DataContext = setup.Root;
+        var project = new ProjectDefinition(VBProjectType.EXE, "ShortcutProject");
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        project.AddModule(module);
+        setup.ProjectManager.AddProject(project);
+        var toolchain = Substitute.For<IProjectToolchain>();
+        toolchain.Id.Returns("installed");
+        toolchain.CaptionKey.Returns("Str.MakeProject.RunnerToolchainCaption");
+        toolchain.Availability.Returns(ToolchainAvailability.Installed);
+        toolchain.CanStartWhatItMade.Returns(true);
+        var origin = HexIDE.Desktop.BasicProviderComposition.Origin;
+        using var registration = setup.ContributedProjects.Toolchains.Register(toolchain, Vb6ProjectType.Id, origin, origin.Id);
+        var original = CommandKeyMapping.Table.Values.ToDictionary(
+            routedCommand => routedCommand, routedCommand => routedCommand.Gestures.ToArray());
+        var directory = Directory.CreateTempSubdirectory("HexIDE-submenu-keymap-");
+        try
+        {
+            File.WriteAllText(Path.Combine(directory.FullName, "Custom.json"),
+                """{"name":"Custom","bindings":{"RunWithVb6Command":"","SelectAllCommand":"Alt+F5"}}""");
+            new KeymapService(directory.FullName).Apply("Custom");
+            setup.EditorService.EditCode(module);
+            Dispatcher.UIThread.RunJobs();
+            var editor = view.GetVisualDescendants().OfType<CodeEditorView>().Single()
+                .FindControl<HexIDE.Controls.TextEditing.TextEditor>("TextEditor")!;
+            editor.Text = "some code";
+            editor.TextArea.Focus().Should().BeTrue();
+
+            window.KeyPress(Key.F5, RawInputModifiers.Alt, PhysicalKey.F5, null);
+            window.KeyRelease(Key.F5, RawInputModifiers.Alt, PhysicalKey.F5, null);
+            Dispatcher.UIThread.RunJobs();
+
+            editor.SelectedText.Should().Be("some code");
+        }
+        finally
+        {
+            foreach (var (command, gestures) in original)
+            {
+                command.Gestures.Clear();
+                foreach (var saved in gestures) command.Gestures.Add(saved);
+            }
+            directory.Delete(recursive: true);
+            setup.ProjectManager.UnloadAllProjects();
+            window.Close();
+            view.DataContext = null;
+        }
+    }
+
+    // Guard row: a retired binding on F9 is dropped, so F9 toggles a breakpoint in the code window (#7635).
+    [AvaloniaFact]
+    public async Task A_retired_binding_on_F9_leaves_F9_toggling_a_breakpoint()
+    {
+        await using var owned = new RealComposition();
+        var setup = owned.Composition;
+        var window = ToolbarAutomationNameTests.ShowMainView();
+        var view = (MainView)window.Content!;
+        view.DataTemplates.Add(new ViewLocator());
+        view.DataContext = setup.Root;
+        var project = new ProjectDefinition(VBProjectType.EXE, "ShortcutProject");
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode("Sub Main()\r\n    Debug.Print 1\r\nEnd Sub\r\n");
+        project.AddModule(module);
+        setup.ProjectManager.AddProject(project);
+        var original = CommandKeyMapping.Table.Values.ToDictionary(
+            routedCommand => routedCommand, routedCommand => routedCommand.Gestures.ToArray());
+        var directory = Directory.CreateTempSubdirectory("HexIDE-submenu-keymap-");
+        try
+        {
+            var keymaps = new KeymapService(directory.FullName);
+            keymaps.SaveOverrides(new Dictionary<string, string> { ["RunWithVb6Command"] = "F9" });
+            keymaps.Apply("Default");
+            setup.EditorService.EditCode(module);
+            Dispatcher.UIThread.RunJobs();
+            var vm = setup.DocumentDockService.OpenDocuments.OfType<CodeEditorViewModel>().Single();
+            var editor = view.GetVisualDescendants().OfType<CodeEditorView>().Single()
+                .FindControl<HexIDE.Controls.TextEditing.TextEditor>("TextEditor")!;
+            var offset = vm.Document.Text.IndexOf("Debug.Print 1", StringComparison.Ordinal);
+            var line = vm.Document.GetLineByOffset(offset).LineNumber;
+            editor.TextArea.Focus().Should().BeTrue();
+            editor.CaretOffset = offset;
+
+            window.KeyPress(Key.F9, RawInputModifiers.None, PhysicalKey.F9, null);
+            window.KeyRelease(Key.F9, RawInputModifiers.None, PhysicalKey.F9, null);
+            Dispatcher.UIThread.RunJobs();
+
+            vm.HasBreakpoint(line).Should().BeTrue("F9 is Toggle Breakpoint's");
+        }
+        finally
+        {
+            foreach (var (command, gestures) in original)
+            {
+                command.Gestures.Clear();
+                foreach (var saved in gestures) command.Gestures.Add(saved);
+            }
+            directory.Delete(recursive: true);
+            setup.ProjectManager.UnloadAllProjects();
+            window.Close();
+            view.DataContext = null;
+        }
+    }
+
     [AvaloniaFact]
     public async Task Installed_menu_follows_the_declaration_in_every_shipped_language()
     {
@@ -335,6 +654,38 @@ public class MenuRendererTests
             }
         }
         finally { service.Apply("Default"); }
+    }
+
+    [AvaloniaFact]
+    public async Task Submenu_gesture_columns_follow_the_live_keymap()
+    {
+        await using var owned = new RealComposition();
+        var directory = Directory.CreateTempSubdirectory("HexIDE-submenu-keymap-");
+        var service = new KeymapService(directory.FullName);
+        service.Apply("Default");
+        using var renderer = new MenuRenderer(owned.Composition.Root);
+        var start = renderer.NamedItems["StartOnceWithMenuItem"];
+        var make = renderer.NamedItems["MakeWithMenuItem"];
+        try
+        {
+            start.InputGesture.Should().Be(KeyGesture.Parse("Alt+F5"));
+            make.InputGesture.Should().BeNull();
+
+            service.SaveOverrides(new Dictionary<string, string>
+            {
+                [nameof(ApplicationCommands.OpenStartOnceWithCommand)] = "",
+                [nameof(ApplicationCommands.OpenMakeWithCommand)] = "Shift+F12"
+            });
+            service.RefreshOverrides();
+
+            start.InputGesture.Should().BeNull();
+            make.InputGesture.Should().Be(KeyGesture.Parse("Shift+F12"));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+            service.Apply("Default");
+        }
     }
 
     [AvaloniaFact]

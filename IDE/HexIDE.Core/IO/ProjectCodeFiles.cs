@@ -34,11 +34,21 @@ public static class ProjectCodeFiles
     /// A file the walk wouldn't read from the project's folder (#6906) is taken as marked without being read, since
     /// evidence that can't be read is not taken as its absence.
     /// </summary>
-    public static IReadOnlyList<string> Downloaded(ProjectDefinition project, Func<string, bool> isDownloaded)
+    public static IReadOnlyList<string> Downloaded(ProjectDefinition project, Func<string, bool> isDownloaded) =>
+        Downloaded(Of(project), project.AbsolutePath, isDownloaded);
+
+    /// <summary>
+    /// The file a project is packed in, by the same rule, when it came from outside this computer (#7951). Asked before it's
+    /// unpacked: what comes out of it carries no mark of its own.
+    /// </summary>
+    public static IReadOnlyList<string> Downloaded(string archive, Func<string, bool> isDownloaded) =>
+        Downloaded([LocalPath.Comparable(archive)], archive, isDownloaded);
+
+    private static IReadOnlyList<string> Downloaded(IEnumerable<string> files, string? owner, Func<string, bool> isDownloaded)
     {
-        var folder = project.AbsolutePath is { } projectFile ? Path.GetDirectoryName(LocalPath.Comparable(projectFile)) : null;
+        var folder = owner is null ? null : Path.GetDirectoryName(LocalPath.Comparable(owner));
         var found = new List<string>();
-        foreach (var path in Of(project))
+        foreach (var path in files)
             if (!found.Any(file => HostFilePath.Comparer.Equals(file, path))
                 && (!ProjectPathReach.MayRead(path, folder) || isDownloaded(path)))
                 found.Add(path);

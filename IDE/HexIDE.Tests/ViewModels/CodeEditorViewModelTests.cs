@@ -615,7 +615,7 @@ public class CodeEditorViewModelTests : IDisposable
         var values = row.Split(',');
         var condition = string.Join(" And ", names.Select((name, i) => $"({name} = {values[i]})"));
         var source = $"#If {condition} Then\nactive\n#Else\ninactive\n#End If\n";
-        reader.InactiveLines(source, constants, platform).Should().Equal(new LineRange(4, 4));
+        reader.InactiveLines(source, constants, platform, stop: TestContext.Current.CancellationToken).Should().Equal(new LineRange(4, 4));
         InterpreterConditionalCode.TargetBuiltIns(constants, platform)!.Keys.Should().BeEquivalentTo(names);
     }
 
@@ -634,7 +634,7 @@ public class CodeEditorViewModelTests : IDisposable
         builtIns.Keys.Should().BeEquivalentTo("Win16", "Win32", "Win64", "Mac", "VBA6", "VBA7");
         new InterpreterConditionalCode().InactiveLines(
             "#If Win32 = 0 And Win64 = 1 And Mac = 1 Then\nactive\n#Else\ninactive\n#End If",
-            constants, OSPlatform.OSX).Should().Equal(new LineRange(4, 4));
+            constants, OSPlatform.OSX, stop: TestContext.Current.CancellationToken).Should().Equal(new LineRange(4, 4));
     }
 
     [Vb6Format]
@@ -655,7 +655,7 @@ public class CodeEditorViewModelTests : IDisposable
         };
         reader.InactiveLines(
             "#If Win32 Or Win64 Then\nSleep 1\n#Else\nTimer\n#End If",
-            constants, OSPlatform.OSX).Should().Equal(new LineRange(windowsOnly ? 2 : 4, windowsOnly ? 2 : 4));
+            constants, OSPlatform.OSX, stop: TestContext.Current.CancellationToken).Should().Equal(new LineRange(windowsOnly ? 2 : 4, windowsOnly ? 2 : 4));
     }
 
     [Vb6Format]

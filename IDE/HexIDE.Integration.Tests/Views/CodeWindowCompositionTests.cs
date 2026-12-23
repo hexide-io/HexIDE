@@ -27,7 +27,7 @@ public class CodeWindowCompositionTests
             composition.EditorService.EditCode(module);
             var editor = composition.DocumentDockService.OpenDocuments.OfType<CodeEditorViewModel>().Single();
             var lines = editor.ConditionalCode?.InactiveLines("#If 0 Then\nDebug.Print 1\n#End If\n",
-                new ConditionalConstants(ConditionalConstants.NoArguments));
+                new ConditionalConstants(ConditionalConstants.NoArguments), TestContext.Current.CancellationToken);
             lines.Should().Equal(new LineRange(2, 2));
             var marks = editor.Brackets?.Brackets("(())");
             marks.Should().Equal(new BracketMark(0, 0), new BracketMark(1, 1), new BracketMark(2, 1), new BracketMark(3, 0));

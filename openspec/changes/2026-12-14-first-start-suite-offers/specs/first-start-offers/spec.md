@@ -83,10 +83,15 @@ give the list no address, the IDE MUST NOT download or grant anything, and SHALL
 - **WHEN** the fetch succeeds and the newest verified list revokes the build the person accepted
 - **THEN** nothing is downloaded or granted, the dialog says the build is revoked, and the suite is refused
 
-#### Scenario: The fetch finds nothing newer
+#### Scenario: The fetch finds the list already held
 
-- **WHEN** the fetch reaches the list and it isn't newer than the list already held
+- **WHEN** the fetch reaches the list and it is the one already held
 - **THEN** the check counts as made, and the build is checked against the held list
+
+#### Scenario: The fetch finds an older list
+
+- **WHEN** the fetch returns a validly signed list issued before the list already held
+- **THEN** the check counts as failed, as if the list couldn't be fetched
 
 #### Scenario: The person cancels the check
 

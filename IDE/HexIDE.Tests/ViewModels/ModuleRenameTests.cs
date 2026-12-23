@@ -108,6 +108,27 @@ public class ModuleRenameTests
         windows.Received().MessageBox(message, icon: MessageBoxIcon.Error);
     }
 
+    // Nothing in a file that isn't VB6's says the module's name (#7797).
+    [AvaloniaTheory]
+    [InlineData("Renamed")]
+    [InlineData("original")]
+    public void A_plain_module_keeps_its_name(string proposed)
+    {
+        var module = Module(ModuleKind.StandardModule);
+        module.IsPlainText = true;
+        module.UpdateCode("x = 1\n");
+        var grid = Grid();
+        loc.GetString("Str.ContributedProject.PlainModuleRename").Returns("Kept: {0}");
+        bus.Publish(new ModulePropertiesSelectedEvent(module));
+
+        ((PropertyViewModel)grid.Properties[0]).Value = proposed;
+        Dispatcher.UIThread.RunJobs();
+
+        (module.Name, module.Code).Should().Be(("Original", "x = 1\n"));
+        ((PropertyViewModel)grid.Properties[0]).Value.Should().Be("Original");
+        windows.Received(1).MessageBox("Kept: Original", icon: MessageBoxIcon.Error);
+    }
+
     [AvaloniaFact]
     public void A_case_change_ignores_itself_and_other_projects()
     {
