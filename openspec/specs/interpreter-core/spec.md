@@ -3498,6 +3498,8 @@ Switching between forms by Show, SetFocus, Hide of the active form or a window-s
 raise the old control's LostFocus, the old form's Deactivate, the new form's Activate, then the new
 control's GotFocus (#3932, the same measured rows). These events SHALL wait until the running handler
 returns, except for Show inside Form_Load's measured inline activation and initial focus (#2436).
+Unload SHALL discard the window's posted Form_LostFocus and Form_Deactivate, even if the form
+loads again before the queue is drained ([#7748, measured on ordinary forms and MDI children](https://github.com/hexide-io/HexIDE/issues/7748)).
 
 #### Scenario: Show another form and return by Hide
 - **WHEN** Form1's handler shows Form2 and prints a line after Show
@@ -3509,6 +3511,14 @@ returns, except for Show inside Form_Load's measured inline activation and initi
 - **WHEN** an empty form is shown and then another of the program's forms is activated
 - **THEN** the empty form raises Activate followed by GotFocus on showing
 - **AND** it raises LostFocus followed by Deactivate on the switch
+
+#### Scenario: Unload a form before its posted focus events run
+- **GIVEN** Form1 is active and neither form has focusable controls
+- **WHEN** a program shows Form2, unloads Form1 and calls DoEvents
+- **THEN** Form2 raises Activate and GotFocus and Form1's posted LostFocus and Deactivate are discarded
+- **WHEN** the program also shows Form1 again before DoEvents and sets its caption
+- **THEN** Form2 raises Activate, GotFocus, LostFocus and Deactivate, followed by Form1's Activate and GotFocus
+- **AND** Form1 retains the caption set after its reload
 
 ### Requirement: An accepted file dialog SHALL move the current folder
 
