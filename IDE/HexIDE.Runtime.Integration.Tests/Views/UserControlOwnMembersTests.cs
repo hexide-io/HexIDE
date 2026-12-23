@@ -1,9 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
@@ -184,6 +192,27 @@ public class UserControlOwnMembersTests
         own.Should().Contain("=").And.Be(box, name);
     }
 
+    // Read from VB6's screen (2026-12-23): a 3-D border is a PictureBox's, two pixels of four colours, and a flat one is a pixel in the window frame's colour.
+    [AvaloniaTheory]
+    [InlineData(1, 2)]
+    [InlineData(0, 1)]
+    public void Its_border_is_drawn(int appearance, int thickness)
+    {
+        using var run = new Run(false, $"Public Sub Edge()\nUserControl.Size 2400, 1800\nAppearance = {appearance}\nBorderStyle = 1\nEnd Sub\n", "Public Sub Go()\nu1.Edge\nEnd Sub\n");
+        run.Call("Go");
+        run.Errors.Should().BeEmpty();
+        var own = run.Pixels("u1");
+        var rim = (from y in Enumerable.Range(0, 120) from x in Enumerable.Range(0, 160) where Math.Min(Math.Min(x, y), Math.Min(159 - x, 119 - y)) < thickness select y * 160 + x).ToList();
+        if (appearance == 1)
+        {
+            var box = run.Pixels("P2");
+            rim.Select(i => own[i]).Should().Equal(rim.Select(i => box[i]));
+            rim.Select(i => own[i]).Distinct().Should().HaveCount(4);
+        }
+        else
+            rim.Select(i => own[i]).Distinct().Should().Equal(((ISolidColorBrush)VBColor.FromSystemColor(VbSystemColor.Windowframe).ToBrush()).Color.ToUInt32());
+    }
+
     // What a PictureBox can't draw yet, a UserControl can't either.
     [AvaloniaTheory]
     [InlineData("DrawWidth = 3")]
@@ -236,6 +265,20 @@ public class UserControlOwnMembersTests
             window.Context.ExecuteSub(sub);
             Pump();
             return string.Join(" ⏎ ", printed.Select(line => line.Trim()));
+        }
+
+        /// <summary>The named control as it's painted, a pixel to a unit.</summary>
+        public uint[] Pixels(string name)
+        {
+            var control = window.GetVisualDescendants().OfType<Control>().Single(c => VBProps.GetName(c) == name);
+            window.UpdateLayout();
+            using var frame = new RenderTargetBitmap(new PixelSize(160, 120));
+            frame.Render(control);
+            var pixels = new uint[160 * 120];
+            var pin = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+            try { frame.CopyPixels(new PixelRect(0, 0, 160, 120), pin.AddrOfPinnedObject(), pixels.Length * 4, 160 * 4); }
+            finally { pin.Free(); }
+            return pixels;
         }
 
         private static void Pump()
@@ -343,6 +386,7 @@ public class UserControlOwnMembersTests
             + "Begin P.Uc u1\nHeight = 1200\nLeft = 120\nTabIndex = 0\nTop = 120\nWidth = 2400\nEnd\n"
             + "Begin P.Own o1\nHeight = 1200\nLeft = 4000\nTabIndex = 1\nTop = 120\nWidth = 2400\nEnd\n"
             + "Begin VB.PictureBox P1\nBorderStyle = 0\nHeight = 1800\nLeft = 4000\nTabIndex = 2\nTop = 3000\nWidth = 2400\nEnd\n"
+            + "Begin VB.PictureBox P2\nHeight = 1800\nLeft = 1200\nTabIndex = 3\nTop = 3000\nWidth = 2400\nEnd\n"
             + $"End\nAttribute VB_Name = \"Form1\"\n{formCode}").ReplaceLineEndings("\r\n"), new UserControlKeyTests.Sink(), extraComponents: registry)!;
         project.AddForm(form);
         return form;

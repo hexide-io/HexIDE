@@ -315,6 +315,16 @@ internal sealed partial class VBUserControl
             PostPaint(all: true);
     }
 
+    // The edge's four colours, as a PictureBox's.
+    private void ColourEdge()
+    {
+        void Edge(AvaloniaProperty brush, VbSystemColor colour) => frame[!brush] = frame.GetResourceObservable(colour.GetKey()).ToBinding();
+        Edge(Classic.Avalonia.Theme.ClassicBorderDecorator.BorderDarkBrushProperty, VbSystemColor.Btnshadow);
+        Edge(Classic.Avalonia.Theme.ClassicBorderDecorator.BorderDarkDarkBrushProperty, VbSystemColor._3DDKSHADOW);
+        Edge(Classic.Avalonia.Theme.ClassicBorderDecorator.BorderLightBrushProperty, VbSystemColor._3DLIGHT);
+        Edge(Classic.Avalonia.Theme.ClassicBorderDecorator.BorderLightLightBrushProperty, VbSystemColor.Btnhighlight);
+    }
+
     private void ApplyBorder()
     {
         frame.BorderThickness = new Avalonia.Thickness(ClientInset);

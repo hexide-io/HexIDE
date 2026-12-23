@@ -59,6 +59,7 @@ internal sealed partial class VBUserControl : Decorator, IModuleExecutionRoot
         SetValue(AttachedProperties.FontProperty, root.GetPropertyOrDefault(VBProperties.FontProperty));
         backStyle = VBLoader.RawNumber(root, "BackStyle") == 0 ? BackStyles.Transparent : BackStyles.Opaque;
         AccessKeys = accessKeys;
+        ColourEdge();
         ambient = new Ambient(this);
         extender = new Extender(this);
     }
