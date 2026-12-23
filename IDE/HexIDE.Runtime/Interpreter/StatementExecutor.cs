@@ -1411,6 +1411,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return next;
             }, iterator.Dispose);
         }
+        if (collection.Value is IIndexedControlCollection indexed)
+        {
+            var iterator = indexed.EnumerateByIndex().GetEnumerator();
+            return await ForEachItem(context, varName, (out Vb6Value item) =>
+            {
+                var next = iterator.MoveNext();
+                item = next ? iterator.Current : default;
+                return next;
+            }, iterator.Dispose);
+        }
         // #4516 measures a CommonDialog array with its sole design-time element left after Unload.
         if (collection.Value is ControlArrayGroup dialogs && dialogs.Elements.Values.All(c => c is VBCommonDialog))
         {
@@ -1481,7 +1491,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 Control control when ControlObjectType.IsBuiltInControl(control) =>
                     new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
                 VbObject or Avalonia.Controls.Control or ICSharpProxy => throw new NotImplementedException(
-                    "For Each over this object is not supported yet: it walks arrays, a Collection, a control array, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and a class's own enumerator."),
+                    "For Each over this object is not supported yet: it walks arrays, a Collection, a control array, a form or its Controls, Forms, TabStrip Tabs, ImageList Images, ListView ListItems, ColumnHeaders and ListSubItems, TreeView Nodes and a class's own enumerator."),
                 _ => new VBRunTimeException(context, VBStandardError.TypeMismatch),
             };
             // P-code and the IDE skip Next with a failed For Each over Nothing when it directly follows
@@ -1607,11 +1617,25 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         var block = context.block();
         var suspended = false;
+        ControlCollectionModifiedException? modified = null;
+        bool TryNext(out Vb6Value item)
+        {
+            try
+            {
+                return next(out item);
+            }
+            catch (ControlCollectionModifiedException ex)
+            {
+                modified = ex;
+                item = default;
+                return false;
+            }
+        }
         try
         {
             var first = !atBody;
             Vb6Value item = default;
-            while (atBody || next(out item))
+            while (atBody || TryNext(out item))
             {
                 try
                 {
@@ -1657,10 +1681,30 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (!suspended)
                 end();
         }
+        if (modified is not null)
+            return await FailAtNext(context, modified);
         interpreter.ExecutionContext.TryInspectVariable(currentEnv, varName, out var last);
         interpreter.ExecutionContext.TryUpdateVariable(currentEnv, varName, objectVariable ? Vb6Value.Nothing : Vb6Value.Variant);
         await interpreter.ReleaseRef(last);
         return ControlFlow.Nothing;
+    }
+
+    // Measured (#8071): a Next that fails because the collection changed has ended the loop. The variable keeps its item,
+    // Resume Next goes on after the loop, and Resume runs a Next with no loop, which is 92 however often it's tried.
+    private async Task<ControlFlow> FailAtNext(VB6Parser.ForEachStmtContext context, VBRunTimeException error)
+    {
+        if (ResumesNext)
+        {
+            CaptureError(error);
+            return ControlFlow.Nothing;
+        }
+        var token = context.NEXT().Symbol;
+        var failure = error.At(new ParserRuleContext { Start = token, Stop = token });
+        if (TrapsWithLabel)
+            await RecordResume(failure, new ConstructResumeFrame(() => replayingResume!.Next
+                ? Task.FromResult(ControlFlow.Nothing)
+                : FailAtNext(context, new VBRunTimeException(VBStandardError.ForLoopNotInitialized))));
+        throw failure;
     }
 
     private async Task StoreForEachItem(VB6Parser.ForEachStmtContext context, string varName, bool objectVariable, Vb6Value item)
