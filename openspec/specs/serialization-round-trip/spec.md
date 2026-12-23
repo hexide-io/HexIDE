@@ -1689,7 +1689,11 @@ any client position lines are readable. The client rectangle default and duplica
 apply only to the twips form without outer geometry.
 If either client dimension is absent on a sizable form (`BorderStyle` 2 or 5) with a title bar and no menu, they
 SHALL supply the default client rectangle, including for an MDI child. Other frames, a menu, a form with no title
-bar and a checkbox ListBox, whose VB6 values differ, retain their existing handling.
+bar and a checkbox ListBox, whose VB6 values differ, retain their existing handling for omissions.
+The same default SHALL apply to a saved
+`ClientWidth` of at most 1 twip or `ClientHeight` of at most 0 twips on forms eligible for that default.
+The reader SHALL refuse a `VB.Form` whose client dimension is still negative after the default and any outer
+geometry have been applied, identifying the form, property and saved value. Other designers SHALL load as before.
 On a twips `VB.UserControl` in regular MS Sans Serif 8.25 without outer geometry, the reader and writer SHALL
 supply the measured dimensions for the following direct children in that font. A ListBox with a
 readable `Width`, and no `Height`, `Style`, `IntegralHeight`, `Columns`, `Appearance` or `MultiSelect` line,
@@ -1697,7 +1701,7 @@ takes 450 twips for its height. When both size lines are
 omitted, a TextBox, CommandButton or Label takes 1200 × 480 twips, and a Dropdown List takes 1200 × 315.
 A project UserControl directly on a twips `VB.Form` without outer geometry SHALL take 3000 × 1125 twips when
 both size lines are omitted and its `.ctl` does not enable `InvisibleAtRuntime`, regardless of its client rectangle or saved extents.
-Unmeasured classes, roots and scales retain their existing handling. Present unreadable or refused
+Unmeasured omissions in other classes, roots and scales retain their existing handling. Other unreadable or refused
 size lines follow the next requirement.
 
 #### Scenario: A control has no saved height
@@ -1725,6 +1729,21 @@ size lines follow the next requirement.
 - **GIVEN** a twips `VB.Form` with `ClientLeft = 60`, `ClientTop = 345` and `ClientHeight = 2010`, and no `ClientWidth` or outer geometry
 - **WHEN** the form is loaded and saved
 - **THEN** the client rectangle holds and saves `ClientLeft = 120`, `ClientTop = 465`, `ClientWidth = 4560` and `ClientHeight = 3015`
+
+#### Scenario: A saved client dimension triggers the default rectangle
+
+- **GIVEN** a standalone twips `VB.Form` without outer geometry eligible for the default client rectangle, with `ClientWidth` at most 1 twip or `ClientHeight` at most 0 twips
+- **WHEN** the form is loaded
+- **THEN** the whole client rectangle takes the same values as for an omitted size line
+- **AND** `StartUpPosition = 0` opens the 4800 by 3600 twip window at the origin, while `StartUpPosition = 2` centres it
+
+[VB6 runtime measurements for #7675](https://github.com/hexide-io/HexIDE/issues/7675).
+
+#### Scenario: A negative client dimension has no measured default
+
+- **GIVEN** a `VB.Form` with a negative `ClientWidth` or `ClientHeight` that neither the default rectangle nor its outer geometry replaces
+- **WHEN** the form is loaded
+- **THEN** the reader refuses the load and reports the form, property and saved value with [#6229](https://github.com/hexide-io/HexIDE/issues/6229)
 
 #### Scenario: A Dropdown List on a twips UserControl has no saved size
 
@@ -2029,6 +2048,49 @@ one ([#6775](https://github.com/hexide-io/HexIDE/issues/6775)).
 - **THEN** the save writes `MultiLine = -1 'True`, and the box's `Text` is saved by the multi-line rule
 - **WHEN** it is set back to False
 - **THEN** the save writes no `MultiLine` line
+
+### Requirement: Form file numbers save with invariant formatting
+
+The `.frm` reader SHALL read integers invariantly, including Boolean and enum values and control-array
+indices. Only saved indices from 0 through 32767 SHALL start a control array. A Font block's `Size`
+and a Line's `X1`, `X2`, `Y1` and `Y2` SHALL accept a period or the program locale's decimal separator,
+with group separators and non-finite values refused. Other numerical properties SHALL retain their
+English-locale interpretation under every locale. The reader SHALL report unreadable Font sizes and
+undefined `StartUpPosition` values as load errors and retain the source text. The writer SHALL format
+modelled numbers in the invariant culture and write Font sizes without an exponent.
+
+#### Scenario: Loading and saving a form under a different host culture
+- **WHEN** a form with `MultiLine = -1 'True`, `ClientLeft = -60` and Font `Size = 9.75` is loaded and saved under ar-SA
+- **THEN** its typed properties and saved text match the result under the invariant culture
+
+#### Scenario: A font size uses the program locale's decimal separator
+- **WHEN** a form with Font `Size = 9,75` is loaded under de-DE
+- **THEN** the font size reads as 9.75 and a save writes `9.75`
+- **WHEN** the original form is loaded under en-GB
+- **THEN** the load reports that `Size` in `Font` had an invalid value and a save retains the original Font block
+
+#### Scenario: A Line coordinate uses the program locale's decimal separator
+- **WHEN** a Line with `X1 = 100,5 'a comment` is loaded under de-DE and saved without an edit to `X1`
+- **THEN** the save writes `X1 = 100.5 'a comment` and retains the original spacing
+- **WHEN** the original form is loaded under en-GB
+- **THEN** the load reports that `X1` had an invalid value and the save retains the original line
+
+See [#7644](https://github.com/hexide-io/HexIDE/issues/7644),
+[locale measurements](../../../docs/vb6-fidelity-oracle/more-texts-a-frm-line-can-hold.md#a-decimal-comma-by-the-builds-locale-7644) and
+[save measurements](../../../docs/vb6-fidelity-oracle/a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-vb6s-ide-writes-for-a-fractional-value-under-a-comma-decimal-locale-2026-12-22-7671-ide-sp6).
+
+#### Scenario: A saved index is outside the control-array range
+- **WHEN** a single control holds `Index = -1` or `Index = 32768`
+- **THEN** its saved index does not create a control array
+
+The [VB6 measurements](../../../docs/vb6-fidelity-oracle/control-arrays.md#what-a-frm-may-hold-for-index-and-loads-bounds-2026-11-16-2701)
+record a load error for these indices.
+
+#### Scenario: An undefined startup position in a saved form
+- **WHEN** a form with `StartUpPosition = -1` is loaded
+- **THEN** the load reports that `StartUpPosition` in the form had an invalid value, keeps the line, and leaves the enum unset
+
+See the [startup-position measurements](../../../docs/vb6-fidelity-oracle/a-forms-startupposition-when-its-file-has-no-line.md#a-saved-startupposition-out-of-range-and-a-client-size-under-one-pixel-2026-12-22-7622-7645-sp6).
 
 ## Out of Scope
 - **Interpreting preserved binary content.** Binary resources the IDE has no model for stay opaque; they are

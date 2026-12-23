@@ -195,6 +195,47 @@ public sealed class MakeBuildsWithToolchainTests : IDisposable
         project.Modules[0].AbsolutePath.Should().Be(module, "the paths Make repointed are put back");
     }
 
+    // File > Make says so too while it waits on the question, and carries on once it is allowed (#7715).
+    [Vb6Format]
+    [Fact]
+    public async Task While_File_Make_asks_the_reply_says_a_security_prompt_is_open()
+    {
+        var trust = Downloaded(MessageBoxResult.No);
+        var answer = new TaskCompletionSource<MessageBoxResult>();
+        windows.MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(answer.Task);
+        var making = Service(trust, new RecordingToolchain(BuildRunsProjectCode.Runs)).MakeProject(project);
+        var make = MakeOutcomes.Latest!;
+
+        var reply = await HexIDE.Desktop.Server.MakeReply.AwaitAsync(make, TestContext.Current.CancellationToken, TimeSpan.FromSeconds(30));
+
+        reply.Should().StartWith("No program has been made: a security prompt is open").And.Contain("Module1.bas, marked as downloaded");
+        answer.SetResult(MessageBoxResult.Yes);
+        await making;
+        (await Ended()).ProgramPath.Should().Be(Program);
+    }
+
+    // File > Make too: this build wasn't asked about, so its outcome mustn't say someone declined (#7715).
+    [Vb6Format]
+    [Fact]
+    public async Task File_Make_while_another_question_is_open_says_so_and_not_that_the_person_declined()
+    {
+        var trust = Downloaded(MessageBoxResult.No);
+        var person = new TaskCompletionSource<MessageBoxResult>();
+        windows.MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(person.Task);
+        var first = trust.AskAsync("Other", [new UntrustedFile(module, CodeOrigin.Downloaded)]);
+        var toolchain = new RecordingToolchain(BuildRunsProjectCode.Runs);
+
+        var make = () => Service(trust, toolchain).MakeProject(project);
+
+        await make.Should().ThrowAsync<OperationCanceledException>();
+        (await Ended()).WhyNot.Should().Be(CodeTrust.AlreadyAsking);
+        toolchain.Requests.Should().BeEmpty();
+        person.SetResult(MessageBoxResult.No);
+        await first;
+    }
+
     // The untrusted-code delta's "A Make whose build runs the code".
     [Vb6Format]
     [Fact]
@@ -207,6 +248,9 @@ public sealed class MakeBuildsWithToolchainTests : IDisposable
 
         await make.Should().ThrowAsync<OperationCanceledException>();
         await TrustAsked(1);
+        // About building, not running (#7413).
+        await windows.Received(1).MessageBox("Str.CodeTrust.BuildPrompt", "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
         toolchain.Requests.Should().BeEmpty();
         await windows.DidNotReceiveWithAnyArgs().SaveFilePickerAsync(default!);
         var outcome = await Ended();

@@ -24,7 +24,7 @@
                     Command="{CompiledBinding ViewTrustDetailsCommand}" />
         </StackPanel>
 
-        <!-- Distinct warning for an unsigned / developer-mode add-in. -->
+        <!-- Distinct warning for any add-in without a verified publisher: unsigned, or signed under an untrusted root (#7787). -->
         <Border IsVisible="{CompiledBinding IsUnsigned}"
                 Background="{DynamicResource WarningBannerBackgroundBrush}"
                 BorderBrush="{DynamicResource WarningBannerBorderBrush}" BorderThickness="1"

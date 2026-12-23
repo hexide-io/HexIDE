@@ -25,7 +25,7 @@ namespace HexIDE.Tests.Projects;
 /// </summary>
 public class ProjectFileFormatSeamTests : IdeCompositionTestBase
 {
-    private readonly string _dir = Path.Join(Path.GetTempPath(), "hexide-format-" + Guid.NewGuid().ToString("N"));
+    private readonly string _dir = Path.Join(TestRunDirectory.Root, "hexide-format-" + Guid.NewGuid().ToString("N"));
     private readonly List<ProjectDefinition> _loaded = [];
     private readonly IProjectManager _projects = Substitute.For<IProjectManager>();
     private readonly IWindowManager _windows = Substitute.For<IWindowManager>();
@@ -268,7 +268,7 @@ public class ProjectFileFormatSeamTests : IdeCompositionTestBase
     public async Task An_unsaved_project_comes_back_through_the_format()
     {
         var service = Service();
-        var renderedAt = Path.Join(Path.GetTempPath(), "hexide-format-restore-" + Guid.NewGuid().ToString("N"), "Test.vbp");
+        var renderedAt = Path.Join(_dir, "hexide-format-restore-" + Guid.NewGuid().ToString("N"), "Test.vbp");
 
         var project = await service.RestoreUnsavedProject(new UnsavedProject("Test", null, null, Vb6TextEncoding.Ansi,
             new UnsavedFile("Test.vbp", "not a project file"), [], renderedAt));

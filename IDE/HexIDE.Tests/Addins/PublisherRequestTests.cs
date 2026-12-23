@@ -273,6 +273,30 @@ public sealed class PublisherRequestTests : IDisposable
         Verify(In("request"), In("ledger")).Refusals.Should().ContainSingle().Which.Should().Contain("doesn't parse");
     }
 
+    // A folder's name goes into a refusal, so it can't hide words there or break a line (#7800).
+    [Theory]
+    [InlineData("bro\U000E0059ken", "'bro?ken'")]
+    [InlineData("bro\u202Eken", "'bro?ken'")]
+    public void A_ledger_folders_name_is_shown_with_nothing_hidden(string folder, string shown)
+    {
+        Directory.CreateDirectory(In("ledger", folder));
+        File.WriteAllText(In("ledger", folder, "publisher.json"), "{");
+        Request();
+
+        Verify(In("request"), In("ledger")).Refusals.Should().ContainSingle().Which.Should().Contain(shown);
+    }
+
+    [Fact]
+    public void A_long_ledger_folders_name_is_cut_on_a_whole_character()
+    {
+        var folder = new string('a', 79) + "\U0001F600";
+        Directory.CreateDirectory(In("ledger", folder));
+        File.WriteAllText(In("ledger", folder, "publisher.json"), "{");
+        Request();
+
+        Verify(In("request"), In("ledger")).Refusals.Should().ContainSingle().Which.Should().Contain("'" + new string('a', 79) + "'");
+    }
+
     // ── Rotation ─────────────────────────────────────────────────
 
     [Fact]

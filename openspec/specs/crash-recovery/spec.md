@@ -109,6 +109,15 @@ its files. A never-saved project has nothing to open, so start is its only chanc
 - **WHEN** such a project's files on disk already hold, byte for byte, everything its backup does
 - **THEN** nothing is offered, and the backup is deleted
 
+#### Scenario: A scratch project's file that now leads to another computer
+- **WHEN** a file such a backup holds has come to lead to another computer since, as through a folder replaced by a link
+- **THEN** that file is neither looked for nor read, and the project is offered
+
+#### Scenario: A scratch folder that now leads to another computer
+- **WHEN** such a project is restored, and its folder has come to lead to another computer
+- **THEN** nothing is looked for or written there, and the developer is told that the work could not be restored
+- **AND** the work stays waiting
+
 ### Requirement: A backup SHALL wait for a project type that can restore it
 The IDE SHALL check registered project types by the saved project's path, or by the rendered file name for an
 unsaved or scratch project. An unsaved or scratch project SHALL require a type with a format. A backup for which
@@ -177,6 +186,10 @@ empty gives the first and refuses the second.
 - **WHEN** a copy of the project is opened while the original is still at its old path
 - **THEN** the copy is not offered the original's work
 
+#### Scenario: The old path now leads to another computer
+- **WHEN** a project with the same content is opened, and the old path has come to lead to another computer
+- **THEN** the old path is not looked for, and the work is not offered but stays waiting
+
 ### Requirement: Restoration SHALL warn where the file on disk has since changed
 Where a file has been modified on disk since the backup was taken, restoring SHALL say so before replacing the
 developer's current content.
@@ -188,6 +201,14 @@ already exists for external-change detection.
 #### Scenario: The file changed after the crash
 - **WHEN** recovered content is offered for a file that has since changed on disk
 - **THEN** the developer is told before anything is replaced
+
+#### Scenario: A designer's companion differs from its recorded baseline
+- **WHEN** recovery offers a designer backup and its companion on disk differs from the baseline recorded at capture
+- **THEN** the warning SHALL name the designer once, including when its source file also differs
+
+#### Scenario: A backup has no companion baseline
+- **WHEN** a designer backup has no recorded companion baseline, including a backup written by an older build
+- **THEN** only its source file SHALL be checked for the warning
 
 ### Requirement: Pending recovery SHALL stay reachable
 The IDE SHALL list every run whose work is waiting to be recovered, from the File menu, and SHALL let the developer

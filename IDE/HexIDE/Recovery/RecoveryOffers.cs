@@ -118,24 +118,29 @@ public sealed class RecoveryOffers : IRecoveryOffers
         {
             return false;
         }
-        if (backup.Path is not { } projectPath
-            || backup.ProjectFile is { } projectFile && !Holds(projectPath, projectFile.Text, backup.Encoding)
-            || backup.ProjectFileEdit is { } edit && !Holds(projectPath, edit.Text, backup.Encoding))
+        if (backup.Path is not { } projectPath)
+            return false;
+        var folder = FolderOf(projectPath);
+        if (backup.ProjectFile is { } projectFile && !Holds(projectPath, projectFile.Text, backup.Encoding, folder)
+            || backup.ProjectFileEdit is { } edit && !Holds(projectPath, edit.Text, backup.Encoding, folder))
             return false;
         foreach (var document in backup.Documents)
         {
             if (document.Content is not { } content)
                 continue;
-            if (document.Path is not { } path || !Holds(path, content.Text, document.Encoding))
+            if (document.Path is not { } path || !Holds(path, content.Text, document.Encoding, folder))
                 return false;
             if (content is { CompanionFileName: { } companionName, Companion: { } companion }
-                && !Holds(Path.Combine(Path.GetDirectoryName(path) ?? "", companionName), companion))
+                && !Holds(Path.Combine(Path.GetDirectoryName(path) ?? "", companionName), companion, folder))
                 return false;
         }
         return true;
     }
 
-    private static bool Holds(string path, string text, Vb6TextEncoding encoding)
+    // The folder a project's file is in, whose share its members may be read from.
+    private static string? FolderOf(string projectPath) => Path.GetDirectoryName(LocalPath.FullPath(projectPath));
+
+    private static bool Holds(string path, string text, Vb6TextEncoding encoding, string? folder)
     {
         byte[] bytes;
         try
@@ -146,20 +151,24 @@ public sealed class RecoveryOffers : IRecoveryOffers
         {
             return false; // a save would refuse it, so the file can't hold it
         }
-        return Holds(path, bytes);
+        return Holds(path, bytes, folder);
     }
 
-    private static bool Holds(string path, byte[] bytes)
+    // A file's folder can have become a link to another computer since the backup, and this is asked at start, before any
+    // dialog. One that leads off this computer isn't read, and doesn't hold the backup, so the work is offered (#7737).
+    private static bool Holds(string path, byte[] bytes, string? folder)
     {
         try
         {
-            return FileExists(path) && RegularFile.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
+            return MayRead(path, folder) && FileExists(path) && RegularFile.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false;
         }
     }
+
+    private static bool MayRead(string path, string? folder) => ProjectPathReach.MayRead(LocalPath.FullPath(path), folder);
 
     public async Task ShowPendingAsync()
     {
@@ -180,8 +189,11 @@ public sealed class RecoveryOffers : IRecoveryOffers
         if (project.AbsolutePath is not { } path || waiting.Count == 0)
             return;
         var hash = baselineStore.TryGet(path)?.Hash;
+        // An old path that now leads off this computer isn't asked about, so nothing says its project has gone, and this one
+        // could be a copy. The work stays waiting (#7737).
         var matches = waiting.Where(w => CanRestore(w.Record) && w.Record.Path is { } old
-            && (SamePath(old, path) || !FileExists(old) && hash is not null && w.Record.ProjectFileHash == hash)).ToList();
+            && (SamePath(old, path) || hash is not null && w.Record.ProjectFileHash == hash
+                && MayRead(old, FolderOf(old)) && !FileExists(old))).ToList();
 
         // A backup that says nothing the opened project doesn't already is not offered, and goes. A tick inside a
         // load leaves one, with every document captured as unsaved and each identical to its file.
@@ -210,9 +222,9 @@ public sealed class RecoveryOffers : IRecoveryOffers
         // A document the project lacks can be one the load just refused, its folder having become a link to another
         // computer, and File.Exists goes through it (#7147). One that leads off this computer is left unasked, and counts
         // as absent: the restore's overlay refuses it too, so restoring wouldn't bring it back.
-        var folder = project.AbsolutePath is { } own ? Path.GetDirectoryName(LocalPath.FullPath(own)) : null;
+        var folder = project.AbsolutePath is { } own ? FolderOf(own) : null;
         return backup.ProjectFileEdit is { } edit && project.AbsolutePath is { } projectPath
-            && !Holds(projectPath, edit.Text, project.TextEncoding)
+            && !Holds(projectPath, edit.Text, project.TextEncoding, folder)
             || backup.Documents.Any(document => Find(project, document) switch
         {
             null => document.Content is not null || document.Path is { } path && ProjectPathReach.Exists(path, folder),
@@ -299,7 +311,16 @@ public sealed class RecoveryOffers : IRecoveryOffers
     private static bool ChangedSince(RecoveryRun.DocumentRecord document, string? folder)
     {
         return document is { File: not null, Path: { } path }
-            && ChangedSince(path, document.DiskHash, folder);
+            && (ChangedSince(path, document.DiskHash, folder) || CompanionChangedSince(document.CompanionDiskBaseline, path, folder));
+    }
+
+    private static bool CompanionChangedSince(CompanionBaseline? companion, string path, string? folder)
+    {
+        // The manifest names one file beside the designer.
+        return companion?.FileName is { } name && name is not ("" or "." or "..")
+            && Path.GetFileName(name) == name && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+            && Path.GetDirectoryName(path) is { Length: > 0 } directory
+            && ChangedSince(Path.Join(directory, name), companion.Hash, folder);
     }
 
     // A backed-up file's folder can have become a link to another computer since the backup, and File.Exists follows it.
@@ -340,7 +361,9 @@ public sealed class RecoveryOffers : IRecoveryOffers
         {
             if (opened is not null)
                 restored = await OverlayAsync(opened, backup);
-            else if (record.Path is { } path && FileExists(path))
+            // A saved project's path is one the person opened and has now asked to open again, so it is opened as they left
+            // it. A scratch one is HexIDE's own, so it is judged first, and restored as unsaved if it leads away (#7737).
+            else if (record.Path is { } path && (!record.Scratch || MayRead(path, FolderOf(path))) && FileExists(path))
             {
                 if (LoadedAt(path) is null)
                 {
@@ -387,8 +410,9 @@ public sealed class RecoveryOffers : IRecoveryOffers
     private async Task<bool> OverlayAsync(ProjectDefinition project, UnsavedProject backup)
     {
         var whole = true;
+        var folder = project.AbsolutePath is { } own ? FolderOf(own) : null;
         if (backup.ProjectFileEdit is { } edit && project.AbsolutePath is { } projectPath
-            && !Holds(projectPath, edit.Text, project.TextEncoding))
+            && !Holds(projectPath, edit.Text, project.TextEncoding, folder))
         {
             editors.EditProjectFile(new ProjectFileSource(project));
             var tab = dock.OpenDocuments.OfType<ProjectFileDocumentViewModel>()
@@ -400,7 +424,6 @@ public sealed class RecoveryOffers : IRecoveryOffers
         }
         // A document's folder can have become a link to another computer, which the load refused and File.Exists follows.
         // Judge where it leads first, and restore one that leaves as a missing file is restored (#6908).
-        var folder = project.AbsolutePath is { } own ? Path.GetDirectoryName(LocalPath.FullPath(own)) : null;
         foreach (var document in backup.Documents)
         {
             var target = Find(project, document);
@@ -477,8 +500,12 @@ public sealed class RecoveryOffers : IRecoveryOffers
     private ProjectDefinition? LoadedAt(string path) =>
         projectManager.LoadedProjects.FirstOrDefault(p => p.AbsolutePath is { } loaded && SamePath(loaded, path));
 
-    private static bool SamePath(string a, string b) => string.Equals(Path.GetFullPath(a), Path.GetFullPath(b),
+    // Compared as each is written, with a short name expanded only where the path stays on this computer or its own share:
+    // GetFullPath expands one by asking the file system through any link on the way (#6115, #7737).
+    internal static bool SamePath(string a, string b) => string.Equals(Comparable(a), Comparable(b),
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
+    private static string Comparable(string path) => LocalPath.Comparable(path, LocalPath.ShareOf(FolderOf(path)));
 
     private sealed record Waiting(PendingRun Run, RecoveryRun.ProjectRecord Record);
 }

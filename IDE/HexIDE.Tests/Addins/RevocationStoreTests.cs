@@ -69,12 +69,12 @@ public sealed class RevocationStoreTests : IDisposable
     {
         using var root = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var rootPub = PackageCrypto.ExportPublicKey(root);
-        WriteCachedList(root, "2026-02-01T00:00:00Z", hashes: ["badhash"]);
+        WriteCachedList(root, "2026-02-01T00:00:00Z", hashes: [BuildHash.Of("bad")]);
 
         var store = new RevocationStore(rootPub, _dir);   // bundled floor (dev-root) won't verify under this root
 
-        store.IsRevoked("badhash", "p", "i", isFirstParty: false, null, null).Should().Be("build revoked");
-        store.IsRevoked("otherhash", "p", "i", isFirstParty: false, null, null).Should().BeNull();
+        store.IsRevoked(BuildHash.Of("bad"), "p", "i", isFirstParty: false, null, null).Should().Be("build revoked");
+        store.IsRevoked(BuildHash.Of("other"), "p", "i", isFirstParty: false, null, null).Should().BeNull();
     }
 
     // A cached list is parsed exactly as a fetched one is, so this is the whole read of a key revocation (#5315).
@@ -98,12 +98,12 @@ public sealed class RevocationStoreTests : IDisposable
     {
         using var root = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var rootPub = PackageCrypto.ExportPublicKey(root);
-        WriteCachedList(root, "2026-02-01T00:00:00Z", hashes: ["badhash"]);
+        WriteCachedList(root, "2026-02-01T00:00:00Z", hashes: [BuildHash.Of("bad")]);
         File.WriteAllText(Path.Combine(_dir, "revocations-cache.sig"), "not-a-valid-signature");
 
         var store = new RevocationStore(rootPub, _dir);
 
-        store.IsRevoked("badhash", "p", "i", isFirstParty: false, null, null).Should().BeNull();
+        store.IsRevoked(BuildHash.Of("bad"), "p", "i", isFirstParty: false, null, null).Should().BeNull();
     }
 
     [Fact]
@@ -114,11 +114,11 @@ public sealed class RevocationStoreTests : IDisposable
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new RevocationList
         {
             IssuedUtc = "2090-01-01T00:00:00Z",
-            Revoked = new RevokedSets { ManifestHashes = ["previous"] },
+            Revoked = new RevokedSets { ManifestHashes = [BuildHash.Of("previous")] },
         }, RevocationJsonContext.Default.RevocationList);
         var store = new RevocationStore(pub, _dir, (_, _) => (bytes, PackageCrypto.Sign(root, bytes)));
         store.RefreshFromUrl("https://example.invalid/list", TimeSpan.FromSeconds(3));
-        new RevocationStore(pub, _dir).IsRevoked("previous", null, null, false, null, null).Should().Be("build revoked");
+        new RevocationStore(pub, _dir).IsRevoked(BuildHash.Of("previous"), null, null, false, null, null).Should().Be("build revoked");
 
         // Refuse the old second-file write; the old implementation overwrites its JSON first.
         var sigPath = Path.Combine(_dir, "revocations-cache.sig");
@@ -127,7 +127,7 @@ public sealed class RevocationStoreTests : IDisposable
         bytes = JsonSerializer.SerializeToUtf8Bytes(new RevocationList
         {
             IssuedUtc = "2091-01-01T00:00:00Z",
-            Revoked = new RevokedSets { ManifestHashes = ["next"] },
+            Revoked = new RevokedSets { ManifestHashes = [BuildHash.Of("next")] },
         }, RevocationJsonContext.Default.RevocationList);
         InterruptedStream? interrupted = null;
         AtomicFileWriter.OpenStream.Value = path => interrupted = new InterruptedStream(path);
@@ -138,8 +138,8 @@ public sealed class RevocationStoreTests : IDisposable
             File.SetAttributes(sigPath, FileAttributes.Normal);
         }
 
-        store.IsRevoked("next", null, null, false, null, null).Should().Be("build revoked", "cache failure remains fail-open in memory");
-        new RevocationStore(pub, _dir).IsRevoked("previous", null, null, false, null, null).Should().Be("build revoked");
+        store.IsRevoked(BuildHash.Of("next"), null, null, false, null, null).Should().Be("build revoked", "cache failure remains fail-open in memory");
+        new RevocationStore(pub, _dir).IsRevoked(BuildHash.Of("previous"), null, null, false, null, null).Should().Be("build revoked");
         interrupted.Should().NotBeNull();
         interrupted!.WasInterrupted.Should().BeTrue();
     }

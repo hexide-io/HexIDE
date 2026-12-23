@@ -43,7 +43,7 @@ it.
 - **What is requested:** `https://hexide.io/revocations.json` and its signature,
   `https://hexide.io/revocations.json.sig`. They are plain downloads with no identifier, settings or project
   information. After the first, the list is asked for with an `If-None-Match` header carrying the tag hexide.io gave
-  for the last list that verified, so an unchanged list isn't downloaded again. HexIDE keeps that tag in memory only.
+  for the list in use, so an unchanged list isn't downloaded again. HexIDE keeps that tag in memory only.
   hexide.io sees the requests' address and time, as any website does.
 - **When:** at every start with at least one add-in installed, before any add-in loads, and then about every hour
   while HexIDE runs. A default install counts, because HexIDE ships with the AI Chat add-in. At startup HexIDE
@@ -53,6 +53,8 @@ it.
   language servers and the rest of what it contributed, and it hears no more events. Its code stays loaded until
   HexIDE closes, so a notice names the add-in and offers to close HexIDE, through the usual prompts to save. The next
   start refuses it.
+- **A list HexIDE can't use:** HexIDE takes a list wholly or not at all. One that isn't signed by the root, can't be read in
+  full, or is older than the list in use changes nothing, and the check counts as failed.
 - **Seeing it work:** Options → Add-Ins says when the list was last checked and which list is in use, that the last
   check failed and when one last worked, or that checking is off.
 - **Turning it off:** set `revocationListUrl` to `""` in `settings.json`, in HexIDE's settings directory (see
@@ -134,7 +136,8 @@ Every package carries its root's public key as `root.pub`, and `pack` refuses a 
 intermediate. A HexIDE that doesn't trust that root still refuses the add-in, as before. It now says the add-in was
 signed under a root it doesn't carry, and shows that root's fingerprint, so a user can compare it with the
 [canonical fingerprints](#canonical-fingerprints) a newer release publishes. HexIDE shows the fingerprint only when the
-add-in's chain really verifies under that key, and never trusts it.
+add-in's chain really verifies under that key, and never trusts it. When the root is one HexIDE has retired, the message
+says so instead, and that the add-in's publisher needs to sign it again. A newer HexIDE won't trust that root either.
 
 Publish your add-in signing key's fingerprint somewhere users already trust you (your website, repo, or
 release notes). A user can then compare it against the **Publisher** row in HexIDE's trust inspector.

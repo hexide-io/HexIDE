@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+             xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
              xmlns:input="clr-namespace:Avalonia.Labs.Input"
              xmlns:vb="clr-namespace:HexIDE"
              xmlns:utils="clr-namespace:HexIDE.Utils"
@@ -75,7 +76,7 @@
                                  Width="110"
                                  Margin="2,0,0,0"
                                  IsVisible="{CompiledBinding Settings.IsMinimapVisible}" />
-        <ClassicBorderDecorator BorderStyle="Sunken" BorderThickness="2">
+        <chrome:Bevel Shape="Sunken" BorderThickness="2">
             <Grid ClipToBounds="True">
             <textEditing:TextEditor Name="TextEditor"
                                      FontFamily="Courier New,Monospace"
@@ -235,7 +236,7 @@
             <Canvas x:Name="CodeLensLayer" ClipToBounds="True" />
             <StackPanel x:Name="StickyHeaders" VerticalAlignment="Top" ClipToBounds="True" />
             </Grid>
-        </ClassicBorderDecorator>
+        </chrome:Bevel>
         </DockPanel>
     </DockPanel>
     </Grid>

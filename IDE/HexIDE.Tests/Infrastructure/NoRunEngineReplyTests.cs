@@ -169,6 +169,39 @@ public class NoRunEngineReplyTests : IdeCompositionTestBase
             .And.Contain($"'Run/Start Once With/{header}'");
     }
 
+    [AvaloniaTheory]
+    [InlineData(ToolchainAvailability.Installed)]
+    [InlineData(ToolchainAvailability.NotInstalled)]
+    public async Task With_no_engine_the_reply_uses_the_menus_headers_including_collisions_with_disabled_items(
+        ToolchainAvailability firstAvailability)
+    {
+        var project = TestHelpers.CreateProject("Invoices");
+        Composition.ProjectManager.AddProject(project);
+        var owner = new AddinOrigin(RegistrationGrants.BasicProvider, "Compiler provider") { IsComposed = true };
+        using var first = Register("first", firstAvailability);
+        using var second = Register("second", ToolchainAvailability.Installed);
+        var caption = Composition.LocalizationService.GetString("Str.MakeProject.TestCompiler");
+        var header = string.Format(Composition.LocalizationService.GetString("Str.Menu.Run.RunWith.MakeAndStart"), caption);
+
+        var reply = await Tools().RunProjectAsync(Ct);
+
+        reply.Error.Should().Contain($"'Run/Start Once With/{header} (second)'");
+        if (firstAvailability == ToolchainAvailability.Installed)
+            reply.Error.Should().Contain($"'Run/Start Once With/{header} (first)'");
+        else
+            reply.Error.Should().NotContain($"'Run/Start Once With/{header} (first)'");
+
+        IDisposable Register(string id, ToolchainAvailability availability)
+        {
+            var toolchain = Substitute.For<IProjectToolchain>();
+            toolchain.Id.Returns(id);
+            toolchain.CaptionKey.Returns("Str.MakeProject.TestCompiler");
+            toolchain.Availability.Returns(availability);
+            toolchain.CanStartWhatItMade.Returns(true);
+            return Composition.ContributedProjects.Toolchains.Register(toolchain, Vb6ProjectType.Id, owner, owner.Id);
+        }
+    }
+
     [AvaloniaFact]
     public async Task The_menu_paths_it_names_are_in_the_IDE_s_own_language()
     {

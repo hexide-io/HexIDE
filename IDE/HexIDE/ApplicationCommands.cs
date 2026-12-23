@@ -98,8 +98,10 @@ public class ApplicationCommands
     public static readonly RoutedCommand SendToBackCommand = new RoutedCommand(nameof(SendToBackCommand), new KeyGesture(Key.K, GetPlatformCommandKey()));
     public static readonly RoutedCommand MakeProjectCommand = new RoutedCommand(nameof(MakeProjectCommand));
     public static readonly RoutedCommand MakeProjectGroupCommand = new RoutedCommand(nameof(MakeProjectGroupCommand));
-    public static readonly RoutedCommand RunWithVb6Command = new RoutedCommand(nameof(RunWithVb6Command), new KeyGesture(Key.F5, KeyModifiers.Alt));
-    public static readonly RoutedCommand MakeWithVb6Command = new RoutedCommand(nameof(MakeWithVb6Command));
+    // No gesture here: the built-in keymaps bind Alt+F5 themselves (KeymapService.OnlyInDefault, VB6.json), so no custom
+    // pack receives it (#7635).
+    public static readonly RoutedCommand OpenStartOnceWithCommand = new RoutedCommand(nameof(OpenStartOnceWithCommand));
+    public static readonly RoutedCommand OpenMakeWithCommand = new RoutedCommand(nameof(OpenMakeWithCommand));
     public static readonly RoutedCommand RemoveProjectCommand = new RoutedCommand(nameof(RemoveProjectCommand));
     public static readonly RoutedCommand ProjectReferencesCommand = new RoutedCommand(nameof(ProjectReferencesCommand));
     public static readonly RoutedCommand ProjectComponentsCommand = new RoutedCommand(nameof(ProjectComponentsCommand), new KeyGesture(Key.T, GetPlatformCommandKey()));

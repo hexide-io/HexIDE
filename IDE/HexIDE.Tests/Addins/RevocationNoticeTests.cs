@@ -68,10 +68,10 @@ public sealed class RevocationNoticeTests : IDisposable
 
     private AddinContext Add(string id, bool loaded, AddinStatus status = AddinStatus.Loaded, string publisherKey = "key")
     {
-        var info = new AddinInfo(Path.Combine(_root, id), id + " Add-in", "", "1", "", Id: id, ManifestHash: id + "-hash",
+        var info = new AddinInfo(Path.Combine(_root, id), id + " Add-in", "", "1", "", Id: id, ManifestHash: BuildHash.Of(id),
             Chain: new TrustChain
             {
-                BuildVersion = "1", BuildHash = id + "-hash", IsFirstParty = false,
+                BuildVersion = "1", BuildHash = BuildHash.Of(id), IsFirstParty = false,
                 Publisher = new TrustLink("Publisher", "acme", publisherKey),
                 Intermediate = new TrustLink("Marketplace", "marketplace", "key"),
                 Root = new TrustLink("Root", "root", "key"),
@@ -84,7 +84,7 @@ public sealed class RevocationNoticeTests : IDisposable
     private void Revoke(DateTimeOffset issued, params string[] ids)
     {
         var json = Encoding.UTF8.GetBytes("{\"schema\":1,\"issuedUtc\":\"" + issued.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)
-            + "\",\"revoked\":{\"manifestHashes\":[" + string.Join(",", ids.Select(id => $"\"{id}-hash\"")) + "],\"publisherIds\":[],\"intermediateIds\":[]}}");
+            + "\",\"revoked\":{\"manifestHashes\":[" + string.Join(",", ids.Select(id => $"\"{BuildHash.Of(id)}\"")) + "],\"publisherIds\":[],\"intermediateIds\":[]}}");
         _next = new FetchedList(json, PackageCrypto.Sign(_key, json), null);
         _store.RefreshFromUrl(Url, TimeSpan.FromSeconds(3)).Should().Be(RevocationRefresh.Applied);
     }
@@ -306,6 +306,24 @@ public sealed class RevocationNoticeTests : IDisposable
         page.Status.Should().Be(AddinStatus.Revoked, "the Options page stays open over the notice, and must not go on saying Loaded");
         page.CanToggle.Should().BeFalse();
         page.CanRevokeConsent.Should().BeFalse();
+    }
+
+    // #7757: the publisher line reads the status too, so an open page must announce that it changed.
+    [Fact]
+    public async Task A_page_open_when_its_developer_build_is_revoked_stops_calling_it_one()
+    {
+        var probe = Add("probe", loaded: true, AddinStatus.DeveloperUnsigned);
+        using var page = new AddinOptionsPageViewModel(_registry, probe.Info, localization: new LocalizationService());
+        page.Publisher.Should().Be("Unsigned (developer build)");
+        var changed = new List<string?>();
+        page.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        _windows.ShowDialog(Arg.Any<IDialog>()).Returns(false);
+
+        Revoke(_now, "probe");
+        await _registry.ApplyRevocationsAndNotifyAsync();
+
+        page.Publisher.Should().Be("Not verified");
+        changed.Should().Contain(nameof(page.Publisher));
     }
 
     // The add-in's own control on that open page goes too, so none of a revoked add-in's controls stays usable (#6049).

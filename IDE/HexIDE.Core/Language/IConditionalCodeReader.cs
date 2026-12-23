@@ -14,6 +14,18 @@ public interface IConditionalCodeReader
     /// </summary>
     IReadOnlyList<LineRange> InactiveLines(string source, ConditionalConstants constants);
 
+    /// <summary>
+    /// As <see cref="InactiveLines(string, ConditionalConstants)"/>, stopping once <paramref name="stop"/> says the caller has
+    /// given up waiting (#6180). The code window asks this one.
+    /// </summary>
+    /// <remarks>
+    /// The answer isn't used by then, whatever it is, and throwing <see cref="OperationCanceledException"/> is the usual way out.
+    /// A reader that can take long on some text should implement this: HexIDE can't stop a call itself, so one that goes on
+    /// keeps a thread and a processor busy. The default ignores it.
+    /// </remarks>
+    IReadOnlyList<LineRange> InactiveLines(string source, ConditionalConstants constants, CancellationToken stop) =>
+        InactiveLines(source, constants);
+
     /// <summary>The target id a project's modules start on in the code window, or null for the reader's default.</summary>
     string? DefaultTarget(ProjectDefinition project) => null;
 

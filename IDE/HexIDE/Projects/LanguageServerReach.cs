@@ -205,31 +205,32 @@ public sealed class LanguageServerReach : ILanguageServerReach
     private static IReadOnlyList<string> RefusedOf(IReadOnlyList<UntrustedFile> evidence) =>
         evidence.Where(file => file.Origin == CodeOrigin.Refused).Select(file => FullByText(file.Path) ?? file.Path).ToList();
 
-    // The held projects a document or path relates to. A path that is or holds any project's refused path is judged by its
-    // text alone, against every project: expanding it reads each component's attributes where it holds a "~", which would
-    // read where the refused path points, such as a device or a file stream (#6120, #7658). Any other path is expanded as
-    // before, so a short name still finds a place written long.
+    // The held projects a document or path relates to. A path that is, holds or is below any project's refused path is judged
+    // by its text alone, against every project: expanding it reads each component's attributes where it holds a "~", which
+    // would read where the refused path points, such as a device or a file stream (#6120, #7658). Any other path is expanded
+    // as before, so a short name still finds a place written long.
     private static IReadOnlyList<Held> Relating(IReadOnlyList<Held> held, string uriOrPath)
     {
         var text = held.Any(h => h.Refused.Count > 0) ? PathOf(uriOrPath, FullByText) : null;
-        var byText = text is not null && held.Any(h => IsOrHoldsRefused(h, text));
+        var byText = text is not null && held.Any(h => RelatesToRefused(h, text));
         return held.Where(h => Relates(h, uriOrPath, byText ? FullByText : Full)).ToList();
     }
 
     // A document is held when it is one of a held project's; a path, or a file a URI names, when it is a member, or is, holds
-    // or is inside one of its places, or when it is or holds a refused path.
+    // or is inside one of its places, or when it is, holds or is below a refused path.
     private static bool Relates(Held held, string uriOrPath, Func<string, string?> full) =>
         held.Documents.Contains(uriOrPath)
         || (PathOf(uriOrPath, full) is { } path
             && (held.Members.Contains(path)
                 || held.Places.Any(place => Same(place, path) || Inside(path, place) || Inside(place, path))
-                || IsOrHoldsRefused(held, path)))
-        || (held.Refused.Count > 0 && PathOf(uriOrPath, FullByText) is { } text && IsOrHoldsRefused(held, text));
+                || RelatesToRefused(held, path)))
+        || (held.Refused.Count > 0 && PathOf(uriOrPath, FullByText) is { } text && RelatesToRefused(held, text));
 
     // Asked with both the expanded path and the path by text, so a short name matches a refused path written either way,
-    // short or long. Only a refused path written short and told about long isn't matched: that would need reading it.
-    private static bool IsOrHoldsRefused(Held held, string path) =>
-        held.Refused.Any(refused => Same(refused, path) || Inside(refused, path));
+    // short or long. Only a refused path written short and told about long isn't matched: that would need reading it. A path
+    // below a refused one is held by that alone (#7713): judged by its text, it could miss a place written long.
+    private static bool RelatesToRefused(Held held, string path) =>
+        held.Refused.Any(refused => Same(refused, path) || Inside(refused, path) || Inside(path, refused));
 
     private static bool Same(string a, string b) => HexIDE.IO.HostFilePath.Comparer.Equals(a.TrimEnd('\\', '/'), b.TrimEnd('\\', '/'));
 
@@ -249,7 +250,18 @@ public sealed class LanguageServerReach : ILanguageServerReach
 
     // Made full and expanded as a document's file: name is (LspDocumentUri.ForFile), so a place matches the documents in it
     // whichever spelling, a short name or a long one, it was reached by. Expanded only where it stays on this computer (#6906).
-    private static string Full(string path) => HexIDE.IO.LocalPath.ExpandedIfLocal(HexIDE.IO.LocalPath.FullPath(path));
+    // A device or a file stream, and anything below one, is kept as written and only the folders before it are expanded, since
+    // expanding it would read it: a server can ask about one by a spelling no refused path has (#7713).
+    private static string Full(string path)
+    {
+        var full = HexIDE.IO.LocalPath.FullPath(path);
+        if (HexIDE.IO.ProjectPathReach.Of(full) is not (HexIDE.IO.ProjectPathReach.Refusal.Device or HexIDE.IO.ProjectPathReach.Refusal.Stream))
+            return HexIDE.IO.LocalPath.ExpandedIfLocal(full);
+        var folders = Path.GetPathRoot(full)!;
+        var names = full[folders.Length..].Split(Path.DirectorySeparatorChar);
+        var ordinary = names.TakeWhile(name => !name.Contains(':') && HexIDE.IO.ProjectPathReach.Of(name) == HexIDE.IO.ProjectPathReach.Refusal.None).ToArray();
+        return Path.Join([HexIDE.IO.LocalPath.ExpandedIfLocal(Path.Join([folders, .. ordinary])), .. names[ordinary.Length..]]);
+    }
 
     // Made full by text alone (LocalPath.FullPath), or null where GetFullPath refuses the text, as it does a NUL.
     private static string? FullByText(string path)

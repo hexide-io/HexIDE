@@ -378,3 +378,31 @@ Escape was tried with the bits 0 and 512 only.
 **Not evidence here:**
 - **Where it ran:** session 0, where the box isn't displayed. The keys were posted messages, not typed. The close rows above, the same Timer method, gave the same answers on the console (#4768).
 - **The box with `vbDefaultButton4` and a Help button** (16384) wasn't run.
+
+### What `Enabled` reads while a box waits, and a form loaded then (2026-12-22, #7583, `/make`, native and p-code, SP6)
+
+**The question.** A waiting box disables every form's window. Does `Form.Enabled` say so, and what happens to a form
+first loaded, or shown, while the box waits?
+
+**The probe** (hexide-docs). `Form1` opened `MsgBox "x", 0, "HoldTest"` with `Form2` showing beside it. A Timer on
+`Form1` ran the steps while the box waited, and closed it at the end. `IsWindowEnabled` read each window. The two builds
+agreed.
+
+| Step, while the box waits | `Form1.Enabled` | `Form2.Enabled` | Windows |
+|---|---|---|---|
+| before the box | True | True | both enabled |
+| the box is up | **False** | **False** | both disabled |
+| `Form2.Enabled = False` | False | False | both disabled |
+| `Form2.Enabled = True` | False | **True** | **Form2's is enabled again**, the box still up |
+| `Load Form3` | False | True | Form3's is enabled, and it reads True |
+| `Form3.Show` | | | **error 401**, "Can't show non-modal form when modal form is displayed" |
+| `Form4.Show vbModal` | False | False | Form4 shows over the box, enabled, and disables Form2 |
+| the box is closed | True | True | all enabled |
+
+- **`Enabled` reads the window's own state,** not what the program last assigned: both forms read False without any
+  assignment.
+- **A program can enable one of its forms while a box waits,** and the window takes clicks again, by its state.
+- **A form can be loaded then but not shown,** unless it's shown modally.
+
+**Not measured:** the same in the IDE. A Timer doesn't tick there while a box waits, so the probe never got to its first
+step and was stopped.

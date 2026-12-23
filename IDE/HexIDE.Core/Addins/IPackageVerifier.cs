@@ -78,4 +78,13 @@ public sealed record PackageVerificationResult(
     /// never changes it. A newer HexIDE's root and a forger's both look like this, so it identifies the root, not the
     /// publisher.</summary>
     public string? UnrecognisedRootFingerprint { get; init; }
+
+    /// <summary>True when <see cref="UnrecognisedRootFingerprint"/> names a root HexIDE used before and has retired (#6360),
+    /// so the remedy is the add-in signed again by its publisher, not a newer HexIDE. It changes the explanation only: the
+    /// package is refused like any other untrusted one.</summary>
+    public bool UnrecognisedRootIsRetired { get; init; }
+
+    /// <summary>The link that made verification refuse the package before reading any of it, as a path within the package;
+    /// null for any other result (#7804).</summary>
+    internal string? LinkInPackage { get; init; }
 }

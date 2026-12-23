@@ -18,6 +18,8 @@ A test that reaches the provider only at run time, through the application's com
 | `Addins/BasicProviderLibraryTests.cs` | provider |
 | `Addins/BundledServerGrantTests.cs` | split |
 | `Addins/ComponentWithdrawalTests.cs` | split |
+| `Addins/PinnedComponentClassTests.cs` | split |
+| `Addins/PinnedControlLibraryTests.cs` | split |
 | `Addins/ProjectMakerRegistrationTests.cs` | split |
 | `Addins/ProjectToolchainRegistrationTests.cs` | split |
 | `Addins/RegisterComponentTests.cs` | split |

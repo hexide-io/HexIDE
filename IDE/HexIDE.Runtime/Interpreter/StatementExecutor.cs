@@ -800,31 +800,51 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         // SP6 native and p-code, #4681/#4733: conversion precedes the clock privilege check.
         var value = await expressionExecutor.EvaluateValueFast(context);
+        // #7557 / oracle PR #7716: a Form and a Collection both raise 450.
+        if (value.Value is VbCollection or VbObject { ClassDef: { Kind: InterpreterModuleKind.Form, PrePass.DeclaresDefaultMember: false } })
+            throw new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
         if (value.Type == Vb6Value.ValueType.Object)
         {
             if (value.Value is null)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-            try
-            {
-                value = await interpreter.ResolveDefaultMember(value, callerFrames: stmtFrames);
-            }
-            catch (NotImplementedException ex)
-            {
-                throw new NotImplementedException("Date/Time assignment from this object is not implemented (#4733)", ex);
-            }
-            // Other default results remain unmeasured for these statements (#4733).
-            if (value.Type != Vb6Value.ValueType.Date && value.Type != Vb6Value.ValueType.String)
-                throw new NotImplementedException("Date/Time assignment from this object is not implemented (#4733)");
+            // #7557 / oracle PR #7682: a class with no default raises 438. An object returned by a default raises 13.
+            if (value.Value is VbObject { ClassDef: { Kind: InterpreterModuleKind.Class, HostedControl: false, PrePass.DeclaresDefaultMember: false } })
+                throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+            if (value.Value is not VbObject { ClassDef.PrePass.DeclaresDefaultMember: true })
+                throw new NotImplementedException("Date/Time assignment from this object is not implemented (#7696)");
+            value = await interpreter.ReadDefaultMemberOnce(value, stmtFrames);
+            if (value.Type != Vb6Value.ValueType.Date && value.Type != Vb6Value.ValueType.String && !value.IsOddByteString)
+                throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+        }
+        // #7682 measured TextBox both ways. #7716 measured the others through Object, and five of them early-bound too.
+        else if (value.Type == Vb6Value.ValueType.Control && value.Value is Control control
+            && !FileSystemListMembers.IsFileSystemList(control)
+            && (control is VBTextBox or VBLabel or VBDTPicker or VBTimer or VBPictureBox or VBCheckBox
+                || ExpressionExecutor.IsLateBoundMemberRead(value)))
+        {
+            VBProps.RefuseIfRemoved(control);
+            if (value.Value is VBTextBox or VBLabel or VBComboBox or VBFrame or VBListBox)
+                value = await ControlMembers.ReadDefaultValue(value, "Date/Time assignment");
+            else if (value.Value is VBDTPicker or VBMonthView)
+                value = ObjectAsValue.DefaultMemberIfAny(value);
+            else if (value.Value is VBCheckBox or VBOptionButton or VBCommandButton or VBPictureBox or VBTimer or VBImage
+                or VBUpDown or VBScrollBar { Orientation: Avalonia.Layout.Orientation.Horizontal })
+                throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
         }
         if (value.Type == Vb6Value.ValueType.Integer || value.Type == Vb6Value.ValueType.Long
             || value.Type == Vb6Value.ValueType.Byte || value.Type == Vb6Value.ValueType.Single
             || value.Type == Vb6Value.ValueType.Double || value.Type == Vb6Value.ValueType.Currency
             || value.Type == Vb6Value.ValueType.Decimal || value.Type == Vb6Value.ValueType.Boolean
             || value.Type == Vb6Value.ValueType.EmptyVariant || value.Type == Vb6Value.ValueType.Error
+            || value.Type == Vb6Value.ValueType.Missing || value.Type == Vb6Value.ValueType.AutomationUnsignedLong
+            || value.Type == Vb6Value.ValueType.LongLong
             || value.IsNull || value.Value is VBArray)
             throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+        // #7557 / oracle PR #7716: only complete UTF-16 code units take part in clock conversion.
+        if (value.IsOddByteString)
+            value = Vb6Value.FromStringBytes(value.StringBytes()[..^1]);
         if (value.Type != Vb6Value.ValueType.Date && value.Type != Vb6Value.ValueType.String)
-            throw new NotImplementedException("Date/Time assignment conversion from this type is not implemented (#4733)");
+            throw new NotImplementedException("Date/Time assignment conversion from this type is not implemented (#7696)");
         _ = VB6BuiltIns.CDate(value);
         // Deliberate divergence (#4681): never change the host clock, even elevated, where VB6 would set it. The maintainer's
         // decision (2026-11-24): no opt-in without a serious use case; docs/interpreter-gaps.md has the reasons.
@@ -2089,14 +2109,17 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     }
 
     private async Task<ControlFlow> ContinueForInType(VB6Parser.ForNextStmtContext context, string variable, Func<Task<IByRefTarget>>? resolveCounter,
-        Vb6Value counter, Vb6Value tested, Vb6Value limit, Vb6Value by, bool variant, bool up, bool atBody)
+        Vb6Value counter, Vb6Value tested, Vb6Value limit, Vb6Value by, bool variant, bool up, bool atBody, bool atNext = false)
     {
         var block = context.block();
         Func<Task<ControlFlow>> resumeLoop = () => ContinueForInType(context, variable, resolveCounter, counter, tested, limit, by, variant, up, atBody: true);
+        Func<Task<ControlFlow>> resumeNext = () => ContinueForInType(context, variable, resolveCounter, counter, tested, limit, by, variant, up, atBody: true, atNext: true);
         while (atBody || (up ? VbNumeric.CompareNumbers(tested, limit, context) <= 0 : VbNumeric.CompareNumbers(tested, limit, context) >= 0))
         {
             atBody = false;
-            if (block == null)
+            if (atNext)
+                atNext = false;
+            else if (block == null)
             {
                 // An empty body has no statement of its own at which an abort can reach a Step 0 loop.
                 if (interpreter.Ending || interpreter.DebugController is { IsAborting: true })
@@ -2108,15 +2131,49 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     return left;
             }
             erlLine = context.NEXT().Symbol.Line;
-            var field = resolveCounter is null ? null : await resolveCounter();
-            // Next reads a Variant counter back as the body left it (measured, #841). Single, Double, Currency and Date
-            // counters, and a Variant the body left holding something that isn't a number, are unmeasured and keep the step.
-            if (variant && TryReadForCounter(variable, field, out var held) && VbNumeric.IsCoreNumeric(held.Type))
-                counter = held;
-            (counter, tested) = ForNextValue(counter, by, context);
-            StoreForCounter(variable, field, counter);
+            try
+            {
+                var field = resolveCounter is null ? null : await resolveCounter();
+                // Next reads the counter back as the body left it, whatever its type (measured, #841 and #7845).
+                if (TryReadForCounter(variable, field, out var held))
+                    counter = variant ? VariantForCounter(held, context) : held;
+                (counter, tested) = ForNextValue(counter, by, context);
+                StoreForCounter(variable, field, counter);
+            }
+            catch (VBRunTimeException ex) when (TrapsWithLabel)
+            {
+                // Next is the statement that raised, so Resume runs it again and not the whole loop, as a fault in the body
+                // is resumed where it was raised (#5972). Resume Next leaves the loop.
+                await RecordResume(ex, new ConstructResumeFrame(() =>
+                    replayingResume is { Next: true } ? Task.FromResult(ControlFlow.Nothing) : resumeNext()));
+                throw;
+            }
         }
         return default;
+    }
+
+    /// <summary>What Next adds the step to when the body left a Variant counter holding <paramref name="held"/> (measured,
+    /// #7845, native and p-code): a String is the Double it spells, True is -1 and Empty 0, both Integers, and a number or a
+    /// Date is itself. Null is 94. An object, with a default member or not, Nothing, an array, an Error value and text that
+    /// isn't a number are 13.</summary>
+    private static Vb6Value VariantForCounter(Vb6Value held, ParserRuleContext context)
+    {
+        if (VbNumeric.IsCoreNumeric(held.Type) || held.Type == Vb6Value.ValueType.Decimal || held.Type == Vb6Value.ValueType.Date)
+            return held;
+        if (held.Type == Vb6Value.ValueType.Null)
+            throw new VBRunTimeException(context, VBStandardError.InvalidUseOfNull);
+        if (held.Type == Vb6Value.ValueType.EmptyVariant || held.Type == Vb6Value.ValueType.Boolean)
+            return new Vb6Value((int)ForNumber(held)).AsVariantSubtype();
+        if (held.Type != Vb6Value.ValueType.String)
+            throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+        try
+        {
+            return new Vb6Value(VB6BuiltIns.ToNum(held)).AsVariantSubtype();
+        }
+        catch (VBRunTimeException e)
+        {
+            throw new VBRunTimeException(context, e.Error);
+        }
     }
 
     /// <summary>The counter plus the step, in the counter's type, and the value the limit is tested against: the same,
@@ -4182,17 +4239,17 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         // A form, by its name (#822): its instance is made if it has none, then it loads, hidden (measured).
         // An indexed operand can also give a form instance, as in Load Others(1) (#6403).
-        var indexedLoad = FindProcedureOrArrayCall(context.valueStmt()) is { } call && call.argsCall().Length != 0
-            ? call : null;
-        if (indexedLoad is not null && QualifiedToolbarArray(context.valueStmt(), indexedLoad) is { } toolbarArray)
+        var qualified = await QualifiedElement(context.valueStmt());
+        if (qualified is { Array: { } named })
         {
-            var args = await expressionExecutor.EvaluateCallArgs(indexedLoad.argsCall(0));
-            await toolbarArray.Load(ControlArrayIndex(args[0]));
+            await named.Load(qualified.Value.Index);
             return ControlFlow.Nothing;
         }
-        if (indexedLoad == null || IndexesVariableArray(indexedLoad))
+        var indexedLoad = FindProcedureOrArrayCall(context.valueStmt()) is { } call && call.argsCall().Length != 0
+            ? call : null;
+        if (qualified is not null || indexedLoad == null || IndexesVariableArray(indexedLoad))
         {
-            var target = await expressionExecutor.EvaluateValueFast(context.valueStmt());
+            var target = qualified?.Value ?? await expressionExecutor.EvaluateValueFast(context.valueStmt());
             if (target.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form)
             {
                 if (interpreter.Forms is not { } forms)
@@ -4205,28 +4262,38 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBRunTimeException(context, VBStandardError.CantLoadOrUnloadThisObject);
         }
         // Otherwise a control-array element, Load Command1(i): the only other thing Load loads.
+        if (qualified is not null)
+            throw NotAControlArray("Load", context.valueStmt());
         var (group, index) = await ResolveControlArrayTarget(context.valueStmt(), "Load");
         await group.Load(index);   // Err 360 if the element already exists
         return ControlFlow.Nothing;
     }
 
-    // ta1 used Load Form1.Toolbar1(2) after Show. Find the array on the existing form so #7400 can
-    // name the gap without reading a missing element or loading a different form.
-    private ControlArrayGroup? QualifiedToolbarArray(VB6Parser.ValueStmtContext operand,
-        VB6Parser.ICS_S_ProcedureOrArrayCallContext indexed)
+    /// <summary>
+    /// The operand of <c>Load Form2.Text1(1)</c>, <c>Unload Me.Text1(1)</c> or a With's <c>Load .Text1(1)</c>: the array the
+    /// object before the last dot has, and the index. This code's own array of the same name is never the one meant (#7852).
+    /// Where the last member isn't a control array, its value instead. Null when the operand isn't of that shape, or a
+    /// module qualifies it, <c>Module1.Forms1(1)</c>.
+    /// </summary>
+    private async Task<(ControlArrayGroup? Array, int Index, Vb6Value Value)?> QualifiedElement(VB6Parser.ValueStmtContext operand)
     {
         if (operand is not VB6Parser.VsICSContext value
-            || value.implicitCallStmt_InStmt().iCS_S_MembersCall() is not { } members
-            || members.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier() is not { } receiver
-            || members.iCS_S_MemberCall() is not [{ } member] || member.iCS_S_ProcedureOrArrayCall() != indexed
-            || indexed.argsCall().Length != 1
-            || !interpreter.ExecutionContext.TryInspectVariable(currentEnv, receiver.CachedText(), out var target)
-            || target.Value is not VbObject { FormLoaded: true } form
-            || !interpreter.ExecutionContext.TryInspectVariable(form.InstanceEnv, indexed.ambiguousIdentifier().CachedText(), out var field)
-            || field.Value is not ControlArrayGroup group || group.Elements.Values.FirstOrDefault() is not VBToolbar)
+            || value.implicitCallStmt_InStmt().iCS_S_MembersCall() is not { } members || members.dictionaryCallStmt() is not null
+            || members.iCS_S_MemberCall() is not { Length: > 0 } chain
+            || chain[^1].iCS_S_ProcedureOrArrayCall() is not { } indexed
+            || indexed.ambiguousIdentifier() is not { } name || indexed.dictionaryCallStmt() is not null
+            || indexed.argsCall().Length != 1)
             return null;
-        return group;
+        var evaluator = expressionExecutor;
+        if (await evaluator.HolderOfLastMember(members) is not { } holder)
+            return null;
+        if (await evaluator.ControlArrayOf(holder, name.CachedText(), operand) is { } array)
+            return (array, ControlArrayIndex((await evaluator.EvaluateCallArgs(indexed.argsCall(0)))[0]), default);
+        return (null, 0, await evaluator.ResolveMemberChain(holder, chain, chain.Length - 1, operand));
     }
+
+    private static NotImplementedException NotAControlArray(string verb, VB6Parser.ValueStmtContext operand) =>
+        new($"{verb} is only supported for a form and an element of a control array; '{operand.GetText()}' is neither");
 
     // Resolve `Load/Unload Command1(i)` to its control-array group + index WITHOUT evaluating the element itself
     // (evaluating Command1(i) would throw Err 340 when the element doesn't exist yet — the normal Load case).
@@ -5229,15 +5296,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && !MemberHasArgs(membersCall.iCS_S_MemberCall()[0])
                 && ((ICSharpPropertyBag)target.Value).TrySetProperty(UdtFieldName(membersCall.iCS_S_MemberCall()[0]), value))
                 return default;
-            if (setLead && target.Value is VBTimer)
-            {
-                var timerMembers = membersCall.iCS_S_MemberCall();
-                if (timerMembers.Length != 1)
-                    throw new NotImplementedException("Set on a Timer member chain is not implemented (#801)");
-                TimerMembers.CheckWrite(UdtFieldName(timerMembers[0]));
-                throw new NotImplementedException("Set on a Timer member is not measured (#801)");
-            }
-
             if (setLead && target.Value is VBTabStrip or Components.InBox.TabStripTab
                 && membersCall.iCS_S_MemberCall() is { Length: > 0 } tabMembers)
             {
@@ -5296,7 +5354,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         AvaloniaInteroperability.TrySet(setControl, VBProperties.PictureProperty, value, byReference: true);
                         return ControlFlow.Nothing;
                     }
-                    if (UserControlContainers.TrySet(setControl, member, value))
+                    if (setControl is not VBTimer && UserControlContainers.TrySet(setControl, member, value))
                         return ControlFlow.Nothing;
                 }
             }
@@ -5348,11 +5406,28 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             else if (setLead && chainMembers.Length > 1)
                 target = await expressionExecutor.ResolveMemberChain(target, chainMembers[..^1], 0, context);
+            if (setLead && target.Value is VBFlatScrollBar flat && !MemberHasArgs(chainMembers[^1])
+                && FormMembers.IsMouseIcon(UdtFieldName(chainMembers[^1])))
+            {
+                flat.TrySetProperty("MouseIcon", value);
+                return default;
+            }
             if (setLead && target.Value is (VbPrinter or VbPrinter.PrinterFont) && target.Value is ICSharpPropertyBag printerBag
                 && printerBag.TrySetProperty(UdtFieldName(chainMembers[^1]), value))
                 return default;
             if (setLead)
                 CommonDialogMembers.Check(target, UdtFieldName(chainMembers[^1]));
+            if (setLead && target.Value is VBTimer timer)
+            {
+                VBProps.RefuseIfRemoved(timer);
+                TimerMembers.RefuseSet(UdtFieldName(chainMembers[^1]), ExpressionExecutor.IsLateBoundMemberRead(target));
+            }
+            if (setLead && target.Value is VBScrollBar scrollBar
+                && AvaloniaInteroperability.IsScrollBarColour(scrollBar, UdtFieldName(chainMembers[^1])))
+            {
+                VBProps.RefuseIfRemoved(scrollBar);
+                throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+            }
             if (setLead && target.Value is VbUdt udtBag)
             {
                 var member = chainMembers[^1];
@@ -5570,10 +5645,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         // A form, as `Unload Me`, by its name (#973) or as `Unload Forms(i)` (#2496): QueryUnload and Unload run inside this
         // statement, and the ones after it run once they have. An operand indexing a control array is its element, as before.
-        if (FindProcedureOrArrayCall(context.valueStmt()) is not { } indexed || indexed.argsCall().Length == 0
-            || !IndexesControlArray(indexed))
+        var qualified = await QualifiedElement(context.valueStmt());
+        if (qualified is { Array: { } named })
         {
-            var target = await expressionExecutor.EvaluateValueFast(context.valueStmt());
+            await named.Unload(qualified.Value.Index);
+            return ControlFlow.Nothing;
+        }
+        if (qualified is not null || FindProcedureOrArrayCall(context.valueStmt()) is not { } indexed
+            || indexed.argsCall().Length == 0 || !IndexesControlArray(indexed))
+        {
+            var target = qualified?.Value ?? await expressionExecutor.EvaluateValueFast(context.valueStmt());
             if (target.Value is VbObject form && FormRoot.Execution(form.FormWindow) is { } root)
             {
                 await root.UnloadAsync(1);
@@ -5583,12 +5664,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (target.Value is Avalonia.Controls.Control element && ControlArrayGroup.TryGetArrayOf(element, out var array)
                 && BuiltinControls.VBProps.GetIndex(element) is { } elementIndex)
             {
-                array.Unload(elementIndex);
+                await array.Unload(elementIndex);
                 return ControlFlow.Nothing;
             }
         }
+        if (qualified is not null)
+            throw NotAControlArray("Unload", context.valueStmt());
         var (group, index) = await ResolveControlArrayTarget(context.valueStmt(), "Unload");
-        group.Unload(index);   // Err 340 if missing, Err 362 if a design-time element
+        await group.Unload(index);   // Err 340 if missing, Err 362 if a design-time element
         return ControlFlow.Nothing;
     }
 
@@ -6185,6 +6268,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     fixedWidth = FixedLengthString.Width(length, currentEnv, interpreter.ExecutionContext.State);
                     value = isArray ? value.WithArray(FixedLengthString.Array(fixedWidth.Value, dimensions))
                         : FixedLengthString.Initial(fixedWidth.Value);
+                    if (value.Value is VBArray fixedStrings && ownedSlots is not null && keep is null && dimensions is not null)
+                        fixedStrings.IsLocalFixedStringArray = true;
                 }
 
                 // Object elements start as Nothing and keep the scalar declaration's constraint (measured, #1482).

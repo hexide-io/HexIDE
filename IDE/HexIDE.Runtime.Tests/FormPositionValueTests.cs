@@ -122,6 +122,131 @@ public class FormPositionValueTests
         picture.GetPropertyOrDefault(VBProperties.HeightProperty).Should().BeApproximately(3098d / 15, 1e-10);
     }
 
+    // #7707, oracle PR #7749: the CommandButton on a form in each scale.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void Every_scale_but_twips_truncates_positions_in_the_model(int scaleMode)
+    {
+        var form = Load(Source.Replace(ClientSize, ClientSize + $"   ScaleMode = {scaleMode}\r\n")
+            .Replace(LeftLine, "      Left            =   121.5")
+            .Replace(WidthLine, "      Width           =   1201.5")
+            .Replace(HeightLine, "      Height          =   375.9"));
+
+        var button = form.Components[1];
+        button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().BeApproximately(121d / 15, 1e-10);
+        button.GetPropertyOrDefault(VBProperties.WidthProperty).Should().BeApproximately(1201d / 15, 1e-10);
+        button.GetPropertyOrDefault(VBProperties.HeightProperty).Should().BeApproximately(375d / 15, 1e-10);
+    }
+
+    // #7707, oracle PR #7755: negative values truncate toward zero, and the control's own container decides.
+    [Theory]
+    [InlineData("Form", 1, -121, -122)]
+    [InlineData("Form", 0, -120, -121)]
+    [InlineData("Form", 2, -120, -121)]
+    [InlineData("Form", 3, -120, -121)]
+    [InlineData("Form", 4, -120, -121)]
+    [InlineData("Form", 5, -120, -121)]
+    [InlineData("Form", 6, -120, -121)]
+    [InlineData("Form", 7, -120, -121)]
+    [InlineData("PictureBox", 1, -121, -122)]
+    [InlineData("PictureBox", 0, -120, -121)]
+    [InlineData("PictureBox", 2, -120, -121)]
+    [InlineData("PictureBox", 3, -120, -121)]
+    [InlineData("PictureBox", 4, -120, -121)]
+    [InlineData("PictureBox", 5, -120, -121)]
+    [InlineData("PictureBox", 6, -120, -121)]
+    [InlineData("PictureBox", 7, -120, -121)]
+    [InlineData("TwipsPictureBoxOnInches", 5, -121, -122)]
+    public void The_containers_scale_decides_and_truncation_is_toward_zero(string container, int scaleMode, int left, int top)
+    {
+        var form = Load(Held(container, scaleMode));
+
+        var button = form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Command1");
+        button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().BeApproximately(left / 15d, 1e-10);
+        button.GetPropertyOrDefault(VBProperties.TopProperty).Should().BeApproximately(top / 15d, 1e-10);
+    }
+
+    // #7707: VB6 wasn't measured on a scale declared twice, or one it doesn't have, so the fraction stays as main left it.
+    [Theory]
+    [InlineData("Form", "1", "5")]
+    [InlineData("Form", "5", "5")]
+    [InlineData("Form", "99", null)]
+    [InlineData("PictureBox", "5", "1")]
+    [InlineData("PictureBox", "5", "5")]
+    [InlineData("PictureBox", "99", null)]
+    public void An_ambiguous_or_unknown_scale_leaves_the_fraction(string container, string first, string? second)
+    {
+        var line = (container == "Form" ? "   " : "      ") + "ScaleMode       =   ";
+        var source = Held(container, 5);
+        source.Should().Contain(line + "5\r\n");
+        var form = Load(source.Replace(line + "5\r\n", line + first + "\r\n" + (second is null ? "" : line + second + "\r\n")));
+
+        var button = form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Command2");
+        button.GetPropertyOrDefault(VBProperties.LeftProperty).Should().BeApproximately(121.5 / 15, 1e-10);
+    }
+
+    // Loading changes only the model: an unedited form saves its own text, and an edit touches only the lines it's about.
+    [Theory]
+    [InlineData("Form", 0)]
+    [InlineData("Form", 1)]
+    [InlineData("Form", 2)]
+    [InlineData("Form", 3)]
+    [InlineData("Form", 4)]
+    [InlineData("Form", 5)]
+    [InlineData("Form", 6)]
+    [InlineData("Form", 7)]
+    [InlineData("PictureBox", 2)]
+    [InlineData("PictureBox", 5)]
+    [InlineData("TwipsPictureBoxOnInches", 5)]
+    public void A_form_in_any_scale_keeps_the_lines_nobody_edited(string container, int scaleMode)
+    {
+        var source = Held(container, scaleMode);
+        var form = Load(source);
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should().Be(source);
+
+        // Command2's Left is spelled 121.5000, which tells kept text from a value written again.
+        form.Components.Single(c => c.GetPropertyOrDefault(VBProperties.NameProperty) == "Command2")
+            .SetProperty(VBProperties.WidthProperty, 100);
+
+        new FormSerializer().Serialize(form, "Form1.frm").frmText.Should()
+            .Be(source.Replace("Width           =   1301.9", "Width           =   1500"));
+    }
+
+    private static string Held(string container, int scaleMode)
+    {
+        string Button(string name, string indent, string left, string width, int tab) =>
+            $"{indent}Begin VB.CommandButton {name} \r\n{indent}   Height          =   375.9\r\n{indent}   Left            =   {left}\r\n"
+            + $"{indent}   TabIndex        =   {tab}\r\n{indent}   Top             =   -121.5\r\n{indent}   Width           =   {width}\r\n{indent}End\r\n";
+        string Scale(string indent) => scaleMode == 1 ? "" : $"{indent}ScaleMode       =   {scaleMode}\r\n";
+
+        var onForm = container is "Form";
+        var indent = onForm ? "   " : "      ";
+        var tab = onForm ? 0 : 1;
+        var buttons = Button("Command1", indent, "-120.9", "1201.5", tab) + Button("Command2", indent, "121.5000", "1301.9", tab + 1);
+        var body = onForm ? buttons
+            : "   Begin VB.PictureBox Holder \r\n      Height          =   3000\r\n      Left            =   120\r\n"
+                + (container == "PictureBox" ? Scale("      ") : "")
+                + $"      TabIndex        =   0\r\n      Top             =   120\r\n      Width           =   4500\r\n{buttons}   End\r\n";
+        // The form's size in its own units, exact in every scale: a save writes other sizes with more digits than VB6 does.
+        var (high, wide) = (container == "PictureBox" ? 1 : scaleMode) switch
+        {
+            2 => ("144", "216"),
+            3 => ("192", "288"),
+            4 => ("12", "36"),
+            5 => ("2", "3"),
+            6 => ("50.8", "76.2"),
+            7 => ("5.08", "7.62"),
+            _ => ("2880", "4320"),
+        };
+        return "VERSION 5.00\r\nBegin VB.Form Form1 \r\n   ClientHeight    =   2880\r\n   ClientWidth     =   4320\r\n"
+            + $"   ScaleHeight     =   {high}\r\n" + (container == "PictureBox" ? "" : Scale("   ")) + $"   ScaleWidth      =   {wide}\r\n"
+            + body + "End\r\n";
+    }
+
     [Fact]
     public void A_saved_user_scale_truncates_positions_in_the_model()
     {

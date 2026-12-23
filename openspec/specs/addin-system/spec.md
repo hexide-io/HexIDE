@@ -296,6 +296,9 @@ refused before its entry is opened or consent is asked, and SHALL be listed with
 for an unsigned package in developer mode too, and SHALL be checked again when the package loads (#6416). The package's own
 folder MAY be a link.
 
+A package holding a link anywhere below its folder SHALL be refused before any of its files is read, its manifest included,
+and without following the link, each time the package is verified (#7804). Its row SHALL name the link.
+
 #### Scenario: An unsigned entry above the package
 - **GIVEN** developer mode with unsigned add-ins allowed
 - **WHEN** a package's manifest names its entry `../Other.dll`
@@ -303,14 +306,19 @@ folder MAY be a link.
 
 #### Scenario: A folder that becomes a link while consent is asked
 - **WHEN** a folder on the way to the entry becomes a link after discovery, and the user then allows the add-in
-- **THEN** it doesn't load, and its row names the entry
+- **THEN** it doesn't load, and its row names the folder
+
+#### Scenario: A signature file that is a link to another computer
+- **WHEN** HexIDE starts with a package whose `addin.sig` is a link to a file on another computer
+- **THEN** that computer isn't contacted, and the package's row names `addin.sig`
 
 ### Requirement: Add-ins SHALL be independently enabled and disabled
 The IDE SHALL let a user disable an add-in without removing it, SHALL persist that choice, and SHALL skip
 disabled add-ins at load. Enablement SHALL be independent of whether the user has consented to the add-in. Disabling
 an add-in, or revoking its consent, SHALL take out at once every menu item, command, tool window, Options page, project
 template and language server it registered, whenever it registered them, and SHALL take out at once any it registers
-afterwards. Its code SHALL stay loaded until restart.
+afterwards. While it is disabled or without consent, none of its event handlers SHALL run. Its code SHALL stay loaded until
+restart.
 
 These are different questions — "do I trust this?" and "do I want it running right now?" — and collapsing
 them makes both worse. A user disabling an add-in to isolate a problem should not have to re-make a trust
@@ -327,6 +335,11 @@ decision to turn it back on.
 #### Scenario: Disabling an add-in during a session
 - **WHEN** a user disables a loaded add-in that opened a tool window after it started
 - **THEN** the tool window, and its menus, commands and Options page, are taken out at once
+
+#### Scenario: A project opened after an add-in is disabled
+- **WHEN** a user disables a loaded add-in, or withdraws its consent, and then opens a project
+- **THEN** the add-in isn't told of the project
+- **AND** if the user enables it again in the same session, it is told of the next one
 
 ### Requirement: An add-in SHALL see a document's whole file, and SHALL NOT change its header
 The content an add-in reads for a form, module or class SHALL be the whole file as the code window holds it,
@@ -670,6 +683,57 @@ grant keeps, so only the Basic provider registers one today.
 #### Scenario: An add-in registers a control library
 - **WHEN** a signed third-party add-in registers a control library
 - **THEN** it is refused, and the Components dialog doesn't list it
+
+### Requirement: A component class SHALL be taken at its first answers
+HexIDE SHALL read a component class's role, whether it's a container and its type name once, and SHALL use those answers for
+the registration's checks and everywhere after (#5748, #5609). A type name SHALL be two names with a dot between, such as
+`Acme.Gauge`, each a letter followed by letters, digits and underscores. A class with any other SHALL be refused.
+
+#### Scenario: A plain control later says it's a container
+- **WHEN** an add-in without the grant registers a control whose class then answers that it's a container
+- **THEN** the designer doesn't offer it as a drop target, and it gets no page call
+
+#### Scenario: A control later gives another type name
+- **WHEN** a registered control's class then gives another type name, and a form holding it is saved
+- **THEN** the form's file names the type it registered
+
+#### Scenario: A type name with a line break
+- **WHEN** an add-in registers a class whose type name holds a space or a line break
+- **THEN** the registration is refused, naming the add-in and the name
+
+### Requirement: A control library SHALL be taken at its first answers
+HexIDE SHALL read a control library's name, GUID, version, file and description once, as it registers (#7735). It SHALL match
+references, name the library's controls and write the project's and the form's `Object` lines from those answers, and never
+from a line the library gives.
+
+#### Scenario: A library that later answers differently, or throws
+- **WHEN** a registered library changes its answers or throws, and one of its controls is placed or the library is ticked in
+  the Components dialog
+- **THEN** the form or project gets the line for the library that registered
+
+### Requirement: A control library's identity SHALL be one an Object line can hold
+A library SHALL be refused unless its GUID is one in braces, its version is two hexadecimal numbers with a dot between, and
+its file is a plain file name of ASCII letters, digits, underscores, hyphens and spaces with an extension (#7735).
+
+#### Scenario: A library whose file names a folder or another computer
+- **WHEN** an owner registers a library whose file holds a path or a line break
+- **THEN** it is refused, naming the owner and the library, and nothing is looked up at that path
+
+### Requirement: A control library SHALL offer only plain controls its owner may name
+A control a library offers SHALL be left out, and the reason logged, unless its role is a plain control's and its type name
+is in a namespace its owner's grant keeps (#7735). The library's other controls SHALL still be offered.
+
+#### Scenario: A library offers a control under VB's name
+- **WHEN** a library whose owner's grant doesn't keep `VB` offers a control named `VB.CommandButton`
+- **THEN** the toolbox doesn't offer it, and offers the library's others
+
+### Requirement: A component class's own words SHALL stay inside their quotes
+Where a reply quotes a component class's text, such as its refusal to switch a page, a double quote in the text SHALL become a
+single one, a line break a space, and long text SHALL be cut short (#7735).
+
+#### Scenario: A refusal holding a double quote
+- **WHEN** a class refuses a page switch with text that holds a double quote
+- **THEN** the reply's quotes still hold the whole of the class's text
 
 ### Requirement: A component registration SHALL only add
 A class whose type name a registration holds, in any case and the owner's own included, SHALL be refused, naming both

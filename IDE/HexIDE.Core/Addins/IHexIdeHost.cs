@@ -35,7 +35,9 @@ public interface IHexIdeHost
     /// </summary>
     /// <remarks>
     /// Owned (#5594): only the host an add-in is given takes it, under the add-in's identity. A class whose role isn't
-    /// <see cref="ComponentRole.Control"/>, or that's a container, is refused unless HexIDE grants its owner that.
+    /// <see cref="ComponentRole.Control"/>, or that's a container, is refused unless HexIDE grants its owner that. The class's
+    /// role, whether it's a container and its type name are read once, and a type name is two names with a dot between, such
+    /// as <c>Acme.Gauge</c>.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// The owner may not register such a class, or another registration, its own or another owner's, holds the class's
@@ -63,7 +65,8 @@ public interface IHexIdeHost
     /// a namespace HexIDE's grant for its owner keeps: first-party only, for now.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    /// The owner may not register this library, or a registered library holds its name or GUID. The message names both owners.
+    /// The owner may not register this library; its GUID, version or file isn't one a project's <c>Object=</c> line can hold; or
+    /// a registered library holds its name or GUID, and the message names both owners.
     /// </exception>
     IDisposable RegisterControlLibrary(IControlLibrary library, Func<IReadOnlyList<IComponentClass>> controls);
     /// <summary>Contributes a template to subsequently opened New Project dialogs until the returned handle is disposed.</summary>
@@ -324,8 +327,14 @@ public interface IHexIdeHost
     /// <para>
     /// <b>Its answers are checked, and its throws contained.</b> A throw from a helper is logged, that call answers as though
     /// nothing were registered, and the registration stays. An answer the code window can't use is trimmed to what it can: a
-    /// parenthesis outside the text, a range of lines outside it, a declaration that's null. A helper that never returns isn't
-    /// contained, which is why only owners HexIDE signs are granted it (#6180).
+    /// parenthesis outside the text, a range of lines outside it, a declaration that's null.
+    /// </para>
+    /// <para>
+    /// <b>It has 10 seconds to answer.</b> Each call comes on a thread of its own while the UI thread waits, so a helper must
+    /// not wait on the UI thread, and calls may come from different threads. A call that hasn't answered in 10 seconds answers as
+    /// though nothing were registered, and its late answer is thrown away. That helper is then left alone until the call
+    /// returns and a minute has passed (#6180). HexIDE can't stop the call itself, so a helper that never returns keeps a
+    /// thread busy until HexIDE closes. Greying is told when to stop, by a token.
     /// </para>
     /// <para>
     /// The capability design will need a name for this member; none is checked today, as that design's host checks are not
@@ -360,7 +369,7 @@ public interface IHexIdeHost
     /// <para>
     /// <b>Its throws are contained.</b> A throw from the engine is logged, and that call answers as with no engine. A
     /// question that never returns isn't contained: the IDE asks some of them on the UI thread, as a command's state is
-    /// refreshed (#6180).
+    /// refreshed (#5619).
     /// </para>
     /// <para>
     /// The contract it reaches is the Basic interpreter's: its debugger's and VB6's types (<c>HexIDE.Runtime.Debugging</c>,

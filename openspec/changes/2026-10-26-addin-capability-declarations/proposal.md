@@ -50,6 +50,6 @@ Made by Jen on 2026-10-26, on #459:
   enforced the same way**.
 - **One consent per build**, covering its whole declaration, not per-capability toggles.
 
-Still open, and settled in the implementation's own security review: the concrete shape of a refusal
-(an exception or a result), provided an existing API can never report success for a refused call.
+Settled in the implementation's own security review: the concrete shape of a refusal, provided an existing API can never
+report success for a refused call. design.md proposes one, with a capability for every host route added since (2026-12-22).
 This change stays unarchived until the implementation lands. It does not close #459's implementation work.

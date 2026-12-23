@@ -155,11 +155,21 @@ public class Vb6ToolchainService : IVb6ToolchainService
         // A build that may run the project's code asks about code from outside this computer first, and a No builds nothing
         // (#6812). Run with VB6 asked before it came here, whatever the toolchain declares, since it starts the program; a Yes
         // there is remembered, so this asks again only about a file that arrived since.
-        if (ProjectToolchains.RunsCode(toolchain)
-            && trust.Unapproved(project) is { Count: > 0 } files && !await trust.AskAsync(project.Name, files))
+        if (ProjectToolchains.RunsCode(toolchain) && trust.Unapproved(project) is { Count: > 0 } files)
         {
-            make?.NotMade("permission to build code from outside this computer was declined", false);
-            return default;
+            // The question isn't asked over one already open, so nobody declined this build.
+            if (trust.Asking is not null)
+            {
+                make?.NotMade(CodeTrust.AlreadyAsking, false);
+                return default;
+            }
+            make?.AskingTrust(files);
+            if (!await trust.AskAsync(project.Name, files, forRun ? CodeUse.Run : CodeUse.Build))
+            {
+                make?.NotMade("permission to build code from outside this computer was declined", false);
+                return default;
+            }
+            make?.Reached(MakeOutcomes.Stage.Started);
         }
 
         // The program's name comes from the project. VB6 writes it where a path there points when it builds in place, and
@@ -188,7 +198,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
         // A Path32 can name a folder on another computer, and a download can carry the project, so writing there, or
         // starting the program from there, is asked about before anything touches it (#5930). Run asks once, for both.
         if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath,
-                forRun ? NetworkOutputUse.Run : NetworkOutputUse.Make))
+                forRun ? NetworkOutputUse.Run : NetworkOutputUse.Make, make))
         {
             make?.NotMade("permission to make the program in the output folder was declined", false);
             return default;
@@ -307,7 +317,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
     private async Task SettleMadeAsync(MakeOutcomes.Make make, ProjectDefinition project, string exePath, string projectFile,
         ProgramBefore before)
     {
-        if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath, NetworkOutputUse.Make))
+        if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath, NetworkOutputUse.Make, make))
         {
             make.NotMade($"the build finished, but {Path.GetDirectoryName(exePath)} now leads to another computer and reading it "
                 + "there was declined, so what the build wrote wasn't checked", false);

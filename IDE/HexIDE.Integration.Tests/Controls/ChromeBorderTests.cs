@@ -162,7 +162,7 @@ public sealed class ChromeBorderTests
             layout.Host.Styles.Add(style);
         }
         parent.Children.Insert(index, layout.Host);
-        view.FindControl<Classic.Avalonia.Theme.ClassicBorderDecorator>("MainMenuHost")!.Child =
+        view.FindControl<HexIDE.Chrome.Bevel>("MainMenuHost")!.Child =
             new Menu { Items = { menuItem, new MenuItem { Header = "Edit" } } };
         window.Content = view;
         var service = new ThemeService(string.Empty, () => [window]);

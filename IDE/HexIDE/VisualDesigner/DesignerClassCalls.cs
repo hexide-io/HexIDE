@@ -108,7 +108,7 @@ internal static class DesignerClassCalls
     /// grant and a plain control doesn't (#5742).
     /// </summary>
     internal static bool HasPages(IComponentClass componentClass) =>
-        componentClass is IDesignerPages && componentClass.IsContainer;
+        componentClass is IDesignerPages && componentClass.PinnedIsContainer();
 
     /// <summary>Lets <paramref name="instance"/>'s class read its pages, for a container on a form the designer opens.</summary>
     internal static void LoadPages(ComponentInstance instance) =>
@@ -151,6 +151,34 @@ internal static class DesignerClassCalls
     /// </summary>
     internal static bool PageSwitchRefusal(ComponentInstance instance, out string? refusal) =>
         AskPages(instance, pages => pages.PageSwitchRefusal(instance), out refusal);
+
+    private const int MostQuoted = 300;
+
+    /// <summary>
+    /// A class's own <paramref name="text"/> made safe to put between double quotes in a reply (#7735): a double quote becomes a
+    /// single one, so the text can't close the quotes and go on as the IDE's words. Line breaks and other control characters
+    /// become spaces, characters that reorder or hide text are dropped, and long text is cut short with an ellipsis.
+    /// </summary>
+    internal static string Quotable(string text)
+    {
+        // By rune, not by char: a character outside the basic plane is two chars, neither of which says it's invisible, and a
+        // model reads the tag characters (U+E0020 to U+E007F) that a person never sees.
+        var quoted = new System.Text.StringBuilder(Math.Min(text.Length, MostQuoted + 1));
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var category = System.Text.Rune.GetUnicodeCategory(rune);
+            if (category == System.Globalization.UnicodeCategory.Format)
+                continue;
+            var shown = category is System.Globalization.UnicodeCategory.Control or System.Globalization.UnicodeCategory.LineSeparator
+                    or System.Globalization.UnicodeCategory.ParagraphSeparator ? " "
+                : rune.Value == '"' ? "'"
+                : rune.ToString();
+            if (quoted.Length + shown.Length > MostQuoted)
+                return quoted.Append('\u2026').ToString();
+            quoted.Append(shown);
+        }
+        return quoted.ToString();
+    }
 
     private static bool AskPages<T>(ComponentInstance instance, Func<IDesignerPages, T> question, out T answer)
     {
@@ -233,7 +261,7 @@ internal static class DesignerClassCalls
         || IsSize(property);
 
     internal static bool IsFormLeftOrTop(ComponentInstance component, PropertyClass property) =>
-        component.BaseClass.VBTypeName == "VB.Form"
+        component.VBTypeName == "VB.Form"
         && (ReferenceEquals(property, VBProperties.LeftProperty) || ReferenceEquals(property, VBProperties.TopProperty));
 
     /// <summary>
@@ -396,7 +424,7 @@ internal static class DesignerClassCalls
     private static double? FormOuterSizeLimit(ComponentInstance component, PropertyClass property,
         Func<(PixelSize Bounds, double Scaling)?> primaryScreen)
     {
-        if (component.BaseClass.VBTypeName != "VB.Form" || !IsSize(property) || primaryScreen() is not { } screen)
+        if (component.VBTypeName != "VB.Form" || !IsSize(property) || primaryScreen() is not { } screen)
             return null;
 
         // Whole device-independent pixels: VB6 isn't DPI-aware, and Windows gives such a program whole pixels at 175%
@@ -454,7 +482,7 @@ internal static class DesignerClassCalls
 
     private static void Failed(object component, string contract, Exception? ex, string? warningTemplate = null)
     {
-        var name = component is IComponentClass known ? known.VBTypeName : component.GetType().FullName;
+        var name = component is IComponentClass known ? known.PinnedTypeName() : component.GetType().FullName;
         if (Reported.TryAdd((component.GetType(), contract), true))
             Log.Warning(ex, warningTemplate
                 ?? "Designer: {Class} failed its {Contract}; the designer answers as though it had none, and later "

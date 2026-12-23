@@ -36,7 +36,7 @@ public class CorpusSyntaxTests
     [InlineData("With c\nDebug.Print ![a-b]\nEnd With", "[a-b]")]
     [InlineData("With c\nDebug.Print ![a.b]\nEnd With", "[a.b]")]
     [InlineData("Debug.Print c _\n    ! _\n    [a-b]", "[a-b]")]
-    [InlineData("Debug.Print c![a\"]\"b]", "[a\"]\"b]")] // HexIDE's existing parse, not a measured one: VB6 is unmeasured (#7252).
+    [InlineData("Debug.Print c![a\tb]", "[a\tb]")] // b8 builds in VB6 SP6: https://github.com/hexide-io/HexIDE/pull/7682
     public void Bang_keeps_the_whole_bracketed_key(string statement, string key)
     {
         var (diagnostics, tree) = VbDiagnosticsProvider.GetDiagnosticsAndTree("Sub Main()\n" + statement + "\nEnd Sub\n");
@@ -182,6 +182,16 @@ public class CorpusSyntaxTests
                 Debug.Print c![a[b]
             End Sub
             """).Should().ContainSingle(diagnostic => diagnostic.Severity == 1 && diagnostic.Range.Start.Line == 1);
+    }
+
+    // VB6 SP6 native and p-code, b6 and b7: https://github.com/hexide-io/HexIDE/pull/7682
+    [Theory]
+    [InlineData("a\"]\"b")]
+    [InlineData("a]b")]
+    public void A_closing_bracket_ends_the_bang_key(string key)
+    {
+        VbDiagnosticsProvider.GetDiagnostics($"Sub Main()\n    Debug.Print c![{key}]\nEnd Sub\n")
+            .Should().Contain(diagnostic => diagnostic.Severity == 1 && diagnostic.Range.Start.Line == 1);
     }
 
     [Fact]

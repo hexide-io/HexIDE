@@ -194,3 +194,39 @@ window's designer caption uses the same font as a normal title bar's.
 - `ControlBox` False on a Fixed Dialog;
 - `MinButton` or `MaxButton` False on Fixed Single or Sizable;
 - another DPI or theme.
+
+### The designer's title bar colours on Windows 10 (2026-12-22, #6155, design-time, IDE, SP6)
+
+**The question.** Which colours does VB6's designer draw a form's title bar in on Windows 10: the system colours, the frame
+Windows 10 gives a top-level window, or something of VB6's own?
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in the Win10 oracle guest, at 96 dpi, culture en-GB, with Windows 10's default theme (`Aero.msstyles`, NormalColor). A plain form was opened in its
+designer and the screen copied four times: with the designer active, with the Project Explorer focused, with the form's
+code window active beside it, and with the designer active again. The colours were read from the pixels of the form's own
+window (class `ThunderForm`), whose title bar is 31 pixels deep with its frame.
+
+| Row, from the window's top | Designer active | Code window active |
+|---|---|---|
+| 0, the outline | `343434` | `4D4D4D` |
+| 1 | `FFFFFF` | `E2E6EF` |
+| 3 | `99B4D1` | `BFCEDC` |
+| 8 | `9EB9D4` | `C3D1DF` |
+| 15 | `A5BFDA` | `C8D6E4` |
+| 22 | `B0C8E2` | `D0DEEB` |
+| 30, the last | `B9D1EA` | `D7E4F2` |
+| the caption's darkest pixel | `000000` | `989898` |
+
+The guest's `GetSysColor`: ActiveCaption `99B4D1`, GradientActiveCaption `B9D1EA`, InactiveCaption `BFCDDB`,
+GradientInactiveCaption `D7E4F2`, CaptionText and InactiveCaptionText `000000`.
+
+- **It's a gradient down the title bar, from ActiveCaption to GradientActiveCaption.** Inactive, it runs from InactiveCaption
+  to GradientInactiveCaption.
+- **It isn't Windows 10's own frame,** which draws a top-level window's title bar white here, and it isn't the accent colour:
+  DWM's was `0078D7`, with ColorPrevalence off.
+- **The active caption's text is black.** The inactive one's is grey, `989898` at its darkest, and not the black
+  InactiveCaptionText reads.
+- **Focus in a tool window doesn't make it inactive.** With the Project Explorer focused, every pixel measured matched the
+  active form's. It takes another document window.
+
+**Not measured:** another theme or DPI; high contrast; a tool window's or an MDI form's title bar, though the sections above
+measured their sizes.

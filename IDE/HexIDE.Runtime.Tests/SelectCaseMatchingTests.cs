@@ -562,7 +562,9 @@ public class SelectCaseMatchingTests : BaseVBTestFixture
         await Run(IntrinsicSetup + "Dim s As Single, d As Double, c As Currency, dt As Date\ns = 5: d = 5: c = 5: dt = 5\n"
             + $"Debug.Print {expression}\n");
 
-        debug.Should().ContainSingle().Which.HasFixedType.Should().Be(fixedType);
+        var printed = debug.Should().ContainSingle().Which;
+        printed.HasFixedType.Should().Be(fixedType);
+        printed.HeldAsVariant.Should().Be(!fixedType);
     }
 
     // #7582, SP6 native and p-code. The typed String selector converts the numeric Case to a String.
@@ -589,6 +591,39 @@ public class SelectCaseMatchingTests : BaseVBTestFixture
     public async Task A_measured_numeric_intrinsic_converts_a_text_Case_only_when_typed(string expression, string expected)
     {
         await Run(CaseProgram("", "", expression, "Is < \"10\""));
+
+        AssertDebugLog([new Vb6Value(expected)]);
+    }
+
+    // The same page's "A Variant, by the same tests". Each test tells the two forms apart: a Variant number is compared
+    // with a String as text, so 5 is not below "10" and 10 is above "-1"; a Variant String is compared with a number as a
+    // number, so "10" is above 9, where a typed one is compared as text.
+    [Theory]
+    [InlineData("Round(5.2)", "Is < \"10\"", "else | 0")]
+    [InlineData("Round(v5)", "Is < \"10\"", "else | 0")]
+    [InlineData("Round(10.2)", "Is > \"-1\"", "case | 0")]
+    [InlineData("Round(10.2)", "Is > \"9\"", "else | 0")]
+    [InlineData("Int(v5)", "Is < \"10\"", "else | 0")]
+    [InlineData("Int(v5)", "Is > \"-1\"", "case | 0")]
+    [InlineData("Fix(v5)", "Is < \"10\"", "else | 0")]
+    [InlineData("Fix(v5)", "Is > \"-1\"", "case | 0")]
+    [InlineData("CDec(5)", "Is < \"10\"", "else | 0")]
+    [InlineData("CDec(5)", "Is > \"-1\"", "case | 0")]
+    [InlineData("DateDiff(\"d\", #1/1/2000#, #1/6/2000#)", "Is < 5.4", "case | 0")]
+    [InlineData("DateDiff(\"d\", #1/1/2000#, #1/6/2000#)", "Is > \"-1\"", "case | 0")]
+    [InlineData("DatePart(\"d\", #1/5/2000#)", "Is < 5.4", "case | 0")]
+    [InlineData("DatePart(\"d\", #1/5/2000#)", "Is > \"-1\"", "case | 0")]
+    [InlineData("RTrim(\"10 \")", "Is > 9", "case | 0")]
+    [InlineData("StrConv(\"10\", 1)", "Is > 9", "case | 0")]
+    [InlineData("MidB(\"10\", 1)", "Is > 9", "case | 0")]
+    // The typed forms, for comparison.
+    [InlineData("Int(5.7)", "Is < \"10\"", "case | 0")]
+    [InlineData("Fix(5.7)", "Is < \"10\"", "case | 0")]
+    [InlineData("Mid$(\"10\", 1)", "Is > 9", "else | 0")]
+    [InlineData("CLng(5)", "Is < 5.4", "else | 0")]
+    public async Task A_measured_Variant_intrinsic_compares_as_a_Variant_selector(string expression, string test, string expected)
+    {
+        await Run(CaseProgram("Dim v5", "v5 = 5", expression, test));
 
         AssertDebugLog([new Vb6Value(expected)]);
     }
