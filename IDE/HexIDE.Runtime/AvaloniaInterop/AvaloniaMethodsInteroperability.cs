@@ -246,9 +246,9 @@ public static class AvaloniaMethodsInteroperability
     /// <summary>
     /// A control's Move (#1071): Left, then Top, Width and Height where they are given, each as its property takes it, in
     /// the container's ScaleMode. Measured: <c>Move 100</c> sets Left alone and <c>Move 200, 300</c> Left and Top, 450.5
-    /// reads 450, and a negative width is 5 with nothing moved, Left included. A text that isn't a number, an Error value and Null are
-    /// 13, and a value past a Long in twips is 6, wherever they stand and with nothing moved (#7827). So every argument is checked
-    /// before any is set.
+    /// reads 450, and a negative width is 5 with nothing moved, Left included. A text that isn't a number and an Error value are
+    /// 13, and a value past a Long in twips is 6, wherever they stand and with nothing moved (#7827). Null is 94 as Left, by the
+    /// control's own name, and 13 as any other. So every argument is checked before any is set.
     /// </summary>
     private static Vb6Value Move(Control c, IReadOnlyList<Vb6Value> args)
     {
@@ -266,7 +266,7 @@ public static class AvaloniaMethodsInteroperability
             throw new NotImplementedException($"The Move method with {args.Count} arguments, or with one omitted, is not implemented");
         for (var i = 0; i < args.Count; i++)
         {
-            if (args[i].IsNull || AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is not double value)
+            if (i > 0 && args[i].IsNull || AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is not double value)
                 throw new VBRunTimeException(VBStandardError.TypeMismatch);
             if (i >= 2 && value < 0)
                 throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);

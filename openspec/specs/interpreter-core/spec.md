@@ -3225,7 +3225,7 @@ existing measured behaviour.
 - **AND** a picture property given one refuses as not implemented
 
 #### Scenario: Move checks every argument first
-- **WHEN** a control's Move is given Null, an Error value or text that isn't a number in any place
+- **WHEN** a control's Move is given an Error value or text that isn't a number in any place, or Null as Top, Width or Height
 - **THEN** it raises error 13 and nothing moves (#7827)
 - **AND** a value past a Long in twips raises 6, and a negative width or height 5, with nothing moved
 
