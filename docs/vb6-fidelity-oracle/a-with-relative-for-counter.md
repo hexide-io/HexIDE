@@ -501,3 +501,12 @@ whose array the body `ReDim`s or erases.
 - **`Resume` runs `Next` again, not the header:** the 10 was stepped to 11.
 - **In p-code the failed loop's limit is 0,** so one step past it ends the loop. Native code had kept the 3.
 - **`Dim z(2) As String` and `For z(5) = 1 To 3`** is the compile error "Type mismatch", bad index or not.
+
+**A one-line `If` can end the list with its `Else`** (four programs, the same day). Native and p-code gave the same.
+
+| Line | VB6 |
+|---|---|
+| `If True Then For i = 1 To 2: For k(1) = 1 To 2: Lg i & k(1): Next k(1), i Else: Lg "else"` | 11, 12, 21, 22 |
+| the same with a plain `j` for `k(1)` | 11, 12, 21, 22 |
+| the first with `If False`, and no colon after its `Else` | else |
+| `If True Then For k(1) = 1 To 2: Lg k(1): Next k(1) Else: Lg "else"` | 1, 2 |
