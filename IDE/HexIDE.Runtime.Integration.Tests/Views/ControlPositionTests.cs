@@ -131,6 +131,90 @@ public class ControlPositionTests
         run.Printed.Should().Equal("380|Invalid property value|True");
     }
 
+    // #7967, VB6 SP6, native and p-code, on a hidden form and a shown one: the smallest Width and Height, and what's left inside, with
+    // both of MinButton and MaxButton on. A form with no caption bar goes down to its border.
+    [AvaloniaTheory]
+    [InlineData(0, false, true, "100x100 105x105")]
+    [InlineData(0, true, true, "1890x585 1800x0")]
+    [InlineData(1, false, true, "1890x585 1800x150")]
+    [InlineData(1, true, true, "1890x585 1800x0")]
+    [InlineData(1, false, false, "100x100 75x75")]
+    [InlineData(2, false, true, "2040x585 1800x0")]
+    [InlineData(2, true, true, "2040x585 1800x0")]
+    [InlineData(2, false, false, "240x240 0x0")]
+    [InlineData(3, false, true, "900x585 810x150")]
+    [InlineData(3, false, false, "100x100 15x15")]
+    [InlineData(4, false, true, "480x585 390x150")]
+    [InlineData(5, false, true, "630x585 390x0")]
+    [InlineData(5, false, false, "240x240 0x0")]
+    public void A_form_takes_its_smallest_size_for_anything_less(int borderStyle, bool menu, bool captionBar, string expected)
+    {
+        var frm = Form(TwipsForm, menu ? "   Begin VB.Menu mnuA\r\n      Caption = \"A\"\r\n   End\r\n" : "")
+            .Replace("   ClientHeight", $"   BorderStyle = {borderStyle}\r\n   ClientHeight");
+        if (!captionBar)
+            frm = frm.Replace("   Caption         =   \"Form1\"\r\n", "").Replace("   ClientHeight", "   ControlBox = 0\r\n   ClientHeight");
+        var run = RunLoad(frm, """
+            Me.Width = 100
+            Me.Height = 100
+            Debug.Print Width & "x" & Height & " " & ScaleWidth & "x" & ScaleHeight
+            Me.Move 0, 0, 3000, 2000
+            Me.Move 0, 0, 100, 100
+            Debug.Print Width & "x" & Height & " " & ScaleWidth & "x" & ScaleHeight
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(expected, expected);
+    }
+
+    // The same measurements: the title bar's boxes decide the width. ControlBox, MinButton, MaxButton and Caption are the file's.
+    [AvaloniaTheory]
+    [InlineData(1, true, true, false, 1890)]
+    [InlineData(1, true, false, true, 1890)]
+    [InlineData(1, true, false, false, 900)]
+    [InlineData(1, false, true, true, 570)]
+    [InlineData(2, true, false, true, 2040)]
+    [InlineData(2, true, false, false, 1050)]
+    [InlineData(2, false, false, false, 720)]
+    [InlineData(3, true, true, true, 900)]
+    [InlineData(3, false, true, true, 570)]
+    [InlineData(4, true, false, false, 480)]
+    [InlineData(4, false, true, true, 150)]
+    [InlineData(5, true, false, false, 630)]
+    [InlineData(5, false, true, true, 300)]
+    public void A_forms_smallest_width_follows_its_title_bars_boxes(int borderStyle, bool controlBox, bool minButton, bool maxButton, int expected)
+    {
+        var run = RunLoad(Form(TwipsForm, "").Replace("   ClientHeight", $"""
+               BorderStyle = {borderStyle}
+               ControlBox = {(controlBox ? -1 : 0)}
+               MinButton = {(minButton ? -1 : 0)}
+               MaxButton = {(maxButton ? -1 : 0)}
+               ClientHeight
+            """.ReplaceLineEndings("\r\n")), """
+            Me.Width = 0
+            Debug.Print Width
+            Me.Move 0, 0, 3000, 2000
+            Me.Move 0, 0, 0, 0
+            Debug.Print Width & "x" & Height
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Select(line => line.Trim()).Should().Equal($"{expected}", $"{expected}x585");
+    }
+
+    // The commonest line in a Form_Resize. The size is limited before the event, so ScaleWidth is never less than the form keeps.
+    [AvaloniaFact]
+    public void Form_Resize_never_sees_less_than_the_smallest_width()
+    {
+        var run = RunLoad(Form(TwipsForm, TextBox), """
+                Me.Move 0, 0, 100, 3000
+                Me.Width = 0
+            End Sub
+            Private Sub Form_Resize()
+                Text1.Width = ScaleWidth - 200
+                Debug.Print ScaleWidth & " " & Text1.Width
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().StartWith("1800 1600").And.OnlyContain(line => line == "1800 1600");
+    }
+
     [AvaloniaFact]
     public void Loaded_zero_height_is_kept_until_assignment()
     {

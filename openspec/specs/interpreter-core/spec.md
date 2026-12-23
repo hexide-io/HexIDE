@@ -2472,7 +2472,9 @@ unchanged until assignment. Negative CommandButton, Label or form Width or Heigh
 without changing the size; Move with a negative size SHALL raise 5 before changing any position or size.
 Other controls retain their existing floor comparison except for the Simple Combo Width rule below. Sizes above a floor SHALL remain unsnapped except for the measured Simple Combo Height rule below. TextBox and CommandButton floors SHALL use only the recorded
 font/border combinations, without extrapolating to other fonts. ComboBox Height assignments SHALL raise 383 except for the measured Simple Combo rule below.
-The form's desktop-dependent floor and the absent Data runtime control remain outside this implementation.
+A form's Width and Height SHALL be limited to the smallest size measured for its BorderStyle and title-bar boxes before
+Resize is raised, so Form_Resize runs once, with the size the form keeps (#7967). An MDI form's smallest size, which is
+unmeasured, an MDI child's (#7839), and the absent Data runtime control remain outside this implementation.
 The filesystem lists SHALL apply their measured floors. Assigning DriveListBox Height SHALL raise 383
 ([#164](https://github.com/hexide-io/HexIDE/issues/164)).
 
