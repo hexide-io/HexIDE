@@ -47,6 +47,9 @@ Another program, 77 steps with real input. Native and p-code wrote the same line
 pointer has a MouseMove with Button 0 and its own coordinates: a Label, TextBox, CheckBox, OptionButton, ListBox, CommandButton, Frame, PictureBox and Image. A scroll bar and a ComboBox
 have no such event. The one that was pressed has no Click, and the focus stays with it.
 
+**A DirListBox and a FileListBox have it too,** on the UserControl and on the form, and a DriveListBox doesn't. With the pointer 300, 150 twips from the control's Left and Top, a DirListBox
+read X 270, Y 120, as a ListBox does, and **a FileListBox 255, 105**: its edge is 3 pixels and the others' 2. (A run of its own, 8 drags, native and p-code alike.)
+
 **A control with `BackStyle` 0 and a window:**
 
 | Input | VB6 |
