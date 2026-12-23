@@ -779,6 +779,7 @@ added afterwards.
 - [A right and a middle click on a control (2026-11-20, #4965, SP6)](a-click-with-real-input-where-click-and-dblclick-fall.md#a-right-and-a-middle-click-on-a-control-2026-11-20-4965-sp6)
 - [A UserControl's own mouse events with real input (2026-12-23, #7936, `/make`, native and p-code, SP6)](a-usercontrols-own-mouse-events.md)
 - [The focus inside a UserControl: where it goes, and the events (2026-12-23, #8063, `/make`, native and p-code, SP6)](the-focus-inside-a-usercontrol.md)
+- [A UserControl's own keys, and its KeyPreview (2026-12-23, #8195, `/make`, native and p-code, SP6)](a-usercontrols-own-keys-and-keypreview.md)
 - [A click on a Shape or a Line with real input (2026-12-23, #7979, `/make`, native and p-code, SP6)](a-click-on-a-shape-or-a-line.md)
 - [A ListBox's Click: a left press on an item, or code or a key that moves the selection (2026-10-22, #1374)](a-listboxs-click-a-left-press-on-an-item-or-code-or-a-key-that-moves-the-selection.md#a-listboxs-click-a-left-press-on-an-item-or-code-or-a-key-that-moves-the-selection-2026-10-22-1374)
 - [A ListBox's Selected, SelCount and Text, with MultiSelect and without (2026-10-22, #1395)](a-listboxs-selected-selcount-and-text-with-multiselect-and-without.md#a-listboxs-selected-selcount-and-text-with-multiselect-and-without-2026-10-22-1395)
