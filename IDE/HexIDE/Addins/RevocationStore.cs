@@ -33,6 +33,9 @@ internal sealed class RevocationStore
     private readonly Func<string, TimeSpan, string?, FetchedList?> _fetch;
     // Read on the UI thread and by language-server launches while the hourly check swaps it from the background (#5577).
     private volatile RevocationList _active;
+    // The list built into this release, or null when it can't be used. It is part of the build, so its date is never judged.
+    private readonly RevocationList? _bundled;
+    private readonly Func<(byte[]? Json, string? Signature)> _readBundled;
     // The ETag of the last list whose signature verified, in memory only. Kept from a pair that failed verification, it
     // would answer every later check with 304 and the valid pair would never arrive (#5577).
     private string? _validator;
@@ -62,8 +65,10 @@ internal sealed class RevocationStore
 
     /// <summary>For a fetch that can answer "not modified": it is given the validator of the last list that verified, and
     /// returns null when the list hasn't changed since.</summary>
-    internal RevocationStore(string? rootPub, string cacheDir, Func<string, TimeSpan, string?, FetchedList?>? conditionalFetch)
+    internal RevocationStore(string? rootPub, string cacheDir, Func<string, TimeSpan, string?, FetchedList?>? conditionalFetch,
+        Func<(byte[]? Json, string? Signature)>? readBundled = null)
     {
+        _readBundled = readBundled ?? (() => (TrustResources.ReadBytes("revocations.json"), TrustResources.ReadText("revocations.sig")));
         _rootPub = rootPub;
         _fetch = conditionalFetch ?? Fetch;
         _cachePath = Path.Combine(cacheDir, "revocations-cache.signed");
@@ -72,14 +77,14 @@ internal sealed class RevocationStore
         // A cache that is missing or can't be used leaves the bundled list in force, not none: only revocations published since
         // this build are missing, until the next check that works. Options → Add-Ins says when the list in use was issued and
         // whether the last check worked, so that gap can be seen (#308).
-        var bundled = LoadBundled();
+        _bundled = LoadBundled();
         var cached = LoadCached();
-        _active = PickFreshest(bundled, cached) ?? new RevocationList();
-        if (bundled is null && cached is null)
+        _active = PickFreshest(_bundled, cached) ?? new RevocationList();
+        if (_bundled is null && cached is null)
             Log.Warning("RevocationStore: no usable revocation list, bundled or cached, so nothing is revoked until one is fetched");
         else
             Log.Information("RevocationStore: starting with the {Source} revocation list, issued {Issued}",
-                ReferenceEquals(_active, bundled) ? "bundled" : "cached", _active.IssuedUtc);
+                ReferenceEquals(_active, _bundled) ? "bundled" : "cached", _active.IssuedUtc);
     }
 
     /// <summary>Why the active list refuses this package, or null. The key fingerprints have no default, so every caller says
@@ -109,7 +114,18 @@ internal sealed class RevocationStore
             return RevocationRefresh.Failed;
         try
         {
-            if (_fetch(url, timeout, _validator) is not { } response)
+            var active = _active;
+            // The built-in list was issued before this build was made, so a clock that reads earlier than it is wrong. The
+            // latest time known to have passed then stands in for it.
+            var clock = Clock();
+            var built = ParseTime(_bundled?.IssuedUtc ?? "");
+            var clockIsWrong = clock < built;
+            var now = clockIsWrong ? built : clock;
+            // A held list dated ahead came from a time when this clock was ahead. It keeps revoking, and gives way to a genuine
+            // list. A clock known to be wrong can't show that, or a reset clock would trade a newer list for an older one
+            // (#315). What is left: a clock that is slow, yet later than the built-in list, can still make that trade.
+            var heldIsAhead = !clockIsWrong && active.IsDatedAhead(now);
+            if (_fetch(url, timeout, heldIsAhead ? null : _validator) is not { } response)
             {
                 Log.Debug("RevocationStore: revocation list not modified since the last check");
                 return RevocationRefresh.Unchanged;
@@ -122,24 +138,32 @@ internal sealed class RevocationStore
                 Log.Warning("RevocationStore: the fetched list can't be used, so the one already held stays in force");
                 return RevocationRefresh.Failed;
             }
-            // Options says "checked" only when the answer agrees with the list in use (#315). The validator is kept only then
-            // too: kept from a list that wasn't used, it would answer every later check with 304, which reads as success.
-            var active = _active;
-            var order = ParseTime(fetched.IssuedUtc).CompareTo(ParseTime(active.IssuedUtc));
-            if (order < 0)
+            if (fetched.IsDatedAhead(now))
             {
-                Log.Warning("RevocationStore: the server's list, issued {Fetched}, is older than the one in use, issued {Active}, "
-                    + "which stays", fetched.IssuedUtc, active.IssuedUtc);
+                Log.Error("RevocationStore: the server's list says it was issued {Fetched}, more than a day after now, {Now}, so it "
+                    + "is refused. The one in use stays. Either this computer's clock is slow or the list is false",
+                    fetched.IssuedUtc, now);
                 return RevocationRefresh.Failed;
             }
-            if (order == 0 && !SameEntries(fetched.Revoked, active.Revoked))
+            // Options says "checked" only when the answer agrees with the list in use (#315). The validator is kept only then
+            // too: kept from a list that wasn't used, it would answer every later check with 304, which reads as success.
+            // The built-in list is the floor when the held one has to give way.
+            var newest = heldIsAhead ? _bundled ?? new RevocationList() : active;
+            var order = ParseTime(fetched.IssuedUtc).CompareTo(ParseTime(newest.IssuedUtc));
+            if (order < 0)
             {
-                Log.Error("RevocationStore: the server's list has the same issue time as the one in use, {Issued}, but revokes "
-                    + "different things, so it can't be told which is newer. The one in use stays", fetched.IssuedUtc);
+                Log.Warning("RevocationStore: the server's list, issued {Fetched}, is older than the one this HexIDE has, issued "
+                    + "{Newest}, so the list in use stays", fetched.IssuedUtc, newest.IssuedUtc);
+                return RevocationRefresh.Failed;
+            }
+            if (order == 0 && !SameEntries(fetched.Revoked, newest.Revoked))
+            {
+                Log.Error("RevocationStore: the server's list has the same issue time as the one this HexIDE has, {Issued}, but "
+                    + "revokes different things, so it can't be told which is newer. The list in use stays", fetched.IssuedUtc);
                 return RevocationRefresh.Failed;
             }
             _validator = validator;
-            if (order == 0)
+            if (order == 0 && !heldIsAhead)
             {
                 Log.Debug("RevocationStore: the server has the list already in use");
                 return RevocationRefresh.Unchanged;
@@ -195,8 +219,7 @@ internal sealed class RevocationStore
 
     internal RevocationList? LoadBundled()
     {
-        var json = TrustResources.ReadBytes("revocations.json");
-        var sig = TrustResources.ReadText("revocations.sig");
+        var (json, sig) = _readBundled();
         if (json is null || sig is null)
             return null;
         var list = ParseIfValid(json, sig);
@@ -302,7 +325,7 @@ internal enum RevocationRefresh
     /// <summary>The list was reached and is the active one, or wasn't modified since the last check.</summary>
     Unchanged,
     /// <summary>The list couldn't be fetched, or the one that came back couldn't be used: it didn't verify, couldn't be read
-    /// in full, or is older than the active one. The active list stays.</summary>
+    /// in full, is older than the active one, or is dated more than a day ahead. The active list stays.</summary>
     Failed,
 }
 

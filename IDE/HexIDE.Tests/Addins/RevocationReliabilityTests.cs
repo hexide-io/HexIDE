@@ -34,9 +34,9 @@ public sealed class RevocationReliabilityTests : IDisposable
     private RevocationStore Store(Func<string, TimeSpan, string?, FetchedList?> fetch) =>
         new(PackageCrypto.ExportPublicKey(_root), _dir, fetch);
 
-    private const string Good = """{ "issuedUtc": "2030-01-01T00:00:00Z", "revoked": { "manifestHashes": [], "publisherIds": ["bad-publisher"], "intermediateIds": [] } }""";
+    private const string Good = """{ "issuedUtc": "2020-01-01T00:00:00Z", "revoked": { "manifestHashes": [], "publisherIds": ["bad-publisher"], "intermediateIds": [] } }""";
 
-    private static string List(string publishers, string issued = "\"2031-01-01T00:00:00Z\"") =>
+    private static string List(string publishers, string issued = "\"2021-01-01T00:00:00Z\"") =>
         "{ \"issuedUtc\": " + issued + ", \"revoked\": { \"manifestHashes\": [], " + publishers + "\"intermediateIds\": [] } }";
 
     private const string Both = "\"publisherIds\": [\"bad-publisher\", \"worse\"], ";
@@ -45,21 +45,21 @@ public sealed class RevocationReliabilityTests : IDisposable
     // reported as checked, and all but the unreadable time replaced the good list, losing or breaking its revocation.
     public static TheoryData<string, string> ListsThatCannotBeReadInFull => new()
     {
-        { "an unreadable time", List(Both, "\"2031-13-45\"") },
+        { "an unreadable time", List(Both, "\"2021-13-45\"") },
         { "an empty time", List(Both, "\"\"") },
         { "a null time", List(Both, "null") },
         { "no time", """{ "revoked": { "manifestHashes": [], "publisherIds": ["bad-publisher", "worse"], "intermediateIds": [] } }""" },
         { "a null set", List("\"publisherIds\": null, ") },
         { "a missing set", List("\"publisherId\": [\"bad-publisher\", \"worse\"], ") },
         { "a set given twice", List(Both + "\"publisherIds\": [], ") },
-        { "a null revoked", """{ "issuedUtc": "2031-01-01T00:00:00Z", "revoked": null }""" },
-        { "no revoked", """{ "issuedUtc": "2031-01-01T00:00:00Z", "revokd": { "publisherIds": ["bad-publisher"] } }""" },
+        { "a null revoked", """{ "issuedUtc": "2021-01-01T00:00:00Z", "revoked": null }""" },
+        { "no revoked", """{ "issuedUtc": "2021-01-01T00:00:00Z", "revokd": { "publisherIds": ["bad-publisher"] } }""" },
         { "an empty id", List("\"publisherIds\": [\"\", \"worse\"], ") },
         { "a null id", List("\"publisherIds\": [null, \"worse\"], ") },
         { "an id with a look-alike letter", List("\"publisherIds\": [\"bad-publisher\", \"\\u212Aelvin\"], ") },
         { "an id with a space", List("\"publisherIds\": [\"bad-publisher \", \"worse\"], ") },
-        { "an empty intermediate id", """{ "issuedUtc": "2031-01-01T00:00:00Z", "revoked": { "manifestHashes": [], "publisherIds": ["bad-publisher"], "intermediateIds": [""] } }""" },
-        { "a build hash that is not one", """{ "issuedUtc": "2031-01-01T00:00:00Z", "revoked": { "manifestHashes": ["a1b2"], "publisherIds": ["bad-publisher"], "intermediateIds": [] } }""" },
+        { "an empty intermediate id", """{ "issuedUtc": "2021-01-01T00:00:00Z", "revoked": { "manifestHashes": [], "publisherIds": ["bad-publisher"], "intermediateIds": [""] } }""" },
+        { "a build hash that is not one", """{ "issuedUtc": "2021-01-01T00:00:00Z", "revoked": { "manifestHashes": ["a1b2"], "publisherIds": ["bad-publisher"], "intermediateIds": [] } }""" },
         { "a key fingerprint that is not one", List("\"keyFingerprints\": [\"A1B2\"], " + Both) },
         { "not a list", "[1, 2, 3]" },
     };
@@ -92,10 +92,10 @@ public sealed class RevocationReliabilityTests : IDisposable
     }
 
     [Theory]
-    [InlineData("older", "2029-01-01T00:00:00Z", "\"publisherIds\": [], ")]
-    [InlineData("older, though it says the same", "2029-01-01T00:00:00Z", "\"publisherIds\": [\"bad-publisher\"], ")]
-    [InlineData("changed without a new time", "2030-01-01T00:00:00Z", Both)]
-    [InlineData("emptied without a new time", "2030-01-01T00:00:00Z", "\"publisherIds\": [], ")]
+    [InlineData("older", "2019-01-01T00:00:00Z", "\"publisherIds\": [], ")]
+    [InlineData("older, though it says the same", "2019-01-01T00:00:00Z", "\"publisherIds\": [\"bad-publisher\"], ")]
+    [InlineData("changed without a new time", "2020-01-01T00:00:00Z", Both)]
+    [InlineData("emptied without a new time", "2020-01-01T00:00:00Z", "\"publisherIds\": [], ")]
     public void A_list_that_was_not_used_never_counts_as_checked(string why, string issued, string publishers)
     {
         var server = new Server(Signed(Good), "\"v1\"");
@@ -119,7 +119,7 @@ public sealed class RevocationReliabilityTests : IDisposable
         var store = Store(server.Answer);
         store.RefreshFromUrl("u", Second).Should().Be(RevocationRefresh.Applied);
 
-        server.Serve(Signed(List("\"publisherIds\": [\"BAD-publisher\", \"bad-publisher\"], ", "\"2030-01-01T00:00:00+00:00\"")), "\"v2\"");
+        server.Serve(Signed(List("\"publisherIds\": [\"BAD-publisher\", \"bad-publisher\"], ", "\"2020-01-01T00:00:00+00:00\"")), "\"v2\"");
 
         store.RefreshFromUrl("u", Second).Should().Be(RevocationRefresh.Unchanged);
         store.Checks.LastAttemptFailed.Should().BeFalse();
@@ -131,7 +131,7 @@ public sealed class RevocationReliabilityTests : IDisposable
     [Fact]
     public void A_field_this_build_does_not_know_is_skipped_and_the_rest_applies()
     {
-        var json = """{ "schema": 9, "issuedUtc": "2031-01-01T00:00:00Z", "nextUpdateUtc": "2031-02-01T00:00:00Z", "revoked": { "manifestHashes": [], "publisherIds": ["bad-publisher"], "intermediateIds": [], "laterKind": ["x"] } }""";
+        var json = """{ "schema": 9, "issuedUtc": "2021-01-01T00:00:00Z", "nextUpdateUtc": "2021-02-01T00:00:00Z", "revoked": { "manifestHashes": [], "publisherIds": ["bad-publisher"], "intermediateIds": [], "laterKind": ["x"] } }""";
         var store = Store(new Server(Signed(json), null).Answer);
 
         store.RefreshFromUrl("u", Second).Should().Be(RevocationRefresh.Applied, "a newer list must still reach an older build");

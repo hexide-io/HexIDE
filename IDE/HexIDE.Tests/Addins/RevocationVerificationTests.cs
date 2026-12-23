@@ -33,7 +33,7 @@ public sealed class RevocationVerificationTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, true);
 
-    private static (int ExitCode, string Message) Packer(params string[] args)
+    internal static (int ExitCode, string Message) Packer(params string[] args)
     {
         var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
         start.ArgumentList.Add(typeof(PackageSigner).Assembly.Location);
