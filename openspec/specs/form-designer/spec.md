@@ -133,7 +133,7 @@ Client-origin movement is not specified here: the oracle measured only one start
 
 ### Requirement: Windowless controls draw below windowed siblings regardless of file order
 
-Within each container, the designer SHALL draw Label, Shape, Line and Image below windowed siblings,
+Within each container, the designer SHALL draw Label, Shape, Line, Image and the OLE container below windowed siblings,
 regardless of their block order in the file. The existing first-block-on-top rule SHALL remain within
 each plane. An unedited form SHALL remain clean and SHALL NOT be rewritten. A save after an edit SHALL
 write windowed blocks before windowless blocks, preserving each plane's order and every property,
@@ -144,6 +144,14 @@ In a container without carried controls, Timer, ImageList and CommonDialog SHALL
 in the designer's draw order and the form's save order. [#6536](https://github.com/hexide-io/HexIDE/issues/6536) records the save
 measurements in [oracle PR #6538](https://github.com/hexide-io/HexIDE/pull/6538) and the Timer's
 stacking measurements in [oracle PR #6548](https://github.com/hexide-io/HexIDE/pull/6548).
+
+[#7943](https://github.com/hexide-io/HexIDE/issues/7943) records where VB6 saves and draws an empty OLE container beside a
+Label and a CommandButton. One holding an object wasn't measured.
+
+#### Scenario: A form with an OLE container is saved untouched
+
+- **WHEN** a form holding Command1, Label1 and OLE1 in that block order is opened and saved
+- **THEN** the file lists them in that order, and the designer and a running form draw OLE1 under Label1
 
 #### Scenario: A Label precedes a button in a hand-edited form
 

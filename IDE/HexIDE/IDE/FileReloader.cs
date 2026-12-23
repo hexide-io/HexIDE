@@ -44,7 +44,7 @@ public sealed class FileReloader(
             : t.Module is not null ? DocumentIdentity.For(t.Module)
             : null;
         var oldPrefix = t.Form is not null ? ProjectFormats.Of(t.Form.Owner).CodePrefix(t.Form)
-            : t.Module is not null ? ProjectFormats.Of(t.Module.Owner).CodePrefix(t.Module)
+            : t.Module is not null ? ProjectFormats.Of(t.Module.Owner, t.Module).CodePrefix(t.Module)
             : "";
 
         if (!await replace())
@@ -55,7 +55,7 @@ public sealed class FileReloader(
         // was opened. The window lost its header, and — because the split is by the prefix's length — the
         // next flush cut the head off the reloaded code and wrote the remainder back as the document.
         var newPrefix = t.Form is not null ? ProjectFormats.Of(t.Form.Owner).CodePrefix(t.Form)
-            : t.Module is not null ? ProjectFormats.Of(t.Module.Owner).CodePrefix(t.Module)
+            : t.Module is not null ? ProjectFormats.Of(t.Module.Owner, t.Module).CodePrefix(t.Module)
             : "";
         if (identity is not null)
             headerRefresher.ShiftMarks(identity, oldPrefix, newPrefix);

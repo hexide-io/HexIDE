@@ -1,42 +1,16 @@
 using System.Collections.Immutable;
 using System.Linq;
-using HexIDE.IDE.Profiles;
 
 namespace HexIDE.IDE.PackageFormat;
 
 /// <summary>
-/// The package format's name grammars, which every reader of a package id or version checks before the name reaches
-/// anything else: openspec/changes/2026-11-03-package-format/design.md, A5 (ids) and A7 (versions).
+/// The package format's grammar for a version, which every reader checks before the name reaches anything else:
+/// openspec/changes/2026-11-03-package-format/design.md, A7. An id's (A5) is <see cref="HexIDE.PackageFormat.PackageId"/>.
 /// </summary>
 internal static class PackageNames
 {
-    private const int MaximumIdLength = 100;
-    private const int MaximumSegmentLength = 40;
-    private const int MaximumSegments = 4;
-
     // Not in A7: a bound of this slice's own, so a pinned version can't be made arbitrarily long (#2904).
     internal const int MaximumVersionLength = 64;
-
-    /// <summary>
-    /// One to four dot-separated segments, at most 100 characters in all. Each segment starts with a lower-case letter,
-    /// holds only <c>a-z</c>, <c>0-9</c> and <c>-</c>, is at most 40 characters, and is not a Windows device name (A5).
-    /// </summary>
-    public static bool IsPackageId(string id)
-    {
-        if (id.Length is 0 or > MaximumIdLength)
-            return false;
-        var segments = id.Split('.');
-        return segments.Length <= MaximumSegments && segments.All(IsSegment);
-    }
-
-    /// <summary>
-    /// A5's segment rule, which is also what a name derived for a path is checked against before it reaches one.
-    /// </summary>
-    public static bool IsSegment(string segment) =>
-        segment.Length is > 0 and <= MaximumSegmentLength
-        && segment[0] is >= 'a' and <= 'z'
-        && segment.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-')
-        && !ProfilePaths.IsDeviceName(segment);
 
     /// <summary>
     /// An exact SemVer 2.0 version: <c>MAJOR.MINOR.PATCH</c> with an optional pre-release, lower case only (A7). Build

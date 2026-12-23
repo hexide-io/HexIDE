@@ -63,8 +63,11 @@ public partial class ProjectService : IProjectService
         CodeTrust? trust = null,
         OutsideSaveConsent? outsideSaves = null,
         NetworkOutputConsent? networkOutput = null,
-        BuildGuard? builds = null)
+        BuildGuard? builds = null,
+        HexIDE.Debugging.ProjectRunRecords? runRecords = null)
     {
+        // What each make wrote, so making it again asks nothing; for this process only in a test that gives none.
+        this.runRecords = runRecords ?? new HexIDE.Debugging.ProjectRunRecords();
         this.templates = templates;
         // The IDE's one guard, shared with the builds that build in place. A test that makes its own has a guard of its own.
         this.builds = builds ?? new BuildGuard();
@@ -72,6 +75,7 @@ public partial class ProjectService : IProjectService
         // Made without one only by a test, which then keeps consent for its own run and never touches a real profile.
         this.outsideSaves = outsideSaves ?? new OutsideSaveConsent();
         this.networkOutput = networkOutput ?? new NetworkOutputConsent();
+        places = new ProgramPlaces(this.networkOutput, windowManager, localization, projectManager);
         this.documents = documents;
         if (documents is DocumentDockService dock) dock.SharedCodeClosing = SaveSharedCodeOnClose;
         // A ProjectService made without the IDE's project types, which only a test makes, has what DefaultTypes makes.
@@ -101,6 +105,8 @@ public partial class ProjectService : IProjectService
     private readonly CodeTrust? trust;
     private readonly OutsideSaveConsent outsideSaves;
     private readonly NetworkOutputConsent networkOutput;
+    private readonly ProgramPlaces places;
+    private readonly HexIDE.Debugging.ProjectRunRecords runRecords;
     private readonly BuildGuard builds;
 
     /// <summary>The consents this service asks, which Options forgets in place (#5984, #6486). For the composition's test.</summary>
@@ -1500,8 +1506,7 @@ public partial class ProjectService : IProjectService
             case ModuleDefinition { CanSaveFaithfully: false } module:
                 Log.Warning("Refusing to write {Module}: {Reason}", module.Name, module.UnfaithfulSaveReason);
                 RecordRefusal(module.Name);
-                refusedDesignerModules[module.Name] = string.Format(localization.GetString("Str.ContributedProject.DesignerModuleReadOnly"),
-                    Path.GetFileName(module.AbsolutePath) ?? module.Name, module.Owner.ContributorTitle ?? module.Owner.Name);
+                refusedDesignerModules[module.Name] = ContributedProjects.ReadOnlyReason(module, localization);
                 return true;
             case ModuleDefinition module when DesignerPartOf(module) is { CanSaveFaithfully: false } designerPart:
                 Log.Warning("Refusing to write {Module}: {Reason}", module.Name, designerPart.UnfaithfulSaveReason);
@@ -1540,11 +1545,11 @@ public partial class ProjectService : IProjectService
 
     private async Task<string> ChooseModulePath(ModuleDefinition module, string? directory)
     {
-        var ext = ProjectFormats.Of(module.Owner).MemberExtension(module.Kind);
+        var ext = ExtensionOf(module);
         return await ChooseSavePath(new FilePickerSaveOptions
         {
             DefaultExtension = ext,
-            SuggestedFileName = Suggest(MemberFile(module.Name, ext)),
+            SuggestedFileName = Suggest(MemberFile(module)),
             FileTypeChoices = [new(localization.GetString("Str.FilePicker.ModuleFiles")) { Patterns = [$"*.{ext}"] },
                 new(localization.GetString("Str.FilePicker.AllFiles")) { Patterns = ["*.*"] }]
         }, directory, module);
@@ -1885,6 +1890,9 @@ public partial class ProjectService : IProjectService
         Func<Func<object, string?>?, string> render;
         switch (holder)
         {
+            // A project file that's never written can't fail to hold a name.
+            case ProjectDefinition { Offers.WritesProjectFile: false }:
+                return;
             case ProjectDefinition { AbsolutePath: { } projectPath } project:
                 (name, encoding) = (project.Name, project.TextEncoding);
                 render = of => RenderProjectFile(project, projectPath, of);
@@ -2011,6 +2019,9 @@ public partial class ProjectService : IProjectService
     // for a project nothing opened. A group, and a file not yet opened, still go through the IDE's until #3411's slice 10b.
     private IProjectFileFormat FormatOf(ProjectDefinition project) => ProjectFormats.Of(project);
 
+    // A module that isn't a VB6 file is served as plain text, whatever its project's format is (#7797).
+    private IProjectFileFormat FormatOf(ProjectDefinition project, ModuleDefinition module) => ProjectFormats.Of(project, module);
+
     // The writer of that format's read-only regions (#4053).
     private IReadOnlyRegionWriter? RegionWriterOf(ProjectDefinition project) => ProjectFormats.WriterOf(project);
 
@@ -2021,7 +2032,7 @@ public partial class ProjectService : IProjectService
     private RenderedFile RenderModule(ModuleDefinition module, string path) =>
         DesignerPartOf(module) is not null
             ? CompanionHasSomewhere(module.Owner, module.Name, path, FormFormatOf(module.Owner).RenderDesignerFile(module, Path.GetFileName(path)))
-            : FormatOf(module.Owner).RenderModule(module, Path.GetFileName(path));
+            : FormatOf(module.Owner, module).RenderModule(module, Path.GetFileName(path));
 
     // An add-in's render with a companion needs somewhere that companion may go: beside the file, and on none of the project's
     // own files. Checked here, with the whole path, so a save that would put it anywhere else stops before it writes anything.
@@ -2084,6 +2095,14 @@ public partial class ProjectService : IProjectService
         return true;
     }
 
+    // A module's text as the kind of file it is, where an add-in's type opened its project; null for any other, and for a designer's
+    // file, which its type's own forms read.
+    private ContributedModuleText? ReadContributed(ProjectDefinition project, ModuleKind kind, string path, byte[] bytes,
+        Vb6TextEncoding? lastReadIn) =>
+        kind is ModuleKind.StandardModule or ModuleKind.ClassModule && ContributedProjects.TypeThatOpened(project) is { } type
+            ? contributed.ReadModule(type, path, bytes, lastReadIn, HostAnsi)
+            : null;
+
     public async Task<bool> ReloadModuleFromDisk(ModuleDefinition module)
     {
         var path = module.AbsolutePath;
@@ -2092,13 +2111,25 @@ public partial class ProjectService : IProjectService
             return false;
 
         var (source, sourceBytes, sourceEncoding, byteForByte) = await ReadSourceAsync(path, module.TextEncoding);
+        var contributedText = ReadContributed(module.Owner, module.Kind, path, sourceBytes, module.TextEncoding);
+        if (contributedText is not null)
+            (source, sourceEncoding, byteForByte) = (contributedText.Text, contributedText.Encoding, contributedText.ByteForByte);
         if (byteForByte)
         {
             Log.Warning("Reload: {Path} could not be read in code page {CodePage}; read byte for byte", path, HostAnsi.CodePage);
             await ReportReadByteForByte([Path.GetFileName(path)]);
         }
         RecordRead(path, sourceBytes);
-        var (preservedHeader, reloadedBody) = FormatOf(module.Owner).SplitModule(source, module.Kind);
+        // Decided again with the new text, and kept until the next read (#7797).
+        if (contributedText is not null)
+        {
+            var couldBeSaved = module.CanSaveFaithfully;
+            module.IsPlainText = contributedText.IsPlainText;
+            module.ForgetRefusalByFormat();
+            if (contributedText.IsUtf16) ContributedProjects.MarkUtf16(module, localization);
+            if (module.CanSaveFaithfully != couldBeSaved) eventBus.Publish(new ModuleReadOnlyChangedEvent(module));
+        }
+        var (preservedHeader, reloadedBody) = FormatOf(module.Owner, module).SplitModule(source, module.Kind);
 
         module.TextEncoding = sourceEncoding;
         // A designer's outcome speaks for its companion text, so it is recorded only once its half is replaced below. A half
@@ -2207,9 +2238,28 @@ public partial class ProjectService : IProjectService
         if (!await windowManager.ShowDialog(dialog))
             return;
 
-        foreach (var item in dialog.Projects.Where(dialog.SelectedProjects.Contains))
+        var selected = dialog.Projects.Where(dialog.SelectedProjects.Contains).Select(item => item.Project).ToList();
+        // Begun before the question below, so an automation caller sees it asked. The first project's Make goes on with it.
+        MakeOutcomes.Make? begun = MakeOutcomes.Begin();
+        MakeOutcomes.Make Next()
         {
-            var project = item.Project;
+            var next = begun ?? MakeOutcomes.Begin();
+            begun = null;
+            return next;
+        }
+
+        // With the default options no save dialog shows where a program goes. So where all of them go is settled in one
+        // question, before the first is built, and each is judged again as it's about to be written.
+        var agreed = new ProgramPlaces.Agreed();
+        if (dialog.UseDefaultBuildOptions && !builds.IsHeld
+            && await places.MayWriteAsync(ProgramsOf(selected), agreed, begun) is var answer and not ProgramPlaces.Answer.Yes)
+        {
+            begun.NotMade(Declined(answer), false);
+            return;
+        }
+
+        foreach (var project in selected)
+        {
             var directory = string.IsNullOrEmpty(project.AbsolutePath) ? null : Path.GetDirectoryName(project.AbsolutePath);
             // VB6's unsaved-project case is unmeasured; keep HexIDE's picker when there is no project folder.
             var useDefault = dialog.UseDefaultBuildOptions && directory is not null;
@@ -2223,7 +2273,7 @@ public partial class ProjectService : IProjectService
                 {
                     if (maker.RefusedProgramType(project)?.Reason == MakeRefusalReason.NoProgram)
                     {
-                        await ReportProjectMakesNoProgram(project, MakeOutcomes.Begin());
+                        await ReportProjectMakesNoProgram(project, Next());
                         continue;
                     }
                     if (useDefault)
@@ -2236,7 +2286,7 @@ public partial class ProjectService : IProjectService
                 {
                     // A maker that throws is a failed Make, and ends the group as one does.
                     Log.Warning(e, "The maker for {Type} projects threw while preparing to make {Project}", project.ContributedBy, project.Name);
-                    MakeOutcomes.Begin().NotMade($"Make failed: {e.Message}", true);
+                    Next().NotMade($"Make failed: {e.Message}", true);
                     await windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.Failed"), e.Message),
                         icon: MessageBoxIcon.Error);
                     return;
@@ -2245,27 +2295,17 @@ public partial class ProjectService : IProjectService
                 // plain file name ends the group as a failure does (#5622).
                 if (refused is { } name)
                 {
-                    MakeOutcomes.Begin().NotMade(
+                    Next().NotMade(
                         $"{project.Name}'s program would be written outside its folder: {name.Field} is '{name.Value}', "
                         + "which isn't a file name, so nothing was written", true);
                     await windowManager.MessageBox(string.Format(localization.GetString("Str.Naming.Msg.NotAFileName"),
                         project.Name, name.Field, name.Value), icon: MessageBoxIcon.Information);
                     return;
                 }
-                // Path32 can name a folder on another computer, and no picker shows that it does, so writing there is asked
-                // about first, as Make with VB6 asks (#5930). A No ends the group as a cancel does, with nothing touched.
-                if (exePath is not null
-                    && !await networkOutput.MayUseAsync(windowManager, localization, project, exePath, NetworkOutputUse.Make))
-                {
-                    MakeOutcomes.Begin().NotMade(
-                        $"{project.Name}'s program would be written to a folder on another computer, and the developer said No, "
-                        + "so nothing was written", false);
-                    return;
-                }
             }
             try
             {
-                await MakeProject(project, exePath, directory);
+                await MakeProjectAsync(project, exePath, directory, null, exePath is null ? null : agreed, Next());
             }
             catch (Exception)
             {
@@ -2275,15 +2315,63 @@ public partial class ProjectService : IProjectService
         }
     }
 
-    public async Task MakeProject(ProjectDefinition projectDefinition, string? exePath = null, string? startIn = null,
+    /// <summary>The programs a group make would write with its default options. One its own Make refuses is left out, and that
+    /// Make says why at its turn.</summary>
+    private List<ProgramPlaces.Program> ProgramsOf(IEnumerable<ProjectDefinition> projects)
+    {
+        var programs = new List<ProgramPlaces.Program>();
+        foreach (var project in projects)
+        {
+            try
+            {
+                if (project.AbsolutePath is not { } projectFile || contributed.Makers.For(project) is not { } maker
+                    || maker.RefusedProgramType(project)?.Reason == MakeRefusalReason.NoProgram
+                    || maker.RefusedProgramName(project) is not null)
+                    continue;
+                var program = maker.ProgramPath(project);
+                if (maker.Unavailable(program) is null)
+                    programs.Add(ProgramOf(project, projectFile, program, maker.WrittenBeside(program),
+                        contributed.Toolchains.PackagingToolchainFor(project)));
+            }
+            catch (Exception e)
+            {
+                Log.Debug(e, "Where {Project}'s program goes couldn't be found before the group was made", project.Name);
+            }
+        }
+        return programs;
+    }
+
+    private ProgramPlaces.Program ProgramOf(ProjectDefinition project, string projectFile, string program,
+        IEnumerable<string> beside, IProjectToolchain? toolchain)
+    {
+        var owner = toolchain is null ? null : contributed.Toolchains.OwnerIdOf(toolchain);
+        var id = toolchain?.Id;
+        return new ProgramPlaces.Program(project.Name, projectFile, [program, .. beside],
+            file => owner is not null && id is not null && runRecords.IsLastMade(projectFile, file, owner, id));
+    }
+
+    // Why a make whose program's place was declined wrote nothing, for its outcome.
+    private static string Declined(ProgramPlaces.Answer answer) =>
+        answer == ProgramPlaces.Answer.NoToOtherComputer
+            ? "a program would be written to a folder on another computer, and the developer said No, so nothing was written"
+            : "the developer said No to where the project file puts a program, or to replacing what is there, so nothing was written";
+
+    public Task MakeProject(ProjectDefinition projectDefinition, string? exePath = null, string? startIn = null,
         IProjectToolchain? toolchain = null)
     {
         if (toolchain is not null && !ProjectToolchains.BuildsPackagedCopy(toolchain))
             throw new ArgumentException("The selected toolchain cannot build a packaged copy of the project.", nameof(toolchain));
 
         // Begun before the first await, so an automation caller that ran the menu command knows a Make started (#2671).
-        var make = MakeOutcomes.Begin();
+        // A path given here was shown by no save dialog, so where it leads is asked about as a group's is.
+        return MakeProjectAsync(projectDefinition, exePath, startIn, toolchain, exePath is null ? null : new ProgramPlaces.Agreed(),
+            MakeOutcomes.Begin());
+    }
 
+    /// <param name="agreed">What was agreed about where the program goes, when no save dialog shows it; null when one will.</param>
+    private async Task MakeProjectAsync(ProjectDefinition projectDefinition, string? exePath, string? startIn,
+        IProjectToolchain? toolchain, ProgramPlaces.Agreed? agreed, MakeOutcomes.Make make)
+    {
         // One build at a time (#7549). A Make while another build runs could write over the program that build is about to
         // start, which it would then start and record as its own. Refused as a cancel is, so a group build ends here too.
         if (!builds.TryEnter())
@@ -2297,7 +2385,7 @@ public partial class ProjectService : IProjectService
             // The warning every other save shows. The refusal is an OperationCanceledException, so it then leaves
             // through the cancellation arm below. A form or the project file used to reach the fatal-error box
             // instead, with .NET's message in place of the document and the code page.
-            await WithSaveRefusals(() => MakeProjectInternal(projectDefinition, make, exePath, startIn, toolchain), refusing: make.NotMade);
+            await WithSaveRefusals(() => MakeProjectInternal(projectDefinition, make, exePath, startIn, toolchain, agreed), refusing: make.NotMade);
         }
         catch (OperationCanceledException)
         {
@@ -2332,7 +2420,7 @@ public partial class ProjectService : IProjectService
     }
 
     private async Task MakeProjectInternal(ProjectDefinition projectDefinition, MakeOutcomes.Make make, string? exePath,
-        string? startIn, IProjectToolchain? toolchain)
+        string? startIn, IProjectToolchain? toolchain, ProgramPlaces.Agreed? agreed)
     {
         // Make writes the project's own file into the package, which for a project an add-in read would be a .vbp
         // in place of the file the add-in owns.
@@ -2466,7 +2554,20 @@ public partial class ProjectService : IProjectService
         // The picker only confirms the program; what the maker writes beside it is asked about here (#2504), such as VB6's
         // archive of the project.
         var beside = maker.WrittenBeside(exePath);
-        foreach (var other in beside.Where(File.Exists))
+        // No save dialog showed the path, so where the program and what goes beside it land is judged, and asked about unless
+        // it was agreed and nothing has changed since.
+        ProgramPlaces.Program? placed = null;
+        if (agreed is not null && projectDefinition.AbsolutePath is { } ownFile)
+        {
+            placed = ProgramOf(projectDefinition, ownFile, exePath, beside, toolchain);
+            if (await places.MayWriteAsync([placed], agreed, make) is var answer and not ProgramPlaces.Answer.Yes)
+            {
+                make.NotMade(Declined(answer), false);
+                throw new OperationCanceledException();
+            }
+            make.Reached(MakeOutcomes.Stage.Writing);
+        }
+        foreach (var other in placed is null ? beside.Where(File.Exists) : [])
         {
             // Make waits on the question, and an automation caller is told so (#2718). A No used to leave through the
             // cancelled-picker arm, and was reported as a save dialog cancelled.
@@ -2546,6 +2647,11 @@ public partial class ProjectService : IProjectService
             // The toolchain builds the program from the written sources while the members still point at them, which the
             // finally below undoes. One that throws, fails, or runs too long fails the Make, which is never reported as
             // made (#5621, #6812).
+            // Judged once more, with nothing asked while the members point at the copies: a folder can have become a link, or a
+            // file come, since the answer. The finally below puts the members back before anything is shown.
+            if (placed is not null && places.ChangedSince(agreed!, placed) is { } changed)
+                throw new InvalidOperationException(string.Format(localization.GetString("Str.Dialog.ProgramPlace.Changed"),
+                    CodeTrust.Shown(changed, most: 1024)));
             replaced = File.Exists(exePath);
             var built = await toolchain.BuildAsync(new ToolchainBuildRequest(projectDefinition, projectFile, exePath, tempPath,
                 kept => Log.Warning("Make kept {Project}'s previous program as {Recovery}", projectDefinition.Name, kept)));
@@ -2568,6 +2674,13 @@ public partial class ProjectService : IProjectService
             try { Directory.Delete(tempPath, true); } catch { /* best effort — the temp dir is disposable */ }
         }
 
+        // Kept so that making it again replaces its own files unasked. Off the UI thread, since the program is hashed whole.
+        if (projectDefinition.AbsolutePath is { } madeFor && contributed.Toolchains.OwnerIdOf(toolchain) is { } owner)
+        {
+            string[] written = [exePath, .. beside];
+            var id = toolchain.Id;
+            await Task.Run(() => runRecords.RecordMade(madeFor, written, owner, id));
+        }
         make.Made(exePath, beside.Count > 0 ? beside[0] : exePath, replaced);
     }
 
@@ -2582,7 +2695,12 @@ public partial class ProjectService : IProjectService
     private static string MemberFile(FormDefinition form) => MemberFile(form.Name, ProjectFormats.Of(form.Owner).FormExtension);
 
     private static string MemberFile(ModuleDefinition module) =>
-        MemberFile(module.Name, ProjectFormats.Of(module.Owner).MemberExtension(module.Kind));
+        module is { IsPlainText: true, AbsolutePath: { } path } ? Path.GetFileName(path) : MemberFile(module.Name, ExtensionOf(module));
+
+    // A plain module's file has the extension it came with, since nothing else says what its language's files are called (#7797).
+    private static string ExtensionOf(ModuleDefinition module) =>
+        module is { IsPlainText: true, AbsolutePath: { } path } ? Path.GetExtension(path).TrimStart('.')
+            : ProjectFormats.Of(module.Owner, module).MemberExtension(module.Kind);
 
     /// <summary>
     /// The name of the first form or module of <paramref name="project"/> whose file, named after it, would land outside
@@ -2868,6 +2986,14 @@ public partial class ProjectService : IProjectService
         bool interactive = true)
     {
         await RefuseMembershipChange(project, interactive);
+        if (!contributed.MakesNewModules(project))
+        {
+            var reason = string.Format(localization.GetString("Str.ContributedProject.NoNewModule"), project.Name);
+            if (!interactive)
+                throw new InvalidOperationException(reason);
+            await windowManager.MessageBox(reason, icon: MessageBoxIcon.Information);
+            throw new OperationCanceledException();
+        }
         return await WithSaveRefusals(() => Task.FromResult(
             AddNewModuleToProject(project, new ModuleDefinition(project, name, kind) { TextEncoding = HostAnsi })), interactive);
     }
@@ -2981,10 +3107,14 @@ public partial class ProjectService : IProjectService
     {
         await RefuseMembershipChange(project, interactive: true);
         var (source, bytes, sourceEncoding, byteForByte) = await ReadSourceAsync(absolutePath);
+        var contributedText = ReadContributed(project, kind, absolutePath, bytes, lastReadIn: null);
+        if (contributedText is not null)
+            (source, sourceEncoding, byteForByte) = (contributedText.Text, contributedText.Encoding, contributedText.ByteForByte);
+        var format = contributedText is { IsPlainText: true } ? PlainModuleFormat.Instance : FormatOf(project);
 
         // .bas/.cls: strip the VB6 header so Code is the body only (a no-op for .ctl/.pag).
-        var (preservedHeader, body) = FormatOf(project).SplitModule(source, kind);
-        var name = FormatOf(project).ModuleNameFor(Path.GetFileNameWithoutExtension(absolutePath), preservedHeader);
+        var (preservedHeader, body) = format.SplitModule(source, kind);
+        var name = format.ModuleNameFor(Path.GetFileNameWithoutExtension(absolutePath), preservedHeader);
 
         // Before the baseline is recorded, so a refused file leaves no trace: a baseline for a module the
         // project does not carry would have the dirty check answering about a stranger.
@@ -2997,7 +3127,9 @@ public partial class ProjectService : IProjectService
             AbsolutePath = absolutePath,
             TextEncoding = sourceEncoding,
             ReadByteForByte = MemberReadOutcome(project, byteForByte),
+            IsPlainText = contributedText is { IsPlainText: true },
         };
+        if (contributedText is { IsUtf16: true }) ContributedProjects.MarkUtf16(module, localization);
         module.RecordOriginalHeader(preservedHeader);
         module.UpdateCode(body);
 
@@ -3369,7 +3501,7 @@ public partial class ProjectService : IProjectService
     {
         var whole = prefix + code;
         var owner = document switch { FormDefinition form => form.Owner, ModuleDefinition module => module.Owner, _ => null };
-        if (owner is null || RegionWriterOf(owner) is not { } writer)
+        if (owner is null || ProjectFormats.WriterOf(owner, document as ModuleDefinition) is not { } writer)
             return null;
         var changes = writer.SaveRewrites(whole, prefix.Length);
         if (changes.Count == 0)
@@ -3610,7 +3742,7 @@ public partial class ProjectService : IProjectService
         // Change the model before rendering, leaving absent attributes and all other header text alone.
         if (adoptHeader && module.Kind == ModuleKind.PropertyPage && module.Owner.ProjectType == VBProjectType.Control)
         {
-            var exposure = System.Text.RegularExpressions.Regex.Match(ProjectFormats.Of(module.Owner).AttributeBlock(module.Code),
+            var exposure = System.Text.RegularExpressions.Regex.Match(ProjectFormats.Of(module.Owner, module).AttributeBlock(module.Code),
                 @"(?:\A|(?<=[\r\n]))Attribute VB_Exposed = False(?=[\r\n]|\z)");
             if (exposure.Success)
                 module.UpdateCode(module.Code.Remove(exposure.Index, exposure.Length)
@@ -3619,7 +3751,7 @@ public partial class ProjectService : IProjectService
 
         // As SerializeFormToFile: before the render and the repointing, and not for a copy (#273 task 4.4).
         if (adoptHeader
-            && RewrittenQualifiers(module, modulePath, ownCommand, FormatOf(module.Owner).CodePrefix(module), module.Code, rewrites) is { } requalified)
+            && RewrittenQualifiers(module, modulePath, ownCommand, FormatOf(module.Owner, module).CodePrefix(module), module.Code, rewrites) is { } requalified)
             module.UpdateCode(requalified);
 
         var (text, companion) = RenderModule(module, modulePath);
@@ -3765,7 +3897,7 @@ public partial class ProjectService : IProjectService
                 documents.Add(new(form.Name, "Form", form.AbsolutePath, form.TextEncoding,
                     CopyOf(form, form.Owner, fileName, () => IsDirty(form), () => RenderForm(form, fileName)),
                     DiskHashOf(form.AbsolutePath), form.ReadByteForByte, KeepsMark(form, form.AbsolutePath),
-                    CompanionDiskBaselineOf(form.Owner, form.AbsolutePath)));
+                    CompanionDiskBaselineOf(form, form.Owner, form.AbsolutePath)));
             }
             foreach (var module in project.Modules)
             {
@@ -3775,7 +3907,7 @@ public partial class ProjectService : IProjectService
                 documents.Add(new(module.Name, module.Kind.ToString(), module.AbsolutePath, module.TextEncoding,
                     CopyOf(module, module.Owner, fileName, () => IsDirty(module), () => RenderModule(module, fileName)),
                     DiskHashOf(module.AbsolutePath), module.ReadByteForByte, KeepsMark(module, module.AbsolutePath),
-                    DesignerPartOf(module) is not null ? CompanionDiskBaselineOf(module.Owner, module.AbsolutePath) : null));
+                    DesignerPartOf(module) is not null ? CompanionDiskBaselineOf(module, module.Owner, module.AbsolutePath) : null));
             }
 
             // A project with no file has no project-file tab to capture.
@@ -3815,10 +3947,23 @@ public partial class ProjectService : IProjectService
 
     private string? DiskHashOf(string? path) => path is null ? null : baselineStore.TryGet(path)?.Hash;
 
-    private HexIDE.Recovery.CompanionBaseline? CompanionDiskBaselineOf(ProjectDefinition project, string? path) =>
-        path is not null && CompanionPathOf(project, path) is { } companion && DiskHashOf(companion) is { } hash
-            ? new(Path.GetFileName(companion), hash)
-            : null;
+    // An add-in's format names the companion, so once the add-in has gone the name its last capture had is used, as the
+    // document's own copy is (CopyOf). Its hash is still the one recorded when the file was last read or written (#7739).
+    private HexIDE.Recovery.CompanionBaseline? CompanionDiskBaselineOf(object document, ProjectDefinition project, string? path)
+    {
+        if (path is null)
+            return null;
+        var companion = CompanionPathOf(project, path);
+        if (companion is not null)
+            lastCompanions.AddOrUpdate(document, new LastCompanion(path, companion));
+        else if (lastCompanions.TryGetValue(document, out var last) && last.Path == path)
+            companion = last.Companion;
+        return companion is not null && DiskHashOf(companion) is { } hash ? new(Path.GetFileName(companion), hash) : null;
+    }
+
+    private readonly ConditionalWeakTable<object, LastCompanion> lastCompanions = new();
+
+    private sealed record LastCompanion(string Path, string Companion);
 
     /// <summary>Whether <paramref name="project"/>'s file is in the scratch folder the IDE made for it, as <c>--newproject</c> saves it.</summary>
     private static bool IsInScratchFolder(ProjectDefinition project) =>
@@ -4089,7 +4234,8 @@ public partial class ProjectService : IProjectService
     /// </summary>
     private void SnapshotRenderBaselines(ProjectDefinition project)
     {
-        if (project.AbsolutePath is { } projectPath)
+        // One that's never written is never edited, so there's nothing to compare (IsDirty).
+        if (project is { AbsolutePath: { } projectPath, Offers.WritesProjectFile: true })
         {
             try
             {

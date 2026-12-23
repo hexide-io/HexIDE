@@ -74,7 +74,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     {
         "Hour", "Minute", "Second", "Day", "Month", "Year", "Weekday", "IIf", "Choose", "Switch",
         "Mid", "Left", "Right", "Trim", "LTrim", "LCase", "UCase", "Hex", "Oct", "String", "Format", "Chr", "ChrW",
-        "Str", "CVar", "Space", "DateSerial", "Now", "Date", "Time",
+        "Str", "CVar", "CVDate", "Space", "DateSerial", "Now", "Date", "Time",
         // The same page's "A Variant, by the same tests" (#985). Round is one whatever its argument's type.
         "Round", "CDec", "DateDiff", "DatePart", "DateAdd", "TimeSerial", "RTrim", "StrConv", "MidB", "Command",
     };
@@ -181,14 +181,30 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (leftValue.Type == Vb6Value.ValueType.Null || rightValue.Type == Vb6Value.ValueType.Null)
             return (leftValue, rightValue);
 
+        // #7912: docs/vb6-fidelity-oracle/a-date-compared-with-a-number.md. Beside a number, a Boolean or Empty a Date is its serial.
+        // With both typed the two compare as Doubles, so a Date 46378.3 isn't a Single 46378.3. With either a Variant's the serial
+        // compares as any Double does below, by the other's own type: then they are equal, and a Date 0.00001 is a Currency 0.
+        static bool BesideDate(Vb6Value.ValueType t) =>
+            NumericRank(t) >= 0 || t == Vb6Value.ValueType.Boolean || t == Vb6Value.ValueType.EmptyVariant;
+        if (leftValue.Type == Vb6Value.ValueType.Date && BesideDate(rightValue.Type)
+            || rightValue.Type == Vb6Value.ValueType.Date && BesideDate(leftValue.Type))
+        {
+            var typed = leftValue.HasFixedType && rightValue.HasFixedType;
+            Vb6Value Compared(Vb6Value v) => v.Type == Vb6Value.ValueType.Date ? new Vb6Value(AsDouble(v))
+                : !typed ? v
+                : v.Type == Vb6Value.ValueType.Boolean ? BooleanAs(v, Vb6Value.ValueType.Double)
+                : PromoteNumeric(v, Vb6Value.ValueType.Double);
+            leftValue = Compared(leftValue);
+            rightValue = Compared(rightValue);
+        }
+
         // Empty coerces to its partner's ZERO — 0 for a numeric, "" for a String, False for a Boolean. That
         // is the whole character of the value: it has not decided what it is yet, so `Empty = 0`,
         // `Empty = ""` and `Empty = False` are ALL True (measured). Only the numeric half was handled, which
         // nothing noticed while the `Empty` literal was unwritable — an un-assigned Variant is the only other
         // way to reach this, and comparing one against "" is rarer than writing the keyword.
         //
-        // Date is deliberately not in the set: Empty against a Date is unmeasured, and guessing its zero
-        // (serial 0 = 1899-12-30) would be inventing a rule rather than reproducing one.
+        // Date is not in the set, as a Date beside anything but a Date or a String is its serial by then (#7912).
         static bool ComparesAgainstEmpty(Vb6Value.ValueType t) =>
             NumericRank(t) >= 0 || t == Vb6Value.ValueType.String || t == Vb6Value.ValueType.Boolean;
 
@@ -2626,6 +2642,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             if (current.Value is VbUdt)
                 return await GetUdtField(current, members[i..], ctx);
+            // #7699 (oracle PR #7721) measured hPal on a direct Ambient.Palette read. Let the Palette read
+            // resolve first so an unsupported Ambient host still refuses. Ambient held in an Object or a Variant wasn't
+            // measured, and nor was the Palette, so those reads keep their refusal.
+            var readsPaletteHandle = current.Value is VBUserControl.Ambient && !IsLateBoundMemberRead(current) && i + 1 < members.Length
+                && IsBareMember(members[i], "Palette") && IsBareMember(members[i + 1], "hPal");
             // A member reached through a Variant is late-bound, and its result is a Variant's whatever the member is
             // declared as (measured, #987: `vo.P * 7000` with `Property Get P() As Integer` returning 5 is 35000 through
             // `Dim vo`, and 6 through `Dim o As Foo`; `With vo: .P` is the same).
@@ -2633,10 +2654,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // As Control variables and array elements have the same read semantics (#7539).
             var lateBound = IsLateBoundMemberRead(current);
             current = await ResolveMemberIndexed(current, members[i], ctx);
+            if (readsPaletteHandle)
+                throw new VBRunTimeException(ctx, new VBStandardError(-2147467259, "Method '~' of object '~' failed"));
             if (lateBound)
                 current = current.AsVariant();
         }
         return current;
+
+        static bool IsBareMember(VB6Parser.ICS_S_MemberCallContext member, string name) =>
+            member.iCS_S_VariableOrProcedureCall() is { } call && call.typeHint() is null && call.dictionaryCallStmt() is null
+            && call.ambiguousIdentifier().CachedText().Equals(name, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static bool IsLateBoundMemberRead(Vb6Value receiver) => BasicInterpreter.IsLateBound(receiver)
@@ -3181,6 +3208,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (leftValue.IsOddByteString || rightValue.IsOddByteString)
             return new Vb6Value(CompareOddBytes(leftValue, rightValue, compareText, context.LT() != null ? "<"
                 : context.GT() != null ? ">" : context.LEQ() != null ? "<=" : ">=") < 0);
+        // Null on either side is Null, as it is for = and <>, and two Empty values are equal (#7912, measured). Both raised 13.
+        if (leftValue.IsNull || rightValue.IsNull)
+            return Vb6Value.Null;
+        if (leftValue.Type == Vb6Value.ValueType.EmptyVariant && rightValue.Type == Vb6Value.ValueType.EmptyVariant)
+            return (Vb6Value)Holds(order, 0, 0);
         // Two strings compare ordinally under Option Compare Binary (oracle-verified: "B" < "a", "10" < "9"), and as text
         // under Option Compare Text. Mixed String/number operands were reconciled above (#211).
         if (StringCompare(leftValue, rightValue, compareText) is int sc)

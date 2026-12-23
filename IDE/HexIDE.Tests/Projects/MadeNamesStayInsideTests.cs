@@ -205,16 +205,17 @@ public class MadeNamesStayInsideTests : IDisposable
     }
 
     // Path32 is the folder the project names for its program, relative or absolute, as VB6 allows. Only the file name in
-    // it is confined.
+    // it is confined. A folder outside the project's is asked about first (ProgramPlaceTests).
     [Vb6Format]
     [Fact]
-    public async Task Make_Project_Group_still_builds_into_a_Path32_above_the_projects_folder()
+    public async Task Make_Project_Group_builds_into_a_Path32_above_the_projects_folder_once_agreed()
     {
         Directory.CreateDirectory(Path.Join(root, "out"));
         SavedProject(exeName32: "Made.exe", path32: "..\\out");
 
         await Service().MakeProjectGroup();
 
+        await windows.Received(1).ShowDialog(Arg.Any<HexIDE.Forms.ViewModels.ProgramPlacesViewModel>());
         File.ReadAllText(Path.Join(root, "out", "Made.exe")).Should().Be("runner");
         File.Exists(Path.Join(root, "out", "Made.dll")).Should().BeTrue();
     }
@@ -306,7 +307,7 @@ public class MadeNamesStayInsideTests : IDisposable
             : base(Substitute.For<ILspClient>(), Substitute.For<IEventBus>(), windows, localization,
                 new CodeTrust(windows, localization, _ => false), new HexIDE.Debugging.ProjectRunRecords(),
                 TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler), new HexIDE.Projects.NetworkOutputConsent(),
-                new HexIDE.Projects.BuildGuard()) =>
+                new HexIDE.Projects.BuildGuard(), Substitute.For<IProjectManager>()) =>
             this.compiler = compiler;
 
         public int Builds => compiler.Builds;

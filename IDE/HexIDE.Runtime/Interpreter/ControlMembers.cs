@@ -35,7 +35,7 @@ internal static class ControlMembers
         if (value.Value is not Control control)
             return new(value);
         // #5549: an empty PictureBox's default reads its picture handle as Long zero.
-        if (control is VBPictureBox { PictureData: not { Length: > 0 } })
+        if (control is VBPictureBox { PictureForProgram: not { Length: > 0 } })
             return new(WrapLateBoundDefault(value, new Vb6Value(0L)));
         // #790 implements the empty Image's measured Long zero for Let.
         if (inLet && control is VBImage { Picture: not { Length: > 0 } })

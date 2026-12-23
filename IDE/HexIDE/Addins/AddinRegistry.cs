@@ -135,6 +135,11 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                     Log.Debug("AddinRegistry: {Dir} is disabled — skipped", fullPath);
                     continue;
                 }
+                if (AddinPackagePath.LeadsElsewhere(fullPath) is { } elsewhere)
+                {
+                    RefuseFolderElsewhere(fullPath, elsewhere);
+                    continue;
+                }
                 packages.Add((fullPath, _verifier.Verify(fullPath)));
             }
             catch (Exception ex)
@@ -347,9 +352,21 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         Log.Warning("AddinRegistry: {Dir}: {Message}", packageDir, message);
     }
 
-    private void RefuseFileOutside(AddinContext ctx, string file)
+    private void RefuseFileOutside(AddinContext ctx, string file) => Refuse(ctx, new AddinMessage("Str.Addins.FileOutsidePackage", file));
+
+    // A package whose folder is a link to another computer, found before it's opened or, below, after consent. Its manifest is never
+    // read, so its row has the folder's name.
+    private void RefuseFolderElsewhere(string packageDir, string target)
     {
-        var details = new AddinMessage("Str.Addins.FileOutsidePackage", file);
+        var ctx = new AddinContext(ShallowInfo(packageDir)) { RefusedAtLoad = true, PackageDirectory = packageDir };
+        _contexts.Add(ctx);
+        RefuseFolderElsewhere(ctx, target);
+    }
+
+    private void RefuseFolderElsewhere(AddinContext ctx, string target) => Refuse(ctx, new AddinMessage("Str.Addins.FolderElsewhere", target));
+
+    private void Refuse(AddinContext ctx, AddinMessage details)
+    {
         ctx.Status = AddinStatus.Error;
         ctx.ErrorMessage = string.Format(_localization.GetString(details.Key), details.Arguments);
         ctx.Info = ctx.Info with { LoadError = details };
@@ -362,6 +379,12 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     {
         try
         {
+            // The folder itself can have become a link while consent was asked (#7882).
+            if (AddinPackagePath.LeadsElsewhere(ctx.PackageDirectory) is { } elsewhere)
+            {
+                RefuseFolderElsewhere(ctx, elsewhere);
+                return;
+            }
             // Both startup and post-consent loads must still match the discovery verification.
             var fresh = _verifier.Verify(ctx.PackageDirectory);
             if (fresh.LinkInPackage is { } link)
@@ -446,7 +469,8 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             var origin = new AddinOrigin(ctx.Info.Id, ctx.Info.Title, ctx.Info.Chain?.IsFirstParty == true,
                 status == AddinStatus.DeveloperUnsigned) { PublisherNamespaces = ctx.Info.PublisherNamespaces };
             addin.Initialize(host.ToolWindows is AddinToolWindowService tools
-                ? new AddinOwnedHost(host, tools.ForOwner(origin), origin, () => IsWithdrawn(ctx))
+                ? new AddinOwnedHost(host, tools.ForOwner(origin, (title, thrown) => ReportThrown(origin, title, thrown)), origin,
+                    () => IsWithdrawn(ctx))
                 : host);
             ctx.InitializationWithdrawals = contributions.Complete();
             ctx.Status = status;
@@ -831,6 +855,12 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         }
         Log.Warning(exception, "AddinRegistry: {Title} ({AddinId}) reported a failure: {Message}", title, origin.Id, message);
     }
+
+    /// <summary>Reports what an add-in's own code threw while HexIDE was calling it, by the name the user knows it by: a menu
+    /// item's or command's label, or the event's (#7890).</summary>
+    internal void ReportThrown(AddinOrigin origin, AddinTitle what, Exception exception) =>
+        ReportFailure(origin, string.Format(_localization.GetString("Str.Addins.CallFailed"),
+            HexIDE.Automation.MenuPath.StripAccessKey(new RegisteredAddinTitle(what, origin).Resolve(_localization)), exception.Message), exception);
 
     internal void CheckLanguageServerLaunch(AddinOrigin owner) => CheckLaunch(owner, "Str.Addins.ServerLaunchRefused");
 
