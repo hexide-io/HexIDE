@@ -1937,6 +1937,28 @@ its line, a continued line counting as one. Anywhere else it SHALL be the statem
 - **WHEN** a procedure has `GoTo Foo`, and `Foo:` stands only after a colon
 - **THEN** it raises "Label not defined"
 
+### Requirement: A jump SHALL reach a label in a block that is running
+GoTo, and On selector GoTo, SHALL go to a label or line number on any statement of the block they run in, or of one round it, as
+[vb6.exe does](../../../docs/vb6-fidelity-oracle/a-label-on-a-closing-or-middle-line-of-a-block.md) (#8047). The blocks inside the
+label's own end. Resume with a label SHALL do the same from the statement that raised the error.
+
+#### Scenario: On to the next item
+- **WHEN** a loop's body runs `If i = 2 Then GoTo NextOne`, and `NextOne:` stands on a later statement of the body
+- **THEN** execution goes on from that statement, and the loop carries on
+
+#### Scenario: Out of an inner loop
+- **WHEN** a `GoTo` in an inner loop names a label in the outer loop's body
+- **THEN** the inner loop ends, and the outer one carries on from the label
+
+#### Scenario: Resume into the loop that raised the error
+- **WHEN** a statement in a loop raises an error, and the procedure's handler runs `Resume NextOne`, with `NextOne:` in that loop's body
+- **THEN** the loop carries on from the label, with its counter, enumerator or With object as they were
+
+#### Scenario: Into a block that isn't running
+- **WHEN** a jump names a label inside a block it is outside, or a GoSub or On Error GoTo names one inside any block
+- **THEN** it SHALL be refused as not supported, naming the label and saying that it is inside a block (#8062)
+- **AND** a label that is nowhere in the procedure is "Label not defined"
+
 ### Requirement: One Next SHALL close every loop it lists
 A Next that lists several counters, `Next j, i`, SHALL close one loop per name, innermost first, exactly as
 `Next j` followed by `Next i` does, for For and For Each loops alike, as vb6.exe was measured to (#2393). The

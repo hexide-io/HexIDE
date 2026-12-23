@@ -66,6 +66,50 @@ public partial class StatementExecutor
         error?.Throw();
     }
 
+    /// <summary>Turns the way back to the statement that raised the error into the way to <paramref name="label"/>, where that
+    /// is in one of the blocks on it. What was running inside that block has ended, as when a GoTo leaves it.</summary>
+    private static async Task<bool> ResumeAt(ResumePath path, string label)
+    {
+        var frames = path.Frames.ToArray();   // the outermost first
+        for (var i = 0; i < frames.Length; i++)
+        {
+            if (frames[i] is not BlockResumeFrame { Body: VB6Parser.BlockContext block })
+                continue;
+            int at;
+            if (LabelsIn(block).TryGetValue(label, out var index))
+                at = index;
+            else if (ClosingLabelsOf(OwnerOf(block)).Contains(label))
+                at = block.blockStmt().Length;   // the closing line: this block is done
+            else
+                continue;
+            path.Frames.Clear();
+            for (var inner = frames.Length - 1; inner > i; inner--)
+                path.Frames.Push(frames[inner]);
+            try
+            {
+                await ReleaseResume(path);
+            }
+            catch
+            {
+                // A Class_Terminate raised as they ended, so nothing goes back in: the blocks that would have gone on end too.
+                KeepTheRest();
+                await ReleaseResume(path);
+                throw;
+            }
+            KeepTheRest();
+            path.Next = false;
+            return true;
+
+            void KeepTheRest()
+            {
+                path.Frames.Push(new BlockResumeFrame(block, at));
+                for (var outer = i - 1; outer >= 0; outer--)
+                    path.Frames.Push(frames[outer]);
+            }
+        }
+        return false;
+    }
+
     private ResumeFrame? ResumeFrameAtEntry => replayingResume?.Frames.TryPeek(out var frame) == true ? frame : null;
 
     private bool ReentersStatement => Reenters(replayingResume);

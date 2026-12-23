@@ -1567,3 +1567,5 @@ added afterwards.
 - [A control's or form's number property has its declared type when it's read by name (2026-12-23, #8110, `/make`, native and p-code, SP6)](a-number-property-read-by-name-has-its-declared-type.md#a-controls-or-forms-number-property-has-its-declared-type-when-its-read-by-name-2026-12-23-8110-make-native-and-p-code-sp6)
 - [An index on a variable that holds no object (2026-12-23, #8052, `/make`, native and p-code, SP6)](an-index-on-a-variable-that-holds-no-object.md#an-index-on-a-variable-that-holds-no-object-2026-12-23-8052-make-native-and-p-code-sp6)
 - [Names a procedure or a variable can't have (2026-12-23)](names-a-procedure-or-a-variable-cant-have.md#names-a-procedure-or-a-variable-cant-have-2026-12-23)
+- [A label on a statement inside a block (2026-12-23, #8047, SP6)](a-label-on-a-closing-or-middle-line-of-a-block.md#a-label-on-a-statement-inside-a-block-2026-12-23-8047-sp6)
+- [When a `With`'s own object goes, if the `With` is left early (2026-12-23, #8047, SP6)](class_terminate-lifecycle.md#when-a-withs-own-object-goes-if-the-with-is-left-early-2026-12-23-8047-sp6)
