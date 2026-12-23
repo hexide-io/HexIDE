@@ -107,6 +107,15 @@ public class KillPatternTests : BaseVBTestFixture, IDisposable
         [*.zzz] (none)
         """;
 
+    // Where HexIDE still deletes fewer files than VB6 (#8019), and a short name, which a drive need not keep.
+    private static readonly HashSet<string> DeletesFewer =
+    [
+        "??.", "*.*.*", "a.*", "a.*.", "a?.", "??", "???", "????????", "????????.???", "?.*", "??.*", "??.txt", "???.txt",
+        "log??.txt", "log???.txt", "README.*", "readme.*", "README?", "README.?", "abc.?", "abc.??", "abc.*", "*a*",
+        "*.htm", "*.htm?", "page.htm?", "*.tex", "longfi*", "*~*", "*.*?", "*.**", "<", "<.txt", ">", ">>>", "a\"txt",
+        "LONGFI~1.TEX",
+    ];
+
     private readonly string dir = Directory.CreateTempSubdirectory("hexide-kill-").FullName;
 
     public KillPatternTests()
@@ -134,7 +143,11 @@ public class KillPatternTests : BaseVBTestFixture, IDisposable
     {
         string[] expected = deletedByVb6 switch { "(all)" => Files, "(none)" => [], _ => deletedByVb6.Split('|') };
         await Kill(pattern);
-        Files.Except(Left()).Should().BeSubsetOf(expected);
+        var deleted = Files.Except(Left()).ToArray();
+        deleted.Should().BeSubsetOf(expected);
+        // Windows drops the dots and spaces at the end of a name, so the patterns that end in one differ elsewhere.
+        if (OperatingSystem.IsWindows() && !DeletesFewer.Contains(pattern))
+            deleted.Should().BeEquivalentTo(expected);
     }
 
     [Theory]
@@ -158,6 +171,60 @@ public class KillPatternTests : BaseVBTestFixture, IDisposable
         Left().Should().Contain(kept);
     }
 
+    [Theory]
+    [InlineData("???.txt", "axb.txt")]
+    [InlineData("????????", "abcdefgh")]
+    [InlineData("?*", ".dot")]
+    [InlineData("??*", "a.txt")]
+    public async Task A_question_mark_matches_any_other_character_and_anything_before_a_star(string pattern, string listed)
+    {
+        foreach (var name in new[] { "axb.txt", "abcdefgh" })
+            File.WriteAllText(Path.Combine(dir, name), name);
+        (await Listed(pattern)).Should().Contain(listed);
+    }
+
+    public static bool TellsCaseApart => OperatingSystem.IsLinux();
+
+    [Fact(Skip = "Needs a file system that tells case apart", SkipUnless = nameof(TellsCaseApart))]
+    public async Task A_name_a_folder_spells_deletes_no_other_spelling()
+    {
+        Directory.CreateDirectory(Path.Combine(dir, "readme"));
+        await Kill("readme");
+        Left().Should().Contain("README");
+        (await Listed("readme")).Should().BeEmpty();
+    }
+
+    // A pattern takes both spellings, since it ignores case as VB6's does. A name takes the one it spells, or neither.
+    [Theory(Skip = "Needs a file system that tells case apart", SkipUnless = nameof(TellsCaseApart))]
+    [InlineData("read*", "")]
+    [InlineData("READM?", "")]
+    [InlineData("readme", "README")]
+    [InlineData("README", "readme")]
+    [InlineData("ReadMe", "README|readme")]
+    public async Task Two_files_that_differ_only_in_case_go_together_for_a_pattern_and_never_for_a_name(string pattern, string left)
+    {
+        File.WriteAllText(Path.Combine(dir, "readme"), "lower");
+        await Kill(pattern);
+        string.Join("|", Left().Where(name => name.Equals("readme", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal)).Should().Be(left);
+    }
+
+    [Fact(Skip = "Needs a file system that tells case apart", SkipUnless = nameof(TellsCaseApart))]
+    public async Task Dir_lists_the_file_a_name_spells_and_not_another_spelling()
+    {
+        File.WriteAllText(Path.Combine(dir, "readme"), "lower");
+        (await Listed("readme")).Should().Equal("readme");
+        (await Listed("ReadMe")).Should().BeEquivalentTo("readme", "README");
+    }
+
+    // Windows allows no line feed in a name.
+    [Fact(Skip = "Needs a file system that allows a line feed in a name", SkipUnless = nameof(TellsCaseApart))]
+    public async Task A_question_mark_does_not_match_a_line_feed()
+    {
+        File.WriteAllText(Path.Combine(dir, "a\nb.txt"), "");
+        await Kill("???.txt");
+        Left().Should().Contain("a\nb.txt");
+    }
+
     [Fact]
     public async Task A_name_deletes_the_file_it_spells_and_not_another_spelling()
     {
@@ -166,6 +233,21 @@ public class KillPatternTests : BaseVBTestFixture, IDisposable
         await Kill("readme");
         Left().Should().NotContain("readme");
         Left().Contains("README").Should().Be(both);
+    }
+
+    // What Dir lists, hidden files too, as .dot is one off Windows.
+    private async Task<string[]> Listed(string pattern)
+    {
+        await Run($"""
+            Dim n As String, s As String
+            n = Dir("{dir}\{pattern}", vbHidden)
+            Do While n <> ""
+                s = s & n & "|"
+                n = Dir
+            Loop
+            Debug.Print s
+            """);
+        return ((string)debug[^1].Value!).Split('|', StringSplitOptions.RemoveEmptyEntries);
     }
 
     private Task Kill(string pattern) =>

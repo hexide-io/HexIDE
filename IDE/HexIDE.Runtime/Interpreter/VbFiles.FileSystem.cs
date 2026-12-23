@@ -228,10 +228,14 @@ internal sealed partial class VbFiles
             .Any(entry => string.Equals(Path.GetFileName(entry), name, StringComparison.Ordinal));
     }
 
-    // `?` never matches a dot, so `???.txt` leaves a.b.txt alone (measured, #7971).
-    private static bool Matches(string name, string pattern) => Regex.IsMatch(name,
-        "\\A" + Regex.Escape(pattern == "*.*" ? "*" : pattern).Replace("\\*", ".*").Replace("\\?", "[^.]") + "\\z",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    // `?` never matches a dot, so `???.txt` leaves a.b.txt alone (measured, #7971). One before a `*` adds nothing in VB6, where
+    // `?*` is every file, so it still matches any character. Neither matches a line feed, which a name can hold off Windows.
+    private static bool Matches(string name, string pattern)
+    {
+        var mask = Regex.Replace(Regex.Escape(pattern == "*.*" ? "*" : pattern), @"(?:\\\?)+(?=\\\*)", run => run.Value.Replace("\\?", "."));
+        return Regex.IsMatch(name, "\\A" + mask.Replace("\\*", ".*").Replace("\\?", "[^.\n]") + "\\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
 
     private string[] Entries(string pattern, int attributes)
     {
@@ -240,8 +244,11 @@ internal sealed partial class VbFiles
         var parent = trailing ? full : Path.GetDirectoryName(full)!;
         var mask = trailing ? "*" : Path.GetFileName(full);
         if (!Directory.Exists(parent)) return [];
-        var names = Directory.EnumerateFileSystemEntries(parent)
-            .Where(p => Matches(Path.GetFileName(p), mask))
+        var found = Directory.EnumerateFileSystemEntries(parent).Where(p => Matches(Path.GetFileName(p), mask)).ToList();
+        // Where the file system tells case apart, a name means the entry it spells, when there is one, and not other spellings.
+        // A folder counts: `Kill "readme"` beside a folder of that name mustn't go on to delete README.
+        if (mask.IndexOfAny(['*', '?']) < 0 && found.Find(p => Path.GetFileName(p) == mask) is { } spelled) found = [spelled];
+        var names = found
             .Where(p =>
             {
                 var flags = (int)File.GetAttributes(p);
@@ -266,9 +273,8 @@ internal sealed partial class VbFiles
         if (Path.EndsInDirectorySeparator(full)) Fail(VBStandardError.FileNotFound);
         var names = Entries(pattern, 0);
         if (names.Length == 0) Fail(VBStandardError.FileNotFound);
-        // Where the file system tells case apart, a name means the file it spells, when there is one, and not other spellings.
-        var asked = Path.GetFileName(full);
-        if (asked.IndexOfAny(['*', '?']) < 0 && names.Contains(asked, StringComparer.Ordinal)) names = [asked];
+        // A name means one file. Where two differ from it only in case, nothing says which, so neither is deleted.
+        if (names.Length > 1 && Path.GetFileName(full).IndexOfAny(['*', '?']) < 0) Fail(VBStandardError.FileNotFound);
         foreach (var name in names)
         {
             var path = Path.Combine(Path.GetDirectoryName(full)!, name);
