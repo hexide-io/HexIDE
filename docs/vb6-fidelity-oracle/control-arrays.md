@@ -280,7 +280,9 @@ the program loads or unloads elements during the walk?
 **Not evidence here:**
 - **`Visible`.** Every loaded element read False, including after the template itself was hidden. The form wasn't shown, and #4768's console re-run above is the measurement for `Visible`.
 - **`FontSize`.** 13.5 is the nearest size the font has to 14. That's reasoned, not checked: the template's own size wasn't read back.
-- **`TabIndex`.** `Arr(0)`'s own `TabIndex` wasn't read, so 17 isn't explained.
+- **`TabIndex`.** `Arr(0)`'s own `TabIndex` wasn't read, so 17 isn't explained. **Explained on 2026-12-23:** a loaded element goes to
+  the end of the tab order. With `Tx(0)` at 0 and a button at 1, `Load Tx(1)` read 2, and `Load Tx(5)` after it 3. The others
+  kept theirs (`/make`, native and p-code).
 
 **Not measured:** a control whose run-time change has no `.frm` property, such as a TextBox's `SelStart`. A loaded element of an array whose lowest index isn't 0.
 
