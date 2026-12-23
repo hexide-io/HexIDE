@@ -25,7 +25,7 @@ public sealed class ConditionalCompilerTests : BaseVBTestFixture, IDisposable
     private static PreprocessedSource Preprocess(string source, string? condComp = null)
     {
         CompilationArguments.TryParse(condComp, out var arguments).Should().BeTrue();
-        return ConditionalCompiler.Preprocess(source, new CompilationConstants(arguments!), "Module1");
+        return ConditionalCompiler.Preprocess(source, new CompilationConstants(arguments!), "Module1", stop: TestContext.Current.CancellationToken);
     }
 
     // Another compiler's #If, as #1691 measured it: built-ins of any Variant type, a function call that reads 0, and a
@@ -35,7 +35,7 @@ public sealed class ConditionalCompilerTests : BaseVBTestFixture, IDisposable
         var table = new Dictionary<string, Vb6Value>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, value) in builtIns) table[name] = value;
         return ConditionalCompiler.Preprocess(source,
-            new CompilationConstants(CompilationArguments.None, table) { CallsReadZero = true, NullIsUndetermined = true }, "Module1");
+            new CompilationConstants(CompilationArguments.None, table) { CallsReadZero = true, NullIsUndetermined = true }, "Module1", stop: TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class ConditionalCompilerTests : BaseVBTestFixture, IDisposable
     public void A_directives_error_names_the_module_and_the_line()
     {
         var preprocess = () => ConditionalCompiler.Preprocess("A\r\n#If 0 Then\r\n#If Chr(65) = \"A\" Then\r\n#End If\r\n#End If\r\n",
-            CompilationConstants.Vb6, "Module7");
+            CompilationConstants.Vb6, "Module7", stop: TestContext.Current.CancellationToken);
 
         preprocess.Should().Throw<VBCompileErrorException>()
             .WithMessage("*Variable not defined in Module7, line 3*")

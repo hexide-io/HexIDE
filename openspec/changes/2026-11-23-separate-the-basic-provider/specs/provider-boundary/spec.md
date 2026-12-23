@@ -182,8 +182,9 @@ the localization delta (#5453).
 
 ### Requirement: A language's editing helpers register only through the owned host
 A language's editing helpers SHALL be registered only through the host interface an add-in receives, by an owner the
-grant names for them, and the IDE's own host SHALL refuse them (#5403, #6179). While a helper the code window calls
-has no time budget, no owner but the Basic provider SHALL be granted them (#6180).
+grant names for them, and the IDE's own host SHALL refuse them (#5403, #6179). No owner but the Basic provider SHALL be
+granted them until that grant has been reviewed: a helper that never returns is waited for no longer than its time budget,
+but isn't stopped (#6180), and the contract is shaped for the VB family (#6179).
 
 #### Scenario: An owner the grant doesn't name registers editing helpers
 - **WHEN** an add-in the grant doesn't name registers editing helpers, through the host interface
@@ -231,12 +232,43 @@ declarations, as a plain-text file has. Every VB-family project's members SHALL 
 ### Requirement: An editing helper's throw answers as no helper
 A throw from a registered editing helper SHALL be logged, naming its owner, and that call SHALL answer as though no
 helper were registered. The registration SHALL stay. The first throw from each helper SHALL be logged as a warning and
-later ones at debug.
+later ones at debug, with what a project's target and server say about its `#If`s counted apart from the greying.
 
 #### Scenario: The bracket reader throws on an edit
 - **WHEN** the registered bracket reader throws while the code window colours a line
 - **THEN** the throw is logged, and that line's brackets are drawn uncoloured
 - **AND** the next call asks the reader again
+
+### Requirement: An editing helper has a time budget
+A call to a registered editing helper SHALL be waited for no longer than 10 seconds, reading its whole answer included. A
+call that runs over SHALL answer as though no helper were registered, and its late answer SHALL NOT be used, since the text
+may have changed. A helper that can be told to stop SHALL be told when its caller stops waiting, and HexIDE's own greying
+SHALL stop then (#6180).
+
+#### Scenario: A module's #If stalls the greying
+- **WHEN** a module is opened whose `#If` keeps the greying helper busy past 10 seconds
+- **THEN** the window goes on with none of its branches greyed, and the helper stops
+- **AND** its brackets are coloured as before
+
+#### Scenario: A helper's list never ends
+- **WHEN** a registered helper answers a list whose reading never finishes
+- **THEN** the caller stops waiting at 10 seconds, as for a call that never returns
+
+### Requirement: An editing helper that ran over is left alone
+A helper that ran over its time budget SHALL NOT be asked again until that call has returned and a minute has passed,
+whatever document asks. The owner's other helpers SHALL go on answering, and so SHALL what a project's target and server say
+about its `#If`s, which a window reads once as it opens. The first call to run over SHALL be logged as a
+warning naming the owner and the helper, and later ones at debug (#6180).
+
+#### Scenario: Typing while a helper is stuck
+- **WHEN** the developer types in a window whose bracket helper ran over and hasn't returned
+- **THEN** each edit draws at once with its brackets uncoloured, and the helper isn't asked again
+- **AND** once it has returned and a minute has passed, the next edit asks it again
+
+#### Scenario: Another module is opened after one ran over
+- **WHEN** a second module is opened within a minute of the greying helper running over on the first
+- **THEN** its branches are left ungreyed until it is edited after that minute, or opened again
+- **AND** when they are greyed, it's for its project's own target
 
 ### Requirement: Withdrawing editing helpers doesn't wait on the UI thread
 Withdrawing a language's editing helpers SHALL NOT wait on the UI thread, since the add-in registry withdraws them under
@@ -252,7 +284,7 @@ withdrawal returns.
 The engine that runs projects SHALL be registered only through the host an add-in receives, by an owner the grant names
 for it. The IDE's own host SHALL refuse it, and a second engine SHALL be refused while one is registered, logged naming
 both owners. It SHALL be a member of the host interface (#5616, #6206). While one engine serves every project and its
-questions have no time budget, no owner but the Basic provider SHALL be granted it (#6180, #6206).
+questions have no time budget, no owner but the Basic provider SHALL be granted it (#5619, #6206).
 
 #### Scenario: An owner the grant doesn't name registers an engine
 - **WHEN** an add-in the grant doesn't name registers a run engine, through the host interface

@@ -103,7 +103,7 @@ public sealed class RunEngineRegistrationTests : IDisposable
     }
 
     // One engine serves every project, so a second owner's would be refused while the Basic provider's is registered, and
-    // the IDE asks an engine's questions on the UI thread, from command predicates, with no time budget (#6180). Both change
+    // the IDE asks an engine's questions on the UI thread, from command predicates, with no time budget (#5619). Both change
     // before another owner's grant names RunEngine: engines keyed by project type, as makers are, and budgeted questions
     // (#6206). A run itself can't have a budget, since a program runs as long as it runs.
     [Fact]
@@ -111,7 +111,7 @@ public sealed class RunEngineRegistrationTests : IDisposable
     {
         RegistrationGrants.All.Where(grant => grant.RunEngine).Select(grant => grant.OwnerId)
             .Should().NotBeEmpty().And.OnlyContain(id => id == RegistrationGrants.BasicProvider,
-                "one engine slot serves every project, and the engine's questions run on the UI thread unbudgeted (#6180); "
+                "one engine slot serves every project, and the engine's questions run on the UI thread unbudgeted (#5619); "
                 + "both change before another owner's grant names RunEngine (#6206)");
     }
 
