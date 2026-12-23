@@ -90,3 +90,35 @@ Disabled, invisible and TabStop False controls, and Labels, are passed over in t
   them too.
 - **A control that can't take the focus** is refused as not implemented, pending a measurement of 438.
 
+## Where the focus goes when its control is disabled, hidden or unloaded (2026-12-23, #7978, `/make`, native and p-code, SP6)
+
+**The question.** A program disables, hides or unloads the control that has the focus. Who gets it, when, and with which events?
+
+Form1 holds, in tab order: Cmd1, Text1, Text2, Frame1 with In1 and In2, Pic1 (a PictureBox) with PIn1 and PIn2, Opt1, Opt2, a TextBox array Arr(0) and
+Arr(1), and Last1. Its Timer sets the focus on one tick and runs the statement on the next. "Active" is `Me.ActiveControl` on the line after the
+statement. Native and p-code logged the same lines, on the guest's console, each program once.
+
+| Focus in | Statement | In the statement | Active | After the handler |
+|---|---|---|---|---|
+| Cmd1 | `Cmd1.Enabled = False` | nothing: a CommandButton has no `Validate` | Text1 | Cmd1 LostFocus, Text1 GotFocus |
+| Last1, the last | `Last1.Enabled = False` | Last1 Validate | **Cmd1, the first** | Last1 LostFocus, Cmd1 GotFocus |
+| Last1, with Cmd1's TabStop False | `Last1.Visible = False` | Last1 Validate | Text1 | Last1 LostFocus, Text1 GotFocus |
+| Text1, with Text2 disabled and In1's TabStop False | `Text1.Enabled = False` | Text1 Validate | In2 | Text1 LostFocus, In2 GotFocus |
+| Text1, with Text2 hidden and Frame1 disabled | `Text1.Visible = False` | Text1 Validate | Pic1 | Text1 LostFocus, Pic1 GotFocus |
+| In1 | `Frame1.Enabled = False` or `Frame1.Visible = False` | In1 Validate | Pic1, the next outside | In1 LostFocus, Pic1 GotFocus |
+| PIn1 | `Pic1.Enabled = False` or `Pic1.Visible = False` | PIn1 Validate | Opt1 | PIn1 LostFocus, Opt1 GotFocus |
+| Pic1 itself | `Pic1.Enabled = False` | Pic1 Validate | Opt1, not PIn1 | Pic1 LostFocus, Opt1 GotFocus |
+| Opt1, which is on | `Opt1.Enabled = False` | Opt1 Validate | Opt2 | Opt1 LostFocus, Opt2 GotFocus |
+| Text1 | `Text1.Enabled = False` ⏎ `Text1.Enabled = True` | Text1 Validate | Text2: it doesn't come back | Text1 LostFocus, Text2 GotFocus |
+| Text1 | `Text1.Enabled = False` ⏎ `Last1.SetFocus` | Text1 Validate | Text2, then Last1 | Text1 LostFocus, Text2 GotFocus and LostFocus, Last1 GotFocus |
+| Text1 | `Text1.Enabled = False` ⏎ `Text2.Enabled = False` | Text1 Validate, Text2 Validate | In1 | Text1 LostFocus, Text2 GotFocus and LostFocus, In1 GotFocus |
+| Arr(2), made by `Load` | `Unload Arr(2)` | Arr(2) Validate | Cmd1 | Cmd1 GotFocus, with no LostFocus |
+| Text1, with everything else disabled | `Text1.Enabled = False` | **nothing, no Validate** | none | Text1 LostFocus |
+| Text2 | `Text1.Enabled = False` | nothing | Text2 | nothing |
+
+- **The focus goes on inside the statement,** to the next control in the tab order that can take it, from the last round to the first, as Tab goes.
+- **`Validate` runs inside the statement too,** when there's somewhere to go. LostFocus and GotFocus come after the handler.
+- **An OptionButton hands it to the next one of its group,** which Tab wouldn't do.
+- What a Cancel does is on [Validate, and leaving a control](validate-and-leaving-a-control.md).
+
+**In HexIDE before #7978:** the control loses the focus and nothing takes it, so the keyboard is dead until a click.
