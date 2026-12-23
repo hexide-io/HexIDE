@@ -3,6 +3,11 @@ using HexIDE.Runtime.ProjectElements;
 namespace HexIDE.Runtime.Components;
 
 /// <summary>A control library the IDE can reference and offer in its toolbox.</summary>
+/// <remarks>
+/// HexIDE reads <see cref="Name"/>, <see cref="Guid"/>, <see cref="Version"/>, <see cref="File"/> and
+/// <see cref="Description"/> once, as the library registers, and keeps to those answers (#7735). It writes the project's and the
+/// form's lines, matches references and names the library's controls from them itself, and doesn't call the other members.
+/// </remarks>
 public interface IControlLibrary
 {
     /// <summary>

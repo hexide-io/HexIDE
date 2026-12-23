@@ -27,6 +27,21 @@ tree and Object Browser its search input (#3393).
 - **THEN** the requested window is shown and its input control receives keyboard focus
 - **AND** invoking the command again after returning to the designer transfers focus again
 
+### Requirement: Menu shortcuts transfer keyboard focus
+The commands that open Make With and Start Once With SHALL be available only when the corresponding submenu
+entry is visible in its parent menu and holds at least one enabled choice; otherwise the key SHALL go on to the focused
+control, as for a disabled command. They SHALL open both menus and focus the first enabled choice (#7635).
+
+#### Scenario: Opening a submenu from the keyboard
+- **WHEN** a user presses a shortcut bound to opening Make With or Start Once With and it has choices
+- **THEN** its parent menu and the submenu open
+- **AND** the first enabled choice receives keyboard focus
+
+#### Scenario: A submenu with no choice that can run
+- **WHEN** every choice in Start Once With is disabled, such as a toolchain that isn't installed, and the user presses a
+  shortcut that opens it while the code window has focus
+- **THEN** the submenu doesn't open, and the code window gets the key
+
 ### Requirement: Shortcuts SHALL be declared as data
 A keymap SHALL be a data file mapping commands to gestures, and adding one SHALL require no code change.
 
@@ -43,15 +58,15 @@ opinion rather than having to pick the single correct answer.
 
 Pack files use the existing `name`, optional `description`, and `bindings` JSON fields. `bindings` maps
 command names to gesture strings; an empty string clears a binding. Unmentioned commands retain their
-factory gestures and unknown command names are logged and skipped. Discovery is top-level only, sorted
-by ordinal file path; duplicate names differing only by case use the first file. A missing or unreadable
-directory leaves the built-in choices available. Adding files requires another startup for discovery;
+factory gestures. Command names that cannot be resolved are logged and skipped. Discovery is top-level
+only, sorted by ordinal file path. Duplicate names differing only by case use the first file. A missing
+or unreadable directory leaves the built-in choices available. Adding files requires another startup for discovery;
 edits to an already discovered file are read on its next application.
 
 ### Requirement: User overrides survive pack selection
 The active user-data directory's `keymaps/overrides/bindings.json` SHALL override factory, pack or
 profile bindings before observers are notified. Its `bindings` mapping SHALL replace gestures with
-strings, clear them with empty strings, and retain omitted commands' baselines. Unknown commands SHALL
+strings, clear them with empty strings, and retain omitted commands' baselines. Unresolved command names SHALL
 be logged and skipped. Invalid known gestures or unreadable JSON SHALL reject the whole layer while
 retaining the baseline. Recovery mode SHALL bypass the file.
 
@@ -66,17 +81,25 @@ retaining the baseline. Recovery mode SHALL bypass the file.
 - **THEN** the user overrides take precedence without changing the profile's keymap name
 
 ### Requirement: Options stages individual shortcut edits
-The Keymap page SHALL list every command in `CommandKeyMapping.Table` with its localized name where
-available, effective gesture and pack or user source. Ambiguous labels SHALL include their localized
-menu path, also used in conflict prompts. Rows and the search box SHALL have accessible names.
-Captured punctuation and Enter SHALL display recognizable key labels rather than enum identifiers. Search SHALL match names, command identifiers and
-gestures. Set SHALL capture a pressed gesture, Clear SHALL create an empty override, and Reset SHALL
+Set SHALL capture a pressed gesture, Clear SHALL create an empty override, and Reset SHALL
 remove one override. Switching packs SHALL preserve staged overrides.
 
 #### Scenario: Editing a shortcut
 - **WHEN** a user sets, clears or resets a command on the Keymap page
 - **THEN** its displayed gesture and source change without rebinding the running IDE
 - **AND** switching packs preserves the edits and previews the new pack's other bindings
+
+### Requirement: The Keymap page presents searchable, accessible command rows
+The Keymap page SHALL list every command in `CommandKeyMapping.Table` with its localized name where
+available, effective gesture and pack or user source. Ambiguous labels SHALL include their localized
+menu path, also used in conflict prompts. Rows and the search box SHALL have accessible names.
+Captured punctuation and Enter SHALL display recognizable key labels rather than enum identifiers.
+Search SHALL match names, command identifiers and gestures.
+
+#### Scenario: Ambiguous command labels
+- **WHEN** command labels are ambiguous on the Keymap page
+- **THEN** the labels include their localized menu path
+- **AND** conflict prompts use that localized menu path
 
 ### Requirement: Captured conflicts require confirmation
 A conflicting captured gesture SHALL name the other commands and require Keep or Cancel before assignment.
@@ -88,20 +111,26 @@ Keep SHALL NOT remove the other commands' bindings.
 - **AND** Keep assigns the gesture to the selected command without silently unbinding the other
 
 ### Requirement: Options manages bulk overrides transactionally
-Reset All SHALL remove every staged override. Import and Export SHALL use normal file pickers and the
-existing overrides JSON format. Import SHALL validate the whole file before replacing staged overrides,
-explaining a refusal without changing them. A missing bindings object SHALL have a localized explanation.
-Export SHALL preserve literal plus signs for hand editing. OK SHALL write overrides atomically before applying them.
+Reset All SHALL remove every staged override. OK SHALL write overrides atomically before applying them.
 Cancel SHALL leave live and saved bindings unchanged. Recovery mode SHALL NOT write overrides.
+
+#### Scenario: Applying or discarding staged overrides
+- **WHEN** the user edits overrides individually or in bulk
+- **THEN** OK saves and applies them while Cancel discards them
+
+### Requirement: Options imports and exports staged overrides
+Import and Export SHALL use normal file pickers and the existing overrides JSON format.
+Import SHALL validate the whole file before replacing staged overrides,
+explaining a refusal without changing them. A missing bindings object SHALL have a localized explanation.
+Export SHALL preserve literal plus signs for hand editing.
 
 #### Scenario: Importing invalid overrides
 - **WHEN** JSON or a known command's gesture is invalid
 - **THEN** the page explains the refusal and every staged binding remains unchanged
 
-#### Scenario: Applying or discarding staged overrides
-- **WHEN** the user edits overrides individually or in bulk
-- **THEN** OK saves and applies them while Cancel discards them
-- **AND** Export writes the staged overrides without applying them
+#### Scenario: Exporting staged overrides
+- **WHEN** the user exports staged overrides
+- **THEN** Export writes the staged overrides without applying them
 
 ### Requirement: Every routed application command is bindable
 Keymap command names SHALL cover every public static routed command in `ApplicationCommands`, using
@@ -110,7 +139,7 @@ its field name and the same command instance. Non-routed helpers SHALL NOT appea
 #### Scenario: Binding a previously omitted command
 - **WHEN** a pack assigns or clears a gesture for Call Stack, Reset Window Layout or Go To Declaration
 - **THEN** the corresponding routed command receives that binding
-- **AND** applying Default restores its factory gestures
+- **AND** applying Default restores its own bindings
 
 #### Scenario: Code-window gestures follow the pack
 - **WHEN** a pack clears or moves Find References, Go To Definition, Go To Declaration or Format Document
@@ -131,14 +160,21 @@ impractical. Live rebinding also means a conflict is discovered immediately rath
 
 ### Requirement: The default keymap SHALL require no pack
 The IDE SHALL have a working set of shortcuts with no keymap file loaded.
-Every binding documented in `Default.json` SHALL match the declared factory gesture, accounting for
+Every binding documented in `Default.json` SHALL match what Default applies, accounting for
 the platform command modifier and the macOS Replace, Toggle Fold and Complete Word exceptions.
+Default SHALL apply the factory gestures and one of its own, Alt+F5 for opening Start Once With, which the
+built-in VB6 keymap SHALL bind too. A custom pack SHALL NOT receive that one, so a pack that gives Alt+F5 to
+another command keeps it there (#7635).
 
 Factory gestures are the baseline, so a missing or malformed file cannot leave the IDE without shortcuts.
 
 #### Scenario: No keymap selected
 - **WHEN** no keymap pack is applied and no personal override replaces a binding
 - **THEN** the IDE's built-in shortcuts are in force
+
+#### Scenario: A custom pack's own Alt+F5
+- **WHEN** a custom pack binds Alt+F5 to Select All, and Start Once With holds a choice that can run
+- **THEN** Alt+F5 selects all, and the submenu doesn't open
 
 #### Scenario: Default debug shortcuts
 - **WHEN** Default is in force

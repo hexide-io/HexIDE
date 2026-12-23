@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using HexIDE.IDE;
+using HexIDE.Tests.Sidecar;
 
 namespace HexIDE.Tests;
 
@@ -68,6 +69,77 @@ public class SettingsServiceTests : IDisposable
         using var saved = JsonDocument.Parse(File.ReadAllText(SettingsPath));
         saved.RootElement.GetProperty("errorTrapping").GetInt32().Should().Be(2);
         CreateSut().ErrorTrapping.Should().Be(HexIDE.Runtime.Debugging.ErrorTrapping.BreakOnUnhandledErrors);
+    }
+
+    [Fact]
+    public void MigrationNoticesSurviveSavesFromTwoOpenSettingsInstances()
+    {
+        const string run = "RunWithVb6Command:F9";
+        const string make = "MakeWithVb6Command:Shift+F12";
+        var first = CreateSut();
+        var second = CreateSut();
+
+        first.RecordKeymapMigrationNotices([run]);
+        second.RecordKeymapMigrationNotices([make]);
+
+        var reloaded = CreateSut();
+        reloaded.HasKeymapMigrationNotice(run).Should().BeTrue("the second IDE must preserve the first IDE's notice");
+        reloaded.HasKeymapMigrationNotice(make).Should().BeTrue();
+    }
+
+    // Nothing the notice list holds costs another setting (#7635): an unreadable list is dropped and logged once, which costs
+    // a notice shown again. A number fails the kind check; a lone surrogate passes it and fails as it is decoded. Guard rows:
+    // main keeps de, VB6 and 7 for both.
+    [Theory]
+    [InlineData("""["RunWithVb6Command:Alt+F8",1]""")]
+    [InlineData("""["RunWithVb6Command:Alt+F8","\uD800"]""")]
+    [InlineData("""{"RunWithVb6Command:Alt+F8":true}""")]
+    public void AnUnreadableNoticeListCostsNoOtherSetting(string notices)
+    {
+        File.WriteAllText(SettingsPath,
+            $$"""{"activeLanguage":"de","activeKeymap":"VB6","tabWidth":7,"keymapMigrationNotices":{{notices}}}""");
+        using var log = new CapturedLog();
+
+        var settings = CreateSut();
+
+        settings.ActiveLanguage.Should().Be("de");
+        settings.ActiveKeymap.Should().Be("VB6");
+        settings.TabWidth.Should().Be(7);
+        settings.HasKeymapMigrationNotice("RunWithVb6Command:Alt+F8").Should().BeFalse("the unreadable list is dropped");
+        log.Messages.Should().ContainSingle(message => message.Contains("unreadable keymap notice history",
+            StringComparison.Ordinal));
+    }
+
+    // Guard row: main keeps de, VB6 and 7 (#7635). Reading the rest from a copy with the list taken out refused the file.
+    [Fact]
+    public void ANoticeListWrittenTwiceCostsNoOtherSetting()
+    {
+        File.WriteAllText(SettingsPath,
+            """{"activeLanguage":"de","keymapMigrationNotices":[],"activeKeymap":"VB6","tabWidth":7,"keymapMigrationNotices":["RunWithVb6Command:F9"]}""");
+
+        var settings = CreateSut();
+
+        settings.ActiveLanguage.Should().Be("de");
+        settings.ActiveKeymap.Should().Be("VB6");
+        settings.TabWidth.Should().Be(7);
+    }
+
+    [Theory]
+    [InlineData("""["RunWithVb6Command:Alt+F8",1]""")]
+    [InlineData("""["RunWithVb6Command:Alt+F8","\uD800"]""")]
+    public void ANoticeSavedOverAnUnreadableListIsKeptWithTheOtherSettings(string notices)
+    {
+        File.WriteAllText(SettingsPath,
+            $$"""{"activeLanguage":"de","activeKeymap":"VB6","tabWidth":7,"keymapMigrationNotices":{{notices}}}""");
+        var settings = CreateSut();
+
+        // The save merges the list on disk, which can't be read: this instance's list replaces it, and the rest is saved.
+        settings.RecordKeymapMigrationNotices(["MakeWithVb6Command:Shift+F12"]);
+
+        var reloaded = CreateSut();
+        reloaded.HasKeymapMigrationNotice("MakeWithVb6Command:Shift+F12").Should().BeTrue();
+        reloaded.ActiveLanguage.Should().Be("de");
+        reloaded.TabWidth.Should().Be(7);
     }
 
     [Fact]

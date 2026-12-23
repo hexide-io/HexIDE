@@ -53,6 +53,17 @@ internal sealed partial class VbFiles
         }
     }
 
+    /// <summary>The current folder, and the current drive with it, after an accepted file dialog: the chosen file's, as
+    /// Windows' own dialog leaves them (measured, #7870). A folder that isn't there changes nothing.</summary>
+    internal void FollowFileDialog(string folder)
+    {
+        if (!Path.IsPathFullyQualified(folder) || !DirectoryExists(folder))
+            return;
+        if (DriveForDirectory(folder) is { } drive)
+            currentDrive = drive;
+        ChangeDirectory(folder);
+    }
+
     internal bool TryChangeDrive(char letter)
     {
         if (AvailableDrive(letter) is not { } drive)

@@ -33,8 +33,8 @@ public partial class VB6BuiltIns
         d["UCase"]      = (_, a, _) => NullOrStr(a[0], VbCase.Upper);
         d["LCase"]      = (_, a, _) => NullOrStr(a[0], VbCase.Lower);
         d["StrReverse"] = (_, a, _) => NullOrStr(a[0], s => { var c = s.ToCharArray(); Array.Reverse(c); return new string(c); });
-        d["Space"]      = (_, a, _) => new Vb6Value(new string(' ', Math.Max(0, AsInt(a[0]))));
-        d["String"]     = (_, a, _) => new Vb6Value(new string(CharArg(a[1]), Math.Max(0, AsInt(a[0]))));
+        d["Space"]      = (_, a, _) => new Vb6Value(new string(' ', CountArg(a[0])));
+        d["String"]     = (_, a, _) => new Vb6Value(new string(CharArg(a[1]), CountArg(a[0])));
         d["Chr"]        = (_, a, _) => new Vb6Value(ChrInCodePage(CharCode(a[0]), AnsiText()));
         d["Asc"]        = (_, a, _) => new Vb6Value(AscInCodePage(FirstCharacterOf(a[0]), AnsiText()));
         d["ChrW"]       = (_, a, _) => ChrW(a[0]);
@@ -244,6 +244,10 @@ public partial class VB6BuiltIns
         return Vb6Value.FromStringBytes(bytes);
     }
 
+    // How many characters Space and String make: a negative count is 5, and so is 2147483647 (measured, #7874). The most a
+    // .NET String holds is 0x3FFFFFDF.
+    private static int CountArg(Vb6Value v) => AsInt(v) is var n and >= 0 and <= 0x3FFFFFDF ? n : throw InvalidCall();
+
     private static string Left(string s, int n)
     {
         if (n < 0) throw InvalidCall();
@@ -258,10 +262,10 @@ public partial class VB6BuiltIns
 
     private static string Mid(string s, int start, int? len)
     {
-        if (start < 1) throw InvalidCall();
+        if (start < 1 || len < 0) throw InvalidCall();      // a negative length is 5 too (measured, #7874)
         if (start > s.Length) return "";                    // fixed: was `>=`, so Mid("Test",4) now returns "t"
         int from = start - 1;
-        int count = len is { } l ? Math.Min(Math.Max(0, l), s.Length - from) : s.Length - from;
+        int count = len is { } l ? Math.Min(l, s.Length - from) : s.Length - from;
         return s.Substring(from, count);
     }
 
@@ -283,7 +287,7 @@ public partial class VB6BuiltIns
         if (st < 1 || st > s.Length * units) throw InvalidCall();
         int from = st - 1;
         int count = Math.Min(repl.Length * units, s.Length * units - from);
-        if (length is { } lv) count = Math.Min(count, Math.Max(0, AsInt(lv)));
+        if (length is { } lv) count = Math.Min(count, AsInt(lv) is var asked and >= 0 ? asked : throw InvalidCall());   // measured, #7874
         if (count <= 0) return new Vb6Value(s);
         var chars = s.ToCharArray();
         for (int i = 0; i < count; i++)
@@ -401,7 +405,7 @@ public partial class VB6BuiltIns
     private static char CharArg(Vb6Value v) =>
         v.Type == Vb6Value.ValueType.String
             ? (AsStr(v).Length > 0 ? AsStr(v)[0] : throw InvalidCall())
-            : (char)AsInt(v);
+            : (char)(AsInt(v) & 0xFF);      // String(2, 300) is ",," (measured, #7874)
 
     private static Encoding? ansiText;
 

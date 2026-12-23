@@ -12,11 +12,29 @@ namespace HexIDE.Addins;
 /// </summary>
 public static class PackageCrypto
 {
+    /// <summary>Reads a public key, and refuses one that isn't P-256 or that has anything after it (#314). The curve comes
+    /// from the key's own bytes, so it is checked here rather than assumed.</summary>
+    /// <exception cref="CryptographicException">The bytes aren't exactly one P-256 public key.</exception>
+    /// <exception cref="FormatException">The text isn't base64.</exception>
     public static ECDsa ImportPublicKey(string base64Spki)
     {
+        var spki = Convert.FromBase64String(base64Spki);
         var ec = ECDsa.Create();
-        ec.ImportSubjectPublicKeyInfo(Convert.FromBase64String(base64Spki), out _);
-        return ec;
+        try
+        {
+            ec.ImportSubjectPublicKeyInfo(spki, out var read);
+            if (read != spki.Length)
+                throw new CryptographicException("The public key has extra bytes after it.");
+            var curve = ec.ExportParameters(includePrivateParameters: false).Curve;
+            if (!curve.IsNamed || curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value)
+                throw new CryptographicException("The public key isn't an ECDSA P-256 key.");
+            return ec;
+        }
+        catch
+        {
+            ec.Dispose();
+            throw;
+        }
     }
 
     public static ECDsa ImportPrivateKey(string base64Pkcs8)
@@ -54,10 +72,14 @@ public static class PackageCrypto
 
     /// <summary>A human-comparable fingerprint of a public key: SHA-256 of the DER SubjectPublicKeyInfo
     /// bytes, upper-case hex in space-separated 4-character groups (cert-thumbprint style). This is the
-    /// identity that doesn't lie — a power user compares it against an out-of-band published value.</summary>
+    /// identity that doesn't lie — a power user compares it against an out-of-band published value. The key is read and
+    /// written out again before it is hashed, so one key has one fingerprint however it was encoded (#314).</summary>
+    /// <exception cref="CryptographicException">The bytes aren't exactly one P-256 public key.</exception>
+    /// <exception cref="FormatException">The text isn't base64.</exception>
     public static string KeyFingerprint(string base64Spki)
     {
-        var hex = Convert.ToHexString(SHA256.HashData(Convert.FromBase64String(base64Spki)));
+        using var key = ImportPublicKey(base64Spki);
+        var hex = Convert.ToHexString(SHA256.HashData(key.ExportSubjectPublicKeyInfo()));
         var sb = new StringBuilder(hex.Length + hex.Length / 4);
         for (var i = 0; i < hex.Length; i++)
         {

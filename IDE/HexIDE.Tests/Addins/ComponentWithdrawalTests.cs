@@ -3,6 +3,8 @@ using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Tests.Infrastructure;
+using NSubstitute.ClearExtensions;
 
 namespace HexIDE.Tests.Addins;
 
@@ -12,11 +14,12 @@ namespace HexIDE.Tests.Addins;
 /// </summary>
 public sealed class ComponentWithdrawalTests : IDisposable
 {
-    private readonly string root = Path.Combine(Path.GetTempPath(), "hexide-component-withdrawal-" + Guid.NewGuid().ToString("N"));
+    private readonly string root = Path.Combine(TestRunDirectory.Root, "hexide-component-withdrawal-" + Guid.NewGuid().ToString("N"));
     private readonly string packages;
     private readonly IPackageVerifier verifier = Substitute.For<IPackageVerifier>();
     private readonly LocalizationService localization = new();
-    private readonly IHexIdeHost loader = Substitute.For<IHexIdeHost>();
+    private readonly IHexIdeHost loader = DuplicateAddinTests.ProbeHost();
+    private WeakReference? probeContext;
 
     private static readonly AddinOrigin Provider = new(RegistrationGrants.BasicProvider, "HexIDE.Basic") { IsComposed = true };
     private static readonly AddinOrigin Own = new("com.example.probe", "Probe own");
@@ -31,6 +34,8 @@ public sealed class ComponentWithdrawalTests : IDisposable
 
     public void Dispose()
     {
+        loader.ClearSubstitute();
+        DuplicateAddinTests.WaitForProbeUnload(probeContext);
         try { Directory.Delete(root, true); } catch { /* best effort: Windows may still hold the loaded probe */ }
     }
 
@@ -63,6 +68,7 @@ public sealed class ComponentWithdrawalTests : IDisposable
         addins.LoadAll(loader);
         await addins.PromptPendingConsentAsync();
         addins.GetStatus(package).Should().Be(AddinStatus.Loaded);
+        probeContext = DuplicateAddinTests.ProbeLoadContext(root);
         return (addins, package);
     }
 
@@ -230,6 +236,8 @@ public sealed class ComponentWithdrawalTests : IDisposable
         var acme = Substitute.For<IControlLibrary>();
         acme.Name.Returns("Acme");
         acme.Guid.Returns("{00000000-0000-0000-0000-00000000ac3e}");
+        acme.Version.Returns("1.0");
+        acme.File.Returns("ACME.OCX");
         new AddinOwnedHost(ide, null!, Own with { IsFirstParty = true }).RegisterControlLibrary(acme, () => [new Probe("Acme.Gauge")]);
         var common = HexIDE.Runtime.BasicProvider.Libraries[0];
         new AddinOwnedHost(ide, null!, Provider).RegisterControlLibrary(common, () => HexIDE.Runtime.BasicProvider.ControlsOf(common));

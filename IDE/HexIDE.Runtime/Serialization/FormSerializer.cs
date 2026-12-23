@@ -12,6 +12,9 @@ namespace HexIDE.Runtime.Serialization;
 
 public class FormSerializer
 {
+    // Half of the third decimal, the last VB6 writes, and room for the division's own error.
+    private const double ScaleTolerance = 0.0005 + 1e-9;
+
     /// <summary>
     /// Serializes a form to .frm text and optional .frx binary content.
     /// <paramref name="formFileName"/> is the base file name (e.g. "Form1.frm") used to build .frx references.
@@ -342,9 +345,15 @@ public class FormSerializer
                 WritePosition(vb, "Client" + property.Name, property.PropertyType, twips);
             else
                 vb.WriteProperty("Client" + property.Name, property.PropertyType, twips);
-            var scaleSize = isUserScale && declaredScale is { } declared
+            // The file's number stands while it says this client's size to the three decimals VB6 writes: 2.094 inches is
+            // 3015 twips, and writing 2.09375 changed a form nobody edited. A new number gets VB6's three decimals, a tie
+            // rounding up (#7769, oracle PR #7779). The inner rounding drops the division's error, which would hide a tie.
+            var derivedScale = twips / twipsPerUnit;
+            var scaleSize = declaredScale is { } declared && (isUserScale || Math.Abs(declared - derivedScale) <= ScaleTolerance)
                 ? declared
-                : Math.Round(twips / twipsPerUnit, 6);
+                : scaleMode is VBScaleMode.Twip or VBScaleMode.User
+                    ? Math.Round(derivedScale, 6)
+                    : Math.Round(Math.Round(derivedScale, 9), 3, MidpointRounding.AwayFromZero);
             if (isUserScale && declaredScale.HasValue && loadedClientTwips is { } loaded && loaded != 0
                 && twips != loaded && pixels != loaded * FormDeserializer.TwipsToPixels)
             {
@@ -402,9 +411,12 @@ public class FormSerializer
         "Copy Pen", "Merge Pen Not", "Merge Pen"
     ];
 
-    private static string? LoadedComment(ComponentInstance instance, string name, object? value) =>
+    private static FormDeserializer.LoadedPropertyComment? LoadedPropertyText(ComponentInstance instance, string name, object? value) =>
         instance.GetPropertyOrDefault(FormDeserializer.LoadedPropertyCommentsProperty) is { } comments
-        && comments.TryGetValue(name, out var loaded) && Equals(value, loaded.Value) ? loaded.Text : null;
+        && comments.TryGetValue(name, out var loaded) && Equals(value, loaded.Value) ? loaded : null;
+
+    private static string? LoadedComment(ComponentInstance instance, string name, object? value) =>
+        LoadedPropertyText(instance, name, value)?.Text;
 
     private static bool IsUnchangedInheritedFont(ComponentInstance instance, VBFont controlFont, VBFont? formFont) =>
         controlFont == formFont && controlFont == instance.GetPropertyOrDefault(FormDeserializer.InheritedFontProperty);
@@ -576,12 +588,19 @@ public class FormSerializer
                         continue;
                     }
 
+                    var loaded = LoadedPropertyText(instance, prop.Name, boxedValue);
+                    if (loaded?.VerbatimLine is { } coordinate)
+                    {
+                        vb.WriteVerbatimProperty(prop.Name, [coordinate]);
+                        continue;
+                    }
+
                     // Enums carry VB6's own name for the value as a trailing comment. Vb6EnumNames returns
                     // null for anything it cannot name — an unattributed member, or a number outside the
                     // enum, which a designer file may perfectly well contain — and the writer then emits a
                     // bare value. A missing comment is a difference; a wrong one is a lie.
                     vb.WriteProperty(prop.Name, prop.PropertyType, boxedValue,
-                        LoadedComment(instance, prop.Name, boxedValue) ?? Vb6EnumNames.For(boxedValue));
+                        loaded?.Text ?? Vb6EnumNames.For(boxedValue));
                 }
             }
         }

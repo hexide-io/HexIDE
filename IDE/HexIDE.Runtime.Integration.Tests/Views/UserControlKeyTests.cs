@@ -38,6 +38,8 @@ public partial class UserControlKeyTests
         }
         public Task<HexIDE.IDE.MessageBoxResult> MsgBox(string text, string? caption, HexIDE.IDE.MessageBoxButtons buttons, HexIDE.IDE.MessageBoxIcon icon) => throw new NotImplementedException();
         public Task<string?> InputBox(string prompt, string? title, string defaultText) => throw new NotImplementedException();
+        internal HexIDE.IDE.VbFileDialogAnswer? FileAnswer;
+        public Task<HexIDE.IDE.VbFileDialogAnswer?> ShowFileDialog(HexIDE.IDE.VbFileDialogRequest request) => Task.FromResult(FileAnswer);
     }
 
     internal sealed class RunWindow : Window, IModuleExecutionRoot, IFormView
@@ -168,6 +170,8 @@ public partial class UserControlKeyTests
 
     internal static string Block(string type, string name, int tab, string child = "", string extra = "") =>
         $"Begin {type} {name}\nHeight = 375\nWidth = 1200\nTop = {tab * 600}\nLeft = 120\nTabIndex = {tab}\n{extra}\n{child}\nEnd\n";
+
+    internal static string ArrayBlock => Block("P.Dial", "uc1", 1, extra: "Index = 0\nValue = 42");
 
     // VB6 SP6 native/p-code: #1631, issuecomment-6425849231.
     [AvaloniaTheory]

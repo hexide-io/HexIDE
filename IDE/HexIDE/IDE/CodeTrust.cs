@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -6,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using HexIDE.IO;
 using HexIDE.Localization;
+using HexIDE.Shared;
 
 namespace HexIDE.IDE;
 
@@ -290,6 +290,10 @@ public sealed class CodeTrust
             return approved.Contains(full) ? null : new UntrustedFile(full, CodeOrigin.Downloaded);
     }
 
+    /// <summary>Why a build that would ask while another question is open made nothing, for its outcome (#7715).</summary>
+    internal const string AlreadyAsking = "another security prompt about code from outside this computer is already open and waits "
+        + "for the person, so this build wasn't asked about and nothing was written";
+
     /// <summary>
     /// Asks whether <paramref name="name"/>'s <paramref name="files"/> may run, and answers true when they may. No is the
     /// default button. False without asking while another question is up, so a second start doesn't stack a second box.
@@ -502,17 +506,17 @@ public sealed class CodeTrust
     internal static string Shown(string text, int most = 80)
     {
         var shown = new StringBuilder();
-        foreach (var c in text)
+        foreach (var rune in text.EnumerateRunes())
         {
-            if (char.IsControl(c) || char.IsWhiteSpace(c))
+            if (Rune.IsControl(rune) || Rune.IsWhiteSpace(rune))
             {
                 if (shown.Length > 0 && shown[^1] != ' ')
                     shown.Append(' ');
             }
-            else if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.Format)
-                shown.Append(c);
+            else if (!HiddenText.IsHidden(rune))
+                shown.Append(rune.ToString());
         }
         var line = shown.ToString().TrimEnd();
-        return line.Length <= most ? line : line[..(most - 1)] + "…";
+        return line.Length <= most ? line : HiddenText.Cut(line, most - 1) + "…";
     }
 }

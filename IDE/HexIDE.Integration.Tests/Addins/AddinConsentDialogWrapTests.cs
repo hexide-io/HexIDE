@@ -28,6 +28,23 @@ public class AddinConsentDialogWrapTests
         Arranged(vm, view => FitsItsWidth(TextBlockShowing(view, vm.PublisherLine)));
     }
 
+    // #7787: one warning for every add-in without a verified publisher, true whether it has no signature or an untrusted one.
+    [AvaloniaTheory]
+    [InlineData(null, null, true)]
+    [InlineData(null, Fingerprint, true)]
+    [InlineData("Example Ltd", null, false)]
+    public void The_warning_shows_for_every_unverified_add_in(string? publisher, string? root, bool shown)
+    {
+        var localization = new LocalizationService();
+        localization.Apply("en");
+        var warning = localization.GetString("Str.Dialog.AddinConsent.UnsignedWarning");
+        warning.Should().Contain("can't verify who made").And.Contain("Only allow it if you built it yourself").And.NotContain("NOT signed");
+        var vm = new AddinConsentDialogViewModel("Probe", "1.0", "Someone", publisher, localization, unrecognisedRootFingerprint: root);
+
+        Arranged(vm, view => view.GetVisualDescendants().OfType<TextBlock>()
+            .Count(t => t.Text == warning && t.IsEffectivelyVisible).Should().Be(shown ? 1 : 0));
+    }
+
     [AvaloniaFact]
     public void A_long_add_in_title_wraps_and_keeps_its_version_in_view()
     {

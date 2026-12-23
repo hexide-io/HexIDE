@@ -12,6 +12,7 @@ using HexIDE.Runtime;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Running;
 using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Integration.Tests.Views;
@@ -128,6 +129,20 @@ internal static class ContainerRuntimeHarness
     {
         var debug = new List<Vb6Value>();
         await new BasicInterpreter(new CaptureLib(debug), ctx, env, code) { Events = events }.Execute();
+        return debug;
+    }
+
+    internal static async Task<List<Vb6Value>> RunSubMain(string designer, string code)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = new FormDeserializer().Deserialize(project, designer.ReplaceLineEndings("\r\n"), NullSink.Instance)!;
+        project.AddForm(form);
+        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        module.UpdateCode(code);
+        project.AddModule(module);
+        var debug = new List<Vb6Value>();
+        var program = new VBProgram(project, new VBWindowContext(new CaptureLib(debug)), null, VBLoader.OpenWindow);
+        await VBLoader.RunSubMain(program, TestContext.Current.CancellationToken);
         return debug;
     }
 

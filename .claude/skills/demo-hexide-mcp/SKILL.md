@@ -119,20 +119,19 @@ Teleport an organic AI-Chat line at each turn.
   Never kill **all** `HexIDE.Desktop`: other agent sessions on the machine run their own. Then
   confirm `get_project_info` is blank (no leftover forms/modules) and the control names start fresh
   (`Timer0`, `Class1`) — proof you're on the new instance, not a previous run's.
-- **VB6 installed & findable** (`$VB6_EXE` or default `…\VB98\VB6.EXE`); else `MakeWithVb6Command.CanExecute`
-  is false. Do **not** fall back to `run_project` (its interpreter is a stub missing most builtins).
+- **VB6 installed & findable** (`$VB6_EXE` or default `…\VB98\VB6.EXE`). Check that File > Make With offers
+  the VB6 compiler and that its entry is enabled.
 - Open with a `take_snapshot` of the clean IDE.
 
 ## Compile + verify (the proof)
 
 1. **Save to disk first** — `interact invoke` `Window/Custom[MainView]/None[StandardToolbar]/Button[Standard.SaveProject]`
    (synthetic Ctrl+S does NOT save; the compiler reads the `.frm`/`.cls` from disk).
-2. **Clear stale locks, then build.** Before building, **kill any stray `vb6.exe` and prior demo `*.exe`** —
-   a previous `RunWithVb6` leaves a `vb6.exe` holding the `.vbp` open (build fails *"…is already open"*), and a
-   still-running prior exe holds the output file locked (build silently keeps the old exe, so you screenshot the
-   *wrong* program — you'll see the previous run's caption). `Stop-Process -Name VB6,<exe> -Force` first, then
-   `interact invoke_command MakeWithVb6Command` on `Window/Custom[MainView]` (prefer **Make** over
-   **Run** — Make produces the `.exe` and lets `vb6.exe` exit, instead of holding the project open in the IDE).
+2. **Clear stale locks, then build.** Close any VB6 window this demo left holding the `.vbp` open (build fails
+   *"…is already open"*), and stop the previous demo program if it's still holding the output file locked. A build
+   that keeps the old exe leaves you with the previous run's caption. Call `invoke_menu_item` with the displayed
+   path, for example `File/Make With/VB6 compiler` (include a bitness suffix if shown), or use File > Make if
+   Make Uses already selects that compiler. Make produces the `.exe` and lets `vb6.exe` exit.
    Confirm via MCP-visible signals: `get_diagnostics` clean + a **freshly-timestamped** `.exe` on disk.
    *Note:* VB6 names the output exe after the **`.vbp` filename**, not the Project Name property — so a project
    named `WildEcstasy` saved as `Project1.vbp` still builds `Project1.exe`. That's fine: the jaunty name shows

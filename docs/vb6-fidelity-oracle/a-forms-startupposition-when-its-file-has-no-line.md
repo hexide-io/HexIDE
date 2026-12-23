@@ -138,3 +138,71 @@ also take `2.0` as 2, but VB6 refuses it.
   99 isn't a value VB6 saves (0 to 3)."
 - **A client width or height of 0 or 1 twip loads the form at its saved place with an empty client area, and a negative
   one fails with an internal `ArgumentException`.** VB6 opens its default form in both cases: #7675.
+
+## A client size that rounds to no pixels, in every frame, beside outer lines, and on an MDI form, a UserControl and a PropertyPage (2026-12-22, #7783, `/make`, native and p-code, and `/runexit`, SP6)
+
+**The question.** The section above found that a client width of 1 twip or less, or a height of 0 or less, opens VB6's
+default form. It tried one frame, and no width from 2 to 14 twips. Where does the rule start, and does it hold for other
+forms and other designers?
+
+**The probe** (hexide-docs). As for [the outer-line
+forms](a-size-line-left-out-controls-on-a-pixel-form-and-a-form-with-outer-lines.md#the-outer-line-form-run-in-the-ide-and-as-a-made-exe-every-frame-a-menu-missing-lines-bounds-scales-and-mdi-children-2026-12-22-6736-make-native-and-p-code-and-runexit-sp6):
+built and run on the guest's console, as native code, as p-code and in the IDE. "EXE" means both made builds. Each form
+had `ClientLeft = 9000`, `ClientTop = 6000` and `StartUpPosition = 0`.
+
+**A sizable form with a caption:**
+
+| Client size | The form |
+|---|---|
+| width 1, 1.4, 1.5, 2 or 7, with height 3000 | the default: window 0, 0, 4800, 3600 |
+| height 0, 0.4, 0.6, 1, 2 or 7, with width 4000 | the default |
+| width -1 or -30000, height -1 | the default |
+| 2 by 1 | the default |
+| height 8, 14 or 15, with width 4000 | at its saved place, with a client 15 twips high |
+| width 8, 14 or 15, with height 3000 | at its saved place, 15 twips wide or widened by Windows |
+
+- **The line is half a pixel, for the width and the height alike.** 7 twips is 0.47 of a pixel and gave the default
+  form. 8 is 0.53, and kept the saved place.
+- **A one-pixel client's width varied.** The same row gave 15 in one build and 1800 in another, and 390 turned up too.
+  Reasoned: Windows' minimum window width, applied at different times. The height never varied.
+
+**The other frames,** for -100 by 3000, 4000 by -100, 0 by 3000, 4000 by 0 and 1 by 3000, which agreed in every frame:
+
+| The form | IDE: window | IDE: client | EXE: window | EXE: client |
+|---|---|---|---|---|
+| `BorderStyle = 0` | 0, 0, 4800, 3600 | 0, 0, 4800, 3600 | 120, 465, 4560, 3015 | 120, 465, 4560, 3015 |
+| `BorderStyle = 1` | 0, 0, 4800, 3600 | 45, 390, 4710, 3165 | 75, 75, 4650, 3450 | 120, 465, 4560, 3015 |
+| `BorderStyle = 3` | 0, 0, 4800, 3600 | 45, 390, 4710, 3165 | 75, 75, 4650, 3450 | 120, 465, 4560, 3015 |
+| `BorderStyle = 4` | 0, 0, 4800, 3600 | 45, 390, 4710, 3165 | 75, 75, 4650, 3450 | 120, 465, 4560, 3015 |
+| `BorderStyle = 5` | 0, 0, 4800, 3600 | 120, 465, 4560, 3015 | 0, 0, 4800, 3600 | 120, 465, 4560, 3015 |
+| a menu | 0, -300, 4800, 3900 | 120, 465, 4560, 3015 | 0, -300, 4800, 3900 | 120, 465, 4560, 3015 |
+| no caption, `ControlBox = 0` | 0, 0, 4800, 3600 | 120, 120, 4560, 3360 | 0, 345, 4800, 3255 | 120, 465, 4560, 3015 |
+| no caption | 0, 0, 4800, 3600 | 120, 465, 4560, 3015 | 0, 0, 4800, 3600 | 120, 465, 4560, 3015 |
+
+- **In the IDE the default is always a window of 4800 by 3600 at 0, 0,** with the form's own frame taken off. A menu
+  adds its 300 twips above.
+- **In an EXE it's always a client of 4560 by 3015 at 120, 465,** with the form's own frame added. That's the same split
+  as for the outer lines.
+- **8 by 3000 kept the saved place** in every frame.
+
+**Beside other lines:**
+
+| The form | Result |
+|---|---|
+| `Left = 1200`, `Top = 1200`, `Width = 8000`, `Height = 5000`, with `ClientWidth = -100`, or `ClientHeight = -100`, alone or beside a good one | the outer lines' size: window 1200, 1200, 7995, 4995 |
+| `ScaleMode = 3`, `ClientWidth = -100` | the default form |
+| `ClientWidth = -100` with no `ClientHeight`, and the reverse | the default form |
+
+So a bad client size beside outer lines isn't the end: both good client lines beat the outer lines, and a bad one hands
+the size to them.
+
+**Other designers:**
+
+| Designer | Client -100 by 3000, 4000 by -100, 0 by 3000 or 4000 by 0 |
+|---|---|
+| an MDI form | the default: window 0, 0, 4800, 3600 |
+| a UserControl, made EXE only | starts at 4560 by 3015 in `Initialize`, then takes the size its form gives it. A placed instance with no size lines is 3000 by 1125, as with a good client size |
+| a PropertyPage, -100 by 3000 | builds, with nothing logged |
+
+**Not measured:** a UserControl in the IDE, where `/runexit` waited on something and never ran the project; a
+PropertyPage on screen; exactly half a pixel, 7.5 twips.

@@ -5,6 +5,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\ToolStart.cs" Link="Shared\ToolStart.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\HexIDE.Core\HexIDE.Core.csproj" />
   </ItemGroup>
 </Project>

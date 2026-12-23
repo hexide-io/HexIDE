@@ -177,9 +177,15 @@ internal static class ControlMembers
         if (control is VBShape or VBLine && memberIdentifier.Equals("MousePointer", StringComparison.OrdinalIgnoreCase))
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
 
-        if (control is VBTimer && TimerMembers.TryGet(control, memberIdentifier, out var timerValue,
-                throughObject: string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)))
-            return timerValue;
+        if (control is VBTimer)
+        {
+            TimerMembers.RefuseUnmeasuredRead(memberName, parenthesized: memberName != memberIdentifier);
+            if (TimerMembers.TryGet(control, memberIdentifier, out var timerValue,
+                    throughObject: ExpressionExecutor.IsLateBoundMemberRead(variable)))
+                return timerValue;
+        }
+        if (AvaloniaInteroperability.IsScrollBarColour(control, memberName))
+            throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
 
         AvaloniaInterop.UserControlMembers.Check(variable, memberIdentifier, reading: true);
         if (AvaloniaInterop.UserControlMembers.TryGet(control, memberIdentifier, out var userControlValue))
@@ -285,7 +291,7 @@ internal static class ControlMembers
             }
         }
         if (control is VBTimer)
-            TimerMembers.CheckWrite(memberIdentifier);
+            TimerMembers.CheckWrite(memberIdentifier, value, ExpressionExecutor.IsLateBoundMemberRead(variable));
 
         UserControlMembers.Check(variable, memberIdentifier);
         if (UserControlMembers.TrySet(control, memberIdentifier, value))

@@ -146,7 +146,7 @@ public class DebugLaunchServiceTests
         service.Register(Launch("RDCore"), "rdcore", "RDCore");
         if (stored.Length > 0) choices.Set(project, stored == "IDE" ? null : stored);
 
-        service.ChoiceFor(project, choices).Should().Be(stored switch
+        service.ChoiceFor(project, choices, engineRuns: !contributed).Should().Be(stored switch
         {
             "" => "rdcore/RDCore",
             "IDE" => null,
@@ -175,6 +175,33 @@ public class DebugLaunchServiceTests
         service.Register(Launch("Other"), "other", "Other");
         if (registered) service.Register(Launch("RDCore", claims: _ => false), "rdcore", "RDCore");
 
-        service.ChoiceFor(project, new RunChoiceStore()).Should().Be(expected);
+        service.ChoiceFor(project, new RunChoiceStore(), engineRuns: project.Offers.Runs).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task The_default_is_the_owners_first_launch_that_claims_the_project()
+    {
+        await using var log = new ConversationLog();
+        var service = new DebugLaunchService(new ExternalDebugService(log));
+        var project = new ProjectDefinition(VBProjectType.EXE, "Invoices") { ContributedBy = "owner", Offers = ProjectOffers.Nothing };
+        service.Register(Launch("Declined", claims: _ => false), "owner", "Owner");
+        service.Register(Launch("Debug"), "owner", "Owner");
+        service.Register(Launch("Another"), "owner", "Owner");
+
+        service.ChoiceFor(project, new RunChoiceStore(), engineRuns: false).Should().Be("owner/Debug");
+    }
+
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, "owner/Debug")]
+    public async Task A_running_engine_keeps_the_default_based_on_what_the_project_offers(bool offersRuns, string? expected)
+    {
+        await using var log = new ConversationLog();
+        var service = new DebugLaunchService(new ExternalDebugService(log));
+        var project = new ProjectDefinition(VBProjectType.EXE, "Invoices") { ContributedBy = "owner" };
+        if (!offersRuns) project.Offers = ProjectOffers.Nothing;
+        service.Register(Launch("Debug"), "owner", "Owner");
+
+        service.ChoiceFor(project, new RunChoiceStore(), engineRuns: true).Should().Be(expected);
     }
 }

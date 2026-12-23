@@ -52,27 +52,42 @@ public sealed class ProjectRunRecords
 
     /// <summary>What F5 runs for the project at <paramref name="projectFile"/>: a launch's key, empty for an explicit choice of
     /// the interpreter, or null when the user hasn't chosen.</summary>
-    public string? RunWith(string projectFile) => Read(projectFile)?.RunWith;
+    public string? RunWith(string projectFile) => RunChoice(projectFile).Launch;
 
     /// <summary>Remembers what F5 runs for the project at <paramref name="projectFile"/>; empty is the interpreter.</summary>
     public void SetRunWith(string projectFile, string runWith) => Change(projectFile, record =>
     {
-        record.RunWith = runWith;
+        // As two values, so an id or a title that holds a "/" still names one launch (#7702). The interpreter is "".
+        var launch = ContributedDebugLaunch.Named(runWith);
+        record.RunWithLaunch = launch is { } named ? new RunWithLaunch(named.OriginId, named.Title) : null;
+        record.RunWith = launch is null ? runWith : null;
         record.RunWithToolchain = null;
     });
 
     internal (string? Launch, RunWithToolchain? Toolchain) RunChoice(string projectFile)
     {
+        // This build writes one of the three and clears the others. One from before #7702 leaves a launch it doesn't know as it
+        // was, so beside either of the others the launch is the older choice, and is read last.
         var record = Read(projectFile);
-        if (record?.RunWith is { } launch) return (launch, null);
-        return record?.RunWithToolchain is { } toolchain &&
-            !string.IsNullOrWhiteSpace(toolchain.Owner) && !string.IsNullOrWhiteSpace(toolchain.Toolchain)
-            ? (null, toolchain) : default;
+        if (record?.RunWith is { } old)
+        {
+            // Kept before #7702 as one text, the id and the title with a "/" between. With a second "/" it could name either
+            // of two add-ins' launches, so it counts as no choice, and F5 asks again rather than guess.
+            var at = old.IndexOf('/');
+            if (at < 0) return (old, null);
+            return at == old.LastIndexOf('/') ? (ContributedDebugLaunch.KeyOf(old[..at], old[(at + 1)..]), null) : default;
+        }
+        if (record?.RunWithToolchain is { } toolchain)
+            return !string.IsNullOrWhiteSpace(toolchain.Owner) && !string.IsNullOrWhiteSpace(toolchain.Toolchain)
+                ? (null, toolchain) : default;
+        return record?.RunWithLaunch is { } kept && !string.IsNullOrWhiteSpace(kept.Owner) && !string.IsNullOrWhiteSpace(kept.Title)
+            ? (ContributedDebugLaunch.KeyOf(kept.Owner, kept.Title), null) : default;
     }
 
     internal void SetRunWithToolchain(string projectFile, RunWithToolchain toolchain) => Change(projectFile, record =>
     {
         record.RunWith = null;
+        record.RunWithLaunch = null;
         record.RunWithToolchain = toolchain;
     });
 
@@ -172,6 +187,9 @@ public sealed class ProjectRunRecords
         [JsonPropertyName("runWith")]
         public string? RunWith { get; set; }
 
+        [JsonPropertyName("runWithLaunch")]
+        public RunWithLaunch? RunWithLaunch { get; set; }
+
         [JsonPropertyName("runWithToolchain")]
         public RunWithToolchain? RunWithToolchain { get; set; }
 
@@ -192,6 +210,10 @@ public sealed class ProjectRunRecords
         public Dictionary<string, JsonElement>? Extra { get; set; }
     }
 }
+
+internal sealed record RunWithLaunch(
+    [property: JsonPropertyName("owner")] string Owner,
+    [property: JsonPropertyName("title")] string Title);
 
 internal sealed record RunWithToolchain(
     [property: JsonPropertyName("owner")] string Owner,

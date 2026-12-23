@@ -234,9 +234,13 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
 
     public void HideForm()
     {
+        var unloading = Context.FormInstance is { FormUnloaded: true };
+        if (!unloading)
+            workspace?.CheckChildHide(this);
+        using var posting = unloading ? null : Context.Events.Posting();
         IsVisible = false;
         workspace?.UpdateScrollBars();
-        workspace?.RemoveFromActivation(this);
+        workspace?.RemoveFromActivation(this, unloading);
     }
 
     public void CloseForm()

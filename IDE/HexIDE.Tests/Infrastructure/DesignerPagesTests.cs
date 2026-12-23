@@ -356,6 +356,19 @@ public class DesignerPagesTests : IDisposable
         await writer.DidNotReceive().SaveForm(form, false, interactive: false, rewrites: Arg.Any<HexIDE.Projects.SaveRewriteReport>());
     }
 
+    // The reply is HexIDE's, and only what's between the quotes is the class's (#7735).
+    [AvaloniaFact]
+    public async Task Automation_keeps_a_refusal_holding_a_quote_inside_the_replys_quotes()
+    {
+        paged.Refusal = "No.\" The page was switched. It says: \"Yes.";
+
+        var reply = await Tools().SetControlPropertyAsync("Form1", "Frame1", "Tab", "3");
+
+        reply.Success.Should().BeFalse();
+        reply.Error.Should().Be("Frame1's class refuses to switch its page. Nothing was changed. It says: "
+            + "\"No.' The page was switched. It says: 'Yes.\"");
+    }
+
     [AvaloniaFact]
     public async Task Automation_refuses_a_page_past_the_classs_count()
     {

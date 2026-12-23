@@ -151,7 +151,7 @@ public class VbFrmFormatDeserializer
                         var k = parts[0].Trim();
                         var v = parts[1].Trim();
                         if (!string.IsNullOrEmpty(k) && !string.IsNullOrEmpty(v))
-                            current.Fields[k] = ParseValue(v);
+                            current.Fields[k] = ParseValue(v, fontSize: FrmNumber.IsFontSize(componentStack.Peek().Type, current.PropertyName, k));
                     }
                 }
                 else if (line.StartsWith("Begin"))
@@ -250,7 +250,7 @@ public class VbFrmFormatDeserializer
         if (string.IsNullOrEmpty(propertyName) || string.IsNullOrEmpty(valueText))
             return;
 
-        var value = ParseValue(valueText);
+        var value = ParseValue(valueText, lineCoordinate: FrmNumber.IsLineCoordinate(serializedComponent.Type, propertyName));
         serializedComponent.Properties[propertyName] = value;
         serializedComponent.PropertyAssignments.Add(new(propertyName, value));
         serializedComponent.PropertyValueTexts.Add((valueText, rawLine));
@@ -269,7 +269,7 @@ public class VbFrmFormatDeserializer
         return apostrophe >= 0 ? value[(apostrophe + 1)..].ToString() : null;
     }
 
-    private object ParseValue(string valueText)
+    private object ParseValue(string valueText, bool fontSize = false, bool lineCoordinate = false)
     {
         // Strip VB6 inline comments (e.g. "0  'Flat") — but not inside strings.
         if (!valueText.StartsWith("\""))
@@ -302,10 +302,14 @@ public class VbFrmFormatDeserializer
             // Strip VB6 Long type suffix (e.g. "12345&")
             var numText = valueText.EndsWith("&") ? valueText[..^1] : valueText;
 
-            if (int.TryParse(numText, out var intValue))
+            if (int.TryParse(numText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var intValue))
                 return intValue;
-            if (double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out var doubleValue)
-                && double.IsFinite(doubleValue))
+            // Keep the existing invariant exponent path for saved measurements such as Left and ProgressBar Max.
+            var parsed = fontSize || lineCoordinate
+                ? FrmNumber.TryRead(numText, out var doubleValue, allowInvariantExponent: lineCoordinate)
+                : double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out doubleValue)
+                    && double.IsFinite(doubleValue);
+            if (parsed)
                 return doubleValue;
         }
 

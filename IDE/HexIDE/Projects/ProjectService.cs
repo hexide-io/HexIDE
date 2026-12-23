@@ -2620,8 +2620,20 @@ public partial class ProjectService : IProjectService
             make.NotMade($"{project.Name}'s build may run its code, and nothing could ask whether to trust it, so nothing was written", false);
             return false;
         }
-        if (trust.Unapproved(project) is not { Count: > 0 } files || await trust.AskAsync(project.Name, files, CodeUse.Build))
+        if (trust.Unapproved(project) is not { Count: > 0 } files)
             return true;
+        // The question isn't asked over one already open, so nobody declined this build.
+        if (trust.Asking is not null)
+        {
+            make.NotMade(CodeTrust.AlreadyAsking, false);
+            return false;
+        }
+        make.AskingTrust(files);
+        if (await trust.AskAsync(project.Name, files, CodeUse.Build))
+        {
+            make.Reached(MakeOutcomes.Stage.Started);
+            return true;
+        }
         make.NotMade($"{project.Name} holds code from outside this computer that its build may run, and the developer said No, "
                      + "so nothing was written", false);
         return false;

@@ -173,6 +173,35 @@ public sealed class NetworkOutputFolderTests : IDisposable
         outcome.BoxOpen.Should().BeFalse();
     }
 
+    // The caller used to be told only that Make was still checking the project, after a minute (#7715).
+    [Fact]
+    public async Task While_Make_asks_about_the_folder_the_reply_says_a_security_prompt_is_open_and_not_how_to_answer_it()
+    {
+        var folder = Path.Join(Folder, "out");
+        var project = Project(folder);
+        var read = HexIDE.IO.LocalPath.Attributes;
+        HexIDE.IO.LocalPath.Attributes = path => path == folder ? throw new IOException("cannot read folder") : read(path);
+        var person = new TaskCompletionSource<MessageBoxResult>();
+        windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(person.Task);
+
+        MakeOutcomes.Stage? afterTheAnswer = null;
+        var making = Toolchain(exists: _ => { afterTheAnswer ??= MakeOutcomes.Latest!.Current; return false; }).MakeWithVb6Async(project);
+        var make = MakeOutcomes.Latest!;
+        var reply = await HexIDE.Desktop.Server.MakeReply.AwaitAsync(make, TestContext.Current.CancellationToken, TimeSpan.FromSeconds(30));
+
+        reply.Should().StartWith("Make hasn't finished: a security prompt is open").And.Contain(folder)
+            .And.Contain("their security decision");
+        reply.Should().NotContainAny("interact", "dump_visual_tree", "Yes");
+        touched.Should().BeEmpty("saying so asks nothing of the folder");
+        make.Ended.IsCompleted.Should().BeFalse("Make still waits on the person");
+
+        person.SetResult(MessageBoxResult.Yes);
+        await making;
+        Built(Path.Join(folder, "Out.exe")).Should().BeTrue("Make goes on by itself once it is allowed");
+        afterTheAnswer.Should().Be(MakeOutcomes.Stage.Started, "a prompt that has closed isn't reported as open");
+    }
+
     // A Yes makes the program there, and is remembered for that project and folder in the profile, across sessions.
     [WindowsOnlyFact]
     public async Task A_Yes_to_Make_is_remembered_in_the_profile_for_that_project_and_folder()

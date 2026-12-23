@@ -470,6 +470,87 @@ declared, and the runtime is identified by its root.
   overrides a package's routing; it is listed as conflicting under A5's rule. Payload parsers are reused unchanged, with every rule §8
   lists.
 
+### A8. The first slice: a data package from a local file (accepted by the supervisor, 2026-12-22)
+
+The design was read against main at `c0ee1f7b4` before any code was written. That turned up places where it leaves a
+choice open or no longer matches the code. This section settles them for the first slice only. Where it differs from A1
+to A7, the last list here says so.
+
+**What a user can do after it.** In Options, pick a `.hexpkg` file, see what it is and who signed it, and install it. Its
+themes and keymaps appear in the existing selectors without a restart. The page lists installed packages and uninstalls
+them. Nothing in such a package can run.
+
+**What the slice leaves out:** downloads and the cache, add-ins, servers, adapters, profiles, translations, overrides,
+rollback and clickable links. A package that needs any of them is refused, naming what it needs.
+
+1. **Kinds.** `theme` and `keymap`. A kind that schema 1 defines and this version doesn't build yet is refused by A2's
+   rule for an unknown kind. `translation` waits because its first-party rule (A2) needs a layer of its own.
+2. **Schema 1's fields.** `schema`, `id`, `version`, `minHexideVersion`, `title`, `files` and `contributions` are required.
+   `description`, `publisherId`, `links` and `x` are optional, and any other field makes the package incompatible (A7).
+   - `publisherId` replaces the sketch's `publisher`. It's required in a signed package, where it must equal the publisher
+     record's, as `addin.json`'s must (`PackageVerification.cs:136-137`).
+   - `title` is what the list and the prompt show: 1 to 100 characters, with no control or bidirectional-formatting
+     characters.
+   - A contribution holds `id`, `kind` and `payload`. Its id is one segment of A5's grammar. A theme's or keymap's payload
+     is `{ "path": "<a file in the inventory>" }` and nothing else.
+   - A member that appears twice in one object refuses the package. Two readers could otherwise see different values.
+3. **The envelope is seven files.** `root.pub` joins the six. Main's packer writes it and main's verifier excludes it from the
+   inventory (`PackageVerification.cs:21-31`, #5316). It's a claim, read only to explain a refusal.
+4. **An unsigned package's envelope is `package.json` alone.** If any other envelope file is present, the package is a
+   signed one, and it's refused unless the whole chain verifies. A bad signature never becomes "unsigned".
+   - An unsigned package that carries a `publisherId` is refused, since nobody has checked that claim.
+   - A signed package with its signature files removed doesn't pass as unsigned either. An unsigned package may use only
+     the `local.` namespace (A5), and no publisher's package id is in it.
+   - The revocation list's build hashes apply to unsigned packages too.
+5. **One chain check, over bytes.** Today's takes a folder and requires an add-in's entry assembly
+   (`PackageVerification.cs:35, 59`). The chain check moves out of it, takes the envelope's bytes, and serves add-ins,
+   packages and the suite envelopes a profile holds. Each envelope file is at most 1 MiB, enforced as it's read.
+6. **Links.** "Archive mode bits are ignored" (A1) means permissions. The file-type bits are read, and an entry they call a
+   link or a device is refused. The packages folder, and each folder HexIDE goes through inside it, is refused if it's a link.
+7. **Names.** An archive holding both `a` and `a/b` as files is refused.
+8. **One file handle from check to use.** The archive is opened once. The bytes whose digests are compared are the bytes
+   written to the staging folder.
+9. **At every start,** each installed package is verified again in full, against the revocation list already held and
+   without the network. A payload is parsed from the bytes that were hashed. A package that fails is listed as broken, with
+   the reason, and contributes nothing. Every start hashes all of it, so a package that holds only themes and keymaps may
+   expand to 16 MiB in total, not A1's 1 GiB. That can be raised later.
+10. **Revocation at install.** The host tries a fresh fetch, then falls back to the newest list held, as the first-start
+    change settled for any local file. The prompt gives that list's date.
+    - The background refresh starts when any package is installed. Today it starts only for add-ins
+      (`AddinRegistry.cs:147-149, 499`).
+    - When a refresh brings a list that revokes an installed package, its contributions are withdrawn at once. If the active
+      theme or keymap is one of them, the default takes its place, and the status bar says so.
+11. **The install prompt** is always shown, and is marked as a security prompt, which automation can't answer. It names the
+    package, its publisher or "unsigned", each contribution, and the version it replaces. Installing data needs no consent
+    record (A2).
+12. **Two IDEs, or one that dies half way.** Installing, uninstalling and the clean-up at start each take one lock on the
+    packages folder. The clean-up deletes staging folders and any version folder that no pointer names. An IDE that can't
+    take the lock skips the clean-up.
+13. **Recovery start and `--profile none`:** no package contributes anything, as loose packs don't (`ThemeService.cs:103`). The
+    list still works, so a package that breaks the IDE can be removed.
+14. **Payload readers keep their own rules.** An unknown colour key or command is logged and skipped, as the theme and keymap
+    specs require. A payload that isn't that kind of file at all refuses the package.
+15. **A package's theme can't hide a trust question.** A2 keeps a package from changing the wording, but nothing keeps a
+    theme from drawing a warning in its background's colour. On the surfaces #7491 keeps in the core look (its trust
+    surfaces and automation indicators), the colours are HexIDE's own light or dark ones, chosen by the theme's variant,
+    unless the active theme is one HexIDE ships. That covers a loose pack's and a profile's theme as well.
+
+**What this changes in A1 to A7:**
+- **A1:** "exactly six root files" becomes seven, or one for an unsigned package (3, 4). Mode bits are read for the file type
+  (6). A package of themes and keymaps has a smaller limit (9).
+- **A5 and A7, build metadata:** refused, as A5's version grammar and `PackageNames.cs:43` already have it. A7's sentences about
+  ordering build metadata no longer apply.
+- **A5, namespaces:** an id must start with one of the publisher's issued namespaces in full, and a namespace can be more than
+  one segment (`PublisherNamespaces.cs:29`). `local.` joins `hexide.` as a name no record can be issued.
+- **A7, loose packs:** "a loose pack with the same id" never happens. A loose pack's id is its file name, and a package's
+  contribution is `<packageId>/<contributionId>`. Both are listed. Replacing one with the other waits for A5's overrides.
+
+**In three parts,** each a security draft:
+1. **Core and the packer:** the chain check over bytes, the manifest reader, the archive reader with A1's limits, and a
+   packer verb that makes a `.hexpkg`. Nothing in the IDE uses them yet.
+2. **The store:** install, uninstall, the check at start, the lock, and the shared revocation refresh.
+3. **What the user sees:** the Options page, the prompt, and packages as a source of themes and keymaps.
+
 ### Digest spelling (illustrative schema)
 
 SHA-256 digests may be written in either case. The host normalises them to lower case on read and always

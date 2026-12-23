@@ -10,7 +10,7 @@ namespace HexIDE.Language;
 /// <remarks>
 /// Each reader it hands out looks the language up again on every call, so a reader taken before a registration arrives starts
 /// answering once it does, and one taken before it's withdrawn stops. A throw from the registered helper answers as though
-/// nothing were registered.
+/// nothing were registered, and so does one that hasn't answered within its time budget (#6180).
 /// </remarks>
 public interface ILanguageEditing
 {

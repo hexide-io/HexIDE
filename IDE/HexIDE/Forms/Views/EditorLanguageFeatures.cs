@@ -288,6 +288,11 @@ internal sealed class EditorLanguageFeatures : IDisposable
         _completionWindow?.Close();
     }
 
+    /// <summary>
+    /// Ends the snippet being filled in, if there is one: its field navigation, its linked fields and its choice picker.
+    /// </summary>
+    public void EndSnippet() => CompletionSnippet.Deactivate(area);
+
     public void CloseCompletionAndChoices()
     {
         CloseCompletion();

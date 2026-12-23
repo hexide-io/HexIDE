@@ -13,6 +13,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Compile Include="..\Shared\HiddenText.cs" Link="Shared\HiddenText.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Avalonia" />
         <PackageReference Include="Avalonia.Themes.Simple" />
         <PackageReference Include="Avalonia.AvaloniaEdit" />
@@ -33,6 +37,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\HexIDE.Core\HexIDE.Core.csproj" />
+        <ProjectReference Include="..\HexIDE.Chrome\HexIDE.Chrome.csproj" />
         <ProjectReference Include="..\HexIDE.Imaging\HexIDE.Imaging.csproj" />
         <ProjectReference Include="..\HexIDE.Pdf\HexIDE.Pdf.csproj" />
         <ProjectReference Include="..\HexIDE.Dap\HexIDE.Dap.csproj" />
