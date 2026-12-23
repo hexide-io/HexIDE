@@ -571,6 +571,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             && ics.implicitCallStmt_InStmt() is { } call && call.iCS_S_MembersCall() is { } members)
         {
             EnsureExpressionStack(valueStmt);
+            if (await TryGetQualifiedArg(call, members) is { } qualified)
+                return qualified;
             IByRefTarget? target = null;
             var memberValue = ValueOf(await ResolveImplicitCall(call, reference => target = reference), valueStmt);
             target ??= TryGetArgField(valueStmt);
@@ -1116,6 +1118,87 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             && !env.VariantParameters.Contains(name.GetText()))
             return arrayLocation;
         return null;
+    }
+
+    /// <summary>
+    /// A standard module's variable written with a qualifier as an argument, <c>Module2.G</c>, <c>Project1.Module2.G</c> or
+    /// <c>Project1.G</c>, with what the bare name gives a ByRef parameter to alias: its slot, its element or its field (#7920).
+    /// Null for anything else, a form's or a class's variable among them, which VB6 reads through the object and passes as a
+    /// copy (measured).
+    /// </summary>
+    private async Task<CallArg?> TryGetQualifiedArg(Antlr4.Runtime.ParserRuleContext call,
+        VB6Parser.ICS_S_MembersCallContext written)
+    {
+        var members = written.iCS_S_MemberCall();
+        if (written.dictionaryCallStmt() is not null || written.iCS_S_VariableOrProcedureCall() is not { } lead
+            || interpreter.ExecutionContext.TryInspectVariable(env, lead.GetText(), out _)
+            || !interpreter.TryResolveQualifier(lead.GetText(), out var qualifier))
+            return null;
+        var module = qualifier.Kind == BasicInterpreter.QualifierKind.Module ? qualifier.Module : null;
+        if (qualifier.Kind == BasicInterpreter.QualifierKind.Project)
+        {
+            if (members.Length > 1 && MemberArgs(members[0]) is null
+                && interpreter.TryResolveQualifier(MemberName(members[0]), out var inProject))
+            {
+                module = inProject.Kind == BasicInterpreter.QualifierKind.Module ? inProject.Module : null;
+                members = members[1..];
+            }
+            // `Project1.G`, whatever the caller's own names are. An ambiguous one is refused here.
+            else if (interpreter.ProjectExports?.TryGetOwner(MemberName(members[0]), out var exporter) == true)
+                module = exporter;
+        }
+        if (module is null)
+            return null;
+
+        var first = members[0];
+        var name = MemberName(first);
+        // Another module's Private variable isn't VB6's to pass. What a read makes of one is unchanged.
+        if (!module.PrePass.PublicVariables.Contains(name) && !ReferenceEquals(module, currentModule)
+            || !module.ModuleEnv.TryGetOwnVariableLocation(name, out var slot))
+            return null;
+        var state = interpreter.ExecutionContext.State;
+        if (state.IsConstant(slot) || state.IsReadOnly(slot)
+            || await interpreter.ReadVariable(module.ModuleEnv, name) is not (true, var held))
+            return null;
+
+        var indexed = first.iCS_S_ProcedureOrArrayCall();
+        if ((indexed?.typeHint() ?? first.iCS_S_VariableOrProcedureCall()?.typeHint()) is { } hint)
+            RefuseMismatchedVariableCharacter(slot, held, hint);
+        var value = held;
+        ArrayElementRef? element = null;
+        if (indexed is not null)
+        {
+            // `Module2.A()` is the whole array. `Module2.A(1)` is its element, with the subscripts evaluated once.
+            if (held.Value is not VBArray array || indexed.dictionaryCallStmt() is not null)
+                return null;
+            switch (ParenGroups(indexed))
+            {
+                case [null] when members.Length == 1 && state.IsDeclaredArray(slot):
+                    break;
+                // Only a Type's element has a field to alias, and the subscripts mustn't be evaluated for one that hasn't,
+                // nor for an array in a Variant, whose fields are reached as copies.
+                case [{ } subscripts] when members.Length == 1
+                    || array.ElementType == Vb6Value.ValueType.UserDefinedType && !state.IsVariant(slot) && !held.HeldAsVariant:
+                    (value, element) = await ReadArgElement(held, array, subscripts, call);
+                    break;
+                default:
+                    return null;
+            }
+        }
+        else if (first.iCS_S_VariableOrProcedureCall()?.dictionaryCallStmt() is not null)
+            return null;
+
+        if (members.Length == 1)
+            return element is not null ? new CallArg(value, null, element) : new CallArg(value, slot);
+
+        // `Module2.R.X`, `Module2.U(1).X`: a field of a Type the module holds. A Variant's Type is reached as a copy.
+        if (value.Value is not VbUdt || state.IsVariant(slot) || value.HeldAsVariant)
+            return null;
+        IByRefTarget? target = null;
+        value = await GetUdtField(value, members[1..], call, reference => target = reference);
+        if (target is UdtFieldRef field && element is null && members.Length == 2 && !state.HasRefTarget(slot))
+            field.PointerOwner = new SlotRef(state, slot);
+        return new CallArg(value, null, target);
     }
 
     // A UDT field written as an argument (`u.l`, `u.inner.y`): the Type instance holding it and its name, so a ByRef
@@ -2885,7 +2968,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         }
 
         memberName = module.PrePass.ResolveEnumMemberName(memberName);
-        if (await interpreter.ReadVariable(module.ModuleEnv, memberName) is (true, var v))
+        // Its own only: the module's environment also finds another module's Public name, which `Module1.G` doesn't mean. VB6
+        // doesn't compile that (measured, #7920).
+        if (module.ModuleEnv.TryGetOwnVariableLocation(memberName, out _)
+            && await interpreter.ReadVariable(module.ModuleEnv, memberName) is (true, var v))
         {
             if (memberHint is not null && module.ModuleEnv.TryGetVariableLocation(memberName, out var memberLocation))
                 RefuseMismatchedVariableCharacter(memberLocation, v, memberHint);
@@ -2974,11 +3060,15 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     foreach (var args in groups.Skip(1))
                         current = await IndexUdtField(current, await EvaluateCallArgs(args), ctx);
             }
-            else if (m.iCS_S_VariableOrProcedureCall() is { } field
-                && (field.typeHint() is not null || field.dictionaryCallStmt() is not null))
+            else if (m.iCS_S_VariableOrProcedureCall()?.dictionaryCallStmt() is not null)
                 captureReference = null;
-            else if (m == members[^1])
-                captureReference?.Invoke(new UdtFieldRef(bag, fieldName));
+            else if (m == members[^1] && captureReference is not null)
+            {
+                // `Bump R.X&` passes the field, its character checked against the field's type, as `Bump G&` is (#742).
+                if (m.iCS_S_VariableOrProcedureCall()?.typeHint() is { } hint)
+                    RefuseMismatchedStorageCharacter(bag.DeclaredTypeOf(fieldName), hint);
+                captureReference(new UdtFieldRef(bag, fieldName));
+            }
         }
         return current;
     }
