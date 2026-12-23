@@ -36,9 +36,9 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
 
     /// <summary>
     /// How the border is drawn, translated from VB6's <c>BorderStyle</c> and <c>Appearance</c> by the
-    /// component class. Both are design-time-only in VB6, so translating once at instantiation loses
-    /// nothing — and the previous template hardcoded <c>Sunken</c>/<c>2</c>, which drew a 3-D border around
-    /// a PictureBox the file said was flat and borderless.
+    /// component class. Runtime changes to <c>BorderStyle</c> on an AutoSize box with a picture use the
+    /// same translation with the saved <c>Appearance</c> (#922). The previous template hardcoded
+    /// <c>Sunken</c>/<c>2</c>, which drew a 3-D border around a PictureBox the file said was flat and borderless.
     /// </summary>
     public static readonly StyledProperty<ClassicBorderStyle> ClientBorderStyleProperty =
         AvaloniaProperty.Register<VBPictureBox, ClassicBorderStyle>(nameof(ClientBorderStyle), ClassicBorderStyle.Sunken);
@@ -70,8 +70,11 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
         AvaloniaProperty.Register<VBPictureBox, IImage?>(nameof(Picture));
 
     public bool AutoSize { get; set; }
+    internal VBAppearance LoadedAppearance { get; init; } = VBAppearance._3D;
     internal VBAlign? LoadedAlign { get; set; }
     internal bool IsInFrame => Parent is Canvas host && VBEnabled.ContainerOrParent(host) is VBFrame;
+    internal bool IsOnMdiForm => RuntimePaint.Form(this) is MdiChildFrame or { Context.IsMdiForm: true };
+    internal bool PictureClearedWithNothing { get; private set; }
 
     private bool applyingAlignedBounds;
 
@@ -100,9 +103,16 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
             if (AutoSize)
                 MdiFormLayout.Of(this)?.RefuseRightBoxChange(this, "AutoSize");
             var size = AutoSize ? PictureBoxComponentClass.AutoSizePixels(value, ClientBorderStyle) : null;
+            PictureClearedWithNothing = false;
             SetValue(PictureDataProperty, value);
             ApplyAutoSize(size);
         }
+    }
+
+    internal void ClearRuntimePicture()
+    {
+        PictureData = null;
+        PictureClearedWithNothing = true;
     }
 
     internal void SetRuntimeAutoSize(bool value)
@@ -113,9 +123,27 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
         ApplyAutoSize(size);
     }
 
+    internal bool TrySetRuntimeBorderStyle(VBBorder border)
+    {
+        if (!AutoSize || IsOnMdiForm || LoadedAlign is not (null or VBAlign.vbNone or VBAlign.vbAlignTop)
+            || (LoadedAlign == VBAlign.vbAlignTop && FormPictureBoxLayout.Of(this) is null))
+            return false;
+
+        var (style, inset) = PictureBoxComponentClass.ClientBorder(border, LoadedAppearance);
+        if (style == ClientBorderStyle || PictureBoxComponentClass.AutoSizePixels(PictureData, style) is not { } fitted)
+            return false;
+
+        ClientBorderStyle = style;
+        ClientInset = inset;
+        ApplyAutoSize(fitted);
+        return true;
+    }
+
     private void ApplyAutoSize(Size? size)
     {
         if (size is not { } fitted)
+            return;
+        if (FormPictureBoxLayout.Of(this)?.TryFitTopBox(this, fitted.Height) == true)
             return;
         Width = fitted.Width;
         Height = fitted.Height;

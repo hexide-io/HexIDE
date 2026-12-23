@@ -2,7 +2,9 @@ using System.IO;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Headless.XUnit;
+using Classic.Avalonia.Theme;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Interpreter;
@@ -117,17 +119,103 @@ public class PictureBoxAutoSizeTests
     }
 
     [AvaloniaTheory]
-    [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
     public void Runtime_unmeasured_picture_conversions_refuse(int kind)
     {
         var box = (VBPictureBox)PictureBoxComponentClass.Instance.Instantiate(
             new ComponentInstance(PictureBoxComponentClass.Instance, "Picture1"));
-        var value = kind switch { 0 => Vb6Value.Nothing, 1 => new Vb6Value(1), _ => new Vb6Value("picture") };
+        var value = kind == 1 ? new Vb6Value(1) : new Vb6Value("picture");
         Action assign = () => AvaloniaInteroperability.TrySet(box, VBProperties.PictureProperty, value);
         assign.Should().Throw<NotImplementedException>();
         box.PictureData.Should().BeNull();
+    }
+
+    [AvaloniaFact]
+    public async Task Runtime_clearing_a_fitted_picture_keeps_size_and_the_next_picture_fits()
+    {
+        var source = FormWithPictureBox("AutoSize = -1");
+        var (_, canvas, ctx, env) = ContainerRuntimeHarness.Spawn(source,
+            FrxDeserializer.Read(PictureLimitTests.Record(Bitmap32By16()), source));
+        var box = (VBPictureBox)ContainerRuntimeHarness.Child(canvas, "Picture1");
+        box.Picture.Should().NotBeNull();
+
+        await ContainerRuntimeHarness.Run(ctx, env, "Set Picture1.Picture = Nothing\r\n");
+
+        box.PictureData.Should().BeNull();
+        box.Picture.Should().BeNull();
+        AssertRuntimeSize(box, 540, 300);
+        var scale = await ContainerRuntimeHarness.Run(ctx, env, "Debug.Print Picture1.ScaleWidth & \"|\" & Picture1.ScaleHeight\r\n");
+        scale.Single().Value.Should().Be("480|240");
+
+        var path = Path.Join(Path.GetTempPath(), Guid.NewGuid() + ".bmp");
+        try
+        {
+            await File.WriteAllBytesAsync(path, BitmapOfSize(100, 50), TestContext.Current.CancellationToken);
+            await ContainerRuntimeHarness.Run(ctx, env, $"Set Picture1.Picture = LoadPicture({LoadPictureFileTests.Literal(path)})\r\n");
+            box.Picture.Should().NotBeNull();
+            AssertRuntimeSize(box, 1560, 810);
+            var picture = await ContainerRuntimeHarness.Run(ctx, env, "Debug.Print Picture1.Picture.Type\r\n");
+            picture.Single().Value.Should().Be((short)1);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [AvaloniaFact]
+    public async Task Runtime_picture_read_after_setting_nothing_refuses()
+    {
+        var source = FormWithPictureBox("AutoSize = -1");
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(source,
+            FrxDeserializer.Read(PictureLimitTests.Record(Bitmap32By16()), source));
+        await ContainerRuntimeHarness.Run(ctx, env, "Set Picture1.Picture = Nothing\r\n");
+
+        Func<Task> read = () => ContainerRuntimeHarness.Run(ctx, env, "Debug.Print Picture1.Picture.Type\r\n");
+        await read.Should().ThrowAsync<NotImplementedException>().WithMessage("*PictureBox.Picture*#922*");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, 540, 300, ClassicBorderStyle.Sunken, 2)]
+    [InlineData(0, 510, 270, ClassicBorderStyle.Thin, 1)]
+    public async Task Runtime_border_style_refits_the_picture(int appearance, int width, int height,
+        ClassicBorderStyle border, int inset)
+    {
+        var source = FormWithPictureBox($"AutoSize = -1\n      Appearance = {appearance}");
+        var (_, canvas, ctx, env) = ContainerRuntimeHarness.Spawn(source,
+            FrxDeserializer.Read(PictureLimitTests.Record(Bitmap32By16()), source));
+        var box = (VBPictureBox)ContainerRuntimeHarness.Child(canvas, "Picture1");
+        AssertRuntimeSize(box, width, height);
+        var picture = box.Picture;
+        const string readScale = "Debug.Print Picture1.ScaleWidth & \"|\" & Picture1.ScaleHeight\r\n";
+
+        var borderlessScale = await ContainerRuntimeHarness.Run(ctx, env, "Picture1.BorderStyle = 0\r\n" + readScale);
+
+        box.ClientBorderStyle.Should().Be(ClassicBorderStyle.None);
+        box.ClientInset.Should().Be(new Thickness(0));
+        AssertRuntimeSize(box, 480, 240);
+        borderlessScale.Single().Value.Should().Be("480|240");
+
+        var borderedScale = await ContainerRuntimeHarness.Run(ctx, env, "Picture1.BorderStyle = 1\r\n" + readScale);
+
+        box.ClientBorderStyle.Should().Be(border);
+        box.ClientInset.Should().Be(new Thickness(inset));
+        box.Picture.Should().BeSameAs(picture);
+        AssertRuntimeSize(box, width, height);
+        borderedScale.Single().Value.Should().Be("480|240");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("", true)]
+    [InlineData("AutoSize = -1", false)]
+    public async Task Runtime_border_style_refuses_without_autosize_and_a_picture(string properties, bool hasPicture)
+    {
+        var source = FormWithPictureBox(properties, hasPicture: hasPicture);
+        var (_, canvas, ctx, env) = ContainerRuntimeHarness.Spawn(source,
+            hasPicture ? FrxDeserializer.Read(PictureLimitTests.Record(Bitmap32By16()), source) : null);
+        var box = (VBPictureBox)ContainerRuntimeHarness.Child(canvas, "Picture1");
+        Func<Task> assign = () => ContainerRuntimeHarness.Run(ctx, env, "Picture1.BorderStyle = 0\r\n");
+
+        await assign.Should().ThrowAsync<NotImplementedException>().WithMessage("PictureBox.BorderStyle is not implemented (#7123)");
+        AssertRuntimeSize(box, 1575, 1215);
     }
 
     [AvaloniaTheory]
@@ -275,14 +363,14 @@ public class PictureBoxAutoSizeTests
         readHeight.Value.Should().Be((float)height);
     }
 
-    private static string FormWithPictureBox(string properties, bool inFrame = false) => $"""
+    private static string FormWithPictureBox(string properties, bool inFrame = false, bool hasPicture = true) => $"""
         VERSION 5.00
         Begin VB.Form Form1
            {(inFrame ? "Begin VB.Frame Frame1" : "")}
            Begin VB.PictureBox Picture1
               Width           =   1575
               Height          =   1215
-              Picture         =   "Form1.frx":0000
+              {(hasPicture ? """Picture         =   "Form1.frx":0000""" : "")}
               {properties}
            End
            {(inFrame ? "End" : "")}
@@ -312,7 +400,7 @@ public class PictureBoxAutoSizeTests
 
     internal static byte[] Bitmap() => BitmapOfSize(40, 30);
 
-    private static byte[] Bitmap32By16() => BitmapOfSize(32, 16);
+    internal static byte[] Bitmap32By16() => BitmapOfSize(32, 16);
 
     private static byte[] BitmapOfSize(int width, int height)
     {

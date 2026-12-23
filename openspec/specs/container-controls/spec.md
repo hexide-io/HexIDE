@@ -588,7 +588,8 @@ SHALL apply when code turns AutoSize on with a supported picture already present
 
 ### Requirement: Runtime PictureBox dimensions SHALL persist until the next AutoSize fit
 Clearing with LoadPicture(), enabling AutoSize without a picture and assigning True again SHALL keep the
-dimensions. Explicit Width, Height and Move assignments SHALL hold until the next fit.
+dimensions. Outside an MDI form or child, Set Picture = Nothing SHALL also keep the dimensions.
+Explicit Width, Height and Move assignments SHALL hold until the next fit.
 
 #### Scenario: Assigning and clearing a bitmap
 - **GIVEN** an AutoSize PictureBox with the default border
@@ -597,6 +598,13 @@ dimensions. Explicit Width, Height and Move assignments SHALL hold until the nex
 - **AND** with no border they read 600 and 450 twips
 - **WHEN** code assigns Width 3000 and clears the picture with LoadPicture()
 - **THEN** Width remains 3000 and Height stays unchanged
+
+#### Scenario: Setting a fitted PictureBox's picture to Nothing
+- **GIVEN** a fitted PictureBox outside an MDI form or child
+- **WHEN** code sets Picture to Nothing
+- **THEN** the picture clears without an error and the outer and client dimensions stay unchanged
+- **AND** reading Picture refuses with #922 until a picture is assigned
+- **AND** assigning a supported picture fits the box again
 
 ### Requirement: A saved AutoSize PictureBox SHALL fit at load in the measured cases
 At load, a PictureBox directly on a VB.Form SHALL fit its saved picture in the model when AutoSize is True,
@@ -607,6 +615,32 @@ dimensions.
 - **GIVEN** an undocked AutoSize PictureBox directly on a VB.Form with a 32 by 16 pixel bitmap and the default border
 - **WHEN** the form loads with a saved size of 1575 by 1215 twips
 - **THEN** the designer and runtime receive the fitted size and the next save writes 540 by 300 twips
+
+### Requirement: A running top-aligned PictureBox SHALL fit within its form's layout
+An AutoSize PictureBox with Align 1 directly on an ordinary form SHALL fit its height when loading a
+supported saved picture, receiving a supported picture or enabling AutoSize with a supported picture.
+The width comes from the ordinary form's aligned layout, which also places the controls below it.
+
+#### Scenario: Fitting a top-aligned PictureBox
+- **GIVEN** an ordinary form with a client width of 12000 twips and a top-aligned PictureBox saved at 12015 by 1215 twips
+- **WHEN** the running PictureBox fits a 32 by 16 pixel bitmap with its 3-D Fixed Single border
+- **THEN** Width and Height read 12000 and 300 twips and ScaleWidth and ScaleHeight read 11940 and 240 twips
+
+### Requirement: A BorderStyle change on a fitted PictureBox SHALL refit its picture
+A runtime change between BorderStyle 0 and 1 SHALL redraw the border and refit an AutoSize PictureBox with a
+supported picture outside an MDI form or child. This applies to unaligned boxes and top-aligned boxes in the
+ordinary form's layout. BorderStyle 1 uses the saved Appearance.
+Assignments without AutoSize or a picture SHALL continue to refuse as not implemented.
+
+#### Scenario: Removing and restoring the Fixed Single border
+- **GIVEN** an undocked AutoSize PictureBox fitted to a 32 by 16 pixel bitmap
+- **WHEN** code changes BorderStyle from 1 to 0
+- **THEN** Width and Height read 480 and 240 twips
+- **WHEN** code restores BorderStyle 1
+- **THEN** Width and Height read 540 and 300 twips with 3-D Appearance, or 510 and 270 twips with flat Appearance
+- **AND** ScaleWidth and ScaleHeight read 480 and 240 twips after each change
+
+[VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/autosize-on-a-label-and-a-picturebox.md), [#922](https://github.com/hexide-io/HexIDE/issues/922).
 
 ### Requirement: Runtime Picture and DragIcon retain assigned Picture objects
 A PictureBox and an Image SHALL return the retained Picture object on each read for the cases below.

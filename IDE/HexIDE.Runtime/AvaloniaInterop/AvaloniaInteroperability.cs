@@ -367,11 +367,24 @@ public static class AvaloniaInteroperability
         }
         if (control is VBPictureBox box && ReferenceEquals(property, VBProperties.PictureProperty))
         {
+            if (byReference && value == Vb6Value.Nothing && !box.IsOnMdiForm)
+            {
+                box.ClearRuntimePicture();
+                controlPictures.Remove(box);
+                return true;
+            }
             if (value.Value is not PanelPicture picture)
                 throw UnmeasuredAssignment(property, value);
             box.PictureData = picture.DrawingBytes;
             RememberPicture(box, box.PictureData, value, byReference);
             return true;
+        }
+        if (control is VBPictureBox borderedBox && ReferenceEquals(property, VBProperties.BorderStyleProperty)
+            && value.Value is byte or int or long)
+        {
+            var border = Convert.ToInt64(value.Value);
+            if (border is 0 or 1 && borderedBox.TrySetRuntimeBorderStyle((VBBorder)border))
+                return true;
         }
         // #7168: a Frame ignores its PictureBox's Align assignment. Keep the refusal for unmeasured conversions.
         if (ReferenceEquals(property, VBProperties.AlignProperty)
@@ -641,6 +654,8 @@ public static class AvaloniaInteroperability
         }
         if (ReferenceEquals(property, VBProperties.PictureProperty) && c is VBPictureBox or VBImage)
         {
+            if (c is VBPictureBox { PictureClearedWithNothing: true })
+                throw new NotImplementedException("Reading PictureBox.Picture after Set Picture = Nothing is not implemented (#922)");
             value = new Vb6Value(PictureOf(c, c is VBPictureBox box ? box.PictureData : ((VBImage)c).Picture));
             return true;
         }

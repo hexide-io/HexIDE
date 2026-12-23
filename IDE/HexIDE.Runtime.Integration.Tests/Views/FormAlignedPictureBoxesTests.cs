@@ -52,6 +52,43 @@ public class FormAlignedPictureBoxesTests
         Form1.ReadBoxes
         """;
 
+    // #922, oracle PR #6663: the top box fits the picture's height and spans the form.
+    [AvaloniaTheory]
+    [InlineData("AutoSize = -1\n      Picture = \"Form1.frx\":0000", "")]
+    [InlineData("Picture = \"Form1.frx\":0000", "Picture1.AutoSize = True")]
+    [InlineData("AutoSize = -1", "Set Picture1.Picture = Picture2.Picture")]
+    public void AutoSize_fits_the_top_box_height_and_moves_the_box_below(string properties, string assignment)
+    {
+        var blocks = string.Join("\n", Picture(1, 1, 0, 12015, 1215, extra: properties),
+            Picture(2, 3, 1, 900, 1800, top: 1215, extra: """Picture = "Form1.frx":0000"""));
+        var run = Run(blocks, "Form1.Show", load: $$"""
+            {{assignment}}
+            Debug.Print "fit|" & Picture1.Width & "|" & Picture1.Height & "|" & Picture1.ScaleWidth & "|" & Picture1.ScaleHeight & "|" & Picture2.Top
+            """, menu: false, boxes: 2, clientWidth: 12000, frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()));
+
+        run.Log.Should().ContainSingle(line => line.StartsWith("fit|", StringComparison.Ordinal))
+            .Which.Should().Be("fit|12000|300|11940|240|300");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, 1, "480|240")]
+    [InlineData(1, 3, "32|16")]
+    [InlineData(1.5, 1, "480|240")]
+    [InlineData(1.5, 3, "32|16")]
+    public void Unaligned_autosize_fits_both_sides_and_preserves_scale_units(double scaling, int scaleMode, string scale)
+    {
+        var run = Run(Picture(1, 0, 0, 1575, 1215, extra: $"""
+            Picture = "Form1.frx":0000
+            ScaleMode = {scaleMode}
+            """), "Form1.Show", load: """
+            Picture1.AutoSize = True
+            Debug.Print "fit|" & Picture1.Width & "|" & Picture1.Height & "|" & Picture1.ScaleWidth & "|" & Picture1.ScaleHeight
+            """, scaling: scaling, menu: false, boxes: 1, frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()));
+
+        run.Log.Should().ContainSingle(line => line.StartsWith("fit|", StringComparison.Ordinal))
+            .Which.Should().Be("fit|540|300|" + scale);
+    }
+
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(1.5)]
@@ -861,7 +898,7 @@ public class FormAlignedPictureBoxesTests
 
     private static MDIChildRuntimeTests.Result Run(string blocks, string main, string load = "", double scaling = 1,
         bool menu = true, bool logActivation = false, int boxes = 3, Action<VBFormRuntime>? input = null,
-        bool expectRefusal = false)
+        bool expectRefusal = false, int clientWidth = 4560, byte[]? frx = null)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = true };
         var handlers = new List<string>();
@@ -880,7 +917,7 @@ public class FormAlignedPictureBoxesTests
         var source = $"""
             VERSION 5.00
             Begin VB.Form Form1
-               ClientWidth = 4560
+               ClientWidth = {clientWidth}
                ClientHeight = 3015
             {blocks}
             {(menu ? Menu : "")}
@@ -906,7 +943,9 @@ public class FormAlignedPictureBoxesTests
 
             {string.Join("\n", handlers)}
             """;
-        project.AddForm(new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"), new Sink())!);
+        source = source.ReplaceLineEndings("\r\n");
+        project.AddForm(new FormDeserializer().Deserialize(project, source, new Sink(),
+            frxBlobs: frx is null ? null : FrxDeserializer.Read(frx, source))!);
         var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
         module.UpdateCode(("Sub Main()\n" + main + "\nEnd Sub\n").ReplaceLineEndings("\r\n"));
         project.AddModule(module);

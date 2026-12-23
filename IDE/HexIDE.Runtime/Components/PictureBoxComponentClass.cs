@@ -36,15 +36,17 @@ public class PictureBoxComponentClass : ComponentBaseClass
 
     protected override Control InstantiateInternal(ComponentInstance instance)
     {
+        var appearance = instance.GetPropertyOrDefault(AppearanceProperty);
         var (borderStyle, inset) = ClientBorder(
             instance.GetPropertyOrDefault(BorderStyleProperty),
-            instance.GetPropertyOrDefault(AppearanceProperty));
+            appearance);
 
         var box = new VBPictureBox()
         {
             ChildHost = CreateChildHost(),
             ClientBorderStyle = borderStyle,
             ClientInset = inset,
+            LoadedAppearance = appearance,
             [AttachedProperties.BackColorProperty] = instance.GetPropertyOrDefault(BackColorProperty),
             [AttachedProperties.ForeColorProperty] = instance.GetPropertyOrDefault(ForeColorProperty),
             [AttachedProperties.FontProperty] = instance.GetPropertyOrDefault(FontProperty),
