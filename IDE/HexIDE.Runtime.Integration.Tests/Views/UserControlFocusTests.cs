@@ -48,7 +48,7 @@ public class UserControlFocusTests
         Tab inside m1 | m1 | UCm.TextA Validate; UCm.TextA LostFocus; UCm.TextB GotFocus
         Text2, then Form1.m1.SetFocus | m1 | UCm EnterFocus; Text2 LostFocus; m1 GotFocus; UCm.TextA GotFocus
         click m1's TextB | m1 | UCm.TextA Validate; UCm.TextA LostFocus; UCm.TextB GotFocus
-        click m1's own area, the focus in its TextB | m1 | 
+        click m1's own area, the focus in its TextB | m1 |
         Text2, then click m1's own area, the focus in Text2 | m1 | Text2 Validate; UCm EnterFocus; Text2 LostFocus; m1 GotFocus; UCm.TextA GotFocus
         click m2's TextB, the focus in m1 | m2 | UCm.TextA Validate; m1 Validate; UCm EnterFocus; UCm.TextA LostFocus; UCm ExitFocus; m1 LostFocus; m2 GotFocus; UCm.TextB GotFocus
         click m2's CommandC | m2 | UCm.TextB Validate; UCm.TextB LostFocus; UCm.CommandC GotFocus; UCm.CommandC Click
@@ -89,7 +89,7 @@ public class UserControlFocusTests
             run.Call("Which");
             logged.Add($"{step} | {run.Printed[^1]} | {events}".TrimEnd());
         }
-        string.Join("\n", logged).Should().Be(string.Join("\n", Steps.Split('\n', StringSplitOptions.TrimEntries)));
+        string.Join("\n", logged.Select(line => line.TrimEnd())).Should().Be(string.Join("\n", Steps.Split('\n', StringSplitOptions.TrimEntries)));
         run.Errors.Should().BeEmpty();
     }
 
