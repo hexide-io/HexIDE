@@ -31,6 +31,20 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
     void IRuntimeFormView.ControlFocused(Control control) => ControlFocused(control);
     void IRuntimeFormView.BlurControl(Control? next) => BlurControl(next);
     void IRuntimeFormView.RestoreControlFocus() => RestoreControlFocus();
+    Control? IRuntimeFormView.FocusedControl => focusedControl;
+
+    bool IRuntimeFormView.FocusMoved(Control? control)
+    {
+        if (control is not null)
+            ActiveControl = nativeFocusControl = control;
+        if (!ReferenceEquals(windowContext.Program?.ActiveForm, windowContext.FormInstance))
+            return false;
+        if (control is not null)
+            windowContext.MdiWorkspace?.ActiveChild?.BlurControl();
+        focusedControl = control;
+        return true;
+    }
+
     IDisposable IRuntimeFormView.ResizeOnce() => ResizeOnce();
     Window IRuntimeFormView.NativeWindow => this;
     void IRuntimeFormView.ShowModalForm(Window? owner) => ShowModalForm(owner);
@@ -59,13 +73,19 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
             ActiveControl = next;
         var previous = focusedControl;
         focusedControl = null;
-        if (previous is not null)
+        if (previous is VBUserControl left)
+            UserControlFocus.Leave(this, left);
+        else if (previous is not null)
             PressOrder.Raise(() => previous.ExecuteSub(ComponentBaseClass.LostFocusEvent));
     }
 
     internal void RestoreControlFocus()
     {
-        if (ActiveControl is { } control && ReferenceEquals(control, nativeFocusControl))
+        if (ActiveControl is not { } control || !ReferenceEquals(control, nativeFocusControl))
+            return;
+        if (control is VBUserControl back)
+            UserControlFocus.Return(this, back);
+        else
             ControlFocused(control);
     }
 
@@ -89,7 +109,9 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
                 return found;
             if (element is IRuntimeFormView)
                 return null;
-            if (found is null && element is Control control && FormControls.TryOf(control, out _))
+            // A control inside a UserControl isn't the form's: the UserControl is (measured, #8063).
+            if ((found is null || element is VBUserControl uc && UserControlFocus.IsPartOf(found, uc)) && element is Control control
+                && FormControls.TryOf(control, out _))
                 found = control;
         }
         return null;

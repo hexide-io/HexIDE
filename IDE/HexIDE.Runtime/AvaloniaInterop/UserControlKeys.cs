@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -19,7 +20,7 @@ internal static class UserControlKeys
         var hasUserControls = form.All.Any(UserControlMembers.IsUserControl);
         // Keep valid file indices, including holes left by controls with no TabIndex. Out-of-range indices take
         // the free places in form order, as cmdOut (17 -> 3) and Command1 (16 -> 8) did in the measured probe.
-        var indexed = form.All.Where(TabOrder.HasTabIndex).ToList();
+        var indexed = form.All.Where(c => TabOrder.HasTabIndex(c) || TabOrder.Get(c) < int.MaxValue).ToList();   // A grid's saved one counts too.
         var used = indexed.Where(c => TabOrder.Get(c) < indexed.Count).Select(TabOrder.Get).ToHashSet();
         foreach (var control in indexed.Where(c => hasUserControls && TabOrder.Get(c) >= indexed.Count))
         {
@@ -56,7 +57,8 @@ internal static class UserControlKeys
             bool Eligible(Control c) => c.Focusable && c.IsEffectivelyEnabled && Shows(c);
             Control? After(Control from, bool tab = false) => order.Skip(order.IndexOf(from) + 1).Concat(order.Take(order.IndexOf(from) + 1))
                 .FirstOrDefault(c => Eligible(c) && (!tab || TabOrder.GetTabStop(c)));
-            if (hasUserControls && e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None && focused is not null && After(focused, tab: true) is { } next)
+            if (hasUserControls && e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift && focused is not null
+                && Next(form, UserControlFocus.Path(TopLevel.GetTopLevel(root)?.FocusManager?.GetFocusedElement()), back: e.KeyModifiers == KeyModifiers.Shift) is { } next)
             {
                 e.Handled = true;
                 next.Focus(NavigationMethod.Tab);
@@ -139,9 +141,29 @@ internal static class UserControlKeys
         }, RoutingStrategies.Tunnel);
     }
 
+    // Tab goes through a UserControl's own controls, and on from the last to the form's next. Shift+Tab goes back the same way, and into a
+    // UserControl at its first control too (measured, #8063).
+    private static Control? Next(FormControls form, List<Control> path, bool back)
+    {
+        for (var level = path.Count - 1; level >= 0; level--)
+        {
+            var controls = level == 0 ? form : (path[level - 1] as VBUserControl)?.Context?.FormInstance?.Controls;
+            // Two controls with one TabIndex go in file order.
+            var order = (controls?.All ?? []).OrderBy(TabOrder.Get).ToList();
+            var place = order.IndexOf(path[level]);
+            var stops = UserControlFocus.Stops(controls).Where(c => !ReferenceEquals(c, path[level])).ToList();
+            var next = back ? stops.FindLast(c => order.IndexOf(c) < place) : stops.Find(c => order.IndexOf(c) > place);
+            if (level == 0)
+                next ??= back ? stops.LastOrDefault() : stops.FirstOrDefault();
+            if (next is not null)
+                return next;
+        }
+        return null;
+    }
+
     // A hidden Frame or PictureBox stays visible to Avalonia, so that what it holds keeps running (VBVisibility). Neither it nor
     // anything in it answers a key or takes the focus.
-    private static bool Shows(Control control)
+    internal static bool Shows(Control control)
     {
         if (!control.IsEffectivelyVisible)
             return false;

@@ -288,11 +288,23 @@ public class VBWindowContext : IModuleExecutionRoot
         FirstFocusableControl()?.Focus();
     }
 
+    // With a UserControl on the form, not one inside it: its TabIndex is its own (#8063).
     internal Control? FirstFocusableControl() =>
-        Window?.GetLogicalDescendants().OfType<Control>()
+        Window is null ? null
+        : EnsureInstance().Controls is { } own && own.All.Any(UserControlMembers.IsUserControl) ? UserControlFocus.Stops(own).FirstOrDefault()
+        : Window.GetLogicalDescendants().OfType<Control>()
             .Where(c => TabOrder.HasTabStop(c) && TabOrder.GetTabStop(c)
                 && c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
             .OrderBy(TabOrder.Get).FirstOrDefault();
+
+    /// <summary>The form is shown for the first time: a UserControl that is to have its focus is entered before Activate (measured, #8063).</summary>
+    internal void EnterFirstControl()
+    {
+        // An MDI form finds its child's controls too, and the child enters its own.
+        if (!initiallyFocused && Window is IRuntimeFormView view && FirstFocusableControl() is VBUserControl first
+            && ReferenceEquals(first.GetLogicalAncestors().OfType<IRuntimeFormView>().FirstOrDefault(), view))
+            UserControlFocus.Entering(view, first);
+    }
 
     private bool formFocused;
 
@@ -517,6 +529,10 @@ public class VBWindowContext : IModuleExecutionRoot
     // Set while QueryUnload and Unload run. An Unload from inside them does nothing, as in VB6 (measured).
     private bool unloading;
 
+    /// <summary>The form is unloading, and a UserControl in it is being told that it lost the focus: ActiveControl is Nothing by then (measured, #8063).</summary>
+    internal bool LettingGoOfFocus { get; private set; }
+
+
     // Set once the form has unloaded and until its Terminate has run, which waits for the handler that unloaded it.
     private bool terminatePending;
 
@@ -595,6 +611,21 @@ public class VBWindowContext : IModuleExecutionRoot
 
     private async Task CompleteUnload(VbObject form)
     {
+        if (Window is IRuntimeFormView leaving)
+        {
+            // An Unload of the form in one of these does nothing, as in its own Unload (measured, #8063).
+            var before = unloading;
+            unloading = LettingGoOfFocus = true;
+            try
+            {
+                await UserControlFocus.Unloading(leaving);
+            }
+            finally
+            {
+                unloading = before;
+                LettingGoOfFocus = false;
+            }
+        }
         form.FormLoaded = false;
         await StopControls();
         form.FormUnloaded = true;

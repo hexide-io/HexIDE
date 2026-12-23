@@ -3615,6 +3615,41 @@ form inside its Validate SHALL raise error 365.
 - **THEN** the button has MouseDown and the focus once the handler allows it, and no Click
 - **AND** the next click anywhere is an ordinary one
 
+### Requirement: A UserControl gives the focus to its first control
+
+A UserControl that gets the focus from Tab, Shift+Tab, SetFocus or a click on its own area SHALL give it to the first control in it that is a stop for
+Tab, or leave it with the one that has it already. Tab SHALL go through the controls in it, then on to the form's next. The form's ActiveControl SHALL be the
+UserControl, from the move on. A move SHALL raise EnterFocus for each UserControl entered, the innermost first, then the LostFocus and ExitFocus events going
+out, then the GotFocus events going in. A windowless UserControl SHALL raise its EnterFocus after its GotFocus instead. A handler that moves the focus on SHALL
+cut none of a move's events short: those of its own move SHALL follow them. Once the form has unloaded, none SHALL run but the LostFocus and ExitFocus of the
+UserControl that had the focus. Going to another of the program's forms SHALL raise the events going out before Deactivate, and coming back SHALL raise
+EnterFocus before that form's LostFocus and Deactivate, and the GotFocus events after Activate. From one MDI child to another, only the form's own LostFocus
+SHALL come before Deactivate, and the UserControl's own events after the other child's GotFocus. Screen.ActiveControl SHALL be the control the focus is going to
+before the first of these runs, and a handler that moves the focus on while a form comes back SHALL cut none of them short either. In the LostFocus and
+ExitFocus of a form that is unloading, its ActiveControl SHALL be Nothing, and unloading it again SHALL do nothing. Measured: `docs/vb6-fidelity-oracle/the-focus-inside-a-usercontrol.md` (#8063).
+
+#### Scenario: Typing after Tab
+
+- **WHEN** a person presses Tab into a UserControl that holds a TextBox, then types k
+- **THEN** the k is in the TextBox
+
+#### Scenario: From a TextBox to a UserControl
+
+- **WHEN** the focus moves from Text1 to UserControl1, which holds TextA
+- **THEN** UserControl_EnterFocus, Text1_LostFocus, UserControl1_GotFocus and TextA_GotFocus run in that order
+
+#### Scenario: A handler that sends the focus elsewhere
+
+- **WHEN** UserControl1_GotFocus runs `Text2.SetFocus`, on the way from Text1 to UserControl1, which holds TextA
+- **THEN** ActiveControl is Text2 at once
+- **AND** TextA_GotFocus still runs, then TextA_LostFocus, UserControl_ExitFocus, UserControl1_LostFocus and Text2_GotFocus
+
+#### Scenario: A handler that moves the focus on as its form comes back
+
+- **WHEN** Form2 is hidden, the focus goes back to TextB in Form1's UserControl1, and UserControl_EnterFocus runs `Form1.Text2.SetFocus`
+- **THEN** Form2's LostFocus and Deactivate, Form1's Activate, UserControl1_GotFocus and TextB_GotFocus still run
+- **AND** then TextB_LostFocus, UserControl_ExitFocus, UserControl1_LostFocus and Text2_GotFocus
+
 ### Requirement: A click raises MouseDown before the focus events
 
 A click that moves the focus SHALL raise the target's MouseDown, the old control's LostFocus, the new control's GotFocus, then a button's

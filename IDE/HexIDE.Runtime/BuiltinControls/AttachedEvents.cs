@@ -24,7 +24,8 @@ public static class AttachedEvents
     {
         InputElement.GotFocusEvent.AddClassHandler<T>((control, e) =>
         {
-            if (e is FocusChangedEventArgs moved
+            // Raised from here, an option's Click still comes after its GotFocus.
+            if (e is FocusChangedEventArgs moved && !UserControlFocus.Got(moved)
                 && OwnsTheFocus(control, moved.NewFocusedElement) && !OwnsTheFocus(control, moved.OldFocusedElement))
             {
                 if (control.GetLogicalAncestors().OfType<IRuntimeFormView>().FirstOrDefault() is { Context.Program: not null } form)
@@ -35,7 +36,7 @@ public static class AttachedEvents
         }, handledEventsToo: true);
         InputElement.LostFocusEvent.AddClassHandler<T>((control, e) =>
         {
-            if (e is FocusChangedEventArgs moved
+            if (e is FocusChangedEventArgs moved && !UserControlFocus.Takes(moved)
                 && OwnsTheFocus(control, moved.OldFocusedElement) && !OwnsTheFocus(control, moved.NewFocusedElement))
             {
                 if (control.GetLogicalAncestors().OfType<IRuntimeFormView>().FirstOrDefault()

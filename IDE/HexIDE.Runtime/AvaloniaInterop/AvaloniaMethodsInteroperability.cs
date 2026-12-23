@@ -229,6 +229,9 @@ public static class AvaloniaMethodsInteroperability
         if (view is not { IsShown: true } || form is null && (!c.IsEffectivelyVisible || !c.IsEffectivelyEnabled))
             throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
         view.ActivateForm();
+        // Some platforms report the activation later. The form is the active one once this returns (measured, #8063).
+        if (form is { HeldBy: null } and not MdiChildFrame)
+            view.Context.Program?.Activated(view.Context);
         if (form is null || form is MdiChildFrame { IsActive: true })
         {
             using var posting = view.Context.Loading ? null : view.Context.Events.Posting();

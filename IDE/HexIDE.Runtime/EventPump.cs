@@ -103,6 +103,7 @@ public sealed class EventPump : HexIDE.IDE.IProgramActivity
     // Every walk started and not finished, for a reply to tell the walks its action started from those it found.
     private readonly HashSet<Walk> live = [];
     private int posting;
+    private int together;
     private bool closed;
 
     // Completed when an event is queued, a pause is requested or the run ends, for a modal form's wait to wake on.
@@ -190,7 +191,7 @@ public sealed class EventPump : HexIDE.IDE.IProgramActivity
         if (closed)
             return;
         // Posted: it waits its turn behind the running walk, as a message Windows posts waits for the message loop.
-        if (posting > 0 && (topLevel > 0 || Current is not null))
+        if (posting > 0 && (topLevel > 0 || Current is not null) || together > 0 && topLevel == 0 && Current is null)
         {
             Enqueue(new Waiting(name, work, coalescing, scope));
             return;
@@ -278,6 +279,26 @@ public sealed class EventPump : HexIDE.IDE.IProgramActivity
     {
         posting++;
         return new PostingScope(this);
+    }
+
+    /// <summary>
+    /// While the returned scope is open, with nothing running, the events raised are queued, and then they run in turn. So what the
+    /// first one's handler posts comes after the last of them, as VB6's focus events do (measured, #8063). While a handler runs it
+    /// changes nothing.
+    /// </summary>
+    internal IDisposable Together()
+    {
+        together++;
+        return new TogetherScope(this);
+    }
+
+    private sealed class TogetherScope(EventPump pump) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (--pump.together == 0 && pump.topLevel == 0 && pump.Current is null && pump.Dequeue() is { } next)
+                pump.RunFrom(next).ListenErrors();
+        }
     }
 
     private sealed class PostingScope(EventPump pump) : IDisposable

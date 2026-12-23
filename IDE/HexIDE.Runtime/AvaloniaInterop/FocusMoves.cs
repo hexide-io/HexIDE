@@ -221,7 +221,7 @@ internal static class FocusMoves
         }
     }
 
-    private static bool CanTake(Control target) =>
+    internal static bool CanTake(Control target) =>
         target is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && target.IsAttachedToVisualTree();
 
     // Tab, an arrow and an access key move the focus by these two methods. SetFocus gives neither, and a press has been asked
