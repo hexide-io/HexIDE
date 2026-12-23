@@ -78,7 +78,7 @@ internal static class ControlMembers
         if (variable.Value is VBMSFlexGrid grid)
         {
             VBProps.RefuseIfRemoved(grid);
-            return FlexGridMembers.Read(grid, memberIdentifier, await Arguments());
+            return FlexGridMembers.Read(grid, memberIdentifier, await Arguments(), RuntimeScale.IsLateBound(variable));
         }
 
         if (variable.Value is VBTreeView capacityTree && memberIdentifier.Equals("GetVisibleCount", StringComparison.OrdinalIgnoreCase))
