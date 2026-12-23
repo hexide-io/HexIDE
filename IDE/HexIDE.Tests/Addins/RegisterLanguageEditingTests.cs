@@ -439,6 +439,10 @@ public sealed class RegisterLanguageEditingTests
         Time = clock,
     };
 
+    // What the service itself warned of. The log is the whole process's, so work another test left running can write in it too (#8105).
+    private static List<LogEvent> Warnings(CapturedLog log) => log.Events
+        .Where(e => e.Level == LogEventLevel.Warning && e.MessageTemplate.Text.StartsWith("Language editing: ", StringComparison.Ordinal)).ToList();
+
     // On main a stuck helper holds its caller, so the call is made elsewhere and given up on: the test fails rather than hangs.
     private static Task<T> Bounded<T>(Func<T> call) =>
         Task.Run(call).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
@@ -475,7 +479,7 @@ public sealed class RegisterLanguageEditingTests
 
         stuck.Calls.Should().Be(1);
         stuck.Returned.IsSet.Should().BeFalse("the caller stopped waiting while the helper was still busy");
-        log.Events.Should().ContainSingle(e => e.Level == LogEventLevel.Warning)
+        Warnings(log).Should().ContainSingle()
             .Which.RenderMessage(null).Should().Contain("\"Probe\"").And.Contain("hadn't answered after 0.2 s");
     }
 
@@ -517,7 +521,7 @@ public sealed class RegisterLanguageEditingTests
         stuck.LetGo();
         stuck.Returned.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken).Should().BeTrue();
         SpinWait.SpinUntil(() => Ask(editing, "brackets") is not null, TimeSpan.FromSeconds(20)).Should().BeTrue("it has returned and rested");
-        log.Events.Count(e => e.Level == LogEventLevel.Warning).Should().Be(1, "it is said once, not at every key");
+        Warnings(log).Should().ContainSingle("it is said once, not at every key");
     }
 
     [Fact]
@@ -595,7 +599,7 @@ public sealed class RegisterLanguageEditingTests
         var stalls = "#If " + string.Concat(Enumerable.Repeat("Len(", 100)) + "1" + new string(')', 100) + " Then\nx\n#End If\n";
 
         (await Bounded(() => greying.InactiveLines(stalls, NoConstants, TestContext.Current.CancellationToken))).Should().BeEmpty();
-        log.Events.Should().ContainSingle(e => e.Level == LogEventLevel.Warning).Which.Exception.Should().BeNull("it ran over; it didn't throw");
+        Warnings(log).Should().ContainSingle().Which.Exception.Should().BeNull("it ran over; it didn't throw");
 
         clock.Pass(TimeSpan.FromMinutes(1));
         var greyed = await Bounded(() =>
