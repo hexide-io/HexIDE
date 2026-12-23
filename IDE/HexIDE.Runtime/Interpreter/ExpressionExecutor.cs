@@ -1481,6 +1481,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // `Forms!Form1`, where nothing the program declares claims the name (#2496).
             if (!bangFound && interpreter.UnclaimedLibraryObject(name) is { Value: VbForms } forms)
                 (bangFound, bangTarget) = (true, forms);
+            // `Fm!Command1`, with `Fm` a Function or a Property Get that gives a form (measured, #8210).
+            if (!bangFound && interpreter.TryResolveProcedure(name, currentModule, out var bangOwner, out var bangFunction)
+                && bangFunction.IsFunction
+                && await interpreter.RunNamed(bangOwner, bangFunction, [], env, stmtFrames) is { } bangResult)
+                (bangFound, bangTarget) = (true, bangResult);
             if (!bangFound)
             {
                 UnclaimedMemberReceiver(name);
@@ -2014,7 +2019,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             value = await IndexAll(whole, await later.Values(), procOrArrayCall);
         }
         return procOrArrayCall.dictionaryCallTail() is null
-            && procOrArrayCall.dictionaryCallStmt() is { } bang && bang.argsCall() is not null
+            && procOrArrayCall.dictionaryCallStmt() is { } bang
             ? await Bang(ValueOf(value, procOrArrayCall), bang)
             : value;
     }
@@ -2183,9 +2188,6 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     internal async Task<object?> EvaluateCallOrElement(VB6Parser.ICS_S_ProcedureOrArrayCallContext procOrArrayCall,
         VB6Parser.ArgsCallContext? argsCtx, Func<Task>? beforeLast = null)
     {
-        if (procOrArrayCall.dictionaryCallStmt() is { } bang && bang.argsCall() is null && procOrArrayCall.dictionaryCallTail() is null)
-            throw new NotImplementedException($"dictionaryCall not supported");
-
         if (procOrArrayCall.ambiguousIdentifier() == null)
             throw new NotImplementedException($"only proc call supportedhere");
 
@@ -2488,6 +2490,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             && interpreter.ProjectClassFor(declaredClass) is null
             && ControlObjectType.IsControlClass(declaredClass))
             throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+        // `f!Text1.Text`, with Text1 a control array: the array has no Text (measured, #8210).
+        if (IsLateBoundMemberRead(variable) && variable.Value is ControlArrayGroup
+            && MemberName(member).ToLowerInvariant() is not ("item" or "count" or "lbound" or "ubound"))
+            throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         // #6815: .Item(i) and (i) pick the same control (VB6 SP6 native and p-code).
         if (variable.Value is ControlArrayGroup group && beforeLast is null
             && MemberName(member).Equals("Item", StringComparison.OrdinalIgnoreCase)
@@ -2715,10 +2721,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         // to four levels. This used to refuse anything past one member while the very same chain worked
         // without the qualifier, because the two were treated as different problems when only the first
         // step differs in kind. (#173)
-        async Task<object?> ThenTheRest(Vb6Value head) =>
-            idx + 1 < members.Length
+        async Task<object?> ThenTheRest(Vb6Value first)
+        {
+            // `Module1.GF!Command1` (measured, #8210).
+            var head = await MemberBang(first, members[idx]);
+            return idx + 1 < members.Length
                 ? await ResolveMemberChain(head, members, idx + 1, ctx)
                 : head;
+        }
 
         var member = members[idx];
         var memberName = MemberName(member);
@@ -2997,9 +3007,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     foreach (var args in groups.Skip(1))
                         current = await IndexUdtField(current, await EvaluateCallArgs(args), ctx);
             }
-            else if (m.iCS_S_VariableOrProcedureCall()?.dictionaryCallStmt() is not null)
+            if (BangOf(m) is not null)
+            {
                 captureReference = null;
-            else if (m == members[^1] && captureReference is not null)
+                current = await MemberBang(current, m);
+            }
+            else if (m.iCS_S_ProcedureOrArrayCall() is null && m == members[^1] && captureReference is not null)
             {
                 // `Bump R.X&` passes the field, its character checked against the field's type, as `Bump G&` is (#742).
                 if (m.iCS_S_VariableOrProcedureCall()?.typeHint() is { } hint)
@@ -3040,14 +3053,21 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     private async Task<Vb6Value> ResolveMemberIndexed(Vb6Value current, VB6Parser.ICS_S_MemberCallContext member,
         Antlr4.Runtime.ParserRuleContext ctx)
     {
-        if (current.Value is VBImageList && member.iCS_S_VariableOrProcedureCall()?.dictionaryCallStmt() is { } imageBang)
-            return await Bang(await ResolveOneMember(current, member, ctx), imageBang);
         if (member.iCS_S_ProcedureOrArrayCall() is not { } call || ParenGroups(call) is not { Count: > 1 } groups)
-            return await ResolveOneMember(current, member, ctx);
+            return await MemberBang(await ResolveOneMember(current, member, ctx), member);
         var later = new LaterGroups(this, groups, ctx);
         var whole = await ResolveOneMember(current, member, ctx, later.Evaluate);
-        return await IndexAll(whole, await later.Values(), ctx);
+        return await MemberBang(await IndexAll(whole, await later.Values(), ctx), member);
     }
+
+    // `.F!Command1`: the name is looked up in what the member gives, here as at the start of a chain (measured, #8210).
+    internal async ValueTask<Vb6Value> MemberBang(Vb6Value value, VB6Parser.ICS_S_MemberCallContext member) => BangOf(member) is { } bang
+        ? await ReadBangChain(value, bang, member.iCS_S_VariableOrProcedureCall()?.dictionaryCallTail()
+            ?? member.iCS_S_ProcedureOrArrayCall()?.dictionaryCallTail())
+        : value;
+
+    internal static VB6Parser.DictionaryCallStmtContext? BangOf(VB6Parser.ICS_S_MemberCallContext member) =>
+        member.iCS_S_VariableOrProcedureCall()?.dictionaryCallStmt() ?? member.iCS_S_ProcedureOrArrayCall()?.dictionaryCallStmt();
 
     public override async Task<object?> VisitVsAmp(VB6Parser.VsAmpContext context)
     {

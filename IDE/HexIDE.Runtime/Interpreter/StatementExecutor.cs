@@ -3547,6 +3547,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (module is null || members.Length != firstMember + 1)
             return false;
         var member = members[firstMember];
+        // `Module1.GF!Text1 = x` stores in what the name after `!` finds, not in GF.
+        if (ExpressionExecutor.BangOf(member) is not null)
+            return false;
         var name = UdtFieldName(member);
         if (moduleQualified && module.PrePass.Properties.TryGetValue(name, out var property)
             && (ReferenceEquals(module, currentModule) || BasicInterpreter.IsVisibleOutside(property)))
@@ -3655,21 +3658,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         value = await LetValue(context, IntoArray(context), value);
 
         var target = context.implicitCallStmt_InStmt();
-        if ((target.iCS_S_DictionaryCall()?.dictionaryCallStmt()
-             ?? target.iCS_S_VariableOrProcedureCall()?.dictionaryCallStmt()
-             ?? target.iCS_S_ProcedureOrArrayCall()?.dictionaryCallStmt())?.argsCall() is not null)
+        // `c!key = x`: a Collection's item is read-only (measured, #1471, #1492).
+        if (target.iCS_S_VariableOrProcedureCall() is { } named && named.dictionaryCallStmt() is { } itemKey && itemKey.argsCall() is null
+            && await interpreter.ReadVariable(currentEnv, named.ambiguousIdentifier().CachedText()) is (true, { Value: VbCollection keyed } holder))
+            throw keyed.ItemAssigned(holder, [new Vb6Value(ExpressionExecutor.BangKey(itemKey))], VbCollection.ItemAssignment.Member);
+        if (EndsInBang(target))
             return await LetIntoBangElement(target, value);
 
         if (context.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall() is { } varOrProcCall)
         {
-            // `c!key = x`: a Collection's item is read-only (measured, #1471, #1492). No other default member takes it yet.
-            if (varOrProcCall.dictionaryCallStmt() is { } bang)
-            {
-                var (_, bangTarget) = await interpreter.ReadVariable(currentEnv, varOrProcCall.ambiguousIdentifier().CachedText());
-                throw bangTarget.Value is VbCollection bangItems
-                    ? bangItems.ItemAssigned(bangTarget, [new Vb6Value(ExpressionExecutor.BangKey(bang))], VbCollection.ItemAssignment.Member)
-                    : new NotImplementedException($"`{varOrProcCall.GetText()} = …` is supported only on a Collection, which refuses it");
-            }
             var identifier = currentModule.PrePass.ResolveEnumMemberName(varOrProcCall.ambiguousIdentifier().CachedText());
             // Filling an event result must not read its unmeasured incoming value (#1099).
             var state = interpreter.ExecutionContext.State;
@@ -3786,9 +3783,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         }
         else if (context.implicitCallStmt_InStmt().iCS_S_MembersCall() is { } membersCall)
         {
-            if (membersCall.dictionaryCallStmt() != null)
-                throw new NotImplementedException("dict not supported yet");
-
             // Enum members are constants, including the shared-name E.E (#1637).
             if (membersCall.iCS_S_VariableOrProcedureCall() is { } enumLead
                 && interpreter.EnumIsQualifier(enumLead.GetText(), currentEnv, currentModule)
@@ -3808,12 +3802,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 identifier = leadPart.GetText();
                 bool leadFound;
-                if (leadPart.dictionaryCallStmt()?.argsCall() is not null)
-                {
-                    variable = await expressionExecutor.EvaluateValueFast(leadPart);
-                    leadFound = true;
-                }
-                else if (leadPart.dictionaryCallStmt() is { } bang && leadPart.typeHint() is null
+                if (leadPart.dictionaryCallStmt() is { } bang && bang.argsCall() is null && leadPart.typeHint() is null
                     && leadPart.ambiguousIdentifier().CachedText().Equals("Me", StringComparison.OrdinalIgnoreCase)
                     && interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var formReceiver)
                     && formReceiver.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form })
@@ -3821,12 +3810,18 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     variable = await expressionExecutor.Bang(formReceiver, bang);
                     leadFound = true;
                 }
+                // `f!Command1.Caption = x` (measured, #8075).
+                else if (leadPart.dictionaryCallStmt() is not null)
+                {
+                    variable = await expressionExecutor.EvaluateValueFast(leadPart);
+                    leadFound = true;
+                }
                 else if (members.Length > 1
                     && TryResolveModuleReceiver(identifier, members, out var qualifier, out var firstMember)
                     && members.Length > firstMember + 1
                     && await ReadModuleChainRoot(qualifier, members[firstMember], context) is { } root)
                 {
-                    variable = root;
+                    variable = await expressionExecutor.MemberBang(root, members[firstMember]);
                     members = members[(firstMember + 1)..];
                     leadFound = true;
                 }
@@ -3900,6 +3895,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             ExpressionExecutor.RequireMemberReceiver(variable, context);
 
             var assignedMember = UdtFieldName(members[0]);
+            // `f!Text1.Text = x`, with Text1 a control array: the array has no Text (measured, #8075).
+            if (variable.Value is ControlArrayGroup && ExpressionExecutor.IsLateBoundMemberRead(variable))
+                throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
             if (variable.Value is VBUserControl.Extender extender)
                 variable = extender.ResolveOwnMember(assignedMember, PlacedUserControlMembers.Access.Let) ?? variable;
             variable = PlacedUserControlMembers.Resolve(variable, assignedMember, PlacedUserControlMembers.Access.Let);
@@ -4163,9 +4161,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         }
         if (context.implicitCallStmt_InStmt().iCS_S_ProcedureOrArrayCall() is { } procedureOrArrayCall)
         {
-            if (procedureOrArrayCall.dictionaryCallStmt() != null)
-                throw new NotImplementedException("Bang access (!) in an assignment target is not supported: "
-                    + procedureOrArrayCall.GetText());
             if (procedureOrArrayCall.baseType() != null||
                 procedureOrArrayCall.iCS_S_NestedProcedureCall() != null)
                 throw new NotImplementedException();
@@ -4260,6 +4255,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new NotImplementedException($"{context.implicitCallStmt_InStmt()} is not supported");
         }
     }
+
+    // `f!Text1 = x`, `k.F!Text1 = x` and `!Text1 = x` inside a With: the name after `!` is what's assigned to.
+    private static bool EndsInBang(VB6Parser.ImplicitCallStmt_InStmtContext target) => target.iCS_S_DictionaryCall() is not null
+        || target.iCS_S_VariableOrProcedureCall()?.dictionaryCallStmt() is not null
+        || target.iCS_S_ProcedureOrArrayCall()?.dictionaryCallStmt() is not null
+        || target.iCS_S_MembersCall() is { } members
+            && (members.dictionaryCallStmt() is not null || ExpressionExecutor.BangOf(members.iCS_S_MemberCall()[^1]) is not null);
 
     private async Task<ControlFlow> LetIntoBangElement(VB6Parser.ImplicitCallStmt_InStmtContext target, Vb6Value value)
     {
@@ -5363,7 +5365,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (objectValue && await TryStoreModuleMember(membersCall, value, true, context))
                     return default;
                 var identifier = leadPart.GetText();
-                if (!interpreter.TryReadNow(currentEnv, identifier, out setLead, out target, out var setLeadNeed))
+                // `Set f!Image1.Picture = p` (measured, #8075).
+                if (leadPart.dictionaryCallStmt() is not null)
+                    (setLead, target) = (true, await expressionExecutor.EvaluateValueFast(leadPart));
+                else if (!interpreter.TryReadNow(currentEnv, identifier, out setLead, out target, out var setLeadNeed))
                     (setLead, target) = await interpreter.ReadVariableAfter(currentEnv, identifier, setLeadNeed!);
                 if (!setLead)
                 {
