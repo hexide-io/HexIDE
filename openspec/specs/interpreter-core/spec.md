@@ -3763,7 +3763,7 @@ Setting either to True SHALL clear that role on the other CommandButtons of the 
 in file order SHALL win on load. A button MAY hold both roles. An enabled, visible holder SHALL take
 plain Enter or Esc in the tunnel phase, before any control or KeyPreview key event, including KeyUp.
 Enter on a focused CommandButton SHALL click that button instead. An open ComboBox list SHALL retain
-both keys. A hidden or disabled holder SHALL retain True without taking keys. With no receiver, a
+both keys, and so SHALL an open menu (#8065, [measured](../../../docs/vb6-fidelity-oracle/a-menu-and-the-default-button.md)). A hidden or disabled holder SHALL retain True without taking keys. With no receiver, a
 TextBox SHALL raise KeyDown, KeyPress and KeyUp with 13 or 27, leaving single-line text unchanged;
 Enter in a multi-line box SHALL insert its CRLF. These are [#4371's measured rows](https://github.com/hexide-io/HexIDE/issues/4371),
 including oracle PR #4376, and the [key-event oracle](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md).
@@ -3781,6 +3781,10 @@ including its pixel measurements from oracle PR #4577).
 #### Scenario: A dialog takes Enter before KeyPreview
 - **WHEN** a TextBox or ListBox has focus, KeyPreview is True and an eligible Default CommandButton exists
 - **THEN** Enter raises only that button's Click, with no form or control key event
+
+#### Scenario: Escape leaves an open menu
+- **WHEN** a form with a Cancel button has its menu open and a person presses Escape twice, then once more
+- **THEN** the menu closes with no button clicked, and the third Escape clicks Cancel
 
 #### Scenario: Moving the role and disabling its holder
 - **WHEN** a program sets Command2.Default True while Command1 holds Default
