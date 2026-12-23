@@ -4043,7 +4043,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (string.Equals(UdtFieldName(members[0]), "Sort", StringComparison.OrdinalIgnoreCase))
                     await FlexGridMembers.SortAsync(grid, gridArgs, value);
                 else
-                    FlexGridMembers.Write(grid, UdtFieldName(members[0]), gridArgs, value);
+                    FlexGridMembers.Write(grid, UdtFieldName(members[0]), gridArgs, value, throughObject);
                 return default;
             }
 
