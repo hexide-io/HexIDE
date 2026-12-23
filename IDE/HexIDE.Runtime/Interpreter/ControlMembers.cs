@@ -168,7 +168,8 @@ internal static class ControlMembers
                 throw new NotImplementedException("Refresh used as a value is not implemented (#991)");
             if (memberName.Equals("Cls", StringComparison.OrdinalIgnoreCase))
                 throw RuntimeDrawing.Refused("Cls used as a value");
-            return RuntimeDrawing.Call(control, memberName, await Arguments());
+            return RuntimeDrawing.Call(control, memberName,
+                evaluateMemberArgs is not null ? await evaluateMemberArgs() : await Arguments());
         }
         if (control is VBPictureBox && RuntimeScale.IsConversion(memberName))
             return RuntimeScale.ConvertUnits(control, memberName,

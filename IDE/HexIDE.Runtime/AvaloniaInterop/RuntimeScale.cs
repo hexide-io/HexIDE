@@ -231,8 +231,9 @@ internal sealed class RuntimeScale
                 : "Wrong number of arguments or invalid property assignment");
         }
         // #1474: ScaleX on a PictureBox refuses an optional gap, including a positional blank.
-        if (owner is VBPictureBox && name.Equals("ScaleX", StringComparison.OrdinalIgnoreCase)
-            && args.Count > 2 && args[1].IsMissing)
+        // #7584 extends the rule to ScaleX and ScaleY on a form or PictureBox.
+        if ((owner is VBPictureBox || ControlMethodParameters.IsForm(owner))
+            && args.Count == 3 && args[1].IsMissing)
             throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
         var vertical = name.Equals("ScaleY", StringComparison.OrdinalIgnoreCase);
         var from = args.Count > 1 && !args[1].IsMissing ? Mode(args[1]) : 8;

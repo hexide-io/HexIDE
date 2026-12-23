@@ -112,6 +112,7 @@ public class ClipboardTests : BaseVBTestFixture
 
     [Theory]
     [InlineData("Clipboard.GetData(2)", 4682)]
+    [InlineData("Clipboard.GetData(Format:=2)", 4682)] // VB6 took the name (named-arguments.md, #7584).
     public async Task Unsupported_formats_are_not_silently_skipped(string expression, int issue)
     {
         var run = () => Interpreter($"On Error Resume Next\nDebug.Print {expression}\nDebug.Print \"continued\"\n").Execute();
@@ -121,10 +122,66 @@ public class ClipboardTests : BaseVBTestFixture
 
     [Theory]
     [InlineData("Clipboard.SetData Nothing", 4682)]
+    [InlineData("Clipboard.SetData Format:=vbCFBitmap, Picture:=Nothing", 4682)] // #7584 binds names before #4682 refuses execution.
     public async Task Unsupported_format_statements_name_the_open_issue(string statement, int issue)
     {
         var run = () => Interpreter($"On Error Resume Next\n{statement}\nDebug.Print \"continued\"\n").Execute();
         await run.Should().ThrowAsync<NotImplementedException>().WithMessage($"*(#{issue})");
+    }
+
+    // #7584, SP6 native and p-code: docs/vb6-fidelity-oracle/named-arguments.md.
+    [Theory]
+    [InlineData("Clipboard.SetText Format:=vbCFText, Str:=\"hi\"")]
+    [InlineData("Call Clipboard.SetText(Format:=vbCFText, Str:=\"hi\")")]
+    public async Task SetText_binds_reordered_names(string statement)
+    {
+        await Interpreter(statement).Execute();
+        clipboard.Text.Should().Be("hi");
+    }
+
+    [Fact]
+    public async Task GetText_binds_Format()
+    {
+        clipboard.Text = "hi";
+        await Interpreter("Debug.Print Clipboard.GetText(Format:=vbCFText)").Execute();
+        AssertDebugLog([new("hi")]);
+    }
+
+    [Fact]
+    public async Task A_named_Format_picks_the_format()
+    {
+        clipboard.Text = "plain";
+        clipboard.Rtf = @"{\rtf1 x}";
+        await Interpreter("Debug.Print Clipboard.GetText(Format:=vbCFRTF)\nClipboard.SetText Format:=vbCFRTF, Str:=\"{\\rtf1 y}\"\n").Execute();
+        AssertDebugLog([new(@"{\rtf1 x}")]);
+        clipboard.Rtf.Should().Be(@"{\rtf1 y}");
+    }
+
+    [Theory]
+    [InlineData("Clipboard.SetData Format:=F(2), Picture:=F(1)", new[] { "1", "2" })]
+    [InlineData("Debug.Print Clipboard.GetData(Format:=F(2))", new[] { "2" })]
+    public async Task Picture_methods_evaluate_their_names_in_parameter_order(string statement, string[] trace)
+    {
+        var run = () => Interpreter(statement + "\nFunction F(ByVal v As Variant) As Variant\nDebug.Print CStr(v)\nF = v\nEnd Function\n").Execute();
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*(#4682)");
+        debug.Select(v => (string)v.Value!).Should().Equal(trace);
+    }
+
+    [Fact]
+    public async Task A_blank_Str_leaves_the_clipboard_alone()
+    {
+        clipboard.Text = "kept";
+        var run = () => Interpreter("Clipboard.SetText , Format:=vbCFText").Execute();
+        await run.Should().ThrowAsync<VBCompileErrorException>().WithMessage("*Argument not optional*");
+        clipboard.Text.Should().Be("kept");
+    }
+
+    [Fact]
+    public async Task GetFormat_binds_Format()
+    {
+        clipboard.Text = "hi";
+        await Interpreter("Debug.Print Clipboard.GetFormat(Format:=1)").Execute();
+        AssertDebugLog([new(true)]);
     }
 
     // #4955, corrected supervisor measurements R0-R12; text-clipboard.md records KeepFormats.

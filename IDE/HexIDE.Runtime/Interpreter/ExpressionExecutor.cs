@@ -896,13 +896,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// <summary>
     /// The arguments to a member of an in-box object, such as a Collection's <c>Add</c>. With any named (`Key:=`), each is
     /// placed by the member's parameter names and evaluated in parameter order, as an intrinsic's are (#1471); an object
-    /// that names no parameters for the member refuses them, as before (#1474).
+    /// that has no measured parameter list for the member refuses them (#1474, #7584).
     /// </summary>
     public async Task<List<Vb6Value>> EvaluateMemberArgs(Vb6Value reference, string member, VB6Parser.ArgsCallContext? context)
     {
         var target = reference.Value;
         var control = ControlMethodParameters.IsTarget(target);
-        var source = target as INamedParameterSource ?? (control ? new ControlMethodParameters(target!) : null);
+        var source = target is VbClipboard && BasicInterpreter.IsLateBound(reference) ? null
+            : target as INamedParameterSource ?? (control ? new ControlMethodParameters(target!) : null);
         if (source is null || await NamedCallArgs(context) is not { } args)
         {
             var positional = await EvaluateCallArgs(context);
@@ -923,8 +924,17 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (control && (reference.HeldAsVariant || string.Equals(reference.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
             || string.Equals(reference.DeclaredAs, "Control", StringComparison.OrdinalIgnoreCase)))
             throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
+        if (source is ControlMethodParameters parameters && parameters.IsDrawingStatement(member))
+            throw new VBCompileErrorException("Syntax error");
         if (!source.TryGetParameters(member, out var names, out var required))
-            throw new NotImplementedException($"Named arguments to {member} are not implemented yet (#1474)");
+            throw new NotImplementedException($"Named arguments to {member} are not implemented yet (#7723)");
+        if (control && names.Count == 0)
+            throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
+        // A blank written for a required parameter doesn't supply it, as in `Form1.Move , 900` (a-forms-move.md).
+        if (control || source is VbClipboard)
+            for (var i = 0; i < required && i < args.Count && args[i].Name is null; i++)
+                if (args[i].Omitted)
+                    throw new VBCompileErrorException("Argument not optional");
         var arranged = await NamedArguments.Arrange(args, names, i => i < required);
         var values = new List<Vb6Value>(arranged.Count);
         foreach (var arg in arranged)
@@ -2712,11 +2722,21 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             throw BasicInterpreter.NoSuchMember(variable, ctx, new VBMethodOrDataMemberNotFoundException(memberName, variable.Type));
         }
 
-        // ScaleX and the other unit conversions bind named arguments, as #4750 measured; other members keep their
-        // positional evaluation.
-        return await ControlMembers.Read(variable, MemberName(member), null, member.GetText().TrimStart('.'),
-            MemberArgs(member) is { } controlArgs ? () => EvaluateCallArgs(controlArgs) : null,
-            () => EvaluateMemberArgs(variable, MemberName(member), MemberArgs(member)), classifyMissing: true);
+        var controlMember = MemberName(member);
+        var controlArgs = MemberArgs(member);
+        // #7584: a late-bound control takes no names, whatever its method would refuse. PictureBox text metrics bind
+        // names even though the read still refuses as not implemented.
+        if (ControlMethodParameters.IsTarget(variable.Value)
+            && ArgSlots(controlArgs).Any(arg => arg?.valueStmt() is VB6Parser.VsAssignContext)
+            && (variable.Value is VBPictureBox && controlMember.ToUpperInvariant() is ("TEXTWIDTH" or "TEXTHEIGHT")
+                || IsLateBoundMemberRead(variable)
+                    && new ControlMethodParameters(variable.Value!).TryGetParameters(controlMember, out _, out _)))
+            await EvaluateMemberArgs(variable, controlMember, controlArgs);
+        // ScaleX and the other unit conversions bind named arguments, as #4750 measured. #7584 also binds Point.
+        // Other members keep their positional evaluation.
+        return await ControlMembers.Read(variable, controlMember, null, member.GetText().TrimStart('.'),
+            controlArgs is not null ? () => EvaluateCallArgs(controlArgs) : null,
+            () => EvaluateMemberArgs(variable, controlMember, controlArgs), classifyMissing: true);
     }
 
     /// <summary>
@@ -3630,7 +3650,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     // given to something that does not place them yet: a control's or a form's method, or an object's (#1474).
     public override Task<object?> VisitVsAssign(VB6Parser.VsAssignContext context) =>
         throw new NotImplementedException("A named argument (" + context.implicitCallStmt_InStmt().GetText()
-            + ":=) is not implemented here yet (#1474)");
+            + ":=) is not implemented here yet (#7723)");
 
     public override async Task<object?> VisitVsMid(VB6Parser.VsMidContext context)
     {

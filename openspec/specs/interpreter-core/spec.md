@@ -1404,15 +1404,20 @@ may not be named", and named IMEStatus "Wrong number of arguments or invalid pro
 
 ### Requirement: Measured control and form named arguments
 
-The interpreter SHALL bind the control/form parameter names measured by
-[#1474](https://github.com/hexide-io/HexIDE/issues/1474) in parameter order. Unknown/repeated names and
-missing required parameters SHALL raise the measured compile errors as the statement executes.
-Unmeasured names SHALL remain unimplemented. Name binding SHALL preserve existing method execution refusals.
+The interpreter SHALL bind the measured early-bound control, form and Clipboard names in parameter order.
+It SHALL raise measured compile errors as the statement executes and preserve existing method execution
+refusals. Unmeasured names SHALL remain unimplemented under [#7723](https://github.com/hexide-io/HexIDE/issues/7723).
 
 #### Scenario: Measured method signatures
 - **WHEN** an early-bound control or form method receives named arguments
 - **THEN** ListBox/ComboBox AddItem takes Item/Index and RemoveItem takes Index; TextBox/form Move takes Left/Top/Width/Height; ZOrder takes Position; form TextWidth takes Str; PictureBox ScaleX takes Width/FromScale/ToScale
 - **AND** form TextWidth and form ZOrder execution remain explicitly unimplemented
+- **AND** the additional early-bound control, form and Clipboard methods use the [measured signatures](../../../docs/MISSING_LANGUAGE.md#named-control-and-form-method-arguments-outside-the-baseline-inventory) from [#7584](https://github.com/hexide-io/HexIDE/issues/7584)
+
+#### Scenario: A named call has a compile error
+- **WHEN** an early-bound call uses an unknown or repeated name, or omits a required parameter
+- **THEN** the measured compile error from [#1474](https://github.com/hexide-io/HexIDE/issues/1474) is raised as the statement executes
+- **AND** a named argument to a measured parameterless method raises "Wrong number of arguments or invalid property assignment"
 
 #### Scenario: AddItem evaluates its parameters in order
 - **WHEN** `List1.AddItem Index:=F(1), Item:=F("c")` executes early-bound
@@ -1422,6 +1427,11 @@ Unmeasured names SHALL remain unimplemented. Name binding SHALL preserve existin
 - **WHEN** `Text1.Move 200, Height:=400` executes
 - **THEN** error 448 is raised and no position or size changes
 - **AND** optional gaps in TextBox/form Move and PictureBox ScaleX raise 448 whether named or positional
+- **AND** the same error applies to optional gaps in Move on the other measured controls, and in ScaleX and ScaleY on a form or PictureBox
+
+#### Scenario: A gap reaches the method as an omission
+- **WHEN** a named call to Show, PopupMenu or PaintPicture skips an optional argument before supplying a later one
+- **THEN** binding passes the skipped argument to the existing method dispatch as omitted
 
 #### Scenario: A late-bound control takes no names
 - **WHEN** an Object holding a ListBox executes `o.AddItem Item:="late"`

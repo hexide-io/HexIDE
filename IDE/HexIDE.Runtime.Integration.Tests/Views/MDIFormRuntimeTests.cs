@@ -51,6 +51,50 @@ public class MDIFormRuntimeTests
             "MDIForm1|True|True");
     }
 
+    // named-arguments.md, #7723: an MDI form's Move and ZOrder bind their names as a form's do.
+    [AvaloniaTheory]
+    [InlineData("Me.Move Top:=700, Left:=600")]
+    [InlineData("Move Top:=700, Left:=600")]
+    [InlineData("With Me: .Move Top:=700, Left:=600: End With")]
+    [InlineData("MDIForm1.Move Left:=600, Top:=700, Width:=Me.Width")]
+    public void Move_takes_its_arguments_by_name(string move)
+    {
+        var run = Run("Load MDIForm1", $"""
+            Private Sub MDIForm_Load()
+                {move}
+                Debug.Print Me.Left & "|" & Me.Top
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("600|700");
+    }
+
+    [AvaloniaFact]
+    public void Move_through_an_Object_takes_no_names_and_moves_nothing()
+    {
+        var run = Run("Load MDIForm1", """
+            Private Sub MDIForm_Load()
+                Dim o As Object, l, t
+                Set o = Me
+                l = Me.Left: t = Me.Top
+                On Error Resume Next
+                o.Move Top:=700, Left:=600
+                Debug.Print Err.Number & "|" & (Me.Left = l) & "|" & (Me.Top = t)
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("448|True|True");
+    }
+
+    [AvaloniaFact]
+    public void ZOrder_by_name_refuses_as_it_does_by_position()
+    {
+        string Refusal(string call) => Run("Load MDIForm1", $"Private Sub MDIForm_Load()\n{call}\nEnd Sub")
+            .Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message;
+
+        Refusal("Me.ZOrder Position:=0").Should().Be(Refusal("Me.ZOrder 0"));
+    }
+
     [AvaloniaTheory]
     [InlineData("")]
     [InlineData("Load MDIForm1")]
