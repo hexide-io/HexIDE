@@ -202,16 +202,36 @@ public static class AttachedEvents
     /// </remarks>
     public static void AttachFormMouse(Canvas client) => AttachFormMouse(client, null);
 
-    internal static void AttachFormMouse(Canvas client, VBWindowContext? context)
+    // The client areas that raise mouse events of their own, a form's and each UserControl's, and how each raises a MouseMove.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Canvas, Action<PointerEventArgs>> Clients = new();
+
+    // A UserControl raises its own under UserControl_, from its own client area and in its own coordinates (#7936, measured).
+    internal static void AttachFormMouse(Canvas client, VBWindowContext? context, bool userControl = false)
     {
-        string EventName(string name) => context?.FormEventName(name) ?? $"Form_{name}";
+        string EventName(string name) => userControl ? $"UserControl_{name}" : context?.FormEventName(name) ?? $"Form_{name}";
+
+        Clients.AddOrUpdate(client, e =>
+        {
+            if (client.FindLogicalAncestorOfType<IModuleExecutionRoot>() is { } root)
+                Raise(e, ComponentBaseClass.MouseMoveEvent, [new ControlEvents.Handler(root, EventName("MouseMove"), true)], null, client,
+                    VBProps.GetScaleMode(client), inset: 0, when: () => client.IsEffectivelyVisible);
+        });
+
+        // Whether an event comes from this client area, not from a UserControl's inside it, which has handled it already.
+        bool FromHere(object? source)
+        {
+            for (var visual = source as Visual; visual is not null; visual = visual.GetVisualParent())
+                if (visual is Canvas canvas && Clients.TryGetValue(canvas, out _))
+                    return ReferenceEquals(canvas, client);
+            return false;
+        }
 
         bool OverTheForm(object? source)
         {
             if (MessageBoxFormHold.IsInputHeld(client))
                 return false;
             for (var visual = source as Visual; visual is not null && !ReferenceEquals(visual, client); visual = visual.GetVisualParent())
-                if (visual is Control candidate && VBProps.GetName(candidate) is not null)
+                if (visual is Control candidate and not VBShape && VBProps.GetName(candidate) is not null)
                     return false;
             return source is not null;
         }
@@ -251,32 +271,45 @@ public static class AttachedEvents
             clicking = false;
             if (click && client.FindLogicalAncestorOfType<IModuleExecutionRoot>() is { } root && root.Handles(EventName("Click")))
                 root.ExecuteSub(EventName("Click"));
-            // Real-input oracle #2417: only these left-release cases were measured. Hit-test after
+            // Real-input oracle #2417 measured these left releases, #7979 a PictureBox's and a Frame's, and #7936 every button's over a client area. Hit-test after
             // MouseUp/Click, since capture still points at the pressed control in the routed event.
             Control? NamedControl(object? source)
             {
                 for (var visual = source as Visual; visual is not null && !ReferenceEquals(visual, client); visual = visual.GetVisualParent())
-                    if (visual is Control candidate && VBProps.GetName(candidate) is not null)
+                    if (visual is Control candidate and not VBShape && VBProps.GetName(candidate) is not null)
                         return candidate;
                 return null;
             }
             var pressed = NamedControl(e.Source);
-            if (e.InitialPressMouseButton == MouseButton.Left
-                && (pressed is VBCommandButton || pressed is VBLabel or VBImage && !IsSecondPress(pressed)
-                    || pressed is null && single))
-            {
-                var hit = client.InputHitTest(e.GetPosition(client));
-                var target = NamedControl(hit);
-                if (target is VBCommandButton or VBLabel or VBImage)
-                    RaiseMouse(target, e, ComponentBaseClass.MouseMoveEvent, hit, () => client.IsEffectivelyVisible);
-                else if (target is null && OverTheForm(hit)
-                         && client.FindLogicalAncestorOfType<IModuleExecutionRoot>() is { } moveRoot)
-                    Raise(e, ComponentBaseClass.MouseMoveEvent,
-                        [new ControlEvents.Handler(moveRoot, EventName("MouseMove"), true)], null, client,
-                        VBProps.GetScaleMode(client), inset: 0, when: () => client.IsEffectivelyVisible);
-            }
+            if (FromHere(e.Source) && (pressed is null
+                    ? single && e.InitialPressMouseButton is MouseButton.Left or MouseButton.Right or MouseButton.Middle
+                    : e.InitialPressMouseButton == MouseButton.Left
+                      && (pressed is VBCommandButton || pressed is VBLabel or VBImage or VBPictureBox or VBFrame && !IsSecondPress(pressed))))
+                MoveUnder(client, e);
         }, handledEventsToo: true);
         client.AddHandler(InputElement.PointerMovedEvent, (_, e) => Handler(e, ComponentBaseClass.MouseMoveEvent), handledEventsToo: true);
+    }
+
+    // The MouseMove Windows sends after a release goes to whatever is under the pointer: a control, or a client area, which needn't
+    // be the one the press was on (measured, #7936: a press on a UserControl released on the form moves the form).
+    private static void MoveUnder(Canvas client, PointerEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(client) is not { } window || MessageBoxFormHold.IsInputHeld(client))
+            return;
+        var hit = window.InputHitTest(e.GetPosition(window));
+        for (var visual = hit as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is Canvas canvas && Clients.TryGetValue(canvas, out var move))
+            {
+                move(e);
+                return;
+            }
+            if (visual is not Control control || control is VBShape || VBProps.GetName(control) is null)
+                continue;
+            if (control is VBCommandButton or VBLabel or VBImage or VBPictureBox or VBFrame)
+                RaiseMouse(control, e, ComponentBaseClass.MouseMoveEvent, hit, () => client.IsEffectivelyVisible);
+            return;
+        }
     }
 
     /// <summary>Whether a press or release on <paramref name="control"/> is to go no further: a box holds its form, or the

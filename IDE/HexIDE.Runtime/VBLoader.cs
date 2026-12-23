@@ -90,7 +90,7 @@ public class VBLoader
         // transparent one shows the form's BackColor through it (#974).
         canvas.Background = Avalonia.Media.Brushes.Transparent;
         if (mdiWindow is null)
-            AttachedEvents.AttachFormMouse(canvas, windowContext);
+            AttachedEvents.AttachFormMouse(canvas, windowContext, userControl: form?.ClassDef.HostedControl == true);
         if (form is not null)
             AvaloniaInterop.ContainerMembers.Register(canvas, Vb6Value.NewObject(form));
         var mdiChild = form?.FormWindow as MdiChildFrame;

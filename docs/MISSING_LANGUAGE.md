@@ -1450,6 +1450,16 @@ These event details are outside the language-name inventory; its counts have not
 
 These rows are outside the language-name inventory; its counts have not moved.
 
+### A UserControl's own mouse events, and a click on a Shape (#7936, #7979)
+
+| Name | Detail |
+|---|---|
+| `UserControl_MouseDown`, `UserControl_MouseUp`, `UserControl_MouseMove`, `UserControl_Click`, `UserControl_DblClick` | Raised for a press on the control's own area, or on a disabled control in it, in its own ScaleMode, as VB6 raises them (measured). A control whose Enabled is False, or whose BackStyle is 0, isn't there for a click: the form gets it. |
+| A click on a Shape or a Line | What's under it gets the events, a Label included (#7979, measured). On a UserControl with BackStyle 0 a filled Shape is the control's own area. |
+| `UserControl_HitTest` | Never raised. A windowless control with BackStyle 0 and a handler for it takes every click on it, where VB6 asks the handler. |
+
+These event details are outside the language-name inventory; its counts have not moved.
+
 ### Control Font object (#934)
 
 | Member or surface | Detail |

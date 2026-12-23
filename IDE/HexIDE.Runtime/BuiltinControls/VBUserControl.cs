@@ -19,6 +19,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     internal Canvas ContainerHost { get; } = new() { ClipToBounds = true };
     private BackStyles backStyle;
     private readonly VBColor backColor;
+    private Canvas? client;
     internal string AccessKeys { get; private set; } = "";
     internal bool DisplayAsDefault { get; private set; }
     internal VBUserControl? SavedAmbientContainer { get; set; }
@@ -72,6 +73,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         var contents = VBLoader.SpawnComponents(definition, Context.ExecutionContext, Context.InstanceEnv, program.StandardLibrary,
             Context.FormInstance, program);
         var canvas = contents is Canvas direct ? direct : ((Panel)contents).Children.OfType<Canvas>().Single();
+        client = canvas;
         RuntimeScale.Initialize(this, canvas, definition);
         Context.FormInstance!.UserControlHost = this;
         Child = new Grid { Children = { contents, ContainerHost } };
@@ -198,8 +200,20 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
 
     private void ApplyBackground()
     {
+        // A click on a transparent control's empty area is the form's, and one on a Label or a filled Shape in it is the
+        // control's (measured, #7936). A windowless one takes no clicks at all, on its Label neither, unless its HitTest says so,
+        // which isn't read here: with a handler for it, the control takes every click, as it did.
+        var clear = backStyle == BackStyles.Transparent;
+        var hitTested = Context?.Handles("UserControl_HitTest") == true;
         if (Child is Panel panel)
-            panel.Background = backStyle == BackStyles.Transparent ? Brushes.Transparent : backColor.ToBrush();
+            panel.Background = clear && !hitTested ? null : clear ? Brushes.Transparent : backColor.ToBrush();
+        if (client is not null)
+        {
+            client.Background = clear && !hitTested ? null : Brushes.Transparent;
+            foreach (var shape in client.Children.OfType<VBShape>())
+                shape.IsHitTestVisible = clear;
+        }
+        IsHitTestVisible = !clear || hitTested || !UserControlMembers.Windowless(this) || UserControlMembers.IsContainer(this);
     }
 
     internal void AccessKey(int ascii) => ExecuteSub("UserControl_AccessKeyPress", [new Vb6Value(ascii)]);

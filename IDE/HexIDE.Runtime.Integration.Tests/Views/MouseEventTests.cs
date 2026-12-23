@@ -341,8 +341,8 @@ public class MouseEventTests
         run.Click(new Point(300, 10), button);
 
         run.Errors.Should().BeEmpty();
-        var expected = new[] { $"Form MouseDown {vbButton} 0 4500 150", $"Form MouseUp {vbButton} 0 4500 150", "Form Click" };
-        run.Printed.Should().Equal(button == MouseButton.Left ? expected.Append("Form MouseMove 0 0 4500 150") : expected);
+        // The MouseMove comes after each button's release (measured, #7936).
+        run.Printed.Should().Equal($"Form MouseDown {vbButton} 0 4500 150", $"Form MouseUp {vbButton} 0 4500 150", "Form Click", "Form MouseMove 0 0 4500 150");
     }
 
     [AvaloniaFact]
@@ -531,7 +531,7 @@ public class MouseEventTests
 
         run.Errors.Should().BeEmpty();
         run.Printed.Should().Equal("Frame1 MouseDown 1 0 2100 900", "Frame1 MouseUp 1 0 2100 900", "Frame1 Click",
-            "Frame1 DblClick", "Frame1 MouseUp 1 0 2100 900");
+            "Frame1 MouseMove 0 0 2100 900", "Frame1 DblClick", "Frame1 MouseUp 1 0 2100 900");
     }
 
     [AvaloniaFact]
@@ -912,7 +912,7 @@ public class MouseEventTests
         run.Errors.Should().BeEmpty();
         run.Printed.Should().Equal(image
             ? new[] { "Image2 MouseDown 1 0 600 450", "Image2 MouseUp 1 0 600 450", "Image2 Click", "Image2 MouseMove 0 0 600 450" }
-            : new[] { "Frame1 MouseDown 1 0 1995 1200", "Frame1 MouseUp 1 0 1995 1200", "Frame1 Click" });
+            : new[] { "Frame1 MouseDown 1 0 1995 1200", "Frame1 MouseUp 1 0 1995 1200", "Frame1 Click", "Frame1 MouseMove 0 0 1995 1200" });
     }
 
     [AvaloniaFact]
@@ -929,7 +929,7 @@ public class MouseEventTests
         run.Click(run.At("Frame1", 140, 60));
 
         run.Errors.Should().BeEmpty();
-        run.Printed.Should().Equal("Frame1 MouseDown 1 0 2100 900", "Frame1 MouseUp 1 0 2100 900");
+        run.Printed.Should().Equal("Frame1 MouseDown 1 0 2100 900", "Frame1 MouseUp 1 0 2100 900", "Frame1 MouseMove 0 0 2100 900");
     }
 
     [AvaloniaFact]

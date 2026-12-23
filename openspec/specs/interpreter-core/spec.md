@@ -3576,6 +3576,35 @@ form inside its Validate SHALL raise error 365.
 - **THEN** the button has MouseDown and the focus once the handler allows it, and no Click
 - **AND** the next click anywhere is an ordinary one
 
+### Requirement: A UserControl raises its own mouse events
+
+A press on a UserControl's own area SHALL raise UserControl_MouseDown, MouseUp and Click, or DblClick for the second press of a double click, in the
+control's own ScaleMode, for the left, right and middle buttons. A Click SHALL need the press and the release on that area. The MouseMove after a release
+SHALL go to whatever is under the pointer. A control whose Enabled is False, or whose BackStyle is 0, SHALL leave a press on its own area to the form,
+and one that is windowless with BackStyle 0 SHALL leave it a press on a Label in it too. Measured: `docs/vb6-fidelity-oracle/a-usercontrols-own-mouse-events.md`
+(#7936).
+
+#### Scenario: A control that passes its click on
+
+- **WHEN** `UserControl_Click` runs `RaiseEvent Click` and a person clicks the control
+- **THEN** UserControl_MouseDown, UserControl_MouseUp, UserControl_Click, then the form's handler for its Click run, in that order
+
+#### Scenario: A transparent control
+
+- **WHEN** a person clicks a BackStyle 0 control where there's nothing in it
+- **THEN** Form_MouseDown, Form_MouseUp and Form_Click run in the form's coordinates, and nothing runs in the control
+
+### Requirement: A Shape takes no mouse events
+
+A press, a release or a move over a Shape SHALL raise the events of what is under it: the form, a Frame, a PictureBox or a Label, whichever is drawn on
+top. On a UserControl with BackStyle 0 a Shape's painted part SHALL be the control's own area. Measured: `docs/vb6-fidelity-oracle/a-click-on-a-shape-or-a-line.md`
+(#7979).
+
+#### Scenario: A board drawn with Shapes
+
+- **WHEN** a person clicks a filled Shape on a form
+- **THEN** Form_MouseDown, Form_MouseUp and Form_Click run, with X and Y on the form
+
 ### Requirement: A click raises MouseDown before the focus events
 
 A click that moves the focus SHALL raise the target's MouseDown, the old control's LostFocus, the new control's GotFocus, then a button's

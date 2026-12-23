@@ -165,8 +165,14 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
 
     public Control Instantiate(ComponentInstance instance) => ApplyInstanceProperties(instance, InstantiateInternal(instance));
 
-    internal Control InstantiateForRun(ComponentInstance instance) =>
-        ApplyInstanceProperties(instance, InstantiateInternal(instance), forRun: true);
+    internal Control InstantiateForRun(ComponentInstance instance)
+    {
+        var control = ApplyInstanceProperties(instance, InstantiateInternal(instance), forRun: true);
+        // A Shape takes no mouse events: what's under it does (measured, #7979). A transparent UserControl's are its own (VBUserControl).
+        if (control is VBShape)
+            control.IsHitTestVisible = false;
+        return control;
+    }
 
     internal static Control ApplyInstanceProperties(ComponentInstance instance, Control control, bool forRun = false)
     {
