@@ -119,6 +119,29 @@ statement. Native and p-code logged the same lines, on the guest's console, each
 - **The focus goes on inside the statement,** to the next control in the tab order that can take it, from the last round to the first, as Tab goes.
 - **`Validate` runs inside the statement too,** when there's somewhere to go. LostFocus and GotFocus come after the handler.
 - **An OptionButton hands it to the next one of its group,** which Tab wouldn't do.
-- What a Cancel does is on [Validate, and leaving a control](validate-and-leaving-a-control.md).
+- **Inside that `Validate` the change is already made:** Text1's `Enabled`, or its `Visible`, reads False, and `Me.ActiveControl` is still Text1.
+  For `Unload Arr(2)` the element is still there, and `Arr.Count` is 3.
+- **Who is asked is as for a click:** nobody, if the control has CausesValidation False, or the one the focus goes to has.
+
+**When that `Validate` sets Cancel:**
+
+| Focus in | Statement | Active after it | After the handler |
+|---|---|---|---|
+| Text2 | `Text2.Enabled = False` | **Cmd1, the first in the tab order,** where without Cancel it's In1 | Text2 LostFocus, Cmd1 GotFocus |
+| In1 | `In1.Enabled = False` | Cmd1 | In1 LostFocus, Cmd1 GotFocus |
+| In1, with Cmd1 disabled | the same | Text1, the first that can have it | In1 LostFocus, Text1 GotFocus |
+| In1, with Text2's TabIndex 0 | the same | Text2 | In1 LostFocus, Text2 GotFocus |
+| Text1 | `Text1.Visible = False` | Text1, which is hidden | nothing |
+| In1 | `Frame1.Enabled = False` or `Frame1.Visible = False` | In1, though the Frame is disabled or hidden | nothing |
+| In1 | `Frame1.Enabled = False` ⏎ `In1.Enabled = False` | In1, then Cmd1. Validate runs in each | In1 LostFocus, Cmd1 GotFocus |
+| Text2 | `Text2.Visible = False` ⏎ `Text2.Enabled = False` | Text2, then **In1, the next,** with no second Validate | Text2 LostFocus, In1 GotFocus |
+| Text2 | `Text2.Visible = False` ⏎ `Text1.SetFocus` | Text2, then Text1 | Text2 LostFocus, Text1 GotFocus |
+| Text1 | `Text1.Enabled = False` ⏎ `Text1.Enabled = True` ⏎ `Text1.SetFocus` | Text1 | Text1 LostFocus, Cmd1 GotFocus and LostFocus, Text1 GotFocus |
+| Arr(2) | `Unload Arr(2)` | Cmd1: Cancel does nothing | Cmd1 GotFocus |
+
+So a Cancel can't stop `Enabled = False` on the control itself, but it changes where the focus goes. #7947's row for this had the first and the next as the same
+control, and read it as the next.
+
+**On a form that's hidden,** `Me.Hide` ⏎ `Cmd1.Enabled = False` ⏎ `Me.Show` with the focus in Cmd1 raised Text1 GotFocus and nothing for Cmd1.
 
 **In HexIDE before #7978:** the control loses the focus and nothing takes it, so the keyboard is dead until a click.
