@@ -16,16 +16,19 @@ internal readonly record struct ErrorPlace(ErrorLocation Location, string? Proce
 {
     private const string Key = "HexIDE.ErrorPlace";
 
+    // Noted by NoteDeclaration, which ErrorLocation isn't told of.
+    private bool IsDeclaration { get; init; }
+
     /// <summary>Where <paramref name="error"/> was raised, or null when nothing it passed noted it.</summary>
     /// <remarks>The procedure is given only beside the location it was noted with, so one is never put to another's line.</remarks>
     public static ErrorPlace? Of(Exception? error)
     {
-        if (ErrorLocation.Of(error) is not { } at)
-            return null;
+        var at = ErrorLocation.Of(error);
+        ErrorPlace? innermost = null;
         for (var each = error; each is not null; each = each.InnerException)
-            if (each.Data[Key] is ErrorPlace place && place.Location == at)
-                return place;
-        return new ErrorPlace(at, null);
+            if (each.Data[Key] is ErrorPlace place && (place.IsDeclaration || place.Location == at))
+                innermost = place;
+        return innermost ?? (at is { } location ? new ErrorPlace(location, null) : null);
     }
 
     /// <summary>
@@ -34,16 +37,33 @@ internal readonly record struct ErrorPlace(ErrorLocation Location, string? Proce
     /// </summary>
     public static bool Note(Exception error, string module, int line, string? procedure, string? statement = null)
     {
+        Keep(error, new ErrorPlace(new ErrorLocation(module, line), procedure));
+        return ErrorLocation.Note(error, module, line, statement);
+    }
+
+    /// <summary>
+    /// Notes the declaration at fault, a local's or a Const's, for what reads an <see cref="ErrorPlace"/> alone. A procedure declares its
+    /// locals before its first statement runs, so nothing in it has noted the error, and <see cref="ErrorLocation"/> is left with the
+    /// call in its caller, or nothing. The IDE's messages read that, and don't change here (#6609).
+    /// </summary>
+    public static bool NoteDeclaration(Exception error, string module, int line, string? procedure)
+    {
+        Keep(error, new ErrorPlace(new ErrorLocation(module, line), procedure) { IsDeclaration = true });
+        return false;
+    }
+
+    // The first place noted is the innermost.
+    private static void Keep(Exception error, ErrorPlace place)
+    {
         try
         {
             if (!error.Data.Contains(Key))
-                error.Data[Key] = new ErrorPlace(new ErrorLocation(module, line), procedure);
+                error.Data[Key] = place;
         }
         catch (Exception)
         {
             // As ErrorLocation.Note has it: the error goes without a place rather than changing what the run does.
         }
-        return ErrorLocation.Note(error, module, line, statement);
     }
 
     /// <summary>Says whose line <paramref name="error"/> was noted at, where that wasn't known as it was noted.</summary>

@@ -119,6 +119,7 @@ public class ProjectSmokeRunnerTests
     [InlineData("Do\r\nLoop", "ran to the time limit", false)]
     [InlineData("AppActivate \"missing\"", "refused", false)]
     [InlineData("Err.Raise 5", "crashed", false)]
+    [InlineData("Dim a As Nowhere", "crashed", false)]
     [InlineData("MsgBox \"hello\"\r\nDim answer As String\r\nanswer = InputBox(\"prompt\", , \"scripted\")", "ran to completion", false)]
     [InlineData("", "ran to completion", true)]
     [InlineData("AppActivate \"missing\"", "refused", true)]
@@ -150,7 +151,8 @@ public class ProjectSmokeRunnerTests
             result.Status.Should().Be(expected, result.Detail);
             if (expected == "ran to completion") File.ReadAllText(marker).Should().Contain("executed");
             if (expected == "refused") result.Detail.Should().Contain(code is null ? "no startup path" : "AppActivate");
-            if (expected == "crashed") result.Detail.Should().Contain("Run-time error '5'");
+            if (expected == "crashed")
+                result.Detail.Should().Contain(code == "Err.Raise 5" ? "Run-time error '5'" : "User-defined type not defined: Nowhere");
             // Written by the worker and read back here, in a field of its own (#6609). Only an error has a place.
             result.At.Should().Be(expected is not ("refused" or "crashed") ? null : code is null ? "not known"
                 : form ? "module Form1, procedure Form_Load, line 7" : "module Module1, procedure Main, line 3");

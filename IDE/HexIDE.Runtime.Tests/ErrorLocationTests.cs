@@ -149,6 +149,23 @@ public class ErrorLocationTests : BaseVBTestFixture
         ErrorPlace.Describe(await Raised(() => RunModules(main + "\n", ("Module2", other + "\n")))).Should().Be(place);
     }
 
+    // A procedure's locals are declared before its first statement, so only the declaration can say whose line it is. Without it the
+    // place was the call in the caller. The IDE's messages still read ErrorLocation, which is that call (#6609).
+    [Theory]
+    [InlineData("Dim a As Nowhere")]
+    [InlineData("Dim b, a As New Nowhere")]
+    [InlineData("Static a As Nowhere")]
+    [InlineData("Dim a(5 To 1)")]
+    [InlineData("Const a As Byte = 300")]
+    public async Task An_error_in_a_local_declaration_is_placed_there_and_not_at_the_call(string declaration)
+    {
+        var error = await Raised(() => RunModules("Debug.Print 1\nModule2.Inner\n",
+            ("Module2", "Public Sub Inner()\n    Debug.Print 2\n    Dim fine\n    " + declaration + "\nEnd Sub\n")));
+
+        ErrorPlace.Describe(error).Should().Be("module Module2, procedure Inner, line 4");
+        ErrorLocation.Of(error).Should().Be(new ErrorLocation("Module1", 2));
+    }
+
     [Fact]
     public void A_place_nothing_noted_is_said_to_be_unknown()
     {
