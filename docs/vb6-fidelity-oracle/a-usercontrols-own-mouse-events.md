@@ -73,3 +73,38 @@ where both are is the front one's.
 **In HexIDE** the MouseMoves Windows adds because a window moved, hid or changed under a still pointer aren't raised: the ones with Button 1 in the last table, and the second Form_MouseMove.
 
 **In HexIDE before #7936** none of UserControl_MouseDown, MouseUp, MouseMove, Click and DblClick ran.
+
+### Clicks on a windowless control, and a handler that changes what's under the pointer (the same day)
+
+**The probe.** Four controls with `BackStyle` 0 hold a Label, a Shape with a solid fill, one without, an Image and a filled Line drawn with AutoRedraw. Another control moves, hides, turns
+transparent, or brings its Label under the pointer, in its Click or in its MouseUp, once with nothing behind it and once in front of the form's Label9. Real clicks, 47 steps, native and p-code.
+
+**Who has the click.** Each cell is whose MouseDown, MouseUp, Click and MouseMove ran:
+
+| Clicked, `BackStyle` 0 | `Windowless` True, no HitTest | its HitTest leaves HitResult at 0 | its HitTest sets HitResult to 3 | with a window |
+|---|---|---|---|---|
+| its Label | the form's | the form's | Label1's | Label1's |
+| its filled Shape | the form's | the form's | the control's own | the control's own |
+| its open Shape | the form's | the form's | the control's own | the form's |
+| its Image | the form's | the form's | Image1's | Image1's |
+| its drawing | the form's | the form's | the control's own | the form's |
+| nothing of it | the form's | the form's | the control's own | the form's |
+
+- **A windowless one with `BackStyle` 0 has no click at all unless its HitTest says so,** on its Image and its filled Shape neither. With HitResult 3 it has every one, and its Label and Image
+  have theirs.
+- With a window, a drawing made at run time is nothing to click on, and a Shape without a fill isn't either.
+- HitTest ran twice before each of MouseDown and MouseUp and three times or so before the MouseMove, with X and Y in the control's own scale and HitResult 0.
+
+**A change in the handler.** Each time the control had its MouseDown, MouseUp **and Click**, a move or a hide in its MouseUp included, and then came:
+
+| What it does | In Click, over the form | In MouseUp, over the form | In Click, over the form's Label9 | In MouseUp, over the form's Label9 |
+|---|---|---|---|---|
+| moves away | `form MouseMove 0 1020 2700` | `form MouseMove 0 1020 2700` | `form Label9 MouseMove 0 780 300` | `form Label9 MouseMove 0 780 300` |
+| hides | `form MouseMove 0 1020 2700` | `form MouseMove 0 1020 2700` | `form Label9 MouseMove 0 780 300` | `form Label9 MouseMove 0 780 300` |
+| turns transparent | `form MouseMove 0 1020 2700` | `form MouseMove 0 1020 2700` | `form Label9 MouseMove 0 780 300` | `form Label9 MouseMove 0 780 300` |
+| moves its Label under the pointer | `m Label1 MouseMove 0 300 150` | `m Label1 MouseMove 0 300 150` | `m Label1 MouseMove 0 300 150` | `m Label1 MouseMove 0 300 150` |
+| shows its Label under the pointer | `m Label1 MouseMove 0 300 150` | `m Label1 MouseMove 0 300 150` | `m Label1 MouseMove 0 300 150` | `m Label1 MouseMove 0 300 150` |
+
+**An element of an array that the form unloads in the Click it raised:** `e own MouseDown 1 945 900 ⏎ e own MouseUp 1 945 900 ⏎ e own Click ⏎ form e1 Click 1 ⏎ unloaded, error 0 ⏎ form MouseMove 0 8805 2700`.
+
+**The last MouseMove came twice in some of these, and not in the same ones in the two builds:** in 2 of 21 natively and in 7 as p-code. That's Windows' timing and no rule of VB6's.
