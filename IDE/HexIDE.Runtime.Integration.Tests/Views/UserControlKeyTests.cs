@@ -57,6 +57,8 @@ public partial class UserControlKeyTests
         public Task<bool> UnloadAsync(int mode) => Context!.UnloadAsync(mode);
         public EventPump? Events => Context?.Events;
         public void ExecuteSub(string name, IReadOnlyList<Vb6Value>? args = null) => Context?.ExecuteSub(name, args);
+        public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed) =>
+            Context!.ExecuteKeyboardEvent(name, args, writable, completed);
     }
 
     internal sealed class Run : IDisposable
