@@ -177,8 +177,9 @@ public partial class ProjectService
                 return null;
             form.TextEncoding = document.Encoding;
             form.ReadByteForByte = document.ReadByteForByte;
-            project.AddForm(form);
+            // Before the project says it has the form, since whoever hears that asks what may be told about it (#7906).
             KeepRecoveredMark(form, document);
+            project.AddForm(form);
             return form;
         }
 

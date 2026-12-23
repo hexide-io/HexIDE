@@ -1748,6 +1748,35 @@ public sealed class RecoveryOffersTests : IDisposable
         }
     }
 
+    // #7906: the project says it has the form, and whoever hears that asks. A language server not HexIDE's own must not be
+    // told about it on the strength of an answer given before its record was made.
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public async Task A_downloaded_form_that_comes_back_is_held_from_language_servers_as_soon_as_the_project_has_it()
+    {
+        var vbp = WriteProject(dir);
+        var form1 = Path.Join(dir, "Form1.frm");
+        var first = await Opened(vbp, Trusting(form1));
+        first.Project.Forms.Single().UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        Crash(first);
+        File.Delete(form1);
+        var second = Trusting();
+        var offers = Offers(second);
+        answers.Enqueue(Restore);
+        await second.Service.OpenProject(vbp);
+        var reach = new LanguageServerReach(() => second.Manager, second.Trust!, Substitute.For<ILocalizationService>(),
+            new ProjectLspWorkspace(() => second.Manager));
+        reach.MayTell(dir).Should().BeTrue("nothing in it is downloaded yet");
+        var heard = new List<bool>();
+        reach.Changed += () => heard.Add(reach.MayTell(dir));
+
+        await offers.OfferForAsync(second.Project);
+
+        var form = second.Project.Forms.Single();
+        form.AbsolutePath.Should().BeNull();
+        heard.Should().NotBeEmpty().And.NotContain(true);
+        reach.MayTell(HexIDE.Lsp.DocumentWireName.For(form)).Should().BeFalse();
+    }
+
     [Fact]
     public async Task An_unmarked_module_whose_file_is_gone_comes_back_with_nothing_to_ask_and_no_mark()
     {

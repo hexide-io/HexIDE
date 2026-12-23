@@ -819,7 +819,8 @@ public sealed class VBLspClient : ILspClient
         // will also ignore. Measured, after the first attempt at this fix used a linked token and hung
         // exactly as before. The token is still passed, so the server is told; the bound is here.
         JsonElement raw;
-        SentWorkspaceRootUri = WorkspaceRootUri();
+        // What was sent, not what would be now: a project can come to be held in between (#7906).
+        SentWorkspaceRootUri = initParams.RootUri;
         attempt.Reached(LanguageConnectionStage.HandshakeSent);
         try
         {
@@ -2507,15 +2508,7 @@ public sealed class VBLspClient : ILspClient
     {
         if (_rpc is null || !_initialized) return;
         _watchedFiles?.UpdateWorkspaceFolders();
-        var capabilities = AdvertisedCapabilities;
-        if (capabilities is not { ValueKind: JsonValueKind.Object } caps
-            || !caps.TryGetProperty("workspace", out var workspace)
-            || workspace.ValueKind != JsonValueKind.Object
-            || !workspace.TryGetProperty("workspaceFolders", out var folders)
-            || folders.ValueKind != JsonValueKind.Object
-            || !folders.TryGetProperty("changeNotifications", out var notifications)
-            || !(notifications.ValueKind == JsonValueKind.True
-                || notifications.ValueKind == JsonValueKind.String)) return;
+        if (!HearsFolderChanges) return;
 
         var current = (WorkspaceFolders() ?? []).DistinctBy(f => f.Uri).ToArray();
         var previous = _sentWorkspaceFolders ?? [];
@@ -2527,6 +2520,23 @@ public sealed class VBLspClient : ILspClient
             new DidChangeWorkspaceFoldersParams(new WorkspaceFoldersChangeEvent(added, removed)));
         _sentWorkspaceFolders = current;
     }
+
+    // Whether the server asked to be told when the workspace's folders change.
+    private bool HearsFolderChanges =>
+        AdvertisedCapabilities is { ValueKind: JsonValueKind.Object } caps
+        && caps.TryGetProperty("workspace", out var workspace)
+        && workspace.ValueKind == JsonValueKind.Object
+        && workspace.TryGetProperty("workspaceFolders", out var folders)
+        && folders.ValueKind == JsonValueKind.Object
+        && folders.TryGetProperty("changeNotifications", out var notifications)
+        && notifications.ValueKind is JsonValueKind.True or JsonValueKind.String;
+
+    /// <summary>
+    /// The workspace folders the server was given and can't be told have gone, since it didn't ask to hear of changes. Only
+    /// starting it again takes one back (#7906).
+    /// </summary>
+    internal IReadOnlyList<string> KeptWorkspaceFolderUris =>
+        HearsFolderChanges ? [] : _sentWorkspaceFolders?.Select(folder => folder.Uri).ToArray() ?? [];
 
     private bool _serverRefreshesDiagnostics;
 

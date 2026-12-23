@@ -1753,6 +1753,11 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
             e.Gate.Release();
             ConnectionsChanged?.Invoke(this, EventArgs.Empty);
         }
+
+        // A project can have come to wait while the server started, which a person can hold up. The handshake may have named
+        // it, and OnReachChanged passes over a server that is still starting (#7906).
+        if (e.State == LanguageConnectionState.Running && e.Client is { IsRunning: true } started)
+            LetGoOfHeld(e, started);
     }
 
     /// <summary>
@@ -1984,15 +1989,7 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         {
             if (e.Registration.OwnServer || e.Removed
                 || e.State is not (LanguageConnectionState.Running or LanguageConnectionState.NotStarted)) continue;
-            if (e.Client is { IsRunning: true } client && ToldAboutHeld(e, client))
-            {
-                // Its project came to wait after the server was told about it, as when a downloaded module is added: start it
-                // again on only what it may be told, so it holds nothing of that project.
-                _ = RestartForHoldAsync(e);
-                continue;
-            }
-            if (e.Client is { IsRunning: true } running)
-                _ = UpdateFoldersAsync(e, running);
+            if (e.Client is { IsRunning: true } running && LetGoOfHeld(e, running)) continue;
             if (_open.Any(document => ClaimantsFor(document.Key, document.Value.IsProjectMember).Contains(e)))
                 _ = OpenKnownDocumentsOnAsync(e);
         }
@@ -2003,16 +2000,37 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
                 _ = AskBeforeTellingAsync(uri, known.IsProjectMember, CancellationToken.None);
     }
 
+    // Every open of a document on a server comes through here, and asks again: the server was chosen before it started, and a
+    // project can come to wait meanwhile (#7906). Nothing is lost by leaving it out, since an answer opens it.
     private async Task OpenOnAsync(Entry e, ILspClient client, string uri, string text, CancellationToken cancellationToken)
     {
-        await client.OpenDocumentAsync(uri, text, cancellationToken);
+        if (Held(e, uri)) return;
+        // Recorded before it is sent, so a project that comes to wait during the send still finds its server.
         e.Told[uri] = client;
+        await client.OpenDocumentAsync(uri, text, cancellationToken);
     }
 
-    // Whether a server was told about a project that now waits: one of its documents, or the root it started in.
+    // Whether a server was told about a project that now waits: one of its documents, the root it started in, or a folder it
+    // can't be told has gone (#7906).
     private bool ToldAboutHeld(Entry e, ILspClient client) =>
         e.Told.Any(told => ReferenceEquals(told.Value, client) && Held(e, told.Key))
-        || (client as VBLspClient)?.SentWorkspaceRootUri is { } root && Held(e, root);
+        || client is VBLspClient sent
+            && (sent.SentWorkspaceRootUri is { } root && Held(e, root) || sent.KeptWorkspaceFolderUris.Any(folder => Held(e, folder)));
+
+    // A server told about a project that has come to wait since, as when a downloaded module is added, is started again on only
+    // what it may be told, so it holds nothing of that project. True when it was. Any other is told its folders again, which now
+    // hold a cleared project's or leave out a held one's.
+    private bool LetGoOfHeld(Entry e, ILspClient client)
+    {
+        if (_reach is null || e.Registration.OwnServer) return false;
+        if (ToldAboutHeld(e, client))
+        {
+            _ = RestartForHoldAsync(e);
+            return true;
+        }
+        _ = UpdateFoldersAsync(e, client);
+        return false;
+    }
 
     // Whether only documents of projects waiting on their code-trust answer claim this entry.
     private bool WaitsOnlyOnHeld(Entry e) =>
