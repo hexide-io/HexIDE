@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using HexIDE.Integration.Tests.Views;
+using HexIDE.Runtime.Components.InBox;
+using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
 
@@ -23,10 +25,11 @@ public class ListViewObjectModelTests
         Attribute VB_Name = "Form1"
         """;
 
-    private static async Task<string[]> Run(string code)
+    private static async Task<string[]> Run(string code, bool resumeNext = true)
     {
         var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
-        return (await ContainerRuntimeHarness.Run(ctx, env, "On Error Resume Next\n" + code + "\n"))
+        return (await ContainerRuntimeHarness.Run(ctx, env, (resumeNext ? "On Error Resume Next\n" : "") + code + "\n",
+                appInfo: new AppInfo(ControlLibraries: [ControlLibraries.MSComctlLib])))
             .Select(v => Convert.ToString(v.Value, CultureInfo.InvariantCulture) ?? "").ToArray();
     }
 
@@ -105,6 +108,298 @@ public class ListViewObjectModelTests
         (await Run("Dim a\nSet a = ListView1.ColumnHeaders.Add(, \"a\")\n" + statement
             + "\nDebug.Print Err.Number, ListView1.ColumnHeaders.Count, a.Width"))
             .Should().Equal(number, "1", "1440");
+    }
+
+    // VB6 SP6 native and p-code, #8071. Use VB's Single display precision for the measured digits.
+    [AvaloniaTheory]
+    [InlineData("1", "1.133858")]
+    [InlineData("10", "10.20473")]
+    [InlineData("100", "99.77953")]
+    [InlineData("500", "500.0315")]
+    [InlineData("1000", "1000.063")]
+    [InlineData("1500", "1500.095")]
+    [InlineData("0.4", "0.5669292")]
+    [InlineData("2500", "2500.158")]
+    [InlineData("2500.5", "2500.725")]
+    [InlineData("3000", "3000.189")]
+    [InlineData("10000", "10000.06")]
+    [InlineData("32000", "31999.75")]
+    [InlineData("32767", "32766.8")]
+    [InlineData("100000", "100000.1")]
+    [InlineData("\"1500\"", "1500.095")]
+    [InlineData("0", "0")]
+    [InlineData("1200", "1200.189")]
+    [InlineData("1440", "1440")]
+    [InlineData("2000", "2000.126")]
+    public async Task Column_width_reads_as_a_single_after_add_or_assignment(string input, string expected)
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var printed = await ContainerRuntimeHarness.Run(ctx, env, $$"""
+            Dim added, assigned
+            Set added = ListView1.ColumnHeaders.Add(, , "added", {{input}})
+            Set assigned = ListView1.ColumnHeaders.Add
+            assigned.Width = {{input}}
+            Debug.Print added.Width, assigned.Width
+            """);
+        printed.Select(v => v.Type).Should().Equal(Vb6Value.ValueType.Single, Vb6Value.ValueType.Single);
+        printed.Select(v => VbDisplay.ToText(v, CultureInfo.InvariantCulture)).Should().Equal(expected, expected);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("-1", "380", "380")]
+    [InlineData("-5", "380", "380")]
+    [InlineData("True", "380", "380")]
+    [InlineData("\"abc\"", "13", "13")]
+    [InlineData("Null", "13", "94")]
+    public async Task Width_errors_leave_both_the_collection_and_the_existing_width_intact(string input, string addError, string setError)
+    {
+        (await Run($$"""
+            Dim column
+            Set column = ListView1.ColumnHeaders.Add
+            ListView1.ColumnHeaders.Add , , "refused", {{input}}
+            Debug.Print Err.Number, ListView1.ColumnHeaders.Count
+            Err.Clear
+            column.Width = {{input}}
+            Debug.Print Err.Number, column.Width
+            """)).Should().Equal(addError, "1", setError, "1440");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1500, 2500, "4000.252")]
+    [InlineData(1000, 1000, "2000.126")]
+    public async Task Column_left_sums_the_widths_as_read_back(int first, int second, string expected)
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var printed = await ContainerRuntimeHarness.Run(ctx, env, $$"""
+            Dim a, b, c
+            Set a = ListView1.ColumnHeaders.Add(, , "a", {{first}})
+            Set b = ListView1.ColumnHeaders.Add
+            b.Width = {{second}}
+            Set c = ListView1.ColumnHeaders.Add
+            Debug.Print c.Left
+            """);
+        printed.Select(v => VbDisplay.ToText(v, CultureInfo.InvariantCulture)).Should().Equal(expected);
+    }
+
+    // #8071 measured Index order, including a sorted ListView.
+    [AvaloniaTheory]
+    [InlineData("ListItem", false, "b", "a", "item Is Nothing")]
+    [InlineData("Object", false, "b", "a", "item Is Nothing")]
+    [InlineData("Variant", false, "b", "a", "IsEmpty(item)")]
+    [InlineData("ListItem", true, "a", "b", "item Is Nothing")]
+    public async Task List_items_walk_in_index_order_and_release_the_loop_variable(string type, bool sorted,
+        string first, string second, string cleared)
+    {
+        (await Run($$"""
+            Dim item As {{type}}
+            Set item = ListView1.ListItems.Add(, , "b")
+            ListView1.ListItems.Add , , "a"
+            ListView1.Sorted = {{sorted}}
+            For Each item In ListView1.ListItems
+                Debug.Print item.Index, item.Text
+            Next
+            Debug.Print {{cleared}}
+            Set item = ListView1.ListItems(1)
+            ListView1.ListItems.Clear
+            For Each item In ListView1.ListItems
+                Debug.Print "unexpected item"
+            Next
+            Debug.Print {{cleared}}
+            """, resumeNext: false)).Should().Equal("1", first, "2", second, "True", "True");
+    }
+
+    // The ListView oracle records that changing display Position leaves a column's Index intact.
+    [AvaloniaFact]
+    public async Task Columns_and_subitems_walk_in_index_order()
+    {
+        (await Run("""
+            Dim column As ColumnHeader, item As ListItem, child As ListSubItem
+            ListView1.ColumnHeaders.Add , , "a"
+            Set column = ListView1.ColumnHeaders.Add(, , "b")
+            column.Position = 1
+            For Each column In ListView1.ColumnHeaders
+                Debug.Print column.Index, column.Text
+            Next
+            Set item = ListView1.ListItems.Add
+            item.ListSubItems.Add , , "b"
+            item.ListSubItems.Add , , "a"
+            For Each child In item.ListSubItems
+                Debug.Print child.Index, child.Text
+            Next
+            """, resumeNext: false)).Should().Equal("1", "a", "2", "b", "1", "b", "2", "a");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("ListView1.ListItems.Remove item.Index")]
+    [InlineData("ListView1.ListItems.Remove 1")]
+    [InlineData("ListView1.ListItems.Remove 3")]
+    [InlineData("ListView1.ListItems.Add , , \"end\"")]
+    [InlineData("ListView1.ListItems.Add 1, , \"front\"")]
+    [InlineData("ListView1.ListItems.Add : ListView1.ListItems.Remove 4")]
+    public async Task Structural_edits_raise_at_next_and_keep_the_current_item(string edit)
+    {
+        (await Run($$"""
+            Dim item As ListItem, current As ListItem
+            ListView1.ListItems.Add , , "a"
+            Set current = ListView1.ListItems.Add(, , "b")
+            ListView1.ListItems.Add , , "c"
+            For Each item In ListView1.ListItems
+                Debug.Print item.Text
+                If item Is current Then
+                    {{edit}}
+                    Debug.Print Err.Number
+                End If
+            100 Next
+            Debug.Print Err.Number, Err.Description, Erl, item Is current
+            """)).Should().Equal("a", "b", "0", "35606", "Control's collection has been modified", "100", "True");
+    }
+
+    [AvaloniaFact]
+    public async Task Clearing_items_ends_the_loop_without_an_error()
+    {
+        (await Run("""
+            Dim item As ListItem
+            ListView1.ListItems.Add , , "a"
+            ListView1.ListItems.Add , , "b"
+            For Each item In ListView1.ListItems
+                Debug.Print item.Text
+                ListView1.ListItems.Clear
+            Next
+            Debug.Print Err.Number
+            """, resumeNext: false)).Should().Equal("a", "0");
+    }
+
+    // Measured on VB6 SP6, native and p-code (#8071): Clear alone ends the loop, and any Add or Remove beside it is a change.
+    [AvaloniaTheory]
+    [InlineData("ListView1.ListItems.Remove 1: ListView1.ListItems.Remove 1")]
+    [InlineData("ListView1.ListItems.Remove 1: ListView1.ListItems.Clear")]
+    [InlineData("ListView1.ListItems.Add : ListView1.ListItems.Clear")]
+    [InlineData("ListView1.ListItems.Clear: ListView1.ListItems.Add , , \"new\"")]
+    [InlineData("ListView1.ListItems.Clear: ListView1.ListItems.Add : ListView1.ListItems.Add : ListView1.ListItems.Add")]
+    public async Task Adding_or_removing_items_raises_at_next_even_with_none_left(string edit)
+    {
+        (await Run($$"""
+            Dim item As ListItem
+            ListView1.ListItems.Add , , "a"
+            ListView1.ListItems.Add , , "b"
+            For Each item In ListView1.ListItems
+                Debug.Print item.Text
+                {{edit}}
+            Next
+            Debug.Print Err.Number, item Is Nothing
+            """)).Should().Equal("a", "35606", "False");
+    }
+
+    // The same probe: a sort is no change, and each Next goes to whatever follows the current item then.
+    [AvaloniaTheory]
+    [InlineData("d b a c", "False", "ListView1.Sorted = True", 1, "d")]
+    [InlineData("d b a c", "False", "ListView1.Sorted = True", 2, "d b c d")]
+    [InlineData("a b c d", "True", "item.Text = \"zz\"", 1, "a b c d")]
+    public async Task A_sort_in_the_loop_moves_the_walk_with_the_current_item(string items, string sorted, string edit,
+        int pass, string visited)
+    {
+        var printed = await Run($$"""
+            Dim item As ListItem, name, n
+            For Each name In Split("{{items}}")
+                ListView1.ListItems.Add , name & "k", name
+            Next
+            ListView1.Sorted = {{sorted}}
+            For Each item In ListView1.ListItems
+                n = n + 1
+                Debug.Print Left(item.Key, 1)
+                If n = {{pass}} Then {{edit}}
+            Next
+            Debug.Print item Is Nothing
+            """, resumeNext: false);
+        printed.Should().Equal([.. visited.Split(' '), "True"]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Resume Next", "a 35606 after a")]
+    [InlineData("If n < 3 Then Resume", "a 35606 92 92 a")]
+    public async Task A_handler_leaves_the_loop_or_finds_none(string resume, string expected)
+    {
+        (await Run($$"""
+            Sub Main()
+                Dim item As ListItem, n
+                ListView1.ListItems.Add , , "a"
+                ListView1.ListItems.Add , , "b"
+                On Error GoTo changed
+                For Each item In ListView1.ListItems
+                    Debug.Print item.Text
+                    ListView1.ListItems.Add
+                Next
+                Debug.Print "after"
+                Debug.Print item.Text
+                Exit Sub
+            changed:
+                n = n + 1
+                Debug.Print Err.Number
+                {{resume}}
+                Debug.Print item.Text
+            End Sub
+            Main
+            """, resumeNext: false)).Should().Equal(expected.Split(' '));
+    }
+
+    [AvaloniaFact]
+    public async Task Column_headers_cannot_bind_to_a_list_item_variable()
+    {
+        Func<Task> run = () => Run("""
+            Dim item As ListItem
+            ListView1.ColumnHeaders.Add
+            For Each item In ListView1.ColumnHeaders
+                Debug.Print "unexpected item"
+            Next
+            """, resumeNext: false);
+        var error = await run.Should().ThrowAsync<VBRunTimeException>();
+        error.Which.Error.ErrNo.Should().Be(13);
+    }
+
+    [AvaloniaFact]
+    public async Task Unsupported_objects_report_the_control_collections_that_for_each_can_walk()
+    {
+        Func<Task> run = () => Run("""
+            Dim item As ListItem, element
+            Set item = ListView1.ListItems.Add
+            For Each element In item
+                Debug.Print "unexpected item"
+            Next
+            """, resumeNext: false);
+        await run.Should().ThrowAsync<NotImplementedException>()
+            .WithMessage("*ListView ListItems, ColumnHeaders and ListSubItems, TreeView Nodes*");
+    }
+
+    [AvaloniaFact]
+    public async Task Nested_loops_have_independent_cursors_and_exit_for_keeps_the_item()
+    {
+        (await Run("""
+            Dim outer As ListItem, inner As ListItem
+            ListView1.ListItems.Add , , "a"
+            ListView1.ListItems.Add , , "b"
+            For Each outer In ListView1.ListItems
+                For Each inner In ListView1.ListItems
+                    Debug.Print outer.Text & inner.Text
+                    Exit For
+                Next
+                Debug.Print inner Is ListView1.ListItems(1)
+            Next
+            """, resumeNext: false)).Should().Equal("aa", "True", "ba", "True");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("item.Text = \"renamed\"")]
+    [InlineData("item.Selected = True")]
+    public async Task Editing_an_item_property_does_not_raise_in_a_loop(string edit)
+    {
+        await Run($$"""
+            Dim item As ListItem
+            ListView1.ListItems.Add , , "a"
+            ListView1.ListItems.Add , , "b"
+            For Each item In ListView1.ListItems
+                {{edit}}
+            Next
+            """, resumeNext: false);
     }
 
     [AvaloniaFact]
@@ -351,7 +646,6 @@ public class ListViewObjectModelTests
     }
 
     [AvaloniaTheory]
-    [InlineData("a.Width = 999", "Width conversion")]
     [InlineData("ListView1.Sorted = True\nListView1.SortOrder = 1", "SortOrder timing")]
     [InlineData("Debug.Print subitem.ForeColor", "default ForeColor")]
     [InlineData("subitem.ForeColor = 255", "ForeColor values")]

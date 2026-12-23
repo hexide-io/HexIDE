@@ -18,8 +18,9 @@ worse than one that is obviously incomplete.
 >   The measured non-object Variant, Nothing and Collection paths are covered by #257; a form member through
 >   Object likewise raises 438 when absent.
 >
-> `For Each` walks arrays, a Collection, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and control
-> arrays (CommonDialog retains #4148's restrictions). User classes dispatch their -4 enumeration member (#4679).
+> `For Each` walks arrays, a Collection, a form or its Controls, Forms, TabStrip Tabs, ImageList Images, ListView
+> ListItems, ColumnHeaders and ListSubItems, TreeView Nodes and control arrays (CommonDialog retains #4148's
+> restrictions). User classes dispatch their -4 enumeration member (#4679).
 > A UserControl or an unsupported proxy reaches the interpreter's not-implemented refusal.
 >
 > Separately, some of the engine's own refusals carry no message of their own. Such a run does end, and its dialog
