@@ -201,4 +201,7 @@ public sealed record ParamInfo(
 /// <c>Omitted</c> marks a blank slot, distinct from a supplied variable holding Missing (#1512).
 /// </summary>
 public readonly record struct CallArg(Vb6Value Value, int? Location, IByRefTarget? Ref = null, string? Name = null,
-    Func<Task<CallArg>>? Deferred = null, bool Omitted = false);
+    Func<Task<CallArg>>? Deferred = null, bool Omitted = false)
+{
+    internal UdtFieldRef? ArrayFieldWithParentheses { get; init; }
+}

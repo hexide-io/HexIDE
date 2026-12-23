@@ -44,6 +44,22 @@ text. Empty valid text MUST remain distinguishable from an unavailable preview.
 - **THEN** the result reports invalid encoding with no replacement text
 - **AND** the original bytes remain available for inspection
 
+### Requirement: Never read a linked file's path as text
+
+twinBASIC marks an entry kept outside the project with flag 8, and its content is that file's path. Such an entry
+MUST return a distinct linked state with no text, whatever its type. Its path MUST be available only as text to show:
+nothing MUST resolve it, open it or ask whether it exists. An entry with any flag other than 1, 2 and 8 MUST return
+a distinct unknown state with no text and no path, since what its content holds isn't known.
+
+#### Scenario: A source is linked
+- **WHEN** the preview of a `.twin` entry with flag 8 is requested
+- **THEN** the result reports it as linked, with no text
+- **AND** its original bytes, flags and metadata remain available in the snapshot
+
+#### Scenario: A later twinBASIC adds a flag
+- **WHEN** an entry has a flag that has not been measured, alone or beside flag 8
+- **THEN** the result reports unknown flags, with no text and no path
+
 ### Requirement: Publish only complete snapshots
 
 Open and explicit reload MUST read and validate the whole project before registering or replacing it.
