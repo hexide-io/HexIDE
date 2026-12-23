@@ -216,8 +216,10 @@ public class ModuleExecutionContext
     internal void AllocNamedControl(ExecutionEnvironment env, string name, Vb6Value value)
     {
         AllocVariable(env, name, value);
-        if (env.TryGetOwnVariableLocation(name, out var loc))
-            state.MarkSpecificReadView(loc);
+        if (!env.TryGetOwnVariableLocation(name, out var loc))
+            return;
+        state.MarkSpecificReadView(loc);
+        state.MarkValue(loc);
     }
 
     internal void SetReceiverReadView(ExecutionEnvironment env, string name, string? view)

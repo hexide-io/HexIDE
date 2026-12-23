@@ -527,16 +527,31 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 var value = assign.valueStmt();
                 var byVal = arg.BYVAL() != null;
                 result.Add(new CallArg(Vb6Value.Missing, null, Name: assign.implicitCallStmt_InStmt().GetText(),
-                    Deferred: async () => await ResolveArg(value, byVal)));
+                    Deferred: async () => await InParentheses(value, await ResolveArg(value, byVal))));
                 continue;
             }
             if (named)
                 throw new VBCompileErrorException("Syntax error");
-            result.Add(await ResolveArg(arg.valueStmt(), arg.BYVAL() != null));
+            result.Add(await InParentheses(arg.valueStmt(), await ResolveArg(arg.valueStmt(), arg.BYVAL() != null)));
         }
         if (beforeLast is not null && slots.Count == 0)
             await beforeLast();
         return result;
+    }
+
+    // `P (c)` gives P the value of c's default member, never c: 438 when its class has none, and 91 when c is Nothing. That's so
+    // whatever the parameter is (measured, #8106).
+    private async ValueTask<CallArg> InParentheses(VB6Parser.ValueStmtContext valueStmt, CallArg arg)
+    {
+        if (valueStmt is not VB6Parser.VsStructContext)
+            return arg;
+        if (arg.Value is { Value: null } nothing && nothing.Type == Vb6Value.ValueType.Object)
+            throw new VBRunTimeException(valueStmt, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+        if (arg.Value.Value is not VbObject { ClassDef: { Kind: InterpreterModuleKind.Class, HostedControl: false } classDef })
+            return arg;
+        if (classDef.PrePass.DefaultMember is null)
+            throw new VBRunTimeException(valueStmt, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+        return arg with { Value = await interpreter.ReadDefaultMemberInParentheses(arg.Value, stmtFrames) };
     }
 
     // One argument, with what a ByRef parameter needs to alias it. A call-site ByVal keyword (or a non-lvalue like a literal

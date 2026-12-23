@@ -921,6 +921,7 @@ added afterwards.
 - [A String read as a Date (2026-10-22, #967, #800)](a-string-read-as-a-date.md#a-string-read-as-a-date-2026-10-22-967-800)
 - [A Function's return, converted where it is assigned (2026-10-22, #1444)](a-functions-return-converted-where-it-is-assigned.md#a-functions-return-converted-where-it-is-assigned-2026-10-22-1444)
 - [A store into a UDT field (2026-10-22, #221)](a-store-into-a-udt-field.md#a-store-into-a-udt-field-2026-10-22-221)
+- [A control, a form or Me given to a ByRef parameter (2026-12-23, #8106)](a-control-given-to-a-byref-parameter.md#a-control-a-form-or-me-given-to-a-byref-parameter-2026-12-23-8106)
 - [A UDT field passed ByRef (2026-10-22, #1451)](a-udt-field-passed-byref.md#a-udt-field-passed-byref-2026-10-22-1451)
 - [An array field's element, an array of Types' field, and the With forms, passed ByRef (2026-12-14, #7037, `/make`, native and p-code, SP6)](a-udt-field-passed-byref.md#an-array-fields-element-an-array-of-types-field-and-the-with-forms-passed-byref-2026-12-14-7037-make-native-and-p-code-sp6)
 - [An array element passed ByRef (2026-10-22, #1455)](an-array-element-passed-byref.md#an-array-element-passed-byref-2026-10-22-1455)
