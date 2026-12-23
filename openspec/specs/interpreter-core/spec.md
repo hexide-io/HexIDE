@@ -3413,6 +3413,12 @@ Label whose UseMnemonic is False, SHALL have none.
 - **AND** an OptionButton SHALL be selected as it gets the focus, as the Tab key selects it. One that shares a letter wasn't
   measured in VB6
 
+#### Scenario: The control being left has a Validate
+- **WHEN** the letter would take a person from a control whose Validate sets Cancel
+- **THEN** nothing SHALL be clicked, ticked or selected, and the focus SHALL stay, as measured in
+  [#7947](https://github.com/hexide-io/HexIDE/issues/7947)
+- **AND** when Validate allows it, it SHALL be raised once, before the Click
+
 #### Scenario: The KeyDown of the letter
 - **WHEN** a control answers to the letter
 - **THEN** the control that had the focus SHALL get no KeyDown for it
