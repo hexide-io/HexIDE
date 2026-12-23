@@ -374,6 +374,8 @@ public static class AvaloniaInteroperability
     private static bool TrySet(Control control, PropertyClass property, Vb6Value value, bool byReference, bool fromMove)
     {
         VBProps.RefuseIfRemoved(control);
+        if (control is VBToolbar toolbar && ControlPositions.IsPosition(property))
+            toolbar.RefuseUnmeasuredLayoutChange();
         if (ReferenceEquals(property, VBProperties.AlignProperty))
             MdiFormLayout.Of(control)?.RefuseRightBoxChange(control, "Align");
         if (control is VBTimer && !TimerMembers.HasProperty(property.Name))
