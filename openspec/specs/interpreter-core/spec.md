@@ -3726,6 +3726,22 @@ buttons SHALL take Enter/Esc before the control. Child controls SHALL retain the
 - **WHEN** a PictureBox has TabStop False
 - **THEN** Tab passes it by, but clicking it gives it focus and subsequent key events
 
+### Requirement: Intrinsic scroll-bar thumb events
+
+HScrollBar and VScrollBar SHALL offer Scroll and keep Change as the designer's default event.
+The vertical bar follows the horizontal bar's measured input rule by decision in [#8082](https://github.com/hexide-io/HexIDE/issues/8082).
+
+#### Scenario: Dragging the thumb reports each new Integer Value before a final Change
+- **WHEN** the user presses and drags the thumb of an intrinsic scroll bar
+- **THEN** pressing alone raises neither Scroll nor Change
+- **AND** a thumb move raises Scroll after each change to the Integer Value, with no repeat for moves within the same Integer
+- **AND** release raises Change once if the thumb changed the Value and the final Value differs from the starting Value
+- **AND** the handlers read the current Value and receive Index when the control belongs to an array
+- **AND** a program assignment to Value, an arrow or track click, or a navigation key keeps its usual Change path
+- **AND** loss of capture, disabling, hiding or removal ends the drag
+
+[VB6 SP6 horizontal scroll-bar measurements](../../../docs/vb6-fidelity-oracle/in-box-controls-the-flatscrollbar.md#events-with-real-input).
+
 ### Requirement: Runtime parsing has a sized synchronous stack
 
 Module parsing and PrePass, SyntaxChecker and standalone expression/statement parsing SHALL run on a
