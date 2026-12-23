@@ -1480,6 +1480,7 @@ added afterwards.
 - [PSet at DrawWidth 9, 11 and 12 (2026-11-19, #4841, SP6)](circles-arcs-sectors-and-thick-pens-pixel-by-pixel.md#pset-at-drawwidth-9-11-and-12-2026-11-19-4841-sp6)
 - [When Paint is raised, on the console (2026-11-21, #991, SP6)](the-drawing-methods-line-pset-circle-cls-and-point.md#when-paint-is-raised-on-the-console-2026-11-21-991-sp6)
 - [Marks past a PictureBox's edge, and its kept picture when it shrinks (2026-12-23, #7862, `/make`, native and p-code, SP6)](the-drawing-methods-line-pset-circle-cls-and-point.md#marks-past-a-pictureboxs-edge-and-its-kept-picture-when-it-shrinks-2026-12-23-7862-make-native-and-p-code-sp6)
+- [Assigning BackColor over a drawing (2026-12-23, #7862, `/make`, native and p-code, SP6)](the-drawing-methods-line-pset-circle-cls-and-point.md#assigning-backcolor-over-a-drawing-2026-12-23-7862-make-native-and-p-code-sp6)
 - [What a form's saved TabIndexes become when it loads (2026-11-19, #4843, SP6, run time)](the-tabindex-a-new-or-pasted-control-takes.md#what-a-forms-saved-tabindexes-become-when-it-loads-2026-11-19-4843-sp6-run-time)
 - [What VB6's designer selects after a cut or a Delete (2026-12-01, #6059, design-time, IDE, SP6)](what-vb6s-designer-selects-after-a-cut-or-a-delete.md#what-vb6s-designer-selects-after-a-cut-or-a-delete-2026-12-01-6059-design-time-ide-sp6)
 - [A Public Type, and a variable in another module (2026-11-20, #4907)](what-an-enum-members-value-and-a-types-bounds-may-name.md#a-public-type-and-a-variable-in-another-module-2026-11-20-4907)

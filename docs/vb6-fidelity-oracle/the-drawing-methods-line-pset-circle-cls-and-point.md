@@ -850,3 +850,28 @@ PictureBox.
 - **The form kept them all,** as before.
 
 **Not measured:** whether `Cls`, or assigning `Picture`, makes the kept picture smaller again; a box with a border.
+
+### Assigning BackColor over a drawing (2026-12-23, #7862, `/make`, native and p-code, SP6)
+
+**The question.** Does `BackColor =` wipe what's drawn, as `Cls` does?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int). The two builds logged the same lines. On a white
+PictureBox and a white form, `Cls`, a red `PSet`, a blue `Line` and `CurrentX = 7`. Then `BackColor` was assigned, and `Point` read the mark, the line and a bare spot.
+
+| Step | PictureBox, AutoRedraw True | PictureBox, AutoRedraw False | Form, AutoRedraw True |
+|---|---|---|---|
+| drawn | red, blue, white | red, blue, white | red, blue, white |
+| BackColor set to the colour it has | white, white, white | white, white, white | red, blue, white |
+| drawn again | red, blue, white | red, blue, white | red, blue, white |
+| BackColor yellow | yellow, yellow, yellow | yellow, yellow, yellow | yellow, yellow, yellow |
+| after a pump | yellow, yellow, yellow | yellow, yellow, yellow | yellow, yellow, yellow |
+| after Refresh | yellow, yellow, yellow | yellow, yellow, yellow | yellow, yellow, yellow |
+| drawn on yellow | red, blue, yellow | red, blue, yellow | red, blue, yellow |
+| ForeColor red | red, blue, yellow | red, blue, yellow | red, blue, yellow |
+
+- **It wipes the drawing at once,** without a repaint, and `CurrentX` stays.
+- **A PictureBox is wiped by every assignment,** the colour it already has included, whether `AutoRedraw` is on or off. The kept picture goes too: `Refresh` brought nothing back.
+- **A form keeps its drawing when the colour doesn't change.**
+- `ForeColor` wipes nothing.
+
+**Not measured:** a form with `AutoRedraw` off, since the PictureBox covered the points that were read; an MDI child.
