@@ -144,4 +144,30 @@ control, and read it as the next.
 
 **On a form that's hidden,** `Me.Hide` ⏎ `Cmd1.Enabled = False` ⏎ `Me.Show` with the focus in Cmd1 raised Text1 GotFocus and nothing for Cmd1.
 
+### With a modal form in the Validate, with another form active, and with nowhere to go
+
+Twenty more programs on the same form, the same day, with `Screen.ActiveControl` and the window that has the keyboard read too. Form2 has one TextBox, Other1. Native and p-code
+logged the same lines.
+
+| Focus in | Statement, and what Validate does | What happened |
+|---|---|---|
+| Text1 | `Text1.Enabled = False`. Validate shows Form2 modally | Text1 LostFocus and Other1 GotFocus **while Validate runs**. Active is Text1 when it's back. Then Text2, with its GotFocus alone |
+| Text1 | `Text1.Visible = False`. Validate shows Form2 modally, and cancels | the same start. Then Text1 stays active, hidden, and **has a GotFocus** |
+| Text1 | `Text1.Enabled = False`. Validate shows a MsgBox | as without the box: Text2, and both events after the handler |
+| Text1 | `Text1.Enabled = False`. Validate does `Last1.SetFocus` | **Text2 all the same.** Text1 LostFocus, Last1 GotFocus and LostFocus, Text2 GotFocus |
+| Text2, In1 | `Text2.Visible = False`, `Frame1.Enabled = False` or `Frame1.Visible = False`. Validate cancels | `Screen.ActiveControl` and the keyboard stay with it too. **A K typed next goes into the hidden or disabled box** |
+| Arr(2), the only control enabled | `Unload Arr(2)` | no control is active, for the form or `Screen`. The form's window has the keyboard. No event |
+| Text1, with only Text2 enabled beside it | `Text1.Enabled = False`. Validate disables Text2 | no control is active. Text1 LostFocus |
+| the same | `Text1.Enabled = False`. Validate **hides** Text2 | **Text2 is active, hidden,** and has the keyboard |
+| In1, with only Frame1's controls enabled | `Frame1.Visible = False` or `Frame1.Enabled = False` | no control is active. In1 LostFocus, and no Validate |
+| Pic1 | `Pic1.Visible = False` | Opt1, after Pic1's Validate |
+| In2, with Pic1 hidden | `In2.Enabled = False` | Opt1, past Pic1 and its controls |
+| Text2, with Frame1 hidden | Tab, then Shift+Tab | Pic1, then back to Text2 |
+| Text1, then Form2 shown and active | `Text1.Enabled = False` or `Text1.Visible = False` | `Form1.ActiveControl` is Text2 **at once, with no Validate and no event.** Text2 has its GotFocus when Form2 hides |
+| Arr(2), then Form2 shown and active | `Unload Arr(2)` | Arr(2)'s Validate, and **the focus goes to Form1's Cmd1 at once,** from Form2 |
+| Text1 or In1, then Form2 shown modally | Form2 does `Form1.Text1.Enabled = False` or `Form1.Frame1.Visible = False` | when Form2 closes, **Cmd1, the first in the tab order,** not the next. No Validate, and Cmd1 GotFocus alone |
+
+**In HexIDE** a disabled or hidden control that Validate kept counts as the active one, for the form and for `Screen`, but what's typed doesn't reach it. A Text2 that Validate hides isn't given the
+focus. `Unload` on a form that isn't active asks nobody, and the focus stays where it is until that form is active again.
+
 **In HexIDE before #7978:** the control loses the focus and nothing takes it, so the keyboard is dead until a click.
