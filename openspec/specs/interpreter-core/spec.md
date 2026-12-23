@@ -1286,6 +1286,12 @@ by value will run such a program to completion while producing the wrong answer.
 - **THEN** the interpreter calls the named procedure in `Module2`, passing the value the whole chain reads from `x.Objs(0)` as its first argument, and `1` as `Foo`'s second
 - **AND** a trailing comment or a colon followed by another statement leaves the preceding call's argument intact
 
+#### Scenario: A variable written with its module's name is passed by reference
+- **WHEN** `Bump Module2.G`, `Bump Project1.Module2.G` or `Bump Project1.G` passes a standard module's variable, its element or a
+  field of its Type to a ByRef parameter that the procedure changes
+- **THEN** the variable SHALL hold the changed value afterwards, as it does for `Bump G` (#7920, measured)
+- **AND** a form's or a class's Public variable, a Const, a Property Get and an expression SHALL be passed as a copy
+
 #### Scenario: A qualified statement call passes an indexed With expression
 - **WHEN** a statement calls `Module2.Bar` or `Module2.Foo` inside `With x` with a measured argument from [#5866](https://github.com/hexide-io/HexIDE/issues/5866), such as `.Objs(0).Child.Items(1)`, `.Objs(0).Fn(2)`, `.Objs(0).Value + 1` or `.Objs(0).Value = 7`
 - **THEN** the interpreter evaluates that expression against the With target and passes the result to the callee
