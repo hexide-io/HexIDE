@@ -15,15 +15,24 @@ internal sealed class TwinBasicFolderFormat : ICompoundFolderFormat
         var snapshot = ArchiveProjectSnapshot.Read(input, source, cancellationToken: cancellationToken);
         var manifest = CreateManifest(snapshot, Hash(bytes));
         var entries = new List<CompoundFolderItem>();
+        var leftOut = false;
         void Add(ArchiveProjectEntry entry, string[] path)
         {
+            // Its content is a path, or unknown, and in the folder it would look like the file's source (#8157).
+            if (LeavesOut(entry))
+            {
+                leftOut = true;
+                return;
+            }
             entries.Add(new(path, (entry as ArchiveProjectDocument)?.File.Content.ToArray()));
             if (entry is ArchiveProjectFolder folder)
                 foreach (var child in folder.Children) Add(child, [.. path, child.Name]);
         }
         Add(snapshot.Root, []);
-        return new(JsonSerializer.SerializeToUtf8Bytes(manifest, Json), entries);
+        return new(JsonSerializer.SerializeToUtf8Bytes(manifest, Json), entries) { LeftOut = leftOut };
     }
+
+    private static bool LeavesOut(ArchiveProjectEntry entry) => entry is ArchiveProjectDocument && !entry.Source.HoldsItsContent;
 
     public void ValidateManifest(byte[] bytes)
     {
@@ -43,6 +52,7 @@ internal sealed class TwinBasicFolderFormat : ICompoundFolderFormat
         var entries = new List<Entry>();
         void Add(ArchiveProjectEntry entry, string[] path)
         {
+            if (LeavesOut(entry)) return;
             var file = entry as ArchiveProjectDocument;
             entries.Add(new(path, entry.Name, file == null, entry.Source.Category, entry.Source.Flags,
                 entry.Source.Revision, file?.File.Content.Length ?? 0,

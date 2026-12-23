@@ -1262,6 +1262,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             return new MutateResult(true, null,
                 TabStateNote() + (entry.Archive is null
                     ? $" This VBA module is read-only. Language servers know it as {entry.Name}{entry.LanguageServerExtension}, the name VBA's Export File gives it. Office may run compiled p-code that differs from the stored source."
+                    : entry.ReadText()?.Status is ArchiveTextStatus.Linked
+                    ? " This is a linked file: the project holds only its path, not its text, and HexIDE doesn't open linked files yet. Its tab is empty and read-only, and names the path."
+                    : entry.ReadText()?.Status is ArchiveTextStatus.UnknownFlags
+                    ? " The project marks this entry in a way HexIDE doesn't know, so its tab is empty and read-only."
                     : (placedInArchive.IsReadOnlyDocument ? " This archive entry is read-only." : " This .twin source is editable; Save writes its container.") + " A text preview goes to the language servers that claim its extension, and a twinBASIC source only to those that also declare the language twinbasic."),
                 Project: entry.Identity.ContainerPath, Document: ArchiveToolPaths.PathOf(entry),
                 Area: ctx.DocumentDockService.ActiveTab is { } tab ? ctx.DocumentDockService.AreaOf(tab) : null);

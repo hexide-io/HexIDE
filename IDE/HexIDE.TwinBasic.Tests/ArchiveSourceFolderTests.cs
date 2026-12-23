@@ -164,6 +164,39 @@ public sealed class ArchiveSourceFolderTests : IDisposable
     }
 
     [Fact]
+    public void Linked_files_are_left_out_of_the_folder_and_its_manifest()
+    {
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tb1064-01-linked-files.twinproj"), Source);
+        var result = Folders().Synchronize(Source, Token);
+        result.LeftOut.Should().BeTrue();
+        Directory.GetFiles(Path.Combine(Target, "Sources")).Select(Path.GetFileName).Should().BeEquivalentTo("Form1.twin", "Form1.tbform");
+        File.ReadAllText(Manifest).Should().Contain("Form1.twin").And.NotContain("RelMod.twin").And.NotContain("NetMod.twin");
+        var again = Folders().Synchronize(Source, Token);
+        again.Changed.Should().BeFalse();
+        again.LeftOut.Should().BeTrue("it's still true when nothing changed");
+    }
+
+    [Theory]
+    [InlineData(8u, false)]
+    [InlineData(4u, false)]
+    [InlineData(1u, true)]
+    public void A_source_leaves_the_folder_once_the_project_no_longer_holds_its_text(uint flags, bool kept)
+    {
+        Save(FileNode("other.twin", "other"), FileNode("main.twin", "source"));
+        Folders().Synchronize(Source, Token).LeftOut.Should().BeFalse();
+        using (var output = File.Create(Source))
+            TwinBasicContainerWriter.Write(new(1, new("Project", 0, 0, 0, [new TwinBasicFile("other.twin", 0, 0, 0, [.. "other"u8], []),
+                new TwinBasicFile("main.twin", 0, flags, 0, [.. "outside.twin"u8], [])])), output, cancellationToken: Token);
+        var result = Folders().Synchronize(Source, Token);
+        result.Changed.Should().BeTrue();
+        result.LeftOut.Should().Be(!kept);
+        File.Exists(Path.Combine(Target, "main.twin")).Should().Be(kept);
+        File.ReadAllText(Path.Combine(Target, "other.twin")).Should().Be("other");
+    }
+
+    private static CompoundSourceFolder Folders() => new(TwinBasicFolderFormat.Instance);
+
+    [Fact]
     public void No_op_preserves_timestamps_and_second_project_is_independent()
     {
         Save(FileNode("main.twin", "one"), Folder("empty"), FileNode(".meta", "state"));

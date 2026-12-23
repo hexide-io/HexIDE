@@ -671,6 +671,59 @@ public sealed class ArchiveProjectBrowsingTests : IDisposable
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(8u, "Str.Archive.Linked")]
+    [InlineData(4u, "Str.Archive.UnknownFlags")]
+    public async Task An_entry_that_holds_no_text_of_its_own_opens_empty_and_says_why(uint flags, string reason)
+    {
+        // The linked file exists and is readable, so an empty tab means it wasn't opened.
+        var target = Path.Combine(directory, "outside.twin");
+        File.WriteAllText(target, "Module Outside");
+        localization.GetString("Str.Archive.Linked").Returns("Str.Archive.Linked {0}");
+        var path = Write("links.twinproj", target + "\u202Eevil\nclick", flags: flags);
+        var bytes = File.ReadAllBytes(path);
+        await archives.Open(path);
+        archives.OpenDocument(archives.Projects.Single().Root.Children.Single());
+
+        var tab = tabs.OfType<ArchiveDocumentViewModel>().Single();
+        tab.Document.Text.Should().BeEmpty();
+        tab.IsReadOnlyDocument.Should().BeTrue();
+        tab.CanHoldUnsavedChanges.Should().BeFalse();
+        FluentActions.Invoking(() => tab.Document.Insert(0, "bad")).Should().Throw<InvalidOperationException>();
+        tab.Notice.Should().Be("Str.Archive.ReadOnly " + reason + (flags == 8 ? " " + target + "[U+202E]evil[U+000A]click" : ""));
+        lsp.ReceivedCalls().Should().NotContain(c => c.GetMethodInfo().Name == nameof(ILspClient.OpenDocumentAsync));
+        (await archives.Save(tab)).Should().BeFalse();
+        File.ReadAllBytes(path).Should().Equal(bytes);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0u, false)]
+    [InlineData(8u, true)]
+    public async Task Synchronizing_the_folder_says_when_files_were_left_out(uint flags, bool said)
+    {
+        var path = Write("links.twinproj", "outside.twin", flags: flags);
+        await archives.Open(path);
+        await archives.SynchronizeFolder(path);
+        await windows.Received(1).MessageBox(Arg.Is<string>(s => s.StartsWith("Ready: ") && s.EndsWith("\n\nStr.Archive.FolderLeftOut") == said),
+            "Str.Archive.SyncFolder", MessageBoxButtons.Ok, MessageBoxIcon.Information);
+    }
+
+    [AvaloniaFact]
+    public async Task A_source_that_becomes_linked_empties_its_open_tab_on_reload()
+    {
+        var path = Write("links.twinproj", "Module Main");
+        await archives.Open(path);
+        archives.OpenDocument(archives.Projects.Single().Root.Children.Single());
+        var tab = tabs.OfType<ArchiveDocumentViewModel>().Single();
+        tab.Document.Text.Should().Be("Module Main");
+        Write("links.twinproj", "outside.twin", flags: 8);
+        await archives.Reload(path);
+        tab.Document.Text.Should().BeEmpty();
+        tab.IsReadOnlyDocument.Should().BeTrue();
+        tab.Notice.Should().Contain("Str.Archive.Linked");
+        await lsp.Received(1).CloseDocumentAsync(tab.DocumentUri);
+    }
+
     private string Write(string file, string text, string name = "main.twin", uint flags = 0)
     {
         var path = Path.Combine(directory, file);

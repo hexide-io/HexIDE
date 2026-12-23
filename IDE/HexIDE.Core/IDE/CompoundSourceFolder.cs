@@ -8,12 +8,19 @@ internal sealed record CompoundFolderResult(string Directory, bool Changed)
 {
     /// <summary>Old transaction folders that pruning kept, each with its reason, for the caller to log.</summary>
     internal IReadOnlyList<string> Kept { get; init; } = [];
+
+    /// <summary>Whether the folder is without some of the container's files, because it doesn't hold their contents.</summary>
+    internal bool LeftOut { get; init; }
 }
 
 internal sealed record CompoundFolderItem(string[] Path, byte[]? Content);
 // Formats retain their own manifest field ordering and metadata. The engine reads only the
 // common inventory fields, and keeps the supplied manifest bytes unchanged through transactions.
-internal sealed record CompoundFolderSnapshot(byte[] Manifest, IReadOnlyList<CompoundFolderItem> Entries);
+internal sealed record CompoundFolderSnapshot(byte[] Manifest, IReadOnlyList<CompoundFolderItem> Entries)
+{
+    /// <summary>Whether the container has files that aren't here, because it doesn't hold their contents.</summary>
+    public bool LeftOut { get; init; }
+}
 
 internal interface ICompoundFolderFormat
 {
@@ -126,14 +133,14 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
             VerifyTree(paths.Target, manifest);
             EnsureAttributes(paths);
             WriteAtomic(paths, paths.Baseline, manifestBytes);
-            return new(paths.Target, false);
+            return new(paths.Target, false) { LeftOut = snapshot.LeftOut };
         }
         else if (Exists(paths.Manifest)) throw Conflict("An unrelated manifest occupies the destination", paths.Manifest);
 
         if (oldBytes != null && oldBytes.SequenceEqual(manifestBytes))
         {
             EnsureAttributes(paths);
-            return new(paths.Target, false);
+            return new(paths.Target, false) { LeftOut = snapshot.LeftOut };
         }
         var transaction = Guid.NewGuid().ToString("N");
         var work = Path.Combine(paths.Control, transaction);
@@ -188,7 +195,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         WriteAtomic(paths, paths.Baseline, manifestBytes);
         DeleteFile(paths.Journal);
         var kept = Prune(paths.Control, transaction);
-        return new(paths.Target, true) { Kept = kept };
+        return new(paths.Target, true) { Kept = kept, LeftOut = snapshot.LeftOut };
     }
 
     internal IReadOnlyList<string> Prune(string control, string completedTransaction)
