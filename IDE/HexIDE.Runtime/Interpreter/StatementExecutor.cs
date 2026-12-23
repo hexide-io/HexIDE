@@ -5034,6 +5034,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         if (selector.Type == Vb6Value.ValueType.Error && caseValue.Type == Vb6Value.ValueType.Error)
             return selector.TryCompareTo(caseValue);
+        if (ExpressionExecutor.PrepareNumericComparison(selector, caseValue) is { } numbers)
+            return numbers.Left.TryCompareTo(numbers.Right);
         var s = KindOf(selector);
         var c = KindOf(caseValue);
         if (s == CaseKind.Null || c == CaseKind.Null)

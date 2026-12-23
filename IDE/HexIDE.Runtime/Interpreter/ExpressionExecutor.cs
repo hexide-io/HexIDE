@@ -136,6 +136,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     public async Task<(Vb6Value, Vb6Value)> GetTwoValuesSameTypesOrNull(VB6Parser.ValueStmtContext[] context)
     {
+        var (left, right, _, _) = await GetComparisonValues(context);
+        return (left, right);
+    }
+
+    private async Task<(Vb6Value Left, Vb6Value Right, bool FixedType, bool HeldAsVariant)> GetComparisonValues(
+        VB6Parser.ValueStmtContext[] context)
+    {
         var leftRaw = await EvaluateValueFast(context[0]);
         var leftValue = ObjectAsValue.Scalar(await interpreter.ResolveDefaultMember(leftRaw, callerFrames: stmtFrames), context[0]);
         if (leftValue.Value is Avalonia.Controls.Control)
@@ -144,6 +151,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var rightValue = ObjectAsValue.Scalar(await interpreter.ResolveDefaultMember(rightRaw, callerFrames: stmtFrames), context[1]);
         if (rightValue.Value is Avalonia.Controls.Control)
             rightValue = await ControlMembers.ReadDefaultValue(rightValue, BinaryOperatorText(context[0]));
+        var (left, right) = PrepareComparisonValues(context, leftRaw, rightRaw, leftValue, rightValue);
+        // The comparison's Boolean inherits the operands' marks before either is converted (#7946).
+        return (left, right, leftValue.HasFixedType && rightValue.HasFixedType, leftValue.HeldAsVariant || rightValue.HeldAsVariant);
+    }
+
+    private static (Vb6Value, Vb6Value) PrepareComparisonValues(VB6Parser.ValueStmtContext[] context,
+        Vb6Value leftRaw, Vb6Value rightRaw, Vb6Value leftValue, Vb6Value rightValue)
+    {
         if (leftValue.IsOddByteString || rightValue.IsOddByteString)
         {
             if (!(leftRaw.IsOddByteString || leftRaw.Type == Vb6Value.ValueType.String)
@@ -274,31 +289,37 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (leftValue.Type == rightValue.Type)
             return (leftValue, rightValue);
 
+        return PrepareNumericComparison(leftValue, rightValue)
+            ?? throw new VBRunTimeException(context[0], VBStandardError.TypeMismatch);
+    }
+
+    internal static (Vb6Value Left, Vb6Value Right)? PrepareNumericComparison(Vb6Value leftValue, Vb6Value rightValue)
+    {
         // #229: comparison domains are pair-specific; arithmetic has its own tables in VbNumeric.
         var lr = NumericRank(leftValue.Type);
         var rr = NumericRank(rightValue.Type);
-        if (lr >= 0 && rr >= 0)
-        {
-            var target = lr >= rr ? leftValue.Type : rightValue.Type;
-            // The four exceptional pairs override the remaining domains.
-            var pair = (Math.Min(lr, rr), Math.Max(lr, rr));
-            target = pair switch
-            {
-                (3, 6) => Vb6Value.ValueType.Single,
-                (2, 3) => Vb6Value.ValueType.Double,
-                (4, 6) => Vb6Value.ValueType.Currency,
-                (5, 6) => Vb6Value.ValueType.Decimal,
-                _ => target
-            };
-            // Out-of-range comparisons still order without raising a conversion overflow.
-            if ((target == Vb6Value.ValueType.Currency || target == Vb6Value.ValueType.Decimal) &&
-                (Math.Abs(AsDouble(leftValue)) >= (target == Vb6Value.ValueType.Currency ? 922337203685477.5807 : (double)decimal.MaxValue) ||
-                 Math.Abs(AsDouble(rightValue)) >= (target == Vb6Value.ValueType.Currency ? 922337203685477.5807 : (double)decimal.MaxValue)))
-                target = Vb6Value.ValueType.Double;
-            return (PromoteNumeric(leftValue, target), PromoteNumeric(rightValue, target));
-        }
+        if (lr < 0 || rr < 0)
+            return null;
+        if (lr == rr)
+            return (leftValue, rightValue);
 
-        throw new VBRunTimeException(context[0], VBStandardError.TypeMismatch);
+        var target = lr >= rr ? leftValue.Type : rightValue.Type;
+        // The four exceptional pairs override the remaining domains.
+        var pair = (Math.Min(lr, rr), Math.Max(lr, rr));
+        target = pair switch
+        {
+            (3, 6) => Vb6Value.ValueType.Single,
+            (2, 3) => Vb6Value.ValueType.Double,
+            (4, 6) => Vb6Value.ValueType.Currency,
+            (5, 6) => Vb6Value.ValueType.Decimal,
+            _ => target
+        };
+        // Out-of-range comparisons still order without raising a conversion overflow.
+        if ((target == Vb6Value.ValueType.Currency || target == Vb6Value.ValueType.Decimal) &&
+            (Math.Abs(AsDouble(leftValue)) >= (target == Vb6Value.ValueType.Currency ? 922337203685477.5807 : (double)decimal.MaxValue) ||
+             Math.Abs(AsDouble(rightValue)) >= (target == Vb6Value.ValueType.Currency ? 922337203685477.5807 : (double)decimal.MaxValue)))
+            target = Vb6Value.ValueType.Double;
+        return (PromoteNumeric(leftValue, target), PromoteNumeric(rightValue, target));
     }
 
     private static Vb6Value BooleanAs(Vb6Value boolean, Vb6Value.ValueType target)
@@ -3183,7 +3204,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (subtract)
             return Typed(leftValue, rightValue, VbNumeric.Sub(leftValue, rightValue, context));
         if (leftValue.Type == Vb6Value.ValueType.String && rightValue.Type == Vb6Value.ValueType.String)
-            return new Vb6Value((string)leftValue.Value! + (string)rightValue.Value!);   // VB6: String + String concatenates
+        {
+            var joined = new Vb6Value((string)leftValue.Value! + (string)rightValue.Value!);   // VB6: String + String concatenates
+            return leftValue.HasFixedType && rightValue.HasFixedType ? joined.AsFixedType() : Typed(leftValue, rightValue, joined);
+        }
         // A String beside Empty is the String, both ways round: `"6" + Empty` and `Empty + "6"` are the String "6"
         // (measured, #1047). Any other operand beside a String reads the String as a number.
         if (leftValue.Type == Vb6Value.ValueType.String && rightValue.Type == Vb6Value.ValueType.EmptyVariant)
@@ -3289,21 +3313,25 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         // Option Compare is the module's where the comparison is written: a Binary module's function called from a Text
         // module compares as Binary (measured, #1567).
         var compareText = currentModule?.PrePass.OptionCompareText == true;
+        var (leftValue, rightValue, fixedType, heldAsVariant) = await GetComparisonValues(context.CachedValues());
+        Vb6Value Result(bool value)
+        {
+            var result = new Vb6Value(value);
+            return fixedType ? result.AsFixedType() : heldAsVariant ? result.AsVariant() : result;
+        }
         if (context.EQ() != null || context.NEQ() != null)
         {
-            var (left, right) = await GetTwoValuesSameTypesOrNull(context.CachedValues());
-            if (left.IsOddByteString || right.IsOddByteString)
-                return new Vb6Value(CompareOddBytes(left, right, compareText, context.EQ() != null ? "=" : "<>") == 0);
-            if (left.Type == Vb6Value.ValueType.Null || right.Type == Vb6Value.ValueType.Null)
+            if (leftValue.IsOddByteString || rightValue.IsOddByteString)
+                return new Vb6Value(CompareOddBytes(leftValue, rightValue, compareText, context.EQ() != null ? "=" : "<>") == 0);
+            if (leftValue.IsNull || rightValue.IsNull)
                 return Vb6Value.Null;
-            var equal = StringCompare(left, right, compareText) is int same ? same == 0 : left.Equals(right);
-            return new Vb6Value(equal == (context.EQ() != null));
+            var equal = StringCompare(leftValue, rightValue, compareText) is int same ? same == 0 : leftValue.Equals(rightValue);
+            return Result(equal == (context.EQ() != null));
         }
         var order = context.LT() != null ? Order.Less
             : context.GT() != null ? Order.Greater
             : context.LEQ() != null ? Order.LessOrEqual
             : Order.GreaterOrEqual;
-        var (leftValue, rightValue) = await GetTwoValuesSameTypesOrNull(context.CachedValues());
         if (leftValue.IsOddByteString || rightValue.IsOddByteString)
             return new Vb6Value(CompareOddBytes(leftValue, rightValue, compareText, context.LT() != null ? "<"
                 : context.GT() != null ? ">" : context.LEQ() != null ? "<=" : ">=") < 0);
@@ -3311,23 +3339,23 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (leftValue.IsNull || rightValue.IsNull)
             return Vb6Value.Null;
         if (leftValue.Type == Vb6Value.ValueType.EmptyVariant && rightValue.Type == Vb6Value.ValueType.EmptyVariant)
-            return (Vb6Value)Holds(order, 0, 0);
+            return Result(Holds(order, 0, 0));
         // Two strings compare ordinally under Option Compare Binary (oracle-verified: "B" < "a", "10" < "9"), and as text
         // under Option Compare Text. Mixed String/number operands were reconciled above (#211).
         if (StringCompare(leftValue, rightValue, compareText) is int sc)
-            return (Vb6Value)Holds(order, sc, 0);
+            return Result(Holds(order, sc, 0));
         if (leftValue.Type == Vb6Value.ValueType.Boolean && rightValue.Type == Vb6Value.ValueType.Boolean)
-            return (Vb6Value)Holds(order, leftValue.Value is true ? -1 : 0, rightValue.Value is true ? -1 : 0);
+            return Result(Holds(order, leftValue.Value is true ? -1 : 0, rightValue.Value is true ? -1 : 0));
         if (leftValue.Value is decimal leftDecimal && rightValue.Value is decimal rightDecimal)
-            return (Vb6Value)Holds(order, leftDecimal, rightDecimal);
+            return Result(Holds(order, leftDecimal, rightDecimal));
         if (leftValue.Type == Vb6Value.ValueType.Error && rightValue.Type == Vb6Value.ValueType.Error)
-            return (Vb6Value)Holds(order, (ushort)leftValue.Value!, (ushort)rightValue.Value!);
+            return Result(Holds(order, (ushort)leftValue.Value!, (ushort)rightValue.Value!));
         if (TryUnpack(leftValue, rightValue, out int leftInt, out int rightInt))
-            return (Vb6Value)Holds(order, leftInt, rightInt);
+            return Result(Holds(order, leftInt, rightInt));
         if (TryUnpack(leftValue, rightValue, out float leftFloat, out float rightFloat))
-            return (Vb6Value)Holds(order, leftFloat, rightFloat);
+            return Result(Holds(order, leftFloat, rightFloat));
         if (TryUnpack(leftValue, rightValue, out double leftDouble, out double rightDouble))
-            return (Vb6Value)Holds(order, leftDouble, rightDouble);
+            return Result(Holds(order, leftDouble, rightDouble));
         throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
     }
 

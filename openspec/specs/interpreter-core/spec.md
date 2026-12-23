@@ -189,6 +189,31 @@ The interpreter SHALL treat the results of `Round`, `CDec`, `DateDiff`, `DatePar
 - **WHEN** `Round(10.2)` is the selector of `Case Is > "-1"`
 - **THEN** the Case matches, as text
 
+### Requirement: Select Case and arithmetic retain measured result types
+
+The interpreter SHALL read early-bound `Collection.Count` as a fixed Long. For measured arithmetic, scalar
+comparisons and String `+`, results SHALL be fixed when both operands are typed and a Variant's when either
+is a Variant. A Variant selector SHALL use the operators' numeric pair domains when both values are numeric
+and the Case value is typed or a Variant. [VB6 SP6 measurements in #7946](https://github.com/hexide-io/HexIDE/issues/7946).
+
+#### Scenario: Fixed results used by a Case test or multiplication
+- **WHEN** a five-item Collection's `Count` is the selector of `Case Is < 5.4`
+- **THEN** the Case does not match
+- **WHEN** that Count is multiplied by a Long holding 500000000
+- **THEN** the multiplication raises error 6
+- **WHEN** `n` is an Integer holding 10 and `n / 2` is the selector of `Case Is < "10"`
+- **THEN** the Case matches
+- **WHEN** `(n = 10) * 20000 * 2` is evaluated
+- **THEN** the multiplication raises error 6
+
+#### Scenario: A Variant selector preserves its subtype
+- **WHEN** `Chr(49) + "0"` is the selector of `Case Is > 9`
+- **THEN** the Case matches
+- **WHEN** `CVar(c)` is the selector of `Case Is < 5.00004` and `c` is Currency 5
+- **THEN** the Case does not match
+- **WHEN** a Variant holding `CSng(0.1)` is the selector of `Case 0.1`
+- **THEN** the Case matches
+
 ### Requirement: GoSub and computed branches execute at procedure-level labels
 
 The interpreter SHALL execute GoSub, Return, On selector GoTo and On selector GoSub using nested passes of the procedure's top-level statement driver, following [#4726's measured rows G1–G35 and G41–G42](https://github.com/hexide-io/HexIDE/issues/4726). It SHALL preserve the existing label lookup and debugger gates.
