@@ -286,3 +286,37 @@ MultiSelect list, and before the form is shown, while its rows have never been d
 A first run sent the sorted list's steps a second apart, so each step's letters joined the ones before. Those rows are left out.
 
 **Not measured:** a sorted list with `MultiSelect`; other characters, a space included; whether the two seconds run from the last letter or the first.
+
+### A list with a row shown in part, and a letter that finds the selected item (2026-12-23, #8139, `/make`, native and p-code, SP6)
+
+**The question.** After a review of #8168: where does a list stop when it isn't a whole number of rows high, and does a letter that finds the item
+already selected raise Click? Lists of 60 items, item 40 the only one with an x, `IntegralHeight` False unless said. Real input. Native and p-code
+wrote the same lines. The events show ListIndex and TopIndex as each read them.
+
+| The list | Step | ListIndex, TopIndex after | Events |
+|---|---|---|---|
+| 765 twips high: 3 rows and a part | `TopIndex = 59`, `= 58` or `= 57` | 0, **57** | Scroll 57 |
+| | End | 59, 57 | Click 59/57, Scroll 57 |
+| | Page Down twice | 4, 2 | Click 2/0, Click 4/2, Scroll 2 |
+| 2160 high: 10 rows and a part | click on the part row at the bottom | 10, **1** | Click 10/1, and no Scroll |
+| | then move the mouse onto the scroll bar | 10, 1 | nothing more |
+| | x, with item 40 selected and TopIndex 0 | 40, **31** | **Click 40/31**, Scroll 31 |
+| | x, with item 40 selected and in view | 40, 36 | **Click 40/36** |
+| | x twice, the same | 40, 36 | Click 40/36, Click 40/36 |
+| | z, which finds nothing | 40, 0 | nothing |
+| | `ListIndex = 40` when it is 40, out of view | 40, 0 | nothing |
+| | End twice | 59, 50 | Click 59/50, Scroll 50, Click 59/50 |
+| 2205 high, IntegralHeight True | x, whose Click sets `ListIndex = 50`, then Down | **51**, 41 | Click 40/30, Click 50/40, Scroll 40, Click 51/41, Scroll 41 |
+| | a mouse click whose Click does the same, then Down | 51, 41 | Click 6/0, Click 50/40, Click 51/41, Scroll 41 |
+| | `Font.Size = 12`, or `Font.Name = "Arial"`, with TopIndex 5 | 7, **5** | nothing. The list's Height became 2160, then 1950 |
+| Columns 2 | a sideways wheel notch to the right, and back | 0, **27**, then 0 | nothing |
+| | a third of a notch | 0, 9 | nothing |
+| | `TopIndex = 59` in Form_Load | reads **45** in the next statement | Scroll 45 |
+| Columns 0 | a sideways notch | 0, 0 | nothing |
+
+- `MultiSelect` 1 and 2 gave the same ListIndex, TopIndex and events as 0 in the rows of the second list.
+- **A letter raises Click whenever it finds an item,** whether or not the list is sorted. The page above had this for a sorted list only.
+- **A sorted list with `MultiSelect` 1 or 2 searches as a sorted one without:** `av` from "42, Apex, apple, avocado, ..." went to Apex, then avocado. With 1 the
+  letters move only ListIndex.
+- **`Clear` doesn't end the search.** `av`, then `Clear` and two new items, "alpha" and "blue", then `b` at once found nothing: it looked for "avb". After 3
+  seconds `b` found blue.
