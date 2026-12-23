@@ -355,6 +355,9 @@ public static class VbNumeric
             return ConvertAutomationUnsignedLong(v, target);
         if (v.Type == target)
             return v;
+        // True is -1 in every other numeric type, and in a Byte it's 255, its bits, where a -1 is Overflow (measured, SP6).
+        if (target == VT.Byte && v.Value is true)
+            return NarrowLong(byte.MaxValue, target, ctx);
         if (target == VT.LongLong)
             return ToLongLong(v, ctx);
         if (target == VT.Byte || target == VT.Integer || target == VT.Long)
@@ -440,13 +443,10 @@ public static class VbNumeric
         // serial alone, so `d = "1/2/2003"` was 13, and `d = "1,5"` the 15th day rather than 1 May.
         if (target == VT.Date && v.Type == VT.String)
             return VB6BuiltIns.StringToDate((string)v.Value!, ctx);
-        // #5969 / oracle PR #5970 measured the store from a Variant Double. CDate of the same serial raises 6.
-        if (target == VT.Date && v.Type == VT.Double && v.HeldAsVariant)
-        {
-            var serial = (double)v.Value!;
-            if (double.IsFinite(serial) && !VbDate.InRange(serial))
-                throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
-        }
+        // A number past the Date range is 13 out of a Variant, whatever its type, and 6 out of a typed variable (measured, #5969).
+        if (target == VT.Date && v.HeldAsVariant && Vb6Value.TryNumericToDouble(v, out var serial)
+            && double.IsFinite(serial) && !VbDate.InRange(serial))
+            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
         // Narrow's ToDouble answers 0.0 for a String rather than parsing it, so `Dim i As Integer : i = "12"`
         // would silently store 0 and `i = "abc"` would too. ToNum is the interpreter's own already-pinned
         // string→number rule, Err 13 and all. Routed only for Strings, so the Currency/Decimal paths below

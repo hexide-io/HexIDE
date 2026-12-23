@@ -1197,6 +1197,7 @@ added afterwards.
 - [A date's fraction of a second (2026-10-26, #783)](a-dates-fraction-of-a-second.md#a-dates-fraction-of-a-second-2026-10-26-783)
 - [A Date outside the Date range, and Date arithmetic across its edges (2026-11-30, #5951, SP6)](a-date-outside-the-date-range.md#a-date-outside-the-date-range-and-date-arithmetic-across-its-edges-2026-11-30-5951-sp6)
 - [What the Locals and Watches windows show for a Date outside the range (2026-12-22, #7555, IDE, SP6)](a-date-outside-the-date-range.md#what-the-locals-and-watches-windows-show-for-one-2026-12-22-7555-ide-sp6)
+- [True in a Byte, and a number past the Date range (2026-12-23, `/make`, SP6)](true-in-a-byte-and-a-number-past-the-date-range.md#true-in-a-byte-and-a-number-past-the-date-range-2026-12-23-make-sp6)
 - [Where a floating-point intermediate is narrowed: comparisons, conversions and calls (2026-11-21, #1214, SP6)](where-a-floating-point-intermediate-is-narrowed.md#where-a-floating-point-intermediate-is-narrowed-comparisons-conversions-and-calls-2026-11-21-1214-sp6)
 - [The rest of the narrowing points: `\`, Mod, a For limit, a subscript, a Single, Sgn, Log, Exp and Sin (2026-11-21, #1214, SP6)](where-a-floating-point-intermediate-is-narrowed.md#the-rest--mod-a-for-limit-a-subscript-a-single-sgn-log-exp-and-sin-2026-11-21-1214-sp6)
 - [Floating-point intermediates keep the x87's precision until stored (2026-11-21, #1214, SP6)](floating-point-intermediates-keep-the-x87s-precision-until-stored.md#floating-point-intermediates-keep-the-x87s-precision-until-stored-2026-11-21-1214-sp6)
