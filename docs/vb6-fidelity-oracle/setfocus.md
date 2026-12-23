@@ -67,7 +67,8 @@ assignment, is wrong. So is the common description that SetFocus triggers Valida
 
 **Later measurement (#2436, issue comments, native and p-code agreeing):** `Me.Show` followed by
 `Text2.SetFocus` inside `Form_Load` logs `Form_Activate`, `Text1_GotFocus`, then `Text2_GotFocus`,
-all inside Load. This is an exception to the Timer-handler timing above. `Text2.SetFocus` before
+in that order. This page had them inside Load until 2026-12-23, as an exception to the Timer-handler timing above. They
+[come once Load has ended](a-forms-resize-activate-and-deactivate.md#a-form-shown-or-hidden-inside-its-own-load-2026-12-23-8066-make-native-and-p-code-sp6) (#8066), so there's no exception. `Text2.SetFocus` before
 showing the form is still 5; showing it afterwards raises Activate then Text1_GotFocus as usual.
 The same initial focus follows Activate on a startup form and on `Show vbModal` from Sub Main.
 Disabled, invisible and TabStop False controls, and Labels, are passed over in tab order.
@@ -81,7 +82,7 @@ Disabled, invisible and TabStop False controls, and Labels, are passed over in t
 
 **In HexIDE (#1061):**
 - **SetFocus does all of the above.** Its LostFocus and GotFocus are posted to the program's event pump, which runs
-  them after the handler, with the measured in-Load exception above implemented by #2436.
+  them after the handler, Load included since #8066.
 - **A TextBox raises GotFocus and LostFocus,** which it didn't before. Only the CommandButton did. The other focusable
   controls are #1101: "GotFocus and LostFocus on each control, and Enabled saved False".
 - **A TextBox saved with `Enabled = 0` is disabled when it runs.** Its component didn't declare Enabled, so the saved
