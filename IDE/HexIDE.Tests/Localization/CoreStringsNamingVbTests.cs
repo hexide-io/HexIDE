@@ -24,7 +24,6 @@ public class CoreStringsNamingVbTests
         "Str.Dialog.About.Tagline",
         "Str.Tool.LanguageServers.None",
         "Str.Menu.File.MakeWithVb6Format",
-        "Str.Menu.File.MakeWithVb6Fallback",
         "Str.Naming.Msg.ReservedWord",
         "Str.Naming.Msg.DocumentNameTaken",
         "Str.Dialog.ProjectGroup.OtherKindRefused",

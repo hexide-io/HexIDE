@@ -51,3 +51,18 @@ A body that wrote `li% = li% + 1` read 1, 3 and 5 and left the Integer 7, as a b
 - Not measured, and refused: an undeclared `$` counter, and a `Next` with a character naming a variable that does not
   exist, without Option Explicit.
 - `Next ll&, li%`, two names on one Next, is not in the interpreter's grammar, with or without characters.
+
+### A String or Boolean counter, however it's declared (2026-12-22, #7583, `/make`, native and p-code, SP6)
+
+**The question.** An undeclared `$` counter, without Option Explicit, was left unmeasured above.
+
+| Declared | The loop | VB6 |
+|---|---|---|
+| nothing | `For i$ = 1 To 3`, closed by `Next i$`, `Next` or `Next i` | compile error **"Type mismatch"** |
+| `Dim i As String`, `Dim i$`, or `Dim i As String * 3` | `For i = 1 To 3`, or `For i$` | the same |
+| `DefStr I` | `For i = 1 To 3` | the same |
+| `Dim i As Boolean` | `For i = 1 To 3` | the same |
+| `Dim i As Variant` | `For i = 1 To 3` | runs: Integer 1, 2, 3 |
+
+So a String is never a counter, declared or not, and neither is a Boolean. Each project was its own build (hexide-docs,
+on the Win10 guest).

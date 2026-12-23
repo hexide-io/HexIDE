@@ -22,6 +22,31 @@ internal static class VbUdtLayout
 
     private static int Align(int size, int alignment) => (size + alignment - 1) / alignment * alignment;
 
+    // #7577 uses the same scalar field alignment as LSet. The fixed-string width contributes to the
+    // record's size and later offsets even though VarPtr of that field itself is refused.
+    internal static (int Size, int Offset, int FieldCount, int Alignment)? ScalarLayout(VbUdt record, string? field = null)
+    {
+        int size = 0, alignment = 1, offset = 0, count = 0;
+        foreach (var (name, _) in record.EnumerateFields())
+        {
+            if (record.DeclaredTypeOf(name) is not { } type || record.ScalarAliasFields?.ContainsKey(name) == true)
+                return null;
+            var width = type == Vb6Value.ValueType.String
+                ? checked((record.FixedStringWidthOf(name) ?? 0) * 2)
+                : VBArray.Vb6ElementBytes(type, elementDefault: null);
+            if (width == 0)
+                return null;
+            var fieldAlignment = type == Vb6Value.ValueType.String ? 2 : Math.Min(width, 4);
+            size = Align(size, fieldAlignment);
+            if (name.Equals(field, StringComparison.OrdinalIgnoreCase))
+                offset = size;
+            size = checked(size + width);
+            alignment = Math.Max(alignment, fieldAlignment);
+            count++;
+        }
+        return (Align(size, alignment), offset, count, alignment);
+    }
+
     private static Part Sequence(IEnumerable<Part> parts)
     {
         var fields = new List<(int Offset, Part Part)>();

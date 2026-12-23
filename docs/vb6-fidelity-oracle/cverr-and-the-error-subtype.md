@@ -103,3 +103,33 @@ So two Error values compare by their number under every comparison operator, and
 Case test against a number is the same 13 as `e = 5`, and under `Resume Next` the Case's body runs. `Print #` writes
 `Error 5`, and `Write #` writes `#ERROR 5#`. The conversions to a numeric type other than Decimal take the number, `CBool`
 takes it as non-zero, and `CDec` and `CDate` are 13. The unary operators and the math functions are 13, as arithmetic is.
+
+### The other conversions, and storing one into every type (2026-12-22, #7583, `/make`, native and p-code, and `/runexit`, SP6)
+
+**The question.** What do `CVDate` and the conversions not in the table above make of `CVErr(5)`, and which types can
+hold it? (hexide-docs, on the Win10 guest. The IDE and both builds agreed.)
+
+| Expression | Result |
+|---|---|
+| `CInt`, `CByte`, `CCur` | 5, in that type |
+| **`CBool`** | **True** |
+| `CStr` | `"Error 5"` |
+| `CVErr` | the same Error value |
+| **`CVDate`, `CDate`, `CDec`** | **13** |
+| `Str$`, `Val`, `Abs`, `Int`, `Not`, `Len`, `Format$` | 13 |
+| `IsDate`, `IsNumeric` | False |
+
+**Stored:**
+
+| Into | Result |
+|---|---|
+| an Integer, Byte, Long, Single, Double, Currency, Date, Boolean, String or `String * 6` variable | 13 |
+| an element of an Integer array; an Integer or String field of a Type | 13 |
+| a Variant, or an element of a Variant array | the Error value |
+| an Object variable, with `Set`; with a plain Let, the variable being Nothing | 424; 91 |
+| a ByVal Integer, String, Double, Date or Boolean parameter; a ByVal Variant one | 13; the Error value |
+| a Function's own name, `As` Integer, Date, Boolean or Currency | 13 |
+
+- **`CInt(e)` works and `n = e` doesn't.** An explicit conversion takes the number out of an Error value, and an
+  assignment never does.
+- **`CDate` and `CDec` part from the other conversions:** they refuse it.

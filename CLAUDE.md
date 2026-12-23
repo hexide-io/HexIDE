@@ -962,7 +962,8 @@ When a new `HexIDE.*` namespace becomes widely used in a project, add it to that
 
 - **Always use compiled bindings** — `AvaloniaUseCompiledBindingsByDefault=true` is set project-wide. Set `x:DataType` on every view root. Use `{CompiledBinding}`, not `{Binding}`.
 - **Never use literal colour values** in IDE chrome AXAML. Use `{DynamicResource KeyName}` from `Themes/Classic.axaml` or `{DynamicResource {x:Static commonControls:SystemColors.SomeBrushKey}}` (xmlns prefix: `Classic.CommonControls` assembly). Only exception: `Transparent`.
-- `ClassicBorderDecorator` (from `Classic.Avalonia.Theme` namespace, `Classic.Avalonia.Theme` assembly) for VB6-style borders. Keyboard commands via `AvaloniaLabs.CommandManager`.
+- **`Bevel` (`IDE/HexIDE.Chrome`) for the IDE's own frames.** It draws edges in whole device pixels at any scaling, and a look can theme it. `ClassicBorderDecorator` (`Classic.Avalonia.Theme`) stays for VB6's own controls in `HexIDE.Runtime`, the form designer and its MDI windows, and the status bar's automation sections, which no look may change. `IdeFrameTests` keeps the list of views in `HexIDE` that may use it, and fails on any other.
+- Keyboard commands via `AvaloniaLabs.CommandManager`.
 - Control themes: `<ControlTheme x:Key="{x:Type MyControl}" TargetType="MyControl">` inside a `<ResourceDictionary>`.
 
 ### Theming

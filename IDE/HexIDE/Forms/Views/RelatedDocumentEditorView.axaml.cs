@@ -13,6 +13,7 @@ using Avalonia;
 using HexIDE.Controls;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Themes;
+using HexIDE.Utils;
 using Serilog;
 
 namespace HexIDE.Forms.Views;
@@ -157,8 +158,10 @@ public partial class RelatedDocumentEditorView : UserControl
         _languageFeatures.AttachHighlights(editor);
         _languageFeatures.AttachHover(editor, () => vm.Markers, marker => new TextBlock { Text = marker.Message }, uri =>
         {
-            if (uri.Scheme is "http" or "https" && TopLevel.GetTopLevel(this) is { } top)
-                _ = top.Launcher.LaunchUriAsync(uri);
+            // As a document link goes: the label is the server's, so its address is shown and asked about (#7807).
+            if (uri.Scheme is not ("http" or "https")) return;
+            _languageFeatures?.Hover?.Dismiss(); // or the tip could cover the question
+            vm.FollowDocumentLinkAsync(uri.AbsoluteUri).ListenErrors();
         });
 
         // Folding, on the same terms as the VB6 editor. A carried file's URI is a real file: one, so an

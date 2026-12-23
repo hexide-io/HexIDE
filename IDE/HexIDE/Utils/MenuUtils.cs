@@ -18,9 +18,19 @@ public class MenuUtils
 
     private static void RefreshGesture(MenuItem item)
     {
-        item.InputGesture = item.Command is RoutedCommand command && command.Gestures.Count > 0
+        var command = GetCommand(item) ?? item.Command as RoutedCommand;
+        item.InputGesture = command is { Gestures.Count: > 0 }
             ? command.Gestures[0]
             : null;
+    }
+
+    private static void TrackGesture(MenuItem item)
+    {
+        if (GetCommand(item) is not null || item.Command is RoutedCommand)
+            CommandItems.GetOrCreateValue(item);
+        else
+            CommandItems.Remove(item);
+        RefreshGesture(item);
     }
 
     // Menu icons are theme-tinted vector geometries (see Themes/IconGeometry.axaml), rendered as a
@@ -58,14 +68,8 @@ public class MenuUtils
             path.Bind(Shape.FillProperty, menuItem.GetResourceObservable("IconInk"));
             menuItem.Icon = path;
         });
-        MenuItem.CommandProperty.Changed.AddClassHandler<MenuItem>((menuItem, e) =>
-        {
-            if (e.NewValue is RoutedCommand)
-                CommandItems.GetOrCreateValue(menuItem);
-            else
-                CommandItems.Remove(menuItem);
-            RefreshGesture(menuItem);
-        });
+        CommandProperty.Changed.AddClassHandler<MenuItem>((menuItem, _) => TrackGesture(menuItem));
+        MenuItem.CommandProperty.Changed.AddClassHandler<MenuItem>((menuItem, _) => TrackGesture(menuItem));
         KeymapService.GesturesChanged += () =>
         {
             // An item kept only for finalization remains in the weak table, but its template

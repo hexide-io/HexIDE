@@ -73,6 +73,21 @@ public class UpDownRuntimeTests
         UpDown1.Max = 10
         """;
 
+    // #7644 round 3 keeps the saved UpDown member conversions under English number rules.
+    [AvaloniaTheory]
+    [InlineData("en-GB")]
+    [InlineData("de-DE")]
+    public void A_carried_minimum_matches_main_under_english(string culture)
+    {
+        using var locale = VbLocale.Use(new CultureInfo(culture, false));
+        var source = Form.Replace("Left = 3000", "Left = 3000\n      Min = 100,5\n      Max = 2000");
+        var (_, canvas, _, _) = ContainerRuntimeHarness.Spawn(source);
+        var upDown = (VBUpDown)ContainerRuntimeHarness.Child(canvas, "UpDown1");
+
+        upDown.TryGetProperty("Min", out var minimum).Should().BeTrue();
+        minimum.Value.Should().Be(1005L);
+    }
+
     // VB6 SP6 native and p-code, in-box-controls-the-updown.md, "The buddy's Change comes first wherever Value is assigned" (#2458).
     [AvaloniaTheory]
     [InlineData("Form_Load", "", 4, "T[4] U4")]
@@ -730,11 +745,17 @@ public class UpDownRuntimeTests
     [InlineData("UpDown1.Acceleration = 2.5")]
     [InlineData("Debug.Print UpDown1.hWnd")]
     [InlineData("UpDown1.OLEDrag")]
-    [InlineData("UpDown1.AboutBox")]
     public async Task Unimplemented_members_and_unmeasured_conversions_refuse(string code)
     {
         var act = () => Run(code);
         await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*UpDown*not implemented*");
+    }
+
+    [AvaloniaFact]
+    public async Task AboutBox_refuses_by_design()
+    {
+        var act = () => Run("UpDown1.AboutBox");
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*UpDown.AboutBox*Microsoft*");
     }
 
     [AvaloniaFact]

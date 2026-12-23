@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:tools="clr-namespace:HexIDE.Tools"
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+             xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
              xmlns:converters="clr-namespace:HexIDE.Converters"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:DataType="tools:ColorPaletteToolViewModel"
@@ -15,7 +16,7 @@
 
     <StackPanel Orientation="Horizontal" Spacing="6">
         <StackPanel Orientation="Vertical" Spacing="3" Width="39">
-            <ClassicBorderDecorator BorderThickness="1" Height="35" BorderStyle="Thin">
+            <chrome:Bevel BorderThickness="1" Height="35" Shape="ThinSunken">
 
                 <Border BorderBrush="{DynamicResource ColorPaletteBorderBrush}"
                         PointerPressed="PickBackColor"
@@ -53,13 +54,13 @@
 
                 </Border>
 
-            </ClassicBorderDecorator>
+            </chrome:Bevel>
 
-            <ClassicBorderDecorator BorderThickness="1" Height="17" BorderStyle="Thin">
+            <chrome:Bevel BorderThickness="1" Height="17" Shape="ThinSunken">
                 <Border BorderBrush="{DynamicResource ColorPaletteBorderBrush}" BorderThickness="1" Background="{CompiledBinding SelectedBackColor.Color, Converter={x:Static converters:VBColorConverter.Instance}}">
                     <TextBlock Text="Aa" Foreground="{CompiledBinding SelectedForeColor.Color, Converter={x:Static converters:VBColorConverter.Instance}}" HorizontalAlignment="Center" />
                 </Border>
-            </ClassicBorderDecorator>
+            </chrome:Bevel>
         </StackPanel>
 
         <ListBox

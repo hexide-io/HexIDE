@@ -30,7 +30,7 @@ public class PropertyDescriptionLayoutTests
             window.UpdateLayout();
             var description = view.GetVisualDescendants().OfType<TextBlock>()
                 .Single(t => t.Text == property.Description);
-            var pane = description.GetVisualAncestors().OfType<Classic.Avalonia.Theme.ClassicBorderDecorator>().First();
+            var pane = description.GetVisualAncestors().OfType<HexIDE.Chrome.Bevel>().First();
             var origin = description.TranslatePoint(default, pane)!.Value;
 
             description.TextLayout.TextLines.Count.Should().Be(3);

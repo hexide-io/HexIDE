@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using HexIDE.Addins;
+using HexIDE.Shared;
 
 namespace HexIDE.AddinPacker;
 
@@ -283,7 +284,7 @@ public static partial class PublisherRequests
                 var bytes = File.ReadAllBytes(revocationsJson);
                 using var key = PackageCrypto.ImportPublicKey(root!);
                 revocations = PackageCrypto.Verify(key, bytes, File.ReadAllText(revocationsSig!).Trim())
-                    ? JsonSerializer.Deserialize(bytes, RevocationJsonContext.Default.RevocationList) : null;
+                    ? RevocationList.Read(bytes, out _) : null;
                 if (revocations is null)
                     return Report(new PublisherRequestCheck(["the revocation list doesn't verify against the root, or doesn't parse"],
                         [], null, null));
@@ -670,5 +671,6 @@ public static partial class PublisherRequests
 
     // A ledger folder's name, shown in a refusal without control characters, so it can't forge a line of output.
     private static string Printable(string text) =>
-        new([.. text.Take(80).Select(c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format ? '?' : c)]);
+        string.Concat(HiddenText.Cut(text, 80).EnumerateRunes()
+            .Select(rune => Rune.IsControl(rune) || HiddenText.IsHidden(rune) ? "?" : rune.ToString()));
 }

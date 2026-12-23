@@ -1409,11 +1409,11 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             }
             if (service.GetDefaultMakeAndStart(project) is { } makeAndStart)
             {
-                if (makeAndStart.InstalledCaptionKey is { } key)
+                if (makeAndStart.InstalledHeader is { } header)
                     return RefuseRunner(service.CanStartDefaultProject
                         ? $"F5 makes and starts '{project.Name}' with '{makeAndStart.Caption}'. "
                           + "The step tools and get_debug_state can't follow that program. "
-                          + $"To make and start it, call invoke_menu_item with path '{NoRunEngine.MakeAndStartMenuPath(ctx.Localization, key)}'."
+                          + $"To make and start it, call invoke_menu_item with path '{NoRunEngine.MakeAndStartMenuPath(ctx.Localization, header)}'."
                         // Only a build in progress holds F5 back here, and then the menu path is disabled too (#7614).
                         : $"F5 makes and starts '{project.Name}' with '{makeAndStart.Caption}', but a build is already running, "
                           + "so F5 can't start it now. Wait for the build to finish, then call run_project again.");

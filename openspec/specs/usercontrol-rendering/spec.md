@@ -369,6 +369,13 @@ Measured in [#6800](https://github.com/hexide-io/HexIDE/issues/6800) and [the #4
 - **AND** the element takes the template's live Left, Top, Width and Height before Resize runs
 - **AND** the element stays hidden throughout Load
 
+#### Scenario: Bringing a loaded element to the front in its creation Resize
+- **WHEN** a UserControl array element calls `Extender.ZOrder 0` in its Resize during Load
+- **THEN** a windowless element SHALL remain at the front of its plane after Load returns
+- **AND** a windowed element SHALL finish Load below its template
+
+Measured in [#7641](../../../docs/vb6-fidelity-oracle/what-zorder-does-at-run-time.md#zorder-in-a-loaded-elements-own-resize-2026-12-22-7641-make-native-and-p-code-sp6).
+
 #### Scenario: Transferring properties from the template
 - **WHEN** the template writes into the fresh Load bag
 - **THEN** the bag stores Integer, Long, String, Boolean, Single, Double, Currency, Date and Null as written
@@ -391,6 +398,15 @@ Measured in `docs/vb6-fidelity-oracle/what-a-usercontrols-writeproperties-hands-
 #### Scenario: Unloading the form with loaded elements
 - **WHEN** a program executes Unload Me
 - **THEN** Form_Unload runs before each element's Hide and Terminate, in index order
+
+#### Scenario: Unloading a runtime-loaded element on its own
+- **WHEN** a program executes Unload on a runtime-loaded UserControl array element
+- **THEN** a shown element SHALL run Hide and then Terminate, and an element left hidden SHALL run Terminate alone
+- **AND** an element made visible in Form_Load and unloaded before Show SHALL run Terminate alone
+- **AND** when a shown element contains a shown UserControl, the inner control SHALL run Hide and Terminate after the outer element's Terminate
+- **AND** WriteProperties SHALL not run during Unload
+
+Measured in [#7560](../../../docs/vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md#unloading-an-element-on-its-own-2026-12-22-7560-sp6) and [#7710](../../../docs/vb6-fidelity-oracle/loading-an-element-of-a-usercontrol-array.md#an-element-shown-and-unloaded-before-its-form-shows-2026-12-22-7710-sp6).
 
 ### Requirement: A running UserControl SHALL read and set the measured members of its own Extender
 

@@ -102,6 +102,16 @@ public class UdtLenTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(2L), new Vb6Value("Long")]);
     }
 
+    // SP6 measurements in docs/vb6-fidelity-oracle/the-byte-string-functions.md (#1510).
+    [Theory]
+    [InlineData("a As Integer", "b As Long", 8)]
+    [InlineData("a As Byte", "b As Double", 12)]
+    public async Task LenB_counts_padding_between_fixed_width_fields(string first, string second, int bytes)
+    {
+        await Run($"Type T\n{first}\n{second}\nEnd Type\nDim u As T\nDebug.Print LenB(u) = {bytes}");
+        AssertDebugLog([true]);
+    }
+
     [Theory]
     [InlineData("LenB", "Integer", "LenB of a user-defined type is not implemented: it is the Type's size in memory, padded, which HexIDE does not lay out (#1510).")]
     [InlineData("Len", "LongLong", "The layout of a Type containing LongLong is unmeasured (#1548)")]
