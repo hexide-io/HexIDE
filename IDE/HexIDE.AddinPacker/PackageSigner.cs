@@ -601,7 +601,7 @@ public static class PackageSigner
                     return;
             }
 
-            // The record's fingerprint is of its key as written, which is what TRUST.md and the trust details show.
+            // The same fingerprints TRUST.md and the trust details show.
             throw new InvalidOperationException(
                 $"'{keyPath}' isn't the key '{recordPath}' names: the key's public half is "
                 + $"{PackageCrypto.KeyFingerprint(PackageCrypto.ExportPublicKey(key))}, and the record names "
@@ -711,12 +711,27 @@ public static class PackageSigner
     {
         var files = new List<AddinFileHash>();
 
+        // HexIDE compares a package's names exactly and refuses two that differ only by case (#314), so they are refused here
+        // first. Folders count too: on Windows both spellings land in one folder, under whichever came first.
+        var spellings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in new[] { "addin.json", "addin.sig", "publisher.json", "publisher.sig", "intermediate.json",
+                     "intermediate.sig", PackageVerification.PackageRootFile })
+            spellings.Add(name, name);
+
         void CopyAndHash(string relName)
         {
             relName = relName.Replace('\\', '/');
             if (Path.IsPathRooted(relName) || relName.Contains(':') ||
                 relName.Split('/').Any(part => part is "" or "." or ".."))
                 throw new IOException(relName);
+            for (var end = relName.IndexOf('/'); ; end = relName.IndexOf('/', end + 1))
+            {
+                var part = end < 0 ? relName : relName[..end];
+                if (!spellings.TryAdd(part, part) && spellings[part] != part)
+                    throw new InvalidOperationException($"'{part}' and '{spellings[part]}' differ only by case, and HexIDE refuses a "
+                        + "package with both. Spell them the same way. Nothing was packed.");
+                if (end < 0) break;
+            }
             var dst = Path.Combine(destination, relName);
             Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
             File.Copy(Path.Combine(r.SrcDir, relName), dst, overwrite: true);
@@ -734,7 +749,7 @@ public static class PackageSigner
         // The logo is just another hashed payload file. Copy it unless it was already included, so it is
         // listed in files[] exactly once and covered by the manifest signature + completeness check.
         var logoRel = string.IsNullOrEmpty(r.Logo) ? null : r.Logo.Replace('\\', '/');
-        if (logoRel is not null && !files.Exists(f => string.Equals(f.Path, logoRel, StringComparison.OrdinalIgnoreCase)))
+        if (logoRel is not null && !files.Exists(f => string.Equals(f.Path, logoRel, StringComparison.Ordinal)))
             CopyAndHash(r.Logo!);
 
         var pubBytes = File.ReadAllBytes(Path.Combine(r.TrustDir, "publisher.json"));
