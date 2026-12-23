@@ -138,4 +138,56 @@ public class StringFunctionsTests : BaseVBTestFixture
             "Debug.Print Left(21)\n");
         AssertDebugLog([new Vb6Value(42)]);
     }
+
+    // #7874, measured on vb6.exe SP6, native and p-code. Space, String and Mid gave "" here.
+    [Theory]
+    [InlineData("Space(-1)")]
+    [InlineData("Space$(-1)")]
+    [InlineData("String(-1, \"a\")")]
+    [InlineData("String$(-1, 65)")]
+    [InlineData("Mid(\"abc\", 1, -1)")]
+    [InlineData("Mid$(\"abc\", 1, -1)")]
+    [InlineData("Mid(\"abc\", 0)")]
+    [InlineData("Mid(\"abc\", -1)")]
+    [InlineData("Left(\"abc\", -1)")]
+    [InlineData("Right(\"abc\", -1)")]
+    [InlineData("LeftB(\"abc\", -1)")]
+    [InlineData("RightB(\"abc\", -1)")]
+    [InlineData("MidB(\"abc\", 1, -1)")]
+    [InlineData("MidB(\"abc\", 0)")]
+    [InlineData("InStr(0, \"abc\", \"b\")")]
+    [InlineData("InStr(-1, \"abc\", \"b\")")]
+    [InlineData("Space(2147483647)")]
+    [InlineData("String(2, \"\")")]
+    [InlineData("Chr(-1)")]
+    [InlineData("Chr(256)")]
+    public async Task An_argument_out_of_range_is_error_5(string expression)
+    {
+        await Run($"Dim v As Variant\nOn Error Resume Next\nv = {expression}\nDebug.Print Err.Number, TypeName(v)\n");
+        AssertDebugLog([new Vb6Value(5L), new Vb6Value("Empty")]);
+    }
+
+    // The same probe: the count rounds half to even, and a character code takes its low byte.
+    [Theory]
+    [InlineData("String(0, \"a\")", "")]
+    [InlineData("String(2, 300)", ",,")]
+    [InlineData("String(2, -1)", "\u00FF\u00FF")]
+    [InlineData("Space(1.5)", "  ")]
+    [InlineData("Space(2.5)", "  ")]
+    public async Task Space_and_String_convert_their_arguments(string expression, string expected)
+    {
+        await Run($"Debug.Print {expression}\n");
+        AssertDebugLog([new Vb6Value(expected)]);
+    }
+
+    [Theory]
+    [InlineData("Mid(s, 2, -1)", 5L)]
+    [InlineData("Mid(s, 0, 1)", 5L)]
+    [InlineData("Mid(s, 9, 1)", 5L)]
+    [InlineData("Mid(s, 2, 0)", 0L)]
+    public async Task The_Mid_statement_out_of_range_changes_nothing(string target, long error)
+    {
+        await Run($"Dim s As String\ns = \"abcdef\"\nOn Error Resume Next\n{target} = \"X\"\nDebug.Print Err.Number, s\n");
+        AssertDebugLog([new Vb6Value(error), new Vb6Value("abcdef")]);
+    }
 }

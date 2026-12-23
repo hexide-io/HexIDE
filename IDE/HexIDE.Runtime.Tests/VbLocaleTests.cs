@@ -129,13 +129,78 @@ public class VbLocaleTests : BaseVBTestFixture
     [InlineData("Format(1.5, \"0.00\")", "1,50")]
     [InlineData("Format(#1/2/2003#, \"Short Date\")", "02.01.2003")]
     [InlineData("MonthName(1)", "Januar")]
-    [InlineData("WeekdayName(1)", "Sonntag")]
+    [InlineData("WeekdayName(1)", "Montag")]
     public async Task Format_and_the_names_of_months_and_days_are_the_locales(string expression, string expected)
     {
-        // VB6 takes these from the regional settings (documented; the oracle machine is en-GB, so not measured).
+        // VB6 takes these from the regional settings. WeekdayName is measured under de-DE (#7846), and the rest documented.
         await RunWith(DeDe, CultureInfo.InvariantCulture, $"Debug.Print {expression}\n");
 
         AssertDebugLog([new Vb6Value(expected)]);
+    }
+
+    /// <summary>The first day of the week, as vb6.exe SP6 gave it under each regional setting (#7846), native and p-code.
+    /// WeekdayName takes the setting's when it is left out, and the rest take Sunday.</summary>
+    [Theory]
+    [InlineData("en-GB", "WeekdayName(1)", "String", "Monday")]
+    [InlineData("en-GB", "WeekdayName(7)", "String", "Sunday")]
+    [InlineData("en-GB", "WeekdayName(1, True)", "String", "Mon")]
+    [InlineData("en-GB", "WeekdayName(1, False, vbUseSystemDayOfWeek)", "String", "Monday")]
+    [InlineData("en-GB", "WeekdayName(1, False, vbSunday)", "String", "Sunday")]
+    [InlineData("en-GB", "WeekdayName(1, False, vbMonday)", "String", "Monday")]
+    [InlineData("en-GB", "Weekday(#1/5/2000#)", "Integer", "4")]
+    [InlineData("en-GB", "Weekday(#1/5/2000#, vbUseSystemDayOfWeek)", "Integer", "3")]
+    [InlineData("en-GB", "Weekday(#1/5/2000#, vbSunday)", "Integer", "4")]
+    [InlineData("en-GB", "WeekdayName(Weekday(#1/5/2000#))", "String", "Thursday")]
+    [InlineData("en-GB", "DatePart(\"w\", #1/5/2000#)", "Integer", "4")]
+    [InlineData("en-GB", "DatePart(\"w\", #1/5/2000#, vbUseSystemDayOfWeek)", "Integer", "3")]
+    [InlineData("en-GB", "Format(#1/5/2000#, \"w\")", "String", "4")]
+    [InlineData("en-GB", "Format(#1/5/2000#, \"w\", vbUseSystemDayOfWeek)", "String", "3")]
+    [InlineData("en-GB", "DateDiff(\"ww\", #1/1/2000#, #1/2/2000#)", "Long", "1")]
+    [InlineData("en-GB", "DateDiff(\"ww\", #1/2/2000#, #1/3/2000#)", "Long", "0")]
+    [InlineData("en-GB", "DateDiff(\"ww\", #1/1/2000#, #1/2/2000#, vbUseSystemDayOfWeek)", "Long", "0")]
+    [InlineData("en-GB", "DateDiff(\"ww\", #1/2/2000#, #1/3/2000#, vbUseSystemDayOfWeek)", "Long", "1")]
+    [InlineData("en-US", "WeekdayName(1)", "String", "Sunday")]
+    [InlineData("en-US", "WeekdayName(7)", "String", "Saturday")]
+    [InlineData("en-US", "WeekdayName(1, True)", "String", "Sun")]
+    [InlineData("en-US", "WeekdayName(1, False, vbUseSystemDayOfWeek)", "String", "Sunday")]
+    [InlineData("en-US", "WeekdayName(1, False, vbSunday)", "String", "Sunday")]
+    [InlineData("en-US", "WeekdayName(1, False, vbMonday)", "String", "Monday")]
+    [InlineData("en-US", "Weekday(#1/5/2000#)", "Integer", "4")]
+    [InlineData("en-US", "Weekday(#1/5/2000#, vbUseSystemDayOfWeek)", "Integer", "4")]
+    [InlineData("en-US", "Weekday(#1/5/2000#, vbSunday)", "Integer", "4")]
+    [InlineData("en-US", "WeekdayName(Weekday(#1/5/2000#))", "String", "Wednesday")]
+    [InlineData("en-US", "DatePart(\"w\", #1/5/2000#)", "Integer", "4")]
+    [InlineData("en-US", "DatePart(\"w\", #1/5/2000#, vbUseSystemDayOfWeek)", "Integer", "4")]
+    [InlineData("en-US", "Format(#1/5/2000#, \"w\")", "String", "4")]
+    [InlineData("en-US", "Format(#1/5/2000#, \"w\", vbUseSystemDayOfWeek)", "String", "4")]
+    [InlineData("en-US", "DateDiff(\"ww\", #1/1/2000#, #1/2/2000#)", "Long", "1")]
+    [InlineData("en-US", "DateDiff(\"ww\", #1/2/2000#, #1/3/2000#)", "Long", "0")]
+    [InlineData("en-US", "DateDiff(\"ww\", #1/1/2000#, #1/2/2000#, vbUseSystemDayOfWeek)", "Long", "1")]
+    [InlineData("en-US", "DateDiff(\"ww\", #1/2/2000#, #1/3/2000#, vbUseSystemDayOfWeek)", "Long", "0")]
+    [InlineData("de-DE", "WeekdayName(1)", "String", "Montag")]
+    [InlineData("de-DE", "WeekdayName(7)", "String", "Sonntag")]
+    [InlineData("de-DE", "WeekdayName(1, True)", "String", "Mo")]
+    [InlineData("de-DE", "WeekdayName(1, False, vbUseSystemDayOfWeek)", "String", "Montag")]
+    [InlineData("de-DE", "WeekdayName(1, False, vbSunday)", "String", "Sonntag")]
+    [InlineData("de-DE", "WeekdayName(1, False, vbMonday)", "String", "Montag")]
+    [InlineData("de-DE", "Weekday(#1/5/2000#)", "Integer", "4")]
+    [InlineData("de-DE", "Weekday(#1/5/2000#, vbUseSystemDayOfWeek)", "Integer", "3")]
+    [InlineData("de-DE", "Weekday(#1/5/2000#, vbSunday)", "Integer", "4")]
+    [InlineData("de-DE", "WeekdayName(Weekday(#1/5/2000#))", "String", "Donnerstag")]
+    [InlineData("de-DE", "DatePart(\"w\", #1/5/2000#)", "Integer", "4")]
+    [InlineData("de-DE", "DatePart(\"w\", #1/5/2000#, vbUseSystemDayOfWeek)", "Integer", "3")]
+    [InlineData("de-DE", "Format(#1/5/2000#, \"w\")", "String", "4")]
+    [InlineData("de-DE", "Format(#1/5/2000#, \"w\", vbUseSystemDayOfWeek)", "String", "3")]
+    [InlineData("de-DE", "DateDiff(\"ww\", #1/1/2000#, #1/2/2000#)", "Long", "1")]
+    [InlineData("de-DE", "DateDiff(\"ww\", #1/2/2000#, #1/3/2000#)", "Long", "0")]
+    [InlineData("de-DE", "DateDiff(\"ww\", #1/1/2000#, #1/2/2000#, vbUseSystemDayOfWeek)", "Long", "0")]
+    [InlineData("de-DE", "DateDiff(\"ww\", #1/2/2000#, #1/3/2000#, vbUseSystemDayOfWeek)", "Long", "1")]
+    public async Task The_first_day_of_the_week_is_the_locales_where_VB6_takes_it(string locale, string expression, string type, string expected)
+    {
+        await RunWith(CultureInfo.GetCultureInfo(locale), CultureInfo.InvariantCulture,
+            $"Debug.Print TypeName({expression})\nDebug.Print CStr({expression})\n");
+
+        AssertDebugLog([new Vb6Value(type), new Vb6Value(expected)]);
     }
 
     [Fact]
