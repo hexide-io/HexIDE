@@ -1121,19 +1121,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 module = inProject.Kind == BasicInterpreter.QualifierKind.Module ? inProject.Module : null;
                 members = members[1..];
             }
-            else
-            {
-                // `Project1.G`: whichever standard module declares it. Two that do are ambiguous, and stay as they were.
-                foreach (var candidate in interpreter.Modules.All)
-                {
-                    if (candidate.Kind != InterpreterModuleKind.Standard
-                        || !candidate.PrePass.PublicVariables.Contains(MemberName(members[0])))
-                        continue;
-                    if (module is not null)
-                        return null;
-                    module = candidate;
-                }
-            }
+            // `Project1.G`. An ambiguous name is left to the read below, which refuses it.
+            else if (interpreter.ProjectExports?.TryGetOwner(MemberName(members[0]), out var exporter) == true)
+                module = exporter;
         }
         if (module is null)
             return null;
@@ -1142,7 +1132,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var name = MemberName(first);
         // Another module's Private variable isn't VB6's to pass. What a read makes of one is unchanged.
         if (!module.PrePass.PublicVariables.Contains(name) && !ReferenceEquals(module, currentModule)
-            || !module.ModuleEnv.TryGetVariableLocation(name, out var slot))
+            || !module.ModuleEnv.TryGetOwnVariableLocation(name, out var slot))
             return null;
         var state = interpreter.ExecutionContext.State;
         if (state.IsConstant(slot) || state.IsReadOnly(slot)
@@ -1163,8 +1153,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             {
                 case [null] when members.Length == 1 && state.IsDeclaredArray(slot):
                     break;
-                // Only a Type's element has a field to alias, and the subscripts mustn't be evaluated for one that hasn't.
-                case [{ } subscripts] when members.Length == 1 || array.ElementType == Vb6Value.ValueType.UserDefinedType:
+                // Only a Type's element has a field to alias, and the subscripts mustn't be evaluated for one that hasn't,
+                // nor for an array in a Variant, whose fields are reached as copies.
+                case [{ } subscripts] when members.Length == 1
+                    || array.ElementType == Vb6Value.ValueType.UserDefinedType && !state.IsVariant(slot) && !held.HeldAsVariant:
                     (value, element) = await ReadArgElement(held, array, subscripts, call);
                     break;
                 default:
@@ -2996,11 +2988,15 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     foreach (var args in groups.Skip(1))
                         current = await IndexUdtField(current, await EvaluateCallArgs(args), ctx);
             }
-            else if (m.iCS_S_VariableOrProcedureCall() is { } field
-                && (field.typeHint() is not null || field.dictionaryCallStmt() is not null))
+            else if (m.iCS_S_VariableOrProcedureCall()?.dictionaryCallStmt() is not null)
                 captureReference = null;
-            else if (m == members[^1])
-                captureReference?.Invoke(new UdtFieldRef(bag, fieldName));
+            else if (m == members[^1] && captureReference is not null)
+            {
+                // `Bump R.X&` passes the field, its character checked against the field's type, as `Bump G&` is (#742).
+                if (m.iCS_S_VariableOrProcedureCall()?.typeHint() is { } hint)
+                    RefuseMismatchedStorageCharacter(bag.DeclaredTypeOf(fieldName), hint);
+                captureReference(new UdtFieldRef(bag, fieldName));
+            }
         }
         return current;
     }

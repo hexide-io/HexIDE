@@ -4,8 +4,8 @@ namespace HexIDE.Runtime.Tests;
 
 /// <summary>
 /// A variable written with its module's name is the variable itself to a ByRef parameter, as the bare name is (#7920). VB6
-/// SP6, native and p-code, 2026-12-23: docs/vb6-fidelity-oracle/another-modules-public-names-bare.md, "A variable written
-/// with its module's name, passed ByRef".
+/// SP6, native and p-code, 2026-12-23: the rows on #7920, and docs/vb6-fidelity-oracle/another-modules-public-names-bare.md, "A
+/// variable written with its module's name, passed ByRef".
 /// </summary>
 public class ModuleQualifiedByRefTests : BaseVBTestFixture
 {
@@ -19,7 +19,7 @@ public class ModuleQualifiedByRefTests : BaseVBTestFixture
             A(1) As Long
         End Type
         Public Const K As Long = 5
-        Public G As Long, V As Variant, S As String, R As Rec, U(1) As Rec, A() As Long, O As Holder
+        Public G As Long, V As Variant, S As String, R As Rec, U(1) As Rec, A() As Long, O As Holder, Thing As Object
         Sub Prepare()
             G = 7
             V = 7
@@ -39,6 +39,9 @@ public class ModuleQualifiedByRefTests : BaseVBTestFixture
         Function Func() As Long
             Func = G
         End Function
+        Sub RewriteOwn()
+            Rewrite R.X
+        End Sub
         Sub Inside()
             Bump Module2.G
         End Sub
@@ -72,6 +75,13 @@ public class ModuleQualifiedByRefTests : BaseVBTestFixture
             Debug.Print Module2.G
             Module2.G = 41
             Debug.Print n
+        End Sub
+        Sub Rewrite(n As Long)
+            Dim other As Rec
+            other.X = 40
+            Module2.R = other
+            Debug.Print n
+            n = 50
         End Sub
         Sub Fails(n As Long)
             n = 50
@@ -172,6 +182,91 @@ public class ModuleQualifiedByRefTests : BaseVBTestFixture
             """);
 
         AssertDebugLog(["14 14", "a!", "2 99", new Vb6Value(3L), new Vb6Value(50L)]);
+    }
+
+    [Theory]
+    [InlineData("Bump Module2.R.X&", "Module2.R.X")]
+    [InlineData("Dim r As Rec: r.X = 7: Bump r.X&", "r.X")]
+    public async Task A_fields_type_character_does_not_make_it_a_copy(string statement, string read)
+    {
+        await RunWith($"{statement}\n    Debug.Print {read}");
+
+        AssertDebugLog([new Vb6Value(8L)]);
+    }
+
+    // VB6 copies a whole record into the variable's own storage, so the field keeps its address (measured, #7577) and the
+    // parameter goes on being that field.
+    [Theory]
+    [InlineData("Rewrite Module2.R.X")]
+    [InlineData("Rewrite Project1.Module2.R.X")]
+    [InlineData("Module2.RewriteOwn")]
+    public async Task A_field_stays_the_field_when_the_whole_record_is_replaced(string statement)
+    {
+        await RunWith($"{statement}\n    Debug.Print Module2.R.X");
+
+        AssertDebugLog([new Vb6Value(40L), new Vb6Value(50L)]);
+    }
+
+    [Theory]
+    [InlineData("Bump Module1.G")]
+    [InlineData("Bump Project1.Module1.G")]
+    public async Task A_name_the_module_does_not_declare_changes_no_other_modules_variable(string statement)
+    {
+        await RunWith($"On Error Resume Next\n    {statement}\n    Debug.Print Module2.G");
+
+        AssertDebugLog([new Vb6Value(7L)]);
+    }
+
+    [Fact]
+    public async Task A_project_name_that_is_ambiguous_is_refused_as_a_read_of_it_is()
+    {
+        Func<Task> run = () => RunModulesAndClasses("""
+            Sub Bump(n As Long)
+                n = n + 1
+            End Sub
+            Sub Main()
+                Module2.G = 7
+                Bump Project1.G
+                Debug.Print Module2.G
+            End Sub
+            Main
+
+            """, [("Module2", "Public G As Long\n"), ("Module3", "Property Get G() As Long\n    G = 1\nEnd Property\n")], []);
+
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should().Contain("Ambiguous name detected: G");
+        AssertDebugLog([]);
+    }
+
+    [Fact]
+    public async Task An_array_of_records_in_a_Variant_is_passed_as_a_copy_with_its_subscript_evaluated_once()
+    {
+        await RunWith("Module2.V = Module2.U\n    Bump Module2.V(NextIndex()).X\n    Debug.Print Module2.V(1).X & \" \" & calls");
+
+        AssertDebugLog(["7 1"]);
+    }
+
+    // docs/vb6-fidelity-oracle/random-and-binary-files-get-put-and-len.md: Get and Put refuse an object variable.
+    [Theory]
+    [InlineData("Get #1, 1, Module2.Thing")]
+    [InlineData("Put #1, 1, Module2.Thing")]
+    [InlineData("Get #1, 1, o")]
+    [InlineData("Put #1, 1, o")]
+    public async Task A_file_record_is_not_read_into_an_object_variable(string statement)
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-records-").FullName;
+        var path = Path.Combine(folder, "object.dat");
+        try
+        {
+            Func<Task> run = () => RunWith($"Open \"{path}\" For Binary As #1\n    {statement}\n    Debug.Print \"went on\"");
+
+            (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should().Contain("object reference variable");
+            AssertDebugLog([]);
+        }
+        finally
+        {
+            // The refused program never reached its Close.
+            try { Directory.Delete(folder, recursive: true); } catch (IOException) { }
+        }
     }
 
     [Fact]

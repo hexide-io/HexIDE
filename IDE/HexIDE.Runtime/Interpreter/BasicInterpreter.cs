@@ -1477,7 +1477,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // (#880). Set after every module's pre-pass, which is what lists them.
         foreach (var m in Modules.All)
             m.ModuleEnv.ProjectNames = ProjectNames.For(m, Modules.All);
+        ProjectExports = ProjectNames.For(null, Modules.All);
     }
+
+    /// <summary>What <c>Project1.G</c> can name: every module's exports, whoever is asking.</summary>
+    internal ProjectNames? ProjectExports { get; private set; }
 
     private static bool HasRequiredParameter(ProcedureInfo procedure) =>
         procedure.Parameters.Any(p => !p.Optional && !p.ParamArray);

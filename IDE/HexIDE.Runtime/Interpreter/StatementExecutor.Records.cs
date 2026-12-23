@@ -188,7 +188,8 @@ public partial class StatementExecutor
                 return (arg, new RecordOperand(RecordOperandKind.Udt));
             if (state.IsDeclaredArray(location))
                 return (arg, new RecordOperand(RecordOperandKind.Array));
-            if (state.DeclaredClassOf(location) is not null)
+            // As Object and As Control among them, which DeclaredClassOf leaves out.
+            if (state.DeclaredViewOf(location) is not null)
                 throw new VBCompileErrorException(VbRecordFormat.ObjectRefused);
             if (state.FixedStringWidthOf(location) is { } width)
                 return (arg, new RecordOperand(RecordOperandKind.Typed, Vb6Value.ValueType.String, width));
