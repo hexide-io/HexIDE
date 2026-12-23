@@ -365,7 +365,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, not checked because it leads outside this computer",
     "Str.CodeTrust.Office": "{0}, from an Office document",
     "Str.CodeTrust.RemovesMark": "A Yes also removes the download mark from each file listed as downloaded, so HexIDE and other programs treat it as local from then on.",
-    "Str.CodeTrust.ReaderPrompt": "This project's files are about to be read by {0}.\n\n“{1}”\n{2}\n\nA language server, or a step an add-in runs when a project opens, reads the project's files itself and can follow the paths they name to other computers. This doesn't let the project's code run. HexIDE asks about that separately. Allow this only if you trust where the project came from.\n\nAllow this for the rest of this session?",
+    "Str.CodeTrust.ReaderPrompt": "This project's files are about to be read by {0}.\n\n“{1}”\n\nA language server, or a step an add-in runs when a project opens, reads the project's files itself and can follow the paths they name to other computers. This doesn't let the project's code run. HexIDE asks about that separately. Allow this only if you trust where the project came from.\n\nAllow this for the rest of this session?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Start With _Full Compile",
     "Str.Menu.Run.Break": "Brea_k",
     "Str.Menu.Run.End": "_End",

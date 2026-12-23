@@ -331,7 +331,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, ni preverjeno, ker vodi izven tega računalnika",
     "Str.CodeTrust.Office": "{0}, iz dokumenta Office",
     "Str.CodeTrust.RemovesMark": "Odgovor Da odstrani tudi oznako prenosa z vsake datoteke, navedene kot prenesena, zato jo HexIDE in drugi programi odtlej obravnavajo kot lokalno.",
-    "Str.CodeTrust.ReaderPrompt": "Datoteke tega projekta bo kmalu prebral {0}.\n\n»{1}«\n{2}\n\nJezikovni strežnik ali korak, ki ga dodatek zažene ob odpiranju projekta, sam bere datoteke projekta in lahko sledi potem, ki jih te navajajo, do drugih računalnikov. S tem se koda projekta ne zažene. HexIDE o tem vpraša posebej. To dovolite le, če zaupate izvoru projekta.\n\nŽelite to dovoliti do konca te seje?",
+    "Str.CodeTrust.ReaderPrompt": "Datoteke tega projekta bo kmalu prebral {0}.\n\n»{1}«\n\nJezikovni strežnik ali korak, ki ga dodatek zažene ob odpiranju projekta, sam bere datoteke projekta in lahko sledi potem, ki jih te navajajo, do drugih računalnikov. S tem se koda projekta ne zažene. HexIDE o tem vpraša posebej. To dovolite le, če zaupate izvoru projekta.\n\nŽelite to dovoliti do konca te seje?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Začni s _polnim prevajanjem",
     "Str.Menu.Run.Break": "_Prekinitev",
     "Str.Menu.Run.End": "_Končaj",

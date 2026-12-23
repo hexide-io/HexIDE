@@ -32,6 +32,7 @@ public sealed class LanguageServerReachTests : IDisposable
         {
             "Str.CodeTrust.Prompt" => "Run {0}? {1}",
             "Str.CodeTrust.ReaderPrompt" => "Start {0} for {1}? {2}",
+            "Str.CodeTrust.FileCount" => "Files: {0}",
             "Str.CodeTrust.Downloaded" => "{0} (downloaded)",
             "Str.ContributedProject.MemberRefused" => "refused: {0}",
             "Str.Lsp.WaitingForTrust" => "Waiting",
@@ -138,6 +139,21 @@ public sealed class LanguageServerReachTests : IDisposable
         reach.MayTell(first).Should().BeTrue();
         reach.MayTell(second).Should().BeFalse("the Yes was about A's place, not B's");
         asked.Should().ContainSingle().Which.Should().Contain(@"Common\Shared.bas", "the question shows the text the file wrote");
+    }
+
+    // A Yes here unmarks nothing, so the list may stop at ten. The count still says how many there are.
+    [AvaloniaFact]
+    public async Task The_question_counts_every_file_and_lists_the_first_ten()
+    {
+        var project = Project("Sample", Folder("Many"));
+        for (var i = 1; i <= 12; i++)
+            project.RecordRefusedMember($@"\\192.0.2.1\hexide\Remote{i}.bas", $@"\\192.0.2.1\hexide\Remote{i}.bas");
+        answer.SetResult(MessageBoxResult.No);
+
+        await Reach().AskAsync("Some Server", Uri(project.AbsolutePath!), TestContext.Current.CancellationToken);
+
+        var question = asked.Should().ContainSingle().Subject;
+        question.Should().Contain("Files: 12\n").And.Contain("Remote10.bas").And.NotContain("Remote11.bas").And.EndWith("\n  • …");
     }
 
     // A project its .vbp names a member in, loaded as HexIDE loads one, so a refusal is recorded by the loader itself.
@@ -475,7 +491,7 @@ public sealed class LanguageServerReachTests : IDisposable
         answer.SetResult(MessageBoxResult.Yes);
         (await reach.AskAsync("Some Server", Uri(Path.Combine(folder, "Module1.bas")), TestContext.Current.CancellationToken)).Should().BeTrue();
 
-        asked.Should().ContainSingle().Which.Should().Be("Start Some Server for Sample?   • Module1.bas (downloaded)");
+        asked.Should().ContainSingle().Which.Should().Be("Start Some Server for Sample? Files: 1\n  • Module1.bas (downloaded)");
         reach.MayTell(folder).Should().BeTrue();
         changed.Should().BeGreaterThan(0);
         trust.Unapproved(project).Should().ContainSingle("a Yes to a server is no Yes to running the code");

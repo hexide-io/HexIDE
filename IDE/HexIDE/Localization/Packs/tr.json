@@ -370,7 +370,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, bu bilgisayarın dışına çıktığı için denetlenmedi",
     "Str.CodeTrust.Office": "{0}, bir Office belgesinden",
     "Str.CodeTrust.RemovesMark": "Evet yanıtı, indirilmiş olarak listelenen her dosyadan indirme işaretini de kaldırır; böylece HexIDE ve diğer programlar bundan sonra onu yerel kabul eder.",
-    "Str.CodeTrust.ReaderPrompt": "Bu projenin dosyaları {0} tarafından okunmak üzere.\n\n“{1}”\n{2}\n\nBir dil sunucusu ya da bir eklentinin proje açılırken çalıştırdığı bir adım, projenin dosyalarını kendisi okur ve bu dosyaların belirttiği yolları izleyerek başka bilgisayarlara ulaşabilir. Bu, projenin kodunun çalışmasına izin vermez. HexIDE bunu ayrıca sorar. Yalnızca projenin kaynağına güveniyorsanız buna izin verin.\n\nBu oturumun geri kalanı için izin verilsin mi?",
+    "Str.CodeTrust.ReaderPrompt": "Bu projenin dosyaları {0} tarafından okunmak üzere.\n\n“{1}”\n\nBir dil sunucusu ya da bir eklentinin proje açılırken çalıştırdığı bir adım, projenin dosyalarını kendisi okur ve bu dosyaların belirttiği yolları izleyerek başka bilgisayarlara ulaşabilir. Bu, projenin kodunun çalışmasına izin vermez. HexIDE bunu ayrıca sorar. Yalnızca projenin kaynağına güveniyorsanız buna izin verin.\n\nBu oturumun geri kalanı için izin verilsin mi?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "_Tam Derleme ile Başlat",
     "Str.Menu.Run.Break": "Dura_klat",
     "Str.Menu.Run.End": "_Bitir",

@@ -409,7 +409,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, tidak diperiksa karena mengarah ke luar komputer ini",
     "Str.CodeTrust.Office": "{0}, dari dokumen Office",
     "Str.CodeTrust.RemovesMark": "Ya juga menghapus tanda unduhan dari setiap file yang tercantum sebagai unduhan, sehingga HexIDE dan program lain memperlakukannya sebagai file lokal sejak itu.",
-    "Str.CodeTrust.ReaderPrompt": "File proyek ini akan dibaca oleh {0}.\n\n“{1}”\n{2}\n\nServer bahasa, atau langkah yang dijalankan add-in saat proyek dibuka, membaca sendiri file proyek, dan dapat mengikuti jalur yang disebutkan file tersebut ke komputer lain. Ini tidak mengizinkan kode proyek berjalan. HexIDE menanyakannya secara terpisah. Izinkan hanya jika Anda memercayai asal proyek.\n\nIzinkan untuk sisa sesi ini?",
+    "Str.CodeTrust.ReaderPrompt": "File proyek ini akan dibaca oleh {0}.\n\n“{1}”\n\nServer bahasa, atau langkah yang dijalankan add-in saat proyek dibuka, membaca sendiri file proyek, dan dapat mengikuti jalur yang disebutkan file tersebut ke komputer lain. Ini tidak mengizinkan kode proyek berjalan. HexIDE menanyakannya secara terpisah. Izinkan hanya jika Anda memercayai asal proyek.\n\nIzinkan untuk sisa sesi ini?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Mulai dengan Kompilasi _Penuh",
     "Str.Menu.Run.Break": "_Jeda",
     "Str.Menu.Run.End": "_Akhiri",

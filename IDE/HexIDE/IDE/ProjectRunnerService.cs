@@ -377,6 +377,8 @@ public partial class ProjectRunnerService : IProjectRunnerService
         }
         // Code from outside this computer runs only once the developer says so, asked before anything is claimed or
         // built (#1121). The start resumes from here on a Yes.
+        // The one engine registered today is the interpreter, which runs what HexIDE loaded and never reads the project's file. An
+        // engine that does read it mustn't pass hexIdeRuns: the question has to name what the file's kept lines name too (#7964).
         if (AskFirst(projectDefinition, () => RunProject(projectDefinition, stepInto, fullCompile), hexIdeRuns: true))
             return;
         externalDebugger?.ClearSessionResult();

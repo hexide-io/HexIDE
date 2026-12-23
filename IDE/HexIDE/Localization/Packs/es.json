@@ -408,7 +408,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, no comprobado porque lleva fuera de este equipo",
     "Str.CodeTrust.Office": "{0}, de un documento de Office",
     "Str.CodeTrust.RemovesMark": "Un Sí también quita la marca de descarga de cada archivo indicado como descargado, de modo que HexIDE y otros programas lo tratan como local a partir de entonces.",
-    "Str.CodeTrust.ReaderPrompt": "Los archivos de este proyecto los va a leer {0}.\n\n«{1}»\n{2}\n\nUn servidor de lenguaje, o un paso que un complemento ejecuta al abrir un proyecto, lee por sí mismo los archivos del proyecto y puede seguir las rutas que indican hacia otros equipos. Esto no permite que se ejecute el código del proyecto. HexIDE lo pregunta por separado. Permítalo solo si confía en la procedencia del proyecto.\n\n¿Permitirlo durante el resto de esta sesión?",
+    "Str.CodeTrust.ReaderPrompt": "Los archivos de este proyecto los va a leer {0}.\n\n«{1}»\n\nUn servidor de lenguaje, o un paso que un complemento ejecuta al abrir un proyecto, lee por sí mismo los archivos del proyecto y puede seguir las rutas que indican hacia otros equipos. Esto no permite que se ejecute el código del proyecto. HexIDE lo pregunta por separado. Permítalo solo si confía en la procedencia del proyecto.\n\n¿Permitirlo durante el resto de esta sesión?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Iniciar con Compilación _Completa",
     "Str.Menu.Run.Break": "_Interrumpir",
     "Str.Menu.Run.End": "_Finalizar",

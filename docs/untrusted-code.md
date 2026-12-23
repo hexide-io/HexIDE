@@ -136,8 +136,9 @@ These are gaps, not guarantees. Code that reaches HexIDE without a mark runs wit
 - **A server's trial launch.** The Language Servers window's test of a server starts it, reads what it supports and
   stops it. A watch the server registers in those seconds isn't held back, so it could hear of a held project's file
   changing at a place it named itself.
-- **Libraries a project's file names** (`Reference=` and `Object=`) and its program's folder (`Path32=`) aren't checked, so
-  a path to another computer there doesn't hold a server (#7607), and a downloaded library isn't asked about.
+- **Libraries a project's file names** (`Reference=` and `Object=`), the program its interface stays compatible with
+  (`CompatibleEXE32=`) and its program's folder (`Path32=`) aren't checked, so a path to another computer there doesn't
+  hold a server (#7607), and a downloaded library isn't asked about.
 - **A refused path written with a short name.** A path a project's or group's file names and HexIDE refused is held
   from a server as it's written, made full by its text alone. If it's written with a short 8.3 name, such as
   `PROGRA~1`, and a server is told about that file by its long name, the server is told: matching the two would mean

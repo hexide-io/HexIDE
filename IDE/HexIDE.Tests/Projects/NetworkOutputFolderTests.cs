@@ -153,7 +153,7 @@ public sealed class NetworkOutputFolderTests : IDisposable
     public async Task The_question_shows_the_projects_name_and_folder_with_nothing_hidden_or_reversed_and_both_ends_of_a_long_one()
     {
         var hidden = string.Concat("\u202E", "\u200B", char.ConvertFromUtf32(0xE0041));
-        var project = Project($@"\\203.0.113.140\s{hidden}\{new string('a', 90)}\{new string('b', 90)}\bin{hidden}");
+        var project = Project($@"\\203.0.113.140\s{hidden}\{new string('a', 150)}\{new string('b', 150)}\bin{hidden}");
         project.Name = $"P{hidden}Q\nMake it there";
 
         (await Toolchain().MakeWithVb6Async(project)).Should().BeFalse();
@@ -162,6 +162,20 @@ public sealed class NetworkOutputFolderTests : IDisposable
         question.EnumerateRunes().Should().NotContain(rune => System.Text.Rune.GetUnicodeCategory(rune) == System.Globalization.UnicodeCategory.Format);
         question.Should().Contain("PQ Make it there").And.Contain(@"\\203.0.113.140\s\aaa").And.Contain(@"bbb\bin").And.Contain("…");
         question.Length.Should().BeLessThan(700);
+    }
+
+    // A computer's name says whose it is at its end, so it's shown whole, however long. What follows the share is what gives way.
+    [WindowsOnlyFact]
+    public void A_long_computer_name_is_shown_to_its_end()
+    {
+        var host = "files.contoso.com." + string.Concat(Enumerable.Repeat("padding.", 27)) + "elsewhere.example";
+
+        var shown = CodeTrust.ShownPath($@"\\{host}\share\{new string('a', 300)}\bin");
+
+        shown.Should().StartWith($@"\\{host}\share\aaa").And.EndWith(@"aaa\bin").And.Contain("…");
+        shown.Length.Should().BeLessThan(host.Length + 220);
+        CodeTrust.ShownPath($@"\\{host}\share").Should().Be($@"\\{host}\share");
+        CodeTrust.ShownPath(@"C:\Out\bin").Should().Be(@"C:\Out\bin");
     }
 
     // The case #5930 was filed for: a downloaded project whose Path32 is a share. A No makes nothing and touches nothing.

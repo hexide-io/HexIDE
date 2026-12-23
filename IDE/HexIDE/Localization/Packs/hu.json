@@ -370,7 +370,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, nincs ellenőrizve, mert erről a számítógépről kifelé vezet",
     "Str.CodeTrust.Office": "{0}, Office-dokumentumból",
     "Str.CodeTrust.RemovesMark": "Az Igen válasz a letöltési jelölést is eltávolítja minden letöltöttként felsorolt fájlról, így a HexIDE és más programok ettől kezdve helyi fájlként kezelik.",
-    "Str.CodeTrust.ReaderPrompt": "A projekt fájljait hamarosan beolvassa: {0}.\n\n„{1}”\n{2}\n\nEgy nyelvi kiszolgáló vagy egy lépés, amelyet egy bővítmény a projekt megnyitásakor futtat, maga olvassa a projekt fájljait, és követheti a bennük megnevezett elérési utakat más számítógépekre. Ez nem engedi a projekt kódjának futtatását. A HexIDE erről külön kérdez. Csak akkor engedélyezze, ha megbízik a projekt forrásában.\n\nEngedélyezi ezt a munkamenet hátralevő részére?",
+    "Str.CodeTrust.ReaderPrompt": "A projekt fájljait hamarosan beolvassa: {0}.\n\n„{1}”\n\nEgy nyelvi kiszolgáló vagy egy lépés, amelyet egy bővítmény a projekt megnyitásakor futtat, maga olvassa a projekt fájljait, és követheti a bennük megnevezett elérési utakat más számítógépekre. Ez nem engedi a projekt kódjának futtatását. A HexIDE erről külön kérdez. Csak akkor engedélyezze, ha megbízik a projekt forrásában.\n\nEngedélyezi ezt a munkamenet hátralevő részére?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Indítás _teljes fordítással",
     "Str.Menu.Run.Break": "_Megszakítás",
     "Str.Menu.Run.End": "_Befejezés",

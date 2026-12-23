@@ -370,7 +370,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, nav pārbaudīts, jo ved ārpus šī datora",
     "Str.CodeTrust.Office": "{0}, no Office dokumenta",
     "Str.CodeTrust.RemovesMark": "Atbilde Jā arī noņem lejupielādes atzīmi no katra faila, kas norādīts kā lejupielādēts, tāpēc turpmāk HexIDE un citas programmas to uzskata par lokālu.",
-    "Str.CodeTrust.ReaderPrompt": "Šī projekta failus drīz lasīs {0}.\n\n“{1}”\n{2}\n\nValodu serveris vai darbība, ko pievienojumprogramma izpilda, kad tiek atvērts projekts, pats lasa projekta failus un var sekot tajos norādītajiem ceļiem uz citiem datoriem. Tas neļauj palaist projekta kodu. HexIDE par to jautā atsevišķi. Atļaujiet to tikai tad, ja uzticaties projekta izcelsmei.\n\nVai atļaut to līdz šīs sesijas beigām?",
+    "Str.CodeTrust.ReaderPrompt": "Šī projekta failus drīz lasīs {0}.\n\n“{1}”\n\nValodu serveris vai darbība, ko pievienojumprogramma izpilda, kad tiek atvērts projekts, pats lasa projekta failus un var sekot tajos norādītajiem ceļiem uz citiem datoriem. Tas neļauj palaist projekta kodu. HexIDE par to jautā atsevišķi. Atļaujiet to tikai tad, ja uzticaties projekta izcelsmei.\n\nVai atļaut to līdz šīs sesijas beigām?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Sākt ar _pilnu kompilāciju",
     "Str.Menu.Run.Break": "Pār_traukt",
     "Str.Menu.Run.End": "_Beigt",

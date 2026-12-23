@@ -370,7 +370,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, chưa được kiểm tra vì dẫn ra ngoài máy tính này",
     "Str.CodeTrust.Office": "{0}, từ tài liệu Office",
     "Str.CodeTrust.RemovesMark": "Chọn Có cũng sẽ gỡ dấu tải xuống khỏi mỗi tệp được liệt kê là đã tải xuống, để từ đó HexIDE và các chương trình khác coi tệp đó là tệp cục bộ.",
-    "Str.CodeTrust.ReaderPrompt": "Các tệp của dự án này sắp được đọc bởi {0}.\n\n“{1}”\n{2}\n\nMáy chủ ngôn ngữ, hoặc một bước mà phần bổ trợ chạy khi một dự án được mở, tự đọc các tệp của dự án và có thể đi theo các đường dẫn mà các tệp đó chỉ đến những máy tính khác. Điều này không cho phép mã của dự án chạy. HexIDE sẽ hỏi riêng về việc đó. Chỉ cho phép nếu bạn tin tưởng nguồn gốc của dự án.\n\nCho phép trong thời gian còn lại của phiên này?",
+    "Str.CodeTrust.ReaderPrompt": "Các tệp của dự án này sắp được đọc bởi {0}.\n\n“{1}”\n\nMáy chủ ngôn ngữ, hoặc một bước mà phần bổ trợ chạy khi một dự án được mở, tự đọc các tệp của dự án và có thể đi theo các đường dẫn mà các tệp đó chỉ đến những máy tính khác. Điều này không cho phép mã của dự án chạy. HexIDE sẽ hỏi riêng về việc đó. Chỉ cho phép nếu bạn tin tưởng nguồn gốc của dự án.\n\nCho phép trong thời gian còn lại của phiên này?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Bắt đầu với biên dịch _đầy đủ",
     "Str.Menu.Run.Break": "Tạm _dừng",
     "Str.Menu.Run.End": "_Kết thúc",

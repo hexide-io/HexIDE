@@ -409,7 +409,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, niesprawdzony, ponieważ prowadzi poza ten komputer",
     "Str.CodeTrust.Office": "{0}, z dokumentu pakietu Office",
     "Str.CodeTrust.RemovesMark": "Odpowiedź Tak usuwa też znacznik pobrania z każdego pliku wymienionego jako pobrany, więc od tej pory HexIDE i inne programy traktują go jako lokalny.",
-    "Str.CodeTrust.ReaderPrompt": "Pliki tego projektu za chwilę odczyta {0}.\n\n„{1}”\n{2}\n\nSerwer językowy lub krok uruchamiany przez dodatek przy otwieraniu projektu sam odczytuje pliki projektu i może podążać za wskazanymi w nich ścieżkami do innych komputerów. Nie pozwala to na uruchomienie kodu projektu. HexIDE pyta o to osobno. Zezwalaj na to tylko wtedy, gdy ufasz źródłu projektu.\n\nCzy zezwolić na to do końca tej sesji?",
+    "Str.CodeTrust.ReaderPrompt": "Pliki tego projektu za chwilę odczyta {0}.\n\n„{1}”\n\nSerwer językowy lub krok uruchamiany przez dodatek przy otwieraniu projektu sam odczytuje pliki projektu i może podążać za wskazanymi w nich ścieżkami do innych komputerów. Nie pozwala to na uruchomienie kodu projektu. HexIDE pyta o to osobno. Zezwalaj na to tylko wtedy, gdy ufasz źródłu projektu.\n\nCzy zezwolić na to do końca tej sesji?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Start z _pełną kompilacją",
     "Str.Menu.Run.Break": "_Przerwij",
     "Str.Menu.Run.End": "_Zakończ",

@@ -331,7 +331,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, neverificat deoarece duce în afara acestui computer",
     "Str.CodeTrust.Office": "{0}, dintr-un document Office",
     "Str.CodeTrust.RemovesMark": "Un Da elimină și marcajul de descărcare de pe fiecare fișier indicat ca descărcat, astfel încât HexIDE și alte programe îl tratează de atunci ca local.",
-    "Str.CodeTrust.ReaderPrompt": "Fișierele acestui proiect urmează să fie citite de {0}.\n\n„{1}”\n{2}\n\nUn server de limbaj, sau un pas pe care un supliment îl rulează când se deschide un proiect, citește singur fișierele proiectului și poate urma căile pe care acestea le indică spre alte computere. Aceasta nu permite rularea codului proiectului. HexIDE întreabă despre asta separat. Permiteți acest lucru doar dacă aveți încredere în proveniența proiectului.\n\nÎl permiteți pentru restul acestei sesiuni?",
+    "Str.CodeTrust.ReaderPrompt": "Fișierele acestui proiect urmează să fie citite de {0}.\n\n„{1}”\n\nUn server de limbaj, sau un pas pe care un supliment îl rulează când se deschide un proiect, citește singur fișierele proiectului și poate urma căile pe care acestea le indică spre alte computere. Aceasta nu permite rularea codului proiectului. HexIDE întreabă despre asta separat. Permiteți acest lucru doar dacă aveți încredere în proveniența proiectului.\n\nÎl permiteți pentru restul acestei sesiuni?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Pornește cu compilare _completă",
     "Str.Menu.Run.Break": "_Întrerupe",
     "Str.Menu.Run.End": "_Încheie",

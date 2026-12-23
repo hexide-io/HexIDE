@@ -408,7 +408,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, nicht geprüft, weil der Pfad von diesem Computer wegführt",
     "Str.CodeTrust.Office": "{0}, aus einem Office-Dokument",
     "Str.CodeTrust.RemovesMark": "Ein Ja entfernt außerdem die Download-Markierung von jeder als heruntergeladen aufgeführten Datei, sodass HexIDE und andere Programme sie von da an als lokal behandeln.",
-    "Str.CodeTrust.ReaderPrompt": "Die Dateien dieses Projekts werden gleich von {0} gelesen.\n\n„{1}“\n{2}\n\nEin Sprachserver oder ein Schritt, den ein Add-In beim Öffnen eines Projekts ausführt, liest die Dateien des Projekts selbst und kann den darin angegebenen Pfaden zu anderen Computern folgen. Dadurch wird der Code des Projekts nicht ausgeführt. HexIDE fragt danach gesondert. Erlauben Sie dies nur, wenn Sie der Herkunft des Projekts vertrauen.\n\nFür den Rest dieser Sitzung erlauben?",
+    "Str.CodeTrust.ReaderPrompt": "Die Dateien dieses Projekts werden gleich von {0} gelesen.\n\n„{1}“\n\nEin Sprachserver oder ein Schritt, den ein Add-In beim Öffnen eines Projekts ausführt, liest die Dateien des Projekts selbst und kann den darin angegebenen Pfaden zu anderen Computern folgen. Dadurch wird der Code des Projekts nicht ausgeführt. HexIDE fragt danach gesondert. Erlauben Sie dies nur, wenn Sie der Herkunft des Projekts vertrauen.\n\nFür den Rest dieser Sitzung erlauben?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Mit _vollständiger Kompilierung starten",
     "Str.Menu.Run.Break": "Unter_brechen",
     "Str.Menu.Run.End": "_Beenden",

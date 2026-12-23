@@ -409,7 +409,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, niet gecontroleerd omdat het pad buiten deze computer leidt",
     "Str.CodeTrust.Office": "{0}, uit een Office-document",
     "Str.CodeTrust.RemovesMark": "Een Ja verwijdert ook de downloadmarkering van elk bestand dat als gedownload staat vermeld, zodat HexIDE en andere programma's het voortaan als lokaal behandelen.",
-    "Str.CodeTrust.ReaderPrompt": "De bestanden van dit project worden gelezen door {0}.\n\n“{1}”\n{2}\n\nEen taalserver, of een stap die een invoegtoepassing uitvoert wanneer een project wordt geopend, leest de bestanden van het project zelf en kan de paden die ze noemen volgen naar andere computers. Hiermee wordt de code van het project niet uitgevoerd. HexIDE vraagt daar apart naar. Sta dit alleen toe als u de herkomst van het project vertrouwt.\n\nDit toestaan voor de rest van deze sessie?",
+    "Str.CodeTrust.ReaderPrompt": "De bestanden van dit project worden gelezen door {0}.\n\n“{1}”\n\nEen taalserver, of een stap die een invoegtoepassing uitvoert wanneer een project wordt geopend, leest de bestanden van het project zelf en kan de paden die ze noemen volgen naar andere computers. Hiermee wordt de code van het project niet uitgevoerd. HexIDE vraagt daar apart naar. Sta dit alleen toe als u de herkomst van het project vertrouwt.\n\nDit toestaan voor de rest van deze sessie?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Starten met _volledige compilatie",
     "Str.Menu.Run.Break": "Onderbre_ken",
     "Str.Menu.Run.End": "_Beëindigen",

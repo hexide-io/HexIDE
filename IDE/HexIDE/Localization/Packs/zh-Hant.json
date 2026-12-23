@@ -403,7 +403,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}，未檢查，因為它指向此電腦之外",
     "Str.CodeTrust.Office": "{0}，來自 Office 文件",
     "Str.CodeTrust.RemovesMark": "選擇「是」也會從每個列為已下載的檔案移除下載標記，此後 HexIDE 和其他程式會將其視為本機檔案。",
-    "Str.CodeTrust.ReaderPrompt": "此專案的檔案即將由 {0} 讀取。\n\n「{1}」\n{2}\n\n語言伺服器，或增益集在開啟專案時執行的步驟，會自行讀取專案的檔案，並可能沿著其中指定的路徑存取其他電腦。這不會讓專案的程式碼執行。HexIDE 會另行詢問此事。只有在您信任專案的來源時才允許。\n\n要在此工作階段的剩餘時間內允許嗎？",
+    "Str.CodeTrust.ReaderPrompt": "此專案的檔案即將由 {0} 讀取。\n\n「{1}」\n\n語言伺服器，或增益集在開啟專案時執行的步驟，會自行讀取專案的檔案，並可能沿著其中指定的路徑存取其他電腦。這不會讓專案的程式碼執行。HexIDE 會另行詢問此事。只有在您信任專案的來源時才允許。\n\n要在此工作階段的剩餘時間內允許嗎？\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "完整編譯後啟動(_F)",
     "Str.Menu.Run.Break": "中斷(_K)",
     "Str.Menu.Run.End": "結束(_E)",

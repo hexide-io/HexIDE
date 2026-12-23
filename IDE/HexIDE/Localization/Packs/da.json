@@ -375,7 +375,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, ikke kontrolleret, fordi den fører væk fra denne computer",
     "Str.CodeTrust.Office": "{0}, fra et Office-dokument",
     "Str.CodeTrust.RemovesMark": "Et Ja fjerner også downloadmærket fra hver fil, der er angivet som hentet, så HexIDE og andre programmer derefter behandler den som lokal.",
-    "Str.CodeTrust.ReaderPrompt": "Dette projekts filer er ved at blive læst af {0}.\n\n»{1}«\n{2}\n\nEn sprogserver, eller et trin, som et tilføjelsesprogram kører, når et projekt åbnes, læser selv projektets filer og kan følge de stier, de angiver, til andre computere. Det lader ikke projektets kode køre. HexIDE spørger om det særskilt. Tillad det kun, hvis du har tillid til, hvor projektet kommer fra.\n\nVil du tillade det resten af denne session?",
+    "Str.CodeTrust.ReaderPrompt": "Dette projekts filer er ved at blive læst af {0}.\n\n»{1}«\n\nEn sprogserver, eller et trin, som et tilføjelsesprogram kører, når et projekt åbnes, læser selv projektets filer og kan følge de stier, de angiver, til andre computere. Det lader ikke projektets kode køre. HexIDE spørger om det særskilt. Tillad det kun, hvis du har tillid til, hvor projektet kommer fra.\n\nVil du tillade det resten af denne session?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Start med _fuld kompilering",
     "Str.Menu.Run.Break": "Brud_d",
     "Str.Menu.Run.End": "_Afslut",

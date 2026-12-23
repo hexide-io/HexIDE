@@ -331,7 +331,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, neskontrolované, pretože vedie mimo tohto počítača",
     "Str.CodeTrust.Office": "{0}, z dokumentu Office",
     "Str.CodeTrust.RemovesMark": "Odpoveď Áno tiež odstráni značku stiahnutia z každého súboru uvedeného ako stiahnutý, takže ho HexIDE aj ostatné programy odvtedy považujú za miestny.",
-    "Str.CodeTrust.ReaderPrompt": "Súbory tohto projektu sa chystá čítať {0}.\n\n„{1}“\n{2}\n\nJazykový server alebo krok, ktorý doplnok spúšťa pri otvorení projektu, číta súbory projektu sám a môže sledovať cesty, ktoré uvádzajú, k iným počítačom. Tým sa kód projektu nespustí. HexIDE sa na to pýta osobitne. Povoľte to, len ak dôverujete pôvodu projektu.\n\nPovoliť to do konca tejto relácie?",
+    "Str.CodeTrust.ReaderPrompt": "Súbory tohto projektu sa chystá čítať {0}.\n\n„{1}“\n\nJazykový server alebo krok, ktorý doplnok spúšťa pri otvorení projektu, číta súbory projektu sám a môže sledovať cesty, ktoré uvádzajú, k iným počítačom. Tým sa kód projektu nespustí. HexIDE sa na to pýta osobitne. Povoľte to, len ak dôverujete pôvodu projektu.\n\nPovoliť to do konca tejto relácie?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Spustiť s ú_plnou kompiláciou",
     "Str.Menu.Run.Break": "_Prerušiť",
     "Str.Menu.Run.End": "_Ukončiť",

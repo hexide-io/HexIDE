@@ -336,7 +336,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, egiaztatu gabe, ordenagailu honetatik kanpora eramaten duelako",
     "Str.CodeTrust.Office": "{0}, Office dokumentu batetik",
     "Str.CodeTrust.RemovesMark": "Bai erantzunak deskarga-marka ere kentzen dio deskargatutzat zerrendatutako fitxategi bakoitzari, eta handik aurrera HexIDEk eta beste programek fitxategi lokaltzat hartzen dute.",
-    "Str.CodeTrust.ReaderPrompt": "Proiektu honetako fitxategiak irakurtzear dago: {0}.\n\n«{1}»\n{2}\n\nHizkuntza-zerbitzari batek, edo gehigarri batek proiektu bat irekitzean exekutatzen duen urrats batek, berak irakurtzen ditu proiektuaren fitxategiak, eta haiek adierazten dituzten bideei jarrai diezaieke beste ordenagailuetaraino. Horrek ez du proiektuaren kodea exekutatzen uzten. HexIDEk aparte galdetzen du horri buruz. Baimendu proiektuaren jatorriaz fidatzen bazara soilik.\n\nSaio honen gainerakoan baimendu?",
+    "Str.CodeTrust.ReaderPrompt": "Proiektu honetako fitxategiak irakurtzear dago: {0}.\n\n«{1}»\n\nHizkuntza-zerbitzari batek, edo gehigarri batek proiektu bat irekitzean exekutatzen duen urrats batek, berak irakurtzen ditu proiektuaren fitxategiak, eta haiek adierazten dituzten bideei jarrai diezaieke beste ordenagailuetaraino. Horrek ez du proiektuaren kodea exekutatzen uzten. HexIDEk aparte galdetzen du horri buruz. Baimendu proiektuaren jatorriaz fidatzen bazara soilik.\n\nSaio honen gainerakoan baimendu?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Hasi konpilazio _osoarekin",
     "Str.Menu.Run.Break": "_Eten",
     "Str.Menu.Run.End": "A_maitu",

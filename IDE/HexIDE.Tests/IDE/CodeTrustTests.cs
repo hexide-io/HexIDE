@@ -296,6 +296,13 @@ public class CodeTrustTests : IDisposable
                 parts[3].Should().StartWith("{2}", "pack {0}", pack.Id);
                 parts[4].Should().Be("{1}", "pack {0}", pack.Id);
             }
+
+            // The language-server question the same: the buttons stay in view, so what is cut off is whatever comes last.
+            var reader = strings.GetStringFrom(pack.Id, "Str.CodeTrust.ReaderPrompt")!.Split("\n\n");
+            reader.Should().HaveCount(5, "pack {0}", pack.Id);
+            reader[0].Should().Contain("{0}", "pack {0}", pack.Id);
+            reader[1].Should().Contain("{1}").And.NotContain("\n", "pack {0}", pack.Id);
+            reader[4].Should().Be("{2}", "pack {0}", pack.Id);
         }
     }
 

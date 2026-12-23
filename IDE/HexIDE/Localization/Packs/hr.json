@@ -403,7 +403,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, nije provjereno jer vodi izvan ovog računala",
     "Str.CodeTrust.Office": "{0}, iz dokumenta sustava Office",
     "Str.CodeTrust.RemovesMark": "Odgovor Da također uklanja oznaku preuzimanja sa svake datoteke navedene kao preuzeta, pa je HexIDE i drugi programi otad smatraju lokalnom.",
-    "Str.CodeTrust.ReaderPrompt": "Datoteke ovog projekta uskoro će čitati {0}.\n\n„{1}”\n{2}\n\nJezični poslužitelj ili korak koji dodatak pokreće pri otvaranju projekta sam čita datoteke projekta i može slijediti putove koje one navode do drugih računala. Time se ne dopušta pokretanje koda projekta. HexIDE to pita zasebno. Dopustite to samo ako vjerujete podrijetlu projekta.\n\nDopustiti to do kraja ove sesije?",
+    "Str.CodeTrust.ReaderPrompt": "Datoteke ovog projekta uskoro će čitati {0}.\n\n„{1}”\n\nJezični poslužitelj ili korak koji dodatak pokreće pri otvaranju projekta sam čita datoteke projekta i može slijediti putove koje one navode do drugih računala. Time se ne dopušta pokretanje koda projekta. HexIDE to pita zasebno. Dopustite to samo ako vjerujete podrijetlu projekta.\n\nDopustiti to do kraja ove sesije?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Pokreni uz _potpuno prevođenje",
     "Str.Menu.Run.Break": "_Prekini izvođenje",
     "Str.Menu.Run.End": "_Završi",

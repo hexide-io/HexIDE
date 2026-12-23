@@ -336,7 +336,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, kontrollimata, sest see viib sellest arvutist välja",
     "Str.CodeTrust.Office": "{0}, Office'i dokumendist",
     "Str.CodeTrust.RemovesMark": "Jah eemaldab ka allalaadimismärgi igalt allalaadituks märgitud faililt, nii et HexIDE ja teised programmid käsitlevad seda edaspidi kohalikuna.",
-    "Str.CodeTrust.ReaderPrompt": "Selle projekti faile hakkab lugema {0}.\n\n„{1}“\n{2}\n\nKeeleserver või samm, mille lisandmoodul projekti avamisel käivitab, loeb projekti faile ise ja võib järgida neis nimetatud teid teistesse arvutitesse. See ei luba projekti koodi käivitada. HexIDE küsib selle kohta eraldi. Lubage see ainult siis, kui usaldate projekti päritolu.\n\nKas lubada see selle seansi lõpuni?",
+    "Str.CodeTrust.ReaderPrompt": "Selle projekti faile hakkab lugema {0}.\n\n„{1}“\n\nKeeleserver või samm, mille lisandmoodul projekti avamisel käivitab, loeb projekti faile ise ja võib järgida neis nimetatud teid teistesse arvutitesse. See ei luba projekti koodi käivitada. HexIDE küsib selle kohta eraldi. Lubage see ainult siis, kui usaldate projekti päritolu.\n\nKas lubada see selle seansi lõpuni?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Käivita _täieliku kompileerimisega",
     "Str.Menu.Run.Break": "_Peata",
     "Str.Menu.Run.End": "_Lõpeta",

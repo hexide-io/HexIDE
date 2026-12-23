@@ -346,8 +346,7 @@ public sealed class CodeTrust
             // What the question names is what it lists; a Yes removes the mark from no file it didn't name (#7511). So the list
             // is never cut short. It comes last, after its count, so however long it is, what a Yes does is read first.
             var named = files;
-            var list = string.Format(localization.GetString("Str.CodeTrust.FileCount"), named.Count) + "\n"
-                + string.Join("\n", named.Select(Listed));
+            var list = Counted(named.Count) + string.Join("\n", named.Select(Listed));
             var unmarking = named.Where(file => file.Origin == CodeOrigin.Downloaded && MayUnmark(file.Path)).ToList();
             var removes = unmarking.Count > 0 ? localization.GetString("Str.CodeTrust.RemovesMark") + "\n\n" : "";
             // HexIDE's own sentence comes first, and the name only after it, quoted on a line of its own: a project names
@@ -428,7 +427,7 @@ public sealed class CodeTrust
                 lines.Add("  • …");
             // HexIDE's own words come first, and the names only after them, quoted, as AskAsync's do.
             var answer = await windows.MessageBox(string.Format(localization.GetString("Str.CodeTrust.ReaderPrompt"),
-                    Shown(serverName, MostOfAName), Shown(projectName, MostOfAName), string.Join("\n", lines)),
+                    Shown(serverName, MostOfAName), Shown(projectName, MostOfAName), Counted(evidence.Count) + string.Join("\n", lines)),
                 localization.GetString("Str.CodeTrust.Caption"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
             var yes = answer == MessageBoxResult.Yes;
@@ -445,6 +444,8 @@ public sealed class CodeTrust
             Answered?.Invoke();
         }
     }
+
+    private string Counted(int files) => string.Format(localization.GetString("Str.CodeTrust.FileCount"), files) + "\n";
 
     /// <summary>The most files the language-server question lists; more are shown as an ellipsis.</summary>
     internal const int MostListed = 10;
@@ -538,19 +539,21 @@ public sealed class CodeTrust
     internal const int MostOfAName = 60;
 
     /// <summary>
-    /// A path read from a file, cleaned as <see cref="Shown"/> cleans a name. A long one loses its middle, never an end: the start
-    /// names the computer it leads to, and the end the folder.
+    /// A path read from a file, cleaned as <see cref="Shown"/> cleans a name. The computer and share it names are shown whole,
+    /// however long: a computer's name says whose it is at its end, so one cut short can read as somebody else's. What follows
+    /// them loses its middle when it's long, and keeps its end, which names the folder.
     /// </summary>
     internal static string ShownPath(string path)
     {
         var line = Shown(path, int.MaxValue);
-        if (line.Length <= 2 * MostOfAPathsEnd + 1)
+        var start = Path.GetPathRoot(line)?.Length ?? 0;
+        if (line.Length - start <= 2 * MostOfAPathsEnd + 1)
             return line;
         var end = line[^MostOfAPathsEnd..];
-        return HiddenText.Cut(line, MostOfAPathsEnd) + "…" + (char.IsLowSurrogate(end[0]) ? end[1..] : end);
+        return line[..start] + HiddenText.Cut(line[start..], MostOfAPathsEnd) + "…" + (char.IsLowSurrogate(end[0]) ? end[1..] : end);
     }
 
-    /// <summary>The most of a path's start, and of its end, a question shows.</summary>
+    /// <summary>The most a question shows of each end of what follows a path's computer and share.</summary>
     internal const int MostOfAPathsEnd = 100;
 
     /// <summary>

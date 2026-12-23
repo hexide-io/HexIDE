@@ -62,6 +62,35 @@ public sealed class KeptLineTrustTests : IDisposable
         Trust().Unapproved(project).Select(file => file.Path).Should().Equal(path);
     }
 
+    // An old project often names a member by an absolute path this computer doesn't have. It leads nowhere else, so there is
+    // nothing to ask, however its line is written: a path after "Name; " has its colon past a drive letter's place, and must not
+    // be read whole as a file stream.
+    [Theory]
+    [InlineData(@"Module=modUtil; C:\hexide-no-such-folder\modUtil.bas")]
+    [InlineData(@"Class=clsUtil; C:\hexide-no-such-folder\clsUtil.cls")]
+    [InlineData(@"UserControl=ctlUtil; C:\hexide-no-such-folder\ctlUtil.ctl")]
+    [InlineData(@"UserDocument=docUtil; C:\hexide-no-such-folder\docUtil.dob")]
+    [InlineData(@"Form=C:\hexide-no-such-folder\Form9.frm")]
+    [InlineData(@"Designer=C:\hexide-no-such-folder\Report.dsr")]
+    public async Task A_member_missing_from_an_absolute_path_on_this_computer_asks_nothing(string line)
+    {
+        var project = await Load(line);
+        project.RefusedMembers.Should().BeEmpty();
+        var trust = Trust();
+
+        trust.Unapproved(project).Should().BeEmpty();
+        trust.ReachEvidence(project).Should().BeEmpty();
+    }
+
+    // Each part of a line that could be its path is still judged.
+    [Theory]
+    [InlineData(@"UserDocument=Page; \\192.0.2.1\hexide\Page.dob", @"\\192.0.2.1\hexide\Page.dob")]
+    [InlineData(@"UserDocument=\\192.0.2.1\hexide\Page;1.dob", @"\\192.0.2.1\hexide\Page;1.dob")]
+    public async Task A_path_on_another_computer_is_found_on_either_side_of_a_semicolon(string line, string written)
+    {
+        Trust().Unapproved(await Load(line)).Should().ContainSingle().Which.Written.Should().Be(written);
+    }
+
     [Theory]
     [InlineData("RelatedDoc=Notes.txt")]
     [InlineData("Path32=\"Notes.txt\"")]

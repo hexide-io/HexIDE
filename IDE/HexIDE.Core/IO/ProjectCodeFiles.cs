@@ -50,9 +50,11 @@ public static class ProjectCodeFiles
         [Vb6ProjectPaths.RelatedDocKey] = false,
         // Where the program goes, which NetworkOutputConsent asks about.
         [Vb6ProjectPaths.MakePathKey] = false,
-        // Libraries, found by their registered ids. Neither line's path is judged yet (#7607).
+        // Libraries, found by their registered ids, and the program a build keeps its interface compatible with, which VB6 opens
+        // and compiles nothing from. None of these lines' paths is judged yet (#7607).
         ["Reference"] = false,
         ["Object"] = false,
+        ["CompatibleEXE32"] = false,
 
         // Values, which name no file that is compiled.
         ["Type"] = false,
@@ -102,12 +104,27 @@ public static class ProjectCodeFiles
             if (parts.Length < 2 || !Compiled.TryGetValue(parts[0].Trim(), out var compiled) || !compiled)
                 continue;
             var value = parts[1].Trim().Trim('"');
-            // The path follows "Name;" on some lines. On the rest a ";" can be the file name's own, so both readings are given.
-            var after = value.IndexOf(';') + 1;
-            foreach (var written in after > 0 ? new[] { value[after..].Trim(), value } : [value])
-                if (written.Length > 0)
-                    yield return RefusedPath.Of(written, Vb6ProjectPaths.ResolveMemberPath(folder, written) ?? written);
+            foreach (var written in PathsIn(parts[0].Trim(), value))
+                yield return RefusedPath.Of(written, Vb6ProjectPaths.ResolveMemberPath(folder, written) ?? written);
         }
+    }
+
+    // A Module= or Class= line writes "Name; path". On any other, a ";" may end a name or be the file name's own, so both readings
+    // are given. The whole value isn't one of them where only its text refuses it: "Name; C:\x.ctl" reads as a file stream, its
+    // colon being past a drive letter's place, and a member that is merely missing would be said to lead to another computer.
+    private static IEnumerable<string> PathsIn(string key, string value)
+    {
+        var semicolon = value.IndexOf(';');
+        if (semicolon >= 0 && value[(semicolon + 1)..].Trim() is { Length: > 0 } after)
+        {
+            yield return after;
+            if (key.Equals(Vb6ProjectPaths.ModuleKey, StringComparison.OrdinalIgnoreCase)
+                || key.Equals(Vb6ProjectPaths.ClassKey, StringComparison.OrdinalIgnoreCase)
+                || ProjectPathReach.Of(value) == ProjectPathReach.Refusal.Stream)
+                yield break;
+        }
+        if (value.Length > 0)
+            yield return value;
     }
 
     /// <summary>

@@ -38,7 +38,9 @@ claimed or the program built.
 ### Requirement: The question SHALL show every file it covers, and its buttons, on any screen
 A Yes covers every file the question names, so the question SHALL name each one, however many there are. It SHALL say what
 a Yes does, and how many files it covers, before the list. Where the text is taller than the screen allows, it SHALL
-scroll by mouse and by keyboard, and the buttons SHALL stay in view (#7962).
+scroll by mouse and by keyboard, and the buttons SHALL stay in view (#7962). The question before a language server is told
+about a project SHALL be laid out the same way. It MAY list only the first ten, since a Yes to it unmarks nothing, but SHALL
+still say how many there are.
 
 #### Scenario: A hundred downloaded modules on a short screen
 - **WHEN** a project with 100 downloaded modules is run on a screen with 1280 by 672 to spare, at 100% or 150%

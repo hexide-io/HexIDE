@@ -375,7 +375,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, não verificado porque leva para fora deste computador",
     "Str.CodeTrust.Office": "{0}, de um documento do Office",
     "Str.CodeTrust.RemovesMark": "Um Sim também remove a marca de transferência de cada ficheiro indicado como transferido, para que o HexIDE e outros programas o tratem como local a partir daí.",
-    "Str.CodeTrust.ReaderPrompt": "Os ficheiros deste projeto vão ser lidos por {0}.\n\n«{1}»\n{2}\n\nUm servidor de linguagem, ou um passo que um suplemento executa quando um projeto é aberto, lê ele próprio os ficheiros do projeto e pode seguir os caminhos que estes indicam para outros computadores. Isto não permite que o código do projeto seja executado. O HexIDE pergunta sobre isso em separado. Permita-o apenas se confiar na origem do projeto.\n\nPermitir durante o resto desta sessão?",
+    "Str.CodeTrust.ReaderPrompt": "Os ficheiros deste projeto vão ser lidos por {0}.\n\n«{1}»\n\nUm servidor de linguagem, ou um passo que um suplemento executa quando um projeto é aberto, lê ele próprio os ficheiros do projeto e pode seguir os caminhos que estes indicam para outros computadores. Isto não permite que o código do projeto seja executado. O HexIDE pergunta sobre isso em separado. Permita-o apenas se confiar na origem do projeto.\n\nPermitir durante o resto desta sessão?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Iniciar com Compilação _Completa",
     "Str.Menu.Run.Break": "Inte_rromper",
     "Str.Menu.Run.End": "_Terminar",

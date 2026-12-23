@@ -369,7 +369,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, no comprovat perquè porta fora d'aquest ordinador",
     "Str.CodeTrust.Office": "{0}, d'un document de l'Office",
     "Str.CodeTrust.RemovesMark": "Un Sí també elimina la marca de baixada de cada fitxer indicat com a baixat, de manera que a partir d'aleshores HexIDE i altres programes el tracten com a local.",
-    "Str.CodeTrust.ReaderPrompt": "Els fitxers d'aquest projecte seran llegits per {0}.\n\n«{1}»\n{2}\n\nUn servidor de llenguatge, o un pas que un complement executa quan s'obre un projecte, llegeix ell mateix els fitxers del projecte i pot seguir els camins que indiquen cap a altres ordinadors. Això no permet que s'executi el codi del projecte. HexIDE ho pregunta per separat. Permeteu-ho només si confieu en la procedència del projecte.\n\nVoleu permetre-ho durant la resta d'aquesta sessió?",
+    "Str.CodeTrust.ReaderPrompt": "Els fitxers d'aquest projecte seran llegits per {0}.\n\n«{1}»\n\nUn servidor de llenguatge, o un pas que un complement executa quan s'obre un projecte, llegeix ell mateix els fitxers del projecte i pot seguir els camins que indiquen cap a altres ordinadors. Això no permet que s'executi el codi del projecte. HexIDE ho pregunta per separat. Permeteu-ho només si confieu en la procedència del projecte.\n\nVoleu permetre-ho durant la resta d'aquesta sessió?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Inicia amb compilació _completa",
     "Str.Menu.Run.Break": "_Interromp",
     "Str.Menu.Run.End": "_Finalitza",

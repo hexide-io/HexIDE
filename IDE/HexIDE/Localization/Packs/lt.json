@@ -370,7 +370,7 @@
     "Str.CodeTrust.OffThisComputer": "{0}, nepatikrintas, nes veda už šio kompiuterio ribų",
     "Str.CodeTrust.Office": "{0}, iš „Office“ dokumento",
     "Str.CodeTrust.RemovesMark": "Atsakymas Taip taip pat pašalina atsisiuntimo žymą iš kiekvieno failo, nurodyto kaip atsisiųstas, todėl nuo tada HexIDE ir kitos programos jį laiko vietiniu.",
-    "Str.CodeTrust.ReaderPrompt": "Šio projekto failus netrukus skaitys {0}.\n\n„{1}“\n{2}\n\nKalbos serveris arba žingsnis, kurį priedas vykdo atidarant projektą, pats skaito projekto failus ir gali sekti juose nurodytus kelius į kitus kompiuterius. Tai neleidžia vykdyti projekto kodo. HexIDE apie tai klausia atskirai. Leiskite tai tik tada, jei pasitikite projekto kilme.\n\nLeisti tai iki šios sesijos pabaigos?",
+    "Str.CodeTrust.ReaderPrompt": "Šio projekto failus netrukus skaitys {0}.\n\n„{1}“\n\nKalbos serveris arba žingsnis, kurį priedas vykdo atidarant projektą, pats skaito projekto failus ir gali sekti juose nurodytus kelius į kitus kompiuterius. Tai neleidžia vykdyti projekto kodo. HexIDE apie tai klausia atskirai. Leiskite tai tik tada, jei pasitikite projekto kilme.\n\nLeisti tai iki šios sesijos pabaigos?\n\n{2}",
     "Str.Menu.Run.StartWithFullCompile": "Pradėti su _visu kompiliavimu",
     "Str.Menu.Run.Break": "_Pristabdyti",
     "Str.Menu.Run.End": "_Baigti",
