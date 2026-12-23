@@ -4754,6 +4754,44 @@ The interpreter SHALL refuse a call to a Sub, Function or Property whose non-Opt
 - **THEN** the module SHALL load and run, unlike in VB6
 - **AND** the difference SHALL be recorded as a missing error on a path never taken
 
+### Requirement: Procedure slots use the resolved library scalar type
+
+A scalar parameter, Function result or Property Get result declared as an in-box Enum or stdole scalar
+alias SHALL use the same library type resolution as `Dim`. Project Enums take precedence. The slot
+SHALL start at its type's default and use ordinary scalar conversion. See the VB6 SP6 native and p-code
+measurements in [#7994](https://github.com/hexide-io/HexIDE/issues/7994).
+
+#### Scenario: Omitted typed argument
+
+- **WHEN** an Optional parameter declared `As VbCompareMethod` is omitted
+- **THEN** the parameter SHALL be Long 0 and `IsMissing` SHALL be False
+- **AND** an explicit default of `vbTextCompare` SHALL supply Long 1
+
+#### Scenario: Values convert to the type named in the signature
+
+- **WHEN** 2.6 is passed ByVal or assigned to the return name
+- **THEN** the value SHALL convert at the call or at the assignment, respectively
+- **AND** the measured declarations `OLE_COLOR`, `OLE_XPOS_CONTAINER`, `FONTBOLD`, `FONTSIZE` and `FONTNAME` SHALL give Long 3, Single 2.6, Boolean True, Currency 2.6 and String "2.6" in the measured locale
+- **AND** "abc" SHALL raise 13 for those numeric and Boolean declarations and remain "abc" for `FONTNAME`
+
+#### Scenario: A project lacks the OLE Automation reference
+
+- **WHEN** a procedure's scalar declaration names a stdole type in a project without that reference
+- **THEN** the interpreter SHALL apply the same reference check as `Dim` when the procedure is called
+- **AND** the existing `Dim` reference check SHALL refuse `OLE_COLOR` and `OLE_HANDLE` and accept
+  `OLE_XPOS_PIXELS`. VB6 refuses all three names without the reference.
+
+### Requirement: DefObj variables read members late-bound
+
+An object variable typed by `DefObj` SHALL use the `As Object` member-read view, whether it is
+declared with `Dim` or created on first use. See [#7994](https://github.com/hexide-io/HexIDE/issues/7994).
+
+#### Scenario: Arithmetic on an Integer member
+
+- **GIVEN** a `DefObj` variable holds a class instance whose Integer member `P` is 5
+- **WHEN** the interpreter evaluates `o.P * 7000`
+- **THEN** the result SHALL be Long 35000
+
 ### Requirement: Graphics keywords as scalar Type member names
 
 Both grammars SHALL accept `Scale`, `Circle` and `PSet` as names of explicitly typed scalar
