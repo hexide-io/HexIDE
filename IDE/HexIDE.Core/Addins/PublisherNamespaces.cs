@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using HexIDE.PackageFormat;
 
 namespace HexIDE.Addins;
 
@@ -33,9 +34,9 @@ public static partial class PublisherNamespaces
     public static string[]? From(string[]? issued) =>
         issued?.Where(IsUsable).Distinct(StringComparer.Ordinal).ToArray();
 
-    /// <summary>A name followed by <c>.</c>, outside core's reserved namespace.</summary>
+    /// <summary>A name followed by <c>.</c>, outside core's reserved namespace and the one unsigned packages use.</summary>
     public static bool IsUsable(string? ns) =>
-        ns is { Length: > 1 } && Shape().IsMatch(ns) && !IsReserved(ns);
+        ns is { Length: > 1 } && Shape().IsMatch(ns) && !IsReserved(ns) && !ns.StartsWith(PackageId.UnsignedPrefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Core's own: <c>hexide.</c> or a namespace under it, compared without regard to case.</summary>
     public static bool IsReserved(string ns) => ns.StartsWith(Reserved, StringComparison.OrdinalIgnoreCase);

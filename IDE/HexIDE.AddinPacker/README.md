@@ -31,6 +31,25 @@ dotnet run --project IDE/HexIDE.AddinPacker.Interactive/ -- pack
 Spectre.Console, which draws the prompts, is a package of `hexide-pack` only. This project takes no packages, because
 the release's signing job runs it next to the first-party key.
 
+## Packing themes and keymaps
+
+`pack-package` makes a package (`.hexpkg`) of themes and keymaps (#1208). A package of either kind runs no code.
+
+```sh
+pack-package --src <dir> (--theme <file> | --keymap <file>)... --id <id> --title <name> --version <version>
+             --min-hexide-version <version> --out <file.hexpkg>
+             [--trust <dir> [--key <file>]] [--description <text>]
+```
+
+- **`--theme` and `--keymap`** name files inside `--src`, and each can be given more than once. A file keeps its path under
+  `--src`, and its name without the extension becomes its id in the package.
+- **Without `--trust`, the package is unsigned,** and its `--id` begins with `local.`. No publisher can be issued that
+  namespace. With `--trust`, the id is under a namespace issued to you.
+- **What it writes is what HexIDE takes.** The archive is made in memory and read back by the checks HexIDE makes. If they
+  refuse it, the packer says why and writes nothing.
+- **It never replaces a file,** and it refuses one that is, or holds, your private key.
+- **The same files make the same package,** whoever packs them and when, apart from the signature.
+
 ## Requesting a publisher record
 
 `request-publisher` makes a publisher's signed request for a record (#5321), and `verify-request` checks one. TRUST.md

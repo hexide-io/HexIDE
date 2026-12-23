@@ -10,6 +10,10 @@ namespace HexIDE.PackageFormat;
 /// <remarks>The packer refuses to sign any other, since a signed id can't change without breaking whoever installed it (#7823).</remarks>
 public static class PackageId
 {
+    /// <summary>What an unsigned package's id begins with. No publisher can be issued it, so an unsigned package never holds an id
+    /// that's a publisher's, nor a publisher one of an unsigned package's (A5, A8).</summary>
+    public const string UnsignedPrefix = "local.";
+
     private const int MaximumLength = 100;
     private const int MaximumParts = 4;
     private const int MaximumPartLength = 40;

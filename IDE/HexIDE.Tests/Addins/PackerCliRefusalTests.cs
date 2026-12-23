@@ -53,6 +53,8 @@ public sealed class PackerCliRefusalTests : IDisposable
         { "no arguments", [], "usage: genkeys <outDir> | sign-publisher --root-public-key .. --intermediate-key .. "
             + "--intermediate .. --publisher-id .. --display-name .. --public-key .. --out .. [--namespaces rdcore.,..] | "
             + "pack --src .. --out .. --id .. --title .. --version .. --entry .. --trust .. [--key ..]\n"
+            + "       pack-package --src .. (--theme .. | --keymap ..).. --id .. --title .. --version .. --min-hexide-version .. --out x.hexpkg\n"
+            + "         [--trust .. [--key ..]] [--description ..]\n"
             + "       genkeys-release --root-out .. --intermediate-out .. --firstparty-out .. --public-out ..\n"
             + "         --intermediate-id .. --intermediate-name .. --firstparty-id .. --firstparty-name .. [--firstparty-namespaces vb.,..]\n"
             + "       sign-revocations --in .. --root-key .. --out .. | verify-revocations --json .. --sig .. --root ..\n"
@@ -84,7 +86,7 @@ public sealed class PackerCliRefusalTests : IDisposable
         { "sign-publisher with an unknown option", [.. SignPublisher, "--colour", "red"], SignPublisherOnce, true },
         { "sign-publisher with a reserved namespace", [.. SignPublisher, "--namespaces", "hexide."],
             "error: 'hexide.' is not a namespace that can be issued: one is a name followed by '.', such as 'rdcore.', "
-            + "and 'hexide.' is HexIDE's own\n", true },
+            + "and nobody can be issued 'hexide.' or 'local.'\n", true },
         { "sign-publisher with a bad id", ["sign-publisher", "--root-public-key", "rp", "--intermediate-key", "ik",
             "--intermediate", "id", "--publisher-id", "A", "--display-name", "Acme", "--public-key", "pk", "--out", "o"],
             "error: invalid publisher id (expected 3", false },
