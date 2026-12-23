@@ -147,6 +147,7 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
         if (!before.IsMissing && !after.IsMissing)
             throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
         string? keyText = null;
+        key = ControlAsValue(key);
         if (!key.IsMissing)
         {
             // A key that isn't a String is first looked up as Item would look up an index: one naming an item already there
@@ -202,6 +203,9 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
 
     // An index as a position from 1, raising what VB6 raises for one that names no item. In an empty Collection that is 5
     // for any index, a position, a key, Null or Empty, where a Collection with items gives 9, 5 or 13 (measured, #1492).
+    // As a key or an index, a control stands for its own text or number (measured, #8112).
+    private static Vb6Value ControlAsValue(Vb6Value value) => value.Value is Avalonia.Controls.Control ? ObjectAsValue.Scalar(value, null) : value;
+
     private int Position(Vb6Value index)
     {
         index.RefuseOddBytes("Collection.Item");
@@ -209,6 +213,7 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
             throw new VBCompileErrorException("Argument not optional");
         if (items.Count == 0)
             throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
+        index = ControlAsValue(index);
         if (index.Type == Vb6Value.ValueType.String)
         {
             if (!byKey.TryGetValue((string)index.WithoutOddBytes("VbCollection text use").Value!, out var entry))

@@ -29,6 +29,10 @@ public class ControlPositionTests
         "   Begin VB.TextBox Text1 \r\n      Height          =   495\r\n      Left            =   120\r\n"
       + "      Text            =   \"t1\"\r\n      Top             =   120\r\n      Width           =   1215\r\n   End\r\n";
 
+    private const string NarrowPixelTextBox =
+        "   Begin VB.TextBox Text1 \r\n      Height          =   33\r\n      Left            =   8\r\n"
+      + "      Text            =   \"t1\"\r\n      Top             =   8\r\n      Width           =   81\r\n   End\r\n";
+
     private const string LabelAndButton =
         "   Begin VB.Label Label1 \r\n      Caption         =   \"l1\"\r\n      Height          =   255\r\n"
       + "      Left            =   240\r\n      Top             =   720\r\n      Width           =   1200\r\n   End\r\n"
@@ -599,6 +603,111 @@ public class ControlPositionTests
         run.Printed.Should().Equal("w = 150 Single", "h = 285 Single");
     }
 
+    // #7911: VB6 SP6 native and p-code agree, including when Left is assigned its own value.
+    [AvaloniaTheory]
+    [InlineData("TextBox", 81, 60, 150, 285)]
+    [InlineData("CommandButton", 30, 60, 75, 195)]
+    [InlineData("CheckBox", 30, 60, 75, 195)]
+    [InlineData("HScrollBar", 15, 15, 30, 30)]
+    [InlineData("ComboBox", 60, 315, 390, 315)]
+    [InlineData("Label", 8, 8, 8, 8)]
+    [InlineData("PictureBox", 8, 8, 8, 8)]
+    [InlineData("Frame", 8, 8, 8, 8)]
+    public void Assigning_Left_to_itself_applies_the_measured_minimum(string type, int width, int height,
+        int movedWidth, int movedHeight)
+    {
+        var run = RunLoad(Form(TwipsForm, SizedControl(type, "C", width, height)),
+            "S \"w\", C.Width\nS \"h\", C.Height\nC.Left = C.Left\nS \"moved w\", C.Width\nS \"moved h\", C.Height");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal($"w = {width} Single", $"h = {height} Single",
+            $"moved w = {movedWidth} Single", $"moved h = {movedHeight} Single");
+    }
+
+    [AvaloniaFact]
+    public void Moving_a_ListBox_keeps_the_size_it_loaded()
+    {
+        // #7911: Left leaves the loaded size alone. Fitting the loaded height belongs to #6665.
+        var run = RunLoad(Form(TwipsForm, SizedControl("ListBox", "C", 60, 60)), """
+            Dim loadedHeight As Single
+            loadedHeight = C.Height
+            S "loaded w", C.Width
+            C.Left = C.Left
+            S "moved w", C.Width
+            S "same h", C.Height = loadedHeight
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("loaded w = 135 Single", "moved w = 135 Single", "same h = True Boolean");
+    }
+
+    // #7911: each statement runs on a freshly loaded TextBox.
+    [AvaloniaTheory]
+    [InlineData("Left = 100", 150, 285)]
+    [InlineData("Top = 200", 150, 285)]
+    [InlineData("Move 100", 150, 285)]
+    [InlineData("Height = 400", 150, 400)]
+    [InlineData("Visible = False", 81, 60)]
+    [InlineData("Enabled = False", 81, 60)]
+    [InlineData("Text = \"changed\"", 81, 60)]
+    [InlineData("FontSize = 12", 81, 60)]
+    public void A_TextBox_applies_its_minimum_only_when_moved_or_sized(string statement, int width, int height)
+    {
+        var run = RunLoad(Form(TwipsForm, SizedControl("TextBox", "C", 81, 60)),
+            $"C.{statement}\nS \"w\", C.Width\nS \"h\", C.Height");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal($"w = {width} Single", $"h = {height} Single");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(150, 285)]
+    [InlineData(1215, 495)]
+    public void Moving_a_TextBox_at_or_above_its_minimum_keeps_its_size(int width, int height)
+    {
+        // #7911: guard the existing behaviour at and above the measured floors.
+        var run = RunLoad(Form(TwipsForm, SizedControl("TextBox", "C", width, height)),
+            "C.Move 100\nS \"w\", C.Width\nS \"h\", C.Height");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal($"w = {width} Single", $"h = {height} Single");
+    }
+
+    [AvaloniaFact]
+    public void Moving_undersized_controls_adds_no_Resize_or_Change_events()
+    {
+        // #7911: compare with the events HexIDE delivers when the same form starts without any move.
+        var frm = Form(TwipsForm, SizedControl("TextBox", "Text1", 81, 60)
+            + SizedControl("HScrollBar", "Scroll1", 15, 15) + SizedControl("ComboBox", "Combo1", 60, 315)
+            + SizedControl("PictureBox", "Picture1", 8, 8))
+            + """
+            Private Sub Form_Resize()
+                Debug.Print "form resize"
+            End Sub
+            Private Sub Picture1_Resize()
+                Debug.Print "picture resize"
+            End Sub
+            Private Sub Text1_Change()
+                Debug.Print "text change"
+            End Sub
+            Private Sub Scroll1_Change()
+                Debug.Print "scroll change"
+            End Sub
+            Private Sub Combo1_Change()
+                Debug.Print "combo change"
+            End Sub
+            """.ReplaceLineEndings("\r\n") + "\r\n";
+        var baseline = RunLoad(frm, "");
+        var run = RunLoad(frm, "Text1.Left = 100\nScroll1.Top = 200\nCombo1.Move 100\nPicture1.Move 100");
+
+        baseline.Errors.Should().BeEmpty();
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(baseline.Printed);
+    }
+
+    private static string SizedControl(string type, string name, int width, int height) =>
+        $"   Begin VB.{type} {name}\r\n      Width = {width}\r\n      Height = {height}\r\n   End\r\n";
+
     [AvaloniaFact]
     public void A_position_past_a_Long_in_twips_is_Overflow()
     {
@@ -613,13 +722,31 @@ public class ControlPositionTests
     public void A_pixel_forms_frm_still_holds_twips_and_its_program_reads_pixels()
     {
         // Measured: the .frm's Left = 8 is 8 twips, read as 0.5333334 pixels, and 10.5 pixels is stored as 158 twips.
-        var frm = Form(PixelForm,
-            "   Begin VB.TextBox Text1 \r\n      Height          =   33\r\n      Left            =   8\r\n"
-          + "      Text            =   \"t1\"\r\n      Top             =   8\r\n      Width           =   81\r\n   End\r\n");
-        var run = RunLoad(frm, "S \"Left\", Text1.Left\nS \"Width\", Text1.Width\nText1.Left = 10.5\nS \"after\", Text1.Left");
+        // #7911 reads Width straight after the move and again in twips.
+        var run = RunLoad(Form(PixelForm, NarrowPixelTextBox), """
+            S "Left", Text1.Left
+            S "Width", Text1.Width
+            Text1.Left = 10.5
+            S "after", Text1.Left
+            S "moved Width", Text1.Width
+            Me.ScaleMode = 1
+            S "twip Left", Text1.Left
+            S "twip Width", Text1.Width
+            """);
 
         run.Errors.Should().BeEmpty();
-        run.Printed.Should().Equal("Left = 0.5333334 Single", "Width = 5.4 Single", "after = 10.53333 Single");
+        run.Printed.Should().Equal("Left = 0.5333334 Single", "Width = 5.4 Single", "after = 10.53333 Single",
+            "moved Width = 10 Single", "twip Left = 158 Single", "twip Width = 150 Single");
+    }
+
+    [AvaloniaFact]
+    public void Changing_ScaleMode_alone_keeps_the_saved_TextBox_width()
+    {
+        // #7911: changing the form's scale without moving Text1 leaves its width at the saved 81 twips.
+        var run = RunLoad(Form(PixelForm, NarrowPixelTextBox), "Me.ScaleMode = 1\nS \"w\", Text1.Width");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("w = 81 Single");
     }
 
     [AvaloniaFact]

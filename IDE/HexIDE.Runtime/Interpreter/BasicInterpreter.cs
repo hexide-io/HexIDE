@@ -2607,6 +2607,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 }
             }
             await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies);
+            var returnsEnum = proc.IsFunction && proc.ReturnUdtTypeName is { } named && !named.Contains('.')
+                && !Types.ContainsKey(named) && TryResolveEnum(named, owner, out _);
+            var scalarEnumReturn = returnsEnum && !proc.ReturnType.IsArray;
             // The return slot is typed as the declaration says, so a failed store is raised inside the Function,
             // where its own handler traps it (measured, #1444).
             var checkedArrayReturn = proc.CheckedArrayReturn;
@@ -2614,11 +2617,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 await EnsureTypeBounds(returnedDef);
             if (proc.IsFunction)
             {
-                var seed = SeedReturnValue(proc);
+                var seed = SeedReturnValue(proc, scalarEnumReturn);
                 if (proc.ReturnType.IsArray && seed.Value is VBArray { ElementType: var element } && element == Vb6Value.ValueType.Object)
                     checkedArrayReturn = seed.Type;
                 ExecutionContext.AllocVariable(callee, proc.Name, seed,
-                    proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType) ? proc.ReturnType : null);
+                    scalarEnumReturn ? Vb6Value.ValueType.Long
+                        : proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType) ? proc.ReturnType : null);
                 if (!proc.ReturnType.IsArray)
                     ExecutionContext.SetReceiverReadView(callee, proc.Name, DeclaredReceiverView(proc.ReturnUdtTypeName));
                 hasReturnSlot = true;
@@ -2633,6 +2637,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     IsEntry = isEntry,
                     Accessor = proc.Accessor,
                     VariantReturn = proc.IsFunction && proc.ReturnsVariant && !proc.ReturnsObject,
+                    ArrayReturn = proc.IsFunction && proc.ReturnType.IsArray,
                     Statics = me?.Value is VbObject instance ? instance.Statics ??= new StaticLocals() : ExecutionContext.State.ModuleStatics,
                 };
                 // Debugger call stack + depth: push before running, remove THIS executor after (by identity, not
@@ -2684,15 +2689,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 ret = ExecutionContext.TryGetVariable(callee, proc.Name, out var rv)
                     // Coerce the function's value to its declared return type (banker's round + range-check).
                     ? (proc.Body is { } body && VbNumeric.IsCoreNumeric(proc.ReturnType) ? VbNumeric.Narrow(rv, proc.ReturnType, body) : rv)
-                    : SeedReturnValue(proc);
+                    : SeedReturnValue(proc, scalarEnumReturn);
             // A Function or Property Get declared as a scalar or an Enum returns a typed value, and an untyped, Variant or
             // Object one a Variant's (measured: #987, `F() * 7000` with `F` As Integer returning 5 is 6, and `FV() * 7000`
             // is 35000; #1005, `GetColor()` As an Enum is a typed Long, and `GetObj().P` As Object is late-bound). A class,
             // UDT, array or Collection return keeps its value; a project class return reads through its declared view (#4601).
             if (ret is { } returned)
-                ret = proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType) ? returned.AsFixedType()
-                    : proc.ReturnUdtTypeName is { } named && !named.Contains('.') && !Types.ContainsKey(named)
-                      && TryResolveEnum(named, owner, out _) ? returned.AsFixedType()
+                ret = returnsEnum || proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType)
+                    ? returned.AsFixedType()
                     : proc.ReturnUdtTypeName is { } className && ProjectClassFor(className) is { } declaredClass
                         ? returned.ViewedAs(declaredClass.Name)
                     : proc.ReturnsVariant ? returned.AsVariant()
@@ -2800,8 +2804,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// raising 424. Other named objects and scalar aliases start as Dim does (#4622); everything else uses
     /// the primitive default. (An Enum/class return name isn't in
     /// <c>Types</c>, so each must be checked before the fallback.)</summary>
-    private Vb6Value SeedReturnValue(ProcedureInfo proc)
-        => proc.ReturnUdtTypeName is { } rn
+    private Vb6Value SeedReturnValue(ProcedureInfo proc, bool scalarEnumReturn)
+        => scalarEnumReturn ? new Vb6Value(0L)
+            : proc.ReturnUdtTypeName is { } rn
             ? (Types.ContainsKey(rn) ? Vb6Value.NewUdt(NewUdt(rn))
                 : Enums.ContainsKey(rn) ? new Vb6Value(0L)
                 : Modules.TryGet(rn, out var rc) && rc.Kind == InterpreterModuleKind.Class
@@ -3107,6 +3112,10 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             args = [new CallArg(Vb6Value.Missing, null), args[0]];
 
         foreach (var arg in args) arg.Value.RefuseOddBytes("Argument to " + proc.Name);
+        // VB6 refuses a call with too few arguments before it runs, so this comes before any error from converting one (#8112).
+        for (var left = args.Count; left < proc.Parameters.Count; left++)
+            if (proc.Parameters[left] is { Optional: false, ParamArray: false } required)
+                throw ArgumentLeftOut(required, proc);
         for (int i = 0; i < proc.Parameters.Count; i++)
         {
             var p = proc.Parameters[i];
@@ -3283,10 +3292,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             }
             else
             {
-                throw new VBCompileErrorException($"Argument not optional: '{p.Name}' in '{proc.Name}'");
+                throw ArgumentLeftOut(p, proc);
             }
         }
     }
+
+    private static VBCompileErrorException ArgumentLeftOut(ParamInfo parameter, ProcedureInfo proc) =>
+        new($"Argument not optional: '{parameter.Name}' in '{proc.Name}'");
 
     // A ParamArray (#2462): the arguments from `first` on, as a Variant array from 0, empty when there are none. Measured, native
     // and p-code: `IsMissing` of it is True only when it is empty, Option Base 1 leaves it from 0, and each element is its

@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Dialogs;
@@ -48,6 +49,7 @@ internal sealed class MessageBoxFormHold : IDisposable
                 }
                 states.Add(state);
                 root.SetValue(CountProperty, root.GetValue(CountProperty) + 1);
+                FocusMoves.InputTaken(root);
             }
     }
 

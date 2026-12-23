@@ -149,6 +149,7 @@
     "Str.PropDesc.UseMaskColor": "Apakah warna masker digunakan.",
     "Str.PropDesc.Index": "Indeks elemen larik kontrol, atau kosong untuk kontrol tunggal.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland mengharuskan Wayland native, tetapi tidak ada tampilan Wayland yang dapat dijangkau: {0}. Atur HEXIDE_PLATFORM ke x11 atau auto, atau hapus variabel tersebut.",
-    "Str.Standalone.DownloadedCodeRefused": "Kode proyek ini berasal dari luar komputer ini, jadi tidak dijalankan di sini: {0}. Untuk tetap menjalankannya, mulai HexIDE.Standalone dengan --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "Kode proyek ini berasal dari luar komputer ini, jadi tidak dijalankan di sini: {0}. Untuk tetap menjalankannya, mulai HexIDE.Standalone dengan --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

@@ -149,6 +149,7 @@
     "Str.PropDesc.UseMaskColor": "마스크 색 사용 여부입니다.",
     "Str.PropDesc.Index": "컨트롤 배열 요소의 인덱스이며, 단독 컨트롤은 비워 둡니다.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland에 의해 네이티브 Wayland가 요청되었지만 Wayland 디스플레이에 연결할 수 없습니다: {0}. HEXIDE_PLATFORM을 x11 또는 auto로 설정하거나 설정을 해제하세요.",
-    "Str.Standalone.DownloadedCodeRefused": "이 프로젝트의 코드는 이 컴퓨터 외부에서 왔으므로 여기서 실행되지 않습니다: {0}. 그래도 실행하려면 --allow-downloaded 옵션으로 HexIDE.Standalone을 시작하세요."
+    "Str.Standalone.DownloadedCodeRefused": "이 프로젝트의 코드는 이 컴퓨터 외부에서 왔으므로 여기서 실행되지 않습니다: {0}. 그래도 실행하려면 --allow-downloaded 옵션으로 HexIDE.Standalone을 시작하세요.",
+    "Str.Look.Retro": "레트로"
   }
 }

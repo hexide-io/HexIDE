@@ -115,23 +115,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (context.Length != 2)
             throw new Exception("This should only be called for two operands instructions");
         // Every binary operator's operands come through here: an object stands for its default member (#174).
-        // A control stands for its default member too (#5504). The operator's text is only wanted for a refusal.
+        // A control stands for its default member too (#5504).
         var left = await EvaluateScalarFast(context[0]);
-        if (left.Value is Avalonia.Controls.Control)
-            left = await ControlMembers.ReadDefaultValue(left, BinaryOperatorText(context[0]));
-        var right = await EvaluateScalarFast(context[1]);
-        if (right.Value is Avalonia.Controls.Control)
-            right = await ControlMembers.ReadDefaultValue(right, BinaryOperatorText(context[0]));
-        return (left, right);
-    }
-
-    private static string BinaryOperatorText(VB6Parser.ValueStmtContext operand)
-    {
-        var parent = operand.Parent;
-        for (var i = 1; i < parent.ChildCount; i++)
-            if (parent.GetChild(i) is ITerminalNode token && !string.IsNullOrWhiteSpace(token.GetText()))
-                return token.GetText();
-        throw new InvalidOperationException("Binary operator expected");
+        return (left, await EvaluateScalarFast(context[1]));
     }
 
     public async Task<(Vb6Value, Vb6Value)> GetTwoValuesSameTypesOrNull(VB6Parser.ValueStmtContext[] context)
@@ -145,12 +131,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     {
         var leftRaw = await EvaluateValueFast(context[0]);
         var leftValue = ObjectAsValue.Scalar(await interpreter.ResolveDefaultMember(leftRaw, callerFrames: stmtFrames), context[0]);
-        if (leftValue.Value is Avalonia.Controls.Control)
-            leftValue = await ControlMembers.ReadDefaultValue(leftValue, BinaryOperatorText(context[0]));
         var rightRaw = await EvaluateValueFast(context[1]);
         var rightValue = ObjectAsValue.Scalar(await interpreter.ResolveDefaultMember(rightRaw, callerFrames: stmtFrames), context[1]);
-        if (rightValue.Value is Avalonia.Controls.Control)
-            rightValue = await ControlMembers.ReadDefaultValue(rightValue, BinaryOperatorText(context[0]));
         var (left, right) = PrepareComparisonValues(context, leftRaw, rightRaw, leftValue, rightValue);
         // The comparison's Boolean inherits the operands' marks before either is converted (#7946).
         return (left, right, leftValue.HasFixedType && rightValue.HasFixedType, leftValue.HeldAsVariant || rightValue.HeldAsVariant);
@@ -1401,32 +1383,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             return new Vb6Value(Vb6Value.ValueType.EmptyVariant);
         }
         if (literal.DATELITERAL() is { } dateliteral)
-        {
-            // Try invariant month/day/year first. A time-only literal is
-            // that time on the zero date, not today (#771).
-            var inner = dateliteral.GetText().Trim('#');
-            if (!DateTime.TryParse(inner, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault, out var date)
-                && !TryReadDayFirstDateLiteral(inner, out date))
-                throw new VBInvalidDateLiteralException();
-            if (date.Year < 100)
-            {
-                // The parser's time-only sentinel can also be an explicit date in year 1.
-                if (date.Date == DateTime.MinValue
-                    && DateTime.TryParse(inner, CultureInfo.InvariantCulture, DateTimeStyles.None, out var withDefaultDate)
-                    && withDefaultDate.Date != DateTime.MinValue)
-                    date = VB6BuiltIns.OnZeroDateIfTimeOnly(date);
-                else
-                {
-                    // #5877, oracle PR #5882: 0099 reads as 1999. Using DateSerial's regional window (#777)
-                    // for other years below 100 is reasoned from that result.
-                    var year = VbLocale.Current.DateTimeFormat.Calendar.ToFourDigitYear(date.Year);
-                    if (year < 100)
-                        throw new VBInvalidDateLiteralException();
-                    date = date.AddYears(year - date.Year);
-                }
-            }
-            return new Vb6Value(VbDate.FromDateTime(date));
-        }
+            return new Vb6Value(VbDate.FromDateTime(DateLiteralReader.Read(dateliteral.GetText().Trim('#'), DateTime.Today)));
         if (literal.HEXLITERAL() is { } hexliteral)
             return ClassifyRadixLiteral(hexliteral.GetText(), 16);   // VB6 &H is numeric, not a colour
         // A file number written #n is the Input function's second argument (EvaluateIntrinsicArgs) and a statement's; as a
@@ -1434,26 +1391,6 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (literal.FILENUMBER() is { })
             throw new VBCompileErrorException("Syntax error");
         throw new NotImplementedException($"{literal.GetChild(0)} literal is not supported");
-    }
-
-    private static readonly Regex LeadingDateNumbers = new(@"^[ \t]*([0-9]+)([ \t/.,-]+)([0-9]+)", RegexOptions.CultureInvariant);
-
-    // #5877, oracle PR #5878: #31-12-1999# equals #12/31/1999# in native and p-code.
-    // The guest's locale is unrecorded, so only retry when the first number cannot be a month.
-    private static bool TryReadDayFirstDateLiteral(string text, out DateTime date)
-    {
-        date = default;
-        var parts = LeadingDateNumbers.Match(text);
-        if (!parts.Success
-            || !int.TryParse(parts.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var day)
-            || day is < 13 or > 31
-            || !int.TryParse(parts.Groups[3].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var month)
-            || month is < 1 or > 12)
-            return false;
-
-        var monthFirst = parts.Groups[3].Value + parts.Groups[2].Value + parts.Groups[1].Value + text[parts.Length..];
-        return DateTime.TryParse(monthFirst, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault, out date)
-            && date.Day == day && date.Month == month;
     }
 
     // VB6 whole-number literal typing: a type-char suffix wins (& Long, @ Currency, ! Single, # Double);
@@ -3137,14 +3074,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     {
         var leftRaw = await EvaluateValueFast(context.valueStmt(0));
         var left = ObjectAsValue.Scalar(await interpreter.ResolveDefaultMember(leftRaw, callerFrames: stmtFrames), context);
-        left = await ControlMembers.ReadDefaultValue(left, "&");
         var rightRaw = await EvaluateValueFast(context.valueStmt(1));
         if (left.IsOddByteString && !leftRaw.IsOddByteString)
             throw Vb6Value.OddBytesNotImplemented("Concatenation (&)");
         if (left.IsOddByteString || rightRaw.IsOddByteString)
             return Concatenate(leftRaw, rightRaw);
         var right = ObjectAsValue.Scalar(await interpreter.ResolveDefaultMember(rightRaw, callerFrames: stmtFrames), context);
-        right = await ControlMembers.ReadDefaultValue(right, "&");
         if (right.IsOddByteString) throw Vb6Value.OddBytesNotImplemented("Concatenation (&)");
         return Concatenate(left, right);
     }
@@ -3447,7 +3382,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     public override async Task<object?> VisitVsNegation(VB6Parser.VsNegationContext context)
     {
-        return Negation(await ControlMembers.ReadDefaultValue(await EvaluateScalarFast(context.valueStmt()), "-"), context);
+        return Negation(await EvaluateScalarFast(context.valueStmt()), context);
     }
 
     internal static Vb6Value Negation(Vb6Value value, Antlr4.Runtime.ParserRuleContext context)
@@ -3462,7 +3397,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     public override async Task<object?> VisitVsNot(VB6Parser.VsNotContext context)
     {
         var value = ObjectAsValue.Scalar(await interpreter.ResolveDefaultMember(await EvaluateValueFast(context.valueStmt()), "Not", stmtFrames), context);
-        return Not(await ControlMembers.ReadDefaultValue(value, "Not"), context);
+        return Not(value, context);
     }
 
     internal static Vb6Value Not(Vb6Value value, Antlr4.Runtime.ParserRuleContext context)

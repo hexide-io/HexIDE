@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
@@ -140,16 +141,38 @@ internal static class ControlPositions
     {
         if (!IsSize(assigned) || control is not (VBCommandButton or VBTextBox or VBLabel))
             return;
-        var vertical = !IsVertical(assigned);
+        EnforceMinimum(control, vertical: !IsVertical(assigned));
+    }
+
+    // #7911: moving these controls applies their minimums, even when Left is assigned its own value.
+    // ListBox fitting on load belongs to #6665. Label, PictureBox and Frame kept their loaded size in the probe.
+    // OptionButton, VScrollBar, DriveListBox, DirListBox, FileListBox, Line, Shape, UserControl and ActiveX controls
+    // keep their existing behaviour.
+    public static void EnforceMinimumAfterMove(Control control)
+    {
+        if (control is VBComboBox { ComboStyle: VBComboStyle.DropdownCombo })
+        {
+            EnforceMinimum(control, vertical: false);
+            return;
+        }
+        if (control is not (VBCommandButton or VBTextBox or VBCheckBox or VBScrollBar { Orientation: Orientation.Horizontal }))
+            return;
+        EnforceMinimum(control, vertical: false);
+        EnforceMinimum(control, vertical: true);
+    }
+
+    private static void EnforceMinimum(Control control, bool vertical)
+    {
         var pixels = vertical ? control.Height : control.Width;
         if (double.IsNaN(pixels))
             return;
-        var adjusted = ApplyMinimum(control, vertical, pixels * VBScaleModeExtensions.PixelToTwips)
-            / VBScaleModeExtensions.PixelToTwips;
-        if (adjusted == pixels)
+        var twips = pixels * VBScaleModeExtensions.PixelToTwips;
+        var adjusted = ApplyMinimum(control, vertical, twips);
+        if (adjusted == twips)
             return;
-        if (vertical) control.Height = adjusted;
-        else control.Width = adjusted;
+        var size = adjusted / VBScaleModeExtensions.PixelToTwips;
+        if (vertical) control.Height = size;
+        else control.Width = size;
     }
 
     // #1029: measured floors in twips, not host font metrics. Other font/border combinations stay as they were.

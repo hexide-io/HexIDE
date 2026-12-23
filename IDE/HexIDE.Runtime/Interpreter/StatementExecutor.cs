@@ -104,6 +104,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// </summary>
     internal bool VariantReturn { get; init; }
 
+    /// <summary>Whether this runs a Function or Property Get that returns an array, whose own name <c>ReDim</c> then sizes.</summary>
+    internal bool ArrayReturn { get; init; }
+
     private ExpressionExecutor expressionExecutor => new ExpressionExecutor(interpreter, currentEnv, currentModule, withTargets, stmtFrames);
 
     public StatementExecutor(BasicInterpreter interpreter,
@@ -997,6 +1000,45 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new VBCompileErrorException($"Invalid ParamArray use ({name})");
     }
 
+    // ReDim of a name declared a scalar or an object is VB6's compile error "Expected array". One reached through an untyped
+    // parameter is 13 as the statement runs, and the caller keeps its value (both measured, #7913). Raised before anything is
+    // stored: storing the new array gave the variable its type's zero.
+    //
+    // Only what's known to be one is refused. VB6 compiles no program with a ReDim of a scalar in it, so a name this can't tell about
+    // is left as it was: refusing a ReDim that VB6 runs would be the worse mistake.
+    private void RefuseScalar(ParserRuleContext context, string name)
+    {
+        var state = interpreter.ExecutionContext.State;
+        if (!interpreter.ExecutionContext.TryInspectVariable(currentEnv, name, out var value) || value.Type.IsArray
+            || !currentEnv.TryGetVariableLocation(name, out var location))
+            return;
+        // A Function's own name sizes the array it returns. One of an Enum or a Type starts as one of them does.
+        if (ArrayReturn && name.Equals(procName, StringComparison.OrdinalIgnoreCase))
+            return;
+        var untyped = currentEnv.VariantParameters.Contains(name);
+        // An As Object parameter is read as a Variant is, and isn't one.
+        var known = currentEnv.ObjectParameters.Contains(name)
+            || !state.IsVariant(location) && !state.IsDeclaredArray(location)
+                // A number's slot, a String's and an Enum's carry their type, and a class's the class.
+                && (state.DeclaredTypeOf(location) is { IsArray: false }
+                    || state.DeclaredViewOf(location) is not null
+                    // A Type's is known by what it holds, and so is a class parameter's. An untyped one stands for a slot that may be anything's.
+                    || !untyped && (value.Type == Vb6Value.ValueType.UserDefinedType
+                        || value.Type == Vb6Value.ValueType.Object && currentEnv.Parameters.Contains(name)));
+        if (!known)
+            return;
+        if (untyped && !currentEnv.ObjectParameters.Contains(name))
+            throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+        throw new VBCompileErrorException($"Expected array ({name})");
+    }
+
+    // The same of a Type's field, `ReDim u.l(3)` with `l As Long` (measured, #7913). A Variant field is #7926.
+    private static void RefuseScalarField(VB6Parser.ImplicitCallStmt_InStmtContext target, UdtFieldRef field)
+    {
+        if (field.Bag.TryInspect(field.Name, out var held) && !held.Type.IsArray && !field.IsVariant)
+            throw new VBCompileErrorException($"Expected array ({target.GetText()})");
+    }
+
     public override async Task<ControlFlow> VisitEraseStmt(VB6Parser.EraseStmtContext context)
     {
         // `Erase a[, b, ...]` — a DYNAMIC array is freed (undimensioned: later LBound/UBound/index → Err 9), a FIXED
@@ -1009,10 +1051,17 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             Vb6Value v;
             if (vs is VB6Parser.VsICSContext field && await UdtArrayField(field.implicitCallStmt_InStmt()) is { } arrayField)
                 v = arrayField.Read();
-            else if (!interpreter.ExecutionContext.TryGetVariable(currentEnv, name, out v))
+            // Looked at, not read: a read would make the object of a name declared As New.
+            else if (!interpreter.ExecutionContext.TryInspectVariable(currentEnv, name, out v))
                 throw new VBRunTimeException(context, VBStandardError.ObjectRequired, "Variable " + name + " is not declared");
             if (!v.Type.IsArray || v.Value is not VBArray arr)
-                throw new VBCompileErrorException("Array required in Erase");
+            {
+                // A Variant that holds no array is 13 (measured, #7913). An As Object parameter is read as one, and isn't one.
+                if (!currentEnv.ObjectParameters.Contains(name) && (currentEnv.VariantParameters.Contains(name)
+                    || currentEnv.TryGetVariableLocation(name, out var location) && interpreter.ExecutionContext.State.IsVariant(location)))
+                    throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+                throw new VBCompileErrorException($"Expected array ({name})");
+            }
             // An array one of whose elements a running call holds ByRef is locked (measured, #1455).
             if (arr.IsLocked)
                 throw new VBRunTimeException(context, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
@@ -1411,6 +1460,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return next;
             }, iterator.Dispose);
         }
+        if (collection.Value is IIndexedControlCollection indexed)
+        {
+            var iterator = indexed.EnumerateByIndex().GetEnumerator();
+            return await ForEachItem(context, varName, (out Vb6Value item) =>
+            {
+                var next = iterator.MoveNext();
+                item = next ? iterator.Current : default;
+                return next;
+            }, iterator.Dispose);
+        }
         // #4516 measures a CommonDialog array with its sole design-time element left after Unload.
         if (collection.Value is ControlArrayGroup dialogs && dialogs.Elements.Values.All(c => c is VBCommonDialog))
         {
@@ -1481,7 +1540,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 Control control when ControlObjectType.IsBuiltInControl(control) =>
                     new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
                 VbObject or Avalonia.Controls.Control or ICSharpProxy => throw new NotImplementedException(
-                    "For Each over this object is not supported yet: it walks arrays, a Collection, a control array, a form or its Controls, Forms, TabStrip Tabs, ImageList Images and a class's own enumerator."),
+                    "For Each over this object is not supported yet: it walks arrays, a Collection, a control array, a form or its Controls, Forms, TabStrip Tabs, ImageList Images, ListView ListItems, ColumnHeaders and ListSubItems, TreeView Nodes and a class's own enumerator."),
                 _ => new VBRunTimeException(context, VBStandardError.TypeMismatch),
             };
             // P-code and the IDE skip Next with a failed For Each over Nothing when it directly follows
@@ -1607,11 +1666,25 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         var block = context.block();
         var suspended = false;
+        ControlCollectionModifiedException? modified = null;
+        bool TryNext(out Vb6Value item)
+        {
+            try
+            {
+                return next(out item);
+            }
+            catch (ControlCollectionModifiedException ex)
+            {
+                modified = ex;
+                item = default;
+                return false;
+            }
+        }
         try
         {
             var first = !atBody;
             Vb6Value item = default;
-            while (atBody || next(out item))
+            while (atBody || TryNext(out item))
             {
                 try
                 {
@@ -1657,10 +1730,30 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (!suspended)
                 end();
         }
+        if (modified is not null)
+            return await FailAtNext(context, modified);
         interpreter.ExecutionContext.TryInspectVariable(currentEnv, varName, out var last);
         interpreter.ExecutionContext.TryUpdateVariable(currentEnv, varName, objectVariable ? Vb6Value.Nothing : Vb6Value.Variant);
         await interpreter.ReleaseRef(last);
         return ControlFlow.Nothing;
+    }
+
+    // Measured (#8071): a Next that fails because the collection changed has ended the loop. The variable keeps its item,
+    // Resume Next goes on after the loop, and Resume runs a Next with no loop, which is 92 however often it's tried.
+    private async Task<ControlFlow> FailAtNext(VB6Parser.ForEachStmtContext context, VBRunTimeException error)
+    {
+        if (ResumesNext)
+        {
+            CaptureError(error);
+            return ControlFlow.Nothing;
+        }
+        var token = context.NEXT().Symbol;
+        var failure = error.At(new ParserRuleContext { Start = token, Stop = token });
+        if (TrapsWithLabel)
+            await RecordResume(failure, new ConstructResumeFrame(() => replayingResume!.Next
+                ? Task.FromResult(ControlFlow.Nothing)
+                : FailAtNext(context, new VBRunTimeException(VBStandardError.ForLoopNotInitialized))));
+        throw failure;
     }
 
     private async Task StoreForEachItem(VB6Parser.ForEachStmtContext context, string varName, bool objectVariable, Vb6Value item)
@@ -2986,7 +3079,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             upDown.TrySetProperty("Value", value);
             return true;
         }
-        if (ControlMembers.DefaultMember(oldLet, inLet: true) is { } defaultMember
+        if (ControlMembers.DefaultMember(oldLet) is { } defaultMember
             && (oldLet.Value is not (VBShape or VBLine) || string.Equals(letView, "Object", StringComparison.OrdinalIgnoreCase))
             && ControlMembers.TryWrite(oldLet, defaultMember, null, value))
             return true;
@@ -3118,6 +3211,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (await IsFormIconLet(context.implicitCallStmt_InStmt()))
             return value;
 
+        // A Let of Nothing to a form's own Font is 13, before the ordinary default-member read would raise 91 (#7585).
+        if (value == Vb6Value.Nothing
+            && context.implicitCallStmt_InStmt().iCS_S_MembersCall() is { } fontTarget
+            && fontTarget.iCS_S_MemberCall() is [var fontMember] && !MemberHasArgs(fontMember)
+            && UdtFieldName(fontMember).Equals("Font", StringComparison.OrdinalIgnoreCase)
+            && (await expressionExecutor.HolderOfLastMember(fontTarget))?.Value is VbObject form
+            && form.ClassDef.Kind == InterpreterModuleKind.Form && FormMembers.IsMember(form, "Font", out _)
+            && !form.ClassDef.PrePass.Properties.ContainsKey("Font") && !form.InstanceEnv.TryGetVariableLocation("Font", out _))
+            throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+
         // SSTab picture puts accept the object through Let too (#3426 / #4297).
         if (context.implicitCallStmt_InStmt().iCS_S_MembersCall() is { } pictureCall
             && pictureCall.iCS_S_VariableOrProcedureCall() is { } pictureLead
@@ -3185,12 +3288,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             value = await interpreter.ResolveDefaultMember(value, callerFrames: stmtFrames);
             if (value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } formValue
                 && !formValue.ClassDef.PrePass.DeclaresDefaultMember)
+            {
+                // Font.Size and Font.Bold reject a form as a value with 13 (#7585).
+                if (context.implicitCallStmt_InStmt().iCS_S_MembersCall() is { } fontAssignment
+                    && fontAssignment.iCS_S_MemberCall().LastOrDefault() is { } member && !MemberHasArgs(member)
+                    && UdtFieldName(member).ToLowerInvariant() is "size" or "bold"
+                    && (await expressionExecutor.HolderOfLastMember(fontAssignment))?.Value is ControlFont { IsIntrinsicFont: true })
+                    throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
                 throw new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
+            }
             value = ObjectAsValue.Scalar(value, context);
-            // Let reads a control's default (#790). Slider has its own measured read (#1091).
-            if (value.Type == Vb6Value.ValueType.Control && value.Value is not null and not VBSlider)
-                return await ControlMembers.ReadDefaultValue(value,
-                    $"{context.implicitCallStmt_InStmt().GetText()} = {context.valueStmt().GetText()}", intrinsicOnly: false, inLet: true);
             if (value.Type == Vb6Value.ValueType.Object)
                 throw new VBRunTimeException(context, value.Value is null
                     ? VBStandardError.ObjectVariableOrWithBlockVariableNotSet
@@ -3203,8 +3310,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw;
         }
 
-        if (value.Value is VBSlider sliderValue)
-            return new Vb6Value(sliderValue.Value);
         return value;
     }
 
@@ -4160,7 +4265,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         var element = await expressionExecutor.EvaluateValueFast(target);
         value.RefuseOddBytes("Object default assignment");
-        if (ControlMembers.DefaultMember(element, inLet: true) is { } member
+        if (ControlMembers.DefaultMember(element) is { } member
             && ControlMembers.TryWrite(element, member, null, value))
             return default;
         throw new NotImplementedException($"The default assignment to `{target.GetText()}` is not implemented (#6965)");
@@ -4577,7 +4682,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             var value = await expressionExecutor.EvaluateScalarFast(expression);
             var operation = target is PrinterTextLayout.Target ? "Printer.Print" : printed is not null ? "Debug.Print" : "Print #";
-            value = await ControlMembers.ReadDefaultValue(value, operation);
             value.RefuseOddBytes(operation);
             if (printed is not null)
             {
@@ -5144,7 +5248,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // Other built-in object properties (`Set Picture = ...`, #995) retain their refusal.
                 if (FormMembers.TryBare(interpreter.ExecutionContext, currentEnv, id, out var form, out _))
                 {
-                    if (id.Equals("Font", StringComparison.OrdinalIgnoreCase) && value.Value is ControlFont)
+                    if (id.Equals("Font", StringComparison.OrdinalIgnoreCase) && ControlFont.HandlesFormSet(value))
                     {
                         await interpreter.Loading((Form: form, Value: value),
                             static s => ControlFont.Set(s.Form.BuiltInMembersFor("Font")!, s.Value));
@@ -5587,7 +5691,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // retain their refusal, rather than raising a trappable 438 VB6 would not (#822).
                 if (await interpreter.Loading((Form: targetObj, Member: fieldName), static s => s.Form.BuiltInMembersFor(s.Member)) is { } formWindow)
                 {
-                    if (isFont && value.Value is ControlFont)
+                    if (isFont && ControlFont.HandlesFormSet(value))
                     {
                         ControlFont.Set(formWindow, value);
                         return default;
@@ -5808,10 +5912,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
         foreach (var redim in context.redimSubStmt())
         {
-            var fieldTarget = await UdtArrayField(redim.implicitCallStmt_InStmt());
+            // Found once: the way to it may call a function.
+            var fieldNamed = await UdtField(redim.implicitCallStmt_InStmt());
+            var fieldTarget = HoldsArray(fieldNamed) ? fieldNamed : null;
             var varOrProcCall = redim.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall();
             if (varOrProcCall is null && fieldTarget is null)
+            {
+                if (fieldNamed is not null)
+                    RefuseScalarField(redim.implicitCallStmt_InStmt(), fieldNamed);
                 throw new NotImplementedException();
+            }
 
             if (varOrProcCall?.dictionaryCallStmt() != null)
                 throw new NotImplementedException();
@@ -5822,7 +5932,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             var variableName = varOrProcCall?.ambiguousIdentifier().CachedText() ?? fieldTarget!.Name;
             RefuseConstantTarget(variableName, "Expected array");
             if (fieldTarget is null)
+            {
                 RefuseParamArray(variableName);
+                RefuseScalar(context, variableName);
+            }
 
             string? enumName = null;
             Vb6Value value;
@@ -6883,7 +6996,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return current.Value is VBArray;
     }
 
-    private async Task<UdtFieldRef?> UdtArrayField(VB6Parser.ImplicitCallStmt_InStmtContext target)
+    private async Task<UdtFieldRef?> UdtArrayField(VB6Parser.ImplicitCallStmt_InStmtContext target) =>
+        await UdtField(target) is { } field && HoldsArray(field) ? field : null;
+
+    // Looked at, not read: a read would make the object of a field declared As New.
+    private static bool HoldsArray(UdtFieldRef? field) => field is not null && field.Bag.TryInspect(field.Name, out var value) && value.Value is VBArray;
+
+    private async Task<UdtFieldRef?> UdtField(VB6Parser.ImplicitCallStmt_InStmtContext target)
     {
         if (target.iCS_S_MembersCall() is not { } chain || chain.dictionaryCallStmt() != null
             || chain.iCS_S_MemberCall() is not [.. var prefix, var last] || MemberHasArgs(last))
@@ -6896,8 +7015,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         else
             root = WithTargetOrError(target);
         root = await expressionExecutor.ResolveMemberChain(root, prefix, 0, target);
-        return root.Value is VbUdt bag && bag.TryGet(UdtFieldName(last), out var field) && field.Value is VBArray
-            ? new UdtFieldRef(bag, UdtFieldName(last)) : null;
+        return root.Value is VbUdt bag ? new UdtFieldRef(bag, UdtFieldName(last)) : null;
     }
 
     // The field name of a member-call segment (a UDT field access is a bare `.Field`).
