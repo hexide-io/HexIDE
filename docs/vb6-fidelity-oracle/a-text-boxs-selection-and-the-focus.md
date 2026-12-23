@@ -3,9 +3,9 @@
 What happens to a text box's caret and selection as the focus leaves it and comes back? HexIDE's box selected all its text on Tab, and lost
 its selection when the focus left.
 
-**The probes.** Three `/make` projects, SP6, native and p-code, run on a console with real input: `SetCursorPos`, `mouse_event` and
+**The probes.** Four `/make` projects, SP6, native and p-code, run on a console with real input: `SetCursorPos`, `mouse_event` and
 `keybd_event`. Each logs `SelStart`, `SelLength` and `SelText` as a program reads them. **The two builds logged the same values at all
-137 steps.**
+146 steps.**
 
 ### The rules
 
@@ -66,6 +66,15 @@ open, then presses a letter.
 - **D runs the menu's Click and never the button's,** with the menu opened by a click or by Alt+M.
 - **Z, which nothing has,** does nothing.
 - **No LostFocus or GotFocus,** as the menu opens or as it closes. When the menu's Click itself moves the focus, both events come after the Click.
+- **`Screen.ActiveControl` and the form's own are still the box,** in the Click of the menu, of its item and of a submenu's item.
+- **A submenu's letters work the same way:** Alt+M, S, E runs `&Each` in the submenu `&Sub`.
+- **The top menu's Click runs as it opens. When it calls `SetFocus`, both events run while the menu is open,** and a letter is still the menu's.
+- **Two Escapes leave everything as it was.** The next letter typed replaces the selection, in the combo too.
+- **On the combo itself, `SetFocus` from that Click selects all its text,** though it has the focus already.
+
+### A GotFocus that sends the focus back
+
+`TextH`'s GotFocus calls `Text1.SetFocus`. Tab from `TextV` raises TextV LostFocus, TextH GotFocus, TextH LostFocus and Text1 GotFocus, and both `ActiveControl`s are `Text1`.
 
 ### Typing into it
 
@@ -97,4 +106,5 @@ where it was (["Validate, and leaving a control"](validate-and-leaving-a-control
 `TextBoxSelectionAndFocusTests` pins these for a TextBox and both combos. HexIDE differs in these:
 
 - **`ComboBox.SelStart`, `SelLength` and `SelText`** are refused (#7123), so the combo's rows are pinned by what typing does.
+- **`SetFocus` on a combo from the menu's opening Click** leaves its selection as it is.
 - **A form with a MaskEdBox on it** is refused as it loads (#1098), so the box is tested on its own.

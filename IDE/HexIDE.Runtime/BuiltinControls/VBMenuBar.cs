@@ -20,6 +20,9 @@ internal sealed class VBMenuBar : Menu
     protected override Type StyleKeyOverride => typeof(Menu);
     private double clientWidth;
     private IInputElement? focusBeforeMenu;
+    private bool closing;
+    // The bar that last took the focus. A program has one menu open at a time.
+    private static VBMenuBar? inUse;
     internal int AppliedRows { get; private set; }
 
     internal VBMenuBar()
@@ -45,11 +48,24 @@ internal sealed class VBMenuBar : Menu
             if (!OwnsFocus(e.NewFocusedElement) || OwnsFocus(e.OldFocusedElement))
                 return;
             focusBeforeMenu = e.OldFocusedElement;
+            inUse = this;
             // VB6's menus never take the focus, so the box it's in goes on showing its selection (measured,
             // docs/vb6-fidelity-oracle/a-text-boxs-selection-and-the-focus.md).
             DrawSelection(focusBeforeMenu, true);
         }, handledEventsToo: true);
-        AddHandler(KeyDownEvent, ChooseByLetter);
+    }
+
+    // On the way down through the whole window, since a program can move the focus out of a menu that stays open.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        (e.RootVisual as Interactive)?.AddHandler(KeyDownEvent, ChooseByLetter, RoutingStrategies.Tunnel);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        (e.RootVisual as Interactive)?.RemoveHandler(KeyDownEvent, ChooseByLetter);
     }
 
     // VB6's open menu takes every letter: the item that has it is chosen, and one that no item has goes nowhere (measured, the same
@@ -61,13 +77,17 @@ internal sealed class VBMenuBar : Menu
             return;
         e.Handled = true;
         ItemsControl level = this;
-        while (level.Items.OfType<VBMenu>().FirstOrDefault(menu => menu.IsSubMenuOpen) is { } open)
+        while (level.Items.OfType<MenuItem>().FirstOrDefault(menu => menu.IsSubMenuOpen) is { } open)
             level = open;
-        var matches = level.Items.OfType<VBMenu>().Where(menu => menu is { IsVisible: true, IsEnabled: true, Header: string caption }
+        // An MDI form's list of its children is made of plain items, among the program's own.
+        var matches = level.Items.OfType<MenuItem>().Where(menu => menu is { IsVisible: true, IsEnabled: true, Header: string caption }
             && VBCaption.Parse(caption, VBCaption.KeyChoice.First) is { AccessKey: { } at } parsed
             && char.ToUpperInvariant(parsed.Shown[at]) == char.ToUpperInvariant(letter[0])).ToList();
         if (matches is [{ HasSubMenu: true } submenu])
+        {
             submenu.Open();
+            submenu.Items.OfType<MenuItem>().FirstOrDefault(menu => menu is { IsVisible: true, IsEnabled: true })?.Focus(NavigationMethod.Tab);
+        }
         else if (matches is [{ } item])
         {
             item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -87,8 +107,17 @@ internal sealed class VBMenuBar : Menu
             presenter.ShowSelectionHighlight = drawn || box.IsFocused || box.IsInactiveSelectionHighlightEnabled;
     }
 
-    /// <summary>Whether the focus is coming back from a form's menu, which it never left in VB6.</summary>
-    internal static bool IsReturning { get; private set; }
+    /// <summary>
+    /// Whether <paramref name="control"/> gets the focus from <paramref name="from"/> only because a menu gives it back, or passes it on
+    /// from one of its popups to the next. In VB6 the focus never left it.
+    /// </summary>
+    internal static bool GivesBack(Control control, IInputElement? from) =>
+        inUse is { focusBeforeMenu: Visual before } bar && (ReferenceEquals(before, control) || control.IsVisualAncestorOf(before))
+        && (bar.IsOpen || bar.closing || bar.OwnsFocus(from));
+
+    /// <summary>The element that has the focus as VB6 sees it: under a menu, the one that had it before.</summary>
+    internal static IInputElement? Underlying(IInputElement? focused) =>
+        (focused as ILogical)?.FindLogicalAncestorOfType<VBMenuBar>(includeSelf: true) is { } bar ? bar.focusBeforeMenu : focused;
 
     // #7387, oracle PR #7396 (1218c, kmt and kmn): in VB6, after Escape, keys go back to the text box or to
     // the form with no focused control. Mouse dismissal and choosing an item use the same close path by inference.
@@ -100,14 +129,15 @@ internal sealed class VBMenuBar : Menu
             return;
 
         // For all of it: Avalonia gives the focus back itself while the popup of a chosen item closes.
-        IsReturning = true;
+        closing = true;
         try
         {
             CloseAndRestore();
         }
         finally
         {
-            IsReturning = false;
+            closing = false;
+            focusBeforeMenu = null;
         }
     }
 
@@ -115,7 +145,6 @@ internal sealed class VBMenuBar : Menu
     {
         var focusManager = TopLevel.GetTopLevel(this)?.FocusManager;
         var restore = focusBeforeMenu;
-        focusBeforeMenu = null;
         var hadFocus = OwnsFocus(focusManager?.GetFocusedElement());
         base.Close();
 

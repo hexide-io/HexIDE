@@ -220,7 +220,7 @@ public class VBComboBox : ComboBox
         base.OnGotFocus(e);
         if (editBox is not { } box)
             return;
-        if (!VBMenuBar.IsReturning)
+        if (!VBMenuBar.GivesBack(this, e.OldFocusedElement))
         {
             AvaloniaInterop.PressOrder.Raise(box.SelectAll);
             return;

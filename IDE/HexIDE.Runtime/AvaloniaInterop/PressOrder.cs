@@ -39,6 +39,13 @@ internal static class PressOrder
             if (ReferenceEquals(press, e) && ReferenceEquals(owner, root))
                 EndPress();
         }, RoutingStrategies.Bubble, handledEventsToo: true);
+        // Nor does a press's way back come when a handler of it threw. Its release, or the next key, is a later input all the same.
+        foreach (var later in new RoutedEvent[] { InputElement.PointerReleasedEvent, InputElement.KeyDownEvent })
+            root.AddHandler(later, new EventHandler<RoutedEventArgs>((_, _) =>
+            {
+                if (press is not null)
+                    EndPress();
+            }), RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     /// <summary>Holds the focus events raised from here until the scope is disposed, or the one around it is.</summary>

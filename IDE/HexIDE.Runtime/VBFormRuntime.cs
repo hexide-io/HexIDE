@@ -102,7 +102,9 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
         {
             // #7387 (oracle PR #7396, kmt and kmn): menu navigation leaves the remembered control alone by inference.
             if (e is FocusChangedEventArgs moved
-                && FindControl(this, moved.NewFocusedElement as ILogical) is { } control and not VBMenu)
+                && FindControl(this, moved.NewFocusedElement as ILogical) is { } control and not VBMenu
+                // The control's own GotFocus has run by now, and may have moved the focus on.
+                && (FindControl(this, FocusManager?.GetFocusedElement() as ILogical) is not { } now || ReferenceEquals(now, control)))
                 ActiveControl = control;
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         windowContext = new VBWindowContext(new StandaloneStandardLib(this, "")) { Window = this };

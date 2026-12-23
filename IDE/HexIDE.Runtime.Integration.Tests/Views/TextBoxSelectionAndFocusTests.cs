@@ -47,7 +47,8 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
         + Block("VB.PictureBox", "Picture1", 2760, 2000, 8)
         + Block("VB.ComboBox", "Combo1", 4080, 2000, 10, "Text = \"abcdefgh\"\n")
         + Block("VB.ComboBox", "Combo2", 5400, 2000, 11, "Style = 1   'Simple Combo\nText = \"abcdefgh\"\n")
-        + "Begin VB.Menu mnuTop\nCaption = \"&Menu\"\nBegin VB.Menu mnuCopy\nCaption = \"&Copy\"\nShortcut = {F5}\nEnd\nEnd\nEnd\n"
+        + Block("VB.TextBox", "TextR", 6720, 2000, 12, "Text = \"abcdefgh\"\n")
+        + "Begin VB.Menu mnuTop\nCaption = \"&Menu\"\nBegin VB.Menu mnuCopy\nCaption = \"&Copy\"\nShortcut = {F5}\nEnd\nBegin VB.Menu mnuMore\nCaption = \"M&ore\"\nBegin VB.Menu mnuDeep\nCaption = \"&Deep\"\nEnd\nEnd\nEnd\nEnd\n"
         + """
         Attribute VB_Name = "Form1"
         Private Moving As Boolean
@@ -104,8 +105,28 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
         Private Sub CmdV_Click()
             Debug.Print "CmdV Click " & S(TextV) & " active " & Act()
         End Sub
+        Public Opens As String
+        Public Sub Opening_TextV()
+            Opens = "TextV"
+        End Sub
+        Public Sub Opening_Text1()
+            Opens = "Text1"
+        End Sub
+        Private Sub mnuTop_Click()
+            If Opens = "TextV" Then TextV.SetFocus
+            If Opens = "Text1" Then Text1.SetFocus
+        End Sub
+        Private Sub mnuDeep_Click()
+            Debug.Print "mnuDeep Click"
+        End Sub
+        Private Sub TextR_GotFocus()
+            Text1.SetFocus
+        End Sub
+        Public Sub ShowActive()
+            Debug.Print Act() & ", Screen " & Screen.ActiveControl.Name
+        End Sub
         Private Sub mnuCopy_Click()
-            Debug.Print "mnuCopy Click " & S(TextV) & " active " & Act()
+            Debug.Print "mnuCopy Click " & S(TextV) & " active " & Act() & ", Screen " & Screen.ActiveControl.Name
             If Moving Then Text1.SetFocus
         End Sub
         Private Sub Toolbar1_ButtonClick(ByVal Button As MSComctlLib.Button)
@@ -217,7 +238,7 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
         Press(run, "Toolbar1", 20).Should().Equal("ButtonClick 2,2 'cd' in 'abcdefgh' active TextV");
         run.Printed.Clear();
         run.Press(PhysicalKey.F5);
-        run.Printed.Should().Equal("mnuCopy Click 2,2 'cd' in 'abcdefgh' active TextV");
+        run.Printed.Should().Equal("mnuCopy Click 2,2 'cd' in 'abcdefgh' active TextV, Screen TextV");
         Type(run, "x");
         Shown(run, "ShowV").Should().Be("3,0 '' in 'abxefgh'");
         run.Errors.Should().BeEmpty();
@@ -234,7 +255,7 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
         Press(run, "mnuTop");
         presenter.ShowSelectionHighlight.Should().BeTrue();
         Leave(run, chosen);
-        run.Printed.Should().Equal(chosen ? ["mnuCopy Click 2,2 'cd' in 'abcdefgh' active TextV"] : []);
+        run.Printed.Should().Equal(chosen ? ["mnuCopy Click 2,2 'cd' in 'abcdefgh' active TextV, Screen TextV"] : []);
         presenter.ShowSelectionHighlight.Should().BeTrue();
         Type(run, "x");
         Shown(run, "ShowV").Should().Be("3,0 '' in 'abxefgh'");
@@ -245,7 +266,7 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
 
     // The form has a button with the same letter as the menu's item. A letter that nothing has does nothing.
     [AvaloniaTheory]
-    [InlineData(PhysicalKey.C, "mnuCopy Click 2,2 'cd' in 'abcdefgh' active TextV")]
+    [InlineData(PhysicalKey.C, "mnuCopy Click 2,2 'cd' in 'abcdefgh' active TextV, Screen TextV")]
     [InlineData(PhysicalKey.Z, null)]
     public void A_letter_in_an_open_menu_is_the_menus(PhysicalKey letter, string? expected)
     {
@@ -266,7 +287,7 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
         run.Call("Move1");
         Press(run, "mnuTop");
         Leave(run, chosen: true);
-        run.Printed.Should().Equal("mnuCopy Click 2,2 'cd' in 'abcdefgh' active TextV", "TextV LostFocus", "Text1 GotFocus");
+        run.Printed.Should().Equal("mnuCopy Click 2,2 'cd' in 'abcdefgh' active TextV, Screen TextV", "TextV LostFocus", "Text1 GotFocus");
         run.Errors.Should().BeEmpty();
     }
 
@@ -284,6 +305,87 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
         Type(run, "x");
         Shown(run, "ShowCombo1").Should().HaveLength(9).And.EndWith("cdefgh");
         run.Errors.Should().BeEmpty();
+    }
+
+    // The same from the keyboard. The first Escape leaves the popup and the second the bar.
+    [AvaloniaFact]
+    public void Two_Escapes_leave_a_combos_selection_too()
+    {
+        using var run = Start();
+        run.Call("FocusCombo1");
+        Press(run, "Combo1", 17);
+        Alt(run, PhysicalKey.M);
+        run.Press(PhysicalKey.Escape);
+        run.Press(PhysicalKey.Escape);
+        Type(run, "x");
+        Shown(run, "ShowCombo1").Should().HaveLength(9).And.EndWith("cdefgh");
+        run.Errors.Should().BeEmpty();
+    }
+
+    // The top menu's own Click runs as it opens, and may give a control the focus while the menu is still open.
+    [AvaloniaTheory]
+    [InlineData("TextV", "TextV")]
+    [InlineData("Text1", "Text1")]
+    public void A_letter_is_the_menus_after_its_opening_Click_moved_the_focus(string opens, string active)
+    {
+        using var run = Selected();
+        run.Call("Opening_" + opens);
+        Press(run, "mnuTop");
+        run.Press(PhysicalKey.Z);
+        run.Printed.Should().NotContain(line => line.Contains("CmdV", StringComparison.Ordinal));
+        run.Press(PhysicalKey.C);
+        run.Printed.Should().Contain($"mnuCopy Click 2,2 'cd' in 'abcdefgh' active {active}, Screen {active}");
+        run.Printed.Should().NotContain(line => line.Contains("CmdV", StringComparison.Ordinal));
+        run.Errors.Should().BeEmpty();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Letters_open_a_submenu_and_choose_from_it(bool byKey)
+    {
+        using var run = Selected();
+        if (byKey)
+            Alt(run, PhysicalKey.M);
+        else
+            Press(run, "mnuTop");
+        run.Press(PhysicalKey.O);
+        run.Press(PhysicalKey.D);
+        run.Printed.Should().Equal("mnuDeep Click");
+        Shown(run, "ShowV").Should().Be("2,2 'cd' in 'abcdefgh'");
+        run.Errors.Should().BeEmpty();
+    }
+
+    // What acts on Me.ActiveControl must not get the box the focus was only passing through.
+    [AvaloniaFact]
+    public void A_GotFocus_that_sends_the_focus_back_leaves_ActiveControl_right()
+    {
+        using var run = Start();
+        run.Tab(shift: true);
+        Shown(run, "ShowActive").Should().Be("Text1, Screen Text1");
+        run.Errors.Should().BeEmpty();
+    }
+
+    // A handler of the press that throws keeps the rest of it from coming back up the form.
+    [AvaloniaFact]
+    public void A_press_that_failed_doesnt_hold_later_focus_events()
+    {
+        using var run = Start();
+        var button = Named(run, "CmdV");
+        button.AddHandler(InputElement.PointerPressedEvent, (_, _) => throw new InvalidOperationException("this press fails"), Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        var point = button.TranslatePoint(new Point(8, 8), run.Window)!.Value;
+        FluentActions.Invoking(() => run.Window.MouseDown(point, MouseButton.Left)).Should().Throw<InvalidOperationException>();
+        run.Window.MouseUp(point, MouseButton.Left);
+        OptionTabStopTests.Pump();
+        run.Printed.Clear();
+        run.Tab();
+        run.Printed.Should().Equal("Text1 LostFocus", "TextV GotFocus");
+    }
+
+    private static void Alt(OptionTabStopTests.Run run, PhysicalKey letter)
+    {
+        run.Window.KeyPressQwerty(letter, RawInputModifiers.Alt);
+        OptionTabStopTests.Pump();
     }
 
     private static void Leave(OptionTabStopTests.Run run, bool chosen)
