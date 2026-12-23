@@ -2986,7 +2986,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             upDown.TrySetProperty("Value", value);
             return true;
         }
-        if (ControlMembers.DefaultMember(oldLet, inLet: true) is { } defaultMember
+        if (ControlMembers.DefaultMember(oldLet) is { } defaultMember
             && (oldLet.Value is not (VBShape or VBLine) || string.Equals(letView, "Object", StringComparison.OrdinalIgnoreCase))
             && ControlMembers.TryWrite(oldLet, defaultMember, null, value))
             return true;
@@ -3187,10 +3187,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && !formValue.ClassDef.PrePass.DeclaresDefaultMember)
                 throw new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
             value = ObjectAsValue.Scalar(value, context);
-            // Let reads a control's default (#790). Slider has its own measured read (#1091).
-            if (value.Type == Vb6Value.ValueType.Control && value.Value is not null and not VBSlider)
-                return await ControlMembers.ReadDefaultValue(value,
-                    $"{context.implicitCallStmt_InStmt().GetText()} = {context.valueStmt().GetText()}", intrinsicOnly: false, inLet: true);
             if (value.Type == Vb6Value.ValueType.Object)
                 throw new VBRunTimeException(context, value.Value is null
                     ? VBStandardError.ObjectVariableOrWithBlockVariableNotSet
@@ -3203,8 +3199,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw;
         }
 
-        if (value.Value is VBSlider sliderValue)
-            return new Vb6Value(sliderValue.Value);
         return value;
     }
 
@@ -4160,7 +4154,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         var element = await expressionExecutor.EvaluateValueFast(target);
         value.RefuseOddBytes("Object default assignment");
-        if (ControlMembers.DefaultMember(element, inLet: true) is { } member
+        if (ControlMembers.DefaultMember(element) is { } member
             && ControlMembers.TryWrite(element, member, null, value))
             return default;
         throw new NotImplementedException($"The default assignment to `{target.GetText()}` is not implemented (#6965)");
@@ -4577,7 +4571,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             var value = await expressionExecutor.EvaluateScalarFast(expression);
             var operation = target is PrinterTextLayout.Target ? "Printer.Print" : printed is not null ? "Debug.Print" : "Print #";
-            value = await ControlMembers.ReadDefaultValue(value, operation);
             value.RefuseOddBytes(operation);
             if (printed is not null)
             {
