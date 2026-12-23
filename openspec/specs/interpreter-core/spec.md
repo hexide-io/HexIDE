@@ -1606,6 +1606,22 @@ program that never fails.
 - **THEN** it SHALL raise trappable error 424 (Object required)
 - **AND** a Nothing receiver SHALL raise 91, while an unknown Collection member or a missing form member through Object SHALL raise 438
 
+#### Scenario: A member a class doesn't have
+- **GIVEN** an instance of a class with no `Foo`, held in an `Object` or a Variant, under `On Error Resume Next`
+- **WHEN** `Foo` is read, set or called through it
+- **THEN** it SHALL raise trappable error 438 and the program goes on (#7910)
+- **AND** a variable or Const the class doesn't declare Public SHALL do the same, and keep its value
+- **AND** so SHALL a name that only other modules declare, ambiguous or not
+- **AND** through a variable of the class's own type, reading, setting or calling a member it doesn't have is the compile error
+
+#### Scenario: A member that is there but can't be used that way
+- **WHEN** a class's Public member is stored in, set or read through an `Object` or a Variant, and has no accessor for it
+- **THEN** a Property with only a Get SHALL be run, and the value stored in the returned object's default member, as measured
+- **AND** otherwise it SHALL raise 450, or 451 where the Get ran and what it returned can't take the value (#7910)
+- **AND** through a variable of the class's own type the Get, or a Function, SHALL be run the same way, and what it returned SHALL be
+  91 for Nothing and 424 for a value
+- **AND** only an accessor that the result shows SHALL take the value: a Private or a Friend Let never does through an `Object`
+
 #### Scenario: The line an error was raised on
 - **WHEN** an error is raised on line 20 of a numbered procedure or below it with no number between, or in a procedure
   it called there, and that procedure's handler reads `Erl`

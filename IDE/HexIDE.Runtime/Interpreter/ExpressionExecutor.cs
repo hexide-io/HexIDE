@@ -2545,7 +2545,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // read, so only it carries a declared class. `x.A.B` views `A` through the interface and then
             // resolves `B` against whatever A returned, which is what VB6 does.
             var memberName = VbInterface.ResolveMember(variable, vobj, MemberName(member))
-                ?? throw new VBMethodOrDataMemberNotFoundException(MemberName(member), variable.Type);
+                ?? throw BasicInterpreter.NoSuchMember(variable, ctx, new VBMethodOrDataMemberNotFoundException(MemberName(member), variable.Type));
             PlacedUserControlMembers.RefuseUnexposedMember(variable, vobj, currentModule, env.Instance,
                 memberName, PlacedUserControlMembers.Access.Read, ctx);
             if (vobj.ClassDef.PrePass.Procedures.TryGetValue(memberName, out var method))
@@ -2559,7 +2559,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 }
                 var callArgs = await ResolveCallArgs(MemberArgs(member), beforeLast);
                 var result = await interpreter.RunProcedure(vobj.ClassDef, method, callArgs, vobj.InstanceEnv, variable, stmtFrames)
-                    ?? throw new VBSubOrFunctionNotDefinedException(memberName);   // a Sub used as a value
+                    // A Sub used as a value: Empty late-bound (#7910, measured).
+                    ?? (PlacedUserControlMembers.IsLateBoundClass(variable, vobj) ? Vb6Value.Variant
+                        : throw new VBSubOrFunctionNotDefinedException(memberName));
                 return beforeLast is not null ? AsDirectFunctionIndex(method, result) : result;
             }
             // A read (`= x.P`) dispatches the Property Get accessor (Function-like: returns via its name).
@@ -2576,6 +2578,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 return await interpreter.RunProcedure(vobj.ClassDef, getter, getArgs, vobj.InstanceEnv, variable, stmtFrames)
                     ?? throw new VBSubOrFunctionNotDefinedException(memberName);
             }
+            if (PlacedUserControlMembers.LacksOwnVariable(vobj, memberName))
+                throw BasicInterpreter.NoSuchMember(variable, ctx, new VBMethodOrDataMemberNotFoundException(memberName, variable.Type));
             interpreter.NoteMemberAccess(vobj, memberName, currentModule.Name, ctx.Start.Line);
             if (!interpreter.TryReadNow(vobj.InstanceEnv, memberName, out var isField, out var fieldVal, out var isFieldNeed))
                 (isField, fieldVal) = await interpreter.ReadVariableAfter(vobj.InstanceEnv, memberName, isFieldNeed!);
@@ -2622,7 +2626,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 }
                 return await ResolveOneMember(new Vb6Value(formWindow), member, ctx);
             }
-            throw new VBMethodOrDataMemberNotFoundException(memberName, variable.Type);
+            throw BasicInterpreter.NoSuchMember(variable, ctx, new VBMethodOrDataMemberNotFoundException(memberName, variable.Type));
         }
 
         // ScaleX and the other unit conversions bind named arguments, as #4750 measured; other members keep their
