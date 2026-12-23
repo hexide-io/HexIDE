@@ -70,6 +70,21 @@ logs `Err.Number`; tick 1 of the timer sends synthetic mouse messages and reads 
 - **A `Value` saved in the form,** 1 or 2, raised no Click as the form loaded and showed. Neither did an OptionButton saved as True.
 - **An OptionButton:** `Opt1.Value = True` raised Click, and again didn't. Selecting `Opt2` raised only its own Click. `Opt2.Value = False` raised none, and `Opt1.Value = True` after that did.
 
+**A Click that changes its own box runs again inside itself** (the same day, a program of its own, #8237). Each handler logged the box's `Value` as it started and as it ended, and changed nothing after 12 rounds.
+
+| `Check1_Click` | The box | Clicks, by the `Value` each one read | Ends at |
+|---|---|---|---|
+| sets 0 when it reads 1 | 0, set to 1 | 1, then 0 inside it | 0 |
+| sets 1 when it reads 0 | 1, set to 0 | 0, then 1 inside it | 1 |
+| sets 2 | 0, set to 1 | 1, then 2 inside it, whose own 2 is no change | 2 |
+| sets the value it read | 0, set to 1 | 1 | 1 |
+| sets `Check2` to the value it read, and `Check2_Click` sets `Check1` to its own | both 0, `Check1` set to 1 | 1, then `Check2`'s 1 inside it | both 1 |
+| sets 1 less the value it read | 0, set to 1 | 1, 0, 1 and so on, each inside the last, until the 12 rounds were up | 0 |
+
+- **A person's click,** with the real mouse, gave the same lines for the four of these it was tried on: the first, second, third and last. So it raises one Click, and one more for each change its handler makes.
+- **Not measured: how VB6 ends the last one with no limit.** HexIDE stops the program with error 28, "Out of stack space", as it does for a Sub that never stops calling itself.
+- **`Form_Load` running `Check5.Value = 0`,** on a box saved with 1, raised its Click inside that statement. Boxes saved with 1 and 2 raised none.
+
 **An event handler's leftover `Err` reaches the statement that raised the event** (the same day, a program of its own). Each handler ran `On Error Resume Next` and `Err.Raise 5`, a Sub 7 and a Function 6:
 
 | Statement, after `Err.Clear` | `Err` after it |
