@@ -32,6 +32,7 @@ public sealed record CompilerStub(CompilerArchitecture Architecture = CompilerAr
         ArgumentNullException.ThrowIfNull(project);
         var settings = project.Root.Children.OfType<TwinBasicFile>().FirstOrDefault(f => f.Name == "Settings");
         if (settings is null) return new(architecture, DepAware: false);
+        if (!settings.HoldsItsContent) throw new InvalidDataException("The project's Settings aren't held in the project.");
         try
         {
             using var json = System.Text.Json.JsonDocument.Parse(settings.Content.AsMemory(),

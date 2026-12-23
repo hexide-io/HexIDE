@@ -214,6 +214,13 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
 
     public void ExecuteSub(string name, IReadOnlyList<Vb6Value>? args = null) => Context?.ExecuteSub(name, args);
     public void ExecuteSubIf(string name, IReadOnlyList<Vb6Value>? args, Func<bool> when) => Context?.ExecuteSubIf(name, args, when);
+    public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed)
+    {
+        if (Context is { } context)
+            context.ExecuteKeyboardEvent(name, args, writable, completed);
+        else
+            completed(Convert.ToInt32(args[writable].Value));
+    }
     public EventPump? Events => Context?.Events;
     public bool Handles(string name) => Context?.Handles(name) == true;
     // The measured root surface is implemented here; other members remain an explicit engine refusal.

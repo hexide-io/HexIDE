@@ -331,6 +331,8 @@ HexIDE.IDE.ToolchainBuildRequest
 HexIDE.IDE.ToolchainBuildRequest.<Clone>$() -> HexIDE.IDE.ToolchainBuildRequest!
 HexIDE.IDE.ToolchainBuildRequest.AgreedSwitches.get -> System.Collections.Generic.IReadOnlyList<string!>!
 HexIDE.IDE.ToolchainBuildRequest.AgreedSwitches.init -> void
+HexIDE.IDE.ToolchainBuildRequest.CopiedMembers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+HexIDE.IDE.ToolchainBuildRequest.CopiedMembers.init -> void
 HexIDE.IDE.ToolchainBuildRequest.Deconstruct(out HexIDE.Runtime.ProjectElements.ProjectDefinition! Project, out string! ProjectFile, out string! Program, out string? Sources, out System.Action<string!>! KeepRecovery) -> void
 HexIDE.IDE.ToolchainBuildRequest.Equals(HexIDE.IDE.ToolchainBuildRequest? other) -> bool
 HexIDE.IDE.ToolchainBuildRequest.KeepRecovery.get -> System.Action<string!>!

@@ -282,3 +282,29 @@ argument is Optional.
 | `v = GetC(4).Item(1)`, `v = GetP(4).Item(1)`, `v = GetC(4)(1)`, `v = GetO(4)(1)` | 4 |
 
 So VB6 never reads the arguments of a later member as the Function's own: `GetC.Add 5` doesn't pass 5 to `GetC`.
+
+### A control's object property, `Set` through its form (2026-12-22, `/make`, native and p-code, and IDE, SP6)
+
+**The question.** `Set PcA.Picture = p` in the form is ordinary. Does the same work through the form, from a module?
+
+**The probe.** A shown `Form1` with two PictureBoxes, an Image, a Label, a TextBox and a CommandButton, run on the Win10
+guest's console on 2026-12-22 (hexide-docs), as native code, as p-code and in the VB6 IDE. All three gave the same.
+
+| The receiver | Members set |
+|---|---|
+| `Form1`, `f As Form1`, `Forms(0)`, `Form1.Controls("PcA").Parent`, from a module | a PictureBox's `Picture`, `DragIcon` and `MouseIcon`; an Image's and a CommandButton's `Picture`; a Label's `Container` and `Font` |
+| `Me`, in the form | a PictureBox's `Picture` and `DragIcon`; a Label's `Container` |
+| `Form1.Controls("PcA")` | `Picture` |
+
+**Every one worked,** and read back what it was given: a picture's handle, no handle after `LoadPicture()`, the new
+container's name, or the same Font object.
+
+| Statement | Result |
+|---|---|
+| `Form1.PcA.Picture = LoadPicture()` and `= Form1.PcB.Image`, each a Let | the same as `Set` |
+| `Set Form1.PcA.Picture = Nothing` | no error: `Handle` 0 |
+| `Set Form1.PcA.Picture = Form1.LbA.Font` | 13, and the picture is unchanged |
+| `Set Form1.LbA.Caption = Form1.LbA` | compile error, "Invalid use of property" |
+
+**HexIDE,** run on main `c0ee1f7b4`: each `Set` through more than one member raises 91. `Set LbA.Container = PcA` in the
+form does too.

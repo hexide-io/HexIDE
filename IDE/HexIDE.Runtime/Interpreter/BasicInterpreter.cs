@@ -3220,17 +3220,27 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // A UDT field (#1451) or an array element (#1455) is shared the same way, by a slot that reads and writes it
                 // for the whole call: given to a ByRef parameter of its type, or an untyped or Variant one. One of another type
                 // is VB6's compile error "ByRef argument type mismatch" (measured), and is copied here, as a variable is.
-                bool refAliasable = !aliasable && p.ByRef && arg.Ref is { } target
+                var target = arg.Ref ?? (p.IsArray ? arg.ArrayFieldWithParentheses : null);
+                // A Type's array field matches by its whole array type, just as an array variable does (#8045).
+                var arrayField = p.IsArray && target is UdtFieldRef { IsVariant: false } ? arg.Value.Value as VBArray : null;
+                bool refAliasable = !aliasable && p.ByRef && target is not null
                     && (p.DeclaredType is null || p.DeclaredType == Vb6Value.ValueType.EmptyVariant
-                        || p.DeclaredType == target.DeclaredType);
+                        || p.DeclaredType == (arrayField is not null ? arg.Value.Type : target.DeclaredType));
                 if (aliasable)
                     callee.DefineVariable(p.Name, arg.Location!.Value);            // ByRef: share the caller's slot
                                                                                    // (NOT counted — the caller's slot already holds the ref)
                 else if (refAliasable)
                 {
-                    var slot = ExecutionContext.State.AllocRef(arg.Ref!, callee);
+                    var state = ExecutionContext.State;
+                    var slot = state.AllocRef(target!, callee);
                     refSlots.Add(slot);
                     callee.DefineVariable(p.Name, slot);
+                    if (arrayField is not null)
+                    {
+                        state.MarkDeclaredArray(slot);
+                        if (!arrayField.IsDynamic)
+                            state.MarkFixedArray(slot);
+                    }
                 }
                 else
                 {
