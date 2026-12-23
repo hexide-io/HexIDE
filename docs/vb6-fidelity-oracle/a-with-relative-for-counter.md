@@ -476,3 +476,28 @@ logs the counter, and a loop would have been left after 20 passes. **The builds 
 
 **Not measured:** a jagged array; a `Next` that names an element with too many or too few dimensions; a counter element
 whose array the body `ReDim`s or erases.
+
+### An array element in a `Next` list, and `Resume` at `Next` after the header failed (2026-12-23, #7884, `/make`, native and p-code, SP6)
+
+**The question.** Does `Next k(1), i` close two loops, as `Next j, i` does? And when a `For k(i)` header has failed, what does `Resume` run after a fault at its `Next`?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int), one small program for each row. `k` and `m` are `Dim k(2) As Integer`.
+
+| Loops, outer first, 1 to 2 each | Closed by | Passes, both builds |
+|---|---|---|
+| `i`, `k(1)` | `Next k(1), i` | 11 12 21 22 |
+| `k(1)`, `i` | `Next i, k(1)` | 11 12 21 22 |
+| `m(0)`, `k(1)` | `Next k(1), m(0)` | 11 12 21 22 |
+| `i`, `k(1)` | `Next k(2), i` | 11 12 21 22 |
+
+**The header fails** with `i = 5`, `On Error Resume Next` and `For k(i) = 1 To 3`, error 9. The body then sets `On Error GoTo fixit`:
+
+| The rest | p-code | Native code |
+|---|---|---|
+| the handler sets `i = 1` and `k(1) = 10`, and `Resume` | body once, handler once, `k(1)` 11 | the same |
+| the handler only sets `i = 1`, and `Resume` | body once, handler once, `k(1)` 1 | body 4 times, handler once, `k(1)` 4 |
+| no handler, and the body sets `i = 1` | body once, `k(1)` 1, `Err` still 9 | body 4 times, `k(1)` 4, `Err` 9 |
+
+- **`Resume` runs `Next` again, not the header:** the 10 was stepped to 11.
+- **In p-code the failed loop's limit is 0,** so one step past it ends the loop. Native code had kept the 3.
+- **`Dim z(2) As String` and `For z(5) = 1 To 3`** is the compile error "Type mismatch", bad index or not.
