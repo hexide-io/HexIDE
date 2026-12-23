@@ -186,7 +186,21 @@ change and back.
   is 383 with VB6's own description, and the selection stays. `Null` is 13, as at the other two Styles.
 - **The designer resets the Text to the control's name when Style becomes 2**, as one change with the Style, so Undo
   puts both back. The Properties window and `set_control_property` do it alike, and the tool's reply says so.
-- **Not done:** a Simple Combo is still drawn as a Dropdown Combo, its list not always shown
-  ([#1603](https://github.com/hexide-io/HexIDE/issues/1603)). The designer draws a Dropdown List's box empty, where VB6's
-  shows the name ([#1604](https://github.com/hexide-io/HexIDE/issues/1604)).
+- **Done since:** a Simple Combo's list is always shown ([#1603](https://github.com/hexide-io/HexIDE/issues/1603)), and the
+  designer draws the name in a Dropdown List's box, as above ([#1604](https://github.com/hexide-io/HexIDE/issues/1604)).
 
+### A ComboBox's Clear, at each Style (2026-12-23, #7931, `/make`, native and p-code, SP6)
+
+**The question.** Does `Clear` empty the text as well as the list, and does it raise anything?
+
+**The probe.** A ComboBox at each Style, with its Change and Click logged. Both builds logged the same.
+
+| Style | Before `Clear` | Text afterwards | ListIndex | Events |
+|---|---|---|---|---|
+| 0, 1 | two items, the second selected | empty | -1 | none |
+| 0, 1 | one item, none selected, `Text = "zz"` | empty | -1 | none |
+| 0, 1 | an empty list, `Text = "yy"` | empty | -1 | none |
+| 0, 1 | an empty list and no text | empty | -1 | none |
+| 2 | two items, the second selected | empty | -1 | none |
+
+So `Clear` empties both, in silence. HexIDE kept typed text, at Style 0 ([#7931](https://github.com/hexide-io/HexIDE/issues/7931)).
