@@ -213,8 +213,8 @@ more matching `-`, `*` or `_` markers, with optional spaces, render as thin sepa
 Setext headings and HTML remain outside the supported subset.
 The renderer owns the advertised `contentFormat` preference: `["markdown", "plaintext"]`.
 `vb` and `vba` fences use the editor's font and shared VB6 colours; other fences use its font
-without highlighting. Raw HTML is literal text. HTTP(S) links open through the browser only on
-click. A file link opens only a document the project already holds, and does nothing for any other file.
+without highlighting. Raw HTML is literal text. An HTTP(S) link, once clicked, goes the way a document link
+does: HexIDE shows its address and asks before the browser opens it (#7807). A file link opens only a document the project already holds, and does nothing for any other file.
 Command links remain inert text. Plain-text content stays literal. Typing closes the hover tip, as does
 opening completion or signature help; moving into the tip keeps its links reachable (#3042).
 
@@ -1866,8 +1866,8 @@ can request its configuration again. New connections read the current value on t
 that editor, applies the optional selection using zero-based LSP positions (clamped to the buffer),
 and takes focus only when `takeFocus` is true. The response is `{ success: true }` for a loaded member;
 unknown URIs without `external: true` return `{ success: false }` without opening anything.
-An external request asks every time in the shared server-question queue, showing the full URI under the
-server's display name. No receives initial focus, so Enter and Escape decline. Only Yes invokes the
+An external request asks every time in the shared server-question queue, showing the full URI, escaped as it's launched and with its host in ASCII (#7917), under
+the server's display name. One whose host isn't a valid name is refused (#7807). No receives initial focus, so Enter and Escape decline. Only Yes invokes the
 system launcher; No, dismissal, an invalid URI or launch failure returns `{ success: false }`. A successful launch returns `{ success: true }`. Only `http`, `https`
 and `mailto` links are offered: any other scheme, such as a `file:` URI naming a program, is refused with
 `{ success: false }` without asking, because the system launcher would run it.

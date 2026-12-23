@@ -78,12 +78,17 @@ Run with VB6's is, SHALL be asked about as a run (#7413).
 ### Requirement: The standalone runner SHALL refuse a project's sources from outside this computer
 When `HexIDE.Standalone` is given a project's sources to run, in a window or with `--headless`, it SHALL read the same
 marks the IDE asks on, for the same files. When any of them came from outside this computer, it SHALL run none of the
-project's code, and SHALL name the files and the `--allow-downloaded` option, unless it was given that option. A made
+project's code, and SHALL name the files and the `--allow-downloaded` option, unless it was given that option. Given a
+project packed as a `.dll`, it SHALL read that file's own mark before it unpacks it (#7951). A made
 program, the runner under its program's name running its own archive, SHALL NOT be refused (#7015).
 
 #### Scenario: A headless run of a downloaded module
 - **WHEN** `HexIDE.Standalone --headless` is given a project whose `Module1.bas` is marked as downloaded
 - **THEN** it exits with 6 before any code runs, naming `Module1.bas` and `--allow-downloaded`
+
+#### Scenario: A downloaded project packed as a .dll
+- **WHEN** `HexIDE.Standalone` is given a project packed as a `.dll` that is marked as downloaded
+- **THEN** nothing is unpacked or run, and it names that `.dll` and `--allow-downloaded`
 
 #### Scenario: The caller allows it
 - **WHEN** the same run is also given `--allow-downloaded`

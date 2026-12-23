@@ -73,6 +73,8 @@ public partial class PropertiesToolViewModel : Tool
     private void OnFilterTextChanged()
     {
         var matches = allProperties.Where(p => p.Name.Contains(FilterText ?? "", StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        // Emptying the lists below makes the view's list drop its selection, which its binding writes back here (#7855).
+        var selected = SelectedProperty;
         foreach (var category in allCategorizedProperties.OfType<PropertyCategoryViewModel>())
             foreach (var property in allProperties.Where(p => p.ModelledProperty?.Category == category.Category))
                 property.IsVisible = category.IsExpanded;
@@ -86,11 +88,12 @@ public partial class PropertiesToolViewModel : Tool
                 row is PropertyCategoryViewModel category && matches.Any(p => p.ModelledProperty?.Category == category.Category))
                 CategorizedProperties.Add(row);
         }
-        if (SelectedProperty != null && !matches.Contains(SelectedProperty))
-            SelectedProperty = null;
+        SelectedProperty = selected != null && matches.Contains(selected) ? selected : null;
     }
 
-    private PropertyClass? lastSelectedPropertyClass;
+    // By name, since a form's BorderStyle and a label's are two properties of one name, and a row the designer can't read has none
+    // of its own. Missing either would select Caption, and the next key typed would replace it (#7855).
+    private string? lastSelectedName;
 
     public ComponentInstanceViewModel? SelectedComponentProxy
     {
@@ -144,6 +147,10 @@ public partial class PropertiesToolViewModel : Tool
             ShowModule(module);
             return;
         }
+        // The document service announces the active document at every change of focus. Rebuilding the rows of the one already
+        // shown would take them from under the click that moved the focus here (#7855).
+        if (document is FormEditViewModel && ReferenceEquals(document, currentDocument))
+            return;
         currentModule = null;
         allProperties = [];
         allCategorizedProperties = [];
@@ -210,7 +217,7 @@ public partial class PropertiesToolViewModel : Tool
                             CategorizedProperties.Add(row);
                         }
 
-                        SelectedProperty = (lastSelectedPropertyClass is { } last ? properties.GetValueOrDefault(last) : null) ??
+                        SelectedProperty = Properties.FirstOrDefault(row => row.Name.Equals(lastSelectedName, StringComparison.OrdinalIgnoreCase)) ??
                                            /* hardcoded default properties */
                                            properties.GetValueOrDefault(VBProperties.CaptionProperty) ??
                                            properties.GetValueOrDefault(VBProperties.IntervalProperty) ??
@@ -228,6 +235,12 @@ public partial class PropertiesToolViewModel : Tool
 
     private void ShowModule(ModuleDefinition? module)
     {
+        // Announced again at a change of focus, as a designer is: the row stays, for the click that moved the focus here.
+        if (module != null && ReferenceEquals(module, currentModule) && allProperties is [PropertyViewModel shown])
+        {
+            shown.UpdateValueNoRaise(module.Name);
+            return;
+        }
         currentDocumentSub?.Dispose();
         currentDocumentSub = null;
         currentDocument = null;
@@ -255,7 +268,10 @@ public partial class PropertiesToolViewModel : Tool
     {
         var module = currentModule!;
         var proposed = value as string;
-        var refusal = !ProjectNaming.IsValidName(proposed)
+        // Nothing in a plain file says its name, so there's nothing for a rename to change (#7797).
+        var refusal = module.IsPlainText && proposed != module.Name
+            ? string.Format(localization.GetString("Str.ContributedProject.PlainModuleRename"), module.Name)
+            : !ProjectNaming.IsValidName(proposed)
             ? string.Format(localization.GetString("Str.Naming.Msg.NotAVb6Name"), proposed)
             : ProjectNaming.IsNameTaken(module.Owner, proposed!, DocumentIdentity.For(module))
                 ? string.Format(localization.GetString("Str.Naming.Msg.DocumentNameTaken"), proposed)
@@ -312,10 +328,8 @@ public partial class PropertiesToolViewModel : Tool
 
     private void OnSelectedPropertyChanged()
     {
-        if (selectedProperty?.ModelledProperty is { } property)
-        {
-            lastSelectedPropertyClass = property;
-        }
+        if (selectedProperty is { } property and not PropertyCategoryViewModel)
+            lastSelectedName = property.Name;
     }
 
     internal static bool IsPicture(PropertyClass property) =>

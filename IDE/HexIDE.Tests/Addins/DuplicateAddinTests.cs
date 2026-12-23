@@ -1,21 +1,29 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using HexIDE.Addins;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Forms.ViewModels.Options;
+using HexIDE.Tests.Infrastructure;
+using NSubstitute.ClearExtensions;
 
 namespace HexIDE.Tests.Addins;
 
 public sealed class DuplicateAddinTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "hexide-duplicates-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(TestRunDirectory.Root, "hexide-duplicates-" + Guid.NewGuid().ToString("N"));
     private readonly LocalizationService _localization = new();
-    private readonly IHexIdeHost _host = Substitute.For<IHexIdeHost>();
+    private readonly IHexIdeHost _host = ProbeHost();
     private readonly AddinOptionsService _options = new();
+    private WeakReference? _probeContext;
 
     public void Dispose()
     {
+        // The substitute retains the registry return and the probe's command delegates until it is cleared.
+        _host.ClearSubstitute();
+        WaitForProbeUnload(_probeContext);
         try { Directory.Delete(_root, true); } catch { /* best effort: Windows may still hold the loaded probe */ }
     }
 
@@ -95,14 +103,45 @@ public sealed class DuplicateAddinTests : IDisposable
             consent, new RevocationStore(null, Path.Combine(_root, "revocations")), Path.Combine(_root, "state.json"), Path.Combine(_root, "addins"));
         _host.Registry.Returns(registry);
         registry.LoadAll(_host);
+        _probeContext = ProbeLoadContext(_root);
         return registry;
+    }
+
+    internal static IHexIdeHost ProbeHost()
+    {
+        var host = Substitute.For<IHexIdeHost>();
+        // The automatic return is cached by the call arguments, which include the probe's delegate.
+        var handle = Substitute.For<IDisposable>();
+        host.RegisterCommand(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action>(), Arg.Any<string?>(), Arg.Any<Func<bool>?>())
+            .Returns(handle);
+        return host;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal static WeakReference ProbeLoadContext(string root)
+    {
+        var prefix = root + Path.DirectorySeparatorChar;
+        var context = AssemblyLoadContext.All.Single(context => context.IsCollectible &&
+            context.Assemblies.Any(assembly => assembly.Location.StartsWith(prefix, StringComparison.Ordinal)));
+        return new WeakReference(context, trackResurrection: true);
+    }
+
+    // Registry disposal requests unload. The file-backed assembly is released once the context is collected.
+    internal static void WaitForProbeUnload(WeakReference? context)
+    {
+        for (var attempt = 0; attempt < 10 && context?.IsAlive == true; attempt++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        (context?.IsAlive ?? false).Should().BeFalse("the probe context must be released before its files are deleted");
     }
 
     internal static void WriteProbe(string path, string label) => WriteProbe(path, label, registerOptions: false);
 
     private static void WriteProbe(string path, string label, bool registerOptions)
     {
-        var registration = registerOptions ? $"host.Options.RegisterOptionsPage(() => \"{label}\");" : "";
+        var registration = registerOptions ? $"options = host.Options.RegisterOptionsPage(() => \"{label}\");" : "";
         var source = $$"""
             using System;
             using HexIDE.Addins;
@@ -110,6 +149,7 @@ public sealed class DuplicateAddinTests : IDisposable
             {
                 private IDisposable tool;
                 private IDisposable menu;
+                private IDisposable options;
                 public void Initialize(IHexIdeHost host)
                 {
                     {{registration}}
@@ -117,7 +157,7 @@ public sealed class DuplicateAddinTests : IDisposable
                     tool = host.ToolWindows.Register("probe", "{{label}}", null, () => { host.RegisterCommand("factory", "{{label}}", () => { }); return new object(); });
                     menu = host.Menus.Add("Tools", "{{label}}", null, () => { });
                 }
-                public void Dispose() { tool?.Dispose(); menu?.Dispose(); }
+                public void Dispose() { tool?.Dispose(); menu?.Dispose(); options?.Dispose(); }
             }
             """;
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)

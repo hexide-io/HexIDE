@@ -302,7 +302,7 @@ public class RunWithMenuTests : IdeCompositionTestBase
             var reloaded = new RunChoiceStore(records);
             reloaded.GetMakeAndStart(reopened).Should().Be((TestMakers.BasicProvider.Id, "compiler"));
             records.RunWith(file).Should().BeNull();
-            fixture.Launches.ChoiceFor(project, fixture.Choices).Should().BeNull();
+            fixture.Launches.ChoiceFor(project, fixture.Choices, fixture.Engine.Runs(project)).Should().BeNull();
             fixture.Menu.Refresh();
             fixture.Menu.Choices.Where(item => item.IsChecked).Select(item => item.Header)
                 .Should().Equal("Make and start with Compiler");

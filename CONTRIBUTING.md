@@ -308,7 +308,7 @@ The container has no Node, so the three JSON-server tests skip there.
 with PublicApiAnalyzers. Today that includes the project model (`ProjectElements`), the component model
 (`Components`), the region types (`Language`), the project and form file interfaces, the serializer
 interfaces, the language-server entry and the LSP records the SDK reaches. A change to any of them is an
-add-in API change.
+add-in API change. `HexIDE.Chrome`, whose controls an add-in's look draws with, is guarded whole in the same way.
 
 The project, component and serializer types are add-in contract, marked provisional. They are covered
 because the SDK reaches them today, not because they have been settled as contract. Whether they stay in

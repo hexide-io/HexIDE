@@ -835,3 +835,23 @@ All values are twips. Native code and p-code agreed on every row.
 **Not measured:** the IDE's save of these rows, a Frame on the other scales, and any other container.
 
 **In HexIDE,** run on a branch from main `c94ade99c` that leaves Frames alone: a control inside a Frame keeps its fraction.
+
+### A decimal comma on an MDI form, and in a UserControl's own properties (2026-12-22, #7768, `/make`, native and p-code, SP6)
+
+**Asked because** VB6 reads a comma in an ordinary form's `Font` `Size` and a Line's coordinates under de-DE, and refuses it under en-GB. HexIDE assumed the
+same for these two places.
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, on the Win10 guest's desktop on 2026-12-22 (hexide-int). The guest's regional format was set
+before VB6 started, and each EXE ran under the format it was built under. The two builds agreed.
+
+| In the file | en-GB | de-DE |
+|---|---|---|
+| an MDI form's PictureBox, `Font` `Size = 9,75` | doesn't load: "Property Size in Font had an invalid value." | 9.75 |
+| a Line in it, `X1 = 100,5` | doesn't load: "Property X1 in Line1 had an invalid value." | 100 |
+| a UserControl's own `Font` property, `Size = 9,75`, read by `ReadProperty` | doesn't load: "Property Size in Font had an invalid value." | 9.75 |
+| a UserControl's own number, `Num = 2,5` | doesn't load: "Property Num in Box1 had an invalid value." | 2.5, as a Currency |
+| each of them with a period | 9.75, 100, 9.75 and 2.5 | the same |
+
+- **So the locale decides, as on an ordinary form,** and a period reads under both.
+- **`X1 = 100.5` reads 100** with a period too: half to even, as above.
+- **Each message names the property's own line.**

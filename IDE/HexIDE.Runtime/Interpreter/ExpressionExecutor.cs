@@ -75,15 +75,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         "Hour", "Minute", "Second", "Day", "Month", "Year", "Weekday", "IIf", "Choose", "Switch",
         "Mid", "Left", "Right", "Trim", "LTrim", "LCase", "UCase", "Hex", "Oct", "String", "Format", "Chr", "ChrW",
         "Str", "CVar", "Space", "DateSerial", "Now", "Date", "Time",
+        // The same page's "A Variant, by the same tests" (#985). Round is one whatever its argument's type.
+        "Round", "CDec", "DateDiff", "DatePart", "DateAdd", "TimeSerial", "RTrim", "StrConv", "MidB", "Command",
     };
 
     // Typed when given typed arguments, and a Variant's when given a Variant (measured: `Len(v)`, `InStr(v, "5")` and
-    // `Abs(v)` widen, `Len("abcde")`, `Abs(n)` and `InStr("abcd5", "5")` overflow). `Int` and `Fix` of a typed Integer
-    // are typed too; of a Variant they were not run.
-    private static readonly HashSet<string> ArgumentTypedIntrinsics = new(StringComparer.OrdinalIgnoreCase) { "Len", "InStr", "Abs" };
+    // `Abs(v)` widen, `Len("abcde")`, `Abs(n)` and `InStr("abcd5", "5")` overflow). `Int` and `Fix` do the same (#985).
+    private static readonly HashSet<string> ArgumentTypedIntrinsics = new(StringComparer.OrdinalIgnoreCase) { "Len", "InStr", "Abs", "Int", "Fix" };
     private static readonly HashSet<string> TypedArgumentIntrinsics = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Int", "Fix", "Rnd", "Sin", "Cos", "Tan", "Atn", "Exp", "Log", "Pmt", "FV", "NPer",
+        "Rnd", "Sin", "Cos", "Tan", "Atn", "Exp", "Log", "Pmt", "FV", "NPer",
         "IsNumeric", "IsDate", "IsEmpty", "IsNull", "IsArray", "IsObject", "IsError",
         "AscB", "LenB", "InStrRev", "RGB", "QBColor", "VarType", "FormatNumber", "FormatPercent", "FormatDateTime",
     };
@@ -1747,16 +1748,48 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     || !interpreter.ExecutionContext.TryInspectVariable(env, leadPart.GetText(), out _))
             && interpreter.TryResolveQualifier(leadPart.GetText(), out _))
             throw new NotImplementedException($"`{ctx.GetText()}` is supported only on a Collection");
-        Vb6Value variable;
+        return await ResolveMemberChain(await MembersLead(membersCall), membersCall.iCS_S_MemberCall(), 0, ctx);
+    }
+
+    // What a members call's first member is read on: its leading part's value, or the innermost With's object.
+    private async Task<Vb6Value> MembersLead(VB6Parser.ICS_S_MembersCallContext membersCall)
+    {
         if (membersCall.iCS_S_VariableOrProcedureCall() is { } varOrProCall)
-            variable = await EvaluateValueFast(varOrProCall);
-        else if (membersCall.iCS_S_ProcedureOrArrayCall() is { } leadProcOrArray)
-            variable = (Vb6Value)(await EvaluateProcedureOrArrayCall(leadProcOrArray))!;
-        else
-            variable = withTargets.Count > 0
-                ? withTargets.Peek()
-                : throw new VBRunTimeException(ctx, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-        return await ResolveMemberChain(variable, membersCall.iCS_S_MemberCall(), 0, ctx);
+            return await EvaluateValueFast(varOrProCall);
+        if (membersCall.iCS_S_ProcedureOrArrayCall() is { } leadProcOrArray)
+            return (Vb6Value)(await EvaluateProcedureOrArrayCall(leadProcOrArray))!;
+        if (membersCall.iCS_S_DictionaryCall() is { } withBangLead)
+            return await ReadWithFormBang(withBangLead);
+        return withTargets.Count > 0
+            ? withTargets.Peek()
+            : throw new VBRunTimeException(membersCall, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+    }
+
+    /// <summary>
+    /// The object a members call's LAST member is read on, <c>Form2</c> in <c>Form2.Text1(1)</c>, which Load and Unload
+    /// look for a control array on (#7852). Null when a module or library qualifies that member directly, so there is no object.
+    /// </summary>
+    internal async Task<Vb6Value?> HolderOfLastMember(VB6Parser.ICS_S_MembersCallContext membersCall)
+    {
+        var before = membersCall.iCS_S_MemberCall()[..^1];
+        if (membersCall.iCS_S_VariableOrProcedureCall() is { } leadPart
+            && (interpreter.EnumIsQualifier(leadPart.GetText(), env, currentModule)
+                || !interpreter.ExecutionContext.TryInspectVariable(env, leadPart.GetText(), out _))
+            && interpreter.TryResolveQualifier(leadPart.GetText(), out var qualifier))
+            return before.Length == 0 ? null : await ResolveQualifiedMemberValue(qualifier, before, membersCall) as Vb6Value?;
+        return await ResolveMemberChain(await MembersLead(membersCall), before, 0, membersCall);
+    }
+
+    /// <summary>The control array a form or UserControl instance has under a name, without reading any of its elements: a
+    /// Load's doesn't exist yet. Reading the array loads the form, as reading a control does.</summary>
+    internal async Task<ControlArrayGroup?> ControlArrayOf(Vb6Value holder, string name, Antlr4.Runtime.ParserRuleContext ctx)
+    {
+        if (holder.Value is not VbObject instance
+            || instance.ClassDef is not ({ Kind: InterpreterModuleKind.Form } or { HostedControl: true }))
+            return null;
+        PlacedUserControlMembers.RefuseUnexposedMember(holder, instance, currentModule, env.Instance, name,
+            PlacedUserControlMembers.Access.Read, ctx);
+        return (await interpreter.ReadVariable(instance.InstanceEnv, name)).Value.Value as ControlArrayGroup;
     }
 
     /// <summary>
@@ -2593,6 +2626,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             if (current.Value is VbUdt)
                 return await GetUdtField(current, members[i..], ctx);
+            // #7699 (oracle PR #7721) measured hPal on a direct Ambient.Palette read. Let the Palette read
+            // resolve first so an unsupported Ambient host still refuses. Ambient held in an Object or a Variant wasn't
+            // measured, and nor was the Palette, so those reads keep their refusal.
+            var readsPaletteHandle = current.Value is VBUserControl.Ambient && !IsLateBoundMemberRead(current) && i + 1 < members.Length
+                && IsBareMember(members[i], "Palette") && IsBareMember(members[i + 1], "hPal");
             // A member reached through a Variant is late-bound, and its result is a Variant's whatever the member is
             // declared as (measured, #987: `vo.P * 7000` with `Property Get P() As Integer` returning 5 is 35000 through
             // `Dim vo`, and 6 through `Dim o As Foo`; `With vo: .P` is the same).
@@ -2600,10 +2638,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // As Control variables and array elements have the same read semantics (#7539).
             var lateBound = IsLateBoundMemberRead(current);
             current = await ResolveMemberIndexed(current, members[i], ctx);
+            if (readsPaletteHandle)
+                throw new VBRunTimeException(ctx, new VBStandardError(-2147467259, "Method '~' of object '~' failed"));
             if (lateBound)
                 current = current.AsVariant();
         }
         return current;
+
+        static bool IsBareMember(VB6Parser.ICS_S_MemberCallContext member, string name) =>
+            member.iCS_S_VariableOrProcedureCall() is { } call && call.typeHint() is null && call.dictionaryCallStmt() is null
+            && call.ambiguousIdentifier().CachedText().Equals(name, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static bool IsLateBoundMemberRead(Vb6Value receiver) => BasicInterpreter.IsLateBound(receiver)

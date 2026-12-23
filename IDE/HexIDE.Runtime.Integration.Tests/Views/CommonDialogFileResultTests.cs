@@ -1,6 +1,7 @@
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.IDE;
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
@@ -25,6 +26,102 @@ public class CommonDialogFileResultTests
     {
         dialog.TryGetProperty(name, out var value).Should().BeTrue();
         return value;
+    }
+
+    // Measured on vb6.exe SP6, native and p-code (oracle "In-box controls: the CommonDialog", "ShowOpen and ShowSave").
+    // The Save rows and several files are reasoned: it is the same Windows dialog.
+    [AvaloniaTheory]
+    [InlineData("ShowOpen", 0, false, true)]
+    [InlineData("ShowSave", 0, false, true)]
+    [InlineData("ShowOpen", 0x80200, true, true)]
+    [InlineData("ShowOpen", 0x8, false, false)]
+    [InlineData("ShowSave", 0x8, false, false)]
+    public async Task An_accepted_dialog_moves_the_current_folder_to_the_files(string method, int flags, bool several, bool moves)
+    {
+        var root = Directory.CreateTempSubdirectory("hexide-dlg");
+        try
+        {
+            var before = root.CreateSubdirectory("before").FullName;
+            var picked = root.CreateSubdirectory("picked").FullName;
+            var files = new VbFiles();
+            files.ChangeDirectory(before);
+            var dialog = Dialog(new VbFileDialogAnswer(Path.Combine(picked, "a.txt"), null,
+                several ? [Path.Combine(picked, "b.txt")] : null));
+            dialog.Files = files;
+            dialog.TrySetProperty("Flags", new Vb6Value((long)flags));
+
+            await dialog.CallAsync(method, []);
+
+            files.CurDir().Should().Be(moves ? picked : before);
+            files.FullPath("a.txt").Should().Be(Path.Combine(moves ? picked : before, "a.txt"));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("dlg")]
+    [InlineData("many(1)")]   // an element loaded at run time
+    public async Task A_program_writes_FileTitle_into_the_folder_picked(string dialog)
+    {
+        var root = Directory.CreateTempSubdirectory("hexide-dlg");
+        try
+        {
+            using var run = new UserControlKeyTests.Run("", blocks: "Begin MSComDlg.CommonDialog dlg\nLeft = 0\nTop = 0\nEnd\n"
+                + "Begin MSComDlg.CommonDialog many\nIndex = 0\nLeft = 0\nTop = 0\nEnd\n");
+            run.Lib.FileAnswer = new VbFileDialogAnswer(Path.Combine(root.FullName, "out.txt"), null);
+            await run.Code($"""
+                Load many(1)
+                {dialog}.ShowSave
+                Open {dialog}.FileTitle For Output As #1
+                Print #1, "written"
+                Close #1
+                """);
+            File.ReadAllText(Path.Combine(root.FullName, "out.txt")).TrimEnd().Should().Be("written");
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_cancelled_dialog_or_a_missing_folder_leaves_the_current_folder()
+    {
+        var root = Directory.CreateTempSubdirectory("hexide-dlg");
+        try
+        {
+            var files = new VbFiles();
+            files.ChangeDirectory(root.FullName);
+            foreach (var answer in new[] { null, new VbFileDialogAnswer(Path.Combine(root.FullName, "gone", "a.txt"), null) })
+            {
+                var dialog = Dialog(answer);
+                dialog.Files = files;
+                await dialog.CallAsync("ShowOpen", []);
+                files.CurDir().Should().Be(root.FullName);
+            }
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    // The same page, "The filters". One filter with FilterIndex left alone is the `Odd|` row.
+    [AvaloniaTheory]
+    [InlineData("", 1, 0)]
+    [InlineData("Odd|", 0, 1)]
+    [InlineData("Text (*.txt)|*.txt", 0, 1)]
+    [InlineData("Text (*.txt)|*.txt", 5, 1)]
+    public async Task FilterIndex_comes_back_as_the_filter_in_use(string filter, int before, int after)
+    {
+        var dialog = Dialog(new VbFileDialogAnswer(@"C:\hexoracle-cdfiles\a.txt", null));
+        dialog.TrySetProperty("Filter", new Vb6Value(filter));
+        dialog.TrySetProperty("FilterIndex", new Vb6Value((long)before));
+        await dialog.CallAsync("ShowOpen", []);
+        Read(dialog, "FilterIndex").Should().Be(new Vb6Value(after));
     }
 
     [AvaloniaTheory]

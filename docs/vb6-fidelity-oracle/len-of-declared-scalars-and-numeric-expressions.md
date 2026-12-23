@@ -37,3 +37,29 @@ Unmeasured combinations left unchanged: a later local shadowing a module Const w
 and a Dim bound reading a module Const before the local shadow. Qualified reads and other procedure
 constant-expression restrictions are outside these measurements.
 
+### Len of a member of a With target (2026-12-22, #7583, `/make`, native and p-code, SP6)
+
+**The question.** `Len(.N)`, where the With target is an object: the declared size, or the text's length?
+
+Each row was its own project (hexide-docs, on the Win10 guest). The class has `Public N As Long` holding 9,
+`S As String` holding `"abc"`, `V As Variant` holding the Long 12, `D As Double` holding 1.5, an Integer property `PI`
+returning 9 and a String property `PS` returning `"abcd"`.
+
+| `Len(.member)` | `With` a variable `As K` | `With` an `Object` or a Variant |
+|---|---|---|
+| `N`, a Long | compile error "Variable required - can't assign to this expression" | 1 |
+| `D`, a Double | the same compile error | 3 |
+| `PI`, an Integer property | the same compile error | 1 |
+| `S` | 3 | 3 |
+| `V` | 2 | 2 |
+| `PS` | 4 | 4 |
+
+| Target | Member | VB6 |
+|---|---|---|
+| `Form1` | `Caption`, `Tag` | 5 and 0, their text's length |
+| `Form1` | `Width`, and a `Public Pub As Long` of the form's | the same compile error |
+| `Form1.Text1` | `Text` | 5 |
+| `Form1.Text1` | `Left`, `Enabled` | the same compile error |
+
+`LenB` gave twice the length wherever `Len` gave one. A With target changes nothing: these are the answers the same
+member gives when it's named in full.

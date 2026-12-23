@@ -6,8 +6,8 @@
 
 ## The problem
 
-HexIDE has two ways to build and run a project, and shows both as menu items: **Make** and **Start** use
-HexIDE's own interpreter, while **Make with VB6** and **Start with VB6** hand the project to a real `vb6.exe`.
+When this proposal was written, HexIDE showed two pairs of menu items. **Make** and **Start** used
+HexIDE's own interpreter, while **Make with VB6** and **Start with VB6** handed the project to a real `vb6.exe`.
 That was the natural first step, and it does not scale:
 
 - **It doubles the menu** for something most users will never configure, since `vb6.exe` exists only on a
@@ -106,8 +106,8 @@ looking. Someone used to VB6, where a project is opened and F5 runs it, finds th
 
 ## Moving there from today
 
-- Retire `MakeWithVb6Command` and `RunWithVb6Command`, and their menu items. Alt+F5 is Start with VB6 today;
-  it could become "Start with…", opening the one-off choice.
+- #7635 retires the dedicated commands and menu items. On Default, Alt+F5 opens Run > Start Once With.
+  A saved binding to either old command is dropped, and the status bar names it once with where the action lives now.
 - Rename the Make items to Build, and add Rebuild and Clean (#399).
 - The affected `Str.Menu.*` keys change meaning, so every shipped language pack needs new values rather than a
   mechanical rename.

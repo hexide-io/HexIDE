@@ -50,6 +50,15 @@ A directory that does not exist SHALL be created on first use, so a new one beha
 - **WHEN** HexIDE is started with `--user-data-dir` naming a directory that does not exist
 - **THEN** the directory is created and the session starts with default settings
 
+### Requirement: A pack that is a link SHALL NOT be opened
+A theme, keymap or translation file in the per-user directory that is a link SHALL NOT be followed, listed or opened, as in a
+profile bundle, and the log SHALL name it. It SHALL be checked when the folder is listed and again when a theme or keymap is
+opened. The folder that holds them MAY be a link.
+
+#### Scenario: An unpacked theme that is a link
+- **WHEN** a pack someone else made is unpacked into the themes folder with a link in it that names another computer
+- **THEN** that computer isn't contacted, the theme isn't offered, and the log says why
+
 ### Requirement: Redirecting the per-user directory preserves the add-in installation location
 Add-ins SHALL still load from beside the executable, which is where they are installed; only the record of
 which ones the user allowed or blocked moves with the directory.

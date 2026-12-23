@@ -271,6 +271,7 @@ public class FormDeserializer
         var useOuterControlMissingSizes = false;
         var useUserControlMissingSizes = false;
         var useSingleFilesystemListMissingSize = false;
+        var refusedClientRectangle = false;
 
         // VB6 drops a control more than 24 levels below every visual root (#5942, #5948, #6004, #6016).
         // Count the root as 1, as LoadRecur does below, so level 25 is depth 26.
@@ -356,13 +357,14 @@ public class FormDeserializer
         var tabIndexes = new List<(int Saved, Action<int>? Write)>();
         var mdiChildLines = rootComponent.OrderedRawProperties.Find(p => p.Name.Equals("MDIChild", StringComparison.OrdinalIgnoreCase)).RawLines;
         var isMdiChild = mdiChildLines is { Count: > 0 } && MenuMembers.IsMdiChildLine(mdiChildLines[0]);
+        var aligned = new AlignedControls(rootComponent, extraComponents, () => AlignedControlSearches++);
         var expansion = projectControlExpansion;
         var limits = expansionLimits ?? UserControlExpansion.DefaultLimits(rootType);
         var remainingControls = limits.Controls;
         var expandedCopyBlocked = false;
         if (limits.RereadCopyControls is { } copyBudget)
         {
-            var ownControls = CountLocalControls(rootComponent, extraComponents, isMdiChild);
+            var ownControls = CountLocalControls(rootComponent, extraComponents, isMdiChild, aligned);
             expandedCopyBlocked = ownControls > copyBudget;
             remainingControls = Math.Min(remainingControls, copyBudget - ownControls);
         }
@@ -465,8 +467,8 @@ public class FormDeserializer
                 // warning used to tell the user, as the project opened, that a control which works did not (#1084, #2327).
                 if (exceededLimit is { } limit)
                     new UserControlExpansion.Refusal(serializedComponent.Name, serializedComponent.Type, limit).Log(errorSink);
-                else if (RunsWhenCarried(serializedComponent, rootComponent, extraComponents,
-                    parent.BaseClass is FormComponentClass, isMdiChild))
+                else if (RunsWhenCarried(serializedComponent, rootType, extraComponents,
+                    parent.BaseClass is FormComponentClass, isMdiChild, aligned))
                     parent.SetProperty(CarriedRuntimeControlCountProperty,
                         UserControlExpansion.AddControls(parent.GetPropertyOrDefault(CarriedRuntimeControlCountProperty), 1));
                 else
@@ -760,6 +762,8 @@ public class FormDeserializer
                 {
                     rootClientRect[clientAxis] = clientTwips;
                     readableClientLines++;
+                    if (clientAxis is "Width" or "Height" && clientTwips < 0 && sourceLine is not null)
+                        (rootMeasurementLines ??= [])["Client" + clientAxis] = sourceLine;
                 }
 
                 // Outside the measured six form styles, keep the raw line and its existing reader (#1596).
@@ -1114,8 +1118,12 @@ public class FormDeserializer
                 }
             }
 
+            // #7675: the measured undersized client dimensions reset both axes and positions like a missing size line.
+            var savedClientWidth = rootClientRect.GetValueOrDefault("Width", double.PositiveInfinity);
+            var savedClientHeight = rootClientRect.GetValueOrDefault("Height", double.PositiveInfinity);
             if (mayDefaultClientRectangle && (recoveredDefaultHeight || ReadableOrMissing("ClientHeight")
-                && (!HasPropertyLine(serializedComponent, "ClientWidth") || !HasPropertyLine(serializedComponent, "ClientHeight"))))
+                && (!HasPropertyLine(serializedComponent, "ClientWidth") || !HasPropertyLine(serializedComponent, "ClientHeight")
+                    || savedClientWidth <= 1 || savedClientHeight <= 0)))
                 NewFormClientRectangle.Apply(instance);
 
             string? outerSizeReason = null;
@@ -1138,6 +1146,20 @@ public class FormDeserializer
                     outerSizeReason = ApplyMeasuredOuterClientRectangle(instance, rootComponent, rootOuterRect, readableClientLines,
                         ReadableOrMissing("BorderStyle"), ReadableOrMissing("Caption") && !unparsedKnownNames.Contains("Caption"), hasMenu);
                     form.HasOuterRectangleOnDisk = outerSizeReason is null;
+                }
+
+                // Neither the default nor an outer rectangle replaced a negative size, which no window can take (#7675).
+                if (rootType == "VB.Form" && (savedClientWidth < 0 && instance.GetPropertyOrDefault(VBProperties.WidthProperty) < 0
+                        || savedClientHeight < 0 && instance.GetPropertyOrDefault(VBProperties.HeightProperty) < 0))
+                {
+                    var axis = savedClientWidth < 0 && instance.GetPropertyOrDefault(VBProperties.WidthProperty) < 0 ? "Width" : "Height";
+                    var property = "Client" + axis;
+                    var line = rootMeasurementLines?.GetValueOrDefault(property)?.Trim()
+                        ?? FormattableString.Invariant($"{property} = {rootClientRect[axis]}");
+                    errorSink.LogError("Str.ProjectLoad.FormFailedWithReason", "Failed to load form {0}: {1}",
+                        serializedComponent.Name, $"{line} (#6229)");
+                    refusedClientRectangle = true;
+                    return;
                 }
             }
 
@@ -1449,6 +1471,8 @@ public class FormDeserializer
         }
 
         LoadRecur(rootComponent, null, 1, 0);
+        if (refusedClientRectangle)
+            return null;
         if (expandedCopyBlocked)
             components[0].SetProperty(UserControlExpansionBlockedOnRereadProperty, true);
         Components.InBox.SSTabSavedState.DropUnresolvedControlNames(components);
@@ -1847,10 +1871,9 @@ public class FormDeserializer
         && component.PropertyAssignments.FindLast(p => p.Key.Equals("Align", StringComparison.OrdinalIgnoreCase)).Value is 1 or 2
         && component.PropertyAssignments.FindLast(p => p.Key.Equals("Index", StringComparison.OrdinalIgnoreCase)).Value is int;
 
-    private static bool RunsWhenCarried(VBSerializedComponent component, VBSerializedComponent root,
-        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool directlyOnRoot, bool isMdiChild)
+    private static bool RunsWhenCarried(VBSerializedComponent component, string rootType,
+        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool directlyOnRoot, bool isMdiChild, AlignedControls aligned)
     {
-        var rootType = root.Type;
         var holdsControls = component.SubComponents.Count != 0;
         var inArray = component.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase));
         if (inArray && component.Type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
@@ -1872,7 +1895,7 @@ public class FormDeserializer
         {
             null or 1 or 2 => true,
             int edge and (0 or 3 or 4) => rootType == "VB.Form" && !isMdiChild
-                && CanRunSavedHeldToolbar(component, root, edge, extraComponents),
+                && CanRunSavedHeldToolbar(component, edge, aligned),
             _ => false,
         };
         return canRunAtAlignment
@@ -1901,8 +1924,7 @@ public class FormDeserializer
         }
     }
 
-    private static bool CanRunSavedHeldToolbar(VBSerializedComponent toolbar, VBSerializedComponent root, int align,
-        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents)
+    private static bool CanRunSavedHeldToolbar(VBSerializedComponent toolbar, int align, AlignedControls aligned)
     {
         object? Saved(string name) => toolbar.PropertyAssignments.FindLast(p => p.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
         if (Saved("Visible") is 0
@@ -1911,7 +1933,7 @@ public class FormDeserializer
             return false;
         if (align == 0)
             return true;
-        if (Saved("Style") is 1 || Saved("Wrappable") is 0 || root.SubComponents.Any(HasAlignedControl))
+        if (Saved("Style") is 1 || Saved("Wrappable") is 0 || aligned.AnyBut(toolbar))
             return false;
 
         for (var index = 1; index <= count; index++)
@@ -1919,11 +1941,35 @@ public class FormDeserializer
                 || button.GetValueOrDefault("Caption") is not (null or ""))
                 return false;
         return true;
+    }
 
-        bool HasAlignedControl(VBSerializedComponent other) =>
-            other != toolbar && HasAlignment(other) || other.SubComponents.Any(HasAlignedControl);
+    /// <summary>How often a form's aligned controls were looked for, for a test: once at most for each form read (#7932).</summary>
+    internal int AlignedControlSearches { get; private set; }
 
-        bool HasAlignment(VBSerializedComponent other)
+    /// <summary>
+    /// Whether a form holds a control aligned to an edge, beside the one that asks. Looked for once, when first asked: every
+    /// held side Toolbar asks, and a form can hold thousands (#7932). The first two are enough to answer for any of them.
+    /// </summary>
+    private sealed class AlignedControls(VBSerializedComponent root, IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents,
+        Action searching)
+    {
+        private VBSerializedComponent[]? firstTwo;
+
+        internal bool AnyBut(VBSerializedComponent asking)
+        {
+            if (firstTwo is null)
+            {
+                searching();
+                firstTwo = [.. root.SubComponents.SelectMany(AndBelow).Where(HasAlignment).Take(2)];
+            }
+            return firstTwo.Any(control => control != asking);
+        }
+
+        // As deep as a form nests, which is cut to VB6's limit before this is asked.
+        private static IEnumerable<VBSerializedComponent> AndBelow(VBSerializedComponent control) =>
+            control.SubComponents.SelectMany(AndBelow).Prepend(control);
+
+        private bool HasAlignment(VBSerializedComponent other)
         {
             if (other.Type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
             {
@@ -1946,7 +1992,7 @@ public class FormDeserializer
     }
 
     private static int CountLocalControls(VBSerializedComponent root,
-        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool isMdiChild)
+        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool isMdiChild, AlignedControls aligned)
     {
         // Reserve space for the reread definition's own controls before spending any ancestor's budget on placements.
         var count = 0;
@@ -1958,7 +2004,7 @@ public class FormDeserializer
             var componentClass = ModelledClass(component, extraComponents);
             if (componentClass is null)
             {
-                if (RunsWhenCarried(component, root, extraComponents, directlyOnRoot, isMdiChild))
+                if (RunsWhenCarried(component, root.Type, extraComponents, directlyOnRoot, isMdiChild, aligned))
                     count = UserControlExpansion.AddControls(count, 1);
                 continue;
             }

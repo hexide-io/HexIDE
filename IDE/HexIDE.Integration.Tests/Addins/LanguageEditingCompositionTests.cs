@@ -32,7 +32,7 @@ public class LanguageEditingCompositionTests
         try
         {
             editor!.Brackets!.Brackets("(x)").Should().HaveCount(2);
-            editor.ConditionalCode!.InactiveLines("#If 0 Then\nx\n#End If\n", new(ConditionalConstants.NoArguments))
+            editor.ConditionalCode!.InactiveLines("#If 0 Then\nx\n#End If\n", new(ConditionalConstants.NoArguments), TestContext.Current.CancellationToken)
                 .Should().NotBeEmpty();
             root.ObjectBrowser.LanguageEditing!.DeclarationsFor("vb6")
                 .Declarations("Sub A()\nEnd Sub").Select(s => s.Name).Should().Equal("A");

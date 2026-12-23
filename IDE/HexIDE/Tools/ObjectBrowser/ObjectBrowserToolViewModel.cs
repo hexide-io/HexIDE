@@ -502,11 +502,11 @@ public partial class ObjectBrowserToolViewModel : Document
         var references = project.References.ToList();
         // The registered libraries (#5599), in the project's order (#2265, #5610).
         foreach (var library in ControlLibraryReferences.ReferencedBy(project, componentRegistry.Libraries, componentRegistry.Libraries))
-            if (!references.Any(library.IsNamedBy))
-                references.Add(new VbReference(library.Guid, library.Version, 0, null, library.Name));
+            if (library.Pinned() is var named && !references.Any(named.IsNamedIn))
+                references.Add(new VbReference(named.Guid, named.Version, 0, null, named.Name));
 
         var components = project.ObjectReferences.Concat(project.Forms.SelectMany(f => f.ObjectReferences)).ToList();
-        foreach (var component in components.Where(c => !componentRegistry.Libraries.Any(l => l.IsNamedBy(c))))
+        foreach (var component in components.Where(c => !componentRegistry.Libraries.Any(l => l.Pinned().IsNamedIn(c))))
             if (!references.Any(r => component.Names(r.Guid)))
                 references.Add(new VbReference(component.Guid, component.Version, component.Lcid, null,
                     Vb6ProjectPaths.FileNameWithoutExtensionOf(component.File)));
@@ -528,7 +528,7 @@ public partial class ObjectBrowserToolViewModel : Document
             owned.Add(lib);
             Libraries.Add(lib);
             if (components.Any(c => c.Names(reference.Guid))
-                && !componentRegistry.Libraries.Any(l => l.IsNamedBy(reference)))
+                && !componentRegistry.Libraries.Any(l => l.Pinned().IsNamedIn(reference)))
                 LoadReferenceLibraryAsync(lib, useMetadataName: true).ListenErrors();
         }
         ReorderLibraries();
@@ -704,7 +704,7 @@ public partial class ObjectBrowserToolViewModel : Document
             {
                 // Keep navigation in whole-file coordinates, as for server symbols and code windows.
                 var text = classVm.ModuleDefinition is { } module
-                    ? ProjectFormats.Of(module.Owner).CodePrefix(module) + module.Code
+                    ? ProjectFormats.Of(module.Owner, module).CodePrefix(module) + module.Code
                     : ProjectFormats.Of(classVm.FormDefinition!.Owner).CodePrefix(classVm.FormDefinition) + classVm.FormDefinition.Code;
                 symbols = [.. LanguageEditing?.DeclarationsFor(DocumentLanguage.Vb6).Declarations(text) ?? []];
             }
@@ -839,7 +839,7 @@ public partial class ObjectBrowserToolViewModel : Document
 
             if (info == null)
             {
-                var library = componentRegistry.Libraries.FirstOrDefault(l => l.IsNamedBy(lib.Reference));
+                var library = componentRegistry.Libraries.FirstOrDefault(l => l.Pinned().IsNamedIn(lib.Reference));
                 if (library != null)
                 {
                     // What the library declares, or else the controls it registered (#5610).
@@ -898,7 +898,7 @@ public partial class ObjectBrowserToolViewModel : Document
                     // The type library has VB6's members; HexIDE's own come from the control's table.
                     var control = componentRegistry.LibraryControls.FirstOrDefault(c =>
                         c.ControlName.Equals(type.Name, StringComparison.OrdinalIgnoreCase)
-                        && c.Library.IsNamedBy(lib.Reference));
+                        && c.Library.Pinned().IsNamedIn(lib.Reference));
                     if (control is { Class: IComponentMemberTable table })
                     {
                         foreach (var member in table.MembersIn(control.Library).Where(m => m.HexIdeOnly))

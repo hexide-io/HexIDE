@@ -77,14 +77,15 @@ public sealed class RunWithMenuViewModel : INotifyPropertyChanged
         {
             var offered = launches.For(project);
             var makeAndStart = choices.GetMakeAndStart(project);
-            var chosen = makeAndStart is null ? launches.ChoiceFor(project, choices, offered.Contains, out _) : null;
             var toolchains = contributed.Toolchains;
             var registered = toolchains.For(project);
             var buildOptions = MakeAndStartToolchains.MenuEntries(registered, localization, launches.Launches);
-            if (offered.Count > 0 || buildOptions.Length > 0 || chosen is not null || choices.HasChoice(project))
+            if (offered.Count > 0 || buildOptions.Length > 0 || choices.HasChoice(project))
             {
+                var engineRuns = runEngine.Runs(project);
+                var chosen = makeAndStart is null ? launches.ChoiceFor(project, choices, engineRuns, offered.Contains, out _) : null;
                 var inIdeChosen = chosen is null && makeAndStart is null;
-                if (runEngine.Runs(project) || (choices.HasChoice(project) && inIdeChosen))
+                if (engineRuns || (choices.HasChoice(project) && inIdeChosen))
                     Choices.Add(new RunMenuItemViewModel(localization.GetString("Str.Menu.Run.RunWith.Interpreter"),
                         new DelegateCommand(() => choices.Set(project, null)), inIdeChosen));
                 foreach (var launch in offered)

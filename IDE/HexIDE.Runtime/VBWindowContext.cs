@@ -249,6 +249,18 @@ public class VBWindowContext : IModuleExecutionRoot
 
     internal bool Loading { get; private set; }
 
+    internal void CheckMdiChildVisibility(string member, bool showing)
+    {
+        // Visible = True already worked in Load and while the child was shown. Guard the newly reachable re-show.
+        if (showing && (!shownSinceLoad || Window is not MdiChildFrame { IsShown: false }))
+            return;
+        if (Loading)
+            throw Running.MDIFormRunRefusal.For($"Form.{member} during Form_Load (MDI child)", 7744);
+        for (var walk = Events.Current; walk is not null; walk = walk.ReturnsTo)
+            if (ReferenceEquals(walk.EventInstance, instance) && walk.Name is "Form_Activate" or "Form_Deactivate" or "Form_Resize")
+                throw Running.MDIFormRunRefusal.For($"Form.{member} during {walk.Name} (MDI child)", 7744);
+    }
+
     private async Task RaiseLoad(VbObject form)
     {
         Loading = true;
@@ -284,14 +296,15 @@ public class VBWindowContext : IModuleExecutionRoot
 
     private bool formFocused;
 
-    internal void FocusFormWithoutControl()
+    internal void FocusFormWithoutControl(bool raiseEvent = true)
     {
         if (IsMdiForm || Window is null || Window.GetLogicalDescendants().OfType<Control>().Any(c =>
                 c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true }
                 && FormControls.TryOf(c, out _)))
             return;
         formFocused = true;
-        ExecuteSub("Form_GotFocus");
+        if (raiseEvent)
+            ExecuteSub("Form_GotFocus");
     }
 
     internal void BlurForm()
@@ -419,7 +432,15 @@ public class VBWindowContext : IModuleExecutionRoot
             return;
         RuntimePaint.PostForm(this, includePictures: true);
         if (shownSinceLoad)
+        {
+            // MDI children raise Resize on re-show even at the same extent (qi and #7256).
+            if (Window is MdiChildFrame)
+            {
+                resizedAt = view.Extent;
+                ExecuteFormEvent("Resize");
+            }
             return;
+        }
         ShowControls();
         shownSinceLoad = true;
         resizedAt = view.Extent;
@@ -530,6 +551,8 @@ public class VBWindowContext : IModuleExecutionRoot
         // No event, no error, and its instance stays (measured, #822).
         if (!form.FormLoaded)
             return true;
+        if (Window is MdiChildFrame { Workspace: { } childWorkspace })
+            childWorkspace.CheckChildUnload();
         unloading = true;
         try
         {
@@ -550,6 +573,7 @@ public class VBWindowContext : IModuleExecutionRoot
 
     private async Task UnloadMdiChildren(MdiWorkspace workspace, VBProgram program)
     {
+        workspace.CheckChildUnload();
         var children = program.LoadedMdiChildren(workspace);
         workspace.Unloading = true;
         try

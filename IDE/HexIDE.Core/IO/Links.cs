@@ -43,6 +43,12 @@ public static partial class Links
     }
 
     /// <summary>
+    /// Whether a listed entry is a link, asking nothing of what it leads to (#7804). Windows' listing marks other entries the
+    /// same way, such as a cloud placeholder, so there a marked one is asked about itself.
+    /// </summary>
+    internal static bool IsLink(FolderEntries.Entry entry) => entry.IsLink && (!OperatingSystem.IsWindows() || IsLink(entry.Path));
+
+    /// <summary>
     /// Whether an entry is a link, on Windows. Opened with <c>FILE_FLAG_OPEN_REPARSE_POINT</c>, the handle is the entry
     /// itself; opened without, it is what a link leads to, which is never one.
     /// </summary>

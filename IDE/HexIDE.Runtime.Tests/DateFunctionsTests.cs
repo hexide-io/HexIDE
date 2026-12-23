@@ -76,6 +76,30 @@ public class DateFunctionsTests : BaseVBTestFixture
         AssertDebugLog([1, 32, 1, 53]);
     }
 
+    // #7846, measured on vb6.exe SP6, native and p-code: the arguments are Integers.
+    [Theory]
+    [InlineData("TimeSerial(32768, 0, 0)")]
+    [InlineData("TimeSerial(0, 32768, 0)")]
+    [InlineData("TimeSerial(0, 0, 32768)")]
+    [InlineData("TimeSerial(-32769, 0, 0)")]
+    [InlineData("TimeSerial(9999999, 0, 0)")]
+    [InlineData("TimeSerial(32767.5, 0, 0)")]
+    [InlineData("DateSerial(2000, 32768, 1)")]
+    [InlineData("DateSerial(2000, 1, 32768)")]
+    [InlineData("DateSerial(32768, 1, 1)")]
+    public async Task A_date_or_time_part_past_an_Integer_is_Overflow(string expression)
+    {
+        await Run($"Dim d As Variant\nOn Error Resume Next\nd = {expression}\nDebug.Print Err.Number, TypeName(d)\n");
+        AssertDebugLog([new Vb6Value(6L), new Vb6Value("Empty")]);
+    }
+
+    [Fact]
+    public async Task TimeSerial_takes_the_largest_Integer()
+    {
+        await Run("Debug.Print TimeSerial(32767, 0, 0) = #9/26/1903 7:00:00 AM#\n");
+        AssertDebugLog([new Vb6Value(true)]);
+    }
+
     [Fact]
     public async Task MonthName_And_WeekdayName()
     {
