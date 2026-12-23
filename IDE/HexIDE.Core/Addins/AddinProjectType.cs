@@ -104,9 +104,16 @@ public sealed record AddinProjectType(string Title)
     /// <see cref="ProjectFile"/> are unused when it's set (#3411 slice 10).
     /// </summary>
     /// <remarks>
-    /// Accepted only from HexIDE's own, first-party types for now: it runs at every open, save, dirty check, recovery capture
-    /// and close of every project of the type, and a type from any other add-in that has one is refused when it's
-    /// registered (#4132). Its read-only regions are its <see cref="HexIDE.IDE.IProjectFileFormat.Regions"/>.
+    /// <para>
+    /// <b>Accepted only from HexIDE's own, first-party types.</b> A type from any other add-in that has one is refused when it's
+    /// registered (#4132). That stays so, because a format opens its project's files itself: HexIDE couldn't then keep a downloaded
+    /// project from reaching another computer, nor say what it had refused when it asks whether the project's code is trusted.
+    /// Any add-in's type can bring <see cref="OpenAsync"/>, <see cref="Forms"/> and <see cref="ProjectFile"/>, which HexIDE calls
+    /// with what it has read.
+    /// </para>
+    /// <para>
+    /// Its read-only regions are its <see cref="HexIDE.IDE.IProjectFileFormat.Regions"/>.
+    /// </para>
     /// </remarks>
     public HexIDE.IDE.IProjectFileFormat? Format { get; init; }
 

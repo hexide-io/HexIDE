@@ -16,7 +16,6 @@ file.print
 file.printsetup
 file.separator15
 file.makeprojectfallback
-file.makewithvb6fallback
 file.makewith
 file.makeuses
 file.makeprojectgroup
@@ -173,8 +172,6 @@ run.runwith
 run.break
 run.end
 run.restart
-run.separator8
-run.startwithvb6
 tools
 tools.addprocedure
 tools.procedureattributes

@@ -586,12 +586,66 @@ each project and folder, and the developer SHALL be able to forget it there, aft
 
 #### Scenario: A local folder, or the project's own share
 - **WHEN** `Path32` names a folder on this computer, relative or absolute, or the project was opened from a share and `Path32` stays on it
-- **THEN** Make and Run with VB6 ask nothing new
+- **THEN** Make and Run with VB6 don't ask this. One outside the project's folder gets the next requirement's question instead, and never both
 
 #### Scenario: A kept Yes forgotten in Options
 - **WHEN** the developer forgets a project's program folder in Tools > Options > Outside project folders and chooses OK
 - **THEN** the next Make with VB6 and the next Run with VB6 there ask again, in the same session, and other folders' answers stay kept
 - **AND** listing or forgetting it asks that folder's computer nothing
+
+### Requirement: A make that shows no save dialog SHALL ask before it writes outside the project's folder
+Make Project Group with its default options makes a program where the project file's `Path32` and `ExeName32` say, and shows no
+save dialog. So does a toolchain that builds the project in place, such as VB6's, from File > Make, File > Make With,
+Run > Start Once With, or F5 when it's set to make and start. Where the program, or a file made beside it, would land
+outside the project's own folder and its open group's, with each link on the way followed, they SHALL ask before anything is
+written, giving each program's full path. It SHALL be a security prompt with No the default. A Yes SHALL be kept in the user's
+profile for that project file and the folder the program lands in, SHALL cover making and starting the program there, and SHALL
+be listed in Options, where it can be forgotten. Where the project's or the group's folder is a drive's root, or the user's
+profile folder or one that holds it, only files directly in it SHALL count as inside. The paths SHALL scroll when they don't
+fit, with the question and its buttons always in view. A program on another computer SHALL get the network question instead, and
+never both.
+
+#### Scenario: A program outside the project's folder
+- **WHEN** Make Project Group is chosen with its default options, and a project's `Path32` names a folder on this computer outside the project's folder and the group's
+- **THEN** it asks, giving the program's full path, and a No makes none of the group's programs
+
+#### Scenario: Each way to build in place
+- **WHEN** a project's `Path32` names a folder outside the project's folder, and it's built in place from File > Make, File > Make With, Run > Start Once With, or F5
+- **THEN** each asks, giving the program's full path, before the toolchain is given the project
+- **AND** a No builds nothing and starts nothing
+
+#### Scenario: A program in the group's folder
+- **WHEN** a project's `Path32` is `..\bin`, which is in the open group's folder
+- **THEN** nothing is asked about where the program goes
+
+#### Scenario: A project in the user's home folder
+- **WHEN** a project's file is in the user's profile folder, and its program would land in a folder below that
+- **THEN** it's asked about, and a program made beside the project file isn't
+
+#### Scenario: A folder agreed to before
+- **WHEN** the developer said Yes for this project and folder, in this session or an earlier one
+- **THEN** making or starting the program there asks nothing about the folder
+- **AND** a link on the way that now leads to another folder is asked about again
+
+#### Scenario: The place changed after the question
+- **WHEN** a folder became a link, or a file came or changed, between the question and the write
+- **THEN** it's asked about again, or, once the build is about to start, nothing is written and a message says so
+
+### Requirement: Make Project Group SHALL ask before it replaces a file HexIDE didn't make there
+With its default options, Make Project Group SHALL ask once, before its first build, about every program and archive it would
+write over a file already there, giving each full path, in the same question as any program outside its project's folder. No
+SHALL be the default, and SHALL make none of them. A file SHALL be replaced without asking only when it holds what the same
+toolchain last wrote there for that project, by SHA-256, as recorded in the user's profile. The question SHALL be a security
+prompt when any file it names is outside its project's folder. Make with VB6's own replace question SHALL give the full path of
+such a file, and SHALL then be a security prompt too.
+
+#### Scenario: Building a group twice
+- **WHEN** a group is made, and made again with nothing else touching the programs
+- **THEN** the second make replaces its own programs and archives without asking
+
+#### Scenario: A file HexIDE didn't make
+- **WHEN** a program's path already holds a file that HexIDE didn't make, or that changed since it did
+- **THEN** the group's question names it, and a No leaves it as it was
 
 ### Requirement: Make with VB6 SHALL use the measured output name
 

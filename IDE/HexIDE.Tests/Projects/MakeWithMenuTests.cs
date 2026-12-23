@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
+using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using HexIDE.Addins;
+using HexIDE.Automation;
 using HexIDE.Debugging;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
@@ -9,6 +11,7 @@ using HexIDE.Lsp;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Sidecar;
+using HexIDE.Tests.Localization;
 using HexIDE.Utils;
 
 namespace HexIDE.Tests.Projects;
@@ -46,7 +49,13 @@ public sealed class MakeWithMenuTests : IDisposable
         strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
         strings.GetString("Str.Acme.Package").Returns("Packager");
         strings.GetString("Str.Acme.Compile").Returns("Compiler");
+        strings.GetString("Str.Acme.Other").Returns("Compiler (first)");
+        strings.GetString("Str.Acme.Slash").Returns("/usr/bin/cc");
+        strings.GetString("Str.Acme.NoLeadingSlash").Returns("usr/bin/cc (second)");
+        strings.GetString("Str.Acme.TrailingSlash").Returns("Compiler/");
+        strings.GetString("Str.Acme.Underscore").Returns("Compiler_");
         strings.GetString("Str.Menu.File.MakeWith.Bitness").Returns("{0} ({1})");
+        strings.GetString("Str.Menu.ToolchainSuffix").Returns("{0} ({1})");
         strings.GetString("Str.Menu.File.MakeWith.Bits32").Returns("32-bit");
         strings.GetString("Str.Menu.File.MakeWith.Bits64").Returns("64-bit");
         strings.GetString("Str.Menu.File.MakeWith.Unavailable").Returns("{0} (not available)");
@@ -67,7 +76,7 @@ public sealed class MakeWithMenuTests : IDisposable
             Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(), new FileBaselineStore(),
             strings, Substitute.For<IHeaderRefresher>(), Substitute.For<IComponentRegistry>(), contributed: types, trust: trust);
         inPlace = new Vb6ToolchainService(Substitute.For<ILspClient>(), events, windows, strings, trust, records,
-            types, new NetworkOutputConsent(), new BuildGuard());
+            types, new NetworkOutputConsent(), new BuildGuard(), projects);
         makes = new ProjectToolchainMakes(types, choices, packaged, inPlace, windows, strings);
         menu = new MakeWithMenuViewModel(makes, choices, focus, strings);
     }
@@ -104,9 +113,9 @@ public sealed class MakeWithMenuTests : IDisposable
     }
 
     private Toolchain Register(string id, ToolchainBuildInput input, Architecture? architecture,
-        ToolchainAvailability availability = ToolchainAvailability.Installed)
+        ToolchainAvailability availability = ToolchainAvailability.Installed, string? captionKey = null)
     {
-        var toolchain = new Toolchain(id, input == ToolchainBuildInput.PackagedCopy ? "Str.Acme.Package" : "Str.Acme.Compile",
+        var toolchain = new Toolchain(id, captionKey ?? (input == ToolchainBuildInput.PackagedCopy ? "Str.Acme.Package" : "Str.Acme.Compile"),
             input, architecture, availability);
         types.Toolchains.Register(toolchain, Type, Owner, Owner.Id);
         return toolchain;
@@ -319,12 +328,12 @@ public sealed class MakeWithMenuTests : IDisposable
     }
 
     [AvaloniaTheory]
-    [InlineData(Architecture.X86, Architecture.Arm, "Packager", "Compiler")]
-    [InlineData(Architecture.X64, Architecture.Arm64, "Packager", "Compiler")]
-    [InlineData(Architecture.X64, Architecture.Armv6, "Packager (64-bit)", "Compiler (32-bit)")]
-    [InlineData(Architecture.X86, Architecture.X64, "Packager (32-bit)", "Compiler (64-bit)")]
+    [InlineData(Architecture.X86, Architecture.Arm, "Packager", "Compiler (compile)", "Compiler (unknown-architecture)")]
+    [InlineData(Architecture.X64, Architecture.Arm64, "Packager", "Compiler (compile)", "Compiler (unknown-architecture)")]
+    [InlineData(Architecture.X64, Architecture.Armv6, "Packager (64-bit)", "Compiler (32-bit)", "Compiler")]
+    [InlineData(Architecture.X86, Architecture.X64, "Packager (32-bit)", "Compiler (64-bit)", "Compiler")]
     public void Menus_use_the_provider_captions_and_only_show_bitness_when_it_differs(
-        Architecture package, Architecture compile, string packageHeader, string compileHeader)
+        Architecture package, Architecture compile, string packageHeader, string compileHeader, string unknownHeader)
     {
         Register("package", ToolchainBuildInput.PackagedCopy, package);
         var compiler = Register("compile", ToolchainBuildInput.ProjectInPlace, compile);
@@ -332,12 +341,86 @@ public sealed class MakeWithMenuTests : IDisposable
 
         menu.Refresh();
 
-        menu.Makes.Select(item => item.Header).Should().Equal(packageHeader, compileHeader, "Compiler");
+        menu.Makes.Select(item => item.Header).Should().Equal(packageHeader, compileHeader, unknownHeader);
         menu.Choices.Select(item => (item.Header, item.IsChecked)).Should().Equal(
-            (packageHeader, true), (compileHeader, false), ("Compiler", false));
+            (packageHeader, true), (compileHeader, false), (unknownHeader, false));
         choices.Set(project, Owner.Id, compiler.Id);
         menu.Refresh();
         menu.Choices.Select(item => item.IsChecked).Should().Equal(false, true, false);
+    }
+
+    [AvaloniaFact]
+    public void Make_With_and_Make_Uses_distinguish_toolchains_still_sharing_a_caption_after_bitness()
+    {
+        Register("first", ToolchainBuildInput.ProjectInPlace, Architecture.X86);
+        Register("second", ToolchainBuildInput.ProjectInPlace, Architecture.X86);
+        Register("third", ToolchainBuildInput.ProjectInPlace, Architecture.X64);
+
+        menu.Refresh();
+
+        var expected = new[] { "Compiler (32-bit) (first)", "Compiler (32-bit) (second)", "Compiler (64-bit)" };
+        menu.Makes.Select(item => item.Header).Should().Equal(expected);
+        menu.Choices.Select(item => item.Header).Should().Equal(expected);
+    }
+
+    [AvaloniaFact]
+    public void Make_With_and_Make_Uses_keep_distinct_captions_while_disambiguating_a_collision()
+    {
+        Register("first", ToolchainBuildInput.ProjectInPlace, Architecture.X64);
+        Register("second", ToolchainBuildInput.ProjectInPlace, Architecture.X64);
+        Register("package", ToolchainBuildInput.PackagedCopy, Architecture.X64);
+
+        menu.Refresh();
+
+        var expected = new[] { "Compiler (first)", "Compiler (second)", "Packager" };
+        menu.Makes.Select(item => item.Header).Should().Equal(expected);
+        menu.Choices.Select(item => item.Header).Should().Equal(expected);
+    }
+
+    [AvaloniaFact]
+    public void Colliding_captions_from_different_owners_use_their_Add_In_Manager_names()
+    {
+        const string otherType = "contoso";
+        var other = new AddinOrigin(otherType, "Contoso Tools") { IsComposed = true };
+        var registry = new ProjectToolchains
+        {
+            Grants =
+            [
+                Grant,
+                new RegistrationGrant(otherType, Composed: true)
+                {
+                    BuildsProjectTypes = [otherType], LanguagePackKeys = ["Str.Contoso.*"],
+                },
+            ],
+        };
+        var first = new Toolchain("compile", "Str.Acme.Compile", ToolchainBuildInput.ProjectInPlace,
+            Architecture.X64, ToolchainAvailability.Installed);
+        var second = new Toolchain("compile", "Str.Contoso.Compile", ToolchainBuildInput.ProjectInPlace,
+            Architecture.X64, ToolchainAvailability.Installed);
+        // Register each with its own type, then exercise a mixed-owner list without changing the registration grants.
+        using var firstRegistration = registry.Register(first, Type, Owner, Owner.Id);
+        using var secondRegistration = registry.Register(second, otherType, other, other.Id);
+        var otherProject = new ProjectDefinition(VBProjectType.EXE, "Inventory") { ContributedBy = otherType };
+        var entries = registry.For(project).Concat(registry.For(otherProject)).Select(toolchain => (toolchain, "Compiler"));
+
+        var headers = ToolchainMenuHeaders.Disambiguate(entries, InTreeLanguagePacks.Service(), "Str.Menu.File.MakeWith.Unavailable");
+
+        headers.Select(entry => entry.Header).Should().Equal("Compiler (Acme)", "Compiler (Contoso Tools)");
+    }
+
+    [AvaloniaFact]
+    public void Make_headers_do_not_collide_with_an_existing_caption_or_an_id_differing_only_in_case()
+    {
+        Register("first", ToolchainBuildInput.ProjectInPlace, Architecture.X64);
+        Register("First", ToolchainBuildInput.ProjectInPlace, Architecture.X64);
+        Register("third", ToolchainBuildInput.ProjectInPlace, Architecture.X64, captionKey: "Str.Acme.Other");
+
+        menu.Refresh();
+
+        var headers = menu.Makes.Select(item => item.Header).ToArray();
+        headers.Distinct(StringComparer.OrdinalIgnoreCase).Should().HaveCount(3);
+        headers[2].Should().Be("Compiler (first)");
+        menu.Choices.Select(item => item.Header).Should().Equal(headers);
     }
 
     [AvaloniaFact]
@@ -352,5 +435,65 @@ public sealed class MakeWithMenuTests : IDisposable
         menu.Makes.Select(item => item.Header).Should().Equal("Packager");
         menu.Choices.Select(item => (item.Header, item.IsChecked, item.Command.CanExecute(null))).Should().Equal(
             ("Packager", false, true), ("gone (not available)", true, false));
+    }
+
+    [AvaloniaFact]
+    public void A_suffix_does_not_read_as_a_withdrawn_choice()
+    {
+        Register("not available", ToolchainBuildInput.ProjectInPlace, Architecture.X86);
+        Register("second", ToolchainBuildInput.ProjectInPlace, Architecture.X86);
+        choices.Set(project, Owner.Id, "Compiler");
+
+        menu.Refresh();
+
+        menu.Choices.Select(item => item.Header).Should().OnlyHaveUniqueItems();
+        menu.Choices.Select(item => (item.Header, item.IsChecked, item.Command.CanExecute(null))).Should().Equal(
+            ("Compiler (not available) 2", false, true), ("Compiler (second)", false, true), ("Compiler (not available)", true, false));
+    }
+
+    [AvaloniaFact]
+    public async Task Make_With_paths_keep_the_leading_slash_in_the_toolchains_caption()
+    {
+        var first = Register("first", ToolchainBuildInput.ProjectInPlace, Architecture.X86, captionKey: "Str.Acme.Slash");
+        var second = Register("second", ToolchainBuildInput.ProjectInPlace, Architecture.X86, captionKey: "Str.Acme.Slash");
+        var third = Register("third", ToolchainBuildInput.ProjectInPlace, Architecture.X86, captionKey: "Str.Acme.NoLeadingSlash");
+        File.WriteAllText(project.AbsolutePath!, "project");
+        menu.Refresh();
+        var bar = new[] { new MenuItem { Header = "_File", Items = { new MenuItem { Header = "Make _With", ItemsSource = menu.Makes } } } };
+
+        var resolved = MenuPath.Resolve(bar, "File/Make With//usr/bin/cc (second)");
+
+        resolved.Error.Should().BeNull();
+        var command = (DelegateCommand)resolved.Command!;
+        command.Execute(resolved.CommandParameter);
+        await command.ExecutionTask!;
+        second.Builds.Should().ContainSingle();
+        first.Builds.Should().BeEmpty();
+        third.Builds.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public void A_segment_match_takes_precedence_over_a_toolchain_header_with_a_slash()
+    {
+        Register("plain", ToolchainBuildInput.ProjectInPlace, Architecture.X86);
+        Register("slash", ToolchainBuildInput.ProjectInPlace, Architecture.X86, captionKey: "Str.Acme.TrailingSlash");
+        menu.Refresh();
+        var bar = new[] { new MenuItem { Header = "_File", Items = { new MenuItem { Header = "Make _With", ItemsSource = menu.Makes } } } };
+
+        var resolved = MenuPath.Resolve(bar, "File/Make With/Compiler/");
+
+        resolved.Error.Should().BeNull();
+        resolved.Command.Should().BeSameAs(menu.Makes[0].Command);
+    }
+
+    [AvaloniaFact]
+    public void A_suffix_keeps_a_literal_trailing_underscore_in_the_caption()
+    {
+        Register("first", ToolchainBuildInput.ProjectInPlace, Architecture.X86, captionKey: "Str.Acme.Underscore");
+        Register("second", ToolchainBuildInput.ProjectInPlace, Architecture.X86, captionKey: "Str.Acme.Underscore");
+
+        menu.Refresh();
+
+        menu.Makes.Select(item => MenuPath.StripAccessKey(item.Header)).Should().Equal("Compiler_ (first)", "Compiler_ (second)");
     }
 }

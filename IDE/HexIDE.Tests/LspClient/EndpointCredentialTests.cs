@@ -39,7 +39,18 @@ public class EndpointCredentialTests
     [InlineData("ws://host/lsp?flag", "ws://host/lsp?<redacted>")]
     [InlineData("ws://host/lsp?empty=", "ws://host/lsp?empty=")]
     [InlineData("ws://user@host/", "ws://<redacted>@host/")]
-    [InlineData("ws://[::1]:9000/a@b?x=1", "ws://[::1]:9000/a@b?x=<redacted>")]
+    // An @ after the host part can be the one that ends a password holding a character that ends a host (#7917). It counts as
+    // that one, though it can be an ordinary part of a path or a value.
+    [InlineData("wss://me:abc/def@host/lsp", "wss://<redacted>@host/lsp")]
+    [InlineData("wss://me:abc/d@e/f==@host:9000/lsp?token=x", "wss://<redacted>@host:9000/lsp?token=<redacted>")]
+    [InlineData("wss://abc/def@host/lsp", "wss://<redacted>@host/lsp")]
+    [InlineData("wss://me:ab#cdef@host/lsp", "wss://<redacted>")]
+    [InlineData("wss://me:ab?cdef@host/lsp", "wss://<redacted>")]
+    [InlineData("wss://me:ab/c?d@host/lsp", "wss://<redacted>")]
+    [InlineData("wss://host:8080/lsp?token=abc@def", "wss://<redacted>")]
+    [InlineData("wss://me:pw@host/lsp?token=abc@def", "wss://<redacted>")]
+    [InlineData("wss://me:abc/def@", "wss://<redacted>@")]
+    [InlineData("ws://[::1]:9000/a@b?x=1", "ws://<redacted>@b?x=<redacted>")]
     [InlineData("ws://us er:p w@exa mple/api?token=a b", "ws://<redacted>@exa mple/api?token=<redacted>")]
     [InlineData("HTTPS://host/docs", "HTTPS://host/docs")]
     [InlineData("tcp://127.0.0.1:2087", "tcp://127.0.0.1:2087")]
@@ -59,6 +70,73 @@ public class EndpointCredentialTests
                 "a value as a parsed address shows it is found too, and a value shorter than four characters, or a "
                 + "user name, would match too much of an ordinary message");
         EndpointCredentials.Scrub("failed at ws://host/lsp", "ws://host/lsp").Should().Be("failed at ws://host/lsp");
+    }
+
+    [Fact]
+    public void Text_that_repeats_a_secret_from_either_reading_of_an_address_loses_it()
+    {
+        const string endpoint = "wss://me:abcd/efgh@host/lsp?token=longtoken";
+
+        EndpointCredentials.Scrub($"no such host in {endpoint}: abcd/efgh, longtoken", endpoint)
+            .Should().Be("no such host in wss://<redacted>@host/lsp?token=<redacted>: <redacted>, <redacted>");
+    }
+
+    // ── The same, for a password that holds what ends a host (#7917) ─────────
+
+    public static TheoryData<string> AwkwardPasswords => ["pa55/7652-word", "pa55?7652-word", "pa55#7652-word", "pa55/76/52-word=="];
+
+    private static void ShouldHoldNoPart(string? text, string because)
+    {
+        text.Should().NotBeNull(because);
+        text.Should().NotContain("pa55", because).And.NotContain("52-word", because);
+    }
+
+    [Theory, MemberData(nameof(AwkwardPasswords))]
+    public async Task A_password_that_ends_the_host_early_reaches_no_log_capture_window_or_export(string password)
+    {
+        var endpoint = $"ws://user:{password}@host.invalid:1/lsp";
+        var log = new LogRecorder<WebSocketLspTransport>();
+        await using var capture = new ConversationLog();
+        var client = new VBLspClient(new WebSocketLspTransport(endpoint, log), Substitute.For<ILogger<VBLspClient>>(), "keyed",
+            capture: capture, connectionId: "keyed");
+        await client.StartAsync(TestContext.Current.CancellationToken);
+        await client.DisposeAsync();
+        await capture.DrainAsync();
+
+        var row = capture.Snapshot("keyed").Single(e => e.Detail?.StartsWith("could not connect:", StringComparison.Ordinal) == true);
+        ShouldHoldNoPart(row.Detail, "the capture's row");
+        ShouldHoldNoPart(client.LastAttempt?.Steps.Last().Detail, "the window's last step");
+        log.Entries.Should().NotBeEmpty();
+        foreach (var entry in log.Entries.Where(e => e.Level >= LogLevel.Information))
+            ShouldHoldNoPart(entry.Text, "the log is kept at Information and attached to bug reports");
+
+        // And from a capture made before the transports masked it.
+        capture.Record("keyed", ConversationDirection.Local, ConversationEntryKind.Lifecycle, null, null, 0,
+            detail: $"could not connect: '{endpoint}' is not a valid absolute URL", fault: true);
+        var export = await ConversationExporter.ExportAsync(capture, new ConversationRedactor(new Pseudonymiser()));
+        ShouldHoldNoPart(export.Manifest, "the export's manifest");
+        ShouldHoldNoPart(export.Messages, "the export's messages");
+        foreach (var pseudonymise in new[] { true, false })
+            ShouldHoldNoPart(new ConversationRedactor(new Pseudonymiser(), pseudonymise).Body($"see {endpoint}"), "any text naming it");
+        ShouldHoldNoPart(new ConversationRedactor(new Pseudonymiser()).Endpoint(endpoint), "a copied server card");
+    }
+
+    // The row's own address, which the Language & Debug Servers window shows (#7917). The transport still gets it as typed.
+    [Theory]
+    [InlineData($"ws://user:{Password}@host:1/lsp?token={Token}", "ws://<redacted>@host:1/lsp?token=<redacted>")]
+    [InlineData("ws://user:pa55/7652-word@host:1/lsp", "ws://<redacted>@host:1/lsp")]
+    [InlineData("ws://localhost:6005/lsp", "ws://localhost:6005/lsp")]
+    public void The_servers_own_row_shows_its_address_without_the_credentials(string endpoint, string shown)
+    {
+        var factory = new LanguageServerRegistrationFactory(Substitute.For<ILoggerFactory>());
+
+        var registration = factory.Create([new LanguageServerEntry
+        {
+            Id = "keyed", DisplayName = "Keyed", Transport = "websocket", Endpoint = $" {endpoint} ", Extensions = [".x"], LanguageId = "x",
+        }]).Single();
+
+        registration.Endpoint.Should().Be(shown);
+        new LspClientRegistry([registration], Substitute.For<ILogger<LspClientRegistry>>()).Connections.Single().Endpoint.Should().Be(shown);
     }
 
     // ── The WebSocket transport's failure and log ────────────────────────────
@@ -196,12 +274,15 @@ public class EndpointCredentialTests
 
     // ── A launched server's arguments ────────────────────────────────────────
 
+    // A full path, so the start gets as far as the log: a bare name that isn't on PATH is refused before it.
+    private static readonly string NoSuchProgram = Path.Join(Path.GetTempPath(), "hexide-no-such-executable-7652");
+
     [Fact]
     public async Task A_stdio_servers_arguments_reach_the_log_only_at_debug()
     {
         var log = new LogRecorder<StdioProcessLspTransport>();
         await using var sut = new StdioProcessLspTransport(
-            new LspServerInfo("hexide-no-such-executable-7652", $"--stdio --api-key {Token}", ""), log, serverId: "keyed");
+            new LspServerInfo(NoSuchProgram, $"--stdio --api-key {Token}", ""), log, serverId: "keyed");
 
         (await sut.ConnectAsync(new SystemTextJsonFormatter(), TestContext.Current.CancellationToken)).Should().BeNull();
 
@@ -214,7 +295,7 @@ public class EndpointCredentialTests
     [InlineData("pipe")]
     public async Task A_launched_servers_arguments_reach_the_log_only_at_debug(string transport)
     {
-        var launch = new NamedPipeLaunch("hexide-no-such-executable-7652", $"--api-key {Token} \"two words\"");
+        var launch = new NamedPipeLaunch(NoSuchProgram, $"--api-key {Token} \"two words\"");
         ILogRecorder log;
         ILspTransport sut;
         if (transport == "tcp")

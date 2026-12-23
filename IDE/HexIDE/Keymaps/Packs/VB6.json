@@ -8,6 +8,7 @@
     "StepOutCommand":        "Ctrl+Shift+F8",
     "RunToCursorCommand":    "Ctrl+F8",
     "SetNextStatementCommand": "Ctrl+F9",
+    "OpenStartOnceWithCommand": "Alt+F5",
     "CallHierarchyCommand": "",
     "TypeHierarchyCommand": "",
     "FormatSelectionCommand": ""

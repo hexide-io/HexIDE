@@ -62,6 +62,7 @@ HexIDE.Addins.PackageVerificationResult.UnrecognisedRootFingerprint.get -> strin
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootFingerprint.init -> void
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootIsRetired.get -> bool
 HexIDE.Addins.PackageVerificationResult.UnrecognisedRootIsRetired.init -> void
+HexIDE.Addins.RevocationList.IsDatedAhead(System.DateTimeOffset now) -> bool
 HexIDE.Addins.RevokedSets.KeyFingerprints.get -> string![]!
 HexIDE.Addins.RevokedSets.KeyFingerprints.init -> void
 HexIDE.Addins.ServerChatToolResult.ReasonArguments.get -> object![]?
@@ -71,6 +72,17 @@ HexIDE.Addins.ServerChatToolResult.ReasonKey.init -> void
 HexIDE.IDE.BuildRunsProjectCode
 HexIDE.IDE.BuildRunsProjectCode.Runs = 0 -> HexIDE.IDE.BuildRunsProjectCode
 HexIDE.IDE.BuildRunsProjectCode.RunsNone = 1 -> HexIDE.IDE.BuildRunsProjectCode
+HexIDE.IDE.DeferredProcedure
+HexIDE.IDE.DeferredProcedure.<Clone>$() -> HexIDE.IDE.DeferredProcedure!
+HexIDE.IDE.DeferredProcedure.Deconstruct(out string! Member, out string! Text, out HexIDE.IDE.ErrorLocation Location) -> void
+HexIDE.IDE.DeferredProcedure.DeferredProcedure(string! Member, string! Text, HexIDE.IDE.ErrorLocation Location) -> void
+HexIDE.IDE.DeferredProcedure.Equals(HexIDE.IDE.DeferredProcedure? other) -> bool
+HexIDE.IDE.DeferredProcedure.Location.get -> HexIDE.IDE.ErrorLocation
+HexIDE.IDE.DeferredProcedure.Location.init -> void
+HexIDE.IDE.DeferredProcedure.Member.get -> string!
+HexIDE.IDE.DeferredProcedure.Member.init -> void
+HexIDE.IDE.DeferredProcedure.Text.get -> string!
+HexIDE.IDE.DeferredProcedure.Text.init -> void
 HexIDE.IDE.ErrorLocation
 HexIDE.IDE.ErrorLocation.Deconstruct(out string! Module, out int Line) -> void
 HexIDE.IDE.ErrorLocation.Equals(HexIDE.IDE.ErrorLocation other) -> bool
@@ -281,6 +293,7 @@ HexIDE.IDE.RunPreparation.Deconstruct(out bool CompileEverythingFirst) -> void
 HexIDE.IDE.RunPreparation.Equals(HexIDE.IDE.RunPreparation? other) -> bool
 HexIDE.IDE.RunPreparation.RunPreparation(bool CompileEverythingFirst) -> void
 HexIDE.IDE.RunStart
+HexIDE.IDE.RunStart.DeferredUntilFirstCall.get -> System.Collections.Generic.IReadOnlyList<HexIDE.IDE.DeferredProcedure!>!
 HexIDE.IDE.RunStart.Failure.get -> HexIDE.IDE.RunFailure?
 HexIDE.IDE.RunStart.Run.get -> HexIDE.IDE.IEngineRun?
 HexIDE.IDE.RunningForm
@@ -424,6 +437,7 @@ HexIDE.Language.IBracketReader.Brackets(string! source) -> System.Collections.Ge
 HexIDE.Language.IConditionalCodeReader
 HexIDE.Language.IConditionalCodeReader.DefaultTarget(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> string?
 HexIDE.Language.IConditionalCodeReader.InactiveLines(string! source, HexIDE.Language.ConditionalConstants! constants) -> System.Collections.Generic.IReadOnlyList<HexIDE.Language.LineRange>!
+HexIDE.Language.IConditionalCodeReader.InactiveLines(string! source, HexIDE.Language.ConditionalConstants! constants, System.Threading.CancellationToken stop) -> System.Collections.Generic.IReadOnlyList<HexIDE.Language.LineRange>!
 HexIDE.Language.IConditionalCodeReader.ServerGreys(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> bool
 HexIDE.Language.IDeclarationReader
 HexIDE.Language.IDeclarationReader.Declarations(string! source) -> System.Collections.Generic.IReadOnlyList<HexIDE.Lsp.Messages.DocumentSymbol!>!
@@ -882,12 +896,16 @@ HexIDE.Runtime.ProjectElements.RefusedPath.Where.init -> void
 HexIDE.Runtime.ProjectElements.RefusedPath.Written.get -> string!
 HexIDE.Runtime.ProjectElements.RefusedPath.Written.init -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
+const HexIDE.Addins.RevocationList.MaxBytes = 4194304 -> int
 override HexIDE.Addins.LibraryMember.Equals(object? obj) -> bool
 override HexIDE.Addins.LibraryMember.GetHashCode() -> int
 override HexIDE.Addins.LibraryMember.ToString() -> string!
 override HexIDE.Addins.ObjectBrowserLibrary.Equals(object? obj) -> bool
 override HexIDE.Addins.ObjectBrowserLibrary.GetHashCode() -> int
 override HexIDE.Addins.ObjectBrowserLibrary.ToString() -> string!
+override HexIDE.IDE.DeferredProcedure.Equals(object? obj) -> bool
+override HexIDE.IDE.DeferredProcedure.GetHashCode() -> int
+override HexIDE.IDE.DeferredProcedure.ToString() -> string!
 override HexIDE.IDE.ErrorLocation.GetHashCode() -> int
 override HexIDE.IDE.HostedFormRequest.Equals(object? obj) -> bool
 override HexIDE.IDE.HostedFormRequest.GetHashCode() -> int
@@ -982,6 +1000,9 @@ static HexIDE.Addins.ObjectBrowserLibrary.operator ==(HexIDE.Addins.ObjectBrowse
 static HexIDE.Addins.RevocationCheck.IsKeyRevoked(HexIDE.Addins.RevocationList! list, string? keyFingerprint) -> bool
 static HexIDE.Addins.RevocationCheck.NormalizeKeyFingerprint(string? fingerprint) -> string?
 static HexIDE.Addins.RevocationCheck.Reason(HexIDE.Addins.RevocationList! list, string? manifestHash, string? publisherId, string? intermediateId, bool isFirstParty, string? publisherKeyFingerprint, string? intermediateKeyFingerprint) -> string?
+static HexIDE.Addins.RevocationList.Read(byte[]! json, out System.Collections.Generic.IReadOnlyList<string!>! problems) -> HexIDE.Addins.RevocationList?
+static HexIDE.IDE.DeferredProcedure.operator !=(HexIDE.IDE.DeferredProcedure? left, HexIDE.IDE.DeferredProcedure? right) -> bool
+static HexIDE.IDE.DeferredProcedure.operator ==(HexIDE.IDE.DeferredProcedure? left, HexIDE.IDE.DeferredProcedure? right) -> bool
 static HexIDE.IDE.ErrorLocation.Note(System.Exception! error, string! module, int line, string? statement = null) -> bool
 static HexIDE.IDE.ErrorLocation.Of(System.Exception? error) -> HexIDE.IDE.ErrorLocation?
 static HexIDE.IDE.ErrorLocation.StatementOf(System.Exception? error) -> string?
@@ -1003,6 +1024,7 @@ static HexIDE.IDE.RunPreparation.operator !=(HexIDE.IDE.RunPreparation? left, He
 static HexIDE.IDE.RunPreparation.operator ==(HexIDE.IDE.RunPreparation? left, HexIDE.IDE.RunPreparation? right) -> bool
 static HexIDE.IDE.RunStart.Failed(HexIDE.IDE.RunFailure! failure) -> HexIDE.IDE.RunStart!
 static HexIDE.IDE.RunStart.Started(HexIDE.IDE.IEngineRun! run) -> HexIDE.IDE.RunStart!
+static HexIDE.IDE.RunStart.Started(HexIDE.IDE.IEngineRun! run, System.Collections.Generic.IEnumerable<HexIDE.IDE.DeferredProcedure!>! deferredUntilFirstCall) -> HexIDE.IDE.RunStart!
 static HexIDE.IDE.RunningForm.operator !=(HexIDE.IDE.RunningForm? left, HexIDE.IDE.RunningForm? right) -> bool
 static HexIDE.IDE.RunningForm.operator ==(HexIDE.IDE.RunningForm? left, HexIDE.IDE.RunningForm? right) -> bool
 static HexIDE.IDE.ToolchainBuildRequest.operator !=(HexIDE.IDE.ToolchainBuildRequest? left, HexIDE.IDE.ToolchainBuildRequest? right) -> bool

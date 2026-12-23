@@ -131,6 +131,11 @@ jobs:
           elif ! dotnet run --project IDE/HexIDE.AddinPacker -f net11.0 -c Release -- verify-revocations \
               --json "$dir/revocations.json" --sig "$dir/revocations.sig" --root "$root"; then
             problem="$url doesn't verify against $root, so every copy of this release ignores it and revokes nothing"
+          # Both files were written by the packer's rules, so both have a time. Anything date can't read fails here too.
+          elif ! served=$(date -u -d "$(jq -r .issuedUtc "$dir/revocations.json")" +%s) \
+              || ! shipped=$(date -u -d "$(jq -r .issuedUtc IDE/HexIDE/Addins/Trust/revocations.json)" +%s) \
+              || [ "$served" -lt "$shipped" ]; then
+            problem="$url is older than the list this release ships, so every copy would report that its checks fail (#315)"
           else
             echo "$url verifies against $root"
             exit 0

@@ -42,7 +42,13 @@ public sealed class NetworkOutputFolderTests : IDisposable
             asked.Add(call.ArgAt<string>(0));
             return answer;
         });
-        windows.ShowDialog(Arg.Any<IDialog>()).Returns(true);
+        windows.ShowDialog(Arg.Any<IDialog>()).Returns(call =>
+        {
+            if (call.Arg<IDialog>() is not HexIDE.Forms.ViewModels.ProgramPlacesViewModel question)
+                return true;
+            asked.Add(question.Sections[0].Heading);
+            return answer == MessageBoxResult.Yes;
+        });
         toolchain.BuildAsync(Arg.Any<ToolchainBuildRequest>()).Returns(call =>
         {
             touched.Add("build " + call.Arg<ToolchainBuildRequest>().Program);
@@ -173,6 +179,35 @@ public sealed class NetworkOutputFolderTests : IDisposable
         outcome.BoxOpen.Should().BeFalse();
     }
 
+    // The caller used to be told only that Make was still checking the project, after a minute (#7715).
+    [Fact]
+    public async Task While_Make_asks_about_the_folder_the_reply_says_a_security_prompt_is_open_and_not_how_to_answer_it()
+    {
+        var folder = Path.Join(Folder, "out");
+        var project = Project(folder);
+        var read = HexIDE.IO.LocalPath.Attributes;
+        HexIDE.IO.LocalPath.Attributes = path => path == folder ? throw new IOException("cannot read folder") : read(path);
+        var person = new TaskCompletionSource<MessageBoxResult>();
+        windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(person.Task);
+
+        MakeOutcomes.Stage? afterTheAnswer = null;
+        var making = Toolchain(exists: _ => { afterTheAnswer ??= MakeOutcomes.Latest!.Current; return false; }).MakeWithVb6Async(project);
+        var make = MakeOutcomes.Latest!;
+        var reply = await HexIDE.Desktop.Server.MakeReply.AwaitAsync(make, TestContext.Current.CancellationToken, TimeSpan.FromSeconds(30));
+
+        reply.Should().StartWith("Make hasn't finished: a security prompt is open").And.Contain(folder)
+            .And.Contain("their security decision");
+        reply.Should().NotContainAny("interact", "dump_visual_tree", "Yes");
+        touched.Should().BeEmpty("saying so asks nothing of the folder");
+        make.Ended.IsCompleted.Should().BeFalse("Make still waits on the person");
+
+        person.SetResult(MessageBoxResult.Yes);
+        await making;
+        Built(Path.Join(folder, "Out.exe")).Should().BeTrue("Make goes on by itself once it is allowed");
+        afterTheAnswer.Should().Be(MakeOutcomes.Stage.Started, "a prompt that has closed isn't reported as open");
+    }
+
     // A Yes makes the program there, and is remembered for that project and folder in the profile, across sessions.
     [WindowsOnlyFact]
     public async Task A_Yes_to_Make_is_remembered_in_the_profile_for_that_project_and_folder()
@@ -239,19 +274,21 @@ public sealed class NetworkOutputFolderTests : IDisposable
         OnOtherComputers.Should().BeEmpty();
     }
 
-    // A local Path32, relative or absolute, builds as before, with no question.
+    // A local Path32, relative or absolute, never gets the network question. One outside the project's folder gets
+    // ProgramPlaces' own (ProgramPlaceTests), and never both.
     [Theory]
-    [InlineData("out")]
-    [InlineData("..\\out")]
-    [InlineData("<absolute>")]
-    public async Task A_local_Path32_builds_with_no_question(string path32)
+    [InlineData("out", false)]
+    [InlineData("..\\out", true)]
+    [InlineData("<absolute>", true)]
+    public async Task A_local_Path32_builds_without_the_network_question(string path32, bool outside)
     {
+        answer = MessageBoxResult.Yes;
         var folder = path32 == "<absolute>" ? Path.Join(root, "abs") : path32;
         var project = Project(folder);
 
         (await Toolchain().MakeWithVb6Async(project)).Should().BeTrue();
 
-        asked.Should().BeEmpty();
+        asked.Should().HaveCount(outside ? 1 : 0).And.OnlyContain(question => question.StartsWith("Str.Dialog.ProgramPlace.Outside", StringComparison.Ordinal));
         touched.Should().Contain(entry => entry.StartsWith("build ", StringComparison.Ordinal));
         OnOtherComputers.Should().BeEmpty();
     }
@@ -290,6 +327,8 @@ public sealed class NetworkOutputFolderTests : IDisposable
         var project = Project(@"\\203.0.113.146\s\bin");
         var manager = Substitute.For<IProjectManager>();
         manager.LoadedProjects.Returns([project]);
+        // With no runner to make a program of, Make says so and asks nothing.
+        File.WriteAllText(Path.Join(Directory.CreateDirectory(Path.Join(root, "standalone")).FullName, Vb6ProjectMaker.StandaloneRunnerName()!), "runner");
         var service = new ProjectService(() => throw new InvalidOperationException(), windows, Substitute.For<IEventBus>(), manager,
             Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
             Substitute.For<IUserSidecarService>(), new FileBaselineStore(), strings,
@@ -308,7 +347,7 @@ public sealed class NetworkOutputFolderTests : IDisposable
     private sealed class Vb6(NetworkOutputFolderTests test, NetworkOutputConsent consent)
         : Vb6ToolchainService(Substitute.For<ILspClient>(), Substitute.For<IEventBus>(), test.windows, test.strings,
             new CodeTrust(test.windows, test.strings, _ => false), new ProjectRunRecords(Path.Join(test.root, "profile")),
-            TestMakers.Vb6WithMaker(Path.GetTempPath(), test.toolchain), consent, new BuildGuard())
+            TestMakers.Vb6WithMaker(Path.GetTempPath(), test.toolchain), consent, new BuildGuard(), Substitute.For<IProjectManager>())
     {
         internal override void StartExe(string exePath) => test.started.Add(exePath);
     }

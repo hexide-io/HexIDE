@@ -344,6 +344,47 @@ Matching SHALL use a case-insensitive substring of the property name, independen
 - **THEN** the full property lists return, preserving category expansion state
 
 
+### Requirement: The Properties window shows which property is selected
+
+The Properties window SHALL draw the selected property's name in the theme's highlight colours, in both tabs, and every other
+name as an ordinary cell. A read-only row's name SHALL follow the same rule, and its value SHALL stay greyed.
+
+#### Scenario: Select a property
+
+- **WHEN** the user selects `Caption`
+- **THEN** its name is drawn in the highlight, and no other property's is
+
+### Requirement: The Properties window keeps its selected property
+
+The Properties window SHALL keep the same property selected when another control that has one of its name is selected, and when
+the filter changes and the property still matches. That includes a read-only row. A click in the window SHALL reach the row
+under the pointer, whichever window had the focus before.
+
+#### Scenario: Select another control
+
+- **GIVEN** `Caption` is selected for `Command1`
+- **WHEN** the user selects `Command2` on the designer
+- **THEN** `Caption` is still selected, and text typed on the designer edits `Command2`'s
+
+#### Scenario: Select a control of another type
+
+- **GIVEN** `BorderStyle` is selected for `Form1`
+- **WHEN** the user selects a Label on the designer
+- **THEN** the Label's own `BorderStyle` is selected
+
+#### Scenario: Select a control that doesn't have the property
+
+- **GIVEN** `BorderStyle` is selected for `Form1`
+- **WHEN** the user selects a CommandButton on the designer, and then a Label
+- **THEN** `Caption` is selected for both, as
+  [VB6 does](../../../docs/vb6-fidelity-oracle/which-property-is-selected-for-another-control.md)
+
+#### Scenario: Click a property from the designer
+
+- **GIVEN** the designer has the focus
+- **WHEN** the user clicks `BorderStyle` in the Properties window
+- **THEN** `BorderStyle` is selected by that click
+
 ### Requirement: Unmodelled properties remain visible and read-only
 
 The Properties window SHALL append a greyed read-only row for each raw property carried by the

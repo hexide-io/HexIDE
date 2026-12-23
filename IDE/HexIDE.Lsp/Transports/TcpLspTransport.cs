@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using HexIDE.Processes;
 using Microsoft.Extensions.Logging;
 using StreamJsonRpc;
+using HexIDE.Shared;
 
 namespace HexIDE.Lsp;
 
@@ -112,6 +113,7 @@ public sealed class TcpLspTransport : ILspTransport
         LastFailure = null;
         string? arguments = null;
         string[]? argumentList = null;
+        _fillDirectory = _fillUri = null;
         if (_launch?.ArgumentList is { } list)
         {
             var resolved = new List<string>();
@@ -171,6 +173,13 @@ public sealed class TcpLspTransport : ILspTransport
             }
             _stream = _client.GetStream();
         }
+        catch (ToolStartException refused)
+        {
+            LastFailure = $"could not start '{_launch!.FileName}': {refused.Message}";
+            _logger.LogWarning("{Failure}.", LastFailure);
+            await DisposeAsync();
+            return null;
+        }
         catch (Exception ex)
         {
             LastFailure = $"could not establish TCP '{_endpoint}'{LaunchCwdForMessage()}: {ex.Message}";
@@ -196,6 +205,10 @@ public sealed class TcpLspTransport : ILspTransport
             && string.IsNullOrEmpty(address.UserInfo) && address.AbsolutePath is "" or "/"
             && string.IsNullOrEmpty(address.Query) && string.IsNullOrEmpty(address.Fragment);
     }
+
+    // What {workspaceDir} and {workspaceUri} become for this start, where the arguments ask for them.
+    private string? _fillDirectory;
+    private string? _fillUri;
 
     private string? ResolveArguments(string configured)
     {
@@ -229,12 +242,12 @@ public sealed class TcpLspTransport : ILspTransport
                 return null;
             }
 
-            arguments = arguments.Replace("{workspaceUri}", uri, StringComparison.Ordinal);
+            _fillUri = uri;
         }
 
-        return wantsDir
-            ? arguments.Replace("{workspaceDir}", directory, StringComparison.Ordinal)
-            : arguments;
+        // Put in by ToolStart as the server's started, since how depends on what reads the arguments.
+        if (wantsDir) _fillDirectory = directory;
+        return arguments;
     }
 
     private string WorkingDirectory() =>
@@ -251,22 +264,11 @@ public sealed class TcpLspTransport : ILspTransport
         if (_launch is null)
             return;
 
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = _launch.FileName,
-            Arguments = argumentList is null ? WithPort(arguments ?? _launch.Arguments) : "",
-            WorkingDirectory = WorkingDirectory(),
-            UseShellExecute = false,
-            CreateNoWindow = true,
-
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-        };
-
-        if (argumentList is not null)
-            foreach (var argument in argumentList) startInfo.ArgumentList.Add(WithPort(argument));
-        if (_launch.Environment is not null)
-            foreach (var (key, value) in _launch.Environment) startInfo.Environment[key] = value;
+        var startInfo = ToolStart.Info(_launch.FileName, WithPort(arguments ?? _launch.Arguments),
+            argumentList is null ? null : [.. argumentList.Select(WithPort)], WorkingDirectory(),
+            _launch.Environment?.Select(variable => KeyValuePair.Create(variable.Key, (string?)variable.Value)), _fillDirectory, _fillUri);
+        startInfo.RedirectStandardError = true;
+        startInfo.RedirectStandardOutput = true;
 
         _launchCwd = startInfo.WorkingDirectory;
 

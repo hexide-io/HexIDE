@@ -132,5 +132,41 @@ public sealed class NamedFormFormatTests : IDisposable
         toolbox.Components.Should().Contain(c => c.VBTypeName == "MSComctlLib.ListView");
     }
 
+    // What the add-in gives goes on a line of its own, and its file is looked for by name (#7797).
+    [AvaloniaTheory]
+    [InlineData("MSCOMCTL.OCX", 2, 0, true)]
+    [InlineData("Größe (1).ocx", 65535, 65535, true)]
+    [InlineData("MSCOMCTL.OCX\r\nStartup=X", 2, 0, false)]
+    [InlineData("MSCOMCTL.OCX\n", 2, 0, false)]
+    [InlineData("a\u2028b.ocx", 2, 0, false)]
+    [InlineData("a\"b.ocx", 2, 0, false)]
+    [InlineData(@"..\Acme.ocx", 2, 0, false)]
+    [InlineData("sub/Acme.ocx", 2, 0, false)]
+    [InlineData(@"\\192.0.2.1\share\Acme.ocx", 2, 0, false)]
+    [InlineData("C:Acme.ocx", 2, 0, false)]
+    [InlineData("NUL.ocx", 2, 0, false)]
+    [InlineData("", 2, 0, false)]
+    [InlineData(null, 2, 0, false)]
+    [InlineData("MSCOMCTL.OCX", 65536, 0, false)]
+    [InlineData("MSCOMCTL.OCX", 2, -1, false)]
+    public async Task A_component_is_left_out_unless_its_file_is_a_plain_name_and_its_version_fits(string? file, int major, int minor, bool kept)
+    {
+        using var registration = types.Register(new AddinProjectType("Probe")
+        {
+            FileNames = ["*.probe"], OpenAsync = (_, _, _) => throw new NotSupportedException(),
+        }, Origin);
+        var guid = new Guid("831FDD16-0C5C-11D2-A9FC-0000F8754DA1");
+
+        var (project, problems) = await Build(new AddinProjectContent("Test")
+        {
+            Components = [new AddinProjectComponent { Guid = guid, Major = major, Minor = minor, FileName = file! }],
+        });
+
+        project.UnknownPreSectionLines.Should().HaveCount(kept ? 1 : 0);
+        problems.Should().HaveCount(kept ? 0 : 1);
+        if (kept) project.ObjectReferences.Should().ContainSingle().Which.File.Should().Be(file);
+        else problems[0].Should().Contain("{831FDD16-0C5C-11D2-A9FC-0000F8754DA1}");
+    }
+
     public void Dispose() => Directory.Delete(directory, true);
 }

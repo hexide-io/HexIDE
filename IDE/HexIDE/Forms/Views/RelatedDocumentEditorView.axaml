@@ -3,11 +3,11 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+             xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
              xmlns:input="clr-namespace:Avalonia.Labs.Input"
              xmlns:vb="clr-namespace:HexIDE"
              xmlns:viewModels="clr-namespace:HexIDE.Forms.ViewModels"
              xmlns:avaloniaEdit="https://github.com/avaloniaui/avaloniaedit"
-             xmlns:classic="clr-namespace:Classic.Avalonia.Theme;assembly=Classic.Avalonia.Theme"
              mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="400"
              x:DataType="viewModels:RelatedDocumentEditorViewModel"
              x:Name="Root"
@@ -47,7 +47,7 @@
 
         <!-- Foreground is set explicitly: unhighlighted text otherwise falls back to a default that is
              dark-on-dark under a dark theme, which left the body of a Markdown file barely legible. -->
-        <classic:ClassicBorderDecorator BorderStyle="Sunken" BorderThickness="2">
+        <chrome:Bevel Shape="Sunken" BorderThickness="2">
             <avaloniaEdit:TextEditor Name="TextEditor"
                                      IsReadOnly="{CompiledBinding !!LoadError}"
                                      FontFamily="Consolas,Courier New,Monospace"
@@ -68,6 +68,6 @@
                     </MenuFlyout>
                 </avaloniaEdit:TextEditor.ContextFlyout>
             </avaloniaEdit:TextEditor>
-        </classic:ClassicBorderDecorator>
+        </chrome:Bevel>
     </DockPanel>
 </UserControl>

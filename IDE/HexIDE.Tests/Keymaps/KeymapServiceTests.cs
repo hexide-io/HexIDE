@@ -8,6 +8,8 @@ using AwesomeAssertions.Execution;
 using HexIDE.Forms.ViewModels.Options;
 using HexIDE.IDE;
 using HexIDE.Keymaps;
+using HexIDE.Localization;
+using HexIDE.Tests.Sidecar;
 
 namespace HexIDE.Tests.Keymaps;
 
@@ -44,10 +46,12 @@ public sealed class KeymapServiceTests : IDisposable
         using var stream = AssetLoader.Open(new Uri("avares://HexIDE/Keymaps/Packs/Default.json"));
         var pack = JsonSerializer.Deserialize(stream, KeymapJsonContext.Default.KeymapPackRecord)!;
         pack.Bindings.Should().NotBeNull().And.NotBeEmpty();
+        // The keymap's bindings, not the commands' factory gestures: Alt+F5 is Default's own (#7635).
+        var applied = new KeymapService(_directory).GetPackBindings("Default");
         using var scope = new AssertionScope();
         foreach (var (name, text) in pack.Bindings!)
         {
-            CommandKeyMapping.Table.Should().ContainKey(name);
+            applied.Should().ContainKey(name);
             var expected = string.IsNullOrEmpty(text) ? [] : new[] { KeyGesture.Parse(text) };
             if (OperatingSystem.IsMacOS() && name != nameof(ApplicationCommands.CompleteWordCommand))
             {
@@ -60,7 +64,7 @@ public sealed class KeymapServiceTests : IDisposable
                 if (name == nameof(ApplicationCommands.ToggleFoldCommand))
                     expected = [];
             }
-            CommandKeyMapping.Table[name].Gestures.Where(g => name != nameof(ApplicationCommands.BreakProjectCommand)
+            applied[name].Where(g => name != nameof(ApplicationCommands.BreakProjectCommand)
                 || g.Key != Key.Cancel).Should().Equal(expected, "{0} must match Default.json", name);
         }
     }
@@ -75,6 +79,162 @@ public sealed class KeymapServiceTests : IDisposable
         CommandKeyMapping.Table.Keys.Should().BeEquivalentTo(commands.Keys);
         foreach (var (name, command) in commands)
             CommandKeyMapping.Table[name].Should().BeSameAs(command);
+    }
+
+    // Guard rows, with main's column measured: under each built-in keymap, Alt+F5 starts with VB6 on main and opens Start Once
+    // With here, and nothing else has it (#7635). A built-in pack added later joins these rows.
+    [AvaloniaTheory]
+    [InlineData("Default")]
+    [InlineData("VB6")]
+    public void EachBuiltInKeymapOpensStartOnceWithOnAltF5(string keymap)
+    {
+        var service = new KeymapService(_directory);
+        var gesture = new KeyGesture(Key.F5, KeyModifiers.Alt);
+
+        service.Apply(keymap);
+
+        service.ActiveKeymap.Should().Be(keymap);
+        service.AvailableKeymaps.Should().Equal("Default", "VB6");
+        CommandKeyMapping.Table.Where(pair => pair.Value.Gestures.Contains(gesture))
+            .Select(pair => pair.Key).Should().Equal(nameof(ApplicationCommands.OpenStartOnceWithCommand));
+    }
+
+    // The built-in keymaps bind Alt+F5 themselves: a custom pack starts without it, one that can't be read falls back to
+    // Default with it, and the baseline Options shows agrees with what is applied (#7635).
+    [AvaloniaFact]
+    public void ACustomPackStartsWithoutTheBuiltInKeymapsAltF5()
+    {
+        File.WriteAllText(Path.Combine(_directory, "Custom.json"),
+            """{"name":"Custom","bindings":{"RunWithVb6Command":"","SelectAllCommand":"Alt+F5"}}""");
+        File.WriteAllText(Path.Combine(_directory, "Broken.json"), "{");
+        var gesture = new KeyGesture(Key.F5, KeyModifiers.Alt);
+        const string open = nameof(ApplicationCommands.OpenStartOnceWithCommand);
+        var service = new KeymapService(_directory);
+        string[] Bound() => CommandKeyMapping.Table.Where(pair => pair.Value.Gestures.Contains(gesture))
+            .Select(pair => pair.Key).ToArray();
+
+        service.GetPackBindings("Default")[open].Should().Equal(gesture);
+        service.GetPackBindings("Custom")[open].Should().BeEmpty();
+
+        service.Apply("Custom");
+        Bound().Should().Equal(nameof(ApplicationCommands.SelectAllCommand));
+        service.Apply("Broken");
+        service.ActiveKeymap.Should().Be("Default");
+        Bound().Should().Equal(open);
+        new KeymapService(_directory).GetPackBindings("Custom")[open].Should().BeEmpty(
+            "a service made while Default is applied doesn't take its Alt+F5 for a factory gesture");
+    }
+
+    // A retired command's binding is dropped, not moved (#7635): the shortcut goes back to what it means without the binding,
+    // and the status bar names it once with where the action lives now.
+    [AvaloniaTheory]
+    [InlineData("RunWithVb6Command", "OpenStartOnceWithCommand", "Run ▸ Start Once With")]
+    [InlineData("MakeWithVb6Command", "OpenMakeWithCommand", "File ▸ Make With")]
+    public void RetiredOverrideIsDroppedAndNamedOnce(string retired, string replacement, string where)
+    {
+        var gesture = new KeyGesture(Key.M, ApplicationCommands.CopyCommand.Gestures.Single().KeyModifiers | KeyModifiers.Shift);
+        WriteOverrides($"\"{retired}\":\"{gesture}\"");
+        var service = new KeymapService(_directory);
+        using var log = new CapturedLog();
+        service.Apply("Default");
+
+        CommandKeyMapping.Table.Where(pair => pair.Value.Gestures.Contains(gesture)).Should().BeEmpty("the binding was dropped");
+        CommandKeyMapping.Table[replacement].Gestures.Should().NotContain(gesture);
+        service.LoadOverrides().Should().BeEmpty("Options doesn't carry a retired name, so its next save leaves it out");
+
+        var status = Substitute.For<IStatusBarService>();
+        var settingsPath = Path.Combine(_directory, "settings.json");
+        service.ReportMigrationNoticesTo(new SettingsService(settingsPath), status, RetiredLocalization());
+        status.Received(1).SetTemporaryMessage($"Shortcut {gesture} was retired. Use {where}.", Arg.Any<TimeSpan>());
+        log.Messages.Should().Contain(message => message.Contains("Dropped retired shortcut", StringComparison.Ordinal)
+            && message.Contains(retired, StringComparison.Ordinal) && message.Contains(gesture.ToString(), StringComparison.Ordinal));
+
+        status.ClearReceivedCalls();
+        var reopened = new KeymapService(_directory);
+        reopened.Apply("Default");
+        reopened.ReportMigrationNoticesTo(new SettingsService(settingsPath), status, RetiredLocalization());
+        CommandKeyMapping.Table[replacement].Gestures.Should().NotContain(gesture);
+        status.DidNotReceiveWithAnyArgs().SetTemporaryMessage(default!, default);
+    }
+
+    [AvaloniaFact]
+    public void RetiredDiskPackBindingIsDroppedAndNamedOnce()
+    {
+        File.WriteAllText(Path.Combine(_directory, "Custom.json"),
+            """{"name":"Custom","bindings":{"MakeWithVb6Command":"Shift+F12"}}""");
+        var service = new KeymapService(_directory);
+        service.GetPackBindings("Custom").Should().NotContainKey("MakeWithVb6Command")
+            .And.ContainKey("OpenMakeWithCommand").WhoseValue.Should().BeEmpty("Make With has no default shortcut");
+
+        service.Apply("Custom");
+        CommandKeyMapping.Table["OpenMakeWithCommand"].Gestures.Should().BeEmpty();
+        var status = Substitute.For<IStatusBarService>();
+        service.ReportMigrationNoticesTo(new SettingsService(Path.Combine(_directory, "settings.json")), status,
+            RetiredLocalization());
+        status.Received(1).SetTemporaryMessage("Shortcut Shift+F12 was retired. Use File ▸ Make With.", Arg.Any<TimeSpan>());
+    }
+
+    // The same retired binding in a pack and in the overrides is named once.
+    [AvaloniaFact]
+    public void RetiredBindingInPackAndOverridesIsNamedOnce()
+    {
+        File.WriteAllText(Path.Combine(_directory, "Custom.json"),
+            """{"name":"Custom","bindings":{"RunWithVb6Command":"Shift+F12"}}""");
+        WriteOverrides("\"RunWithVb6Command\":\"Shift+F12\"");
+        var service = new KeymapService(_directory);
+        var status = Substitute.For<IStatusBarService>();
+
+        service.Apply("Custom");
+        service.ReportMigrationNoticesTo(new SettingsService(Path.Combine(_directory, "settings.json")), status,
+            RetiredLocalization());
+
+        status.Received(1).SetTemporaryMessage(Arg.Any<string>(), Arg.Any<TimeSpan>());
+    }
+
+    [AvaloniaFact]
+    public async Task RetiredNoticesAreShownAndRecordedOneAtATime()
+    {
+        WriteOverrides("\"RunWithVb6Command\":\"Alt+F8\",\"MakeWithVb6Command\":\"Shift+F12\"");
+        var settingsPath = Path.Combine(_directory, "settings.json");
+        var settings = new SettingsService(settingsPath);
+        var status = Substitute.For<IStatusBarService>();
+        const string first = "Shortcut Alt+F8 was retired. Use Run ▸ Start Once With.";
+        const string second = "Shortcut Shift+F12 was retired. Use File ▸ Make With.";
+        var recordedBeforeDisplay = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Read what reached the status bar and verify settings at the point the second notice is shown.
+        status.When(s => s.SetTemporaryMessage(second, Arg.Any<TimeSpan>())).Do(_ => recordedBeforeDisplay.SetResult(
+            new SettingsService(settingsPath).HasKeymapMigrationNotice("MakeWithVb6Command:Shift+F12")));
+        var service = new KeymapService(_directory);
+        service.ReportMigrationNoticesTo(settings, status, RetiredLocalization());
+        service.Apply("Default");
+
+        status.Received(1).SetTemporaryMessage(first, Arg.Any<TimeSpan>());
+        status.Received(1).SetTemporaryMessage(Arg.Any<string>(), Arg.Any<TimeSpan>());
+        new SettingsService(settingsPath).HasKeymapMigrationNotice("RunWithVb6Command:Alt+F8").Should().BeTrue();
+        new SettingsService(settingsPath).HasKeymapMigrationNotice("MakeWithVb6Command:Shift+F12").Should().BeFalse();
+
+        (await recordedBeforeDisplay.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken)).Should().BeFalse();
+        status.Received(1).SetTemporaryMessage(second, Arg.Any<TimeSpan>());
+        status.Received(2).SetTemporaryMessage(Arg.Any<string>(), Arg.Any<TimeSpan>());
+        new SettingsService(settingsPath).HasKeymapMigrationNotice("MakeWithVb6Command:Shift+F12").Should().BeTrue();
+    }
+
+    // A file naming a retired command with a malformed gesture is refused as a whole, as for any command.
+    [Fact]
+    public void ParseOverridesRefusesAMalformedRetiredGesture() =>
+        FluentActions.Invoking(() => KeymapService.ParseOverrides(
+                """{"bindings":{"RunWithVb6Command":"NotAKey","CopyCommand":"Ctrl+Q"}}"""))
+            .Should().Throw<ArgumentException>();
+
+    private static ILocalizationService RetiredLocalization()
+    {
+        var localization = Substitute.For<ILocalizationService>();
+        localization.GetString("Str.StatusBar.KeyBindingRetired").Returns("Shortcut {0} was retired. Use {1}.");
+        localization.GetString("Str.Menu.Run").Returns("_Run");
+        localization.GetString("Str.Menu.Run.StartWith").Returns("Start Once _With");
+        localization.GetString("Str.Menu.File").Returns("_File");
+        localization.GetString("Str.Menu.File.MakeWith").Returns("Make _With");
+        return localization;
     }
 
     [AvaloniaTheory]
@@ -161,7 +321,10 @@ public sealed class KeymapServiceTests : IDisposable
         service.ActiveKeymap.Should().Be("Default");
         foreach (var (name, command) in CommandKeyMapping.Table)
         {
-            var expected = _gestures[name].ToList();
+            // The factory gestures, and the one Default adds to them (#7635).
+            var expected = name == nameof(ApplicationCommands.OpenStartOnceWithCommand)
+                ? [new KeyGesture(Key.F5, KeyModifiers.Alt)]
+                : _gestures[name].ToList();
             if (OperatingSystem.IsWindows() && name == nameof(ApplicationCommands.BreakProjectCommand)
                 && !expected.Any(g => g.Key == Key.Cancel))
                 expected.Add(new KeyGesture(Key.Cancel, expected.Single(g => g.Key == Key.Pause).KeyModifiers));

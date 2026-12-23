@@ -15,6 +15,10 @@ SHALL build the program and run it (#3412). The engine SHALL say first whether i
 reach it when it doesn't. It SHALL say why it refuses to start, if it does, before the run is claimed. A failure to build
 SHALL come back as a failed start, and SHALL NOT be thrown.
 
+An engine that starts a program without some of its procedures, because they don't compile and it leaves each error to the
+procedure's first call, SHALL be able to say which with the start: each one's name, its error's words, and the module and
+line (#7297). The IDE SHALL show nothing for them, as VB6 shows nothing.
+
 #### Scenario: A project with no startup object
 - **WHEN** F5 starts a project the engine refuses, because it has no startup object
 - **THEN** the refusal is shown, and no run is claimed and nothing is torn down

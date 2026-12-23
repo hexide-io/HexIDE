@@ -5,30 +5,32 @@
              xmlns:tools="clr-namespace:HexIDE.Tools"
              xmlns:HexIDE="clr-namespace:HexIDE"
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+             xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
              xmlns:controls="clr-namespace:HexIDE.Controls"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:DataType="tools:FormLayoutToolViewModel"
              x:Class="HexIDE.Tools.FormLayoutToolView">
-    <ClassicBorderDecorator BorderStyle="Sunken" BorderThickness="2"
-                            Background="{DynamicResource {x:Static commonControls:SystemColors.WindowBrushKey}}"
-                            Padding="20">
+    <chrome:Bevel Shape="Sunken" BorderThickness="2"
+                  Background="{DynamicResource {x:Static commonControls:SystemColors.WindowBrushKey}}"
+                  Padding="20">
         <controls:ProportionPanel Proportion="{CompiledBinding ScreenAspectRatio}">
             <DockPanel>
-                <ClassicBorderDecorator BorderStyle="Raised"
-                                        BorderThickness="2"
-                                        DockPanel.Dock="Bottom"
-                                        Height="8" Margin="55,-2"
-                                        Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}" />
+                <chrome:Bevel Shape="Window"
+                              BorderThickness="2"
+                              DockPanel.Dock="Bottom"
+                              Height="8" Margin="55,-2"
+                              Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}" />
 
                 <Border BorderThickness="1"
                         BorderBrush="{DynamicResource {x:Static commonControls:SystemColors.ControlDarkBrushKey}}">
-                    <ClassicBorderDecorator BorderStyle="Raised"
-                                            BorderThickness="2"
-                                            Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
-                                            Padding="10,6">
-                        <ClassicBorderDecorator BorderStyle="Sunken" BorderThickness="3"
-                                                Background="{DynamicResource {x:Static commonControls:SystemColors.DesktopBrushKey}}">
-                        <Canvas x:Name="ScreenCanvas" ClipToBounds="True">
+                    <chrome:Bevel Shape="Window"
+                                  BorderThickness="2"
+                                  Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}"
+                                  Padding="10,6">
+                        <chrome:Bevel Shape="Sunken" BorderThickness="3">
+                        <!-- Its background is the screen's, so that it starts where the screen does, not at the bevel's edge. -->
+                        <Canvas x:Name="ScreenCanvas" ClipToBounds="True"
+                                Background="{DynamicResource {x:Static commonControls:SystemColors.DesktopBrushKey}}">
                             <Border IsVisible="{CompiledBinding HasForm}"
                                     Canvas.Left="{CompiledBinding ThumbLeft}"
                                     Canvas.Top="{CompiledBinding ThumbTop}"
@@ -51,10 +53,10 @@
                                 </Border>
                             </Border>
                         </Canvas>
-                    </ClassicBorderDecorator>
-                    </ClassicBorderDecorator>
+                    </chrome:Bevel>
+                    </chrome:Bevel>
                 </Border>
             </DockPanel>
         </controls:ProportionPanel>
-    </ClassicBorderDecorator>
+    </chrome:Bevel>
 </UserControl>

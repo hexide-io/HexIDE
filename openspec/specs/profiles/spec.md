@@ -53,6 +53,7 @@ deep merging or persisting unedited defaults.
 
 ### Requirement: Profiles can name a default F5 runner
 A manifest MAY specify `defaultRunner` as an add-in launch key in the form `<add-in id>/<title>`.
+The first slash ends the id, in which a slash is written `%2F` and a percent sign `%25`. The title is written as it is.
 The loader SHALL refuse a non-string value with `InvalidType` and a key without non-blank text on
 both sides of the first slash with `InvalidValue`. A valid key SHALL be retained in the session's profile
 snapshot even when the launch is unavailable. Built-in profiles SHALL omit this member.

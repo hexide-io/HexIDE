@@ -35,6 +35,7 @@ public sealed class VBCommonDialog : Control, ICSharpPropertyBag, ICSharpAsyncPr
     private const int AllowMultiselect = 0x200;   // cdlOFNAllowMultiselect
     private const int Explorer = 0x80000;        // cdlOFNExplorer
     private const int OverwritePrompt = 0x2;       // cdlOFNOverwritePrompt
+    private const int NoChangeDir = 0x8;           // cdlOFNNoChangeDir
     private const int PathMustExist = 0x800;       // cdlOFNPathMustExist
     private const int FileMustExist = 0x1000;      // cdlOFNFileMustExist
     private const int ExtensionDifferent = 0x400; // cdlOFNExtensionDifferent
@@ -46,6 +47,8 @@ public sealed class VBCommonDialog : Control, ICSharpPropertyBag, ICSharpAsyncPr
     };
 
     internal IBasicStandardLibrary host;
+    /// <summary>The program's files, whose current folder an accepted file dialog moves (#7870).</summary>
+    internal VbFiles? Files { get; set; }
     private string fileName = "", fileTitle = "", filter = "", dialogTitle = "", defaultExt = "", initDir = "", fontName = "";
     private short filterIndex;
     private short maxFileSize = 260, copies = 1, fromPage, toPage, min, max, orientation = 1, helpCommand;
@@ -282,6 +285,10 @@ public sealed class VBCommonDialog : Control, ICSharpPropertyBag, ICSharpAsyncPr
             return;
         }
 
+        // The current folder moves to the file's, unless Flags says not to (measured), so `Open dlg.FileTitle` finds it.
+        if ((flags & NoChangeDir) == 0)
+            Files?.FollowFileDialog(System.IO.Path.GetDirectoryName(answer.Path) ?? "");
+
         var path = answer.Path;
         var multiple = answer.AdditionalPaths is { Count: > 0 };
         if (multiple)
@@ -315,12 +322,13 @@ public sealed class VBCommonDialog : Control, ICSharpPropertyBag, ICSharpAsyncPr
             flags |= ExtensionDifferent;
         fileName = path;
         fileTitle = title;
-        if (answer.FilterIndex is { } chosen)
+        // With no filter it comes back 0, though it was set to 1, and with one filter 1 (measured).
+        if (filters.Count < 2 || answer.FilterIndex is not null)
         {
-            filterIndex = (short)chosen;
+            filterIndex = filters.Count < 2 ? (short)filters.Count : (short)answer.FilterIndex!.Value;
             filterIndexUnknown = false;
         }
-        else if (filters.Count > 1)
+        else
             filterIndexUnknown = true;
     }
 

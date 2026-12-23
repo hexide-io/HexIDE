@@ -63,17 +63,17 @@ public partial class ComponentsViewModel : ObservableObject, IDialog
         Title = localization?.GetString("Str.Dialog.Components.Title") ?? "Components";
 
         var referenced = project.ObjectReferences.ToList();
-        foreach (var library in componentRegistry.Libraries.OrderBy(l => l.Description, StringComparer.OrdinalIgnoreCase))
+        foreach (var library in componentRegistry.Libraries.OrderBy(l => l.Pinned().Description, StringComparer.OrdinalIgnoreCase))
         {
-            var row = new ComponentsComponentViewModel(library.Description, library.File, library)
+            var row = new ComponentsComponentViewModel(library.Pinned().Description, library.Pinned().File, library)
             {
-                IsSelected = referenced.Any(r => library.IsNamedBy(r)),
+                IsSelected = referenced.Any(library.Pinned().IsNamedIn),
             };
             row.PropertyChanged += OnRowChanged;
             allControls.Add(row);
         }
         // A control library the project references that HexIDE doesn't implement: listed, checked, and not to be changed here.
-        foreach (var other in referenced.Where(r => !componentRegistry.Libraries.Any(library => library.IsNamedBy(r))))
+        foreach (var other in referenced.Where(r => !componentRegistry.Libraries.Any(library => library.Pinned().IsNamedIn(r))))
             allControls.Add(new ComponentsComponentViewModel(
                 string.Format(localization?.GetString("Str.Dialog.Components.NotImplemented") ?? "{0} (not implemented in HexIDE)", other.File),
                 other.File, library: null) { IsSelected = true });
@@ -93,7 +93,7 @@ public partial class ComponentsViewModel : ObservableObject, IDialog
 
     /// <summary>Whether a form of the project holds a control of <paramref name="library"/>: its header names the library.</summary>
     public bool IsInUse(IControlLibrary library) =>
-        project.Forms.Any(f => f.ObjectReferences.Any(library.IsNamedBy));
+        project.Forms.Any(f => f.ObjectReferences.Any(library.Pinned().IsNamedIn));
 
     private bool restoring;
 
@@ -132,11 +132,11 @@ public partial class ComponentsViewModel : ObservableObject, IDialog
         {
             if (row.Library is not { } library)
                 continue;
-            var isReferenced = referenced.Any(library.IsNamedBy);
+            var isReferenced = referenced.Any(library.Pinned().IsNamedIn);
             if (row.IsSelected && !isReferenced)
-                project.AddObjectLine(library.ProjectLine);
+                project.AddObjectLine(library.Pinned().ProjectLine);
             else if (!row.IsSelected && isReferenced && !IsInUse(library))
-                project.RemoveObjectReference(library.Guid);
+                project.RemoveObjectReference(library.Pinned().Guid);
         }
         OnPropertyChanged(nameof(Controls));
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime.Components;
@@ -59,7 +60,7 @@ public abstract class PropertyClass
         }
         else if (PropertyType == typeof(double))
         {
-            if (double.TryParse(value, out var typedValue))
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var typedValue))
             {
                 o = typedValue;
                 return true;
@@ -70,7 +71,7 @@ public abstract class PropertyClass
         }
         else if (PropertyType == typeof(int))
         {
-            if (int.TryParse(value, out var typedValue))
+            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var typedValue))
             {
                 o = typedValue;
                 return true;
@@ -109,7 +110,8 @@ public abstract class PropertyClass
         }
         else if (PropertyType.IsEnum)
         {
-            if (int.TryParse(value, out var typedValue) && Enum.IsDefined(PropertyType, typedValue))
+            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var typedValue)
+                && Enum.IsDefined(PropertyType, typedValue))
             {
                 o = Enum.ToObject(PropertyType, typedValue);
                 return true;

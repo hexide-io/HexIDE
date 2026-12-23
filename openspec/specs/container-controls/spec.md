@@ -20,10 +20,6 @@ cleanly, and is quietly a different form — a failure the developer discovers w
 product, with no way back. That asymmetry is why the last requirement here refuses rather than repairs: a
 refused save is recoverable, and a plausible-looking wrong file is not.
 
-> **Known divergence.** "Carried controls cannot be placed on a form or MDI child" is still not met inside a Toolbar. A
-> carried control saved there inside a class with no child host, such as a CommandButton, runs on the form's canvas
-> rather than refusing. Only a file VB6 didn't write reaches it. Tracked in [#7594](https://github.com/hexide-io/HexIDE/issues/7594).
-
 ## Requirements
 ### Requirement: A control's position SHALL be measured from its container
 Where a control is held by a container, the IDE SHALL treat its position as measured from that container's
@@ -110,8 +106,10 @@ controls that happen to overlap it.
 - **WHEN** a program reads Enabled on an UpDown in a Frame or PictureBox saved disabled, or on a FlatScrollBar in a Frame saved disabled
 - **THEN** it reads False in Form_Load and after Show
 - **AND** enabling every container above it exposes the control's own Enabled value
+- **AND** the same reads apply to a loaded Animation, Toolbar or MonthView wherever the runtime supports its placement
 
-[VB6 SP6 measurements](https://github.com/hexide-io/HexIDE/pull/7662).
+[VB6 SP6 measurements for the UpDown and FlatScrollBar](https://github.com/hexide-io/HexIDE/pull/7662),
+[and for the Animation, Toolbar and MonthView](https://github.com/hexide-io/HexIDE/pull/7716).
 
 #### Scenario: Assigning Enabled inside a disabled container
 - **WHEN** a program assigns a contained control's Enabled while a container above it is disabled

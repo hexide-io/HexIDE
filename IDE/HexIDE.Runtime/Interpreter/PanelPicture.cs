@@ -24,6 +24,8 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
 
     internal bool SaveLayoutUnmeasured { get; init; }
     internal bool FromCursor { get; init; }
+    /// <summary>A resource group's icon, whose picture is 32 by 32 whatever its image's own size (#3969).</summary>
+    internal bool FromResource { get; }
     internal bool HasInvertingPixels { get; init; }
 
     // The LoadPicture sources measured for PictureBox.Picture and Image.Picture (oracle PR #6578).
@@ -36,6 +38,7 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
 
     // #7581 measured the Palette picture's Handle.
     internal bool AmbientPalette { get; init; }
+    internal bool EmptyLoadPicture { get; private init; }
 
     /// <summary>The pixel size a PNG's IHDR declares, for one that doesn't decode (#4967); null for any other picture.</summary>
     private Avalonia.PixelSize? DeclaredSize { get; init; }
@@ -61,6 +64,7 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     internal PanelPicture(byte[] file, bool resourceIcon = false)
     {
         FileBytes = file;
+        FromResource = resourceIcon;
         bitmap = new(() =>
         {
             // A picture holding a PNG was let in by FromFile's png, so it is drawn (#4967).
@@ -253,6 +257,22 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         }
         if (selected < 0) selected = 6;
         return truncated < 0 || truncated == selected ? selected : -1;
+    }
+
+    /// <summary>An icon file cut down to the one image VB6 takes from it (#4623, #4748), or null when it can't be read.</summary>
+    internal static byte[]? SelectedIcon(byte[] file)
+    {
+        if (SelectIconEntry(file, cursor: false) is not (>= 0 and var selected)) return null;
+        if (BitConverter.ToUInt16(file, 4) == 1) return file;
+        var length = (int)BitConverter.ToUInt32(file, selected + 8);
+        var start = (int)BitConverter.ToUInt32(file, selected + 12);
+        var single = new byte[22 + length];
+        file.AsSpan(0, 4).CopyTo(single);
+        single[4] = 1;
+        file.AsSpan(selected, 12).CopyTo(single.AsSpan(6));
+        single[18] = 22;
+        file.AsSpan(start, length).CopyTo(single.AsSpan(22));
+        return single;
     }
 
     private static byte[] LoadPictureIcon(byte[] file, bool cursor, out bool hasInvertingPixels)
@@ -465,7 +485,7 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     {
         // Clearing with LoadPicture() keeps an AutoSize PictureBox's dimensions (#922).
         if (args.Count == 0)
-            return new Vb6Value(new PanelPicture([]) { ControlPictureIdentityMeasured = true });
+            return new Vb6Value(new PanelPicture([]) { ControlPictureIdentityMeasured = true, EmptyLoadPicture = true });
         if (args.Count != 1 || args[0].Type != Vb6Value.ValueType.String || args[0].Value is not string { Length: > 0 } path)
             throw new NotImplementedException("This LoadPicture argument combination is unmeasured (#4882)");
         try
