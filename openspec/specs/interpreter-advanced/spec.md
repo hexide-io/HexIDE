@@ -159,6 +159,22 @@ registry as execution reaches them, and SHALL NOT depend on any resolution perfo
 - **WHEN** a name cannot be resolved
 - **THEN** the failure is raised as a runtime error when that statement executes, not before the program runs
 
+#### Scenario: A Type field or procedure result names a Type
+- **WHEN** allocating a scalar or array field of a Type, or the result of a Function or Property Get
+- **THEN** the interpreter SHALL resolve the name from the module that declares that Type or procedure
+- **AND** an unqualified name takes the module's own Type or Enum first, then a unique visible Public Type
+- **AND** a library's Enum, such as `VbMsgBoxResult` or `VBA.VbMsgBoxResult`, makes the field or result a Long
+- **AND** a module qualifier selects the named module and checks visibility
+- **AND** nested Types resolve their fields from their own declaring modules
+
+#### Scenario: Code reads an Enum-qualified member
+- **WHEN** a standard module, class or form reads a member through its Enum name in a procedure, Const or array bound
+- **THEN** the interpreter SHALL use the Enum visible from that code's module
+- **AND** another module's Private Enum cannot supply the member or hide an in-box Enum
+- **AND** qualifying the Enum with another module's name still requires that Enum to be Public
+
+The field, result and Enum cases are measured in [#8021](https://github.com/hexide-io/HexIDE/issues/8021).
+
 Resolving at execution is what an interpreter does, and it keeps this side of the boundary: a registry
 consulted as a call happens is execution machinery, whereas the same information computed ahead of time in
 order to check a program would be the bound model this engine deliberately does not build. The visible

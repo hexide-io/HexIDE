@@ -746,6 +746,11 @@ moves it here (#3364). The *Missed* section keeps its own fixed entries, as the 
 - *Deferred, reclassified from Walled:* ~~**Private `Type`/`Enum` module scoping**~~ — **FIXED (#208)**: `BasicInterpreter.TryResolveType` applies the
   procedure rule to Types (the declaring module's own first, then other modules' Public ones, two foreign
   Publics "Ambiguous name detected"), and the pre-pass keeps Private Enums apart.
+  [#8021](https://github.com/hexide-io/HexIDE/issues/8021) and #7981 extend that lookup to record fields,
+  function and property results, and qualified Enum reads. Each nested Type resolves fields from its own
+  declaring module. The issue records the measurements for standard modules, classes and forms.
+  HexIDE still runs `Module2.kA` and `Module2.pMax` where the Enum or Const is Private in Module2, and a Function
+  `As Module2.Point` where Point is. VB6 refuses each as it compiles (measured).
 - *Partial:* ~~**ChDir / ChDrive**~~ — **FIXED 2026-08-03**, oracle-pinned. (Audit nit corrected: they never applied the
   side-effect — the string-unpack always failed — so both *always* threw. Now: ChDir coerces the arg to a path,
   mapping any failure to Path Not Found (76); ChDrive uses the first char as the drive letter — empty = no-op,
