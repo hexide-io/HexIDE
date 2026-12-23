@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -602,5 +603,30 @@ public sealed class CodeTrust
         }
         var line = shown.ToString().TrimEnd();
         return line.Length <= most ? line : HiddenText.Cut(line, most - 1) + "…";
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with nothing left out, whatever its length. A project or launch file can come from anywhere, so
+    /// a character that would start a line, reorder the text or not show at all is written as its code, such as [U+202E].
+    /// </summary>
+    internal static string Whole(string text)
+    {
+        var shown = new StringBuilder(text.Length);
+        var index = 0;
+        foreach (var (rune, hidden) in HiddenText.Read(text))
+        {
+            // Half a surrogate pair is read as U+FFFD, so its own code comes from the text.
+            var code = rune == Rune.ReplacementChar ? text[index] : rune.Value;
+            index += rune.Utf16SequenceLength;
+            if (code == ' ' || !hidden && code == rune.Value && IsPlain(Rune.GetUnicodeCategory(rune)))
+                shown.Append(rune.ToString());
+            else
+                shown.Append("[U+").Append(code.ToString("X4", CultureInfo.InvariantCulture)).Append(']');
+        }
+        return shown.ToString();
+
+        static bool IsPlain(UnicodeCategory category) => category is not (UnicodeCategory.Control or UnicodeCategory.Format
+            or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.SpaceSeparator
+            or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned);
     }
 }

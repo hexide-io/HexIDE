@@ -312,6 +312,21 @@ internal sealed class ProjectToolchains
         public ToolchainBuildInput BuildInput =>
             Call(registration, () => Inner.BuildInput, ToolchainBuildInput.ProjectInPlace, nameof(BuildInput));
 
+        // Fails closed: a throw goes on to the caller, which builds nothing.
+        public IReadOnlyList<string> SwitchesToAgree(string projectFile)
+        {
+            try
+            {
+                return Inner.SwitchesToAgree(projectFile) ?? [];
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Project toolchains: SwitchesToAgree threw in the toolchain {Toolchain} of {Addin} ({AddinId}); nothing is built",
+                    registration.Id, registration.Owner.Title, registration.Owner.Id);
+                throw;
+            }
+        }
+
         public async Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request)
         {
             ArgumentNullException.ThrowIfNull(request);
