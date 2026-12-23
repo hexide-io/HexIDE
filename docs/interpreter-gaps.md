@@ -482,8 +482,9 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   Friend previously followed Public visibility because a single project has no outside clients. The probe showed
   that calls and reads through Object or Variant raise 438 for Private and Friend members, including inside the class.
   An early-bound call or read from outside the class or through Me to a Private member raises VB6's compile error at execution.
-  Friend members remain accessible through the class's own type within the project. Direct member assignments and
-  early-bound Private access to another instance from inside its class remain unmeasured for this rule.
+  Friend members remain accessible through the class's own type within the project. A store into a
+  member with no accessor for it runs its Get or Function, and the result takes the value ([#7910](https://github.com/hexide-io/HexIDE/issues/7910)).
+  Early-bound Private access to another instance from inside its class remains unmeasured for this rule.
   [VB6 measurements](vb6-fidelity-oracle/a-classs-private-and-friend-members-called-from-outside.md).
 
 ### Found while auditing — bugs, not classification

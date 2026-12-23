@@ -164,8 +164,7 @@ Functions, and `DoIt` a Public Sub. The columns are what they return. "Stored" m
 - **The Get or the Function runs first,** except where the table says it doesn't.
 - **It runs twice** for the 438s of `o.P(1)` and `o.PI(1)`, and once for `o.P`.
 - **`o.DoIt = 5` is 450,** and the Sub doesn't run.
-- **An index left over goes to a property's result, and not to a Function's.** `o.P(1) = 5` reached the indexed default, and
-  `o.Fn(1) = 5` didn't.
+- **An index left over goes to a property's result.** `o.P(1) = 5` reached the indexed default's Let, and `o.Fn(1) = 5` only its Get.
 
 **The rest,** none of which ran anything unless it says so:
 
@@ -198,3 +197,72 @@ Functions, and `DoIt` a Public Sub. The columns are what they return. "Stored" m
 
 **Not measured:** a Public variable holding an array, stored into through an index; an event's name; a member read from another
 project's class.
+
+### Storing through a Get, by what it returns (2026-12-23, #7910, `/make`, native and p-code, SP6)
+
+**The question.** `x.P = 5`, where `P` has a Get and no Let, runs the Get and stores in what it returns. What does each kind of
+result do with the value, and does it matter whether `x` is declared as the class or `As Object`?
+
+**The probe.** 242 statements, each alone in a Sub under `On Error Resume Next`, or in a project of its own where VB6 wouldn't compile
+it. `P` and `PI(ByVal i As Long)` are Variant Gets, `PO` one `As Object`, and `Fn` and `F1(ByVal i As Long)` Variant Functions. Both
+builds agreed on every line, and so did `As Object` and `As Variant`.
+
+| What the Get returns | early-bound, `x As C1` | late-bound |
+|---|---|---|
+| 7 | 424 | 451 |
+| Nothing | 91 | 438 |
+| an object with no default member | 438 | 438 |
+| one whose default has a Public Let | stored | stored |
+| one whose default has a Get, and its Let is Private, Friend or missing | the default's Get runs, then 451 | the same |
+| one whose default needs an index | 449 | 449 |
+| one whose default is a Public variable | stored | stored |
+| one that implements `IFoo` and has a default of its own | its own takes the value | the same |
+
+`x.P = 5`, `x.PO = 5`, `x.PI(1) = 5` and `x.F1(1) = 5` all go by that table. So does `x.Fn = 5` early-bound. **Late-bound, `o.Fn = 5` is
+450 and `Fn` doesn't run.**
+
+**With an index the Get doesn't take,** `x.P(1) = 5`, or `x.Fn(1) = 5`:
+
+| What the Get returns | early-bound | late-bound |
+|---|---|---|
+| 7 | **13** | 451 |
+| Nothing | 91 | 438 |
+| an object with no default member | 438 | 438 |
+| one whose default needs an index, and has a Let | its Let runs with 1 and 5 | the same for a Get. **For a Function, the default's Get runs, then 451** |
+| any other default | its Get runs, then 451 | the same |
+
+**Where the result has a type,** `Property Get PD() As DLet`, or a Function:
+
+| Statement, early-bound | Result |
+|---|---|
+| `x.PD = 5`; an interface, `PF As IFoo` | the class's default takes it; the interface's does, not the object's own |
+| the default's Let is Friend | stored. Late-bound it's 451 |
+| the default's Let is Private | its Get runs, then 451 |
+| the default has no Let | compile error, "Invalid use of property" |
+| the default needs an index, and none is given | compile error, "Argument not optional" |
+| `x.PD(1) = 5`, a default with no index | its Get runs, then **13**. Late-bound it's 451 |
+| `x.PL = 5` and `x.PL(1) = 5`, `PL As Long` | compile error, "Can't assign to read-only property" |
+| `x.FL = 5`, a Function `As Long` | compile error, "Function call on left-hand side of assignment must return Variant or Object" |
+
+**Other members, early-bound:**
+
+| Statement | Compile error |
+|---|---|
+| `x.DoIt = 5`, `Set x.DoIt = d`, a Sub | "Expected Function or variable" |
+| `x.PI = 5`, with its index left out; `x.Mk(1) = 5`, a Sub that takes two | "Argument not optional" |
+| `x.SO = 5`, a Set and nothing else; `x = x.LO`, a Let and nothing else | "Invalid use of property" |
+| `x.Foo(1) = 5`, `Set x.Foo(1) = d`, `Set x.App = d`, none of them members | "Method or data member not found" |
+
+**`Set x.M = d`, early-bound, where `M` has no Property Set:**
+
+| `M` | Result |
+|---|---|
+| a Get or a Function returning a Variant or an Object | it runs. 450 if it returned an object, and **424** if it returned Empty |
+| anything with another type, or only a Let | compile error, "Invalid use of property" |
+
+Late-bound it's 450, and nothing runs.
+
+**Late-bound, by the number of arguments:** too few are 449 and too many 450, and nothing runs.
+
+**What it shows.** The first step is early- or late-bound, as `x` is. The second, into a Variant or an Object result, is always late-bound:
+that's why a Friend or a missing Let is 451 there, whatever `x` is.

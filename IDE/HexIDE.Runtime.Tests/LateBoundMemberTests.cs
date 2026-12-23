@@ -257,17 +257,30 @@ public class LateBoundMemberTests : BaseVBTestFixture
             "Err " + error, x == "Empty" ? "Empty " : x]);
     }
 
+    // The rows above hold only the error for these two. This is what they store.
+    [Theory]
+    [InlineData("o.Pub = 5", "Integer 5")]
+    [InlineData("Set o.Pub = d", "ClsDef True")]
+    public async Task A_Public_variable_takes_the_store(string statement, string holds)
+    {
+        await RunWith("Object", "0", statement
+            + "\nIf IsObject(c.Pub) Then Debug.Print TypeName(c.Pub) & \" \" & (c.Pub Is d) Else Debug.Print TypeName(c.Pub) & \" \" & c.Pub");
+
+        AssertDebugLog([holds, "Err 0", "String unset"]);
+    }
+
     // Measured in the same program: `Call .Foo(…)` finds the With's object, as `.Foo` does. It raised 91.
     [Theory]
-    [InlineData("With o: Call .Foo: End With", "438")]
-    [InlineData("With o: .Foo: End With", "438")]
-    [InlineData("With o: Call .Mk(1, Nothing): End With", "0")]
-    [InlineData("With c: Call .Mk(1, Nothing): End With", "0")]
-    public async Task A_Call_inside_a_With(string statement, string error)
+    [InlineData("With o: Call .Foo: End With", "438", "get P; Integer")]
+    [InlineData("With o: .Foo: End With", "438", "get P; Integer")]
+    [InlineData("With o: Call .Mk(1, Nothing): End With", "0", "get P; Nothing")]
+    [InlineData("With c: Call .Mk(1, Nothing): End With", "0", "get P; Nothing")]
+    public async Task A_Call_inside_a_With(string statement, string error, string after)
     {
-        await RunWith("Object", "0", statement);
+        // Mk decides what P gives back, so P says whether it ran.
+        await RunWith("Object", "0", statement + ": Dim e: e = Err.Number: Debug.Print TypeName(c.P): Err.Number = e");
 
-        AssertDebugLog(["Err " + error, "String unset"]);
+        AssertDebugLog([.. after.Split("; ").Select(line => new Vb6Value(line)), "Err " + error, "String unset"]);
     }
 
     // Early-bound, VB6 finds these out as it compiles. HexIDE raises the same compile error when it reaches the statement.
@@ -281,6 +294,9 @@ public class LateBoundMemberTests : BaseVBTestFixture
     [InlineData("c.Elsewhere = 1")]
     [InlineData("Set c.Elsewhere = d")]
     [InlineData("x = c.Elsewhere")]
+    [InlineData("c.Elsewhere(1) = 5")]
+    [InlineData("Set c.Elsewhere(1) = d")]
+    [InlineData("Set c.App = c")]
     public async Task An_early_bound_member_the_class_does_not_have_is_a_compile_error(string statement)
     {
         Func<Task> run = () => RunWith("Object", "0", statement);

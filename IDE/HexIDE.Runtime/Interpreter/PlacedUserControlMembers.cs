@@ -75,12 +75,23 @@ internal static class PlacedUserControlMembers
         instance.ClassDef is { Kind: InterpreterModuleKind.Class, HostedControl: false } && RuntimeScale.IsLateBound(reference);
 
     /// <summary>
-    /// Whether a class's instance has no variable or constant of its own called <paramref name="name"/>. Its environment also
-    /// finds other modules' Public names, which are no members of the class.
+    /// Whether a class has no variable of its own called <paramref name="name"/>. Its instance's environment also finds other
+    /// modules' Public names and the program's own objects, such as App, which are no members of the class.
     /// </summary>
     internal static bool LacksOwnVariable(VbObject instance, string name) =>
-        instance.ClassDef is { Kind: InterpreterModuleKind.Class, HostedControl: false }
-        && !instance.InstanceEnv.TryGetOwnVariableLocation(name, out _);
+        instance.ClassDef is { Kind: InterpreterModuleKind.Class, HostedControl: false } && !DeclaresVariable(instance, name);
+
+    private static bool DeclaresVariable(VbObject instance, string name)
+    {
+        var declared = instance.ClassDef.PrePass;
+        return declared.PublicVariables.Contains(name) || declared.PrivateVariables.Contains(name)
+            || declared.WithEventsNames.Contains(name) || declared.ModuleConsts.ContainsKey(name);
+    }
+
+    /// <summary>Whether a class declares <paramref name="name"/> itself, as a variable, a constant, a procedure or a property.</summary>
+    internal static bool Declares(VbObject instance, string name) =>
+        DeclaresVariable(instance, name) || instance.ClassDef.PrePass.Properties.ContainsKey(name)
+        || instance.ClassDef.PrePass.Procedures.ContainsKey(name);
 
     internal static void RefuseNonPublicClassMember(VbObject instance, ProcedureInfo procedure, ParserRuleContext? context = null)
     {

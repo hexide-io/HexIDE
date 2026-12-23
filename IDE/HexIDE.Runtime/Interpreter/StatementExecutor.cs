@@ -3769,7 +3769,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 if (variable.Value is not VbObject vobj)
                     throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-                if (await LetLateBoundMember(variable, vobj, members[0], value, context))
+                if (await LetLateBoundMember(variable, vobj, members[0], value, context)
+                    || await LetEarlyBoundMember(variable, vobj, members[0], value, context))
                     return default;
                 if (MemberHasArgs(members[0]))
                 {
@@ -3832,7 +3833,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     return default;
                 }
                 if (PlacedUserControlMembers.LacksOwnVariable(vobj, fieldName))
-                    throw BasicInterpreter.NoSuchMember(variable, vobj, fieldName, context);
+                    throw new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, fieldName);
                 interpreter.NoteMemberAccess(vobj, fieldName, currentModule.Name, context.Start.Line);
                 if (!interpreter.TryReadNow(vobj.InstanceEnv, fieldName, out var isField, out var oldFieldLet, out var isFieldNeed))
                     (isField, oldFieldLet) = await interpreter.ReadVariableAfter(vobj.InstanceEnv, fieldName, isFieldNeed!);
@@ -5470,6 +5471,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var setMember = chainMembers[^1];
             await RefuseLateBoundSet(target, targetObj, setMember, context);
+            await RefuseEarlyBoundSet(target, targetObj, setMember, context);
             if (MemberHasArgs(setMember))
             {
                 var propertyName = VbInterface.ResolveMember(target, targetObj, UdtFieldName(setMember));
@@ -5496,7 +5498,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return ControlFlow.Nothing;
             }
             if (PlacedUserControlMembers.LacksOwnVariable(targetObj, fieldName))
-                throw BasicInterpreter.NoSuchMember(target, targetObj, fieldName, context);
+                throw new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, fieldName);
             // Raw object-field write: refcount the field slot (AddRef new before Release old, as for a plain var).
             interpreter.NoteMemberAccess(targetObj, fieldName, currentModule.Name, context.Start.Line);
             if (!interpreter.TryReadNow(targetObj.InstanceEnv, fieldName, out var setField, out var oldField, out var setFieldNeed))

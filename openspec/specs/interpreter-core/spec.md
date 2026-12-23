@@ -1561,6 +1561,9 @@ program that never fails.
 - **WHEN** a class's Public member is stored in, set or read through an `Object` or a Variant, and has no accessor for it
 - **THEN** a Property with only a Get SHALL be run, and the value stored in the returned object's default member, as measured
 - **AND** otherwise it SHALL raise 450, or 451 where the Get ran and what it returned can't take the value (#7910)
+- **AND** through a variable of the class's own type the Get, or a Function, SHALL be run the same way, and what it returned SHALL be
+  91 for Nothing and 424 for a value
+- **AND** only an accessor that the result shows SHALL take the value: a Private or a Friend Let never does through an `Object`
 
 #### Scenario: The line an error was raised on
 - **WHEN** an error is raised on line 20 of a numbered procedure or below it with no number between, or in a procedure
