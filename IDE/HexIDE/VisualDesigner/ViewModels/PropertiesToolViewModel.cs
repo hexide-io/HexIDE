@@ -268,7 +268,10 @@ public partial class PropertiesToolViewModel : Tool
     {
         var module = currentModule!;
         var proposed = value as string;
-        var refusal = !ProjectNaming.IsValidName(proposed)
+        // Nothing in a plain file says its name, so there's nothing for a rename to change (#7797).
+        var refusal = module.IsPlainText && proposed != module.Name
+            ? string.Format(localization.GetString("Str.ContributedProject.PlainModuleRename"), module.Name)
+            : !ProjectNaming.IsValidName(proposed)
             ? string.Format(localization.GetString("Str.Naming.Msg.NotAVb6Name"), proposed)
             : ProjectNaming.IsNameTaken(module.Owner, proposed!, DocumentIdentity.For(module))
                 ? string.Format(localization.GetString("Str.Naming.Msg.DocumentNameTaken"), proposed)

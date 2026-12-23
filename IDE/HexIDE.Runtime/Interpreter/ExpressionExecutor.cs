@@ -2626,6 +2626,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             if (current.Value is VbUdt)
                 return await GetUdtField(current, members[i..], ctx);
+            // #7699 (oracle PR #7721) measured hPal on a direct Ambient.Palette read. Let the Palette read
+            // resolve first so an unsupported Ambient host still refuses. Ambient held in an Object or a Variant wasn't
+            // measured, and nor was the Palette, so those reads keep their refusal.
+            var readsPaletteHandle = current.Value is VBUserControl.Ambient && !IsLateBoundMemberRead(current) && i + 1 < members.Length
+                && IsBareMember(members[i], "Palette") && IsBareMember(members[i + 1], "hPal");
             // A member reached through a Variant is late-bound, and its result is a Variant's whatever the member is
             // declared as (measured, #987: `vo.P * 7000` with `Property Get P() As Integer` returning 5 is 35000 through
             // `Dim vo`, and 6 through `Dim o As Foo`; `With vo: .P` is the same).
@@ -2633,10 +2638,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // As Control variables and array elements have the same read semantics (#7539).
             var lateBound = IsLateBoundMemberRead(current);
             current = await ResolveMemberIndexed(current, members[i], ctx);
+            if (readsPaletteHandle)
+                throw new VBRunTimeException(ctx, new VBStandardError(-2147467259, "Method '~' of object '~' failed"));
             if (lateBound)
                 current = current.AsVariant();
         }
         return current;
+
+        static bool IsBareMember(VB6Parser.ICS_S_MemberCallContext member, string name) =>
+            member.iCS_S_VariableOrProcedureCall() is { } call && call.typeHint() is null && call.dictionaryCallStmt() is null
+            && call.ambiguousIdentifier().CachedText().Equals(name, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static bool IsLateBoundMemberRead(Vb6Value receiver) => BasicInterpreter.IsLateBound(receiver)

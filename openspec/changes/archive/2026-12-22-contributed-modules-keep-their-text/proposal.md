@@ -15,7 +15,7 @@ This is the first slice of [#4132](https://github.com/hexide-io/HexIDE/issues/41
   names VB6's form format. Any other is plain text, saved as the user sees it.
 - **Plain text is read as UTF-8 where it's valid UTF-8,** and in the host's code page otherwise.
 - **A contributed project opens whether or not VB6's type is registered.**
-- **A component's file name is checked** before it goes into an `Object` line, as a control library's is (#7735).
+- **A component's file name is checked** before it goes into an `Object` line.
 - **`AddinProjectType.Format` stays first-party for good,** and its remarks say why.
 
 ## Capabilities

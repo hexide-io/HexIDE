@@ -50,6 +50,15 @@ internal static class MakeReply
         + "may be on another computer. Whether to use it is their security decision. Make goes on by itself if they allow it, "
         + "after this reply; if they decline, it stops there, and the next Make asks again.";
 
+    /// <summary>
+    /// The reply while Make waits on the security prompt before it writes <paramref name="files"/>, some of them outside their
+    /// project's folder. It doesn't say how to answer either.
+    /// </summary>
+    internal static string AskingPlaces(IReadOnlyList<string> files) =>
+        "Make hasn't finished: a security prompt is open, asking the person whether to write where the project file says, outside "
+        + "the project's folder (" + string.Join(", ", files) + "). Whether to is their security decision. Make goes on by itself if "
+        + "they allow it, after this reply; if they decline, nothing is written, and the next Make asks again.";
+
     public static async Task<string> AwaitAsync(MakeOutcomes.Make make, CancellationToken ct, TimeSpan? limit = null)
     {
         var wait = limit ?? Limit;
@@ -64,6 +73,8 @@ internal static class MakeReply
                 return AskingTrust(files);
             if (make.Current == MakeOutcomes.Stage.AskingFolder && make.InStage >= PickerGrace && make.AskedFolder is { } folder)
                 return AskingFolder(folder);
+            if (make.Current == MakeOutcomes.Stage.AskingPlaces && make.InStage >= PickerGrace && make.AskedPlaces is { } places)
+                return AskingPlaces(places);
             if (Environment.TickCount64 >= deadline)
                 return $"Make hasn't finished after {wait.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s, and "
                        + (make.Current == MakeOutcomes.Stage.Writing

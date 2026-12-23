@@ -108,6 +108,36 @@ public class ToolbarSerializationTests
         form.Components[0].GetPropertyOrDefault(FormDeserializer.CarriedRuntimeControlCountProperty).Should().Be(carriedCount);
     }
 
+    // Each of several held side toolbars is aligned, so every other one is refused for it, and a control inside a toolbar
+    // counts for that toolbar as well.
+    [Theory]
+    [InlineData(2, "", 2)]
+    [InlineData(3, "", 3)]
+    [InlineData(1, "Align = 1", 1)]
+    [InlineData(1, "Align = 0", 0)]
+    public void Held_side_toolbars_answer_for_each_other_and_for_what_they_hold(int toolbars, string heldProperty, int warnings)
+    {
+        var sink = new Sink();
+        var held = HeldToolbar(3).TrimEnd();
+        if (heldProperty.Length > 0)
+            held = held[..held.LastIndexOf("End", StringComparison.Ordinal)] + $"   Begin VB.PictureBox Held1\n      {heldProperty}\n   End\nEnd";
+        LoadHeldToolbar(held, sink, otherControls: string.Join("\n", Enumerable.Repeat(held, toolbars - 1)));
+        sink.UnknownControls.Should().HaveCount(warnings);
+    }
+
+    // Looking through the form for each toolbar made one with thousands take minutes to open (#7932).
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(3, 1)]
+    [InlineData(4, 1)]
+    public void A_form_s_aligned_controls_are_looked_for_once_however_many_toolbars_ask(int align, int searches)
+    {
+        var reader = new FormDeserializer();
+        LoadHeldToolbar(HeldToolbar(align), new Sink(), otherControls: string.Join("\n", Enumerable.Repeat(HeldToolbar(align), 20)), reader: reader);
+        reader.AlignedControlSearches.Should().Be(searches);
+    }
+
     // #7467 leaves the button-width and row-height checks to F5.
     [Theory]
     [InlineData(0, "Height = 420", "Height = 375")]
@@ -158,7 +188,8 @@ public class ToolbarSerializationTests
             """;
     }
 
-    private static FormDefinition LoadHeldToolbar(string toolbar, Sink sink, string rootProperties = "", string otherControls = "")
+    private static FormDefinition LoadHeldToolbar(string toolbar, Sink sink, string rootProperties = "", string otherControls = "",
+        FormDeserializer? reader = null)
     {
         var source = $$"""
             VERSION 5.00
@@ -171,7 +202,7 @@ public class ToolbarSerializationTests
             End
             Attribute VB_Name = "Form1"
             """;
-        return new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink)!;
+        return (reader ?? new FormDeserializer()).Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink)!;
     }
 
     // #7310, ta1 in docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md and se2 in

@@ -444,9 +444,9 @@ public static partial class DistributionDescriptor
             throw Refuse(file, $"'{member}' is longer than {maximum} characters", "Str.Startup.Descriptor.TextLength", member, maximum);
 
         // Hidden characters include the bidirectional overrides, which could make a name read as something else.
-        foreach (var rune in text.EnumerateRunes())
+        foreach (var (rune, hidden) in HiddenText.Read(text))
         {
-            if (HiddenText.IsHidden(rune) || (Rune.IsControl(rune) && !(allowNewlines && rune.Value == '\n')))
+            if (hidden || (Rune.IsControl(rune) && !(allowNewlines && rune.Value == '\n')))
                 throw Refuse(file, $"'{member}' contains a control or format character", "Str.Startup.Descriptor.ControlCharacter", member);
         }
     }

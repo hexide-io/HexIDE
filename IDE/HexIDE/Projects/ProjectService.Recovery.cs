@@ -112,7 +112,7 @@ public partial class ProjectService
         }
         else
         {
-            var (header, body) = FormatOf(module.Owner).SplitModule(content.Text, module.Kind);
+            var (header, body) = FormatOf(module.Owner, module).SplitModule(content.Text, module.Kind);
             module.RecordOriginalHeader(header);
             module.UpdateCode(body);
         }

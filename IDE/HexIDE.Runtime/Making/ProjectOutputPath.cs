@@ -1,7 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using HexIDE.IO;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
@@ -10,11 +10,6 @@ namespace HexIDE.Runtime.Making;
 
 internal static class ProjectOutputPath
 {
-    // A .vbp may override the output name:  ExeName32="MyApp.exe"  (value may be unquoted).
-    private static readonly Regex ExeName32Regex = new(
-        @"^\s*ExeName32\s*=\s*""?([^""\r\n]+?)""?\s*$",
-        RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
     /// <summary>
     /// The field that fails the file-name check, and what it holds, or null when the check passes (#5622).
     /// <c>ExeName32</c> names the program. Without it the <c>.vbp</c> file names the program, and the guard
@@ -50,8 +45,7 @@ internal static class ProjectOutputPath
         if (name is not null)
         {
             // Read the quoted path exactly as the serializer does, then resolve on the host filesystem.
-            foreach (var raw in project.UnknownPreSectionLines.Select(line => line.Item2)
-                         .Concat((project.ExtensionTail ?? "").ReplaceLineEndings("\n").Split('\n')))
+            foreach (var raw in PreservedLines(project))
             {
                 if (Vb6ProjectPaths.ItemLineFile(raw) is not { } file
                     || !file.Key.Equals(Vb6ProjectPaths.MakePathKey, StringComparison.OrdinalIgnoreCase))
@@ -78,21 +72,28 @@ internal static class ProjectOutputPath
     // A .vbp may specify ExeName32="Foo.exe". Otherwise VB6 names the output after the .vbp file (#6647).
     // ExeName32 is a top-level .vbp key, preserved verbatim among the unparsed
     // lines (and, defensively, scanned in the preserved section tail too).
-    private static string? ResolveOutputExeName(ProjectDefinition project)
-    {
-        foreach (var (_, raw) in project.UnknownPreSectionLines)
-        {
-            var m = ExeName32Regex.Match(raw);
-            if (m.Success && m.Groups[1].Value.Trim() is { Length: > 0 } name)
-                return name;
-        }
-        if (project.ExtensionTail is { } tail)
-        {
-            var m = ExeName32Regex.Match(tail);
-            if (m.Success && m.Groups[1].Value.Trim() is { Length: > 0 } name)
-                return name;
-        }
-        return null;
-    }
+    private static string? ResolveOutputExeName(ProjectDefinition project) =>
+        PreservedLines(project).Select(ExeName32Of).FirstOrDefault(name => name is not null);
 
+    private static IEnumerable<string> PreservedLines(ProjectDefinition project) =>
+        project.UnknownPreSectionLines.Select(line => line.Item2)
+            .Concat((project.ExtensionTail ?? "").ReplaceLineEndings("\n").Split('\n'));
+
+    /// <summary>
+    /// The name an <c>ExeName32="MyApp.exe"</c> line gives, or null for any other line, an empty name, or one with a quote
+    /// inside it. The quotes may be missing. Read by position: an expression took minutes over a long run of spaces (#7934).
+    /// </summary>
+    internal static string? ExeName32Of(string line)
+    {
+        var equals = line.IndexOf('=');
+        if (equals < 0 || !line.AsSpan(0, equals).Trim().Equals("ExeName32", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var value = line.AsSpan(equals + 1).Trim();
+        if (value.StartsWith('"'))
+            value = value[1..];
+        if (value.EndsWith('"'))
+            value = value[..^1];
+        value = value.Trim();
+        return value.IsEmpty || value.Contains('"') ? null : value.ToString();
+    }
 }

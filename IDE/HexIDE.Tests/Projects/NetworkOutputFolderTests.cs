@@ -42,7 +42,13 @@ public sealed class NetworkOutputFolderTests : IDisposable
             asked.Add(call.ArgAt<string>(0));
             return answer;
         });
-        windows.ShowDialog(Arg.Any<IDialog>()).Returns(true);
+        windows.ShowDialog(Arg.Any<IDialog>()).Returns(call =>
+        {
+            if (call.Arg<IDialog>() is not HexIDE.Forms.ViewModels.ProgramPlacesViewModel question)
+                return true;
+            asked.Add(question.Sections[0].Heading);
+            return answer == MessageBoxResult.Yes;
+        });
         toolchain.BuildAsync(Arg.Any<ToolchainBuildRequest>()).Returns(call =>
         {
             touched.Add("build " + call.Arg<ToolchainBuildRequest>().Program);
@@ -268,19 +274,21 @@ public sealed class NetworkOutputFolderTests : IDisposable
         OnOtherComputers.Should().BeEmpty();
     }
 
-    // A local Path32, relative or absolute, builds as before, with no question.
+    // A local Path32, relative or absolute, never gets the network question. One outside the project's folder gets
+    // ProgramPlaces' own (ProgramPlaceTests), and never both.
     [Theory]
-    [InlineData("out")]
-    [InlineData("..\\out")]
-    [InlineData("<absolute>")]
-    public async Task A_local_Path32_builds_with_no_question(string path32)
+    [InlineData("out", false)]
+    [InlineData("..\\out", true)]
+    [InlineData("<absolute>", true)]
+    public async Task A_local_Path32_builds_without_the_network_question(string path32, bool outside)
     {
+        answer = MessageBoxResult.Yes;
         var folder = path32 == "<absolute>" ? Path.Join(root, "abs") : path32;
         var project = Project(folder);
 
         (await Toolchain().MakeWithVb6Async(project)).Should().BeTrue();
 
-        asked.Should().BeEmpty();
+        asked.Should().HaveCount(outside ? 1 : 0).And.OnlyContain(question => question.StartsWith("Str.Dialog.ProgramPlace.Outside", StringComparison.Ordinal));
         touched.Should().Contain(entry => entry.StartsWith("build ", StringComparison.Ordinal));
         OnOtherComputers.Should().BeEmpty();
     }
@@ -319,6 +327,8 @@ public sealed class NetworkOutputFolderTests : IDisposable
         var project = Project(@"\\203.0.113.146\s\bin");
         var manager = Substitute.For<IProjectManager>();
         manager.LoadedProjects.Returns([project]);
+        // With no runner to make a program of, Make says so and asks nothing.
+        File.WriteAllText(Path.Join(Directory.CreateDirectory(Path.Join(root, "standalone")).FullName, Vb6ProjectMaker.StandaloneRunnerName()!), "runner");
         var service = new ProjectService(() => throw new InvalidOperationException(), windows, Substitute.For<IEventBus>(), manager,
             Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
             Substitute.For<IUserSidecarService>(), new FileBaselineStore(), strings,
@@ -337,7 +347,7 @@ public sealed class NetworkOutputFolderTests : IDisposable
     private sealed class Vb6(NetworkOutputFolderTests test, NetworkOutputConsent consent)
         : Vb6ToolchainService(Substitute.For<ILspClient>(), Substitute.For<IEventBus>(), test.windows, test.strings,
             new CodeTrust(test.windows, test.strings, _ => false), new ProjectRunRecords(Path.Join(test.root, "profile")),
-            TestMakers.Vb6WithMaker(Path.GetTempPath(), test.toolchain), consent, new BuildGuard())
+            TestMakers.Vb6WithMaker(Path.GetTempPath(), test.toolchain), consent, new BuildGuard(), Substitute.For<IProjectManager>())
     {
         internal override void StartExe(string exePath) => test.started.Add(exePath);
     }
