@@ -169,5 +169,114 @@ A file "open" below means open in the same program.
 | Current directory | Shared with `Open`: project folder initially, then the interpreter-local directory selected by `ChDir`; backslashes become host separators on Unix. Drive-specific `CurDir` is unavailable on Unix (68). |
 | Root attributes | `GetAttr` reports host attributes, so roots need not have the oracle guest's Hidden/System bits. |
 
-Named arguments to the five new intrinsics were not measured by this probe and remain explicitly refused pending a probe. An unsaved project still has no initial folder; relative paths and `CurDir` are refused until `ChDir` selects an absolute directory, as with `Open`.
+Named arguments to the five new intrinsics were not measured by this probe. They have been since, and run: see
+[named arguments](named-arguments.md). An unsaved project still has no initial folder; relative paths and `CurDir` are refused until `ChDir` selects an absolute directory, as with `Open`.
 
+### Kill given a folder and no name (2026-12-23, #7956, `/make`, native and p-code, SP6)
+
+**The question.** `Dir(base & "\")` lists the folder. Does `Kill base & "\"` delete it? `Kill App.Path & "\" & sName` with an
+empty `sName` asks exactly that.
+
+**The probe.** `t` holds two files and `sub`, which holds one more. The listing of every folder is taken before and after. Both builds logged the same.
+
+| Statement | Err | Deleted |
+|---|---|---|
+| `Kill "t\"`, `Kill "t/"`, `Kill "t\\"` | 53 | nothing |
+| `Kill "t\ "`, a space after the separator | 53 | nothing |
+| `Kill "t\."`, `Kill "t\.."`, `Kill "t\..."`, `Kill "t\ ."`, `Kill "t\. ."` | 53 | nothing |
+| `Kill "t\..\"` | 53 | nothing |
+| `Kill "t"`, `Kill "t\sub\"` | 53 | nothing |
+| `Kill "."` and `Kill " "`, with `t` the current directory | 53 | nothing |
+
+So `Kill` needs a name at the end of its path. HexIDE read a path that ends in a separator as `*`, which is `Dir`'s rule, and
+deleted the folder's files. `t\..\` deleted the parent's ([#7956](https://github.com/hexide-io/HexIDE/issues/7956)).
+
+**The other statements, given `t\`, `t\ ` and `t\.`,** lose nothing in VB6 or in HexIDE:
+
+| Statement | `t\` and `t\ ` | `t\.` |
+|---|---|---|
+| `FileCopy` from it, or to it | 76 | 75 |
+| `Name "t\" As "moved"` | the folder is renamed | the same |
+| `Name "src.txt" As "t\"` | 58 | 58 |
+| `SetAttr` with vbReadOnly or vbHidden | the folder's attributes change | the same |
+| `Open` For Output, Append, Binary, Random or Input | 76 | 75 |
+| `RmDir`, with files in it; `MkDir` | 75 | 75 |
+| `GetAttr` | no error | no error |
+| `FileLen` | **53** | **no error** |
+
+`RmDir "empty\"` removes an empty folder, `MkDir "made\"` makes one, and `Name "empty" As "moved\"` renames one.
+
+### Every pattern, through Kill and Dir (2026-12-23, #7971, #8019, `/make`, native and p-code, SP6)
+
+**The question.** Which files does each wildcard take, and do `Kill` and `Dir` agree?
+
+**The probe.** 88 patterns, each through `Dir` and then `Kill`, over a folder made afresh with these 17 files: `a`, `ab`, `abc`, `a.txt`, `ab.txt`, `a.b.txt`, `abc.d`, `a.tar.gz`, `log1.txt`, `log12.txt`, `log123.txt`, `README`, `page.html`, `page.htm`, `long file name.text`, `.dot`, `x y`.
+The disk keeps 8.3 short names. Both builds logged the same.
+
+| Pattern | `Dir` lists | `Kill` deletes |
+|---|---|---|
+| `*` `*.*` `*. ` `*.* ` `* ` `*.*.` `*.*.*` `????????.???` `*.*?` `*?` `?*` `*?.` `**` `*.**` | all 17 | the same |
+| `*.` `*..` | `a`, `ab`, `abc`, `README`, `.dot`, `x y` | **all 17** |
+| `a*.` `a*..` | `a`, `ab`, `abc` | `a`, `ab`, `abc`, `a.txt`, `ab.txt`, `a.b.txt`, `abc.d`, `a.tar.gz` |
+| `?.` `a. ` `?` `>` | `a` | the same |
+| `??.` `a?.` `??` | `a`, `ab` | the same |
+| `a*. ` | `a`, `ab`, `abc`, `a.txt`, `ab.txt`, `a.b.txt`, `abc.d`, `a.tar.gz` | the same |
+| `a.*` | `a`, `a.txt`, `a.b.txt`, `a.tar.gz` | the same |
+| `a.*.` | `a`, `a.txt` | `a`, `a.txt`, `a.b.txt`, `a.tar.gz` |
+| `ab.` `a*b` `*b` | `ab` | the same |
+| `a.txt.` `a.txt ` `?.txt` `a"txt` | `a.txt` | the same |
+| `???` `>>>` | `a`, `ab`, `abc`, `x y` | the same |
+| `????????` `<` | `a`, `ab`, `abc`, `README`, `.dot`, `x y` | the same |
+| `?.*` | `a`, `a.txt`, `a.b.txt`, `a.tar.gz`, `.dot` | the same |
+| `??.*` | `a`, `ab`, `a.txt`, `ab.txt`, `a.b.txt`, `a.tar.gz`, `.dot` | the same |
+| `??.txt` `???.txt` | `a.txt`, `ab.txt` | the same |
+| `log?.txt` `log?.*` | `log1.txt` | the same |
+| `log??.txt` | `log1.txt`, `log12.txt` | the same |
+| `log???.txt` `log*.t?t` | `log1.txt`, `log12.txt`, `log123.txt` | the same |
+| `README.*` `readme.*` `README.` `README?` `README.?` | `README` | the same |
+| `abc.?` `abc.??` `abc.*` | `abc`, `abc.d` | the same |
+| `a*b*` | `ab`, `abc`, `ab.txt`, `a.b.txt`, `abc.d` | the same |
+| `*a*` | `a`, `ab`, `abc`, `a.txt`, `ab.txt`, `a.b.txt`, `abc.d`, `a.tar.gz`, `README`, `page.html`, `page.htm`, `long file name.text`, `x y` | the same |
+| `*.t*` | `a.txt`, `ab.txt`, `a.b.txt`, `a.tar.gz`, `log1.txt`, `log12.txt`, `log123.txt`, `long file name.text` | the same |
+| `*.txt` `*.TXT` `<.txt` | `a.txt`, `ab.txt`, `a.b.txt`, `log1.txt`, `log12.txt`, `log123.txt` | the same |
+| `*.htm` `*.htm?` `*.ht*` `page.htm?` | `page.html`, `page.htm` | the same |
+| `*.html` | `page.html` | the same |
+| `*.text` `*.tex` `long*` `longfi*` `LONGFI~1.TEX` | `long file name.text` | the same |
+| `*~*` | `a.b.txt`, `a.tar.gz`, `page.html`, `long file name.text`, `.dot`, `x y` | the same |
+| `*.gz` `*.tar.*` `a.tar*` | `a.tar.gz` | the same |
+| `*.tar` `a\|b` `nothing*` `*.zzz` | none | the same |
+| `*.d*` | `abc.d`, `.dot` | the same |
+| `.*` `.dot` `*.dot` `.d?t` | `.dot` | the same |
+| `x y` `x?y` `x *` | `x y` | the same |
+
+`a|b` is 52 through `Dir`. A pattern that finds nothing is `""` through `Dir` and 53 through `Kill`.
+
+**The rules the table shows:**
+- **`?` never matches a dot.** It matches one character, or nothing at the end of a name or before a dot: `???.txt` takes `a.txt`
+  and `ab.txt`, and leaves `a.b.txt`.
+- **`.*` and `*.*` match a name with no dot,** so `README.*` takes `README`.
+- **`Kill` drops the dots and spaces at the end of a pattern, and `Dir` doesn't drop a dot after `*`.** So `Dir("*.")` lists the
+  names with no extension, and **`Kill "*."` deletes everything.** The obvious guess, from `dir *.` at a command prompt, was that
+  `Kill` would take only those names too. It was expected otherwise here, and measuring it first is what settled it.
+- **`<`, `>` and `"` work as wildcards,** as they do inside Windows: `<` for `*`, `>` for `?` and `"` for a dot.
+- **A file's short name counts.** That's how `*.htm` takes `page.html`, `*.tex` takes `long file name.text`, and `*~*` takes six files
+  with no `~` in them.
+
+**In HexIDE:** `?` matched a dot, so `Kill "???.txt"` deleted `a.b.txt` ([#7971](https://github.com/hexide-io/HexIDE/issues/7971)). For 36 of the patterns it finds fewer files
+than VB6 ([#8019](https://github.com/hexide-io/HexIDE/issues/8019)). **Short names are left out on purpose:** HexIDE matches the long name only, so `Kill "*.htm"` leaves
+`page.html` alone.
+
+### Null, and a copy's date (2026-12-23, #8005, `/make`, native and p-code, SP6)
+
+**The probe.** Each statement alone under `On Error Resume Next`, and a `FileCopy` of a file dated before today. Both builds logged the same.
+
+| Statement | Err |
+|---|---|
+| `Kill`, `MkDir`, `RmDir`, `ChDir`, `ChDrive`, `SetAttr`, `GetAttr`, `FileLen`, `FileDateTime`, given `Null` | 94 |
+| `FileCopy` or `Name` with `Null` on either side; `Open Null` | 94 |
+| `Dir(Null)` | **13** |
+
+**`FileCopy` keeps the source's date and time,** over a file that's already there too. HexIDE dated the copy now, and gave 53, 75, 76
+or no error for the Nulls ([#8005](https://github.com/hexide-io/HexIDE/issues/8005)).
+
+**Still not measured:** `Dir("C:\", vbVolume)` on a volume with a label. The guest's has none.
