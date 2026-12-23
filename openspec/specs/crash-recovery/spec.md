@@ -210,6 +210,10 @@ already exists for external-change detection.
 - **WHEN** a designer backup has no recorded companion baseline, including a backup written by an older build
 - **THEN** only its source file SHALL be checked for the warning
 
+#### Scenario: The file changed after the project was moved
+- **WHEN** a project's folder is moved after the crash, one of its files is then changed there, and the project is opened
+- **THEN** the offer names that file, comparing the project's files where they are now
+
 ### Requirement: Pending recovery SHALL stay reachable
 The IDE SHALL list every run whose work is waiting to be recovered, from the File menu, and SHALL let the developer
 restore or discard each one.

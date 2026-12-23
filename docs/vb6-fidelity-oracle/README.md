@@ -687,6 +687,7 @@ added afterwards.
 - [The OLE container: an embedded Package, recaptured (2026-12-07, #858, IDE, SP6)](the-ole-container-an-embedded-package-recaptured.md#the-ole-container-an-embedded-package-recaptured-2026-12-07-858-ide-sp6)
 - [Unsuffixed float literals, and comparing Double with Single (2026-09-03)](unsuffixed-float-literals-and-comparing-double-with-single.md#unsuffixed-float-literals-and-comparing-double-with-single-2026-09-03)
 - [Numeric type pairs — five arithmetic tables, and comparison is a sixth (2026-09-03)](numeric-type-pairs--five-arithmetic-tables-and-comparison-is-a-sixth.md#numeric-type-pairs--five-arithmetic-tables-and-comparison-is-a-sixth-2026-09-03)
+- [A Date compared with a number, a Boolean or Empty, and Null beside anything (2026-12-23, #7912, `/make`, native and p-code, SP6)](a-date-compared-with-a-number.md#a-date-compared-with-a-number-a-boolean-or-empty-and-null-beside-anything-2026-12-23-7912-make-native-and-p-code-sp6)
 - [A String compared with a number (2026-11-14, #211)](a-string-compared-with-a-number.md#a-string-compared-with-a-number-2026-11-14-211)
 - [Module-name uniqueness is per-project, and filenames are free (2026-09-07)](module-name-uniqueness-is-per-project-and-filenames-are-free.md#module-name-uniqueness-is-per-project-and-filenames-are-free-2026-09-07)
 - [Qualified type names: a `Type` never shadows the qualifier (2026-09-19)](qualified-type-names-a-type-never-shadows-the-qualifier.md#qualified-type-names-a-type-never-shadows-the-qualifier-2026-09-19)
