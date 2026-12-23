@@ -1,8 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
              x:DataType="vm:LanguageServerLaunchViewModel"
-             x:Class="HexIDE.Forms.Views.LanguageServerLaunchView">
+             x:Class="HexIDE.Forms.Views.LanguageServerLaunchView"
+             looks:CoreLook.Pinned="True">
     <StackPanel Margin="16" Spacing="12" Width="560">
         <TextBlock Text="{CompiledBinding Server}" TextWrapping="Wrap" />
         <TextBlock Text="{CompiledBinding Prompt}" TextWrapping="Wrap" />
