@@ -252,7 +252,7 @@ public class PasteNameTests
     }
 
     // Measured in VB6 (#8013), but for the mixed rows, which are reasoned from them: an element never asks. It keeps its name and
-    // Index, and where the Index is taken it gets another.
+    // Index, and where the Index is taken it gets the lowest free one.
     [AvaloniaTheory]
     [InlineData("cmdA#0,cmdA#1", "cmdA#1", true, null, "cmdA#0,cmdA#1")]
     [InlineData("cmdA#0,cmdA#1", "cmdA#0", true, null, "cmdA#0,cmdA#1")]
@@ -261,7 +261,9 @@ public class PasteNameTests
     [InlineData("cmdA#0,cmdA#1,Frame1", "cmdA#1", true, "Frame1", "Frame1(cmdA#1),cmdA#0")]
     [InlineData("Frame1(cmdA#0,cmdA#1),cmdA#2", "Frame1", true, null, "Frame1(cmdA#0,cmdA#1),cmdA#2")]
     [InlineData("cmdA#0,cmdA#1", "cmdA#0+cmdA#1", false, null, "cmdA#0,cmdA#1,cmdA#2,cmdA#3")]
-    [InlineData("cmdA#0,cmdA#4", "cmdA#0", false, null, "cmdA#0,cmdA#4,cmdA#5")]
+    [InlineData("cmdA#0,cmdA#4", "cmdA#0", false, null, "cmdA#0,cmdA#1,cmdA#4")]
+    [InlineData("cmdA#0,cmdA#4", "cmdA#0+cmdA#4", false, null, "cmdA#0,cmdA#1,cmdA#2,cmdA#4")]
+    [InlineData("cmdA#0,cmdA#4", "cmdA#4", true, null, "cmdA#0,cmdA#4")]
     [InlineData("Frame1(cmdA#0,cmdA#1)", "Frame1", false, null, "Frame1(cmdA#0,cmdA#1),Frame2(cmdA#2,cmdA#3)")]
     public void An_element_of_a_control_array_stays_in_it(string form, string taken, bool cut, string? into, string saved)
     {
@@ -293,18 +295,37 @@ public class PasteNameTests
         Saved(opened).Should().Be("cmdA#0,cmdA#1,cmdA#2");
     }
 
+    // Measured in VB6 (#8013).
+    [AvaloniaTheory]
+    [InlineData("cmdA#0,cmdA#4", "cmdA#0", 4, "cmdA#0,cmdA#1,cmdA#2,cmdA#3,cmdA#4,cmdA#5")]
+    [InlineData("cmdA#2,cmdA#4", "cmdA#2", 1, "cmdA#0,cmdA#2,cmdA#4")]
+    [InlineData("cmdA#2,cmdA#4", "cmdA#2", 3, "cmdA#0,cmdA#1,cmdA#2,cmdA#3,cmdA#4")]
+    public void Each_paste_of_an_element_fills_the_lowest_gap(string form, string taken, int pastes, string saved)
+    {
+        var opened = Open(form);
+        Take(opened.Vm, taken, cut: false);
+
+        for (var i = 0; i < pastes; i++)
+        {
+            Select(opened.Vm, null);
+            opened.Vm.PasteControls();
+        }
+
+        Saved(opened).Should().Be(saved);
+    }
+
     [AvaloniaTheory]
     [InlineData("Command1", "Command1,cmdA#1")]
     [InlineData("cmdA#0", "cmdA#0,cmdA#1")]
-    [InlineData("cmdA#1", "cmdA#1,cmdA#2")]
+    [InlineData("cmdA#1", "cmdA#0,cmdA#1")]
     // Not an array there, and not an array of buttons: the name is another control's, so the paste gets a new one.
     [InlineData("cmdA", "Command1#1,cmdA")]
     [InlineData("cmdA#0:VB.TextBox", "Command1#1,cmdA#0")]
     // One of the array is in a container HexIDE carries as text, so which Indexes are free isn't known.
     [InlineData("cmdA#0,Panel1:NoSuchLib.Panel(cmdA#5)", "Command1#1,Panel1(cmdA#5),cmdA#0")]
-    // No Index is left after the highest.
-    [InlineData("cmdA#1,cmdA#32767", "Command1#1,cmdA#1,cmdA#32767")]
-    [InlineData("cmdA#1,cmdA#2147483647", "Command1#1,cmdA#1,cmdA#2147483647")]
+    // The highest Index VB6 has, and one only a file could hold.
+    [InlineData("cmdA#1,cmdA#32767", "cmdA#0,cmdA#1,cmdA#32767")]
+    [InlineData("cmdA#1,cmdA#2147483647", "cmdA#0,cmdA#1,cmdA#2147483647")]
     public void An_element_pasted_into_another_form(string target, string saved)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");

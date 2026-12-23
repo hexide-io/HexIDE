@@ -658,7 +658,7 @@ developer for exactly one session, which is not when the accident happens.
 The designer SHALL support copying, cutting and pasting the selected controls, retaining their properties.
 A pasted control SHALL keep its name where the form has no control of that name, and take the next available
 name in its series otherwise. An element of a control array SHALL keep its Index too. Where the form's array of
-that name and class has that Index, the element SHALL join it with the Index after the highest. A new name SHALL
+that name and class has that Index, the element SHALL join it with the lowest free Index. A new name SHALL
 NOT be one that another pasted control keeps. The clipboard SHALL be private to the IDE.
 Copying a container SHALL copy what it holds and retain the contents' container-relative positions.
 
@@ -728,6 +728,10 @@ new one. The private clipboard holds designer controls for reuse within the IDE.
 #### Scenario: Pasting an element of a control array
 - **WHEN** `cmdA(1)` is cut from a form that keeps `cmdA(0)`, and pasted twice
 - **THEN** the first paste is `cmdA(1)` and the second is `cmdA(2)`
+
+#### Scenario: Pasting into a gap in a control array
+- **WHEN** `cmdA(0)` is copied on a form that has `cmdA(0)` and `cmdA(4)`, and pasted
+- **THEN** the paste is `cmdA(1)`
 
 #### Scenario: Pasting a RichTextBox on a form with windowed and windowless controls
 - **GIVEN** a form read with blocks `Command1`, `Label1`, `RichTextBox1`, `Command2` in that order

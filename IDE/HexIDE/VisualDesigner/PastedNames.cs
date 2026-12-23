@@ -14,8 +14,7 @@ namespace HexIDE.VisualDesigner;
 /// VB6 keeps a name wherever the form it's pasted into has no control of it, as after a cut, and asks about a control array where
 /// it has (measured, docs/vb6-fidelity-oracle/the-tabindex-a-new-or-pasted-control-takes.md). HexIDE asks nothing: the control
 /// gets the next default name, as VB6's No gives it. An element keeps its Index too. Where the form's array has that Index, the
-/// element joins it under another, and VB6 doesn't ask then either. Which one is as for a rename into an array, one past the
-/// highest: VB6's rows can't tell that from the lowest free one.
+/// element joins it under the lowest free one, and VB6 doesn't ask then either.
 /// </para>
 /// <para>
 /// <b>Settled for the whole paste before any new name is given,</b> where VB6 settles one control at a time: copied to a form with
@@ -93,9 +92,11 @@ internal sealed class PastedNames
     {
         if (!keeping.Contains(entry) && entry is { Name: { Length: > 0 } name, Index: not null } && IndexesOnForm(entry, name) is { } held)
         {
-            var next = held.Concat(claimed.GetValueOrDefault(name, []).OfType<int>()).Max() + 1;
-            // VB6's Index is an Integer. A file can say anything, and one past the largest int is negative.
-            if (next is > 0 and <= short.MaxValue && Claim(name, next))
+            var taken = held.Concat(claimed.GetValueOrDefault(name, []).OfType<int>()).ToHashSet();
+            var next = 0;
+            while (taken.Contains(next))
+                next++;
+            if (Claim(name, next))
             {
                 keeping.Add(entry);
                 newIndexes[entry] = next;
