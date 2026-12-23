@@ -3822,7 +3822,7 @@ and unmeasured combinations remain outside this additional code-mapping slice.
 #### Scenario: Ctrl+Backspace can be filtered by KeyPress
 - **WHEN** Ctrl+Backspace is pressed in a TextBox
 - **THEN** KeyPress receives KeyAscii 127, following KeyDown 8 with Shift 2
-- **AND** the control or KeyPreview form handler can swallow it with 0 or replace it with an ASCII character
+- **AND** the control or KeyPreview form handler can swallow it with 0 or replace it using the KeyPress character conversion
 - **AND** KeyUp still receives KeyCode 8 with Shift 2
 - **AND** the default editing action remains the host's behavior pending measurement
 
@@ -3868,10 +3868,9 @@ CommandButton, CheckBox, OptionButton, ListBox and ComboBox Styles 0 and 2 SHALL
 KeyDown, KeyPress and KeyUp and deliver the measured keys using the shared TextBox key-code
 mapping and form-first KeyPreview path. Registration SHALL preserve their existing default
 designer event. A form's zero KeyCode SHALL suppress only the
-control's KeyDown. Zero KeyAscii SHALL swallow the character. A changed KeyAscii for
-printable ASCII text SHALL reach the control and its character effect. Non-ASCII replacements SHALL refuse as
-not implemented until conversion is measured. Nonzero replacements for synthesized Space/Ctrl+A
-SHALL also refuse until their effects are measured. The authority is #2325's
+control's KeyDown. Zero KeyAscii SHALL swallow the character. Typed text SHALL use
+the KeyPress character conversion. Nonzero replacements for synthesized button Space and
+Ctrl+A outside a TextBox SHALL refuse until their effects are measured. The authority is #2325's
 [console measurements](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md).
 Enter and Esc on a form holding controls SHALL follow the CommandButton Default and Cancel requirement.
 
@@ -3926,6 +3925,41 @@ Enter and Esc on a form holding controls SHALL follow the CommandButton Default 
 
 [#7352 console measurements](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md#a-form-whose-controls-cant-take-the-focus-2026-12-18-7352-make-native-and-p-code-sp6).
 [#7386 console measurements](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md#modal-forms-mdi-children-more-keys-and-a-forms-menu-2026-12-18-7386-and-7387-make-native-and-p-code-sp6).
+
+### Requirement: KeyPress character conversion
+
+A TextBox and controls using the shared KeyPress path SHALL give KeyPress the
+program's single-byte ANSI code for each typed UTF-16 unit, as `Asc` reads it.
+Forms without a focused control SHALL also deliver those codes. A Simple Combo
+SHALL use this path for non-ASCII text and Space. A changed KeyAscii SHALL type the
+low byte as `Chr` reads it. Zero and replacements outside ASCII whose low byte is
+below 32 SHALL type nothing. The ASCII control-code actions SHALL retain their
+existing behavior. TextBox replacements for Enter, Esc, Backspace and Ctrl+A
+SHALL use the same conversion.
+
+If the result stays unchanged, the control SHALL retain the original Unicode
+text, including characters the ANSI page can only approximate. A result one handler
+changed and a later one changed back SHALL count as changed. Each half of a surrogate
+pair SHALL deliver a KeyPress of its own, whether the halves arrive together or, as Windows
+sends them, apart, and no KeyPress SHALL run before the second half has arrived. The pair,
+which VB6 can't type, SHALL be inserted intact where it fits unless either KeyPress sets 0.
+A control's handlers, and the KeyPreview that sees its keys first, SHALL be those of the
+module that declares it, wherever it is placed: a form's control in a UserControl hears the
+form. In a UserControl, a control no module declares SHALL keep the character typed whatever
+its handler sets. On a multibyte code page,
+the runtime SHALL retain the existing typing path for non-ASCII input and the
+refusal for non-ASCII handler results. The measurements and the Unicode
+preservation decision are recorded in [#7939](https://github.com/hexide-io/HexIDE/issues/7939).
+
+#### Scenario: KeyPreview changes an ANSI character
+- **GIVEN** a TextBox on code page 1252 and KeyPreview enabled
+- **WHEN** the user types é and the form changes KeyAscii from 233 to 201
+- **THEN** the TextBox handler receives 201 and, if it leaves that value alone, É is typed
+- **AND** if the form sets KeyAscii to zero, neither the control's KeyPress nor Change runs
+
+#### Scenario: An ANSI best fit leaves the Unicode text intact
+- **WHEN** the user types ł on code page 1252 and KeyPress leaves KeyAscii 108 unchanged
+- **THEN** the control inserts ł
 
 ### Requirement: PictureBox and scroll-bar keyboard delivery
 
