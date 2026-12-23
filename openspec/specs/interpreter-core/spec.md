@@ -646,6 +646,29 @@ element type with "Can't change data types of array elements". These refusals fo
 - **THEN** it raises "Can't change data types of array elements"
 - **AND** the scalar Variant control `Dim Arr` still accepts the ReDim and stores "Hello" in a `String()`
 
+### Requirement: ReDim and Erase of a name that isn't an array
+
+ReDim or Erase of a name declared as anything but an array or a Variant SHALL raise "Expected array" as the statement runs,
+before the variable is changed. Reached through an untyped parameter, or on a Variant that holds no array, Erase SHALL raise
+13, and so SHALL ReDim through an untyped parameter that stands for such a variable, whose value the caller keeps. These are
+[measured in VB6 SP6](../../../docs/vb6-fidelity-oracle/redim-and-erase-of-what-isnt-an-array.md).
+
+#### Scenario: ReDim of a Long
+- **GIVEN** `Dim n As Long` holding 5
+- **WHEN** execution reaches `ReDim n(3)`, `ReDim n(3) As Long` or `ReDim Preserve n(3)`
+- **THEN** it raises "Expected array" and stores nothing
+
+#### Scenario: ReDim through an untyped parameter
+- **GIVEN** `Sub P(a)` called with a Long variable holding 5
+- **WHEN** the procedure executes `ReDim a(3)`
+- **THEN** it raises 13, which the procedure can trap, and the caller's variable is still 5
+- **AND** with a Variant variable, or the value alone, it makes a Variant array
+
+#### Scenario: ReDim of a Variant
+- **GIVEN** a Variant holding a number, a Date or an object
+- **WHEN** execution reaches `ReDim v(3)`
+- **THEN** v holds a Variant array with upper bound 3
+
 ### Requirement: ReDim declaring a procedure-local array
 
 A plain ReDim of a name not found during procedure execution SHALL declare a dynamic array in that
