@@ -559,3 +559,45 @@ didn't change.
 
 - **None of them raised an error,** and a second unload ran in full.
 - **`Unload Form1` cancelled by `Form1` itself,** in either event, left it loaded and active.
+
+### Move on a child with odd or bad arguments (2026-12-23, #7839, `/make`, native and p-code, SP6)
+
+**The question.** Do `Move`'s argument errors on an MDI child match an ordinary form's ([A form's Move](a-forms-move.md))?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int). The two builds logged the same lines. Before each statement the child was put at 300, 300, 4500 by 3000. Every statement ran on `Form1` and on `o`, an Object holding it, with the child shown, hidden and minimized. **Hidden gave the same as shown in every row.** An error left the child where it was, with no Resize.
+
+| Statement | `Form1.` | `o.`, where it differs | Left, Top, Width by Height | Resizes | Minimized, `Form1.` | Minimized, `o.` |
+|---|---|---|---|---|---|---|
+| `Move 600` | none |  | 600, 300, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, 900` | none |  | 600, 900, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, 900, 3000, 2400` | none |  | 600, 900, 3000 by 2400 | 1 | 384 |  |
+| `Move 600, 900, -10, 2400` | 5 |  | 300, 300, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, 900, 3000, -10` | 5 |  | 300, 300, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, 900, 0, 0` | none |  | 600, 900, 2040 by 585 | 1 | 384 |  |
+| `Move 600.5, 900.5, 3000.5, 2400.5` | none |  | 600, 900, 3000 by 2400 | 1 | 384 |  |
+| `Move "600", "900"` | none |  | 600, 900, 4500 by 3000 | 0 | 384 |  |
+| `Move "x"` | 13 |  | 300, 300, 4500 by 3000 | 0 | 13 |  |
+| `Move 3E+9` | 6 |  | 300, 300, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, 900, 3E+9` | 6 |  | 300, 300, 4500 by 3000 | 0 | 384 |  |
+| `Move Null` | 94 | 13 | 300, 300, 4500 by 3000 | 0 | 94 | 13 |
+| `Move 600, Null` | 13 |  | 300, 300, 4500 by 3000 | 0 | -2147352571 | 13 |
+| `Move Empty` | none |  | 0, 300, 4500 by 3000 | 0 | 384 |  |
+| `Move True, 900` | none |  | -1, 900, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, , 3000` | 448 |  | 300, 300, 4500 by 3000 | 0 | -2147352572 | 448 |
+| `Move 600, 900, , 2400` | 448 |  | 300, 300, 4500 by 3000 | 0 | -2147352572 | 448 |
+| `Move -600, -900` | none |  | -600, -900, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, 900, 4500, 3000` | none |  | 600, 900, 4500 by 3000 | 0 | 384 |  |
+| `Move Left:=600, Top:=900` | none |  | 600, 900, 4500 by 3000 | 0 | 384 |  |
+| `Left = Null` | 94 |  | 300, 300, 4500 by 3000 | 0 | 94 |  |
+| `Width = -10` | 380 |  | 300, 300, 4500 by 3000 | 0 | 384 |  |
+| `Left = 3E+9` | 6 |  | 300, 300, 4500 by 3000 | 0 | 6 |  |
+| `Left = "x"` | 13 |  | 300, 300, 4500 by 3000 | 0 | 13 |  |
+
+Through the Object, `o.Move` with nothing and with five arguments are both error 450, minimized too.
+
+Built alone, `Form1.Move`, `Form1.Move , 900` and `Form1.Move Width:=3000` are the compile error "Argument not optional", and `Form1.Move 1, 2, 3, 4, 5` is "Wrong number of arguments or invalid property assignment".
+
+- **The errors are an ordinary form's:** 5 for a negative size, 6 past a Long, 13 and 94 for a wrong type, 448 for a gap.
+- **`Move Null` is 94 on `Form1` and 13 through an Object.**
+- **Minimized, a wrong type comes before 384, and a bad size or a value past a Long doesn't.** `Left = 3E+9` is 6 even so.
+- **Minimized and early-bound, `Move 600, Null` and the two with a gap give raw numbers,** -2147352571 and -2147352572, with 384's text left over from before. Through an Object they are 13 and 448.

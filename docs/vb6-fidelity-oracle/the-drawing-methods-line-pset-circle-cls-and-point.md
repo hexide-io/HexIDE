@@ -818,3 +818,35 @@ PictureBox.
 - FillStyle with a DrawMode other than 13;
 - FillStyle on a PictureBox;
 - the console, for the PictureBox without AutoRedraw.
+
+### Marks past a PictureBox's edge, and its kept picture when it shrinks (2026-12-23, #7862, `/make`, native and p-code, SP6)
+
+**The question.** A form keeps what's drawn past its edge, as the section above shows. Does a PictureBox?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int). The two builds logged the same lines. A borderless PictureBox 80 by 60 pixels and the form, 600 by 400, each with `AutoRedraw = True`, `ScaleMode = 3` and a white `BackColor`. `PSet` drew red at the last column, one past it and three past it, and blue at the last row, one below and three below. A green `Line` ran 8 pixels past the right edge. Then each was made larger, the marks three past were drawn again, and it was made smaller and larger once more.
+
+`Picture1`:
+
+| Step | Size | last column | one past | three past | last row | one below | three below | line at two past |
+|---|---|---|---|---|---|---|---|---|
+| drawn | 80 by 60 | red | -1 | -1 | blue | -1 | -1 | -1 |
+| made larger | 230 by 210 | red | white | white | blue | white | white | white |
+| drawn again, now inside | 230 by 210 | red | white | red | blue | white | blue | white |
+| back to its size | 80 by 60 | red | white | red | blue | white | blue | white |
+| made larger again | 230 by 210 | red | white | red | blue | white | blue | white |
+
+`Form1`:
+
+| Step | Size | last column | one past | three past | last row | one below | three below | line at two past |
+|---|---|---|---|---|---|---|---|---|
+| drawn | 600 by 400 | red | red | red | blue | blue | blue | green |
+| made larger | 610 by 410 | red | red | red | blue | blue | blue | green |
+| drawn again, now inside | 610 by 410 | red | red | red | blue | blue | blue | green |
+| back to its size | 600 by 400 | red | red | red | blue | blue | blue | green |
+| made larger again | 610 by 410 | red | red | red | blue | blue | blue | green |
+
+- **A PictureBox loses a mark past its edge.** When it grows, the new part is the background colour, and `Point` reads that.
+- **Its kept picture never gets smaller.** Back at 80 by 60, `Point` still reads the mark three past the edge, where it read -1 before the box had ever been larger. The mark is there again when the box grows.
+- **The form kept them all,** as before.
+
+**Not measured:** whether `Cls`, or assigning `Picture`, makes the kept picture smaller again; a box with a border.

@@ -101,3 +101,54 @@ before left off. No assignment raised an error.
 
 **Not measured:** whether Tab stops at the Toolbar; loading into an array when a number in the order is missing; the other
 Common Controls.
+
+### Every kind of element loaded at run time, and a control made with Controls.Add (2026-12-23, #7880, `/make`, native and p-code, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int). The two builds logged the same lines. A form holds one element 0 each of a Label, CommandButton, Frame, CheckBox, ListBox and TreeView array, and `Text1`, with `TabIndex` 0 to 6. The rows ran in order.
+
+| Statement | Lbl(0) | Cmd(0) | Fra(0) | Chk(0) | Lst(0) | Tvw(0) | Text1 | Lbl(1) | Cmd(1) | Fra(1) | Chk(1) | Lst(1) | Tvw(1) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| as saved | 0 | 1 | 2 | 3 | 4 | 5 | 6 |  |  |  |  |  |  |
+| `Load Lbl(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |  |  |  |  |  |
+| `Load Cmd(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |  |  |  |  |
+| `Load Fra(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |  |  |  |
+| `Load Chk(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |  |  |
+| `Load Lst(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |  |
+| `Load Tvw(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+| `Unload Lbl(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 |  | 7 | 8 | 9 | 10 | 11 |
+
+- **Every kind goes to the end when it's loaded,** the Label and the Frame included, and nothing else moves.
+- **`Unload` closes the gap** for all that come after it.
+
+Then a control was made with `Controls.Add`, numbered three times, and removed, for each of four classes. `Added` is the new control:
+
+| Class | on `Add` | `Added.TabIndex = 0` | `= 99` | `= 2` | then `Text1.TabIndex = 0` | the highest left after `Controls.Remove` |
+|---|---|---|---|---|---|---|
+| `VB.TextBox` | 12 | 0 | 12 | 2 | 3 | 11 |
+| `VB.Label` | 12 | 0 | 12 | 2 | 2 | 11 |
+| `VB.CommandButton` | 12 | 0 | 12 | 2 | 2 | 11 |
+| `MSComctlLib.TreeCtrl.2` | 12 | 0 | 12 | 2 | 2 | 11 |
+
+- **An added control has a place like any other.** Moving it moves the others, and removing it closes its gap.
+- After `= 2`, `Text1.TabIndex = 0` moved the added TextBox to 3. In the other three rows `Text1` was at 0 already, so nothing moved.
+- **One added inside a Frame,** `VB.TextBox in Fra(0)`, was numbered 12, one past the highest, as well.
+- **`Text1.TabIndex = -1` is error 380,** and changes nothing.
+
+### Where the Tab key stops, with TabStop True and with it False (2026-12-23, #8058, `/make`, native and p-code, SP6)
+
+**The question.** Does `TabStop = False`, set in code, keep the Tab key away from every kind of control?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int). The two builds logged the same lines. Four forms, with Tab pressed by `keybd_event`: every plain control with its lists filled; the Common Controls; MSCOMCT2's; and MSFlexGrid, RichTextBox and MaskEdBox. Each started from `Text1`. Then `TabStop = False` was assigned to every control but `Text1`, and Tab was pressed three times. It raised nothing on the controls named below.
+
+| Form | Tab went to, with TabStop True | then, with it False |
+|---|---|---|
+| plain controls | Command1, Check1, Option1, List1, List2, Combo1, Combo2, Combo3, Picture1, HScroll1, VScroll1, Dir1, Drive1, File1, Text1, Command1 | `Text1` each time |
+| Common Controls | TextV, ListView1, TreeView1, TabStrip1, SSTab1, Slider1, ImageCombo1, Text1, TextV | `Text1` each time |
+| MSCOMCT2 | TextV, UpDown1, DTPicker1, MonthView1, Text1 | `Text1` each time |
+| MSFlexGrid, RichTextBox, MaskEdBox | TextV, MSFlexGrid1, RichTextBox1, MaskEdBox1, Text1 | `Text1` each time |
+
+- **`TabStop = False` works on all of them,** a filled ListBox, both kinds of combo with an edit box, and a MonthView included.
+- **Tab passes by a Toolbar, a StatusBar, a ProgressBar and a FlatScrollBar** either way. Reading `TabStop` back logged nothing for them, so an error stopped that line. Its number wasn't logged.
+- **A ListBox is one stop,** however many items it has, and so is a Simple combo.
+
+**Not measured:** `TabStop = 0` saved in the form file.
