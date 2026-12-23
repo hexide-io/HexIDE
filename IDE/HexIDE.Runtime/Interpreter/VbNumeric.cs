@@ -122,7 +122,7 @@ public static class VbNumeric
         if (l.Type == VT.Date || r.Type == VT.Date)
         {
             bool widen = (l.Type == VT.Date && l.HeldAsVariant) || (r.Type == VT.Date && r.HeldAsVariant);
-            return FromSerial(SerialOf(l) + SerialOf(r), ctx, widen);   // Date + anything -> Date (adds serial days)
+            return TypedIfBoth(FromSerial(SerialOf(l) + SerialOf(r), ctx, widen), l, r);   // Date + anything -> Date (adds serial days)
         }
         return Arith(l, r, ctx, '+');
     }
@@ -135,12 +135,17 @@ public static class VbNumeric
         if (ld && rd)
             return new Vb6Value(SerialOf(l) - SerialOf(r));      // Date - Date -> Double (day difference)
         if (ld || rd)
-            return FromSerial(SerialOf(l) - SerialOf(r), ctx, ld && l.HeldAsVariant);   // Date - n (or n - Date) -> Date
+            return TypedIfBoth(FromSerial(SerialOf(l) - SerialOf(r), ctx, ld && l.HeldAsVariant), l, r);   // Date - n (or n - Date) -> Date
         return Arith(l, r, ctx, '-');
     }
 
     public static Vb6Value Mul(Vb6Value l, Vb6Value r, ParserRuleContext? ctx) =>
         Arith(ReadString(l, ctx), ReadString(r, ctx), ctx, '*');
+
+    // A Date's and a Currency's arithmetic is typed where both operands are, as every other type's is: (dt + 0) compared with a
+    // Single is a typed Date compared with one (#7912, measured).
+    private static Vb6Value TypedIfBoth(Vb6Value result, Vb6Value l, Vb6Value r) =>
+        l.HasFixedType && r.HasFixedType ? result.AsFixedType() : result;
 
     private static Vb6Value Arith(Vb6Value l, Vb6Value r, ParserRuleContext? ctx, char op)
     {
@@ -168,7 +173,7 @@ public static class VbNumeric
                 res = op == '+' ? a + b : op == '-' ? a - b : a * b;
             }
             catch (OverflowException) { throw new VBRunTimeException(ctx, VBStandardError.Overflow); }
-            return rt == VT.Currency ? MakeCurrency(res, ctx) : Vb6Value.NewDecimal(res);
+            return rt == VT.Currency ? TypedIfBoth(MakeCurrency(res, ctx), l, r) : Vb6Value.NewDecimal(res);
         }
         if (rt == VT.Single || rt == VT.Double)
         {
