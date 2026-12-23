@@ -147,3 +147,49 @@ French without a country, and found none. Measured, but no rule I would defend.
 - **`sß` searched for `ss` disagrees with itself:** `InStr` says 1, where `Replace` and `Split` match the ß at 2.
 
 **Not measured:** a guest with another ANSI code page.
+
+## Another 25 locale identifiers, and invalid ones with nothing to compare (2026-12-22, #7689, `/make`, native and p-code, SP6)
+
+**The question.** Which identifiers find æ, ß, œ and þ, beyond those above? And does an invalid identifier raise when a
+string is empty or the count is 0?
+
+**The probe** (hexide-docs, on the Win10 guest, whose locale is en-GB). 11 pairs of strings by 25 compares, with
+`StrComp`, `InStr`, `InStrRev`, `Replace`, `Split` and `Filter`. "Found" is all five searching functions looking for the
+letters in the single character, and `StrComp("æ", "ae", c)` is 0 unless it's given. The two builds agreed. Æ and "AE",
+Œ and "OE", and Þ and "TH" gave what the small letters did.
+
+| Compare | æ and "ae" | ß and "ss" | œ and "oe" | þ and "th" |
+|---|---|---|---|---|
+| 1, text | found | found | found | found |
+| 2057 English (UK) | found | found | found | found |
+| 1034, 3082 Spanish | found | found | found | found |
+| 1053 Swedish | found | found | found | found |
+| 1044 Norwegian | not found, `StrComp` 1 | found | found | not found |
+| 1029 Czech | not found | found | not found | not found |
+| 2055 German (Swiss), 1043 Dutch, 1040 Italian, 1046 and 2070 Portuguese | found | found | found | found |
+| 1035 Finnish | found | found | found | found |
+| 1045 Polish | not found | found | not found | not found |
+| 1068 Azeri, 1058 Ukrainian, 1054 Thai, 1066 Vietnamese | not found | not found | not found | not found |
+| 100, 2048, and the neutral 8, 10, 16 and 22 | not found | not found | not found | not found |
+| 1024, the user's default | **by three of the five** | **by three of the five** | **by three of the five** | **by three of the five** |
+
+- **1024 splits the five:** `InStrRev`, `Replace` and `Split` find the letter, and `InStr` and `Filter` don't. Every
+  other identifier had them agree.
+- **2048 isn't 1024.** Both should mean the machine's own locale here, English, where all four are found.
+- **`StrComp` was 0 for all four pairs** everywhere but Norwegian æ, which gave 1.
+- **"I" and "i" were equal and found** under all 25.
+- **ä and "ae", ö and "oe", å and "aa"** were never found. `StrComp` gave -1, except 1 in Swedish and Finnish for all
+  three, in Norwegian for ä and ö, and in Azeri for ö.
+
+**An invalid identifier with nothing to compare.** 3000, 4095, 32767, 65535 and 65536 gave the same:
+
+| Call | An invalid identifier | 3 and 1033 |
+|---|---|---|
+| `InStrRev("", "x", -1, c)` | **5** | 0 |
+| `Split("", ",", -1, c)`; `Split("abc", ",", 0, c)` | **5**, both | an empty array, both |
+| `Replace("", "a", "b", 1, -1, c)`; `Replace("abc", "a", "b", 1, 0, c)` | **5**, both | `""`; `abc` |
+| `InStr(1, "", "a", c)`; `InStr(1, "abc", "", c)` | 0; 1 | 0; 1 |
+| `Filter(Array("abc"), "", True, c)` | the one element | the one element |
+
+**So `InStrRev`, `Split` and `Replace` check the identifier first,** and `InStr` and `Filter` answer an empty string
+without looking at it.
