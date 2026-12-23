@@ -9,6 +9,11 @@ namespace HexIDE.Addins;
 /// unsaved work, and on macOS a menu item is a native one, where no handler on the UI thread is even asked (measured on
 /// #459). So the catch has to be around the call.
 /// </summary>
+/// <remarks>
+/// <b>A failure reported here isn't always the add-in's fault.</b> HexIDE's own code that a handler calls runs inside the same catch,
+/// and so does everything that code goes on to do later. A menu item that starts a run or a debug session is blamed for a fault
+/// in HexIDE's part of it, however much later it comes. The log has the whole exception, so read its stack before the add-in's name.
+/// </remarks>
 /// <param name="withdrawn">Whether the add-in was turned off or lost its consent since it registered. It is then not called.</param>
 /// <param name="failed">Told what failed, by the name the user knows it by, and with what.</param>
 internal sealed class AddinCalls(Func<bool> withdrawn, Action<AddinTitle, Exception> failed)
