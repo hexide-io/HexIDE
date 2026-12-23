@@ -1110,6 +1110,7 @@ added afterwards.
 - [The active form hidden by `Visible`, and the last visible form hidden and shown (2026-11-14, #3936)](a-forms-resize-activate-and-deactivate.md#the-active-form-hidden-by-visible-and-the-last-visible-form-hidden-and-shown-2026-11-14-3936)
 - [`Visible` while another form is modal, against `Show` and `Hide` (2026-11-16, #3936)](a-forms-resize-activate-and-deactivate.md#visible-while-another-form-is-modal-against-show-and-hide-2026-11-16-3936)
 - [Minimised, maximised and restored, on five border styles (2026-12-22, #8008, `/make`, native and p-code, SP6)](a-forms-resize-activate-and-deactivate.md#minimised-maximised-and-restored-on-five-border-styles-2026-12-22-8008-make-native-and-p-code-sp6)
+- [A form shown or hidden inside its own Load (2026-12-23, #8066, `/make`, native and p-code, SP6)](a-forms-resize-activate-and-deactivate.md#a-form-shown-or-hidden-inside-its-own-load-2026-12-23-8066-make-native-and-p-code-sp6)
 - [Like (2026-10-23, #1547)](like.md#like-2026-10-23-1547)
 - [InStr and InStrRev at the ends (2026-10-23, #1567)](instr-and-instrrev-at-the-ends.md#instr-and-instrrev-at-the-ends-2026-10-23-1567)
 - [Option Compare Text, and VB6's text compare (2026-10-23, #1567)](option-compare-text-and-vb6s-text-compare.md#option-compare-text-and-vb6s-text-compare-2026-10-23-1567)
