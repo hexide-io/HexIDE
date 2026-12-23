@@ -320,3 +320,31 @@ wrote the same lines. The events show ListIndex and TopIndex as each read them.
   letters move only ListIndex.
 - **`Clear` doesn't end the search.** `av`, then `Clear` and two new items, "alpha" and "blue", then `b` at once found nothing: it looked for "avb". After 3
   seconds `b` found blue.
+
+### The last page when the list, or what's in it, changes (2026-12-23, #8139, `/make`, native and p-code, SP6)
+
+Two lists, 2160 twips high with IntegralHeight False (10 rows and a part), one plain and one with `MultiSelect` 2, with 60 items. Each took these steps in turn, with real clicks on the
+bar's arrows. Both, and both builds, gave the same.
+
+| Step | TopIndex after | Scroll |
+|---|---|---|
+| `TopIndex = 49` | 49 | 49 |
+| the bar's down arrow | **50** | 50 |
+| the down arrow again | 50 | none |
+| the up arrow | 49 | 49 |
+| `TopIndex = 59` | 50 | 50 |
+| `RemoveItem 59` | **49** | **none** |
+| `AddItem` | 49 | none |
+| `TopIndex = 59` | 50 | 50 |
+| `Height = 2205`, 11 rows | **49** | none |
+| the up arrow | 48 | 48 |
+| `Height = 1500`, then `Height = 2160` | 48, 48 | none |
+| `TopIndex = 20`, `Height = 1500`, `Height = 2160` | 20, 20, 20 | 20, for the first |
+| `Clear`, one item, `TopIndex = 0`, then one more | 0, 0 | none |
+| 60 items again, `TopIndex = 59` | 50 | 50 |
+| `RemoveItem` down to 5 items | 0 | none |
+
+So the last page always starts on a whole row, whatever moves the list there, and when the list can't be that far down any more it goes back to the last row it can, without a Scroll.
+
+**With `Columns = 2`,** 8 rows high, 60 items: `TopIndex = 59` gave 48 and Scroll 48. `Width = 3000` left it at 48 with no Scroll, and `TopIndex = 59` again changed nothing. The columns
+are as wide as before in proportion: a click 1300 twips in was in the first column at 3000 wide, and in the second at 2400.
