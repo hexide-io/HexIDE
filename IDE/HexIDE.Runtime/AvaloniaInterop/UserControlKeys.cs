@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -52,9 +53,9 @@ internal static class UserControlKeys
             var order = form.All.Where(TabOrder.HasTabIndex).OrderBy(TabOrder.Get).ToList();
             var focused = form.All.LastOrDefault(c => c.IsKeyboardFocusWithin);
             bool Eligible(Control c) => c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible;
-            Control? After(Control from, bool tab = false) => order.Skip(order.IndexOf(from) + 1).Concat(order.Take(order.IndexOf(from) + 1))
-                .FirstOrDefault(c => Eligible(c) && (!tab || TabOrder.GetTabStop(c)));
-            if (hasUserControls && e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None && focused is not null && After(focused, tab: true) is { } next)
+            Control? After(Control from) => order.Skip(order.IndexOf(from) + 1).Concat(order.Take(order.IndexOf(from) + 1)).FirstOrDefault(Eligible);
+            if (hasUserControls && e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift && focused is not null
+                && Next(form, UserControlFocus.Path(TopLevel.GetTopLevel(root)?.FocusManager?.GetFocusedElement()), back: e.KeyModifiers == KeyModifiers.Shift) is { } next)
             {
                 e.Handled = true;
                 next.Focus(NavigationMethod.Tab);
@@ -116,6 +117,24 @@ internal static class UserControlKeys
                 }
             }
         }, RoutingStrategies.Tunnel);
+    }
+
+    // Tab goes through a UserControl's own controls, and on from the last to the form's next. Shift+Tab goes back the same way, and into a
+    // UserControl at its first control too (measured, #8063).
+    private static Control? Next(FormControls form, List<Control> path, bool back)
+    {
+        for (var level = path.Count - 1; level >= 0; level--)
+        {
+            var controls = level == 0 ? form : (path[level - 1] as VBUserControl)?.Context?.FormInstance?.Controls;
+            var place = TabOrder.Get(path[level]);
+            var stops = UserControlFocus.Stops(controls).Where(c => !ReferenceEquals(c, path[level])).ToList();
+            var next = back ? stops.FindLast(c => TabOrder.Get(c) < place) : stops.Find(c => TabOrder.Get(c) > place);
+            if (level == 0)
+                next ??= back ? stops.LastOrDefault() : stops.FirstOrDefault();
+            if (next is not null)
+                return next;
+        }
+        return null;
     }
 
     private static Control[] Receivers(FormControls form, Key key) => form.All.Where(c =>

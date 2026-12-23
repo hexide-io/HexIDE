@@ -89,7 +89,9 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
                 return found;
             if (element is IRuntimeFormView)
                 return null;
-            if (found is null && element is Control control && FormControls.TryOf(control, out _))
+            // A control inside a UserControl isn't the form's: the UserControl is (measured, #8063).
+            if ((found is null || element is VBUserControl uc && UserControlFocus.IsPartOf(found, uc)) && element is Control control
+                && FormControls.TryOf(control, out _))
                 found = control;
         }
         return null;

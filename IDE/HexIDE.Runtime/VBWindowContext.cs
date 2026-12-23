@@ -289,10 +289,7 @@ public class VBWindowContext : IModuleExecutionRoot
     }
 
     internal Control? FirstFocusableControl() =>
-        Window?.GetLogicalDescendants().OfType<Control>()
-            .Where(c => TabOrder.HasTabStop(c) && TabOrder.GetTabStop(c)
-                && c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
-            .OrderBy(TabOrder.Get).FirstOrDefault();
+        Window is null ? null : UserControlFocus.Stops(EnsureInstance().Controls).FirstOrDefault();   // Not one inside a UserControl, whose TabIndex is its own.
 
     private bool formFocused;
 

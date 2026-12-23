@@ -3530,6 +3530,23 @@ form inside its Validate SHALL raise error 365.
 - **THEN** the button has MouseDown and the focus once the handler allows it, and no Click
 - **AND** the next click anywhere is an ordinary one
 
+### Requirement: A UserControl gives the focus to its first control
+
+A UserControl that gets the focus from Tab, Shift+Tab, SetFocus or a click on its own area SHALL give it to the first control in it that is a stop for
+Tab, or leave it with the one that has it already. Tab SHALL go through the controls in it, then on to the form's next. The form's ActiveControl SHALL be the
+UserControl. A move SHALL raise EnterFocus for each UserControl entered, the innermost first, then the LostFocus and ExitFocus events going out, then the
+GotFocus events going in. Measured: `docs/vb6-fidelity-oracle/the-focus-inside-a-usercontrol.md` (#8063).
+
+#### Scenario: Typing after Tab
+
+- **WHEN** a person presses Tab into a UserControl that holds a TextBox, then types k
+- **THEN** the k is in the TextBox
+
+#### Scenario: From a TextBox to a UserControl
+
+- **WHEN** the focus moves from Text1 to UserControl1, which holds TextA
+- **THEN** UserControl_EnterFocus, Text1_LostFocus, UserControl1_GotFocus and TextA_GotFocus run in that order
+
 ### Requirement: A click raises MouseDown before the focus events
 
 A click that moves the focus SHALL raise the target's MouseDown, the old control's LostFocus, the new control's GotFocus, then a button's
