@@ -66,6 +66,25 @@ public class LoadPictureFileTests : WindowTestFixture
     }
 
 
+    // The headless runner says so where Skia doesn't load, and there no picture decodes.
+    [AvaloniaFact]
+    public async Task A_picture_that_cant_be_read_without_Skia_names_the_library()
+    {
+        using var pictures = new Pictures();
+        var path = pictures.Write("p.bmp", Bitmap()[..20]);
+        PanelPicture.SkiaMissing = true;
+        try
+        {
+            var (_, _, ctx, env) = ContainerRuntimeHarness.Laid(Form);
+            var run = () => ContainerRuntimeHarness.Run(ctx, env, $"Set Image1.Picture = LoadPicture({Literal(path)})");
+            (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Contain("libfontconfig1");
+        }
+        finally
+        {
+            PanelPicture.SkiaMissing = false;
+        }
+    }
+
     // Additional no-32 and mask measurements: https://github.com/hexide-io/HexIDE/issues/4748 (oracle PR #4837).
     // SP6 native/p-code: #4623's latest comment, including order measurements from oracle PR #4692.
     [AvaloniaTheory]

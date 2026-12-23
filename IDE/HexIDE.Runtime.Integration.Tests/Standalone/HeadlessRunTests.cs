@@ -43,6 +43,41 @@ public sealed class HeadlessRunTests : IDisposable
         await CheckExit(0, "");
     }
 
+    // VB6's figures (#8123): docs/vb6-fidelity-oracle/an-images-size-when-its-picture-is-set.md. The 40 x 30 picture's own size is by the same
+    // rule, 2540 to the inch of 96 pixels, and not measured.
+    [Theory]
+    [InlineData(14, 10, "370,265,210,150")]
+    [InlineData(40, 30, "1058,794,600,450")]
+    public async Task A_loaded_picture_has_its_size(int width, int height, string expected)
+    {
+        WriteProject("""
+            Dim p As Object
+            Set p = LoadPicture("s.bmp")
+            Load Form1
+            Set Form1.Image1.Picture = p
+            Open "result.txt" For Output As #1
+            Print #1, p.Width & "," & p.Height & "," & Form1.Image1.Width & "," & Form1.Image1.Height;
+            Close #1
+            """, formCode: "", controls: "   Begin VB.Image Image1\r\n      Height = 1500\r\n      Width = 1500\r\n   End\r\n");
+        File.WriteAllBytes(Path.Combine(directory, "s.bmp"), Bitmap(width, height));
+
+        await CheckExit(0, "");
+        File.ReadAllText(Path.Combine(directory, "result.txt")).Should().Be(expected);
+    }
+
+    // A 24-bit BMP, all one colour.
+    private static byte[] Bitmap(int width, int height)
+    {
+        var pixels = (width * 3 + 3) / 4 * 4 * height;
+        var file = new byte[54 + pixels];
+        void Write(int at, int value) => BitConverter.TryWriteBytes(file.AsSpan(at), value);
+        "BM"u8.CopyTo(file);
+        (int, int)[] header = [(2, file.Length), (10, 54), (14, 40), (18, width), (22, height), (26, 1 | 24 << 16), (34, pixels)];
+        foreach (var (at, value) in header)
+            Write(at, value);
+        return file;
+    }
+
     // Error 11: docs/vb6-fidelity-oracle/infinity-nan-and-division-by-zero.md.
     [Theory]
     [InlineData("Err.Raise 1234, , \"boom\"", "run-time 1234: boom")]
@@ -223,7 +258,7 @@ public sealed class HeadlessRunTests : IDisposable
 
     private string ProjectPath => Path.Combine(directory, "Test.vbp");
 
-    private void WriteProject(string main, string? startup = "Sub Main", string declarations = "", string? formCode = null)
+    private void WriteProject(string main, string? startup = "Sub Main", string declarations = "", string? formCode = null, string controls = "")
     {
         Directory.CreateDirectory(Path.Combine(directory, "Source"));
         File.WriteAllText(ProjectPath, "Type=Exe\r\nModule=Module1; Source\\Module1.bas\r\n" +
@@ -233,7 +268,7 @@ public sealed class HeadlessRunTests : IDisposable
             $"Attribute VB_Name = \"Module1\"\r\n{declarations}\r\nSub Main()\r\n{main.ReplaceLineEndings("\r\n")}\r\nEnd Sub\r\n");
         if (formCode is not null)
             File.WriteAllText(Path.Combine(directory, "Source", "Form1.frm"),
-                "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Test\"\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n" +
+                "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Test\"\r\n" + controls + "End\r\nAttribute VB_Name = \"Form1\"\r\n" +
                 formCode.ReplaceLineEndings("\r\n") + "\r\n");
     }
 

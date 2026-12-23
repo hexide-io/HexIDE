@@ -25,6 +25,9 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     internal bool SaveLayoutUnmeasured { get; init; }
     internal bool FromCursor { get; init; }
     /// <summary>A resource group's icon, whose picture is 32 by 32 whatever its image's own size (#3969).</summary>
+    /// <summary>Set by a host where SkiaSharp doesn't load, so nothing decodes (#8123).</summary>
+    internal static bool SkiaMissing { get; set; }
+
     internal bool FromResource { get; }
     internal bool HasInvertingPixels { get; init; }
 
@@ -148,7 +151,8 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
             Limit = limit,
         };
         if (picture.bitmap.Value is not { } bitmap)
-            throw FrxImageHelper.DecodedSize(file) is { } decoded && PictureLimits.Exceeds(decoded, limit)
+            throw SkiaMissing ? new NotImplementedException("Pictures can't be read here, as SkiaSharp didn't load. On Linux it needs libfontconfig1 (#8123)")
+                : FrxImageHelper.DecodedSize(file) is { } decoded && PictureLimits.Exceeds(decoded, limit)
                 ? new NotImplementedException("A picture this large is not implemented here (#5461)")
                 : new NotImplementedException("This Panel.Picture image is not implemented (#4882)");
         picture.ControlPictureIdentityMeasured = loadPicture && (kind is FrxImageHelper.FrxBlobKind.Bitmap
