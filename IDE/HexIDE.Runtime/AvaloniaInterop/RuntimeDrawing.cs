@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -25,10 +26,14 @@ internal sealed class RuntimeDrawing
     private readonly Control owner;
     private readonly Canvas host;
     private readonly DrawingState state;
+    private readonly bool ordinaryForm;
+    private readonly IBasicStandardLibrary? standardLibrary;
     private bool autoRedraw;
-    private int[] pixels = [];
-    private int[] keptPixels = [];
+    private readonly PixelBuffer pixels = new();
+    private readonly PixelBuffer keptPixels = new();
+    private int pictureWidth, pictureHeight;
     private int width, height;
+    private int bitmapWidth, bitmapHeight;
     private WriteableBitmap? bitmap;
     private bool dirty;
 
@@ -38,6 +43,9 @@ internal sealed class RuntimeDrawing
         this.handles = handles;
         windowHandle = handles.Issue(this);
         this.host = host;
+        ordinaryForm = owner is Window && component.BaseClass is FormComponentClass and not MDIFormRootClass;
+        if (ordinaryForm && FormRoot.View(owner)?.Context is { } context)
+            standardLibrary = context.Program?.StandardLibrary ?? context.StandardLibrary;
         state = new DrawingState(owner,
             VBLoader.RawNumber(component, "DrawWidth") ?? 1,
             VBLoader.RawNumber(component, "DrawStyle") ?? 0,
@@ -49,14 +57,24 @@ internal sealed class RuntimeDrawing
         if (autoRedraw) redrawHandle = handles.Issue(this);
         drawings.Add(owner, this);
         drawings.Add(host, this);
-        owner.SizeChanged += (_, _) => { if (pixels.Length != 0) Publish(); };
+        if (owner is VBPictureBox picture)
+        {
+            if (autoRedraw) RememberPictureSize(picture);
+            picture.PropertyChanged += (_, e) =>
+            {
+                if (autoRedraw && (e.Property == Layoutable.WidthProperty || e.Property == Layoutable.HeightProperty
+                    || e.Property == VBPictureBox.ClientInsetProperty))
+                    RememberPictureSize(picture);
+            };
+        }
+        owner.SizeChanged += (_, _) => Republish();
         host.DetachedFromVisualTree += (_, _) =>
         {
             host.Background = Brushes.Transparent;
             bitmap?.Dispose();
             bitmap = null;
         };
-        host.AttachedToVisualTree += (_, _) => { if (pixels.Length != 0) Publish(); };
+        host.AttachedToVisualTree += (_, _) => Republish();
     }
 
     private static VBColor SavedFillColor(ComponentInstance component)
@@ -113,10 +131,26 @@ internal sealed class RuntimeDrawing
                     if (enabled)
                     {
                         // Enabling without a preceding Refresh is unmeasured; retain today's visible drawing.
-                        Array.Copy(drawing.pixels, drawing.keptPixels, drawing.pixels.Length);
+                        if (owner is VBPictureBox picture) drawing.RememberPictureSize(picture);
+                        var (copyWidth, copyHeight) = owner is VBPictureBox box
+                            ? PictureClient(box) : (drawing.pixels.Width, drawing.pixels.Height);
+                        drawing.keptPixels.CopyFrom(drawing.pixels, copyWidth, copyHeight);
+                        drawing.redrawHandle = drawing.handles.Issue(drawing);
                     }
-                    if (enabled) drawing.redrawHandle = drawing.handles.Issue(drawing);
                 }
+                return true;
+            case "BACKCOLOR" when drawing.ordinaryForm || owner is VBPictureBox:
+                var before = drawing.Background();
+                if (!AvaloniaInteroperability.TrySet(owner, VBProperties.BackColorProperty, value)) return false;
+                // It wipes what's drawn, with AutoRedraw on or off, and the kept picture with it. It leaves CurrentX, and a Picture shows
+                // again. A PictureBox's marks go at every assignment, the colour it has already included, and a form's when the colour
+                // changes (#7862, measured).
+                if (owner is not VBPictureBox && drawing.Background() == before || drawing.pixels.Data.Length == 0)
+                    return true;
+                drawing.EnsureSurface();
+                Array.Clear(drawing.pixels.Data);
+                Array.Clear(drawing.keptPixels.Data);
+                drawing.Changed();
                 return true;
             default: return drawing.state.TrySet(name, value);
         }
@@ -132,7 +166,8 @@ internal sealed class RuntimeDrawing
         if (name.Equals("Refresh", StringComparison.OrdinalIgnoreCase) && args.Count == 0)
         {
             drawing.EnsureSurface();
-            Array.Copy(drawing.keptPixels, drawing.pixels, drawing.pixels.Length);
+            Array.Clear(drawing.pixels.Data);
+            drawing.pixels.CopyFrom(drawing.keptPixels, drawing.pixels.Width, drawing.pixels.Height);
             drawing.dirty = true;
             drawing.Publish();
             RuntimePaint.Raise(owner);
@@ -142,8 +177,7 @@ internal sealed class RuntimeDrawing
         {
             drawing.EnsureSurface();
             drawing.RenewRedrawHandle();
-            Array.Fill(drawing.pixels, drawing.Background());
-            if (drawing.autoRedraw) Array.Copy(drawing.pixels, drawing.keptPixels, drawing.pixels.Length);
+            drawing.ClearPixels();
             drawing.state.CurrentX = drawing.state.CurrentY = 0;
             drawing.Changed();
             return Vb6Value.Nothing;
@@ -154,7 +188,7 @@ internal sealed class RuntimeDrawing
             var y = drawing.PointPixel(args[1], true);
             drawing.EnsureSurface();
             return new Vb6Value((long)(x < 0 || y < 0 || x >= drawing.width || y >= drawing.height
-                ? -1 : ToOle(drawing.ReadPixel(y * drawing.width + x))));
+                ? -1 : ToOle(drawing.ReadPixel(x, y))));
         }
         throw Refused(name + " with this argument count");
     }
@@ -431,18 +465,25 @@ internal sealed class RuntimeDrawing
 
     private static int ToOle(int argb) => (argb >> 16 & 255) | (argb & 0xFF00) | (argb & 255) << 16;
 
-    private int ReadPixel(int index)
+    private int ReadPixel(int x, int y)
     {
-        var colour = (autoRedraw ? keptPixels : pixels)[index];
+        var layer = autoRedraw ? keptPixels : pixels;
+        var colour = x < layer.Width && y < layer.Height ? layer[x, y] : 0;
         return colour == 0 ? Background() : colour;
     }
 
     private void Put(int x, int y, int colour)
     {
         if (x < 0 || y < 0 || x >= width || y >= height) return;
-        var index = y * width + x;
-        pixels[index] = colour;
-        if (autoRedraw) keptPixels[index] = colour;
+        if (x < pixels.Width && y < pixels.Height) pixels[x, y] = colour;
+        if (!autoRedraw) return;
+        if (x >= keptPixels.Width || y >= keptPixels.Height)
+        {
+            var w = x < keptPixels.Width ? keptPixels.Width : Math.Min(width, Math.Max(x + 1, keptPixels.Width * 2));
+            var h = y < keptPixels.Height ? keptPixels.Height : Math.Min(height, Math.Max(y + 1, keptPixels.Height * 2));
+            keptPixels.Resize(w, h);
+        }
+        keptPixels[x, y] = colour;
     }
 
     private void Line(int x1, int y1, int x2, int y2, int colour)
@@ -485,6 +526,32 @@ internal sealed class RuntimeDrawing
                 Put(x, y, fill);
     }
 
+    private bool KeepsExtendedSurface => autoRedraw && (ordinaryForm || owner is VBPictureBox);
+
+    private static (int Width, int Height) PictureClient(VBPictureBox box) =>
+        ((int)Math.Max(0, RuntimeScale.PictureClientPixels(box, false)),
+            (int)Math.Max(0, RuntimeScale.PictureClientPixels(box, true)));
+
+    private void RememberPictureSize(VBPictureBox box)
+    {
+        var (w, h) = PictureClient(box);
+        pictureWidth = Math.Max(pictureWidth, w);
+        pictureHeight = Math.Max(pictureHeight, h);
+    }
+
+    private Size FormScreenSize(Window window)
+    {
+        try
+        {
+            if (standardLibrary?.Display is { } display) return display.Size;
+        }
+        catch (NotImplementedException)
+        {
+            // A host without Screen can still draw against its runtime window.
+        }
+        return AvaloniaDisplay.PrimarySize(window) ?? default;
+    }
+
     private void EnsureSurface()
     {
         var (clientWidth, clientHeight) = owner switch
@@ -495,25 +562,79 @@ internal sealed class RuntimeDrawing
             MdiChildFrame { DrawingClientSize: var client } => (Math.Floor(client.Width), Math.Floor(client.Height)),
             _ => throw new InvalidOperationException($"Unsupported owner type {owner.GetType().FullName} for a drawing surface."),
         };
-        // The oracle reads a drawn row just outside the client area. Its actual backing-store edge is unmeasured;
-        // keep that extra row/column, without asserting a VB6 boundary for any other off-surface point.
         var w = Math.Max(1, (int)Math.Ceiling(clientWidth) + 1);
         var h = Math.Max(1, (int)Math.Ceiling(clientHeight) + 1);
-        if (width == w && height == h) return;
-        var resized = new int[checked(w * h)];
-        for (var y = 0; y < Math.Min(height, h); y++)
-            Array.Copy(pixels, y * width, resized, y * w, Math.Min(width, w));
-        var kept = new int[resized.Length];
-        for (var y = 0; y < Math.Min(height, h); y++)
-            Array.Copy(keptPixels, y * width, kept, y * w, Math.Min(width, w));
-        keptPixels = kept;
-        pixels = resized;
-        width = w;
-        height = h;
-        bitmap?.Dispose();
-        bitmap = null;
+        // #7862: the kept picture has its own bounds. Publish only the part the client can show.
+        (bitmapWidth, bitmapHeight) = (width, height) = (w, h);
+        if (KeepsExtendedSurface)
+        {
+            if (owner is VBPictureBox picture)
+            {
+                (bitmapWidth, bitmapHeight) = PictureClient(picture);
+                RememberPictureSize(picture);
+                (width, height) = (pictureWidth, pictureHeight);
+            }
+            else
+            {
+                var screen = FormScreenSize((Window)owner);
+                (bitmapWidth, bitmapHeight) = (w - 1, h - 1);
+                width = Math.Max(bitmapWidth, (int)Math.Floor(screen.Width));
+                height = Math.Max(bitmapHeight, (int)Math.Floor(screen.Height));
+            }
+        }
+        if (pixels.Width == w && pixels.Height == h) return;
+        pixels.Resize(w, h);
+        if (KeepsExtendedSurface)
+        {
+            keptPixels.Resize(Math.Max(keptPixels.Width, bitmapWidth), Math.Max(keptPixels.Height, bitmapHeight));
+            pixels.CopyFrom(keptPixels, w, h);
+        }
+        else
+            keptPixels.Resize(w, h);
         dirty = true;
         RenewRedrawHandle();
+    }
+
+    private void ClearPixels()
+    {
+        // Zero is a pixel with nothing drawn on it. The background shows there, and so does a Picture, which Cls keeps (measured).
+        Array.Clear(pixels.Data);
+        if (autoRedraw) Array.Clear(keptPixels.Data);
+    }
+
+    private sealed class PixelBuffer
+    {
+        internal int Width { get; private set; }
+        internal int Height { get; private set; }
+        internal int[] Data { get; private set; } = [];
+
+        internal int this[int x, int y]
+        {
+            get => Data[y * Width + x];
+            set => Data[y * Width + x] = value;
+        }
+
+        internal void Resize(int width, int height)
+        {
+            if (width == Width && height == Height) return;
+            var resized = new int[checked(width * height)];
+            CopyRows(Data, Width, Height, resized, width, height, width, height);
+            Data = resized;
+            Width = width;
+            Height = height;
+        }
+
+        internal void CopyFrom(PixelBuffer source, int width, int height) =>
+            CopyRows(source.Data, source.Width, source.Height, Data, Width, Height, width, height);
+
+        private static void CopyRows(int[] source, int sourceWidth, int sourceHeight, int[] destination,
+            int destinationWidth, int destinationHeight, int width, int height)
+        {
+            var columns = Math.Min(width, Math.Min(sourceWidth, destinationWidth));
+            var rows = Math.Min(height, Math.Min(sourceHeight, destinationHeight));
+            for (var y = 0; y < rows; y++)
+                Array.Copy(source, y * sourceWidth, destination, y * destinationWidth, columns);
+        }
     }
 
     private void RenewRedrawHandle()
@@ -567,25 +688,37 @@ internal sealed class RuntimeDrawing
         Publish();
     }
 
+    private void Republish()
+    {
+        if (pixels.Data.Length == 0) return;
+        EnsureSurface();
+        Publish();
+    }
+
     private void Publish()
     {
-        EnsureSurface();
+        if (bitmapWidth == 0 || bitmapHeight == 0) return;
+        if (bitmap is not null && bitmap.PixelSize != new PixelSize(bitmapWidth, bitmapHeight))
+        {
+            bitmap.Dispose();
+            bitmap = null;
+        }
         if (bitmap is null)
         {
-            bitmap = new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+            bitmap = new WriteableBitmap(new PixelSize(bitmapWidth, bitmapHeight), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
             dirty = true;
         }
         if (dirty)
         {
             using var buffer = bitmap.Lock();
-            for (var y = 0; y < height; y++)
-                Marshal.Copy(pixels, y * width, IntPtr.Add(buffer.Address, y * buffer.RowBytes), width);
+            for (var y = 0; y < bitmapHeight; y++)
+                Marshal.Copy(pixels.Data, y * pixels.Width, IntPtr.Add(buffer.Address, y * buffer.RowBytes), bitmapWidth);
             dirty = false;
         }
         host.Background = new ImageBrush(bitmap)
         {
-            // One bitmap pixel covers one DIP, including the extra off-client row/column used by Point.
-            DestinationRect = new RelativeRect(0, 0, width, height, RelativeUnit.Absolute),
+            // One bitmap pixel covers one DIP.
+            DestinationRect = new RelativeRect(0, 0, bitmapWidth, bitmapHeight, RelativeUnit.Absolute),
             Stretch = Stretch.Fill,
             AlignmentX = AlignmentX.Left,
             AlignmentY = AlignmentY.Top,
