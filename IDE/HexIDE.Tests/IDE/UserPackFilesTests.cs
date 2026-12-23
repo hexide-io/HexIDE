@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Headless.XUnit;
 using HexIDE.IDE;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
@@ -68,7 +70,41 @@ public sealed class UserPackFilesTests : IDisposable
         File.CreateSymbolicLink(pack, Target);
 
         FluentActions.Invoking(() => UserPackFiles.OpenRead(pack)).Should().Throw<IOException>().WithMessage("*is a link*");
-        FluentActions.Invoking(() => new KeymapService(Packs).GetPackBindings("xx-own")).Should().Throw<InvalidOperationException>();
+    }
+
+    // Each service lists the packs once and opens one when it is chosen, which can be hours later. The link leads to a good
+    // pack, so opening it would work.
+    [AvaloniaFact(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(RunLinks))]
+    public void A_theme_or_keymap_that_became_a_link_since_HexIDE_started_is_not_applied()
+    {
+        var variant = Application.Current!.RequestedThemeVariant;
+        var themes = new ThemeService(Packs);
+        var keymaps = new KeymapService(Packs);
+        try
+        {
+            themes.Apply("xx-own");
+            keymaps.Apply("xx-own");
+            themes.ActiveTheme.Should().Be("xx-own");
+            keymaps.ActiveKeymap.Should().Be("xx-own");
+            themes.Apply("Classic");
+            keymaps.Apply("Default");
+
+            var pack = Path.Combine(Packs, "xx-own.json");
+            File.Delete(pack);
+            File.CreateSymbolicLink(pack, Target);
+
+            themes.Apply("xx-own");
+            keymaps.Apply("xx-own");
+            themes.ActiveTheme.Should().Be("Classic");
+            keymaps.ActiveKeymap.Should().Be("Default");
+            FluentActions.Invoking(() => keymaps.GetPackBindings("xx-own")).Should().Throw<IOException>().WithMessage("*is a link*");
+        }
+        finally
+        {
+            themes.Apply("Classic");
+            keymaps.Apply("Default");
+            Application.Current.RequestedThemeVariant = variant;
+        }
     }
 
     // Someone who keeps their HexIDE folders elsewhere links the folder, and that's their own choice of place.
