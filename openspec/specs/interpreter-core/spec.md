@@ -2468,8 +2468,10 @@ floors, with the existing whole-twip comparison for ComboBox. For CommandButton,
 comparison SHALL round to whole pixels half up, and retain the assigned whole twips when the rounded size
 reaches the floor (#4071, oracle PRs #4069 and #4095).
 Assigning either dimension SHALL enforce both dimensions on those controls; loaded zero sizes SHALL remain
-unchanged until assignment. Negative CommandButton, Label or form Width or Height assignments SHALL raise 380, "Invalid property value",
-without changing the size; Move with a negative size SHALL raise 5 before changing any position or size.
+unchanged until assignment. Negative Width or Height assignments SHALL raise 380, "Invalid property value", without
+changing the size, on a form and on every in-box control with a size but a drop-down's Height. On a control the sign SHALL
+be judged after rounding to whole twips, half to even, so -0.5 is 0 (#7967); Move with a negative size SHALL raise 5
+before changing any position or size.
 Other controls retain their existing floor comparison except for the Simple Combo Width rule below. Sizes above a floor SHALL remain unsnapped except for the measured Simple Combo Height rule below. TextBox and CommandButton floors SHALL use only the recorded
 font/border combinations, without extrapolating to other fonts. ComboBox Height assignments SHALL raise 383 except for the measured Simple Combo rule below.
 A form's Width and Height SHALL be limited to the smallest size measured for its BorderStyle and title-bar boxes before

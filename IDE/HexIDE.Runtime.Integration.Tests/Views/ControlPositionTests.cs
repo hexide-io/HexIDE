@@ -215,6 +215,76 @@ public class ControlPositionTests
         run.Printed.Should().StartWith("1800 1600").And.OnlyContain(line => line == "1800 1600");
     }
 
+    // a-negative-or-zero-control-size.md, VB6 SP6, native and p-code: a size counts once it's a whole number of twips. -0.5 rounds
+    // to 0 and takes the control's smallest size, given here. -0.6 and -100 are 380 and change nothing.
+    [AvaloniaTheory]
+    [InlineData("PictureBox", "Width", "15")]
+    [InlineData("PictureBox", "Height", "15")]
+    [InlineData("Label", "Width", "15")]
+    [InlineData("Label", "Height", "15")]
+    [InlineData("TextBox", "Width", "150")]
+    [InlineData("TextBox", "Height", "285")]
+    [InlineData("Frame", "Width", "15")]
+    [InlineData("Frame", "Height", "15")]
+    [InlineData("CommandButton", "Width", "75")]
+    [InlineData("CommandButton", "Height", "195")]
+    [InlineData("CheckBox", "Width", "75")]
+    [InlineData("CheckBox", "Height", "195")]
+    [InlineData("OptionButton", "Width", "75")]
+    [InlineData("OptionButton", "Height", "195")]
+    [InlineData("ComboBox", "Width", "390")]
+    [InlineData("ListBox", "Width", "135")]
+    [InlineData("ListBox", "Height", "255")]
+    [InlineData("HScrollBar", "Width", "30")]
+    [InlineData("HScrollBar", "Height", "30")]
+    [InlineData("VScrollBar", "Width", "30")]
+    [InlineData("VScrollBar", "Height", "30")]
+    [InlineData("DriveListBox", "Width", "270")]
+    [InlineData("DirListBox", "Width", "135")]
+    [InlineData("DirListBox", "Height", "315")]
+    [InlineData("FileListBox", "Width", "105")]
+    [InlineData("FileListBox", "Height", "90")]
+    [InlineData("Shape", "Width", "15")]
+    [InlineData("Shape", "Height", "15")]
+    [InlineData("Image", "Width", "15")]
+    [InlineData("Image", "Height", "15")]
+    public void A_size_under_0_is_380_once_rounded(string type, string dimension, string smallest)
+    {
+        var picture = type is "Image" ? "Stretch = -1\n" : "";
+        var run = RunLoad(Form(TwipsForm, $"Begin VB.{type} C\n{picture}Width = 1500\nHeight = 1500\nEnd\n".ReplaceLineEndings("\r\n")), $"""
+            Dim was As Single, v As Variant
+            On Error Resume Next
+            C.Width = 900: C.Height = 1200
+            was = C.{dimension}
+            For Each v In Array(-0.6, -1, -100)
+                Err.Clear
+                C.{dimension} = v
+                Debug.Print Err.Number & " " & (C.{dimension} = was)
+            Next
+            Err.Clear
+            C.{dimension} = -0.5
+            Debug.Print Err.Number & " " & C.{dimension}
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("380 True", "380 True", "380 True", $"0 {smallest}");
+    }
+
+    // The size is in the container's own units, and a ScaleMode of pixels makes -0.02 a third of a twip, which is 0.
+    [AvaloniaFact]
+    public void A_size_under_0_is_judged_in_twips_whatever_the_ScaleMode()
+    {
+        var run = RunLoad(Form(PixelForm, TextBox), """
+            On Error Resume Next
+            Text1.Width = -0.02
+            Debug.Print Err.Number & " " & Text1.Width
+            Err.Clear
+            Text1.Width = -0.1
+            Debug.Print Err.Number & " " & Text1.Width
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("0 10", "380 10");
+    }
+
     [AvaloniaFact]
     public void Loaded_zero_height_is_kept_until_assignment()
     {
