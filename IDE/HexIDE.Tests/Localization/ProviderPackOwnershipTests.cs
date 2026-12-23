@@ -49,9 +49,10 @@ public class ProviderPackOwnershipTests
         foreach (var file in Sources("HexIDE"))
         {
             var relative = Path.GetRelativePath(Path.Combine(InTreeLanguagePacks.IdeDirectory, "HexIDE"), file).Replace('\\', '/');
-            // The grant declares ownership, and the look service holds a look's name to it (#7491). Neither reads text.
-            if (relative is "Addins/RegistrationGrants.cs" or "Addins/AddinLookService.cs") continue;
-            if (Literals(file).Any(key => key != "Str." && key.StartsWith("Str.", StringComparison.Ordinal)
+            if (relative == "Addins/RegistrationGrants.cs") continue; // The grant declares ownership; it doesn't read text.
+            // Nor does this one prefix, which a look's name must have (#7491). Anything else the look service named would count.
+            var prefixes = relative == "Addins/AddinLookService.cs" ? new[] { "Str.", "Str.Look." } : ["Str."];
+            if (Literals(file).Any(key => !prefixes.Contains(key) && key.StartsWith("Str.", StringComparison.Ordinal)
                     && provider.Any(owned => owned.StartsWith(key, StringComparison.Ordinal))))
                 allowed.Should().Contain(relative, "a new IDE reader couples the shell to provider text");
         }
