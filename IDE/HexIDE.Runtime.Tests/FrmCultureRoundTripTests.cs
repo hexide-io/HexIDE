@@ -214,11 +214,50 @@ public class FrmCultureRoundTripTests
         Write(form).ReplaceLineEndings("\n").Split('\n').Should().Contain(newLine);
     }
 
+    // #7645, a-forms-startupposition-when-its-file-has-no-line.md: VB6 refuses the file for each number here. The words
+    // weren't measured; HexIDE reports them at load in the same way, so it doesn't run them either.
+    [Theory]
+    [InlineData("2147483648")]
+    [InlineData("99.0")]
+    [InlineData("2.0")]
+    [InlineData("-1")]
+    [InlineData("256")]
+    [InlineData("4")]
+    [InlineData("99")]
+    [InlineData("255")]
+    [InlineData("abc")]
+    [InlineData("\"2\"")]
+    public void A_StartUpPosition_that_does_not_load_refuses_to_run(string value)
+    {
+        var sink = new ErrorSink();
+        var form = Read(Source.Replace("   KeyPreview = -1 'True", $"   StartUpPosition = {value} 'comment").ReplaceLineEndings("\r\n"), sink);
+
+        var check = () => VBLoader.CheckFormCanRun(form);
+
+        sink.Errors.Should().ContainSingle().Which.Should().Contain("StartUpPosition");
+        check.Should().Throw<NotImplementedException>().WithMessage($"Form1.StartUpPosition = {value} isn't a value VB6 saves (0 to 3).");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   StartUpPosition = 0")]
+    [InlineData("   StartUpPosition = 2 'CenterScreen")]
+    public void A_StartUpPosition_VB6_saves_or_no_line_still_runs(string line)
+    {
+        var form = Read(Source.Replace("   KeyPreview = -1 'True", line).ReplaceLineEndings("\r\n"));
+
+        var check = () => VBLoader.CheckFormCanRun(form);
+
+        check.Should().NotThrow();
+    }
+
     // HexIDE's own rule for a repeated line: the last one decides whether the form runs.
     [Theory]
     [InlineData("2", "-1", true)]
     [InlineData("-1", "2", false)]
     [InlineData("2", "99", true)]
+    [InlineData("2", "99.0", true)]
+    [InlineData("99.0", "2", false)]
     public void A_repeated_StartUpPosition_takes_its_last_line(string first, string second, bool refused)
     {
         var form = Read(Source.Replace("   KeyPreview = -1 'True", $"   StartUpPosition = {first}\n   StartUpPosition = {second}")
