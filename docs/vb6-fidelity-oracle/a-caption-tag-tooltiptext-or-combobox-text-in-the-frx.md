@@ -300,3 +300,63 @@ result:
   building this rule.
 - **A menu's `Caption`** is read from a record and written to one by the rule of the section above
   (`IDE/HexIDE.Runtime/Serialization/FormDeserializer.cs:1429`). Nothing cuts it to 235 bytes.
+
+## The in-box OCXs' strings in the .frx: read, saved and malformed (2026-12-22, #6731, `/make`, native and p-code, and IDE, SP6)
+
+**The question.** The sections above measured VB6's own controls. Does an ActiveX control's string follow the same rule,
+in a run and in a save? And what does VB6 do with a record that can't be read?
+
+**The probe.** 42 string properties of 14 controls, saved ten ways each (`ImageKey` five, `FileName` seven) and run on
+the Win10 guest's console on 2026-12-22 (hexide-docs), as native code, as p-code and in the VB6 IDE. Each program logged
+the characters it read. VB6's IDE then loaded each form and saved it, and the saved form was built and run again.
+
+| The values, in the file | |
+|---|---|
+| quoted | 130, 131 and 300 letters; 130 letters and é; `abéde`; `ab`, a Tab, `cd`; `""` |
+| a `$` record | `ab`, CR LF, `cd`; length 0; `abcd` |
+
+**The properties:**
+- a CommonDialog's `DefaultExt`, `DialogTitle`, `FileName`, `Filter`, `FontName`, `HelpFile`, `HelpKey` and `InitDir`;
+- an SSTab's `TabCaption(0)` and `(1)`;
+- a StatusBar Panel's `Text`, `Key`, `Tag` and `ToolTipText`;
+- a Toolbar's `HelpFile`; a Button's `Caption`, `Key`, `Description`, `ToolTipText` and `Tag`; a ButtonMenu's `Text`,
+  `Key` and `Tag`;
+- a Tab's `Caption`, `Key`, `Tag`, `ToolTipText` and `ImageKey`; a ListImage's `Key` and `Tag`;
+- a ListView ColumnHeader's `Text`, `Key` and `Tag`; a TreeView's `PathSeparator`; an ImageCombo's `Text`; a Slider's
+  `Text`;
+- a DTPicker's `CustomFormat`; an MSFlexGrid's `FormatString`; a MaskEdBox's `Format`, `Mask` and `Text`; a
+  RichTextBox's `FileName`, with paths of those lengths.
+
+**A run reads every one whole,** quoted or from a record, with three exceptions that have nothing to do with the record:
+
+| Property | A run reads |
+|---|---|
+| a Slider's `Text` | `""`, whatever is saved |
+| a MaskEdBox's `Text` | `""`, whatever is saved |
+| a TreeView's `PathSeparator`, saved empty | `\` in an EXE, `""` in the IDE |
+
+**A save follows VB6's own rule for its controls:** quoted up to 130 bytes, a `$` record from 131, or for a CR LF. A Tab
+and an é stay quoted. A short record comes back quoted.
+
+**Empty strings are the difference.** An empty value gets no line at all, except:
+- a ListImage's `Key` and a TreeView's `PathSeparator`, written as `""`;
+- an SSTab's empty `TabCaption` also gets no line, so **the saved form reads `Tab 0` and `Tab 1` where the caption was
+  empty.**
+
+A Slider's `Text` is never written.
+
+**A record VB6 can't read.** A CommonDialog's `Filter`, a Panel's `Text` and an SSTab's `TabCaption`, each citing a
+length past the end of the `.frx`, and an offset past its end:
+
+| Where | VB6 |
+|---|---|
+| `/make` | fails: "Input past end of file: '...Form1.frx'" |
+| opening the form in the IDE | the same message in a box, and the form doesn't open |
+| `Load Form1`, in the IDE | error **50021**, the same message |
+
+One bad record is enough: a good one beside it didn't help.
+
+**A RichTextBox's `FileName` that names a missing file** raised nothing, and read back.
+
+**Not measured:** what the IDE saves for a MaskEdBox and an MSFlexGrid. The guest's IDE didn't take the keys for the
+first, and couldn't load the second. Other code pages, and a NUL.
