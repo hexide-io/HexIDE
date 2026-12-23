@@ -13,7 +13,7 @@ public partial class VB6BuiltIns
     {
         d["LBound"] = (_, a, _) => Bound(a, upper: false);
         d["UBound"] = (_, a, _) => Bound(a, upper: true);
-        d["Array"]  = (_, a, _) => MakeArray(Vb6Value.ValueType.EmptyVariant, a);   // 0-based Variant array
+        d["Array"]  = (_, a, _) => MakeArray(Vb6Value.ValueType.EmptyVariant, a);   // from 0: EvaluateFunction applies Option Base
         d["Split"]  = (_, a, text) => Split(a, text);
         d["Join"]   = (_, a, _) => Join(a);
         d["Filter"] = (_, a, text) => Filter(a, text);

@@ -47,10 +47,15 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         this.stmtFrames = stmtFrames ?? new Stack<List<Vb6Value>>();
     }
 
-    public async Task<Vb6Value?> EvaluateFunction(string name, List<Vb6Value> args)
+    /// <param name="libraryQualified">Written with its library, as <c>VBA.Array(1, 2)</c> is.</param>
+    public async Task<Vb6Value?> EvaluateFunction(string name, List<Vb6Value> args, bool libraryQualified = false)
     {
         if (await interpreter.CallBuiltIn(name, args, currentModule.PrePass.OptionCompareText) is not { } result)
             return null;
+        // Array starts at the Option Base of the module the call is written in, and keeps those bounds wherever it goes.
+        // VBA.Array starts at 0 whatever the module says, and so do Split and Filter (measured, #7999).
+        if (!libraryQualified && name.Equals("Array", StringComparison.OrdinalIgnoreCase))
+            ((VBArray)result.Value!).StartAt(currentModule.PrePass.ArrayBase);
         if (result.Value is BasicInterpreter.LibraryObject)
             return interpreter.AdoptNewTemp(result, stmtFrames);
         return IntrinsicAsRead(name, args, result);
@@ -2729,7 +2734,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                      memberName.Equals("LenB", StringComparison.OrdinalIgnoreCase)) &&
                     args.Count == 1 && args[0].Value is VbUdt)
                     throw new VBCompileErrorException("Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions");
-                if (await EvaluateFunction(memberName, args) is { } fn)
+                if (await EvaluateFunction(memberName, args, libraryQualified: true) is { } fn)
                     return await ThenTheRest(fn);
                 if (args.Count == 0 && VB6InBoxLibraries.TryInLibrary(library, memberName, out var c))
                     return await ThenTheRest(c);

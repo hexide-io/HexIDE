@@ -502,7 +502,7 @@ missing.
 
 | Name | Status | Detail | Source |
 |---|---|---|---|
-| `Array` | Supported | Registered: d["Array"] = (_, a, _) => MakeArray(Vb6Value.ValueType.EmptyVariant, a) — a 0-based 1-D Variant array. Zero arguments produce bounds (0,-1) (ArgSlots returns an empty slot list… | VB6BuiltIns.Array.cs |
+| `Array` | Supported | **[#7999](https://github.com/hexide-io/HexIDE/issues/7999):** a Variant array from the `Option Base` of the module the call is written in, so `Array(1, 2)` is 1 To 2 and `Array()` 1 To 0 under `Option Base 1`, and it keeps those bounds when a function returns it to another module. `VBA.Array`, `Split` and `Filter` start at 0 whatever the module says (measured, native, p-code and the IDE). | VB6BuiltIns.Array.cs |
 | `LBound` | Supported | **#849:** the dimension is coerced as `CInt` coerces it (measured: Null 94, "x" 13, an omitted `Optional` 13, 40000 and 3000000000# 6, and True, Empty and 1.5 name no dimension of a 1-D array, so 9). Registered; Bound() accepts 1-2 args, requires a VBArray (else Err 13 Type mismatch), and maps dimension < 1 or > Rank to Err 9 rather than an untrappable ArgumentOutOfRangeException… | VB6BuiltIns.Array.cs |
 | `UBound` | Supported | **#849:** the dimension is coerced as `CInt` coerces it, as LBound's is (measured). Registered; same Bound() helper as LBound — 1-2 args, non-array -> Err 13, bad dimension -> Err 9. Exercised throughout ArrayFunctionsTests (an empty array reads UBound = -1). | VB6BuiltIns.Array.cs |
 

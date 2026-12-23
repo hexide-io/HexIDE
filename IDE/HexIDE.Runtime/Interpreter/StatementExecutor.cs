@@ -7082,7 +7082,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return true;
             }
             var args = await expressionExecutor.EvaluateIntrinsicArgs(memberName, argsCall, libraryQualified: true);
-            if (await expressionExecutor.EvaluateFunction(memberName, args) is null
+            if (await expressionExecutor.EvaluateFunction(memberName, args, libraryQualified: true) is null
                 && !(args.Count == 0 && interpreter.BuiltIns.TryGetBuiltInConstant(memberName, out _)))
                 throw new VBSubOrFunctionNotDefinedException(memberName);
             return true;
