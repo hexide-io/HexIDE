@@ -60,12 +60,28 @@ ambiguous only where it is read.
 | `n = 1`, no Dim, then `Dim n`; `ReDim n(3)`, no Dim, then `Dim n() As Long` | Duplicate declaration in current scope |
 
 **In one procedure, these compile:** `Dim S` in `Sub S`; `Dim Main` in `Sub Main`; `Dim S` where `S` is another Sub; `Dim n`
-and a label `n:`; `ReDim n(3)` twice (UBound 5); `Dim n()` then `ReDim n(3)` (UBound 3); and a local `Dim n As Long` beside
+and a label `n:`; `ReDim n(3)` then `ReDim n(5)` (UBound 5); `Dim n()` then `ReDim n(3)` (UBound 3); and a local `Dim n As Long` beside
 a module's `Dim n As String`, the local reading Long 5. `Dim n As Long` then `ReDim n(3)` is "Expected array".
 
 So a procedure's parameters, Dims, Statics and Consts share one scope, a Dim inside a block included, with the
 procedure's own name in it when that name holds a return value. A name the procedure has used without declaring is
 declared by that use.
+
+**A name used above its own declaration** (2026-12-23, native and p-code identical, each row a project of its own). Any use
+declares it, so the declaration below is a second one:
+
+| Above `Dim n` in the same procedure | vb6.exe |
+|---|---|
+| `n = 1`; `n = 1: Dim n` on one line; `n = 1` inside an If; `n% = 1` above `Dim n As Integer` | Duplicate declaration in current scope |
+| only read: `x = n`; `TypeName(n)`; passed ByRef to a Sub | Duplicate declaration in current scope |
+| `For n = 1 To 2`; `Set n = Nothing`; `LSet n = "a"` | Duplicate declaration in current scope |
+| `n = 1` above `Static n`; `x = K` above `Const K = 5`, with a module's `Const K` or without | Duplicate declaration in current scope |
+| `n = 1` or a read of `n`, with a module-level `Dim n As String` too | Duplicate declaration in current scope |
+| `n = 1`, or `x = n`, under `Option Explicit` | Variable not defined |
+
+So a local isn't there before its `Dim`, and a module's variable of the same name doesn't answer for it either. HexIDE makes a
+procedure's locals as it enters, so all of these run there and read the local. `ImplicitDeclarationTests` pins such a read as
+legal, and nothing measured said so (#7923).
 
 **A test that asked for the wrong error.** `ModuleLevelArrayBoundTests` refused `Const D = #1/2/2003#` beside
 `Dim d(Len(D)) As Long` with "Variable required - can't assign to this expression". vb6.exe refuses that pair as
@@ -100,7 +116,7 @@ So only the active branch declares anything, as an inactive branch is never comp
     name outside the procedure, which is relating a use to declarations, not collecting them;
   - `Dim K%` and `Dim K` at module level: a module-level Dim with a type character is refused as not implemented first
     (#742);
-  - `ReDim n(3)` twice with no Dim is "Unknown variable" (#1495). The `E.E` failure recorded here was fixed by
+  - `ReDim n(3)` twice with no Dim was "Unknown variable" until #1495. The `E.E` failure recorded here was fixed by
     #1637; the measured shared-name rows are beside the Enum entries above.
 - **Across modules nothing changed.** A name two modules export is refused where it is read unqualified, as before; that
   is resolution at the use, not a duplicate declaration.

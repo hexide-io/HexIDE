@@ -23,4 +23,17 @@ public static class AutomationGuard
     public static bool GetIsSecurityGrant(Control control) => control.GetValue(IsSecurityGrantProperty);
 
     public static void SetIsSecurityGrant(Control control, bool value) => control.SetValue(IsSecurityGrantProperty, value);
+
+    /// <summary>Marks a control whose text may be a secret, such as an environment variable's value: a person sees it, and the
+    /// automation tools say only that it is there (#1209).</summary>
+    public static readonly AttachedProperty<bool> IsPrivateProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("IsPrivate", typeof(AutomationGuard));
+
+    public static bool GetIsPrivate(Control control) => control.GetValue(IsPrivateProperty);
+
+    public static void SetIsPrivate(Control control, bool value) => control.SetValue(IsPrivateProperty, value);
+
+    /// <summary>Whether a tool may be told nothing of what a control holds: one marked private, or one whose data is a
+    /// <see cref="Forms.ViewModels.PrivateText"/>, as the container a list makes for it is, which no view can mark.</summary>
+    internal static bool Hides(Control control) => GetIsPrivate(control) || control.DataContext is Forms.ViewModels.PrivateText;
 }

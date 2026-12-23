@@ -2101,7 +2101,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (hint.LONGLONGCHAR() is not null)
                     throw new NotImplementedException("A LongLong character on a With-relative For counter is unmeasured (#1548)");
                 var scalar = field.ScalarType;
-                if (scalar is null && field.UdtTypeName is { } enumName && interpreter.Enums.ContainsKey(enumName))
+                if (scalar is null && interpreter.ResolveFieldType(owner, field).IsEnum)
                     scalar = Vb6Value.ValueType.Long;
                 if (field.IsArray != indexed || scalar != BaseTypeMapper.Map(hint))
                     throw new VBCompileErrorException(ExpressionExecutor.TypeCharacterMismatch);
@@ -2110,7 +2110,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return default;
             if (i == members.Length - 1)
                 return (owner, field);
-            if (field.UdtTypeName is not { } nested || !interpreter.Types.TryGetValue(nested, out var nestedType))
+            if (interpreter.ResolveFieldType(owner, field).NestedType is not { } nestedType)
                 return default;
             if (field.IsArray != indexed)
                 return (owner, null);
@@ -2580,7 +2580,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     member.iCS_S_ProcedureOrArrayCall() is not null, refuseScalar, template: instance is null);
             return null;
         }
-        if (interpreter.TryResolveQualifier(leadName, out var qualifier) && qualifier.Module is { } module
+        if (interpreter.TryResolveQualifier(leadName, currentModule, out var qualifier) && qualifier.Module is { } module
             && module.PrePass.Procedures.TryGetValue(memberName, out var qualified)
             && (!qualified.IsPrivate || ReferenceEquals(module, currentModule)))
             return ProcedureIsNotArray(qualified, refuseScalar);
@@ -3482,7 +3482,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // Only whether there is one: a form's name is a variable, and asking must not make its instance (#822).
         return name is not null
             && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, name, out _)   // a same-named variable shadows the qualifier
-            && interpreter.TryResolveQualifier(name, out qualifier);
+            && interpreter.TryResolveQualifier(name, currentModule, out qualifier);
     }
 
     private bool TryResolveModuleReceiver(string? lead, VB6Parser.ICS_S_MemberCallContext[] members,
@@ -3498,7 +3498,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (qualifier.Kind != BasicInterpreter.QualifierKind.Project
             || members is not [{ } module, ..]
             || module.iCS_S_VariableOrProcedureCall() is not { } moduleName
-            || !interpreter.TryResolveQualifier(moduleName.GetText(), out qualifier)
+            || !interpreter.TryResolveQualifier(moduleName.GetText(), currentModule, out qualifier)
             || qualifier.Kind != BasicInterpreter.QualifierKind.Module)
             return false;
         firstMember = 1;
@@ -5266,7 +5266,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 if (id.Equals("Printer", StringComparison.OrdinalIgnoreCase)
                     && !interpreter.TryResolveProcedure(id, currentModule, out _, out _)
-                    && !interpreter.TryResolveQualifier(id, out _))
+                    && !interpreter.TryResolveQualifier(id, currentModule, out _))
                 {
                     interpreter.SelectPrinter(value);
                     return default;
@@ -5383,7 +5383,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     else if (leadPart.typeHint() is null && leadPart.dictionaryCallStmt() is null
                         && !currentModule.PrePass.RequireVariableDefinitions && !interpreter.SuppressImplicitDeclaration
                         && currentModule.PrePass.DefaultTypeOf(identifier) is null
-                        && !interpreter.TryResolveQualifier(identifier, out _)
+                        && !interpreter.TryResolveQualifier(identifier, currentModule, out _)
                         && !VbIntrinsicNames.IsIntrinsic(identifier) && !VbIntrinsicNames.IsBuiltInObject(identifier)
                         && interpreter.UnclaimedLibraryObject(identifier) is null)
                     {
@@ -6317,7 +6317,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     if (interpreter.TryResolveType(typeName, currentModule, qualifier, out _))
                     {
                         // The type is resolved while allocating instance storage, never by the pre-pass (#3350).
-                        if (ownedSlots is null && currentModule?.PrePass.ObjectModule == true
+                        if (ownedSlots is null && currentModule.PrePass.ObjectModule
                             && subStmt.Parent?.Parent is VB6Parser.VariableStmtContext declaration
                             && declaration.visibility()?.PUBLIC() != null)
                             throw new VBCompileErrorException(PrePass.PublicMemberOfObjectModule);
@@ -6614,11 +6614,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private static int ArrayBound(Vb6Value value) => value.Type == Vb6Value.ValueType.LongLong
         ? throw new NotImplementedException("A LongLong array bound is unmeasured (#1548)") : Subscript(value);
 
-    private async Task ResolveOwnTypeBoundsAhead(UdtTypeDef def, VB6Parser.VariableSubStmtContext variable)
+    private async Task ResolveOwnTypeBoundsAhead(UdtTypeDef def, VB6Parser.VariableSubStmtContext variable, int depth = 0)
     {
-        if ((!def.IsPrivate && currentModule.Kind != InterpreterModuleKind.Standard)
-            || !currentModule.PrePass.Types.Values.Contains(def)
-            || !def.Fields.Any(f => f.BoundSyntax != null && f.ResolvedBounds is null))
+        if (depth > 64 || (!def.IsPrivate && currentModule.Kind != InterpreterModuleKind.Standard)
+            || !currentModule.PrePass.Types.Values.Contains(def))
+            return;
+        // A Type in one of its fields may be waiting too (measured, #8021).
+        foreach (var field in def.Fields)
+            if (interpreter.ResolveFieldType(def, field).NestedType is { } nested)
+                await ResolveOwnTypeBoundsAhead(nested, variable, depth + 1);
+        if (!def.Fields.Any(f => f.BoundSyntax != null && f.ResolvedBounds is null))
             return;
         var type = currentModule.PrePass.DeclarationItems.OfType<VB6Parser.TypeStmtContext>()
             .First(t => currentModule.PrePass.Types[t.ambiguousIdentifier().CachedText()] == def);

@@ -577,14 +577,6 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// <summary>The live procedure-activation call stack (outermost first). Read by the debugger only.</summary>
     public IReadOnlyList<StatementExecutor> ActivationStack => activationStack;
 
-    /// <summary>Program-wide user-defined <c>Type</c> definitions (aggregated from every module's PrePass).</summary>
-    public Dictionary<string, UdtTypeDef> Types { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Program-wide <c>Enum</c> tables (enum name → member → Long value), for qualified <c>MyEnum.Member</c>.</summary>
-    public Dictionary<string, Dictionary<string, long>> Enums { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Construct a zero-initialised instance of user-defined type <paramref name="typeName"/> — each
-    /// scalar field to its type's default, each nested-UDT field recursively, each Enum-typed field to Long 0.</summary>
     /// <summary>
     /// The project's own name, which is a QUALIFIER level in VB6 — `Project1.Module1.MyEnum.Foo` and
     /// `Project1.MyPublicEnum` are both legal, and the project level is valid in type position even where
@@ -613,8 +605,6 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
     /// <summary>Whether OLE Automation is available. The host sets this when it knows the project's references.</summary>
     internal bool ReferencesStdole { get; set; } = true;
-
-    public VbUdt NewUdt(string typeName) => NewUdt(typeName, 0);
 
     internal ModuleInfo? ProjectClassFor(string typeName) =>
         Modules.TryGet(typeName, out var module) && module.Kind == InterpreterModuleKind.Class ? module : null;
@@ -649,8 +639,10 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     }
 
     /// <summary>Instantiate a UDT resolved from a specific module's point of view — so `Module2.Point`
-    /// gets Module2's Point rather than whichever one loaded last into the program-wide table.</summary>
-    public VbUdt NewUdt(string typeName, string? qualifier, ModuleInfo? from)
+    /// gets Module2's Point rather than whichever one loaded last into the program-wide table.
+    /// Construct a zero-initialised instance of user-defined type <paramref name="typeName"/> — each
+    /// scalar field to its type's default, each nested-UDT field recursively, each Enum-typed field to Long 0.</summary>
+    public VbUdt NewUdt(string typeName, string? qualifier, ModuleInfo from)
     {
         if (!TryResolveType(typeName, from, qualifier, out var def))
             throw new VBCompileErrorException("User-defined type not defined: " + typeName);
@@ -668,23 +660,25 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     {
         if (depth > 64)
             return;   // NewUdt reports the recursive Type
-        if (def.Fields.Any(f => f.BoundSyntax != null && f.ResolvedBounds is null))
+        // A String * c takes its width from a Const in the same way (measured, #8021).
+        if (def.Fields.Any(f => f.BoundSyntax != null && f.ResolvedBounds is null || f.FixedLength is { } width && width.INTEGERLITERAL() is null))
         {
-            var owner = Modules.All.First(m => m.PrePass.Types.Values.Contains(def));
+            var owner = def.DeclaringModule;
             if (owner.Kind == InterpreterModuleKind.Standard && !owner.DeclarationsRun && !owner.DeclarationsRunning)
                 await RunModuleDeclarations(owner);
         }
         foreach (var f in def.Fields)
-            if (f.UdtTypeName is { } nested && Types.TryGetValue(nested, out var nestedDef))
+            if (f.UdtTypeName is { } nested && TryResolveNamedUdt(nested, def.DeclaringModule, out var nestedDef))
                 await EnsureTypeBounds(nestedDef, depth + 1);
     }
 
     internal Vb6Value NewUdtArray(UdtTypeDef def, IReadOnlyList<(int, int)>? bounds, bool dynamic = true)
-        => NewUdtArray(def, bounds, dynamic, 0);
+        => NewUdtArray(def, bounds, dynamic, 0, new FieldTypes());
 
-    private Vb6Value NewUdtArray(UdtTypeDef def, IReadOnlyList<(int, int)>? bounds, bool dynamic, int depth)
+    // The fields' types are looked up once for the array, not once for each element: a name searches every module (#8021).
+    private Vb6Value NewUdtArray(UdtTypeDef def, IReadOnlyList<(int, int)>? bounds, bool dynamic, int depth, FieldTypes known)
     {
-        Vb6Value MakeElement() => Vb6Value.NewUdt(NewUdt(def, depth));
+        Vb6Value MakeElement() => Vb6Value.NewUdt(NewUdt(def, depth, known));
         var type = new Vb6Value.ValueType(Vb6Value.ValueType.UserDefinedType, true);
         var array = bounds is null ? VBArray.Unallocated(Vb6Value.ValueType.UserDefinedType, MakeElement)
             : new VBArray(Vb6Value.ValueType.UserDefinedType, bounds, MakeElement);
@@ -693,14 +687,20 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return new Vb6Value(type).WithArray(array);
     }
 
-    private VbUdt NewUdt(string typeName, int depth)
+    private sealed class FieldTypes()
+        : Dictionary<UdtField, (UdtTypeDef? NestedType, bool IsEnum)>(ReferenceEqualityComparer.Instance);
+
+    // Field names are resolved where the Type was declared, including when that Type is nested in a foreign record (#8021).
+    internal (UdtTypeDef? NestedType, bool IsEnum) ResolveFieldType(UdtTypeDef def, UdtField field)
     {
-        if (!Types.TryGetValue(typeName, out var def))
-            throw new VBCompileErrorException("User-defined type not defined: " + typeName);
-        return NewUdt(def, depth);
+        if (field.UdtTypeName is not { } name)
+            return default;
+        if (TryResolveNamedUdt(name, def.DeclaringModule, out var nested))
+            return (nested, false);
+        return (null, IsEnumType(name, def.DeclaringModule));
     }
 
-    private VbUdt NewUdt(UdtTypeDef def, int depth)
+    private VbUdt NewUdt(UdtTypeDef def, int depth, FieldTypes? known = null)
     {
         var typeName = def.Name;
         // EnsureTypeBounds runs the owner's declarations where possible; the allocation's executor resolves its own
@@ -723,16 +723,19 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         {
             int? fixedWidth = null;
             if (f.FixedLength is { } length)
+                fixedWidth = FixedLengthString.Width(length, def.DeclaringModule.ModuleEnv, ExecutionContext.State);
+            if (known is null || !known.TryGetValue(f, out var fieldType))
             {
-                var owner = Modules.All.First(m => m.PrePass.Types.Values.Contains(def));
-                fixedWidth = FixedLengthString.Width(length, owner.ModuleEnv, ExecutionContext.State);
+                fieldType = ResolveFieldType(def, f);
+                known?.Add(f, fieldType);
             }
+            var (nestedDef, isEnum) = fieldType;
             if (f.IsArray)
             {
                 var bounds = f.ResolvedBounds ?? f.Bounds;
-                if (f.UdtTypeName is { } nestedType && Types.TryGetValue(nestedType, out var nestedDef))
-                    fields[f.Name] = NewUdtArray(nestedDef, bounds, bounds is null, depth + 1);
-                else if (f.UdtTypeName is { } objectType && !Enums.ContainsKey(objectType)
+                if (nestedDef is not null)
+                    fields[f.Name] = NewUdtArray(nestedDef, bounds, bounds is null, depth + 1, known ?? new FieldTypes());
+                else if (f.UdtTypeName is { } objectType && !isEnum
                     && (ProjectClassFor(objectType) is not null
                         || objectType.Equals("Object", StringComparison.OrdinalIgnoreCase)
                         || ExpressionExecutor.IsCollectionType(objectType)
@@ -751,7 +754,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 else
                 {
                     var elementType = f.ScalarType;
-                    if (f.UdtTypeName is { } alias && !Enums.ContainsKey(alias))
+                    if (f.UdtTypeName is { } alias && !isEnum)
                     {
                         var dot = alias.LastIndexOf('.');
                         var qualifier = dot < 0 ? null : alias[..dot];
@@ -764,7 +767,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                             elementType = aliasScalar;
                         }
                     }
-                    elementType ??= f.UdtTypeName is { } enumType && Enums.ContainsKey(enumType)
+                    elementType ??= isEnum
                         ? Vb6Value.ValueType.Long : throw new VBCompileErrorException("User-defined type not defined: " + f.UdtTypeName);
                     var arrayType = new Vb6Value.ValueType(elementType, true);
                     fields[f.Name] = bounds is null ? new Vb6Value(arrayType) : new Vb6Value(arrayType, bounds);
@@ -783,7 +786,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 autoNewFields[f.Name] = new AutoNew(made, f.Name);
                 continue;
             }
-            if (f.UdtTypeName is { } className && !Types.ContainsKey(className) && !Enums.ContainsKey(className)
+            if (f.UdtTypeName is { } className && nestedDef is null && !isEnum
                 && ProjectClassFor(className) is { } projectClass)
             {
                 fields[f.Name] = Vb6Value.Nothing;
@@ -797,7 +800,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 objectFields[f.Name] = ExpressionExecutor.IsCollectionType(slotType) ? "Collection" : "Object";
                 continue;
             }
-            if (f.UdtTypeName is { } objectName && !Types.ContainsKey(objectName) && !Enums.ContainsKey(objectName))
+            if (f.UdtTypeName is { } objectName && nestedDef is null && !isEnum)
             {
                 var dot = objectName.LastIndexOf('.');
                 var qualifier = dot < 0 ? null : objectName[..dot];
@@ -832,7 +835,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             // An Enum field is a typed Long, as an Enum variable is (measured, #1005).
             if (f.ScalarType is { } declared && VbNumeric.IsDeclarableScalar(declared))
                 typedFields[f.Name] = declared;
-            else if (f.UdtTypeName is { } enumName && !Types.ContainsKey(enumName) && Enums.ContainsKey(enumName))
+            else if (isEnum)
                 typedFields[f.Name] = Vb6Value.ValueType.Long;
             else if (f.UdtTypeName is null && (f.ScalarType is null || f.ScalarType == Vb6Value.ValueType.EmptyVariant))
                 variantFields.Add(f.Name);
@@ -843,9 +846,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             }
             else if (f.ScalarType is { } scalar)
                 fields[f.Name] = new Vb6Value(scalar);
-            else if (f.UdtTypeName is { } nested)
-                fields[f.Name] = Types.ContainsKey(nested) ? Vb6Value.NewUdt(NewUdt(nested, depth + 1))
-                    : Enums.ContainsKey(nested) ? new Vb6Value(0L)   // an Enum-typed field is a Long
+            else if (f.UdtTypeName is not null)
+                fields[f.Name] = nestedDef is not null ? Vb6Value.NewUdt(NewUdt(nestedDef, depth + 1, known))
+                    : isEnum ? new Vb6Value(0L)   // an Enum-typed field is a Long
                     : throw new VBCompileErrorException("User-defined type not defined");
             else
                 fields[f.Name] = Vb6Value.Variant;
@@ -1296,30 +1299,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
         CheckKeywordProcedureCalls();
 
-        // Aggregate every module's UDT/Enum definitions into one program-wide table.
-        //
-        // This table is now a FALLBACK, not the authority. It is what a lookup with no module context can
-        // still use — a nested UDT field resolved at instantiation, a Function's declared return type —
-        // and last-writer-wins is tolerable there only because the module-aware path is tried first.
-        // TryResolveType and TryResolveEnum are the authority, and they honour Private and report a
-        // genuine clash instead of quietly keeping one of the two (#180).
-        //
         // An Enum's identity is PROJECT-scoped, so two modules exporting the same Public Enum NAME is an
         // error in VB6 at the declaration — no use required. That one is raised here, at load, because
         // that is where VB6 raises it and there is nothing later to attach it to.
+        var publicEnums = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var m in Modules.All)
-        {
-            foreach (var (tn, def) in m.PrePass.Types) Types[tn] = def;
-            foreach (var (en, members) in m.PrePass.Enums)
-            {
-                if (Enums.ContainsKey(en) && !m.PrePass.PrivateEnums.Contains(en)
-                    && Modules.All.Any(o => !ReferenceEquals(o, m)
-                                            && o.PrePass.Enums.ContainsKey(en)
-                                            && !o.PrePass.PrivateEnums.Contains(en)))
+            foreach (var en in m.PrePass.Enums.Keys)
+                if (!m.PrePass.PrivateEnums.Contains(en) && !publicEnums.Add(en))
                     throw new VBCompileErrorException("Ambiguous name detected: " + en);
-                Enums[en] = members;
-            }
-        }
 
         // Library folds must not outrank project declarations collected by a later pre-pass (#4594).
         foreach (var module in Modules.All)
@@ -1346,7 +1333,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         var publicConst = namedModule && owner.PrePass.ModuleConsts.TryGetValue(member, out var projectConst)
                             && projectConst.Public;
                         var publicEnumQualifier = !namedModule && standard && !owner.PrePass.PrivateEnums.Contains(lead)
-                            && TryResolveQualifier(lead, out var qualifier)
+                            && TryResolveQualifier(lead, module, out var qualifier)
                             && ReferenceEquals(qualifier.EnumMembers, owner.PrePass.Enums[lead]);
                         if (!standardReader)
                         {
@@ -1641,11 +1628,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 ProcedureDeferred?.Invoke(name, member, declared, error.Line, error.Message);
             }
         }
-        return new ModuleInfo(name, kind, pp, env)
+        var module = new ModuleInfo(name, kind, pp, env)
         {
             HostedControl = hostedControl,
             ParsedText = compileOnDemand ? moduleCode : null
         };
+        foreach (var def in pp.Types.Values)
+            def.DeclaringModule = module;
+        return module;
     });
 
     private void CheckKeywordProcedureCalls()
@@ -2607,23 +2597,31 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 }
             }
             await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies);
-            var returnsEnum = proc.IsFunction && proc.ReturnUdtTypeName is { } named && !named.Contains('.')
-                && !Types.ContainsKey(named) && TryResolveEnum(named, owner, out _);
-            var scalarEnumReturn = returnsEnum && !proc.ReturnType.IsArray;
             // The return slot is typed as the declaration says, so a failed store is raised inside the Function,
             // where its own handler traps it (measured, #1444).
             var checkedArrayReturn = proc.CheckedArrayReturn;
-            if (proc.IsFunction && proc.ReturnUdtTypeName is { } returnedType && Types.TryGetValue(returnedType, out var returnedDef))
-                await EnsureTypeBounds(returnedDef);
+            UdtTypeDef? returnedDef = null;
+            var returnsEnum = false;
+            if (proc.IsFunction && proc.ReturnUdtTypeName is { } returnedType)
+            {
+                if (TryResolveNamedUdt(returnedType, owner, out returnedDef))
+                    await EnsureTypeBounds(returnedDef);
+                else
+                    returnsEnum = IsEnumType(returnedType, owner);
+            }
+            var scalarEnumReturn = returnsEnum && !proc.ReturnType.IsArray;
             if (proc.IsFunction)
             {
-                var seed = SeedReturnValue(proc, scalarEnumReturn);
+                // An array of an Enum is a Long(), checked as one is (measured, #8021).
+                if (returnsEnum && proc.ReturnType.IsArray)
+                    checkedArrayReturn = LongArray;
+                var seed = SeedDeclaredReturnValue(proc, returnedDef, returnsEnum);
                 if (proc.ReturnType.IsArray && seed.Value is VBArray { ElementType: var element } && element == Vb6Value.ValueType.Object)
                     checkedArrayReturn = seed.Type;
                 ExecutionContext.AllocVariable(callee, proc.Name, seed,
                     scalarEnumReturn ? Vb6Value.ValueType.Long
                         : proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType) ? proc.ReturnType : null);
-                if (!proc.ReturnType.IsArray)
+                if (!proc.ReturnType.IsArray && returnedDef is null)
                     ExecutionContext.SetReceiverReadView(callee, proc.Name, DeclaredReceiverView(proc.ReturnUdtTypeName));
                 hasReturnSlot = true;
             }
@@ -2689,13 +2687,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 ret = ExecutionContext.TryGetVariable(callee, proc.Name, out var rv)
                     // Coerce the function's value to its declared return type (banker's round + range-check).
                     ? (proc.Body is { } body && VbNumeric.IsCoreNumeric(proc.ReturnType) ? VbNumeric.Narrow(rv, proc.ReturnType, body) : rv)
-                    : SeedReturnValue(proc, scalarEnumReturn);
+                    : SeedDeclaredReturnValue(proc, returnedDef, returnsEnum);
             // A Function or Property Get declared as a scalar or an Enum returns a typed value, and an untyped, Variant or
             // Object one a Variant's (measured: #987, `F() * 7000` with `F` As Integer returning 5 is 6, and `FV() * 7000`
             // is 35000; #1005, `GetColor()` As an Enum is a typed Long, and `GetObj().P` As Object is late-bound). A class,
             // UDT, array or Collection return keeps its value; a project class return reads through its declared view (#4601).
             if (ret is { } returned)
-                ret = returnsEnum || proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType)
+                ret = returnedDef is not null ? returned
+                    : scalarEnumReturn || proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType)
                     ? returned.AsFixedType()
                     : proc.ReturnUdtTypeName is { } className && ProjectClassFor(className) is { } declaredClass
                         ? returned.ViewedAs(declaredClass.Name)
@@ -2802,14 +2801,19 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// object-returning Function that never <c>Set</c>s its name yields <c>Nothing</c> in VB6 (matching a
     /// <c>Dim … As Class</c>), not a UDT-typed null, so <c>Set x = obj.Fn()</c> assigns Nothing rather than
     /// raising 424. Other named objects and scalar aliases start as Dim does (#4622); everything else uses
-    /// the primitive default. (An Enum/class return name isn't in
-    /// <c>Types</c>, so each must be checked before the fallback.)</summary>
-    private Vb6Value SeedReturnValue(ProcedureInfo proc, bool scalarEnumReturn)
-        => scalarEnumReturn ? new Vb6Value(0L)
-            : proc.ReturnUdtTypeName is { } rn
-            ? (Types.ContainsKey(rn) ? Vb6Value.NewUdt(NewUdt(rn))
-                : Enums.ContainsKey(rn) ? new Vb6Value(0L)
-                : Modules.TryGet(rn, out var rc) && rc.Kind == InterpreterModuleKind.Class
+    /// the primitive default.</summary>
+    private Vb6Value SeedDeclaredReturnValue(ProcedureInfo proc, UdtTypeDef? returnedDef, bool returnsEnum)
+        // An array result starts with no elements, whatever it's of (measured, #8021).
+        => returnedDef is not null
+                ? proc.ReturnType.IsArray ? NewUdtArray(returnedDef, null) : Vb6Value.NewUdt(NewUdt(returnedDef, 0))
+            : returnsEnum ? proc.ReturnType.IsArray ? new Vb6Value(LongArray) : new Vb6Value(0L)
+            : SeedReturnValue(proc);
+
+    private static readonly Vb6Value.ValueType LongArray = new(Vb6Value.ValueType.Long, true);
+
+    private Vb6Value SeedReturnValue(ProcedureInfo proc)
+        => proc.ReturnUdtTypeName is { } rn
+            ? (Modules.TryGet(rn, out var rc) && rc.Kind == InterpreterModuleKind.Class
                     ? proc.ReturnType.IsArray ? ObjectArrayReturn(rn) : Vb6Value.Nothing
                 : NamedReturnDefault(rn, proc.ReturnType))
             // An `As Object` return, DefObj's included, and an `As Collection` one start at Nothing too, so a Let into the
@@ -2834,6 +2838,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             var typeName = dot < 0 ? name : name[(dot + 1)..];
             if (IsObjectTypeWithoutClass(qualifier, typeName, out var aliasScalar))
                 return aliasScalar is { } scalar ? new Vb6Value(scalar) : Vb6Value.Nothing;
+            if (qualifier is null && Modules.All.Any(m => m.PrePass.Types.ContainsKey(typeName)))
+                throw new VBCompileErrorException("User-defined type not defined: " + typeName);
         }
         return new Vb6Value(returnType);
     }
@@ -2865,6 +2871,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         ((VBArray)value.Value!).DeclaredClass = declaredClass;
         return value;
     }
+
+    internal bool MayShadowLibraryConstant(string name, ModuleInfo currentModule) =>
+        TryGetModuleProcedure(currentModule, name, out var own, own: true)
+            ? own.CanShadowLibraryConstant
+            : Modules.HasPublicBareFunction(name);
 
     /// <summary>Resolve a procedure name as seen from <paramref name="currentModule"/>: the current module's own
     /// procedures (any visibility) win first, then other standard modules' <c>Public</c> procedures — 2+ matches
@@ -2931,6 +2942,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     internal static bool IsVisibleOutside(PropertyInfo property) =>
         property.Get is { IsPrivate: false } || property.Let is { IsPrivate: false } || property.Set is { IsPrivate: false };
 
+    private bool TryResolveNamedUdt(string name, ModuleInfo from, out UdtTypeDef def)
+    {
+        var dot = name.IndexOf('.');
+        return dot < 0 ? TryResolveType(name, from, null, out def)
+            : TryResolveType(name[(dot + 1)..], from, name[..dot], out def);
+    }
+
     /// <summary>
     /// Resolve a UDT name as seen from <paramref name="from"/>, honouring module scope.
     ///
@@ -2944,7 +2962,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// <para><paramref name="qualifier"/> names a module explicitly (<c>Module2.Point</c>) and OVERRIDES the
     /// local declaration — measured — but never defeats Private.</para>
     /// </summary>
-    public bool TryResolveType(string name, ModuleInfo? from, string? qualifier, out UdtTypeDef def)
+    public bool TryResolveType(string name, ModuleInfo from, string? qualifier, out UdtTypeDef def)
     {
         def = null!;
         if (qualifier is not null)
@@ -2957,7 +2975,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             return true;
         }
 
-        if (from is not null && from.PrePass.Types.TryGetValue(name, out var mine)) { def = mine; return true; }
+        if (from.PrePass.Types.TryGetValue(name, out var mine)) { def = mine; return true; }
+        // The module's own Enum of the name hides another's Public Type (measured, #8021).
+        if (from.PrePass.Enums.ContainsKey(name)) return false;
 
         UdtTypeDef? found = null;
         foreach (var m in Modules.All)
@@ -2971,27 +2991,34 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
         if (found != null) { def = found; return true; }
 
-        // The program-wide table is a fallback for lookups with NO module context — a nested UDT field
-        // resolved at instantiation, a Function's declared return type. It must not be reached when a
-        // module WAS supplied, or it hands back a Private type from somewhere else and undoes the whole
-        // check above. That is exactly what it did on the first run of these tests.
-        return from is null && Types.TryGetValue(name, out def!);
+        return false;
     }
 
     /// <summary>Resolve an Enum name as seen from <paramref name="from"/>. Same rule as
     /// <see cref="TryResolveType"/> minus the ambiguity arm — two modules cannot both export a Public Enum
     /// of one name, so that is refused at load and there is never a pair to choose between here.</summary>
-    public bool TryResolveEnum(string name, ModuleInfo? from, out Dictionary<string, long> members)
+    public bool TryResolveEnum(string name, ModuleInfo from, out Dictionary<string, long> members)
     {
         members = null!;
-        if (from is not null && from.PrePass.Enums.TryGetValue(name, out members!)) return true;
+        if (from.PrePass.Enums.TryGetValue(name, out members!)) return true;
         foreach (var m in Modules.All)
         {
             if (ReferenceEquals(m, from)) continue;
             if (m.PrePass.Enums.TryGetValue(name, out members!) && !m.PrePass.PrivateEnums.Contains(name))
                 return true;
         }
-        return from is null && Enums.TryGetValue(name, out members!);
+        return false;
+    }
+
+    /// <summary>Whether a declaration in <paramref name="from"/> <c>As</c> <paramref name="name"/> declares a Long, as an Enum's
+    /// does: the project's Enums as that module sees them, then an in-box library's, which may be qualified (measured, #8021).
+    /// Asked once the name is known to be no Type.</summary>
+    private bool IsEnumType(string name, ModuleInfo from)
+    {
+        var dot = name.LastIndexOf('.');
+        if (dot >= 0)
+            return VB6InBoxLibraries.TryEnumType(name[..dot], name[(dot + 1)..], out _);
+        return TryResolveEnum(name, from, out _) || !Modules.TryGet(name, out _) && VB6InBoxLibraries.TryEnumType(name, out _);
     }
 
     // ---- namespace qualifiers: Module.Member, VBA.X, VBA.Math.X ----
@@ -2999,7 +3026,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // #1637: an Enum wins over its hoisted member of the same name. A real variable
     // still shadows a qualifier. Ask the environment first so project ambiguity is raised
     // at the use, before selecting an Enum; no expression is bound ahead of execution.
-    internal bool EnumIsQualifier(string name, ExecutionEnvironment env, ModuleInfo? from)
+    internal bool EnumIsQualifier(string name, ExecutionEnvironment env, ModuleInfo from)
     {
         var hasSlot = env.TryGetVariableLocation(name, out var slot);
         return (!hasSlot || ExecutionContext.State.IsReadOnly(slot))
@@ -3019,12 +3046,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// <summary>Resolve a leading identifier as a namespace qualifier — a user module, an <c>Enum</c> type, or
     /// the <c>VBA</c>/<c>VB</c> libraries. The caller MUST check for a same-named variable first (it shadows the
     /// qualifier).</summary>
-    public bool TryResolveQualifier(string name, out QualifierTarget target)
+    public bool TryResolveQualifier(string name, ModuleInfo from, out QualifierTarget target)
     {
         // Only Standard modules are namespace qualifiers — a class name is not usable as a static call qualifier
         // (`ClassName.Method` needs an instance), so class modules are excluded here.
         if (Modules.TryGet(name, out var m) && m.Kind == InterpreterModuleKind.Standard) { target = new QualifierTarget(QualifierKind.Module, m, null); return true; }
-        if (Enums.TryGetValue(name, out var members)) { target = new QualifierTarget(QualifierKind.Enum, null, members); return true; }
+        if (TryResolveEnum(name, from, out var members)) { target = new QualifierTarget(QualifierKind.Enum, null, members); return true; }
         // The project's own declarations are checked FIRST, above: measured, a user Enum or Const named
         // after an in-box one wins (a `Private Enum VbMsgBoxResult` with `vbCancel = 42` makes a bare
         // `vbCancel` answer 42). So the in-box levels come after the user's, never before.

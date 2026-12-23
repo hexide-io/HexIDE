@@ -413,15 +413,34 @@ public class VBLoader
                 continue;
             if (VBProps.GetIndex(toolbar) is not null)
                 throw ToolbarItems.Unmeasured();
-            toolbar.CheckLoadedGeometry();
+            toolbar.CheckLoadedGeometry(ordinaryForm && toolbar.Parent == canvas, out var realignOnResize);
             if (!toolbar.KeepsLoadedSideGeometry)
                 continue;
-            if (runtimeComponents.Any(other => other != component && HasAlignment(other))
-                || carried.Any(block => !runtimeBlocks.ContainsKey(block.Text)
-                    && block.Text.Split('\n').Any(FormPictureBoxLayout.HasSavedAlignment)))
+            if (carried.Any(block => !runtimeBlocks.ContainsKey(block.Text)
+                && block.Text.Split('\n').Any(FormPictureBoxLayout.HasSavedAlignment)))
                 throw ToolbarItems.Unmeasured(7432);
-            TrackSideToolbar(toolbar, windowContext?.Window as Window, menu, canvas, FormComponentOf(element));
+            var neighbours = runtimeComponents.Where(other => other != component && HasAlignment(other)).Take(2).ToArray();
+            VBToolbar? topBar = null;
+            if (neighbours.Length != 0)
+            {
+                if (neighbours.Length != 1 || !placed.TryGetValue(neighbours[0], out var neighbour)
+                    || neighbour is not VBToolbar { LoadedAlign: 1, IsVisible: true, ChildHost: null } top
+                    || top.Buttons.Items.Count != 0 || VBProps.GetIndex(top) is not null || top.Parent != canvas)
+                    throw ToolbarItems.Unmeasured(7432);
+                topBar = top;
+            }
+            var sideWindow = windowContext?.Window as Window;
+            var owningForm = FormComponentOf(element);
+            toolbar.CheckSideToolbarPlacement(sideWindow is null ? owningForm.GetPropertyOrDefault(VBProperties.WidthProperty)
+                : ControlPositions.ClientPixels(sideWindow, vertical: false, menu), realignOnResize, topBar);
+            // A StatusBar or an alignable UserControl at Align 0 can still take an edge while the program runs, which
+            // wasn't measured beside these bars (#7432).
+            if ((realignOnResize || topBar is not null) && placed.Values.Any(CanTakeAnEdge))
+                throw ToolbarItems.Unmeasured(7432);
+            TrackSideToolbar(toolbar, sideWindow, menu, canvas, owningForm, realignOnResize, topBar);
         }
+
+        static bool CanTakeAnEdge(Control control) => control is VBStatusBar || UserControlMembers.IsAlignable(control);
 
         static bool HasAlignment(ComponentInstance component) => component.BaseClass is Components.InBox.ToolbarComponentClass
             ? (RawNumber(component, "Align") ?? 1) != 0
@@ -676,32 +695,68 @@ public class VBLoader
         };
     }
 
-    private static void TrackSideToolbar(VBToolbar toolbar, Window? window, Menu menu, Canvas canvas, ComponentInstance form)
+    private static void TrackSideToolbar(VBToolbar toolbar, Window? window, Menu menu, Canvas canvas,
+        ComponentInstance form, bool realignOnResize, VBToolbar? topBar)
     {
         // #7378 measured a lone side bar spanning the client height at its saved width.
         var savedWidth = toolbar.Width;
+        var savedRight = Canvas.GetLeft(toolbar) + savedWidth;
+        var roundWidth = realignOnResize || topBar is not null;
+        var alignToClient = !realignOnResize || topBar is not null;
+        Size client = default;
+        Size? initialClient = null;
         // A height change during arrange can leave the old desired height in the Canvas until the next measure.
         toolbar.VerticalAlignment = VerticalAlignment.Top;
         void Place(double clientWidth, double clientHeight)
         {
-            Canvas.SetLeft(toolbar, toolbar.LoadedAlign == 3 ? 0 : clientWidth - savedWidth);
-            Canvas.SetTop(toolbar, 0);
-            toolbar.Height = clientHeight;
+            // #7432: nar at Align 3 and cap/flat/now kept their saved bounds on Show. nar at Align 4 met the right edge.
+            // The first resize and the empty top neighbour used the side bar's width rounded to whole pixels.
+            client = new Size(clientWidth, clientHeight);
+            initialClient ??= client;
+            alignToClient |= client != initialClient.Value || toolbar.LoadedAlign == 4 && Math.Round(savedRight) != clientWidth;
+            if (!alignToClient)
+                return;
+
+            var width = roundWidth ? Math.Round(savedWidth) : savedWidth;
+            var top = topBar is { IsVisible: true } ? topBar.Height : 0;
+            if (roundWidth) toolbar.Width = width;
+            Canvas.SetLeft(toolbar, toolbar.LoadedAlign == 3 ? 0 : clientWidth - width);
+            Canvas.SetTop(toolbar, top);
+            toolbar.Height = Math.Max(0, clientHeight - top);
+        }
+        void PlaceInForm()
+        {
+            if (window is not null)
+                Place(ControlPositions.ClientPixels(window, vertical: false, menu),
+                    ControlPositions.ClientPixels(window, vertical: true, menu));
+            else
+                Place(form.GetPropertyOrDefault(VBProperties.WidthProperty), form.GetPropertyOrDefault(VBProperties.HeightProperty));
+        }
+        PlaceInForm();
+        if (topBar is not null)
+        {
+            Canvas.SetLeft(topBar, 0);
+            Canvas.SetTop(topBar, 0);
+            topBar.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == Visual.IsVisibleProperty || e.Property == Layoutable.HeightProperty)
+                    Place(client.Width, client.Height);
+            };
         }
         if (window is null)
         {
-            Place(form.GetPropertyOrDefault(VBProperties.WidthProperty), form.GetPropertyOrDefault(VBProperties.HeightProperty));
-            canvas.SizeChanged += (_, e) => Place(e.NewSize.Width, e.NewSize.Height);
+            canvas.SizeChanged += (_, e) =>
+            {
+                if (topBar is not null) topBar.SetFormWidth(e.NewSize.Width, canvas.IsVisible);
+                Place(e.NewSize.Width, e.NewSize.Height);
+            };
             return;
         }
-        void PlaceInWindow() => Place(ControlPositions.ClientPixels(window, vertical: false, menu),
-            ControlPositions.ClientPixels(window, vertical: true, menu));
-        PlaceInWindow();
         window.PropertyChanged += (_, e) =>
         {
             if (e.Property == Layoutable.WidthProperty || e.Property == Layoutable.HeightProperty
                 || e.Property == TopLevel.ClientSizeProperty)
-                PlaceInWindow();
+                PlaceInForm();
         };
     }
 
