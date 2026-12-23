@@ -26,12 +26,19 @@ public class LabelAutoSizeDesignerTests
         label.SetProperty(VBProperties.AutoSizeProperty, false);
         label.SetProperty(VBProperties.WordWrapProperty, false);
         var control = (VBLabel)LabelComponentClass.Instance.Instantiate(label);
+        control.Width = label.GetPropertyOrDefault(WidthProperty);
+        control.Height = label.GetPropertyOrDefault(HeightProperty);
         var window = new Window();
         window.Content = control;
-        window.Show();
-        window.UpdateLayout();
-        control.GetVisualDescendants().OfType<TextBlock>().Single().TextWrapping.Should().Be(TextWrapping.Wrap);
-        window.Close();
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var text = control.GetVisualDescendants().OfType<TextBlock>().Single();
+            text.TextWrapping.Should().Be(TextWrapping.NoWrap);
+            text.TextLayout.TextLines.Count.Should().Be(2);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

@@ -130,6 +130,8 @@ public class AttachedProperties
                 // reach the form's menus, which VB6 draws in the menu font whatever the form's is.
                 if (control is VBLabel or VBCommandButton or VBCheckBox or VBOptionButton)
                     SymbolFontText.Apply(control, font);
+                if (control is VBLabel label)
+                    label.UpdateStyle();
             }
         });
     }
