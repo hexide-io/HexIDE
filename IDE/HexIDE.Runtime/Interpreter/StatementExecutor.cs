@@ -4688,7 +4688,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (context.valueStmt() is { } vs)
         {
             var v = await expressionExecutor.EvaluateScalarFast(vs);
-            seed = Vb6Value.TryNumericToDouble(v, out var d) ? d : 0;
+            // A String is converted, so "42" is 42 (measured, #8020). Null and text with no number raise what CDbl does,
+            // which isn't measured here.
+            seed = (double)VB6BuiltIns.NumericArgument(v, Vb6Value.ValueType.Double).Value!;
         }
         interpreter.BuiltIns.Reseed(seed);
         return ControlFlow.Nothing;
