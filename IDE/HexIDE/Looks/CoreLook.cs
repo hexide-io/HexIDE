@@ -1,9 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using HexIDE.Addins;
 using HexIDE.Themes;
 
@@ -88,6 +91,14 @@ public static class CoreLook
                 Pin(element);
         });
         ColoursProperty.Changed.AddClassHandler<StyledElement>((element, _) => UseColours(element));
+        // After the control's own handler, which draws the ring.
+        InputElement.GotFocusEvent.AddClassHandler<Control>((control, e) =>
+        {
+            if (ReferenceEquals(e.Source, control)
+                && control.GetSelfAndLogicalAncestors().OfType<StyledElement>().Select(element => element.GetValue(InUseProperty))
+                    .FirstOrDefault(used => used is not null) is { } used)
+                ColourRings(control, used.Colours);
+        }, handledEventsToo: true);
     }
 
     public static bool GetPinned(StyledElement element) => element.GetValue(PinnedProperty);
@@ -140,15 +151,15 @@ public static class CoreLook
             foreach (var value in before.Values)
                 value?.Dispose();
         }
+        if (element is Visual visual)
+            ColourRings(visual, colours);
         if (colours is null)
         {
             element.ClearValue(InUseProperty);
             return;
         }
 
-        var resources = new ResourceDictionary();
-        foreach (var (key, value) in colours.Resources)
-            resources[key] = value;
+        var resources = Dictionary(colours);
         element.Resources.MergedDictionaries.Add(resources);
         // As a style sets them, so a menu item under the pointer still changes, and to HexIDE's own highlight.
         var painted = element.GetValue(BackdropProperty) ?? element;
@@ -157,6 +168,26 @@ public static class CoreLook
             element.SetValue(TextElement.ForegroundProperty, colours.Foreground, BindingPriority.Style),
             CanPaint(element) ? painted.SetValue(Border.BackgroundProperty, colours.Background, BindingPriority.Style) : null,
         ]));
+    }
+
+    // A focus ring is drawn in its window's adorner layer, so it looks for its colours there and not at what it rings. A theme
+    // could otherwise hide which button of a trust question Enter presses, or paint over the button's edge.
+    private static void ColourRings(Visual within, TrustColours? colours)
+    {
+        if (AdornerLayer.GetAdornerLayer(within) is not { } layer)
+            return;
+        foreach (var ring in layer.Children)
+            if (AdornerLayer.GetAdornedElement(ring) is { } ringed && (ReferenceEquals(ringed, within) || within.IsVisualAncestorOf(ringed)))
+                ring.Resources = colours is null ? new ResourceDictionary() : Dictionary(colours);
+    }
+
+    // One for each element, since a dictionary belongs to the element it's given to.
+    private static ResourceDictionary Dictionary(TrustColours colours)
+    {
+        var resources = new ResourceDictionary();
+        foreach (var (key, value) in colours.Resources)
+            resources[key] = value;
+        return resources;
     }
 
     private static void OnAttached(object? sender, LogicalTreeAttachmentEventArgs e)

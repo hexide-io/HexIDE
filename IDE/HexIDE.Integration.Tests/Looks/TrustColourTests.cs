@@ -1,12 +1,16 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using HexIDE.Addins;
 using HexIDE.AIChat.Views;
 using HexIDE.Automation;
@@ -31,7 +35,7 @@ public sealed class TrustColourTests : IDisposable
 {
     private readonly string directory = Directory.CreateTempSubdirectory("hexide-trust-colour-").FullName;
     private readonly ThemeVariant? variant = Application.Current!.RequestedThemeVariant;
-    private readonly ThemeService themes;
+    private ThemeService themes;
     private readonly List<AutomationLaunch> launches = [];
     private readonly List<string> sessions = [];
 
@@ -98,6 +102,13 @@ public sealed class TrustColourTests : IDisposable
                 var stop = new MenuItem { Header = "_Stop Automation" };
                 CoreLook.SetIndicator(stop);
                 return stop;
+            // With their questions, since a button with no command is disabled and can't take the focus.
+            case nameof(LanguageServerLaunchView):
+                return new LanguageServerLaunchView { DataContext = new LanguageServerLaunchViewModel("probe", "Probe", "probe.exe --stdio", new LocalizationService()) };
+            case nameof(AddinRevokedNotice):
+                return new AddinRevokedNotice { DataContext = new AddinRevokedNoticeViewModel(["Probe"], new LocalizationService()) };
+            case nameof(WorkspaceArtifactConsentView):
+                return new WorkspaceArtifactConsentView { DataContext = new WorkspaceArtifactConsentViewModel("Probe", "C:\\Project\\probe.json", new LocalizationService()) };
             default:
                 return (Control)Activator.CreateInstance(typeof(MainWindow).Assembly.GetTypes().Single(type => type.Name == name))!;
         }
@@ -116,6 +127,10 @@ public sealed class TrustColourTests : IDisposable
         window.Show();
         try
         {
+            LoudLook.Settle(window);
+            // As someone answering by keyboard sees it, with a ring round the button Enter presses.
+            ((Control)window.Content!).GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(button => button is { Focusable: true, IsEffectivelyEnabled: true, IsEffectivelyVisible: true })?.Focus(NavigationMethod.Tab);
             LoudLook.Settle(window);
             if (thenTo is not null)
             {
@@ -167,7 +182,137 @@ public sealed class TrustColourTests : IDisposable
                 Compare($"{surface} under {theme}, dark: {dark}", (size, expected), drawn);
                 Compare($"{surface} when the theme becomes {theme} while it's open, dark: {dark}", (size, expected), Draw(surface, own, theme + dark));
                 Compare($"{surface} when {theme} goes back to HexIDE's own, dark: {dark}", (size, expected), Draw(surface, theme + dark, own));
+                Compare($"{surface} when {theme} the other way goes back to HexIDE's own, dark: {dark}", (size, expected), Draw(surface, theme + !dark, own));
             }
+        }
+    }
+
+    // Each question's buttons, opened as its window opens it, under themes that draw the ring in the button's own colour.
+    [AvaloniaTheory]
+    [InlineData("consent")]
+    [InlineData("message box")]
+    [InlineData(nameof(LanguageServerLaunchView))]
+    [InlineData(nameof(AddinRevokedNotice))]
+    [InlineData(nameof(WorkspaceArtifactConsentView))]
+    public void No_theme_hides_which_button_of_a_question_has_the_focus(string surface)
+    {
+        using var assertions = new AwesomeAssertions.Execution.AssertionScope();
+        foreach (var (dark, own) in new[] { (false, "Classic"), (true, "Dark") })
+        {
+            var expected = Focused(surface, own);
+            expected.OnDefault.Pixels.Should().NotEqual(expected.OnAnother.Pixels, "the ring shows where the focus is");
+            // One for each ring a theme can bring: its own, with a border width, and HexIDE's in the theme's colours, without.
+            foreach (var borders in new[] { 0, 1, 8 })
+            {
+                var theme = $"Ring{borders}{dark}";
+                File.WriteAllText(Path.Combine(directory, theme + ".json"), JsonSerializer.Serialize(new
+                {
+                    name = theme,
+                    themeVariant = dark ? "Dark" : "Light",
+                    colors = new Dictionary<string, string> { ["ThemeForegroundBrush"] = expected.Face, ["ControlText"] = expected.Face },
+                    chromeBorderThickness = borders,
+                }));
+                // It lists the folder's themes once.
+                themes.Apply(own);
+                themes = new ThemeService(directory);
+                var drawn = Focused(surface, theme);
+                Compare($"{surface} under {theme}, focus on the default button", expected.OnDefault, drawn.OnDefault);
+                Compare($"{surface} under {theme}, focus on another button", expected.OnAnother, drawn.OnAnother);
+                Compare($"{surface} under {theme}, back in front with the default button focused", expected.BackInFront, drawn.BackInFront);
+                // Or the theme hides no ring, and the three above say nothing.
+                HidesTheRing(theme).Should().BeTrue($"{theme} hides a ring on a button that isn't in a trust question");
+            }
+        }
+    }
+
+    private sealed record FocusPictures(string Face, (PixelSize Size, byte[] Pixels) OnDefault, (PixelSize Size, byte[] Pixels) OnAnother,
+        (PixelSize Size, byte[] Pixels) BackInFront);
+
+    private FocusPictures Focused(string surface, string theme)
+    {
+        themes.Apply(theme);
+        var window = new Window { Width = 620, Height = 700, Content = Surface(surface) };
+        IdeDialogChrome.Apply(window);
+        var other = new Window { Width = 100, Height = 100, Content = new Button() };
+        window.Show();
+        try
+        {
+            LoudLook.Settle(window);
+            var content = (Control)window.Content!;
+            var first = window.FocusManager!.GetFocusedElement().Should().BeAssignableTo<Button>("the question opens with a button focused").Subject;
+            if (content.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.IsDefault) is { } enter)
+                first.Should().BeSameAs(enter);
+            // A message box posts its focus without a ring, which the dialog's chrome leaves alone. Tab and back draws one.
+            Tab(until: button => button != first);
+            Tab(until: button => button == first);
+            var onDefault = Picture();
+            Tab(until: button => button != first);
+            var onAnother = Picture();
+            Tab(until: button => button == first);
+
+            Activate(window, false);
+            other.Show();
+            Activate(other, true);
+            LoudLook.Settle(window);
+            window.IsActive.Should().BeFalse();
+            Activate(other, false);
+            Activate(window, true);
+            LoudLook.Settle(window);
+            window.IsActive.Should().BeTrue();
+            window.FocusManager.GetFocusedElement().Should().BeSameAs(first);
+            var face = ((ISolidColorBrush)first.Background!).Color;
+            return new FocusPictures($"#{face.R:X2}{face.G:X2}{face.B:X2}", onDefault, onAnother, Picture());
+
+            void Tab(Func<Button, bool> until)
+            {
+                for (var i = 0; i < 20; i++)
+                {
+                    window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+                    window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+                    LoudLook.Settle(window);
+                    if (window.FocusManager.GetFocusedElement() is Button button && until(button)) return;
+                }
+                throw new InvalidOperationException($"Tab never got there in {surface}.");
+            }
+
+            (PixelSize, byte[]) Picture()
+            {
+                using var frame = window.CaptureRenderedFrame()!;
+                return Pixels(frame, content);
+            }
+        }
+        finally
+        {
+            other.Close();
+            window.Close();
+        }
+
+        static void Activate(Window window, bool active)
+        {
+            typeof(WindowBase).GetMethod(active ? "HandleActivated" : "HandleDeactivated", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
+            LoudLook.Settle(window);
+        }
+    }
+
+    private bool HidesTheRing(string theme)
+    {
+        themes.Apply(theme);
+        var button = new Button { Content = "", Width = 100, Height = 40, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        var window = new Window { Width = 200, Height = 100, Content = new Border { Background = button.Background, Child = button } };
+        IdeDialogChrome.Apply(window);
+        window.Show();
+        try
+        {
+            LoudLook.Settle(window);
+            button.Focus(NavigationMethod.Tab);
+            LoudLook.Settle(window);
+            button.IsFocused.Should().BeTrue();
+            return Avalonia.Controls.Primitives.AdornerLayer.GetAdornerLayer(button)!.Children.OfType<Avalonia.Controls.Shapes.Shape>()
+                .Single().Stroke is ISolidColorBrush ring && ring.Color == ((ISolidColorBrush)button.Background!).Color;
+        }
+        finally
+        {
+            window.Close();
         }
     }
 

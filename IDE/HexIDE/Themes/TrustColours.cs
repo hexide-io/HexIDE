@@ -1,9 +1,14 @@
 using System.Text.Json;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Controls.Templates;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using Classic.CommonControls;
 
 namespace HexIDE.Themes;
 
@@ -47,10 +52,11 @@ internal sealed record TrustColours(IReadOnlyDictionary<object, object> Resource
             if (app.TryGetResource(key, variant, out var found) && found is not null)
                 resources[key] = found;
         }
-        // A theme that sets these adds the borders' styles, which draw the outline round what has the focus as well. So no border,
-        // and an outline as wide as HexIDE's own themes draw it.
+        // A theme with a border width adds the borders' styles (ChromeBorders.axaml), which have a focus ring of their own too. So
+        // no border, and the rings there are without them: Avalonia's, and a dialog button's from DialogButtons.axaml.
         resources["ChromeBorderThickness"] = default(Thickness);
-        resources["ChromeBorderStrokeThickness"] = 2d;
+        resources["ChromeFocusAdorner"] = Ring(margin: 1, dashes: [1, 2], "ThemeForegroundBrush");
+        resources["ChromeDialogFocusAdorner"] = Ring(margin: 4, dashes: [1, 1], SystemColors.ControlTextBrushKey);
 
         if (dark)
         {
@@ -64,6 +70,15 @@ internal sealed record TrustColours(IReadOnlyDictionary<object, object> Resource
         }
         return new TrustColours(resources);
     }
+
+    private static FuncTemplate<Control> Ring(double margin, double[] dashes, object stroke) => new(() => new Rectangle
+    {
+        Margin = new Thickness(margin),
+        StrokeDashArray = [.. dashes],
+        StrokeThickness = 1,
+        IsHitTestVisible = false,
+        [!Shape.StrokeProperty] = new DynamicResourceExtension(stroke),
+    });
 
     private static object? Copy(object? found) => found switch
     {
