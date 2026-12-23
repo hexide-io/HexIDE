@@ -45,6 +45,28 @@ scroll by mouse and by keyboard, and the buttons SHALL stay in view (#7962).
 - **THEN** the question fits it with Yes and No in view, and says it covers 100 files and removes their marks
 - **AND** scrolling to the end shows the last file, with No still focused
 
+### Requirement: A file only another program compiles SHALL be asked about before that program is used
+A project's file can name code HexIDE doesn't load: a designer, a UserDocument, a resource file, a member its load couldn't
+read or refused, or a file on a `Module=` or `Class=` line that HexIDE carries as a document. Before VB6 or another
+toolchain builds the project, before an external debug session starts, and before a language server not HexIDE's own is told
+about it, HexIDE SHALL ask about each of those that came from outside this computer. HexIDE's own run uses none of them, so
+it SHALL NOT ask about them. Each path SHALL be judged before anything asks about the file, and one leading to another
+computer SHALL be named as not opened, with that computer asked nothing (#7964).
+
+#### Scenario: A downloaded designer
+- **WHEN** a project nothing marks names a designer marked as downloaded, and Make with VB6 is chosen
+- **THEN** HexIDE asks, naming the designer, and a No builds nothing
+- **AND** F5 runs the project without asking
+
+#### Scenario: A designer on another computer
+- **WHEN** a project names a designer as `\\host\share\Report.dsr`, and Start with VB6 is chosen
+- **THEN** the question names that path as not opened, and nothing contacts the host
+- **AND** a Yes to running the code lets no language server be told about that path
+
+#### Scenario: A designer HexIDE never read
+- **WHEN** the developer allows a project whose designer is marked as downloaded
+- **THEN** the designer's mark stays, since HexIDE has no copy to say the Yes was about, and the next session asks again
+
 ### Requirement: Every route that runs the code SHALL ask
 The question SHALL be asked by every route that runs a project's code: F5, F8, Run To Cursor, Start With Full Compile,
 Restart, an add-in's launch and Run with VB6. Starting an external debug session SHALL ask too, because a launch file
@@ -208,7 +230,8 @@ own reply, for the note any tool adds about an open dialog, and for a refusal be
 
 ### Requirement: A project SHALL be held while its code or its refusals are unanswered
 HexIDE SHALL hold a project while any file of its code came from outside this computer and has not been allowed, or
-while its project file, or its group's file, names a member that its load refused. A refused member SHALL be named as
+while its project file, or its group's file, names a member that its load refused. A designer, a UserDocument and a
+resource file count as its members here, though no load opens one (#7964). A refused member SHALL be named as
 the project's file wrote it, and nothing SHALL be read from where it points to decide whether to hold the project.
 
 #### Scenario: One downloaded module

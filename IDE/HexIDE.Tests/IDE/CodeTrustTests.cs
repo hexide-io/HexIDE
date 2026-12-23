@@ -438,6 +438,25 @@ public class CodeTrustTests : IDisposable
         engine.Prepared.Should().Be(1);
     }
 
+    // HexIDE's own F5 never runs a designer, so it doesn't ask about one. What an external session starts reads the project's
+    // file itself, and can (#7964).
+    [AvaloniaFact]
+    public void F5_starts_a_project_whose_only_downloaded_file_is_a_designer_and_an_external_session_asks_about_it()
+    {
+        var (runner, engine, _, project) = Runner();
+        markedNow.Clear();
+        markedNow.Add(File("Report.dsr"));
+        project.UnknownPreSectionLines.Add((0, "Designer=Report.dsr"));
+
+        runner.RunStartupProject();
+        asked.Should().BeEmpty();
+        engine.Prepared.Should().Be(1);
+        runner.EndProject();
+
+        _ = runner.MayStartExternalSessionAsync(File("launch.json"));
+        runner.AskingToRun!.Select(file => Path.GetFileName(file.Path)).Should().Equal("Report.dsr");
+    }
+
     [AvaloniaFact]
     public void A_downloaded_launch_file_and_every_loaded_projects_code_are_asked_about_in_one_question()
     {

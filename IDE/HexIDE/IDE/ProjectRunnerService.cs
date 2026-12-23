@@ -377,7 +377,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         }
         // Code from outside this computer runs only once the developer says so, asked before anything is claimed or
         // built (#1121). The start resumes from here on a Yes.
-        if (AskFirst(projectDefinition, () => RunProject(projectDefinition, stepInto, fullCompile)))
+        if (AskFirst(projectDefinition, () => RunProject(projectDefinition, stepInto, fullCompile), hexIdeRuns: true))
             return;
         externalDebugger?.ClearSessionResult();
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
@@ -484,9 +484,9 @@ public partial class ProjectRunnerService : IProjectRunnerService
     /// came from outside this computer and hasn't been allowed. <paramref name="start"/> runs again on a Yes. A No, or a
     /// start while the question is already up, starts nothing, and leaves no idle Run To Cursor armed.
     /// </summary>
-    private bool AskFirst(ProjectDefinition project, Action start)
+    private bool AskFirst(ProjectDefinition project, Action start, bool hexIdeRuns = false)
     {
-        if (trust?.Unapproved(project) is not { Count: > 0 } files)
+        if (trust?.Unapproved(project, hexIdeRuns) is not { Count: > 0 } files)
             return false;
         if (trust.Asking is null)
             Ask().ListenErrors();

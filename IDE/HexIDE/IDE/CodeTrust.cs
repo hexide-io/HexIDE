@@ -19,9 +19,9 @@ public enum CodeOrigin
     OfficeDocument,
 
     /// <summary>
-    /// The project names it, but its load refused it for naming another computer, a device or a file stream (#5920). It never
-    /// runs, so only what a language server may be told about waits on it (#7484); <see cref="UntrustedFile.Path"/> is the
-    /// path as the project's file wrote it.
+    /// The project names it, but HexIDE didn't open it, for naming another computer, a device or a file stream (#5920). HexIDE
+    /// never runs it, but a program that reads the project's file itself could, so a build with one waits on it, and so does
+    /// what a language server may be told about (#7484). <see cref="UntrustedFile.Path"/> is where the path its file wrote leads.
     /// </summary>
     Refused,
 
@@ -183,7 +183,11 @@ public sealed class CodeTrust
     }
 
     /// <summary>The files of <paramref name="project"/>'s code that came from outside this computer and haven't been allowed to run.</summary>
-    public IReadOnlyList<UntrustedFile> Unapproved(ProjectDefinition project)
+    /// <param name="project">The project.</param>
+    /// <param name="hexIdeRuns">True when HexIDE's own engine runs the code, which is only the code HexIDE loaded. Anything
+    /// else, such as VB6, reads the project's file itself, so what its kept lines name is asked about too
+    /// (<see cref="ProjectCodeFiles.KeptBy"/>).</param>
+    public IReadOnlyList<UntrustedFile> Unapproved(ProjectDefinition project, bool hexIdeRuns = false)
     {
         var found = new List<UntrustedFile>();
         if (project.AbsolutePath is { } own && IsOfficeDocument(own))
@@ -204,12 +208,42 @@ public sealed class CodeTrust
             else if (IsMarked(path))
                 found.Add(new UntrustedFile(path, CodeOrigin.Downloaded));
         }
+        if (!hexIdeRuns)
+            foreach (var file in Kept(project, folder))
+                if (!found.Any(listed => HostFilePath.Comparer.Equals(listed.Path, file.Path)))
+                    found.Add(file);
         // Code put back from a backup with no file of its own, listed by the file it had, or its name (#7619). Nothing is read.
         foreach (var member in project.Forms.Cast<object>().Concat(project.Modules))
             if (RecoveredKey(member) is { } key && !found.Any(file => HostFilePath.Comparer.Equals(file.Path, key)))
                 found.Add(new UntrustedFile(key, CodeOrigin.Downloaded));
         lock (gate)
             return found.Where(file => !approved.Contains(file.Path)).ToList();
+    }
+
+    // What the project's kept lines name, where that came from outside this computer. HexIDE loaded none of them, so each is
+    // judged here as a load judges a member, before anything asks about it. One it wouldn't open is said to be that.
+    private IEnumerable<UntrustedFile> Kept(ProjectDefinition project, string? folder)
+    {
+        foreach (var line in ProjectCodeFiles.KeptBy(project))
+        {
+            if (!MayAsk(line.Written, line.Where, folder))
+                yield return new UntrustedFile(line.Where, CodeOrigin.Refused) { Written = line.Written };
+            else if (IsMarked(line.Where))
+                yield return new UntrustedFile(Full(line.Where), CodeOrigin.Downloaded);
+        }
+    }
+
+    private static bool MayAsk(string written, string where, string? folder)
+    {
+        try
+        {
+            return ProjectPathReach.Of(written) == ProjectPathReach.Refusal.None
+                && ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(where), folder);
+        }
+        catch (ArgumentException)
+        {
+            return false; // text no path can be, such as one holding a NUL
+        }
     }
 
     /// <summary>
@@ -309,7 +343,8 @@ public sealed class CodeTrust
         Asking = files;
         try
         {
-            // What the question names is what it lists; a Yes removes the mark from no file it didn't name (#7511).
+            // What the question names is what it lists; a Yes removes the mark from no file it didn't name (#7511). So the list
+            // is never cut short. It comes last, after its count, so however long it is, what a Yes does is read first.
             var named = files;
             var list = string.Format(localization.GetString("Str.CodeTrust.FileCount"), named.Count) + "\n"
                 + string.Join("\n", named.Select(Listed));
@@ -358,6 +393,9 @@ public sealed class CodeTrust
         // Kept against where each leads, never the text alone: two projects writing the same relative path name two places.
         found.AddRange(project.RefusedMembers.Select(refused => new UntrustedFile(refused.Where, CodeOrigin.Refused)
             { Written = refused.Written }));
+        // Added again whatever was allowed to run: that allowed the project's files, not the places it names elsewhere.
+        found.AddRange(Kept(project, project.AbsolutePath is { } own ? Path.GetDirectoryName(Full(own)) : null)
+            .Where(file => file.Origin == CodeOrigin.Refused));
         if (group is not null)
             found.AddRange(group.RefusedProjects.Select(refused => new UntrustedFile(refused.Where, CodeOrigin.Refused)
                 { Written = refused.Written }));
