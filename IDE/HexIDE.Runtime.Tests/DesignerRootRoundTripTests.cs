@@ -165,12 +165,14 @@ public class DesignerRootRoundTripTests
 
     // Found by fuzzing the .frm (#1222): a negative zero written as -0 read back as 0, so the second save changed
     // the file again. Use a leading sign and decimal point now that trailing signs are refused (#4988).
+    // A fixed border keeps zero client height available to the writer outside the default rectangle rule (#7675).
     [Fact]
     public void A_measurement_read_as_negative_zero_is_written_as_zero_and_saves_stably()
     {
         var source =
             "VERSION 5.00\r\n"
           + "Begin VB.Form Form1 \r\n"
+          + "   BorderStyle     =   1\r\n"
           + "   Caption         =   \"Form1\"\r\n"
           + "   ClientHeight    =   -0.0\r\n"
           + "   ClientLeft      =   60\r\n"

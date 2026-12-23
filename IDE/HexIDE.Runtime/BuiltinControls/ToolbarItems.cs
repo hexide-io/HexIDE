@@ -206,7 +206,27 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
         return (0, 0, top - toolbar.ButtonTop + ButtonHeight);
     }
 
-    private IEnumerable<(int Start, int End, float Height)> WrappedRows()
+    private (ToolbarItem? OwnRow, ToolbarItem? FullHeight) MeasuredWrappedBreaks()
+    {
+        if (toolbar.LoadedAlign != 1 || toolbar.Width != 120 || ButtonWidth != 570) return default;
+
+        var buttons = Items.Where(button => button.IsVisible).ToArray();
+        if (buttons.Length < 4 || !buttons.Take(3).All(button => button.IsPushButton)) return default;
+
+        // #7399 measures these shapes after three 38 px buttons on a 120 px client.
+        return buttons.AsSpan(3) switch
+        {
+            [{ IsSeparator: true } separator] => (null, separator), // w13
+            [{ IsPushButton: true }, { IsSeparator: true } separator] => (separator, null), // w7
+            [{ IsPushButton: true }, { IsPushButton: true }, { IsSeparator: true } separator] => (separator, null), // w10
+            [{ IsPushButton: true }, { IsSeparator: true } separator, { IsPushButton: true }] => (separator, null), // w11
+            [{ IsPushButton: true }, { IsSeparator: true } separator, { IsSeparator: true } next] => (separator, next), // w12
+            [{ IsPushButton: true }, { CanBreakRow: true, LayoutWidth: 600 } placeholder] => (placeholder, null), // w14
+            _ => default,
+        };
+    }
+
+    private IEnumerable<(int Start, int End, float Height)> WrappedRows(ToolbarItem? ownRow, ToolbarItem? fullHeight)
     {
         var width = toolbar.Width * 15;
         var start = 0;
@@ -218,8 +238,17 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
             var button = Items[i];
             if (!button.IsVisible) continue;
             if (hasVisible && button.CanBreakRow) lastBreak = i;
-            if (left > 0 && left + button.LayoutWidth > width)
+            if (button == ownRow || (button != fullHeight && left > 0 && left + button.LayoutWidth > width))
             {
+                // A last separator didn't wrap at 120 px (w13). No other width was measured, nor a last placeholder. The
+                // buttons before it stay in the first row either way; NaN refuses its own reads and the bar's Height.
+                if (start == 0 && hasVisible && button.CanBreakRow && button != ownRow
+                    && !Items.Skip(i + 1).Any(next => next.IsVisible))
+                {
+                    yield return (0, i, ButtonHeight);
+                    yield return (i, i + 1, float.NaN);
+                    yield break;
+                }
                 if (lastBreak >= 0)
                 {
                     yield return (start, lastBreak, ButtonHeight);
@@ -248,27 +277,32 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     {
         if (!toolbar.ReadsWrappedRows) return DrawingPosition(item);
 
+        var (ownRow, fullHeight) = MeasuredWrappedBreaks();
         var top = toolbar.ButtonTop;
         var rowCount = 0;
-        var unmeasured = false;
-        foreach (var (start, end, height) in WrappedRows())
+        var lastHeight = ButtonHeight;
+        foreach (var (start, end, height) in WrappedRows(ownRow, fullHeight))
         {
             float left = 0;
             for (var i = start; i < end; i++)
             {
                 var button = Items[i];
                 if (!button.IsVisible) continue;
-                // w7 (#7399): a separator or placeholder inside a later row leaves its own and subsequent reads open.
-                if (rowCount > 0 && height == ButtonHeight && button.CanBreakRow) unmeasured = true;
-                if (button == item)
-                    return unmeasured ? throw Unmeasured(7399) : (left, top, height);
+                // #7399 leaves other later-row separators and placeholders open. The short row at a
+                // first-row break is already measured in w0, w2–w5 and w8 (#7356).
+                if (rowCount > 0 && button.CanBreakRow && button != ownRow && button != fullHeight &&
+                    (float.IsNaN(height) || height == ButtonHeight || rowCount > 1))
+                    throw Unmeasured(7399);
+                if (button == item) return (left, top, height);
                 left += button.LayoutWidth;
             }
             top += height;
+            lastHeight = height;
             rowCount++;
         }
-        if (unmeasured) throw Unmeasured(7399);
         if (item is not null) throw Unmeasured();
+        // w7, w10 and w14 count one extra full row when the measured short row ends the bar.
+        if (ownRow is not null && lastHeight != ButtonHeight) rowCount++;
         return (0, 0, rowCount * ButtonHeight);
     }
 
@@ -282,7 +316,9 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     internal float ReadHeight(ToolbarItem item) => ReadHimetricTwips(Position(item).Height);
     internal bool ReadsSpecialGeometry => toolbar.ReadsSpecialGeometry &&
         (toolbar.ReadsWrappedRows || DrawingRowHeight == ButtonHeight);
-    internal static float ReadHimetricTwips(float twips) => (float)Math.Round(twips * 2540d / 1440) * (1440f / 2540);
+    internal static float ReadHimetricTwips(float twips) => ReadRoundedHimetric(RoundToHimetric(twips));
+    internal static double RoundToHimetric(double twips) => Math.Round(twips * 2540d / 1440);
+    internal static float ReadRoundedHimetric(double himetric) => (float)himetric * (1440f / 2540);
     internal float Top(ToolbarItem item) => DrawingPosition(item).Top;
     internal float DrawingRowHeight => DrawingPosition(null).Height;
     internal float RowHeight => Position(null).Height;
@@ -303,6 +339,8 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
     private bool enabled = true, visible = true, mixedState;
     private float width;
     internal bool IsVisible => visible;
+    internal bool IsPushButton => style == 0;
+    internal bool IsSeparator => style == 3;
     internal bool HasCaptionSpace => style is 0 or 1 or 2 or 5;
     internal bool CanBreakRow => style is 3 or 4;
     internal float BreakRowHeight => style == 3 ? 75 : 390;

@@ -406,3 +406,30 @@ Nothing is added or removed on an error.
 
 On `upstream/main` `b79e59bcb`, every case in this section except the over-range enums, duplicate keys and the
 measured index rows refused, citing #4882, in `StatusBarPanels.cs`. The work is briefed on #4882.
+
+### Its Font at run time (2026-12-22, #7585, `/make`, native and p-code, and `/runexit`, SP6)
+
+**The question.** HexIDE round-trips a StatusBar's saved Font, and refuses it at run time. What does a program see?
+
+**The probe** (hexide-docs). A form with two bars, SA with no Font block and SB with Arial 12, bold and underlined, and
+a TextBox. The IDE and the EXE agreed in every row.
+
+| Statement | SA | SB |
+|---|---|---|
+| as loaded | MS Sans Serif 8.25, plain | Arial 12, Bold and Underline True, Weight 700 |
+| `TypeName(b.Font)`; `b.Font Is b.Font` | Font; True | the same |
+| `Font.Size = 14` | 13.5 | 14.25 |
+| `Font.Name`, `Bold`, `Italic`, `Underline`, `Strikethrough`, `Weight` and `Charset`, assigned | each reads back | the same |
+| **`FontSize`, `FontName` and `FontBold`,** late-bound | **438** | 438 |
+| the same, early-bound | **compile error "Method or data member not found"** | |
+| `Set b.Font = Text1.Font`, then `Text1.Font.Size = 20` | the bar follows, at 19.5: they share the object | the same |
+| **`Set b.Font = Nothing`** | **no error: MS Sans Serif 8.25** | the same, though it was saved as Arial |
+| `Set b.Font = f`, `f` a `New StdFont` | takes it, and follows `f.Size = 16` | the same |
+| `b.Font = f`, a Let | no error, unchanged | the same |
+| `Set b.Font = Form1` | 13 | 13 |
+
+- **The bar has a `Font` and none of the scalar aliases** the intrinsic controls have.
+- **Nothing resets it to the default,** where every intrinsic control and a form raise 380.
+- **Its `Height` stayed 375** through every size.
+
+**Not measured:** what the bar draws; a Panel's own font, which the type library doesn't have.

@@ -198,8 +198,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     public bool IsReadOnlyDocument => IsReadOnly;
 
     public string? ReadOnlyReason => moduleDefinition is { CanSaveFaithfully: false } module
-        ? string.Format(localization.GetString("Str.ContributedProject.DesignerModuleReadOnly"),
-            Path.GetFileName(module.AbsolutePath) ?? module.Name, module.Owner.ContributorTitle ?? module.Owner.Name)
+        ? HexIDE.Projects.ContributedProjects.ReadOnlyReason(module, localization)
         : formDefinition?.UnfaithfulSaveReason;
 
     public ObservableCollection<string> ObjectNames    { get; } = new();
@@ -274,13 +273,13 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     private ProjectDefinition? OwnerProject => moduleDefinition?.Owner ?? formDefinition?.Owner;
 
     private IProjectFileFormat Format => ProjectFormats.Of(OwnerProject
-        ?? throw new InvalidOperationException("No project owns this code, so no project file format reads it."));
+        ?? throw new InvalidOperationException("No project owns this code, so no project file format reads it."), moduleDefinition);
 
-    private IReadOnlyRegionReader RegionReader => ProjectFormats.ReaderOf(OwnerProject);
+    private IReadOnlyRegionReader RegionReader => ProjectFormats.ReaderOf(OwnerProject, moduleDefinition);
 
-    private IReadOnlyRegionRules? RegionRules => ProjectFormats.RulesOf(OwnerProject);
+    private IReadOnlyRegionRules? RegionRules => ProjectFormats.RulesOf(OwnerProject, moduleDefinition);
 
-    private IReadOnlyRegionWriter? RegionWriter => ProjectFormats.WriterOf(OwnerProject);
+    private IReadOnlyRegionWriter? RegionWriter => ProjectFormats.WriterOf(OwnerProject, moduleDefinition);
 
     public CodeEditorViewModel(IWindowManager windowManager,
         IEditorService editorService,
@@ -436,6 +435,13 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             if (formDefinition is null || !ReferenceEquals(e.Designer, formDefinition)) return;
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsReadOnly)));
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsFormReadOnly)));
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(ReadOnlyReason)));
+        }));
+        AutoDispose(this.eventBus.Subscribe<ModuleReadOnlyChangedEvent>(e =>
+        {
+            if (moduleDefinition is null || !ReferenceEquals(e.Module, moduleDefinition)) return;
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsReadOnly)));
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsModuleReadOnly)));
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(ReadOnlyReason)));
         }));
         AutoDispose(this.eventBus.Subscribe<FormMovedEvent>(e =>
@@ -1336,7 +1342,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             return;
         }
 
-        var rootType = formDefinition.Components.FirstOrDefault()?.BaseClass.VBTypeName;
+        var rootType = formDefinition.Components.FirstOrDefault()?.VBTypeName;
         var isFormOrUserControl = rootType is "VB.Form" or "VB.UserControl";
         var omitLineAndShape = isFormOrUserControl || rootType == "VB.PropertyPage";
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1344,7 +1350,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         foreach (var component in formDefinition.Components)
         {
             // VB6 SP6's Form Object box leaves out Line and Shape (#6283).
-            if (omitLineAndShape && component.BaseClass.VBTypeName is "VB.Line" or "VB.Shape") continue;
+            if (omitLineAndShape && component.VBTypeName is "VB.Line" or "VB.Shape") continue;
             var name = ReferenceEquals(component, formDefinition.Components[0]) && RootEventPrefix is { } prefix
                 ? prefix
                 : component.GetPropertyOrDefault(VBProperties.NameProperty);
@@ -1633,7 +1639,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     }
 
     private string? RootEventPrefix =>
-        formDefinition?.Components.FirstOrDefault()?.BaseClass is { Role: ComponentRole.Form } rootClass
+        formDefinition?.Components.FirstOrDefault()?.BaseClass is { } rootClass && rootClass.PinnedRole() == ComponentRole.Form
             ? rootClass.Name
             : null;
 
@@ -1657,10 +1663,10 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             formDefinition?.Components.FirstOrDefault() is not { } root ||
             FindComponent(newValue) is not { } component) return;
         // VB6's ListView Object box choice was measured for a single control (#6261).
-        if (!component.BaseClass.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) &&
-            !(component.BaseClass.VBTypeName == "MSComctlLib.ListView" && !component.IsControlArrayElement)) return;
-        if (root.BaseClass.VBTypeName is not ("VB.Form" or "VB.UserControl" or "VB.PropertyPage") &&
-            !(root.BaseClass.VBTypeName == "VB.MDIForm" && ReferenceEquals(component, root))) return;
+        if (!component.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) &&
+            !(component.VBTypeName == "MSComctlLib.ListView" && !component.IsControlArrayElement)) return;
+        if (root.VBTypeName is not ("VB.Form" or "VB.UserControl" or "VB.PropertyPage") &&
+            !(root.VBTypeName == "VB.MDIForm" && ReferenceEquals(component, root))) return;
 
         string? eventName = null;
         var handler = -1;
@@ -2271,9 +2277,9 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             var form = module is not null ? module.FormPart : identity.Form;
             if (module is { CanSaveFaithfully: false } || form is { CanSaveFaithfully: false }) return Refuse(target.Uri);
             // The target's own project decides its prefix and its regions, and it needn't be this window's (#4053).
-            var targetFormat = ProjectFormats.Of(identity.Project);
-            var targetReader = ProjectFormats.ReaderOf(identity.Project);
-            var targetRules = ProjectFormats.RulesOf(identity.Project);
+            var targetFormat = ProjectFormats.Of(identity.Project, module);
+            var targetReader = ProjectFormats.ReaderOf(identity.Project, module);
+            var targetRules = ProjectFormats.RulesOf(identity.Project, module);
             var prefix = editor?.bufferPrefix ?? (module is not null ? targetFormat.CodePrefix(module) : targetFormat.CodePrefix(form!));
             var document = editor?.Document ?? new TextDocument(prefix + (module?.Code ?? form!.Code));
             var (local, server) = versions[i];

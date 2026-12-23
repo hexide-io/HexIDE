@@ -357,6 +357,8 @@ a way to apply other edits by restarting the project.
 #### Scenario: Completion in a code window that opens the reset prompt
 - **WHEN** an edit in either pane opens the reset prompt
 - **THEN** both panes close completion lists and snippet choice pickers and discard pending completion replies
+- **AND** Cancel ends a completion snippet being filled in, in either pane, before it restores the code, so the
+  snippet's linked fields can't rewrite it; after OK the snippet can still be filled in (#7678)
 - **AND** neither pane opens or applies a completion while the prompt is open
 - **AND** an automatic single-match Complete Word edit SHALL use the same reset-prompt rules as a list commit, including after a delayed server reply (#7777)
 

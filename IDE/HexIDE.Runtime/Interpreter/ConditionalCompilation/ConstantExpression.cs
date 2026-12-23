@@ -34,16 +34,24 @@ internal static class ConstantExpression
     /// The expression <paramref name="text"/> holds, or null where it holds none: a line whose expression does not parse is
     /// not a directive to vb6.exe, which compiles it as code, or skips it in an inactive branch (measured, <c>#If (( Then</c>).
     /// </summary>
-    internal static VB6Parser.ValueStmtContext? TryParse(string text)
+    /// <exception cref="OperationCanceledException">
+    /// <paramref name="stop"/> was cancelled. Never answered as null, which would say the line is no directive.
+    /// </exception>
+    internal static VB6Parser.ValueStmtContext? TryParse(string text, Func<int, ReadOnlyMemory<char>>? prefixAt = null,
+        CancellationToken stop = default)
     {
+        stop.ThrowIfCancellationRequested();
         if (text.Length == 0)
             return null;
-        var lexer = new VB6Lexer(new AntlrInputStream(text));
+        var input = prefixAt is not null && text.Contains('\t')
+            ? new SourceLiteralText.DirectiveInput(text, prefixAt)
+            : new AntlrInputStream(text);
+        var lexer = new VB6Lexer(input);
         lexer.RemoveErrorListeners();
         lexer.AddErrorListener(Refusal.Instance);
         // #990 reserves Scale in ordinary code. Its use as a directive name is unmeasured;
         // keep the conditional evaluator's existing identifier handling.
-        var tokens = new CommonTokenStream(lexer);
+        var tokens = stop.CanBeCanceled ? new StoppableTokens(lexer, stop) : new CommonTokenStream(lexer);
         var parser = new VB6Parser(tokens) { ErrorHandler = new BailErrorStrategy() };
         parser.RemoveErrorListeners();
         parser.AddParseListener(new ParseDepthGuard(maxDepth: ParseDepthGuard.DefaultMaxDepth));
@@ -71,9 +79,23 @@ internal static class ConstantExpression
             }
             return expression;
         }
-        catch (Exception)   // the bail, the lexer's refusal, or the depth guard: not an expression
+        catch (Exception e) when (e is not OperationCanceledException || !stop.IsCancellationRequested)
         {
-            return null;
+            return null;   // the bail, the lexer's refusal, or the depth guard: not an expression
+        }
+    }
+
+    /// <summary>
+    /// Tokens that stop the parser reading them (#6180). The time goes in ANTLR's prediction, which works out which way a rule
+    /// goes by reading ahead, and calls no listener while it does, so <see cref="ParseDepthGuard"/> can't end it. It does ask
+    /// for each token here.
+    /// </summary>
+    private sealed class StoppableTokens(ITokenSource source, CancellationToken stop) : CommonTokenStream(source)
+    {
+        public override int LA(int i)
+        {
+            stop.ThrowIfCancellationRequested();
+            return base.LA(i);
         }
     }
 

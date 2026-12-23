@@ -189,4 +189,121 @@ public class TypedReturnTests : BaseVBTestFixture
               -> Boolean False err 13
             """);
     }
+
+    // Enum returns measured in https://github.com/hexide-io/HexIDE/issues/7927 on VB6 SP6, native and p-code.
+    private const string ColourEnum = """
+        Public Enum Colour
+            Green = 2
+        End Enum
+        """;
+
+    [Theory]
+    [InlineData("", 0L)]
+    [InlineData("F = 2.6", 3L)]
+    [InlineData("F = 2.5", 2L)]
+    [InlineData("F = -2.6", -3L)]
+    [InlineData("F = 5", 5L)]
+    [InlineData("F = \"7\"", 7L)]
+    [InlineData("Dim v As Variant: F = v", 0L)]
+    [InlineData("F = Green", 2L)]
+    public async Task An_Enum_Function_returns_a_Long(string body, long expected)
+    {
+        await Run($"""
+            {ColourEnum}
+            Function F() As Colour
+                {body}
+            End Function
+            Dim result As Variant
+            result = F()
+            Debug.Print result
+            Debug.Print TypeName(result)
+            """);
+
+        AssertDebugLog([new Vb6Value(expected), new Vb6Value("Long")]);
+    }
+
+    [Theory]
+    [InlineData("Null", 94L)]
+    [InlineData("\"abc\"", 13L)]
+    public async Task An_Enum_Function_passes_an_unhandled_store_error_to_its_caller(string expression, long error)
+    {
+        await Run($"""
+            {ColourEnum}
+            Function F() As Colour
+                F = {expression}
+            End Function
+            Dim result As Variant
+            On Error Resume Next
+            result = F()
+            Debug.Print Err.Number
+            """);
+
+        AssertDebugLog([new Vb6Value(error)]);
+    }
+
+    [Theory]
+    [InlineData("\"abc\"", 13L)]
+    [InlineData("3000000000#", 6L)]
+    public async Task An_Enum_Function_can_handle_its_own_store_error(string expression, long error)
+    {
+        await Run($"""
+            {ColourEnum}
+            Function F() As Colour
+                On Error Resume Next
+                F = {expression}
+                Debug.Print Err.Number
+            End Function
+            Dim result As Variant
+            result = F()
+            """);
+
+        AssertDebugLog([new Vb6Value(error)]);
+    }
+
+    [Fact]
+    public async Task An_Enum_Function_result_overflows_at_the_Long_ceiling()
+    {
+        await Run($"""
+            {ColourEnum}
+            Function F() As Colour
+                F = 40000
+            End Function
+            Dim result As Variant
+            result = F()
+            Debug.Print result
+            Debug.Print TypeName(result)
+            On Error Resume Next
+            result = F() * 70000
+            Debug.Print Err.Number
+            """);
+
+        AssertDebugLog([new Vb6Value(40000L), new Vb6Value("Long"), new Vb6Value(6L)]);
+    }
+
+    [Theory]
+    [InlineData("c.P", 3L)]
+    [InlineData("o.P", 3L)]
+    [InlineData("c.Q()", 5L)]
+    public async Task An_Enum_Property_Get_or_Function_on_a_class_returns_a_Long(string expression, long expected)
+    {
+        await RunClasses($"""
+            {ColourEnum}
+            Dim c As Class1, o As Object, result As Variant
+            Set c = New Class1
+            Set o = c
+            result = {expression}
+            Debug.Print result
+            Debug.Print TypeName(result)
+            """,
+            ("Class1", """
+                Public Property Get P() As Colour
+                    P = 2.6
+                End Property
+                Public Function Q() As Colour
+                    Q = 5
+                End Function
+                """));
+
+        AssertDebugLog([new Vb6Value(expected), new Vb6Value("Long")]);
+    }
 }

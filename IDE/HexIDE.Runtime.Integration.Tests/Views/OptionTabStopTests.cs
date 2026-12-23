@@ -181,7 +181,7 @@ public class OptionTabStopTests
         }
     }
 
-    internal static Run Start(string source = Form)
+    internal static Run Start(string source = Form, HexIDE.Runtime.Debugging.IDebugGate? debugger = null)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var form = new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"), new NullSink())!;
@@ -195,7 +195,7 @@ public class OptionTabStopTests
         VBWindowContext.Faulted += OnFaulted;
         VBWindowContext.RunTimeError += OnRunTimeError;
         var cancel = new CancellationTokenSource();
-        _ = VBLoader.RunForm(form, cancel.Token, out var window);
+        _ = VBLoader.RunForm(form, cancel.Token, out var window, debugger);
         Pump();
         return new Run
         {

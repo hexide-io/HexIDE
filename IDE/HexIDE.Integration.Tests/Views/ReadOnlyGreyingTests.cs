@@ -325,7 +325,7 @@ public class ReadOnlyGreyingTests : IDisposable
         using var scope = TheIdesThemes(themes);
         var conditional = Substitute.For<IConditionalCodeReader>();
         // The line it greys is the one the window has "x = (1)" on, below the module's header.
-        conditional.InactiveLines(default!, default!).ReturnsForAnyArgs(call =>
+        conditional.InactiveLines(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(call =>
         {
             var source = call.Arg<string>();
             var line = source[..source.IndexOf("x = (1)", StringComparison.Ordinal)].Count(c => c == '\n') + 1;
@@ -348,7 +348,7 @@ public class ReadOnlyGreyingTests : IDisposable
         var view = (CodeEditorView)windows.Last().Content!;
         await WaitForConditionalEvaluation(view);
 
-        conditional.ReceivedWithAnyArgs().InactiveLines(default!, default!);
+        conditional.ReceivedWithAnyArgs().InactiveLines(default!, default!, TestContext.Current.CancellationToken);
         brackets.ReceivedWithAnyArgs().Brackets(default!);
         var grey = ((ISolidColorBrush)view.FindResource("InactiveCodeTextBrush")!).Color;
         ColoursOn(editor, LineOf(editor, "x = (1)")).Should().OnlyContain(c => c == grey);
@@ -447,7 +447,7 @@ public class ReadOnlyGreyingTests : IDisposable
             .Should().OnlyContain(c => c == grey);
         ColoursOn(editor, LineOf(editor, windowsBranch ? "Debug.Print \"Declare\"" : "Debug.Print \"Timer\""))
             .Should().Contain(c => c != grey);
-        ConditionalCompiler.Preprocess(vm.BufferBody, CompilationConstants.ForProject(project, windowsOnly)).InactiveLines
+        ConditionalCompiler.Preprocess(vm.BufferBody, CompilationConstants.ForProject(project, windowsOnly), stop: TestContext.Current.CancellationToken).InactiveLines
             .Should().Equal(windowsBranch ? new LineRange(4, 4) : new LineRange(2, 2));
     }
 
@@ -546,7 +546,7 @@ public class ReadOnlyGreyingTests : IDisposable
             .Should().Contain(c => c != grey);
         var runtimeConstants = CompilationConstants.ForProject(vm.ModuleDefinition!.Owner);
         runtimeConstants.BuiltIns.Should().BeSameAs(CompilationConstants.Vb6BuiltIns);
-        ConditionalCompiler.Preprocess(vm.BufferBody, runtimeConstants)
+        ConditionalCompiler.Preprocess(vm.BufferBody, runtimeConstants, stop: TestContext.Current.CancellationToken)
             .InactiveLines.Should().Equal(new LineRange(2, 2), new LineRange(4, 4), new LineRange(9, 9));
         var another = OpenModule(ModuleKind.StandardModule, "Another", vm.BufferBody);
         Show(another);

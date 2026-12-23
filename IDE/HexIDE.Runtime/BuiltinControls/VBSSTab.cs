@@ -88,8 +88,12 @@ public sealed class VBSSTab : Decorator, IVBContainerControl
                     if (string.Equals(caption[c + 1].ToString(), e.Key.ToString(), StringComparison.OrdinalIgnoreCase)
                         && TabVisible(i) && TabEnabled(i))
                     {
-                        Tab = i;
-                        Focus();
+                        var chosen = i;
+                        AvaloniaInterop.FocusMoves.ByUser(this, () =>
+                        {
+                            Tab = chosen;
+                            Focus();
+                        });
                         e.Handled = true;
                         return;
                     }

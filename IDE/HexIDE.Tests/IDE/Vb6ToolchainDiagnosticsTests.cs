@@ -30,7 +30,7 @@ namespace HexIDE.Tests.IDE;
 /// editor. Everything from the exit code onward is real here; producing the exit code is not.
 /// </para>
 /// </summary>
-public class Vb6ToolchainDiagnosticsTests
+public sealed class Vb6ToolchainDiagnosticsTests : IDisposable
 {
     // The name a saved form carries since #273 task 2.1, and the one production injects under. It was
     // `vb6://form/Form1`, then briefly an `untitled:` spelling -- neither of which this form answers to,
@@ -67,6 +67,12 @@ public class Vb6ToolchainDiagnosticsTests
             Arg.Any<MessageBoxIcon>()).Returns(MessageBoxResult.Ok);
     }
 
+    public void Dispose()
+    {
+        if (Directory.Exists(ProjectDir))
+            Directory.Delete(ProjectDir, recursive: true);
+    }
+
     /// <summary>
     /// A build whose compiler invocation is replaced by a canned answer. The exe path only has to exist —
     /// <see cref="Vb6Toolchain.Availability"/> tests for a file, and nothing here starts it.
@@ -80,6 +86,9 @@ public class Vb6ToolchainDiagnosticsTests
         internal override Task<Vb6CompilerRun?> RunVb6Async(string projectPath, string? outputDirectory)
         {
             Builds++;
+            // A build that succeeded wrote its program, named after the project file.
+            if (outcome is { ExitCode: 0 })
+                File.WriteAllText(Path.Combine(outputDirectory ?? ProjectDir, "Test.exe"), "built");
             return Task.FromResult(outcome);
         }
     }
@@ -99,23 +108,31 @@ public class Vb6ToolchainDiagnosticsTests
             CodeTrust? trust)
             : base(lsp, Substitute.For<IEventBus>(), windows, localization, trust ?? new CodeTrust(windows, localization, _ => false),
                 new HexIDE.Debugging.ProjectRunRecords(), TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler), new HexIDE.Projects.NetworkOutputConsent(),
-                new HexIDE.Projects.BuildGuard()) =>
+                new HexIDE.Projects.BuildGuard(), Substitute.For<IProjectManager>()) =>
             this.compiler = compiler;
 
         /// <summary>How many times vb6.exe would have been started.</summary>
         public int Builds => compiler.Builds;
+
+        /// <summary>How many times the program it made would have been.</summary>
+        public int Starts { get; private set; }
+
+        internal override void StartExe(string exePath) => Starts++;
     }
 
     // --- Run with VB6 runs the program it makes, so code from outside this computer is asked about first (#1121) ---
 
-    private StubbedBuild BuildAsking(MessageBoxResult answer)
+    private StubbedBuild BuildAsking(MessageBoxResult answer) => BuildAsking(answer, out _);
+
+    private StubbedBuild BuildAsking(MessageBoxResult answer, out CodeTrust trust, string? marked = null)
     {
         _windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(),
             Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt).Returns(answer);
         var strings = Localization();
-        var trust = new CodeTrust(_windows, strings, path => string.Equals(path, Form1Path, StringComparison.OrdinalIgnoreCase));
+        var asks = trust = new CodeTrust(_windows, strings, path =>
+            marked is null ? string.Equals(path, Form1Path, StringComparison.OrdinalIgnoreCase) : Path.GetFileName(path) == marked);
         return (StubbedBuild)WithVb6ExePath(() => new StubbedBuild(
-            _lsp, _windows, strings, new Vb6CompilerRun(0, ""), trust));
+            _lsp, _windows, strings, new Vb6CompilerRun(0, ""), asks));
     }
 
     [Fact]
@@ -125,6 +142,7 @@ public class Vb6ToolchainDiagnosticsTests
 
         await build.RunWithVb6Async(ProjectWithTwoForms());
 
+        AskedWith("Str.CodeTrust.Prompt");
         build.Builds.Should().Be(0);
         await _windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
@@ -139,6 +157,7 @@ public class Vb6ToolchainDiagnosticsTests
         await build.RunWithVb6Async(ProjectWithTwoForms());
 
         build.Builds.Should().Be(1);
+        build.Starts.Should().Be(1);
         await _windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
     }
@@ -156,9 +175,72 @@ public class Vb6ToolchainDiagnosticsTests
         build.Builds.Should().Be(0);
         await _windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
+        AskedWith("Str.CodeTrust.BuildPrompt");
         var outcome = await ReportedMake(before);
         outcome.WhyNot.Should().Be("permission to build code from outside this computer was declined");
         outcome.BoxOpen.Should().BeFalse();
+    }
+
+    // VB6 compiles a designer, which HexIDE keeps as a line and never opens, so both of VB6's builds ask about one (#7964).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_VB6_build_asks_about_a_downloaded_designer_HexIDE_never_opens(bool run)
+    {
+        var build = BuildAsking(MessageBoxResult.No, out _, marked: "Report.dsr");
+        var project = ProjectWithTwoForms();
+        project.UnknownPreSectionLines.Add((0, "Designer=Report.dsr"));
+
+        if (run)
+            await build.RunWithVb6Async(project);
+        else
+            await build.MakeWithVb6Async(project);
+
+        AskedWith(run ? "Str.CodeTrust.Prompt" : "Str.CodeTrust.BuildPrompt");
+        build.Builds.Should().Be(0);
+    }
+
+    // The caller used to wait until it gave up, and couldn't tell an open security prompt from a hang (#7715).
+    [Fact]
+    public async Task While_Make_with_VB6_asks_the_reply_says_a_security_prompt_is_open_and_not_how_to_answer_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var build = BuildAsking(MessageBoxResult.No);
+        var answer = new TaskCompletionSource<MessageBoxResult>();
+        _windows.MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(),
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(answer.Task);
+
+        var making = build.MakeWithVb6Async(ProjectWithTwoForms());
+        var make = MakeOutcomes.Latest!;
+        var reply = await HexIDE.Desktop.Server.MakeReply.AwaitAsync(make, ct, TimeSpan.FromSeconds(30));
+
+        reply.Should().StartWith("No program has been made: a security prompt is open")
+            .And.Contain(Path.GetFileName(Form1Path) + ", marked as downloaded").And.Contain("their security decision");
+        reply.Should().NotContainAny("interact", "dump_visual_tree", "Yes");
+        make.Ended.IsCompleted.Should().BeFalse("Make still waits on the person");
+
+        answer.SetResult(MessageBoxResult.Yes);
+        (await making).Should().BeTrue();
+        build.Builds.Should().Be(1, "Make goes on by itself once it is allowed");
+    }
+
+    // Nobody answered this build's question, since it wasn't asked, so its outcome mustn't say someone declined (#7715).
+    [Fact]
+    public async Task Make_with_VB6_while_another_question_is_open_says_so_and_not_that_the_person_declined()
+    {
+        var person = new TaskCompletionSource<MessageBoxResult>();
+        var build = BuildAsking(MessageBoxResult.No, out var trust);
+        _windows.MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(),
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(person.Task);
+        var first = trust.AskAsync("Other", [new UntrustedFile(Form1Path, CodeOrigin.Downloaded)]);
+        var before = MakeOutcomes.Started;
+
+        (await build.MakeWithVb6Async(ProjectWithTwoForms())).Should().BeFalse();
+
+        (await ReportedMake(before)).WhyNot.Should().Be(CodeTrust.AlreadyAsking).And.NotContain("declined");
+        build.Builds.Should().Be(0);
+        person.SetResult(MessageBoxResult.No);
+        await first;
     }
 
     [Fact]
@@ -172,6 +254,11 @@ public class Vb6ToolchainDiagnosticsTests
         await _windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
     }
+
+    // Which of the two questions was asked: about building, or about running, as Run with VB6 starts what it makes (#7413).
+    private void AskedWith(string key) => _windows.ReceivedCalls()
+        .Where(call => call.GetArguments() is [_, "Str.CodeTrust.Caption", ..])
+        .Should().ContainSingle().Which.GetArguments()[0].Should().Be(key);
 
     private Vb6ToolchainService Build(int exitCode, string output = "") =>
         WithVb6ExePath(() => new StubbedBuild(
@@ -209,6 +296,9 @@ public class Vb6ToolchainDiagnosticsTests
             AbsolutePath = Path.Combine(ProjectDir, "Form2.frm"),
         });
         project.AbsolutePath = Path.Combine(ProjectDir, "Test.vbp");
+        // On disk, because the toolchain reads what the project file passes to the compiler before it builds.
+        Directory.CreateDirectory(ProjectDir);
+        File.WriteAllText(project.AbsolutePath, "Type=Exe\r\nForm=Form1.frm\r\nForm=Form2.frm\r\n");
         return project;
     }
 

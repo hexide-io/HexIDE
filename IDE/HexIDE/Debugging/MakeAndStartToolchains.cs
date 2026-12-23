@@ -20,6 +20,19 @@ internal static class MakeAndStartToolchains
     internal static string Header(ILocalizationService localization, string captionKey) =>
         string.Format(localization.GetString("Str.Menu.Run.RunWith.MakeAndStart"), localization.GetString(captionKey));
 
+    /// <summary>
+    /// The toolchains Start Once With lists, with their headers. <paramref name="launches"/> is every launch registered, not
+    /// those that claim the project: a suffix keeps clear of them all, so the menu and run_project's reply name a toolchain
+    /// alike without asking an add-in again, which can answer differently each time (#7638).
+    /// </summary>
+    internal static (IProjectToolchain Toolchain, string Header)[] MenuEntries(
+        IReadOnlyList<IProjectToolchain> registered, ILocalizationService localization,
+        IReadOnlyList<ContributedDebugLaunch> launches) =>
+        ToolchainMenuHeaders.Disambiguate(
+            registered.Where(CanMakeAndStart).Select(toolchain => (toolchain, Header(localization, toolchain.CaptionKey))),
+            localization, "Str.Menu.Run.RunWith.Unavailable",
+            launches.Select(launch => RunnerQuestion.NameOf(launch, localization)).Append(RunnerQuestion.NameOf(null, localization)));
+
     internal static string Caption(ILocalizationService localization, IProjectToolchain? toolchain, string id) =>
         toolchain is null ? id : localization.GetString(toolchain.CaptionKey);
 }

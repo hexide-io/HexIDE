@@ -113,6 +113,8 @@ CLAUDE.md server sections + test counts.
    debounces at 300 ms; injected compiler errors win today only because the GPL server publishes
    instantly. A slower first parse changes who wins last-write-per-URI. Test the make-path with the
    new server; if flaky, sequence injection after the server's publish for affected URIs.
+   The compiler route is now reached through File > Make With, or File > Make when that compiler is
+   selected (#7448, #7635).
 6. **Test the seam CI never tests:** no workflow runs `IDE/HexIDE.Tests` or the integration tests,
    and no test anywhere spawns the real server through the real client. Add one smoke test to the
    sprint: spawn new server exe via `LspServerLocator`, didOpen a module with an error, assert a

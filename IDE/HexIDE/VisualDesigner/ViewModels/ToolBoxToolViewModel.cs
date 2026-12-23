@@ -97,7 +97,7 @@ public partial class ToolBoxToolViewModel : Tool
     }
 
     internal IControlLibrary? FindLibrary(ObjectReference reference) =>
-        componentRegistry.Libraries.FirstOrDefault(library => library.IsNamedBy(reference));
+        componentRegistry.Libraries.FirstOrDefault(library => library.Pinned().IsNamedIn(reference));
 
     /// <summary>
     /// Every library's entry for the control <paramref name="type"/> names, by its name or a type name, whether or not a

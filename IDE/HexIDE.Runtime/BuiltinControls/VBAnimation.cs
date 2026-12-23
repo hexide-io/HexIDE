@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -45,7 +46,7 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
         AttachedEvents.AttachFocusEvents<VBAnimation>();
         PointerPressedEvent.AddClassHandler<VBAnimation>((control, e) =>
         {
-            if (AttachedEvents.OwnsThePointerEvent(control, e.Source)
+            if (AttachedEvents.OwnsThePointerEvent(control, e.Source) && !AttachedEvents.IsPressHeld(control)
                 && e.GetCurrentPoint(control).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
                 control.Focus(NavigationMethod.Pointer, e.KeyModifiers);
         }, handledEventsToo: true);
@@ -114,7 +115,9 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
     private void BeforePointerFocus(object? sender, PointerPressedEventArgs e)
     {
         // FocusManager runs at the source during tunnelling. Defer its focus change until after MouseDown.
-        if (AttachedEvents.OwnsThePointerEvent(this, e.Source)) e.Handled = true;
+        if (!AttachedEvents.OwnsThePointerEvent(this, e.Source)) return;
+        AvaloniaInterop.FocusMoves.MayPress(this, e);
+        e.Handled = true;
     }
 
     public VBAnimation()
@@ -315,31 +318,32 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
     internal void LoadProperties(List<(string Property, Vb6Value Value)> properties)
     {
         foreach (var (property, value) in properties)
+        {
+            double Pixels() => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture) / 15;
             switch (property.ToLowerInvariant())
             {
                 case "center": center = Boolean(value); break;
                 case "backstyle": backStyle = (int)Number([value], 0, 0); break;
-                case "backcolor": backColor = Convert.ToInt64(value.Value); break;
+                case "backcolor": backColor = Convert.ToInt64(value.Value, CultureInfo.InvariantCulture); break;
                 case "autoplay" or "enabled" or "oledropmode": TrySetProperty(property, value); break;
-                case "left": Canvas.SetLeft(this, Convert.ToDouble(value.Value) / 15); break;
-                case "top": Canvas.SetTop(this, Convert.ToDouble(value.Value) / 15); break;
-                case "width": Width = Convert.ToDouble(value.Value) / 15; break;
-                case "height": Height = Convert.ToDouble(value.Value) / 15; break;
-                case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(this, Convert.ToInt32(value.Value)); break;
+                case "left": Canvas.SetLeft(this, Pixels()); break;
+                case "top": Canvas.SetTop(this, Pixels()); break;
+                case "width": Width = Pixels(); break;
+                case "height": Height = Pixels(); break;
+                case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(this, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)); break;
                 case "visible": IsVisible = Boolean(value); break;
                 case "_version" or "_extentx" or "_extenty" or "fullwidth" or "fullheight": break;
                 default: throw Unimplemented("saved " + property);
             }
+        }
     }
 
     public bool TryGetProperty(string name, out Vb6Value value)
     {
-        // #7691: whether Enabled reads through a disabled container is unmeasured for an Animation. An UpDown's
-        // and a FlatScrollBar's do (#7537).
         value = name.ToLowerInvariant() switch
         {
             "autoplay" => new Vb6Value(autoPlay), "center" => new Vb6Value(center),
-            "backstyle" => new Vb6Value((long)backStyle), "enabled" => new Vb6Value(IsEnabled),
+            "backstyle" => new Vb6Value((long)backStyle), "enabled" => new Vb6Value(VBEnabled.Get(this)),
             "backcolor" => new Vb6Value(backColor), "oledropmode" => new Vb6Value((long)dropMode),
             "causesvalidation" => new Vb6Value(true), "helpcontextid" => new Vb6Value(0L),
             "hwnd" or "oledrag" or "aboutbox" => throw Unimplemented(name),

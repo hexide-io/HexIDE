@@ -54,6 +54,28 @@ anything unverified.
 - **WHEN** a file not listed in the manifest is added to a package whose listed files all verify
 - **THEN** the package is rejected
 
+### Requirement: Package file names SHALL be compared exactly
+Verification SHALL compare the manifest's file names, entry and logo with the package's files character for character. It
+SHALL refuse a listed name that isn't in its plain form (`/` between parts, no empty, `.` or `..` part, no `\` and no `:`),
+and two names that differ only by case. `pack` SHALL refuse to make such a package, folder names included.
+
+#### Scenario: An unlisted file whose name differs only by case
+- **GIVEN** a case-sensitive disk
+- **WHEN** a package lists `LIBFOO.so` and also holds an unlisted `libfoo.so`
+- **THEN** the package is rejected
+
+#### Scenario: Two listed names that differ only by case
+- **WHEN** a signed manifest lists both `Helper.dll` and `helper.dll`
+- **THEN** the package is rejected on every system
+
+### Requirement: Public keys SHALL be P-256, and each SHALL have one fingerprint
+Every public key in a signing chain SHALL be read as exactly one ECDSA P-256 key. A key on another curve, or with bytes
+after it, SHALL be refused. A fingerprint SHALL be taken from the key itself, not from the text it arrived in.
+
+#### Scenario: A publisher record naming a P-384 key
+- **WHEN** a correctly signed publisher record names a P-384 key
+- **THEN** the package is rejected
+
 ### Requirement: A verified add-in SHALL require explicit consent before its first run
 The IDE SHALL obtain explicit user consent before running a third-party add-in for the first time, SHALL
 record the decision against the exact build consented to, and SHALL ask again when that build changes.
@@ -155,6 +177,10 @@ publisher's stolen key leaves the record re-issued for their new key standing.
 - **WHEN** an intermediate signer is revoked
 - **THEN** every add-in whose identity chains through it refuses to load
 
+#### Scenario: A signed record with no usable id
+- **WHEN** a publisher or intermediate record's id is missing or isn't one the packer could issue
+- **THEN** the package is refused, because revocation by id could never reach it
+
 #### Scenario: Revoking a bad first-party release
 - **WHEN** a specific first-party build is revoked
 - **THEN** that build does not load, even though it is first-party
@@ -178,7 +204,8 @@ publisher's stolen key leaves the record re-issued for their new key standing.
 ### Requirement: Revocation SHALL fail open on retrieval and closed on a known revocation
 Retrieving an updated revocation list SHALL be optional and time-bounded, and failure to retrieve one SHALL
 fall back to the last known good list and then to the list the IDE ships. The IDE SHALL refuse to load only
-on a revocation present in a validly signed list.
+on a revocation present in a validly signed list. The cached list is the only record of the newest one seen, so deleting it
+falls back to the shipped list until the next retrieval.
 
 The alternative — refusing to load add-ins when the list cannot be fetched — turns any network problem, or
 any outage of whoever hosts the list, into a broken IDE. A revocation list is a reactive control; treating
@@ -190,7 +217,22 @@ its absence as a revocation would do far more damage than the case it guards aga
 
 #### Scenario: A tampered list
 - **WHEN** a retrieved list does not verify, or is older than the one already held
-- **THEN** it is ignored
+- **THEN** it is ignored, the list already held stays in force, and the check counts as failed
+
+#### Scenario: A signed list that can't be read in full
+- **WHEN** a retrieved list verifies, but its `issuedUtc` can't be read, a set is missing, null or given twice, or an entry
+  could never match an add-in
+- **THEN** the whole list is refused and logged as an error, the check counts as failed, and the list already held stays in
+  force, so a mistake in a newer list never undoes a revocation an earlier one made
+
+#### Scenario: A changed list with an unchanged issue time
+- **WHEN** a retrieved list has the same `issuedUtc` as the one held but revokes different things
+- **THEN** the list already held stays in force, the difference is logged as an error, and the check counts as failed
+
+
+#### Scenario: An oversized answer
+- **WHEN** the server answers with more than 4 MiB
+- **THEN** the retrieval fails without reading it all, and the list already held stays in force
 
 #### Scenario: The list the IDE ships does not verify
 - **WHEN** the build's own bundled list fails root verification
@@ -374,6 +416,16 @@ private key material.
 - **WHEN** any of these checks fails
 - **THEN** issuance fails before writing publisher files
 
+### Requirement: The packer SHALL sign only an id the package format allows
+
+`pack` SHALL refuse an add-in id unless it is one to four parts separated by dots, at most 100 characters in all. Each part SHALL
+start with a lower-case letter, hold only `a` to `z`, `0` to `9` and `-`, be at most 40 characters, and not be a Windows device
+name. The refusal SHALL come before any key is read or file written, and SHALL say which part is wrong and why.
+
+#### Scenario: An id with a slash
+- **WHEN** `pack` is given the id `com.acme/tools`
+- **THEN** it refuses, naming part 2 and the `/`, and writes nothing
+
 ### Requirement: Package output replacement preserves user files
 
 `pack` SHALL accept new or empty output folders and unchanged signed packages matching the supplied
@@ -425,6 +477,21 @@ whole chain verifies under it. Such a package SHALL be refused like any other un
 - **WHEN** a package's chain leads to the root it carries, but a file's hash doesn't match
 - **THEN** the refusal names the hash mismatch, not the root
 
+### Requirement: A refusal SHALL say when the root is one HexIDE has retired
+HexIDE SHALL keep the fingerprints of the roots it has retired, apart from the roots it trusts. When a refused package's
+whole chain verifies under the root it carries and that root's fingerprint is on the retired list, the refusal SHALL say
+the root is no longer used and that the add-in's publisher needs to sign it again. The verdict SHALL stay the same, and
+the retired list SHALL never make a package trusted.
+
+#### Scenario: A package signed under a retired root
+- **WHEN** a package's whole chain verifies under the root it carries, and HexIDE has retired that root
+- **THEN** the package is refused as any unverified one is, and Options → Add-Ins says its publisher needs to sign it
+  again, not that a newer HexIDE may trust it
+
+#### Scenario: A retired root's key copied into another package
+- **WHEN** a package carries a retired root's public key, but its chain wasn't signed under it
+- **THEN** the package is refused as an invalid signature, and nothing says the root is retired
+
 ### Requirement: A root key a package carries SHALL never be trusted
 The verifier SHALL NOT trust, remember or decide anything by a root key a package carries. Nothing SHALL offer to trust
 it, and no message SHALL say such an add-in is genuine, because a newer HexIDE's root and a forger's look alike.
@@ -470,11 +537,17 @@ publisher holds. It SHALL exit 0 only when every check passed, and 3 for a rotat
 ### Requirement: Revocation SHALL be re-checked hourly while add-ins are installed
 While an add-in package is installed and a revocation source is configured, the IDE SHALL fetch the list again about
 every hour, in the background, after startup's fetch. The interval SHALL NOT be configurable. The list SHALL be requested
-conditionally with the validator of the last list that verified, kept in memory only.
+conditionally with the validator of the last answer that was the list in use, kept in memory only. An answer of
+"not modified" to a request that named no such list SHALL count as a check that failed (#7905).
 
 #### Scenario: A session left open for days
 - **WHEN** a newer list is published while the IDE runs
 - **THEN** the IDE fetches it within about an hour, or at once after waking from sleep
+
+#### Scenario: A proxy that always answers "not modified"
+- **GIVEN** the first check of a session, which names no list
+- **WHEN** the answer is "not modified"
+- **THEN** the list in use stays, and Options says the last check failed
 
 #### Scenario: Checking turned off
 - **WHEN** the revocation source is set empty while the IDE runs
@@ -550,7 +623,7 @@ open SHALL be named in the next. An add-in whose code never loaded SHALL be revo
 ### Requirement: Options SHALL show the revocation check's state
 While an add-in package is installed, Options → Add-Ins SHALL say when the revocation list was last checked and which list
 is in use, that the last check failed and when one last worked, or that checking is off. It SHALL NOT say a list was
-checked when no check has worked. A revoked add-in's page SHALL offer no Activate or Deactivate button.
+checked when no check has worked, or when the list that came back wasn't used. A revoked add-in's page SHALL offer no Activate or Deactivate button.
 
 #### Scenario: Checking that has stopped working
 - **WHEN** the last check failed
@@ -562,7 +635,9 @@ checked when no check has worked. A revoked add-in's page SHALL offer no Activat
 
 ### Requirement: A revocation list SHALL stay readable by older builds
 The IDE SHALL skip a revocation list's unknown fields and SHALL NOT refuse a list for its `schema` number, so a list that
-adds a field still updates every older install. A build from before key revocation applies the rest of such a list and
+adds a field still updates every older install. A list SHALL always carry the three sets every list has had
+(`manifestHashes`, `publisherIds` and `intermediateIds`), and a new kind of entry SHALL go in a field of its own, because a
+build refuses a list that lacks a set or holds an entry it can't match. A build from before key revocation applies the rest of such a list and
 ignores its key fingerprints, so a malicious publisher's id SHALL be revoked as well as its key.
 
 #### Scenario: A list with a field this build doesn't know
@@ -583,10 +658,15 @@ it is stolen. `issue-publisher` SHALL issue nothing under an intermediate whose 
 - **THEN** it exits 3, and a person checks the account and the published fingerprint
 
 ### Requirement: sign-revocations SHALL refuse a list HexIDE would ignore
-`sign-revocations` SHALL refuse, before reading the root key, a list that doesn't parse, has a null set, has an issue
-time HexIDE can't read, or names a key fingerprint that isn't 64 hex digits. `verify-revocations` SHALL fail such a list
-even when its signature verifies.
+`sign-revocations` SHALL refuse, before reading the root key, a list HexIDE couldn't read in full, by the same rules HexIDE
+uses, and SHALL say what is wrong with it. It SHALL also refuse a field the packer doesn't know, which HexIDE would skip.
+`verify-revocations` SHALL fail a list HexIDE would refuse even when its signature verifies, and SHALL let an unknown field
+pass, as HexIDE does.
 
 #### Scenario: A mistyped fingerprint
 - **WHEN** a list's key fingerprint is a digit short
+- **THEN** `sign-revocations` refuses it, and nothing is signed
+
+#### Scenario: A misspelt set
+- **WHEN** a list has all its sets and also one whose name is misspelt
 - **THEN** `sign-revocations` refuses it, and nothing is signed

@@ -1,11 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
              mc:Ignorable="d" d:DesignWidth="440" d:DesignHeight="280"
              x:DataType="vm:AddinConsentDialogViewModel"
-             x:Class="HexIDE.Forms.Views.AddinConsentDialog">
+             x:Class="HexIDE.Forms.Views.AddinConsentDialog"
+             looks:CoreLook.Pinned="True">
     <StackPanel Margin="16" Spacing="12" Width="420">
 
         <TextBlock Text="{DynamicResource Str.Dialog.AddinConsent.Title}" FontSize="15" FontWeight="Bold" />
@@ -24,7 +26,7 @@
                     Command="{CompiledBinding ViewTrustDetailsCommand}" />
         </StackPanel>
 
-        <!-- Distinct warning for an unsigned / developer-mode add-in. -->
+        <!-- Distinct warning for any add-in without a verified publisher: unsigned, or signed under an untrusted root (#7787). -->
         <Border IsVisible="{CompiledBinding IsUnsigned}"
                 Background="{DynamicResource WarningBannerBackgroundBrush}"
                 BorderBrush="{DynamicResource WarningBannerBorderBrush}" BorderThickness="1"

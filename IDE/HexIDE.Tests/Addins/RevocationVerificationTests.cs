@@ -15,6 +15,8 @@ public sealed class RevocationVerificationTests : IDisposable
         "{\n  \"schema\": 1,\n  \"issuedUtc\": \"2026-02-01T00:00:00Z\",\n  \"revoked\": {\n    \"manifestHashes\": [],\n"
         + "    \"publisherIds\": [\"org.example.revoked\"],\n    \"intermediateIds\": []\n  }\n}\n";
 
+    private const string PublisherSet = "\"publisherIds\": [\"org.example.revoked\"]";
+
     private readonly string _root = Path.Combine(Path.GetTempPath(), "hexide-revverify-" + Guid.NewGuid().ToString("N"));
     private string Trust => Path.Combine(_root, "trust");
     private string Signed => Path.Combine(_root, "signed");
@@ -31,7 +33,7 @@ public sealed class RevocationVerificationTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, true);
 
-    private static (int ExitCode, string Message) Packer(params string[] args)
+    internal static (int ExitCode, string Message) Packer(params string[] args)
     {
         var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
         start.ArgumentList.Add(typeof(PackageSigner).Assembly.Location);
@@ -132,7 +134,13 @@ public sealed class RevocationVerificationTests : IDisposable
     [InlineData("a fingerprint one digit short", "isn't a key fingerprint")]
     [InlineData("an issue time that isn't one", "isn't a time")]
     [InlineData("JSON that isn't a list", "isn't a revocation list")]
-    [InlineData("a set that is null", "is null")]
+    [InlineData("a set that is null", "'publisherIds' is null")]
+    [InlineData("a set given twice", "isn't a revocation list")]
+    [InlineData("a set left out", "'publisherIds'")]
+    [InlineData("a field HexIDE doesn't know", "a field HexIDE doesn't know")]
+    [InlineData("an empty id", "'' in publisherIds isn't a publisher id")]
+    [InlineData("an id with a space after it", "'acme ' in publisherIds isn't a publisher id")]
+    [InlineData("a build hash one digit short", "isn't a build's hash")]
     public void Sign_revocations_refuses_a_list_HexIDE_would_ignore(string problem, string reason)
     {
         var json = problem switch
@@ -140,8 +148,16 @@ public sealed class RevocationVerificationTests : IDisposable
             "a fingerprint one digit short" => WithKeys("2026-02-01T00:00:00Z", Grouped[..^1]),
             "an issue time that isn't one" => WithKeys("next Tuesday"),
             "JSON that isn't a list" => "[1, 2, 3]",
-            _ => "{\"schema\":1,\"issuedUtc\":\"2026-02-01T00:00:00Z\",\"revoked\":{\"manifestHashes\":null}}",
+            "a set that is null" => List.Replace(PublisherSet, "\"publisherIds\": null", StringComparison.Ordinal),
+            "a set given twice" => List.Replace(PublisherSet, PublisherSet + ", \"publisherIds\": []", StringComparison.Ordinal),
+            "a set left out" => List.Replace(PublisherSet, "\"publisherId\": [\"acme\"]", StringComparison.Ordinal),
+            "a field HexIDE doesn't know" => List.Replace(PublisherSet, PublisherSet + ", \"publisherId\": [\"acme\"]", StringComparison.Ordinal),
+            "an empty id" => List.Replace(PublisherSet, "\"publisherIds\": [\"\"]", StringComparison.Ordinal),
+            "an id with a space after it" => List.Replace(PublisherSet, "\"publisherIds\": [\"acme \"]", StringComparison.Ordinal),
+            "a build hash one digit short" => List.Replace("\"manifestHashes\": []", $"\"manifestHashes\": [\"{new string('a', 63)}\"]", StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(problem)),
         };
+        json.Should().NotBe(List, "the case must change the list for its refusal to mean anything");
         var input = Path.Combine(_root, "bad.json");
         File.WriteAllText(input, json);
 
@@ -167,6 +183,6 @@ public sealed class RevocationVerificationTests : IDisposable
             "--root", Path.Combine(Trust, "hexide-root.pub"));
 
         result.ExitCode.Should().Be(2, result.Message);
-        result.Message.Should().Contain("would ignore").And.Contain("isn't a key fingerprint");
+        result.Message.Should().Contain("would refuse it").And.Contain("isn't a key fingerprint");
     }
 }

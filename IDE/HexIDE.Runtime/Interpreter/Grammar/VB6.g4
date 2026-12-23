@@ -28,52 +28,20 @@ grammar VB6;
     {
         if (InputStream.Index == 0) previousTokenType = TokenConstants.InvalidType;
         var token = base.NextToken();
+        if (token.Type is ELSE or ELSEIF && token is IWritableToken word
+            && (previousTokenType is DOT or EXCLAMATIONMARK || AsFollows()))
+            word.Type = IDENTIFIER;
         previousTokenType = token.Type;
         return token;
     }
 
-    private bool probingBangKey;
-
-    // Preserve the old tokenization if a complete string literal spans this candidate's
-    // closing bracket and the old lexer finds a closing bracket later on the line, as in c![a"]"b].
-    // That parse is HexIDE's own; VB6 is unmeasured there (#7252).
-    private bool NeedsRawBangKey()
+    // `Else As Long`, a Type's field. That, and a member after a dot or an exclamation mark, are the only names VB6 lets Else be without
+    // brackets (measured, #7969).
+    private bool AsFollows()
     {
-        if (probingBangKey) return false;
-        var raw = Text;
-        if (!raw.Contains('"')) return true;
-
-        var lookahead = 1;
-        var anotherClose = false;
-        for (; InputStream.LA(lookahead) is not ('[' or '\r' or '\n' or TokenConstants.EOF); lookahead++)
-            anotherClose |= InputStream.LA(lookahead) == ']';
-        if (!anotherClose) return true;
-
-        var start = TokenStartCharIndex + 2;
-        var end = InputStream.Index + lookahead - 2;
-        var source = ((ICharStream)InputStream).GetText(Antlr4.Runtime.Misc.Interval.Of(start, end));
-        var probe = new VB6Lexer(new AntlrInputStream(source)) { probingBangKey = true, IsVba64 = IsVba64 };
-        var errors = new BangKeyLexErrors();
-        probe.RemoveErrorListeners();
-        probe.AddErrorListener(errors);
-        var closingBracket = raw.Length - 3;
-        var spansClose = false;
-        foreach (var token in probe.GetAllTokens())
-        {
-            if (token.Type == R_SQUARE_BRACKET)
-                return errors.Failed || !spansClose;
-            if (token.Type == STRINGLITERAL && token.StartIndex <= closingBracket && token.StopIndex >= closingBracket)
-                spansClose = true;
-        }
-        return true;
-    }
-
-    private sealed class BangKeyLexErrors : IAntlrErrorListener<int>
-    {
-        public bool Failed { get; private set; }
-
-        public void SyntaxError(System.IO.TextWriter output, IRecognizer recognizer, int offendingSymbol, int line,
-            int charPositionInLine, string msg, RecognitionException e) => Failed = true;
+        var at = 1;
+        while (InputStream.LA(at) is ' ' or '\t') at++;
+        return at > 1 && InputStream.LA(at) is 'a' or 'A' && InputStream.LA(at + 1) is 's' or 'S' && InputStream.LA(at + 2) is ' ' or '\t';
     }
 
     // Keep a column-0 member selector or qualified name adjacent as before. A leading decimal
@@ -500,13 +468,30 @@ grammar VB6;
             or LIKE or IS or AND or OR or XOR or EQV or IMP;
     }
 
+    // Whether a label can stand here: nothing is before it on its line but a line number. After a colon VB6 reads the same words as
+    // a call, whatever the colon follows (measured, #7969): a `Case 1:`, an `Else:`, another label, or a line number's own colon.
+    private bool AtLineHead()
+    {
+        var i = -1;
+        while (Before() == WS) i--;
+        if (Before() == INTEGERLITERAL)
+        {
+            i--;
+            while (Before() == WS) i--;
+        }
+        return Before() is null or NEWLINE;
+
+        int? Before() => TokenStream.LT(i)?.Type;
+    }
+
     // After factoring ifBlockBody, keep a closing line's head outside its body (#223, #3210).
     private bool IfClosingHeadAhead()
     {
         var i = 1;
         var newline = false;
-        while (TokenStream.LA(i) is WS or COLON or NEWLINE)
-            newline |= TokenStream.LA(i++) == NEWLINE;
+        for (; TokenStream.LA(i) is WS or COLON or NEWLINE; i++)
+            if (TokenStream.LA(i) != WS)
+                newline = TokenStream.LA(i) == NEWLINE;
         if (!newline)
             return false;
         var head = false;
@@ -515,8 +500,13 @@ grammar VB6;
             head = true;
             i++;
             if (TokenStream.LA(i) == WS) i++;
-            if (TokenStream.LA(i) == COLON) i++;
-            if (TokenStream.LA(i) == WS) i++;
+            if (TokenStream.LA(i) == COLON)
+            {
+                // A name after the number's own colon is a call (#7969).
+                i++;
+                if (TokenStream.LA(i) == WS) i++;
+                return TokenStream.LA(i) is END_IF or ELSEIF or ELSE;
+            }
         }
         if (Atn.NextTokens(Atn.ruleToStartState[RULE_labelName]).Contains(TokenStream.LA(i)))
         {
@@ -716,15 +706,18 @@ trailingLineNumbers
 
 // What may stand at the head of a LINE, before the first statement on it.
 //
-// The whole point is that this is reachable only after a `lineSep` — a separator containing a real line
-// break — and never after a `colonSep`. VB6 allows a label only at the head of a line: `Skip: x = 1` is
+// Inside a block this is reachable only after a `lineSep` — a separator containing a real line
+// break — and never after a `colonSep`. A block's own first line can follow a colon, as in `Case 1: Foo: Bar`, and
+// `lineLabel` asks about that itself (#7969). VB6 allows a label only at the head of a line: `Skip: x = 1` is
 // legal and `z = 1: Here: z = 2` is not, and the second is not merely refused, it is READ AS A CALL
 // ("Sub or Function not defined"). So a head reachable after a colon would not just over-accept, it would
 // invent a jump target the program does not have. That is why `block` distinguishes its two separators.
 //
 // The order is measured, not assumed: `10 Skip: stmt` is legal and `Skip: 10 stmt` is a syntax error.
+//
+// The number's colon and a label are alternatives, for `10: Skip: stmt` calls Skip (measured, #7969).
 lineHead
-   : lineNumber WS? COLON? WS? (lineLabel WS?)?
+   : lineNumber WS? (COLON WS? | lineLabel WS?)?
    | lineLabel WS?
    ;
 
@@ -737,6 +730,12 @@ colonSep
 // only place a lineHead may follow.
 lineSep
    : (WS? COLON WS?)* WS? NEWLINE WS? (WS? (NEWLINE | COLON) WS?)*
+   ;
+
+// The separator before a closing line's head, `Skip: Next`: its last part is the line break. After a colon the name would be a call,
+// `: Skip: Next` (measured, #7969), and so a statement of the body.
+headSep
+   : ((WS? COLON WS?)* WS? NEWLINE WS?)+
    ;
 
 // A line number with NO statement after it on the line. `10` alone is a legal jump target, and so is
@@ -889,9 +888,9 @@ deleteSettingStmt
    ;
 
 doLoopStmt
-   : DO (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?) LOOP # doBlockLoop
-   | DO WS (WHILE | UNTIL) WS valueStmt (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?) LOOP # doWhileBlockLoop
-   | DO (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?) LOOP WS (WHILE | UNTIL) WS valueStmt # doBlockWhileLoop
+   : DO (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?) LOOP # doBlockLoop
+   | DO WS (WHILE | UNTIL) WS valueStmt (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?) LOOP # doWhileBlockLoop
+   | DO (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?) LOOP WS (WHILE | UNTIL) WS valueStmt # doBlockWhileLoop
    ;
 
 endStmt
@@ -939,12 +938,12 @@ filecopyStmt
 // `For _ Each` — WS? between the two keywords; see the note on selectCaseStmt for why that is not a widening.
 forEachStmt
    : FOR WS? EACH WS ambiguousIdentifier typeHint? WS IN WS collection=implicitCallStmt_InStmt
-       {!System.Array.Exists(new[] { "Nothing", "True", "False", "Null", "Empty" }, keyword => string.Equals($collection.text, keyword, System.StringComparison.OrdinalIgnoreCase))}? (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?) NEXT (WS ambiguousIdentifier)?
+       {!System.Array.Exists(new[] { "Nothing", "True", "False", "Null", "Empty" }, keyword => string.Equals($collection.text, keyword, System.StringComparison.OrdinalIgnoreCase))}? (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?) NEXT (WS ambiguousIdentifier)?
    ;
 
 forNextStmt
    : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter | qualifiedForCounter)
-     WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?)
+     WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?)
      NEXT ({$ctx.withForCounter() == null && $ctx.qualifiedForCounter() == null}? WS ambiguousIdentifier typeHint?
          | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall
          | {$ctx.qualifiedForCounter() != null}? WS qualifiedNextCounter)?
@@ -1010,14 +1009,14 @@ ifThenElseStmt
    ;
 
 ifBlockStmt
-   : IF WS ifConditionStmt WS THEN (lineSep lineHead | blockSep ifBlockBody?)
+   : IF WS ifConditionStmt WS THEN (headSep lineHead | blockSep ifBlockBody?)
    ;
 
 // Prefer a head on the next line, `Skip: Else` or `30 End If`, to a bare call whose colon would otherwise end the body
 // (#223). A head follows a real line break only, as in `block`: after a colon VB6 reads `Skip` as a call (#2529).
 // Factor the shared body so prediction does not scan to End If at every nesting level (#3210).
 ifBlockBody
-   : block (lineSep lineHead | blockSep)
+   : block (headSep lineHead | blockSep)
    ;
 
 ifConditionStmt
@@ -1025,11 +1024,11 @@ ifConditionStmt
    ;
 
 ifElseIfBlockStmt
-   : ELSEIF WS ifConditionStmt WS THEN (lineSep lineHead | blockSep ifBlockBody? | WS ifBlockBody)
+   : ELSEIF WS ifConditionStmt WS THEN (headSep lineHead | blockSep ifBlockBody? | WS ifBlockBody)
    ;
 
 ifElseBlockStmt
-   : ELSE (lineSep lineHead | blockSep ifBlockBody?)
+   : ELSE (headSep lineHead | blockSep ifBlockBody?)
    ;
 
 implementsStmt
@@ -1263,7 +1262,7 @@ selectCaseStmt
 // A head on the line of the next Case, or of End Select, belongs to the Case before it. None may stand before the first
 // Case: vb6.exe refuses one, "Statements and labels invalid between Select Case and first Case" (measured, #2529).
 sC_Case
-   : CASE WS sC_Cond WS? (lineSep lineHead | (COLON? NEWLINE* | blockSep) (block lineSep lineHead | block blockSep)?)
+   : CASE WS sC_Cond WS? (headSep lineHead | (COLON? NEWLINE* | blockSep) (block headSep lineHead | block blockSep)?)
    ;
 
 // ELSE first, so that it is not interpreted as a variable call
@@ -1375,7 +1374,7 @@ variableSubStmt
    ;
 
 whileWendStmt
-   : WHILE WS valueStmt (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?) WEND
+   : WHILE WS valueStmt (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?) WEND
    ;
 
 widthStmt
@@ -1383,7 +1382,7 @@ widthStmt
    ;
 
 withStmt
-   : WITH WS (NEW WS)? implicitCallStmt_InStmt (lineSep lineHead | blockSep (block lineSep lineHead | block blockSep)?) END_WITH
+   : WITH WS (NEW WS)? implicitCallStmt_InStmt (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?) END_WITH
    ;
 
 writeStmt
@@ -1427,7 +1426,8 @@ iCS_B_ProcedureCall
 iCS_B_MemberProcedureCall
     : ({WithRelativeCallReceiverAhead($ctx)}? iCS_S_MemberCall | implicitCallStmt_InStmt)? DOT continuedMemberWhitespace?
         (PRINT (WS? outputList)?
-        | {TokenStream.LA(1) != PRINT && OrdinaryLineCallAhead()}? ambiguousIdentifier typeHint? ((WS | {TokenStream.LA(1) == LPAREN}?) argsCall)? dictionaryCallStmt?)
+        | {TokenStream.LA(1) != PRINT && OrdinaryLineCallAhead()}? ambiguousIdentifier typeHint?
+          ((WS | {TokenStream.LA(1) == LPAREN}?) argsCall)? dictionaryCallStmt?)
     ;
 
 // Prefer bare names in SLL, without splitting calls or member chains (#3248).
@@ -1523,7 +1523,7 @@ subscript
 
 ambiguousIdentifier
    : (IDENTIFIER | ambiguousKeyword) +
-   | L_SQUARE_BRACKET (IDENTIFIER | ambiguousKeyword) + R_SQUARE_BRACKET
+   | L_SQUARE_BRACKET (IDENTIFIER | ambiguousKeyword | ELSE | ELSEIF) + R_SQUARE_BRACKET
    | L_SQUARE_BRACKET
      // #5831: an Enum member may have such a name, and a read may name it bare (B1, B2) or qualified (B3), as
      // docs/vb6-fidelity-oracle/a-bracketed-name-that-starts-with-an-underscore.md measured. A bare read reaches
@@ -1600,8 +1600,11 @@ letterrange
 // thing in a procedure before `End Sub`. The two never compete: a label sharing its line cannot be a
 // blockStmt because there is no separator after it, and a label alone on its line cannot be a lineHead
 // because no statement follows it.
+//
+// `block` starts with a lineHead, and a block can start after a colon: `Case 1: Foo: Bar`. So where a label may stand is asked here,
+// once, for every way to it. Without it each of those calls was read as a label and never made (#7969).
 lineLabel
-   : labelName WS? COLON (WS? COLON)*
+   : {AtLineHead()}? labelName WS? COLON (WS? COLON)*
    ;
 
 // WHICH NAMES MAY BE A LABEL. This list is measured, one probe per word, and it is not derivable from
@@ -1613,7 +1616,7 @@ lineLabel
 // is the second time in this corpus that guessing it cost a defect.
 //
 // It has to be narrow, because a label rule taking any `ambiguousIdentifier` is a WRONG-VALUE defect and
-// not merely an over-acceptance. `ELSE` is an ambiguousKeyword, so such a rule eats the `Else:` of a block
+// not merely an over-acceptance. `ELSE` was an ambiguousKeyword (#7969), so such a rule ate the `Else:` of a block
 // If as a label and swallows the entire else-branch into the Then-block — measured: `Else : B : C` ran
 // NOTHING when the condition was false and ran the else-branch unconditionally when it was true, with no
 // error either way. The same mechanism silently deleted `Stop:`, `Close:`, `Return:` and every other
@@ -1700,6 +1703,9 @@ visibility
    ;
 
 // ambiguous keywords
+// Else and ElseIf aren't here, for VB6 takes neither as a value, an argument or a declared name (measured, #7969). The lexer makes a name
+// of one where VB6 does. While Else was here it was whatever could stand last in the statement before it on a single-line If: an argument
+// in `If x Then Bar Else: Foo`, a value after `Print #1, "x";`, and Next's counter. What followed the colon then ran in the Then part.
 ambiguousKeyword
    : ACCESS
    | ADDRESSOF
@@ -1746,8 +1752,6 @@ ambiguousKeyword
    | DO
    | DOUBLE
    | EACH
-   | ELSE
-   | ELSEIF
    | END
    | ENUM
    | EMPTY_
@@ -2868,8 +2872,9 @@ EQ
 
 // #7225: keep comment and string introducers and the four otherwise unlexed characters inside a bang key.
 // Keys that need no such token keep their existing tokenization.
+// #7252: the first closing bracket ends the key, including between quotes (oracle PR #7682).
 BRACKETED_BANG_KEY
-   : '![' (~[[\]\r\n \t'"?`|~] ~[[\]\r\n'"?`|~]*)? ['"?`|~] ~[[\]\r\n]* ']' {NeedsRawBangKey()}?
+   : '![' (~[[\]\r\n \t'"?`|~] ~[[\]\r\n'"?`|~]*)? ['"?`|~] ~[[\]\r\n]* ']'
    ;
 
 

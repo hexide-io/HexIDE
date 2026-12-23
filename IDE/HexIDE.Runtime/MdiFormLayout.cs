@@ -67,7 +67,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                 var begin = block.Text.AsSpan().TrimStart();
                 var end = begin.IndexOfAny('\r', '\n');
                 var type = (end < 0 ? begin : begin[..end]).ToString().Split((char[]?)null,
-                    StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1) ?? component.BaseClass.VBTypeName;
+                    StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1) ?? component.VBTypeName;
                 if (!ReferenceEquals(component, root))
                 {
                     if (IsInsideAlignedPictureBox(component))
@@ -224,7 +224,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
 
         static string ClassName(ComponentInstance component)
         {
-            var type = component.BaseClass.VBTypeName;
+            var type = component.VBTypeName;
             return type[(type.LastIndexOf('.') + 1)..];
         }
 
@@ -272,7 +272,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
     internal static MdiFormLayout? OfBar(Control control) =>
         control is VBToolbar or VBStatusBar && Of(control) is { } layout && layout.Contains(control) ? layout : null;
 
-    private bool Contains(Control control) => controls.Any(entry => entry.Control == control);
+    internal bool Contains(Control control) => controls.Any(entry => entry.Control == control);
 
     internal bool SharesEdge(Control control) =>
         controls.Any(entry => entry.Control == control && sharedEdges.Contains(entry.Edge));

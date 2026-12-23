@@ -449,3 +449,31 @@ The loaded box's Resize count read 0 in `Form_Load`.
   `IDE/HexIDE.Runtime/BuiltinControls/VBPictureBox.cs:79`), and nothing fits it in the model.
 - `Set Picture = Nothing` on a PictureBox refuses (`AvaloniaInteroperability.cs:347-348`).
 - A PictureBox raises Resize for each of Width and Height, and only once its form is shown (`VBPictureBox.cs:118-121`).
+
+### A size assigned while AutoSize is True, and what the next change does (2026-12-22, #922, `/make`, native and p-code, SP6)
+
+**The question.** `Width = 3000` on an AutoSize Label: is it refused, ignored, or taken until something else changes? (hexide-docs, sitting
+9. Loaded and shown agreed on all 28 steps. The Label has a short caption, at 900, 100, in the default font.)
+
+| Label, `AutoSize = True` | Left, Top, Width, Height after |
+|---|---|
+| `AutoSize = True` | 900, **105**, 285, 195 |
+| `FontSize = 18`, then `BorderStyle = 1` | 900, 105, 660, 435; then 720, 495 |
+| **`Width = 3000`; `Height = 3000`** | **taken, no error:** 3000 x 495; then 3000 x 3000 |
+| `Move 50, 60, 700, 800` | taken: 50, 60, 700, 800 |
+| `Caption =` another short text | fitted again: **45**, 60, 810, 495 |
+| `WordWrap = True`, then a longer caption | 810 x 495; then 1320 x 2235, as wide as its longest word |
+| `Width = 3000` with `WordWrap` | 3000 x **930**: fitted to the new width at once |
+| `Alignment = 1`, then `WordWrap = False` | 45 to **2325**: the right edge stays |
+| `AutoSize = False`, `Width = 3000` | 3000, and stays |
+
+| PictureBox, `AutoSize = True` | Width, Height after |
+|---|---|
+| with no picture | 705 x 600, as it was |
+| a 40 x 20 picture | 660 x 360 |
+| **`Width = 3000`** | **taken:** 3000 x 360 |
+| `BorderStyle = 0` | fitted again: 600 x 300 |
+| an empty picture | 600 x 300, as it was |
+
+- **A size assigned to an AutoSize control stands until something refits it.** With `WordWrap` on, a Label's Width is itself such a change.
+- **A refit puts a Label's Left and Top on whole pixels:** 100 became 105, and 50 became 45.

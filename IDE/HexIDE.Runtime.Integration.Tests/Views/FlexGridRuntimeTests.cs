@@ -301,6 +301,195 @@ public class FlexGridRuntimeTests
             """)).Should().Equal("Name", "Wide", "Name     |Wide");
     }
 
+    private static async Task<string> PutInCell(string value, string target)
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form.Replace("   Begin MSFlexGridLib", """
+               Begin VB.Label Label1
+                  Caption = "lab"
+               End
+               Begin MSFlexGridLib
+            """));
+        var printed = await ContainerRuntimeHarness.Run(ctx, env, $"""
+            Dim o As Object, v As Variant
+            Set o = Grid1
+            Grid1.Rows = 5
+            Grid1.Cols = 4
+            Grid1.TextMatrix(1, 1) = "old"
+            {(value.StartsWith("Set ") ? value : "v = " + value)}
+            On Error Resume Next
+            {target} = v
+            Debug.Print Err.Number & "|" & Grid1.TextMatrix(1, 1) & "|" & TypeName(Grid1.TextMatrix(1, 1))
+            """);
+        return (string)printed.Single().Value!;
+    }
+
+    // VB6 SP6, native and p-code, 2026-12-23 (#8079): a cell holds what CStr makes of the value.
+    [AvaloniaTheory]
+    [InlineData("5", "5")]
+    [InlineData("-5", "-5")]
+    [InlineData("100000", "100000")]
+    [InlineData("CByte(7)", "7")]
+    [InlineData("1.5", "1.5")]
+    [InlineData("0.1", "0.1")]
+    [InlineData("1E+20", "1E+20")]
+    [InlineData("1 / 3", "0.333333333333333")]
+    [InlineData("CSng(0.1)", "0.1")]
+    [InlineData("CCur(2.5)", "2.5")]
+    [InlineData("CDec(1.25)", "1.25")]
+    [InlineData("True", "True")]
+    [InlineData("False", "False")]
+    [InlineData("Empty", "")]
+    [InlineData("\"abc\"", "abc")]
+    [InlineData("Set v = Label1", "lab")]
+    public async Task A_cell_holds_any_value_as_text(string value, string text)
+    {
+        foreach (var target in new[] { "Grid1.TextMatrix(1, 1)", "o.TextMatrix(1, 1)", "Grid1.Text", "o.Text" })
+            (await PutInCell(value, target)).Should().Be($"0|{text}|String", target);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("#1/2/2026#")]
+    [InlineData("#1/2/2026 3:04:05 PM#")]
+    public async Task A_cell_holds_a_date_as_CStr_writes_it(string value)
+    {
+        (await Run($"""
+            Grid1.TextMatrix(1, 1) = {value}
+            Debug.Print Grid1.TextMatrix(1, 1) = CStr({value}), Len(Grid1.TextMatrix(1, 1)) > 7
+            """)).Should().Equal("True", "True");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Null", "94", "13")]
+    [InlineData("CVErr(5)", "13", "13")]
+    [InlineData("Array(1)", "13", "13")]
+    // Through Object, VB6 gives Nothing 451 for TextMatrix and 438 for Text, and a Collection 13. HexIDE makes an object a value
+    // before any control sees it, with the errors of an early-bound assignment.
+    [InlineData("Set v = Nothing", "91", "91")]
+    [InlineData("Set v = New Collection", "450", "450")]
+    public async Task A_value_with_no_text_raises_an_error_and_the_cell_keeps_its_own(string value, string early, string late)
+    {
+        (await PutInCell(value, "Grid1.TextMatrix(1, 1)")).Should().Be($"{early}|old|String");
+        (await PutInCell(value, "Grid1.Text")).Should().Be($"{early}|old|String");
+        (await PutInCell(value, "o.TextMatrix(1, 1)")).Should().Be($"{late}|old|String");
+        (await PutInCell(value, "o.Text")).Should().Be($"{late}|old|String");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("5", "5")]
+    [InlineData("1.5", "1.5")]
+    [InlineData("True", "True")]
+    [InlineData("Empty", "")]
+    public async Task Everything_that_takes_a_cells_text_converts_it_alike(string value, string text)
+    {
+        foreach (var grid in new[] { "Grid1", "o" })
+            (await Run($"""
+                Dim o As Object
+                Set o = Grid1
+                Grid1.Rows = 3
+                Grid1.Cols = 4
+                {grid}.TextArray(5) = {value}
+                Debug.Print Grid1.TextMatrix(1, 1)
+                Grid1.Text = "old"
+                {grid}.Clip = {value}
+                Debug.Print Grid1.TextMatrix(1, 1)
+                {grid}.AddItem {value}
+                Debug.Print Grid1.Rows, Grid1.TextMatrix(3, 0)
+                {grid}.AddItem {value}, 2
+                Debug.Print Grid1.Rows, Grid1.TextMatrix(2, 0)
+                {grid}.FormatString = {value}
+                Debug.Print Grid1.Cols, Grid1.TextMatrix(0, 0), Grid1.FormatString
+                """)).Should().Equal([text, text, "4", text, "5", text, "4", text, text], grid);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Grid1", "94")]
+    [InlineData("o", "13")]
+    public async Task Null_is_refused_everywhere_and_changes_nothing(string grid, string error)
+    {
+        (await Run($"""
+            Dim o As Object, x As Variant
+            Set o = Grid1
+            Grid1.Rows = 3
+            Grid1.Cols = 4
+            Grid1.Text = "old"
+            On Error Resume Next
+            {grid}.TextArray(5) = Null
+            Debug.Print Err.Number: Err.Clear
+            {grid}.Clip = Null
+            Debug.Print Err.Number: Err.Clear
+            {grid}.AddItem Null
+            Debug.Print Err.Number: Err.Clear
+            {grid}.FormatString = Null
+            Debug.Print Err.Number: Err.Clear
+            {grid}.TextMatrix(Null, 1) = "x"
+            Debug.Print Err.Number: Err.Clear
+            x = {grid}.TextMatrix(Null, 1)
+            Debug.Print Err.Number, Grid1.Text, Grid1.Rows, Grid1.FormatString
+            """)).Should().Equal(error, error, error, error, error, error, "old", "3", "");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("\"1\", 1.5", 6)]
+    [InlineData("1, 0.5", 4)]
+    [InlineData("1, 2.5", 6)]
+    [InlineData("CByte(1), CCur(2)", 6)]
+    [InlineData("\"1\", \"2\"", 6)]
+    [InlineData("0.5, 1", 1)]
+    [InlineData("1.5, 1", 9)]
+    [InlineData("-0.4, 1", 1)]
+    [InlineData("Empty, 1", 1)]
+    [InlineData("True, 1", -381)]
+    [InlineData("-1, 1", -381)]
+    [InlineData("1, 9", -381)]
+    [InlineData("\"a\", 1", -13)]
+    public async Task A_cells_row_and_column_convert_as_CLng_does(string cell, int found)
+    {
+        foreach (var grid in new[] { "Grid1", "o" })
+            (await Run($"""
+                Dim i As Long, at As Long, o As Object, x As Variant
+                Set o = Grid1
+                Grid1.Rows = 3
+                Grid1.Cols = 4
+                On Error Resume Next
+                {grid}.TextMatrix({cell}) = "x"
+                at = -Err.Number
+                Err.Clear
+                For i = 0 To 11
+                    If Grid1.TextArray(i) = "x" Then at = i
+                Next
+                x = "none"
+                x = {grid}.TextMatrix({cell})
+                Debug.Print at, x, Err.Number
+                """)).Should().Equal([found.ToString(), found < 0 ? "none" : "x", found < 0 ? (-found).ToString() : "0"], grid);
+    }
+
+    [AvaloniaFact]
+    public async Task TextArrays_index_and_Row_convert_as_CLng_does()
+    {
+        (await Run("""
+            Dim i As Long
+            Grid1.Rows = 5
+            Grid1.Cols = 4
+            For i = 0 To 19
+                Grid1.TextArray(i) = i
+            Next
+            Debug.Print Grid1.TextArray(5.5), Grid1.TextArray(4.5), Grid1.TextArray("5")
+            Grid1.Row = 4.5
+            Debug.Print Grid1.Row
+            On Error Resume Next
+            i = Grid1.TextArray("a")
+            Debug.Print Err.Number: Err.Clear
+            i = Grid1.TextArray(True)
+            Debug.Print Err.Number: Err.Clear
+            Grid1.Row = "a"
+            Debug.Print Err.Number: Err.Clear
+            Grid1.Row = 5.5
+            Debug.Print Err.Number: Err.Clear
+            Grid1.Row = True
+            Debug.Print Err.Number, Grid1.Row
+            """)).Should().Equal("6", "4", "5", "4", "13", "381", "13", "30009", "30009", "4");
+    }
+
     [AvaloniaFact]
     public async Task Selection_text_and_clip_are_reachable_from_code()
     {
@@ -435,7 +624,10 @@ public class FlexGridRuntimeTests
     [AvaloniaTheory]
     [InlineData("Grid1.Clear")]
     [InlineData("Debug.Print Grid1.hWnd")]
-    [InlineData("Grid1.Text = 42")]
+    [InlineData("Grid1.CellFontName = 42")]
+    [InlineData("Grid1.Clip = Grid1.Font")]
+    [InlineData("Grid1.AddItem Array(1)")]
+    [InlineData("Grid1.AddItem \"a\", 1.5")]
     [InlineData("Grid1.Rows = 1.5")]
     public async Task Later_members_and_unmeasured_conversions_are_refused(string code)
     {

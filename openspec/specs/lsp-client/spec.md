@@ -863,8 +863,8 @@ list or signature help SHALL do the same. Moving the pointer into the tip SHALL 
 
 ### Requirement: Safe hover content
 
-Raw HTML and diagnostic messages SHALL remain literal text. HTTP(S) links SHALL open in the browser
-only on click. A file link SHALL open only a document the project already holds, and SHALL do nothing for any
+Raw HTML and diagnostic messages SHALL remain literal text. A click on an HTTP(S) link SHALL show its address and
+ask before the browser opens it, as for a document link, because its label is the server's own. A file link SHALL open only a document the project already holds, and SHALL do nothing for any
 other file, because a server's link is not the user choosing a file. Command links SHALL remain inert text.
 
 #### Scenario: Untrusted hover content
@@ -872,8 +872,11 @@ other file, because a server's link is not the user choosing a file. Command lin
 - **THEN** the HTML appears as those characters and the command cannot run
 
 #### Scenario: Link activation
-- **WHEN** the user clicks an HTTP(S) or file link in a hover
-- **THEN** it opens in the browser, or for a file link in the project's own document, with no navigation merely from hovering
+- **WHEN** the user clicks an HTTP(S) link in a hover
+- **THEN** HexIDE shows its address and asks, and the browser opens it only on Yes
+- **WHEN** the user clicks a file link in a hover
+- **THEN** it opens in the project's own document
+- **AND** nothing is followed merely from hovering
 
 #### Scenario: A file link outside the project
 - **WHEN** the user clicks a hover's file link to a file the project does not hold
@@ -2270,8 +2273,8 @@ Cancellation and partial-result progress are not supported.
 
 ### Requirement: Subprocess launch SHALL accept argument lists and environment overrides
 For stdio and launched pipe servers, the IDE SHALL accept nullable `arguments` as either a legacy
-command-line string or an array of strings. Arrays SHALL be forwarded through `ProcessStartInfo.ArgumentList`
-without trimming their elements. Pipe placeholders SHALL expand within each element. A nullable
+command-line string or an array of strings. Each element of an array SHALL reach the child as one argument, untrimmed.
+Pipe placeholders SHALL expand within each element. A nullable
 `environment` map SHALL override only the named inherited environment variables. Processes SHALL be launched
 without a shell or tty.
 
@@ -2283,15 +2286,61 @@ without a shell or tty.
 - **WHEN** an entry supplies an environment variable value
 - **THEN** the child receives that value and inherits variables not named in the map
 
+### Requirement: A server's command SHALL NOT be looked for in a current folder
+A `command` that is a name SHALL be looked for beside the IDE, on Windows in the system folders, and in the folders `PATH`
+gives as full paths. A `command` that is a path but not a full one SHALL be taken from the IDE's own folder. On Windows a server SHALL be
+started with `NoDefaultCurrentDirectoryInExePath` set, unless its entry's `environment` sets it, where an empty value SHALL
+remove it.
+
+#### Scenario: A bare name
+- **WHEN** an entry's `command` is `clangd`, and the project's folder and a folder on `PATH` each hold one
+- **THEN** the one on `PATH` is started
+
+#### Scenario: A server installed as a .cmd
+- **WHEN** a server's `.cmd` runs `node`, and the project's folder holds a program of that name
+- **THEN** the one on `PATH` runs
+
+#### Scenario: Part of a path
+- **WHEN** an entry's `command` is `bin/server`, and the project's folder holds one
+- **THEN** the project's isn't started
+
+### Requirement: What the IDE fills in SHALL be one argument
+`{workspaceDir}` and `{workspaceUri}` SHALL each reach the server whole, within the argument that holds them, however the entry
+writes its arguments and whatever the folder is called, a server that is a `.cmd` or `.bat` included. Where that can't be done, or
+a shell the entry names could read the value as commands, the server SHALL NOT be started, and the reason SHALL say what to change
+without giving the arguments.
+
+#### Scenario: A space in the folder's name
+- **WHEN** `arguments` is `--root {workspaceDir}` and the project is in `My Project`
+- **THEN** the server receives `--root` and the folder's path, as two arguments
+
+#### Scenario: An ampersand in the folder's name
+- **WHEN** a server's `.cmd` is given `{workspaceDir}` and the project is in `R&D`
+- **THEN** it receives the folder's whole path
+
+#### Scenario: A shell as the command
+- **WHEN** an entry's command is `cmd /c` with `{workspaceDir}` in it, and the project is in `R&D`
+- **THEN** the server isn't started, and the reason says to name the program as the command
+
 ### Requirement: A connection's credentials SHALL NOT reach the log or a failure
-Wherever the client names a WebSocket endpoint, in its log and in the failure it reports, it SHALL mask the
-endpoint's user information and each query and fragment parameter's value. A launched server's arguments SHALL be
-logged at Debug only. This masks HexIDE's own text naming a configured endpoint, not a message that crossed the wire.
+Wherever the client names a WebSocket endpoint, in its log, in the failure it reports and in the server's own row, it SHALL
+mask the endpoint's user information and each query and fragment parameter's value. Where an endpoint can be read two ways,
+it SHALL mask what either reading calls a credential. A launched server's arguments SHALL be logged at Debug only. This masks
+HexIDE's own text naming a configured endpoint, not a message that crossed the wire.
 
 #### Scenario: A token in a WebSocket endpoint
 - **WHEN** a WebSocket entry's endpoint carries a password or a `token` query parameter and its connection fails
 - **THEN** the log, the failure, the capture's lifecycle row and the window's step detail SHALL name the endpoint with `<redacted>` in place of each
 - **AND** the host, port, path and parameter names SHALL be kept
+
+#### Scenario: A password holding a character that ends a host
+- **WHEN** an endpoint is `wss://me:abc/def@host/lsp`
+- **THEN** it is named as `wss://<redacted>@host/lsp`
+- **AND** one with a `?` or `#` before its last `@`, such as `wss://me:ab?cd@host/lsp`, is named as `wss://<redacted>`
+
+#### Scenario: A server's row in the window
+- **WHEN** the Language & Debug Servers window lists a server whose WebSocket endpoint carries a password
+- **THEN** its row shows the endpoint with `<redacted>` in place of the password
 
 #### Scenario: A key on a launched server's command line
 - **WHEN** a stdio, TCP or named-pipe entry launches a command with a key among its arguments
@@ -3156,12 +3205,12 @@ A non-external URI naming no loaded member SHALL answer `success: false` without
 ### Requirement: External document navigation requires consent
 
 External requests SHALL ask every time in the shared server-question queue, under the server's display
-name and with the full URI. They SHALL wait out a running program or another modal without blocking
+name and with the full URI, escaped as it is launched and with its host in ASCII. They SHALL wait out a running program or another modal without blocking
 messages. No SHALL receive initial focus, so Enter and Escape decline.
 Only Yes SHALL launch the URI through the system launcher. The answer SHALL be true only
 when launched; No, dismissal, invalid URI or launch failure SHALL answer false. Only `http`, `https` and
-`mailto` URIs SHALL be offered; any other scheme, such as `file:` naming a program, SHALL be refused with
-`success: false` without asking or launching.
+`mailto` URIs SHALL be offered; any other scheme, such as `file:` naming a program, and any URI whose host is not
+a valid name, SHALL be refused with `success: false` without asking or launching.
 
 #### Scenario: External navigation requires consent each time
 
@@ -3170,6 +3219,16 @@ when launched; No, dismissal, invalid URI or launch failure SHALL answer false. 
 - **AND** No is initially focused; Enter, Escape or dismissal returns `success: false` without launching anything
 - **AND** Yes invokes the system launcher and returns its success
 - **AND** requesting the same URI again asks again
+
+#### Scenario: An address that hides part of itself
+
+- **WHEN** a server requests an external URI holding a line break, or a character that hides or reorders text
+- **THEN** the question shows it as an escape, on one line
+
+#### Scenario: A host that looks like another
+
+- **WHEN** a server requests an external URI whose host has a letter that isn't ASCII, such as a Cyrillic one
+- **THEN** the question shows the host's ASCII form, starting `xn--`
 
 #### Scenario: Only web and mail links are offered
 

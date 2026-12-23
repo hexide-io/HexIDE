@@ -22,6 +22,10 @@ public class VbFrmFormatDeserializer
     /// shared state and the outer one dereferenced null, so every form hosting a control that uses a
     /// property bag failed to load.
     /// </summary>
+    /// <param name="Lines">
+    /// The verbatim lines of the outermost open block, which every block inside it adds to. Only the outermost's are kept, and
+    /// copying each block's into the one around it made a deeply nested form slow to open (#7933).
+    /// </param>
     private sealed record OpenBlock(string PropertyName, List<string> Lines, Dictionary<string, object> Fields);
 
     private readonly Stack<OpenBlock> _openBlocks = new();
@@ -109,8 +113,9 @@ public class VbFrmFormatDeserializer
 
                     // Its fields in any case, as VB6 reads them: a Font block written `name = "Arial"` and
                     // `size = 12` loads as Arial 12 (measured, #819).
-                    var block = new OpenBlock(property, new List<string> { rawLine },
+                    var block = new OpenBlock(property, _openBlocks.Count > 0 ? _openBlocks.Peek().Lines : [],
                         new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase));
+                    block.Lines.Add(rawLine);
 
                     // Nest into the enclosing bag when there is one, so an inner block does not overwrite
                     // its parent's entry on the component.
@@ -135,9 +140,7 @@ public class VbFrmFormatDeserializer
 
                     // Verbatim text belongs to the enclosing block if there is one, so the parent's
                     // round-trip capture includes its children.
-                    if (_openBlocks.Count > 0)
-                        _openBlocks.Peek().Lines.AddRange(block.Lines);
-                    else
+                    if (_openBlocks.Count == 0)
                         componentStack.Peek().OrderedRawProperties.Add((block.PropertyName, block.Lines));
                 }
                 else if (_openBlocks.Count > 0)
@@ -151,7 +154,7 @@ public class VbFrmFormatDeserializer
                         var k = parts[0].Trim();
                         var v = parts[1].Trim();
                         if (!string.IsNullOrEmpty(k) && !string.IsNullOrEmpty(v))
-                            current.Fields[k] = ParseValue(v);
+                            current.Fields[k] = ParseValue(v, fontSize: FrmNumber.IsFontSize(componentStack.Peek().Type, current.PropertyName, k));
                     }
                 }
                 else if (line.StartsWith("Begin"))
@@ -250,7 +253,7 @@ public class VbFrmFormatDeserializer
         if (string.IsNullOrEmpty(propertyName) || string.IsNullOrEmpty(valueText))
             return;
 
-        var value = ParseValue(valueText);
+        var value = ParseValue(valueText, lineCoordinate: FrmNumber.IsLineCoordinate(serializedComponent.Type, propertyName));
         serializedComponent.Properties[propertyName] = value;
         serializedComponent.PropertyAssignments.Add(new(propertyName, value));
         serializedComponent.PropertyValueTexts.Add((valueText, rawLine));
@@ -269,7 +272,7 @@ public class VbFrmFormatDeserializer
         return apostrophe >= 0 ? value[(apostrophe + 1)..].ToString() : null;
     }
 
-    private object ParseValue(string valueText)
+    private object ParseValue(string valueText, bool fontSize = false, bool lineCoordinate = false)
     {
         // Strip VB6 inline comments (e.g. "0  'Flat") — but not inside strings.
         if (!valueText.StartsWith("\""))
@@ -302,10 +305,14 @@ public class VbFrmFormatDeserializer
             // Strip VB6 Long type suffix (e.g. "12345&")
             var numText = valueText.EndsWith("&") ? valueText[..^1] : valueText;
 
-            if (int.TryParse(numText, out var intValue))
+            if (int.TryParse(numText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var intValue))
                 return intValue;
-            if (double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out var doubleValue)
-                && double.IsFinite(doubleValue))
+            // Keep the existing invariant exponent path for saved measurements such as Left and ProgressBar Max.
+            var parsed = fontSize || lineCoordinate
+                ? FrmNumber.TryRead(numText, out var doubleValue, allowInvariantExponent: lineCoordinate)
+                : double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out doubleValue)
+                    && double.IsFinite(doubleValue);
+            if (parsed)
                 return doubleValue;
         }
 

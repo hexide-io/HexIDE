@@ -267,6 +267,13 @@ public sealed class VbUdt
 /// </summary>
 public sealed record UdtFieldRef(VbUdt Bag, string Name) : IByRefTarget
 {
+    /// <summary>The variable whose own record the field is part of, where that's known.</summary>
+    internal SlotRef? PointerOwner { get; set; }
+
+    // `R = S` puts another instance in R's slot, where VB6 copies into the storage R.X is part of. So the field is looked up in
+    // the record the variable holds now, and a parameter given R.X goes on being R.X (#7920).
+    private VbUdt Held => PointerOwner?.Read().Value as VbUdt ?? Bag;
+
     /// <summary>The scalar type the field is declared as, or null for a Variant, a nested Type or an object field.</summary>
     public Vb6Value.ValueType? DeclaredType => Bag.DeclaredTypeOf(Name);
 
@@ -275,7 +282,7 @@ public sealed record UdtFieldRef(VbUdt Bag, string Name) : IByRefTarget
 
     public int? FixedStringWidth => Bag.FixedStringWidthOf(Name);
 
-    public Vb6Value Read() => Bag.TryGet(Name, out var value) ? value : Vb6Value.Variant;
+    public Vb6Value Read() => Held.TryGet(Name, out var value) ? value : Vb6Value.Variant;
 
-    public void Write(Vb6Value value) => Bag.TrySet(Name, value);
+    public void Write(Vb6Value value) => Held.TrySet(Name, value);
 }

@@ -28,7 +28,7 @@
 - [x] Make and Make With, with the per-user default (M).
 - [x] Make-and-start in Start Once With and F5 Runs (M).
 - [ ] Caption and consent templates, in every shipped pack (S).
-- [ ] Retire `MakeWithVb6Command` and `RunWithVb6Command`, with keymap migration (S).
+- [x] Retire `MakeWithVb6Command` and `RunWithVb6Command`, with keymap migration (S).
 - [ ] The library start program, carried in `RunRequest`, after #6805 (S).
 - [ ] The claim grant and the prepare-on-open step (#6448) (M).
 - [ ] Each slice: behaviour tests that fail before the change, every surface checked in the running IDE, and

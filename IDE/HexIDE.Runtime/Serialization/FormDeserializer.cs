@@ -32,6 +32,9 @@ public class FormDeserializer
     internal static readonly PropertyClass<bool> SavedOuterPositionProperty =
         new("(SavedOuterPosition)", "The form file had a Left or Top line.", PropertyCategory.Internal);
 
+    internal static readonly PropertyClass<int?> RefusedStartUpPositionProperty =
+        new("(RefusedStartUpPosition)", "The saved startup position refused at load.", PropertyCategory.Internal);
+
     internal static readonly PropertyClass<IReadOnlyDictionary<string, string>?> UnreadableCompanionPropertiesProperty =
         new("(UnreadableCompanionProperties)", "Properties whose companion record could not be read.", PropertyCategory.Internal);
 
@@ -77,9 +80,9 @@ public class FormDeserializer
     internal readonly record struct LoadedPosition(double Twips, string Line, ComponentInstance Container);
 
     internal static readonly PropertyClass<IReadOnlyDictionary<string, LoadedPropertyComment>?> LoadedPropertyCommentsProperty =
-        new("(LoadedPropertyComments)", "Comments on enum and Boolean values at load.", PropertyCategory.Internal);
+        new("(LoadedPropertyComments)", "Comments and preserved coordinate lines at load.", PropertyCategory.Internal);
 
-    internal readonly record struct LoadedPropertyComment(object? Value, string Text);
+    internal readonly record struct LoadedPropertyComment(object? Value, string? Text, string? VerbatimLine = null);
 
     internal const double TwipsToPixels = 1.0 / VBScaleModeExtensions.PixelToTwips;
 
@@ -268,6 +271,7 @@ public class FormDeserializer
         var useOuterControlMissingSizes = false;
         var useUserControlMissingSizes = false;
         var useSingleFilesystemListMissingSize = false;
+        var refusedClientRectangle = false;
 
         // VB6 drops a control more than 24 levels below every visual root (#5942, #5948, #6004, #6016).
         // Count the root as 1, as LoadRecur does below, so level 25 is depth 26.
@@ -353,13 +357,14 @@ public class FormDeserializer
         var tabIndexes = new List<(int Saved, Action<int>? Write)>();
         var mdiChildLines = rootComponent.OrderedRawProperties.Find(p => p.Name.Equals("MDIChild", StringComparison.OrdinalIgnoreCase)).RawLines;
         var isMdiChild = mdiChildLines is { Count: > 0 } && MenuMembers.IsMdiChildLine(mdiChildLines[0]);
+        var aligned = new AlignedControls(rootComponent, extraComponents, () => AlignedControlSearches++);
         var expansion = projectControlExpansion;
         var limits = expansionLimits ?? UserControlExpansion.DefaultLimits(rootType);
         var remainingControls = limits.Controls;
         var expandedCopyBlocked = false;
         if (limits.RereadCopyControls is { } copyBudget)
         {
-            var ownControls = CountLocalControls(rootComponent, extraComponents, isMdiChild);
+            var ownControls = CountLocalControls(rootComponent, extraComponents, isMdiChild, aligned);
             expandedCopyBlocked = ownControls > copyBudget;
             remainingControls = Math.Min(remainingControls, copyBudget - ownControls);
         }
@@ -380,6 +385,9 @@ public class FormDeserializer
             if (RecordPropertyDiagnostic(beginLine, property))
                 errorSink.LogError("Str.ProjectLoad.MissingRecord", "Property '{0}' in '{1}' cites a record its companion does not hold, so the form cannot be saved.", property, control);
         }
+
+        // The scale each component's ScaleMode lines give its controls, left out where VB6 wasn't measured on them (#7707, #7773).
+        var declaredScales = new Dictionary<ComponentInstance, VBScaleMode>();
 
         // depth: the form itself is 1, its direct children 2, and so on — the same counting the
         // unfaithful-save gate uses. parent is null only for the form.
@@ -459,8 +467,8 @@ public class FormDeserializer
                 // warning used to tell the user, as the project opened, that a control which works did not (#1084, #2327).
                 if (exceededLimit is { } limit)
                     new UserControlExpansion.Refusal(serializedComponent.Name, serializedComponent.Type, limit).Log(errorSink);
-                else if (RunsWhenCarried(serializedComponent, rootComponent, extraComponents,
-                    parent.BaseClass is FormComponentClass, isMdiChild))
+                else if (RunsWhenCarried(serializedComponent, rootType, extraComponents,
+                    parent.BaseClass is FormComponentClass, isMdiChild, aligned))
                     parent.SetProperty(CarriedRuntimeControlCountProperty,
                         UserControlExpansion.AddControls(parent.GetPropertyOrDefault(CarriedRuntimeControlCountProperty), 1));
                 else
@@ -482,6 +490,13 @@ public class FormDeserializer
             }
 
             var instance = new ComponentInstance(componentClass, serializedComponent.Name);
+            var (declaredScale, refusedScale) = DeclaredScale(serializedComponent);
+            if (declaredScale is { } controlsScale)
+                declaredScales[instance] = controlsScale;
+            // Measured on a form, and a number VB6 has no scale for on a PictureBox too (#7791). One it can't read there is
+            // reasoned from the form's. A Frame has no scale of its own, and the other roots weren't measured.
+            if (!(parent is null && rootType == "VB.Form" || componentClass is PictureBoxComponentClass))
+                refusedScale = ScaleRefusal.None;
             // A missing companion record drops the raw property below. The runtime still has to refuse a read of it, on a
             // Form or an MDIForm (#6401, #6489).
             if (parent is null
@@ -567,10 +582,16 @@ public class FormDeserializer
             double? rootScaleHeight = null;
 
             // The parent has already loaded its scale and raw lines by the time we reach its children.
+            var containerScale = VBScaleMode.Twip;
+            var measuredScale = parent is null || declaredScales.TryGetValue(parent, out containerScale);
             VBScaleMode? positionScale = parent?.BaseClass switch
             {
+                // A Frame's controls are in twips whatever the form's scale (#7771, oracle PR #7779).
+                FrameComponentClass => VBScaleMode.Twip,
+                PictureBoxComponentClass when measuredScale => containerScale,
+                FormComponentClass when rootComponent.Type == "VB.Form" && measuredScale => containerScale,
                 FormComponentClass when rootComponent.Type == "VB.Form" => (VBScaleMode)(form.Scale?.Mode ?? (int)VBScaleMode.Twip),
-                PictureBoxComponentClass => (VBScaleMode)(VBLoader.RawNumber(parent, "ScaleMode") ?? (int)VBScaleMode.Twip),
+                PictureBoxComponentClass => (VBScaleMode)(VBLoader.SavedScaleMode(parent) ?? (int)VBScaleMode.Twip),
                 _ => null,
             };
             Dictionary<PropertyClass, LoadedPosition>? loadedPositions = null;
@@ -624,6 +645,28 @@ public class FormDeserializer
                 var propertyName = CanonicalPropertyName(serializedProperty.Key, componentClass);
                 if (parent is null && propertyName is "Left" or "Top")
                     savedOuterPosition = true;
+
+                // The last line decides, so it's the one VB6 names. The load goes on, as VB6's IDE does, with what
+                // DeclaredScale answered.
+                if (refusedScale != ScaleRefusal.None && IsScaleMode(serializedProperty.Key)
+                    && !assignments.Skip(assignmentIndex + 1).Any(p => IsScaleMode(p.Key)))
+                {
+                    if (refusedScale == ScaleRefusal.NotSet)
+                        LogPropertyNotSet("ScaleMode");
+                    else
+                    {
+                        form.LoadedWithErrors = true;
+                        errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.",
+                            "ScaleMode", serializedComponent.Name);
+                    }
+                }
+
+                // Before the size limits below, which need the number. Only a control's Left was measured (#4988), so the other
+                // three, whose type is the same, still refuse such a text.
+                if (parent is not null && propertyName == "Left"
+                    && serializedComponent.Type.StartsWith("VB.", StringComparison.OrdinalIgnoreCase))
+                    serializedProperty = new(serializedProperty.Key,
+                        ReadLeft(serializedProperty.Value, rawText, positionScale, measuredScale));
 
                 // VB6 reads measurements as Single and refuses >= 2^31; only Height's negative
                 // refusal is measured (#4096, issuecomment-6915523429). Leave refused lines unset.
@@ -721,11 +764,12 @@ public class FormDeserializer
                 var refusedWord = isDuplicate && propertyType != typeof(string) && propertyType != typeof(bool)
                     && IsRefusedDuplicateWord(rawText);
                 var readSuccessfully = true;
-                void InvalidValue()
+                void InvalidValue(string? member = null, string? block = null)
                 {
                     readSuccessfully = false;
                     RecordPropertyDiagnostic(serializedComponent.BeginLine, serializedProperty.Key);
-                    errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.", serializedProperty.Key, serializedComponent.Name);
+                    errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.",
+                        member ?? serializedProperty.Key, block ?? serializedComponent.Name);
                     // #4317 / oracle PR #4987 scopes the refused texts. Oracle PRs #6135 and #6145
                     // cover failed lines in either order, duplicates with no readable line, and the four words.
                     if (isDuplicate && !string.IsNullOrEmpty(rawText) && propertyType != typeof(string)
@@ -750,6 +794,8 @@ public class FormDeserializer
                 {
                     rootClientRect[clientAxis] = clientTwips;
                     readableClientLines++;
+                    if (clientAxis is "Width" or "Height" && clientTwips < 0 && sourceLine is not null)
+                        (rootMeasurementLines ??= [])["Client" + clientAxis] = sourceLine;
                 }
 
                 // Outside the measured six form styles, keep the raw line and its existing reader (#1596).
@@ -790,7 +836,7 @@ public class FormDeserializer
                     var comment = propertyClass == MenuComponentClass.NegotiatePositionProperty ? numberText.IndexOf('\'') : -1;
                     if (comment >= 0)
                         numberText = numberText[..comment].TrimEnd();
-                    if (lines.Length == 1 && int.TryParse(numberText, out var number))
+                    if (lines.Length == 1 && int.TryParse(numberText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
                     {
                         instance.SetUntypedProperty(propertyClass, number);
                         if (propertyClass == MenuComponentClass.NegotiatePositionProperty)
@@ -908,7 +954,7 @@ public class FormDeserializer
                         else if (propertyClass == VBProperties.WidthProperty && componentClass is ComboBoxComponentClass)
                             savedComboWidth = recoveredSize ? null : number;
 
-                        if (WholePositionTwips(number, positionScale) is { } twips)
+                        if (WholePositionTwips(number, positionScale, measuredScale) is { } twips)
                         {
                             number = twips;
                             if (!recoveredSize && sourceLine is not null)
@@ -921,12 +967,40 @@ public class FormDeserializer
                         instance.SetUntypedProperty(propertyClass, number * TwipsToPixels);
                     }
                     else
+                    {
                         instance.SetUntypedProperty(propertyClass, number);
+                        if (FrmNumber.IsLineCoordinate(serializedComponent.Type, propertyName) && sourceLine is not null)
+                        {
+                            var invariantLine = FrmNumber.InvariantMeasurementLine(sourceLine);
+                            if (invariantLine != sourceLine)
+                                (loadedComments ??= [])[propertyName] = new(number, null, invariantLine);
+                            else
+                                loadedComments?.Remove(propertyName);
+                        }
+                    }
                 }
                 else if (propertyClass.PropertyType.IsEnum)
                 {
                     if (TryReadEnumValue(val, rawText, out var i))
+                    {
+                        if (propertyClass == VBProperties.StartUpPositionProperty && !Enum.IsDefined((VBStartupPosition)i))
+                        {
+                            // #7622 and #7645: VB6 reports a setter error within Byte range and a value error outside it.
+                            if (i is >= byte.MinValue and <= byte.MaxValue)
+                            {
+                                LogPropertyNotSet(propertyName);
+                                KeepUnreadableProperty(serializedProperty.Key, isDuplicate);
+                            }
+                            else
+                                InvalidValue();
+                            instance.SetProperty(RefusedStartUpPositionProperty, i);
+                            continue;
+                        }
                         instance.SetUntypedProperty(propertyClass, Enum.ToObject(propertyClass.PropertyType, i));
+                        // The last line wins, as it did when both kept one value.
+                        if (propertyClass == VBProperties.StartUpPositionProperty)
+                            instance.SetProperty(RefusedStartUpPositionProperty, null);
+                    }
                     else
                     {
                         InvalidValue();
@@ -1014,21 +1088,27 @@ public class FormDeserializer
                     // form load (and crashed `Standalone --check` instead of reporting the form as FAIL).
                     static int MetricOr(object? v, int fallback)
                     {
-                        try { return Convert.ToInt32(v); }
+                        if (v is string text)
+                            return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : fallback;
+                        try { return Convert.ToInt32(v, CultureInfo.InvariantCulture); }
                         catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException) { return fallback; }
                     }
                     // Size is fractional and the others were never read at all. VB6 writes Size = 9.6 and
                     // Charset = 0 in its own templates; rounding the first and inventing the second is how a
                     // save changed the font of a form nobody had edited.
-                    static double SizeOr(object? v, double fallback)
+                    static bool TryReadFontSize(object? value, out double size)
                     {
-                        try { return Convert.ToDouble(v); }
-                        catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException) { return fallback; }
+                        return value is string text ? FrmNumber.TryRead(text, out size) : TryReadNumber(value, out size);
+                    }
+                    if (!TryReadFontSize(fontSize, out var sizeInPoints))
+                    {
+                        InvalidValue("Size", propertyName);
+                        continue;
                     }
                     var fontNameStr = fontName as string ?? "MS Sans Serif";
                     var font = new VBFont(
                         fontNameStr,
-                        SizeOr(fontSize, 8),
+                        sizeInPoints,
                         italic: MetricOr(italic, 0) != 0,
                         // Absent keys keep VB6's own defaults rather than a HexIDE invention: Charset 0 is
                         // ANSI, and a font VB6 did not mark is neither underlined nor struck through.
@@ -1070,8 +1150,12 @@ public class FormDeserializer
                 }
             }
 
+            // #7675: the measured undersized client dimensions reset both axes and positions like a missing size line.
+            var savedClientWidth = rootClientRect.GetValueOrDefault("Width", double.PositiveInfinity);
+            var savedClientHeight = rootClientRect.GetValueOrDefault("Height", double.PositiveInfinity);
             if (mayDefaultClientRectangle && (recoveredDefaultHeight || ReadableOrMissing("ClientHeight")
-                && (!HasPropertyLine(serializedComponent, "ClientWidth") || !HasPropertyLine(serializedComponent, "ClientHeight"))))
+                && (!HasPropertyLine(serializedComponent, "ClientWidth") || !HasPropertyLine(serializedComponent, "ClientHeight")
+                    || savedClientWidth <= 1 || savedClientHeight <= 0)))
                 NewFormClientRectangle.Apply(instance);
 
             string? outerSizeReason = null;
@@ -1094,6 +1178,20 @@ public class FormDeserializer
                     outerSizeReason = ApplyMeasuredOuterClientRectangle(instance, rootComponent, rootOuterRect, readableClientLines,
                         ReadableOrMissing("BorderStyle"), ReadableOrMissing("Caption") && !unparsedKnownNames.Contains("Caption"), hasMenu);
                     form.HasOuterRectangleOnDisk = outerSizeReason is null;
+                }
+
+                // Neither the default nor an outer rectangle replaced a negative size, which no window can take (#7675).
+                if (rootType == "VB.Form" && (savedClientWidth < 0 && instance.GetPropertyOrDefault(VBProperties.WidthProperty) < 0
+                        || savedClientHeight < 0 && instance.GetPropertyOrDefault(VBProperties.HeightProperty) < 0))
+                {
+                    var axis = savedClientWidth < 0 && instance.GetPropertyOrDefault(VBProperties.WidthProperty) < 0 ? "Width" : "Height";
+                    var property = "Client" + axis;
+                    var line = rootMeasurementLines?.GetValueOrDefault(property)?.Trim()
+                        ?? FormattableString.Invariant($"{property} = {rootClientRect[axis]}");
+                    errorSink.LogError("Str.ProjectLoad.FormFailedWithReason", "Failed to load form {0}: {1}",
+                        serializedComponent.Name, $"{line} (#6229)");
+                    refusedClientRectangle = true;
+                    return;
                 }
             }
 
@@ -1161,6 +1259,9 @@ public class FormDeserializer
             foreach (var (name, rawLines) in serializedComponent.OrderedRawProperties)
             {
                 if (knownNames.Contains(name) && !unparsedKnownNames.Contains(name))
+                    continue;
+                // VB6 saves no line for one it couldn't read, and keeps a number it has no scale for (#7791).
+                if (refusedScale == ScaleRefusal.Unreadable && IsScaleMode(name))
                     continue;
                 // Carried with the records it cites, so a save puts them back and rewrites its citations to wherever
                 // they land (#60).
@@ -1292,9 +1393,13 @@ public class FormDeserializer
 
             bool ZeroOrMissing(string name) => VBLoader.RawDouble(instance, name) == 0 || !HasPropertyLine(serializedComponent, name);
 
-            // Snap the form-level ListBox shapes measured in #6227 and #6493.
-            if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])
-                && savedListHeight is { } savedHeight && instance.GetPropertyOrDefault(VBProperties.HeightProperty) is >= 8 and var listHeight
+            // Snap the ListBox shapes measured in #6227 and #6493 on a form, and in #7772 (oracle PR #7779) in a Frame or a
+            // PictureBox, down to a height of two pixels.
+            if (componentClass is ListBoxComponentClass && rootComponent.Type == "VB.Form"
+                && (ReferenceEquals(parent, components[0])
+                    || parent?.BaseClass is FrameComponentClass or PictureBoxComponentClass && measuredScale)
+                && savedListHeight is { } savedHeight
+                && instance.GetPropertyOrDefault(VBProperties.HeightProperty) is var listHeight && listHeight >= (measuredScale ? 2 : 8)
                 && (HasPropertyLine(serializedComponent, "Style") ? VBLoader.RawDouble(instance, "Style") : 0) is (0 or 1) and var listStyle
                 && (!HasPropertyLine(serializedComponent, "IntegralHeight")
                     || VBLoader.RawDouble(instance, "IntegralHeight") is { } integralHeight && double.IsFinite(integralHeight) && integralHeight != 0)
@@ -1304,11 +1409,14 @@ public class FormDeserializer
                 // #6665 and oracle PR #6664 extend the snap only to Columns = 2 in the default font with a 3-D border.
                 && (ZeroOrMissing("Columns") || VBLoader.RawDouble(instance, "Columns") == 2 && UsesMeasuredDefaultControlFont(instance))
                 // #6665 and oracle PR #7663 measured MultiSelect 1 and 2 on a plain default-font list on a twips form.
-                // Oracle PR #7682 measured fractional heights for the same shape with MultiSelect 0, 1 or 2. The other shapes
-                // snap only a whole-twip line until a fractional one is measured there (#7707).
-                && (multiSelect == VBMultiSelect.None && savedHeight == Math.Truncate(savedHeight)
+                // A fractional line snaps from its whole twips: oracle PR #7682 measured it for that same shape with
+                // MultiSelect 0, 1 or 2, and oracle PR #7749 for the others, on a form declaring one known scale (#7707).
+                && (multiSelect == VBMultiSelect.None
+                    && (savedHeight == Math.Truncate(savedHeight)
+                        || measuredScale && WholePositionTwips(savedHeight, positionScale, measuredScale) is not null)
                     || multiSelect is (VBMultiSelect.None or VBMultiSelect.Simple or VBMultiSelect.Extended)
-                    && listStyle == 0 && ZeroOrMissing("Columns") && listFont.IsPlainDefault() && HasScale(rootComponent, VBScaleMode.Twip))
+                    && listStyle == 0 && ZeroOrMissing("Columns") && listFont.IsPlainDefault()
+                    && measuredScale && (positionScale == VBScaleMode.Twip || parent?.BaseClass is PictureBoxComponentClass))
                 && ListBoxRowHeights.Find(listFont) is { } row)
                 instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row, listStyle == 1));
 
@@ -1403,6 +1511,8 @@ public class FormDeserializer
         }
 
         LoadRecur(rootComponent, null, 1, 0);
+        if (refusedClientRectangle)
+            return null;
         if (expandedCopyBlocked)
             components[0].SetProperty(UserControlExpansionBlockedOnRereadProperty, true);
         Components.InBox.SSTabSavedState.DropUnresolvedControlNames(components);
@@ -1656,6 +1766,42 @@ public class FormDeserializer
         && !root.OrderedRawProperties.Any(p => CanonicalPropertyName(p.Name, FormComponentClass.Instance)
             is "Left" or "Top" or "Width" or "Height");
 
+    // The scale VB6's IDE gives a container's controls (#7773, oracle PR #7779): twips with no ScaleMode line, or where the
+    // only one can't be read, which a negative or fractional number and True can't; otherwise the last line's, a number
+    // above VB6's own scales counting as a user scale. Null for what wasn't measured: a line it can't read beside others,
+    // and a number above 100. With it, whether VB6 refuses the line that decides, though its IDE loads the form (#7791).
+    private static (VBScaleMode? Scale, ScaleRefusal Refusal) DeclaredScale(VBSerializedComponent component)
+    {
+        var lines = component.OrderedRawProperties.Count(p => IsScaleMode(p.Name));
+        VBScaleMode? last = VBScaleMode.Twip;
+        var refusal = ScaleRefusal.None;
+        var read = 0;
+        foreach (var (key, value) in component.PropertyAssignments)
+        {
+            if (!IsScaleMode(key))
+                continue;
+            var isNumber = TryReadNumber(value, out var mode);
+            if (!isNumber || mode < 0 || mode != Math.Truncate(mode))
+                // Other texts, such as 3,5, weren't measured, so nothing is said of them and their line is kept (#7644).
+                return lines == 1
+                    ? (VBScaleMode.Twip, isNumber || value is string { Length: > 0 } text && char.IsLetter(text[0])
+                        ? ScaleRefusal.Unreadable : ScaleRefusal.None)
+                    : (null, ScaleRefusal.None);
+            if (mode > 100)
+                return (null, ScaleRefusal.None);
+            refusal = mode > (int)VBScaleMode.Centimiter ? ScaleRefusal.NotSet : ScaleRefusal.None;
+            last = refusal == ScaleRefusal.NotSet ? VBScaleMode.User : (VBScaleMode)(int)mode;
+            read++;
+        }
+        return read == lines ? (last, refusal) : (lines == 1 ? VBScaleMode.Twip : null, ScaleRefusal.None);
+    }
+
+    private static bool IsScaleMode(string name) => name.Equals("ScaleMode", StringComparison.OrdinalIgnoreCase);
+
+    // What VB6 logs of a ScaleMode it refuses: "could not be set" for a number it has no scale for, which it keeps, and "had
+    // an invalid value" for one it can't read, whose line it drops (oracle PR #7779).
+    private enum ScaleRefusal { None, NotSet, Unreadable }
+
     private static bool HasScale(VBSerializedComponent root, VBScaleMode scale) =>
         root.Type == "VB.Form" && HasScaleLines(root, scale);
 
@@ -1792,10 +1938,9 @@ public class FormDeserializer
         && component.PropertyAssignments.FindLast(p => p.Key.Equals("Align", StringComparison.OrdinalIgnoreCase)).Value is 1 or 2
         && component.PropertyAssignments.FindLast(p => p.Key.Equals("Index", StringComparison.OrdinalIgnoreCase)).Value is int;
 
-    private static bool RunsWhenCarried(VBSerializedComponent component, VBSerializedComponent root,
-        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool directlyOnRoot, bool isMdiChild)
+    private static bool RunsWhenCarried(VBSerializedComponent component, string rootType,
+        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool directlyOnRoot, bool isMdiChild, AlignedControls aligned)
     {
-        var rootType = root.Type;
         var holdsControls = component.SubComponents.Count != 0;
         var inArray = component.Properties.Keys.Any(name => name.Equals("Index", StringComparison.OrdinalIgnoreCase));
         if (inArray && component.Type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
@@ -1817,7 +1962,7 @@ public class FormDeserializer
         {
             null or 1 or 2 => true,
             int edge and (0 or 3 or 4) => rootType == "VB.Form" && !isMdiChild
-                && CanRunSavedHeldToolbar(component, root, edge, extraComponents),
+                && CanRunSavedHeldToolbar(component, edge, aligned),
             _ => false,
         };
         return canRunAtAlignment
@@ -1846,8 +1991,7 @@ public class FormDeserializer
         }
     }
 
-    private static bool CanRunSavedHeldToolbar(VBSerializedComponent toolbar, VBSerializedComponent root, int align,
-        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents)
+    private static bool CanRunSavedHeldToolbar(VBSerializedComponent toolbar, int align, AlignedControls aligned)
     {
         object? Saved(string name) => toolbar.PropertyAssignments.FindLast(p => p.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
         if (Saved("Visible") is 0
@@ -1856,7 +2000,7 @@ public class FormDeserializer
             return false;
         if (align == 0)
             return true;
-        if (Saved("Style") is 1 || Saved("Wrappable") is 0 || root.SubComponents.Any(HasAlignedControl))
+        if (Saved("Style") is 1 || Saved("Wrappable") is 0 || aligned.AnyBut(toolbar))
             return false;
 
         for (var index = 1; index <= count; index++)
@@ -1864,11 +2008,35 @@ public class FormDeserializer
                 || button.GetValueOrDefault("Caption") is not (null or ""))
                 return false;
         return true;
+    }
 
-        bool HasAlignedControl(VBSerializedComponent other) =>
-            other != toolbar && HasAlignment(other) || other.SubComponents.Any(HasAlignedControl);
+    /// <summary>How often a form's aligned controls were looked for, for a test: once at most for each form read (#7932).</summary>
+    internal int AlignedControlSearches { get; private set; }
 
-        bool HasAlignment(VBSerializedComponent other)
+    /// <summary>
+    /// Whether a form holds a control aligned to an edge, beside the one that asks. Looked for once, when first asked: every
+    /// held side Toolbar asks, and a form can hold thousands (#7932). The first two are enough to answer for any of them.
+    /// </summary>
+    private sealed class AlignedControls(VBSerializedComponent root, IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents,
+        Action searching)
+    {
+        private VBSerializedComponent[]? firstTwo;
+
+        internal bool AnyBut(VBSerializedComponent asking)
+        {
+            if (firstTwo is null)
+            {
+                searching();
+                firstTwo = [.. root.SubComponents.SelectMany(AndBelow).Where(HasAlignment).Take(2)];
+            }
+            return firstTwo.Any(control => control != asking);
+        }
+
+        // As deep as a form nests, which is cut to VB6's limit before this is asked.
+        private static IEnumerable<VBSerializedComponent> AndBelow(VBSerializedComponent control) =>
+            control.SubComponents.SelectMany(AndBelow).Prepend(control);
+
+        private bool HasAlignment(VBSerializedComponent other)
         {
             if (other.Type.Equals(ToolbarComponentClass.Instance.VBTypeName, StringComparison.OrdinalIgnoreCase))
             {
@@ -1891,7 +2059,7 @@ public class FormDeserializer
     }
 
     private static int CountLocalControls(VBSerializedComponent root,
-        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool isMdiChild)
+        IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool isMdiChild, AlignedControls aligned)
     {
         // Reserve space for the reread definition's own controls before spending any ancestor's budget on placements.
         var count = 0;
@@ -1903,7 +2071,7 @@ public class FormDeserializer
             var componentClass = ModelledClass(component, extraComponents);
             if (componentClass is null)
             {
-                if (RunsWhenCarried(component, root, extraComponents, directlyOnRoot, isMdiChild))
+                if (RunsWhenCarried(component, root.Type, extraComponents, directlyOnRoot, isMdiChild, aligned))
                     count = UserControlExpansion.AddControls(count, 1);
                 continue;
             }
@@ -2088,14 +2256,30 @@ public class FormDeserializer
         return value <= short.MaxValue;
     }
 
-    // #4988 / oracle PR #5161: the container's scale decides how a fractional .frm position becomes whole twips.
-    private static double? WholePositionTwips(double twips, VBScaleMode? scale)
+    // What a control's Left holds, once VB6's reading of its text is known: a number for a text that only starts with one, and the
+    // text itself for a number too big for a Single, which is refused as unreadable. Where the container's whole twips aren't
+    // measured the text stays too, since a save would then write the number in its place.
+    private static object ReadLeft(object value, string? rawText, VBScaleMode? scale, bool measuredScale) => value switch
+    {
+        double number when float.IsInfinity((float)number) => rawText ?? value,
+        string text when rawText is [not '"', ..] && FrmNumber.TryReadStart(text, out var start)
+            && WholePositionTwips(start, scale, measuredScale) is not null => start,
+        _ => value,
+    };
+
+    // The container's scale decides how a fractional .frm position becomes whole twips: a twips one rounds, and any other
+    // truncates toward zero (#4988, oracle PR #5161; #7707, oracle PRs #7749 and #7755 for every scale).
+    // A container whose ScaleMode lines weren't measured (DeclaredScale) keeps what was done before.
+    private static double? WholePositionTwips(double twips, VBScaleMode? scale, bool measuredScale)
     {
         var truncated = Math.Truncate(twips);
         if (scale == VBScaleMode.Twip)
             return twips == truncated ? twips : Math.Round((float)twips, MidpointRounding.ToEven);
 
-        // A value that crosses a whole twip when converted to Single is unmeasured in these scales.
+        // The value becomes a Single first, so 652.99999 is 653 and 121.99999 is 121 (#7773, oracle PR #7779).
+        if (measuredScale && scale is not null)
+            return twips == truncated ? twips : Math.Truncate((float)twips);
+
         if (scale is VBScaleMode.Pixel or VBScaleMode.User
             && (twips == truncated || Math.Truncate((float)twips) == truncated))
             return truncated;

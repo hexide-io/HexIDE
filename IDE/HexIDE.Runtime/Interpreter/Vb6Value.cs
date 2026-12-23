@@ -117,7 +117,7 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
     /// Deliberately NOT part of Equals or GetHashCode: 30000 equals 30000 however it was obtained. Arithmetic
     /// and Select Case are its only observers, with <see cref="HeldAsVariant"/>.
     /// </summary>
-    public readonly bool HasFixedType;
+    public bool HasFixedType => (flags & Flags.FixedType) != 0;
 
     /// <summary>
     /// True when the value is positively a Variant's: read from a slot, element, field or call VB6 declares a
@@ -131,13 +131,28 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
     ///
     /// Not part of Equals or GetHashCode, for the same reason as HasFixedType.
     /// </summary>
-    public readonly bool HeldAsVariant;
+    public bool HeldAsVariant => (flags & Flags.HeldAsVariant) != 0;
 
     // Set when this control was read from a variable or parameter, cleared at a function return.
     // A Function declared As Control supplies its own read view (#7539).
-    internal readonly bool ReadFromControlSlot;
-    internal readonly bool HasSpecificReadView;
-    internal readonly bool ReadFromObjectArray;
+    internal bool ReadFromControlSlot => (flags & Flags.ReadFromControlSlot) != 0;
+    internal bool HasSpecificReadView => (flags & Flags.SpecificReadView) != 0;
+    internal bool ReadFromObjectArray => (flags & Flags.ReadFromObjectArray) != 0;
+
+    // One byte for every flag: a bool field each took the value past four pointers on x86, and the recursive walk copies it
+    // at every level (#7741, #2622).
+    private readonly Flags flags;
+
+    [Flags]
+    private enum Flags : byte
+    {
+        None = 0,
+        FixedType = 1,
+        HeldAsVariant = 2,
+        ReadFromControlSlot = 4,
+        SpecificReadView = 8,
+        ReadFromObjectArray = 16,
+    }
 
     /// <summary>This value with a fixed type — a declared variable's value, or a literal.</summary>
     public Vb6Value AsFixedType() => new Vb6Value(Type, Value, true, DeclaredAs, stringBuffer: StringBuffer);
@@ -191,17 +206,15 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
     {
         Type = type;
         payload = stringBuffer ?? value;
-        HasFixedType = hasFixedType;
         DeclaredAs = declaredAs;
-        HeldAsVariant = heldAsVariant && !hasFixedType;
-        ReadFromControlSlot = readFromControlSlot;
-        HasSpecificReadView = hasSpecificReadView;
-        ReadFromObjectArray = readFromObjectArray;
+        flags = (hasFixedType ? Flags.FixedType : heldAsVariant ? Flags.HeldAsVariant : Flags.None)
+            | (readFromControlSlot ? Flags.ReadFromControlSlot : Flags.None)
+            | (hasSpecificReadView ? Flags.SpecificReadView : Flags.None)
+            | (readFromObjectArray ? Flags.ReadFromObjectArray : Flags.None);
     }
 
     public Vb6Value(int value)
     {
-        HasFixedType = false;
         // Magnitude rule: a C# int that fits Int16 is a VB6 Integer (kept int-boxed — its 16-bit range is
         // enforced by range-checks at operator/store boundaries later, not by the box); otherwise it is a Long.
         // This keeps existing `new Vb6Value(3)` an Integer (zero test churn) while `new Vb6Value(40000)` is a Long.
@@ -610,6 +623,8 @@ public class VBArray
     internal string? DeclaredEnum { get; set; }
     internal UdtTypeDef? ElementRecordType { get; set; }
     internal int? FixedStringWidth { get; set; }
+    internal bool IsLocalFixedStringArray { get; set; }
+    internal object PointerStorage => array;
 
     internal AutoNew? AutoNew { get; set; }
 
@@ -619,6 +634,9 @@ public class VBArray
     public bool IsDynamic { get; set; } = true;
 
     public bool IsDefined => bounds.Count > 0;
+
+    /// <summary>Moves a new one-dimensional array's bounds to start at <paramref name="lower"/>, its elements unmoved.</summary>
+    internal void StartAt(int lower) => bounds[0] = (lower, lower + bounds[0].ubound - bounds[0].lbound);
 
     // A ParamArray's elements (#2462), each read and written through the argument it stands for while the call runs.
     private IByRefTarget[]? aliases;

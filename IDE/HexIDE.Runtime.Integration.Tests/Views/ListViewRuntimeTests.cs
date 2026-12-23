@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using HexIDE.Integration.Tests.Views;
+using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 
@@ -41,6 +42,19 @@ public class ListViewRuntimeTests
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), Form, new NullSink())!;
         var output = new FormSerializer().Serialize(form, "Form1.frm");
         ContainerRuntimeHarness.Spawn(output.frmText).canvas.Children.Should().ContainSingle();
+    }
+
+    // #7644: a decimal comma was measured in a Label's Font only, so a ListView's still refuses in every locale (#7768).
+    [AvaloniaTheory]
+    [InlineData("en-GB")]
+    [InlineData("de-DE")]
+    public void A_saved_Font_size_with_a_comma_refuses(string culture)
+    {
+        using var locale = VbLocale.Use(new CultureInfo(culture, false));
+        Action load = () => ContainerRuntimeHarness.Spawn(Form.Replace("BorderStyle = 1",
+            "BorderStyle = 1\nBeginProperty Font\nName = \"Arial\"\nSize = 9,75\nEndProperty"));
+
+        load.Should().Throw<NotImplementedException>().WithMessage("*ListView partial file Font*#1085*");
     }
 
     [AvaloniaFact]

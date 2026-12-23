@@ -75,6 +75,7 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
         _trustStatus = status;
         Status = status;
         DropContributedContent();
+        OnPropertyChanged(nameof(Publisher));
         OnPropertyChanged(nameof(TrustChain));
         OnPropertyChanged(nameof(CanRevokeConsent));
     }
@@ -105,9 +106,13 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
     public string Description => string.IsNullOrWhiteSpace(_info.Description) ? Text("NoDescription") : _info.Description;
     public string Version { get; }
     public string Author { get; }
-    public string Publisher => string.IsNullOrWhiteSpace(_info.Publisher)
-        ? Text("PublisherUnsigned")
-        : string.Format(Text("PublisherVerified"), _info.Publisher);
+
+    /// <summary>The verified publisher. Without one it never shows the name the package claims (#7757): it says unsigned only
+    /// for an add-in developer mode loaded that way, and not verified for one that was refused, or that names a root of its own.</summary>
+    public string Publisher => !string.IsNullOrWhiteSpace(_info.Publisher)
+        ? string.Format(Text("PublisherVerified"), _info.Publisher)
+        : Text(_trustStatus == AddinStatus.DeveloperUnsigned && _info.UnrecognisedRootFingerprint is null
+            ? "PublisherUnsigned" : "PublisherNotVerified");
 
     private string Text(string name) => _localization.GetString("Str.Options.Addin." + name);
     private string Format(AddinMessage message) => string.Format(_localization.GetString(message.Key), message.Arguments);
@@ -241,7 +246,7 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
             ? status switch
             {
                 AddinStatus.DeveloperUnsigned or AddinStatus.Untrusted when info.UnrecognisedRootFingerprint is { } root =>
-                    string.Format(Text("TrustUnrecognisedRoot"), root),
+                    string.Format(Text(info.UnrecognisedRootIsRetired ? "TrustRetiredRoot" : "TrustUnrecognisedRoot"), root),
                 AddinStatus.DeveloperUnsigned => Text("TrustUnsigned"),
                 AddinStatus.Untrusted => Text("TrustUnverified"),
                 _ => null,

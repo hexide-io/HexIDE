@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
@@ -110,6 +111,70 @@ public class ControlArrayForEachTests
             """);
         errors.Should().BeEmpty();
         printed.Should().Equal("0:Label", "2:Label", "5:Label", "Empty");
+    }
+
+    [AvaloniaFact]
+    public void A_saved_array_index_loads_in_an_arabic_program_locale()
+    {
+        // control-arrays.md measures a single saved CommandButton with Index = 3. #7644 covers the locale.
+        using var locale = VbLocale.Use(new CultureInfo("ar-SA", false));
+        const string designer = """
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.CommandButton Command1
+                  Index = 3
+               End
+            End
+            Attribute VB_Name = "Form1"
+
+            """;
+        var (printed, errors) = Run("Debug.Print CStr(Command1(3).Index)", designer);
+
+        errors.Should().BeEmpty();
+        printed.Should().Equal("3");
+    }
+
+    // VB6 refuses these at load (control-arrays.md). HexIDE runs them, as it did, and #7644 only takes the culture out of it.
+    [AvaloniaTheory]
+    [InlineData("en-GB", "-1")]
+    [InlineData("ar-SA", "-1")]
+    [InlineData("en-GB", "32768")]
+    [InlineData("ar-SA", "32768")]
+    public void An_out_of_range_saved_index_keeps_its_own_element_in_every_culture(string culture, string index)
+    {
+        var designer = $$"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.CommandButton Command1
+                  Index = 1
+               End
+               Begin VB.CommandButton Command1
+                  Index = {{index}}
+               End
+            End
+            Attribute VB_Name = "Form1"
+
+            """;
+        using var locale = VbLocale.Use(new CultureInfo(culture, false));
+        var thread = Thread.CurrentThread;
+        var previous = thread.CurrentCulture;
+        try
+        {
+            thread.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            var (printed, errors) = Run("""
+                Dim c
+                For Each c In Command1
+                Debug.Print CStr(c.Index)
+                Next
+                """, designer);
+
+            errors.Should().BeEmpty();
+            printed.Should().BeEquivalentTo("1", index);
+        }
+        finally
+        {
+            thread.CurrentCulture = previous;
+        }
     }
 
     [AvaloniaFact]

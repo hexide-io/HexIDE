@@ -80,6 +80,107 @@ public sealed class ReservedEntryNameTests : IDisposable
         FluentActions.Invoking(() => HostFriendAssemblies.GrantsBeside(_root)).Should().Throw<BadImageFormatException>();
     }
 
+    // A Lazy keeps a throw, which refused every third-party add-in until HexIDE was restarted (#7904).
+    [Fact]
+    public void A_read_that_fails_is_made_again_and_one_that_works_is_kept()
+    {
+        var reads = 0;
+        var kept = new HostFriendAssemblies.KeptOnceRead<string>(() => ++reads == 1 ? throw new IOException("locked") : "read");
+
+        FluentActions.Invoking(() => kept.Value).Should().Throw<IOException>();
+        kept.Value.Should().Be("read");
+        kept.Value.Should().Be("read");
+
+        reads.Should().Be(2);
+    }
+
+    // ── When the names can't be read (#7904) ───────────────────────
+
+    private const string NotChecked = "Str.Addins.CouldNotBeChecked";
+
+    // A file locked for a moment costs the add-in checked in that moment, which says so, and not the next one.
+    [AvaloniaFact]
+    public void An_add_in_that_could_not_be_checked_is_listed_with_the_reason_and_the_next_one_loads()
+    {
+        var other = Path.Combine(_root, "addins", "sample");
+        Directory.CreateDirectory(other);
+        Emit(Path.Combine(other, Entry), "Other.Tools", ProbeSource);
+        var asked = 0;
+
+        using var registry = Load("Ledger.Tools", verified: true, firstParty: false, consented: true,
+            _ => ++asked == 1 ? throw new IOException("HexIDE.X.dll is locked") : false, other);
+
+        var row = registry.GetAll().Single(info => info.AssemblyPath == Package);
+        row.Title.Should().Be("Probe");
+        row.LoadError.Should().BeEquivalentTo(new AddinMessage(NotChecked, "HexIDE.X.dll is locked"));
+        registry.GetStatus(Package).Should().Be(AddinStatus.Error);
+        registry.GetStatus(other).Should().Be(AddinStatus.Loaded);
+        _localization.GetString(NotChecked).Should().Contain("{0}");
+    }
+
+    [AvaloniaFact]
+    public void HexIDE_s_own_add_ins_load_when_the_names_can_t_be_read()
+    {
+        using var registry = Load("Ledger.Tools", verified: true, firstParty: true, consented: false, _ => throw new IOException("locked"));
+
+        registry.GetStatus(Package).Should().Be(AddinStatus.Loaded);
+    }
+
+    // The name is checked again on the assembly as loaded, so the read can fail there too.
+    [AvaloniaFact]
+    public async Task An_add_in_that_could_not_be_checked_once_allowed_says_so()
+    {
+        var asked = 0;
+        using var registry = Load("Ledger.Tools", verified: false, firstParty: false, consented: false,
+            _ => ++asked > 1 ? throw new IOException("locked") : false);
+        registry.GetStatus(Package).Should().Be(AddinStatus.AwaitingConsent);
+        _windows.ShowDialog(Arg.Any<IDialog>()).Returns(Task.FromResult(true));
+
+        await registry.PromptPendingConsentAsync();
+
+        registry.GetStatus(Package).Should().Be(AddinStatus.Error);
+        registry.GetAll().Should().ContainSingle().Which.LoadError.Should().BeEquivalentTo(new AddinMessage(NotChecked, "locked"));
+        _host.DidNotReceive().RegisterCommand("initialized", "probe", Arg.Any<Action>(), null, null);
+    }
+
+    // A verifier that throws was only logged as well.
+    [AvaloniaFact]
+    public void A_package_whose_verification_fails_is_listed_by_its_folder_with_the_reason()
+    {
+        Directory.CreateDirectory(Package);
+        var verifier = Substitute.For<IPackageVerifier>();
+        verifier.Verify(Package).Returns(_ => throw new InvalidOperationException("no luck"));
+
+        using var registry = Load(verifier, consented: false);
+
+        var row = registry.GetAll().Should().ContainSingle().Which;
+        row.Title.Should().Be("probe");
+        row.LoadError.Should().BeEquivalentTo(new AddinMessage(NotChecked, "no luck"));
+        registry.GetStatus(Package).Should().Be(AddinStatus.Error);
+    }
+
+    // The JSON can hold a null where the manifest's types say there is none. Verified for real, in developer mode.
+    [AvaloniaTheory]
+    [InlineData("null")]
+    [InlineData("[null]")]
+    [InlineData("""[{"path":null,"sha256":"00"}]""")]
+    [InlineData("""[{"path":"Entry.dll","sha256":null}]""")]
+    public async Task A_manifest_that_does_not_list_its_files_is_refused_with_a_row(string files)
+    {
+        Directory.CreateDirectory(Package);
+        Emit(Path.Combine(Package, Entry), "Ledger.Tools", ProbeSource);
+        File.WriteAllText(Path.Combine(Package, "addin.json"),
+            $$"""{"id":"com.example.probe","title":"Probe","entry":"Entry.dll","files":{{files}}}""");
+
+        using var registry = Load(new PackageVerifier(), consented: false);
+
+        var row = registry.GetAll().Should().ContainSingle().Which;
+        row.Title.Should().Be("Probe");
+        row.LoadError.Should().BeEquivalentTo(new AddinMessage(NotChecked, "addin.json invalid (no list of its files)"));
+        await registry.PromptPendingConsentAsync();
+        await _windows.DidNotReceive().ShowDialog(Arg.Any<IDialog>());
+    }
+
     // ── The refusal ────────────────────────────────────────────────────
 
     // The file's name doesn't matter, only the assembly's; nor does case, which the runtime ignores too.
@@ -141,15 +242,24 @@ public sealed class ReservedEntryNameTests : IDisposable
 
     private string Package => Path.Combine(_root, "addins", "probe");
 
-    private AddinRegistry Load(string name, bool verified, bool firstParty, bool consented)
+    private AddinRegistry Load(string name, bool verified, bool firstParty, bool consented,
+        Func<string, bool>? isReservedName = null, string? second = null)
     {
         Directory.CreateDirectory(Package);
         Emit(Path.Combine(Package, Entry), name, ProbeSource);
         var verifier = Substitute.For<IPackageVerifier>();
-        verifier.Verify(Package).Returns(new PackageVerificationResult(
+        PackageVerificationResult Verified(string id) => new(
             verified ? PackageVerdict.Verified : PackageVerdict.Untrusted,
-            new AddinManifest { Id = "com.example.probe", Title = "Probe", Entry = Entry }, null, null, null)
-            { IsFirstParty = firstParty, ManifestHash = "hash" });
+            new AddinManifest { Id = id, Title = "Probe", Entry = Entry }, null, null, null)
+            { IsFirstParty = firstParty, ManifestHash = "hash" };
+        verifier.Verify(Package).Returns(Verified("com.example.probe"));
+        if (second is not null)
+            verifier.Verify(second).Returns(Verified("com.example.second"));
+        return Load(verifier, consented, isReservedName);
+    }
+
+    private AddinRegistry Load(IPackageVerifier verifier, bool consented, Func<string, bool>? isReservedName = null)
+    {
         var consent = new ConsentStore(Path.Combine(_root, "consent.json"));
         if (consented)
             consent.Record("com.example.probe", "", "hash", ConsentDecisions.Allow);
@@ -158,7 +268,8 @@ public sealed class ReservedEntryNameTests : IDisposable
         var developer = Substitute.For<IDeveloperModeService>();
         developer.IsEnabled.Returns(true);
         var registry = new AddinRegistry(verifier, settings, developer, _windows, _localization, consent,
-            new RevocationStore(null, Path.Combine(_root, "revocations")), Path.Combine(_root, "state.json"), Path.Combine(_root, "addins"));
+            new RevocationStore(null, Path.Combine(_root, "revocations")), Path.Combine(_root, "state.json"), Path.Combine(_root, "addins"))
+            { IsReservedName = isReservedName ?? (name => HostFriendAssemblies.Names.Contains(name)) };
         _host.Registry.Returns(registry);
         registry.LoadAll(_host);
         return registry;

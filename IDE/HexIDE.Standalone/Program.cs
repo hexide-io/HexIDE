@@ -54,7 +54,7 @@ public class Program
             // IDE asks about, unless the caller says it knows what it runs (#7015). A made program runs its own archive,
             // which is the user's own executable, and reads no option at all.
             var (given, allowDownloaded) = RunnerArguments(runner, args);
-            LoadProject(given);
+            (Project, Error) = Load(given, allowDownloaded, Environment.ProcessPath);
             if (given is not null && Project is { } project && !allowDownloaded
                 && RefusedAsDownloaded(project) is { } refusal)
             {
@@ -224,74 +224,61 @@ public class Program
     /// Why a project's sources given to the runner aren't run, or null when they may be: any file of their code that came
     /// from outside this computer, which the IDE would ask about (#1121, #7015). The runner can't ask, so it refuses.
     /// </summary>
-    public static string? RefusedAsDownloaded(ProjectDefinition project, Func<string, bool>? isDownloaded = null)
+    public static string? RefusedAsDownloaded(ProjectDefinition project, Func<string, bool>? isDownloaded = null) =>
+        Refusal(HexIDE.IO.ProjectCodeFiles.Downloaded(project, isDownloaded ?? HexIDE.IO.DownloadMark.IsDownloaded));
+
+    private static string? Refusal(IReadOnlyList<string> files)
     {
-        var files = HexIDE.IO.ProjectCodeFiles.Downloaded(project, isDownloaded ?? HexIDE.IO.DownloadMark.IsDownloaded);
         return files.Count == 0
             ? null
             : string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 App.ErrorString("Str.Standalone.DownloadedCodeRefused"), string.Join(", ", files));
     }
 
-    // The project the runner is given, or with none, the archive beside the program and named for it: a made program's own.
-    private static void LoadProject(string? given)
+    /// <summary>
+    /// The project the runner is given, or with none, the archive beside <paramref name="program"/> and named for it: a made
+    /// program's own. Or why there's none to run.
+    /// </summary>
+    /// <remarks>
+    /// An archive the runner is given is asked about before it's unpacked or even looked for (#7951): the files unpacked from
+    /// it have no mark, and one that leads to another computer isn't contacted. A made program's own archive is never asked
+    /// about, as its marks are the system's to act on when it starts the program.
+    /// </remarks>
+    public static (ProjectDefinition? Project, string? Error) Load(string? given, bool allowDownloaded, string? program,
+        Func<string, bool>? isDownloaded = null)
     {
-        string? projectPath = null;
-
-        if (given == null)
-        {
-            if (Environment.ProcessPath == null)
-            {
-                Error = $"Couldn't extract current process path.";
-            }
-            else
-            {
-                projectPath = MadeProgramLaunch.ArchiveOf(Environment.ProcessPath);
-            }
-        }
-        else
-        {
-            projectPath = given;
-        }
-
+        var projectPath = given ?? (program is null ? null : MadeProgramLaunch.ArchiveOf(program));
+        // This is not a .dll file, but it will look better :wink: :wink:
+        var packed = string.Equals(Path.GetExtension(projectPath), ".dll", StringComparison.OrdinalIgnoreCase);
+        if (packed && given is not null && !allowDownloaded
+            && Refusal(HexIDE.IO.ProjectCodeFiles.Downloaded(given, isDownloaded ?? HexIDE.IO.DownloadMark.IsDownloaded)) is { } refusal)
+            return (null, refusal);
         if (projectPath == null || !File.Exists(projectPath))
+            return (null, $"Couldn't find any project in {projectPath}");
+
+        if (packed)
         {
-            Error = $"Couldn't find any project in {projectPath}";
+            var tempPath = Path.GetTempFileName();
+            File.Delete(tempPath);
+            ZipFile.ExtractToDirectory(projectPath, tempPath);
+
+            var actualProjectPath = Path.Join(tempPath,
+                Path.ChangeExtension(Path.GetFileNameWithoutExtension(projectPath), "vbp"));
+
+            if (!File.Exists(actualProjectPath))
+                return (null, $"{projectPath} is not a valid project");
+
+            projectPath = actualProjectPath;
         }
-        else
-        {
-            // This is not a .dll file, but it will look better :wink: :wink:
-            if (string.Equals(Path.GetExtension(projectPath), ".dll", StringComparison.OrdinalIgnoreCase))
-            {
-                var tempPath = Path.GetTempFileName();
-                File.Delete(tempPath);
-                ZipFile.ExtractToDirectory(projectPath, tempPath);
 
-                var actualProjectPath = Path.Join(tempPath,
-                    Path.ChangeExtension(Path.GetFileNameWithoutExtension(projectPath), "vbp"));
-
-                if (!File.Exists(actualProjectPath))
-                {
-                    Error = $"{projectPath} is not a valid project";
-                    return;
-                }
-
-                projectPath = actualProjectPath;
-            }
-
-            // The IDE's own loader, so the made program has every form and module F5 had, read in the same code page (#1062).
-            // It used to read the forms alone, into a list the run never saw, and no module at all.
-            var project = new ProjectLoader().LoadAsync(projectPath, new NullErrorSink()).GetAwaiter().GetResult().Project;
-            if (!project.StartsAtSubMain && project.StartupForm == null)
-            {
-                Error = project.StartupFormName is { } missing
-                    ? $"No startup form found: {missing}"
-                    : HexIDE.Runtime.Interpreter.BasicInterpreter.NoStartupObject;
-                return;
-            }
-
-            Project = project;
-        }
+        // The IDE's own loader, so the made program has every form and module F5 had, read in the same code page (#1062).
+        // It used to read the forms alone, into a list the run never saw, and no module at all.
+        var project = new ProjectLoader().LoadAsync(projectPath, new NullErrorSink()).GetAwaiter().GetResult().Project;
+        if (!project.StartsAtSubMain && project.StartupForm == null)
+            return (null, project.StartupFormName is { } missing
+                ? $"No startup form found: {missing}"
+                : HexIDE.Runtime.Interpreter.BasicInterpreter.NoStartupObject);
+        return (project, null);
     }
 
     private class NullErrorSink : IDeserializeErrorSink

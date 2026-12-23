@@ -248,19 +248,36 @@ public class ResetPromptTests : IDisposable
         return pane.FindControl<TextEditor>("TextEditor")!;
     }
 
-    private void AcceptChoiceSnippet(TextEditor editor, int offset)
+    private void AcceptChoiceSnippet(TextEditor editor, int offset, string snippet = "${1|Hide,Show|}$0")
     {
         lsp.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns(
             [
-                new CompletionItem("Unload", CompletionItemKind.Snippet, InsertText: "${1|Hide,Show|}$0", InsertTextFormat: 2),
+                new CompletionItem("Unload", CompletionItemKind.Snippet, InsertText: snippet, InsertTextFormat: 2),
                 new CompletionItem("UnloadForm", CompletionItemKind.Function),
             ]);
         editor.CaretOffset = offset + "Unload".Length;
         PressCompleteWord();
         CompletionLists(editor).Should().ContainSingle();
+        PressTab();
+    }
+
+    private void PressTab()
+    {
         windows[^1].KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         windows[^1].KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private void AssertTabEditsNormally(TextEditor editor)
+    {
+        var before = editor.Document.Text;
+        answer = new();
+        PressTab();
+        CompletionLists(editor).Count().Should().Be(0, "Tab should not reopen a snippet choice picker");
+        editor.Document.Text.Should().NotBe(before, "Tab should insert indentation");
+        Prompts().Should().Be(2);
+        Answer(MessageBoxResult.Cancel);
+        editor.Document.Text.Should().Be(before);
     }
 
     [AvaloniaTheory]
@@ -574,6 +591,88 @@ public class ResetPromptTests : IDisposable
         Answer(MessageBoxResult.Cancel);
 
         openWhenAsked.Should().Be(0);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("${1:${2|Hide,Show|}} $1$0")]
+    [InlineData("${1:${2|Hide,Show|}}$0")]
+    public async Task Cancel_ends_a_snippet_committed_at_the_breakpoint(string snippet)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        await StartInterpreterAtBreakpoint(vm, debugger);
+        var before = vm.Document.Text;
+        var offset = InCode(vm);
+        AcceptChoiceSnippet(editor, offset, snippet);
+        Prompts().Should().Be(1);
+        Answer(MessageBoxResult.Cancel);
+
+        AssertRunAfterAnswer(debugger, reset: false);
+        vm.Document.Text.Should().Be(before);
+        AssertTabEditsNormally(editor);
+    }
+
+    // Guard rows, the same on main: after OK the edit stands, so the snippet is still there to fill in, its links included.
+    [AvaloniaTheory]
+    [InlineData("Debug.Print Abs($0): Unload", "Debug.Print Abs(4): Unload")]
+    [InlineData("Debug.Print ${1:x}+$1: Unload$0", "Debug.Print 4+4: Unload")]
+    public async Task After_OK_a_snippet_committed_at_the_breakpoint_can_be_filled_in(string snippet, string filled)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var editor = Show(vm);
+        await StartInterpreterAtBreakpoint(vm, debugger);
+        var before = vm.Document.Text;
+        var offset = InCode(vm);
+        AcceptChoiceSnippet(editor, offset, snippet);
+        Prompts().Should().Be(1);
+        Answer(MessageBoxResult.Ok);
+
+        editor.TextArea.Focus();
+        windows[^1].KeyTextInput("4");
+        Dispatcher.UIThread.RunJobs();
+
+        vm.Document.Text.Should().Be(before.Remove(offset, "Unload".Length).Insert(offset, filled));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(MessageBoxResult.Cancel, false)]
+    [InlineData(MessageBoxResult.Ok, false)] // Guard row, the same on main: the link carries the edit to the other field.
+    [InlineData(MessageBoxResult.Cancel, true)]
+    [InlineData(MessageBoxResult.Ok, true)] // The same, with the snippet in the other pane from the edit.
+    [InlineData(MessageBoxResult.None, false)] // The prompt closed with no button pressed counts as Cancel.
+    public async Task Cancel_ends_a_snippet_that_was_active_before_the_run_and_OK_keeps_it(MessageBoxResult result, bool split)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        var primary = Show(vm);
+        var snippetEditor = split ? Split() : primary;
+        snippetEditor.TextArea.Focus();
+        var offset = InCode(vm);
+        AcceptChoiceSnippet(snippetEditor, offset, "Debug.Print ${1|1,2|}+${2:${3:3}}+$1: Unload$0");
+        var before = vm.Document.Text;
+        before.Should().Contain("Debug.Print 1+3+1: Unload Me");
+        await StartInterpreterAtBreakpoint(vm, debugger);
+        snippetEditor.TextArea.Selection.GetText().Should().Be("1");
+
+        var field = offset + "Debug.Print ".Length;
+        if (split)
+        {
+            primary.TextArea.Focus();
+            primary.Select(field, 1);
+        }
+        windows[^1].KeyTextInput("4");
+        Dispatcher.UIThread.RunJobs();
+        Prompts().Should().Be(1);
+        Answer(result);
+
+        var reset = result == MessageBoxResult.Ok;
+        AssertRunAfterAnswer(debugger, reset);
+        vm.Document.Text.Should().Be(reset ? before.Replace("1+3+1", "4+3+4", StringComparison.Ordinal) : before);
+        if (reset) return;
+        snippetEditor.TextArea.Focus();
+        AssertTabEditsNormally(snippetEditor);
     }
 
     [AvaloniaFact]

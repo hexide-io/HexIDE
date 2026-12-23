@@ -20,6 +20,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     private readonly VBColor backColor;
     internal string AccessKeys { get; private set; } = "";
     internal bool DisplayAsDefault { get; private set; }
+    internal VBUserControl? SavedAmbientContainer { get; set; }
     private readonly Ambient ambient;
     private readonly Extender extender;
     private int extenderSlot;
@@ -189,7 +190,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
                 if (!IsShown() || Context is not { } context)
                     return;
                 context.ShowControls();
-                context.ExecuteSubIf("UserControl_Show", null, IsShown);
+                context.RaiseUserControlShow(IsShown);
             });
         }
     }
@@ -389,24 +390,32 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         private static VBRunTimeException MissingMember() => new(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
     }
 
-    private sealed class Ambient(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag
+    internal sealed class Ambient(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag
     {
 
         public void Call(string method, List<Vb6Value> args) => throw new NotImplementedException($"Ambient.{method}");
         public bool TryGetProperty(string name, out Vb6Value value)
         {
-            var host = FindHost(name);
-            if (name.Equals("DisplayAsDefault", StringComparison.OrdinalIgnoreCase))
+            var member = name.ToLowerInvariant();
+            var mdi = owner.ambientForm?.ClassDef.IsMdiForm == true;
+            // #7699 measured only these members in the MDIForm Toolbar and the ControlContainer on a form.
+            var measured = member is "backcolor" or "forecolor" or "font" or "displayname" or "usermode"
+                or "scaleunits" or "textalign" or "uidead" or "palette";
+            var inFormHolder = measured && IsInFormHolder();
+            var host = inFormHolder ? owner.ambientForm?.FormWindow : FindHost(name);
+            if (member == "displayasdefault")
             {
                 value = new Vb6Value(owner.DisplayAsDefault);
                 return true;
             }
-            if (host is null)
+            if (host is null || mdi && !measured)
                 throw new NotImplementedException($"Ambient.{name} without a supported UserControl or form host is not implemented (#7699)");
-            value = name.ToLowerInvariant() switch
+            value = member switch
             {
                 "backcolor" => new Vb6Value((long)(AttachedProperties.GetBackColor(host)
                     ?? throw new NotImplementedException("Ambient.BackColor is not implemented (#7699)")).ToOle()),
+                // The MDIForm exposes no ForeColor of its own. Its Toolbar's Ambient uses vbWindowText (#7699).
+                "forecolor" when mdi => new Vb6Value((long)unchecked((int)0x80000008)),
                 "forecolor" => new Vb6Value((long)(AttachedProperties.GetForeColor(host)
                     ?? throw new NotImplementedException("Ambient.ForeColor is not implemented (#7699)")).ToOle()),
                 "font" => new Vb6Value(ControlFont.Get(host)),
@@ -420,8 +429,9 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
                 "textalign" => new Vb6Value(0),
                 "scaleunits" => new Vb6Value("Twip"),
                 "showgrabhandles" or "showhatching" => new Vb6Value(false),
-                "uidead" when IsFormHost() => new Vb6Value(false),
-                "righttoleft" when IsFormHost() && !owner.ambientRightToLeft && host.FlowDirection == FlowDirection.LeftToRight => new Vb6Value(false),
+                "uidead" when mdi || inFormHolder || IsToolbarOnForm() || IsFormHost() => new Vb6Value(false),
+                "righttoleft" when IsFormHost() => !owner.ambientRightToLeft && host.FlowDirection == FlowDirection.LeftToRight
+                    ? new Vb6Value(false) : throw new NotImplementedException($"Ambient.{name} is not implemented (#7589)"),
                 "usermode" => new Vb6Value(true),
                 "supportsmnemonics" or "messagereflect" => new Vb6Value(true),
                 // Each read is another object: `Ambient.Palette Is Ambient.Palette` is False (measured, oracle PR #7721).
@@ -430,6 +440,14 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
             };
             return true;
         }
+
+        private bool IsInFormHolder() => owner.SavedAmbientContainer is { } holder
+            && UserControlContainers.TryGet(owner, "Container", out var current) && ReferenceEquals(current.Value, holder)
+            && ContainerMembers.TryGet(holder, "Container", out var container) && ReferenceEquals(container.Value, owner.ambientForm);
+
+        private bool IsToolbarOnForm() => ContainerMembers.TryGet(owner, "Container", out var container)
+            && container.Value is VBToolbar toolbar
+            && ContainerMembers.TryGet(toolbar, "Container", out var parent) && ReferenceEquals(parent.Value, owner.ambientForm);
 
         // #7581: containers pass through the nearest UserControl or form's ambients.
         private Control? FindHost(string member)

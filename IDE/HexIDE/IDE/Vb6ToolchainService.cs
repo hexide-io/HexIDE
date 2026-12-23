@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using HexIDE.Events;
+using HexIDE.Forms.ViewModels;
 using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Lsp;
@@ -41,7 +42,11 @@ public class Vb6ToolchainService : IVb6ToolchainService
     private readonly ProjectMakers makers;
     private readonly ProjectToolchains toolchains;
     private readonly NetworkOutputConsent networkOutput;
+    private readonly ProgramPlaces places;
     private readonly BuildGuard builds;
+
+    // More than anyone could read before answering, so it's refused rather than cut: what was cut could be what matters.
+    private const int MostSwitchText = 4096;
 
     /// <summary>Whether a build of any kind holds the IDE's <see cref="BuildGuard"/>, a packaged Make's included (#7549).</summary>
     public bool IsBuilding => builds.IsHeld;
@@ -54,8 +59,9 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
     public Vb6ToolchainService(ILspClient lspClient, IEventBus eventBus, IWindowManager windowManager, ILocalizationService localization,
         CodeTrust trust, ProjectRunRecords runRecords, ContributedProjects contributed, NetworkOutputConsent networkOutput,
-        BuildGuard builds)
+        BuildGuard builds, IProjectManager projects)
     {
+        places = new ProgramPlaces(networkOutput, windowManager, localization, projects);
         this.builds = builds;
         this.trust = trust;
         this.networkOutput = networkOutput;
@@ -155,11 +161,53 @@ public class Vb6ToolchainService : IVb6ToolchainService
         // A build that may run the project's code asks about code from outside this computer first, and a No builds nothing
         // (#6812). Run with VB6 asked before it came here, whatever the toolchain declares, since it starts the program; a Yes
         // there is remembered, so this asks again only about a file that arrived since.
-        if (ProjectToolchains.RunsCode(toolchain)
-            && trust.Unapproved(project) is { Count: > 0 } files && !await trust.AskAsync(project.Name, files))
+        if (ProjectToolchains.RunsCode(toolchain) && trust.Unapproved(project) is { Count: > 0 } files)
         {
-            make?.NotMade("permission to build code from outside this computer was declined", false);
+            // The question isn't asked over one already open, so nobody declined this build.
+            if (trust.Asking is not null)
+            {
+                make?.NotMade(CodeTrust.AlreadyAsking, false);
+                return default;
+            }
+            make?.AskingTrust(files);
+            if (!await trust.AskAsync(project.Name, files, forRun ? CodeUse.Run : CodeUse.Build))
+            {
+                make?.NotMade("permission to build code from outside this computer was declined", false);
+                return default;
+            }
+            make?.Reached(MakeOutcomes.Stage.Started);
+        }
+
+        // The project file can also hand the compiler switches of its own, and one can name a file to write, whatever the project
+        // calls its program. So any the toolchain can't vouch for are shown and agreed to, before every build: a Yes isn't kept.
+        IReadOnlyList<string> switches;
+        try
+        {
+            switches = toolchain.SwitchesToAgree(projectFile);
+        }
+        catch (Exception ex)
+        {
+            await ReportThrownAsync(ex, project, make);
             return default;
+        }
+        if (switches.Count > 0)
+        {
+            if (switches.Sum(line => CodeTrust.Whole(line).Length) > MostSwitchText)
+            {
+                make?.NotMade("the project file gives the compiler more switches than the question about them can show", true);
+                await windowManager.MessageBox(
+                    string.Format(_localization.GetString("Str.Dialog.BuildSwitches.TooLong"), CodeTrust.Shown(project.Name),
+                        CodeTrust.Shown(projectFile, most: 1024)),
+                    _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+                return default;
+            }
+            make?.AskingSwitches(switches);
+            if (!await windowManager.ShowDialog(ProgramPlacesViewModel.ForSwitches(project.Name, switches, _localization)))
+            {
+                make?.NotMade("permission to build with the project file's compiler switches was declined", false);
+                return default;
+            }
+            make?.Reached(MakeOutcomes.Stage.Started);
         }
 
         // The program's name comes from the project. VB6 writes it where a path there points when it builds in place, and
@@ -188,19 +236,40 @@ public class Vb6ToolchainService : IVb6ToolchainService
         // A Path32 can name a folder on another computer, and a download can carry the project, so writing there, or
         // starting the program from there, is asked about before anything touches it (#5930). Run asks once, for both.
         if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath,
-                forRun ? NetworkOutputUse.Run : NetworkOutputUse.Make))
+                forRun ? NetworkOutputUse.Run : NetworkOutputUse.Make, make))
         {
             make?.NotMade("permission to make the program in the output folder was declined", false);
             return default;
         }
 
-        if (FileExists(exePath) && !(forRun && IsLastRunExe(projectFile, exePath, toolchain)))
+        // No save dialog showed the path, so a program made outside the project's folder and its group's is asked about, with
+        // the replacing of what's there in the same question. The Yes is kept for that folder.
+        var place = places.Judge(projectFile, exePath);
+        var exists = FileExists(exePath);
+        var replaces = exists && !(forRun && IsLastRunExe(projectFile, exePath, toolchain));
+        var landsIn = Path.GetDirectoryName(place.Lands) ?? place.Lands;
+        if (place.Place == ProgramPlace.Outside && !networkOutput.AllowsOutside(projectFile, landsIn))
         {
-            make?.Asking(exePath);
+            if (!await places.AskAsync([place.Lands], replaces ? [place.Lands] : [], security: true, make))
+            {
+                make?.NotMade("permission to make the program outside the project's folder was declined", false);
+                return default;
+            }
+            networkOutput.GrantOutside(projectFile, landsIn);
+        }
+        else if (replaces)
+        {
+            // Away from the project's folder the question gives the whole path, and only a person answers it.
+            var away = place.Place != ProgramPlace.Inside;
+            if (away)
+                make?.AskingPlaces([exePath]);
+            else
+                make?.Asking(exePath);
             if (await windowManager.MessageBox(
-                    string.Format(_localization.GetString("Str.FilePicker.ReplaceExisting"), Path.GetFileName(exePath)),
+                    string.Format(_localization.GetString("Str.FilePicker.ReplaceExisting"),
+                        away ? CodeTrust.Shown(exePath, most: 1024) : Path.GetFileName(exePath)),
                     buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
-                    layout: MessageBoxLayout.SecondButtonDefault) != MessageBoxResult.Yes)
+                    layout: MessageBoxLayout.SecondButtonDefault | (away ? MessageBoxLayout.SecurityPrompt : 0)) != MessageBoxResult.Yes)
             {
                 make?.NotMade($"replacing {exePath} was declined", false);
                 return default;
@@ -213,8 +282,18 @@ public class Vb6ToolchainService : IVb6ToolchainService
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         await Task.Delay(150);
 
-        // Read last, just before VB6 starts, so nothing the IDE does first can put a file there unseen.
-        var before = FileExists(exePath) ? new ProgramBefore(true, HashOf(exePath)) : new ProgramBefore(false, null);
+        // Read last, just before VB6 starts, so nothing the IDE does first can put a file there unseen. Judged again before it's
+        // read, too: the folder can have become a link since the question, or a file come that nobody agreed to replace.
+        var moved = places.Judge(projectFile, exePath) != place;
+        var before = !moved && FileExists(exePath) ? new ProgramBefore(true, HashOf(exePath)) : new ProgramBefore(false, null);
+        if (moved || before.Existed && !exists)
+        {
+            make?.NotMade($"where {exePath} leads, or what is there, changed after it was asked about, so nothing was written", true);
+            await windowManager.MessageBox(
+                string.Format(_localization.GetString("Str.Dialog.ProgramPlace.Changed"), CodeTrust.Shown(exePath, most: 1024)),
+                _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            return default;
+        }
 
         string? recovery = null;
         ToolchainResult? outcome;
@@ -223,7 +302,10 @@ public class Vb6ToolchainService : IVb6ToolchainService
             if (forRun && selected is not null && toolchain.Availability != ToolchainAvailability.Installed)
                 return (null, true);
             make?.Reached(MakeOutcomes.Stage.Writing);
-            outcome = await toolchain.BuildAsync(new ToolchainBuildRequest(project, projectFile, exePath, null, path => recovery = path));
+            outcome = await toolchain.BuildAsync(new ToolchainBuildRequest(project, projectFile, exePath, null, path => recovery = path)
+            {
+                AgreedSwitches = switches,
+            });
         }
         catch (Exception ex)
         {
@@ -307,7 +389,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
     private async Task SettleMadeAsync(MakeOutcomes.Make make, ProjectDefinition project, string exePath, string projectFile,
         ProgramBefore before)
     {
-        if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath, NetworkOutputUse.Make))
+        if (!await networkOutput.MayUseAsync(windowManager, _localization, project, exePath, NetworkOutputUse.Make, make))
         {
             make.NotMade($"the build finished, but {Path.GetDirectoryName(exePath)} now leads to another computer and reading it "
                 + "there was declined, so what the build wrote wasn't checked", false);

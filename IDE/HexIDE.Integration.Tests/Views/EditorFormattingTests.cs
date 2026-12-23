@@ -19,6 +19,7 @@ using HexIDE.Forms.ViewModels.Options;
 using HexIDE.IDE;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
+using HexIDE.Tests.Infrastructure;
 using HexIDE.Themes;
 
 namespace HexIDE.Integration.Tests.Views;
@@ -42,7 +43,7 @@ public sealed class EditorFormattingTests
     [InlineData(false)]
     public void ConfirmAppliesAndCancelDiscardsColorsAndFont(bool confirm)
     {
-        var directory = Path.Combine(Path.GetTempPath(), "hexide-format-" + Guid.NewGuid());
+        var directory = Path.Combine(TestRunDirectory.Root, "hexide-format-" + Guid.NewGuid());
         Directory.CreateDirectory(directory);
         var themes = new ThemeService(directory);
         themes.Apply("Classic");
@@ -108,7 +109,7 @@ public sealed class EditorFormattingTests
     [AvaloniaFact]
     public void PageReadsPerThemeOverridesAndResetRestoresFallbackOnlyForCurrentTheme()
     {
-        var directory = Path.Combine(Path.GetTempPath(), "hexide-format-" + Guid.NewGuid());
+        var directory = Path.Combine(TestRunDirectory.Root, "hexide-format-" + Guid.NewGuid());
         Directory.CreateDirectory(directory);
         var themes = new ThemeService(directory);
         themes.Apply("Classic");

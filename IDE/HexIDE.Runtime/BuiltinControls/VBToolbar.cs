@@ -258,6 +258,8 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             Canvas.SetTop(visual, Buttons.Top(item) / 15);
             if (visual is Button button)
             {
+                // A Toolbar never takes the focus, so ActiveControl in ButtonClick is still the control being worked in (measured).
+                button.Focusable = false;
                 button.Padding = new Thickness(0);
                 button.MinWidth = 0;
                 button.MinHeight = 0;
@@ -536,8 +538,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             "allowcustomize" => new(allowCustomize),
             "showtips" => new(showTips),
             "wrappable" => new(wrappable),
-            // #7691: whether Enabled reads through a disabled container is unmeasured for a Toolbar (#7537).
-            "enabled" => new(IsEnabled),
+            "enabled" => new(VBEnabled.Get(this)),
             // pb3: once sized by buttons, the bar's reads match its buttons' HIMETRIC sizes.
             "buttonwidth" => new(HasHadButtons ? ToolbarItems.ReadHimetricTwips(ButtonWidth) : ButtonWidth),
             "buttonheight" => new(ReadButtonHeight()),

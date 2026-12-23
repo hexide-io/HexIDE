@@ -117,7 +117,7 @@ public static class ComponentNaming
         IEnumerable<ComponentInstance> formComponents)
     {
         if (string.IsNullOrEmpty(proposed) || !ProjectNaming.IsValidName(proposed)
-            || target.BaseClass.Role == ComponentRole.Form || !HasNoIndex(target)
+            || target.BaseClass.PinnedRole() == ComponentRole.Form || !HasNoIndex(target)
             || string.Equals(target.GetPropertyOrDefault(VBProperties.NameProperty), proposed, StringComparison.OrdinalIgnoreCase)
             || PreservedNames(formComponents).Contains(proposed, StringComparer.OrdinalIgnoreCase))
             return null;
@@ -128,7 +128,7 @@ public static class ComponentNaming
 
     internal static int? JoiningIndex(ComponentInstance target, string proposed, IEnumerable<ComponentInstance> formComponents)
     {
-        if (target.BaseClass.Role == ComponentRole.Form || !HasNoIndex(target)
+        if (target.BaseClass.PinnedRole() == ComponentRole.Form || !HasNoIndex(target)
             || PreservedNames(formComponents).Contains(proposed, StringComparer.OrdinalIgnoreCase))
             return null;
         var holders = Holders(target, proposed, formComponents);
@@ -193,7 +193,7 @@ public static class ComponentNaming
     }
 
     /// <summary>The names on the <c>Begin</c> lines of every block preserved on <paramref name="formComponents"/>.</summary>
-    private static IEnumerable<string> PreservedNames(IEnumerable<ComponentInstance> formComponents) =>
+    internal static IEnumerable<string> PreservedNames(IEnumerable<ComponentInstance> formComponents) =>
         formComponents.SelectMany(c => c.PreservedChildSubtrees).SelectMany(preserved => NamesDeclaredBy(preserved.Text));
 
     /// <summary>The names of the controls a preserved block declares: its own, and those nested in it.</summary>

@@ -31,7 +31,10 @@ public static class AvaloniaMethodsInteroperability
         }),
         ["Clear"] = new(0, 0, (c, _) =>
         {
-            ((ItemsControl)c).Items.Clear();
+            if (c is VBComboBox combo)
+                combo.ClearFromCode();
+            else
+                ((ItemsControl)c).Items.Clear();
             return Vb6Value.Nothing;
         }),
     };
@@ -92,7 +95,7 @@ public static class AvaloniaMethodsInteroperability
             return RuntimeDrawing.Call(c, method, args);
         if (c is not VBUserControl && RuntimeScale.Of(c) is not null && RuntimeScale.IsConversion(method))
             return RuntimeScale.ConvertUnits(c, method, args);
-        if (c is VBMSFlexGrid grid) return FlexGridMembers.Call(grid, method, args);
+        if (c is VBMSFlexGrid grid) return FlexGridMembers.Call(grid, method, args, receiver is { } held && RuntimeScale.IsLateBound(held));
 
         if (c is VBMonthView monthView && (Components.InBox.MonthViewComponentClass.Instance.Member(method) is not null
             || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase)))
@@ -102,8 +105,9 @@ public static class AvaloniaMethodsInteroperability
         }
         if (c is VBListView listView && Components.InBox.ListViewComponentClass.Instance.Member(method) is not null)
             return listView.CallMember(method, args);
-        if (c is VBUpDown && (method.Equals("OLEDrag", StringComparison.OrdinalIgnoreCase)
-                              || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase)))
+        if (c is VBImageList or VBFlatScrollBar or VBUpDown && method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase))
+            throw Components.InBox.InBoxComponentClass.AboutBoxRefusal(VB6BuiltIns.ControlTypeName(c));
+        if (c is VBUpDown && method.Equals("OLEDrag", StringComparison.OrdinalIgnoreCase))
             throw new NotImplementedException($"UpDown {method} is not implemented (#1093)");
         if (c is VBAnimation animation && method.ToLowerInvariant() is "open" or "play" or "stop" or "close" or "oledrag" or "aboutbox")
             return animation.Call(method, args);
@@ -111,14 +115,18 @@ public static class AvaloniaMethodsInteroperability
         {
             if (method.Equals("SetFocus", StringComparison.OrdinalIgnoreCase))
                 throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-            if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase) && args.Count == 0)
+            if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase))
             {
+                if (args.Count != 0)
+                {
+                    var error = VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment;
+                    if (receiver is { } flatReceiver && !ExpressionExecutor.IsLateBoundMemberRead(flatReceiver))
+                        throw new VBCompileErrorException(error.Description);
+                    throw new VBRunTimeException(error);
+                }
                 c.InvalidateVisual();
                 return Vb6Value.Nothing;
             }
-            if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase)
-                || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase))
-                throw new NotImplementedException($"FlatScrollBar {method} is not implemented (#1097)");
         }
         if (c is VBDTPicker && (method.Equals("OLEDrag", StringComparison.OrdinalIgnoreCase)
                                 || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase)))
@@ -126,7 +134,8 @@ public static class AvaloniaMethodsInteroperability
         if (c is VBMaskEdBox && Components.InBox.MaskedEdBoxComponentClass.Instance.Member(method) is not null)
             throw VBMaskEdBox.Refused(method);
         if (c is VBTimer)
-            TimerMembers.RefuseMethod(method);
+            throw TimerMembers.MethodError(method, args.Count,
+                receiver is { } timerReference && ExpressionExecutor.IsLateBoundMemberRead(timerReference));
 
         if (c is VBTabStrip strip && TabStripMembers.IsOwn(method))
         {
@@ -392,6 +401,14 @@ public static class AvaloniaMethodsInteroperability
             var owner = args.Count > 1 && !args[1].IsMissing ? args[1].Value as VbObject : callingForm;
             await program.ShowModal(view, owner is { FormLoaded: true, FormWindow: IRuntimeFormView { NativeWindow: { IsVisible: true } window } }
                 ? window : null);
+            return Vb6Value.Nothing;
+        }
+        // Early-bound, late-bound and as a statement alike. A Validate that cancels is 380 (measured, #7947).
+        if (FormRoot.View(c) is { } validated && args.Count == 0
+            && method.Equals("ValidateControls", StringComparison.OrdinalIgnoreCase))
+        {
+            if (await FocusMoves.Refuses(validated.Context))
+                throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
             return Vb6Value.Nothing;
         }
         return Call(c, method, args, receiver);

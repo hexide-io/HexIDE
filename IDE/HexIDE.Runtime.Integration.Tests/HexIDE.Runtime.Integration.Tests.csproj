@@ -64,6 +64,7 @@
 
     <!-- Redirect before any test can read or write the contributor's IDE profile (#3805). -->
     <ItemGroup>
+        <Compile Include="..\HexIDE.Tests\Infrastructure\TestRunDirectory.cs" Link="Infrastructure\TestRunDirectory.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\TemporaryProfile.cs" Link="Infrastructure\TemporaryProfile.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\TemporaryProfileTests.cs" Link="Infrastructure\TemporaryProfileTests.cs" />
     </ItemGroup>

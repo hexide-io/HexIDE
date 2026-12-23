@@ -46,7 +46,7 @@ public sealed class VBMonthView : Control, ICSharpPropertyBag, ICSharpProxy
 
     private void RootPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!ReferenceEquals(e.Source, this)) return;
+        if (!ReferenceEquals(e.Source, this) || !AvaloniaInterop.FocusMoves.MayPress(this, e)) return;
         try { Press(e); }
         catch (NotImplementedException error) when (this.FindLogicalAncestorOfType<VBFormRuntime>() is { } form)
         {
@@ -308,10 +308,14 @@ public sealed class VBMonthView : Control, ICSharpPropertyBag, ICSharpProxy
         get { state.TryGetProperty("Value", out var result); return result; }
     }
 
-    // #7691: whether Enabled reads through a disabled container is unmeasured for a MonthView (#7537).
     public bool TryGetProperty(string name, out Vb6Value result)
     {
         RefusePending(name);
+        if (name.Equals("Enabled", StringComparison.OrdinalIgnoreCase))
+        {
+            result = new Vb6Value(VBEnabled.Get(this));
+            return true;
+        }
         return state.TryGetProperty(name, out result);
     }
 
@@ -319,7 +323,12 @@ public sealed class VBMonthView : Control, ICSharpPropertyBag, ICSharpProxy
     {
         RefusePending(name);
         var changed = state.TrySetProperty(name.StartsWith("VisibleDays(", StringComparison.OrdinalIgnoreCase) ? "VisibleDays" : name, value);
-        if (changed) InvalidateVisual();
+        if (changed)
+        {
+            if (name.Equals("Enabled", StringComparison.OrdinalIgnoreCase))
+                IsEnabled = (bool)Read("Enabled").Value!;
+            InvalidateVisual();
+        }
         return changed;
     }
 

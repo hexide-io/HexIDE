@@ -7,7 +7,7 @@ namespace HexIDE.Runtime.ProjectElements;
 ///
 /// Flags, because a form can be unreproducible in more than one way at once — <c>Splash Screen.frm</c> is
 /// both nested inside containers and carrying binary content HexIDE cannot re-emit. Everything that records
-/// a cause ORs it in; nothing ever clears one.
+/// a cause ORs it in. Only a reload clears one, since the file is read again.
 /// </summary>
 [System.Flags]
 public enum UnfaithfulSaveCause

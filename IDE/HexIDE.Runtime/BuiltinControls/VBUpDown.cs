@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -38,6 +39,12 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
     public VBUpDown()
     {
         Focusable = true;
+        // Tab and SetFocus give an UpDown the focus, and a click doesn't (measured).
+        AddHandler(GettingFocusEvent, (_, e) =>
+        {
+            if (e.NavigationMethod == NavigationMethod.Pointer)
+                e.TryCancel();
+        });
         repeat.Tick += (_, _) =>
         {
             repeat.Interval = TimeSpan.FromSeconds(0.11);
@@ -49,7 +56,6 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
     private void Press(PointerPressedEventArgs e)
     {
         if (!IsEffectivelyEnabled || e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
-        Focus();
         var point = e.GetPosition(this);
         pressedUp = Horizontal ? point.X >= Bounds.Width / 2 : point.Y < Bounds.Height / 2;
         e.Pointer.Capture(this);
@@ -153,6 +159,8 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
 
     internal void LoadProperties(List<(string Property, Vb6Value Value)> properties)
     {
+        // The saved bag uses main's English coercion, including its group and currency forms (#7644).
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
         foreach (var (name, value) in properties)
             switch (name.ToLowerInvariant())
             {
@@ -188,6 +196,7 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
         if (string.IsNullOrEmpty(name)) return;
         buddy = controls.All.FirstOrDefault(c => string.Equals(VBProps.GetName(c), name, StringComparison.OrdinalIgnoreCase));
         if (buddy is null) return;
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
         autoBuddy = properties.Any(p => p.Property == "AutoBuddy" && Long(p.Value) != 0);
         syncBuddy = properties.Any(p => p.Property == "SyncBuddy" && Long(p.Value) != 0);
         var dispatch = properties.FirstOrDefault(p => p.Property == "BuddyProperty").Value;
@@ -208,7 +217,9 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
             "buddycontrol" => new Vb6Value(buddy is null ? "" : VBProps.GetName(buddy) ?? ""),
             "buddyproperty" => new Vb6Value(""), "enabled" => new Vb6Value(VBEnabled.Get(this)),
             "oledropmode" => new Vb6Value((long)dropMode), "acceleration" => new Vb6Value(acceleration),
-            "hwnd" or "oledrag" or "aboutbox" => throw Unimplemented(name),
+            "hwnd" => throw new NotImplementedException("UpDown hWnd is not implemented (#1081)"),
+            "oledrag" => throw Unimplemented(name),
+            "aboutbox" => throw InBoxComponentClass.AboutBoxRefusal("UpDown"),
             _ => default,
         };
         return name.ToLowerInvariant() is "value" or "min" or "max" or "increment" or "wrap" or "alignment" or "orientation"
@@ -270,7 +281,8 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
                 autoBuddy = automatic;
                 break;
             case "hwnd": throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
-            case "oledrag" or "aboutbox": throw Unimplemented(name);
+            case "oledrag": throw Unimplemented(name);
+            case "aboutbox": throw InBoxComponentClass.AboutBoxRefusal("UpDown");
             default: return false;
         }
         return true;

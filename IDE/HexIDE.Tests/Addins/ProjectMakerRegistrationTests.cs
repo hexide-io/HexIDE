@@ -352,6 +352,7 @@ public sealed class ProjectMakerRegistrationTests : IdeCompositionTestBase
         public IDisposable RegisterProjectType(AddinProjectType type) => types.RegisterProjectType(type);
         public IDisposable RegisterToolchain(string projectType, IProjectToolchain toolchain) => types.RegisterToolchain(projectType, toolchain);
         public IDisposable RegisterResources(Uri dictionary) => inner.RegisterResources(dictionary);
+        public IDisposable RegisterLook(AddinLook look) => inner.RegisterLook(look);
         public IDisposable RegisterLanguagePacks(Uri folder) => inner.RegisterLanguagePacks(folder);
         public IDisposable RegisterDesignerPictures(Func<IDesignerDrawingSurface, IDesignerPictures> pictures) =>
             inner.RegisterDesignerPictures(pictures);

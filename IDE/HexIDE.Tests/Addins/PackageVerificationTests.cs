@@ -743,4 +743,110 @@ public sealed class PackageVerificationTests : IDisposable
         r.IsVerified.Should().BeTrue(r.Error ?? "");
         r.UnrecognisedRootFingerprint.Should().BeNull();
     }
+
+    // ── A root HexIDE has retired (#6360) ──────────────────────────────────────────────────────────────────────
+
+    private PackageVerificationResult VerifyWithRetired(string pkg, params string[] retiredRoots) =>
+        PackageVerifier.ExplainRetiredRoot(PackageVerification.Verify(pkg, _rootPub, _firstPartyPub),
+            retiredRoots.Select(PackageCrypto.KeyFingerprint).ToArray());
+
+    [Fact]
+    public void A_package_signed_under_a_retired_root_is_refused_and_says_so()
+    {
+        var retired = NewTrust("retired");
+        var pkg = PackUnder(retired, "retired-pkg");
+        var before = PackageVerification.Verify(pkg, _rootPub, _firstPartyPub);
+
+        var r = PackageVerifier.ExplainRetiredRoot(before, [PackageCrypto.KeyFingerprint(RootOf(retired))]);
+
+        r.Verdict.Should().Be(PackageVerdict.Untrusted);
+        r.UnrecognisedRootIsRetired.Should().BeTrue();
+        r.Error.Should().Contain("retired");
+        (r with { UnrecognisedRootIsRetired = false, Error = before.Error }).Should().Be(before, "only the explanation differs");
+    }
+
+    [Fact]
+    public void Another_root_is_not_called_retired()
+    {
+        var foreign = NewTrust("foreign");
+        var pkg = PackUnder(foreign, "foreign-pkg");
+
+        var r = VerifyWithRetired(pkg, RootOf(NewTrust("retired")));
+
+        r.UnrecognisedRootFingerprint.Should().Be(PackageCrypto.KeyFingerprint(RootOf(foreign)));
+        r.UnrecognisedRootIsRetired.Should().BeFalse();
+        r.Error.Should().Contain("a root this HexIDE doesn't carry");
+    }
+
+    [Fact]
+    public void A_copied_retired_root_key_is_not_called_retired()
+    {
+        var retired = RootOf(NewTrust("retired"));
+        var pkg = PackUnder(NewTrust("forger"), "borrowed-retired");
+        CarryRoot(pkg, retired);
+
+        var r = VerifyWithRetired(pkg, retired);
+
+        r.Verdict.Should().Be(PackageVerdict.Untrusted);
+        r.UnrecognisedRootIsRetired.Should().BeFalse("the chain doesn't verify under the root it claims");
+        r.Error.Should().Contain("intermediate signature invalid");
+    }
+
+    [Fact]
+    public void A_changed_package_under_a_retired_root_reports_the_change()
+    {
+        var retired = NewTrust("retired");
+        var pkg = PackUnder(retired, "retired-changed");
+        File.WriteAllBytes(Path.Combine(pkg, "MyAddin.dll"), [9, 9, 9]);
+
+        var r = VerifyWithRetired(pkg, RootOf(retired));
+
+        r.UnrecognisedRootIsRetired.Should().BeFalse();
+        r.Error.Should().Contain("hash mismatch");
+    }
+
+    [Fact]
+    public void A_verified_package_stays_verified_even_if_its_root_is_listed_as_retired()
+    {
+        var r = VerifyWithRetired(_pkg, _rootPub);
+
+        r.IsVerified.Should().BeTrue(r.Error ?? "");
+        r.UnrecognisedRootIsRetired.Should().BeFalse("the list explains refusals and decides nothing");
+    }
+
+    // Consent recorded while the root was still trusted must not carry the package past the refusal.
+    [Fact]
+    public void A_package_signed_under_a_retired_root_never_loads()
+    {
+        var retired = NewTrust("retired");
+        var addins = Path.Combine(_root, "retired-addins");
+        Directory.CreateDirectory(addins);
+        var pkg = Path.Combine(addins, "pkg");
+        Directory.Move(PackUnder(retired, "retired-load"), pkg);
+        var trusted = PackageVerification.Verify(pkg, RootOf(retired));
+        trusted.IsVerified.Should().BeTrue("it was a good package while its root was trusted");
+        var consent = new ConsentStore(Path.Combine(_root, "retired-consent.json"));
+        consent.Record("com.test.addin", trusted.PublisherId ?? "", trusted.ManifestHash!, ConsentDecisions.Allow);
+        var verifier = Substitute.For<IPackageVerifier>();
+        verifier.Verify(Arg.Any<string>()).Returns(call => VerifyWithRetired(call.Arg<string>(), RootOf(retired)));
+        using var registry = new AddinRegistry(
+            verifier, Substitute.For<ISettingsService>(), Substitute.For<IDeveloperModeService>(),
+            Substitute.For<IWindowManager>(), Substitute.For<ILocalizationService>(), consent,
+            new RevocationStore(rootPub: null, Path.Combine(_root, "retired-revocations")),
+            Path.Combine(_root, "retired-addins.json"), addins);
+
+        registry.LoadAll(Substitute.For<IHexIdeHost>());
+
+        registry.GetStatus(pkg).Should().Be(AddinStatus.Untrusted);
+        registry.GetAll().Should().ContainSingle().Which.UnrecognisedRootIsRetired.Should().BeTrue("the UI reads it from here");
+    }
+
+    [Fact]
+    public void The_shipped_retired_roots_are_whole_fingerprints_and_never_the_trusted_root()
+    {
+        TrustAnchors.RetiredRootFingerprints.Should().OnlyHaveUniqueItems().And.NotContain(TrustAnchors.RootFingerprint!);
+        TrustAnchors.RetiredRootFingerprints.Should().AllSatisfy(fingerprint =>
+            fingerprint.Should().MatchRegex("^([0-9A-F]{4} ){15}[0-9A-F]{4}$", "an entry in another form would never match"));
+        TrustAnchors.RootFingerprint.Should().MatchRegex("^([0-9A-F]{4} ){15}[0-9A-F]{4}$");
+    }
 }

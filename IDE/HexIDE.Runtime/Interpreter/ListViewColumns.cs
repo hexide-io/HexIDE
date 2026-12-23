@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using HexIDE.Runtime.BuiltinControls;
 
 namespace HexIDE.Runtime.Interpreter;
 
@@ -42,10 +43,11 @@ internal abstract class ListViewTextObject : ICSharpAsyncProxy, ICSharpPropertyB
     }
 }
 
-internal abstract class ListViewTextCollection<T> : ICSharpAsyncProxy, ICSharpPropertyBag, INamedParameterSource, IListViewCollection
+internal abstract class ListViewTextCollection<T> : ICSharpAsyncProxy, ICSharpPropertyBag, INamedParameterSource, IListViewCollection, IIndexedControlCollection
     where T : ListViewTextObject
 {
     internal List<T> Entries { get; } = [];
+    private int changes;
     protected abstract IReadOnlyList<string> AddParameters { get; }
     protected abstract T Create(List<Vb6Value> args, int at);
     internal virtual void Alive() { }
@@ -64,6 +66,11 @@ internal abstract class ListViewTextCollection<T> : ICSharpAsyncProxy, ICSharpPr
     public Vb6Value Item(IReadOnlyList<Vb6Value> args) => args.Count == 1
         ? new Vb6Value(Entries[Position(args[0])])
         : throw new NotImplementedException("ListView collection argument count is unmeasured (#1085)");
+    IEnumerable<Vb6Value> IIndexedControlCollection.EnumerateByIndex()
+    {
+        Alive();
+        return ControlCollectionEnumeration.ByIndex(Entries, () => changes);
+    }
     void ICSharpProxy.Call(string method, List<Vb6Value> args) => throw new InvalidOperationException("Await ListView calls");
     public Task<Vb6Value?> CallAsync(string method, List<Vb6Value> args)
     {
@@ -84,6 +91,7 @@ internal abstract class ListViewTextCollection<T> : ICSharpAsyncProxy, ICSharpPr
                 item.Key = key;
                 item.Text = ListViewItems.Argument(args, 2).IsMissing ? "" : ListViewItems.Text(args[2], allowInteger42: false);
                 Entries.Insert(at, item);
+                changes++;
                 Added(item, at);
                 result = new Vb6Value(item);
                 break;
@@ -91,6 +99,7 @@ internal abstract class ListViewTextCollection<T> : ICSharpAsyncProxy, ICSharpPr
                 var removed = Entries[Position(args[0])];
                 Removing(removed);
                 Entries.Remove(removed);
+                changes++;
                 break;
             case "clear":
                 foreach (var entry in Entries.ToArray())
@@ -130,7 +139,7 @@ internal sealed class ListViewColumns(Action? changed = null, Func<Vb6Value, Vb6
     {
         var column = new ListViewColumn(this);
         if (!ListViewItems.Argument(args, 3).IsMissing)
-            column.TrySetProperty("Width", args[3]);
+            column.SetWidth(args[3], adding: true);
         if (!ListViewItems.Argument(args, 4).IsMissing)
         {
             var alignment = ListViewItems.Enum(args[4], 2);
@@ -184,6 +193,30 @@ internal sealed class ListViewColumn(ListViewColumns columns) : ListViewTextObje
     }
     private int Index() => columns.Entries.IndexOf(this) is var at && at >= 0 ? at
         : throw new NotImplementedException("Removed ColumnHeader geometry/index is unmeasured (#1085)");
+
+    internal void SetWidth(Vb6Value value, bool adding)
+    {
+        if (value.IsNull)
+            throw new VBRunTimeException(adding ? VBStandardError.TypeMismatch : VBStandardError.InvalidUseOfNull);
+
+        var number = value.Type == Vb6Value.ValueType.String ? VB6BuiltIns.ToNum(value)
+            : value.Value is true ? -1 : ListViewItems.Number(value);
+        if (number < 0)
+            throw ListViewItems.Error(380);
+
+        // #8071 measured whole HIMETRIC units with a Single readback. Keep the exact existing values
+        // of the original measured widths (0, 1200, 1440 and 2000 twips), which are also used for drawing.
+        var himetric = ToolbarItems.RoundToHimetric(number);
+        var readback = himetric switch
+        {
+            0 => 0f, 2117 => 1200.189f, 2540 => 1440f, 3528 => 2000.126f,
+            _ => ToolbarItems.ReadRoundedHimetric(himetric),
+        };
+        if (!float.IsFinite(readback))
+            throw new NotImplementedException("This ColumnHeader Width is outside the measured conversion range (#8071)");
+        width = readback;
+    }
+
     public override bool TrySetProperty(string name, Vb6Value value)
     {
         if (Removed)
@@ -196,15 +229,7 @@ internal sealed class ListViewColumn(ListViewColumns columns) : ListViewTextObje
         switch (name.ToLowerInvariant())
         {
             case "width":
-                var number = ListViewItems.Number(value);
-                if (number < 0)
-                    throw ListViewItems.Error(380);
-                // These are the measured run-time widths. Other conversions await an oracle probe.
-                width = number switch
-                {
-                    0 => 0, 1440 => 1440, 2000 => 2000.126f, 1200 => 1200.189f,
-                    _ => throw new NotImplementedException("This ColumnHeader Width conversion is unmeasured (#1085)"),
-                };
+                SetWidth(value, adding: false);
                 break;
             case "alignment":
                 var alignment = ListViewItems.Enum(value, 2);

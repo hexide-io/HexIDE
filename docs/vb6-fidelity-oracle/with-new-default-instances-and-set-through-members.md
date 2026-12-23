@@ -262,3 +262,23 @@ and the default instance's, came later.
 
 **So `End With` drops the reference, and nothing more** (discriminating: `only .Z = 7, a public variable`; rules out
 the form living on whatever was done with it). A loaded form is held by `Forms`, so it outlives the block.
+
+### A chain that starts at a Sub, or at a Function that needs an argument (2026-12-22, #7583, `/make`, native and p-code, SP6)
+
+**The question.** `GetC.Count`, with `GetC` a Function of no arguments, calls it. What about a Sub there, or a Function
+whose argument is missing?
+
+Each row was its own project, with the procedures in another module (hexide-docs, on the Win10 guest). `GetC`, `GetO`
+and `GetV` take one required argument and return a Collection, as `Collection`, `Object` and `Variant`. `GetP`'s
+argument is Optional.
+
+| Statement | VB6 |
+|---|---|
+| `v = MySub.X`, `MySub.X` and `MySub.X = 5` | compile error **"Expected Function or variable"** |
+| `v = GetC.Count`, `v = GetO.Count`, `v = GetV.Count` | compile error **"Argument not optional"** |
+| `v = GetC().Count`, and `GetC.Add 5` | the same |
+| `v = GetN.X`, `GetN` returning a Long | the same: the missing argument comes first |
+| `v = GetP.Count`; `v = GetP().Item(1)` | 1; 3: it's called with its default |
+| `v = GetC(4).Item(1)`, `v = GetP(4).Item(1)`, `v = GetC(4)(1)`, `v = GetO(4)(1)` | 4 |
+
+So VB6 never reads the arguments of a later member as the Function's own: `GetC.Add 5` doesn't pass 5 to `GetC`.

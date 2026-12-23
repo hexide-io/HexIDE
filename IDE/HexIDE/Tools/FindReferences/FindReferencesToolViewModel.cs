@@ -103,7 +103,7 @@ public partial class FindReferencesToolViewModel : ResultsToolViewModel
             Rows.Add(new(null, name, "", "", ""));
             var open = documents.OpenDocuments.OfType<CodeEditorViewModel>()
                 .FirstOrDefault(e => LspDocumentUri.AreSame(e.GetDocumentUriPublic(), group.Key));
-            var text = open?.Document.Text ?? (member?.Module is { } module ? ProjectFormats.Of(module.Owner).CodePrefix(module) + module.Code
+            var text = open?.Document.Text ?? (member?.Module is { } module ? ProjectFormats.Of(module.Owner, module).CodePrefix(module) + module.Code
                 : member?.Form is { } form ? ProjectFormats.Of(form.Owner).CodePrefix(form) + form.Code : "");
             var document = new TextDocument(text);
             foreach (var location in group.OrderBy(l => l.Range.Start.Line).ThenBy(l => l.Range.Start.Character))

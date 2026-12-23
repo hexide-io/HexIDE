@@ -30,7 +30,23 @@ public partial class SettingsService : ObservableObject, ISettingsService
     private static readonly JsonSerializerOptions s_jsonOptions = new() { WriteIndented = true };
 
     private readonly object _settingsGate = new();
+    private const string KeymapMigrationNoticesKey = "keymapMigrationNotices";
+    private readonly HashSet<string> _keymapMigrationNotices = new(StringComparer.Ordinal);
     private Dictionary<string, JsonElement> _languageServerSettings = new(StringComparer.Ordinal);
+
+    internal bool HasKeymapMigrationNotice(string id)
+    {
+        lock (_settingsGate) return _keymapMigrationNotices.Contains(id);
+    }
+
+    internal void RecordKeymapMigrationNotices(IEnumerable<string> ids)
+    {
+        lock (_settingsGate)
+        {
+            _keymapMigrationNotices.UnionWith(ids);
+            MarkChangedAndSave(KeymapMigrationNoticesKey);
+        }
+    }
 
     public bool HasLanguageServerSettings(string id)
     {
@@ -108,6 +124,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
     private bool _promptForProjectOnStartup = SettingsDefaults.PromptForProjectOnStartup;
     private bool _startAutomation = SettingsDefaults.StartAutomation;
     private string _activeTheme = SettingsDefaults.ActiveTheme;
+    private string _activeLook = SettingsDefaults.ActiveLook;
     private string _activeKeymap = SettingsDefaults.ActiveKeymap;
     private string _activeLanguage = SettingsDefaults.ActiveLanguage;
     private bool _loadUnsignedAddins = SettingsDefaults.LoadUnsignedAddins;
@@ -274,6 +291,12 @@ public partial class SettingsService : ObservableObject, ISettingsService
     {
         get => _activeTheme;
         set => SetProperty(ref _activeTheme, value);
+    }
+
+    public string ActiveLook
+    {
+        get => _activeLook;
+        set => SetProperty(ref _activeLook, value);
     }
 
     public string ActiveKeymap
@@ -459,6 +482,28 @@ public partial class SettingsService : ObservableObject, ISettingsService
 
         try
         {
+            // Preserve fields changed outside this instance, including settings from newer versions.
+            var latest = File.Exists(_filePath)
+                ? JsonNode.Parse(File.ReadAllText(_filePath))!.AsObject()
+                : new JsonObject();
+            if (_changedProperties.Contains(KeymapMigrationNoticesKey))
+            {
+                // Another instance's notices are kept beside this one's. A list that can't be read is replaced by this one's,
+                // and the other settings are saved whatever it held: the cost is a notice shown again (#7635).
+                try
+                {
+                    if (latest[KeymapMigrationNoticesKey] is JsonArray notices)
+                        foreach (var notice in notices)
+                            if (notice is JsonValue value && value.TryGetValue<string>(out var id))
+                                _keymapMigrationNotices.Add(id);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "SettingsService: Replacing the unreadable keymap notice history in {Path}", _filePath);
+                }
+                latest[KeymapMigrationNoticesKey] = JsonSerializer.SerializeToNode(_keymapMigrationNotices);
+            }
+
             var data = new SettingsData
             {
                 LanguageServerSettings = _languageServerSettings,
@@ -480,6 +525,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
                 PromptForProjectOnStartup = _promptForProjectOnStartup,
                 StartAutomation = _startAutomation,
                 ActiveTheme = _activeTheme,
+                ActiveLook = _activeLook,
                 ActiveKeymap = _activeKeymap,
                 ActiveLanguage = _activeLanguage,
                 LoadUnsignedAddins = _loadUnsignedAddins,
@@ -510,10 +556,6 @@ public partial class SettingsService : ObservableObject, ISettingsService
                     Height = _window.Height
                 }
             };
-            // Preserve fields changed outside this instance, including settings from newer versions.
-            var latest = File.Exists(_filePath)
-                ? JsonNode.Parse(File.ReadAllText(_filePath))!.AsObject()
-                : new JsonObject();
             var current = JsonSerializer.SerializeToNode(data)!.AsObject();
             // Only keys the file actually holds: a property that raises a change but isn't persisted must not
             // write a null over whatever the file says under that name.
@@ -563,6 +605,28 @@ public partial class SettingsService : ObservableObject, ISettingsService
             OnPropertyChanged(nameof(SettingsData.LanguageServerSettings));
             var hasSavedTheme = saved.RootElement.TryGetProperty("activeTheme", out _);
             var hasSavedKeymap = saved.RootElement.TryGetProperty("activeKeymap", out _);
+            _keymapMigrationNotices.Clear();
+            if (saved.RootElement.TryGetProperty(KeymapMigrationNoticesKey, out var notices))
+            {
+                // Read on its own, so nothing it holds can cost another setting: a list that can't be read is dropped and
+                // logged once, which costs a notice shown again (#7635). SettingsData has no such property, so reading the
+                // rest passes over it.
+                try
+                {
+                    if (notices.ValueKind != JsonValueKind.Array)
+                        throw new JsonException($"expected an array, got {notices.ValueKind}");
+                    var read = new List<string>();
+                    foreach (var notice in notices.EnumerateArray())
+                        read.Add(notice.ValueKind == JsonValueKind.String
+                            ? notice.GetString()!
+                            : throw new JsonException($"expected a string, got {notice.ValueKind}"));
+                    _keymapMigrationNotices.UnionWith(read);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "SettingsService: Ignoring the unreadable keymap notice history in {Path}", _filePath);
+                }
+            }
             if (_profileDefaults is { } defaults)
             {
                 // Presence, not equality with host defaults, makes a saved value explicit.
@@ -598,6 +662,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
             PromptForProjectOnStartup = data.PromptForProjectOnStartup;
             StartAutomation = data.StartAutomation;
             ActiveTheme = data.ActiveTheme;
+            ActiveLook = data.ActiveLook ?? SettingsDefaults.ActiveLook;
             ActiveKeymap = data.ActiveKeymap;
             ActiveLanguage = data.ActiveLanguage;
             LoadUnsignedAddins = data.LoadUnsignedAddins;
@@ -695,6 +760,9 @@ public partial class SettingsService : ObservableObject, ISettingsService
 
         [JsonPropertyName("activeTheme")]
         public string ActiveTheme { get; set; } = SettingsDefaults.ActiveTheme;
+
+        [JsonPropertyName("activeLook")]
+        public string ActiveLook { get; set; } = SettingsDefaults.ActiveLook;
 
         [JsonPropertyName("activeKeymap")]
         public string ActiveKeymap { get; set; } = SettingsDefaults.ActiveKeymap;

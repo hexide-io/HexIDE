@@ -210,6 +210,15 @@ sealed partial class Program
             return true;
         }
 
+        // In every build: a look can make any of them unusable (#7491).
+        if (ServerOptions.LookInvalid is { } badLook)
+        {
+            write(StartupMessage("Str.Startup.LookInvalid",
+                "--look", "none", badLook, HexIDE.IDE.Distribution.DisplayName) + Environment.NewLine);
+            Environment.ExitCode = 2;
+            return true;
+        }
+
 #if DEBUG
         if (ServerOptions.ServerPortInvalid is { } badPort)
         {
