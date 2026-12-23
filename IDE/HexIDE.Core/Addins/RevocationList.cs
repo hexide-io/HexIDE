@@ -26,6 +26,16 @@ public sealed record RevocationList
     [JsonPropertyName("revoked")]   public RevokedSets Revoked { get; init; } = new();
 
     /// <summary>
+    /// Whether the list says it was issued more than a day after <paramref name="now"/> (#315). The newest list wins, so one
+    /// dated years ahead and signed with a stolen root key would hold off every genuine list until then. A field in the list
+    /// can't bound that, since whoever signs it writes the field too. False for a time that can't be read.
+    /// </summary>
+    public bool IsDatedAhead(DateTimeOffset now) =>
+        DateTimeOffset.TryParse(IssuedUtc, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var issued)
+        && issued - now > TimeSpan.FromHours(24);
+
+    /// <summary>
     /// Reads a list wholly or not at all (#315). Null, with at least one problem, when any part of it couldn't do what it
     /// says: it isn't a list, a set is missing, null or given twice, its issue time can't be read, or an entry could never
     /// match anything. The IDE refuses such a list and keeps the one it has, and the packer won't sign it, so both use this.

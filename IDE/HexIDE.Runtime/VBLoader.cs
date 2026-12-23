@@ -150,7 +150,8 @@ public class VBLoader
             placed[component] = control;
             if (control is IVBContainerControl { ChildHost: { } childHost })
                 AvaloniaInterop.ContainerMembers.Register(childHost, new Vb6Value(control));
-            RegisterSavedOwner(control, component.Container is { } owner ? placed.GetValueOrDefault(owner) : null);
+            var savedOwner = component.Container is { } owner ? placed.GetValueOrDefault(owner) : null;
+            RegisterSavedOwner(control, savedOwner);
             if (AvaloniaInterop.UserControlMembers.IsUserControl(control))
             {
                 // The extender's file properties are carried raw until the designer models them (group 2).
@@ -161,11 +162,17 @@ public class VBLoader
                 AvaloniaInterop.UserControlMembers.Configure(control);
             }
             if (control is VBUserControl userControl && program is not null)
+            {
+                var formHost = element.RootVBTypeName == "VB.Form";
+                var mdiToolbar = mdi && savedOwner is VBToolbar toolbar && toolbar.Parent == canvas;
+                if (formHost && savedOwner is VBUserControl holder && AvaloniaInterop.UserControlMembers.IsContainer(holder))
+                    userControl.SavedAmbientContainer = holder;
                 userControl.Attach(program, component.BaseClass.ClassName,
-                    element.RootVBTypeName == "VB.Form" ? form : null,
+                    formHost || mdiToolbar ? form : null,
                     element.RootVBTypeName is "VB.Form" or "VB.UserControl" ? form : null,
                     component.GetPropertyOrDefault(VBProperties.NameProperty) ?? "",
                     RawDouble(FormComponentOf(element), "RightToLeft") is { } rtl && rtl != 0);
+            }
             AvaloniaInterop.RDCoreMembers.ApplyFormFile(control, component, rdcoreAdditions);
             if (component.GetPropertyOrDefault(VBProperties.NameProperty) is not { } name)
                 return;

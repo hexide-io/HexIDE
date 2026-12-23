@@ -14,6 +14,10 @@ namespace HexIDE.IDE;
 /// format any more, so a project nothing set one on has none, and asking for it throws, naming the project.
 /// </para>
 /// <para>
+/// <b>Ask about a module with the module.</b> A contributed project can hold VB6 files and others, so a module that isn't a VB6
+/// file is served as plain text whatever its project's format is (#7797).
+/// </para>
+/// <para>
 /// The read-only regions are the format's. A format that gives none guards nothing.
 /// </para>
 /// </remarks>
@@ -32,21 +36,41 @@ public static class ProjectFormats
             $"Project '{project.Name}' has no file format: nothing that opened or made it set one, and no registered project type "
             + "reads its members.");
 
+    /// <summary>The format <paramref name="module"/> is read and written through, or its project's where that is null.</summary>
+    internal static IProjectFileFormat Of(ProjectDefinition project, ModuleDefinition? module) =>
+        module is { IsPlainText: true } ? PlainModuleFormat.Instance : Of(project);
+
     internal static IProjectFileFormat? Find(ProjectDefinition project) => project.Format ?? TestFixturesOnlyFallback;
 
     // The format of the project, or for no project, the test fixtures' fallback: in the product every code window shows a
     // document a project owns, and only a test's bare window has none.
-    private static FormatRegions? RegionsOf(ProjectDefinition? project) =>
-        (project is null ? TestFixturesOnlyFallback : Of(project))?.Regions;
+    private static IProjectFileFormat? GuardOf(ProjectDefinition? project, ModuleDefinition? module) =>
+        project is null ? TestFixturesOnlyFallback : Of(project, module);
+
+    private static FormatRegions? RegionsOf(ProjectDefinition? project) => GuardOf(project, null)?.Regions;
 
     /// <summary>The reader of the project's format's read-only regions, or one that finds none.</summary>
-    public static IReadOnlyRegionReader ReaderOf(ProjectDefinition? project) => RegionsOf(project)?.Reader ?? NoReadOnlyRegions.Instance;
+    public static IReadOnlyRegionReader ReaderOf(ProjectDefinition? project) => ReaderOf(project, null);
+
+    /// <summary>The reader of the read-only regions of <paramref name="module"/>, or of the project's other code where that is null.</summary>
+    internal static IReadOnlyRegionReader ReaderOf(ProjectDefinition? project, ModuleDefinition? module) =>
+        GuardOf(project, module) is not { } format ? NoReadOnlyRegions.Instance
+        : format is PlainModuleFormat ? PlainModuleFormat.Prefix.Reader
+        : format.Regions?.Reader ?? NoReadOnlyRegions.Instance;
 
     /// <summary>The rules of the project's format's read-only regions, or null where it has none.</summary>
     public static IReadOnlyRegionRules? RulesOf(ProjectDefinition? project) => RegionsOf(project)?.Rules;
 
+    /// <summary>The rules of <paramref name="module"/>'s read-only regions, or null where it has none.</summary>
+    internal static IReadOnlyRegionRules? RulesOf(ProjectDefinition? project, ModuleDefinition? module) =>
+        GuardOf(project, module)?.Regions?.Rules;
+
     /// <summary>The writer of the project's format's read-only regions, or null where it has none.</summary>
     public static IReadOnlyRegionWriter? WriterOf(ProjectDefinition? project) => RegionsOf(project)?.Writer;
+
+    /// <summary>The writer of <paramref name="module"/>'s read-only regions, or null where it has none.</summary>
+    internal static IReadOnlyRegionWriter? WriterOf(ProjectDefinition? project, ModuleDefinition? module) =>
+        GuardOf(project, module)?.Regions?.Writer;
 }
 
 /// <summary>A reader for a format that gives no read-only regions: it finds none.</summary>

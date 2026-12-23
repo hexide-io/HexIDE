@@ -506,14 +506,14 @@ public sealed class CodeTrust
     internal static string Shown(string text, int most = 80)
     {
         var shown = new StringBuilder();
-        foreach (var rune in text.EnumerateRunes())
+        foreach (var (rune, hidden) in HiddenText.Read(text))
         {
             if (Rune.IsControl(rune) || Rune.IsWhiteSpace(rune))
             {
                 if (shown.Length > 0 && shown[^1] != ' ')
                     shown.Append(' ');
             }
-            else if (!HiddenText.IsHidden(rune))
+            else if (!hidden)
                 shown.Append(rune.ToString());
         }
         var line = shown.ToString().TrimEnd();
