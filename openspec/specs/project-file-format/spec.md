@@ -568,7 +568,8 @@ Make with VB6 and Make Project Group SHALL ask before anything touches it, and R
 program there and starting it from there (#5930). A No SHALL make, start and touch nothing there. A Yes SHALL be kept in
 the user's profile for that project file, folder and use, never in the sidecar or the project file, which a download can
 carry. A Yes to Run covers Make; a Yes to Make SHALL NOT cover Run, since whoever controls the folder can replace the
-program after it is made. Judging the folder SHALL ask that computer nothing. Options SHALL list each kept Yes, one for
+program after it is made. Judging the folder SHALL ask that computer nothing. The question SHALL show the project's name and
+the folder with nothing hidden or reversed in them, and both ends of a long folder (#7965). Options SHALL list each kept Yes, one for
 each project and folder, and the developer SHALL be able to forget it there, after which Make and Run there ask again
 (#6486).
 

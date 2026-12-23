@@ -538,6 +538,22 @@ public sealed class CodeTrust
     internal const int MostOfAName = 60;
 
     /// <summary>
+    /// A path read from a file, cleaned as <see cref="Shown"/> cleans a name. A long one loses its middle, never an end: the start
+    /// names the computer it leads to, and the end the folder.
+    /// </summary>
+    internal static string ShownPath(string path)
+    {
+        var line = Shown(path, int.MaxValue);
+        if (line.Length <= 2 * MostOfAPathsEnd + 1)
+            return line;
+        var end = line[^MostOfAPathsEnd..];
+        return HiddenText.Cut(line, MostOfAPathsEnd) + "…" + (char.IsLowSurrogate(end[0]) ? end[1..] : end);
+    }
+
+    /// <summary>The most of a path's start, and of its end, a question shows.</summary>
+    internal const int MostOfAPathsEnd = 100;
+
+    /// <summary>
     /// A name read from a file, fit to show on one line: a newline or other control character reads as a space, so a name
     /// can't start a line of its own; formatting characters, which can reverse or hide part of a name, are dropped; and a
     /// long name is cut, with an ellipsis.
