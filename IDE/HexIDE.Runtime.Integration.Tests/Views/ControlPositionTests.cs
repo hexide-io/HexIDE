@@ -131,6 +131,28 @@ public class ControlPositionTests
         run.Printed.Should().Equal("380|Invalid property value|True");
     }
 
+    // #7827, VB6 SP6, native and p-code. PropertyAssignmentTests has the controls' rows.
+    [AvaloniaTheory]
+    [InlineData("Me.Left = e", "Me.Left")]
+    [InlineData("Me.Width = e", "Me.Width")]
+    [InlineData("Me.Caption = e", "Me.Caption")]
+    [InlineData("Me.WindowState = e", "Me.WindowState")]
+    [InlineData("Me.ScaleLeft = e", "Me.ScaleLeft")]
+    [InlineData("Me.Move e", "Me.Left")]
+    public void An_Error_value_is_13_for_a_forms_own_property(string statement, string read)
+    {
+        var run = RunLoad(Form(TwipsForm, TextBox), $"""
+            Dim e As Variant, before As String
+            e = CVErr(5)
+            before = {read}
+            On Error Resume Next
+            {statement}
+            Debug.Print Err.Number & " " & ({read} = before)
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("13 True");
+    }
+
     // #7967, VB6 SP6, native and p-code, on a hidden form and a shown one: the smallest Width and Height, and what's left inside, with
     // both of MinButton and MaxButton on. A form with no caption bar goes down to its border.
     [AvaloniaTheory]

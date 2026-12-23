@@ -246,7 +246,9 @@ public static class AvaloniaMethodsInteroperability
     /// <summary>
     /// A control's Move (#1071): Left, then Top, Width and Height where they are given, each as its property takes it, in
     /// the container's ScaleMode. Measured: <c>Move 100</c> sets Left alone and <c>Move 200, 300</c> Left and Top, 450.5
-    /// reads 450, and a negative width is 5 with nothing moved, Left included. So the check comes before any is set.
+    /// reads 450, and a negative width is 5 with nothing moved, Left included. A text that isn't a number, an Error value and Null are
+    /// 13, and a value past a Long in twips is 6, wherever they stand and with nothing moved (#7827). So every argument is checked
+    /// before any is set.
     /// </summary>
     private static Vb6Value Move(Control c, IReadOnlyList<Vb6Value> args)
     {
@@ -262,9 +264,14 @@ public static class AvaloniaMethodsInteroperability
         // Other controls' omitted arguments, and Move with none at all, retain their unmeasured refusal.
         if (args.Count is 0 or > 4 || args.Any(a => a.IsMissing))
             throw new NotImplementedException($"The Move method with {args.Count} arguments, or with one omitted, is not implemented");
-        for (var i = 2; i < args.Count; i++)
-            if (AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is double size && size < 0)
+        for (var i = 0; i < args.Count; i++)
+        {
+            if (args[i].IsNull || AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is not double value)
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+            if (i >= 2 && value < 0)
                 throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
+            ControlPositions.ToPixels(c, MoveOrder[i], value);
+        }
         // #7168: an aligned PictureBox on an ordinary form takes only the thickness supplied to Move.
         // For the right box that is Width, inferred from the measured Move on the left box.
         var thickness = c is VBPictureBox picture
