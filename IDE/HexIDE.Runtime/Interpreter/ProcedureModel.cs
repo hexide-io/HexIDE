@@ -38,6 +38,8 @@ public sealed record ProcedureInfo(
 {
     internal string? DeclareLibrary { get; init; }
     internal string? DeclareAlias { get; init; }
+    internal bool CanShadowLibraryConstant => IsFunction && (Parameters.Count == 0
+        || DeclareLibrary is null && Parameters.All(p => p.Optional));
     internal bool HasMissingDeclareLibrary => DeclareLibrary is { } library && !OperatingSystem.IsWindows()
         && !library.EndsWith(".dylib", StringComparison.OrdinalIgnoreCase)
         && !library.EndsWith(".so", StringComparison.OrdinalIgnoreCase)

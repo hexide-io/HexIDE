@@ -2838,6 +2838,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return value;
     }
 
+    internal bool MayShadowLibraryConstant(string name, ModuleInfo currentModule) =>
+        TryGetModuleProcedure(currentModule, name, out var own, own: true)
+            ? own.CanShadowLibraryConstant
+            : Modules.HasPublicBareFunction(name);
+
     /// <summary>Resolve a procedure name as seen from <paramref name="currentModule"/>: the current module's own
     /// procedures (any visibility) win first, then other standard modules' <c>Public</c> procedures — 2+ matches
     /// raise "Ambiguous name detected" (VB6 catches this at compile time; being CST-only we surface it at the
