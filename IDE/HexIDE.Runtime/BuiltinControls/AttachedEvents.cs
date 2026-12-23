@@ -109,7 +109,7 @@ public static class AttachedEvents
     {
         InputElement.PointerPressedEvent.AddClassHandler<T>((control, e) =>
         {
-            if (MessageBoxFormHold.IsInputHeld(control))
+            if (IsPressHeld(control))
                 return;
             var second = dblClick != DblClick.None && e.ClickCount % 2 == 0 && IsVbButton(e.GetCurrentPoint(control))
                          && OwnsThePointerEvent(control, e.Source);
@@ -225,6 +225,10 @@ public static class AttachedEvents
         var clicking = false;
         client.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {
+            clicking = false;
+            // A press that came while a Validate had yet to answer does nothing here either.
+            if (FocusMoves.IsPressRefused(client))
+                return;
             clicking = OverTheForm(e.Source) && e.ClickCount % 2 == 1;
             if (e.ClickCount % 2 == 1)
                 Handler(e, ComponentBaseClass.MouseDownEvent);
@@ -234,6 +238,11 @@ public static class AttachedEvents
         }, handledEventsToo: true);
         client.AddHandler(InputElement.PointerReleasedEvent, (_, e) =>
         {
+            if (FocusMoves.IsPressRefused(client))
+            {
+                clicking = false;
+                return;
+            }
             Handler(e, ComponentBaseClass.MouseUpEvent);
             // VB6 has no event for the other buttons, as in Raise.
             var click = clicking && (e.InitialPressMouseButton is MouseButton.Left or MouseButton.Right or MouseButton.Middle)
@@ -270,9 +279,13 @@ public static class AttachedEvents
         client.AddHandler(InputElement.PointerMovedEvent, (_, e) => Handler(e, ComponentBaseClass.MouseMoveEvent), handledEventsToo: true);
     }
 
+    /// <summary>Whether a press or release on <paramref name="control"/> is to go no further: a box holds its form, or the
+    /// Validate of the control being left refused it.</summary>
+    internal static bool IsPressHeld(Control control) => MessageBoxFormHold.IsInputHeld(control) || FocusMoves.IsPressRefused(control);
+
     internal static void RaiseMouse(Control control, PointerEventArgs e, EventClass eventClass, object? source = null, Func<bool>? when = null)
     {
-        if (MessageBoxFormHold.IsInputHeld(control))
+        if (ReferenceEquals(eventClass, ComponentBaseClass.MouseMoveEvent) ? MessageBoxFormHold.IsInputHeld(control) : IsPressHeld(control))
             return;
         if (control is VBListBox list && list.IsScrollBarSource(source ?? e.Source)
             && (eventClass == ComponentBaseClass.MouseDownEvent || eventClass == ComponentBaseClass.MouseUpEvent))

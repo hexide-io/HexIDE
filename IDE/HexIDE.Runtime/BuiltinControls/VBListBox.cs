@@ -679,7 +679,7 @@ public class VBListBox : ListBox
 
     private void Pressed(PointerPressedEventArgs e)
     {
-        if (Dialogs.MessageBoxFormHold.IsInputHeld(this))
+        if (AttachedEvents.IsPressHeld(this))
             return;
         pressedOnItem = e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed
                         && IndexAt(e.Source) >= 0;
@@ -732,7 +732,7 @@ public class VBListBox : ListBox
 
     private void Moved(PointerEventArgs e)
     {
-        if (Dialogs.MessageBoxFormHold.IsInputHeld(this))
+        if (AttachedEvents.IsPressHeld(this))
             return;
         if (!pressedOnItem || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
@@ -759,7 +759,7 @@ public class VBListBox : ListBox
 
     private void Released(PointerReleasedEventArgs e)
     {
-        if (Dialogs.MessageBoxFormHold.IsInputHeld(this))
+        if (AttachedEvents.IsPressHeld(this))
             return;
         var click = pressedOnItem && e.InitialPressMouseButton == MouseButton.Left && !AttachedEvents.IsSecondPress(this);
         pressedOnItem = false;
