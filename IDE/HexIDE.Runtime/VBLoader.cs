@@ -634,6 +634,8 @@ public class VBLoader
             windowContext.PictureBoxLayout = FormPictureBoxLayout.Create(ordinaryWindow, menu, canvas,
                 placed, element.UnknownChildSubtreeTexts);
             windowContext.PictureBoxLayout?.PlaceAtLoad();
+            windowContext.StatusBarLayout = FormStatusBarLayout.Create(ordinaryWindow, menu, canvas, placed,
+                carried.Where(block => !runtimeBlocks.ContainsKey(block.Text)).Select(block => block.Text));
             windowContext.ToolbarArrayLayout = FormToolbarArrayLayout.Create(ordinaryWindow, menu, placed);
         }
 
