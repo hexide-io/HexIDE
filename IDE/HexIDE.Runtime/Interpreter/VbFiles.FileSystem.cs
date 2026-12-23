@@ -228,8 +228,9 @@ internal sealed partial class VbFiles
             .Any(entry => string.Equals(Path.GetFileName(entry), name, StringComparison.Ordinal));
     }
 
+    // `?` never matches a dot, so `???.txt` leaves a.b.txt alone (measured, #7971).
     private static bool Matches(string name, string pattern) => Regex.IsMatch(name,
-        "\\A" + Regex.Escape(pattern == "*.*" ? "*" : pattern).Replace("\\*", ".*").Replace("\\?", ".") + "\\z",
+        "\\A" + Regex.Escape(pattern == "*.*" ? "*" : pattern).Replace("\\*", ".*").Replace("\\?", "[^.]") + "\\z",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private string[] Entries(string pattern, int attributes)
@@ -265,6 +266,9 @@ internal sealed partial class VbFiles
         if (Path.EndsInDirectorySeparator(full)) Fail(VBStandardError.FileNotFound);
         var names = Entries(pattern, 0);
         if (names.Length == 0) Fail(VBStandardError.FileNotFound);
+        // Where the file system tells case apart, a name means the file it spells, when there is one, and not other spellings.
+        var asked = Path.GetFileName(full);
+        if (asked.IndexOfAny(['*', '?']) < 0 && names.Contains(asked, StringComparer.Ordinal)) names = [asked];
         foreach (var name in names)
         {
             var path = Path.Combine(Path.GetDirectoryName(full)!, name);
