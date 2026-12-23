@@ -1,3 +1,4 @@
+using Antlr4.Runtime;
 using Antlr4.Runtime.Atn;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.Interpreter;
@@ -66,6 +67,52 @@ public class CallAfterAColonTests : BaseVBTestFixture
     [InlineData("Case1: z = 1: Foo:")]
     public Task So_is_one_that_ends_its_line(string body) => Prints(body, "Foo");
 
+    // Else ends the Then part, whatever stands before it. Taken for Bar's argument, it left Foo in the wrong branch.
+    [Theory]
+    [InlineData("Bar", "Bar")]
+    [InlineData("Module1.Bar", "Bar")]
+    [InlineData("Call Bar", "Bar")]
+    [InlineData("Bar 1", "Bar!")]
+    [InlineData("z = 1: Bar", "Bar")]
+    [InlineData("Randomize")]
+    [InlineData("Close")]
+    [InlineData("Beep")]
+    [InlineData("Debug.Print", "")]
+    public async Task What_follows_Else_and_its_colon_is_the_Else_part(string then, string? printed = null)
+    {
+        const string code = "Sub Foo()\nDebug.Print \"Foo\"\nEnd Sub\nSub Bar(Optional ByVal v As Variant)\nDebug.Print \"Bar\" & IIf(IsMissing(v), \"\", \"!\")\nEnd Sub\n";
+        foreach (var rest in new[] { "Foo", "Foo:", "Foo: Debug.Print \"e\"" })
+        {
+            debug.Clear();
+            await Run($"{code}Sub Main()\nDim z\nIf True Then {then} Else: {rest}\nDebug.Print \"n\"\nEnd Sub\nMain");
+            AssertDebugLog([.. printed is null ? [] : new[] { new Vb6Value(printed) }, new("n")]);
+
+            debug.Clear();
+            await Run($"{code}Sub Main()\nDim z\nIf False Then {then} Else: {rest}\nDebug.Print \"n\"\nEnd Sub\nMain");
+            AssertDebugLog([new("Foo"), .. rest.EndsWith('"') ? new[] { new Vb6Value("e") } : [], new("n")]);
+        }
+    }
+
+    // A call on the line that closes a block is the body's last statement, and the closing word still closes it.
+    [Theory]
+    [InlineData("For i = 1 To {0}", "Next")]
+    [InlineData("Do While z < {0}\nz = z + 1", "Loop")]
+    [InlineData("While z < {0}\nz = z + 1", "Wend")]
+    [InlineData("If {0} Then", "End If")]
+    [InlineData("If {0} Then", "Else\nEnd If")]
+    [InlineData("If {0} Then", "ElseIf False Then\nEnd If")]
+    [InlineData("Select Case {0}\nCase 1", "End Select")]
+    [InlineData("Select Case {0}\nCase 1", "Case Else\nEnd Select")]
+    public async Task One_on_the_line_that_closes_a_block_is_made(string opens, string closes)
+    {
+        foreach (var head in new[] { "10: ", ": ", "z = 1\n10: ", "z = 1\n: " })
+            foreach (var taken in new[] { true, false })
+            {
+                debug.Clear();
+                await Prints($"{string.Format(opens, taken ? 1 : 0)}\n{head}Foo: {closes}\nDebug.Print \"n\"", taken ? ["Foo", "n"] : ["n"]);
+            }
+    }
+
     [Fact]
     public Task Each_of_several_is_made() =>
         Prints("Select Case 1\nCase 1: One: Foo: One: Select Case 2\nCase 2: Foo:\nEnd Select: Foo:\nEnd Select", "Foo", "a", "Foo", "Foo", "a", "Foo", "Foo");
@@ -77,10 +124,22 @@ public class CallAfterAColonTests : BaseVBTestFixture
 
     // The names VB6 lets a label have include statements of its own.
     [Theory]
-    [InlineData("Select Case 1\nCase 1: Beep: Debug.Print \"a\"\nEnd Select")]
-    [InlineData("Do: DoEvents: Debug.Print \"a\": Loop Until True")]
-    [InlineData("Select Case 1\nCase 1: Reset: Debug.Print \"a\"\nEnd Select")]
-    public Task And_so_is_a_statement_that_could_name_a_label(string body) => Prints(body, "a");
+    [InlineData("Select Case 1\nCase 1: Beep: x = 1\nEnd Select", "beepStmt")]
+    [InlineData("Select Case 1\nCase 1: Beep:\nEnd Select", "beepStmt")]
+    [InlineData("Select Case 1\nCase 1: Reset: x = 1\nEnd Select", "resetStmt")]
+    [InlineData("Do: Reset: x = 1: Loop Until True", "resetStmt")]
+    [InlineData("Beep: x = 1", "lineLabel")]
+    [InlineData("Reset: x = 1", "lineLabel")]
+    public void And_so_is_a_statement_that_could_name_a_label(string body, string rule)
+    {
+        var parser = new VB6Parser(new CommonTokenStream(new VB6Lexer(new AntlrInputStream($"Sub P()\n{body}\nEnd Sub\n"))));
+
+        var tree = parser.startRule().ToStringTree(parser);
+
+        parser.NumberOfSyntaxErrors.Should().Be(0);
+        foreach (var each in new[] { "beepStmt", "resetStmt", "lineLabel" })
+            tree.Contains($"({each} ").Should().Be(each == rule, each);
+    }
 
     // Skipped, it left the file open. At the start of a line it is a label in VB6 too, and does.
     [Theory]
@@ -145,7 +204,7 @@ public class CallAfterAColonTests : BaseVBTestFixture
     {
         var run = () => Run("Sub Main()\nSelect Case 1\nCase 1: Nowhere: Debug.Print \"a\"\nEnd Select\nEnd Sub\nMain");
 
-        await run.Should().ThrowAsync<Exception>();
+        await run.Should().ThrowAsync<VBSubOrFunctionNotDefinedException>().WithMessage("*Nowhere*");
         AssertDebugLog([]);
     }
 
@@ -164,9 +223,10 @@ public class CallAfterAColonTests : BaseVBTestFixture
         dbg.StepInto();
         (await stop.Guarded()).Line.Should().Be(7);
 
-        dbg.Continue();
         stop = NextStop(dbg);
-        await Task.WhenAny(run, stop).Guarded();
+        dbg.Continue();
+        (await stop.Guarded()).Line.Should().Be(4);
+
         dbg.Continue();
         await run.Guarded();
         AssertDebugLog([new("Foo"), new("a")]);

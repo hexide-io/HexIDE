@@ -1744,6 +1744,14 @@ its line, a continued line counting as one. Anywhere else it SHALL be the statem
 - **WHEN** a line reads `Foo: Bar` or `10 Foo: Bar`, and `GoTo Foo` runs
 - **THEN** execution goes to that line and calls Bar, without calling Foo
 
+#### Scenario: A call on the line that closes a block
+- **WHEN** a loop's last line reads `10: Foo: Next` or `: Foo: Next`
+- **THEN** each pass calls Foo, and `Next` closes the loop
+
+#### Scenario: A call after Else and a colon
+- **WHEN** `If x Then Bar Else: Foo` runs
+- **THEN** it calls Bar with no argument when x is True, and Foo alone when it's False
+
 #### Scenario: A jump to a name that isn't a label
 - **WHEN** a procedure has `GoTo Foo`, and `Foo:` stands only after a colon
 - **THEN** it raises "Label not defined"

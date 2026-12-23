@@ -468,5 +468,39 @@ is after `10 _`.
 `Foo:` on the line below a `Case 1:`, with a remark after that colon or without. `GoTo`, `GoSub`, `On Error GoTo`, `On 1 GoTo` and
 `Resume` all reach one. `Reset:` at the start of a line is one too, and the file stays open.
 
+**On the line that closes a block** a call after a colon is the body's last statement, and the closing word still closes it. `n` is how
+often the body runs. It's the same for `Loop`, `Wend`, `End With`, `End If`, `End Select` and the next `Case`.
+
+| Written | VB6 prints | HexIDE before #7969 |
+|---|---|---|
+| `For i = 1 To 1` ⏎ `10: Foo: Next`, and `: Foo: Next` | Foo | nothing |
+| the same with `For i = 1 To 0` | nothing | the same |
+| `For i = 1 To 1`, `For j = 1 To 2` ⏎ `10: Foo: Next j, i` | Foo, Foo | nothing |
+| `For i = 1 To 2` ⏎ `z = 1` ⏎ `10: Foo: Next` | Foo, Foo | nothing |
+| `10 Skip: Next` | nothing: `Skip` is a label | the same |
+| `: Skip: Next`, with no `Sub Skip` | **"Sub or Function not defined"** | took it for a label |
+| `10: Foo: Else`, `: Foo: Else`, and with `ElseIf True Then` | **"Syntax error"** | ran, without Foo |
+
+**`Else` ends the Then part of a single-line `If`, whatever stands before it.** `Sub Bar(Optional ByVal v As Variant)` prints "Bar", or "Bar!"
+when it's given something.
+
+| Written | True | False | HexIDE before #7969 |
+|---|---|---|---|
+| `If x Then Bar Else: Foo: Out "e"`, and with `Module1.Bar` | Bar | Foo, e | Bar!, Foo, e when True, and nothing when False |
+| `If x Then Randomize Else: Foo: Out "e"`, and with `DoEvents` | nothing | Foo, e | Foo, e when True, and nothing when False |
+| the same ending in `Else: Foo:`, after `Bar`, `Beep`, `Reset`, `Exit Sub`, `z = 1`, `Print #1,` or `Write #1,` | | Foo | nothing when False |
+| `If x Then Bar Else` | Bar | nothing | Bar! when True |
+| `If True Then Resume Else: Foo:` in a handler | resumes | | wouldn't run |
+| `If x Then Close Else: Foo:` | **"Syntax error"** | | ran |
+
+**`10 Out "a"` after a colon** is a "Syntax error", as `: 10 Out "a"`, `z = 1: 10 Out "a"` and `: 10 Next`. `10:: Out "a"` and
+`10:: Foo: Out "a"` run, and so does `Here:: Foo: Out "a"`, which prints Foo and a.
+
+**A `Rem` right after the colon** changes nothing: `Foo:Rem note` at the start of a line is a label, that `GoTo` reaches, and `z = 1: Foo:Rem note`
+calls Foo.
+
+**HexIDE still differs** in three of these. It runs the `Else`, `ElseIf` and `Close` rows that VB6 won't build, and it takes `Foo:Rem note` for a
+call, as it did before (#8016).
+
 **The colon after a line number decides.** `10 Foo: Out "a"` is a number and a label. `10: Foo: Out "a"` is a number and a call, so
 `GoTo 10` runs the call and `GoTo Foo` is "Label not defined". So it is for `: Foo:` and `z = 1: _` ⏎ `Foo:`.
