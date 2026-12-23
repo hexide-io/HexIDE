@@ -151,4 +151,30 @@ Then a control was made with `Controls.Add`, numbered three times, and removed, 
 - **Tab passes by a Toolbar, a StatusBar, a ProgressBar and a FlatScrollBar** either way. Reading `TabStop` back logged nothing for them, so an error stopped that line. Its number wasn't logged.
 - **A ListBox is one stop,** however many items it has, and so is a Simple combo.
 
-**Not measured:** `TabStop = 0` saved in the form file.
+`TabStop = 0` saved in the form file is [measured below](#tabstop-saved-as-false-shifttab-a-click-and-tabstop-turned-on-again-2026-12-23-8058-make-native-and-p-code-sp6).
+
+### TabStop saved as False, Shift+Tab, a click, and TabStop turned on again (2026-12-23, #8058, `/make`, native and p-code, SP6)
+
+**The question.** Does `TabStop = 0` in the form file work as it does set in code, and what still reaches such a control?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int), with real keys and mouse. The two builds logged the same lines. Two projects with one form: Text1, a ListBox, one with check boxes, a ComboBox of each Style, a MonthView, a DirListBox,
+a FileListBox, a DriveListBox, a CommandButton, a PictureBox, an HScrollBar and Text2. One project saved `TabStop = 0` on all but the two TextBoxes, and the other set it in code.
+
+| TabStop | Keys | The focus went to |
+|---|---|---|
+| True on all | Tab from Text1 | List1 List2 Combo1 Combo2 Combo3 Month1 Dir1 File1 Drive1 Command1 Picture1 HScroll1 Text2 Text1 |
+| True on all | Shift+Tab from Text1 | Text2 HScroll1 Picture1 Command1 Drive1 File1 Dir1 Month1 Combo3 Combo2 Combo1 List2 List1 Text1 |
+| False, saved | Tab from Text1 | Text2 Text1 Text2 |
+| False, saved | Shift+Tab from Text2 | Text1 Text2 Text1 |
+| False, in code | Tab from Text1 | Text2 Text1 Text2 |
+| False, in code | Shift+Tab from Text2 | Text1 Text2 Text1 |
+| True again, in code, in both projects | Tab from Text1 | List1 List2 Combo1 Combo2 Combo3 Month1 Dir1 File1 Drive1 Command1 Picture1 HScroll1 Text2 Text1 |
+| True again, in code, in both projects | Shift+Tab from Text1 | Text2 HScroll1 Picture1 Command1 Drive1 File1 Dir1 Month1 Combo3 Combo2 Combo1 List2 List1 Text1 |
+
+**With TabStop False,** saved or set in code, the rest was the same:
+
+- **A click gave the control the focus,** and Tab then went to Text2 and Shift+Tab to Text1. The HScrollBar was the exception: a click on its arrow left the focus in Text1.
+- **`SetFocus` worked on all twelve,** the HScrollBar included, and Tab then went to Text2.
+- **Down in the ListBox** moved ListIndex and kept the focus there.
+- **Turned off while it had the focus,** the ListBox, the MonthView and both combos with an edit box kept it, and Tab went to Text2.
+- **`TabStop` read back** as False on all twelve when loaded, and True once set.
