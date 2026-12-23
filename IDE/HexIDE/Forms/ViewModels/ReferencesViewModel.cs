@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
@@ -206,16 +207,57 @@ public partial class ReferencesReferenceViewModel
         get
         {
             var (key, english) = LanguageText(Lcid);
-            return localization?.GetString(key) ?? english;
+            return key is null ? english : localization?.GetString(key) ?? english;
         }
     }
 
     // Only 0, 9 and 0x409 are measured: docs/vb6-fidelity-oracle/the-references-dialogs-fixed-rows.md,
-    // "The References dialog's Language line follows the library's LCID". Keep today's text for all others.
-    internal static (string Key, string English) LanguageText(int lcid) => lcid switch
+    // "The References dialog's Language line follows the library's LCID".
+    internal static (string? Key, string English) LanguageText(int lcid) => lcid switch
     {
         0 => ("Str.Dialog.References.LanguageStandard", "Standard"),
+        9 => ("Str.Dialog.References.LanguageEnglishStandard", "English/Standard"),
         0x409 => ("Str.Dialog.References.LanguageEnglishUnitedStates", "English/United States"),
-        _ => ("Str.Dialog.References.LanguageEnglishStandard", "English/Standard")
+        _ => (null, CultureLanguageText(lcid) ?? $"0x{lcid:X}")
     };
+
+    private static string? CultureLanguageText(int lcid)
+    {
+        // The upper bits select a sort order. The default and custom LCIDs have no fixed culture.
+        var cultureLcid = lcid & 0xffff;
+        if (cultureLcid is 0 or 0x0C00 or 0x1000)
+            return null;
+
+        CultureInfo culture;
+        try
+        {
+            // Windows' old ids for Simplified and Traditional Chinese. By number they give zh-CHS and zh-CHT, which .NET on
+            // Linux calls specific cultures and names as Chinese/CHS and Chinese/CHT.
+            culture = cultureLcid switch
+            {
+                0x0004 => CultureInfo.GetCultureInfo("zh-Hans"),
+                0x7C04 => CultureInfo.GetCultureInfo("zh-Hant"),
+                _ => CultureInfo.GetCultureInfo(cultureLcid)
+            };
+        }
+        catch (CultureNotFoundException)
+        {
+            return null;
+        }
+
+        if (culture.Name.Length == 0)
+            return null;
+        if (culture.IsNeutralCulture)
+            return $"{culture.EnglishName}/Standard";
+
+        var language = culture;
+        for (var parent = culture.Parent; parent.Name.Length != 0; parent = parent.Parent)
+        {
+            if (parent.IsNeutralCulture)
+                language = parent;
+        }
+
+        var region = CultureCatalog.CountryDisplayName(culture, missingRegionFallback: "");
+        return language.IsNeutralCulture && region.Length != 0 ? $"{language.EnglishName}/{region}" : null;
+    }
 }

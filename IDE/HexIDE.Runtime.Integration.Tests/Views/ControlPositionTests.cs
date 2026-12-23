@@ -226,6 +226,19 @@ public class ControlPositionTests
         run.Printed.Should().Equal(twips.ToString());
     }
 
+    // #7773, oracle PR #7779: the last of two ScaleMode lines is the scale the program runs in, and the loader's too.
+    [AvaloniaTheory]
+    [InlineData("5  'Inch", "1  'Twip", 1, 122)]
+    [InlineData("1  'Twip", "3  'Pixel", 3, 121)]
+    public void A_PictureBox_given_two_scales_runs_in_the_last(string first, string last, int mode, int twips)
+    {
+        var run = RunLoad(Form(TwipsForm, PictureBox($"{first}\r\n      ScaleMode = {last}", CommandButton("Left", "121.5"))),
+            "Debug.Print CStr(Picture1.ScaleMode)\nDebug.Print CStr(Picture1.ScaleX(Command1.Left, Picture1.ScaleMode, vbTwips))");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(mode.ToString(), twips.ToString());
+    }
+
     [AvaloniaFact]
     public void A_twips_PictureBox_on_a_pixel_form_rounds_its_childs_position()
     {

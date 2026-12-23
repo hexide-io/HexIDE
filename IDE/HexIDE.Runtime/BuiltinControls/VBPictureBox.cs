@@ -36,9 +36,9 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
 
     /// <summary>
     /// How the border is drawn, translated from VB6's <c>BorderStyle</c> and <c>Appearance</c> by the
-    /// component class. Both are design-time-only in VB6, so translating once at instantiation loses
-    /// nothing — and the previous template hardcoded <c>Sunken</c>/<c>2</c>, which drew a 3-D border around
-    /// a PictureBox the file said was flat and borderless.
+    /// component class. Runtime changes to <c>BorderStyle</c> on an AutoSize box with a picture use the
+    /// same translation with the saved <c>Appearance</c> (#922). The previous template hardcoded
+    /// <c>Sunken</c>/<c>2</c>, which drew a 3-D border around a PictureBox the file said was flat and borderless.
     /// </summary>
     public static readonly StyledProperty<ClassicBorderStyle> ClientBorderStyleProperty =
         AvaloniaProperty.Register<VBPictureBox, ClassicBorderStyle>(nameof(ClientBorderStyle), ClassicBorderStyle.Sunken);
@@ -70,8 +70,24 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
         AvaloniaProperty.Register<VBPictureBox, IImage?>(nameof(Picture));
 
     public bool AutoSize { get; set; }
+    /// <summary>Whether its form's file leaves it unaligned. <see cref="LoadedAlign"/> can't say for a box inside another control.</summary>
+    internal bool IsSavedUnaligned { get; init; }
     internal VBAlign? LoadedAlign { get; set; }
     internal bool IsInFrame => Parent is Canvas host && VBEnabled.ContainerOrParent(host) is VBFrame;
+    private bool pictureClearedWithNothing;
+
+    // During Load a box in a Frame isn't in its form's tree yet, so the form that declares it answers.
+    private bool IsOnMdiForm => (RuntimePaint.Form(this) ?? FormRoot.View((ControlEvents.DeclaringRoot(this) as VBWindowContext)?.Window))
+        is MdiChildFrame or { Context.IsMdiForm: true };
+
+    // Where #922 measured clearing the picture: an ordinary form's box that isn't aligned, or is at its top.
+    private bool IsWhereMeasured => !IsOnMdiForm && (LoadedAlign == VBAlign.vbNone || LoadedAlign is null && IsSavedUnaligned
+        || LoadedAlign == VBAlign.vbAlignTop && FormPictureBoxLayout.Of(this) is not null);
+
+    /// <summary>The picture as a program reads it, by name or as the box's own value.</summary>
+    /// <exception cref="NotImplementedException">It was cleared with Nothing, after which VB6's answer isn't measured.</exception>
+    internal byte[]? PictureForProgram => !pictureClearedWithNothing ? PictureData
+        : throw new NotImplementedException("Reading PictureBox.Picture after Set Picture = Nothing is not implemented (#922)");
 
     private bool applyingAlignedBounds;
 
@@ -100,9 +116,19 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
             if (AutoSize)
                 MdiFormLayout.Of(this)?.RefuseRightBoxChange(this, "AutoSize");
             var size = AutoSize ? PictureBoxComponentClass.AutoSizePixels(value, ClientBorderStyle) : null;
+            pictureClearedWithNothing = false;
             SetValue(PictureDataProperty, value);
             ApplyAutoSize(size);
         }
+    }
+
+    internal bool TryClearRuntimePicture()
+    {
+        if (!IsWhereMeasured)
+            return false;
+        PictureData = null;
+        pictureClearedWithNothing = true;
+        return true;
     }
 
     internal void SetRuntimeAutoSize(bool value)
@@ -116,6 +142,8 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
     private void ApplyAutoSize(Size? size)
     {
         if (size is not { } fitted)
+            return;
+        if (FormPictureBoxLayout.Of(this)?.TryFitTopBox(this, fitted.Height) == true)
             return;
         Width = fitted.Width;
         Height = fitted.Height;
