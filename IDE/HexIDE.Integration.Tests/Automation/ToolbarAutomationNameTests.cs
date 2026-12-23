@@ -76,7 +76,7 @@ public class ToolbarAutomationNameTests
         var window = ShowMainView();
         try
         {
-            var decorators = window.GetVisualDescendants().OfType<ClassicBorderDecorator>()
+            var decorators = window.GetVisualDescendants().OfType<HexIDE.Chrome.Bevel>()
                 .Where(d => Toolbars.Contains(Avalonia.Automation.AutomationProperties.GetAutomationId(d)))
                 .ToList();
             decorators.Select(d => Avalonia.Automation.AutomationProperties.GetAutomationId(d))

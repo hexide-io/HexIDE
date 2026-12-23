@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+             xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
              xmlns:viewModels="clr-namespace:HexIDE.Forms.ViewModels"
              xmlns:ide="clr-namespace:HexIDE.IDE;assembly=HexIDE"
              xmlns:core="clr-namespace:HexIDE.IDE;assembly=HexIDE.Core"
@@ -14,12 +15,12 @@
 
     <Grid RowDefinitions="64,*,Auto" Margin="6,3">
 
-        <ClassicBorderDecorator BorderStyle="ThinPressed" BorderThickness="1">
+        <chrome:Bevel Shape="ThinSunken" BorderThickness="2,2,1,1">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0" Spacing="12">
                 <Image Source="{x:Static ide:BrandAssets.Logo}" Width="46" Height="46" RenderOptions.BitmapInterpolationMode="HighQuality" />
                 <TextBlock Text="{x:Static core:Distribution.DisplayName}" VerticalAlignment="Center" FontSize="24" FontWeight="Bold" />
             </StackPanel>
-        </ClassicBorderDecorator>
+        </chrome:Bevel>
 
         <TabControl Grid.Row="1" Margin="0,3,0,3" Padding="8,5,8,9"
                     SelectedIndex="{CompiledBinding SelectedTabIndex}">
