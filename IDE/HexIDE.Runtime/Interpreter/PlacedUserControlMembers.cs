@@ -48,9 +48,13 @@ internal static class PlacedUserControlMembers
             return;
         }
 
-        if (instance.ClassDef.Kind != InterpreterModuleKind.Class || name is null
-            || FindProcedure(instance, name, access) is not { } procedure)
+        if (instance.ClassDef.Kind != InterpreterModuleKind.Class || name is null)
             return;
+        if (FindProcedure(instance, name, access) is not { } procedure)
+        {
+            RefuseHiddenVariable(reference, instance, name, context);
+            return;
+        }
 
         // #6826, oracle PR #6831: Object and Variant hide Private and Friend, even inside the class.
         if (RuntimeScale.IsLateBound(reference))
@@ -58,6 +62,18 @@ internal static class PlacedUserControlMembers
         else if (procedure.IsPrivate && (instance.ClassDef != caller || ReferenceEquals(instance, callerInstance))
             && (reference.DeclaredAs is null || reference.DeclaredAs.Equals(instance.ClassName, StringComparison.OrdinalIgnoreCase)))
             throw new VBCompileErrorException("Method or data member not found");
+    }
+
+    /// <summary>
+    /// Raises 438 for a variable or Const a class doesn't declare Public, reached through an Object or a Variant: it's no member
+    /// of the object, to read or to store in (#7910, measured).
+    /// </summary>
+    internal static void RefuseHiddenVariable(Vb6Value reference, VbObject instance, string name, ParserRuleContext context)
+    {
+        if (instance.ClassDef is { Kind: InterpreterModuleKind.Class, HostedControl: false } && RuntimeScale.IsLateBound(reference)
+            && !instance.ClassDef.PrePass.PublicVariables.Contains(name)
+            && instance.InstanceEnv.TryGetVariableLocation(name, out _))
+            throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
     }
 
     internal static void RefuseNonPublicClassMember(VbObject instance, ProcedureInfo procedure, ParserRuleContext? context = null)

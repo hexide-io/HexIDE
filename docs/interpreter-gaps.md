@@ -519,8 +519,9 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   or Variant. Known but unimplemented members, such as TextBox.LinkItem and hWnd on Frame and TextBox, refuse
   untrappably with their class and member name ([#7123](https://github.com/hexide-io/HexIDE/issues/7123)).
   Existing resolved members retain their dispatch, including hidden
-  AddItem. Set assignments, forms, classes, UserControls, OCX controls and CallByName
-  keep their own paths. The Timer member table raises 438 for missing members and the measured method calls, and
+  AddItem. Set assignments, UserControls, OCX controls and CallByName
+  keep their own paths. A member a class or a form doesn't have raises 438 through Object or a Variant, read, set or
+  called ([#7910](https://github.com/hexide-io/HexIDE/issues/7910)). The Timer member table raises 438 for missing members and the measured method calls, and
   scroll-bar BackColor and ForeColor raise 438 on reads and writes
   ([#7568](https://github.com/hexide-io/HexIDE/issues/7568), [oracle PR #7682](https://github.com/hexide-io/HexIDE/pull/7682)).
   A Let of a form into a Timer's Parent raises 450 where VB6 raises 13, or a compile error early-bound; other

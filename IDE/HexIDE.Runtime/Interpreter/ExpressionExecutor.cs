@@ -2491,7 +2491,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // read, so only it carries a declared class. `x.A.B` views `A` through the interface and then
             // resolves `B` against whatever A returned, which is what VB6 does.
             var memberName = VbInterface.ResolveMember(variable, vobj, MemberName(member))
-                ?? throw new VBMethodOrDataMemberNotFoundException(MemberName(member), variable.Type);
+                ?? throw BasicInterpreter.NoSuchMember(variable, ctx, new VBMethodOrDataMemberNotFoundException(MemberName(member), variable.Type));
             PlacedUserControlMembers.RefuseUnexposedMember(variable, vobj, currentModule, env.Instance,
                 memberName, PlacedUserControlMembers.Access.Read, ctx);
             if (vobj.ClassDef.PrePass.Procedures.TryGetValue(memberName, out var method))
@@ -2568,7 +2568,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 }
                 return await ResolveOneMember(new Vb6Value(formWindow), member, ctx);
             }
-            throw new VBMethodOrDataMemberNotFoundException(memberName, variable.Type);
+            throw BasicInterpreter.NoSuchMember(variable, ctx, new VBMethodOrDataMemberNotFoundException(memberName, variable.Type));
         }
 
         // ScaleX and the other unit conversions bind named arguments, as #4750 measured; other members keep their

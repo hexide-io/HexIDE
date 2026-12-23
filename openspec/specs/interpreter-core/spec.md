@@ -1549,6 +1549,13 @@ program that never fails.
 - **THEN** it SHALL raise trappable error 424 (Object required)
 - **AND** a Nothing receiver SHALL raise 91, while an unknown Collection member or a missing form member through Object SHALL raise 438
 
+#### Scenario: A member a class doesn't have
+- **GIVEN** an instance of a class with no `Foo`, held in an `Object` or a Variant, under `On Error Resume Next`
+- **WHEN** `Foo` is read, set or called through it
+- **THEN** it SHALL raise trappable error 438 and the program goes on (#7910)
+- **AND** a variable or Const the class doesn't declare Public SHALL do the same, and keep its value
+- **AND** through a variable of the class's own type, reading a member it doesn't have stays the compile error
+
 #### Scenario: The line an error was raised on
 - **WHEN** an error is raised on line 20 of a numbered procedure or below it with no number between, or in a procedure
   it called there, and that procedure's handler reads `Erl`
