@@ -138,3 +138,63 @@ properties of the same class.
 | `k.Two(zz:=1) = 5` | compile error, "Named argument not found" | 448 |
 | `k.Fr = 5`; `Set k.FrS = Form1`; `v = k.Fr` | works, in the same project | **438** |
 | `Set q.PA(1, 2) = Form1`, `Property Set PA(ParamArray a(), ByVal v As Object)` | both indexes in `a` | the same |
+
+### Members through an Object: one with no Let or Set, one that is hidden, and one that is not there (2026-12-23, #7910, SP6)
+
+**The question.** Late-bound, VB6 looks for a member as the statement runs. What does each kind of statement make of a member that
+can't take it: a property with only a Get, a Sub, a Private variable, a name the class doesn't have?
+
+**The probe.** 92 statements, each alone in a Sub under `On Error Resume Next`, through `o As Object` and then through
+`v As Variant`, both holding the same class. VB6 SP6 `/make`, native code and p-code, run in the Win10 guest on 2026-12-23. The two
+builds agreed on every line, and so did the Object and the Variant.
+
+**Storing where there's no Let.** `P` has only a Public Get and `PI(ByVal i As Long)` too. `Fn` and `F1(ByVal i As Long)` are Public
+Functions, and `DoIt` a Public Sub. The columns are what they return. "Stored" means the returned object's default Let ran with 5.
+
+| Statement | 7 | an object with a default property | Nothing | an object with no default | an object whose default takes an index |
+|---|---|---|---|---|---|
+| `o.P = 5` | 451 | stored | 438 | 438 | 449 |
+| `o.P(1) = 5` | 451 | **451** | 438 | 438 | its Let runs with 1 and 5 |
+| `o.PI(1) = 5` | 451 | stored | 438 | 438 | 449 |
+| `o.PI = 5` | 450, not run | 450, not run | | | |
+| `o.F1(1) = 5` | 451 | stored | | | |
+| `o.Fn(1) = 5` | | **451** | | | **451** |
+| `o.Fn = 5` | 450, not run | 450, not run | 450, not run | 450, not run | |
+
+- **The Get or the Function runs first,** except where the table says it doesn't.
+- **It runs twice** for the 438s of `o.P(1)` and `o.PI(1)`, and once for `o.P`.
+- **`o.DoIt = 5` is 450,** and the Sub doesn't run.
+- **An index left over goes to a property's result, and not to a Function's.** `o.P(1) = 5` reached the indexed default, and
+  `o.Fn(1) = 5` didn't.
+
+**The rest,** none of which ran anything unless it says so:
+
+| Statement | Result |
+|---|---|
+| `o.LO = 5`, a Let and no Get | runs |
+| `x = o.LO`, and `x = o.SO`, a Set and no Get | 450 |
+| `o.LO`, `o.P` and `Call o.P`, as statements | 450 |
+| `o.SO = 5` | 450 |
+| `Set o.X = d`, X being `P`, `PI(1)`, `LO`, `DoIt`, `Fn`, `F1(1)`, or `PS`, whose Set is Private | 450 |
+| `o.PG = 5`, a Public Get and a Private Let | 451; the Get ran |
+| `o.PS = 5`, a Public Get returning an object with a default, and a Private Set | stored |
+| `o.Fr = 5`, `x = o.Fr`, `Set o.FrS = d`, Friend accessors | 438 |
+| `x = o.DoIt` | the Sub **runs**, and x is Empty |
+| `o.Pub(1) = 5` and `Set o.Pub(1) = d`, `Pub` a Public Variant that is Empty | 451 |
+| `o.Pub` as a statement | 438 |
+| `o.PubO = 5`, a Public Object variable that is Nothing | 91 |
+| a Private Sub, called or assigned | 438 |
+| a Private variable, array or Const: read, stored in, `Set` or called, in every way tried | 438, and its value is kept |
+| `Foo`, which the class doesn't have: read, called, `= 5` or `Set`, and each with `(1)` | 438 |
+| the same, where the name is **another module's Public variable**; and `o.ModSub`, `x = o.ModFn` | 438 |
+| read, called, `= 5` or `Set`, where two modules export the name | 438, and not "Ambiguous name detected" |
+| `With o`: `.Foo`, `Call .Foo`, `.Foo = 5` | 438 |
+| `With o`: `Call .DoIt`, `Call .Mk(1, Nothing)` | run |
+
+**What it shows.**
+- **438 means the object has no such member to show.** Private and Friend members, and other modules' names, count as not there.
+- **450 means it's there, but not for this:** no accessor of that kind, or the arguments it needs weren't given.
+- **451 means the Get ran, and what it returned can't take the value.**
+
+**Not measured:** a Public variable holding an array, stored into through an index; an event's name; a member read from another
+project's class.

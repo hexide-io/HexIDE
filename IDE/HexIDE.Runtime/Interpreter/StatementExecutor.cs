@@ -1247,7 +1247,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
         var value = context.implicitCallStmt_InStmt() is { } baseExpr
             ? await expressionExecutor.EvaluateValueFast(baseExpr)
-            : throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+            : WithTargetOrError(context);   // `Call .Method(args)` inside a With
         var identifier = context.ambiguousIdentifier().CachedText();
 
         // A user class-instance method call (`Call obj.Method(args)`) — dispatch into the interpreter on the instance
@@ -1278,8 +1278,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // A form's built-in method is its window's: `Call Me.Move 0, 0` (#822).
             value = await interpreter.Loading((Form: vobj, Member: identifier), static s => s.Form.BuiltInMembersFor(s.Member)) is { } formWindow
                 ? new Vb6Value(formWindow)
-                : throw BasicInterpreter.NoSuchMember(value, context,
-                    new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, identifier));
+                : throw BasicInterpreter.NoSuchMember(value, vobj, identifier, context);
         }
 
         if (value.Value is VbCollection or VbPropertyBag or UserControlPropertyBag)
@@ -3770,6 +3769,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 if (variable.Value is not VbObject vobj)
                     throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+                if (await LetLateBoundMember(variable, vobj, members[0], value, context))
+                    return default;
                 if (MemberHasArgs(members[0]))
                 {
                     var indexedName = UdtFieldName(members[0]);
@@ -3821,22 +3822,17 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         && interpreter.ExecutionContext.TryInspectVariable(vobj.InstanceEnv, indexedName, out var controlField)
                         && ExpressionExecutor.IsEarlyBoundTextBoxField(variable, controlField))
                         throw new VBCompileErrorException("Can't assign to read-only property");
-                    // `o.Foo(1) = 2` where the class has no Foo (#7910, measured).
-                    if (vobj.ClassDef is { Kind: InterpreterModuleKind.Class, HostedControl: false } && BasicInterpreter.IsLateBound(variable)
-                        && !vobj.ClassDef.PrePass.Procedures.ContainsKey(indexedName)
-                        && !vobj.InstanceEnv.TryGetVariableLocation(indexedName, out _))
-                        throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
                     throw new NotImplementedException("Parameterized/indexed object member assignment is not supported");
                 }
                 var fieldName = VbInterface.ResolveMember(variable, vobj, UdtFieldName(members[0]))
-                    ?? throw BasicInterpreter.NoSuchMember(variable, context,
-                        new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, UdtFieldName(members[0])));
+                    ?? throw BasicInterpreter.NoSuchMember(variable, vobj, UdtFieldName(members[0]), context);
                 if (vobj.ClassDef.PrePass.Properties.TryGetValue(fieldName, out var prop) && prop.Let is { } letter)
                 {
                     await interpreter.RunProcedure(vobj.ClassDef, letter, [new CallArg(value, null)], vobj.InstanceEnv, variable, stmtFrames);
                     return default;
                 }
-                PlacedUserControlMembers.RefuseHiddenVariable(variable, vobj, fieldName, context);
+                if (PlacedUserControlMembers.LacksOwnVariable(vobj, fieldName))
+                    throw BasicInterpreter.NoSuchMember(variable, vobj, fieldName, context);
                 interpreter.NoteMemberAccess(vobj, fieldName, currentModule.Name, context.Start.Line);
                 if (!interpreter.TryReadNow(vobj.InstanceEnv, fieldName, out var isField, out var oldFieldLet, out var isFieldNeed))
                     (isField, oldFieldLet) = await interpreter.ReadVariableAfter(vobj.InstanceEnv, fieldName, isFieldNeed!);
@@ -3880,8 +3876,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 FormMembers.RefuseEarlyBoundFormOnlyMember(vobj, fieldName, variable);
                 variable = await interpreter.Loading((Form: vobj, Member: fieldName), static s => s.Form.BuiltInMembersFor(s.Member)) is { } formWindow
                     ? new Vb6Value(formWindow)
-                    : throw BasicInterpreter.NoSuchMember(variable, context,
-                        new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, fieldName));
+                    : throw BasicInterpreter.NoSuchMember(variable, vobj, fieldName, context);
             }
 
             value.RefuseOddBytes("Property assignment " + UdtFieldName(members[0]));
@@ -5474,6 +5469,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (!setLead || target.Value is not VbObject targetObj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var setMember = chainMembers[^1];
+            await RefuseLateBoundSet(target, targetObj, setMember, context);
             if (MemberHasArgs(setMember))
             {
                 var propertyName = VbInterface.ResolveMember(target, targetObj, UdtFieldName(setMember));
@@ -5491,8 +5487,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return ControlFlow.Nothing;
             }
             var fieldName = VbInterface.ResolveMember(target, targetObj, UdtFieldName(setMember))
-                ?? throw BasicInterpreter.NoSuchMember(target, context,
-                    new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, UdtFieldName(setMember)));
+                ?? throw BasicInterpreter.NoSuchMember(target, targetObj, UdtFieldName(setMember), context);
             if (targetObj.ClassDef.PrePass.Properties.TryGetValue(fieldName, out var prop) && prop.Set is { } setter)
             {
                 // The reference flows through the setter's ByVal param (counted on bind, released at its scope-exit)
@@ -5500,7 +5495,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 await interpreter.RunProcedure(targetObj.ClassDef, setter, [new CallArg(value, null)], targetObj.InstanceEnv, target, stmtFrames);
                 return ControlFlow.Nothing;
             }
-            PlacedUserControlMembers.RefuseHiddenVariable(target, targetObj, fieldName, context);
+            if (PlacedUserControlMembers.LacksOwnVariable(targetObj, fieldName))
+                throw BasicInterpreter.NoSuchMember(target, targetObj, fieldName, context);
             // Raw object-field write: refcount the field slot (AddRef new before Release old, as for a plain var).
             interpreter.NoteMemberAccess(targetObj, fieldName, currentModule.Name, context.Start.Line);
             if (!interpreter.TryReadNow(targetObj.InstanceEnv, fieldName, out var setField, out var oldField, out var setFieldNeed))
@@ -5529,8 +5525,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     FormMembers.RefuseUndrawablePicture(fieldName, value);
                     throw new NotImplementedException($"Set on a form's own {fieldName} is not implemented");
                 }
-                throw BasicInterpreter.NoSuchMember(target, context,
-                    new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, fieldName));
+                throw BasicInterpreter.NoSuchMember(target, targetObj, fieldName, context);
             }
             interpreter.AddRef(value);
             interpreter.ExecutionContext.TryUpdateVariable(targetObj.InstanceEnv, fieldName, value);   // slot first (see above)
@@ -6939,8 +6934,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // A form's built-in method is its window's: `Me.Hide`, `Form1.Move 0, 0` (#822).
             value = await interpreter.Loading((Form: vobj, Member: identifier), static s => s.Form.BuiltInMembersFor(s.Member)) is { } formWindow
                 ? new Vb6Value(formWindow)
-                : throw BasicInterpreter.NoSuchMember(value, context,
-                    new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, identifier));
+                : throw BasicInterpreter.NoSuchMember(value, vobj, identifier, context);
         }
 
         // Debug.Print reads its list as Print # does, items and separators in order (#1380).

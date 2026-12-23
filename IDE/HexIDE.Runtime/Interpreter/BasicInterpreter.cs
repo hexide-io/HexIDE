@@ -215,6 +215,16 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             ? new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod)
             : earlyBound;
 
+    /// <summary>
+    /// The same for a store or a call. Early-bound, it's the compile error for a class, which HexIDE knows all the members of.
+    /// It stays 461, which On Error traps, for a form or a reference whose declared type isn't known.
+    /// </summary>
+    internal static Exception NoSuchMember(Vb6Value receiver, VbObject instance, string name, ParserRuleContext ctx) =>
+        NoSuchMember(receiver, ctx, instance.ClassDef is { Kind: InterpreterModuleKind.Class, HostedControl: false }
+                && string.Equals(receiver.DeclaredAs, instance.ClassName, StringComparison.OrdinalIgnoreCase)
+            ? new VBMethodOrDataMemberNotFoundException(name, receiver.Type)
+            : new VBRunTimeException(ctx, VBStandardError.MethodOrDataMemberNotFound, name));
+
     // Giving a class instance arguments calls its default member (#4606, #4747).
     internal async Task<Vb6Value> CallDefaultMember(Vb6Value value, List<CallArg> args,
         ParserRuleContext ctx, Stack<List<Vb6Value>>? frames, ExpressionExecutor indexer, bool fromVariable = false)

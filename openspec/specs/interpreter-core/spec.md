@@ -1554,7 +1554,13 @@ program that never fails.
 - **WHEN** `Foo` is read, set or called through it
 - **THEN** it SHALL raise trappable error 438 and the program goes on (#7910)
 - **AND** a variable or Const the class doesn't declare Public SHALL do the same, and keep its value
-- **AND** through a variable of the class's own type, reading a member it doesn't have stays the compile error
+- **AND** so SHALL a name that only other modules declare, ambiguous or not
+- **AND** through a variable of the class's own type, reading, setting or calling a member it doesn't have is the compile error
+
+#### Scenario: A member that is there but can't be used that way
+- **WHEN** a class's Public member is stored in, set or read through an `Object` or a Variant, and has no accessor for it
+- **THEN** a Property with only a Get SHALL be run, and the value stored in the returned object's default member, as measured
+- **AND** otherwise it SHALL raise 450, or 451 where the Get ran and what it returned can't take the value (#7910)
 
 #### Scenario: The line an error was raised on
 - **WHEN** an error is raised on line 20 of a numbered procedure or below it with no number between, or in a procedure
