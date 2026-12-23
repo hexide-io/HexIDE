@@ -37,7 +37,8 @@ public partial class BasicInterpreter
             throw new NotImplementedException("CallByName name/call-type conversion is not implemented (#4520)");
         var name = (string)callArgs[1].Value.Value!;
         var kind = Convert.ToInt64(callArgs[2].Value.Value);
-        Vb6Value GetResult(Vb6Value result) => kind == 2 ? result.AsVariant() : result;
+        // A read's result is a Variant, with VbGet or VbMethod Or VbGet (3) alike (#7539, #7624).
+        Vb6Value GetResult(Vb6Value result) => kind is 2 or 3 ? result.AsVariant() : result;
         // #6899: VbGet on the form's placed control reaches its public Enabled getter once.
         if (kind == 2 && callArgs.Count == 3 && name.Equals("Enabled", StringComparison.OrdinalIgnoreCase)
             && PlacedUserControlMembers.Instance(receiver) is { } placed
@@ -107,13 +108,7 @@ public partial class BasicInterpreter
             return GetResult(result);
         }
         if (receiver.Value is Control || receiver.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form })
-        {
-            var result = await CallControlByName(receiver, name, kind, callArgs, callerFrames);
-            // CallByName shares the property getters. A String read through VbGet is a Variant (#7539).
-            return kind == 3 && result.Type == Vb6Value.ValueType.String && result.HasFixedType
-                ? result.AsVariant()
-                : GetResult(result);
-        }
+            return GetResult(await CallControlByName(receiver, name, kind, callArgs, callerFrames));
         if (receiver.Value is VbCollection collection)
         {
             if (kind == 2 && (name.Equals("Count", StringComparison.OrdinalIgnoreCase)

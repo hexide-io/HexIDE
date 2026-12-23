@@ -2494,6 +2494,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             ? element.AsVariant() : element;
     }
 
+    // Through As Form, a form's controls, and its public variables and getters holding one, read late (#7539, #7677).
+    // Its members holding anything else are unmeasured and keep their binding.
+    private static Vb6Value AsFormMember(Vb6Value receiver, VbObject form, Vb6Value member) =>
+        form.ClassDef.Kind == InterpreterModuleKind.Form && member.Value is Control or ControlArrayGroup
+        && string.Equals(receiver.DeclaredAs, "Form", StringComparison.OrdinalIgnoreCase)
+            ? member.AsVariant() : member;
+
     internal static bool IsEarlyBoundTextBoxField(Vb6Value receiver, Vb6Value field) =>
         receiver.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form, ClassDef.HostedControl: false }
         && !IsLateBoundMemberRead(receiver) && field.Value is VBTextBox textBox && VBProps.GetIndex(textBox) is null;
@@ -2653,8 +2660,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     return await IndexResult(whole, index, ctx);
                 }
                 var getArgs = await ResolveCallArgs(MemberArgs(member), beforeLast);
-                return await interpreter.RunProcedure(vobj.ClassDef, getter, getArgs, vobj.InstanceEnv, variable, stmtFrames)
+                var got = await interpreter.RunProcedure(vobj.ClassDef, getter, getArgs, vobj.InstanceEnv, variable, stmtFrames)
                     ?? throw new VBSubOrFunctionNotDefinedException(memberName);
+                return getter.Parameters.Count == 0 ? AsFormMember(variable, vobj, got) : got;
             }
             if (PlacedUserControlMembers.LacksOwnVariable(vobj, memberName))
                 throw BasicInterpreter.NoSuchMember(variable, ctx, new VBMethodOrDataMemberNotFoundException(memberName, variable.Type));
@@ -2664,18 +2672,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             if (isField)
             {
                 if (MemberArgs(member) is not { } fieldArgs)
-                {
-                    // A named control read through As Form is late-bound (#7539).
-                    if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && fieldVal.Value is Control namedControl
-                        && string.Equals(variable.DeclaredAs, "Form", StringComparison.OrdinalIgnoreCase)
-                        && string.Equals(VBProps.GetName(namedControl), memberName, StringComparison.OrdinalIgnoreCase)
-                        && FormControls.TryOf(namedControl, out var owner) && ReferenceEquals(owner, vobj.Controls))
-                        return fieldVal.AsVariant();
-                    if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && fieldVal.Value is ControlArrayGroup
-                        && string.Equals(variable.DeclaredAs, "Form", StringComparison.OrdinalIgnoreCase))
-                        return fieldVal.AsVariant();
-                    return fieldVal;
-                }
+                    return AsFormMember(variable, vobj, fieldVal);
                 if (IsEarlyBoundTextBoxField(variable, fieldVal))
                     throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
                 return await FieldElement(variable, vobj, memberName, fieldVal, await EvaluateCallArgs(fieldArgs), ctx);
@@ -3108,6 +3105,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     {
         if (current.Value is VBImageList && member.iCS_S_VariableOrProcedureCall()?.dictionaryCallStmt() is { } imageBang)
             return await Bang(await ResolveOneMember(current, member, ctx), imageBang);
+        // `Form1.Controls!Label1`: the collection's item by name, late-bound as every lookup on it is (#7617).
+        if (current.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form }
+            && member.iCS_S_VariableOrProcedureCall() is { } named && named.dictionaryCallStmt() is { } controlsBang
+            && FormMembers.IsControls(MemberName(member)))
+            return await ReadBangChain(await ResolveOneMember(current, member, ctx), controlsBang, named.dictionaryCallTail());
         if (member.iCS_S_ProcedureOrArrayCall() is not { } call || ParenGroups(call) is not { Count: > 1 } groups)
             return await ResolveOneMember(current, member, ctx);
         var later = new LaterGroups(this, groups, ctx);
