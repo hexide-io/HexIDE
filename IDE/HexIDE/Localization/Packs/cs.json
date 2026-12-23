@@ -1332,6 +1332,7 @@
     "Str.Addins.Incompatible": "Doplněk nelze načíst: požadované schéma {0}, minimálně HexIDE {1}; toto sestavení podporuje schéma {2}, HexIDE {3}. Požadavek na schéma nebo verzi není podporován nebo je neplatný.",
     "Str.Addins.DuplicateId": "Doplněk nelze načíst: identifikátor „{0}“ již používá složka balíčku „{1}“.",
     "Str.Addins.FileOutsidePackage": "Doplněk nelze načíst: soubor „{0}“ není v jeho vlastní složce nebo k němu vede odkaz.",
+    "Str.Addins.FolderElsewhere": "Doplněk nelze načíst: jeho složka je odkaz, který vede na jiný počítač nebo který nelze sledovat: {0}",
     "Str.Addins.ReservedAssemblyName": "Doplněk nelze načíst: název sestavení „{0}“ je vyhrazen pro vlastní sestavení HexIDE.",
     "Str.Addins.ReservedId": "Doplněk nelze načíst: identifikátor „{0}“ je vyhrazen pro vlastní doplňky HexIDE.",
     "Str.Addins.ChangedAfterVerification": "Doplněk nelze načíst: balíček se na disku po ověření změnil.",
