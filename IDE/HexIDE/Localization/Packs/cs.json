@@ -126,6 +126,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Nepokračuje se a nic se neuložilo: spuštění {0} nebylo povoleno.",
     "Str.Debug.SavedEdits.QuestionOpen": "Nepokračuje se: na odpověď čeká otázka. Odpovězte na ni a pak pokračujte.",
     "Str.Debug.External.EndTimeout": "Ladicí adaptér {0} neodpověděl na příkaz Ukončit a byl zastaven po čekání {1} sekund.",
+    "Str.Debug.External.LaunchWithdrawn": "Relace ladění skončila, protože doplněk „{0}“ už nenabízí spuštění, které ji zahájilo.",
     "Str.Debug.External.BreakpointOptionNotText": "Položka zarážky {2} v '{1}': '{0}' musí být řetězec.",
     "Str.Debug.RunWith.Unavailable": "F5 je nastaveno spouštět tento projekt pomocí {0}, které teď není k dispozici, takže se spustí v IDE. Chcete-li ho od teď spouštět v IDE, zvolte V IDE v nabídce Spustit > F5 spouští.",
     "Str.Debug.RunWith.Default": "F5 spustí {0}. Změňte to v nabídce Spustit > F5 spouští.",

@@ -90,6 +90,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Nu s-a reluat și nu s-a salvat nimic: rularea {0} nu a fost permisă.",
     "Str.Debug.SavedEdits.QuestionOpen": "Nu s-a reluat: o întrebare așteaptă un răspuns. Răspundeți la ea, apoi reluați.",
     "Str.Debug.External.EndTimeout": "Adaptorul de depanare {0} nu a răspuns la comanda de încheiere și a fost oprit după {1} secunde de așteptare.",
+    "Str.Debug.External.LaunchWithdrawn": "Sesiunea de depanare s-a încheiat, deoarece programul de completare „{0}” nu mai oferă lansarea care a pornit-o.",
     "Str.Debug.External.BreakpointOptionNotText": "Intrarea punctului de întrerupere {2} din '{1}': '{0}' trebuie să fie un șir.",
     "Str.Debug.RunWith.Unavailable": "F5 este setat să ruleze acest proiect cu {0}, care nu este disponibil acum, așa că rulează în IDE. Pentru a-l rula de acum în IDE, alegeți În IDE din Executare > F5 execută.",
     "Str.Debug.RunWith.Default": "F5 rulează {0}. Schimbați opțiunea în Executare > F5 execută.",

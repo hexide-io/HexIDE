@@ -127,6 +127,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Niet hervat en niets opgeslagen: uitvoeren van {0} is niet toegestaan.",
     "Str.Debug.SavedEdits.QuestionOpen": "Niet hervat: er wacht een vraag op antwoord. Beantwoord die en hervat daarna.",
     "Str.Debug.External.EndTimeout": "Debugadapter {0} reageerde niet op Beëindigen en is na {1} seconden wachten gestopt.",
+    "Str.Debug.External.LaunchWithdrawn": "De foutopsporingssessie is beëindigd omdat invoegtoepassing '{0}' de start waarmee deze begon niet meer aanbiedt.",
     "Str.Debug.External.BreakpointOptionNotText": "Onderbrekingspuntvermelding {2} in '{1}': '{0}' moet een tekenreeks zijn.",
     "Str.Debug.RunWith.Unavailable": "F5 is ingesteld om dit project uit te voeren met {0}, dat nu niet beschikbaar is, dus het wordt in de IDE uitgevoerd. Kies In de IDE onder Uitvoeren > F5 voert uit om het voortaan in de IDE uit te voeren.",
     "Str.Debug.RunWith.Default": "F5 start {0}. Wijzig dit onder Uitvoeren > F5 voert uit.",

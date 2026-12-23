@@ -126,6 +126,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "L'exécution n'a pas repris et rien n'a été enregistré : l'exécution de {0} n'a pas été autorisée.",
     "Str.Debug.SavedEdits.QuestionOpen": "L'exécution n'a pas repris : une question attend une réponse. Répondez-y, puis reprenez.",
     "Str.Debug.External.EndTimeout": "L’adaptateur de débogage {0} n’a pas répondu à Terminer et a été arrêté après {1} secondes d’attente.",
+    "Str.Debug.External.LaunchWithdrawn": "La session de débogage a pris fin, car le complément « {0} » ne propose plus le lancement qui l’a démarrée.",
     "Str.Debug.External.BreakpointOptionNotText": "Entrée de point d'arrêt {2} dans '{1}' : '{0}' doit être une chaîne.",
     "Str.Debug.RunWith.Unavailable": "F5 est réglé pour exécuter ce projet avec {0}, qui n'est pas disponible pour l'instant ; il s'exécute donc dans l'IDE. Pour l'exécuter dans l'IDE désormais, choisissez Dans l'IDE sous Exécution > F5 exécute.",
     "Str.Debug.RunWith.Default": "F5 lance {0}. Modifiez ce choix dans Exécution > F5 exécute.",

@@ -90,6 +90,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Devam edilmedi ve hiçbir şey kaydedilmedi: {0} çalıştırılmasına izin verilmedi.",
     "Str.Debug.SavedEdits.QuestionOpen": "Devam edilmedi: bir soru yanıt bekliyor. Yanıtlayın, sonra devam edin.",
     "Str.Debug.External.EndTimeout": "{0} hata ayıklama bağdaştırıcısı Sonlandır komutuna yanıt vermedi ve {1} saniye beklendikten sonra durduruldu.",
+    "Str.Debug.External.LaunchWithdrawn": "'{0}' eklentisi oturumu başlatan çalıştırma seçeneğini artık sunmadığı için hata ayıklama oturumu sona erdi.",
     "Str.Debug.External.BreakpointOptionNotText": "'{1}' içindeki {2}. kesme noktası girdisi: '{0}' bir dize olmalıdır.",
     "Str.Debug.RunWith.Unavailable": "F5 bu projeyi {0} ile çalıştıracak şekilde ayarlı, ancak bu şu anda kullanılamıyor; bu yüzden proje IDE'de çalışıyor. Bundan sonra IDE'de çalıştırmak için Çalıştır > F5 çalıştırır > IDE'de seçeneğini belirleyin.",
     "Str.Debug.RunWith.Default": "F5, {0} çalıştırır. Çalıştır > F5 çalıştırır altında değiştirin.",

@@ -281,4 +281,5 @@ Start With Full Compile run in the IDE, whatever F5 runs.
 Disposing the handle `RegisterDebugLaunch` returns takes the launch out, as do a failed initialisation of its add-in,
 turning the add-in off and revoking its consent. A run starts only while the add-in may start what it contributed,
 checked before it is asked for the configuration and again before what it made is started; a run refused there ends with
-the reason and starts no adapter.
+the reason and starts no adapter. A session the launch has started ends when the launch is taken out, as End ends it, and
+Immediate says why (#3198). A session from a launch file, or from another launch, goes on.

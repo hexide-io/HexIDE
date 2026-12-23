@@ -93,6 +93,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Ei jatkettu, eikä mitään tallennettu: kohteen {0} suorittamista ei sallittu.",
     "Str.Debug.SavedEdits.QuestionOpen": "Ei jatkettu: kysymys odottaa vastausta. Vastaa siihen ja jatka sitten.",
     "Str.Debug.External.EndTimeout": "Virheenkorjaussovitin {0} ei vastannut Lopeta-komentoon, ja se pysäytettiin {1} sekunnin odotuksen jälkeen.",
+    "Str.Debug.External.LaunchWithdrawn": "Virheenkorjausistunto päättyi, koska lisäosa ”{0}” ei enää tarjoa käynnistystä, jolla se aloitettiin.",
     "Str.Debug.External.BreakpointOptionNotText": "Keskeytyskohdan merkintä {2} tiedostossa '{1}': kohteen '{0}' on oltava merkkijono.",
     "Str.Debug.RunWith.Unavailable": "F5 on asetettu suorittamaan tämä projekti kohteella {0}, joka ei ole nyt käytettävissä, joten se suoritetaan IDE:ssä. Jos haluat suorittaa sen jatkossa IDE:ssä, valitse Suorita > F5 suorittaa > IDE:ssä.",
     "Str.Debug.RunWith.Default": "F5 suorittaa kohteen {0}. Muuta valintaa kohdassa Suorita > F5 suorittaa.",

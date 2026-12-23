@@ -127,6 +127,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Esecuzione non ripresa e nulla salvato: l'esecuzione di {0} non è stata consentita.",
     "Str.Debug.SavedEdits.QuestionOpen": "Esecuzione non ripresa: una domanda attende risposta. Rispondere, quindi riprendere.",
     "Str.Debug.External.EndTimeout": "L’adattatore di debug {0} non ha risposto a Termina ed è stato arrestato dopo un’attesa di {1} secondi.",
+    "Str.Debug.External.LaunchWithdrawn": "La sessione di debug è terminata perché il componente aggiuntivo «{0}» non offre più l’avvio che l’ha iniziata.",
     "Str.Debug.External.BreakpointOptionNotText": "Voce del punto di interruzione {2} in '{1}': '{0}' deve essere una stringa.",
     "Str.Debug.RunWith.Unavailable": "F5 è impostato per eseguire questo progetto con {0}, che ora non è disponibile, quindi viene eseguito nell'IDE. Per eseguirlo nell'IDE d'ora in poi, scegli Nell'IDE in Esegui > F5 esegue.",
     "Str.Debug.RunWith.Default": "F5 esegue {0}. Modificare la scelta in Esegui > F5 esegue.",

@@ -90,6 +90,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "Ni nadaljevano in nič ni shranjeno: zagon {0} ni bil dovoljen.",
     "Str.Debug.SavedEdits.QuestionOpen": "Ni nadaljevano: vprašanje čaka na odgovor. Odgovorite nanj in nato nadaljujte.",
     "Str.Debug.External.EndTimeout": "Razhroščevalni vmesnik {0} se ni odzval na ukaz za konec in je bil ustavljen po {1} sekundah čakanja.",
+    "Str.Debug.External.LaunchWithdrawn": "Seja razhroščevanja se je končala, ker dodatek »{0}« ne ponuja več zagona, s katerim se je začela.",
     "Str.Debug.External.BreakpointOptionNotText": "Vnos prekinitvene točke {2} v '{1}': '{0}' mora biti niz.",
     "Str.Debug.RunWith.Unavailable": "F5 je nastavljen, da ta projekt zažene z {0}, ki zdaj ni na voljo, zato se izvaja v IDE. Če ga želite odslej izvajati v IDE, izberite V IDE pod Zagon > F5 izvaja.",
     "Str.Debug.RunWith.Default": "F5 zažene {0}. Spremenite izbiro v Zagon > F5 izvaja.",

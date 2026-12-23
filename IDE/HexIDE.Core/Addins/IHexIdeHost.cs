@@ -105,8 +105,8 @@ public interface IHexIdeHost
     /// as that design's host checks are not built.
     /// </remarks>
     /// <returns>
-    /// What takes the launch out again: its command goes, and F5 no longer offers it. Turning the add-in off or revoking its
-    /// consent takes it out too, and a run already starting is refused before its adapter is started.
+    /// What takes the launch out again: its command goes, F5 no longer offers it, and a debug session it started ends, as End
+    /// ends it. Turning the add-in off or revoking its consent takes it out too.
     /// </returns>
     /// <exception cref="ArgumentException">It has no title, or nothing makes its configuration.</exception>
     /// <exception cref="InvalidOperationException">This add-in contributed a launch with that title already.</exception>

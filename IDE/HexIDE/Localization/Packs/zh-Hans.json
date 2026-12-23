@@ -123,6 +123,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "未继续，也未保存任何内容：不允许运行 {0}。",
     "Str.Debug.SavedEdits.QuestionOpen": "未继续：有一个问题正在等待回答。请先回答，然后继续。",
     "Str.Debug.External.EndTimeout": "调试适配器 {0} 未响应结束命令，已在等待 {1} 秒后停止。",
+    "Str.Debug.External.LaunchWithdrawn": "调试会话已结束，因为加载项“{0}”不再提供启动该会话的方式。",
     "Str.Debug.External.BreakpointOptionNotText": "'{1}' 中的断点条目 {2}：'{0}' 必须是字符串。",
     "Str.Debug.RunWith.Unavailable": "F5 设置为使用 {0} 运行此项目，但它现在不可用，因此在 IDE 中运行。若今后要在 IDE 中运行，请选择“运行”>“F5 运行方式”>“在 IDE 中”。",
     "Str.Debug.RunWith.Default": "F5 运行 {0}。可在“运行 > F5 运行方式”中更改。",

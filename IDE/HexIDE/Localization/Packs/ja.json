@@ -160,6 +160,7 @@
     "Str.Debug.SavedEdits.NotAllowed": "再開しておらず、何も保存していません: {0} の実行は許可されませんでした。",
     "Str.Debug.SavedEdits.QuestionOpen": "再開していません: 回答待ちの質問があります。回答してから再開してください。",
     "Str.Debug.External.EndTimeout": "デバッグ アダプター {0} が終了コマンドに応答しなかったため、{1} 秒待機した後に停止しました。",
+    "Str.Debug.External.LaunchWithdrawn": "アドイン「{0}」が、このデバッグ セッションを開始した起動方法を提供しなくなったため、セッションを終了しました。",
     "Str.Debug.External.BreakpointOptionNotText": "'{1}' のブレークポイント エントリ {2}: '{0}' は文字列である必要があります。",
     "Str.Debug.RunWith.Unavailable": "F5 はこのプロジェクトを {0} で実行するよう設定されていますが、現在使用できないため IDE 内で実行します。今後 IDE 内で実行するには、[実行] > [F5 の実行先] > [IDE 内] を選択してください。",
     "Str.Debug.RunWith.Default": "F5 は {0} を実行します。[実行] > [F5 の実行先] で変更できます。",
