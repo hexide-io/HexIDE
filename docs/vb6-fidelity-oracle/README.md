@@ -1514,6 +1514,7 @@ added afterwards.
 - [Objects with a default member, and more programs that can't start (2026-12-22, #7583, `/make`, native and p-code, SP6)](shell.md#objects-with-a-default-member-and-more-programs-that-cant-start-2026-12-22-7583-make-native-and-p-code-sp6)
 - [A variable declared above its Type, whose bounds name a Const (2026-11-18, #4734)](what-an-enum-members-value-and-a-types-bounds-may-name.md#a-variable-declared-above-its-type-2026-11-18-4734)
 - [An HRESULT given to Err.Raise or Err.Number (2026-11-18, #4730, SP6)](an-hresult-given-to-err-raise-or-err-number.md#an-hresult-given-to-errraise-or-errnumber-2026-11-18-4730-sp6)
+- [What a number that isn't a Long gives `Err.Raise`, `Error`, `Error$` and `String` (2026-12-23, #8116, `/make`, native and p-code, SP6)](an-hresult-given-to-err-raise-or-err-number.md#what-a-number-that-isnt-a-long-gives-errraise-error-error-and-string-2026-12-23-8116-make-native-and-p-code-sp6)
 - [In the IDE too: the line break is in the description itself (2026-11-18, #4676, SP6)](errobject-as-a-declared-type.md#in-the-ide-too-the-line-break-is-in-the-description-itself-2026-11-18-4676-sp6)
 - [A control's and a form's members through CallByName (2026-11-18, #4520)](callbyname.md#a-controls-and-a-forms-members-through-callbyname-2026-11-18-4520)
 - [The other intrinsic controls, `VbSet`, and a form's own members through CallByName (2026-12-22, #7569, SP6)](callbyname.md#the-other-intrinsic-controls-vbset-and-a-forms-own-members-through-callbyname-2026-12-22-7569-sp6)
