@@ -318,6 +318,22 @@ public sealed class ProfileResolverTests : IDisposable
         error.File.Should().Be(Path.GetFileName(link));
     }
 
+    public static bool CanStandIn => HexIDE.Tests.Projects.PostLoadLinkReachTests.CanStandIn;
+
+    // A bundle's payload behind a link is refused, and saying which file it was must not go through the link. A short name
+    // would be expanded there, so C:\PROGRA~1 through a link to C:\ shows it by its value.
+    [Fact(Skip = @"Needs symbolic links on Windows and a short name GetFullPath expands, C:\PROGRA~1", SkipUnless = nameof(CanStandIn))]
+    public void ARefusedLinksNameIsReportedWithoutGoingThroughIt()
+    {
+        var directory = Bundle("""{"schemaVersion":1,"id":"custom","keymap":"L/PROGRA~1/keys.json"}""");
+        Directory.CreateSymbolicLink(Path.Combine(directory, "L"), "C:" + Path.DirectorySeparatorChar);
+
+        var error = Resolver.Invoking(r => r.Resolve(directory)).Should().Throw<ProfileLoadException>().Which;
+
+        error.Error.Should().Be(ProfileError.InvalidPath);
+        error.File.Should().Contain("PROGRA~1").And.NotContain("Program Files");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

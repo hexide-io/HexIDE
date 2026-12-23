@@ -235,8 +235,10 @@ jobs:
       # files on disk agree, which no contributor change has a reason to break.
       # 45, not 30: on macOS this step took 21 to 28 minutes on main on 2026-11-11, and batch 305 timed out at 30
       # with no test failing. The cap is only a backstop for a hang, so headroom costs nothing on a good run.
+      # 70 since 2026-12-23, as in the desktop jobs: 31 passing runs that day took 27 to 44 minutes, and one timed out at
+      # 45 with no test failing. A mitigation: #8080 has the figures, and why the step got slower is still open.
       - name: Run ViewModel Tests
-        timeout-minutes: 45
+        timeout-minutes: 70
         env:
           HEXIDE_REQUIRE_FOREIGN_LSP: '1'
           HEXIDE_FOREIGN_LSP_NO_PATH: '1'

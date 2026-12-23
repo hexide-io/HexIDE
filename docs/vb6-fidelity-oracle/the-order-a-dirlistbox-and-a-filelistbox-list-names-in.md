@@ -47,3 +47,30 @@ code point, ignoring case, which put `_u.txt` and `~t.txt` after `r.txt`. The me
 **Not measured:** a name starting with `[`, which a Sorted ListBox puts last; names outside ASCII; another locale.
 
 **In HexIDE.** #164.
+
+## What a FileListBox's Pattern and FileName take (2026-12-22, #8002, `/make`, native and p-code, SP6)
+
+**The question.** `FileName` can name a file, a folder or a pattern. What happens when it names nothing, and which patterns are
+refused? (hexide-docs, sitting 9. A folder `f` holding `a.txt`, `b.txt` and `c.dat`, with `Pattern` at `*.*` each time.)
+
+| `FileName =` | After |
+|---|---|
+| `"a.txt"`, `"A.TXT"` | `Pattern` is the text as given, one file listed and selected, `FileName` `a.txt` |
+| a full path to `b.txt` | the same, in that folder |
+| `"*.txt"`; `"*.zzz"` | a pattern: two files; none; nothing selected |
+| `"..\*.frm"`, a full path to `*.bas` | moves there, with that pattern |
+| a full path to the folder | moves there, with `*.*` |
+| `""`, `"   "` | `*.*` |
+| `"nofile.txt"`, `"a<b"`, `5` | **53** |
+| `"nofolder\a.txt"` | **76** |
+| `"a/b"` | **380** |
+
+| `Pattern =` | After |
+|---|---|
+| `"*.txt;*.dat"` | both lists |
+| `"*.txt; *.dat"`, with a space | `*.txt` only |
+| `""`, `"   "` | `*.*` |
+| `"a<b"`, `"a>b"`, `"a\|b"`, `"a""b"`, `"a,b"`, `"[ab].txt"`, a tab or a control character | taken: nothing matches |
+| `";"`, `"a/b"`, `"a\b"`, `"a:b"`, 300 letters | **380** |
+
+**An error leaves the pattern, the list and the selection as they were.** With `Pattern` at `*.dat`, `FileName = "a.txt"` still selected `a.txt`.

@@ -43,3 +43,14 @@ So the designer paints as a run does: a Style 0 button's BackColor is kept, but 
 
 - **A Style 1 button with a Picture,** DownPicture or DisabledPicture, in either place.
 - **A BackColor assigned to a Style 0 button at run time.** #752's rows are from a form loaded with the value.
+
+## A CommandButton's Value assigned False (2026-12-22, #8000, `/make`, native and p-code, SP6)
+
+| Assigned to `Value` | Clicks raised |
+|---|---|
+| `False`, `0`, `Empty`, `"False"` | none, and no error |
+| `True`, `1`, `"True"` | one |
+| `True`, on a disabled button | one |
+| `False`, on a disabled button | none |
+
+Through an `Object` they were the same, and `Value` reads False after each. (hexide-docs, sitting 9.)
