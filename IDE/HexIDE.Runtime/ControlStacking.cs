@@ -14,7 +14,7 @@ namespace HexIDE.Runtime;
 /// running form stacks its controls"):
 /// <list type="bullet">
 /// <item>The first block in a container is its top control.</item>
-/// <item>A windowless control (Label, Shape, Line, Image) is drawn under every windowed control in its container, whatever
+/// <item>A windowless control (Label, Shape, Line, Image, OLE container) is drawn under every windowed control in its container, whatever
 /// their order. Among the windowless ones, the first block is on top, whatever the class.</item>
 /// <item>A control-array element loaded at run time goes under every control of its plane already there.</item>
 /// <item><c>ZOrder 0</c> puts a control over every control of its plane in its container, and <c>ZOrder 1</c> under

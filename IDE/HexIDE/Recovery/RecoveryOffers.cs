@@ -289,9 +289,12 @@ public sealed class RecoveryOffers : IRecoveryOffers
                 : string.Format(localization.GetString("Str.Dialog.Recovery.From"), Path.GetDirectoryName(record.Path));
         var backedUp = string.Format(localization.GetString("Str.Dialog.Recovery.BackedUp"),
             w.Run.SavedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "");
-        var folder = record.Path is { } own ? Path.GetDirectoryName(LocalPath.FullPath(own)) : null;
-        var changed = record.Documents.Where(d => ChangedSince(d, folder)).Select(d => d.Name).ToList();
-        if (record.ProjectFileEdit is not null && record.Path is { } projectPath
+        // With the project open, its own files are the ones a restore covers and the next save replaces, and a moved
+        // project's are no longer where the backup recorded them (#7739).
+        var folder = (opened?.AbsolutePath ?? record.Path) is { } own ? FolderOf(own) : null;
+        var changed = record.Documents.Where(d => ChangedSince(d, opened is null ? d.Path : PathIn(opened, d.Kind, d.Name) ?? d.Path, folder))
+            .Select(d => d.Name).ToList();
+        if (record.ProjectFileEdit is not null && (opened?.AbsolutePath ?? record.Path) is { } projectPath
             && ChangedSince(projectPath, record.ProjectFileHash, folder))
             changed.Add(Path.GetFileName(projectPath));
         return new RecoveryItemViewModel(record.Name, origin, backedUp,
@@ -308,9 +311,9 @@ public sealed class RecoveryOffers : IRecoveryOffers
 
     // A backed-up document whose file has changed on disk since the backup: restoring puts the backup in the IDE
     // over a newer file, which the next save would then replace (task 2.4).
-    private static bool ChangedSince(RecoveryRun.DocumentRecord document, string? folder)
+    private static bool ChangedSince(RecoveryRun.DocumentRecord document, string? path, string? folder)
     {
-        return document is { File: not null, Path: { } path }
+        return document.File is not null && path is not null
             && (ChangedSince(path, document.DiskHash, folder) || CompanionChangedSince(document.CompanionDiskBaseline, path, folder));
     }
 
@@ -463,11 +466,20 @@ public sealed class RecoveryOffers : IRecoveryOffers
             : null;
     }
 
-    private static object? Find(ProjectDefinition project, UnsavedDocument document) =>
-        document.Kind == "Form"
-            ? project.Forms.FirstOrDefault(f => string.Equals(f.Name, document.Name, StringComparison.OrdinalIgnoreCase))
-            : project.Modules.FirstOrDefault(m => string.Equals(m.Name, document.Name, StringComparison.OrdinalIgnoreCase)
-                && m.Kind.ToString() == document.Kind);
+    private static object? Find(ProjectDefinition project, UnsavedDocument document) => Find(project, document.Kind, document.Name);
+
+    private static object? Find(ProjectDefinition project, string kind, string name) =>
+        kind == "Form"
+            ? project.Forms.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))
+            : project.Modules.FirstOrDefault(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase)
+                && m.Kind.ToString() == kind);
+
+    private static string? PathIn(ProjectDefinition project, string kind, string name) => Find(project, kind, name) switch
+    {
+        FormDefinition form => form.AbsolutePath,
+        ModuleDefinition module => module.AbsolutePath,
+        _ => null,
+    };
 
     private async Task<bool> DiscardAsync(Waiting w)
     {

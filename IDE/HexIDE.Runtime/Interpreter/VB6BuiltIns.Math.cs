@@ -94,6 +94,7 @@ public partial class VB6BuiltIns
         float f => new Vb6Value(Math.Abs(f)),
         double d => new Vb6Value(Math.Abs(d)),
         decimal m => v.Type == VT.Currency ? Vb6Value.NewCurrency(Math.Abs(m)) : Vb6Value.NewDecimal(Math.Abs(m)),
+        VbDate date => new Vb6Value(new VbDate(Math.Abs(date.Serial))),   // still a Date (#7912, measured)
         _ => new Vb6Value(Math.Abs(AsDouble(v)))
     };
 

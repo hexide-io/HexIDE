@@ -69,6 +69,10 @@ internal sealed class OleComponentClass : ComponentBaseClass
     public override string Name => "OLE";
     public override string VBTypeName => "VB.OLE";
 
+    // VB6 saves an empty one among the Labels, and draws it under a CommandButton and in file order with a Label, in the
+    // designer and as it runs (measured, #7943). One holding an object wasn't measured, and may have a window once activated.
+    public override bool IsWindowless => true;
+
     protected override Control InstantiateInternal(ComponentInstance instance) => new VBOLE(instance);
 
     internal static ComponentBaseClass Instance { get; } = new OleComponentClass();

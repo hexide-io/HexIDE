@@ -507,7 +507,9 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
 
     private async Task StopCoreAsync()
     {
-        cancellation?.Cancel();
+        // The add-in making the launch is given this token, and what its own callbacks on it throw comes out here (#7890).
+        try { cancellation?.Cancel(); }
+        catch (AggregateException ex) { Serilog.Log.Warning(ex, "ExternalDebugService: a callback on the launch's cancellation failed"); }
         if (session is not { } current) return;
         await RemoveCursorBreakpointAsync(current);
         endStarted = Stopwatch.GetTimestamp();
