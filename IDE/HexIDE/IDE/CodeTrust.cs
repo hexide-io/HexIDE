@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -6,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using HexIDE.IO;
 using HexIDE.Localization;
+using HexIDE.Shared;
 
 namespace HexIDE.IDE;
 
@@ -506,17 +506,17 @@ public sealed class CodeTrust
     internal static string Shown(string text, int most = 80)
     {
         var shown = new StringBuilder();
-        foreach (var c in text)
+        foreach (var rune in text.EnumerateRunes())
         {
-            if (char.IsControl(c) || char.IsWhiteSpace(c))
+            if (Rune.IsControl(rune) || Rune.IsWhiteSpace(rune))
             {
                 if (shown.Length > 0 && shown[^1] != ' ')
                     shown.Append(' ');
             }
-            else if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.Format)
-                shown.Append(c);
+            else if (!HiddenText.IsHidden(rune))
+                shown.Append(rune.ToString());
         }
         var line = shown.ToString().TrimEnd();
-        return line.Length <= most ? line : line[..(most - 1)] + "…";
+        return line.Length <= most ? line : HiddenText.Cut(line, most - 1) + "…";
     }
 }

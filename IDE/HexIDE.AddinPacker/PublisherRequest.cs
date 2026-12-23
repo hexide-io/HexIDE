@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using HexIDE.Addins;
+using HexIDE.Shared;
 
 namespace HexIDE.AddinPacker;
 
@@ -670,5 +671,6 @@ public static partial class PublisherRequests
 
     // A ledger folder's name, shown in a refusal without control characters, so it can't forge a line of output.
     private static string Printable(string text) =>
-        new([.. text.Take(80).Select(c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format ? '?' : c)]);
+        string.Concat(HiddenText.Cut(text, 80).EnumerateRunes()
+            .Select(rune => Rune.IsControl(rune) || HiddenText.IsHidden(rune) ? "?" : rune.ToString()));
 }

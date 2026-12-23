@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text;
 using HexIDE.Addins;
+using HexIDE.Shared;
 
 namespace HexIDE.AddinPacker;
 
@@ -396,10 +397,8 @@ public static class PackageSigner
     // hexide-pack checks a typed name with this before it runs a command (#5555).
     public static bool IsValidDisplayName(string displayName) =>
         !(string.IsNullOrWhiteSpace(displayName) || displayName != displayName.Trim()
-            || displayName.Length > 128 || displayName.Any(c => char.IsControl(c)
-                || char.GetUnicodeCategory(c) is System.Globalization.UnicodeCategory.Format
-                    or System.Globalization.UnicodeCategory.LineSeparator
-                    or System.Globalization.UnicodeCategory.ParagraphSeparator));
+            || displayName.Length > 128 || displayName.EnumerateRunes().Any(rune => Rune.IsControl(rune)
+                || HiddenText.IsHidden(rune) || rune.Value is 0x2028 or 0x2029));
 
     /// <summary>Reads a base64 PKCS#8 P-256 private key, never echoing key material in a refusal.</summary>
     internal static ECDsa ReadPrivateKey(string path, string label) => ReadKey(path, privateKey: true, label);
