@@ -119,10 +119,10 @@ public class ComboBoxEventTests
         }
     }
 
-    private static Running Start()
+    private static Running Start(string source = ProbeForm)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        var form = new FormDeserializer().Deserialize(project, ProbeForm.ReplaceLineEndings("\r\n"), new NullSink())!;
+        var form = new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"), new NullSink())!;
         project.AddForm(form);
         VBLoader.RunForm(form, CancellationToken.None, out var window, null);
         var run = new Running { Window = window };
@@ -304,6 +304,47 @@ public class ComboBoxEventTests
             ("type x", ["  Combo2 Change li=-1 text=[x]"]),
             ("Down", ["  Combo2 Click li=0 text=[apple]"]),
         ]);
+
+    private const string SelectSecondItem = "X.AddItem \"apple\": X.AddItem \"Banana\": X.ListIndex = 1";
+    private const string TextWithOneItem = "X.AddItem \"apple\": X.Text = \"zz\"";
+
+    // #7931: vb6.exe SP6 native and p-code agreed on the cleared state and logged no Change or Click.
+    [AvaloniaTheory]
+    [InlineData("Combo1", SelectSecondItem, "Banana", 1, 2)]
+    [InlineData("Combo2", SelectSecondItem, "Banana", 1, 2)]
+    [InlineData("Combo1", TextWithOneItem, "zz", -1, 1)]
+    [InlineData("Combo2", TextWithOneItem, "zz", -1, 1)]
+    [InlineData("Combo1", "X.Text = \"yy\"", "yy", -1, 0)]
+    [InlineData("Combo2", "X.Text = \"yy\"", "yy", -1, 0)]
+    [InlineData("Combo1", "X.Text = \"\"", "", -1, 0)]
+    [InlineData("Combo2", "X.Text = \"\"", "", -1, 0)]
+    [InlineData("Combo3", SelectSecondItem, "Banana", 1, 2)]
+    public void Clear_empties_the_combo_without_raising_Change_or_Click(
+        string control, string setup, string text, int listIndex, int listCount)
+    {
+        var source = ProbeForm.ReplaceLineEndings("\n").Replace("""
+                Combo1.AddItem "apple": Combo1.AddItem "Banana": Combo1.AddItem "cherry"
+                Combo2.AddItem "apple": Combo2.AddItem "Banana": Combo2.AddItem "cherry"
+                Combo3.AddItem "apple": Combo3.AddItem "Banana": Combo3.AddItem "cherry"
+            """.ReplaceLineEndings("\n"), "    " + setup.Replace("X.", control + ".")) + "\n" + $$"""
+            Private Sub ClearCombo()
+                Debug.Print St({{control}}) & " count=" & {{control}}.ListCount
+                {{control}}.Clear
+                Debug.Print St({{control}}) & " count=" & {{control}}.ListCount
+            End Sub
+            """;
+        using var run = Start(source);
+
+        run.Window.ExecuteSub("ClearCombo");
+        Dispatcher.UIThread.RunJobs();
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal($"li={listIndex} text=[{text}] count={listCount}", "li=-1 text=[] count=0");
+        var combo = run.Combo(control);
+        if (combo.IsEditable)
+            combo.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "PART_EditableTextBox")
+                .Text.Should().BeNullOrEmpty();
+    }
 
     // From code (the oracle's "A ComboBox's Text, at each Style"): ListIndex raises Click when it moves the selection, Text
     // raises Change unless it is the Text already, and Clear raises neither. The last two rows hold an item whose text
