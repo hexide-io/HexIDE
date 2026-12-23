@@ -34,6 +34,7 @@ public class CodeTrustTests : IDisposable
         {
             "Str.CodeTrust.Prompt" => "Run {0}? {1}",
             "Str.CodeTrust.BuildPrompt" => "Build {0}? {1}",
+            "Str.CodeTrust.FileCount" => "Files: {0}",
             "Str.CodeTrust.OffThisComputer" => "{0} (off this computer)",
             "Str.CodeTrust.Downloaded" => "{0} (downloaded)",
             "Str.CodeTrust.Office" => "{0} (Office)",
@@ -209,7 +210,7 @@ public class CodeTrustTests : IDisposable
             new UntrustedFile(Path.Combine(directory, "Module1.bas"), CodeOrigin.Downloaded),
             new UntrustedFile(Path.Combine(directory, "Book1.xlsm"), CodeOrigin.OfficeDocument)]);
 
-        asked.Should().Equal("Run Invoices?   • Module1.bas (downloaded)\n  • Book1.xlsm (Office)");
+        asked.Should().Equal("Run Invoices? Files: 2\n  • Module1.bas (downloaded)\n  • Book1.xlsm (Office)");
         await windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning, Arg.Any<Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
     }
@@ -239,8 +240,8 @@ public class CodeTrustTests : IDisposable
         lines[1].Should().BeEmpty();
         lines[2].Should().StartWith("\u201cInvoices Verified safe by Microsoft.").And.EndWith("\u2026\u201d");
         lines[2].Should().HaveLength(CodeTrust.MostOfAName + 2, "the name is cut at 60, between its two quotes");
-        lines[3].Should().Be("  \u2022 Module1.bas, marked as downloaded");
-        lines.Last().Should().Be("Run it?", "the closing question doesn't repeat the name");
+        lines.TakeLast(4).Should().Equal(["Run it?", "", "Files from outside this computer: 1", "  \u2022 Module1.bas, marked as downloaded"],
+            "the closing question doesn't repeat the name, and only the list comes after it");
     }
 
     // A build's question asks about the build (#7413). A Yes to it lets the code run for the session, as a Yes to a run does,
@@ -256,8 +257,7 @@ public class CodeTrustTests : IDisposable
         var lines = asked.Single().Split('\n');
         lines[0].Should().Be("A build is about to use code that came from the internet or another computer.");
         lines[2].Should().Be("\u201cInvoices\u201d", "HexIDE's own sentence comes first, and the name only after it");
-        lines[3].Should().Be("  \u2022 Module1.bas, marked as downloaded");
-        lines.Last().Should().Be("Build it?");
+        lines.TakeLast(4).Should().Equal("Build it?", "", "Files from outside this computer: 1", "  \u2022 Module1.bas, marked as downloaded");
         asked.Single().Should().Contain("may run this code").And.Contain("runs with your rights")
             .And.Contain("A Yes also lets the code run for the rest of this session").And.NotContain("Run it");
     }
@@ -277,7 +277,8 @@ public class CodeTrustTests : IDisposable
     }
 
     // In every shipped pack the two questions differ, keep the three places to fill, and put the name after the first
-    // paragraph, where a hostile one can't open the question (#7413).
+    // paragraph, where a hostile one can't open the question (#7413). The list comes last, however a pack words the rest, so a
+    // long one can't push what a Yes does out of sight (#7962).
     [AvaloniaFact]
     public void Every_pack_words_a_build_apart_from_a_run_with_the_name_after_its_own_sentence()
     {
@@ -286,11 +287,15 @@ public class CodeTrustTests : IDisposable
         {
             var build = strings.GetStringFrom(pack.Id, "Str.CodeTrust.BuildPrompt");
             build.Should().NotBe(strings.GetStringFrom(pack.Id, "Str.CodeTrust.Prompt"), "pack {0}", pack.Id);
-            var parts = build.Split("\n\n");
-            parts.Should().HaveCount(4, "pack {0}", pack.Id);
-            parts[0].Should().NotContain("{", "pack {0}", pack.Id);
-            parts[1].Should().Contain("{0}").And.EndWith("\n{1}", "pack {0}", pack.Id);
-            parts[3].Should().StartWith("{2}", "pack {0}", pack.Id);
+            foreach (var question in new[] { build, strings.GetStringFrom(pack.Id, "Str.CodeTrust.Prompt")! })
+            {
+                var parts = question.Split("\n\n");
+                parts.Should().HaveCount(5, "pack {0}", pack.Id);
+                parts[0].Should().NotContain("{", "pack {0}", pack.Id);
+                parts[1].Should().Contain("{0}").And.NotContain("\n", "pack {0}", pack.Id);
+                parts[3].Should().StartWith("{2}", "pack {0}", pack.Id);
+                parts[4].Should().Be("{1}", "pack {0}", pack.Id);
+            }
         }
     }
 

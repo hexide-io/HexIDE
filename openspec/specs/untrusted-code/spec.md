@@ -35,6 +35,16 @@ claimed or the program built.
 - **WHEN** F5 starts a project none of whose files is marked and which no Office document holds
 - **THEN** it runs without asking
 
+### Requirement: The question SHALL show every file it covers, and its buttons, on any screen
+A Yes covers every file the question names, so the question SHALL name each one, however many there are. It SHALL say what
+a Yes does, and how many files it covers, before the list. Where the text is taller than the screen allows, it SHALL
+scroll by mouse and by keyboard, and the buttons SHALL stay in view (#7962).
+
+#### Scenario: A hundred downloaded modules on a short screen
+- **WHEN** a project with 100 downloaded modules is run on a screen with 1280 by 672 to spare, at 100% or 150%
+- **THEN** the question fits it with Yes and No in view, and says it covers 100 files and removes their marks
+- **AND** scrolling to the end shows the last file, with No still focused
+
 ### Requirement: Every route that runs the code SHALL ask
 The question SHALL be asked by every route that runs a project's code: F5, F8, Run To Cursor, Start With Full Compile,
 Restart, an add-in's launch and Run with VB6. Starting an external debug session SHALL ask too, because a launch file

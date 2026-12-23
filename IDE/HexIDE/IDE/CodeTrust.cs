@@ -311,7 +311,8 @@ public sealed class CodeTrust
         {
             // What the question names is what it lists; a Yes removes the mark from no file it didn't name (#7511).
             var named = files;
-            var list = string.Join("\n", named.Select(Listed));
+            var list = string.Format(localization.GetString("Str.CodeTrust.FileCount"), named.Count) + "\n"
+                + string.Join("\n", named.Select(Listed));
             var unmarking = named.Where(file => file.Origin == CodeOrigin.Downloaded && MayUnmark(file.Path)).ToList();
             var removes = unmarking.Count > 0 ? localization.GetString("Str.CodeTrust.RemovesMark") + "\n\n" : "";
             // HexIDE's own sentence comes first, and the name only after it, quoted on a line of its own: a project names

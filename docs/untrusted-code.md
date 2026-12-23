@@ -10,6 +10,9 @@ it runs code that came from outside your computer (#1121).
   like Office's `Workbook_Open` or `AutoOpen`. Showing a form in the designer doesn't run it either.
 - **The first run asks.** When any file of a project's code came from outside this computer, HexIDE asks before the
   first run in a session. The question names each such file and where it came from. **No** is the default button.
+- **The question fits the screen, however many files it names** (#7962). It says what a Yes does and how many files it
+  covers, and then lists every one of them. A long list scrolls, with the mouse or with Page Up, Page Down, Home and End,
+  and the buttons stay in view.
 - **Every way of running the code asks:** F5, F8, Run To Cursor, Start With Full Compile, Restart, an add-in's launch,
   and Run with VB6. Starting an external debug session asks too. A launch file names the program it starts, and that
   program usually runs your loaded project's code, so the question covers the launch file you pick, when it's marked
