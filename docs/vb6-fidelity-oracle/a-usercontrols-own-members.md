@@ -306,6 +306,68 @@ with something set first. Every pixel was read back through `Point`, and the two
 
 So a UserControl draws as a borderless PictureBox does, whatever is set.
 
+### Places and sizes that aren't whole pixels
+
+**The fifth and sixth probes** gave a UserControl such places and sizes from the form, through its Extender and by its own members, one after the other on one control. `UserControl.ScaleWidth`
+and `ScaleHeight` read as its own `Width` and `Height` did each time, and `Extender.Width` and `Height` as the form's. Native and p-code logged the same.
+
+Placed at 120, 120, 2400 by 1200:
+
+| Statement | The form reads (Left, Top, Width x Height) | The control's own Width x Height | Resize |
+|---|---|---|---|
+| `u1.Width = 1111` | 120, 120, 1111 x 1200 | 1110 x 1200 | yes |
+| `u1.Width = 1112, the same pixels` | 120, 120, 1112 x 1200 | 1110 x 1200 | no |
+| `u1.Width = 1117` | 120, 120, 1117 x 1200 | 1110 x 1200 | no |
+| `u1.Width = 1118` | 120, 120, 1118 x 1200 | 1125 x 1200 | yes |
+| `u1.Height = 333` | 120, 120, 1118 x 333 | 1125 x 330 | yes |
+| `u1.Height = 337` | 120, 120, 1118 x 337 | 1125 x 330 | no |
+| `u1.Height = 338` | 120, 120, 1118 x 338 | 1125 x 345 | yes |
+| `u1.Move 500, 600, 1500, 700` | 500, 600, 1500 x 700 | 1500 x 705 | yes |
+| `u1.Move 507, 608, 1500, 700` | 507, 608, 1500 x 700 | 1500 x 690 | yes |
+| `u1.Width = 1500, the same` | 507, 608, 1500 x 700 | 1500 x 690 | no |
+| `u1.Width = 1500.4` | 507, 608, 1500 x 700 | 1500 x 690 | no |
+| `Extender.Width = 1111` | 507, 608, 1111 x 700 | 1110 x 705 | yes |
+| `Extender.Height = 333` | 507, 608, 1111 x 333 | 1110 x 330 | yes |
+| `Extender.Width = 1118` | 507, 608, 1118 x 333 | 1125 x 330 | yes |
+| `Extender.Move 500, 600, 1500, 700` | 500, 600, 1500 x 700 | 1500 x 705 | yes |
+| `UserControl.Width = UserControl.Width` | 500, 600, 1500 x 700 | 1500 x 705 | no |
+| `UserControl.Height = 700` | 500, 600, 1500 x 700 | 1500 x 705 | no |
+| `UserControl.Width = 1507` | 500, 600, 1500 x 700 | 1500 x 705 | no |
+| `UserControl.Width = 1508` | 495, 600, 1515 x 705 | 1515 x 705 | yes |
+| `UserControl.Size 1507, 1111` | 495, 600, 1500 x 1110 | 1500 x 1110 | yes |
+
+Placed at 128, 127, 1507 by 708:
+
+| Statement | The form reads | The control's own | Resize |
+|---|---|---|---|
+| `as placed` | 128, 127, 1507 x 708 | 1500 x 720 | no |
+| `u1.Left = 500` | 500, 127, 1507 x 708 | 1515 x 720 | yes |
+| `u1.Left = 507` | 507, 127, 1507 x 708 | 1500 x 720 | yes |
+| `u1.Top = 600` | 507, 600, 1507 x 708 | 1500 x 705 | yes |
+| `u1.Top = 608` | 507, 608, 1507 x 708 | 1500 x 705 | no |
+| `u1.Width = 1500` | 507, 608, 1500 x 708 | 1500 x 705 | no |
+| `u1.Height = 700` | 507, 608, 1500 x 700 | 1500 x 705 | no |
+| `u1.Left = 500, again` | 500, 608, 1500 x 700 | 1500 x 690 | yes |
+| `u1.Top = 600, again` | 500, 600, 1500 x 700 | 1500 x 705 | yes |
+| `u1.Move 507` | 507, 600, 1500 x 700 | 1500 x 705 | no |
+| `u1.Move 500, 600` | 500, 600, 1500 x 700 | 1500 x 705 | no |
+| `u1.Move 507, 608` | 507, 608, 1500 x 700 | 1500 x 690 | yes |
+| `u1.Move 500, 600, 1500` | 500, 600, 1500 x 700 | 1500 x 705 | yes |
+| `u1.Move 508, 607, 1507` | 508, 607, 1507 x 700 | 1500 x 705 | no |
+| `u1.Move 508, 607, 1507, 703` | 508, 607, 1507 x 703 | 1500 x 705 | no |
+| `u1.Top = 600, last` | 508, 600, 1507 x 703 | 1500 x 705 | no |
+| `UserControl.Width = 1200, off whole pixels` | 510, 600, 1200 x 705 | 1200 x 705 | yes |
+| `Extender.Left = 508` | 508, 600, 1200 x 705 | 1200 x 705 | no |
+| `UserControl.Height = 900` | 510, 600, 1200 x 900 | 1200 x 900 | yes |
+
+- **The form keeps the twips it gave, and the control reads whole pixels.** So `UserControl.Width` and `Extender.Width` can part by up to a pixel.
+- **Placed or moved, each edge goes to a whole pixel,** and the size is what's between them. So `u1.Left = 500` made the control a pixel wider and raised its Resize. `Move` does the same,
+  with one Resize.
+- **Given a `Width` or a `Height`, both sizes are rounded by themselves,** wherever the control is: at Top 608 the height was 705 after `u1.Height = 700`, and 690 after the next move.
+- **Resize runs only when the size in pixels changes.** 1111, 1112 and 1117 were the same size to it.
+- **Its own `Width`, `Height` or `Size` puts its corner on a whole pixel too,** when it changes the size: Left went from 500 to 495, and from 508 to 510.
+- A windowless one read the same sizes and had the same Resizes. It was painted after nearly every statement.
+
 **A trap in a form written by hand.** VB6 saves `_ExtentX` and `_ExtentY` for each UserControl on a form. Without them the control's own Width and Height start at 0, so `UserControl.Width = 3000` gave a control 3000 by 0. The first run of this probe did that.
 
 **In HexIDE before #7123** most of the bare names became new variables, and nearly all of those behind `UserControl.` were refused.
