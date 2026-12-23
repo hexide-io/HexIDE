@@ -528,28 +528,21 @@ public sealed class CodeTrust
     internal static string Whole(string text)
     {
         var shown = new StringBuilder(text.Length);
-        for (var index = 0; index < text.Length; index++)
+        var index = 0;
+        foreach (var (rune, hidden) in HiddenText.Read(text))
         {
-            var character = text[index];
-            if (char.IsHighSurrogate(character) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1]))
-            {
-                var code = char.ConvertToUtf32(character, text[++index]);
-                if (IsPlain(CharUnicodeInfo.GetUnicodeCategory(code)))
-                    shown.Append(character).Append(text[index]);
-                else
-                    Escape(code);
-            }
-            else if (character == ' ' || IsPlain(CharUnicodeInfo.GetUnicodeCategory(character)))
-                shown.Append(character);
+            // Half a surrogate pair is read as U+FFFD, so its own code comes from the text.
+            var code = rune == Rune.ReplacementChar ? text[index] : rune.Value;
+            index += rune.Utf16SequenceLength;
+            if (code == ' ' || !hidden && code == rune.Value && IsPlain(Rune.GetUnicodeCategory(rune)))
+                shown.Append(rune.ToString());
             else
-                Escape(character);
+                shown.Append("[U+").Append(code.ToString("X4", CultureInfo.InvariantCulture)).Append(']');
         }
         return shown.ToString();
 
-        void Escape(int code) => shown.Append("[U+").Append(code.ToString("X4", CultureInfo.InvariantCulture)).Append(']');
-
         static bool IsPlain(UnicodeCategory category) => category is not (UnicodeCategory.Control or UnicodeCategory.Format
             or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.SpaceSeparator
-            or UnicodeCategory.Surrogate or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned);
+            or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned);
     }
 }
