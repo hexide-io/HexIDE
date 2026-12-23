@@ -1331,6 +1331,7 @@
     "Str.Addins.ServerLaunchRefused": "Odmówiono uruchomienia serwera językowego dodatku „{0}”.",
     "Str.Addins.DebugLaunchRefused": "Odmówiono uruchomienia adaptera debugowania dodatku „{0}”.",
     "Str.Addins.Incompatible": "Nie można załadować dodatku: wymagany schemat {0}, minimalna wersja HexIDE {1}; ta kompilacja obsługuje schemat {2}, HexIDE {3}. Wymaganie schematu lub wersji jest nieobsługiwane albo nieprawidłowe.",
+    "Str.Addins.CallFailed": "Błąd w „{0}”: {1}",
     "Str.Addins.DuplicateId": "Nie można załadować dodatku: identyfikator „{0}” jest już używany przez folder pakietu „{1}”.",
     "Str.Addins.FileOutsidePackage": "Nie można załadować dodatku: „{0}” nie znajduje się w jego własnym folderze lub prowadzi do niego łącze.",
     "Str.Addins.ReservedAssemblyName": "Nie można załadować dodatku: nazwa zestawu „{0}” jest zarezerwowana dla własnych zestawów HexIDE.",

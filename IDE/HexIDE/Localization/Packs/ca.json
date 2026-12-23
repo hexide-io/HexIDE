@@ -1340,6 +1340,7 @@
     "Str.Addins.ServerLaunchRefused": "S'ha refusat l'inici del servidor de llenguatge del complement «{0}».",
     "Str.Addins.DebugLaunchRefused": "S'ha refusat l'inici de l'adaptador de depuració del complement «{0}».",
     "Str.Addins.Incompatible": "No es pot carregar el complement: requereix l'esquema {0} i HexIDE {1} com a mínim; aquesta compilació admet l'esquema {2}, HexIDE {3}. El requisit d'esquema o de versió no és admès o no és vàlid.",
+    "Str.Addins.CallFailed": "Ha fallat «{0}»: {1}",
     "Str.Addins.DuplicateId": "No es pot carregar el complement: la carpeta del paquet «{1}» ja utilitza l’identificador «{0}».",
     "Str.Addins.FileOutsidePackage": "No es pot carregar el complement: «{0}» no és dins de la seva pròpia carpeta o s’hi arriba a través d’un enllaç.",
     "Str.Addins.ReservedAssemblyName": "No es pot carregar el complement: el nom d’assemblatge «{0}» està reservat per als assemblatges propis d’HexIDE.",

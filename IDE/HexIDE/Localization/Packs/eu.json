@@ -1307,6 +1307,7 @@
     "Str.Addins.ServerLaunchRefused": "«{0}» gehigarriaren hizkuntza-zerbitzaria abiaraztea ukatu da.",
     "Str.Addins.DebugLaunchRefused": "«{0}» gehigarriaren arazketa-egokigailua abiaraztea ukatu da.",
     "Str.Addins.Incompatible": "Ezin da gehigarria kargatu: eskatutako eskema {0}, gutxieneko HexIDE {1}; eraikitze honek {2} eskema eta HexIDE {3} onartzen ditu. Eskema- edo bertsio-eskakizuna ez da onartzen edo baliogabea da.",
+    "Str.Addins.CallFailed": "Errorea '{0}' elementuan: {1}",
     "Str.Addins.DuplicateId": "Ezin da gehigarria kargatu: '{1}' pakete-karpetak dagoeneko erabiltzen du '{0}' identifikatzailea.",
     "Str.Addins.FileOutsidePackage": "Ezin da gehigarria kargatu: '{0}' ez dago bere karpetan, edo esteka baten bidez iristen da.",
     "Str.Addins.ReservedAssemblyName": "Ezin da gehigarria kargatu: '{0}' muntaia-izena HexIDE-ren muntaia propioetarako gordeta dago.",

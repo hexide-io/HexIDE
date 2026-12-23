@@ -1365,6 +1365,7 @@
     "Str.Addins.ServerLaunchRefused": "Le démarrage du serveur de langage du complément « {0} » a été refusé.",
     "Str.Addins.DebugLaunchRefused": "Le démarrage de l’adaptateur de débogage du complément « {0} » a été refusé.",
     "Str.Addins.Incompatible": "Impossible de charger le complément : schéma requis {0}, HexIDE minimum {1} ; cette compilation prend en charge le schéma {2}, HexIDE {3}. Le schéma ou la version exigés ne sont pas pris en charge ou sont invalides.",
+    "Str.Addins.CallFailed": "Échec de « {0} » : {1}",
     "Str.Addins.DuplicateId": "Impossible de charger le complément : l’identifiant « {0} » est déjà utilisé par le dossier de paquet « {1} ».",
     "Str.Addins.FileOutsidePackage": "Impossible de charger le complément : « {0} » n’est pas dans son propre dossier ou est atteint par un lien.",
     "Str.Addins.ReservedAssemblyName": "Impossible de charger le complément : le nom d’assembly « {0} » est réservé aux assemblys propres à HexIDE.",

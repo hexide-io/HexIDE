@@ -1341,6 +1341,7 @@
     "Str.Addins.ServerLaunchRefused": "Language server launch refused for add-in '{0}'.",
     "Str.Addins.DebugLaunchRefused": "Debug adapter launch refused for add-in '{0}'.",
     "Str.Addins.Incompatible": "Cannot load add-in: required schema {0}, minimum HexIDE {1}; this build supports schema {2}, HexIDE {3}. The schema or version requirement is unsupported or invalid.",
+    "Str.Addins.CallFailed": "'{0}' failed: {1}",
     "Str.Addins.DuplicateId": "Cannot load add-in: id '{0}' is already held by package folder '{1}'.",
     "Str.Addins.FileOutsidePackage": "Cannot load add-in: '{0}' is not inside its own folder, or is reached through a link.",
     "Str.Addins.ReservedAssemblyName": "Cannot load add-in: its assembly name '{0}' is reserved for HexIDE's own assemblies.",

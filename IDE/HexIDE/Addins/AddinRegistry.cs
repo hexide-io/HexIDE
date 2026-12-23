@@ -414,7 +414,8 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             var origin = new AddinOrigin(ctx.Info.Id, ctx.Info.Title, ctx.Info.Chain?.IsFirstParty == true,
                 status == AddinStatus.DeveloperUnsigned) { PublisherNamespaces = ctx.Info.PublisherNamespaces };
             addin.Initialize(host.ToolWindows is AddinToolWindowService tools
-                ? new AddinOwnedHost(host, tools.ForOwner(origin), origin, () => IsWithdrawn(ctx))
+                ? new AddinOwnedHost(host, tools.ForOwner(origin, (title, thrown) => ReportThrown(origin, title, thrown)), origin,
+                    () => IsWithdrawn(ctx))
                 : host);
             ctx.InitializationWithdrawals = contributions.Complete();
             ctx.Status = status;
@@ -799,6 +800,12 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         }
         Log.Warning(exception, "AddinRegistry: {Title} ({AddinId}) reported a failure: {Message}", title, origin.Id, message);
     }
+
+    /// <summary>Reports what an add-in's own code threw while HexIDE was calling it, by the name the user knows it by: a menu
+    /// item's or command's label, or the event's (#7890).</summary>
+    internal void ReportThrown(AddinOrigin origin, AddinTitle what, Exception exception) =>
+        ReportFailure(origin, string.Format(_localization.GetString("Str.Addins.CallFailed"),
+            HexIDE.Automation.MenuPath.StripAccessKey(new RegisteredAddinTitle(what, origin).Resolve(_localization)), exception.Message), exception);
 
     internal void CheckLanguageServerLaunch(AddinOrigin owner) => CheckLaunch(owner, "Str.Addins.ServerLaunchRefused");
 
