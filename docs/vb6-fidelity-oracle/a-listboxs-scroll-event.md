@@ -185,3 +185,104 @@ MultiSelect list, and before the form is shown, while its rows have never been d
 - **`Text = "item 33"`,** after a return to 0, 0, found the item on the plain and the Columns list. On the other three it raised Click and left ListIndex 0. No error number was kept, so what it did there isn't known.
 
 **Not measured:** `Columns` with `MultiSelect` or check boxes; the thumb dragged on any but a plain list; File and Directory lists.
+
+### What letters and digits typed into a list find, sorted or not (2026-12-23, #8139, `/make`, native and p-code, SP6)
+
+**The question.** Does a second letter start a new search, or add to the first, and what does a letter pressed again and again do?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, on an oracle guest's console on 2026-12-23 (hexide-int), with real keys (`keybd_event`). Each list has eleven items, added in this order: apple, apricot, banana, avocado, blue, x40, cherry, apt, 42, x41, Apex. Before each step code sets ListIndex to 0 or 3, as "from" says. The letters of a step are sent together. The numbers are the ListIndex each Click read, then the one left. The builds agreed on every row.
+
+**A list that isn't sorted,** and one with `MultiSelect = 1`, which gave the same in all 40 rows, a second apart. The timed rows sent `a`, waited, and sent `v`:
+
+| Typed | Click, with ListIndex | Left at |
+|---|---|---|
+| a from 0 | 1 | 1 |
+| aa from 0 | 1, 3 | 3 |
+| aaa from 0 | 1, 3, 7 | 7 |
+| aaaa from 0 | 1, 3, 7, 10 | 10 |
+| ap from 0 | 1 | 1 |
+| apr from 0 | 1 | 1 |
+| apt from 0 | 1 | 1 |
+| av from 0 | 1 | 1 |
+| ba from 0 | 2, 3 | 3 |
+| bl from 0 | 2 | 2 |
+| blu from 0 | 2 | 2 |
+| xa from 0 | 5, 7 | 7 |
+| xx from 0 | 5, 9 | 9 |
+| x4 from 0 | 5, 8 | 8 |
+| x41 from 0 | 5, 8 | 8 |
+| z from 0 | nothing | 0 |
+| za from 0 | 1 | 1 |
+| az from 0 | 1 | 1 |
+| azb from 0 | 1, 2 | 2 |
+| 4 from 0 | 8 | 8 |
+| 42 from 0 | 8 | 8 |
+| a from 3 | 7 | 7 |
+| aa from 3 | 7, 10 | 10 |
+| aaa from 3 | 7, 10, 0 | 0 |
+| aaaa from 3 | 7, 10, 0, 1 | 1 |
+| ap from 3 | 7 | 7 |
+| apr from 3 | 7 | 7 |
+| apt from 3 | 7 | 7 |
+| av from 3 | 7 | 7 |
+| ba from 3 | 4, 7 | 7 |
+| bl from 3 | 4 | 4 |
+| blu from 3 | 4 | 4 |
+| xa from 3 | 5, 7 | 7 |
+| a, 300 ms, v | 1 | 1 |
+| a, 600 ms, v | 1 | 1 |
+| a, 1000 ms, v | 1 | 1 |
+| a, 1500 ms, v | 1 | 1 |
+| a, 2000 ms, v | 1 | 1 |
+| a, 2500 ms, v | 1 | 1 |
+| a, 3500 ms, v | 1 | 1 |
+
+**A sorted list,** in the order 42, Apex, apple, apricot, apt, avocado, banana, blue, cherry, x40, x41, six seconds apart:
+
+| Typed | Click, with ListIndex | Left at |
+|---|---|---|
+| a from 0 | 1 | 1 |
+| aa from 0 | 1, 2 | 2 |
+| aaa from 0 | 1, 2, 3 | 3 |
+| aaaa from 0 | 1, 2, 3, 4 | 4 |
+| ap from 0 | 1, 1 | 1 |
+| apr from 0 | 1, 1, 3 | 3 |
+| apt from 0 | 1, 1, 4 | 4 |
+| av from 0 | 1, 5 | 5 |
+| ba from 0 | 6, 6 | 6 |
+| bl from 0 | 6, 7 | 7 |
+| blu from 0 | 6, 7, 7 | 7 |
+| xa from 0 | 9 | 9 |
+| xx from 0 | 9, 10 | 10 |
+| x4 from 0 | 9, 9 | 9 |
+| x41 from 0 | 9, 9, 10 | 10 |
+| z from 0 | nothing | 0 |
+| za from 0 | 1 | 1 |
+| az from 0 | 1 | 1 |
+| azb from 0 | 1 | 1 |
+| 4 from 0 | 0 | 0 |
+| 42 from 0 | 0, 0 | 0 |
+| a from 3 | 1 | 1 |
+| aa from 3 | 1, 2 | 2 |
+| aaa from 3 | 1, 2, 3 | 3 |
+| ap from 3 | 1, 1 | 1 |
+| av from 3 | 1, 5 | 5 |
+| bl from 3 | 6, 7 | 7 |
+| a, 500 ms, v | 1, 5 | 5 |
+| a, 1000 ms, v | 1, 5 | 5 |
+| a, 1500 ms, v | 1, 5 | 5 |
+| a, 2000 ms, v | 1, 5 | 5 |
+| a, 2500 ms, v | 1 | 1 |
+| a, 3000 ms, v | 1 | 1 |
+| a, 4000 ms, v | 1 | 1 |
+| a, 5000 ms, v | 1 | 1 |
+
+- **Without `Sorted`, each letter or digit is a search of its own.** It finds the next item after the selected one that starts with it, whatever its case, and wraps round. So "ap" is `a` and then `p`, which finds nothing.
+- **With `Sorted`, letters typed within two seconds of each other make one prefix,** and it finds the first item in the list that starts with it, not the next. At 2.0 seconds `v` still joined the `a` before it. At 2.5 it didn't.
+- **The same letter again,** where nothing starts with it doubled, goes to the next item.
+- **A sorted list raises Click whenever it finds an item,** the selected one too: "ap" from 0 raised it twice at 1.
+- **A letter that finds nothing** raises nothing and leaves the selection. As the first letter it's forgotten, so "za" finds the first `a`. After another it isn't: "azb" didn't find banana.
+
+A first run sent the sorted list's steps a second apart, so each step's letters joined the ones before. Those rows are left out.
+
+**Not measured:** a sorted list with `MultiSelect`; other characters, a space included; whether the two seconds run from the last letter or the first.
