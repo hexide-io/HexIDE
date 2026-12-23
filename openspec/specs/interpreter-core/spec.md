@@ -1860,6 +1860,12 @@ its line, a continued line counting as one. Anywhere else it SHALL be the statem
 - **THEN** it SHALL be a syntax error
 - **AND** a member after a dot or an exclamation mark, and a Type's field, SHALL be allowed the name
 
+#### Scenario: A jump inside a loop
+- **WHEN** `GoTo` in a loop, an If, a Case or a With names a label or number in that block, or in one around it
+- **THEN** it goes there, leaving the blocks inside, with the loop's counter and the With's object as they were
+- **AND** `Resume` to a label in a block the error came out of enters that block again at the label
+- **AND** a jump into any other block is refused as not implemented, never sent elsewhere
+
 #### Scenario: A jump to a name that isn't a label
 - **WHEN** a procedure has `GoTo Foo`, and `Foo:` stands only after a colon
 - **THEN** it raises "Label not defined"

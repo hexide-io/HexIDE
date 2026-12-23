@@ -66,6 +66,42 @@ public partial class StatementExecutor
         error?.Throw();
     }
 
+    // Resume to a label inside a block the error came out of: the way back in stops at that block, at the label, and the blocks
+    // inside it are left for good (measured, #8047). Null where the label is in no such block.
+    private static async Task<ResumePath?> ResumeAt(ResumePath? path, string label)
+    {
+        if (path is null)
+            return null;
+        var frames = path.Frames.ToArray();   // the outermost first
+        var at = Array.FindIndex(frames, frame => LineIn(frame, label) is not null);
+        if (at < 0)
+            return null;
+        var body = ((BlockResumeFrame)frames[at]).Body;
+        var left = new ResumePath(path.Error);
+        for (var i = frames.Length - 1; i > at; i--)
+            left.Frames.Push(frames[i]);
+        var kept = new ResumePath(path.Error);
+        kept.Frames.Push(new BlockResumeFrame(body, LineIn(frames[at], label)!.Value));
+        for (var i = at - 1; i >= 0; i--)
+            kept.Frames.Push(frames[i]);
+        path.Frames.Clear();
+        try
+        {
+            await ReleaseResume(left);
+        }
+        catch
+        {
+            await ReleaseResume(kept);
+            throw;
+        }
+        return kept;
+    }
+
+    // The statement a label is on in the block this frame goes back into, or the block's end for one on its closing line.
+    private static int? LineIn(ResumeFrame frame, string label) => frame is not BlockResumeFrame { Body: VB6Parser.BlockContext block } ? null
+        : LabelsIn(block).TryGetValue(label, out var line) ? line
+        : ClosingLabelsOf(OwnerOf(block)).Contains(label) ? block.blockStmt().Length : null;
+
     private ResumeFrame? ResumeFrameAtEntry => replayingResume?.Frames.TryPeek(out var frame) == true ? frame : null;
 
     private bool ReentersStatement => Reenters(replayingResume);

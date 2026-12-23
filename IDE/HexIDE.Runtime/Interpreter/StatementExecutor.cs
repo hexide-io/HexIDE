@@ -599,6 +599,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // ends here as if it had run to its end (#2529).
                 break;
             }
+            catch (GoToSignal g) when (LabelsIn(context).TryGetValue(g.Label, out var target))
+            {
+                // To a line of this block, from it or from a block inside it: a loop carries on with its counter as it is, and
+                // a With with its object (measured, #8047).
+                i = target - 1;
+                continue;
+            }
             catch (VBRunTimeException ex) when (ResumesNext)
             {
                 // On Error Resume Next: a runtime error unwinds the C# stack to the innermost enclosing block;
@@ -7342,12 +7349,36 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private static BodySyntax ReadBody(VB6Parser.BlockContext block)
     {
         var stmts = block.blockStmt();
+        return new(stmts, LabelsIn(block), LineNumbersOf(block), ClosingTargetsOf(block, stmts));
+    }
+
+    private static readonly ConditionalWeakTable<VB6Parser.BlockContext, Dictionary<string, int>> blockLabels = new();
+
+    // The labels and numbers on a block's own statements, a procedure's body or a nested block's alike, each with its index.
+    private static Dictionary<string, int> LabelsIn(VB6Parser.BlockContext block) => blockLabels.GetValue(block, static read =>
+    {
+        var stmts = read.blockStmt();
         var labels = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < stmts.Length; i++)
             if (stmts[i].lineLabel() is { } lbl)
                 labels[lbl.labelName().GetText()] = i;
-        CollectLineHeads(block, stmts, labels);
-        return new(stmts, labels, LineNumbersOf(block), ClosingTargetsOf(block, stmts));
+        CollectLineHeads(read, stmts, labels);
+        return labels;
+    });
+
+    // Whether the label is on a line inside a block of this body, which only a jump from that block can reach (#8047).
+    private bool IsInANestedBlock(string label)
+    {
+        var pending = new Stack<IParseTree>(_bodyStmts!);
+        while (pending.Count > 0)
+        {
+            var node = pending.Pop();
+            if (node is VB6Parser.BlockContext block && LabelsIn(block).ContainsKey(label))
+                return true;
+            for (var i = 0; i < node.ChildCount; i++)
+                pending.Push(node.GetChild(i));
+        }
+        return false;
     }
 
     private async Task ExecuteProcedureBody(VB6Parser.BlockContext block, bool? moduleDeclarations = null)
@@ -7467,7 +7498,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 ClearError();   // every Resume clears it (measured, #877)
                 var path = handlerResume;
                 handlerResume = null;
-                if (r.Kind == ResumeKind.Label)
+                var inside = r.Kind == ResumeKind.Label ? await ResumeAt(path, r.Label!) : null;
+                if (inside is not null)
+                    handlerResume = resume = inside;
+                else if (r.Kind == ResumeKind.Label)
                     await ReleaseResume(path);
                 else if (path is not null)
                 {
@@ -7478,6 +7512,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 {
                     ResumeKind.Same => faultPc,        // retry the faulting statement
                     ResumeKind.Next => resume is null ? faultPc + 1 : faultPc,
+                    _ when inside is not null => faultPc,
                     _ => ResolveLabel(labels, r.Label!),
                 };
                 faultPc = -1;
@@ -7750,7 +7785,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (labels.TryGetValue(label, out var idx))
             return idx;
         if (closingTargets is null || !closingTargets.TryGetValue(label, out var target))
-            throw Raised(new VBCompileErrorException("Label not defined: " + label));
+            throw Raised<Exception>(IsInANestedBlock(label)
+                ? new NotImplementedException("A jump to " + label + ", which is inside a loop, an If, a Case or a With, from outside it is not supported (#8062).")
+                : new VBCompileErrorException("Label not defined: " + label));
         // A head on a closing line, reached from outside its construct, or from a handler (measured, #2529).
         switch (target.Construct)
         {
