@@ -588,7 +588,8 @@ SHALL apply when code turns AutoSize on with a supported picture already present
 
 ### Requirement: Runtime PictureBox dimensions SHALL persist until the next AutoSize fit
 Clearing with LoadPicture(), enabling AutoSize without a picture and assigning True again SHALL keep the
-dimensions. Outside an MDI form or child, Set Picture = Nothing SHALL also keep the dimensions.
+dimensions. So SHALL Set Picture = Nothing, on an unaligned box or a top-aligned one in its form's layout, outside an MDI
+form or child. Elsewhere it SHALL refuse as not implemented.
 Explicit Width, Height and Move assignments SHALL hold until the next fit.
 
 #### Scenario: Assigning and clearing a bitmap
@@ -603,7 +604,7 @@ Explicit Width, Height and Move assignments SHALL hold until the next fit.
 - **GIVEN** a fitted PictureBox outside an MDI form or child
 - **WHEN** code sets Picture to Nothing
 - **THEN** the picture clears without an error and the outer and client dimensions stay unchanged
-- **AND** reading Picture refuses with #922 until a picture is assigned
+- **AND** reading Picture, or the box as its picture, refuses with #922 until a picture is assigned
 - **AND** assigning a supported picture fits the box again
 
 ### Requirement: A saved AutoSize PictureBox SHALL fit at load in the measured cases
@@ -620,11 +621,18 @@ dimensions.
 An AutoSize PictureBox with Align 1 directly on an ordinary form SHALL fit its height when loading a
 supported saved picture, receiving a supported picture or enabling AutoSize with a supported picture.
 The width comes from the ordinary form's aligned layout, which also places the controls below it.
+This holds on a form whose only aligned controls are PictureBoxes: what VB6 does beside a StatusBar or
+another aligned control isn't measured.
 
 #### Scenario: Fitting a top-aligned PictureBox
 - **GIVEN** an ordinary form with a client width of 12000 twips and a top-aligned PictureBox saved at 12015 by 1215 twips
 - **WHEN** the running PictureBox fits a 32 by 16 pixel bitmap with its 3-D Fixed Single border
 - **THEN** Width and Height read 12000 and 300 twips and ScaleWidth and ScaleHeight read 11940 and 240 twips
+
+#### Scenario: Fitting a hidden top-aligned PictureBox
+- **GIVEN** a hidden top-aligned PictureBox saved 1215 twips high, holding a 32 by 16 pixel bitmap
+- **WHEN** code turns AutoSize on and then makes it visible
+- **THEN** its Height reads 300 twips before and after it shows, and the controls below it move up to it
 
 ### Requirement: A BorderStyle change on a fitted PictureBox SHALL refit its picture
 A runtime change between BorderStyle 0 and 1 SHALL redraw the border and refit an AutoSize PictureBox with a

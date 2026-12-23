@@ -81,6 +81,9 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, Canvas canv
 
         var shown = RuntimePaint.Form(control) is { IsShown: true };
         var grew = height > control.Height;
+        // The layout leaves a hidden box the height it has, and gives it that when it shows.
+        if (!VBVisibility.GetOwn(control))
+            control.Height = height;
         Layout(raiseEvents: shown, index, height);
         if (shown && grew)
             RuntimePaint.Post(control);

@@ -70,6 +70,44 @@ public class FormAlignedPictureBoxesTests
             .Which.Should().Be("fit|12000|300|11940|240|300");
     }
 
+    // A hidden box has its fitted height when it shows, and what's below it goes where that leaves it.
+    [AvaloniaTheory]
+    [InlineData("AutoSize = 0", "Picture1.AutoSize = True", 300)]
+    [InlineData("AutoSize = -1", "Picture1.BorderStyle = 0", 240)]
+    public void AutoSize_fits_a_hidden_top_box_and_it_shows_at_that_height(string saved, string assignment, int height)
+    {
+        var blocks = string.Join("\n", Picture(1, 1, 0, 12015, 1215, extra: $"""
+            {saved}
+            Visible = 0
+            Picture = "Form1.frx":0000
+            """), Picture(2, 3, 1, 900, 1800, top: 1215));
+        var run = Run(blocks, "Form1.Show", load: $$"""
+            {{assignment}}
+            Debug.Print "hidden|" & Picture1.Height
+            Picture1.Visible = True
+            Debug.Print "shown|" & Picture1.Width & "|" & Picture1.Height & "|" & Picture2.Top
+            """, menu: false, boxes: 2, clientWidth: 12000, frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()));
+
+        run.Log.Where(line => line.StartsWith("hidden|", StringComparison.Ordinal) || line.StartsWith("shown|", StringComparison.Ordinal))
+            .Should().Equal($"hidden|{height}", $"shown|12000|{height}|{height}");
+    }
+
+    // Only a box that isn't aligned, or is at the top, was measured (#922).
+    [AvaloniaTheory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void Clearing_the_picture_of_a_box_at_another_edge_is_refused(int align)
+    {
+        var run = Run(Picture(1, align, 0, 900, 900, extra: """
+            AutoSize = -1
+            Picture = "Form1.frx":0000
+            """), "Form1.Show", load: "Set Picture1.Picture = Nothing", menu: false, boxes: 1, expectRefusal: true,
+            frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()));
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>();
+    }
+
     [AvaloniaTheory]
     [InlineData(1, 1, "480|240")]
     [InlineData(1, 3, "32|16")]

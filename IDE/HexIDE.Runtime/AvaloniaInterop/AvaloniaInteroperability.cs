@@ -367,9 +367,8 @@ public static class AvaloniaInteroperability
         }
         if (control is VBPictureBox box && ReferenceEquals(property, VBProperties.PictureProperty))
         {
-            if (byReference && value == Vb6Value.Nothing && !box.IsOnMdiForm)
+            if (byReference && value == Vb6Value.Nothing && box.TryClearRuntimePicture())
             {
-                box.ClearRuntimePicture();
                 controlPictures.Remove(box);
                 return true;
             }
@@ -654,9 +653,7 @@ public static class AvaloniaInteroperability
         }
         if (ReferenceEquals(property, VBProperties.PictureProperty) && c is VBPictureBox or VBImage)
         {
-            if (c is VBPictureBox { PictureClearedWithNothing: true })
-                throw new NotImplementedException("Reading PictureBox.Picture after Set Picture = Nothing is not implemented (#922)");
-            value = new Vb6Value(PictureOf(c, c is VBPictureBox box ? box.PictureData : ((VBImage)c).Picture));
+            value = new Vb6Value(PictureOf(c, c is VBPictureBox box ? box.PictureForProgram : ((VBImage)c).Picture));
             return true;
         }
         if (ReferenceEquals(property, VBProperties.AlignProperty) && c is VBPictureBox { LoadedAlign: { } align })
