@@ -625,10 +625,12 @@ public sealed class Vb6BuildCopyTests : IDisposable
         public bool Timeout { get; set; }
         public bool Writes { get; set; } = true;
         public Func<string, string>? Fails { get; set; }
+        public Action<string>? Reads { get; set; }
 
         internal override Task<Vb6CompilerRun?> RunVb6Async(string projectPath, string? outputDirectory)
         {
             Built = projectPath;
+            Reads?.Invoke(projectPath);
             log.Add("compiler reads " + (File.Exists(projectPath) ? "" : "a missing ")
                 + (Path.GetFileName(projectPath).StartsWith(Vb6BuildSource.CopyPrefix, StringComparison.Ordinal) ? "copy" : "own file"));
             var folder = Path.Join(Path.GetDirectoryName(projectPath)!, Path.GetFileNameWithoutExtension(projectPath));
@@ -663,6 +665,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         public BuildRunsProjectCode RunsProjectCode => test.buildRunsNone ? BuildRunsProjectCode.RunsNone : inner.RunsProjectCode;
         public bool CanStartWhatItMade => inner.CanStartWhatItMade;
         public ToolchainBuildInput BuildInput => inner.BuildInput;
+        public IReadOnlyList<string> SwitchesToAgree(string projectFile) => inner.SwitchesToAgree(projectFile);
         public Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request) => inner.BuildAsync(request);
     }
 
@@ -722,6 +725,57 @@ public sealed class Vb6BuildCopyTests : IDisposable
             return (build, compiler, lsp, types.Toolchains.For(project).Single(toolchain => toolchain.Id == Vb6Toolchain.ToolchainId));
         }
         finally { Environment.SetEnvironmentVariable("VB6_EXE", previous); }
+    }
+
+    // A project file whose [VBCompiler] section gives VB6 these switches, or none.
+    private void WriteSwitches(string? line) => File.WriteAllText(ProjectFile,
+        "Type=Exe\r\nModule=M; M.bas\r\nStartup=\"Sub Main\"\r\nExeName32=\"Made.exe\"\r\nName=\"Pnm\"\r\n"
+        + (line is null ? "" : $"\r\n[VBCompiler]\r\n{line}\r\n"));
+
+    [Fact]
+    public async Task Switches_are_agreed_to_once_for_an_unsaved_project_before_its_copy_is_written_and_the_copy_holds_them()
+    {
+        const string line = "LinkSwitches=/OUT:elsewhere.exe";
+        WriteSwitches(line);
+        var (service, project) = await Opened();
+        Edit(Module(project), "' only in the editor");
+        var (build, compiler, _, _) = Toolchain(service, project);
+        windows.ShowDialog(Arg.Any<ProgramPlacesViewModel>()).Returns(call =>
+        {
+            log.Add($"asked about {call.Arg<ProgramPlacesViewModel>().Sections[0].Paths.Single()}, {(CopyExists ? "copy there" : "no copy")}");
+            return true;
+        });
+        string? copied = null;
+        compiler.Reads = path => copied = File.ReadAllText(path);
+
+        (await build.MakeWithVb6Async(project)).Should().BeTrue();
+
+        log.Where(entry => entry.StartsWith("asked", StringComparison.Ordinal)).Should().Equal($"asked about {line}, no copy");
+        Path.GetFileName(compiler.Built).Should().StartWith(Vb6BuildSource.CopyPrefix);
+        compiler.MemberText.Should().Contain("' only in the editor");
+        copied.Should().Contain("[VBCompiler]\r\n" + line);
+        FolderNames().Should().Equal("M.bas", "Made.exe", "P.vbp");
+    }
+
+    // The question is about the file on disk, and the copy holds the project as it was opened. Whoever is building changed neither.
+    [Theory]
+    [InlineData(null, "LinkSwitches=/OUT:elsewhere.exe", 1)]
+    [InlineData("LinkSwitches=/OUT:elsewhere.exe", null, 0)]
+    [InlineData("LinkSwitches=/OUT:elsewhere.exe", "LinkSwitches=/OUT:other.exe", 1)]
+    public async Task A_project_file_whose_switches_changed_on_disk_after_it_was_opened_builds_no_copy(string? opened, string? later, int questions)
+    {
+        WriteSwitches(opened);
+        var (service, project) = await Opened();
+        Edit(Module(project));
+        WriteSwitches(later);
+        var (build, compiler, _, _) = Toolchain(service, project);
+
+        (await build.MakeWithVb6Async(project)).Should().BeFalse();
+
+        await windows.Received(questions).ShowDialog(Arg.Any<ProgramPlacesViewModel>());
+        compiler.Built.Should().BeNull();
+        shown.Should().ContainSingle().Which.Should().Contain("project file has changed since it was opened").And.Contain("nothing was built");
+        FolderNames().Should().Equal("M.bas", "P.vbp");
     }
 
     // Every entry that hands a project to a toolchain that builds it in place: File > Make with a toolchain kept for it and

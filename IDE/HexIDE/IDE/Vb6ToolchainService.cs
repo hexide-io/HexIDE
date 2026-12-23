@@ -326,6 +326,13 @@ public class Vb6ToolchainService : IVb6ToolchainService
             {
                 if (forRun && selected is not null && toolchain.Availability != ToolchainAvailability.Installed)
                     return (null, true);
+                // The switches agreed to were read from the project's own file, and a copy holds the project as it's open here. They
+                // differ when that file changed after it was opened. The toolchain refuses such a copy too, but in words that
+                // blame whoever is building.
+                if (source.IsCopy && !toolchain.SwitchesToAgree(source.ProjectFile).SequenceEqual(switches))
+                    throw new InvalidOperationException(
+                        $"{project.Name}'s project file has changed since it was opened, and gives VB6 other compiler or linker switches than "
+                        + "the project does here, so nothing was built. Open the project again, or save it, and build it again.");
                 make?.Reached(MakeOutcomes.Stage.Writing);
                 var request = new ToolchainBuildRequest(project, source.ProjectFile, exePath, null, path => recovery = path)
                 {
