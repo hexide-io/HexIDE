@@ -3112,6 +3112,10 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             args = [new CallArg(Vb6Value.Missing, null), args[0]];
 
         foreach (var arg in args) arg.Value.RefuseOddBytes("Argument to " + proc.Name);
+        // VB6 refuses a call with too few arguments before it runs, so this comes before any error from converting one (#8112).
+        for (var left = args.Count; left < proc.Parameters.Count; left++)
+            if (proc.Parameters[left] is { Optional: false, ParamArray: false } required)
+                throw ArgumentLeftOut(required, proc);
         for (int i = 0; i < proc.Parameters.Count; i++)
         {
             var p = proc.Parameters[i];
@@ -3288,10 +3292,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             }
             else
             {
-                throw new VBCompileErrorException($"Argument not optional: '{p.Name}' in '{proc.Name}'");
+                throw ArgumentLeftOut(p, proc);
             }
         }
     }
+
+    private static VBCompileErrorException ArgumentLeftOut(ParamInfo parameter, ProcedureInfo proc) =>
+        new($"Argument not optional: '{parameter.Name}' in '{proc.Name}'");
 
     // A ParamArray (#2462): the arguments from `first` on, as a Variant array from 0, empty when there are none. Measured, native
     // and p-code: `IsMissing` of it is True only when it is empty, Option Base 1 leaves it from 0, and each element is its

@@ -473,6 +473,9 @@ public static class AvaloniaInteroperability
                     AttachedProperties.ClearUnreadableCompanionProperty(control, property.Name);
                     prop.SetUntyped(control, converted);
                     ControlPositions.EnforceOtherDimension(control, property);
+                    if (!fromMove && (ReferenceEquals(property, VBProperties.LeftProperty)
+                        || ReferenceEquals(property, VBProperties.TopProperty)))
+                        ControlPositions.EnforceMinimumAfterMove(control);
                 }
                 if (ambientChanged)
                     FormAmbients.Changed(control, ambient!);

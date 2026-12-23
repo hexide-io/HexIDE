@@ -33,13 +33,14 @@ public class FontMembersTests
         public void LogError(string _) { }
     }
 
-    private static string Font(string name, string size, int weight = 400, bool italic = false, int charset = 0) =>
+    private static string Font(string name, string size, int weight = 400, bool italic = false, int charset = 0,
+        bool underline = false) =>
         "      BeginProperty Font\r\n"
         + $"         Name            =   \"{name}\"\r\n"
         + $"         Size            =   {size}\r\n"
         + $"         Charset         =   {charset}\r\n"
         + $"         Weight          =   {weight}\r\n"
-        + "         Underline       =   0   'False\r\n"
+        + (underline ? "         Underline       =   -1  'True\r\n" : "         Underline       =   0   'False\r\n")
         + (italic ? "         Italic          =   -1  'True\r\n" : "         Italic          =   0   'False\r\n")
         + "         Strikethrough   =   0   'False\r\n"
         + "      EndProperty\r\n";
@@ -54,7 +55,8 @@ public class FontMembersTests
         + "      Width           =   2000\r\n"
         + "   End\r\n";
 
-    private static string Probe(string code, string formFont, string labelFont, string? textBoxFont) =>
+    private static string Probe(string code, string formFont, string labelFont, string? textBoxFont,
+        string extraControls) =>
         "VERSION 5.00\r\n"
         + "Begin VB.Form Form1\r\n"
         + "   Caption         =   \"ftprobe\"\r\n"
@@ -80,12 +82,19 @@ public class FontMembersTests
         + Label("Label4", 2000, Font("MS Sans Serif", "10"))
         + Label("Label5", 2400, Font("Arial", "0.1"))
         + Label("Label6", 2800, Font("Arial", "12", 600))
+        + extraControls
         + "End\r\n"
         + "Attribute VB_Name = \"Form1\"\r\n"
         + "Option Explicit\r\n"
         + "Private Function D(c As Object) As String\r\n"
         + "    D = \"[\" & c.FontName & \" \" & c.FontSize & \" b=\" & c.FontBold & \" i=\" & c.FontItalic & \" u=\" & c.FontUnderline _\r\n"
         + "        & \" s=\" & c.FontStrikethru & \"]\"\r\n"
+        + "End Function\r\n"
+        + "Private Function FontState(c As Object) As String\r\n"
+        + "    Dim f As StdFont\r\n"
+        + "    Set f = c.Font\r\n"
+        + "    FontState = f.Name & \"|\" & f.Size & \"|\" & f.Weight & \"|\" & f.Charset & \"|\" & f.Bold _\r\n"
+        + "        & \"|\" & f.Italic & \"|\" & c.FontUnderline & \"|\" & c.FontStrikethru\r\n"
         + "End Function\r\n"
         + "Private Sub Sizes(c As Object, ByVal tag As String, values As Variant)\r\n"
         + "    Dim v As Variant\r\n"
@@ -104,10 +113,18 @@ public class FontMembersTests
         + "\r\n";
 
     private static List<string> Run(string code, Action<Dictionary<string, TemplatedControl>>? after = null,
-        string formFont = "", string labelFont = "", string? textBoxFont = null)
+        string formFont = "", string labelFont = "", string? textBoxFont = null, string extraControls = "",
+        string? moduleCode = null)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        project.AddForm(new FormDeserializer().Deserialize(project, Probe(code, formFont, labelFont, textBoxFont), new NullSink())!);
+        project.AddForm(new FormDeserializer().Deserialize(project, Probe(code, formFont, labelFont, textBoxFont,
+            extraControls), new NullSink())!);
+        if (moduleCode is not null)
+        {
+            var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+            module.UpdateCode(moduleCode);
+            project.AddModule(module);
+        }
         var printed = new List<string>();
         Action<string> print = printed.Add;
         VBDebugConsole.Output += print;
@@ -668,6 +685,7 @@ public class FontMembersTests
     [AvaloniaFact]
     public void Set_Font_shares_changes_in_both_directions_and_redraws_every_owner()
     {
+        // The measured 9 was on Arial, which the probe had given the Label by then (a-controls-font-object.md).
         Run("""
                 Set Text1.Font = Label1.Font
                 Label1.Font.Size = 12
@@ -686,7 +704,36 @@ public class FontMembersTests
             controls["Text1"].FontSize.Should().Be(12);
             controls["Label1"].FontSize.Should().Be(12);
             controls["Text1"].FontWeight.Should().Be(Avalonia.Media.FontWeight.Bold);
-        }).Should().Equal("12 12", "True 700", "False 400", "9", "True");
+        }, labelFont: Font("Arial", "8.25")).Should().Equal("12 12", "True 700", "False 400", "9", "True");
+    }
+
+    // The sizes are the measured FontSize ones, in a-fonts-fontsize-fontbold-and-the-rest.md: the object and the scalar
+    // always agreed (#7585). Before, 9 and 12 were kept as given in every font.
+    [AvaloniaTheory]
+    [InlineData("MS Sans Serif", "8.25", "12")]
+    [InlineData("MS Serif", "8.25", "12")]
+    [InlineData("Small Fonts", "8.25", "12")]
+    [InlineData("Courier", "9.75", "12")]
+    [InlineData("System", "9.75", "9.75")]
+    [InlineData("Fixedsys", "9", "9")]
+    [InlineData("Terminal", "9", "12")]
+    [InlineData("Arial", "9", "12")]
+    public void Font_Size_9_and_12_are_rounded_to_a_size_the_font_has(string family, string nine, string twelve)
+    {
+        Run("""
+                Dim c As Variant
+                For Each c In Array(Label1, Dir1)
+                    c.Font.Size = 9
+                    Debug.Print c.Font.Name & " " & c.Font.Size & " " & c.FontSize
+                    c.Font.Size = 12
+                    Debug.Print c.Font.Name & " " & c.Font.Size & " " & c.FontSize
+                Next
+
+            """, labelFont: Font(family, "24"), extraControls: "   Begin VB.DirListBox Dir1\r\n" + Font(family, "24")
+                + "      Height          =   900\r\n      Left            =   120\r\n      Top             =   2400\r\n"
+                + "      Width           =   1500\r\n   End\r\n")
+            .Should().Equal($"{family} {nine} {nine}", $"{family} {twelve} {twelve}",
+                $"{family} {nine} {nine}", $"{family} {twelve} {twelve}");
     }
 
     [AvaloniaFact]
@@ -758,22 +805,263 @@ public class FontMembersTests
         VB6BuiltIns.DebugTypeName(font).Should().Be("Font");
     }
 
+    // #7585, docs/vb6-fidelity-oracle/a-controls-font-object.md, "Every member written".
+    // The saved-font sequences probe the nine controls. The form exercises the same path and has its own Values rows.
+    public static TheoryData<string, bool> SavedControlFonts()
+    {
+        var rows = new TheoryData<string, bool>();
+        foreach (var control in new[] { "Label", "TextBox", "CommandButton", "CheckBox", "OptionButton",
+            "Frame", "ListBox", "ComboBox", "PictureBox", "Form" })
+        {
+            rows.Add(control, false);
+            rows.Add(control, true);
+        }
+        return rows;
+    }
+
     [AvaloniaTheory]
-    [InlineData("Bold")]
-    [InlineData("Italic")]
-    [InlineData("Underline")]
-    [InlineData("Strikethrough")]
-    [InlineData("Weight")]
-    [InlineData("Charset")]
-    [InlineData("Size")]
-    public void Unmeasured_object_member_writes_refuse_instead_of_inventing_a_conversion(string member)
+    [MemberData(nameof(SavedControlFonts))]
+    public void Font_members_read_back_after_each_assignment(string control, bool arial)
+    {
+        var savedFont = arial ? Font("Arial", "12", 700, underline: true) : "";
+        var isForm = control == "Form";
+        var target = isForm ? "Me" : "TestControl";
+        var extra = isForm ? "" : $"   Begin VB.{control} TestControl\r\n"
+            + "      Height = 495\r\n      Width = 2000\r\n      TabIndex = 10\r\n"
+            + savedFont + "   End\r\n";
+        var family = arial ? "Arial" : "MS Sans Serif";
+        var initialSize = arial ? "12" : "8.25";
+        var size = arial ? "14.25" : "13.5";
+        Run($"""
+                Dim f As StdFont
+                Set f = {target}.Font
+                Debug.Print FontState({target})
+                Debug.Print f.Underline & " " & f.Strikethrough
+                {target}.Font.Underline = True
+                {target}.Font.Strikethrough = True
+                {target}.Font.Italic = True
+                Debug.Print FontState({target})
+                {target}.Font.Bold = True
+                Debug.Print FontState({target})
+                {target}.Font.Size = 14
+                Debug.Print FontState({target})
+                {target}.Font.Bold = False
+                Debug.Print FontState({target})
+                {target}.Font.Weight = 700
+                Debug.Print FontState({target})
+                {target}.Font.Weight = 400
+                Debug.Print FontState({target})
+                {target}.Font.Charset = 161
+                Debug.Print FontState({target})
+                {target}.Font.Underline = False
+                Debug.Print FontState({target})
+                Debug.Print D({target})
+                Debug.Print f.Underline & " " & f.Strikethrough
+                {target}.FontUnderline = True
+                Debug.Print f.Underline & " " & f.Strikethrough
+                Debug.Print CStr(Err.Number)
+
+            """, formFont: isForm ? savedFont : "", extraControls: extra).Should().Equal(
+                arial ? "Arial|12|700|0|True|False|True|False" : "MS Sans Serif|8.25|400|0|False|False|False|False",
+                arial ? "True False" : "False False",
+                arial ? "Arial|12|700|0|True|True|True|True" : "MS Sans Serif|8.25|400|0|False|True|True|True",
+                $"{family}|{initialSize}|700|0|True|True|True|True",
+                $"{family}|{size}|700|0|True|True|True|True",
+                $"{family}|{size}|400|0|False|True|True|True",
+                $"{family}|{size}|700|0|True|True|True|True",
+                $"{family}|{size}|400|0|False|True|True|True",
+                $"Arial|{size}|400|161|False|True|True|True",
+                $"Arial|{size}|400|161|False|True|False|True",
+                $"[Arial {size} b=False i=True u=False s=True]", "False True", "True True", "0");
+    }
+
+    // #7585, a-controls-font-object.md, "Values". Each assignment starts with a fresh Arial 12 descriptor.
+    public static TheoryData<string, string, int, string> ControlFontValues()
+    {
+        var rows = new TheoryData<string, string, int, string>();
+        foreach (var target in new[] { "Label1", "Text1", "Me" })
+        {
+            void Add(string assignment, string state = "Arial|12|400|0|False|False|False|False", int error = 0) =>
+                rows.Add(target, assignment, error, state);
+
+            foreach (var (value, size) in new[] { ("0.5", "1.5"), ("1", "1.5"), ("1.4", "1.5"), ("8.4", "8.25"),
+                ("9", "9"), ("10.3", "10.5"), ("CCur(11)", "11.25"), ("CDate(11)", "11.25"),
+                ("1638", "1638"), ("1639", "1638.75"), ("2160", "2160"), ("3000", "3000"), ("\"12\"", "12") })
+                Add("Size = " + value, $"Arial|{size}|400|0|False|False|False|False");
+            foreach (var value in new[] { "0", "-1", "Empty", "True" })
+                Add("Size = " + value, error: 380);
+            Add("Size = 70000", error: 6);
+            foreach (var value in new[] { "\"abc\"", "\"\"", "Null", "Me", "Array(1)", "CVErr(5)" })
+                Add("Size = " + value, error: 13);
+
+            foreach (var value in new[] { "5", "0.4", "0.6", "\"True\"", "\"1\"" })
+                Add("Bold = " + value, "Arial|12|700|0|True|False|False|False");
+            foreach (var value in new[] { "0", "Empty" })
+                Add("Bold = " + value);
+            foreach (var value in new[] { "\"x\"", "Null", "Me", "Array(1)", "CVErr(5)" })
+                Add("Bold = " + value, error: 13);
+            foreach (var value in new[] { "5", "0.6" })
+                Add("Underline = " + value, "Arial|12|400|0|False|False|True|False");
+            Add("Underline = Empty");
+            Add("Underline = \"x\"", error: 13);
+            Add("Underline = Null", error: 13);
+            Add("Italic = Null", error: 13);
+            Add("Strikethrough = Null", error: 13);
+
+            foreach (var value in new[] { "0", "1", "100", "300", "549", "550", "550.5", "Empty" })
+                Add("Weight = " + value);
+            foreach (var value in new[] { "551", "600", "900", "1000", "\"700\"" })
+                Add("Weight = " + value, "Arial|12|700|0|True|False|False|False");
+            foreach (var value in new[] { "-1", "1001", "32767", "True" })
+                Add("Weight = " + value, error: 380);
+            Add("Weight = 40000", error: 6);
+            Add("Weight = \"x\"", error: 13);
+            Add("Weight = Null", error: 13);
+
+            foreach (var value in new[] { "0", "1", "Empty" })
+                Add("Charset = " + value);
+            Add("Charset = 2", "Wingdings|12|400|2|False|False|False|False");
+            Add("Charset = 128", "MS PGothic|12|400|128|False|False|False|False");
+            foreach (var (value, charset) in new[] { ("161", 161), ("204", 204), ("238", 238), ("255", 255), ("\"161\"", 161) })
+                Add("Charset = " + value, $"Arial|12|400|{charset}|False|False|False|False");
+            Add("Charset = 256", error: 380);
+            Add("Charset = -1", error: 380);
+            Add("Charset = 40000", error: 6);
+            Add("Charset = Null", error: 13);
+        }
+        return rows;
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(ControlFontValues))]
+    public void Control_Font_values_and_refusals_read_back_as_measured(string target, string assignment, int error,
+        string state)
+    {
+        var arial = Font("Arial", "12");
+        Run($"""
+                {target}.Font.{assignment}
+                Debug.Print CStr(Err.Number)
+                Debug.Print FontState({target})
+
+            """, formFont: arial, labelFont: arial, textBoxFont: arial)
+            .Should().Equal(error.ToString(CultureInfo.InvariantCulture), state);
+    }
+
+    [AvaloniaFact]
+    public void Object_Size_accepts_3000_and_scalar_Size_keeps_its_overflow_limit()
+    {
+        // #7585 and a-fonts-fontsize-fontbold-and-the-rest.md.
+        Run("""
+                Me.Font.Size = 3000
+                Debug.Print Me.Font.Size & " " & Err.Number
+                Me.FontSize = 3000
+                Debug.Print Me.FontSize & " " & Err.Number
+
+            """, formFont: Font("Arial", "12")).Should().Equal("3000 0", "3000 6");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Me.Font.Size = 14", "Me.FontSize")]
+    [InlineData("Font.Size = 14", "Me.FontSize")]
+    [InlineData("Me.Label1.Font.Size = 14", "Label1.FontSize")]
+    [InlineData("ChangeFont", "Label1.FontSize")]
+    [InlineData("Indexed(0).Font.Size = 14", "Indexed(0).FontSize")]
+    public void Form_and_control_array_routes_reach_the_live_Font(string assignment, string readback)
+    {
+        Run($"""
+                {assignment}
+                Debug.Print CStr({readback})
+                Debug.Print CStr(Err.Number)
+
+            """, extraControls: "   Begin VB.Label Indexed\r\n      Index = 0\r\n   End\r\n",
+            moduleCode: """
+                Public Sub ChangeFont()
+                    Form1.Label1.Font.Size = 14
+                End Sub
+                """).Should().Equal("13.5", "0");
+    }
+
+    // #7585, a-controls-font-object.md: a Font object is live through direct and indirect references.
+    [AvaloniaTheory]
+    [InlineData("Label1.Font.Size = 14", "13.5|True")]
+    [InlineData("Dim f As StdFont\nSet f = Label1.Font\nf.Size = 14", "13.5|True")]
+    [InlineData("Dim f As Object\nSet f = Label1.Font\nf.Size = 14", "13.5|True")]
+    [InlineData("With Label1.Font\n    .Size = 14\nEnd With", "13.5|True")]
+    [InlineData("With Label1\n    .Font.Bold = False\nEnd With", "8.25|False")]
+    public void Control_Font_assignments_reach_the_live_object(string assignment, string expected)
+    {
+        Run(assignment + "\nDebug.Print Label1.FontSize & \"|\" & Label1.FontBold\nDebug.Print CStr(Err.Number)\n",
+            labelFont: Font("MS Sans Serif", "8.25", 700)).Should().Equal(expected, "0");
+    }
+
+    // #7585, a-controls-font-object.md, "Set and Let of the whole Font".
+    [AvaloniaTheory]
+    [InlineData("Set Me.Font = Nothing", "380")]
+    [InlineData("Set Font = Nothing", "380")]
+    [InlineData("Set Form1.Font = Nothing", "380")]
+    [InlineData("Set o.Font = Nothing", "380")]
+    [InlineData("Me.Font = Nothing", "13")]
+    [InlineData("Form1.Font = Nothing", "13")]
+    [InlineData("Set Form1.Font = Form1", "13")]
+    public void Invalid_form_Font_assignment_leaves_the_reference_in_place(string assignment, string error)
+    {
+        Run($"""
+                Dim f As StdFont, o As Object
+                Set f = Me.Font
+                Set o = Me
+                {assignment}
+                Debug.Print CStr(Err.Number)
+                Debug.Print CStr(Me.Font Is f)
+
+            """).Should().Equal(error, "True");
+    }
+
+    [AvaloniaFact]
+    public void Loaded_fonts_are_separate_until_Set_and_only_shared_owners_change()
+    {
+        Run("""
+                Label1.Font.Size = 14
+                Debug.Print Label1.FontSize & " " & Text1.FontSize & " " & Me.FontSize
+                Set Text1.Font = Label1.Font
+                Text1.Font.Size = 18
+                Text1.Font.Underline = True
+                Debug.Print Label1.FontSize & " " & Text1.FontSize & " " & Me.FontSize
+                Debug.Print Label1.FontUnderline & " " & Text1.FontUnderline & " " & Me.FontUnderline
+
+            """, textBoxFont: "").Should().Equal("13.5 8.25 8.25", "18 18 8.25", "True True False");
+    }
+
+    [AvaloniaFact]
+    public void Object_Size_refits_an_AutoSize_label_like_the_scalar_Size()
+    {
+        Run("""
+                Dim oldHeight As Single
+                Label1.AutoSize = True
+                Mirror.AutoSize = True
+                oldHeight = Label1.Height
+                Label1.Font.Size = 18
+                Mirror.FontSize = 18
+                Debug.Print CStr(Label1.Height > oldHeight)
+                Debug.Print CStr(Label1.Width = Mirror.Width And Label1.Height = Mirror.Height)
+
+            """, extraControls: Label("Mirror", 100)).Should().Equal("True", "True");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Arial", "Charset", 20)]
+    [InlineData("MS Sans Serif", "Charset", 128)]
+    [InlineData("MS Sans Serif", "Weight", 551)]
+    [InlineData("Arial", "Size", 2161)]
+    [InlineData("Arial", "Size", 3001)]
+    public void Unmeasured_control_Font_values_refuse_without_changing_the_font(string family, string member, int value)
     {
         var control = new VBLabel();
-        AttachedProperties.SetFont(control, VBFont.Default);
-        AvaloniaInteroperability.TryGet(control, VBProperties.FontProperty, out var font).Should().BeTrue();
-        Action write = () => ((ICSharpPropertyBag)font.Value!).TrySetProperty(member,
-            new Vb6Value(20));
-        write.Should().Throw<NotImplementedException>();
+        var descriptor = new VBFont(family, 12);
+        AttachedProperties.SetFont(control, descriptor);
+        Action write = () => ControlFont.Get(control).TrySetProperty(member, new Vb6Value(value));
+        write.Should().Throw<NotImplementedException>()
+            .WithMessage($"Assigning this value to Font.{member} is not implemented (#7585)");
+        AttachedProperties.GetFont(control).Should().Be(descriptor);
     }
 
     [AvaloniaFact]
@@ -788,30 +1076,38 @@ public class FontMembersTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Long")]
-    [InlineData("Single")]
-    [InlineData("Double")]
-    [InlineData("Currency")]
-    [InlineData("String")]
-    [InlineData("Date")]
-    [InlineData("Boolean")]
-    public void Unmeasured_Size_conversions_refuse_even_when_the_value_looks_like_a_measured_size(string type)
+    [InlineData("Long", 12, 6)]
+    [InlineData("Empty", 12, 380)]
+    [InlineData("Double", 10.5, 0)]
+    [InlineData("Currency", 11.25, 0)]
+    [InlineData("String", 12, 0)]
+    [InlineData("Date", 11.25, 0)]
+    [InlineData("Boolean", 12, 380)]
+    public void Font_Size_uses_the_measured_input_conversions(string type, double expected, int error)
     {
+        // #7585, a-controls-font-object.md, "Values".
         var value = type switch
         {
-            "Long" => new Vb6Value(9L),
-            "Single" => new Vb6Value(9f),
-            "Double" => new Vb6Value(9d),
-            "Currency" => Vb6Value.NewCurrency(9m),
-            "String" => new Vb6Value("9"),
-            "Date" => new Vb6Value(new VbDate(9)),
+            "Long" => new Vb6Value(70000L),
+            "Empty" => new Vb6Value(Vb6Value.ValueType.EmptyVariant),
+            "Double" => new Vb6Value(10.3),
+            "Currency" => Vb6Value.NewCurrency(11m),
+            "String" => new Vb6Value("12"),
+            "Date" => new Vb6Value(new VbDate(11)),
             _ => new Vb6Value(true),
         };
         var control = new VBLabel();
-        AttachedProperties.SetFont(control, VBFont.Default);
-        AvaloniaInteroperability.TryGet(control, VBProperties.FontProperty, out var font).Should().BeTrue();
-        Action write = () => ((ICSharpPropertyBag)font.Value!).TrySetProperty("Size", value);
-        write.Should().Throw<NotImplementedException>();
+        AttachedProperties.SetFont(control, new VBFont("Arial", 12));
+        var font = ControlFont.Get(control);
+        if (error == 0)
+            font.TrySetProperty("Size", value).Should().BeTrue();
+        else
+        {
+            Action write = () => font.TrySetProperty("Size", value);
+            write.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(error);
+        }
+        font.TryGetProperty("Size", out var size).Should().BeTrue();
+        size.Should().Be(Vb6Value.NewCurrency((decimal)expected));
     }
 
     [AvaloniaTheory]
@@ -829,16 +1125,43 @@ public class FontMembersTests
         write.Should().Throw<NotImplementedException>();
     }
 
+    // #7585 covers nine intrinsic control types. These real filesystem lists keep HexIDE's existing Font path.
     [AvaloniaTheory]
-    [InlineData("Underline")]
-    [InlineData("Strikethrough")]
-    public void Unmeasured_object_member_reads_refuse(string member)
+    [InlineData("DriveListBox")]
+    [InlineData("DirListBox")]
+    [InlineData("FileListBox")]
+    public void Filesystem_list_Font_objects_keep_their_existing_member_support(string type)
+    {
+        Run("""
+                Debug.Print TypeName(TestControl.Font)
+                TestControl.Font.Size = 12
+                Debug.Print CStr(TestControl.Font.Size)
+
+            """, controls =>
+        {
+            var font = ControlFont.Get(controls["TestControl"]);
+            Action read = () => font.TryGetProperty("Underline", out _);
+            Action write = () => font.TrySetProperty("Bold", new Vb6Value(false));
+            read.Should().Throw<NotImplementedException>();
+            write.Should().Throw<NotImplementedException>();
+        }, extraControls: $"   Begin VB.{type} TestControl\r\n      Height = 495\r\n      Width = 2000\r\n   End\r\n")
+            .Should().Equal("Font", "12");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Underline", false)]
+    [InlineData("Underline", true)]
+    [InlineData("Strikethrough", false)]
+    [InlineData("Strikethrough", true)]
+    public void Control_Font_flags_read_the_same_value_as_the_scalar_alias(string member, bool expected)
     {
         var control = new VBLabel();
         AttachedProperties.SetFont(control, VBFont.Default);
         AvaloniaInteroperability.TryGet(control, VBProperties.FontProperty, out var font).Should().BeTrue();
-        Action read = () => ((ICSharpPropertyBag)font.Value!).TryGetProperty(member, out _);
-        read.Should().Throw<NotImplementedException>();
+        var scalar = member == "Underline" ? "FontUnderline" : "FontStrikethru";
+        FontMembers.TrySet(control, scalar, new Vb6Value(expected)).Should().BeTrue();
+        ((ICSharpPropertyBag)font.Value!).TryGetProperty(member, out var value).Should().BeTrue();
+        value.Should().Be(new Vb6Value(expected));
     }
 
     [AvaloniaTheory]

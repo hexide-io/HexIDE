@@ -16,6 +16,14 @@ embedded-only loader.
 
 ## Requirements
 
+### Requirement: Classic's colours over the greys of two versions of Windows
+The IDE SHALL ship the theme packs `Classic 2000` and `Classic 95` in every profile. Each SHALL set `Control` and
+`Menu` to that version of Windows' grey, `#D4D0C8` and `#C0C0C0`, and SHALL meet the same contrast as every other shipped pack.
+
+#### Scenario: Choosing Windows 2000's grey
+- **WHEN** the user chooses `Classic 2000`
+- **THEN** the IDE's own surfaces are drawn over `#D4D0C8`, and the editor's colours are Classic's
+
 ### Requirement: Selectable high-contrast palettes
 The IDE SHALL ship HighContrastLight and HighContrastDark packs in every profile, including Classic.
 Each SHALL declare every top-level brush and colour key from Classic.axaml. The palette's window,
