@@ -315,6 +315,39 @@ one panel that did not change rather than as an error.
 - **WHEN** a form designer is opened as a Dock document
 - **THEN** its caption bar uses the `ActiveTitleBarBrush` resource resolved at the bar, without an MDI ancestor binding
 
+### Requirement: What a person decides trust from SHALL use HexIDE's own colours under any theme it didn't ship
+Under a theme HexIDE doesn't ship, a file's or a profile's, every security prompt, every view that shows a trust verdict,
+every control that changes a security grant, every add-in's tool window and everything that says the IDE is being driven
+SHALL draw with HexIDE's own colours, on a background of HexIDE's own. The theme's variant SHALL pick which: Dark's for a
+dark theme, and Classic's for any other. That SHALL include the ring round what has the focus, which is drawn outside the
+control it rings. Under a theme HexIDE ships, they SHALL use its colours as everything else does.
+
+#### Scenario: A theme makes the unsigned warning the colour of its background
+- **WHEN** a theme file sets the warning banner's colours and the text colour to the window's own, and an unsigned add-in
+  asks to load
+- **THEN** the consent dialog looks as it does under Classic, warning and all
+
+#### Scenario: A theme gives every colour one value
+- **WHEN** a theme file sets every colour a theme can set to one colour
+- **THEN** every trust surface looks as it does under HexIDE's own theme of the same variant, pixel for pixel
+
+#### Scenario: A theme colours the focus ring as the window
+- **WHEN** a theme file sets the text colour to the window's own and a thick border, and a security prompt opens with the
+  focus on No
+- **THEN** No has the ring it has under HexIDE's own theme
+
+#### Scenario: A shipped theme is active
+- **WHEN** Abyss is active and a security prompt opens
+- **THEN** the prompt uses Abyss's colours
+
+### Requirement: A theme SHALL NOT draw borders wide enough to push the chrome out of its window
+A theme's `chromeBorderThickness` and `tabSelectionBorderThickness` SHALL each be between 0 and 8. A theme with one outside
+that SHALL be refused as a malformed one is.
+
+#### Scenario: A theme asks for a border as wide as a window
+- **WHEN** a theme file sets `chromeBorderThickness` to 900 and is selected
+- **THEN** it isn't applied, the log says why, and Classic is used
+
 ### Requirement: Shipped dark packs SHALL declare all mapped colours
 Dark and Abyss SHALL carry every Classic palette colour key supported by the theme-pack mapping. Their warning banners
 SHALL use dark backgrounds, with foreground contrast of at least 4.5:1 and border contrast of at least 3:1

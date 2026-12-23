@@ -20,7 +20,16 @@ public partial class MessageBox : UserControl
     public int DefaultButton { get; set; }
 
     /// <summary>Whether the box asks the person a security question, which automation must not coach (#1121).</summary>
-    public bool IsSecurityPrompt { get; set; }
+    public bool IsSecurityPrompt
+    {
+        get;
+        set
+        {
+            field = value;
+            // An ordinary box may take a look; one that asks this never does (#7491).
+            if (value) HexIDE.Looks.CoreLook.SetPinned(this, true);
+        }
+    }
 
     public event Action<MessageBoxResult>? AcceptRequest;
 

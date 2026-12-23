@@ -24,6 +24,9 @@ public class ViewLocator : IDataTemplate
 {
     private static Dictionary<Type, Func<Control>> templates = new();
 
+    /// <summary>What makes each view model's view, for the tests that check every view of a kind.</summary>
+    internal static IReadOnlyDictionary<Type, Func<Control>> Registered => templates;
+
     private static void Register<TViewModel, TView>() where TView : Control, new()
     {
         templates[typeof(TViewModel)] = () => new TView();
@@ -49,6 +52,7 @@ public class ViewLocator : IDataTemplate
         Register<OptionsViewModel, OptionsView>();
         Register<EnvironmentGeneralPageViewModel, EnvironmentGeneralPageView>();
         Register<ThemePageViewModel, ThemePageView>();
+        Register<LookPageViewModel, LookPageView>();
         Register<LanguagePageViewModel, LanguagePageView>();
         Register<KeymapPageViewModel, KeymapPageView>();
         Register<ToolbarsPageViewModel, ToolbarsPageView>();

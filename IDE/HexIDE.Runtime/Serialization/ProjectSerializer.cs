@@ -197,10 +197,16 @@ public class ProjectSerializer
         // the whole of what a round-trip is about.
         // `Sub Main` is a startup object like any form, and outranks the retained name: choosing it in
         // Project Properties must replace whatever the .vbp previously said, not lose to the fallback.
-        var startupName = project.StartsAtSubMain
+        // A Sub Main nobody chose keeps the file's own line, or its lack of one, while reading that again still gives Sub Main
+        // (#8012). VB6 writes Startup="Sub Main" on any save.
+        var keepsFileLine = project.SubMainIsImplied && (project.StartupFormName is { } named
+            ? !project.Forms.Any(form => string.Equals(form.Name, named, StringComparison.OrdinalIgnoreCase))
+            : project.Forms.Count == 0);
+        var startupName = project.StartsAtSubMain && !keepsFileLine
             ? SerializedProject.SubMainStartup
             : project.StartupForm?.Name ?? project.StartupFormName;
-        var quotedStartupName = string.IsNullOrEmpty(startupName) ? null : $"\"{startupName.Replace("\"", "\"\"")}\"";
+        // An empty name is a line too: without it, VB6 starts at the first form instead of Sub Main.
+        var quotedStartupName = startupName is null ? null : $"\"{startupName.Replace("\"", "\"\"")}\"";
         if (quotedStartupName is not null)
             AddKnownLine($"{SerializedProject.StartupKey}={quotedStartupName}");
 

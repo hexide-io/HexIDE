@@ -30,7 +30,7 @@ public static class AttachedEvents
                 if (control.GetLogicalAncestors().OfType<IRuntimeFormView>().FirstOrDefault() is { Context.Program: not null } form)
                     form.ControlFocused(control);
                 else
-                    control.ExecuteSub(ComponentBaseClass.GotFocusEvent);
+                    PressOrder.Raise(() => control.ExecuteSub(ComponentBaseClass.GotFocusEvent));
             }
         }, handledEventsToo: true);
         InputElement.LostFocusEvent.AddClassHandler<T>((control, e) =>
@@ -42,13 +42,17 @@ public static class AttachedEvents
                     is { Context: { Program: not null, Window: { } controlRoot } } form)
                 {
                     // Leaving the window belongs to the activation switch; hiding or disabling a control does not.
-                    if (VBFormRuntime.FindControl(controlRoot, moved.NewFocusedElement as ILogical) is not null
+                    var next = VBFormRuntime.FindControl(controlRoot, moved.NewFocusedElement as ILogical);
+                    // A menu never has the focus in VB6. If the focus goes on from it to another control, the form raises both events then.
+                    if (next is VBMenu)
+                        return;
+                    if (next is not null
                         || controlRoot.IsEffectivelyVisible && controlRoot.IsEffectivelyEnabled
                         && (!control.IsEffectivelyVisible || !control.IsEffectivelyEnabled))
-                        form.BlurControl();
+                        form.BlurControl(next);
                 }
                 else
-                    control.ExecuteSub(ComponentBaseClass.LostFocusEvent);
+                    PressOrder.Raise(() => control.ExecuteSub(ComponentBaseClass.LostFocusEvent));
             }
         }, handledEventsToo: true);
     }

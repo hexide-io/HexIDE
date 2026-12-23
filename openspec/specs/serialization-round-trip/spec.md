@@ -169,6 +169,43 @@ Measured source: [#823, VB6 SP6, oracle PR #4517](https://github.com/hexide-io/H
 - **WHEN** the project is loaded and saved
 - **THEN** its startup form and saved startup spelling remain `Form1`
 
+### Requirement: A project whose file names no startup object starts as VB6 starts it
+With no `Startup=` line, a project SHALL start at the first form in the file, or at `Sub Main` where it has no form.
+With a line that names nothing in the project, an empty name and `(None)` included, it SHALL start at `Sub Main`,
+whatever forms it has. With no `Sub Main` there either, it SHALL have no startup object. This holds for a Standard EXE.
+An ActiveX EXE SHALL do the same, except that one set to `(None)`, which VB6 wasn't measured with, has no startup object,
+and nor has a library or control project. A project with a form that didn't load SHALL be left without one too, since that
+form may be the one that starts.
+
+Until somebody chooses the startup object, a save SHALL keep the file's own `Startup=` line, or its lack of one, for as
+long as reading it again gives the same start. VB6 writes what it starts at on any save.
+Measured source: [#8012, VB6 SP6, F5 and `/make`](https://github.com/hexide-io/HexIDE/issues/8012).
+
+#### Scenario: A module and no form, with no startup line
+- **GIVEN** a Standard EXE with a module that has a `Sub Main`, no form and no `Startup=` line
+- **WHEN** the project is loaded, run and saved
+- **THEN** it starts at `Sub Main`, and the saved file has no `Startup=` line
+
+#### Scenario: A form beside a Sub Main, with no startup line
+- **GIVEN** a Standard EXE with a `Sub Main`, then `Form2` and `Form1`, and no `Startup=` line
+- **WHEN** the project runs
+- **THEN** it starts at `Form2`
+
+#### Scenario: The startup line names a form the project doesn't have
+- **GIVEN** a Standard EXE with a `Sub Main`, `Form1` and `Startup="Form9"`
+- **WHEN** the project is loaded, run and saved
+- **THEN** it starts at `Sub Main`, and the saved file still has `Startup="Form9"`
+
+#### Scenario: Nothing to start
+- **GIVEN** a Standard EXE with `Form1`, no `Sub Main` and `Startup="Form9"`
+- **WHEN** the project runs in the IDE
+- **THEN** it is refused with "Must have startup form or Sub Main()"
+
+#### Scenario: A form is added to a project that starts at an implied Sub Main
+- **GIVEN** a Standard EXE with a `Sub Main`, no form and no `Startup=` line
+- **WHEN** a form is added and the project is saved
+- **THEN** it still starts at `Sub Main`, and the saved file has `Startup="Sub Main"`
+
 ### Requirement: Project groups retain membership and order
 The reader SHALL treat `StartupProject=` as a member in file order and select it as startup.
 It SHALL consume both `VBGROUP 5.0` and `VBGROUP 5.00` as headers and retain other unknown lines as before.

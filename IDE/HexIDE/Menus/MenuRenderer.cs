@@ -140,6 +140,8 @@ internal sealed class MenuRenderer : IDisposable
                 NamedItems.Add(name, item);
             }
             if (declaration.Id == "run.start") item.Classes.Add("play");
+            // What ends automation looks the same whatever look the menus have (#7491).
+            if (declaration.Id == "tools.stopautomation") HexIDE.Looks.CoreLook.SetIndicator(item);
             control = item;
             if (declaration.LabelBinding is { } label)
                 item.Bind(MenuItem.HeaderProperty, Label(label));
@@ -216,11 +218,11 @@ internal sealed class MenuRenderer : IDisposable
                 break;
             case "recent-projects":
                 item.Bind(ItemsControl.ItemsSourceProperty, Bind(v => v.RecentProjects));
-                item.ItemContainerTheme = RecentTheme();
+                Contain(item, RecentTheme());
                 break;
             case "closed-documents":
                 item.Bind(ItemsControl.ItemsSourceProperty, Bind(v => v.ClosedDocumentMenuItems));
-                item.ItemContainerTheme = RecentTheme();
+                Contain(item, RecentTheme());
                 break;
             case "run-starts":
             case "run-choices":
@@ -235,7 +237,7 @@ internal sealed class MenuRenderer : IDisposable
                     theme.Setters.Add(new Setter(MenuItem.IsCheckedProperty,
                         CompiledBinding.Create((RunMenuItemViewModel v) => v.IsChecked, mode: BindingMode.OneWay)));
                 }
-                item.ItemContainerTheme = theme;
+                Contain(item, theme);
                 break;
             case "make-with":
             case "make-uses":
@@ -250,7 +252,7 @@ internal sealed class MenuRenderer : IDisposable
                     makeTheme.Setters.Add(new Setter(MenuItem.IsCheckedProperty,
                         CompiledBinding.Create((MakeMenuItemViewModel v) => v.IsChecked, mode: BindingMode.OneWay)));
                 }
-                item.ItemContainerTheme = makeTheme;
+                Contain(item, makeTheme);
                 break;
             case "panel-layouts":
                 item.Bind(AutomationProperties.NameProperty, item.GetResourceObservable("Str.Layout.Layouts"));
@@ -287,6 +289,23 @@ internal sealed class MenuRenderer : IDisposable
     {
         BasedOn = Application.Current!.FindResource(typeof(MenuItem)) as ControlTheme
     };
+
+    // The items' theme is based on the menu's own theme for a MenuItem, which is a look's where the menu has one (#7491). The menu
+    // isn't in its window yet when it's built, so that's read as the item is attached, before its submenu makes any.
+    private static void Contain(MenuItem item, ControlTheme theme)
+    {
+        item.ItemContainerTheme = theme;
+        item.AttachedToLogicalTree += (_, _) =>
+        {
+            if (!item.TryFindResource(typeof(MenuItem), out var found) || found is not ControlTheme own
+                || ReferenceEquals(own, item.ItemContainerTheme?.BasedOn))
+                return;
+            var based = new ControlTheme(typeof(MenuItem)) { BasedOn = own };
+            foreach (var setter in theme.Setters)
+                based.Setters.Add(setter);
+            item.ItemContainerTheme = based;
+        };
+    }
 
     private static ControlTheme RecentTheme()
     {

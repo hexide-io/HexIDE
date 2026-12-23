@@ -1343,6 +1343,15 @@ by value will run such a program to completion while producing the wrong answer.
 - **THEN** the interpreter calls the named procedure in `Module2`, passing the value the whole chain reads from `x.Objs(0)` as its first argument, and `1` as `Foo`'s second
 - **AND** a trailing comment or a colon followed by another statement leaves the preceding call's argument intact
 
+#### Scenario: A variable written with its module's name is passed by reference
+- **WHEN** `Bump Module2.G`, `Bump Project1.Module2.G` or `Bump Project1.G` passes a standard module's variable, its element or a
+  field of its Type to a ByRef parameter that the procedure changes
+- **THEN** the variable SHALL hold the changed value afterwards, as it does for `Bump G` (#7920, measured)
+- **AND** a form's or a class's Public variable, a Const, a Property Get and an expression SHALL be passed as a copy
+- **AND** a name the module doesn't declare SHALL never reach another module's variable, and an ambiguous `Project1.G` SHALL be
+  refused as a read of it is
+- **AND** a parameter given a field straight in a variable's record SHALL go on being that field when the whole record is replaced
+
 #### Scenario: A qualified statement call passes an indexed With expression
 - **WHEN** a statement calls `Module2.Bar` or `Module2.Foo` inside `With x` with a measured argument from [#5866](https://github.com/hexide-io/HexIDE/issues/5866), such as `.Objs(0).Child.Items(1)`, `.Objs(0).Fn(2)`, `.Objs(0).Value + 1` or `.Objs(0).Value = 7`
 - **THEN** the interpreter evaluates that expression against the With target and passes the result to the callee
@@ -1605,6 +1614,22 @@ program that never fails.
 - **WHEN** a member is called, read or assigned on a Variant holding Empty, Null, an Integer, a String or an array
 - **THEN** it SHALL raise trappable error 424 (Object required)
 - **AND** a Nothing receiver SHALL raise 91, while an unknown Collection member or a missing form member through Object SHALL raise 438
+
+#### Scenario: A member a class doesn't have
+- **GIVEN** an instance of a class with no `Foo`, held in an `Object` or a Variant, under `On Error Resume Next`
+- **WHEN** `Foo` is read, set or called through it
+- **THEN** it SHALL raise trappable error 438 and the program goes on (#7910)
+- **AND** a variable or Const the class doesn't declare Public SHALL do the same, and keep its value
+- **AND** so SHALL a name that only other modules declare, ambiguous or not
+- **AND** through a variable of the class's own type, reading, setting or calling a member it doesn't have is the compile error
+
+#### Scenario: A member that is there but can't be used that way
+- **WHEN** a class's Public member is stored in, set or read through an `Object` or a Variant, and has no accessor for it
+- **THEN** a Property with only a Get SHALL be run, and the value stored in the returned object's default member, as measured
+- **AND** otherwise it SHALL raise 450, or 451 where the Get ran and what it returned can't take the value (#7910)
+- **AND** through a variable of the class's own type the Get, or a Function, SHALL be run the same way, and what it returned SHALL be
+  91 for Nothing and 424 for a value
+- **AND** only an accessor that the result shows SHALL take the value: a Private or a Friend Let never does through an `Object`
 
 #### Scenario: The line an error was raised on
 - **WHEN** an error is raised on line 20 of a numbered procedure or below it with no number between, or in a procedure
@@ -3362,6 +3387,32 @@ its drive the current drive, unless `Flags` holds `cdlOFNNoChangeDir` (#7870,
 #### Scenario: The folder is kept
 - **WHEN** `Flags` holds `cdlOFNNoChangeDir`, or the person cancels
 - **THEN** `CurDir` is what it was
+
+### Requirement: A text box SHALL keep its caret and selection as the focus moves
+
+A TextBox and a MaskEdBox SHALL keep their caret and selection when the focus leaves and when it comes back, by Tab as by any other way (#8025, #8027,
+[measured](../../../docs/vb6-fidelity-oracle/a-text-boxs-selection-and-the-focus.md)). While the focus is elsewhere the selection SHALL be drawn only when
+HideSelection is False. A ComboBox with an edit box SHALL select all its text each time the focus comes to it. A click on a Toolbar or an UpDown SHALL
+leave the focus where it is. So SHALL a menu, which raises no LostFocus or GotFocus as it opens and closes (#8037); while one is open, a letter SHALL
+choose its item and never a control on the form, even after the menu's own Click has moved the focus.
+
+#### Scenario: Tab into a text box and type
+- **WHEN** the caret is after the third character of `abcdefgh`, a person tabs into the box and types x
+- **THEN** the box holds `abcxdefgh`
+
+#### Scenario: A Copy button
+- **WHEN** text is selected in a text box and a person clicks a CommandButton whose Click reads SelText
+- **THEN** it reads the selected text
+
+### Requirement: A click raises MouseDown before the focus events
+
+A click that moves the focus SHALL raise the target's MouseDown, the old control's LostFocus, the new control's GotFocus, then a button's
+or a list's Click, then MouseUp (#7948, [measured](../../../docs/vb6-fidelity-oracle/validate-and-leaving-a-control.md)). ActiveControl SHALL be
+the new control from MouseDown on.
+
+#### Scenario: Clicking a button from a text box
+- **WHEN** Command1 is clicked with the focus in Text1
+- **THEN** Command1_MouseDown, Text1_LostFocus, Command1_GotFocus, Command1_Click and Command1_MouseUp run in that order
 
 ### Requirement: CommonDialog uses managed colour and print dialogs
 The runtime SHALL route ShowColor and Action 3 to the host's managed colour chooser for measured Flags 0

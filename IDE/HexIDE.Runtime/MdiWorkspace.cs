@@ -80,7 +80,7 @@ internal sealed class MdiWorkspace : Canvas
     {
         get
         {
-            for (var element = ParentForm.FocusManager?.GetFocusedElement() as ILogical;
+            for (var element = VBMenuBar.Underlying(ParentForm.FocusManager?.GetFocusedElement()) as ILogical;
                 element is not null; element = element.LogicalParent)
             {
                 if (element is MdiChildFrame child)
