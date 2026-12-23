@@ -563,7 +563,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 && TryGetMemberArgSlot(owner.ambiguousIdentifier().CachedText(), out var slot)
                 && !interpreter.ExecutionContext.State.HasRefTarget(slot))
                 field.PointerOwner = new SlotRef(interpreter.ExecutionContext.State, slot);
-            return new CallArg(memberValue, null, target);
+            return MemberArgument(memberValue, target, members.iCS_S_MemberCall()[^1]);
         }
         var value = await EvaluateValueFast(valueStmt);
         int? location = byVal ? null : TryGetArgLocation(valueStmt) ?? DeclareUnclaimed(valueStmt);
@@ -1180,8 +1180,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         value = await GetUdtField(value, members[1..], call, reference => target = reference);
         if (target is UdtFieldRef field && element is null && members.Length == 2 && !state.HasRefTarget(slot))
             field.PointerOwner = new SlotRef(state, slot);
-        return new CallArg(value, null, target);
+        return MemberArgument(value, target, members[^1]);
     }
+
+    private static CallArg MemberArgument(Vb6Value value, IByRefTarget? target, VB6Parser.ICS_S_MemberCallContext member) =>
+        target is UdtFieldRef field && member.iCS_S_ProcedureOrArrayCall() is not null
+            ? new CallArg(value, null) { ArrayFieldWithParentheses = field }
+            : new CallArg(value, null, target);
 
     // A UDT field written as an argument (`u.l`, `u.inner.y`): the Type instance holding it and its name, so a ByRef
     // parameter can alias it (#1451). Not a field reached through an index, a With or anything but a variable.
@@ -2984,6 +2989,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                         captureReference(reference);
                     continue;
                 }
+                // `Grow R.D()` names the whole field for an array parameter (#8045).
+                if (captureReference is not null && m == members[^1] && !current.HeldAsVariant
+                    && current.Value is VBArray && groups is [null] && indexed.ambiguousIdentifier() is not null
+                    && indexed.typeHint() is null && indexed.dictionaryCallStmt() is null)
+                    captureReference(new UdtFieldRef(bag, fieldName));
                 captureReference = null;
                 if (MemberArgs(m) is { } first)
                 {
