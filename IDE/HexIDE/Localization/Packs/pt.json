@@ -1316,6 +1316,7 @@
     "Str.Addins.CallFailed": "Falha de «{0}»: {1}",
     "Str.Addins.DuplicateId": "Não é possível carregar o suplemento: o identificador «{0}» já é utilizado pela pasta do pacote «{1}».",
     "Str.Addins.FileOutsidePackage": "Não é possível carregar o suplemento: «{0}» não está dentro da sua própria pasta ou é acedido através de uma ligação.",
+    "Str.Addins.CouldNotBeChecked": "Não é possível carregar o suplemento: não foi possível verificá-lo. {0}",
     "Str.Addins.FolderElsewhere": "Não é possível carregar o suplemento: a sua pasta é uma ligação que leva a outro computador ou que não pode ser seguida: {0}",
     "Str.Addins.ReservedAssemblyName": "Não é possível carregar o suplemento: o nome de assemblagem «{0}» está reservado para as assemblagens do próprio HexIDE.",
     "Str.Addins.ReservedId": "Não é possível carregar o suplemento: o identificador «{0}» está reservado para os suplementos do próprio HexIDE.",

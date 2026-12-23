@@ -1393,6 +1393,7 @@
     "Str.Addins.CallFailed": "„{0}” nije uspjelo: {1}",
     "Str.Addins.DuplicateId": "Dodatak nije moguće učitati: identifikator „{0}” već koristi mapa paketa „{1}”.",
     "Str.Addins.FileOutsidePackage": "Dodatak nije moguće učitati: „{0}” nije u njegovoj vlastitoj mapi ili se do njega dolazi putem veze.",
+    "Str.Addins.CouldNotBeChecked": "Dodatak nije moguće učitati: nije ga bilo moguće provjeriti. {0}",
     "Str.Addins.FolderElsewhere": "Dodatak se ne može učitati: njegova je mapa veza koja vodi na drugo računalo ili koju nije moguće slijediti: {0}",
     "Str.Addins.ReservedAssemblyName": "Dodatak nije moguće učitati: naziv sklopa „{0}” rezerviran je za vlastite sklopove programa HexIDE.",
     "Str.Addins.ReservedId": "Dodatak nije moguće učitati: identifikator „{0}” rezerviran je za vlastite dodatke programa HexIDE.",

@@ -1356,6 +1356,7 @@
     "Str.Addins.CallFailed": "„{0}“ zlyhalo: {1}",
     "Str.Addins.DuplicateId": "Doplnok sa nedá načítať: identifikátor „{0}“ už používa priečinok balíka „{1}“.",
     "Str.Addins.FileOutsidePackage": "Doplnok sa nedá načítať: „{0}“ nie je v jeho vlastnom priečinku alebo k nemu vedie odkaz.",
+    "Str.Addins.CouldNotBeChecked": "Doplnok sa nedá načítať: nepodarilo sa ho skontrolovať. {0}",
     "Str.Addins.FolderElsewhere": "Doplnok sa nedá načítať: jeho priečinok je prepojenie, ktoré vedie na iný počítač alebo ktoré sa nedá sledovať: {0}",
     "Str.Addins.ReservedAssemblyName": "Doplnok sa nedá načítať: názov zostavy „{0}“ je vyhradený pre vlastné zostavy HexIDE.",
     "Str.Addins.ReservedId": "Doplnok sa nedá načítať: identifikátor „{0}“ je vyhradený pre vlastné doplnky HexIDE.",

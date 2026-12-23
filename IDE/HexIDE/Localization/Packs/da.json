@@ -1316,6 +1316,7 @@
     "Str.Addins.CallFailed": "»{0}« mislykkedes: {1}",
     "Str.Addins.DuplicateId": "Tilføjelsesprogrammet kan ikke indlæses: id'et »{0}« bruges allerede af pakkemappen »{1}«.",
     "Str.Addins.FileOutsidePackage": "Tilføjelsesprogrammet kan ikke indlæses: »{0}« ligger ikke i dets egen mappe eller nås via et link.",
+    "Str.Addins.CouldNotBeChecked": "Tilføjelsesprogrammet kan ikke indlæses: Det kunne ikke kontrolleres. {0}",
     "Str.Addins.FolderElsewhere": "Tilføjelsesprogrammet kan ikke indlæses: dets mappe er et link, der fører til en anden computer, eller som ikke kan følges: {0}",
     "Str.Addins.ReservedAssemblyName": "Tilføjelsesprogrammet kan ikke indlæses: assemblynavnet »{0}« er reserveret til HexIDE's egne assemblyer.",
     "Str.Addins.ReservedId": "Tilføjelsesprogrammet kan ikke indlæses: id'et »{0}« er reserveret til HexIDE's egne tilføjelsesprogrammer.",

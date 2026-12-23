@@ -1311,6 +1311,7 @@
     "Str.Addins.CallFailed": "'{0}' başarısız oldu: {1}",
     "Str.Addins.DuplicateId": "Eklenti yüklenemiyor: '{0}' kimliği zaten '{1}' paket klasörü tarafından kullanılıyor.",
     "Str.Addins.FileOutsidePackage": "Eklenti yüklenemiyor: '{0}' kendi klasörünün içinde değil veya bir bağlantı üzerinden erişiliyor.",
+    "Str.Addins.CouldNotBeChecked": "Eklenti yüklenemiyor: denetlenemedi. {0}",
     "Str.Addins.FolderElsewhere": "Eklenti yüklenemiyor: klasörü, başka bir bilgisayara giden veya izlenemeyen bir bağlantı: {0}",
     "Str.Addins.ReservedAssemblyName": "Eklenti yüklenemiyor: '{0}' derleme adı HexIDE'nin kendi derlemeleri için ayrılmıştır.",
     "Str.Addins.ReservedId": "Eklenti yüklenemiyor: '{0}' kimliği HexIDE'nin kendi eklentileri için ayrılmıştır.",
