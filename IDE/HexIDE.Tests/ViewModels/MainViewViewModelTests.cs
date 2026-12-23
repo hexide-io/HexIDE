@@ -1176,13 +1176,7 @@ public class MainViewViewModelTests : IDisposable
     [AvaloniaFact]
     public async Task Start_External_Debug_Session_asks_about_the_launch_file_and_the_loaded_code_and_a_No_starts_nothing()
     {
-        var gate = Substitute.For<HexIDE.Debugging.IDebugLaunchGate>();
-        var asked = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        gate.MayStartAsync(default!, default!).ReturnsForAnyArgs(call =>
-        {
-            asked.TrySetResult(call.ArgAt<string>(0));
-            return false;
-        });
+        var gate = new RefusingGate();
         var external = new HexIDE.Debugging.ExternalDebugService(new ConversationLog()) { Gate = gate };
         var directory = Directory.CreateTempSubdirectory("hexide-6987-");
         try
@@ -1194,10 +1188,23 @@ public class MainViewViewModelTests : IDisposable
 
             sut.StartExternalDebugCommand.Execute(null);
 
-            (await asked.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken)).Should().Be(launch);
+            (await gate.Asked.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken)).Should().Be(launch);
             external.IsActive.Should().BeFalse();
         }
         finally { directory.Delete(recursive: true); }
+    }
+
+    // The gate is internal, so nothing can be substituted for it.
+    private sealed class RefusingGate : HexIDE.Debugging.IDebugLaunchGate
+    {
+        public TaskCompletionSource<string> Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public HexIDE.Debugging.AdapterCommand? Asking => null;
+
+        public Task<bool> MayStartAsync(string launchFile, HexIDE.Dap.DapLaunchConfiguration configuration)
+        {
+            Asked.TrySetResult(launchFile);
+            return Task.FromResult(false);
+        }
     }
 
     // --- Add File: a file that joined read byte for byte ---
