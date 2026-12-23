@@ -3211,6 +3211,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (await IsFormIconLet(context.implicitCallStmt_InStmt()))
             return value;
 
+        // A Let of Nothing to a form's own Font is 13, before the ordinary default-member read would raise 91 (#7585).
+        if (value == Vb6Value.Nothing
+            && context.implicitCallStmt_InStmt().iCS_S_MembersCall() is { } fontTarget
+            && fontTarget.iCS_S_MemberCall() is [var fontMember] && !MemberHasArgs(fontMember)
+            && UdtFieldName(fontMember).Equals("Font", StringComparison.OrdinalIgnoreCase)
+            && (await expressionExecutor.HolderOfLastMember(fontTarget))?.Value is VbObject form
+            && form.ClassDef.Kind == InterpreterModuleKind.Form && FormMembers.IsMember(form, "Font", out _)
+            && !form.ClassDef.PrePass.Properties.ContainsKey("Font") && !form.InstanceEnv.TryGetVariableLocation("Font", out _))
+            throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+
         // SSTab picture puts accept the object through Let too (#3426 / #4297).
         if (context.implicitCallStmt_InStmt().iCS_S_MembersCall() is { } pictureCall
             && pictureCall.iCS_S_VariableOrProcedureCall() is { } pictureLead
@@ -3278,7 +3288,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             value = await interpreter.ResolveDefaultMember(value, callerFrames: stmtFrames);
             if (value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } formValue
                 && !formValue.ClassDef.PrePass.DeclaresDefaultMember)
+            {
+                // Font.Size and Font.Bold reject a form as a value with 13 (#7585).
+                if (context.implicitCallStmt_InStmt().iCS_S_MembersCall() is { } fontAssignment
+                    && fontAssignment.iCS_S_MemberCall().LastOrDefault() is { } member && !MemberHasArgs(member)
+                    && UdtFieldName(member).ToLowerInvariant() is "size" or "bold"
+                    && (await expressionExecutor.HolderOfLastMember(fontAssignment))?.Value is ControlFont { IsIntrinsicFont: true })
+                    throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
                 throw new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
+            }
             value = ObjectAsValue.Scalar(value, context);
             if (value.Type == Vb6Value.ValueType.Object)
                 throw new VBRunTimeException(context, value.Value is null
@@ -5228,7 +5246,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // Other built-in object properties (`Set Picture = ...`, #995) retain their refusal.
                 if (FormMembers.TryBare(interpreter.ExecutionContext, currentEnv, id, out var form, out _))
                 {
-                    if (id.Equals("Font", StringComparison.OrdinalIgnoreCase) && value.Value is ControlFont)
+                    if (id.Equals("Font", StringComparison.OrdinalIgnoreCase) && ControlFont.HandlesFormSet(value))
                     {
                         await interpreter.Loading((Form: form, Value: value),
                             static s => ControlFont.Set(s.Form.BuiltInMembersFor("Font")!, s.Value));
@@ -5671,7 +5689,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // retain their refusal, rather than raising a trappable 438 VB6 would not (#822).
                 if (await interpreter.Loading((Form: targetObj, Member: fieldName), static s => s.Form.BuiltInMembersFor(s.Member)) is { } formWindow)
                 {
-                    if (isFont && value.Value is ControlFont)
+                    if (isFont && ControlFont.HandlesFormSet(value))
                     {
                         ControlFont.Set(formWindow, value);
                         return default;

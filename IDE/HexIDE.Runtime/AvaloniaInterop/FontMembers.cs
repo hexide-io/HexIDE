@@ -176,7 +176,7 @@ internal static class FontMembers
     }
 
     // A FontBold, FontItalic, FontUnderline or FontStrikethru: a Boolean as an assignment makes one, 94 for Null.
-    private static bool Flag(Vb6Value value)
+    internal static bool Flag(Vb6Value value)
     {
         if (value.IsNull)
             throw new VBRunTimeException(VBStandardError.InvalidUseOfNull);
