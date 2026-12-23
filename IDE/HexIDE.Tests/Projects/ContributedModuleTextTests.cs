@@ -22,6 +22,8 @@ public sealed class ContributedModuleTextTests : IDisposable
     private static readonly UTF8Encoding Utf8 = new(false);
     private static readonly AddinOrigin Owner = new("acme", "Acme for HexIDE");
 
+    public static bool HostIsCodePage1252 => Vb6TextEncoding.Ansi.CodePage == 1252;
+
     private readonly string _dir = Path.Join(Path.GetTempPath(), "hexide-moduletext-" + Guid.NewGuid().ToString("N"));
     private readonly List<ProjectDefinition> _loaded = [];
     private readonly IWindowManager _windows = Substitute.For<IWindowManager>();
@@ -197,11 +199,10 @@ public sealed class ContributedModuleTextTests : IDisposable
         { "the host's code page", [0x23, 0xE9, 0x0A], "#é\n", [0x23, 0xE9, 0x0A, 0xE9] },
     };
 
-    [AvaloniaTheory]
+    [AvaloniaTheory(Skip = "the bytes are code page 1252's", SkipUnless = nameof(HostIsCodePage1252))]
     [MemberData(nameof(Encodings))]
     public async Task A_letter_typed_into_a_plain_module_is_saved_as_the_file_is_encoded(string because, byte[] bytes, string shown, byte[] expected)
     {
-        Assert.SkipUnless(Vb6TextEncoding.Ansi.CodePage == 1252, "the bytes are code page 1252's");
         var module = await OpenOne("tool.py", bytes);
 
         module.Code.Should().Be(shown, because);
