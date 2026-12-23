@@ -72,6 +72,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Localization/LanguagePackAreaCompositionTests.cs` | split |
 | `RealComposition.cs` | split |
 | `RegionStandInFormat.cs` | provider |
+| `Running/GroupRunStaysInOneProjectTests.cs` | split |
 | `Running/ImmediateFollowsRunEngineTests.cs` | split |
 | `Running/PrintedDocumentsRunTests.cs` | split |
 | `Running/ProgramOutputHandlerTests.cs` | split |
