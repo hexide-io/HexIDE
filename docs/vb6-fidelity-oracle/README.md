@@ -1497,6 +1497,7 @@ added afterwards.
 - [A saved Font block written to a standalone PropertyBag (2026-12-22, #7585, `/make`, native and p-code, SP6)](a-usercontrols-own-propertybag.md#a-saved-font-block-written-to-a-standalone-propertybag-2026-12-22-7585-make-native-and-p-code-sp6)
 - [The `Date` and `Time` statements (2026-11-18, #4681, SP6)](the-date-and-time-statements.md#the-date-and-time-statements-2026-11-18-4681-sp6)
 - [`_NewEnum`, and a class that makes itself enumerable (2026-11-18, #4679, SP6)](collection.md#_newenum-and-a-class-that-makes-itself-enumerable-2026-11-18-4679-sp6)
+- [A parameter or a function's result is held to its class too (2026-12-23, `/make`, native and p-code, SP6)](collection.md#a-parameter-or-a-functions-result-is-held-to-its-class-too-2026-12-23-make-native-and-p-code-sp6)
 - [Pictures on the Clipboard: `GetData` and `SetData` (2026-11-18, #4682, SP6)](text-clipboard.md#pictures-getdata-and-setdata-2026-11-18-4682-sp6)
 - [A form's As New instance is in its slot during Form_Initialize (2026-11-18, #4640, SP6)](an-auto-made-object-is-in-its-slot-during-class-initialize.md#a-forms-as-new-instance-is-in-its-slot-during-form_initialize-2026-11-18-4640-sp6)
 - [Named arguments to a control's, a form's and a Collection's methods (2026-11-18, #1474, SP6)](named-arguments.md#named-arguments-to-a-controls-a-forms-and-a-collections-methods-2026-11-18-1474-sp6)
@@ -1562,3 +1563,4 @@ added afterwards.
 - [A form's saved client size, in whole pixels (2026-12-23, #8132, `/make`, native and p-code, SP6)](a-forms-saved-client-size-in-whole-pixels.md#a-forms-saved-client-size-in-whole-pixels-2026-12-23-8132-make-native-and-p-code-sp6)
 - [A control's or form's number property has its declared type when it's read by name (2026-12-23, #8110, `/make`, native and p-code, SP6)](a-number-property-read-by-name-has-its-declared-type.md#a-controls-or-forms-number-property-has-its-declared-type-when-its-read-by-name-2026-12-23-8110-make-native-and-p-code-sp6)
 - [An index on a variable that holds no object (2026-12-23, #8052, `/make`, native and p-code, SP6)](an-index-on-a-variable-that-holds-no-object.md#an-index-on-a-variable-that-holds-no-object-2026-12-23-8052-make-native-and-p-code-sp6)
+- [Names a procedure or a variable can't have (2026-12-23)](names-a-procedure-or-a-variable-cant-have.md#names-a-procedure-or-a-variable-cant-have-2026-12-23)
