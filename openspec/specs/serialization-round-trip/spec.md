@@ -1981,6 +1981,31 @@ follows the next requirement instead (#4179, #4422).
 - **THEN** the button's Left is left as if the line were absent
 - **AND** the form is unfaithful to save and Save leaves the original bytes unchanged
 
+### Requirement: A ScaleMode VB6 refuses SHALL be reported and SHALL protect the original
+
+On a `VB.Form` or a PictureBox whose last `ScaleMode` line is a number from 8 to 100, the reader SHALL report "could not be
+set" and keep the line. Where its only `ScaleMode` line is a negative number, a fraction or a word, the reader SHALL report "had
+an invalid value" and a save SHALL leave the line out. Either SHALL load the form editable, marked `LoadedWithErrors`, so a
+save asks for a new file (#7791).
+
+The examples follow the [VB6 measurements](../../../docs/vb6-fidelity-oracle/a-forms-scalemode-lines-and-the-numbers-they-save.md).
+A value VB6 can't read was measured on a form only. A line it can't read beside another, a number above 100, and any other
+text, such as `3,5`, weren't measured: the reader says nothing of them and keeps their lines.
+
+#### Scenario: A number VB6 has no scale for
+- **WHEN** a form's file gives `ScaleMode = 99`
+- **THEN** the load reports "Line 2: Property ScaleMode in Form1 could not be set.", and saving asks for a new file
+- **AND** the new file holds `ScaleMode = 99`
+
+#### Scenario: A value VB6 can't read
+- **WHEN** a form's file gives `ScaleMode = Bogus`
+- **THEN** the load reports "Property ScaleMode in Form1 had an invalid value.", and saving asks for a new file
+- **AND** the new file holds no `ScaleMode` line
+
+#### Scenario: A good line after a refused one
+- **WHEN** a form's file gives `ScaleMode = 99` and then `ScaleMode = 5`
+- **THEN** the load reports nothing, as VB6 does
+
 ### Requirement: Recover negative control sizes without overwriting the source
 
 On a `VB.Form`, negative control sizes and control `Height` values whose Single value is at least 2^31

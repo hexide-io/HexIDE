@@ -208,7 +208,15 @@ public class ListBoxLoadedHeightTests
     [InlineData("ScaleMode = 5", "652.9999", 652)]
     public void The_scale_lines_and_a_Single_decide_a_fractional_height(string scale, string height, int expected)
     {
-        CheckHeight(null, expected, $"Height = {height}", width: 1215, saved: expected == 652 ? height : null, form: scale);
+        // What VB6 logs of the last line (#7791).
+        var refusal = scale.Split("= ")[^1] switch
+        {
+            "8" or "99" or "100" => "Line 2: Property ScaleMode in Form1 could not be set.",
+            "Bogus" or "-1" or "5.5" or "True" => "Property ScaleMode in Form1 had an invalid value.",
+            _ => null,
+        };
+        CheckHeight(null, expected, $"Height = {height}", width: 1215, saved: expected == 652 ? height : null, form: scale,
+            refusedScale: refusal);
     }
 
     // A line VB6 can't read beside a good one, and a number above 100, aren't measured, so these are HexIDE's values.
@@ -366,7 +374,7 @@ public class ListBoxLoadedHeightTests
         $"BeginProperty Font\nName = \"{name}\"\nSize = {size}\nWeight = {weight}\nItalic = {italic}\nEndProperty");
 
     private static void CheckHeight(int? loaded, double expected, string properties, string? container = null, int width = 1500,
-        bool refusedHeight = false, string? saved = null, string form = "")
+        bool refusedHeight = false, string? saved = null, string form = "", string? refusedScale = null)
     {
         var height = loaded is int twips ? $"Height = {twips}\n" : "";
         var list = $"Begin VB.ListBox List1\nWidth = {width}\n{height}{properties}\nEnd\n";
@@ -376,8 +384,10 @@ public class ListBoxLoadedHeightTests
         var sink = new Sink();
         var loadedForm = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),
             source.ReplaceLineEndings("\r\n"), sink)!;
-        sink.Errors.Should().Equal(refusedHeight ? ["Property Height in List1 had an invalid value."] : []);
-        loadedForm.LoadedWithErrors.Should().Be(refusedHeight);
+        var refusals = new[] { refusedScale, refusedHeight ? "Property Height in List1 had an invalid value." : null }
+            .OfType<string>().ToArray();
+        sink.Errors.Should().Equal(refusals);
+        loadedForm.LoadedWithErrors.Should().Be(refusals.Length > 0);
         loadedForm.CanSaveFaithfully.Should().BeTrue();
         var control = loadedForm.Components.Single(c => c.BaseClass is ListBoxComponentClass);
         control.GetPropertyOrDefault(VBProperties.HeightProperty).Should().BeApproximately(expected / 15d, 1e-9);
