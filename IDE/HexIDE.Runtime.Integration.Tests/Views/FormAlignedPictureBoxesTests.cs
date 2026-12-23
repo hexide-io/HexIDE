@@ -91,57 +91,33 @@ public class FormAlignedPictureBoxesTests
     }
 
     // Placing the box below raises its Resize while the top box is still being given its picture.
-    [AvaloniaFact]
-    public void A_picture_a_Resize_handler_clears_stays_cleared()
+    // Fitting the box raises Resize, whose handler here has the last word on the picture. The box is 210 twips high for a
+    // picture 10 pixels high, and only then does the handler act.
+    [AvaloniaTheory]
+    [InlineData("Set Picture1.Picture = LoadPicture()", "Picture1.Picture.Type", "0")]
+    [InlineData("Set Picture2.Picture = LoadPicture(@x.jpg@)\nSet Picture1.Picture = Picture2.Picture", "Picture1.Picture Is Picture2.Picture", "True")]
+    public void A_picture_a_Resize_handler_gives_or_clears_stays(string handler, string read, string expected)
     {
-        var blocks = string.Join("\n", Picture(1, 1, 0, 12015, 1215, extra: "AutoSize = -1"),
-            Picture(2, 3, 1, 900, 1800, top: 1215, extra: """Picture = "Form1.frx":0000"""));
+        static string Files(string code) => System.Text.RegularExpressions.Regex.Replace(code, "@(.*?)@", name => LoadPictureFileTests.Literal(
+            Path.Join(RepoTree.Root(), "IDE", "HexIDE.Runtime.Integration.Tests", "TestData", "SavePicture", name.Groups[1].Value)));
+        var blocks = string.Join("\n", Picture(1, 1, 0, 12015, 1215, extra: "AutoSize = -1"), Picture(2, 3, 1, 900, 1800, top: 1215));
         var run = Run(blocks, """
             Form1.Show
             Form1.Assign
-            """, menu: false, boxes: 2, clientWidth: 12000, frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()), code: """
+            """, menu: false, boxes: 2, clientWidth: 12000, code: Files($"""
             Public Sub Assign()
-                Set Picture1.Picture = Picture2.Picture
-                Debug.Print "after|" & Picture1.Picture.Type & "|" & Picture1.Height
+                Set Picture1.Picture = LoadPicture(@x24.bmp@)
+                Debug.Print "after|" & ({read}) & "|" & Picture1.Height
             End Sub
-            """, picture2Resize: """
-            If Picture1.Height = 300 Then
-                Set Picture1.Picture = LoadPicture()
-                Debug.Print "inside|" & Picture1.Picture.Type
+            """), picture2Resize: Files($"""
+            If Picture1.Height = 210 Then
+                {handler}
+                Debug.Print "inside|" & ({read})
             End If
-            """);
+            """));
 
         run.Log.Where(line => line.StartsWith("inside|", StringComparison.Ordinal) || line.StartsWith("after|", StringComparison.Ordinal))
-            .Should().Equal("inside|0", "after|0|300");
-    }
-
-    [AvaloniaFact]
-    public void A_picture_a_Resize_handler_gives_stays_the_same_object()
-    {
-        var other = LoadPictureFileTests.Literal(Path.Join(RepoTree.Root(), "IDE", "HexIDE.Runtime.Integration.Tests", "TestData",
-            "SavePicture", "x24.bmp"));
-        var blocks = string.Join("\n", Picture(1, 1, 0, 12015, 1215, extra: "AutoSize = -1"),
-            Picture(2, 3, 1, 900, 1800, top: 1215, extra: """Picture = "Form1.frx":0000"""));
-        var run = Run(blocks, """
-            Form1.Show
-            Form1.Assign
-            """, menu: false, boxes: 2, clientWidth: 12000, frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()), code: """
-            Public Sub Assign()
-                Set Picture1.Picture = Picture2.Picture
-                Debug.Print "after|" & (Picture1.Picture Is Picture2.Picture)
-            End Sub
-            """, picture2Resize: $"""
-            If Picture1.Height = 300 Then
-                Dim p As Object
-                Set p = LoadPicture({other})
-                Set Picture2.Picture = p
-                Set Picture1.Picture = p
-                Debug.Print "inside|" & (Picture1.Picture Is p)
-            End If
-            """);
-
-        run.Log.Where(line => line.StartsWith("inside|", StringComparison.Ordinal) || line.StartsWith("after|", StringComparison.Ordinal))
-            .Should().Equal("inside|True", "after|True");
+            .Should().Equal("inside|" + expected, $"after|{expected}|210");
     }
 
     // Only a box that isn't aligned, or is at the top, was measured (#922).
