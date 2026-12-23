@@ -29,6 +29,7 @@ public class VBTextBox : TextBox
 
     static VBTextBox()
     {
+        KeepSelection<VBTextBox>();
         AppearanceProperty.Changed.AddClassHandler<VBTextBox>((box, _) =>
         {
             if (box.VbBorderStyle != 0)
@@ -52,6 +53,32 @@ public class VBTextBox : TextBox
         Padding = new Thickness(1);
         ApplyLayout(false, 0);
     }
+
+    /// <summary>
+    /// A selection stays when the focus leaves, and isn't drawn until it's back unless HideSelection is False (measured,
+    /// docs/vb6-fidelity-oracle/a-text-boxs-selection-and-the-focus.md). Avalonia clears it.
+    /// </summary>
+    internal static void KeepSelection<T>() where T : TextBox
+    {
+        ClearSelectionOnLostFocusProperty.OverrideDefaultValue<T>(false);
+        IsInactiveSelectionHighlightEnabledProperty.OverrideDefaultValue<T>(false);
+    }
+
+    /// <summary>
+    /// Avalonia selects all the text of a one-line box on Tab, so the next letter typed would replace it. VB6 leaves the caret and the
+    /// selection as they were (measured). This runs before the program's GotFocus, which often selects all itself.
+    /// </summary>
+    internal static void KeepCaret(TextBox box, FocusChangedEventArgs e, Action<FocusChangedEventArgs> gotFocus)
+    {
+        var (start, end) = (box.SelectionStart, box.SelectionEnd);
+        gotFocus(e);
+        if (e.NavigationMethod != NavigationMethod.Tab)
+            return;
+        box.CaretIndex = start;
+        (box.SelectionStart, box.SelectionEnd) = (start, end);
+    }
+
+    protected override void OnGotFocus(FocusChangedEventArgs e) => KeepCaret(this, e, base.OnGotFocus);
 
     // BorderStyle 0 keeps the stock drawing: its edge has not been measured (#918).
     internal int VbBorderStyle { get; init; } = 1;

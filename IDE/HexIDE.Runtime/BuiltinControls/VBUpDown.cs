@@ -39,6 +39,12 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
     public VBUpDown()
     {
         Focusable = true;
+        // Tab and SetFocus give an UpDown the focus, and a click doesn't (measured).
+        AddHandler(GettingFocusEvent, (_, e) =>
+        {
+            if (e.NavigationMethod == NavigationMethod.Pointer)
+                e.TryCancel();
+        });
         repeat.Tick += (_, _) =>
         {
             repeat.Interval = TimeSpan.FromSeconds(0.11);
@@ -50,7 +56,6 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
     private void Press(PointerPressedEventArgs e)
     {
         if (!IsEffectivelyEnabled || e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
-        Focus();
         var point = e.GetPosition(this);
         pressedUp = Horizontal ? point.X >= Bounds.Width / 2 : point.Y < Bounds.Height / 2;
         e.Pointer.Capture(this);
