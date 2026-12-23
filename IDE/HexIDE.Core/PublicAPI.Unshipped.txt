@@ -898,6 +898,8 @@ HexIDE.Runtime.ProjectElements.ProjectDefinition.RecordRefusedMember(string! wri
 HexIDE.Runtime.ProjectElements.ProjectDefinition.ReferencesRead.get -> bool
 HexIDE.Runtime.ProjectElements.ProjectDefinition.ReferencesRead.set -> void
 HexIDE.Runtime.ProjectElements.ProjectDefinition.RefusedMembers.get -> System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.ProjectElements.RefusedPath!>!
+HexIDE.Runtime.ProjectElements.ProjectDefinition.SubMainIsImplied.get -> bool
+HexIDE.Runtime.ProjectElements.ProjectDefinition.SubMainIsImplied.set -> void
 HexIDE.Runtime.ProjectElements.RefusedPath
 HexIDE.Runtime.ProjectElements.RefusedPath.<Clone>$() -> HexIDE.Runtime.ProjectElements.RefusedPath!
 HexIDE.Runtime.ProjectElements.RefusedPath.Deconstruct(out string! Written, out string! Where) -> void
