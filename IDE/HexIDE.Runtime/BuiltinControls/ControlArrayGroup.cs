@@ -156,6 +156,8 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         VBProps.SetName(control, Name);
         VBProps.SetIndex(control, index);
         VBProps.SetRunTimeId(control);
+        // The template's as it is now, which code may have set (measured, #7947).
+        AttachedProperties.SetCausesValidation(control, AttachedProperties.GetCausesValidation(templateControl));
         elements[index] = control;
         owners.AddOrUpdate(control, this);
         hosts[index] = parent;
