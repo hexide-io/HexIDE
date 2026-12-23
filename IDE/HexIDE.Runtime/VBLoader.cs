@@ -248,6 +248,7 @@ public class VBLoader
         {
             if (useSavedCarriedContainers)
                 RegisterSavedOwner(control, placement.Owner);
+            VBEnabled.UseOwnStateForDrawing(control);
             placement.Host.Children.Add(control);
             executionContext.AllocNamedControl(environment, name, new Vb6Value(control));
             dialogs[block] = control;

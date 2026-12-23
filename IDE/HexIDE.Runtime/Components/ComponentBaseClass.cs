@@ -183,7 +183,10 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
         KeyboardNavigation.SetIsTabStop(control, instance.GetPropertyOrDefault(TabStopProperty));
         VBProps.SetName(control, instance.GetPropertyOrDefault(NameProperty));
         if (forRun)
+        {
             ApplyUnreadableCompanionProperties(instance, control);
+            VBEnabled.UseOwnStateForDrawing(control);
+        }
         return control;
     }
 

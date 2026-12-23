@@ -109,7 +109,7 @@ public class VBListBox : ListBox
         {
             ClearValue(PaddingProperty);
             rowMargins = Padding;
-            if (IsEffectivelyEnabled) Padding = new Thickness(0, Padding.Top, 0, Padding.Bottom);
+            if (VBEnabled.IsEnabledForDrawing(this)) Padding = new Thickness(0, Padding.Top, 0, Padding.Bottom);
             rowsNeedPadding = true;
         }
     }
@@ -123,8 +123,9 @@ public class VBListBox : ListBox
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsEffectivelyEnabledProperty && DrawRuntimeRows) rowsNeedPadding = true;
-        if (change.Property == IsEffectivelyEnabledProperty || change.Property == IsKeyboardFocusWithinProperty || change.Property == BackgroundProperty
+        var enabledChanged = change.Property == IsEffectivelyEnabledProperty || change.Property == IsEnabledProperty;
+        if (enabledChanged && DrawRuntimeRows) rowsNeedPadding = true;
+        if (enabledChanged || change.Property == IsKeyboardFocusWithinProperty || change.Property == BackgroundProperty
             || change.Property == ForegroundProperty)
             RefreshRows();
     }
@@ -159,7 +160,7 @@ public class VBListBox : ListBox
 
         internal void Refresh()
         {
-            if (IsEffectivelyEnabled)
+            if (VBEnabled.IsEnabledForDrawing(this))
             {
                 Template = runtimeTemplate;
                 Foreground = IsSelected
@@ -178,7 +179,8 @@ public class VBListBox : ListBox
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
         {
             base.OnPropertyChanged(change);
-            if ((change.Property == IsSelectedProperty || change.Property == IsEffectivelyEnabledProperty) && list is not null) Refresh();
+            if ((change.Property == IsSelectedProperty || change.Property == IsEffectivelyEnabledProperty
+                || change.Property == IsEnabledProperty) && list is not null) Refresh();
         }
 
         private IBrush RowBackground => IsSelected
@@ -187,7 +189,7 @@ public class VBListBox : ListBox
 
         public override void Render(DrawingContext context)
         {
-            if (!IsEffectivelyEnabled)
+            if (!VBEnabled.IsEnabledForDrawing(this))
             {
                 base.Render(context);
                 return;
@@ -226,7 +228,7 @@ public class VBListBox : ListBox
 
     private sealed class CheckGlyph(VBListBox list) : Control
     {
-        protected override Size MeasureOverride(Size availableSize) => new(list.designer || !list.IsEffectivelyEnabled ? 16 : 15, 16);
+        protected override Size MeasureOverride(Size availableSize) => new(list.designer || !VBEnabled.IsEnabledForDrawing(list) ? 16 : 15, 16);
         public override void Render(DrawingContext context)
         {
             var pen = new Pen(list.Foreground, 1);
@@ -429,8 +431,9 @@ public class VBListBox : ListBox
         ClearValue(PaddingProperty);
         rowMargins = Padding;
         var measured = ListBoxRowHeights.Find(AttachedProperties.GetFont(this)) is not null;
-        Padding = new Thickness(!DrawRuntimeRows || !IsEffectivelyEnabled ? Padding.Left : 0, measured ? 0 : Padding.Top,
-            !DrawRuntimeRows || !IsEffectivelyEnabled ? Padding.Right : 0, Padding.Bottom);
+        var enabled = VBEnabled.IsEnabledForDrawing(this);
+        Padding = new Thickness(!DrawRuntimeRows || !enabled ? Padding.Left : 0, measured ? 0 : Padding.Top,
+            !DrawRuntimeRows || !enabled ? Padding.Right : 0, Padding.Bottom);
         foreach (var container in GetRealizedContainers())
             ApplyRowHeight(container);
     }
@@ -463,7 +466,7 @@ public class VBListBox : ListBox
         if (!DrawRuntimeRows) return padding;
         // Bare lists keep their zero inset; loaded fonts retain the existing themed row padding.
         var inner = AttachedProperties.GetFont(this) is null ? default : padding;
-        if (!IsEffectivelyEnabled) return inner;
+        if (!VBEnabled.IsEnabledForDrawing(this)) return inner;
         return new Thickness(HasChecks ? 0 : inner.Left + rowMargins.Left, inner.Top,
             HasChecks ? 0 : inner.Right + rowMargins.Right, inner.Bottom);
     }

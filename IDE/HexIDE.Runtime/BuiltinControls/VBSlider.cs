@@ -251,7 +251,7 @@ public sealed class VBSlider : Control
             Triangle(Point(Position(Value) - 6, Cross / 2 + side * 5), Point(Position(Value) + 6, Cross / 2 + side * 5),
                 Point(Position(Value), Cross / 2 + side * 10), Brushes.LightGray);
         }
-        if (!IsEffectivelyEnabled)
+        if (!VBEnabled.IsEnabledForDrawing(this))
             for (var x = Thumb.Left + 1; x < Thumb.Right; x += 2)
                 for (var y = Thumb.Top + 1; y < Thumb.Bottom; y += 2)
                     context.FillRectangle(Brushes.Gray, new Rect(x, y, 1, 1));
