@@ -368,12 +368,26 @@ that same add-in's first registered launch when it runs the project.
 
 ### Requirement: Default F5 launch notice
 When F5 starts a default launch, the status bar SHALL name it and direct the user to Run > F5 Runs once per project
-in a session. A start that asks which runner to use SHALL show no default launch notice.
+in a session. A start that asks which runner to use SHALL show no default launch notice. If both notices are due,
+the status bar SHALL show the unavailable profile runner first for 10 seconds and then the default launch for 10
+seconds. If only one notice is due, it SHALL appear immediately for 10 seconds. Both notices SHALL survive ordinary
+adapter startup updates.
 
 #### Scenario: F5 uses a default launch
 - **WHEN** F5 uses the default launch
 - **THEN** the status bar names the default launch and directs the user to Run > F5 Runs once per project in a session
-- **AND** the notice stays visible through ordinary adapter startup updates and includes the unavailable profile runner if one is reported for that start
+
+#### Scenario: The profile runner is unavailable and F5 uses a default launch
+- **GIVEN** both notices are due for the project
+- **WHEN** F5 starts the default launch
+- **THEN** the status bar shows the unavailable profile runner for 10 seconds, followed by the default launch for 10 seconds
+
+#### Scenario: A pending default launch notice is interrupted
+- **GIVEN** the status bar is showing the unavailable profile runner and a default launch notice is pending
+- **WHEN** a newer message replaces the first notice, the project closes, or the default notice comes due for
+  a project that is no longer the startup project or now has a stored F5 choice, or names a launch its add-in has
+  since withdrawn
+- **THEN** the status bar skips the pending default launch notice and keeps it due for the next eligible F5
 
 ### Requirement: First F5 runner prompt
 When two or more runners can run the project and no stored choice or applicable profile runner exists, the first

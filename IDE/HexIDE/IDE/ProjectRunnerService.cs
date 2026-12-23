@@ -58,6 +58,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
     private readonly IStatusBarService? statusBar;
     private readonly CodeTrust? trust;
     private readonly RunnerQuestion? runnerQuestion;
+    private static readonly TimeSpan RunNoticeDuration = TimeSpan.FromSeconds(10);
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ProjectDefinition, object> defaultNotices = new();
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ProjectDefinition, object> profileRunnerNotices = new();
 
@@ -607,7 +608,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
     private void NoticeProfileRunnerUnavailable(ProjectDefinition project, string? key)
     {
         if (TakeProfileRunnerNotice(project, key) is { } message)
-            statusBar?.SetTemporaryMessage(message, TimeSpan.FromSeconds(10));
+            statusBar?.SetTemporaryMessage(message, RunNoticeDuration);
     }
 
     private string? TakeProfileRunnerNotice(ProjectDefinition project, string? key) =>
@@ -840,15 +841,26 @@ public partial class ProjectRunnerService : IProjectRunnerService
 
     private void NoticeDefault(ProjectDefinition project, ContributedDebugLaunch launch, string? unavailableProfileRunner = null)
     {
-        if (runChoices?.HasChoice(project) != false || !defaultNotices.TryAdd(project, new object()))
+        if (statusBar is null) return;
+        if (runChoices?.HasChoice(project) != false || defaultNotices.TryGetValue(project, out _))
         {
             NoticeProfileRunnerUnavailable(project, unavailableProfileRunner);
             return;
         }
-        var message = string.Format(localization.GetString("Str.Debug.RunWith.Default"), launch.Title);
+
         if (TakeProfileRunnerNotice(project, unavailableProfileRunner) is { } profileNotice)
-            message += " " + profileNotice;
-        statusBar?.SetTemporaryMessage(message, TimeSpan.FromSeconds(10));
+            statusBar.SetTemporaryMessage(profileNotice, RunNoticeDuration, () =>
+                ReferenceEquals(projectManager.StartupProject, project) &&
+                projectManager.LoadedProjects.Contains(project) && !runChoices.HasChoice(project) &&
+                // Its add-in can have taken it out meanwhile, and F5 runs something else then.
+                ReferenceEquals(debugLaunches?.Find(launch.Key), launch)
+                    ? TakeDefaultNotice() : null);
+        else if (TakeDefaultNotice() is { } message)
+            statusBar.SetTemporaryMessage(message, RunNoticeDuration);
+
+        string? TakeDefaultNotice() => defaultNotices.TryAdd(project, new object())
+            ? string.Format(localization.GetString("Str.Debug.RunWith.Default"), launch.Title)
+            : null;
     }
 
     // A launch's kept answer avoids calling add-in code at every edit; a start asks again.

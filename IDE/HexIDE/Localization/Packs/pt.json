@@ -96,7 +96,7 @@
     "Str.Debug.External.BreakpointOptionNotText": "Entrada de ponto de interrupção {2} em '{1}': '{0}' tem de ser uma cadeia de caracteres.",
     "Str.Debug.RunWith.Unavailable": "F5 está configurado para executar este projeto com {0}, que agora não está disponível, por isso é executado no IDE. Para o executar no IDE a partir de agora, escolha No IDE em Executar > F5 executa.",
     "Str.Debug.RunWith.Default": "F5 executa {0}. Altere em Executar > F5 executa.",
-    "Str.Debug.RunWith.ProfileRunnerUnavailable": "O executor {0} definido no perfil não está disponível para este projeto.",
+    "Str.Debug.RunWith.ProfileRunnerUnavailable": "O executor do perfil {0} não está disponível neste projeto.",
     "Str.Debug.ChooseRunner.Title": "Escolher o que o F5 executa",
     "Str.Debug.ChooseRunner.Prompt": "O F5 pode executar {0} de mais de uma forma. Qual deve usar? A sua resposta fica guardada para este projeto e pode alterá-la em Executar > F5 executa.",
     "Str.MainWindow.DeveloperModeNotice": "MODO DE PROGRAMADOR",
