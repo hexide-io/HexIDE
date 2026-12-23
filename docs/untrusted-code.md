@@ -29,7 +29,8 @@ it runs code that came from outside your computer (#1121).
 - **Nothing else is remembered between sessions.** There's no "don't ask again" beyond the Yes kept in the file.
 - **`HexIDE.Standalone` refuses a project's sources from outside this computer** (#7015), whether it's given the
   project to run in a window or with `--headless`. It can't ask, so it names the files and runs nothing unless it's also
-  given `--allow-downloaded`. A program made with File > Make is the runner under the program's own name, running its
+  given `--allow-downloaded`. A project packed as a `.dll` is asked about by that file's own mark, before it's unpacked
+  (#7951). A program made with File > Make is the runner under the program's own name, running its
   own archive: that's your own executable, which Windows' marks cover as for any program, so it doesn't refuse.
 
 **A save keeps the mark until you allow the code to run** (#7511). Saving a downloaded module, saving it under a new
