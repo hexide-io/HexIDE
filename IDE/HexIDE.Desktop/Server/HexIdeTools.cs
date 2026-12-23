@@ -1506,7 +1506,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         void Changed()
         {
             wasActive |= external.IsActive;
-            if (wasActive && external.State is DapSessionState.Stopped or DapSessionState.Ended or DapSessionState.Faulted)
+            // Ended is settled only once the session has closed: an adapter can say so and then refuse the launch (#7683).
+            if (wasActive && (external.State is DapSessionState.Stopped or DapSessionState.Faulted
+                || external.State == DapSessionState.Ended && !external.IsActive))
                 stopped.TrySetResult(external.State);
         }
         void Failed(string message) { failure = message; Changed(); }

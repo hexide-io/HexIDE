@@ -188,14 +188,20 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             if (current.Snapshot.State is DapSessionState.Running or DapSessionState.Stopped)
             {
                 BeforeStartupThreads?.Invoke(current);
-                DapResponse? threads = null;
-                try { threads = await current.ThreadsAsync(cancellation.Token); }
-                catch (Exception) when (current.Snapshot.State == DapSessionState.Ended)
+                try
                 {
-                    // A launch can end between the state check and the threads reply (#7683).
+                    var threads = await current.ThreadsAsync(cancellation.Token);
+                    if (threads.Body!.Value.GetProperty("threads").GetArrayLength() > 0)
+                        ThreadId ??= threads.Body.Value.GetProperty("threads")[0].GetProperty("id").GetInt32();
                 }
-                if (threads is not null && threads.Body!.Value.GetProperty("threads").GetArrayLength() > 0)
-                    ThreadId ??= threads.Body.Value.GetProperty("threads")[0].GetProperty("id").GetInt32();
+                catch (Exception) when (!cancellation.IsCancellationRequested)
+                {
+                    // The program may have ended meanwhile, with its end still behind output not yet read. So read all that came
+                    // before the answer, and only then ask whether it has (#7683). A program still running did fail to start.
+                    try { await current.WaitForDeliveryAsync(); }
+                    catch (IOException) { await current.Completion; }
+                    if (current.Snapshot.State != DapSessionState.Ended) throw;
+                }
             }
             Changed?.Invoke();
             await current.Completion;
