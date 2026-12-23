@@ -370,7 +370,7 @@ public sealed class TrustColourTests : IDisposable
         // A file can't take a shipped theme's name.
         File.WriteAllText(Path.Combine(directory, "Dark.json"), """{"themeVariant":"Dark","colors":{"ThemeForegroundBrush":"#252526"}}""");
         var service = new ThemeService(directory);
-        foreach (var shipped in new[] { "Classic", "Dark", "Abyss", "HighContrastLight", "HighContrastDark" })
+        foreach (var shipped in new[] { "Classic", "Classic 2000", "Classic 95", "Dark", "Abyss", "HighContrastLight", "HighContrastDark" })
         {
             service.Apply(shipped);
             Own().Should().BeNull(shipped);
