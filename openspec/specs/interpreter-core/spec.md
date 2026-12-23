@@ -1812,6 +1812,38 @@ round, an If, Select Case or With is done, and a procedure returns, as vb6.exe d
 - **WHEN** a true If's Then part jumps to `30 Else`
 - **THEN** the Else part does not run, and the program goes on after End If
 
+### Requirement: A name and a colon SHALL be a label only at the start of a line
+A name followed by a colon SHALL be a line label where nothing but a line number, with no colon of its own, stands before it on
+its line, a continued line counting as one. Anywhere else it SHALL be the statement it names, a call or a statement such as
+`Reset`, and no jump SHALL reach it. These are
+[measured in VB6 SP6](../../../docs/vb6-fidelity-oracle/line-continuations-and-statement-separators.md).
+
+#### Scenario: A call in a Case's line
+- **WHEN** execution reaches `Case 1: Foo: Bar`, `Else: Foo: Bar`, `Do: Foo: Bar: Loop` or `z = 1: Foo:`
+- **THEN** it calls Foo, and then Bar where there is one
+
+#### Scenario: A label at the start of a line
+- **WHEN** a line reads `Foo: Bar` or `10 Foo: Bar`, and `GoTo Foo` runs
+- **THEN** execution goes to that line and calls Bar, without calling Foo
+
+#### Scenario: A call on the line that closes a block
+- **WHEN** a loop's last line reads `10: Foo: Next` or `: Foo: Next`
+- **THEN** each pass calls Foo, and `Next` closes the loop
+
+#### Scenario: A call after Else and a colon
+- **WHEN** `If x Then Bar Else: Foo` runs
+- **THEN** it calls Bar with no argument when x is True, and Foo alone when it's False
+- **AND** so it is after any other statement whose last part can be left out, such as `Print #1, "x";`
+
+#### Scenario: Else and ElseIf as names
+- **WHEN** code uses `Else` or `ElseIf`, without brackets, as a value, an argument, an Enum's member or the name in `Dim Else`
+- **THEN** it SHALL be a syntax error
+- **AND** a member after a dot or an exclamation mark, and a Type's field, SHALL be allowed the name
+
+#### Scenario: A jump to a name that isn't a label
+- **WHEN** a procedure has `GoTo Foo`, and `Foo:` stands only after a colon
+- **THEN** it raises "Label not defined"
+
 ### Requirement: One Next SHALL close every loop it lists
 A Next that lists several counters, `Next j, i`, SHALL close one loop per name, innermost first, exactly as
 `Next j` followed by `Next i` does, for For and For Each loops alike, as vb6.exe was measured to (#2393). The
