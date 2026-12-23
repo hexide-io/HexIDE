@@ -5965,8 +5965,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
             }
 
-            void Store(Vb6Value next)
+            // What the variable held goes first, an object or each object of an array, so a Class_Terminate that reads the variable
+            // still finds it as it was (measured, #8106).
+            async Task Store(Vb6Value next)
             {
+                var held = fieldTarget is not null ? fieldTarget.Read()
+                    : interpreter.ExecutionContext.TryGetVariable(currentEnv, variableName, out var current) ? current : default;
+                await interpreter.ReleaseRef(held);
                 if (fieldTarget is not null) fieldTarget.Write(next);
                 else interpreter.ExecutionContext.TryUpdateVariable(currentEnv, variableName, next);
             }
@@ -6082,11 +6087,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (dimensions.Exists(d => d.Item2 < d.Item1))
             {
                 if (!variant)
-                    Store(NewArray());
+                    await Store(NewArray());
                 else if (!dimensions.Exists(d => d.Item2 == d.Item1 - 1))
                 {
                     // Emptied: a Variant to Empty, and a caller's declared array, shared by the parameter, to unallocated.
-                    Store(declaredArray ? NewArray() : Vb6Value.Variant);
+                    await Store(declaredArray ? NewArray() : Vb6Value.Variant);
                     throw new VBRunTimeException(context, VBStandardError.OutOfMemory);
                 }
                 throw new VBRunTimeException(context, VBStandardError.SubscriptOutOfRange);
@@ -6101,10 +6106,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             catch (VBRunTimeException e) when (e.Error.ErrNo == VBStandardError.OutOfMemory.ErrNo)
             {
-                Store(variant && !declaredArray ? Vb6Value.Variant : NewArray());
+                await Store(variant && !declaredArray ? Vb6Value.Variant : NewArray());
                 throw new VBRunTimeException(context, VBStandardError.OutOfMemory);
             }
-            Store(redimmed);
+            await Store(redimmed);
         }
 
         return ControlFlow.Nothing;

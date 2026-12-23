@@ -1594,6 +1594,42 @@ check visibility as the statement executes. The rules follow the [SP6 native and
 - **THEN** a Private member raises the compile error "Method or data member not found" as the statement executes
 - **AND** a Friend member is accessible within the same project through the class's own type
 
+### Requirement: A ByRef parameter SHALL share a variable and copy a value
+A ByRef parameter given a variable SHALL share it. One given a control by its name on its form, or `Me`, SHALL hold a copy, since
+neither is a variable (measured, native and p-code, #8106). So SHALL an element of a ParamArray. A member set through the parameter SHALL still reach
+the control or the form. The copy SHALL be of the parameter's own type, so a parameter of a class refuses an object of another with 13, and an object the
+procedure puts in it SHALL be released when the call ends, by an error too.
+
+#### Scenario: A procedure that sets a parameter given a control
+- **WHEN** `P Text1` calls a Sub whose untyped or typed ByRef parameter `a` runs `Set a = Nothing`
+- **THEN** `a` is Nothing in the Sub, and `Text1` is unchanged on the caller's form
+
+#### Scenario: A procedure that sets a parameter given a variable that holds a control
+- **WHEN** `Set v = Text1` runs before `P v`, and the Sub runs `Set a = Nothing`
+- **THEN** `v` is Nothing, and `Text1` is unchanged
+
+#### Scenario: An object put in a parameter given a control
+- **WHEN** `P Text1` calls a Sub that runs `Set a = New D` and ends
+- **THEN** D's Class_Terminate runs before the caller's next statement
+
+### Requirement: An object in parentheses SHALL be given as its default member
+An argument that is an object in parentheses SHALL be the value of its default member, whatever the parameter is. A class with none SHALL raise 438 at the call,
+and Nothing 91 (measured, native and p-code, #8106).
+
+#### Scenario: A class with no default member
+- **WHEN** `P (c)` runs, and c's class has no default member
+- **THEN** it raises 438, and P doesn't run
+
+### Requirement: ReDim SHALL release what the variable held
+A ReDim that replaces a variable's value SHALL release the object it held, or each object its array held in the order it holds them, before it puts the new
+array in place. One that fails and leaves the
+variable as it was SHALL release nothing (measured, native and p-code, #8106).
+
+#### Scenario: ReDim over an object
+- **WHEN** a Variant holds the only reference to an object and `ReDim v(2)` runs
+- **THEN** the object's Class_Terminate runs before the next statement
+- **AND** `ReDim v(-1)`, which raises 9, leaves the object in `v`
+
 ### Requirement: Empty parentheses SHALL preserve a declared whole array
 A declared array named with empty parentheses SHALL evaluate as the whole array. Array parameters and
 ByRef Variant parameters SHALL share it; ByVal Variant parameters and a Let into a Variant SHALL copy it.
