@@ -148,8 +148,8 @@ public sealed class SavedEditsResumeTests : IAsyncDisposable
             externalDebugger: external, trust: trust, projects: () => service);
         var launch = await LaunchFile(applies, mode);
         if (askAtStart)
-            (await runner.MayStartExternalSessionAsync(launch)).Should().BeTrue("the start's question was answered Yes");
-        run = external.StartAsync(launch);
+            (await DebugLaunchGateTests.AskAboutTheCodeAloneAsync(trust, projects, windows, localization, launch)).Should().BeTrue("the start's question was answered Yes");
+        run = external.StartUnaskedAsync(launch);
         await ExternalDebugServiceTests.WaitFor(external, () => external.CanEvaluate);
         return new Rig(external, runner, service, project, scope, trust, launch);
     }

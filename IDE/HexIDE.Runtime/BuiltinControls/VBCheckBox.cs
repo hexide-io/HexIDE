@@ -35,6 +35,9 @@ public class VBCheckBox : CheckBox
         }
     });
 
+    /// <summary>Alt and a letter its caption marks (<see cref="AvaloniaInterop.UserControlKeys"/>).</summary>
+    internal void PressAccessKey() => OnAccessKey(new Avalonia.Interactivity.RoutedEventArgs());
+
     protected override void OnClick()
     {
         base.OnClick();   // toggles IsChecked (user interaction only — a programmatic IsChecked/Value set skips this)

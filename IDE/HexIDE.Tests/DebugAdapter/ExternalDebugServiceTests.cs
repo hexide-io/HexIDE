@@ -49,7 +49,7 @@ public class ExternalDebugServiceTests
         await using var capture = new ConversationLog();
         var service = new ExternalDebugService(capture);
         var output = new List<string>();
-        var run = service.StartAsync(await Configuration(directory, "evaluate-output"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "evaluate-output"));
         try
         {
             await WaitFor(service, () => service.CanEvaluate && service.Variables.Count > 0);
@@ -85,7 +85,7 @@ public class ExternalDebugServiceTests
         var failures = new List<string>();
         service.Output += output.Add;
         service.Failed += failures.Add;
-        var run = service.StartAsync(await Configuration(directory, "terminated-flood"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "terminated-flood"));
         try
         {
             await WaitFor(service, () => service.CanEvaluate);
@@ -119,7 +119,7 @@ public class ExternalDebugServiceTests
             if (output.Count == 0) Thread.Sleep(500); // Hold the real UI route while the adapter floods its pipe.
             output.Add(text);
         };
-        var run = service.StartAsync(await Configuration(directory, "event-flood"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "event-flood"));
         try
         {
             await WaitFor(service, () => failures.Count > 0 || service.CanEvaluate && service.Variables.Count > 0);
@@ -157,7 +157,7 @@ public class ExternalDebugServiceTests
         Task? run = null;
         try
         {
-            run = service.StartAsync(await Configuration(directory, "frames"));
+            run = service.StartUnaskedAsync(await Configuration(directory, "frames"));
             (await failure.Task.WaitAsync(Patience, Token)).Should().Be("inspection callback failed");
             var entry = sink.Events.Should().ContainSingle(item => item.Exception is InvalidOperationException).Subject;
             entry.Level.Should().Be(Serilog.Events.LogEventLevel.Debug);
@@ -192,7 +192,7 @@ public class ExternalDebugServiceTests
         Task? run = null;
         try
         {
-            run = service.StartAsync(await Configuration(directory, mode));
+            run = service.StartUnaskedAsync(await Configuration(directory, mode));
             await WaitFor(service, () => service.CanEvaluate);
             if (terminate) await service.CommandAsync("continue");
             else await service.StopAsync().WaitAsync(Patience, Token);
@@ -275,7 +275,7 @@ public class ExternalDebugServiceTests
             : attributesOf(path);
         try
         {
-            var run = service.StartAsync(file);
+            var run = service.StartUnaskedAsync(file);
             await WaitFor(service, () => service.CanEditBreakpoints && service.Variables.Count > 0);
             service.GetBreakpoints(new Uri(module.AbsolutePath).AbsoluteUri).Should().Contain(row => row.RequestedLine == 6,
                 "the gutter finds the mark by the same spelling");
@@ -327,7 +327,7 @@ public class ExternalDebugServiceTests
         {
             for (var iteration = 0; iteration < 2; ++iteration)
             {
-                var run = service.StartAsync(file);
+                var run = service.StartUnaskedAsync(file);
                 await WaitFor(service, () => service.CanEditBreakpoints && service.Variables.Count > 0);
                 var uri = new Uri(module.AbsolutePath).AbsoluteUri;
                 service.GetCondition(uri, 6).Should().Be(initiallyConditional ? "i = 3" : null);
@@ -407,7 +407,7 @@ public class ExternalDebugServiceTests
             await File.WriteAllTextAsync(file, json.ToJsonString(), Token);
             for (var iteration = 0; iteration < 2; ++iteration)
             {
-                var run = service.StartAsync(file);
+                var run = service.StartUnaskedAsync(file);
                 await WaitFor(service, () => failures.Count > 0 || service.CanEditBreakpoints && service.Variables.Count > 0);
                 failures.Should().BeEmpty();
                 var uri = new Uri(module.AbsolutePath).AbsoluteUri;
@@ -467,7 +467,7 @@ public class ExternalDebugServiceTests
             foreach (var field in new[] { "condition", "hitCondition", "logMessage" })
                 json["breakpoints"]![0]![field] = field;
             await File.WriteAllTextAsync(file, json.ToJsonString(), Token);
-            var run = service.StartAsync(file);
+            var run = service.StartUnaskedAsync(file);
             await WaitFor(service, () => failures.Count > 0 || service.CanRunToCursor && service.Variables.Count > 0);
             failures.Should().BeEmpty();
             var stop = service.Stop;
@@ -517,7 +517,7 @@ public class ExternalDebugServiceTests
         var service = new ExternalDebugService(log);
         var failures = new List<string>();
         service.Failed += failures.Add;
-        var run = service.StartAsync(await Configuration(directory, mode));
+        var run = service.StartUnaskedAsync(await Configuration(directory, mode));
         try
         {
             await WaitFor(service, () => service.CanEvaluate && service.Variables.Count > 0);
@@ -589,7 +589,7 @@ public class ExternalDebugServiceTests
                  "breakpoints":[{"path":"first.bas","lines":[1]},
                                 {"path":"second.bas","lines":[2],"condition":CONDITION}]}
                 """.Replace("CONDITION", condition), Token);
-            await service.StartAsync(file).WaitAsync(Patience, Token);
+            await service.StartUnaskedAsync(file).WaitAsync(Patience, Token);
             failures.Should().Equal($"condition not text: {file}, entry 2");
             service.Connection.Should().BeNull();
             service.IsActive.Should().BeFalse();
@@ -622,7 +622,7 @@ public class ExternalDebugServiceTests
                  "breakpoints":[{"path":"first.bas","lines":[1]},
                                 {"path":"second.bas","lines":[2],"OPTION":3}]}
                 """.Replace("OPTION", option), Token);
-            await service.StartAsync(file).WaitAsync(Patience, Token);
+            await service.StartUnaskedAsync(file).WaitAsync(Patience, Token);
             var expected = language == "de"
                 ? $"Haltepunkteintrag 2 in '{file}': '{option}' muss eine Zeichenfolge sein."
                 : $"Breakpoint entry 2 in '{file}': '{option}' must be a string.";
@@ -653,7 +653,7 @@ public class ExternalDebugServiceTests
         service.Failed += failures.Add;
         var pending = false;
         service.Output += output => { if (output == "evaluation-pending\n") pending = true; };
-        var run = service.StartAsync(await Configuration(directory, "invalidated"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "invalidated"));
         try
         {
             await WaitFor(service, () => service.Variables.Count == 1);
@@ -685,7 +685,7 @@ public class ExternalDebugServiceTests
         Directory.CreateDirectory(directory);
         await using var log = new ConversationLog();
         var service = new ExternalDebugService(log);
-        var run = service.StartAsync(await Configuration(directory, mode));
+        var run = service.StartUnaskedAsync(await Configuration(directory, mode));
         try
         {
             await WaitFor(service, () => service.CanEvaluate);
@@ -723,7 +723,7 @@ public class ExternalDebugServiceTests
         var service = new ExternalDebugService(log);
         var pending = false;
         service.Output += output => { if (output == "evaluation-pending\n") pending = true; };
-        var run = service.StartAsync(await Configuration(directory, "evaluate"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "evaluate"));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
         try
         {
@@ -769,7 +769,7 @@ public class ExternalDebugServiceTests
         watches.ExternalService.Add(new("reject", WatchType.Expression, "Callee"));
         watches.ExternalService.Add(new("answer", WatchType.Expression, "Callee"));
         var config = await Configuration(directory, "evaluate");
-        var run = service.StartAsync(config);
+        var run = service.StartUnaskedAsync(config);
         try
         {
             await WatchUpdated(() => watches.Rows.Count == 3 && watches.Rows[2].Value == "frame:0:answer");
@@ -790,7 +790,7 @@ public class ExternalDebugServiceTests
             watches.Rows.Single().Expression.Should().Be("interpreterOnly");
             saved.Watches.Single().Type.Should().Be(WatchType.BreakWhenTrue);
             await interpreter.DidNotReceive().EvaluateWatchAsync(Arg.Any<string>());
-            run = service.StartAsync(config);
+            run = service.StartUnaskedAsync(config);
             await WatchUpdated(() => watches.Rows.Count == 2 && watches.Rows[1].Value == "frame:0:answer");
         }
         finally
@@ -814,7 +814,7 @@ public class ExternalDebugServiceTests
             Substitute.For<IDebugController>(), Substitute.For<IWindowManager>(), service);
         var pending = false;
         service.Output += output => { if (output == "evaluation-pending\n") pending = true; };
-        var run = service.StartAsync(await Configuration(directory, "evaluate"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "evaluate"));
         try
         {
             await WaitFor(service, () => service.Variables.Count == 1);
@@ -895,7 +895,7 @@ public class ExternalDebugServiceTests
         var stack = new CallStackToolViewModel(localization, interpreter, service);
         var failures = new List<string>();
         service.Failed += failures.Add;
-        var run = service.StartAsync(await Configuration(directory, "resume-refusal"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "resume-refusal"));
         try
         {
             await WaitFor(service, () => service.CanEvaluate && service.Variables.Count == 1);
@@ -968,7 +968,7 @@ public class ExternalDebugServiceTests
         Task? run = null;
         try
         {
-            run = service.StartAsync(await Configuration(directory, "session"));
+            run = service.StartUnaskedAsync(await Configuration(directory, "session"));
             service.IsActive.Should().BeTrue();
             await WaitFor(service, () => service.Variables.Count == 1 && service.ThreadId == 1);
             locals.Roots.Single().Value.Should().Be("41");
@@ -1014,7 +1014,7 @@ public class ExternalDebugServiceTests
         var stack = new CallStackToolViewModel(localization, interpreter, service);
         var failures = new List<string>();
         service.Failed += failures.Add;
-        var run = service.StartAsync(await Configuration(directory, "frames"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "frames"));
         try
         {
             await WaitFor(service, () => service.Variables.Count == 1);
@@ -1065,7 +1065,7 @@ public class ExternalDebugServiceTests
         var failures = new List<string>();
         service.Failed += failures.Add;
         service.Output += output => { if (output == "caller-pending\n") pending = true; };
-        var run = service.StartAsync(await Configuration(directory, "frames-delayed"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "frames-delayed"));
         try
         {
             await WaitFor(service, () => service.Variables.Count == 1);
@@ -1106,7 +1106,7 @@ public class ExternalDebugServiceTests
         var service = new ExternalDebugService(log);
         var interpreter = Substitute.For<IDebugController>();
         var immediate = new ImmediateToolViewModel(Substitute.For<ILocalizationService>(), interpreter, service);
-        var run = service.StartAsync(await Configuration(directory, "evaluate"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "evaluate"));
         try
         {
             await WaitFor(service, () => service.Variables.Count == 1);
@@ -1149,7 +1149,7 @@ public class ExternalDebugServiceTests
         var immediate = new ImmediateToolViewModel(localization, interpreter, service);
         var pending = false;
         service.Output += output => { if (output == "evaluation-pending\n") pending = true; };
-        var run = service.StartAsync(await Configuration(directory, "evaluate"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "evaluate"));
         try
         {
             await WaitFor(service, () => service.Variables.Count == 1);
@@ -1205,7 +1205,7 @@ public class ExternalDebugServiceTests
         var service = new ExternalDebugService(log);
         var config = await Configuration(directory, "breakpoints", [new(path, [6, 10, 20])]);
         var saved = await File.ReadAllTextAsync(config, Token);
-        var run = service.StartAsync(config);
+        var run = service.StartUnaskedAsync(config);
         try
         {
             await WaitFor(service, () => service.CanEditBreakpoints && service.Variables.Count == 1);
@@ -1246,7 +1246,7 @@ public class ExternalDebugServiceTests
         var service = new ExternalDebugService(log);
         var pending = false;
         service.Output += output => { if (output == "breakpoints-pending\n") pending = true; };
-        var run = service.StartAsync(await Configuration(directory, "breakpoints-delayed"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "breakpoints-delayed"));
         try
         {
             await WaitFor(service, () => service.CanEditBreakpoints && service.Variables.Count == 1);
@@ -1283,7 +1283,7 @@ public class ExternalDebugServiceTests
         var uri = new Uri(path).AbsoluteUri;
         await using var log = new ConversationLog();
         var service = new ExternalDebugService(log);
-        var run = service.StartAsync(await Configuration(directory, "breakpoints-refuse-clear", [new(path, [6])]));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "breakpoints-refuse-clear", [new(path, [6])]));
         try
         {
             await WaitFor(service, () => service.CanEditBreakpoints);
@@ -1309,13 +1309,13 @@ public class ExternalDebugServiceTests
         var service = new ExternalDebugService(log);
         try
         {
-            var run = service.StartAsync(await Configuration(directory, "silent"));
+            var run = service.StartUnaskedAsync(await Configuration(directory, "silent"));
             await service.StopAsync();
             await run.WaitAsync(Patience, Token);
             service.IsActive.Should().BeFalse();
             var failures = new List<string>();
             service.Failed += failures.Add;
-            await service.StartAsync(await Configuration(directory, "exit")).WaitAsync(Patience, Token);
+            await service.StartUnaskedAsync(await Configuration(directory, "exit")).WaitAsync(Patience, Token);
             service.IsActive.Should().BeFalse();
             failures.Should().NotBeEmpty();
         }

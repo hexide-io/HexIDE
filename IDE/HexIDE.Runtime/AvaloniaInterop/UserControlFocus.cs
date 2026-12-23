@@ -207,7 +207,7 @@ internal static class UserControlFocus
     internal static IEnumerable<Control> Stops(FormControls? controls) => (controls?.All ?? [])
         .Where(c => (!UserControlMembers.IsUserControl(c) || UserControlMembers.HasTabStop(c))
             && c is not (VBLabel or VBFrame or VBProgressBar or VBStatusBar or VBMenu) && TabOrder.GetTabStop(c)
-            && c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
+            && c is { Focusable: true, IsEffectivelyEnabled: true } && UserControlKeys.Shows(c))
         .OrderBy(TabOrder.Get);
 
     private static Control? FirstStop(VBUserControl entered) => Stops(entered.Context?.FormInstance?.Controls).FirstOrDefault();

@@ -21,6 +21,10 @@ public sealed record ExternalEvaluation(string Text, bool Expired = false, strin
 /// <summary>One external run. Public state and events belong to the UI thread; wire reads never block it.</summary>
 public sealed partial class ExternalDebugService(ConversationLog capture, ILocalizationService? localization = null, IBreakpointService? breakpoints = null)
 {
+    /// <summary>What a launch file's start asks (#1209). None in a service made without one, which only a test makes, and then no
+    /// launch file starts through <see cref="StartFromFileAsync"/>.</summary>
+    internal IDebugLaunchGate? Gate { get; init; }
+
     private DapSession? session;
     private CancellationTokenSource? cancellation;
     private Task? stopping;
@@ -119,15 +123,42 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
         Variables = [];
     }
 
-    // The file's read heeds its token, so it is waited for: End lets it finish closing the file rather than leave it open.
-    public Task StartAsync(string configurationFile) =>
+    /// <summary>
+    /// Starts a session from the launch file the person picked, once <see cref="Gate"/> has let it (#1209). The file is read
+    /// once, and what is started is what was asked about. A start that is declined leaves nothing behind: no session was ever
+    /// active. A file that can't be read asks nothing, and its start fails and is reported, as it always was.
+    /// </summary>
+    /// <param name="configurationFile">The launch file.</param>
+    /// <param name="proceed">Asked once the start is allowed, since the question can be up for a long time: false drops it, as when
+    /// a program was started in the meantime.</param>
+    public async Task StartFromFileAsync(string configurationFile, Func<bool>? proceed = null)
+    {
+        if (IsActive) return;
+        if (Gate is not { } asks)
+            throw new InvalidOperationException("A launch file starts nothing without the question before it.");
+        Task<DapLaunchConfiguration> read = DapLaunchConfiguration.ReadAsync(configurationFile);
+        await Task.WhenAny(read);
+        if (read.IsCompletedSuccessfully && !await asks.MayStartAsync(configurationFile, read.Result))
+            return;
+        if (proceed is not null && !proceed())
+            return;
+        await StartAsync(_ => read, abandonOnEnd: false);
+    }
+
+    /// <summary>
+    /// Starts a launch file with no question. For the tests of what a session does once it has started: nothing in the IDE calls
+    /// it, which <c>DebugLaunchGateTests</c> checks. The file's read heeds its token, so it is waited for: End lets it finish
+    /// closing the file rather than leave it open.
+    /// </summary>
+    internal Task StartUnaskedAsync(string configurationFile) =>
         StartAsync(token => DapLaunchConfiguration.ReadAsync(configurationFile, token), abandonOnEnd: false);
 
     /// <summary>
     /// Starts a session from a configuration made when the session starts, such as an add-in's for the project: made
     /// under the session's own cancellation, and no longer waited for once the session is ended, so End ends the start
     /// even if the maker never looks at its token. Everything after is a file's start: one session at a time, the
-    /// saved gutter marks merged, conditions refused.
+    /// saved gutter marks merged, conditions refused. It asks nothing about the command: letting the add-in load is what
+    /// agreed to what it starts (#1209).
     /// </summary>
     public Task StartAsync(Func<CancellationToken, Task<DapLaunchConfiguration>> configure) =>
         StartAsync(configure, abandonOnEnd: true);

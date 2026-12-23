@@ -727,12 +727,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             return null;
         }
 
-        if (!interpreter.TryResolveQualifier(leadName, out var qualifier))
+        if (!interpreter.TryResolveQualifier(leadName, currentModule, out var qualifier))
             return null;
         if (qualifier.Kind == BasicInterpreter.QualifierKind.Project && members is [var moduleName, _]
             && moduleName.iCS_S_VariableOrProcedureCall() is { } modulePart
             && modulePart.typeHint() is null && modulePart.dictionaryCallStmt() is null
-            && interpreter.TryResolveQualifier(MemberName(moduleName), out qualifier))
+            && interpreter.TryResolveQualifier(MemberName(moduleName), currentModule, out qualifier))
             members = members[1..];
         if (qualifier.Module is not { } module || members is not [var qualified])
             return null;
@@ -1114,13 +1114,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var members = written.iCS_S_MemberCall();
         if (written.dictionaryCallStmt() is not null || written.iCS_S_VariableOrProcedureCall() is not { } lead
             || interpreter.ExecutionContext.TryInspectVariable(env, lead.GetText(), out _)
-            || !interpreter.TryResolveQualifier(lead.GetText(), out var qualifier))
+            || !interpreter.TryResolveQualifier(lead.GetText(), currentModule, out var qualifier))
             return null;
         var module = qualifier.Kind == BasicInterpreter.QualifierKind.Module ? qualifier.Module : null;
         if (qualifier.Kind == BasicInterpreter.QualifierKind.Project)
         {
             if (members.Length > 1 && MemberArgs(members[0]) is null
-                && interpreter.TryResolveQualifier(MemberName(members[0]), out var inProject))
+                && interpreter.TryResolveQualifier(MemberName(members[0]), currentModule, out var inProject))
             {
                 module = inProject.Kind == BasicInterpreter.QualifierKind.Module ? inProject.Module : null;
                 members = members[1..];
@@ -1632,14 +1632,20 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     if (formMember.IsMethod && formMember.RequiredArgs == 0)
                         return await interpreter.Loading((Form: form, Name: identifier), static s => FormMembers.Call(s.Form, s.Name, []));
                 }
-                if (interpreter.BuiltIns.TryGetBuiltInConstant(identifier, out var builtInConst))
+                var hasBuiltInConst = interpreter.BuiltIns.TryGetBuiltInConstant(identifier, out var builtInConst);
+                // #7925: a callable project name wins. The declaration index keeps ordinary constant reads out of
+                // the cross-module resolver, and declaration expressions keep their own constant-expression rules.
+                if (hasBuiltInConst && (!interpreter.MayShadowLibraryConstant(identifier, currentModule)
+                    || IsDeclarationExpression(ctx)))
                     return builtInConst;
                 // A bare name in an expression may be a zero-argument (or all-optional) Function call — this
                 // module's, or another module's Public Function (via the cross-module resolver).
                 if (interpreter.TryResolveProcedure(identifier, currentModule, out var owner, out var proc)
-                    && proc.IsFunction
+                    && (hasBuiltInConst ? proc.CanShadowLibraryConstant : proc.IsFunction)
                     && await interpreter.RunNamed(owner, proc, [], env, stmtFrames) is { } fnResult)
                     return fnResult;
+                if (hasBuiltInConst)
+                    return builtInConst;
                 if (interpreter.GlobalMember(identifier) is { } global)
                     return await interpreter.CallLibraryMember(global, identifier, [])
                         ?? throw new VBSubOrFunctionNotDefinedException(identifier);
@@ -1696,7 +1702,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 // Only whether there is one, as a statement's qualifier asks: it must not make a form's instance (#822).
                 && (interpreter.EnumIsQualifier(leadPart.GetText(), env, currentModule)
                     || !interpreter.ExecutionContext.TryInspectVariable(env, leadPart.GetText(), out _))
-                && interpreter.TryResolveQualifier(leadPart.GetText(), out var qualifier))
+                && interpreter.TryResolveQualifier(leadPart.GetText(), currentModule, out var qualifier))
             {
                 return await ResolveQualifiedMemberValue(qualifier, membersCall.iCS_S_MemberCall(), ctx);
             }
@@ -1761,6 +1767,17 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         }
     }
 
+    private static bool IsDeclarationExpression(IParseTree node)
+    {
+        for (var parent = node.Parent; parent is not null and not VB6Parser.BlockStmtContext; parent = parent.Parent)
+        {
+            if (parent is VB6Parser.ConstSubStmtContext or VB6Parser.EnumerationStmt_ConstantContext
+                or VB6Parser.VariableSubStmtContext or VB6Parser.TypeStmt_ElementContext or VB6Parser.ArgDefaultValueContext)
+                return true;
+        }
+        return false;
+    }
+
     private bool TryGetMemberArgSlot(string name, out int slot)
     {
         var state = interpreter.ExecutionContext.State;
@@ -1792,7 +1809,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (membersCall.iCS_S_VariableOrProcedureCall() is { } leadPart
             && (interpreter.EnumIsQualifier(leadPart.GetText(), env, currentModule)
                     || !interpreter.ExecutionContext.TryInspectVariable(env, leadPart.GetText(), out _))
-            && interpreter.TryResolveQualifier(leadPart.GetText(), out _))
+            && interpreter.TryResolveQualifier(leadPart.GetText(), currentModule, out _))
             throw new NotImplementedException($"`{ctx.GetText()}` is supported only on a Collection");
         return await ResolveMemberChain(await MembersLead(membersCall), membersCall.iCS_S_MemberCall(), 0, ctx);
     }
@@ -1821,7 +1838,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (membersCall.iCS_S_VariableOrProcedureCall() is { } leadPart
             && (interpreter.EnumIsQualifier(leadPart.GetText(), env, currentModule)
                 || !interpreter.ExecutionContext.TryInspectVariable(env, leadPart.GetText(), out _))
-            && interpreter.TryResolveQualifier(leadPart.GetText(), out var qualifier))
+            && interpreter.TryResolveQualifier(leadPart.GetText(), currentModule, out var qualifier))
             return before.Length == 0 ? null : await ResolveQualifiedMemberValue(qualifier, before, membersCall) as Vb6Value?;
         return await ResolveMemberChain(await MembersLead(membersCall), before, 0, membersCall);
     }
@@ -1970,7 +1987,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
            && !interpreter.TryResolveProcedure(name, currentModule, out _, out _)
            && interpreter.GlobalMember(name) is null
            && !interpreter.EnumIsQualifier(name, env, currentModule)
-           && !interpreter.TryResolveQualifier(name, out _)
+           && !interpreter.TryResolveQualifier(name, currentModule, out _)
            && !VbIntrinsicNames.IsIntrinsic(name)
            && !name.Equals("Clipboard", StringComparison.OrdinalIgnoreCase);
 
@@ -2736,7 +2753,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             // The next segment may itself be a qualifier (a module, or an enum) — `Project1.Module1.…` and
             // `Project1.MyEnum.Foo` — so re-enter with it and the rest of the chain.
-            if (idx + 1 < members.Length && interpreter.TryResolveQualifier(memberName, out var inner))
+            if (idx + 1 < members.Length && interpreter.TryResolveQualifier(memberName, currentModule, out var inner))
                 return await ResolveQualifiedMemberValue(inner, members[(idx + 1)..], ctx);
             // Otherwise it is an ordinary project-level name: `Project1.Foo`, a hoisted enum member or a
             // module-level Public. It is PROJECT-wide, so the search is too — the current module first,
@@ -2898,6 +2915,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (module.PrePass.Enums.TryGetValue(memberName, out var enumTable)
             && interpreter.EnumIsQualifier(memberName, module.ModuleEnv, module))
         {
+            if (idx + 1 < members.Length && module.PrePass.PrivateEnums.Contains(memberName)
+                && !ReferenceEquals(module, currentModule))
+                throw new VBMethodOrDataMemberNotFoundException(memberName, Vb6Value.ValueType.EmptyVariant);
             if (idx + 1 == members.Length)
                 throw new VBCompileErrorException("Expected variable or procedure, not enum type");
             var innerName = MemberName(members[idx + 1]);

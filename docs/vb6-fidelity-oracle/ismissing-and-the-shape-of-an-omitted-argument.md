@@ -44,7 +44,22 @@ from `As Integer` to every declared type. The issue records these probes on vb6.
 An explicit Variant can hold Missing; its `As Variant` clause does not supply Empty. A default still supplies
 its value instead.
 
-**Measured but not implemented:** using a missing value in a string concatenation raises **Error 13, Type
-mismatch**. Recorded so the next person does not have to re-derive it; HexIDE currently lets such a value
-flow rather than raising.
+### A missing value in an expression is 13 (2026-12-23, SP6, native and p-code)
+
+This page first recorded one row, a string concatenation. Each row here was a project of its own: `Function F(Optional v)`, called as
+`F()`, with `r = …` under `On Error Resume Next`.
+
+| Expression | |
+|---|---|
+| `v & "x"`, `"x" & v`, `v & 1`, `v + 1`, `v + "x"`, `-v`, `Not v`, `v And 1` | 13 |
+| `v = 1`, `v = ""`, `v Like "*"`, and `Select Case v` with `Case 1` | 13 |
+| `Len(v)`, `Trim(v)`, `UCase(v)`, `Left(v, 1)`, `InStr(v, "a")`, `Str(v)`, `Val(v)`, `Format(v)`, `Hex(v)`, `Int(v)`, `Abs(v)`, `CDate(v)` | 13 |
+| `CStr(v)` | `Error 448` |
+| `CInt(v)`, `CLng(v)`, `CSng(v)`, `CDbl(v)`, `CCur(v)` | 448 |
+| `CByte(v)` | 6, since 448 doesn't fit |
+| `CBool(v)` | True |
+| `r = v`, `IIf(True, v, 1)`, `CVar(v)` | an Error, no error raised |
+| `IsEmpty(v)`, `IsNull(v)` | a Boolean, no error raised; which one wasn't logged |
+
+A missing argument is an Error value whose number is 448, "Named argument not found", and it behaves as one.
 
