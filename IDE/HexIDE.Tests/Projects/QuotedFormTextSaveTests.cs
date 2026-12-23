@@ -73,6 +73,31 @@ public sealed class QuotedFormTextSaveTests : IDisposable
         windows.Received(1).MessageBox("Localized " + string.Format(Message, places), Arg.Any<string>(),
             MessageBoxButtons.Ok, MessageBoxIcon.Warning);
 
+    // #7916 and docs/vb6-fidelity-oracle/a-textboxs-multiline-and-scrollbars.md.
+    [Theory]
+    [InlineData("   Begin VB.TextBox Text1\r\n      MultiLine = -1\r\n      Text = \"First line\r\nSecond line\"\r\n   End",
+        "Line 10: Property Text in Text1 could not be loaded.")]
+    [InlineData("   garbage", "Line 8: Syntax error: property garbage in Form1 was missing an '='.")]
+    public async Task Save_project_leaves_a_refused_form_byte_for_byte(string damaged, string diagnostic)
+    {
+        var projectPath = WriteProject(directory, "P");
+        var path = Path.Join(directory, "Form1.frm");
+        File.WriteAllText(path, FormSource + damaged + "\r\nEnd\r\nAttribute VB_Name = \"Form1\"");
+        var original = Snapshot(path);
+        localization.GetString("Str.ProjectLoad.ParseFailed").Returns("Failed to parse form file: {0}");
+        var (service, manager, _) = CreateService(windows, localization, events);
+
+        await service.OpenProject(projectPath);
+        var project = manager.LoadedProjects.Single();
+        await service.SaveProject(project, false);
+
+        CheckUnwritten([original]);
+        project.Forms.Select(form => form.Name).Should().Equal("Form2");
+        File.ReadAllText(projectPath).Should().Contain("Form=Form1.frm");
+        await windows.Received().MessageBox(Arg.Is<string>(message => message.Contains("Failed to parse form file: " + diagnostic)),
+            Arg.Any<string>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>());
+    }
+
     [AvaloniaTheory]
     [InlineData("project")]
     [InlineData("all")]

@@ -764,12 +764,16 @@ public class FormDeserializer
                 var refusedWord = isDuplicate && propertyType != typeof(string) && propertyType != typeof(bool)
                     && IsRefusedDuplicateWord(rawText);
                 var readSuccessfully = true;
-                void InvalidValue(string? member = null, string? block = null)
+                void LogInvalidValue(string? member, string? block)
                 {
-                    readSuccessfully = false;
                     RecordPropertyDiagnostic(serializedComponent.BeginLine, serializedProperty.Key);
                     errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.",
                         member ?? serializedProperty.Key, block ?? serializedComponent.Name);
+                }
+                void InvalidValue(string? member = null, string? block = null)
+                {
+                    readSuccessfully = false;
+                    LogInvalidValue(member, block);
                     // #4317 / oracle PR #4987 scopes the refused texts. Oracle PRs #6135 and #6145
                     // cover failed lines in either order, duplicates with no readable line, and the four words.
                     if (isDuplicate && !string.IsNullOrEmpty(rawText) && propertyType != typeof(string)
@@ -1105,6 +1109,8 @@ public class FormDeserializer
                         InvalidValue("Size", propertyName);
                         continue;
                     }
+                    if (ReferenceEquals(fontName, VbFrmFormatDeserializer.UnreadableFontName))
+                        LogInvalidValue("Name", propertyName);
                     var fontNameStr = fontName as string ?? "MS Sans Serif";
                     var font = new VBFont(
                         fontNameStr,

@@ -1931,6 +1931,30 @@ operation, name the affected forms and ask the user to undo the size change.
 
 [#6736](https://github.com/hexide-io/HexIDE/issues/6736).
 
+### Requirement: Malformed designer property lines SHALL stop form load
+
+The reader SHALL refuse lines with a missing assignment or an empty property name inside the
+designer block, including inside property blocks and carried controls. Blank lines, comment lines
+and block delimiters remain valid. The reader SHALL strip a comment after a closing quote, skipping
+doubled quotes inside the text. An opening quote without a closing quote on the same line, or
+unquoted text following the closing quote, SHALL refuse load for a modelled text property.
+
+The first such error SHALL report the line number and property diagnostic. Save Project SHALL
+keep the refused form's project entry and leave its files untouched.
+
+#### Scenario: Older files and carried values still load
+
+- **WHEN** a modelled text starts and ends with a double quote but has embedded double quotes written singly
+- **THEN** HexIDE SHALL read the text and write its embedded quotes doubled on save
+- **AND** an empty assignment, a carried name and a companion citation retain their existing handling
+
+#### Scenario: A Font block has an open Name value
+
+- **WHEN** a modelled Font block has a Name value with an opening quote and no closing quote
+- **THEN** the reader SHALL log the invalid Name and use MS Sans Serif at the saved size
+
+[VB6 SP6 measurements and compatibility decisions](https://github.com/hexide-io/HexIDE/issues/7916).
+
 ### Requirement: Damaged modelled property lines SHALL protect the original
 
 The reader SHALL apply repeated modelled designer properties in file order, comparing names without
