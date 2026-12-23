@@ -136,3 +136,52 @@ MultiSelect list, and before the form is shown, while its rows have never been d
 
 **Not measured:** Style 1 lists, `Columns` above 0, a held arrow, `Selected` or `Text` on an item out of view, and
 `WM_VSCROLL`. They're #3986's other rows.
+
+### Keys, letters, the wheel and the scroll bar on every kind of list (2026-12-23, #8139, `/make`, native and p-code, SP6)
+
+**The question.** Do a MultiSelect list, a checkbox list and one with `Columns` scroll as a plain one does, and where does each come to rest?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, run unelevated on an oracle guest's console on 2026-12-23 (hexide-int). One form holds five ListBoxes, each 2400 x 2205 twips with 60 items, "item 00" to "item 59", but "x40" in the bar and letter rows. They are plain, `MultiSelect` 1, `MultiSelect` 2, `Style = 1` and `Columns = 2`. Keys, the wheel and clicks are real input (`keybd_event`, `mouse_event`). Each cell is ListIndex, TopIndex, then the events raised, in order. Every event read the TopIndex shown.
+
+**`MultiSelect` 1 and 2 gave the plain list's answer in every row,** and the two builds agreed throughout.
+
+| Step, each after the one above | Plain, and MultiSelect | Checkbox | Columns |
+|---|---|---|---|
+| start | 0, 0 | 0, 0 | 0, 0 |
+| wheel down | 0, 3 | 0, 3 | 0, 27 |
+| wheel down again | 0, 6 | 0, 6 | 0, 45 |
+| wheel up | 0, 3 | 0, 3 | 0, 18 |
+| wheel down by a third | 0, 4 | 0, 4 | 0, 27 |
+| and the other two thirds | 0, 6 | 0, 6 | 0, 45 |
+| at the end | 59, 49 | 59, 51 | 59, 45 |
+| wheel up from the end | 59, 46 | 59, 48 | 59, 18 |
+| wheel down twice | 59, 49 | 59, 51 | 59, 45 |
+| ListIndex = 50 | 50, 40: Click | 50, 42: Click | 50, 36: Click |
+| ListIndex = 5 | 5, 5: Click | 5, 5: Click | 5, 0: Click |
+| ListIndex 10, TopIndex 0 | 10, 0 | 10, 0 | 10, 0 |
+| Down | 11, 1: Click and Scroll | 11, 3: Click and Scroll | 11, 0: Click |
+| Down | 12, 2: Click and Scroll | 12, 4: Click and Scroll | 12, 0: Click |
+| Page Down | 22, 12: Click and Scroll | 20, 12: Click and Scroll | 29, 18: Click and Scroll |
+| Page Down | 32, 22: Click and Scroll | 28, 20: Click and Scroll | 46, 36: Click and Scroll |
+| End | 59, 49: Click and Scroll | 59, 51: Click and Scroll | 59, 45: Click and Scroll |
+| Up | 58, 49: Click | 58, 51: Click | 58, 45: Click |
+| Page Up | 48, 48: Click and Scroll | 50, 50: Click and Scroll | 41, 36: Click and Scroll |
+| Page Up | 38, 38: Click and Scroll | 42, 42: Click and Scroll | 24, 18: Click and Scroll |
+| Home | 0, 0: Click and Scroll | 0, 0: Click and Scroll | 0, 0: Click and Scroll |
+| start | 0, 0 | 0, 0 | 0, 0 |
+| the last arrow | 0, 1: Scroll | 0, 1: Scroll | 0, 9: Scroll |
+| the track | 0, 11: Scroll | 0, 9: Scroll | 0, 27: Scroll |
+| the first arrow | 0, 10: Scroll | 0, 8: Scroll | 0, 18: Scroll |
+| the letter x | 40, 30: Click and Scroll | 40, 32: Click and Scroll | 40, 27: Click and Scroll |
+| the letter i | 41, 31: Click and Scroll | 41, 33: Click and Scroll | 41, 27: Click |
+| Selected(30) = True | 30, 20: Click | 30, 22: Click | 30, 18: Click |
+
+"start", "at the end" and "ListIndex 10, TopIndex 0" are assignments with no events counted. "ListIndex = 50", "the letter x" and "Selected(30) = True" each follow a return to 0, 0.
+
+- **A list always rests on whole rows,** 11 here, 9 with check boxes. One with `Columns` rests on whole columns, of 9 rows.
+- **A wheel notch is 3 rows, or 3 columns, and a third of a notch is one.** It raises nothing.
+- **An arrow of the bar moves one row or column. A click on its track moves the rows shown less one, or both columns shown.** Each raises Scroll. A second run with MouseDown and MouseUp handlers logged neither, on any of the five.
+- **A letter that finds an item out of view raises Click and then Scroll,** as a key does.
+- **`Text = "item 33"`,** after a return to 0, 0, found the item on the plain and the Columns list. On the other three it raised Click and left ListIndex 0. No error number was kept, so what it did there isn't known.
+
+**Not measured:** `Columns` with `MultiSelect` or check boxes; the thumb dragged on any but a plain list; File and Directory lists.
