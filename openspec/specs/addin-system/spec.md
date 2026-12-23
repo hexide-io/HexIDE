@@ -296,6 +296,9 @@ refused before its entry is opened or consent is asked, and SHALL be listed with
 for an unsigned package in developer mode too, and SHALL be checked again when the package loads (#6416). The package's own
 folder MAY be a link.
 
+A package holding a link anywhere below its folder SHALL be refused before any of its files is read, its manifest included,
+and without following the link, each time the package is verified (#7804). Its row SHALL name the link.
+
 #### Scenario: An unsigned entry above the package
 - **GIVEN** developer mode with unsigned add-ins allowed
 - **WHEN** a package's manifest names its entry `../Other.dll`
@@ -303,14 +306,19 @@ folder MAY be a link.
 
 #### Scenario: A folder that becomes a link while consent is asked
 - **WHEN** a folder on the way to the entry becomes a link after discovery, and the user then allows the add-in
-- **THEN** it doesn't load, and its row names the entry
+- **THEN** it doesn't load, and its row names the folder
+
+#### Scenario: A signature file that is a link to another computer
+- **WHEN** HexIDE starts with a package whose `addin.sig` is a link to a file on another computer
+- **THEN** that computer isn't contacted, and the package's row names `addin.sig`
 
 ### Requirement: Add-ins SHALL be independently enabled and disabled
 The IDE SHALL let a user disable an add-in without removing it, SHALL persist that choice, and SHALL skip
 disabled add-ins at load. Enablement SHALL be independent of whether the user has consented to the add-in. Disabling
 an add-in, or revoking its consent, SHALL take out at once every menu item, command, tool window, Options page, project
 template and language server it registered, whenever it registered them, and SHALL take out at once any it registers
-afterwards. Its code SHALL stay loaded until restart.
+afterwards. While it is disabled or without consent, none of its event handlers SHALL run. Its code SHALL stay loaded until
+restart.
 
 These are different questions — "do I trust this?" and "do I want it running right now?" — and collapsing
 them makes both worse. A user disabling an add-in to isolate a problem should not have to re-make a trust
@@ -327,6 +335,11 @@ decision to turn it back on.
 #### Scenario: Disabling an add-in during a session
 - **WHEN** a user disables a loaded add-in that opened a tool window after it started
 - **THEN** the tool window, and its menus, commands and Options page, are taken out at once
+
+#### Scenario: A project opened after an add-in is disabled
+- **WHEN** a user disables a loaded add-in, or withdraws its consent, and then opens a project
+- **THEN** the add-in isn't told of the project
+- **AND** if the user enables it again in the same session, it is told of the next one
 
 ### Requirement: An add-in SHALL see a document's whole file, and SHALL NOT change its header
 The content an add-in reads for a form, module or class SHALL be the whole file as the code window holds it,
