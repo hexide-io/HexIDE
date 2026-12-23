@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -518,5 +519,37 @@ public sealed class CodeTrust
         }
         var line = shown.ToString().TrimEnd();
         return line.Length <= most ? line : HiddenText.Cut(line, most - 1) + "…";
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with nothing left out, whatever its length. A project or launch file can come from anywhere, so
+    /// a character that would start a line, reorder the text or not show at all is written as its code, such as [U+202E].
+    /// </summary>
+    internal static string Whole(string text)
+    {
+        var shown = new StringBuilder(text.Length);
+        for (var index = 0; index < text.Length; index++)
+        {
+            var character = text[index];
+            if (char.IsHighSurrogate(character) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1]))
+            {
+                var code = char.ConvertToUtf32(character, text[++index]);
+                if (IsPlain(CharUnicodeInfo.GetUnicodeCategory(code)))
+                    shown.Append(character).Append(text[index]);
+                else
+                    Escape(code);
+            }
+            else if (character == ' ' || IsPlain(CharUnicodeInfo.GetUnicodeCategory(character)))
+                shown.Append(character);
+            else
+                Escape(character);
+        }
+        return shown.ToString();
+
+        void Escape(int code) => shown.Append("[U+").Append(code.ToString("X4", CultureInfo.InvariantCulture)).Append(']');
+
+        static bool IsPlain(UnicodeCategory category) => category is not (UnicodeCategory.Control or UnicodeCategory.Format
+            or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.SpaceSeparator
+            or UnicodeCategory.Surrogate or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned);
     }
 }
