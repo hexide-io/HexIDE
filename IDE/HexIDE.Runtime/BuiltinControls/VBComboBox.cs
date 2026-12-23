@@ -376,6 +376,23 @@ public class VBComboBox : ComboBox
         this.ExecuteSub(TextBoxComponentClass.ChangeEvent);
     }
 
+    // Clear empties the list and edit box without Change or Click, even with no selection (measured, #7931).
+    internal void ClearFromCode()
+    {
+        var wasFromCode = textFromCode;
+        textFromCode = true;
+        try
+        {
+            Items.Clear();
+            if (IsEditable && !string.IsNullOrEmpty(Text))
+                SetCurrentValue(TextProperty, string.Empty);
+        }
+        finally
+        {
+            textFromCode = wasFromCode;
+        }
+    }
+
     // VB6's own description for this 383, not the standard "Property Set can't be used with a read-only property".
     private static readonly VBStandardError TextIsReadOnly = new(383, "'Text' property is read-only");
 

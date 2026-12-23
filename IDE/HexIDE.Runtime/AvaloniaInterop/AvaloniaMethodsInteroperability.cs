@@ -31,7 +31,10 @@ public static class AvaloniaMethodsInteroperability
         }),
         ["Clear"] = new(0, 0, (c, _) =>
         {
-            ((ItemsControl)c).Items.Clear();
+            if (c is VBComboBox combo)
+                combo.ClearFromCode();
+            else
+                ((ItemsControl)c).Items.Clear();
             return Vb6Value.Nothing;
         }),
     };

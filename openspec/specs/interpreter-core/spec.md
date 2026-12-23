@@ -3912,6 +3912,16 @@ on RemoveItem/Clear. Direct or typed assignment SHALL raise "Can't assign to rea
 - **THEN** NewIndex is 0
 - **AND** removing any item resets NewIndex to -1
 
+### Requirement: Clearing a ComboBox
+
+`ComboBox.Clear` SHALL empty the list, clear the selection and empty `Text` without raising `Change`
+or `Click`, as measured in [#7931](https://github.com/hexide-io/HexIDE/issues/7931).
+
+#### Scenario: Clear with or without a selection
+- **WHEN** code calls `Clear` on a Style 0 or 1 ComboBox with a selected item, typed text or an already empty list and text, or on a Style 2 ComboBox with a selected item
+- **THEN** `Text` is empty, `ListIndex` is -1 and `ListCount` is 0
+- **AND** neither `Change` nor `Click` is raised
+
 ### Requirement: Per-item Long data
 
 ListBoxes and ComboBoxes SHALL expose indexed Long ItemData, initially 0, following #5106.
