@@ -27,11 +27,6 @@ public sealed partial class VBListView
     private bool Flag(string name) => (bool)properties[name].Value!;
     private long Number(string name) => (long)properties[name].Value!;
     private static IBrush SystemBrush(VbSystemColor color) => VBColor.FromSystemColor(color).ToBrush();
-    private static object? Read(ICSharpPropertyBag item, string name)
-    {
-        item.TryGetProperty(name, out var value);
-        return value.Value;
-    }
 
     public override void Render(DrawingContext context)
     {
@@ -118,7 +113,7 @@ public sealed partial class VBListView
                     DrawText(context, sub?.Text ?? "", subCell, column.Alignment,
                         foreground: Flag("FullRowSelect") && ShowSelection(item) && (IsFocused || !IsEnabled)
                             ? SystemBrush(VbSystemColor.Highlighttext) : null,
-                        bold: sub is not null && (bool)Read(sub, "Bold")!);
+                        bold: sub is not null && sub.Bold);
                 }
                 x += columnCell.Width;
             }
@@ -154,7 +149,7 @@ public sealed partial class VBListView
             return;
         using (context.PushClip(cell))
             DrawImage(context, icon ? "Icons" : "SmallIcons", icon ? item.Icon : item.SmallIcon, ItemIconBounds(cell),
-                ShowSelection(item), (bool)Read(item, "Ghosted")!);
+                ShowSelection(item), item.Ghosted);
         var label = ItemLabel(item, cell);
         var unwrappedIcon = icon && !Flag("LabelWrap");
         if (Checkboxes)
@@ -169,7 +164,7 @@ public sealed partial class VBListView
             using var checkboxClip = context.PushClip(cell);
             var box = CheckboxBounds(item, cell);
             context.DrawRectangle(Brushes.White, new Pen(SystemBrush(VbSystemColor.Btnshadow)), box);
-            if ((bool)Read(item, "Checked")!)
+            if (item.Checked)
             {
                 var pen = new Pen(Brushes.Black, 2);
                 context.DrawLine(pen, new Point(box.X + 2, box.Y + 6), new Point(box.X + 5, box.Y + 9));
@@ -177,9 +172,9 @@ public sealed partial class VBListView
             }
         }
         var foreground = selected && (IsFocused || !IsEnabled) ? SystemBrush(VbSystemColor.Highlighttext)
-            : (long)Read(item, "ForeColor")! == 255 ? Brushes.Red : SystemBrush(VbSystemColor.Windowtext);
+            : item.ForeColor == 255 ? Brushes.Red : SystemBrush(VbSystemColor.Windowtext);
         using (context.PushClip(unwrappedIcon ? new Rect(Bounds.Size) : cell))
-            DrawText(context, item.Caption, label, icon ? 2 : 0, foreground, (bool)Read(item, "Bold")!, icon && Flag("LabelWrap"));
+            DrawText(context, item.Caption, label, icon ? 2 : 0, foreground, item.Bold, icon && Flag("LabelWrap"));
         if (IsFocused && ReferenceEquals(SelectedItem, item))
             context.DrawRectangle(null, new Pen(SystemBrush(VbSystemColor.Windowtext), 1, new DashStyle([1, 1], 0)), highlight.Deflate(0.5));
     }

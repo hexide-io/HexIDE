@@ -64,6 +64,47 @@ public class MDIChildRuntimeTests
             "True", "before", "Form1 Initialize", "Form1 Load", "Form1 Resize", "after", "Form1 Activate", "Form1|True");
     }
 
+    // #8101: by inference from a form that is only loaded, as a minimized child draws none of its controls.
+    [AvaloniaFact]
+    public void A_sorted_ListView_in_a_minimized_child_sorts_when_the_child_is_restored()
+    {
+        var run = Run("""
+            Form1.Show
+            DoEvents
+            Form1.WindowState = vbMinimized
+            Form1.FillList
+            DoEvents
+            Debug.Print "minimized " & Form1.ListOrder
+            Form1.WindowState = vbNormal
+            DoEvents
+            Debug.Print "restored " & Form1.ListOrder
+            Form1.ListView1.SortOrder = 1
+            Debug.Print "descending " & Form1.ListOrder
+            """, designerLines: """
+               Begin MSComctlLib.ListView ListView1
+                  Height = 900
+                  Width = 1800
+               End
+            """, form1Events: """
+            Public Sub FillList()
+                ListView1.Sorted = True
+                ListView1.ListItems.Add , , "d"
+                ListView1.ListItems.Add , , "b"
+                ListView1.ListItems.Add , , "a"
+                ListView1.ListItems.Add , , "c"
+            End Sub
+            Public Function ListOrder() As String
+                Dim current
+                For Each current In ListView1.ListItems
+                    ListOrder = ListOrder & current.Text
+                Next
+            End Function
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainInOrder("minimized dbac", "restored abcd", "descending dcba");
+    }
+
     // #7435 applies the ordinary-form rows in docs/vb6-fidelity-oracle/
     // the-drawing-methods-line-pset-circle-cls-and-point.md to a child's client area by inference.
     private const string DrawRedBox = """

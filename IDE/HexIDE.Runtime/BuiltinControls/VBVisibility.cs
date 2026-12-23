@@ -23,7 +23,7 @@ namespace HexIDE.Runtime.BuiltinControls;
 internal static class VBVisibility
 {
     // A PictureBox's RDCore Opacity is independent of Visible (#4982); other containers still show at alpha 1.
-    private static readonly AttachedProperty<bool> HiddenProperty =
+    internal static readonly AttachedProperty<bool> HiddenProperty =
         AvaloniaProperty.RegisterAttached<VBProps, Control, bool>("Hidden");
 
     internal static void RefreshOpacity(Control control) =>
