@@ -7,8 +7,8 @@ using Serilog;
 
 namespace HexIDE.Projects;
 
-// A build of the project in place builds what the IDE shows (#749): Make and Start with VB6, File > Make and Make With with
-// VB6's compiler, and Start Once With. With something unsaved, the project file is copied beside its own,
+// A build of the project in place builds what the IDE shows (#749): File > Make and Make With with
+// VB6's compiler, F5 and Start Once With. With something unsaved, the project file is copied beside its own,
 // naming each unsaved form and module in a folder beside it, and vb6.exe builds the copy. The developer's files are never
 // written, and no document is repointed: vb6.exe runs for up to 180 s, and a save made in that time goes where it always does.
 //
