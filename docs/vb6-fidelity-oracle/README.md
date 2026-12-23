@@ -778,6 +778,7 @@ added afterwards.
 - [A click with real input: where Click and DblClick fall (2026-10-22, #1364)](a-click-with-real-input-where-click-and-dblclick-fall.md#a-click-with-real-input-where-click-and-dblclick-fall-2026-10-22-1364)
 - [A right and a middle click on a control (2026-11-20, #4965, SP6)](a-click-with-real-input-where-click-and-dblclick-fall.md#a-right-and-a-middle-click-on-a-control-2026-11-20-4965-sp6)
 - [A UserControl's own members, bare and behind `UserControl.` (2026-12-23, #7123, #8207, `/make`, native and p-code, SP6)](a-usercontrols-own-members.md)
+- [The border of each control, 3-D and flat, read from the screen (2026-12-23, #7123, `/make`, native and p-code, SP6)](the-border-of-each-control-3-d-and-flat.md)
 - [A UserControl's own mouse events with real input (2026-12-23, #7936, `/make`, native and p-code, SP6)](a-usercontrols-own-mouse-events.md)
 - [Clicks on a windowless control, and a handler that changes what's under the pointer (the same day)](a-usercontrols-own-mouse-events.md#clicks-on-a-windowless-control-and-a-handler-that-changes-whats-under-the-pointer-the-same-day)
 - [The focus inside a UserControl: where it goes, and the events (2026-12-23, #8063, `/make`, native and p-code, SP6)](the-focus-inside-a-usercontrol.md)
