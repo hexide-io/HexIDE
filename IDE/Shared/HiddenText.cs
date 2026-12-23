@@ -23,8 +23,9 @@ namespace HexIDE.Shared;
 /// </para>
 /// <list type="bullet">
 /// <item>
-/// <b>A variation selector</b> picks the form of the character before it, as emoji, some Japanese names and Mongolian need. One with
-/// no character to vary, a second one in a row included, is hidden: a run of them can carry any data at all.
+/// <b>A variation selector</b> picks the form of the character before it, as emoji, some Japanese names and Mongolian need. One after
+/// anything Unicode gives no forms is hidden, a second one in a row included. It would make one name look like another, and one after
+/// each letter of a text can carry another text.
 /// </item>
 /// <item>
 /// <b>A Hangul filler</b> stands for the part that a syllable spelled out in letters doesn't have, as older Korean needs. One that
@@ -38,14 +39,14 @@ internal static class HiddenText
     public static IEnumerable<(Rune Rune, bool Hidden)> Read(string text)
     {
         var index = 0;
-        var canVary = false;
+        Rune? before = null;
         foreach (var rune in text.EnumerateRunes())
         {
-            var hidden = IsVariationSelector(rune) ? !canVary
+            var hidden = IsVariationSelector(rune) ? !(before is { } varied && HasForms(varied, rune))
                 : FillerKind(rune.Value) != Letters.None ? !FillsASyllable(text, index)
                 : IsAlwaysHidden(rune);
             yield return (rune, hidden);
-            canVary = !hidden && !IsVariationSelector(rune) && !Rune.IsControl(rune) && !Rune.IsWhiteSpace(rune);
+            before = hidden || IsVariationSelector(rune) ? null : rune;
             index += rune.Utf16SequenceLength;
         }
     }
@@ -58,6 +59,25 @@ internal static class HiddenText
 
     private static bool IsVariationSelector(Rune rune) =>
         rune.Value is (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF) or (>= 0x180B and <= 0x180D) or 0x180F;
+
+    // Whether Unicode gives a character forms that this selector picks between, by the kinds of character it gives them to. Each holds
+    // every character that StandardizedVariants.txt, emoji-variation-sequences.txt and the ideographic registry list (Unicode 18.0.0,
+    // and the registry of 2026-08-03). Letters of any other script have none.
+    private static bool HasForms(Rune rune, Rune selector) => selector.Value switch
+    {
+        >= 0xE0100 => IsIdeograph(rune.Value),
+        < 0xFE00 => rune.Value is >= 0x1820 and <= 0x18AA && Rune.IsLetter(rune),
+        _ when rune.Value < 0x2000 => rune.Value is '#' or '*' or (>= '0' and <= '9') or 0xA9 or 0xAE or (>= 0x1000 and <= 0x109F),
+        _ => IsIdeograph(rune.Value)
+            // Punctuation and symbols, and what isn't assigned yet.
+            || Rune.GetUnicodeCategory(rune) >= UnicodeCategory.ConnectorPunctuation
+            // Letterlike and mathematical letters, a full-width zero, Phags-pa, Myanmar, Manichaean and hieroglyphs.
+            || rune.Value is (>= 0x2100 and <= 0x214F) or (>= 0x1D400 and <= 0x1D7FF) or 0xFF10 or (>= 0xA840 and <= 0xA877)
+                or (>= 0xAA60 and <= 0xAA7F) or (>= 0x10AC0 and <= 0x10AFF) or (>= 0x13000 and <= 0x143FF),
+    };
+
+    private static bool IsIdeograph(int value) =>
+        value is (>= 0x3400 and <= 0x4DBF) or (>= 0x4E00 and <= 0x9FFF) or (>= 0xF900 and <= 0xFAFF) or (>= 0x20000 and <= 0x3FFFF);
 
     // The three sets of Hangul letters that spell a syllable out, each with fillers of its own.
     private enum Letters { None, Conjoining, Compatibility, Halfwidth }
