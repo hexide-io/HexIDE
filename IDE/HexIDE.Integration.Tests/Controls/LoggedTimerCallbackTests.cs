@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia.Threading;
+using HexIDE.Infrastructure;
 using HexIDE.Utils;
 using Serilog;
 using Serilog.Core;
@@ -103,6 +104,11 @@ public class LoggedTimerCallbackTests
     private sealed class Capture : ILogEventSink
     {
         public List<LogEvent> Events { get; } = [];
-        public void Emit(LogEvent logEvent) => Events.Add(logEvent);
+        public void Emit(LogEvent logEvent)
+        {
+            // Another test's leaked task, whenever a GC collects it (#8135).
+            if (logEvent.MessageTemplate.Text == LoggingSetup.UnobservedTaskMessage) return;
+            Events.Add(logEvent);
+        }
     }
 }
