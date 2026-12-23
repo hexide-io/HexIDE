@@ -217,10 +217,12 @@ public class VBComboBox : ComboBox
     protected override void OnGotFocus(FocusChangedEventArgs e)
     {
         var (start, end) = (editBox?.SelectionStart ?? 0, editBox?.SelectionEnd ?? 0);
+        // Asked first: the call below passes the focus on to the edit box, which an open menu then takes for the one it covers.
+        var givenBack = VBMenuBar.GivesBack(this, e.OldFocusedElement);
         base.OnGotFocus(e);
         if (editBox is not { } box)
             return;
-        if (!VBMenuBar.GivesBack(this, e.OldFocusedElement))
+        if (!givenBack)
         {
             AvaloniaInterop.PressOrder.Raise(box.SelectAll);
             return;

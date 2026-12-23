@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 
 namespace HexIDE.Runtime.AvaloniaInterop;
 
@@ -33,19 +34,18 @@ internal static class PressOrder
                 EndPress();
             (press, owner) = (e, root);
             holds++;
+            // Nor does it come when a handler of the press threw. This runs once the press is over either way.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ReferenceEquals(press, e))
+                    EndPress();
+            }, DispatcherPriority.Send);
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         root.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {
             if (ReferenceEquals(press, e) && ReferenceEquals(owner, root))
                 EndPress();
         }, RoutingStrategies.Bubble, handledEventsToo: true);
-        // Nor does a press's way back come when a handler of it threw. Its release, or the next key, is a later input all the same.
-        foreach (var later in new RoutedEvent[] { InputElement.PointerReleasedEvent, InputElement.KeyDownEvent })
-            root.AddHandler(later, new EventHandler<RoutedEventArgs>((_, _) =>
-            {
-                if (press is not null)
-                    EndPress();
-            }), RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     /// <summary>Holds the focus events raised from here until the scope is disposed, or the one around it is.</summary>

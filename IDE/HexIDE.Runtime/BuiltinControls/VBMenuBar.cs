@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Runtime.AvaloniaInterop;
 
@@ -21,8 +22,10 @@ internal sealed class VBMenuBar : Menu
     private double clientWidth;
     private IInputElement? focusBeforeMenu;
     private bool closing;
-    // The bar that last took the focus. A program has one menu open at a time.
-    private static VBMenuBar? inUse;
+    private IInputElement? item;
+    private Interactive? root;
+    /// <summary>The bar whose menu has the keyboard. A program has one at a time.</summary>
+    internal static VBMenuBar? InUse { get; private set; }
     internal int AppliedRows { get; private set; }
 
     internal VBMenuBar()
@@ -45,27 +48,57 @@ internal sealed class VBMenuBar : Menu
         // A pointer press can focus a menu item before the interaction handler opens the bar.
         AddHandler(GotFocusEvent, (_, e) =>
         {
-            if (!OwnsFocus(e.NewFocusedElement) || OwnsFocus(e.OldFocusedElement))
+            if (!OwnsFocus(e.NewFocusedElement))
+                return;
+            item = e.NewFocusedElement;
+            if (OwnsFocus(e.OldFocusedElement))
                 return;
             focusBeforeMenu = e.OldFocusedElement;
-            inUse = this;
+            InUse = this;
             // VB6's menus never take the focus, so the box it's in goes on showing its selection (measured,
             // docs/vb6-fidelity-oracle/a-text-boxs-selection-and-the-focus.md).
             DrawSelection(focusBeforeMenu, true);
         }, handledEventsToo: true);
+        AddHandler(KeyDownEvent, ChooseByLetter);
     }
 
-    // On the way down through the whole window, since a program can move the focus out of a menu that stays open.
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        (e.RootVisual as Interactive)?.AddHandler(KeyDownEvent, ChooseByLetter, RoutingStrategies.Tunnel);
+        root = e.RootVisual as Interactive;
+        root?.AddHandler(GotFocusEvent, KeepKeyboard, handledEventsToo: true);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        (e.RootVisual as Interactive)?.RemoveHandler(KeyDownEvent, ChooseByLetter);
+        root?.RemoveHandler(GotFocusEvent, KeepKeyboard);
+        root = null;
+        Forget();
+    }
+
+    // The top menu's Click runs as it opens, and may call SetFocus. In VB6 the other control then has the focus, with its events, and the
+    // open menu still has every key (measured, the same page). Here the menu needs the focus for its keys, so it takes it back once the
+    // control has had it.
+    private void KeepKeyboard(object? sender, FocusChangedEventArgs e)
+    {
+        if (!IsOpen || closing || e.NewFocusedElement is not { } moved || OwnsFocus(moved))
+            return;
+        DrawSelection(focusBeforeMenu, false);
+        focusBeforeMenu = moved;
+        DrawSelection(moved, true);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (IsOpen && !closing && moved.IsFocused)
+                item?.Focus();
+        }, DispatcherPriority.Send);
+    }
+
+    private void Forget()
+    {
+        (focusBeforeMenu, item) = (null, null);
+        if (ReferenceEquals(InUse, this))
+            InUse = null;
     }
 
     // VB6's open menu takes every letter: the item that has it is chosen, and one that no item has goes nowhere (measured, the same
@@ -112,7 +145,7 @@ internal sealed class VBMenuBar : Menu
     /// from one of its popups to the next. In VB6 the focus never left it.
     /// </summary>
     internal static bool GivesBack(Control control, IInputElement? from) =>
-        inUse is { focusBeforeMenu: Visual before } bar && (ReferenceEquals(before, control) || control.IsVisualAncestorOf(before))
+        InUse is { focusBeforeMenu: Visual before } bar && (ReferenceEquals(before, control) || control.IsVisualAncestorOf(before))
         && (bar.IsOpen || bar.closing || bar.OwnsFocus(from));
 
     /// <summary>The element that has the focus as VB6 sees it: under a menu, the one that had it before.</summary>
@@ -137,7 +170,7 @@ internal sealed class VBMenuBar : Menu
         finally
         {
             closing = false;
-            focusBeforeMenu = null;
+            Forget();
         }
     }
 

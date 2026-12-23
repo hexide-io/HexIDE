@@ -120,7 +120,11 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
             Debug.Print "mnuDeep Click"
         End Sub
         Private Sub TextR_GotFocus()
+            Debug.Print "TextR GotFocus"
             Text1.SetFocus
+        End Sub
+        Private Sub Text1_KeyUp(KeyCode As Integer, Shift As Integer)
+            Debug.Print "Text1 KeyUp"
         End Sub
         Public Sub ShowActive()
             Debug.Print Act() & ", Screen " & Screen.ActiveControl.Name
@@ -356,29 +360,90 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
         run.Errors.Should().BeEmpty();
     }
 
+    // It's then the menu that has the keyboard, not the control: Escape leaves the menu, and the control sees no part of a letter.
+    [AvaloniaFact]
+    public void Every_key_is_the_menus_after_its_opening_Click_moved_the_focus()
+    {
+        using var run = Selected();
+        run.Call("Opening_Text1");
+        Press(run, "mnuTop");
+        run.Printed.Should().Equal("TextV LostFocus", "Text1 GotFocus");
+        run.Printed.Clear();
+        foreach (var key in new[] { PhysicalKey.Z, PhysicalKey.Digit1 })
+        {
+            run.Press(key);
+            run.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+            OptionTabStopTests.Pump();
+        }
+        run.Printed.Should().BeEmpty();
+        run.Press(PhysicalKey.Escape);
+        run.Press(PhysicalKey.Escape);
+        run.Window.GetVisualDescendants().OfType<VBMenuBar>().Single().IsOpen.Should().BeFalse();
+        run.Press(PhysicalKey.C);
+        run.Printed.Should().NotContain(line => line.Contains("mnuCopy", StringComparison.Ordinal));
+        Shown(run, "ShowActive").Should().Be("Text1, Screen Text1");
+        run.Errors.Should().BeEmpty();
+    }
+
+    // The combo was left for Text1, so coming back to it is an ordinary arrival, and all its text is selected.
+    [AvaloniaFact]
+    public void A_combo_left_and_focused_again_under_an_open_menu_selects_all()
+    {
+        using var run = Start();
+        run.Call("FocusCombo1");
+        Press(run, "Combo1", 17);
+        run.Call("Opening_Text1");
+        Press(run, "mnuTop");
+        run.Call("FocusCombo1");
+        run.Press(PhysicalKey.Escape);
+        run.Press(PhysicalKey.Escape);
+        Type(run, "x");
+        Shown(run, "ShowCombo1").Should().Be("x");
+        run.Errors.Should().BeEmpty();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.C)]
+    [InlineData(PhysicalKey.Escape)]
+    public void A_closed_menu_is_forgotten(PhysicalKey key)
+    {
+        using var run = Selected();
+        Press(run, "mnuTop");
+        VBMenuBar.InUse.Should().NotBeNull();
+        run.Press(key);
+        run.Press(key);
+        VBMenuBar.InUse.Should().BeNull();
+    }
+
     // What acts on Me.ActiveControl must not get the box the focus was only passing through.
     [AvaloniaFact]
     public void A_GotFocus_that_sends_the_focus_back_leaves_ActiveControl_right()
     {
         using var run = Start();
-        run.Tab(shift: true);
+        run.Call("FocusCombo2");
+        run.Printed.Clear();
+        run.Tab();
+        run.Printed.Should().Equal("TextR GotFocus", "Text1 GotFocus");
         Shown(run, "ShowActive").Should().Be("Text1, Screen Text1");
         run.Errors.Should().BeEmpty();
     }
 
     // A handler of the press that throws keeps the rest of it from coming back up the form.
-    [AvaloniaFact]
-    public void A_press_that_failed_doesnt_hold_later_focus_events()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_press_that_failed_doesnt_hold_later_focus_events(bool byCode)
     {
         using var run = Start();
         var button = Named(run, "CmdV");
         button.AddHandler(InputElement.PointerPressedEvent, (_, _) => throw new InvalidOperationException("this press fails"), Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var point = button.TranslatePoint(new Point(8, 8), run.Window)!.Value;
         FluentActions.Invoking(() => run.Window.MouseDown(point, MouseButton.Left)).Should().Throw<InvalidOperationException>();
-        run.Window.MouseUp(point, MouseButton.Left);
-        OptionTabStopTests.Pump();
         run.Printed.Clear();
-        run.Tab();
+        if (byCode)
+            run.Call("FocusV");
+        else
+            run.Tab();
         run.Printed.Should().Equal("Text1 LostFocus", "TextV GotFocus");
     }
 
