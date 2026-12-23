@@ -74,6 +74,8 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
             Context.FormInstance, program);
         var canvas = contents is Canvas direct ? direct : ((Panel)contents).Children.OfType<Canvas>().Single();
         client = canvas;
+        // A Shape made by Load, too, is the control's to click when it's transparent.
+        canvas.Children.CollectionChanged += (_, _) => ApplyBackground();
         RuntimeScale.Initialize(this, canvas, definition);
         Context.FormInstance!.UserControlHost = this;
         Child = new Grid { Children = { contents, ContainerHost } };
@@ -141,6 +143,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         Canvas.SetTop(this, Canvas.GetTop(template));
         Width = template.Width;
         Height = template.Height;
+        RuntimeScale.Refit(this, definition);
         if (Context is { } initialized)
             await ResizeAtCreation(initialized);
     }
@@ -202,9 +205,9 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     {
         // A click on a transparent control's empty area is the form's, and one on a Label or a filled Shape in it is the
         // control's (measured, #7936). A windowless one takes no clicks at all, on its Label neither, unless its HitTest says so,
-        // which isn't read here: with a handler for it, the control takes every click, as it did.
+        // which isn't read here: with a handler for it, the control takes every click, as it did. In one with a window HitTest never runs.
         var clear = backStyle == BackStyles.Transparent;
-        var hitTested = Context?.Handles("UserControl_HitTest") == true;
+        var hitTested = UserControlMembers.Windowless(this) && Context?.Handles("UserControl_HitTest") == true;
         if (Child is Panel panel)
             panel.Background = clear && !hitTested ? null : clear ? Brushes.Transparent : backColor.ToBrush();
         if (client is not null)
@@ -227,6 +230,13 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     }
 
     public void ExecuteSub(string name, IReadOnlyList<Vb6Value>? args = null) => Context?.ExecuteSub(name, args);
+    public void ExecuteSubIf(string name, IReadOnlyList<Vb6Value>? args, Func<bool> when) => Context?.ExecuteSubIf(name, args, when);
+    public void ExecuteEvent(string name, Func<IReadOnlyList<Vb6Value>> args, EventCoalescing coalescing = EventCoalescing.None, Func<bool>? when = null) =>
+        Context?.ExecuteEvent(name, args, coalescing, when);
+    public void ExecuteEventByRef(string name, IReadOnlyList<Vb6Value> args, int byRefIndex, Action<Vb6Value> completed) =>
+        Context?.ExecuteEventByRef(name, args, byRefIndex, completed);
+    public Task ExecuteControlEventAsync(string name, IReadOnlyList<CallArg> args) => Context?.ExecuteControlEventAsync(name, args) ?? Task.CompletedTask;
+    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null) => Context?.ExecuteTimer(name, args);
     public EventPump? Events => Context?.Events;
     public bool Handles(string name) => Context?.Handles(name) == true;
     // The measured root surface is implemented here; other members remain an explicit engine refusal.

@@ -3579,9 +3579,11 @@ form inside its Validate SHALL raise error 365.
 ### Requirement: A UserControl raises its own mouse events
 
 A press on a UserControl's own area SHALL raise UserControl_MouseDown, MouseUp and Click, or DblClick for the second press of a double click, in the
-control's own ScaleMode, for the left, right and middle buttons. A Click SHALL need the press and the release on that area. The MouseMove after a release
-SHALL go to whatever is under the pointer. A control whose Enabled is False, or whose BackStyle is 0, SHALL leave a press on its own area to the form,
-and one that is windowless with BackStyle 0 SHALL leave it a press on a Label in it too. Measured: `docs/vb6-fidelity-oracle/a-usercontrols-own-mouse-events.md`
+control's own ScaleMode, for the left, right and middle buttons. A Click SHALL need the press and the release on that area, with nothing over it by then.
+The MouseMove after a release SHALL go to whatever is under the pointer once the handlers have run: any control that has a MouseMove, a UserControl or the
+form. A control whose Enabled is False, or whose BackStyle is 0, SHALL leave a press on its own area to the form,
+and one that is windowless with BackStyle 0 SHALL leave it a press on a Label in it too. In one that has a window, a disabled Label SHALL count as the
+control's own area whatever its BackStyle. Measured: `docs/vb6-fidelity-oracle/a-usercontrols-own-mouse-events.md`
 (#7936).
 
 #### Scenario: A control that passes its click on

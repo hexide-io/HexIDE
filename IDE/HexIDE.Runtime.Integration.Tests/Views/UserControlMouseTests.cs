@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -204,6 +205,168 @@ public class UserControlMouseTests
         run.Faults.Should().BeEmpty();
         run.CompileErrors.Should().BeEmpty();
         run.RunTimeErrors.Should().BeEmpty();
+    }
+
+    // On another form, with more on it: what c1's handler does (1 moves it away, 2 makes it transparent and 3 hides it, in Click, and 4 to 6 hide, move and
+    // turn it in MouseDown), the input, what was raised, and the form's ActiveControl after. VB6 has one more MouseMove for a control that moves, hides or
+    // turns while it's pressed, and one more for the form when it hides or turns in Click: those are left out. Where the focus goes from a hidden control is #7978's.
+    public static TheoryData<int, string, string, string> MoreRows => new()
+    {
+        // drag from the control onto its Label
+        { 0, "drag 420,2300 540,390", "own MouseDown 1 300,2175; own MouseMove 1 420,270; own MouseUp 1 420,270; in Label1 MouseMove 0 300,150", "o1" },
+        // drag from the form onto its Label
+        { 0, "drag 5400,6600 540,4830", "form MouseDown 1 5400,6600; form MouseMove 1 540,4830; form MouseUp 1 540,4830; form Label1 MouseMove 0 300,150", "Text2" },
+        // drag from the control onto its TextBox
+        { 0, "drag 420,2300 1740,390", "own MouseDown 1 300,2175; own MouseMove 1 1620,270; own MouseUp 1 1620,270; in Text1 MouseMove 0 270,120", "o1" },
+        // drag from the form onto its TextBox
+        { 0, "drag 5400,6600 1740,4830", "form MouseDown 1 5400,6600; form MouseMove 1 1740,4830; form MouseUp 1 1740,4830; form Text1 MouseMove 0 270,120", "Text2" },
+        // drag from the control onto its CheckBox
+        { 0, "drag 420,2300 540,870", "own MouseDown 1 300,2175; own MouseMove 1 420,750; own MouseUp 1 420,750; in Check1 MouseMove 0 300,150", "o1" },
+        // drag from the form onto its CheckBox
+        { 0, "drag 5400,6600 540,5310", "form MouseDown 1 5400,6600; form MouseMove 1 540,5310; form MouseUp 1 540,5310; form Check1 MouseMove 0 300,150", "Text2" },
+        // drag from the control onto its OptionButton
+        { 0, "drag 420,2300 1740,870", "own MouseDown 1 300,2175; own MouseMove 1 1620,750; own MouseUp 1 1620,750; in Option1 MouseMove 0 300,150", "o1" },
+        // drag from the form onto its OptionButton
+        { 0, "drag 5400,6600 1740,5310", "form MouseDown 1 5400,6600; form MouseMove 1 1740,5310; form MouseUp 1 1740,5310; form Option1 MouseMove 0 300,150", "Text2" },
+        // drag from the control onto its ListBox
+        { 0, "drag 420,2300 540,1350", "own MouseDown 1 300,2175; own MouseMove 1 420,1230; own MouseUp 1 420,1230; in List1 MouseMove 0 270,120", "o1" },
+        // drag from the form onto its ListBox
+        { 0, "drag 5400,6600 540,5790", "form MouseDown 1 5400,6600; form MouseMove 1 540,5790; form MouseUp 1 540,5790; form List1 MouseMove 0 270,120", "Text2" },
+        // drag from the control onto its HScrollBar
+        { 0, "drag 420,2300 1740,1350", "own MouseDown 1 300,2175; own MouseMove 1 1620,1230; own MouseUp 1 1620,1230", "o1" },
+        // drag from the form onto its HScrollBar
+        { 0, "drag 5400,6600 1740,5790", "form MouseDown 1 5400,6600; form MouseMove 1 1740,5790; form MouseUp 1 1740,5790", "Text2" },
+        // drag from the control onto its ComboBox
+        { 0, "drag 420,2300 1740,1770", "own MouseDown 1 300,2175; own MouseMove 1 1620,1650; own MouseUp 1 1620,1650", "o1" },
+        // drag from the form onto its ComboBox
+        { 0, "drag 5400,6600 1740,6210", "form MouseDown 1 5400,6600; form MouseMove 1 1740,6210; form MouseUp 1 1740,6210", "Text2" },
+        // drag from the control onto its CommandButton
+        { 0, "drag 420,2300 2940,390", "own MouseDown 1 300,2175; own MouseMove 1 2820,270; own MouseUp 1 2820,270; in Command1 MouseMove 0 300,150", "o1" },
+        // drag from the form onto its CommandButton
+        { 0, "drag 5400,6600 2940,4830", "form MouseDown 1 5400,6600; form MouseMove 1 2940,4830; form MouseUp 1 2940,4830; form Command1 MouseMove 0 300,150", "Text2" },
+        // drag from the control onto its Frame
+        { 0, "drag 420,2300 2940,870", "own MouseDown 1 300,2175; own MouseMove 1 2820,750; own MouseUp 1 2820,750; in Frame1 MouseMove 0 300,150", "o1" },
+        // drag from the form onto its Frame
+        { 0, "drag 5400,6600 2940,5310", "form MouseDown 1 5400,6600; form MouseMove 1 2940,5310; form MouseUp 1 2940,5310; form Frame1 MouseMove 0 300,150", "Text2" },
+        // drag from the control onto its PictureBox
+        { 0, "drag 420,2300 2940,1350", "own MouseDown 1 300,2175; own MouseMove 1 2820,1230; own MouseUp 1 2820,1230; in Picture1 MouseMove 0 270,120", "o1" },
+        // drag from the form onto its PictureBox
+        { 0, "drag 5400,6600 2940,5790", "form MouseDown 1 5400,6600; form MouseMove 1 2940,5790; form MouseUp 1 2940,5790; form Picture1 MouseMove 0 270,120", "Text2" },
+        // drag from the control onto its Image
+        { 0, "drag 420,2300 2940,1770", "own MouseDown 1 300,2175; own MouseMove 1 2820,1650; own MouseUp 1 2820,1650; in Image1 MouseMove 0 300,150", "o1" },
+        // drag from the form onto its Image
+        { 0, "drag 5400,6600 2940,6210", "form MouseDown 1 5400,6600; form MouseMove 1 2940,6210; form MouseUp 1 2940,6210; form Image1 MouseMove 0 300,150", "Text2" },
+        // transparent, move over its disabled Label
+        { 0, "move 4260,390", "t own MouseMove 0 420,270", "Text2" },
+        // transparent, click on its disabled Label
+        { 0, "click 4260,390 Left 1", "t own MouseDown 1 420,270; t own MouseUp 1 420,270; t own Click; t own MouseMove 0 420,270", "t1" },
+        // transparent, move over its Shape
+        { 0, "move 5400,390", "t own MouseMove 0 1560,270", "Text2" },
+        // transparent, click on its Shape
+        { 0, "click 5400,390 Left 1", "t own MouseDown 1 1560,270; t own MouseUp 1 1560,270; t own Click; t own MouseMove 0 1560,270", "t1" },
+        // transparent, move over the Shape it loaded
+        { 0, "move 5400,960", "t own MouseMove 0 1560,840", "Text2" },
+        // transparent, click on the Shape it loaded
+        { 0, "click 5400,960 Left 1", "t own MouseDown 1 1560,840; t own MouseUp 1 1560,840; t own Click; t own MouseMove 0 1560,840", "t1" },
+        // transparent, move over nothing of it
+        { 0, "move 4260,960", "form MouseMove 0 4260,960", "Text2" },
+        // transparent, click on nothing of it
+        { 0, "click 4260,960 Left 1", "form MouseDown 1 4260,960; form MouseUp 1 4260,960; form Click; form MouseMove 0 4260,960", "Text2" },
+        // transparent, drag from its Shape onto its disabled Label
+        { 0, "drag 5400,390 4260,390", "t own MouseDown 1 1560,270; t own MouseMove 1 420,270; t own MouseUp 1 420,270; t own Click; t own MouseMove 0 420,270", "t1" },
+        // moves away in Click
+        { 1, "click 7260,1020 Left 1", "c own MouseDown 1 900,900; c own MouseUp 1 900,900; c own Click; form MouseMove 0 7260,1020", "c1" },
+        // turns transparent in Click
+        { 2, "click 7260,1020 Left 1", "c own MouseDown 1 900,900; c own MouseUp 1 900,900; c own Click; form MouseMove 0 7260,1020", "c1" },
+        // hides in Click
+        { 3, "click 7260,1020 Left 1", "c own MouseDown 1 900,900; c own MouseUp 1 900,900; c own Click; form MouseMove 0 7260,1020", "" },
+        // hides in MouseDown
+        { 4, "click 7260,1020 Left 1", "c own MouseDown 1 900,900; c own MouseUp 1 900,900; form MouseMove 0 7260,1020", "" },
+        // moves away in MouseDown
+        { 5, "click 7260,1020 Left 1", "c own MouseDown 1 900,900; c own MouseUp 1 -1740,-480; form MouseMove 0 7260,1020", "c1" },
+        // turns transparent in MouseDown
+        { 6, "click 7260,1020 Left 1", "c own MouseDown 1 900,900; c own MouseUp 1 900,900; form MouseMove 0 7260,1020", "c1" },
+        // press d1, release where d2 covers it
+        { 0, "drag 420,3000 1800,3300", "d1 own MouseDown 1 300,300; d1 own MouseMove 1 1680,600; d1 own MouseUp 1 1680,600; d2 own MouseMove 0 480,300", "d1" },
+        // press d2, release on d1
+        { 0, "drag 1800,3300 420,3000", "d2 own MouseDown 1 480,300; d2 own MouseMove 1 -900,0; d2 own MouseUp 1 -900,0; d1 own MouseMove 0 300,300", "d2" },
+        // click where both are
+        { 0, "click 1800,3300 Left 1", "d2 own MouseDown 1 480,300; d2 own MouseUp 1 480,300; d2 own Click; d2 own MouseMove 0 480,300", "d2" },
+        // click in e1(0)
+        { 0, "click 5100,3600 Left 1", "e0 own MouseDown 1 60,60; e0 own MouseUp 1 60,60; e0 own Click; e0 own MouseMove 0 60,60", "e1" },
+        // click in the loaded e1(1)
+        { 0, "click 7800,3600 Left 1", "e1 own MouseDown 1 60,60; e1 own MouseUp 1 60,60; e1 own Click; e1 own MouseMove 0 60,60", "e1" },
+    };
+
+    [AvaloniaTheory]
+    [MemberData(nameof(MoreRows))]
+    public async Task The_release_goes_to_what_is_under_the_pointer_by_then(int mode, string input, string expected, string active)
+    {
+        using var run = new UserControlKeyTests.Run(BuildMore(), activate: true);
+        run.Window.Width = 840;
+        run.Window.Height = 480;
+        await run.Code($"d1.Tagged = \"d1\"\nd2.Tagged = \"d2\"\ne1(0).Tagged = \"e0\"\nLoad e1(1)\ne1(1).Tagged = \"e1\"\ne1(1).Move 6900, 2700\ne1(1).Visible = True\nd2.ZOrder 0\nText2.SetFocus\nc1.Mode = {mode}");
+        Dispatcher.UIThread.RunJobs();
+        Drive(run, input);
+
+        run.Faults.Should().BeEmpty();
+        run.CompileErrors.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        string.Join("; ", run.Lib.Printed.Select(v => v.Value)).Should().Be(expected);
+        if (active == "")
+            return;
+        run.Lib.Printed.Clear();
+        await run.Code("Debug.Print Me.ActiveControl.Name");
+        run.Lib.Printed.Single().Value.Should().Be(active);
+    }
+
+    private static readonly (string Kind, string Name, int Left, int Top, int Height)[] Every =
+    [
+        ("Label", "Label1", 120, 120, 300), ("TextBox", "Text1", 1320, 120, 300), ("CheckBox", "Check1", 120, 600, 300), ("OptionButton", "Option1", 1320, 600, 300),
+        ("ListBox", "List1", 120, 1080, 600), ("HScrollBar", "HScroll1", 1320, 1080, 255), ("ComboBox", "Combo1", 1320, 1500, 315), ("CommandButton", "Command1", 2520, 120, 300),
+        ("Frame", "Frame1", 2520, 600, 300), ("PictureBox", "Picture1", 2520, 1080, 300), ("Image", "Image1", 2520, 1500, 300),
+    ];
+
+    private static string EveryKind(int left, int top) => string.Concat(Every.Select((c, i) =>
+        $"Begin VB.{c.Kind} {c.Name}\n{(c.Kind == "Image" ? "BorderStyle = 1\n" : $"TabIndex = {i}\n")}Height = {c.Height}\nLeft = {c.Left + left}\nTop = {c.Top + top}\nWidth = 900\nEnd\n"));
+
+    private static string EveryMouse(string shown) => string.Concat(Every.Where(c => c.Kind is not ("HScrollBar" or "ComboBox")).Select(c =>
+        c.Kind is "CommandButton" or "CheckBox" ? Mouse(c.Name, shown + c.Name).Split($"Private Sub {c.Name}_DblClick")[0] : Mouse(c.Name, shown + c.Name)));
+
+    private static FormDefinition BuildMore()
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var registry = new Dictionary<string, ComponentBaseClass>();
+        void Add(string name, int width, int height, string contents, string code)
+        {
+            code = $"Attribute VB_Name = \"{name}\"\n{code}";
+            var control = new FormDeserializer().Deserialize(project, $"VERSION 5.00\nBegin VB.UserControl {name}\nClientHeight = {height}\nClientWidth = {width}\n{contents}End\n{code}",
+                new UserControlKeyTests.Sink(), extraComponents: registry)!;
+            var module = new ModuleDefinition(project, name, ModuleKind.UserControl);
+            module.UpdateCode(code);
+            module.UpdateFormPart(control);
+            project.AddModule(module);
+            registry[$"P.{name}"] = UserControlComponentClass.ForModule($"P.{name}", control, registry);
+        }
+        Add("UCo", 3600, 2400, EveryKind(0, 0), Mouse("UserControl", "own") + EveryMouse("in "));
+        Add("UCt", 2400, 1200, "BackStyle = 0\nBegin VB.Label Label1\nEnabled = 0\nHeight = 300\nLeft = 120\nTop = 120\nWidth = 900\nEnd\n"
+            + "Begin VB.Shape Sh\nFillStyle = 0\nHeight = 300\nIndex = 0\nLeft = 1320\nTop = 120\nWidth = 600\nEnd\n",
+            Mouse("UserControl", "t own") + Mouse("Label1", "t Label1") + "Private Sub UserControl_Show()\nLoad Sh(1)\nSh(1).Move 1320, 700\nSh(1).Visible = True\nEnd Sub\n");
+        Add("UCc", 2400, 1200, "", "Public Mode As Integer\n" + Mouse("UserControl", "c own",
+                "If Mode = 1 Then Extender.Move 9000, 1500\nIf Mode = 2 Then UserControl.BackStyle = 0\nIf Mode = 3 Then Extender.Visible = False\n")
+            .Replace("\"c own MouseDown \" & Button & \" \" & X & \",\" & Y\n", "\"c own MouseDown \" & Button & \" \" & X & \",\" & Y\n"
+                + "If Mode = 4 Then Extender.Visible = False\nIf Mode = 5 Then Extender.Move 9000, 1500\nIf Mode = 6 Then UserControl.BackStyle = 0\n"));
+        Add("UCd", 2400, 1200, "", "Public Tagged As String\n" + Mouse("UserControl", "@").Replace("\"@ ", "Tagged & \" own "));
+        Add("UCe", 2400, 1200, "ScaleHeight = 80\nScaleMode = 0\nScaleWidth = 160\n", "Public Tagged As String\n" + Mouse("UserControl", "@").Replace("\"@ ", "Tagged & \" own "));
+        string Placed(string kind, string name, int left, int top, int width, int height, int tab, string index = "") =>
+            $"Begin P.{kind} {name}\nHeight = {height}\n{index}Left = {left}\nTabIndex = {tab}\nTop = {top}\nWidth = {width}\nEnd\n";
+        var form = new FormDeserializer().Deserialize(project, "VERSION 5.00\nBegin VB.Form Form1\nClientWidth = 12600\nClientHeight = 7200\n"
+            + Placed("UCo", "o1", 120, 120, 3600, 2400, 20) + Placed("UCt", "t1", 3840, 120, 2400, 1200, 21) + Placed("UCc", "c1", 6360, 120, 2400, 1200, 22)
+            + Placed("UCd", "d1", 120, 2700, 2400, 1200, 23) + Placed("UCd", "d2", 1320, 3000, 2400, 1200, 24) + Placed("UCe", "e1", 4200, 2700, 2400, 1200, 25, "Index = 0\n")
+            + "Begin VB.TextBox Text2\nHeight = 300\nLeft = 10800\nTabIndex = 26\nTop = 6600\nWidth = 900\nEnd\n" + EveryKind(120, 4560)
+            + "End\nAttribute VB_Name = \"Form1\"\n" + Mouse("Form", "form") + EveryMouse("form "), new UserControlKeyTests.Sink(), extraComponents: registry)!;
+        project.AddForm(form);
+        return form;
     }
 
     /// <summary>"move x,y", "click x,y button times" or "drag x,y x,y", in twips on the form. Only what the input itself raises is left printed.</summary>

@@ -87,6 +87,16 @@ internal sealed class RuntimeScale
             vertical => ClientTwips(control, vertical), VBScaleModeExtensions.PixelToTwips);
     }
 
+    /// <summary>Fits the saved units of a UserControl made by Load to the size it has now: it was made with none.</summary>
+    internal static void Refit(VBUserControl control, FormDefinition definition)
+    {
+        if (Of(control) is not { savedMapping: true, missingMapping: false, mode: VBScaleMode.User } scale)
+            return;
+        var root = VBLoader.FormComponentOf(definition);
+        scale.mapping = DesignPositions.Scale.Of(0, VBLoader.RawDouble(root, "ScaleLeft") ?? 0, VBLoader.RawDouble(root, "ScaleTop") ?? 0,
+            definition.Scale?.Width, definition.Scale?.Height, scale.clientTwips(false), scale.clientTwips(true));
+    }
+
     public static RuntimeScale? Of(object owner) => scales.TryGetValue(owner, out var scale) ? scale : null;
 
     internal static RuntimeScale? OfLineContainer(Control host) =>

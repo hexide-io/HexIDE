@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Components;
@@ -132,9 +133,11 @@ public static class AttachedEvents
             if (!suppressSecondMouseUp || !IsSecondPress(control))
                 RaiseMouse(control, e, ComponentBaseClass.MouseUpEvent);
         }, handledEventsToo: true);
-        if (mouseMove)
-            InputElement.PointerMovedEvent.AddClassHandler<T>(
-                (control, e) => RaiseMouse(control, e, ComponentBaseClass.MouseMoveEvent), handledEventsToo: true);
+        if (!mouseMove)
+            return;
+        MovedOver.TryAdd(typeof(T), Marker);
+        InputElement.PointerMovedEvent.AddClassHandler<T>(
+            (control, e) => RaiseMouse(control, e, ComponentBaseClass.MouseMoveEvent), handledEventsToo: true);
     }
 
     /// <summary>
@@ -175,6 +178,9 @@ public static class AttachedEvents
     // The controls whose current press is a double click's second, so that its release raises no Click.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, object> SecondPresses = new();
     private static readonly object Marker = new();
+
+    // The kinds of control that have a MouseMove. A ComboBox and a scroll bar have none.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, object> MovedOver = new();
 
     /// <summary>Whether the press now held on <paramref name="control"/> is a double click's second, whose release raises
     /// no Click.</summary>
@@ -266,7 +272,8 @@ public static class AttachedEvents
             Handler(e, ComponentBaseClass.MouseUpEvent);
             // VB6 has no event for the other buttons, as in Raise.
             var click = clicking && (e.InitialPressMouseButton is MouseButton.Left or MouseButton.Right or MouseButton.Middle)
-                        && OverTheForm(client.InputHitTest(e.GetPosition(client)));
+                        && TopLevel.GetTopLevel(client) is { } window && window.InputHitTest(e.GetPosition(window)) is var under
+                        && FromHere(under) && OverTheForm(under);
             var single = clicking;
             clicking = false;
             if (click && client.FindLogicalAncestorOfType<IModuleExecutionRoot>() is { } root && root.Handles(EventName("Click")))
@@ -285,14 +292,16 @@ public static class AttachedEvents
                     ? single && e.InitialPressMouseButton is MouseButton.Left or MouseButton.Right or MouseButton.Middle
                     : e.InitialPressMouseButton == MouseButton.Left
                       && (pressed is VBCommandButton || pressed is VBLabel or VBImage or VBPictureBox or VBFrame && !IsSecondPress(pressed))))
-                MoveUnder(client, e);
+                // Once what the handlers moved, hid or made transparent has been laid out (measured, #7936).
+                Dispatcher.UIThread.Post(() => MoveUnder(client, e, anyControl: pressed is null), DispatcherPriority.Input);
         }, handledEventsToo: true);
         client.AddHandler(InputElement.PointerMovedEvent, (_, e) => Handler(e, ComponentBaseClass.MouseMoveEvent), handledEventsToo: true);
     }
 
     // The MouseMove Windows sends after a release goes to whatever is under the pointer: a control, or a client area, which needn't
-    // be the one the press was on (measured, #7936: a press on a UserControl released on the form moves the form).
-    private static void MoveUnder(Canvas client, PointerEventArgs e)
+    // be the one the press was on (measured, #7936: a press on a UserControl released on the form moves the form). After a press on a client area it goes to
+    // every kind of control that has a MouseMove. After one on a control, only the kinds measured there have it.
+    private static void MoveUnder(Canvas client, PointerEventArgs e, bool anyControl)
     {
         if (TopLevel.GetTopLevel(client) is not { } window || MessageBoxFormHold.IsInputHeld(client))
             return;
@@ -306,7 +315,7 @@ public static class AttachedEvents
             }
             if (visual is not Control control || control is VBShape || VBProps.GetName(control) is null)
                 continue;
-            if (control is VBCommandButton or VBLabel or VBImage or VBPictureBox or VBFrame)
+            if (anyControl ? MovedOver.ContainsKey(control.GetType()) : control is VBCommandButton or VBLabel or VBImage or VBPictureBox or VBFrame)
                 RaiseMouse(control, e, ComponentBaseClass.MouseMoveEvent, hit, () => client.IsEffectivelyVisible);
             return;
         }

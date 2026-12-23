@@ -147,19 +147,21 @@ public partial class UserControlKeyTests
         }
         private void OnCompileError(VBWindowContext context, VBCompileErrorException e)
         {
-            if (ReferenceEquals(context, Context))
+            if (IsOurs(context))
                 CompileErrors.Add(e);
         }
         private void OnFaulted(VBWindowContext context, Exception e)
         {
-            if (ReferenceEquals(context, Context))
+            if (IsOurs(context))
                 Faults.Add(e);
         }
         private void OnRunTimeError(VBWindowContext context, VBRunTimeException e)
         {
-            if (ReferenceEquals(context, Context))
+            if (IsOurs(context))
                 RunTimeErrors.Add(e);
         }
+        // The form's, and each UserControl's on it.
+        private bool IsOurs(VBWindowContext context) => ReferenceEquals(context, Context) || context.Program is { } program && ReferenceEquals(program, Context.Program);
         public void Dispose()
         {
             VBWindowContext.Faulted -= OnFaulted;

@@ -74,7 +74,8 @@ public class VBLoader
         var mdiWindow = mdi ? windowContext?.Window as Window : null;
         if (mdi && mdiWindow is null && (element.Components.Count > 1 || runtimeBlocks.Count > 0))
             throw MDIFormRunRefusal.ControlsAndMenus();
-        var canvas = new Canvas();
+        var hosted = form?.ClassDef.HostedControl == true;
+        var canvas = hosted ? new UserControlClient() : new Canvas();
         canvas.ClipToBounds = true;
         AvaloniaInterop.DrawingHandles.Register(canvas, executionContext.State.DrawingHandles);
         // Every control on the form inherits whether the run takes RDCore's additions (#4967).
@@ -90,7 +91,7 @@ public class VBLoader
         // transparent one shows the form's BackColor through it (#974).
         canvas.Background = Avalonia.Media.Brushes.Transparent;
         if (mdiWindow is null)
-            AttachedEvents.AttachFormMouse(canvas, windowContext, userControl: form?.ClassDef.HostedControl == true);
+            AttachedEvents.AttachFormMouse(canvas, windowContext, userControl: hosted);
         if (form is not null)
             AvaloniaInterop.ContainerMembers.Register(canvas, Vb6Value.NewObject(form));
         var mdiChild = form?.FormWindow as MdiChildFrame;
