@@ -88,10 +88,12 @@ public class RunWithTests : IdeCompositionTestBase
         }, "com.rdcore.hexide", "RDCore for HexIDE");
 
     // An add-in's launch runs the project's code too, so downloaded code is asked about first, as F5 is (#1121).
+    // The add-in reads the project's file itself, so a designer HexIDE never opens counts here (#7964).
     [AvaloniaTheory]
-    [InlineData(MessageBoxResult.No, false)]
-    [InlineData(MessageBoxResult.Yes, true)]
-    public async Task An_add_in_s_launch_of_downloaded_code_asks_first_and_starts_only_on_a_Yes(MessageBoxResult answer, bool starts)
+    [InlineData(MessageBoxResult.No, false, "Invoices.vbp")]
+    [InlineData(MessageBoxResult.Yes, true, "Invoices.vbp")]
+    [InlineData(MessageBoxResult.No, false, "Report.dsr")]
+    public async Task An_add_in_s_launch_of_downloaded_code_asks_first_and_starts_only_on_a_Yes(MessageBoxResult answer, bool starts, string marked)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "Invoices") { AbsolutePath = Path.Combine(Path.GetTempPath(), "Invoices.vbp") };
         var windows = Substitute.For<IWindowManager>();
@@ -99,7 +101,8 @@ public class RunWithTests : IdeCompositionTestBase
             Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(answer);
         var strings = Substitute.For<ILocalizationService>();
         strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
-        var trust = new CodeTrust(windows, strings, path => path == project.AbsolutePath);
+        project.UnknownPreSectionLines.Add((0, "Designer=Report.dsr"));
+        var trust = new CodeTrust(windows, strings, path => Path.GetFileName(path) == marked);
         _projects.StartupProject.Returns(project);
         var runner = TestRunners.WithEngine(_engine, Substitute.For<IEventBus>(), _projects, strings,
             Substitute.For<IDebugController>(), Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(),
