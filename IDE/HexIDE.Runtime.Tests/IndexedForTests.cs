@@ -286,6 +286,16 @@ public class IndexedForTests : BaseVBTestFixture
         (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should().EndWith("Type mismatch");
     }
 
+    [Fact]
+    public async Task A_list_in_a_one_line_If_ends_at_its_Else()
+    {
+        await Run("""
+            Dim k(2) As Integer, i As Integer
+            If True Then For i = 1 To 2: For k(1) = 1 To 2: Debug.Print i * 10 + k(1): Next k(1), i Else: Debug.Print 2
+            """);
+        AssertDebugLog([11, 12, 21, 22]);
+    }
+
     [Theory]
     [InlineData("i", "k(1)", "k(1), i")]
     [InlineData("k(1)", "i", "i, k(1)")]

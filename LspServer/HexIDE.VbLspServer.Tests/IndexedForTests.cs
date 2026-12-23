@@ -66,10 +66,18 @@ public class IndexedForTests
             End Sub
             """;
         var (diagnostics, tree) = VbDiagnosticsProvider.GetDiagnosticsAndTree(source);
-        diagnostics.Should().ContainSingle().Which.Range.Start.Line.Should().Be(1);
+        diagnostics.Should().ContainSingle().Which.Range.Start.Should().Be(new LspPosition(1, 19));
         Trees.FindAllRuleNodes(tree!, VisualBasic6Parser.RULE_letStmt).Select(node => node.GetText())
             .Should().Equal("total = total + k(1)", "total = 42");
     }
+
+    [Fact]
+    public void A_list_in_a_one_line_If_ends_at_its_Else() =>
+        VbDiagnosticsProvider.GetDiagnostics("""
+            Sub Main()
+                If True Then For i = 1 To 2: For k(1) = 1 To 2: Debug.Print k(1): Next k(1), i Else: Debug.Print 2
+            End Sub
+            """).Should().BeEmpty();
 
     // #7884, round 2: the plain counter on main is the yardstick for recovery after a Dim.
     [Theory]

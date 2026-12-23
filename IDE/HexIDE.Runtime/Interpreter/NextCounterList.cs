@@ -74,7 +74,8 @@ internal static class NextCounterList
             p = Skip(tokens, IsTypeHint(tokens, p + 1) ? p + 2 : p + 1);
             if (allowIndexed && p < tokens.Count && tokens[p].Type == VB6Lexer.LPAREN)
                 p = SkipIndex(tokens, p);
-            if (p >= tokens.Count || tokens[p].Type is VB6Lexer.NEWLINE or VB6Lexer.COLON)
+            // A one-line If can end the list with its Else.
+            if (p >= tokens.Count || tokens[p].Type is VB6Lexer.NEWLINE or VB6Lexer.COLON or VB6Lexer.ELSE)
                 return true;
             if (tokens[p].Type != VB6Lexer.COMMA || !IsName(tokens, Skip(tokens, p + 1)))
                 return false;

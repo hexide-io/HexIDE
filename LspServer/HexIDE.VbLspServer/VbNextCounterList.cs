@@ -78,7 +78,8 @@ internal static class VbNextCounterList
             p = Skip(tokens, IsTypeHint(tokens, p + 1) ? p + 2 : p + 1);
             if (allowIndexed && p < tokens.Count && tokens[p].Type == VisualBasic6Lexer.LPAREN)
                 p = SkipIndex(tokens, p);
-            if (p >= tokens.Count || tokens[p].Type is VisualBasic6Lexer.NEWLINE or VisualBasic6Lexer.COLON)
+            // A one-line If can end the list with its Else.
+            if (p >= tokens.Count || tokens[p].Type is VisualBasic6Lexer.NEWLINE or VisualBasic6Lexer.COLON or VisualBasic6Lexer.ELSE)
                 return true;
             if (tokens[p].Type != VisualBasic6Lexer.COMMA || !IsName(tokens, Skip(tokens, p + 1)))
                 return false;
