@@ -180,7 +180,27 @@ The first table's 18 programs again, the same day, on a form with no `Validate` 
 | Text1 | `Text1.Enabled = True` ⏎ `Text1.Visible = True` ⏎ `Cmd1.Enabled = False` ⏎ `Text2.Visible = False` | Text1 | nothing |
 | Text1, with everything else disabled | `Text1.Visible = False` ⏎ `Text1.Visible = True` ⏎ `Text1.SetFocus` | **Text1 again once it's visible,** before the SetFocus | Text1 LostFocus, Text1 GotFocus |
 
-Whether the last row's GotFocus is for `Visible = True` or for the `SetFocus` wasn't asked.
+### When no control can have the focus, and then one can again
+
+Twenty more programs on that form, on 23 and 24 December, native and p-code alike. "All off" is a loop that disables every control but the Timer, and "all on" one that enables them, each in
+the order of `Controls`.
+
+| Focus in | Statements | Active | Events |
+|---|---|---|---|
+| Text1, the only one enabled | `Text1.Enabled = False`, then `True`. The same with `Visible` | none, then Text1 | Text1 LostFocus, Text1 GotFocus |
+| Text1, the only one enabled | `Text1.Enabled = False` ⏎ `Text2.Enabled = True` ⏎ `Text1.Enabled = True` | none, Text2, Text2 | Text1 LostFocus, Text2 GotFocus |
+| the same, with Text2's TabStop False | `Text1.Enabled = False` ⏎ `Text2.Enabled = True` | none, then **Text2 all the same** | Text1 LostFocus, Text2 GotFocus |
+| the same, with Text2 hidden | `Text1.Enabled = False` ⏎ `Text2.Enabled = True` ⏎ `Text2.Visible = True` | none, none, Text2 | Text1 LostFocus, Text2 GotFocus |
+| Text1, Last1 or Cmd1 | all off, then all on | none, then **Cmd1, the first one enabled** | each control in turn gets the focus and loses it as they go off, then Cmd1 GotFocus |
+| Text1, then all off | `In1.Enabled = True` and `In2.Enabled = True` ⏎ `Frame1.Enabled = True`, with In2 before In1 in the tab order | none, then In2 | Form LostFocus, In2 GotFocus |
+| Text1, then all off | `PIn1.Enabled = True` ⏎ `Pic1.Enabled = True` | none, then **Pic1**, not PIn1 | Form LostFocus, Pic1 GotFocus |
+| Text1, then all off | `Text1.Enabled = True`, `False` ⏎ `Last1.Enabled = True` | Text1, none, Last1 | Form LostFocus, Text1 GotFocus and LostFocus, Form GotFocus and LostFocus, Last1 GotFocus |
+| nothing: Form_Load does all off | `Text2.Enabled = True`, or all on | none, then Text2, or Cmd1 | Form GotFocus at the start. Then Form LostFocus, and the control's GotFocus |
+
+- **With no control left, the form has the focus,** and its GotFocus after the last control's LostFocus.
+- **The first statement that lets a control have the focus gives it to that control,** inside the statement. Its TabStop doesn't matter. Where a container brings several, it's the first in the
+  tab order, the container itself included.
+- **Changing something else on a disabled control,** its Text or Left, gives nothing.
 
 **In HexIDE** the focus moves on for these, on the active form (#7978). With a `Validate` that would be asked, on a form that isn't active, on an MDI form or its child and for a UserControl,
 the control loses the focus and nothing takes it, so the keyboard is dead until a click. That was so everywhere before.
