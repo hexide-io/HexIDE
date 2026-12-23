@@ -65,7 +65,8 @@ public interface IHexIdeHost
     /// a namespace HexIDE's grant for its owner keeps: first-party only, for now.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    /// The owner may not register this library, or a registered library holds its name or GUID. The message names both owners.
+    /// The owner may not register this library; its GUID, version or file isn't one a project's <c>Object=</c> line can hold; or
+    /// a registered library holds its name or GUID, and the message names both owners.
     /// </exception>
     IDisposable RegisterControlLibrary(IControlLibrary library, Func<IReadOnlyList<IComponentClass>> controls);
     /// <summary>Contributes a template to subsequently opened New Project dialogs until the returned handle is disposed.</summary>
@@ -105,8 +106,8 @@ public interface IHexIdeHost
     /// as that design's host checks are not built.
     /// </remarks>
     /// <returns>
-    /// What takes the launch out again: its command goes, and F5 no longer offers it. Turning the add-in off or revoking its
-    /// consent takes it out too, and a run already starting is refused before its adapter is started.
+    /// What takes the launch out again: its command goes, F5 no longer offers it, and a debug session it started ends, as End
+    /// ends it. Turning the add-in off or revoking its consent takes it out too.
     /// </returns>
     /// <exception cref="ArgumentException">It has no title, or nothing makes its configuration.</exception>
     /// <exception cref="InvalidOperationException">This add-in contributed a launch with that title already.</exception>
@@ -204,6 +205,32 @@ public interface IHexIdeHost
     /// host that isn't an add-in's own: resources are registered only through the host an add-in is given.
     /// </exception>
     IDisposable RegisterResources(Uri dictionary);
+
+    /// <summary>
+    /// Offers a look: control themes that restyle the IDE's chrome (#7491). Registering one changes nothing on screen. The
+    /// person selects a look, and it applies when the IDE next starts.
+    /// </summary>
+    /// <remarks>
+    /// <b>Refused unless HexIDE grants it.</b> HexIDE's own source lists who may register which look, and only its own add-ins are
+    /// on that list. The whole look is refused, and each fault logged, when its dictionary holds anything but control
+    /// themes for the chrome's own control types, or when one of those themes, at any depth:
+    /// <list type="bullet">
+    /// <item>sets a property that isn't about how a control is drawn, such as <c>IsVisible</c>, <c>IsEnabled</c> or
+    /// <c>Command</c>;</item>
+    /// <item>names a colour of its own, rather than one of the colour theme's keys through <c>DynamicResource</c>;</item>
+    /// <item>is animated, holds resources, or binds a value to anything else;</item>
+    /// <item>would leave a control drawing nothing, as a theme with no template would.</item>
+    /// </list>
+    /// A theme may be based on the IDE's own theme for the same type, and then only what it sets over that is read.
+    /// </remarks>
+    /// <param name="look">The look's id, name and dictionary.</param>
+    /// <returns>What takes the look off the list again. Turning the add-in off or revoking its consent does too. A look already
+    /// applied stays until the IDE restarts.</returns>
+    /// <exception cref="ArgumentException">Its dictionary isn't an <c>avares://</c> address in the calling assembly, or can't be
+    /// read as a resource dictionary.</exception>
+    /// <exception cref="InvalidOperationException">The add-in holds no grant for the look, or part of it is refused, as above.
+    /// Also thrown by a host that isn't an add-in's own.</exception>
+    IDisposable RegisterLook(AddinLook look);
 
     /// <summary>
     /// Contributes language packs for text the add-in owns (#5394): a folder of <c>{id}.json</c> files in the IDE's own pack
@@ -326,8 +353,14 @@ public interface IHexIdeHost
     /// <para>
     /// <b>Its answers are checked, and its throws contained.</b> A throw from a helper is logged, that call answers as though
     /// nothing were registered, and the registration stays. An answer the code window can't use is trimmed to what it can: a
-    /// parenthesis outside the text, a range of lines outside it, a declaration that's null. A helper that never returns isn't
-    /// contained, which is why only owners HexIDE signs are granted it (#6180).
+    /// parenthesis outside the text, a range of lines outside it, a declaration that's null.
+    /// </para>
+    /// <para>
+    /// <b>It has 10 seconds to answer.</b> Each call comes on a thread of its own while the UI thread waits, so a helper must
+    /// not wait on the UI thread, and calls may come from different threads. A call that hasn't answered in 10 seconds answers as
+    /// though nothing were registered, and its late answer is thrown away. That helper is then left alone until the call
+    /// returns and a minute has passed (#6180). HexIDE can't stop the call itself, so a helper that never returns keeps a
+    /// thread busy until HexIDE closes. Greying is told when to stop, by a token.
     /// </para>
     /// <para>
     /// The capability design will need a name for this member; none is checked today, as that design's host checks are not
@@ -362,7 +395,7 @@ public interface IHexIdeHost
     /// <para>
     /// <b>Its throws are contained.</b> A throw from the engine is logged, and that call answers as with no engine. A
     /// question that never returns isn't contained: the IDE asks some of them on the UI thread, as a command's state is
-    /// refreshed (#6180).
+    /// refreshed (#5619).
     /// </para>
     /// <para>
     /// The contract it reaches is the Basic interpreter's: its debugger's and VB6's types (<c>HexIDE.Runtime.Debugging</c>,

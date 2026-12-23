@@ -38,10 +38,13 @@ internal sealed class FindProjectDocuments(IDocumentDockService dock, IProjectMa
             var own = ProjectFormats.Of(project);
             var reader = ProjectFormats.ReaderOf(project);
             foreach (var module in project.Modules)
-                result.Add(Lookup(module) ?? new UnopenedDocument(module, own.CodePrefix(module) + module.Code,
-                    own.CodePrefix(module).Length, () => { editors.EditCode(module); return Lookup(module); },
+            {
+                var prefix = ProjectFormats.Of(project, module).CodePrefix(module);
+                result.Add(Lookup(module) ?? new UnopenedDocument(module, prefix + module.Code,
+                    prefix.Length, () => { editors.EditCode(module); return Lookup(module); },
                     isReadOnly: () => !module.CanSaveFaithfully || module.FormPart is { CanSaveFaithfully: false },
-                    regionReader: reader));
+                    regionReader: ProjectFormats.ReaderOf(project, module)));
+            }
             foreach (var form in project.Forms)
             {
                 if (project.Modules.Any(module => module.FormPart == form)) continue;

@@ -145,14 +145,25 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         var control = componentClass is UserControlComponentClass userControlClass && templateControl is VBUserControl { Context: not null }
             ? userControlClass.InstantiateForRuntime(tmpl)
             : componentClass.InstantiateForRun(tmpl);
+        // Neither is among a TextBox's modelled properties, which the snapshot copied (#7954).
+        if (control is VBTextBox box && templateControl is VBTextBox firstBox)
+        {
+            box.MaxLength = firstBox.MaxLength;
+            box.IsReadOnly = firstBox.IsReadOnly;
+        }
         // Its form file's RDCore members, as the template had them when it was placed (#4967).
         AvaloniaInterop.RDCoreMembers.ApplyFormFile(control, tmpl, VBProps.GetRDCoreAdditions(parent));
         if (control is VBCommonDialog dialog && elements[templateIndex] is VBCommonDialog sourceDialog)
+        {
             dialog.host = sourceDialog.host;
+            dialog.Files = sourceDialog.Files;
+        }
         control.IsVisible = false;
         VBProps.SetName(control, Name);
         VBProps.SetIndex(control, index);
         VBProps.SetRunTimeId(control);
+        // The template's as it is now, which code may have set (measured, #7947).
+        AttachedProperties.SetCausesValidation(control, AttachedProperties.GetCausesValidation(templateControl));
         elements[index] = control;
         owners.AddOrUpdate(control, this);
         hosts[index] = parent;

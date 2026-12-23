@@ -52,27 +52,42 @@ public sealed class ProjectRunRecords
 
     /// <summary>What F5 runs for the project at <paramref name="projectFile"/>: a launch's key, empty for an explicit choice of
     /// the interpreter, or null when the user hasn't chosen.</summary>
-    public string? RunWith(string projectFile) => Read(projectFile)?.RunWith;
+    public string? RunWith(string projectFile) => RunChoice(projectFile).Launch;
 
     /// <summary>Remembers what F5 runs for the project at <paramref name="projectFile"/>; empty is the interpreter.</summary>
     public void SetRunWith(string projectFile, string runWith) => Change(projectFile, record =>
     {
-        record.RunWith = runWith;
+        // As two values, so an id or a title that holds a "/" still names one launch (#7702). The interpreter is "".
+        var launch = ContributedDebugLaunch.Named(runWith);
+        record.RunWithLaunch = launch is { } named ? new RunWithLaunch(named.OriginId, named.Title) : null;
+        record.RunWith = launch is null ? runWith : null;
         record.RunWithToolchain = null;
     });
 
     internal (string? Launch, RunWithToolchain? Toolchain) RunChoice(string projectFile)
     {
+        // This build writes one of the three and clears the others. One from before #7702 leaves a launch it doesn't know as it
+        // was, so beside either of the others the launch is the older choice, and is read last.
         var record = Read(projectFile);
-        if (record?.RunWith is { } launch) return (launch, null);
-        return record?.RunWithToolchain is { } toolchain &&
-            !string.IsNullOrWhiteSpace(toolchain.Owner) && !string.IsNullOrWhiteSpace(toolchain.Toolchain)
-            ? (null, toolchain) : default;
+        if (record?.RunWith is { } old)
+        {
+            // Kept before #7702 as one text, the id and the title with a "/" between. With a second "/" it could name either
+            // of two add-ins' launches, so it counts as no choice, and F5 asks again rather than guess.
+            var at = old.IndexOf('/');
+            if (at < 0) return (old, null);
+            return at == old.LastIndexOf('/') ? (ContributedDebugLaunch.KeyOf(old[..at], old[(at + 1)..]), null) : default;
+        }
+        if (record?.RunWithToolchain is { } toolchain)
+            return !string.IsNullOrWhiteSpace(toolchain.Owner) && !string.IsNullOrWhiteSpace(toolchain.Toolchain)
+                ? (null, toolchain) : default;
+        return record?.RunWithLaunch is { } kept && !string.IsNullOrWhiteSpace(kept.Owner) && !string.IsNullOrWhiteSpace(kept.Title)
+            ? (ContributedDebugLaunch.KeyOf(kept.Owner, kept.Title), null) : default;
     }
 
     internal void SetRunWithToolchain(string projectFile, RunWithToolchain toolchain) => Change(projectFile, record =>
     {
         record.RunWith = null;
+        record.RunWithLaunch = null;
         record.RunWithToolchain = toolchain;
     });
 
@@ -98,6 +113,45 @@ public sealed class ProjectRunRecords
         record.LastRunExes = [.. (record.LastRunExes ?? [])
             .Where(previous => previous.Owner != exe.Owner || previous.Toolchain != exe.Toolchain), exe];
     });
+
+    /// <summary>
+    /// Whether <paramref name="file"/> still holds what the toolchain last wrote there for the project at
+    /// <paramref name="projectFile"/>, so making it again replaces nothing of anyone else's. It reads the file only when a
+    /// record names it.
+    /// </summary>
+    internal bool IsLastMade(string projectFile, string file, string owner, string toolchain) =>
+        (Read(projectFile)?.LastMade ?? []).FirstOrDefault(made => made.Owner == owner && made.Toolchain == toolchain
+                && HexIDE.IO.HostFilePath.Comparer.Equals(made.Path, HexIDE.IO.LocalPath.FullPath(file))) is { } last
+            && HashOf(file) == last.Hash;
+
+    /// <summary>Remembers the files a make has just written for the project at <paramref name="projectFile"/>, in place of what it
+    /// remembered at the same paths. Only the latest are kept.</summary>
+    internal void RecordMade(string projectFile, IEnumerable<string> files, string owner, string toolchain)
+    {
+        var made = files.Select(file => (Path: HexIDE.IO.LocalPath.FullPath(file), Hash: HashOf(file)))
+            .Where(file => file.Hash is not null)
+            .Select(file => new MadeFile(file.Path, file.Hash!, owner, toolchain)).ToList();
+        if (made.Count > 0)
+            Change(projectFile, record => record.LastMade = [.. (record.LastMade ?? [])
+                .Where(previous => !made.Any(file => HexIDE.IO.HostFilePath.Comparer.Equals(file.Path, previous.Path)))
+                .Concat(made).TakeLast(MadeFilesKept)]);
+    }
+
+    private const int MadeFilesKept = 16;
+
+    private static string? HashOf(string file)
+    {
+        try
+        {
+            using var stream = File.OpenRead(file);
+            return Convert.ToHexString(SHA256.HashData(stream));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Could not hash the made file {Path}", file);
+            return null;
+        }
+    }
 
     /// <summary>The project file's path as a key: full, and in one case on Windows, where its file system ignores case.</summary>
     internal static string Key(string projectFile)
@@ -154,6 +208,10 @@ public sealed class ProjectRunRecords
                 record.LastRunExes = [.. exes.Where(exe => exe is not null &&
                     !string.IsNullOrWhiteSpace(exe.FileName) && !string.IsNullOrWhiteSpace(exe.Hash) &&
                     !string.IsNullOrWhiteSpace(exe.Owner) && !string.IsNullOrWhiteSpace(exe.Toolchain))];
+            if (record?.LastMade is { } made)
+                record.LastMade = [.. made.Where(file => file is not null &&
+                    !string.IsNullOrWhiteSpace(file.Path) && !string.IsNullOrWhiteSpace(file.Hash) &&
+                    !string.IsNullOrWhiteSpace(file.Owner) && !string.IsNullOrWhiteSpace(file.Toolchain))];
             return record;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -172,6 +230,9 @@ public sealed class ProjectRunRecords
         [JsonPropertyName("runWith")]
         public string? RunWith { get; set; }
 
+        [JsonPropertyName("runWithLaunch")]
+        public RunWithLaunch? RunWithLaunch { get; set; }
+
         [JsonPropertyName("runWithToolchain")]
         public RunWithToolchain? RunWithToolchain { get; set; }
 
@@ -187,13 +248,27 @@ public sealed class ProjectRunRecords
         [JsonPropertyName("lastRunExes")]
         public IReadOnlyList<LastRunExe>? LastRunExes { get; set; }
 
+        [JsonPropertyName("lastMade")]
+        public IReadOnlyList<MadeFile>? LastMade { get; set; }
+
         /// <summary>What a later build added, written back as it was read.</summary>
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? Extra { get; set; }
     }
 }
 
+internal sealed record RunWithLaunch(
+    [property: JsonPropertyName("owner")] string Owner,
+    [property: JsonPropertyName("title")] string Title);
+
 internal sealed record RunWithToolchain(
+    [property: JsonPropertyName("owner")] string Owner,
+    [property: JsonPropertyName("toolchain")] string Toolchain);
+
+/// <summary>A file a make wrote: its full path, the SHA-256 of its bytes, and the toolchain that wrote it.</summary>
+internal sealed record MadeFile(
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("hash")] string Hash,
     [property: JsonPropertyName("owner")] string Owner,
     [property: JsonPropertyName("toolchain")] string Toolchain);
 

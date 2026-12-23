@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
@@ -45,7 +46,9 @@ internal static class UserControlKeys
         }, RoutingStrategies.Tunnel);
         root.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
-            if (e.Handled)
+            // An open menu has every key: Enter chooses its item, and Escape leaves it (#8065, measured,
+            // docs/vb6-fidelity-oracle/a-menu-and-the-default-button.md).
+            if (e.Handled || (TopLevel.GetTopLevel(root)?.FocusManager?.GetFocusedElement() as ILogical)?.FindLogicalAncestorOfType<VBMenuBar>(includeSelf: true) is not null)
                 return;
             // A TreeView, ListView, TabStrip or RichTextBox is a stop too, though its TabIndex isn't one code can read here.
             var order = form.All.Where(c => TabOrder.HasTabIndex(c) || c.Focusable && TabOrder.Get(c) < int.MaxValue).OrderBy(TabOrder.Get).ToList();
@@ -120,10 +123,17 @@ internal static class UserControlKeys
 
                 bool Give(Control? target)
                 {
-                    if (target is VBUserControl receiver)
-                        receiver.AccessKey(letter);
-                    target?.Focus(NavigationMethod.Tab);
-                    return target is not null;
+                    if (target is null)
+                        return false;
+                    // The control being left is asked first, and when it refuses, the target gets nothing (measured, #7947). That a
+                    // UserControl's AccessKeyPress is part of that is reasoned.
+                    FocusMoves.ByUser(target, () =>
+                    {
+                        if (target is VBUserControl receiver)
+                            receiver.AccessKey(letter);
+                        target.Focus(NavigationMethod.Tab);
+                    });
+                    return true;
                 }
             }
         }, RoutingStrategies.Tunnel);

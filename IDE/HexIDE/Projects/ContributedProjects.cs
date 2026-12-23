@@ -415,10 +415,45 @@ public sealed partial class ContributedProjects
     /// <summary>
     /// The format that reads every member of <paramref name="project"/> by its kind, for a project whose own type gives no
     /// format: an add-in type that opens its projects itself. An <c>.rdproj</c> of VB6 modules, classes and forms, a VBA
-    /// document module among them, gets VB6's. Null when no one registered format reads all its members.
+    /// document module among them, gets VB6's. Null when no one registered format reads all its members, and its modules are then
+    /// plain text (#7798).
     /// </summary>
     internal IProjectFileFormat? FormatForMembers(ProjectDefinition project) => memberFormats.FirstOrDefault(entry =>
         (entry.Forms || project.Forms.Count == 0) && project.Modules.All(module => entry.Modules.Contains(module.Kind))).Format;
+
+    /// <summary>The type whose add-in opened <paramref name="project"/>, or null where HexIDE's own format reads it whole.</summary>
+    internal static ContributedProjectType? TypeThatOpened(ProjectDefinition project) => (project.FormFormat as ContributedFormFormat)?.Type;
+
+    /// <summary>
+    /// Reads a module of a project <paramref name="type"/> opened. It's a VB6 file only where something says so: its text begins as one
+    /// does, or it has a VB6 module's extension and its type names VB6's form format. An extension alone says nothing, since
+    /// <c>.cls</c> is also Apex's, OpenEdge's and LaTeX's (#7797).
+    /// </summary>
+    internal ContributedModuleText ReadModule(ContributedProjectType type, string path, byte[] bytes, Vb6TextEncoding? lastReadIn,
+        Vb6TextEncoding hostAnsi) => ContributedModuleText.Read(bytes, IsVb6File(type, path, bytes), lastReadIn, hostAnsi);
+
+    private bool IsVb6File(ContributedProjectType type, string path, byte[] bytes)
+    {
+        lock (_gate)
+            return memberFormats.Count > 0
+                && (ContributedModuleText.BeginsWithVb6Header(bytes)
+                    || memberFormats.Any(entry => entry.FormFormat is not null && entry.FormFormat == type.Type.FormFormat
+                        && entry.Modules.Any(kind => path.EndsWith("." + entry.Format.MemberExtension(kind), StringComparison.OrdinalIgnoreCase))));
+    }
+
+    /// <summary>
+    /// Whether a new module of <paramref name="project"/> can be made as VB6's: its type names VB6's form format, it has no modules
+    /// yet, or one of them is a VB6 file. Otherwise nothing says what a new file of its language looks like (#7797).
+    /// </summary>
+    internal bool MakesNewModules(ProjectDefinition project)
+    {
+        if (TypeThatOpened(project) is not { } type) return true;
+        lock (_gate)
+            // One opened with no VB6 type keeps the plain format, which can't name a new file.
+            return memberFormats.Count > 0 && project.Format is not PlainModuleFormat
+                && (memberFormats.Any(entry => entry.FormFormat is not null && entry.FormFormat == type.Type.FormFormat)
+                    || project.Modules.Count == 0 || project.Modules.Any(module => !module.IsPlainText));
+    }
 
     internal IProjectFileFormat? FindFormFormat(string id) => memberFormats.FirstOrDefault(entry =>
         entry.Forms && string.Equals(entry.FormFormat, id, StringComparison.Ordinal)).Format;
@@ -480,9 +515,8 @@ public sealed partial class ContributedProjects
                 throw new InvalidOperationException(
                     $"{origin.Title} contributes a project type for '{name}', which {taken.Title} reads.");
             }
-        // A format runs at every open, save, dirty check, recovery capture and close of the type's projects, which is more
-        // than an add-in has been trusted with so far, so for now only HexIDE's own types may bring one (#3411 slice 10b,
-        // and #4132 for opening it up).
+        // A format opens its project's files itself, so HexIDE couldn't keep a downloaded project from reaching another computer,
+        // nor tell the code-trust question what it refused. Only HexIDE's own types may bring one, and that's settled (#4132).
         if (type.Format is not null && !origin.IsFirstParty && reserved is null)
         {
             Log.Warning("Refused the project type {Title} from {Addin}: it has a format of its own, which only a first-party type may have",
@@ -624,10 +658,16 @@ public sealed partial class ContributedProjects
         project.ListedFolders = [.. content.Folders];
         project.ReferencesRead = true;
         project.SetReferences(content.References.Select(ToVbReference));
-        foreach (var component in content.Components)
-            project.AddObjectLine($"Object={{{component.Guid.ToString().ToUpperInvariant()}}}#{component.Major:x}.{component.Minor:x}#0; {component.FileName}");
 
         var problems = new List<string>();
+        foreach (var component in content.Components)
+        {
+            var guid = $"{{{component.Guid.ToString().ToUpperInvariant()}}}";
+            if (IsOnOneObjectLine(component))
+                project.AddObjectLine($"Object={guid}#{component.Major:x}.{component.Minor:x}#0; {component.FileName}");
+            else
+                problems.Add(string.Format(localization.GetString("Str.ContributedProject.ComponentRefused"), guid));
+        }
         var omitted = false;
         // UserControls first, as a .vbp's are: a form can hold them, so its read has to find them there. In order otherwise.
         foreach (var member in content.Members.OrderBy(member => member.Kind != AddinMemberKind.UserControl))
@@ -662,8 +702,8 @@ public sealed partial class ContributedProjects
                 writerWithOmissions.HasOmittedMembers = true;
         }
         // Its members are read and written by the format registered for their kind: VB6's, for an .rdproj of VB6 files
-        // (#3411 slice 10b-3). Its forms and its file stay its type's.
-        project.Format = FormatForMembers(project);
+        // (#3411 slice 10b-3), except each module that isn't one. Its forms and its file stay its type's.
+        project.Format = FormatForMembers(project) ?? PlainModuleFormat.Instance;
         return (project, problems);
     }
 
@@ -702,20 +742,25 @@ public sealed partial class ContributedProjects
         // for reading and editing, and nothing runs or instantiates it.
         var kind = member.Kind == AddinMemberKind.StandardModule ? ModuleKind.StandardModule : ModuleKind.ClassModule;
         var bytes = await ReadFile(member.Path);
-        var read = Vb6TextFile.ReadDocument(bytes, null, hostAnsi);
-        var name = NameOf(read.Text) ?? Path.GetFileNameWithoutExtension(member.Path);
+        var read = ReadModule(TypeThatOpened(project)!, member.Path, bytes, null, hostAnsi);
+        var name = (read.IsPlainText ? null : NameOf(read.Text)) ?? Path.GetFileNameWithoutExtension(member.Path);
         if (ProjectNaming.IsNameTaken(project, name))
             throw new MemberNameTakenException(string.Format(localization.GetString("Str.ContributedProject.NameTaken"),
                 Path.GetFileName(member.Path), name, project.Name));
         fileRead?.Invoke(member.Path, bytes);
-        var format = FormatForMembers(project);
-        var designerAsModule = format?.IsDesignerFile(read.Text) ?? false;
-        var (header, body) = designerAsModule || format is null ? ("", read.Text) : format.SplitModule(read.Text, kind);
+        var format = read.IsPlainText ? PlainModuleFormat.Instance : FormatForMembers(project) ?? PlainModuleFormat.Instance;
+        var designerAsModule = format.IsDesignerFile(read.Text);
+        var (header, body) = designerAsModule ? ("", read.Text) : format.SplitModule(read.Text, kind);
         var module = new ModuleDefinition(project, name, kind)
         {
             AbsolutePath = member.Path,
             TextEncoding = read.Encoding,
+            IsPlainText = format is PlainModuleFormat,
         };
+        if (read.IsPlainText && read.ByteForByte)
+            readProblems?.Add(string.Format(localization.GetString("Str.Dialog.SourceEncoding.ReadByteForByte"),
+                Path.GetFileName(member.Path), hostAnsi.CodePage));
+        if (read.IsUtf16) MarkUtf16(module, localization);
         if (designerAsModule)
             module.MarkUnfaithfulToSave(UnfaithfulSaveCause.DesignerFileAsModule,
                 $"{project.ContributorTitle} listed '{member.Path}' as a code module, but it is a designer file.");
@@ -724,6 +769,24 @@ public sealed partial class ContributedProjects
         project.AddModule(module);
         return module;
     }
+
+    // The line is one line, and its file is looked for by that name, so it can't be a second line, a folder or another computer (#7797).
+    private static bool IsOnOneObjectLine(AddinProjectComponent component) =>
+        component is { Major: >= 0 and <= ushort.MaxValue, Minor: >= 0 and <= ushort.MaxValue }
+        && ConfinedPath.IsFileName(component.FileName)
+        && !component.FileName.Any(c => char.IsControl(c) || c is '"' or '\u2028' or '\u2029');
+
+    /// <summary>Makes a module HexIDE can show and not write read-only, with the reason (#7797).</summary>
+    internal static void MarkUtf16(ModuleDefinition module, ILocalizationService localization) =>
+        module.MarkUnfaithfulToSave(UnfaithfulSaveCause.RefusedByFormat, string.Format(
+            localization.GetString("Str.ContributedProject.Utf16ReadOnly"), Path.GetFileName(module.AbsolutePath) ?? module.Name));
+
+    /// <summary>Why a module can't be edited or saved, in the user's language.</summary>
+    internal static string ReadOnlyReason(ModuleDefinition module, ILocalizationService localization) =>
+        module.UnfaithfulSaveCauses == UnfaithfulSaveCause.RefusedByFormat && module.UnfaithfulSaveReason is { } reason
+            ? reason
+            : string.Format(localization.GetString("Str.ContributedProject.DesignerModuleReadOnly"),
+                Path.GetFileName(module.AbsolutePath) ?? module.Name, module.Owner.ContributorTitle ?? module.Owner.Name);
 
     // Reads the text before the companion, as a .vbp's forms are: the text says how the companion divides.
     private async Task<object> AddDesignerFileAsync(ProjectDefinition project, AddinProjectMember member, Vb6TextEncoding hostAnsi,

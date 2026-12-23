@@ -175,7 +175,8 @@ public class WorkflowActionTests
     }
 
     // publish.yml pins its actions by commit, so a tag moved upstream can't reach the signing key (#4740) or anything else
-    // a release builds and uploads (#5853). Each commit is the release named beside it, of the reviewed major version,
+    // a release builds and uploads (#5853). So does every other job that holds a secret or can write (#7903, the test
+    // below). Each commit is the release named beside it, of the reviewed major version,
     // checked against the tag through GitHub's API, all four last on 2026-12-22. Bumping one means checking the new commit
     // the same way.
     private static readonly Dictionary<string, string> ReviewedCommits = new()
@@ -185,6 +186,37 @@ public class WorkflowActionTests
         ["actions/upload-artifact"] = "cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
         ["actions/download-artifact"] = "9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2",
     };
+
+    // An action earlier in a job can change what its later steps run, the one given the secret among them. A token can write
+    // only where a workflow says so, since this repository's default is read-only.
+    [Fact]
+    public void AJobThatHoldsASecretOrCanWritePinsItsActionsByCommit()
+    {
+        var holders = new List<string>();
+        foreach (var path in Directory.GetFiles(Path.Combine(RepoTree.Root(), ".github", "workflows"), "*.y*ml"))
+        {
+            // Without its comments, which may name a secret.
+            var workflow = Regex.Replace(File.ReadAllText(path).ReplaceLineEndings("\n"), @"(?m)^ *#.*\n", "");
+            var split = workflow.IndexOf("\njobs:\n", StringComparison.Ordinal);
+            split.Should().BePositive(path);
+            const string writes = @"(?m)^ *permissions:.*\bwrite|^ *[\w-]+: *write\b";
+            var everyJob = Regex.IsMatch(workflow[..split], writes) || Regex.IsMatch(workflow[..split], @"\bsecrets\b");
+            foreach (Match job in Regex.Matches(workflow[split..], @"(?ms)^  ([\w-]+):\n.*?(?=^  [\w-]+:|\z)"))
+            {
+                if (!everyJob && !Regex.IsMatch(job.Value, writes) && !Regex.IsMatch(job.Value, @"\bsecrets\b"))
+                    continue;
+                var name = $"{Path.GetFileName(path)}/{job.Groups[1].Value}";
+                holders.Add(name);
+                Regex.Matches(job.Value, @"(?m)^\s*(?:- )?uses:\s*(.+)$").Select(match => match.Groups[1].Value.Trim())
+                    .Where(action => !Regex.IsMatch(action, @"^[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$"))
+                    .Should().BeEmpty($"{name} holds a secret or can write, so a moved tag mustn't change what runs in it");
+            }
+        }
+
+        // A scan that found no such job would pass.
+        holders.Should().Contain(["mirror-oracle.yml/mirror", "compiler-beta-check.yml/check", "build.yml/guard-hygiene",
+            "publish.yml/sign-addins", "publish.yml/release"]);
+    }
 
     // A hung test otherwise holds its job for GitHub's six-hour default, and cancelling the job to free the queue
     // throws its log away, so nothing says which test hung. A step that times out ends the job normally, log kept.

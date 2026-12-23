@@ -635,6 +635,9 @@ public class VBArray
 
     public bool IsDefined => bounds.Count > 0;
 
+    /// <summary>Moves a new one-dimensional array's bounds to start at <paramref name="lower"/>, its elements unmoved.</summary>
+    internal void StartAt(int lower) => bounds[0] = (lower, lower + bounds[0].ubound - bounds[0].lbound);
+
     // A ParamArray's elements (#2462), each read and written through the argument it stands for while the call runs.
     private IByRefTarget[]? aliases;
 

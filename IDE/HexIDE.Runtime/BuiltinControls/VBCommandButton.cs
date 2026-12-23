@@ -24,16 +24,21 @@ public class VBCommandButton : Button
         set => SetValue(StyleProperty, value);
     }
 
+    // Alt and the caption's underlined letter: the control being left is asked first. The button has the focus in its Click, so a
+    // SetFocus there takes it on, and the focus events come after the Click (measured, #7947).
+    protected override void OnAccessKey(Avalonia.Interactivity.RoutedEventArgs e) => FocusMoves.ByUser(this, () =>
+    {
+        using (PressOrder.Hold())
+        {
+            Focus();
+            base.OnAccessKey(e);
+        }
+    });
+
     private ContentPresenter? captionPresenter;
     private ClassicBorderDecorator? buttonEdge;
 
-    /// <summary>Alt and a letter its caption marks. Click comes before the focus moves (measured, #7947).</summary>
-    protected override void OnAccessKey(Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        base.OnAccessKey(e);
-        Focus();
-    }
-
+    /// <summary>Alt and a letter its caption marks (<see cref="AvaloniaInterop.UserControlKeys"/>).</summary>
     internal void PressAccessKey() => OnAccessKey(new Avalonia.Interactivity.RoutedEventArgs());
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)

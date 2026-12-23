@@ -7,6 +7,8 @@ public enum OptionKind
     Text,
     /// <summary>A publisher or intermediate id, as <c>PublisherId.IsValid</c> accepts.</summary>
     PublisherId,
+    /// <summary>An add-in's id, as <c>PackageId.IsValid</c> accepts.</summary>
+    PackageId,
     /// <summary>A name users see, as the packer's display-name rule accepts.</summary>
     DisplayName,
     /// <summary>A comma-separated list of namespaces, each one a publisher may be issued.</summary>
@@ -69,7 +71,7 @@ public static class PackerCommands
             new("src", OptionKind.ExistingFolder, "the folder holding the add-in's built files", Required: true),
             new("entry", OptionKind.FileInSource, "the add-in's main .dll, inside --src", Required: true,
                 SuggestOnlyDll: true),
-            new("id", OptionKind.Text, "the add-in's id, such as com.acme.tools", Required: true),
+            new("id", OptionKind.PackageId, "the add-in's id, such as com.acme.tools", Required: true),
             new("title", OptionKind.Text, "the add-in's name, as users see it", Required: true),
             new("version", OptionKind.Text, "the add-in's version, such as 1.0.0", Required: true),
             new("trust", OptionKind.TrustFolder,

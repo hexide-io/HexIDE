@@ -27,6 +27,19 @@
             <Setter Property="Padding" Value="4,2" />
             <Setter Property="MinHeight" Value="0" />
         </Style>
+        <!-- A row paints its own cells over whatever its list item draws, so its name cell shows the selection, as VB6's does. -->
+        <Style Selector="Border.propertyName">
+            <Setter Property="Background" Value="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}" />
+        </Style>
+        <Style Selector="Border.propertyName.readOnly > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static commonControls:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected Border.propertyName">
+            <Setter Property="Background" Value="{DynamicResource {x:Static commonControls:SystemColors.HighlightBrushKey}}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected Border.propertyName > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static commonControls:SystemColors.HighlightTextBrushKey}}" />
+        </Style>
     </UserControl.Styles>
     <UserControl.Resources>
         <!-- The box beside each category: '-' while it is open and '+' while it is closed, as VB6's categorized view draws it.
@@ -77,7 +90,7 @@
                         <ColumnDefinition Width="*" SharedSizeGroup="Value" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Border Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}">
+                    <Border Classes="propertyName">
                         <TextBlock Text="{Binding Name}" Margin="2,0,0,0" />
                     </Border>
                     <Border
@@ -108,9 +121,8 @@
                         <ColumnDefinition Width="1" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Border Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}">
-                        <TextBlock Text="{CompiledBinding Name}" Margin="2,0,0,0"
-                                   Foreground="{DynamicResource {x:Static commonControls:SystemColors.GrayTextBrushKey}}" />
+                    <Border Classes="propertyName readOnly">
+                        <TextBlock Text="{CompiledBinding Name}" Margin="2,0,0,0" />
                     </Border>
                     <Border Grid.Column="1" Background="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}" />
                     <TextBlock Grid.Column="2" Text="{CompiledBinding Value}" Margin="2,0,0,0"

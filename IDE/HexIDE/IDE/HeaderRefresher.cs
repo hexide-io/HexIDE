@@ -187,7 +187,7 @@ public sealed class HeaderRefresher : IHeaderRefresher, IDisposable
                 ApplyHeader(designer, header);
             else if (header is not null && document.Module is { } module)
             {
-                var current = ProjectFormats.Of(module.Owner).CodePrefix(module);
+                var current = ProjectFormats.Of(module.Owner, module).CodePrefix(module);
                 module.RecordOriginalHeader(header);
                 if (editor is null)
                     ShiftMarks(document, current, header);
@@ -230,10 +230,10 @@ public sealed class HeaderRefresher : IHeaderRefresher, IDisposable
 
         if (document.Module is { } module)
         {
-            if (ProjectFormats.Of(module.Owner) is { } own && own.PrefixCarriesName(module))
-                RetargetCode(module.Owner, module.Code, name, module.UpdateCode, moduleLevel: true, prefix: own.CodePrefix(module));
+            if (ProjectFormats.Of(module.Owner, module) is { } own && own.PrefixCarriesName(module))
+                RetargetCode(module.Owner, module.Code, name, module.UpdateCode, module, moduleLevel: true, prefix: own.CodePrefix(module));
             else
-                RetargetCode(module.Owner, module.Code, name, module.UpdateCode);
+                RetargetCode(module.Owner, module.Code, name, module.UpdateCode, module);
         }
         else if (document.Form is { } form)
         {
@@ -242,16 +242,16 @@ public sealed class HeaderRefresher : IHeaderRefresher, IDisposable
 
         if (EditorFor(document) is { } editor)
         {
-            if (document.Module is { } headed && ProjectFormats.Of(headed.Owner) is { } own && own.PrefixCarriesName(headed))
+            if (document.Module is { } headed && ProjectFormats.Of(headed.Owner, headed) is { } own && own.PrefixCarriesName(headed))
                 editor.RefreshPrefix(own.CodePrefix(headed));
             editor.RetargetVbName(name);
         }
     }
 
-    private void RetargetCode(ProjectDefinition project, string code, string name, Action<string> update, bool moduleLevel = false,
-        string prefix = "")
+    private void RetargetCode(ProjectDefinition project, string code, string name, Action<string> update,
+        ModuleDefinition? module = null, bool moduleLevel = false, string prefix = "")
     {
-        if (ProjectFormats.WriterOf(project)?.NameRewrite(prefix + code, prefix.Length, name, moduleLevel) is { } change)
+        if (ProjectFormats.WriterOf(project, module)?.NameRewrite(prefix + code, prefix.Length, name, moduleLevel) is { } change)
             update(TextChanges.Apply(code, [new HexIDE.Language.TextChange(change.Offset - prefix.Length, change.Length, change.Text)]));
     }
 

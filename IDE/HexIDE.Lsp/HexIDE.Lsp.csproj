@@ -15,6 +15,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\Shared\ToolStart.cs" Link="Shared\ToolStart.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="StreamJsonRpc" />
         <!-- Direct references to pin above vulnerable transitive versions pulled in by StreamJsonRpc:
              Nerdbank.MessagePack < 1.1.62 is affected by GHSA-2cwq-pwfr-wcw3; 1.1.62 is patched.

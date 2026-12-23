@@ -125,10 +125,13 @@ internal static class ContainerRuntimeHarness
         // outcome worth having.
     }
 
-    internal static async Task<List<Vb6Value>> Run(ModuleExecutionContext ctx, ExecutionEnvironment env, string code, EventPump? events = null)
+    internal static async Task<List<Vb6Value>> Run(ModuleExecutionContext ctx, ExecutionEnvironment env, string code, EventPump? events = null, AppInfo? appInfo = null)
     {
         var debug = new List<Vb6Value>();
-        await new BasicInterpreter(new CaptureLib(debug), ctx, env, code) { Events = events }.Execute();
+        var interpreter = new BasicInterpreter(new CaptureLib(debug), ctx, env, code) { Events = events };
+        if (appInfo is not null)
+            interpreter.SetAppInfo(appInfo);
+        await interpreter.Execute();
         return debug;
     }
 

@@ -27,14 +27,14 @@ public class CaptionAccessKeyRunTests
     private static string Button(int tab, string caption = "", string name = "Cmd", string extra = "") =>
         Block("VB.CommandButton", name, tab, extra: $"Caption = \"{caption}\"\n{extra}");
 
-    private static Run Form(string blocks)
+    private static Run Form(string blocks, string validate = "")
     {
         // Every control the form holds logs its own events, whichever are there.
         var code = string.Concat(new[] { Start, "T1", "T2", "Cmd", "Cmd2", "Chk" }.SelectMany(name =>
             new[] { "Click", "GotFocus", "LostFocus" }.Where(ev => ev != "Click" || name[0] == 'C')
                 .Select(ev => blocks.Contains($" {name}\n")
                     ? $"Private Sub {name}_{ev}()\nDebug.Print \"{name}_{ev}\"\nEnd Sub\n" : "")));
-        var run = new Run("", blocks: blocks, formCode: code);
+        var run = new Run("", blocks: blocks, formCode: code + validate);
         run.Named(Start).Focus();
         run.Lib.Printed.Clear();
         return run;
@@ -208,6 +208,43 @@ public class CaptionAccessKeyRunTests
         run.Named(Start).IsFocused.Should().BeTrue();
         run.Key(AvaloniaKey.N, KeyModifiers.Alt);
         run.Named("T1").IsFocused.Should().BeTrue();
+        Log(run).Should().Equal("Start_LostFocus", "T1_GotFocus");
+    }
+
+    public static TheoryData<string, string, string[]> Asking() => new()
+    {
+        { "a Label's, to a TextBox", Label(1) + Text("T1", 2), ["Start_LostFocus", "T1_GotFocus"] },
+        { "a Frame's, to the TextBox in it", Block("VB.Frame", "Frame1", 1, Text("T1", 2), "Caption = \"&N\""), ["Start_LostFocus", "T1_GotFocus"] },
+        { "a Label's, to a CommandButton", Label(1) + Button(2, "Plain"), ["Cmd_Click", "Start_LostFocus", "Cmd_GotFocus"] },
+        { "a Label's, to a CheckBox", Label(1) + Block("VB.CheckBox", "Chk", 2, extra: "Caption = \"Plain\""), ["Chk_Click", "Start_LostFocus", "Chk_GotFocus"] },
+        { "a CommandButton's own", Button(1, "&N"), ["Cmd_Click", "Start_LostFocus", "Cmd_GotFocus"] },
+        { "a CheckBox's own", Block("VB.CheckBox", "Chk", 1, extra: "Caption = \"&N\""), ["Chk_Click", "Start_LostFocus", "Chk_GotFocus"] },
+        { "two that share it", Button(1, "&N") + Button(2, "&N", "Cmd2"), ["Start_LostFocus", "Cmd_GotFocus"] },
+    };
+
+    // The oracle page about Validate has Alt and a Label's, a Frame's, a CommandButton's and a CheckBox's letter: Validate first, and
+    // nothing for the target when it cancels. A Label before a button, and two that share a letter, put that together with #7908's rows.
+    [AvaloniaTheory]
+    [MemberData(nameof(Asking))]
+    public void A_letter_asks_Validate_once_and_first_and_does_nothing_when_it_cancels(string what, string blocks, string[] allowed)
+    {
+        foreach (var cancel in new[] { false, true })
+        {
+            using var run = Form(Text(Start, 0) + blocks,
+                $"Private Sub Start_Validate(Cancel As Boolean)\nDebug.Print \"Start_Validate\"\nCancel = {cancel}\nEnd Sub\n");
+            run.Key(AvaloniaKey.N, KeyModifiers.Alt);
+            string[] rest = cancel ? [] : allowed;
+            Log(run).Should().Equal(["Start_Validate", .. rest], $"{what}, Cancel {cancel}");
+            run.Named(Start).IsFocused.Should().Be(cancel, what);
+        }
+    }
+
+    [AvaloniaFact]
+    public void A_letter_asks_nothing_on_the_way_to_a_control_whose_CausesValidation_is_False()
+    {
+        using var run = Form(Text(Start, 0) + Label(1) + Text("T1", 2, "CausesValidation = 0"),
+            "Private Sub Start_Validate(Cancel As Boolean)\nDebug.Print \"Start_Validate\"\nCancel = True\nEnd Sub\n");
+        run.Key(AvaloniaKey.N, KeyModifiers.Alt);
         Log(run).Should().Equal("Start_LostFocus", "T1_GotFocus");
     }
 

@@ -206,6 +206,25 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     internal static bool IsLateBound(Vb6Value value) =>
         value.HeldAsVariant || string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// What a member that a class or a form doesn't have raises. Late-bound, VB6 finds that out as the statement runs, and
+    /// raises 438, which On Error traps (#7910). Early-bound it's VB6's compile error, which is <paramref name="earlyBound"/>.
+    /// </summary>
+    internal static Exception NoSuchMember(Vb6Value receiver, ParserRuleContext ctx, Exception earlyBound) =>
+        IsLateBound(receiver)
+            ? new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod)
+            : earlyBound;
+
+    /// <summary>
+    /// The same for a store or a call. Early-bound, it's the compile error for a class, which HexIDE knows all the members of.
+    /// It stays 461, which On Error traps, for a form or a reference whose declared type isn't known.
+    /// </summary>
+    internal static Exception NoSuchMember(Vb6Value receiver, VbObject instance, string name, ParserRuleContext ctx) =>
+        NoSuchMember(receiver, ctx, instance.ClassDef is { Kind: InterpreterModuleKind.Class, HostedControl: false }
+                && string.Equals(receiver.DeclaredAs, instance.ClassName, StringComparison.OrdinalIgnoreCase)
+            ? new VBMethodOrDataMemberNotFoundException(name, receiver.Type)
+            : new VBRunTimeException(ctx, VBStandardError.MethodOrDataMemberNotFound, name));
+
     // Giving a class instance arguments calls its default member (#4606, #4747).
     internal async Task<Vb6Value> CallDefaultMember(Vb6Value value, List<CallArg> args,
         ParserRuleContext ctx, Stack<List<Vb6Value>>? frames, ExpressionExecutor indexer, bool fromVariable = false)
@@ -1477,7 +1496,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // (#880). Set after every module's pre-pass, which is what lists them.
         foreach (var m in Modules.All)
             m.ModuleEnv.ProjectNames = ProjectNames.For(m, Modules.All);
+        ProjectExports = ProjectNames.For(null, Modules.All);
     }
+
+    /// <summary>What <c>Project1.G</c> can name: every module's exports, whoever is asking.</summary>
+    internal ProjectNames? ProjectExports { get; private set; }
 
     private static bool HasRequiredParameter(ProcedureInfo procedure) =>
         procedure.Parameters.Any(p => !p.Optional && !p.ParamArray);
@@ -1565,6 +1588,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // What a module's #If can name besides its own #Consts: the project's arguments and the built-ins (#1112).
     private readonly CompilationConstants compilationConstants;
     private readonly bool compileOnDemand;
+    private readonly List<HexIDE.IDE.DeferredProcedure> deferredProcedures = [];
+
+    /// <summary>
+    /// The procedures that don't parse and wait for their first call (#7204), module by module as the program was built. The
+    /// constructor parses every module, so this is complete once it returns.
+    /// </summary>
+    internal IReadOnlyList<HexIDE.IDE.DeferredProcedure> DeferredProcedures => deferredProcedures;
     internal VbaBitness VbaBitness => compilationConstants.VbaBitness;
     internal bool IsVba64 => VbaBitness == VbaBitness.Bit64;
 
@@ -1590,7 +1620,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         };
         var source = ConditionalCompiler.Preprocess(moduleCode, compilationConstants, name).Text;
         pp.Visit(compileOnDemand ? ParseOnDemand(source, name, pp) : Parse(source, name));
-        if (compileOnDemand && ProcedureDeferred is { } report)
+        if (compileOnDemand)
         {
             foreach (var procedure in pp.Procedures.Values)
                 Report(procedure);
@@ -1606,7 +1636,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 if (procedure?.DeferredCompile?.Error is not { } error)
                     return;
                 var member = procedure.Accessor is { } accessor ? $"{procedure.Name}({accessor})" : procedure.Name;
-                report(name, member, procedure.Declaration!.Start.Line, error.Line, error.Message);
+                var declared = procedure.Declaration!.Start.Line;
+                deferredProcedures.Add(new HexIDE.IDE.DeferredProcedure(member, error.Message, new HexIDE.IDE.ErrorLocation(name, error.Line ?? declared)));
+                ProcedureDeferred?.Invoke(name, member, declared, error.Line, error.Message);
             }
         }
         return new ModuleInfo(name, kind, pp, env)
@@ -2575,6 +2607,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 }
             }
             await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies);
+            var returnsEnum = proc.IsFunction && proc.ReturnUdtTypeName is { } named && !named.Contains('.')
+                && !Types.ContainsKey(named) && TryResolveEnum(named, owner, out _);
+            var scalarEnumReturn = returnsEnum && !proc.ReturnType.IsArray;
             // The return slot is typed as the declaration says, so a failed store is raised inside the Function,
             // where its own handler traps it (measured, #1444).
             var checkedArrayReturn = proc.CheckedArrayReturn;
@@ -2582,11 +2617,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 await EnsureTypeBounds(returnedDef);
             if (proc.IsFunction)
             {
-                var seed = SeedReturnValue(proc);
+                var seed = SeedReturnValue(proc, scalarEnumReturn);
                 if (proc.ReturnType.IsArray && seed.Value is VBArray { ElementType: var element } && element == Vb6Value.ValueType.Object)
                     checkedArrayReturn = seed.Type;
                 ExecutionContext.AllocVariable(callee, proc.Name, seed,
-                    proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType) ? proc.ReturnType : null);
+                    scalarEnumReturn ? Vb6Value.ValueType.Long
+                        : proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType) ? proc.ReturnType : null);
                 if (!proc.ReturnType.IsArray)
                     ExecutionContext.SetReceiverReadView(callee, proc.Name, DeclaredReceiverView(proc.ReturnUdtTypeName));
                 hasReturnSlot = true;
@@ -2601,6 +2637,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     IsEntry = isEntry,
                     Accessor = proc.Accessor,
                     VariantReturn = proc.IsFunction && proc.ReturnsVariant && !proc.ReturnsObject,
+                    ArrayReturn = proc.IsFunction && proc.ReturnType.IsArray,
                     Statics = me?.Value is VbObject instance ? instance.Statics ??= new StaticLocals() : ExecutionContext.State.ModuleStatics,
                 };
                 // Debugger call stack + depth: push before running, remove THIS executor after (by identity, not
@@ -2652,15 +2689,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 ret = ExecutionContext.TryGetVariable(callee, proc.Name, out var rv)
                     // Coerce the function's value to its declared return type (banker's round + range-check).
                     ? (proc.Body is { } body && VbNumeric.IsCoreNumeric(proc.ReturnType) ? VbNumeric.Narrow(rv, proc.ReturnType, body) : rv)
-                    : SeedReturnValue(proc);
+                    : SeedReturnValue(proc, scalarEnumReturn);
             // A Function or Property Get declared as a scalar or an Enum returns a typed value, and an untyped, Variant or
             // Object one a Variant's (measured: #987, `F() * 7000` with `F` As Integer returning 5 is 6, and `FV() * 7000`
             // is 35000; #1005, `GetColor()` As an Enum is a typed Long, and `GetObj().P` As Object is late-bound). A class,
             // UDT, array or Collection return keeps its value; a project class return reads through its declared view (#4601).
             if (ret is { } returned)
-                ret = proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType) ? returned.AsFixedType()
-                    : proc.ReturnUdtTypeName is { } named && !named.Contains('.') && !Types.ContainsKey(named)
-                      && TryResolveEnum(named, owner, out _) ? returned.AsFixedType()
+                ret = returnsEnum || proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType)
+                    ? returned.AsFixedType()
                     : proc.ReturnUdtTypeName is { } className && ProjectClassFor(className) is { } declaredClass
                         ? returned.ViewedAs(declaredClass.Name)
                     : proc.ReturnsVariant ? returned.AsVariant()
@@ -2768,8 +2804,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// raising 424. Other named objects and scalar aliases start as Dim does (#4622); everything else uses
     /// the primitive default. (An Enum/class return name isn't in
     /// <c>Types</c>, so each must be checked before the fallback.)</summary>
-    private Vb6Value SeedReturnValue(ProcedureInfo proc)
-        => proc.ReturnUdtTypeName is { } rn
+    private Vb6Value SeedReturnValue(ProcedureInfo proc, bool scalarEnumReturn)
+        => scalarEnumReturn ? new Vb6Value(0L)
+            : proc.ReturnUdtTypeName is { } rn
             ? (Types.ContainsKey(rn) ? Vb6Value.NewUdt(NewUdt(rn))
                 : Enums.ContainsKey(rn) ? new Vb6Value(0L)
                 : Modules.TryGet(rn, out var rc) && rc.Kind == InterpreterModuleKind.Class

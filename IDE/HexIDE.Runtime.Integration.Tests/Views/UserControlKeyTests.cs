@@ -38,6 +38,8 @@ public partial class UserControlKeyTests
         }
         public Task<HexIDE.IDE.MessageBoxResult> MsgBox(string text, string? caption, HexIDE.IDE.MessageBoxButtons buttons, HexIDE.IDE.MessageBoxIcon icon) => throw new NotImplementedException();
         public Task<string?> InputBox(string prompt, string? title, string defaultText) => throw new NotImplementedException();
+        internal HexIDE.IDE.VbFileDialogAnswer? FileAnswer;
+        public Task<HexIDE.IDE.VbFileDialogAnswer?> ShowFileDialog(HexIDE.IDE.VbFileDialogRequest request) => Task.FromResult(FileAnswer);
     }
 
     internal sealed class RunWindow : Window, IModuleExecutionRoot, IFormView
@@ -67,13 +69,13 @@ public partial class UserControlKeyTests
         internal readonly List<VBCompileErrorException> CompileErrors = [];
         internal readonly List<VBRunTimeException> RunTimeErrors = [];
         internal Control Named(string name) => Window.GetLogicalDescendants().OfType<Control>().Single(c => VBProps.GetName(c) == name);
-        internal Run(string settings, string formCode = "", string controlCode = "", string child = "", bool plain = false, string? blocks = null, bool activate = false, string formSettings = "", IReadOnlyDictionary<int, byte[]>? frxBlobs = null, string controlName = "Dial", string? innerCode = null, string formType = "VB.Form")
-            : this(BuildForm(settings, formCode, controlCode, child, plain, blocks, formSettings, frxBlobs, controlName, innerCode, formType), activate)
+        internal Run(string settings, string formCode = "", string controlCode = "", string child = "", bool plain = false, string? blocks = null, bool activate = false, string formSettings = "", IReadOnlyDictionary<int, byte[]>? frxBlobs = null, string controlName = "Dial", string? innerCode = null, string formType = "VB.Form", string? outerSettings = null)
+            : this(BuildForm(settings, formCode, controlCode, child, plain, blocks, formSettings, frxBlobs, controlName, innerCode, formType, outerSettings), activate)
         {
         }
 
         private static FormDefinition BuildForm(string settings, string formCode, string controlCode, string child, bool plain,
-            string? blocks, string formSettings, IReadOnlyDictionary<int, byte[]>? frxBlobs, string controlName, string? innerCode, string formType)
+            string? blocks, string formSettings, IReadOnlyDictionary<int, byte[]>? frxBlobs, string controlName, string? innerCode, string formType, string? outerSettings)
         {
             var project = new ProjectDefinition(VBProjectType.EXE, "P");
             var registry = new Dictionary<string, ComponentBaseClass>();
@@ -92,6 +94,8 @@ public partial class UserControlKeyTests
             if (innerCode is not null)
                 AddControl("Inner", "", innerCode);
             AddControl(controlName, settings, controlCode);
+            if (outerSettings is not null)
+                AddControl("Outer", outerSettings, "");
             if (plain)
                 AddControl("Plain", "", controlCode);
             var form = new FormDeserializer().Deserialize(project,
@@ -238,6 +242,22 @@ public partial class UserControlKeyTests
         using var run = new Run("");
         var act = () => run.Context.Interpreter!.NewObject("Dial");
         await act.Should().ThrowAsync<VBCompileErrorException>().WithMessage("*User-defined type not defined*");
+    }
+
+    // Validate is asked before a move, and a control that is refused gets no event (measured, #7947). That its AccessKeyPress is one of
+    // those is reasoned: no UserControl's access key was among the measured moves.
+    [AvaloniaTheory]
+    [InlineData("False", "Validate", "113")]
+    [InlineData("True", "Validate")]
+    public void Validate_is_asked_before_a_controls_AccessKeyPress(string cancel, params string[] printed)
+    {
+        using var run = new Run("AccessKeys = \"q\"", controlCode:
+            "Private Sub UserControl_AccessKeyPress(KeyAscii As Integer)\nDebug.Print CStr(KeyAscii)\nEnd Sub\n",
+            formCode: $"Private Sub Text1_Validate(Cancel As Boolean)\nDebug.Print \"Validate\"\nCancel = {cancel}\nEnd Sub\n");
+        run.Named("Text1").Focus();
+        run.Key(Avalonia.Input.Key.Q, KeyModifiers.Alt);
+        run.Lib.Printed.Select(v => v.Value?.ToString()).Should().Equal(printed);
+        run.Named("uc1").IsFocused.Should().Be(cancel == "False");
     }
 
     // VB6 SP6 native/p-code: #1631, issuecomment-6425849231.

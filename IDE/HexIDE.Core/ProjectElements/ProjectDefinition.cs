@@ -18,6 +18,7 @@ public partial class ProjectDefinition : INotifyPropertyChanged
 
     private FormDefinition? startupForm;
     private bool startsAtSubMain;
+    private bool subMainIsImplied;
     private string? absolutePath;
     private string name;
     private string description = "";
@@ -40,7 +41,7 @@ public partial class ProjectDefinition : INotifyPropertyChanged
         set
         {
             // The two are mutually exclusive: a project starts at a form OR at Sub Main, never both.
-            if (value is not null) startsAtSubMain = false;
+            if (value is not null) startsAtSubMain = subMainIsImplied = false;
             SetField(ref startupForm, value);
         }
     }
@@ -58,7 +59,8 @@ public partial class ProjectDefinition : INotifyPropertyChanged
     ///
     /// <para>
     /// The third state VB6 allows — <c>Startup="(None)"</c> — needs no flag of its own: it is simply
-    /// neither, which is what a project with no matching form and this false already means.
+    /// neither, which is what a project with no matching form and this false already means. In a Standard EXE with a
+    /// <c>Sub Main</c>, VB6 starts there all the same: see <see cref="SubMainIsImplied"/>.
     /// </para>
     /// </remarks>
     public bool StartsAtSubMain
@@ -67,7 +69,24 @@ public partial class ProjectDefinition : INotifyPropertyChanged
         set
         {
             if (value) startupForm = null;
+            if (value != startsAtSubMain) subMainIsImplied = false;
             SetField(ref startsAtSubMain, value);
+        }
+    }
+
+    /// <summary>
+    /// Whether the project starts at <c>Sub Main</c> only because its file names nothing that can start, by a <c>Startup=</c>
+    /// line that names no form of the project, or by none in a project with no form (#8012). Nobody chose it, so a save
+    /// keeps the file's own line, or its lack of one, for as long as that still means <c>Sub Main</c>.
+    /// </summary>
+    /// <remarks>Setting it true makes <see cref="StartsAtSubMain"/> true. Choosing another startup object clears it.</remarks>
+    public bool SubMainIsImplied
+    {
+        get => subMainIsImplied;
+        set
+        {
+            if (value) StartsAtSubMain = true;
+            subMainIsImplied = value;
         }
     }
 
@@ -291,7 +310,12 @@ public partial class ProjectDefinition : INotifyPropertyChanged
     public IReadOnlyList<RefusedPath> RefusedMembers => refusedMembersView ??= refusedMembers.AsReadOnly();
 
     /// <summary>Records a member the load refused, as the project's file wrote it and where that leads, joined by text alone.</summary>
-    public void RecordRefusedMember(string written, string where) => refusedMembers.Add(new RefusedPath(written, where));
+    public void RecordRefusedMember(string written, string where)
+    {
+        refusedMembers.Add(new RefusedPath(written, where));
+        // One recorded on a project already open holds it from here on, and a language server may have been told about it (#7906).
+        OnPropertyChanged(nameof(RefusedMembers));
+    }
 
     // The folder those lines, and each related document's original line, name their files relative to: the folder of
     // the project file they were read from. It stays put when the project file moves, so a Save As to another folder

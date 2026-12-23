@@ -2,6 +2,7 @@ using System.Diagnostics;
 using HexIDE.Processes;
 using Microsoft.Extensions.Logging;
 using StreamJsonRpc;
+using HexIDE.Shared;
 
 namespace HexIDE.Lsp;
 
@@ -114,7 +115,18 @@ public sealed class StdioProcessLspTransport : ILspTransport
         // setting VB6_LSP_DEBUG_PROXY=1, which relaunched the server underneath a byte-forwarding process
         // that logged every frame to its own stderr. The protocol inspector reads the same traffic from
         // inside this client and reads strictly more of it — see docs/lsp-client.md.
-        string fileName = serverInfo.FileName;
+        string fileName;
+        try
+        {
+            // Found first, so nothing below looks for a bare name in a current folder.
+            fileName = ToolStart.Find(serverInfo.FileName);
+        }
+        catch (ToolStartException refused)
+        {
+            LastFailure = $"could not start '{serverInfo.FileName}': {refused.Message}";
+            _logger.LogError("[{Server}] {Failure}.", _serverId, LastFailure);
+            return Task.FromResult<IJsonRpcMessageHandler?>(null);
+        }
         string arguments = serverInfo.Arguments;
         var argumentList = serverInfo.ArgumentList?.ToList();
 
@@ -140,15 +152,15 @@ public sealed class StdioProcessLspTransport : ILspTransport
             {
                 const UnixFileMode anyExecute =
                     UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
-                apphostIsExecutable = File.Exists(serverInfo.FileName)
-                    && (File.GetUnixFileMode(serverInfo.FileName) & anyExecute) != 0;
+                apphostIsExecutable = File.Exists(fileName)
+                    && (File.GetUnixFileMode(fileName) & anyExecute) != 0;
             }
             catch (IOException) { /* unreadable mode — fall through to the dotnet host */ }
             catch (UnauthorizedAccessException) { /* ditto */ }
 
             if (!apphostIsExecutable)
             {
-                var dll = Path.ChangeExtension(serverInfo.FileName, ".dll");
+                var dll = Path.ChangeExtension(fileName, ".dll");
                 if (File.Exists(dll))
                 {
                     arguments = string.IsNullOrEmpty(serverInfo.Arguments) ? $"\"{dll}\"" : $"\"{dll}\" {serverInfo.Arguments}";
@@ -162,26 +174,23 @@ public sealed class StdioProcessLspTransport : ILspTransport
             }
         }
 
-        _process = new Process
+        ProcessStartInfo startInfo;
+        try
         {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = fileName,
-                Arguments = argumentList is null ? arguments : "",
-                WorkingDirectory = WorkingDirectory(),
-                UseShellExecute = false,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-            },
-            EnableRaisingEvents = true
-        };
+            startInfo = ToolStart.Info(fileName, arguments, argumentList, WorkingDirectory(),
+                serverInfo.Environment?.Select(variable => KeyValuePair.Create(variable.Key, (string?)variable.Value)));
+        }
+        catch (ToolStartException refused)
+        {
+            LastFailure = $"could not start '{fileName}': {refused.Message}";
+            _logger.LogError("[{Server}] {Failure}.", _serverId, LastFailure);
+            return Task.FromResult<IJsonRpcMessageHandler?>(null);
+        }
+        startInfo.RedirectStandardInput = true;
+        startInfo.RedirectStandardOutput = true;
+        startInfo.RedirectStandardError = true;
+        _process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
 
-        if (argumentList is not null)
-            foreach (var argument in argumentList) _process.StartInfo.ArgumentList.Add(argument);
-        if (serverInfo.Environment is not null)
-            foreach (var (key, value) in serverInfo.Environment) _process.StartInfo.Environment[key] = value;
 
         _process.ErrorDataReceived += (_, e) =>
         {

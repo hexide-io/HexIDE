@@ -207,6 +207,7 @@ can't undo a revocation an earlier one made. `sign-revocations` refuses one, bef
 - its `issuedUtc` isn't a time, so it couldn't be told from an older list;
 - an entry could never match: an id HexIDE wouldn't accept, a build hash that isn't 64 hex digits, or a key fingerprint
   that isn't;
+- its `issuedUtc` is more than a day ahead of this computer's clock, so check the clock if it's refused wrongly;
 - it is over 4 MiB, the most HexIDE will fetch;
 - it has a field this packer doesn't know, such as a misspelt set.
 
@@ -215,6 +216,16 @@ pass, as HexIDE does.
 
 **Change `issuedUtc` whenever the list changes.** HexIDE takes only a newer list, and reports a failed check for a list
 that has the same time but different entries, or an older time than the one it holds.
+
+## An add-in's id
+
+`pack --id` takes one to four parts separated by dots, such as `com.acme.tools`, at most 100 characters in all. Each part:
+- starts with a letter, and holds only `a` to `z` in lower case, `0` to `9` and `-`;
+- is at most 40 characters;
+- isn't a name Windows keeps for a device, such as `con` or `com1`.
+
+`pack` refuses any other id before it reads a key or writes a file, and says which part is wrong. Choose the id with care, because
+what HexIDE remembers about an add-in, such as the launch a project starts with, is kept under it.
 
 ## Replacing package output
 

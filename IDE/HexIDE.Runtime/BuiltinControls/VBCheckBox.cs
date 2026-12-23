@@ -25,13 +25,17 @@ public class VBCheckBox : CheckBox
         set => SetValue(ValueProperty, value);
     }
 
-    /// <summary>Alt and a letter its caption marks. Click comes before the focus moves (measured, #7947).</summary>
-    protected override void OnAccessKey(Avalonia.Interactivity.RoutedEventArgs e)
+    // As a CommandButton's: it has the focus in its Click, and the focus events come after (measured, #7947).
+    protected override void OnAccessKey(Avalonia.Interactivity.RoutedEventArgs e) => AvaloniaInterop.FocusMoves.ByUser(this, () =>
     {
-        base.OnAccessKey(e);
-        Focus();
-    }
+        using (AvaloniaInterop.PressOrder.Hold())
+        {
+            Focus();
+            base.OnAccessKey(e);
+        }
+    });
 
+    /// <summary>Alt and a letter its caption marks (<see cref="AvaloniaInterop.UserControlKeys"/>).</summary>
     internal void PressAccessKey() => OnAccessKey(new Avalonia.Interactivity.RoutedEventArgs());
 
     protected override void OnClick()

@@ -336,7 +336,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // a prefix is always restored when code is sent alone.
             if (HexIDE.IDE.DocumentContent.LeftOutLeadingRegion(document, content) is { } omitted)
             {
-                restoredHeader = HexIDE.IDE.ProjectFormats.RulesOf(document.Project)?.DescribeRegions(omitted.Text.Text, omitted.Text.PrefixLength, [omitted.Region])
+                restoredHeader = HexIDE.IDE.ProjectFormats.RulesOf(document.Project, document.Module)?.DescribeRegions(omitted.Text.Text, omitted.Text.PrefixLength, [omitted.Region])
                     ?? "read-only text";
             }
             editNote = ctx.ProjectRunnerService.CodeEditNote(edit: true);
@@ -865,7 +865,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 // The class's own words, quoted and attributed, so a reply never passes them off as the IDE's (#5747 review).
                 if (pageRefusal is not null)
                     return (null, null, $"{PropertyText.AddressedName(control)}'s class refuses to switch its page. "
-                        + $"Nothing was changed. It says: \"{pageRefusal}\"");
+                        + $"Nothing was changed. It says: \"{DesignerClassCalls.Quotable(pageRefusal)}\"");
                 if (DesignerClassCalls.PageCount(control) is not { } pageCount)
                     return (null, null, $"{PropertyText.AddressedName(control)}'s class failed giving its page count, so "
                         + "its page isn't switched here. Nothing was changed.");
@@ -1371,7 +1371,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "run_project")]
-    [Description("Follows F5's startup choice. With an installed make-and-start choice and no named runner, it refuses and gives the menu path. Where F5 would ask which runner, it lists them and starts nothing, and 'runner' picks one for this start only. The reply names the runner. Returns an error if no project is loaded, if it is already running, or if no run engine runs it (the error says what can). In the IDE, it also reports a start that never becomes a run: a syntax error in the startup form or in any standard or class module (the error names the module; many inside a procedure's body instead let the run start, each raised at its procedure's first call in the error dialog, whose Debug pauses on the procedure's declaration line, so a run that never calls the procedure never meets its error), no startup form, a Sub Main project with no usable or with two Sub Mains, a startup form that cannot be built, or a declaration that cannot be loaded — in those cases nothing is running, the IDE has opened a runtime-error dialog, and get_last_runtime_error returns the same text. step_into, step_over, step_out and run_to_cursor report a failed start from idle the same way. The reply's 'note' says, after up to 2 s, whether it paused, is running, or ended. For runs in the IDE, a pause names the module and the line, counted from the top of the file as the code window numbers it. The note also names any run-time error it raised, including reaching a construct HexIDE does not implement, which ends the run, and says how much Debug.Print wrote, which 'printed' holds. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed. For an add-in launch, the note can also say it is still starting (its debugger hasn't answered within the 2 s), and the reply says if no session became active; get_debug_state reports its state afterwards.")]
+    [Description("Follows F5's startup choice. With an installed make-and-start choice and no named runner, it refuses and gives the menu path. Where F5 would ask which runner, it lists them and starts nothing, and 'runner' picks one for this start only. The reply names the runner. Returns an error if no project is loaded, if it is already running, or if no run engine runs it (the error says what can). In the IDE, it also reports a start that never becomes a run: a syntax error in the startup form or in any standard or class module (the error names the module; many inside a procedure's body instead let the run start: the note lists each such procedure, which raises its error when first called, in the error dialog, whose Debug pauses on its declaration line), no startup form, a Sub Main project with no usable or with two Sub Mains, a startup form that cannot be built, or a declaration that cannot be loaded — in those cases nothing is running, the IDE has opened a runtime-error dialog, and get_last_runtime_error returns the same text. step_into, step_over, step_out and run_to_cursor report a failed start from idle the same way. The reply's 'note' says, after up to 2 s, whether it paused, is running, or ended. For runs in the IDE, a pause names the module and the line, counted from the top of the file as the code window numbers it. The note also names any run-time error it raised, including reaching a construct HexIDE does not implement, which ends the run, and says how much Debug.Print wrote, which 'printed' holds. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed. For an add-in launch, the note can also say it is still starting (its debugger hasn't answered within the 2 s), and the reply says if no session became active; get_debug_state reports its state afterwards.")]
     public Task<MutateResult> RunProjectAsync(CancellationToken ct,
         [Description("Optional name from the reply's available runners, ignoring case unless two names differ only in case. Applies to this start only. Omit it or leave it blank to follow F5's choice.")] string? runner = null) =>
         Dispatcher.UIThread.InvokeAsync(() => RunProjectOnUiAsync(runner, ct));
@@ -1457,13 +1457,39 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         var reply = WithPrinted(new MutateResult(true, null, (outcome.Stop is { } at
             ? PausedAt(at)
             : outcome.Running ? $"Running; no pause within {RunReplyWait.TotalSeconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture)} s." : "The program ran and ended.")
-            + RaisedNote(outcome)));
+            + RaisedNote(outcome) + DeferredNote(service.DeferredUntilFirstCall)));
         return reply with { Note = reply.Note + " Ran in the IDE." + unavailable };
 
         MutateResult RefuseRunner(string reason) => new(false, reason + (runners.Count == 0 ? " This project offers no runners."
             : $" Available runners: {string.Join("; ", runners.Select(candidate => candidate.Name))}. Pass one as 'runner'.")
             + " Nothing was started.");
     }
+
+    /// <summary>
+    /// The procedures the program was started without (#7297), so a halt at one's first call isn't a surprise. At most ten,
+    /// then how many more. Nothing when there are none. Any registered engine can send the list, and the program is already
+    /// running, so a null entry is skipped, and each string is put on one line and cut short.
+    /// </summary>
+    internal static string DeferredNote(IReadOnlyList<DeferredProcedure> sent)
+    {
+        var deferred = sent.Where(procedure => procedure is not null).ToArray();
+        if (deferred.Length == 0)
+            return "";
+        var listed = deferred.Take(MostDeferredListed).Select(procedure =>
+            $"{Words(procedure.Location.Module)}.{Words(procedure.Member)}, line {procedure.Location.Line} ({Words(procedure.Text)})");
+        var more = deferred.Length - MostDeferredListed;
+        return (deferred.Length == 1 ? " 1 procedure doesn't compile, and stops the program when it's first called: "
+                : $" {deferred.Length} procedures don't compile, and each stops the program when it's first called: ")
+            + string.Join("; ", listed) + (more > 0 ? $"; and {more} more" : "") + ".";
+
+        static string Words(string? text)
+        {
+            var line = System.Text.RegularExpressions.Regex.Replace(text ?? "", @"\s+", " ").Trim();
+            return line.Length <= 120 ? line : line[..120] + "…";
+        }
+    }
+
+    private const int MostDeferredListed = 10;
 
     private async Task<MutateResult> StartAndAwaitLaunchAsync(ProjectDefinition project, ContributedDebugLaunch launch,
         string unavailable, CancellationToken ct)
@@ -1564,6 +1590,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         {
             HexIDE.IDE.CodeOrigin.OfficeDocument => "from an Office document",
             HexIDE.IDE.CodeOrigin.OffThisComputer => "not checked because it leads outside this computer",
+            HexIDE.IDE.CodeOrigin.Refused => "not opened because it names another computer, a device or a file stream",
             _ => "marked as downloaded",
         };
 
@@ -2181,7 +2208,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 var known = string.Join(", ", tools.Select(c => c.VBTypeName!.Replace("VB.", "")));
                 // An in-box control is in the toolbox only while the project references its library, as in VB6.
                 var offering = designer.ToolsBoxToolViewModel.LibrariesOffering(type);
-                var files = offering.Select(c => c.Library.File).ToList();
+                var files = offering.Select(c => c.Library.Pinned().File).ToList();
                 var why = offering.Count == 0
                     ? ""
                     : $" {offering[0].ControlName} comes from {string.Join(" or ", files)}, and {document.Project.Name} "

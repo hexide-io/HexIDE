@@ -926,6 +926,23 @@ public sealed class ContributedFormTests : IDisposable
         documents.Single(d => d.Name == "Main").Content.Should().BeNull();
     }
 
+    // #7739: the format names the companion, so a capture after the add-in had gone recorded no hash for it, and a change
+    // to it on disk went unwarned once the add-in was back.
+    [AvaloniaFact]
+    public async Task A_capture_after_the_add_in_has_gone_still_records_the_companion()
+    {
+        File.WriteAllBytes(Path.ChangeExtension(FormFile, ".sbin"), [1, 2, 3]);
+        var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var form = await OpenedForm();
+        form.UpdateCode("changed");
+        var before = _service.CaptureUnsavedWork().Single().Documents.Single().CompanionDiskBaseline;
+
+        type.Dispose();
+
+        before.Should().NotBeNull();
+        _service.CaptureUnsavedWork().Single().Documents.Single().CompanionDiskBaseline.Should().Be(before);
+    }
+
     [AvaloniaFact]
     public async Task Once_the_add_in_has_gone_its_format_is_never_called_again()
     {

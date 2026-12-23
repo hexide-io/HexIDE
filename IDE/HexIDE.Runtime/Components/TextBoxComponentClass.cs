@@ -36,6 +36,7 @@ public class TextBoxComponentClass : ComponentBaseClass
             MaxLength = VBLoader.RawNumber(instance, "MaxLength") ?? 0,
             IsReadOnly = VBLoader.RawDouble(instance, "Locked") is { } locked && locked != 0,
             VbBorderStyle = VBLoader.RawNumber(instance, "BorderStyle") ?? 1,
+            IsInactiveSelectionHighlightEnabled = VBLoader.RawDouble(instance, "HideSelection") is 0.0,
             Appearance = instance.GetPropertyOrDefault(AppearanceProperty),
             // Loaded, so a form's colours are drawn and a program reads them back (#795). They were not modelled.
             [AttachedProperties.BackColorProperty] = instance.GetPropertyOrDefault(BackColorProperty),
