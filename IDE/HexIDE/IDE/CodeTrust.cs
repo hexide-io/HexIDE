@@ -290,6 +290,10 @@ public sealed class CodeTrust
             return approved.Contains(full) ? null : new UntrustedFile(full, CodeOrigin.Downloaded);
     }
 
+    /// <summary>Why a build that would ask while another question is open made nothing, for its outcome (#7715).</summary>
+    internal const string AlreadyAsking = "another security prompt about code from outside this computer is already open and waits "
+        + "for the person, so this build wasn't asked about and nothing was written";
+
     /// <summary>
     /// Asks whether <paramref name="name"/>'s <paramref name="files"/> may run, and answers true when they may. No is the
     /// default button. False without asking while another question is up, so a second start doesn't stack a second box.
