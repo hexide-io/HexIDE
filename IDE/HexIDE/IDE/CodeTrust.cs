@@ -452,7 +452,7 @@ public sealed class CodeTrust
 
     private string Listed(UntrustedFile file) => "  • " + (file.Origin switch
     {
-        CodeOrigin.Refused => string.Format(localization.GetString("Str.ContributedProject.MemberRefused"), Shown(file.Written ?? file.Path)),
+        CodeOrigin.Refused => string.Format(localization.GetString("Str.ContributedProject.MemberRefused"), ShownPath(file.Written ?? file.Path)),
         CodeOrigin.OfficeDocument => string.Format(localization.GetString("Str.CodeTrust.Office"), Shown(Path.GetFileName(file.Path))),
         CodeOrigin.OffThisComputer => string.Format(localization.GetString("Str.CodeTrust.OffThisComputer"), Shown(Path.GetFileName(file.Path))),
         _ => string.Format(localization.GetString("Str.CodeTrust.Downloaded"), Shown(Path.GetFileName(file.Path))),
@@ -539,22 +539,54 @@ public sealed class CodeTrust
     internal const int MostOfAName = 60;
 
     /// <summary>
-    /// A path read from a file, cleaned as <see cref="Shown"/> cleans a name. The computer and share it names are shown whole,
-    /// however long: a computer's name says whose it is at its end, so one cut short can read as somebody else's. What follows
-    /// them loses its middle when it's long, and keeps its end, which names the folder.
+    /// A path read from a file, cleaned as <see cref="Shown"/> cleans a name. The computer it names is shown whole: its name says
+    /// whose it is at its end, so one cut short can read as somebody else's. What follows it loses its middle when it's long, and
+    /// keeps its end, which names the file or folder.
     /// </summary>
     internal static string ShownPath(string path)
     {
         var line = Shown(path, int.MaxValue);
-        var start = Path.GetPathRoot(line)?.Length ?? 0;
+        var start = ThroughTheComputer(line);
         if (line.Length - start <= 2 * MostOfAPathsEnd + 1)
             return line;
         var end = line[^MostOfAPathsEnd..];
         return line[..start] + HiddenText.Cut(line[start..], MostOfAPathsEnd) + "…" + (char.IsLowSurrogate(end[0]) ? end[1..] : end);
     }
 
-    /// <summary>The most a question shows of each end of what follows a path's computer and share.</summary>
+    /// <summary>The most a question shows of each end of what follows a path's computer. A share's name fits in it: Windows
+    /// allows one 80 characters.</summary>
     internal const int MostOfAPathsEnd = 100;
+
+    // The most a computer's name can be, with room to spare: DNS allows 253 characters, and WebDAV's "@SSL@port" can follow. A
+    // longer one is nobody's, and is cut as the rest of a path is, so a file can't fill the question with it.
+    private const int MostOfAComputersName = 300;
+
+    // How much of a path's text runs to the end of its computer's name: \\host, or a device form such as \\?\UNC\host, with either
+    // slash; 0 for a path that names none. Read from the text because these are Windows' paths wherever HexIDE runs, and .NET finds
+    // no root in one off Windows.
+    private static int ThroughTheComputer(string path)
+    {
+        if (path.Length < 2 || path[0] is not ('\\' or '/') || path[1] is not ('\\' or '/' or '?'))
+            return 0;
+        for (var at = 0; at < path.Length;)
+        {
+            while (at < path.Length && path[at] is '\\' or '/')
+                at++;
+            var length = path.AsSpan(at).IndexOfAny('\\', '/');
+            var end = length < 0 ? path.Length : at + length;
+            var name = path[at..end];
+            if (!ComesBeforeAComputer(name))
+                return name.Length <= MostOfAComputersName ? end : 0;
+            at = end;
+        }
+        return 0;
+    }
+
+    // The parts of Windows' device forms that lead to a computer's name, such as \\?\GLOBALROOT\Device\Mup\host. A computer that has
+    // one of these names only has more of its path shown whole.
+    private static bool ComesBeforeAComputer(string part) =>
+        part.StartsWith(';') || part.ToUpperInvariant() is "?" or "??" or "." or "UNC" or "GLOBAL" or "GLOBALROOT" or "DEVICE" or "MUP"
+            or "LANMANREDIRECTOR" or "WEBDAVREDIRECTOR";
 
     /// <summary>
     /// A name read from a file, fit to show on one line: a newline or other control character reads as a space, so a name

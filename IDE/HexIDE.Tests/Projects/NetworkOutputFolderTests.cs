@@ -164,20 +164,6 @@ public sealed class NetworkOutputFolderTests : IDisposable
         question.Length.Should().BeLessThan(700);
     }
 
-    // A computer's name says whose it is at its end, so it's shown whole, however long. What follows the share is what gives way.
-    [WindowsOnlyFact]
-    public void A_long_computer_name_is_shown_to_its_end()
-    {
-        var host = "files.contoso.com." + string.Concat(Enumerable.Repeat("padding.", 27)) + "elsewhere.example";
-
-        var shown = CodeTrust.ShownPath($@"\\{host}\share\{new string('a', 300)}\bin");
-
-        shown.Should().StartWith($@"\\{host}\share\aaa").And.EndWith(@"aaa\bin").And.Contain("…");
-        shown.Length.Should().BeLessThan(host.Length + 220);
-        CodeTrust.ShownPath($@"\\{host}\share").Should().Be($@"\\{host}\share");
-        CodeTrust.ShownPath(@"C:\Out\bin").Should().Be(@"C:\Out\bin");
-    }
-
     // The case #5930 was filed for: a downloaded project whose Path32 is a share. A No makes nothing and touches nothing.
     [WindowsOnlyFact]
     public async Task Make_asks_before_anything_touches_a_network_output_folder_and_a_No_touches_nothing()

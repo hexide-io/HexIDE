@@ -156,6 +156,20 @@ public sealed class LanguageServerReachTests : IDisposable
         question.Should().Contain("Files: 12\n").And.Contain("Remote10.bas").And.NotContain("Remote11.bas").And.EndWith("\n  • …");
     }
 
+    // A computer's name says whose it is at its end, and this question is about being sent there.
+    [AvaloniaFact]
+    public async Task The_question_shows_the_whole_name_of_a_computer_a_project_leads_to()
+    {
+        var written = $@"\\files.contoso.com.{string.Concat(Enumerable.Repeat("padding.", 27))}elsewhere.example\share\Remote.bas";
+        var project = Project("Sample", Folder("Far"));
+        project.RecordRefusedMember(written, written);
+        answer.SetResult(MessageBoxResult.No);
+
+        await Reach().AskAsync("Some Server", Uri(project.AbsolutePath!), TestContext.Current.CancellationToken);
+
+        asked.Should().ContainSingle().Which.Should().Contain(written);
+    }
+
     // A project its .vbp names a member in, loaded as HexIDE loads one, so a refusal is recorded by the loader itself.
     private async Task<(ProjectDefinition Project, string Folder)> Loaded(string name, string memberLine)
     {

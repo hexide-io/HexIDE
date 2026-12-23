@@ -225,6 +225,54 @@ public class CodeTrustTests : IDisposable
         CodeTrust.Shown(new string('a', 200)).Should().HaveLength(80).And.EndWith("\u2026");
     }
 
+    // 251 characters, as long as DNS allows give or take two, that begin as one company's and end as somebody else's.
+    private static readonly string LongHost = "files.contoso.com." + string.Concat(Enumerable.Repeat("padding.", 27)) + "elsewhere.example";
+
+    // A computer's name says whose it is at its end, so it's shown whole, whichever way the path is written and whatever HexIDE runs
+    // on. What follows the share is what gives way.
+    [Theory]
+    [InlineData(@"\\", @"\")]
+    [InlineData("//", "/")]
+    [InlineData(@"/\", @"\")]
+    [InlineData(@"\\?\UNC\", @"\")]
+    [InlineData(@"\\.\unc\", @"\")]
+    [InlineData(@"\??\UNC\", @"\")]
+    [InlineData(@"\\?\GLOBALROOT\Device\Mup\", @"\")]
+    [InlineData(@"\\?\GLOBALROOT\Device\LanmanRedirector\;Z:0\", @"\")]
+    public void A_long_computer_name_is_shown_to_its_end(string before, string slash)
+    {
+        var computer = before + LongHost + slash + "share";
+
+        var shown = CodeTrust.ShownPath(computer + slash + new string('a', 300) + slash + "bin");
+
+        shown.Should().StartWith(computer + slash + "aaa").And.EndWith("aaa" + slash + "bin").And.Contain("\u2026");
+        shown.Length.Should().BeLessThan(computer.Length + 210);
+        CodeTrust.ShownPath(computer).Should().Be(computer);
+    }
+
+    [Fact]
+    public void A_long_path_that_names_no_computer_keeps_both_its_ends()
+    {
+        CodeTrust.ShownPath(@"C:\Out\bin").Should().Be(@"C:\Out\bin");
+        CodeTrust.ShownPath(@"C:\Out\" + new string('a', 300) + @"\bin").Should().HaveLength(201).And.StartWith(@"C:\Out\aaa").And.EndWith(@"aaa\bin");
+        CodeTrust.ShownPath(@"\\" + new string('a', 5000) + @"\bin").Should().HaveLength(201, "no computer has a name that long").And.EndWith(@"aaa\bin");
+        CodeTrust.ShownPath(@"\\").Should().Be(@"\\");
+        CodeTrust.ShownPath("").Should().BeEmpty();
+    }
+
+    // The question about being sent to that computer, so the list has to name it whole too.
+    [AvaloniaFact]
+    public async Task The_list_shows_a_refused_path_with_its_computer_s_whole_name()
+    {
+        var trust = new CodeTrust(windows, new LocalizationService(), _ => false);
+        answer.SetResult(MessageBoxResult.No);
+        var written = $@"\\{LongHost}\share\Remote.bas";
+
+        await trust.AskAsync("Invoices", [new UntrustedFile(written, CodeOrigin.Refused) { Written = written }], CodeUse.Build);
+
+        asked.Single().Split('\n')[^1].Should().Contain(written);
+    }
+
     [AvaloniaFact]
     public async Task A_hostile_project_name_follows_HexIDE_s_own_sentence_quoted_on_one_line()
     {
