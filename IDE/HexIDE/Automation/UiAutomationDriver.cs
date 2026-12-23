@@ -138,6 +138,9 @@ public static partial class UiAutomationDriver
                 value = shown;
         }
 
+        // A value that may be a secret is on the screen for the person, and isn't given to a tool (#1209).
+        if (AutomationGuard.Hides(control))
+            value = null;
         if (value is not null)
             value = Capped(value);
 
@@ -190,6 +193,10 @@ public static partial class UiAutomationDriver
         else if (omitted > 0)
             note = $"{omitted} member(s) declared by the Dock framework's base types (layout plumbing such as "
                  + "Proportion and CanFloat) are not listed; set_property still reaches them by name.";
+
+        if (AutomationGuard.Hides(control))
+            note = string.Join(" ", new[] { note, "Its text may be a secret, such as an environment variable's value, so the person sees "
+                + "it and it is not given here." }.Where(n => n is not null));
 
         var cut = members.Count(m => m.Value is { Length: > MaxMemberValueLength });
         if (cut > 0)
@@ -413,7 +420,8 @@ public static partial class UiAutomationDriver
     /// </remarks>
     public static (VmMember[] Members, int OmittedDockMembers) DescribeDataContext(object? dataContext)
     {
-        if (dataContext is null) return ([], 0);
+        // One that may be a secret isn't given to a tool, whatever holds it (#1209).
+        if (dataContext is null or HexIDE.Forms.ViewModels.PrivateText) return ([], 0);
         var members = new List<VmMember>();
         var omitted = 0;
         foreach (var p in dataContext.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
@@ -1206,7 +1214,7 @@ public static partial class UiAutomationDriver
 
     private static string? ShownTextOf(Control container) =>
         NullIfEmpty(string.Join(" ", container.GetVisualDescendants().OfType<TextBlock>()
-            .Where(t => t.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(t.Text)).Select(t => t.Text)));
+            .Where(t => t.IsEffectivelyVisible && !AutomationGuard.Hides(t) && !string.IsNullOrWhiteSpace(t.Text)).Select(t => t.Text)));
 
     private static string? MeaningfulLabelOf(Control control, AutomationPeer? peer)
     {
@@ -6433,12 +6441,16 @@ public static partial class UiAutomationDriver
     /// tells it from its siblings, and a path built on it cannot be trusted (#542). Such a name is dropped here,
     /// so the path falls back to an index, and <see cref="TypeNameAsNameOf"/> reports what it was.
     /// </remarks>
-    private static string? MeaningfulLabelOf(AutomationPeer? peer) =>
+    private static string? MeaningfulLabelOf(AutomationPeer? peer) => IsPrivate(peer) ? null :
         Safe<string?>(() => peer?.GetName(), null) is { Length: > 0 } name && !IsTypeName(name) ? name : null;
 
     /// <summary>The peer's automation name when <see cref="MeaningfulLabelOf"/> dropped it for being a type name.</summary>
-    private static string? TypeNameAsNameOf(AutomationPeer? peer) =>
+    private static string? TypeNameAsNameOf(AutomationPeer? peer) => IsPrivate(peer) ? null :
         NullIfEmpty(Safe<string?>(() => peer?.GetName(), null)) is { } name && IsTypeName(name) ? name : null;
+
+    // A text block's peer is named by its text, so one marked private has no name here (#1209).
+    private static bool IsPrivate(AutomationPeer? peer) =>
+        peer is ControlAutomationPeer { Owner: { } owner } && AutomationGuard.Hides(owner);
 
     private static readonly Dictionary<string, bool> s_typeNames = new(StringComparer.Ordinal);
 
