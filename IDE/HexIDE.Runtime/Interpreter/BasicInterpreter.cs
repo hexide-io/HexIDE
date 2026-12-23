@@ -2633,6 +2633,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     IsEntry = isEntry,
                     Accessor = proc.Accessor,
                     VariantReturn = proc.IsFunction && proc.ReturnsVariant && !proc.ReturnsObject,
+                    ArrayReturn = proc.IsFunction && proc.ReturnType.IsArray,
                     Statics = me?.Value is VbObject instance ? instance.Statics ??= new StaticLocals() : ExecutionContext.State.ModuleStatics,
                 };
                 // Debugger call stack + depth: push before running, remove THIS executor after (by identity, not
