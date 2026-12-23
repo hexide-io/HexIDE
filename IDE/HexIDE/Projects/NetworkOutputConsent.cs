@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using HexIDE.Addins;
+using HexIDE.IO;
 using HexIDE.Localization;
 
 namespace HexIDE.Projects;
@@ -29,6 +30,10 @@ internal enum NetworkOutputUse
 /// A Yes to Run covers Make, since Run makes the program first. A Yes to Make doesn't cover Run: whoever controls the folder
 /// can replace the program after it's made, so starting it from there is asked about on its own.
 /// </para>
+/// <para>
+/// It also keeps the folders on this computer, outside a project's own and its group's, where the developer agreed its program
+/// may be made (<see cref="GrantOutside"/>), which <see cref="ProgramPlaces"/> asks about. One Yes there covers Make and Run.
+/// </para>
 /// </remarks>
 public sealed class NetworkOutputConsent
 {
@@ -55,7 +60,31 @@ public sealed class NetworkOutputConsent
         !HexIDE.IO.ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(folder),
             Path.GetDirectoryName(HexIDE.IO.LocalPath.FullPath(projectFile)));
 
-    internal static string Key(string projectFile, string folder, NetworkOutputUse use)
+    /// <summary>
+    /// The folder on another computer that <paramref name="projectFile"/>'s <paramref name="program"/> would use, or null when it
+    /// uses none: the program's own folder, or, when the program's name is a link, the folder that leads to.
+    /// </summary>
+    internal static string? OtherComputersFolder(string projectFile, string program)
+    {
+        if (Path.GetDirectoryName(program) is not { } folder)
+            return null;
+        if (IsOtherComputers(projectFile, folder))
+            return folder;
+        var own = Path.GetDirectoryName(HexIDE.IO.LocalPath.FullPath(projectFile));
+        var full = HexIDE.IO.LocalPath.FullPath(program);
+        return HexIDE.IO.ProjectPathReach.MayRead(full, own)
+            ? null
+            : Path.GetDirectoryName(ConfinedPath.Landing(own ?? folder, full) ?? full) ?? folder;
+    }
+
+    /// <summary>Whether <paramref name="program"/>'s folder on another computer was agreed for making it.</summary>
+    internal bool AllowsProgram(string projectFile, string program) =>
+        OtherComputersFolder(projectFile, program) is not { } folder || Allows(projectFile, folder, NetworkOutputUse.Make);
+
+    internal static string Key(string projectFile, string folder, NetworkOutputUse use) =>
+        Key(projectFile, folder, use == NetworkOutputUse.Run ? RunKind : MakeKind);
+
+    private static string Key(string projectFile, string folder, string kind)
     {
         // Both made full by text alone: expanding a short name in the folder would contact its host (#6120).
         var project = HexIDE.IO.LocalPath.FullPath(projectFile);
@@ -65,7 +94,6 @@ public sealed class NetworkOutputConsent
             project = project.ToUpperInvariant();
             target = target.ToUpperInvariant();
         }
-        var kind = use == NetworkOutputUse.Run ? RunKind : MakeKind;
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\0", kind, project, target))));
     }
 
@@ -74,30 +102,46 @@ public sealed class NetworkOutputConsent
         Has(Key(projectFile, folder, NetworkOutputUse.Run))
         || use == NetworkOutputUse.Make && Has(Key(projectFile, folder, NetworkOutputUse.Make));
 
-    internal void Grant(string projectFile, string folder, NetworkOutputUse use)
+    internal void Grant(string projectFile, string folder, NetworkOutputUse use) =>
+        Grant(projectFile, folder, use == NetworkOutputUse.Run ? RunKind : MakeKind);
+
+    private void Grant(string projectFile, string folder, string kind)
     {
-        var key = Key(projectFile, folder, use);
+        var key = Key(projectFile, folder, kind);
         if (!granted.Add(key) && store is null)
             return;
-        store?.Value.RecordWorkspace(use == NetworkOutputUse.Run ? RunKind : MakeKind,
-            HexIDE.IO.LocalPath.FullPath(projectFile), key, HexIDE.IO.LocalPath.FullPath(folder));
+        store?.Value.RecordWorkspace(kind, HexIDE.IO.LocalPath.FullPath(projectFile), key, HexIDE.IO.LocalPath.FullPath(folder));
     }
 
+    /// <summary>Whether <paramref name="projectFile"/>'s program may be made in <paramref name="folder"/>, a folder on this
+    /// computer outside the project's own and its group's.</summary>
+    internal bool AllowsOutside(string projectFile, string folder) => Has(Key(projectFile, folder, OutsideKind));
+
+    /// <summary>Keeps a Yes to making <paramref name="projectFile"/>'s program in <paramref name="folder"/>, which is where a write
+    /// there lands, so a link pointed somewhere else later asks again. It covers Make and Run: only this computer's own
+    /// programs can change what is made there.</summary>
+    internal void GrantOutside(string projectFile, string folder) => Grant(projectFile, folder, OutsideKind);
+
     /// <summary>
-    /// Whether <paramref name="use"/> may go ahead for the program at <paramref name="exePath"/>: its folder stays on this
+    /// Whether <paramref name="use"/> may go ahead for the program at <paramref name="exePath"/>: it stays on this
     /// computer or the project's share, or it was agreed before, or the developer agrees now. Asked before anything touches
     /// the folder, so a No leaves it untouched. A Yes is kept in the profile. A <paramref name="make"/> given says it waits
     /// while the question is open, so automation isn't left with no answer (#7715).
     /// </summary>
-    internal async Task<bool> MayUseAsync(IWindowManager windows, ILocalizationService strings, ProjectDefinition project,
-        string exePath, NetworkOutputUse use, MakeOutcomes.Make? make = null)
+    internal Task<bool> MayUseAsync(IWindowManager windows, ILocalizationService strings, ProjectDefinition project,
+        string exePath, NetworkOutputUse use, MakeOutcomes.Make? make = null) =>
+        project.AbsolutePath is { } projectFile
+            ? MayUseAsync(windows, strings, project.Name, projectFile, exePath, use, make)
+            : Task.FromResult(true);
+
+    internal async Task<bool> MayUseAsync(IWindowManager windows, ILocalizationService strings, string projectName,
+        string projectFile, string exePath, NetworkOutputUse use, MakeOutcomes.Make? make)
     {
-        if (project.AbsolutePath is not { } projectFile || Path.GetDirectoryName(exePath) is not { } folder
-            || !IsOtherComputers(projectFile, folder) || Allows(projectFile, folder, use))
+        if (OtherComputersFolder(projectFile, exePath) is not { } folder || Allows(projectFile, folder, use))
             return true;
         var prompt = use == NetworkOutputUse.Run ? "Str.Dialog.NetworkOutput.Run" : "Str.Dialog.NetworkOutput.Make";
         make?.AskingFolder(folder);
-        if (await windows.MessageBox(string.Format(strings.GetString(prompt), project.Name, folder),
+        if (await windows.MessageBox(string.Format(strings.GetString(prompt), projectName, folder),
                 buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
                 layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt) != MessageBoxResult.Yes)
             return false;
@@ -117,8 +161,8 @@ public sealed class NetworkOutputConsent
 
     /// <summary>
     /// The grants kept in the profile, one for each project and folder, as the consent file holds them. A Yes to Run covers
-    /// Make, so a folder with both is listed once, as Run, and forgetting it forgets both. A grant held for this process
-    /// only isn't listed: only a test holds one.
+    /// Make, so a folder with both is listed once, as Run, and forgetting it forgets both. A folder outside on this computer
+    /// covers both too, so it's listed as Run. A grant held for this process only isn't listed: only a test holds one.
     /// </summary>
     internal IReadOnlyList<KeptConsent> Kept()
     {
@@ -128,10 +172,10 @@ public sealed class NetworkOutputConsent
         string Comparable(string path) =>
             OperatingSystem.IsWindows() ? Path.TrimEndingDirectorySeparator(path).ToUpperInvariant() : Path.TrimEndingDirectorySeparator(path);
         return store.Value.Records
-            .Where(record => record.Decision == ConsentDecisions.Allow && record.Id is RunKind or MakeKind)
+            .Where(record => record.Decision == ConsentDecisions.Allow && record.Id is RunKind or MakeKind or OutsideKind)
             .GroupBy(record => (Project: Comparable(record.WorkspaceRoot ?? ""), Folder: Comparable(record.ArtifactPath ?? "")))
             .Select(uses => new KeptConsent(
-                uses.Any(record => record.Id == RunKind) ? KeptConsentKind.Run : KeptConsentKind.Make,
+                uses.Any(record => record.Id is RunKind or OutsideKind) ? KeptConsentKind.Run : KeptConsentKind.Make,
                 uses.First().WorkspaceRoot ?? "", uses.First().ArtifactPath ?? "",
                 uses.Select(record => record.ManifestHash).ToList()))
             .OrderBy(kept => kept.Owner, StringComparer.OrdinalIgnoreCase)
@@ -152,4 +196,5 @@ public sealed class NetworkOutputConsent
 
     private const string RunKind = "network-output-run";
     private const string MakeKind = "network-output-make";
+    private const string OutsideKind = "outside-output";
 }

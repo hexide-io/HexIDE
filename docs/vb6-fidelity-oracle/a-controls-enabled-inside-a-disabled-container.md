@@ -87,3 +87,54 @@ read False from the next statement, with no error, and True once `Frame1` was en
 
 **So these three read as the UpDown and the FlatScrollBar do** (scope: the rows above). A DTPicker and an ImageCombo
 weren't run.
+
+## How a control is drawn inside a disabled container (2026-12-22, #7788, `/make`, native and p-code, SP6)
+
+**Asked because** HexIDE draws a CommandButton grey inside a disabled Frame.
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, built and run unelevated on the Win10 guest's desktop on 2026-12-22 (hexide-int), at 15 twips a pixel. The two builds logged the same lines. Each control was captured from the screen four times, 500 ms after the change:
+1. with everything enabled;
+2. with its container disabled;
+3. with the control itself disabled, in an enabled container;
+4. with everything enabled again.
+
+The captures were compared pixel by pixel. The fourth matched the first for every control, so nothing else on the screen moved.
+
+**A disabled container doesn't change one pixel of anything inside it.** Pixels that differ from the first capture:
+
+| Control | Container disabled | Itself disabled |
+|---|---|---|
+| CommandButton | **0** | 154 |
+| CheckBox | **0** | 222 |
+| OptionButton | **0** | 210 |
+| TextBox | **0** | 50 |
+| Label | **0** | 73 |
+| ComboBox | **0** | 107 |
+| ListBox | **0** | 135 |
+| HScrollBar, VScrollBar | **0** | 169 |
+| DriveListBox | **0** | 23 |
+| FileListBox | **0** | 349 |
+| Frame, and the CommandButton in it | **0**, 0 | 281, and 168 for the button |
+| Slider | **0** | 57 |
+| ImageCombo | **0** | 107 |
+| DTPicker | **0** | 2386 |
+| UpDown | **0** | 46 |
+| FlatScrollBar | **0** | 260 |
+| MonthView | **0** | 28 |
+| PictureBox (empty), DirListBox, ProgressBar, TreeView, ListView, TabStrip, and a Toolbar with two captioned buttons | **0** | 0 |
+
+- **The containers tried:**
+  - a Frame, for every row;
+  - a PictureBox, for the CommandButton to HScrollBar rows, the MonthView and the Toolbar;
+  - a UserControl with `ControlContainer = True`, for the rest. It read `Enabled` False, and so did the control in it;
+  - an SSTab, for a CommandButton, a CheckBox, a TextBox and a Label.
+- **A Frame inside the disabled container** is drawn as enabled, and so is the button inside that Frame.
+- **The container's own part does go grey:** the Frame's caption (141 pixels), and the SSTab's tab captions (173).
+- **The last row's controls look the same when they're disabled themselves,** with the contents tried: one node, one item, one tab, a bar
+  at 40. Others weren't tried.
+
+**So a control's look follows its own `Enabled`, while what `Enabled` reads follows the container.** That fits the first
+section above: the child's window isn't disabled.
+
+**HexIDE, on main at `10e4184e7` (2026-12-22, seen in the running IDE):** a CommandButton and a Toolbar's buttons were drawn grey inside
+a disabled Frame, and a MonthView as if enabled (#7788).

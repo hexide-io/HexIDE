@@ -97,8 +97,8 @@ public partial class ProjectConsentsPageViewModel : ObservableObject, IOptionsPa
         var use = kept.Kind switch
         {
             KeptConsentKind.Save => Text("Str.ProjectConsents.Save", "A save may write this file"),
-            KeptConsentKind.Make => Text("Str.ProjectConsents.Make", "Make with VB6 may write the program in this folder"),
-            _ => Text("Str.ProjectConsents.Run", "Make and Run with VB6 may use the program in this folder"),
+            KeptConsentKind.Make => Text("Str.ProjectConsents.Make", "HexIDE may make the program in this folder"),
+            _ => Text("Str.ProjectConsents.Run", "HexIDE may make and start the program in this folder"),
         };
         return new ProjectConsentGrant(kept.Kind, use, kept.Target,
             string.Format(Text("Str.ProjectConsents.For", "For {0}"), kept.Owner),

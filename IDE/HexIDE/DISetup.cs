@@ -308,8 +308,9 @@ public partial class DISetup
                 ctx.Inject<CodeTrust>(out var trust);
                 ctx.Inject<HexIDE.Projects.NetworkOutputConsent>(out var networkOutput);
                 ctx.Inject<HexIDE.Projects.BuildGuard>(out var builds);
+                ctx.Inject<HexIDE.Debugging.ProjectRunRecords>(out var runRecords);
                 return new ProjectService(newProjectVm, windowManager, eventBus, projectManager, recentProjects, referenceLibraryService, sidecar, baselineStore, localization, headerRefresher, componentRegistry, archives, lspClient,
-                    contributed, documents, templates, trust, HexIDE.Projects.OutsideSaveConsent.Profile, networkOutput, builds);
+                    contributed, documents, templates, trust, HexIDE.Projects.OutsideSaveConsent.Profile, networkOutput, builds, runRecords);
             })
             .Bind().As(Singleton).To(ctx =>
             {
