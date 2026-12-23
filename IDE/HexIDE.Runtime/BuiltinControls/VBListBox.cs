@@ -60,8 +60,9 @@ public class VBListBox : ListBox
 
     private int? pointerTop;
     private Vector pointerOffset;
-    // What ScrollToLine added under the rows, so that the last page can start on a whole one.
-    private double lastPageSlack;
+    // The room under the rows, so that the last page can start on a whole one.
+    private double lastPageRoom;
+    private double? columnBeforeResize;
     private double wheelLines;
     private bool scrollIntoViewOnLayout;
     private bool rowsNeedPadding;
@@ -128,6 +129,8 @@ public class VBListBox : ListBox
     {
         base.OnPropertyChanged(change);
         if (change.Property == IsEffectivelyEnabledProperty && DrawRuntimeRows) rowsNeedPadding = true;
+        // The columns' width comes from the list's, which the panel in its ScrollViewer isn't measured again for.
+        if (change.Property == WidthProperty && HasColumns) ColumnLayout?.InvalidateMeasure();
         if (change.Property == IsEffectivelyEnabledProperty || change.Property == IsKeyboardFocusWithinProperty || change.Property == BackgroundProperty
             || change.Property == ForegroundProperty)
             RefreshRows();
@@ -256,10 +259,13 @@ public class VBListBox : ListBox
             rowHeight = Children.Count > 0 ? Children[0].DesiredSize.Height : 1;
             var height = rowHeight;
             Rows = Math.Max(1, (int)Math.Floor(availableSize.Height / height));
+            var before = ColumnWidth;
             ColumnWidth = list.designer ? 120 : list.columns == 1
                 ? Math.Max(1, list.Bounds.Width - list.BorderThickness.Left - list.BorderThickness.Right
                     - list.Padding.Left - list.Padding.Right)
                 : Math.Max(1, Math.Floor((Math.Floor(list.Width + 0.5) - 3) / list.columns));
+            if (ColumnWidth != before && list.Scroll is { Offset.X: > 0 } scroll)
+                list.columnBeforeResize ??= Math.Round(scroll.Offset.X / before);
             foreach (var child in Children) child.Measure(new Size(ColumnWidth, height));
             return new Size(Math.Ceiling((double)Children.Count / Rows) * ColumnWidth, Rows * height);
         }
@@ -294,15 +300,42 @@ public class VBListBox : ListBox
     {
         var (size, _, last) = Lines();
         var offset = Math.Clamp(Math.Round(line), 0, last) * size;
-        // The last page starts on a whole row too, past the end of the rows when the list isn't a whole number of them high.
-        // The panel's own extent is a guess until it has made the rows, so it's worked out from their height here.
-        if (!HasColumns && offset - (ItemCount * size + Padding.Top + Padding.Bottom - Scroll!.Viewport.Height) is > 0.01 and var missing)
-        {
-            lastPageSlack += missing;
-            Padding = new Thickness(Padding.Left, Padding.Top, Padding.Right, Padding.Bottom + missing);
+        if (FitLastPage())
             UpdateLayout();
-        }
         Scroll!.Offset = HasColumns ? new Vector(offset, 0) : new Vector(Scroll.Offset.X, offset);
+    }
+
+    /// <summary>
+    /// Fits the room under the rows to the list's height and its number of items. The last page starts on a whole row too, past the end of the
+    /// rows when the list isn't a whole number of them high (measured, #8139), whether code, a key or the bar scrolls there. The panel's own
+    /// extent is a guess until it has made the rows, so this goes by their height.
+    /// </summary>
+    private bool FitLastPage()
+    {
+        var room = !HasColumns && !designer && Scroll is { Viewport.Height: > 0 } scroll && Lines() is { Size: > 0, Last: > 0 } lines
+            ? Math.Max(0, lines.Last * lines.Size + scroll.Viewport.Height - (ItemCount * lines.Size + Padding.Top + Padding.Bottom - lastPageRoom)) : 0;
+        if (Math.Abs(room - lastPageRoom) < 0.01)
+            return false;
+        Padding = new Thickness(Padding.Left, Padding.Top, Padding.Right, Padding.Bottom + room - lastPageRoom);
+        lastPageRoom = room;
+        return true;
+    }
+
+    // A new height or width, or an item fewer, leaves the same row or column first, or the last that can be, with no Scroll (measured, #8139).
+    private void KeepWholeLines()
+    {
+        if (columnBeforeResize is { } column)
+        {
+            columnBeforeResize = null;
+            ScrollToLine(column);
+        }
+        else if (FitLastPage())
+        {
+            UpdateLayout();
+            // The old room can have held the offset back by part of a row.
+            if (Scroll!.Offset.Y > 0)
+                ScrollToLine(Math.Ceiling(Scroll.Offset.Y / Lines().Size - 0.001));
+        }
     }
 
     private void BringSelectionIntoView(int index)
@@ -364,7 +397,6 @@ public class VBListBox : ListBox
             // The same row stays first, with no Scroll (measured, #8139).
             var top = !list.HasColumns && list.Scroll is { Offset.Y: > 0 } scroll && list.RowHeight() is > 0 and var height
                 ? (int)Math.Floor(scroll.Offset.Y / height + 0.000001) : 0;
-            list.lastPageSlack = 0;
             list.UpdateRows();
             if (top == 0)
                 return;
@@ -437,6 +469,7 @@ public class VBListBox : ListBox
                 if (scrollIntoViewOnLayout)
                     UpdateLayout();
             }
+            KeepWholeLines();
             if (!scrollIntoViewOnLayout || !CanScrollNow())
                 return;
             scrollIntoViewOnLayout = false;
@@ -502,7 +535,7 @@ public class VBListBox : ListBox
         rowMargins = Padding;
         var measured = ListBoxRowHeights.Find(AttachedProperties.GetFont(this)) is not null;
         Padding = new Thickness(!DrawRuntimeRows || !IsEffectivelyEnabled ? Padding.Left : 0, measured ? 0 : Padding.Top,
-            !DrawRuntimeRows || !IsEffectivelyEnabled ? Padding.Right : 0, Padding.Bottom + lastPageSlack);
+            !DrawRuntimeRows || !IsEffectivelyEnabled ? Padding.Right : 0, Padding.Bottom + lastPageRoom);
         foreach (var container in GetRealizedContainers())
             ApplyRowHeight(container);
     }

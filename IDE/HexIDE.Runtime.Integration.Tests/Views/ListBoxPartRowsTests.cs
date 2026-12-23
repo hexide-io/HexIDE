@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -55,7 +56,7 @@ public class ListBoxPartRowsTests : WindowTestFixture
     // A sideways notch of the wheel.
     [InlineData("Columns = 2\n", 2205, 0, 0, "wheel 120", "0 27 |")]
     [InlineData("Columns = 2\n", 2205, 0, 0, "wheel 40", "0 9 |")]
-    [InlineData("Columns = 2\n", 2205, 0, 0, "wheel 120 wheel -120", "0 0 |")]
+    [InlineData("Columns = 2\n", 2205, 0, 27, "wheel -120", "0 0 |")]
     [InlineData(Part, 2160, 0, 0, "wheel 120", "0 0 |")]
     public void Every_step_gives_what_VB6_logged(string settings, int height, int index, int top, string steps, string expected)
     {
@@ -123,6 +124,91 @@ public class ListBoxPartRowsTests : WindowTestFixture
         List(run).TopIndex.Should().Be(shown);
     }
 
+    // The last page follows the list's height and its number of items, and only code and the bar raise Scroll. "up" and "down" are the bar's arrows.
+    [AvaloniaTheory]
+    [InlineData(Part, "At49 49 Scroll49; down 50 Scroll50; down 50; up 49 Scroll49; At59 50 Scroll50; RemoveLast 49; Add 49; At59 50 Scroll50; High2205 49; up 48 Scroll48; "
+        + "High1500 48; High2160 48; At20 20 Scroll20; High1500 20; High2160 20; One 0; Add 0; Fill 0; At59 50 Scroll50; Cut 0")]
+    [InlineData(Part + Simple, "At49 49 Scroll49; down 50 Scroll50; down 50; up 49 Scroll49; At59 50 Scroll50; RemoveLast 49; Add 49; At59 50 Scroll50; High2205 49; up 48 Scroll48; "
+        + "High1500 48; High2160 48; At20 20 Scroll20; High1500 20; High2160 20; One 0; Add 0; Fill 0; At59 50 Scroll50; Cut 0")]
+    [InlineData(Part + Extended, "At49 49 Scroll49; down 50 Scroll50; down 50; up 49 Scroll49; At59 50 Scroll50; RemoveLast 49; Add 49; At59 50 Scroll50; High2205 49; up 48 Scroll48; "
+        + "High1500 48; High2160 48; At20 20 Scroll20; High1500 20; High2160 20; One 0; Add 0; Fill 0; At59 50 Scroll50; Cut 0")]
+    [InlineData("Columns = 2\n", "At59 48 Scroll48; Wide 48; At59 48; At0 0 Scroll0")]
+    public void The_last_page_follows_the_list(string settings, string expected)
+    {
+        using var run = OptionTabStopTests.Start($"""
+            VERSION 5.00
+            Begin VB.Form Form1
+            ClientHeight = 4000
+            ClientWidth = 4000
+            Begin VB.ListBox List1
+            Height = 2160
+            Left = 120
+            Top = 120
+            Width = 2400
+            {settings}End
+            End
+            Attribute VB_Name = "Form1"
+            Private Sub List1_Scroll()
+            Debug.Print "Scroll" & List1.TopIndex
+            End Sub
+            Private Sub Form_Load()
+            Fill
+            End Sub
+            Public Sub Fill()
+            Dim i As Integer
+            List1.Clear
+            For i = 0 To 59
+            List1.AddItem "item" & Format$(i, "00")
+            Next
+            End Sub
+            Public Sub Cut()
+            Dim i As Integer
+            For i = 59 To 5 Step -1
+            List1.RemoveItem i
+            Next
+            End Sub
+            Public Sub One()
+            List1.Clear
+            List1.AddItem "a"
+            List1.TopIndex = 0
+            End Sub
+            Public Sub Add()
+            List1.AddItem "new"
+            End Sub
+            Public Sub RemoveLast()
+            List1.RemoveItem 59
+            End Sub
+            Public Sub Wide()
+            List1.Width = 3000
+            End Sub
+            {string.Concat(new[] { 0, 20, 49, 59 }.Select(i => $"Public Sub At{i}()\nList1.TopIndex = {i}\nEnd Sub\n"))}
+            {string.Concat(new[] { 1500, 2160, 2205 }.Select(i => $"Public Sub High{i}()\nList1.Height = {i}\nEnd Sub\n"))}
+            """);
+        var list = List(run);
+        var got = expected.Split("; ").Select(line =>
+        {
+            var step = line.Split(' ')[0];
+            run.Printed.Clear();
+            if (step is "up" or "down")
+            {
+                var button = list.GetVisualDescendants().OfType<RepeatButton>().Single(b => b.IsEffectivelyVisible && b.Name == (step == "up" ? "PART_LineUpButton" : "PART_LineDownButton"));
+                var at = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), run.Window)!.Value;
+                run.Window.MouseMove(at);
+                run.Window.MouseDown(at, MouseButton.Left);
+                run.Window.MouseUp(at, MouseButton.Left);
+            }
+            else
+                run.Call(step);
+            OptionTabStopTests.Pump();
+            // The first row, or column, is shown whole.
+            var first = list.ContainerFromIndex(list.TopIndex)!.TranslatePoint(default, list)!.Value;
+            (step == "Cut" ? 0 : list.Columns > 0 ? first.X : first.Y).Should().BeInRange(0, 3, "after {0}", step);
+            return $"{step} {list.TopIndex}{string.Concat(run.Printed.Select(e => " " + e))}";
+        }).ToList();
+        run.Errors.Should().BeEmpty();
+        string.Join("; ", got).Should().Be(expected);
+    }
+
     private static OptionTabStopTests.Run StartSorted(string settings, string code = "")
     {
         var run = Start("Sorted = -1\n" + settings, 2205,
@@ -169,7 +255,7 @@ public class ListBoxPartRowsTests : WindowTestFixture
         Jump = False
         End Sub
         {string.Concat(new[] { 0, 7, 40 }.Select(i => $"Public Sub At{i}()\nList1.ListIndex = {i}\nEnd Sub\n"))}
-        {string.Concat(new[] { 0, 5, 36 }.Select(i => $"Public Sub Top{i}()\nList1.TopIndex = {i}\nEnd Sub\n"))}
+        {string.Concat(new[] { 0, 5, 27, 36 }.Select(i => $"Public Sub Top{i}()\nList1.TopIndex = {i}\nEnd Sub\n"))}
         """);
 
     private static VBListBox List(OptionTabStopTests.Run run) => run.Window.GetVisualDescendants().OfType<VBListBox>().Single();
