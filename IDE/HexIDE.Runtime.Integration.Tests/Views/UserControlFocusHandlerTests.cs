@@ -97,6 +97,63 @@ public class UserControlFocusHandlerTests
         Tab out of m1, Text2 GotFocus does Unload Form1 | 2 | Text2 GotFocus | 6 | 1 | m1 Validate; Um.CommandC LostFocus; Um ExitFocus; m1 LostFocus; Text2 GotFocus; Form1 Unload; done, no Form1
         """;
 
+    // Coming back, and unloading, with what Form1.ActiveControl and Screen.ActiveControl read in each handler. VB6 also raised Um's LostFocus in the last one.
+    private const string Returns = """
+        Form2.Show, Form2.Hide, the focus in m1's TextB | 3 |  | 0 | 3 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; Form1 Activate [m1, m1]; m1 GotFocus [m1, m1]; Um.TextB GotFocus [m1, m1]; = active m1, screen m1
+        Form2.Show, Form1.SetFocus, the focus in m1's TextB | 3 |  | 0 | 4 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; Form1 Activate [m1, m1]; m1 GotFocus [m1, m1]; Um.TextB GotFocus [m1, m1]; = active m1, screen m1
+        Form2.Show, Form2.Hide, the focus in Text1 | 1 |  | 0 | 3 | Text1 LostFocus [Text1, Other1]; Form1 Deactivate [Text1, Other1]; Form2 Activate [Text1, Other1]; Other1 GotFocus [Text1, Other1]; shown, active Text1, screen Other1; Other1 LostFocus [Text1, Text1]; Form2 Deactivate [Text1, Text1]; Form1 Activate [Text1, Text1]; Text1 GotFocus [Text1, Text1]; = active Text1, screen Text1
+        Form2.Hide back to m1's TextB, Um EnterFocus does Text2.SetFocus | 3 | Um EnterFocus | 1 | 3 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; done, active Text2, screen Text2; Other1 LostFocus [Text2, Text2]; Form2 Deactivate [Text2, Text2]; Form1 Activate [Text2, Text2]; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form2.Hide back to m1's TextB, Other1 LostFocus does Text2.SetFocus | 3 | Other1 LostFocus | 1 | 3 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; done, active Text2, screen Text2; Form2 Deactivate [Text2, Text2]; Form1 Activate [Text2, Text2]; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form2.Hide back to m1's TextB, Form2 Deactivate does Text2.SetFocus | 3 | Form2 Deactivate | 1 | 3 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; done, active Text2, screen Text2; Form1 Activate [Text2, Text2]; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form2.Hide back to m1's TextB, Form1 Activate does Text2.SetFocus | 3 | Form1 Activate | 1 | 3 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; Form1 Activate [m1, m1]; done, active Text2, screen Text2; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form2.Hide back to m1's TextB, m1 GotFocus does Text2.SetFocus | 3 | m1 GotFocus | 1 | 3 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; Form1 Activate [m1, m1]; m1 GotFocus [m1, m1]; done, active Text2, screen Text2; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form1.SetFocus back to m1's TextB, Um EnterFocus does Text2.SetFocus | 3 | Um EnterFocus | 1 | 4 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; done, active Text2, screen Text2; Other1 LostFocus [Text2, Text2]; Form2 Deactivate [Text2, Text2]; Form1 Activate [Text2, Text2]; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form1.SetFocus back to m1's TextB, Other1 LostFocus does Text2.SetFocus | 3 | Other1 LostFocus | 1 | 4 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; done, active Text2, screen Text2; Form2 Deactivate [Text2, Text2]; Form1 Activate [Text2, Text2]; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form1.SetFocus back to m1's TextB, Form2 Deactivate does Text2.SetFocus | 3 | Form2 Deactivate | 1 | 4 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; done, active Text2, screen Text2; Form1 Activate [Text2, Text2]; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form1.SetFocus back to m1's TextB, Form1 Activate does Text2.SetFocus | 3 | Form1 Activate | 1 | 4 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; Form1 Activate [m1, m1]; done, active Text2, screen Text2; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form1.SetFocus back to m1's TextB, m1 GotFocus does Text2.SetFocus | 3 | m1 GotFocus | 1 | 4 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; Form1 Activate [m1, m1]; m1 GotFocus [m1, m1]; done, active Text2, screen Text2; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form2.Hide back to Text1, Form1 Activate does Text2.SetFocus | 1 | Form1 Activate | 1 | 3 | Text1 LostFocus [Text1, Other1]; Form1 Deactivate [Text1, Other1]; Form2 Activate [Text1, Other1]; Other1 GotFocus [Text1, Other1]; shown, active Text1, screen Other1; Other1 LostFocus [Text1, Text1]; Form2 Deactivate [Text1, Text1]; Form1 Activate [Text1, Text1]; done, active Text2, screen Text2; Text1 GotFocus [Text2, Text2]; Text1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form2.Hide back to Text1, Text1 GotFocus does Text2.SetFocus | 1 | Text1 GotFocus | 1 | 3 | Text1 LostFocus [Text1, Other1]; Form1 Deactivate [Text1, Other1]; Form2 Activate [Text1, Other1]; Other1 GotFocus [Text1, Other1]; shown, active Text1, screen Other1; Other1 LostFocus [Text1, Text1]; Form2 Deactivate [Text1, Text1]; Form1 Activate [Text1, Text1]; Text1 GotFocus [Text1, Text1]; done, active Text2, screen Text2; Text1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Unload Form1, Um LostFocus unloads it again, the focus in m1's TextB | 3 | Um LostFocus | 8 | 7 | Form1 Unload [m1, m1]; Um LostFocus [none, none]; done, active none, screen none; Um ExitFocus [none, none]
+        Unload Form1, Um ExitFocus unloads it again, the focus in m1's TextB | 3 | Um ExitFocus | 8 | 7 | Form1 Unload [m1, m1]; Um LostFocus [none, none]; Um ExitFocus [none, none]; done, active none, screen none
+        Form2.Hide and Unload Form1 together, the focus in m1's TextB | 3 |  | 0 | 11 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown; Form1 Unload [m1, m1]; Um LostFocus [none, none]; Um ExitFocus [none, none]; Other1 LostFocus [no Form1]; Form2 Deactivate [no Form1]
+        Form1.SetFocus and Unload Form1 together, the focus in m1's TextB | 3 |  | 0 | 12 | Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; shown; Form1 Unload [m1, m1]; Um LostFocus [none, Other1]; Um ExitFocus [none, Other1]; Other1 LostFocus [no Form1]; Form2 Deactivate [no Form1]; Form2 Activate [no Form1]; Other1 GotFocus [no Form1]
+        Form2.Hide and Unload Form1 together, the focus in Text1 | 1 |  | 0 | 11 | Text1 LostFocus [Text1, Other1]; Form1 Deactivate [Text1, Other1]; Form2 Activate [Text1, Other1]; Other1 GotFocus [Text1, Other1]; shown; Form1 Unload [Text1, Text1]; Other1 LostFocus [no Form1]; Form2 Deactivate [no Form1]
+        """;
+
+    private const string MdiReturns = """
+        Form2.Show, Form2.Hide, the focus in m1's TextB | 3 |  | 0 | 3 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; Form1 Activate [m1, m1]; m1 GotFocus [m1, m1]; Um.TextB GotFocus [m1, m1]; = active m1, screen m1
+        Form2.Show, Form1.SetFocus, the focus in m1's TextB | 3 |  | 0 | 4 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; Form1 Activate [m1, m1]; m1 GotFocus [m1, m1]; Um.TextB GotFocus [m1, m1]; = active m1, screen m1
+        Form2.Show, Form2.Hide, the focus in Text1 | 1 |  | 0 | 3 | Text1 LostFocus [Text1, Other1]; Form1 Deactivate [Text1, Other1]; Form2 Activate [Text1, Other1]; Other1 GotFocus [Text1, Other1]; shown, active Text1, screen Other1; Other1 LostFocus [Text1, Text1]; Form2 Deactivate [Text1, Text1]; Form1 Activate [Text1, Text1]; Text1 GotFocus [Text1, Text1]; = active Text1, screen Text1
+        Form2.Hide back to m1's TextB, Um EnterFocus does Text2.SetFocus | 3 | Um EnterFocus | 1 | 3 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; done, active Text2, screen Text2; Other1 LostFocus [Text2, Text2]; Form2 Deactivate [Text2, Text2]; Form1 Activate [Text2, Text2]; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form2.Hide back to m1's TextB, Other1 LostFocus does Text2.SetFocus | 3 | Other1 LostFocus | 1 | 3 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; done, active Text2, screen Text2; Form2 Deactivate [Text2, Text2]; Form1 Activate [Text2, Text2]; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form2.Hide back to m1's TextB, Form2 Deactivate does Text2.SetFocus | 3 | Form2 Deactivate | 1 | 3 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; done, active Text2, screen Text2; Form1 Activate [Text2, Text2]; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form2.Hide back to m1's TextB, Form1 Activate does Text2.SetFocus | 3 | Form1 Activate | 1 | 3 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; Form1 Activate [m1, m1]; done, active Text2, screen Text2; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form2.Hide back to m1's TextB, m1 GotFocus does Text2.SetFocus | 3 | m1 GotFocus | 1 | 3 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; Form1 Activate [m1, m1]; m1 GotFocus [m1, m1]; done, active Text2, screen Text2; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form1.SetFocus back to m1's TextB, Um EnterFocus does Text2.SetFocus | 3 | Um EnterFocus | 1 | 4 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; done, active Text2, screen Text2; Other1 LostFocus [Text2, Text2]; Form2 Deactivate [Text2, Text2]; Form1 Activate [Text2, Text2]; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form1.SetFocus back to m1's TextB, Other1 LostFocus does Text2.SetFocus | 3 | Other1 LostFocus | 1 | 4 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; done, active Text2, screen Text2; Form2 Deactivate [Text2, Text2]; Form1 Activate [Text2, Text2]; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form1.SetFocus back to m1's TextB, Form2 Deactivate does Text2.SetFocus | 3 | Form2 Deactivate | 1 | 4 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; done, active Text2, screen Text2; Form1 Activate [Text2, Text2]; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form1.SetFocus back to m1's TextB, Form1 Activate does Text2.SetFocus | 3 | Form1 Activate | 1 | 4 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; Form1 Activate [m1, m1]; done, active Text2, screen Text2; m1 GotFocus [Text2, Text2]; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form1.SetFocus back to m1's TextB, m1 GotFocus does Text2.SetFocus | 3 | m1 GotFocus | 1 | 4 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown, active m1, screen Other1; Um EnterFocus [m1, m1]; Other1 LostFocus [m1, m1]; Form2 Deactivate [m1, m1]; Form1 Activate [m1, m1]; m1 GotFocus [m1, m1]; done, active Text2, screen Text2; Um.TextB GotFocus [Text2, Text2]; Um.TextB LostFocus [Text2, Text2]; Um ExitFocus [Text2, Text2]; m1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form2.Hide back to Text1, Form1 Activate does Text2.SetFocus | 1 | Form1 Activate | 1 | 3 | Text1 LostFocus [Text1, Other1]; Form1 Deactivate [Text1, Other1]; Form2 Activate [Text1, Other1]; Other1 GotFocus [Text1, Other1]; shown, active Text1, screen Other1; Other1 LostFocus [Text1, Text1]; Form2 Deactivate [Text1, Text1]; Form1 Activate [Text1, Text1]; done, active Text2, screen Text2; Text1 GotFocus [Text2, Text2]; Text1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Form2.Hide back to Text1, Text1 GotFocus does Text2.SetFocus | 1 | Text1 GotFocus | 1 | 3 | Text1 LostFocus [Text1, Other1]; Form1 Deactivate [Text1, Other1]; Form2 Activate [Text1, Other1]; Other1 GotFocus [Text1, Other1]; shown, active Text1, screen Other1; Other1 LostFocus [Text1, Text1]; Form2 Deactivate [Text1, Text1]; Form1 Activate [Text1, Text1]; Text1 GotFocus [Text1, Text1]; done, active Text2, screen Text2; Text1 LostFocus [Text2, Text2]; Text2 GotFocus [Text2, Text2]; = active Text2, screen Text2
+        Unload Form1, Um LostFocus unloads it again, the focus in m1's TextB | 3 | Um LostFocus | 8 | 7 | Form1 Unload [m1, m1]; Um LostFocus [none, none]; done, active none, screen none; Um ExitFocus [none, none]
+        Unload Form1, Um ExitFocus unloads it again, the focus in m1's TextB | 3 | Um ExitFocus | 8 | 7 | Form1 Unload [m1, m1]; Um LostFocus [none, none]; Um ExitFocus [none, none]; done, active none, screen none
+        Form2.Hide and Unload Form1 together, the focus in m1's TextB | 3 |  | 0 | 11 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown; Form1 Unload [m1, m1]; Um LostFocus [none, none]; Um ExitFocus [none, none]; Other1 LostFocus [no Form1]; Form2 Deactivate [no Form1]
+        Form1.SetFocus and Unload Form1 together, the focus in m1's TextB | 3 |  | 0 | 12 | m1 LostFocus [m1, Other1]; Form1 Deactivate [m1, Other1]; Form2 Activate [m1, Other1]; Other1 GotFocus [m1, Other1]; Um.TextB LostFocus [m1, Other1]; Um ExitFocus [m1, Other1]; shown; Form1 Unload [m1, m1]; Um LostFocus [none, none]; Um ExitFocus [none, none]; Other1 LostFocus [no Form1]; Form2 Deactivate [no Form1]; Form2 Activate [no Form1]; Other1 GotFocus [no Form1]
+        Form2.Hide and Unload Form1 together, the focus in Text1 | 1 |  | 0 | 11 | Text1 LostFocus [Text1, Other1]; Form1 Deactivate [Text1, Other1]; Form2 Activate [Text1, Other1]; Other1 GotFocus [Text1, Other1]; shown; Form1 Unload [Text1, Text1]; Other1 LostFocus [no Form1]; Form2 Deactivate [no Form1]
+        """;
+
+    [AvaloniaTheory]
+    [InlineData(Returns, false)]
+    [InlineData(MdiReturns, true)]
+    public void Every_handler_reads_the_control_that_VB6_read(string steps, bool mdi)
+    {
+        var expected = steps.Split('\n', StringSplitOptions.TrimEntries);
+        var got = expected.Select(line => Step(line.Split(" | "), mdi, states: true)).ToList();
+        got.Except(expected).Should().Equal(expected.Except(got));
+    }
+
     [AvaloniaTheory]
     [InlineData(Steps, false)]
     [InlineData(MdiSteps, true)]
@@ -110,11 +167,12 @@ public class UserControlFocusHandlerTests
 
     // The first control is a UserControl: it's entered before the form's Activate.
     [AvaloniaTheory]
-    [InlineData("m1", "Um EnterFocus; Form1 Activate; m1 GotFocus; Um.TextA GotFocus")]
-    [InlineData("e1", "Ue EnterFocus; Form1 Activate; e1 GotFocus; Ue GotFocus")]
-    public void A_form_shown_first_enters_the_UserControl_that_takes_its_focus(string first, string expected)
+    [InlineData("m1", false, "Um EnterFocus; Form1 Activate; m1 GotFocus; Um.TextA GotFocus")]
+    [InlineData("e1", false, "Ue EnterFocus; Form1 Activate; e1 GotFocus; Ue GotFocus")]
+    [InlineData("m1", true, "Um EnterFocus; Form1 Activate; m1 GotFocus; Um.TextA GotFocus")]
+    public void A_form_shown_first_enters_the_UserControl_that_takes_its_focus(string first, bool mdi, string expected)
     {
-        using var run = new Run(false, first);
+        using var run = new Run(mdi, first);
         string.Join("; ", run.Printed).Should().Be(expected);
     }
 
@@ -143,9 +201,11 @@ public class UserControlFocusHandlerTests
         run.Errors.Should().BeEmpty();
     }
 
-    private static string Step(string[] step, bool mdi)
+    private static string Step(string[] step, bool mdi, bool states = false)
     {
-        using var run = new Run(mdi, "Text1");
+        using var run = new Run(mdi, states ? "m1" : "Text1");
+        if (states)
+            run.Call("ShowStates");
         var (trigger, act, how) = (step[2], int.Parse(step[3]), int.Parse(step[4]));
         run.Start(int.Parse(step[1]));
         run.Arm(trigger, act);
@@ -157,8 +217,11 @@ public class UserControlFocusHandlerTests
             case 4: run.Call("ShowTwo"); run.Call("SayShown"); run.Call("FocusForm"); break;
             case 5: run.Call("ShowModal"); break;
             case 6: run.Tab(RawInputModifiers.Shift); break;
+            case 7: run.Call("Quit"); break;
+            case 11: run.Call("ShowTwo"); run.Call("SayOnlyShown"); run.Call("HideTwoAndQuit"); break;
+            case 12: run.Call("ShowTwo"); run.Call("SayOnlyShown"); run.Call("FocusFormAndQuit"); break;
         }
-        if (act != 6)
+        if (act != 6 && how < 7)
             run.Call("SayState");
         run.Errors.Should().BeEmpty();
         return string.Join(" | ", step[..5]) + " | " + string.Join("; ", run.Printed);
@@ -238,6 +301,7 @@ public class UserControlFocusHandlerTests
     }
 
     private const string Module = """
+        Public States As Boolean
         Public Trig As String
         Public Act As Integer
         Public Function Has(ByVal s As String) As Boolean
@@ -252,8 +316,15 @@ public class UserControlFocusHandlerTests
         If Not Form1.ActiveControl Is Nothing Then State = "active " & Form1.ActiveControl.Name
         If Screen.ActiveControl Is Nothing Then State = State & ", screen none" Else State = State & ", screen " & Screen.ActiveControl.Name
         End Function
+        Public Function Reads() As String
+        If Not States Then Exit Function
+        If Not Has("Form1") Then Reads = " [no Form1]": Exit Function
+        Reads = " [none"
+        If Not Form1.ActiveControl Is Nothing Then Reads = " [" & Form1.ActiveControl.Name
+        If Screen.ActiveControl Is Nothing Then Reads = Reads & ", none]" Else Reads = Reads & ", " & Screen.ActiveControl.Name & "]"
+        End Function
         Public Sub Ev(ByVal s As String)
-        Debug.Print s
+        Debug.Print s & Reads()
         If s <> Trig Then Exit Sub
         Trig = ""
         Select Case Act
@@ -264,6 +335,7 @@ public class UserControlFocusHandlerTests
         Case 5: Form2.Show
         Case 6: Unload Form1
         Case 7: DoEvents
+        Case 8: Unload Form1
         End Select
         Debug.Print "done, " & State()
         End Sub
@@ -312,6 +384,20 @@ public class UserControlFocusHandlerTests
         Debug.Print "= " & State()
         End Sub
         Public Sub Quit()
+        Unload Me
+        End Sub
+        Public Sub ShowStates()
+        States = True
+        End Sub
+        Public Sub SayOnlyShown()
+        Debug.Print "shown"
+        End Sub
+        Public Sub HideTwoAndQuit()
+        Form2.Hide
+        Unload Me
+        End Sub
+        Public Sub FocusFormAndQuit()
+        Form1.SetFocus
         Unload Me
         End Sub
         Public Sub Hidem1()

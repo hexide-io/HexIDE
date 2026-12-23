@@ -334,14 +334,19 @@ public sealed class VBProgram : IFormProgram
     {
         get
         {
+            if (ScreenForm is { LettingGoOfFocus: true } unloading)
+                // Its focus has gone to the form that comes next, but not yet from one MDI child to another (measured, #8063).
+                return unloading.Window is MdiChildFrame ? null : (NextShown(unloading)?.Window as IRuntimeFormView)?.ActiveControl;
             if (ScreenForm?.Window is not { } window)
                 return null;
             if (FormRoot.View(window) is { IsShown: false })
                 return (window as IRuntimeFormView)?.ActiveControl;
             if (VBMenuBar.Underlying(Avalonia.Controls.TopLevel.GetTopLevel(window)?.FocusManager?.GetFocusedElement())
-                is not Avalonia.LogicalTree.ILogical focused)
-                return null;
-            return VBFormRuntime.FindControl(window, focused);
+                    is Avalonia.LogicalTree.ILogical focused && VBFormRuntime.FindControl(window, focused) is { } live)
+                return live;
+            // The native focus comes back to a window later than its events do. VB6 reads the control all along (measured, #8063).
+            return window is IRuntimeFormView { ActiveControl: { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } coming } view
+                   && ReferenceEquals(view.FocusedControl, coming) && Avalonia.VisualTree.VisualExtensions.IsAttachedToVisualTree(coming) ? coming : null;
         }
     }
 
@@ -644,6 +649,8 @@ public sealed class VBProgram : IFormProgram
         // shown before it is activated, so a Show's Resize has run by then. An MDI form shown by a child's Show inside its
         // own Load is not that exception: its Activate waits for the Load (oracle PR #7187, qj and qk).
         using var posting = context.Loading && !posted ? null : Events.Posting();
+        // The focus is where it's going before the first of these events runs, and a handler that moves it on cuts none of them short (measured, #8063).
+        using var together = Events.Together();
         // A UserControl the focus comes back to is entered before anything else (measured, #8063).
         if (context.Window is IRuntimeFormView returning)
             AvaloniaInterop.UserControlFocus.Entering(returning);

@@ -35,7 +35,13 @@ internal static class UserControlFocus
         internal List<Control> Inside = [];
         // EnterFocus has been raised already, before the form's Activate.
         internal bool Entered;
-        internal RoutedEventArgs? Seen;
+        private WeakReference<RoutedEventArgs>? seen;
+        // The move that was dealt with last. Weak, as its controls may be another form's, one that has closed since.
+        internal RoutedEventArgs? Seen
+        {
+            get => seen is not null && seen.TryGetTarget(out var moved) ? moved : null;
+            set => seen = value is null ? null : new(value);
+        }
         // On a root that is no program's form: where the focus was when a move began that hasn't raised its events yet.
         internal List<Control>? From;
     }
@@ -180,9 +186,10 @@ internal static class UserControlFocus
         var path = PathTo(form, control, out var state);
         while (first is not null && path[^1] is VBUserControl last && FirstStop(last) is { } next)
             path = [.. path, next];
+        var loaded = WhileLoaded(form);
         for (var i = path.Count - 1; i >= 0; i--)
             if (path[i] is VBUserControl uc && !UserControlMembers.Windowless(uc))
-                uc.ExecuteSub("UserControl_EnterFocus");
+                uc.ExecuteSubIf("UserControl_EnterFocus", null, loaded);
         state.Entered = true;
     }
 
@@ -220,6 +227,14 @@ internal static class UserControlFocus
     internal static bool IsPartOf(Control control, VBUserControl uc) =>
         !FormControls.TryOf(control, out var owner) || uc.Context?.FormInstance?.Controls is not { } own || ReferenceEquals(owner, own);
 
+    // Whether the form is still the one it was: it hasn't unloaded, or unloaded and loaded again.
+    private static Func<bool> WhileLoaded(IRuntimeFormView? form)
+    {
+        var instance = form?.Context.FormInstance;
+        var unloads = instance?.FormUnloads;
+        return () => instance?.FormUnloads == unloads;
+    }
+
     // Every event of a move is raised, whatever a handler of one of them does: a move it makes itself raises its own after them (measured).
     // Only the form's unloading stops them.
     private static void Raise(IRuntimeFormView? form, List<Control> from, List<Control> to, State? state = null, bool inside = true, bool outside = true)
@@ -232,10 +247,8 @@ internal static class UserControlFocus
             same++;
         if (same == from.Count && same == to.Count)
             return;
-        var instance = form?.Context.FormInstance;
-        var unloads = instance?.FormUnloads;
-        bool Loaded() => instance?.FormUnloads == unloads;
-        void Own(VBUserControl control, string name) => control.ExecuteSubIf(name, null, Loaded);
+        var loaded = WhileLoaded(form);
+        void Own(VBUserControl control, string name) => control.ExecuteSubIf(name, null, loaded);
 
         PressOrder.Raise(() =>
         {
@@ -258,12 +271,12 @@ internal static class UserControlFocus
                 else if (i < same)
                     break;
                 if (i > 0 || outside)
-                    from[i].ExecuteSubIf(ComponentBaseClass.LostFocusEvent, Loaded);
+                    from[i].ExecuteSubIf(ComponentBaseClass.LostFocusEvent, loaded);
             }
 
             for (var i = same; i < to.Count; i++)
             {
-                to[i].ExecuteSubIf(ComponentBaseClass.GotFocusEvent, Loaded);
+                to[i].ExecuteSubIf(ComponentBaseClass.GotFocusEvent, loaded);
                 if (to[i] is VBUserControl uc && UserControlMembers.Windowless(uc))
                     Own(uc, "UserControl_EnterFocus");
             }

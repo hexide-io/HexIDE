@@ -3585,7 +3585,9 @@ out, then the GotFocus events going in. A windowless UserControl SHALL raise its
 cut none of a move's events short: those of its own move SHALL follow them. Once the form has unloaded, none SHALL run but the LostFocus and ExitFocus of the
 UserControl that had the focus. Going to another of the program's forms SHALL raise the events going out before Deactivate, and coming back SHALL raise
 EnterFocus before that form's LostFocus and Deactivate, and the GotFocus events after Activate. From one MDI child to another, only the form's own LostFocus
-SHALL come before Deactivate, and the UserControl's own events after the other child's GotFocus. Measured: `docs/vb6-fidelity-oracle/the-focus-inside-a-usercontrol.md` (#8063).
+SHALL come before Deactivate, and the UserControl's own events after the other child's GotFocus. Screen.ActiveControl SHALL be the control the focus is going to
+before the first of these runs, and a handler that moves the focus on while a form comes back SHALL cut none of them short either. In the LostFocus and
+ExitFocus of a form that is unloading, its ActiveControl SHALL be Nothing, and unloading it again SHALL do nothing. Measured: `docs/vb6-fidelity-oracle/the-focus-inside-a-usercontrol.md` (#8063).
 
 #### Scenario: Typing after Tab
 
@@ -3602,6 +3604,12 @@ SHALL come before Deactivate, and the UserControl's own events after the other c
 - **WHEN** UserControl1_GotFocus runs `Text2.SetFocus`, on the way from Text1 to UserControl1, which holds TextA
 - **THEN** ActiveControl is Text2 at once
 - **AND** TextA_GotFocus still runs, then TextA_LostFocus, UserControl_ExitFocus, UserControl1_LostFocus and Text2_GotFocus
+
+#### Scenario: A handler that moves the focus on as its form comes back
+
+- **WHEN** Form2 is hidden, the focus goes back to TextB in Form1's UserControl1, and UserControl_EnterFocus runs `Form1.Text2.SetFocus`
+- **THEN** Form2's LostFocus and Deactivate, Form1's Activate, UserControl1_GotFocus and TextB_GotFocus still run
+- **AND** then TextB_LostFocus, UserControl_ExitFocus, UserControl1_LostFocus and Text2_GotFocus
 
 ### Requirement: A click raises MouseDown before the focus events
 

@@ -124,7 +124,7 @@ internal static class FormMembers
         if (IsName(name))
             return new Vb6Value(form.ClassName);
         if (string.Equals(name, "ActiveControl", StringComparison.OrdinalIgnoreCase) && window is IRuntimeFormView runtime)
-            return runtime.ActiveControl is { } control ? new Vb6Value(control) : Vb6Value.Nothing;
+            return runtime is { Context.LettingGoOfFocus: false, ActiveControl: { } control } ? new Vb6Value(control) : Vb6Value.Nothing;
         if (IsControls(name) && form.Controls is { } controls)
             return new Vb6Value(controls);
         if (RuntimeDrawing.TryGet(window, name, out var drawingValue))
