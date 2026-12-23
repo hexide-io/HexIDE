@@ -174,6 +174,86 @@ public class FormHiddenInLoadTests
         timer.IsRunning.Should().BeFalse();
     }
 
+    // While a handler waits, as at an InputBox, a tick waits with it. The other form holds the Timer through WithEvents.
+    [AvaloniaTheory]
+    [InlineData("Set made = Controls.Add(\"VB.Timer\", \"Made\")", "Form1.TakeMade")]
+    [InlineData("Load Form2\nSet made = Form2.Timer1", "Unload Form2\nLoad Form2")]
+    public async Task A_tick_that_waited_isnt_raised_for_a_Timer_that_has_gone(string make, string remove)
+    {
+        using var run = new Run("Me.Hide", "", "", $"{make}\nmade.Interval = 20\nmade.Enabled = True");
+        var handler = new TaskCompletionSource();
+        run.Window.Context.ExecuteSub("Later");
+        run.Window.Context.Events.Raise("Waits", () => handler.Task);
+        await run.Do("removedTicks = 0");
+        await Task.Delay(150);
+        Pump();
+        await run.Do(remove);
+        run.Printed.Clear();
+        handler.SetResult();
+        Pump();
+        run.Window.Context.ExecuteSub("Ticks1");
+        Pump();
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("ticks 0");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("If passes = 1 Then Unload Me: Form1.Show")]
+    [InlineData("If passes = 1 Then Unload Me: Load Form1: Form1.Show")]
+    public void A_startup_form_that_loads_itself_again_has_one_window(string load)
+    {
+        using var run = new Run(load, "", "", "");
+        run.Errors.Should().BeEmpty();
+        run.Window.IsVisible.Should().BeFalse();
+        run.Printed.Count(line => line == "1 Resize").Should().Be(1);
+    }
+
+    // What a person did to the first window while a handler ran, taken up once the form has another.
+    [AvaloniaTheory]
+    [InlineData("a key")]
+    [InlineData("the close box")]
+    public async Task What_waited_for_a_window_isnt_the_next_ones(string input)
+    {
+        using var run = new Run("", "", "", "Load Form2\nForm2.Show");
+        run.Window.Context.ExecuteSub("Later");
+        Pump();
+        var second = run.Opened[^1].Context;
+        var handler = new TaskCompletionSource();
+        second.Events.Raise("Waits", () => handler.Task);
+        if (input == "a key")
+            second.ExecuteKeyboardEvent("Text1_KeyDown", [new Vb6Value(88), new Vb6Value(0)], 0, _ => { });
+        else
+            second.UnloadFromCloseBox().Should().BeTrue();
+        await run.Do("Unload Form2\nLoad Form2\nForm2.Show");
+        run.Printed.Clear();
+        handler.SetResult();
+        Pump();
+        await run.Do("Debug.Print Forms.Count");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().NotContain(line => line.StartsWith("key"));
+        run.Printed[^1].Trim().Should().Be("2");
+    }
+
+    // Standalone and a test have no one to hear of End, where the IDE closes the windows itself.
+    [AvaloniaFact]
+    public async Task End_in_Load_stops_a_hidden_forms_Timer_with_no_one_listening()
+    {
+        using var run = new Run("Me.Hide\nEnd", "", "", "", timers: true, onForm1: true, watched: false);
+        var timer = run.Window.GetLogicalDescendants().OfType<VBTimer>().Single();
+        await Until(() => run.Task.IsCompleted);
+        timer.IsRunning.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public void A_window_closed_from_outside_stops_its_Timer()
+    {
+        using var run = new Run("", "", "", "", timers: true, onForm1: true);
+        var timer = run.Window.GetLogicalDescendants().OfType<VBTimer>().Single();
+        timer.IsRunning.Should().BeTrue();
+        run.Window.Close();
+        timer.IsRunning.Should().BeFalse();
+    }
+
     private static async Task Until(Func<bool> done)
     {
         for (var waited = System.Diagnostics.Stopwatch.StartNew(); !done() && waited.Elapsed < TimeSpan.FromSeconds(20);)
@@ -196,21 +276,35 @@ public class FormHiddenInLoadTests
         public readonly List<string> Printed = [];
         public readonly List<Exception> Errors = [];
         public readonly VBFormRuntime Window;
+        /// <summary>Each window as it was first shown.</summary>
+        public readonly List<VBFormRuntime> Opened = [];
+        private readonly IDisposable watch;
         public readonly Task Task;
 
         public void Stop() => cancel.Cancel();
 
-        public Run(string load, string initialize, string load2, string later, bool timers = false, bool onForm1 = false)
+        /// <summary>Runs statements in Form1's code there and then, whatever handler is running.</summary>
+        public async Task Do(string code)
+        {
+            var context = Window.Context;
+            foreach (var line in code.Split('\n'))
+                await new StatementExecutor(context.Interpreter!, context.InstanceEnv, context.FormInstance!.ClassDef).Visit(context.Interpreter!.TryParseStatement(line)!);
+            Pump();
+        }
+
+        public Run(string load, string initialize, string load2, string later, bool timers = false, bool onForm1 = false, bool watched = true)
         {
             var project = new ProjectDefinition(VBProjectType.EXE, "P");
             project.AddForm(Form(project, "Form1", load, initialize, $"Public Sub Later()\nState \"later\", Me\n{later}\nEnd Sub\n"
                 + "Private Sub made_Timer()\nremovedTicks = removedTicks + 1\nEnd Sub\n"
                 + "Public Sub Ticks1()\nDebug.Print \"ticks \" & removedTicks\nEnd Sub\nPrivate Sub Printed()\nDebug.Print \"again\"\nEnd Sub\n"
-                + "Public Sub Gone()\nUnload Form2\nForm2.Ticks = 0\nEnd Sub\nPublic Sub Again()\nUnload Form2\nLoad Form2\nForm2.Ticks = 0\nEnd Sub\n"
+                + "Public Sub TakeMade()\nControls.Remove \"Made\"\nEnd Sub\nPublic Sub Gone()\nUnload Form2\nForm2.Ticks = 0\nEnd Sub\nPublic Sub Again()\nUnload Form2\nLoad Form2\nForm2.Ticks = 0\nEnd Sub\n"
                 + "Public Sub Count2()\nDebug.Print \"since \" & Form2.Ticks\nEnd Sub\n", timers && (later == "" || onForm1)));
             project.AddForm(Form(project, "Form2", load2, "", "", timers && later != "" && !onForm1));
             VBDebugConsole.Output += Printed.Add;
-            BasicInterpreter.EndReached += OnEnd;
+            watch = Avalonia.Controls.Window.WindowOpenedEvent.AddClassHandler<VBFormRuntime>((window, _) => Opened.Add(window));
+            if (watched)
+                BasicInterpreter.EndReached += OnEnd;
             VBWindowContext.Faulted += Faulted;
             VBWindowContext.RunTimeError += Faulted;
             VBWindowContext.CompileError += Faulted;
@@ -260,6 +354,9 @@ public class FormHiddenInLoadTests
                 {load}
                 Debug.Print "{name[^1]} loaded: " & Me.Visible
                 End Sub
+                Private Sub Text1_KeyDown(KeyCode As Integer, Shift As Integer)
+                Debug.Print "key " & KeyCode
+                End Sub
                 Private Sub State(ByVal s As String, ByVal f As Object)
                 Debug.Print s & ": " & f.Visible
                 End Sub
@@ -273,6 +370,7 @@ public class FormHiddenInLoadTests
             cancel.Cancel();
             Pump();
             VBDebugConsole.Output -= Printed.Add;
+            watch.Dispose();
             BasicInterpreter.EndReached -= OnEnd;
             VBWindowContext.Faulted -= Faulted;
             VBWindowContext.RunTimeError -= Faulted;

@@ -505,6 +505,15 @@ public class VBWindowContext : IModuleExecutionRoot
         CloseWindow?.Invoke();
     }
 
+    /// <summary>The window has closed, however it was asked to, so its Timers stop.</summary>
+    internal void WindowClosed()
+    {
+        if (windowClosed)
+            return;
+        windowClosed = true;
+        FormLoadChanged();
+    }
+
     // This window's own: a form loaded again has a new window and context, and its object's flags are that one's.
     internal bool Unloaded { get; private set; }
 
@@ -513,7 +522,7 @@ public class VBWindowContext : IModuleExecutionRoot
     internal bool RunsTimers => !Unloaded && !windowClosed && instance is { FormLoaded: true };
 
     /// <summary>Whether the form unloaded itself during its start, as <c>Unload Me</c> in Form_Load does.</summary>
-    internal bool UnloadedDuringStart => instance is { FormUnloaded: true };
+    internal bool UnloadedDuringStart => Unloaded || instance is { FormUnloaded: true };
 
     /// <summary>
     /// Hold the form's controls until it loads. VB6 loads a form at the first use of one of its controls, even inside
@@ -693,10 +702,11 @@ public class VBWindowContext : IModuleExecutionRoot
         if (!instance.FormLoaded)
             return false;
         var form = instance;
+        var unloads = form.FormUnloads;
         Events.Raise(FormEventName("QueryUnload"), async () =>
         {
-            // A second press, queued behind the first, finds the form gone or going, and asks nothing.
-            if (form.FormUnloaded || unloading)
+            // A second press, queued behind the first, finds the form gone or going, or loaded again since, and asks nothing.
+            if (form.FormUnloads != unloads || form.FormUnloaded || unloading)
                 return;
             await Dispatch(async () => await UnloadAsync(0));
         });
@@ -758,8 +768,9 @@ public class VBWindowContext : IModuleExecutionRoot
                         if (await Report(() => RaiseLoad(form)) == Outcome.Over)
                             return false;
                     }
-                    // A form that unloaded itself in Load, as `Unload Me` there does, is not shown (measured, #1046 review).
-                    var show = !RunIsOver() && !form.FormUnloaded;
+                    // A form that unloaded itself in Load, as `Unload Me` there does, is not shown (measured, #1046 review). Loaded again
+                    // since, it has another window.
+                    var show = !RunIsOver() && !form.FormUnloaded && !Unloaded;
                     startupShowPending = show && !shownSinceLoad && !HiddenByCode;
                     return show;
                 }
@@ -876,9 +887,13 @@ public class VBWindowContext : IModuleExecutionRoot
             completed(Convert.ToInt32(args[writable].Value));
             return;
         }
+        if (interpreter is null)
+            return;
+        var unloads = EnsureInstance().FormUnloads;
         Events.Raise(name, async () =>
         {
-            if (interpreter is null || RunIsOver() || EnsureInstance().FormUnloaded)
+            // A key left from before an unload isn't the reloaded form's.
+            if (RunIsOver() || EnsureInstance() is var form && (form.FormUnloads != unloads || form.FormUnloaded))
                 return;
             await Dispatch(async () =>
             {
@@ -902,19 +917,23 @@ public class VBWindowContext : IModuleExecutionRoot
     /// Runs a Validate handler, whose last argument is Cancel, for a move of the focus (#7947). <paramref name="completed"/> has
     /// whether it cancelled, or null when the handler never finished, as after an error it doesn't handle.
     /// </summary>
-    internal void ExecuteValidate(string name, IReadOnlyList<Vb6Value> args, Action<bool?> completed) =>
+    internal void ExecuteValidate(string name, IReadOnlyList<Vb6Value> args, Action<bool?> completed)
+    {
+        var unloads = instance?.FormUnloads;
         Events.Raise(name, async () =>
         {
             bool? cancelled = null;
             try
             {
-                cancelled = await RunValidate(name, args);
+                if (instance?.FormUnloads == unloads)
+                    cancelled = await RunValidate(name, args);
             }
             finally
             {
                 completed(cancelled);
             }
         });
+    }
 
     /// <summary>Runs a Validate handler for the statement that asked for it, ValidateControls, and says whether it cancelled.</summary>
     internal async Task<bool> ExecuteValidateAsync(string name, IReadOnlyList<Vb6Value> args) =>
@@ -1031,12 +1050,12 @@ public class VBWindowContext : IModuleExecutionRoot
     public bool Handles(string name) => interpreter is not null && EnsureInstance().FindEventHandler(name) is not null;
 
     /// <inheritdoc/>
-    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null)
+    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null, Func<bool>? when = null)
     {
         var argList = args is null ? null : new List<Vb6Value>(args);
         // Each form instance and each Timer array element has its own ticks (#4785).
         var key = argList is { Count: > 0 } ? $"{name}({argList[0].Value})" : name;
-        Raise(name, () => argList, EventCoalescing.Timer, key);
+        Raise(name, () => argList, EventCoalescing.Timer, key, when);
     }
 
     // Input the control cannot implement must use the run's fault boundary, even without an event handler (#1099).

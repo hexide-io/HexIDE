@@ -273,7 +273,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
     public void ExecuteEvent(string name, Func<IReadOnlyList<Vb6Value>> args, EventCoalescing coalescing = EventCoalescing.None, Func<bool>? when = null) =>
         windowContext.ExecuteEvent(name, args, coalescing, when);
 
-    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null) => windowContext.ExecuteTimer(name, args);
+    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null, Func<bool>? when = null) => windowContext.ExecuteTimer(name, args, when);
 
     public Task<bool> UnloadAsync(int mode) => windowContext.UnloadAsync(mode);
 
@@ -357,6 +357,12 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
         // The program chooses the previously active form (#994), not necessarily this modal form's owner (#4618).
         ClearLeavingOwnership();
         Close();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        windowContext.WindowClosed();
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)

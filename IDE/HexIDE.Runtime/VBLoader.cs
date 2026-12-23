@@ -1950,7 +1950,11 @@ public class VBLoader
                 else if (context.UnloadedDuringStart)
                     await context.FinishUnloadAsync(closeUnshown);
                 else
+                {
+                    // Its windows go with it, and their Timers, whoever hears of End.
+                    program?.CloseAll();
                     return;
+                }
                 // The run lasts until the program ends: until no form is loaded (measured, #822). A host whose window can
                 // close without an unload ends it there too.
                 if (program is null)
