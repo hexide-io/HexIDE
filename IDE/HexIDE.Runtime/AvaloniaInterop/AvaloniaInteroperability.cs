@@ -367,10 +367,18 @@ public static class AvaloniaInteroperability
         }
         if (control is VBPictureBox box && ReferenceEquals(property, VBProperties.PictureProperty))
         {
+            if (byReference && value == Vb6Value.Nothing && box.TryClearRuntimePicture())
+            {
+                controlPictures.Remove(box);
+                return true;
+            }
             if (value.Value is not PanelPicture picture)
                 throw UnmeasuredAssignment(property, value);
-            box.PictureData = picture.DrawingBytes;
-            RememberPicture(box, box.PictureData, value, byReference);
+            var drawn = picture.DrawingBytes;
+            box.PictureData = drawn;
+            // Fitting it raises Resize, whose handler can have given the box another picture, which was remembered then.
+            if (ReferenceEquals(box.PictureData, drawn))
+                RememberPicture(box, drawn, value, byReference);
             return true;
         }
         // #7168: a Frame ignores its PictureBox's Align assignment. Keep the refusal for unmeasured conversions.
@@ -641,7 +649,7 @@ public static class AvaloniaInteroperability
         }
         if (ReferenceEquals(property, VBProperties.PictureProperty) && c is VBPictureBox or VBImage)
         {
-            value = new Vb6Value(PictureOf(c, c is VBPictureBox box ? box.PictureData : ((VBImage)c).Picture));
+            value = new Vb6Value(PictureOf(c, c is VBPictureBox box ? box.PictureForProgram : ((VBImage)c).Picture));
             return true;
         }
         if (ReferenceEquals(property, VBProperties.AlignProperty) && c is VBPictureBox { LoadedAlign: { } align })
