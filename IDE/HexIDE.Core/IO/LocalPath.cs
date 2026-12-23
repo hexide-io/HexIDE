@@ -55,9 +55,17 @@ public static class LocalPath
     /// <param name="share">A share root, such as <c>\\host\share</c>, or a network drive's root, such as <c>Z:\</c>, that has
     /// already been reached (<see cref="ShareOf"/>); null for none.</param>
     /// <remarks>A <c>..</c> is taken from the text first, as <see cref="File"/> and Windows take it before they open anything.
-    /// Taken as the walk reached it, after a link, it would step out of the link's target, and judge another file.</remarks>
-    internal static (string Path, bool Stays)? Follow(string? path, string? share) =>
-        string.IsNullOrEmpty(path) || !Path.IsPathFullyQualified(path) ? null : Follow(FullPath(path), share, 0);
+    /// Taken as the walk reached it, after a link, it would step out of the link's target, and judge another file. The root is
+    /// judged as it was written, before that: off Windows, making <c>//host/share</c> full leaves <c>/host/share</c>, whose
+    /// root is this computer's.</remarks>
+    internal static (string Path, bool Stays)? Follow(string? path, string? share)
+    {
+        if (string.IsNullOrEmpty(path) || !Path.IsPathFullyQualified(path)) return null;
+        if (LeavesAtRoot(path, share)) return (path, false);
+        try { path = FullPath(path); }
+        catch (Exception) { return null; } // No file can have such a name, so there is nothing to judge.
+        return Follow(path, share, 0);
+    }
 
     /// <summary>
     /// The share root that <paramref name="folder"/> is on, such as <c>\\host\share</c>, or the root of the network drive it
@@ -237,12 +245,13 @@ public static class LocalPath
             ? char.ToUpperInvariant(root[0]) == char.ToUpperInvariant(share[0])
             : string.Equals(root, share, StringComparison.OrdinalIgnoreCase));
 
+    // The share first: a network drive the project was opened from is asked nothing more than its files.
+    private static bool LeavesAtRoot(string path, string? share) => !IsOn(Path.GetPathRoot(path), share) && !HasLocalRoot(path);
+
     private static (string Path, bool Stays)? Follow(string? path, string? share, int depth)
     {
         if (string.IsNullOrEmpty(path) || depth > 40 || !Path.IsPathFullyQualified(path)) return null;
-        // The share first: a network drive the project was opened from is asked nothing more than its files.
-        if (!IsOn(Path.GetPathRoot(path), share) && !HasLocalRoot(path))
-            return (path, false);
+        if (LeavesAtRoot(path, share)) return (path, false);
         try
         {
             var current = Path.GetPathRoot(path)!;

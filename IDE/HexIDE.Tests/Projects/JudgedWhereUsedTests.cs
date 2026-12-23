@@ -36,6 +36,7 @@ public sealed class JudgedWhereUsedTests : IDisposable
     }
 
     public static bool CanCreateSymbolicLinks => SymbolicLinks.RunTests;
+    public static bool OnWindows => OperatingSystem.IsWindows();
     public static bool OnWindowsWithLinks => OperatingSystem.IsWindows() && SymbolicLinks.RunTests;
     public static bool AdminShareAnswers => CompanionReachableTests.AdminShareAnswers && Directory.Exists(@"C:\PROGRA~1");
 
@@ -92,9 +93,15 @@ public sealed class JudgedWhereUsedTests : IDisposable
     [Theory]
     [InlineData(@"\\203.0.113.9\share\a.res")]
     [InlineData("//203.0.113.9/share/a~1.res")]
+    public void A_resource_file_its_project_may_not_read_is_not_looked_for(string written) => ReadsNoResourceFile(written);
+
+    // Elsewhere each is an ordinary file's name.
+    [Theory(Skip = "A device and a file stream are Windows' own", SkipUnless = nameof(OnWindows))]
     [InlineData("a.res:stream")]
     [InlineData("NUL")]
-    public void A_resource_file_its_project_may_not_read_is_not_looked_for(string written)
+    public void A_resource_file_that_is_a_device_or_a_stream_is_not_looked_for(string written) => ReadsNoResourceFile(written);
+
+    private void ReadsNoResourceFile(string written)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { AbsolutePath = Path.Join(root, "P.vbp") };
         project.UnknownPreSectionLines.Add((0, $"ResFile32=\"{written}\""));
@@ -140,6 +147,24 @@ public sealed class JudgedWhereUsedTests : IDisposable
 
         LocalPath.Follow(path, null)!.Value.Path.Should().Be(Path.Join(beside, "a.tlb"));
     }
+
+    // The root is judged as it was written, and the path comes back so: off Windows, a path made full first has lost the
+    // second slash, and reads as this computer's.
+    [Theory]
+    [InlineData("//203.0.113.9/share/a.tlb")]
+    [InlineData("//203.0.113.9/share/sub/../a.tlb")]
+    public void The_walk_judges_two_slashes_before_it_works_out_the_path(string path)
+    {
+        List<string> asked = [];
+        LocalPath.Attributes = one => { asked.Add(one); return attributesOf(one); };
+
+        LocalPath.Follow(path, null).Should().Be((path, false));
+        asked.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_walk_cannot_judge_a_name_no_file_can_have() =>
+        LocalPath.Follow(Path.Join(root, "a\0b.tlb"), null).Should().BeNull();
 
     private ProjectService Service() => new(() => throw new InvalidOperationException(), windows, Substitute.For<IEventBus>(),
         Substitute.For<IProjectManager>(), Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
