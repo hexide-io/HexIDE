@@ -594,8 +594,9 @@ each project and folder, and the developer SHALL be able to forget it there, aft
 - **AND** listing or forgetting it asks that folder's computer nothing
 
 ### Requirement: A make that shows no save dialog SHALL ask before it writes outside the project's folder
-Make Project Group with its default options, Make with VB6, File > Make With and Start with VB6 make a program where the
-project file's `Path32` and `ExeName32` say, and show no save dialog. Where the program, or a file made beside it, would land
+Make Project Group with its default options makes a program where the project file's `Path32` and `ExeName32` say, and shows no
+save dialog. So does a toolchain that builds the project in place, such as VB6's, from File > Make, File > Make With,
+Run > Start Once With, or F5 when it's set to make and start. Where the program, or a file made beside it, would land
 outside the project's own folder and its open group's, with each link on the way followed, they SHALL ask before anything is
 written, giving each program's full path. It SHALL be a security prompt with No the default. A Yes SHALL be kept in the user's
 profile for that project file and the folder the program lands in, SHALL cover making and starting the program there, and SHALL
@@ -607,6 +608,11 @@ never both.
 #### Scenario: A program outside the project's folder
 - **WHEN** Make Project Group is chosen with its default options, and a project's `Path32` names a folder on this computer outside the project's folder and the group's
 - **THEN** it asks, giving the program's full path, and a No makes none of the group's programs
+
+#### Scenario: Each way to build in place
+- **WHEN** a project's `Path32` names a folder outside the project's folder, and it's built in place from File > Make, File > Make With, Run > Start Once With, or F5
+- **THEN** each asks, giving the program's full path, before the toolchain is given the project
+- **AND** a No builds nothing and starts nothing
 
 #### Scenario: A program in the group's folder
 - **WHEN** a project's `Path32` is `..\bin`, which is in the open group's folder

@@ -1,4 +1,6 @@
+using Avalonia.Headless.XUnit;
 using HexIDE.Addins;
+using HexIDE.Conversations;
 using HexIDE.Debugging;
 using HexIDE.Desktop.Server;
 using HexIDE.Events;
@@ -7,6 +9,7 @@ using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Projects;
+using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.Making;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -16,9 +19,9 @@ using HexIDE.Tests.Infrastructure;
 namespace HexIDE.Tests.Projects;
 
 /// <summary>
-/// Make Project Group with its default options, Make with VB6 and Start with VB6 make a program where its project file says,
-/// and show no save dialog. So each asks before it writes one outside the project's folder and its group's, and before it
-/// replaces a file it didn't make itself.
+/// Make Project Group with its default options, and a make or a start that builds with VB6 in place, make a program where its
+/// project file says, and show no save dialog. So each asks before it writes one outside the project's folder and its group's,
+/// and before it replaces a file it didn't make itself.
 /// </summary>
 public sealed class ProgramPlaceTests : IDisposable
 {
@@ -40,7 +43,8 @@ public sealed class ProgramPlaceTests : IDisposable
         // The key itself, with the placeholder of those whose path the assertions read back.
         strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>() switch
         {
-            var key and ("Str.FilePicker.ReplaceExisting" or "Str.Dialog.ProgramPlace.Changed" or "Str.MakeProject.Failed") => key + " | {0}",
+            var key and ("Str.FilePicker.ReplaceExisting" or "Str.Dialog.ProgramPlace.Changed" or "Str.MakeProject.Failed"
+                or "Str.Menu.Run.RunWith.MakeAndStart" or "Str.Menu.File.MakeWith.Bitness") => key + " | {0}",
             var key => key,
         });
         // The group's own dialog is built with its defaults; the question is answered, and kept as the text it shows.
@@ -61,12 +65,7 @@ public sealed class ProgramPlaceTests : IDisposable
             return answer();
         });
         // Each build makes new bytes, as VB6's rebuilds do.
-        compiler.BuildAsync(Arg.Any<ToolchainBuildRequest>()).Returns(call =>
-        {
-            var program = call.Arg<ToolchainBuildRequest>().Program;
-            File.WriteAllText(program, "built " + Guid.NewGuid());
-            return Task.FromResult<ToolchainResult?>(new ToolchainResult(true, "", [], [program]));
-        });
+        compiler.BuildAsync(Arg.Any<ToolchainBuildRequest>()).Returns(call => Built(call.Arg<ToolchainBuildRequest>()));
         var standalone = Directory.CreateDirectory(Path.Join(root, "ide", "standalone")).FullName;
         File.WriteAllText(Path.Join(standalone, Vb6ProjectMaker.StandaloneRunnerName()!), "runner");
     }
@@ -112,6 +111,12 @@ public sealed class ProgramPlaceTests : IDisposable
         File.WriteAllText(module.AbsolutePath, "original module");
         loaded.Add(project);
         return project;
+    }
+
+    private static Task<ToolchainResult?> Built(ToolchainBuildRequest request)
+    {
+        File.WriteAllText(request.Program, "built " + Guid.NewGuid());
+        return Task.FromResult<ToolchainResult?>(new ToolchainResult(true, "", [], [request.Program]));
     }
 
     private static string List(params string[] paths) => string.Join("\n", paths.Select(path => "  • " + path));
@@ -591,9 +596,107 @@ public sealed class ProgramPlaceTests : IDisposable
         asked[1].Text.Should().StartWith(Outside);
     }
 
-    private sealed class Vb6(ProgramPlaceTests test) : Vb6ToolchainService(Substitute.For<ILspClient>(), test.events, test.windows,
-        test.strings, new CodeTrust(test.windows, test.strings, _ => false), new ProjectRunRecords(Path.Join(test.Profile, "records")),
-        TestMakers.Vb6WithMaker(Path.GetTempPath(), test.compiler), test.Consent(), new BuildGuard(), test.manager)
+    // --- Each way a person starts an in-place build (#7635 left these as the only ones) ---
+
+    public enum Way { FileMake, MakeWith, StartOnceWith, F5 }
+
+    // Taken from the menu's own command, or the start F5 makes, down to the toolchain. A second toolchain is asked about as VB6's
+    // is: HexIDE asks before it hands either one the project.
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData(Way.FileMake, false)]
+    [InlineData(Way.FileMake, true)]
+    [InlineData(Way.MakeWith, false)]
+    [InlineData(Way.MakeWith, true)]
+    [InlineData(Way.StartOnceWith, false)]
+    [InlineData(Way.StartOnceWith, true)]
+    [InlineData(Way.F5, false)]
+    [InlineData(Way.F5, true)]
+    public async Task Each_way_to_build_in_place_asks_before_a_program_goes_outside_the_projects_folder(Way way, bool second)
+    {
+        var project = Project("P1", "Made.exe", @"..\..\elsewhere");
+        var program = Path.Join(Elsewhere, "Made.exe");
+        manager.StartupProject.Returns(project);
+        var types = TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler);
+        var toolchain = compiler;
+        if (second)
+        {
+            toolchain = TestMakers.InstalledCompiler();
+            toolchain.Id.Returns("second");
+            toolchain.CaptionKey.Returns("Str.MakeProject.TestCompiler");
+            toolchain.BuildAsync(Arg.Any<ToolchainBuildRequest>()).Returns(call => Built(call.Arg<ToolchainBuildRequest>()));
+            types.Toolchains.Register(toolchain, Vb6ProjectType.Id, TestMakers.BasicProvider, TestMakers.BasicProvider.Id);
+        }
+
+        await TakeAsync(way, project, toolchain.Id, types);
+
+        asked.Should().Equal(($"{Outside}\n{List(program)}\n\nStr.Dialog.ProgramPlace.AskOutside",
+            MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt));
+        await toolchain.DidNotReceiveWithAnyArgs().BuildAsync(default!);
+        File.Exists(program).Should().BeFalse();
+        started.Should().BeEmpty();
+
+        answer = () => MessageBoxResult.Yes;
+        await TakeAsync(way, project, toolchain.Id, types);
+
+        asked.Should().HaveCount(2).And.OnlyContain(question => question.Text.StartsWith(Outside));
+        await toolchain.Received(1).BuildAsync(Arg.Is<ToolchainBuildRequest>(request => request.Program == program));
+        if (second)
+            await compiler.DidNotReceiveWithAnyArgs().BuildAsync(default!);
+        started.Should().Equal(way is Way.StartOnceWith or Way.F5 ? [program] : []);
+    }
+
+    private async Task TakeAsync(Way way, ProjectDefinition project, string toolchainId, ContributedProjects types)
+    {
+        var builder = new Vb6(this, types);
+        var records = new ProjectRunRecords(Path.Join(Profile, "records"));
+        // As the menus are given it: the registry's own, which contains one that throws.
+        var toolchain = types.Toolchains.For(project).Single(offered => offered.Id == toolchainId);
+        if (way is Way.FileMake or Way.MakeWith)
+        {
+            var kept = new MakeChoiceStore(records);
+            var makes = new ProjectToolchainMakes(types, kept, Service(), builder, windows, strings);
+            var focus = Substitute.For<HexIDE.Projects.IFocusedProjectUtil>();
+            focus.FocusedOrStartupProject.Returns(project);
+            var menu = new MakeWithMenuViewModel(makes, kept, focus, strings);
+            menu.Refresh();
+            if (way is Way.MakeWith)
+                menu.Makes.Single(item => item.Header.EndsWith(toolchain.CaptionKey)).Command.Execute(null);
+            else
+            {
+                menu.Choices.Single(item => item.Header.EndsWith(toolchain.CaptionKey)).Command.Execute(null);
+                await makes.MakeAsync(project);
+            }
+        }
+        else
+        {
+            var engine = new StandInRunEngine();
+            var kept = new RunChoiceStore(records);
+            var runner = new ProjectRunnerService(events, manager, strings, engine.Debugger, Substitute.For<IBreakpointService>(),
+                new WatchService(), new RunScope(), engine, types, builder, runChoices: kept);
+            await using var log = new ConversationLog();
+            var menu = new RunWithMenuViewModel(new DebugLaunchService(new ExternalDebugService(log)), kept, manager, runner, strings,
+                types, builder, engine);
+            menu.Refresh();
+            if (way is Way.StartOnceWith)
+                menu.Starts.Single(item => item.Header.EndsWith(toolchain.CaptionKey)).Command.Execute(null);
+            else
+            {
+                menu.Choices.Single(item => item.Header.EndsWith(toolchain.CaptionKey)).Command.Execute(null);
+                runner.StartDefaultProject();
+            }
+            engine.Prepared.Should().Be(0, "nothing runs in the IDE in its place");
+        }
+
+        for (var waited = 0; builder.IsBuilding && waited < 1000; waited++)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        builder.IsBuilding.Should().BeFalse();
+    }
+
+    private sealed class Vb6(ProgramPlaceTests test, ContributedProjects? types = null) : Vb6ToolchainService(
+        Substitute.For<ILspClient>(), test.events, test.windows, test.strings,
+        new CodeTrust(test.windows, test.strings, _ => false), new ProjectRunRecords(Path.Join(test.Profile, "records")),
+        types ?? TestMakers.Vb6WithMaker(Path.GetTempPath(), test.compiler), test.Consent(), new BuildGuard(), test.manager)
     {
         internal override void StartExe(string exePath) => test.started.Add(exePath);
     }

@@ -19,8 +19,8 @@ internal enum ProgramPlace
 }
 
 /// <summary>
-/// Asks before a program is made at a path no save dialog showed: Make Project Group with its default options, Make with VB6
-/// and Start with VB6 all make it where the project file's <c>Path32</c> and <c>ExeName32</c> say.
+/// Asks before a program is made at a path no save dialog showed: Make Project Group with its default options, and a toolchain
+/// that builds in place, such as VB6's, make it where the project file's <c>Path32</c> and <c>ExeName32</c> say.
 /// </summary>
 /// <remarks>
 /// <para>
