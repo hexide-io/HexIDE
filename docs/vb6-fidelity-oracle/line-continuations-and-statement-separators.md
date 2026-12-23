@@ -479,6 +479,7 @@ often the body runs. It's the same for `Loop`, `Wend`, `End With`, `End If`, `En
 | `For i = 1 To 2` ⏎ `z = 1` ⏎ `10: Foo: Next` | Foo, Foo | nothing |
 | `10 Skip: Next` | nothing: `Skip` is a label | the same |
 | `: Skip: Next`, with no `Sub Skip` | **"Sub or Function not defined"** | took it for a label |
+| `For i = 1 To 2` ⏎ `GoTo 10` ⏎ `10: Foo: Next` | Foo, Foo | nothing |
 | `10: Foo: Else`, `: Foo: Else`, and with `ElseIf True Then` | **"Syntax error"** | ran, without Foo |
 
 **`Else` ends the Then part of a single-line `If`, whatever stands before it.** `Sub Bar(Optional ByVal v As Variant)` prints "Bar", or "Bar!"
@@ -492,6 +493,20 @@ when it's given something.
 | `If x Then Bar Else` | Bar | nothing | Bar! when True |
 | `If True Then Resume Else: Foo:` in a handler | resumes | | wouldn't run |
 | `If x Then Close Else: Foo:` | **"Syntax error"** | | ran |
+| the same ending after `Print #1, "x";`, `Print #1, "x",`, `Erase a`, `For i = 1 To 2: z = z + 1: Next i`, `Do: … Loop Until z > 1`, `While … Wend` or `With Err: z = 1: End With` | nothing | Foo | nothing when False |
+| the same after a bare `Next`, of a `For` or a `For Each`, after `Bar 1,`, or after `z = 1: End` | **"Syntax error"** | **"Syntax error"** | ran, and without Foo |
+| `If x Then If True Then Bar Else: Foo:` | Bar | nothing: the `Else` is the inner `If`'s | Bar! when True |
+
+**`Else` is no name, but for a member's or a Type's field.** Each of these is a line of its own.
+
+| Written | VB6 | HexIDE before #7969 |
+|---|---|---|
+| `z = Else`, `Dim Else`, `o.Add Else:=1`, and `Else = 1` in an Enum | "Syntax error", and in the Enum "Expected: line number or label or statement or end of statement" | took all four |
+| `o.Else`, `o.Else = 1`, `z = o.Else`, `z = o.ElseIf`, `z = o.If` and `z = o.[Else]`, with `o` a Collection held As Object | builds, and raises 438 | the same |
+| `c!Else` and `c![Else]`, for a Collection's item with the key "Else" | the item | the same |
+| `Else As Long`, a field of a Private Type | builds | the same |
+| `[Else] As Long`, the same | "Expected: expression or end of statement" | took it |
+| `[Else] = 7` in an Enum `T`, read as `T.[Else]` and as `[Else]` | 7 both times | the same |
 
 **`10 Out "a"` after a colon** is a "Syntax error", as `: 10 Out "a"`, `z = 1: 10 Out "a"` and `: 10 Next`. `10:: Out "a"` and
 `10:: Foo: Out "a"` run, and so does `Here:: Foo: Out "a"`, which prints Foo and a.
@@ -499,8 +514,11 @@ when it's given something.
 **A `Rem` right after the colon** changes nothing: `Foo:Rem note` at the start of a line is a label, that `GoTo` reaches, and `z = 1: Foo:Rem note`
 calls Foo.
 
-**HexIDE still differs** in three of these. It runs the `Else`, `ElseIf` and `Close` rows that VB6 won't build, and it takes `Foo:Rem note` for a
-call, as it did before (#8016).
+**HexIDE still differs** in some of these:
+- It runs what VB6 won't build: the `Else`, `ElseIf` and `Close` rows, the bare `Next`, `Bar 1,` when x is False, `z = 1: End`,
+  `: 10 Out "a"`, and `[Else]` as a Type's field.
+- It takes `Foo:Rem note` for a call, as it did before (#8016).
+- `GoTo 10` to `10: Foo: Next` is "Label not defined", as a jump to any statement inside a block is. Before, it ran without Foo.
 
 **The colon after a line number decides.** `10 Foo: Out "a"` is a number and a label. `10: Foo: Out "a"` is a number and a call, so
 `GoTo 10` runs the call and `GoTo Foo` is "Label not defined". So it is for `: Foo:` and `z = 1: _` ⏎ `Foo:`.

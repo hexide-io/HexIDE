@@ -28,8 +28,20 @@ grammar VB6;
     {
         if (InputStream.Index == 0) previousTokenType = TokenConstants.InvalidType;
         var token = base.NextToken();
+        if (token.Type is ELSE or ELSEIF && token is IWritableToken word
+            && (previousTokenType is DOT or EXCLAMATIONMARK || AsFollows()))
+            word.Type = IDENTIFIER;
         previousTokenType = token.Type;
         return token;
+    }
+
+    // `Else As Long`, a Type's field. That, and a member after a dot or an exclamation mark, are the only names VB6 lets Else be without
+    // brackets (measured, #7969).
+    private bool AsFollows()
+    {
+        var at = 1;
+        while (InputStream.LA(at) is ' ' or '\t') at++;
+        return at > 1 && InputStream.LA(at) is 'a' or 'A' && InputStream.LA(at + 1) is 's' or 'S' && InputStream.LA(at + 2) is ' ' or '\t';
     }
 
     // Keep a column-0 member selector or qualified name adjacent as before. A leading decimal
@@ -472,10 +484,6 @@ grammar VB6;
         int? Before() => TokenStream.LT(i)?.Type;
     }
 
-    // Else ends a single-line If's Then part, so it's never the value of a statement that could have one: `If x Then Bar Else: Foo` calls
-    // Bar with nothing (measured, #7969). Read as an argument, it left what follows the colon in the Then part.
-    private bool ElseAhead() => TokenStream.LA(TokenStream.LA(1) == WS ? 2 : 1) is ELSE or ELSEIF;
-
     // After factoring ifBlockBody, keep a closing line's head outside its body (#223, #3210).
     private bool IfClosingHeadAhead()
     {
@@ -849,7 +857,7 @@ chDriveStmt
    ;
 
 closeStmt
-   : CLOSE ({!ElseAhead()}? WS fileNumber (WS? COMMA WS? fileNumber)*)?
+   : CLOSE (WS fileNumber (WS? COMMA WS? fileNumber)*)?
    ;
 
 constStmt
@@ -1124,8 +1132,8 @@ outputList_Expression
 
 printStmt
    // A form's Print shares the output list; keep file Print first (#993).
-   : PRINT WS fileNumber WS? COMMA ({!ElseAhead()}? WS? outputList)?
-   | PRINT ({!ElseAhead()}? (WS | {TokenStream.LA(1) == DOT}?) outputList)?
+   : PRINT WS fileNumber WS? COMMA (WS? outputList)?
+   | PRINT ((WS | {TokenStream.LA(1) == DOT}?) outputList)?
    ;
 
 propertyGetStmt
@@ -1149,7 +1157,7 @@ raiseEventStmt
    ;
 
 randomizeStmt
-   : RANDOMIZE ({!ElseAhead()}? WS valueStmt)?
+   : RANDOMIZE (WS valueStmt)?
    ;
 
 redimStmt
@@ -1165,7 +1173,7 @@ resetStmt
    ;
 
 resumeStmt
-   : RESUME ({!ElseAhead()}? WS (NEXT | ambiguousIdentifier | INTEGERLITERAL))?
+   : RESUME (WS (NEXT | ambiguousIdentifier | INTEGERLITERAL))?
    ;
 
 returnStmt
@@ -1378,7 +1386,7 @@ withStmt
    ;
 
 writeStmt
-   : WRITE WS fileNumber WS? COMMA ({!ElseAhead()}? WS? outputList)?
+   : WRITE WS fileNumber WS? COMMA (WS? outputList)?
    ;
 
 // complex call statements ----------------------------------
@@ -1405,21 +1413,21 @@ implicitCallStmt_InBlock
 // variables cannot be called in blocks
 // certainIdentifier instead of ambiguousIdentifier for preventing ambiguity with statement keywords
 iCS_B_ProcedureCall
-   : {OrdinaryLineCallAhead()}? certainIdentifier typeHint? ({!ElseAhead()}? WS argsCall)?
+   : {OrdinaryLineCallAhead()}? certainIdentifier typeHint? (WS argsCall)?
    // Measured keyword calls (#6602). Bare Beep belongs to beepStmt.
-   | keyword=(ACCESS | TEXT) ({!ElseAhead()}? WS argsCall)?
-   | keyword=BEEP {!ElseAhead()}? WS argsCall
+   | keyword=(ACCESS | TEXT) (WS argsCall)?
+   | keyword=BEEP WS argsCall
    // Suffixed keyword calls reach the #7209 refusal in the walker instead of #6602's declaration check.
    | suffixedKeyword=(ACCESS | BEEP | DATE | ERROR | INPUT | LEN | MID | SEEK | SPC | STRING | TAB | TEXT | TIME)
-     typeHint ({!ElseAhead()}? WS argsCall)?
+     typeHint (WS argsCall)?
    ;
 
 // Without WS, only a parenthesised argument is admitted; keep the parentheses as an expression (#1064).
 iCS_B_MemberProcedureCall
     : ({WithRelativeCallReceiverAhead($ctx)}? iCS_S_MemberCall | implicitCallStmt_InStmt)? DOT continuedMemberWhitespace?
-        (PRINT ({!ElseAhead()}? WS? outputList)?
+        (PRINT (WS? outputList)?
         | {TokenStream.LA(1) != PRINT && OrdinaryLineCallAhead()}? ambiguousIdentifier typeHint?
-          ({!ElseAhead()}? (WS | {TokenStream.LA(1) == LPAREN}?) argsCall)? dictionaryCallStmt?)
+          ((WS | {TokenStream.LA(1) == LPAREN}?) argsCall)? dictionaryCallStmt?)
     ;
 
 // Prefer bare names in SLL, without splitting calls or member chains (#3248).
@@ -1515,7 +1523,7 @@ subscript
 
 ambiguousIdentifier
    : (IDENTIFIER | ambiguousKeyword) +
-   | L_SQUARE_BRACKET (IDENTIFIER | ambiguousKeyword) + R_SQUARE_BRACKET
+   | L_SQUARE_BRACKET (IDENTIFIER | ambiguousKeyword | ELSE | ELSEIF) + R_SQUARE_BRACKET
    | L_SQUARE_BRACKET
      // #5831: an Enum member may have such a name, and a read may name it bare (B1, B2) or qualified (B3), as
      // docs/vb6-fidelity-oracle/a-bracketed-name-that-starts-with-an-underscore.md measured. A bare read reaches
@@ -1608,7 +1616,7 @@ lineLabel
 // is the second time in this corpus that guessing it cost a defect.
 //
 // It has to be narrow, because a label rule taking any `ambiguousIdentifier` is a WRONG-VALUE defect and
-// not merely an over-acceptance. `ELSE` is an ambiguousKeyword, so such a rule eats the `Else:` of a block
+// not merely an over-acceptance. `ELSE` was an ambiguousKeyword (#7969), so such a rule ate the `Else:` of a block
 // If as a label and swallows the entire else-branch into the Then-block — measured: `Else : B : C` ran
 // NOTHING when the condition was false and ran the else-branch unconditionally when it was true, with no
 // error either way. The same mechanism silently deleted `Stop:`, `Close:`, `Return:` and every other
@@ -1695,6 +1703,9 @@ visibility
    ;
 
 // ambiguous keywords
+// Else and ElseIf aren't here, for VB6 takes neither as a value, an argument or a declared name (measured, #7969). The lexer makes a name
+// of one where VB6 does. While Else was here it was whatever could stand last in the statement before it on a single-line If: an argument
+// in `If x Then Bar Else: Foo`, a value after `Print #1, "x";`, and Next's counter. What followed the colon then ran in the Then part.
 ambiguousKeyword
    : ACCESS
    | ADDRESSOF
@@ -1741,8 +1752,6 @@ ambiguousKeyword
    | DO
    | DOUBLE
    | EACH
-   | ELSE
-   | ELSEIF
    | END
    | ENUM
    | EMPTY_

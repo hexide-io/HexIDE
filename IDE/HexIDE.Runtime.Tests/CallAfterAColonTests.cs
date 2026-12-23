@@ -75,8 +75,11 @@ public class CallAfterAColonTests : BaseVBTestFixture
     [InlineData("Bar 1", "Bar!")]
     [InlineData("z = 1: Bar", "Bar")]
     [InlineData("Randomize")]
-    [InlineData("Close")]
     [InlineData("Beep")]
+    [InlineData("For i = 1 To 2: z = z + 1: Next i")]
+    [InlineData("Do: z = z + 1: Loop Until z > 1")]
+    [InlineData("While z < 2: z = z + 1: Wend")]
+    [InlineData("With Err: z = 1: End With")]
     [InlineData("Debug.Print", "")]
     public async Task What_follows_Else_and_its_colon_is_the_Else_part(string then, string? printed = null)
     {
@@ -84,13 +87,81 @@ public class CallAfterAColonTests : BaseVBTestFixture
         foreach (var rest in new[] { "Foo", "Foo:", "Foo: Debug.Print \"e\"" })
         {
             debug.Clear();
-            await Run($"{code}Sub Main()\nDim z\nIf True Then {then} Else: {rest}\nDebug.Print \"n\"\nEnd Sub\nMain");
+            await Run($"{code}Sub Main()\nDim z, i, v\nIf True Then {then} Else: {rest}\nDebug.Print \"n\"\nEnd Sub\nMain");
             AssertDebugLog([.. printed is null ? [] : new[] { new Vb6Value(printed) }, new("n")]);
 
             debug.Clear();
-            await Run($"{code}Sub Main()\nDim z\nIf False Then {then} Else: {rest}\nDebug.Print \"n\"\nEnd Sub\nMain");
+            await Run($"{code}Sub Main()\nDim z, i, v\nIf False Then {then} Else: {rest}\nDebug.Print \"n\"\nEnd Sub\nMain");
             AssertDebugLog([new("Foo"), .. rest.EndsWith('"') ? new[] { new Vb6Value("e") } : [], new("n")]);
         }
+    }
+
+    [Theory]
+    [InlineData("Print #1, \"x\";", "x")]
+    [InlineData("Print #1, \"x\"", "x\r\n")]
+    [InlineData("Write #1,", "\r\n")]
+    public async Task Else_is_nothing_to_write_to_a_file(string then, string written)
+    {
+        foreach (var taken in new[] { true, false })
+        {
+            var path = Path.GetTempFileName();
+            try
+            {
+                debug.Clear();
+                await Prints($"Open \"{path}\" For Output As #1\nIf {taken} Then {then} Else: Foo:\nClose\nDebug.Print \"n\"", taken ? ["n"] : ["Foo", "n"]);
+                File.ReadAllText(path).Should().Be(taken ? written : "");
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("Resume", "1")]
+    [InlineData("Resume Next", "n")]
+    public Task Nor_is_it_where_Resume_goes(string resume, params string[] expected) =>
+        Prints($"On Error GoTo H\nDebug.Print CStr(1 / z)\nDebug.Print \"n\"\nExit Sub\nH: z = 1\nIf True Then {resume} Else: Foo:", [.. expected.Where(line => line != "n"), "n"]);
+
+    // The only names VB6 lets it be: a member's, after a dot or an exclamation mark, and a Type's field.
+    [Theory]
+    [InlineData("Dim c As New Collection\nc.Add 5, \"Else\"\nDebug.Print CStr(c!Else)", "5")]
+    [InlineData("Dim c As New Collection\nc.Add 5, \"Else\"\nDebug.Print CStr(c![Else])", "5")]
+    [InlineData("Dim t As T\nt.Else = 5\nWith t\nIf .Else = 5 Then Debug.Print CStr(.Else) Else: Foo:\nEnd With", "5")]
+    [InlineData("Dim t As T\nt.ElseIf = 5\nDebug.Print CStr(t.ElseIf)", "5")]
+    public async Task It_can_be_a_members_name(string body, string printed)
+    {
+        await Run($"Private Type T\nElse As Long\nElseIf As Long\nEnd Type\nSub Foo()\nEnd Sub\nSub Main()\n{body}\nEnd Sub\nMain");
+
+        AssertDebugLog([new(printed)]);
+    }
+
+    [Theory]
+    [InlineData("", "Dim Else")]
+    [InlineData("", "z = Else")]
+    [InlineData("", "Foo Else")]
+    [InlineData("", "Debug.Print Else")]
+    [InlineData("", "Err.Raise Else:=1")]
+    [InlineData("Private Enum E\nElse = 1\nEnd Enum\n", "")]
+    public async Task And_no_other(string declaration, string body)
+    {
+        var run = () => Run($"{declaration}Sub Foo(Optional v)\nEnd Sub\nSub Main()\nDim z\n{body}\nEnd Sub\nMain");
+
+        await run.Should().ThrowAsync<VBCompileErrorException>();
+        AssertDebugLog([]);
+    }
+
+    // VB6 won't build these. HexIDE runs them, and what follows the colon is still the Else part.
+    [Theory]
+    [InlineData("If {0} Then Close Else: Foo:")]
+    [InlineData("If {0} Then For i = 1 To 2: z = z + 1: Next Else: Foo:")]
+    [InlineData("If {0} Then For Each v In Array(1, 2): z = z + 1: Next Else: Foo:")]
+    public async Task What_VB6_refuses_goes_to_the_right_branch(string line)
+    {
+        await Prints(string.Format(line, true) + "\nDebug.Print \"n\"", "n");
+        debug.Clear();
+        await Prints(string.Format(line, false) + "\nDebug.Print \"n\"", "Foo", "n");
     }
 
     // A call on the line that closes a block is the body's last statement, and the closing word still closes it.
@@ -98,6 +169,8 @@ public class CallAfterAColonTests : BaseVBTestFixture
     [InlineData("For i = 1 To {0}", "Next")]
     [InlineData("Do While z < {0}\nz = z + 1", "Loop")]
     [InlineData("While z < {0}\nz = z + 1", "Wend")]
+    [InlineData("For Each v In Array(1): If {0} = 0 Then Exit For", "Next")]
+    [InlineData("Do: If {0} = 0 Then Exit Do", "Loop Until True")]
     [InlineData("If {0} Then", "End If")]
     [InlineData("If {0} Then", "Else\nEnd If")]
     [InlineData("If {0} Then", "ElseIf False Then\nEnd If")]
@@ -112,6 +185,13 @@ public class CallAfterAColonTests : BaseVBTestFixture
                 await Prints($"{string.Format(opens, taken ? 1 : 0)}\n{head}Foo: {closes}\nDebug.Print \"n\"", taken ? ["Foo", "n"] : ["n"]);
             }
     }
+
+    [Theory]
+    [InlineData("10: ")]
+    [InlineData(": ")]
+    [InlineData("z = 1\n10: ")]
+    [InlineData("z = 1\n: ")]
+    public Task And_on_End_With(string head) => Prints($"With Err\n{head}Foo: End With\nDebug.Print \"n\"", "Foo", "n");
 
     [Fact]
     public Task Each_of_several_is_made() =>

@@ -1751,6 +1751,12 @@ its line, a continued line counting as one. Anywhere else it SHALL be the statem
 #### Scenario: A call after Else and a colon
 - **WHEN** `If x Then Bar Else: Foo` runs
 - **THEN** it calls Bar with no argument when x is True, and Foo alone when it's False
+- **AND** so it is after any other statement whose last part can be left out, such as `Print #1, "x";`
+
+#### Scenario: Else and ElseIf as names
+- **WHEN** code uses `Else` or `ElseIf` as a value, an argument or a declared name, without brackets
+- **THEN** it SHALL be a syntax error
+- **AND** a member after a dot or an exclamation mark, and a Type's field, SHALL be allowed the name
 
 #### Scenario: A jump to a name that isn't a label
 - **WHEN** a procedure has `GoTo Foo`, and `Foo:` stands only after a colon
