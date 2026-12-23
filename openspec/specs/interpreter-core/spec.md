@@ -4891,6 +4891,29 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **THEN** the interpreter SHALL post the old child's Deactivate and the new child's Activate in that order
 - **AND** the parent's ActiveForm identifies the active child
 
+#### Scenario: Hide an MDI child and show it again
+
+- **WHEN** a program hides a child using `Hide` or `Visible = False`
+- **THEN** the child SHALL read Visible False and retain its position and WindowState
+- **AND** hiding an inactive child SHALL leave activation alone
+- **AND** hiding the active child SHALL make the most recently active visible, unminimized child active, posting the old child's LostFocus if the form had focus, its Deactivate, then the new child's Activate and GotFocus if the form takes focus
+- **AND** `Show` or `Visible = True` on the hidden child SHALL raise Resize during the statement and post Activate if it is unminimized and has no pending Deactivate of its own
+- **AND** showing a minimized child SHALL leave activation alone
+- **AND** `SetFocus` on a hidden child SHALL raise run-time error 5 at the statement
+
+#### Scenario: Hide the last visible MDI child
+
+- **WHEN** a program hides the active child and no other child is shown
+- **THEN** ActiveForm SHALL read Nothing and the child SHALL receive LostFocus if the form had focus
+- **AND** its Deactivate SHALL wait until another child is activated and run before that child's Activate
+- **AND** showing the same child again first SHALL raise Resize during the statement, restore ActiveForm and discard the pending Deactivate without another Activate
+
+#### Scenario: Refuse unmeasured MDI child visibility transitions
+
+- **WHEN** a program attempts Hide or Visible False during the child's own Load, Resize, Activate or Deactivate, or Visible True in those events would re-show a child hidden since its first Show
+- **OR** it hides the last visible, unminimized child while another is shown minimized, or unloads a child while the Deactivate of a child that handles it is pending
+- **THEN** the runtime SHALL refuse with [#7744](https://github.com/hexide-io/HexIDE/issues/7744)
+
 #### Scenario: Minimize and restore a child
 
 - **WHEN** a statement minimizes the active child or restores a minimized child
@@ -4911,10 +4934,12 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **AND** the current child stays active
 
 The measured child lifecycle, activation and frame values come from the [SP6 oracle](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md)
-and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). The fitted cascade wraps and applies to other saved
+and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). Hide, Show and Visible ordering also comes from
+[oracle PR #7716](https://github.com/hexide-io/HexIDE/pull/7716) and the SP6 oracle's qi steps 4 and 5.
+The fitted cascade wraps and applies to other saved
 `Client` values by design. Pointer activation and the minimize and restore buttons use the same transitions as the
 corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line SHALL refuse with #5313 before
-Initialize. Maximizing, hiding or showing a child modally, assigning its `Left`, `Top`, `Width` or
+Initialize. Maximizing or showing a child modally, assigning its `Left`, `Top`, `Width` or
 `Height`, calling `Move` or `Arrange`, and a child's cancellation of a parent unload SHALL refuse with #5313.
 
 #### Scenario: Use a member a plain Form has and an MDI form lacks
@@ -5210,6 +5235,12 @@ A top-level menu on an MDI form saved with `WindowList = True` SHALL list childr
 shown, up to nine, numbered by caption. The active child's entry SHALL be checked. An unloaded child leaves the
 list. The menu SHALL show a separator before the list if its own items include a visible item.
 [VB6 SP6 WindowList measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#re2-and-rf2-the-windowlist-menu).
+
+#### Scenario: Hide and show a listed child
+
+- **WHEN** a listed child hides
+- **THEN** its entry SHALL leave the list and the newly active child's entry SHALL be checked, if one is active
+- **AND** when the hidden child is shown again, it SHALL join at the end of the list
 
 #### Scenario: More than nine children are shown
 
