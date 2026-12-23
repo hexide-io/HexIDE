@@ -211,8 +211,7 @@ public static class AvaloniaMethodsInteroperability
     /// <item>on a disabled or invisible control it is 5, and nothing changes;</item>
     /// <item>otherwise the control has the focus at once, and its form is activated if another one had it. The old
     /// control's LostFocus and the new one's GotFocus come after the handler that called SetFocus has returned, as
-    /// messages Windows posts;</item>
-    /// <item>after Me.Show in Form_Load, the focus events run inside Load instead (#2436, measured);</item>
+    /// messages Windows posts, or after Form_Load where Load called Me.Show first (#8066);</item>
     /// <item>it raises no Validate, and on the control that already has the focus it raises nothing.</item>
     /// </list>
     /// A control that can't take the focus, such as a Label, has no SetFocus in VB6. Parsed Label calls get the
@@ -228,7 +227,7 @@ public static class AvaloniaMethodsInteroperability
         view.ActivateForm();
         if (form is null || form is MdiChildFrame { IsActive: true })
         {
-            using var posting = view.Context.Loading ? null : view.Context.Events.Posting();
+            using var posting = view.Context.Events.Posting();
             if (form is MdiChildFrame child)
                 child.RestoreControlFocus();
             else

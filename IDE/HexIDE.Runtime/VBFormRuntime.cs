@@ -120,14 +120,11 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
             if (heldBy is not null)
                 heldBy.ActivateForm();
             else
-                windowContext.Program?.Activated(windowContext, posted: postingActivation);
+                windowContext.Program?.Activated(windowContext);
         };
     }
 
     private IFormView? heldBy;
-
-    // While ShowForMdiChild shows the window: Windows activates it inside Show, and that Activate waits too.
-    private bool postingActivation;
 
     public IFormView? HeldBy
     {
@@ -291,7 +288,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
 
     // A child brings its hidden parent back without another parent Activate after the first Show. The first Activate
     // waits for the running handler even inside the parent's own Load, as the child's does (oracle PR #7187, qj and qk).
-    internal void ShowForMdiChild() => ShowForm(null, activate: !positioned, postActivation: true);
+    internal void ShowForMdiChild() => ShowForm(null, activate: !positioned);
 
     internal void ShowModalForm(Window? owner)
     {
@@ -309,7 +306,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
 
     internal void ClearModalOwner() => Owner = null;
 
-    private void ShowForm(Window? owner, bool activate = true, bool postActivation = false)
+    private void ShowForm(Window? owner, bool activate = true)
     {
         if (!positioned && CenterOnShow)
         {
@@ -319,29 +316,21 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
         positioned = true;
         ShowActivated = activate && IsEnabled;
         var wasShown = IsVisible;
-        postingActivation = postActivation;
-        try
+        if (owner is null)
+            Show();
+        else
         {
-            if (owner is null)
-                Show();
-            else
-            {
-                // Show(owner) leaves an already visible window alone; VB6 also allows modeless-to-modal Show (#822).
-                Owner = owner;
-                Show(owner);
-            }
-        }
-        finally
-        {
-            postingActivation = false;
+            // Show(owner) leaves an already visible window alone; VB6 also allows modeless-to-modal Show (#822).
+            Owner = owner;
+            Show(owner);
         }
         // The last visible form hidden and re-shown keeps its VB focus, without another GotFocus (#3936).
         if (activate && ReferenceEquals(windowContext.Program?.ActiveForm, windowContext.FormInstance))
             ActiveControl?.Focus();
         // Own a new window's activation before the next statement, even when the platform callback waits (#4744,
-        // Sub Main). Activated posts the events (#994), except Me.Show inside Load's measured exception (#2436).
+        // Sub Main). Activated posts the events (#994).
         if (activate && (windowContext.Loading || !wasShown) && IsEnabled && heldBy is null)
-            windowContext.Program?.Activated(windowContext, posted: postActivation);
+            windowContext.Program?.Activated(windowContext);
         MessageBoxFormHold.RefreshNative(this);
     }
 

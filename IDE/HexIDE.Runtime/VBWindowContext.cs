@@ -241,10 +241,17 @@ public class VBWindowContext : IModuleExecutionRoot
         form.FormUnloaded = false;
         ExecutionContext.State.ClearPendingControls(form);
         Program?.Loaded(this);
+        FormLoadChanged();
         // A UserControl's Initialize, ReadProperties and Resize are reported as any event's fault is (#4266).
         if (await Report(StartControls) == Outcome.Over)
             return;
         await Report(() => RaiseLoad(form));
+    }
+
+    private void FormLoadChanged()
+    {
+        if (Window is { } window)
+            VBTimer.FormLoadChanged(window);
     }
 
     internal bool Loading { get; private set; }
@@ -284,7 +291,7 @@ public class VBWindowContext : IModuleExecutionRoot
         // A child has just been shown inside the MDI window. Its content presenter must attach the controls before Focus.
         if (Window is MdiChildFrame { Workspace.ParentForm: { } parent })
             parent.UpdateLayout();
-        // The first eligible tab stop takes the focus after Activate, including a Show inside Load (#2436).
+        // The first eligible tab stop takes the focus after Activate (#2436).
         FirstFocusableControl()?.Focus();
     }
 
@@ -410,6 +417,9 @@ public class VBWindowContext : IModuleExecutionRoot
     // Whether the window has been shown since the form loaded, and its extent when Resize was last raised (#994).
     private bool shownSinceLoad;
     private bool startupShowPending;
+
+    /// <summary>Whether code last hid the form rather than showing it. The startup form then stays hidden when its Load ends (measured, #8066).</summary>
+    internal bool HiddenByCode { get; set; }
     private (Avalonia.Size Size, Avalonia.Controls.WindowState State) resizedAt;
 
     /// <summary>
@@ -593,6 +603,7 @@ public class VBWindowContext : IModuleExecutionRoot
     private async Task CompleteUnload(VbObject form)
     {
         form.FormLoaded = false;
+        FormLoadChanged();
         await StopControls();
         form.FormUnloaded = true;
         HoldControls(form);
@@ -727,6 +738,7 @@ public class VBWindowContext : IModuleExecutionRoot
                         form.FormLoaded = true;
                         ExecutionContext.State.ClearPendingControls(form);
                         Program?.Loaded(this);
+                        FormLoadChanged();
                         // Unreported, a refusal in a UserControl's ReadProperties ended the run with nothing said (#4266).
                         if (await Report(StartControls) == Outcome.Over || RunIsOver())
                             return false;
@@ -735,7 +747,7 @@ public class VBWindowContext : IModuleExecutionRoot
                     }
                     // A form that unloaded itself in Load, as `Unload Me` there does, is not shown (measured, #1046 review).
                     var show = !RunIsOver() && !form.FormUnloaded;
-                    startupShowPending = show && !shownSinceLoad;
+                    startupShowPending = show && !shownSinceLoad && !HiddenByCode;
                     return show;
                 }
                 finally

@@ -482,7 +482,11 @@ public sealed class VBProgram : IFormProgram
         if (modals.Count > 0)
             throw new VBRunTimeException(VBStandardError.CantShowNonModalFormWhenModalFormIsDisplayed);
         if (view is MdiChildFrame { Workspace.ParentForm: { IsShown: false } parent })
+        {
+            parent.Context.HiddenByCode = false;
             parent.ShowForMdiChild();
+        }
+        view.Context.HiddenByCode = false;
         view.ShowForm();
     }
 
@@ -509,6 +513,7 @@ public sealed class VBProgram : IFormProgram
             return;
         }
         var next = ReferenceEquals(active, view.Context) ? NextShown(view.Context) : null;
+        view.Context.HiddenByCode = true;
         view.HideForm();
         ActivateNext(next);
     }
@@ -628,7 +633,7 @@ public sealed class VBProgram : IFormProgram
     /// </summary>
     /// <param name="context">The form activated.</param>
     /// <param name="posted">Post the events even while the form loads: an MDI form a child's Show brings up.</param>
-    public void Activated(VBWindowContext context, bool posted = false)
+    public void Activated(VBWindowContext context)
     {
         if (ReferenceEquals(active, context) || context.FormInstance is not { FormLoaded: true })
             return;
@@ -636,12 +641,10 @@ public sealed class VBProgram : IFormProgram
         active = context;
         activationOrder.Remove(context);
         activationOrder.Add(context);
-        // Posted: they wait for the handler that is running. Win32 activates the window inside Show, and without this the
-        // pair ran there, before the statement after the Show; headless, the activation comes after the handler anyway.
-        // Show inside Load is the measured exception: Activate and initial focus run inside Load (#2436). A window is
-        // shown before it is activated, so a Show's Resize has run by then. An MDI form shown by a child's Show inside its
-        // own Load is not that exception: its Activate waits for the Load (oracle PR #7187, qj and qk).
-        using var posting = context.Loading && !posted ? null : Events.Posting();
+        // Posted: they wait for the handler that is running, the form's own Load included (measured, #8066), or for its DoEvents.
+        // Win32 activates the window inside Show, and without this the pair ran there, before the statement after the Show;
+        // headless, the activation comes after the handler anyway.
+        using var posting = Events.Posting();
         // Own both ends of the control focus switch: native focus can arrive before or after activation (#3932).
         (previous?.Window as IRuntimeFormView)?.BlurControl();
         previous?.BlurForm();
