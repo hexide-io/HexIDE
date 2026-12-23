@@ -858,3 +858,11 @@ child-control tree (P8 + D7 residual-1/3, D7 now RESOLVED).)*
   when the body has a fixed line count. VB6 applies many edits outside this range live in break mode (D2).
 - **Refused fixes:** if a body edit changes which code a `#Const` makes active outside the procedure, or
   changes a member's `Attribute` lines, Continue repeats the previous error at the declaration.
+
+### D42. A click that breaks in Validate goes through on Continue (#7947)
+- **VB6:** not measured in its IDE. A compiled program that waits at a MsgBox inside Validate gives the target its MouseDown and the focus, and
+  no Click ([measured](vb6-fidelity-oracle/validate-and-leaving-a-control.md)).
+- **HexIDE:** keeps the press while the program is stopped inside the control's Validate. Continue, or stepping to the handler's end, then gives
+  the target the whole click, its Click included, if the button was let go on the form. A second click made meanwhile does nothing.
+- **Why:** a person who breaks there and goes on expects the button they pressed to work.
+- **Status:** by decision, until VB6's IDE is measured.
