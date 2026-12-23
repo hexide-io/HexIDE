@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using HexIDE.Shared;
 
 namespace HexIDE.Lsp;
 
@@ -24,38 +25,6 @@ internal static class LaunchArgumentLog
             ? string.Join(" ", startInfo.ArgumentList.Select(a => a.Length == 0 || a.Any(char.IsWhiteSpace) ? $"\"{a}\"" : a))
             : startInfo.Arguments;
 
-    /// <summary>
-    /// How many arguments one command-line string holds, split as .NET splits <see cref="ProcessStartInfo.Arguments"/>
-    /// for a child: by spaces and tabs outside double quotes, where a quote after an odd number of backslashes is a
-    /// literal one.
-    /// </summary>
-    internal static int Count(string? arguments)
-    {
-        if (string.IsNullOrEmpty(arguments)) return 0;
-
-        var count = 0;
-        var i = 0;
-        while (i < arguments.Length)
-        {
-            while (i < arguments.Length && arguments[i] is ' ' or '\t') i++;
-            if (i == arguments.Length) break;
-
-            count++;
-            var quoted = false;
-            while (i < arguments.Length && (quoted || arguments[i] is not (' ' or '\t')))
-            {
-                if (arguments[i] == '\\')
-                {
-                    var backslashes = 0;
-                    while (i < arguments.Length && arguments[i] == '\\') { backslashes++; i++; }
-                    // An odd run escapes the quote after it, which is then part of the argument.
-                    if (backslashes % 2 == 1 && i < arguments.Length && arguments[i] == '"') i++;
-                    continue;
-                }
-                if (arguments[i] == '"') quoted = !quoted;
-                i++;
-            }
-        }
-        return count;
-    }
+    /// <summary>How many arguments one command-line string holds.</summary>
+    internal static int Count(string? arguments) => ToolStart.Split(arguments).Count;
 }

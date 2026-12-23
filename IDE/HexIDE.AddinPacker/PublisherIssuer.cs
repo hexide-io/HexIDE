@@ -182,7 +182,7 @@ public static class PublisherIssuer
             using var root = PackageCrypto.ImportPublicKey(rootPublicKey);
             if (!PackageCrypto.Verify(root, bytes, File.ReadAllText(sigPath).Trim()))
                 return null;
-            return JsonSerializer.Deserialize(bytes, RevocationJsonContext.Default.RevocationList);
+            return RevocationList.Read(bytes, out _);
         }
         // The same exceptions as verify-request's VerifyCommand (#5678). PackageCrypto.Verify already answers false for a
         // signature that isn't base64, so none of these is reachable today; a refusal must not depend on that staying so.

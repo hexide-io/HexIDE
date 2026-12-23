@@ -363,3 +363,198 @@ columns take each saved value from that window.
   VB6 hasn't been measured with a menu (#6736)." (`IDE/HexIDE.Runtime/VBLoader.cs:1039-1042`). That covers a menu (f8),
   `ClientHeight` without `ClientWidth`, a lone `ClientWidth` outside z7's frame, and a fixed frame or `BorderStyle = 5`
   with an empty `Caption` or `ControlBox = 0`. An `MDIChild = -1` form keeps #5313's refusal of a run.
+
+## The outer-line form run in the IDE and as a made EXE: every frame, a menu, missing lines, bounds, scales and MDI children (2026-12-22, #6736, `/make`, native and p-code, and `/runexit`, SP6)
+
+**The question.** The section above read what VB6's designer saved. It left open a run, the frames with no title bar, a
+menu's place, `ClientHeight` without `ClientWidth`, files with only some of the outer lines, and `MDIChild = -1`. HexIDE
+refuses to run most of those (#6736).
+
+**The probe** (hexide-docs). One project per table, one form per row, on the Win10 guest's console at 96 DPI with a 1024
+by 768 screen. Each form was shown, then measured with `GetWindowRect`, `GetClientRect` and `ClientToScreen`, at 15
+twips a pixel. The tables give left, top, width and height in twips. Unless a row says otherwise, `StartUpPosition = 0`,
+and the form is z7 (`ClientLeft = 60`, `ClientTop = 345`, `Left = 1200`, `Top = 1200`, `Width = 8000`, `Height = 5000`)
+or r1 (`Left = 1207`, `Top = 1207`, `Width = 8001`, `Height = 5011`). Each project ran three ways: as native code, as
+p-code, and in VB6's own IDE with `VB6.EXE /runexit`. **"EXE" below means both made builds, native code and p-code.**
+They gave the same numbers, apart from two things Windows chooses: where it puts a window with `StartUpPosition = 3`,
+and the width of a window near its minimum. So the difference between the IDE and an EXE isn't one between p-code and
+native code.
+
+**The build's session matters.** A first try built the same projects over PowerShell Direct, in session 0, which has the
+older 4-pixel frame. The EXE then opened with a client of 7875 by 4590, where a build from the desktop gave 7755 by
+4410. So `/make` works out the client size itself, with the frame of the desktop it runs on. Everything below was built
+on the console.
+
+### Every frame
+
+| `BorderStyle` | Title bar | Client in the IDE, z7 | Client in the IDE, r1 | Window of the EXE, z7 |
+|---|---|---|---|---|
+| 2 | a caption | 1320, 1665, 7755, 4410 | 1320, 1665, 7770, 4440 | 1200, 1200, 7995, 4995 |
+| 2 | a caption, `ControlBox = 0` | 1320, 1665, 7755, 4410 | 1320, 1665, 7770, 4440 | 1200, 1200, 7995, 4995 |
+| 2 | no caption | 1320, 1665, 7755, 4410 | 1320, 1665, 7770, 4440 | 1200, 1200, 7995, 4995 |
+| 2 | no caption, `ControlBox = 0` | 1320, 1320, 7755, 4755 | 1320, 1320, 7770, 4785 | 1200, 1545, 7995, 4650 |
+| 0 | a caption | 1200, 1200, 7995, 4995 | 1200, 1200, 8010, 5025 | 1320, 1665, 7755, 4410 |
+| 0 | a caption, `ControlBox = 0` | 1200, 1200, 7995, 4995 | 1200, 1200, 8010, 5025 | 1320, 1665, 7755, 4410 |
+| 0 | no caption | 1200, 1200, 7995, 4995 | 1200, 1200, 8010, 5025 | 1320, 1665, 7755, 4410 |
+| 0 | no caption, `ControlBox = 0` | 1200, 1200, 7995, 4995 | 1200, 1200, 8010, 5025 | 1320, 1665, 7755, 4410 |
+| 1 | a caption | 1245, 1590, 7905, 4560 | 1245, 1590, 7920, 4590 | 1275, 1275, 7845, 4845 |
+| 1 | a caption, `ControlBox = 0` | 1245, 1590, 7905, 4560 | 1245, 1590, 7920, 4590 | 1275, 1275, 7845, 4845 |
+| 1 | no caption | 1245, 1590, 7905, 4560 | 1245, 1590, 7920, 4590 | 1275, 1275, 7845, 4845 |
+| 1 | no caption, `ControlBox = 0` | 1215, 1215, 7965, 4965 | 1215, 1215, 7980, 4995 | 1305, 1650, 7785, 4440 |
+| 3 | a caption | 1245, 1590, 7905, 4560 | 1245, 1590, 7920, 4590 | 1275, 1275, 7845, 4845 |
+| 3 | a caption, `ControlBox = 0` | 1245, 1590, 7905, 4560 | 1245, 1590, 7920, 4590 | 1275, 1275, 7845, 4845 |
+| 3 | no caption | 1245, 1590, 7905, 4560 | 1245, 1590, 7920, 4590 | 1275, 1275, 7845, 4845 |
+| 3 | no caption, `ControlBox = 0` | 1245, 1245, 7905, 4905 | 1245, 1245, 7920, 4935 | 1275, 1620, 7845, 4500 |
+| 4 | a caption | 1245, 1590, 7905, 4560 | 1245, 1590, 7920, 4590 | 1275, 1275, 7845, 4845 |
+| 4 | a caption, `ControlBox = 0` | 1245, 1590, 7905, 4560 | 1245, 1590, 7920, 4590 | 1275, 1275, 7845, 4845 |
+| 4 | no caption | 1245, 1590, 7905, 4560 | 1245, 1590, 7920, 4590 | 1275, 1275, 7845, 4845 |
+| 4 | no caption, `ControlBox = 0` | 1215, 1215, 7965, 4965 | 1215, 1215, 7980, 4995 | 1305, 1650, 7785, 4440 |
+| 5 | a caption | 1320, 1665, 7755, 4410 | 1320, 1665, 7770, 4440 | 1200, 1200, 7995, 4995 |
+| 5 | a caption, `ControlBox = 0` | 1320, 1665, 7755, 4410 | 1320, 1665, 7770, 4440 | 1200, 1200, 7995, 4995 |
+| 5 | no caption | 1320, 1665, 7755, 4410 | 1320, 1665, 7770, 4440 | 1200, 1200, 7995, 4995 |
+| 5 | no caption, `ControlBox = 0` | 1320, 1320, 7755, 4755 | 1320, 1320, 7770, 4785 | 1200, 1545, 7995, 4650 |
+
+- **In the IDE the window is what the file says,** in every row: 1200, 1200, 7995, 4995 for z7 and 1200, 1200, 8010,
+  5025 for r1, the outer lines rounded to pixels. The client is that window less the frame the form really has.
+- **A made EXE always takes off the sizable frame with a title bar.** Its client was 1320, 1665, 7755, 4410 for z7 in
+  all 24 rows, and 1320, 1665, 7770, 4440 for r1. The form's own frame then goes around that client, so a fixed form's
+  window comes out smaller than the file says (discriminating: `BorderStyle` 1 with a caption, a client 7905 wide in the
+  IDE and 7755 in the EXE; rules out an EXE using the form's own frame).
+- **The IDE's rows match what the designer saved** in the section above, frame for frame. That section left a run open.
+  In the IDE a run agrees with the save, and in an EXE it doesn't.
+- **The frames not measured before,** in the IDE, as left, top, width and height taken off the window:
+  - no caption and `ControlBox = 0`, with `BorderStyle` 1 or 4: 15, 15, 30 and 30;
+  - the same with `BorderStyle = 3`: 45, 45, 90 and 90;
+  - the same with `BorderStyle = 5`: 120, 120, 240 and 240, as for a sizable form.
+- **`ControlBox = 0` changes nothing while there is a caption,** and neither does an empty caption while there is a
+  control box.
+
+### A menu
+
+| z7 with a menu | IDE: window | IDE: client | EXE: window | EXE: client |
+|---|---|---|---|---|
+| `BorderStyle` = 2 | 1200, 900, 7995, 5295 | 1320, 1665, 7755, 4410 | 1200, 900, 7995, 5295 | 1320, 1665, 7755, 4410 |
+| `BorderStyle` = 0 | 1155, 510, 8085, 5730 | 1200, 1200, 7995, 4995 | 1275, 975, 7845, 5145 | 1320, 1665, 7755, 4410 |
+| `BorderStyle` = 1 | 1200, 900, 7995, 5295 | 1245, 1590, 7905, 4560 | 1275, 975, 7845, 5145 | 1320, 1665, 7755, 4410 |
+| `BorderStyle` = 3 | 1200, 900, 7995, 5295 | 1245, 1590, 7905, 4560 | 1275, 975, 7845, 5145 | 1320, 1665, 7755, 4410 |
+| `BorderStyle` = 4 | 1200, 900, 7995, 5295 | 1245, 1590, 7905, 4560 | 1275, 975, 7845, 5145 | 1320, 1665, 7755, 4410 |
+| `BorderStyle` = 5 | 1200, 900, 7995, 5295 | 1320, 1665, 7755, 4410 | 1200, 900, 7995, 5295 | 1320, 1665, 7755, 4410 |
+| no caption, `ControlBox = 0` | 1200, 900, 7995, 5295 | 1320, 1320, 7755, 4755 | 1200, 1245, 7995, 4950 | 1320, 1665, 7755, 4410 |
+
+- **A menu leaves the client where it would be without one,** and the window grows upwards by the menu's 300 twips (20
+  pixels).
+- **`BorderStyle = 0` is the exception.** With a menu the form gets a title bar and a fixed frame. In the IDE both go
+  around the client of a borderless form, so the window starts at 1155, 510.
+- **r1, `Left = 2400` with `Top = 3000`, other `ClientLeft` and `ClientTop` values, none of them, and two menus** all
+  followed the same rule. A single menu with `Visible = 0` counted as no menu.
+- **The 225 and 870 the designer saved for a menu form (f8) weren't seen in any run.** That form had
+  `StartUpPosition = 3`. With 3, a run lets Windows place the window, menu or not.
+- **CenterScreen:** the EXE centred the window with its menu, at 3105 down. The IDE put it at 3255, where it puts the
+  form without a menu.
+
+### Some of the outer lines, or client lines beside them
+
+| Lines in the file | IDE: window | IDE: client | EXE: window |
+|---|---|---|---|
+| control: all four outer lines | 1200, 1200, 7995, 4995 | 1320, 1665, 7755, 4410 | the same |
+| Width, Height, no Left or Top | 0, 0, 7995, 4995 | 120, 465, 7755, 4410 | the same |
+| Width, Height only, no position line at all | 0, 0, 7995, 4995 | 120, 465, 7755, 4410 | the same |
+| Left, Top only | 0, 0, 4800, 3600 | 120, 465, 4560, 3015 | the same |
+| Left, Top, Width | 0, 0, 4800, 3600 | 120, 465, 4560, 3015 | the same |
+| Left, Top, Height | 0, 0, 4800, 3600 | 120, 465, 4560, 3015 | the same |
+| Top, Width, Height, no Left | 0, 1200, 7995, 4995 | 120, 1665, 7755, 4410 | the same |
+| outer + ClientHeight 3000 | 1200, 1200, 7995, 4995 | 1320, 1665, 7755, 4410 | the same |
+| outer + ClientWidth 4800 | 1200, 1200, 7995, 4995 | 1320, 1665, 7755, 4410 | the same |
+| outer + ClientWidth 4800, ClientHeight 3000 | -60, -120, 5040, 3585 | 60, 345, 4800, 3000 | the same |
+| ClientHeight 3000 with Left, Top, Width | 0, 0, 4800, 3600 | 120, 465, 4560, 3015 | the same |
+| ClientWidth 4800 with Left, Top, Height | 0, 0, 4800, 3600 | 120, 465, 4560, 3015 | the same |
+| ClientHeight 3000 with Width only | 0, 0, 4800, 3600 | 120, 465, 4560, 3015 | the same |
+| ClientWidth 4800, ClientHeight 3000 with Left, Top | -60, -120, 5040, 3585 | 60, 345, 4800, 3000 | the same |
+| `BorderStyle = 1`, outer + ClientHeight 3000 | 1200, 1200, 7995, 4995 | 1245, 1590, 7905, 4560 | 1275, 1275, 7845, 4845; client 1320, 1665, 7755, 4410 |
+| `BorderStyle = 1`, outer + ClientWidth 4800 | 1200, 1200, 7995, 4995 | 1245, 1590, 7905, 4560 | 1275, 1275, 7845, 4845; client 1320, 1665, 7755, 4410 |
+| `BorderStyle = 1`, Width, Height, no Left or Top | 0, 0, 7995, 4995 | 45, 390, 7905, 4560 | 75, 75, 7845, 4845; client 120, 465, 7755, 4410 |
+| `BorderStyle = 1`, Left, Top only | 0, 0, 4800, 3600 | 45, 390, 4710, 3165 | 75, 75, 4650, 3450; client 120, 465, 4560, 3015 |
+
+- **`Width` and `Height` are enough.** A missing `Left` or `Top` is 0.
+- **Without both of them the form is VB6's default, 4800 by 3600 at 0, 0,** and `Left`, `Top`, `ClientLeft` and
+  `ClientTop` are dropped too, as for a file with no size at all.
+- **One client size line is ignored,** with or without outer lines.
+- **Both client size lines win over every outer line.**
+
+### Bounds and fractions
+
+| Changed from z7 | Window | Between builds |
+|---|---|---|
+| Width 1000, Height 600 | 1200, 1200, 2040, 600 |  |
+| Width 1500 | 1200, 1200, 2040, 4995 | **varied** |
+| Width 100 | 1200, 1200, 2040, 4995 |  |
+| Width 0 | 0, 0, 4800, 3600 |  |
+| Height 0 | 0, 0, 4800, 3600 |  |
+| Height 100 | 1200, 1200, 7995, 585 |  |
+| Width 1800, Height 1200 | 1200, 1200, 1800, 1200 |  |
+| Width 30000 | 1200, 1200, 15660, 4995 |  |
+| Height 20000 | 1200, 1200, 7995, 11820 |  |
+| Width 30000, Height 20000 | 1200, 1200, 15660, 11820 |  |
+| Left -600, Top -600 | -600, -600, 7995, 4995 |  |
+| Left -600 | -600, 1200, 7995, 4995 |  |
+| Left 30000, Top 20000 | 30000, 19995, 7995, 5010 |  |
+| Width 8000.5 | 1200, 1200, 7995, 4995 |  |
+| Width 8007.5 | 1200, 1200, 8010, 4995 |  |
+| Left 1207.5 | 1215, 1200, 7995, 4995 |  |
+| Height 5007.4 | 1200, 1200, 7995, 5010 |  |
+
+- **The widest and tallest windows, 15660 and 11820,** are this screen's 1024 by 768 pixels plus 20 each way. Reasoned:
+  Windows' own limit on a window's size, not VB6's.
+- **Below about 136 pixels Windows' minimum width shows,** and whether it applied varied from build to build.
+- **`Width` or `Height` of 0 gives the default form.**
+- **`Width = -500` and `Height = -500` don't load.** `/make` fails, and the form's log says
+  `Line 2: Property Width in F0 could not be set.`
+- **Fractions round to the nearest pixel edge,** as whole twips do.
+
+### Other scales
+
+| Added to z7 | IDE: client | `ScaleWidth`, `ScaleHeight` read |
+|---|---|---|
+| ScaleMode 3, no Scale size lines | 1320, 1665, 7755, 4410 | 517, 294 |
+| ScaleMode 3, ScaleWidth 500, ScaleHeight 300 | 1320, 1665, 7755, 4410 | 517, 294 |
+| ScaleMode 0, ScaleWidth 100, ScaleHeight 50 | 1320, 1665, 7755, 4410 | 99.99999, 50 |
+| ScaleMode 0, ScaleLeft 10, ScaleTop 20, ScaleWidth 100, ScaleHeight 50 | 1320, 1665, 7755, 4410 | 99.99999, 50 |
+| ScaleMode 5, ScaleWidth 5, ScaleHeight 3 | 1320, 1665, 7755, 4410 | 5.385417, 3.0625 |
+| ScaleMode 5, no Scale size lines | 1320, 1665, 7755, 4410 | 5.385417, 3.0625 |
+| ScaleMode 2, no Scale size lines | 1320, 1665, 7755, 4410 | 387.75, 220.5 |
+| twips, ScaleWidth 7755, ScaleHeight 4410 | 1320, 1665, 7755, 4410 | 7755, 4410 |
+| twips, ScaleWidth 5000, ScaleHeight 3000 | 1320, 1665, 7755, 4410 | 7755, 4410 |
+| `ScaleMode` 3, `BorderStyle = 1` | 1245, 1590, 7905, 4560 | 527, 304 |
+
+The scale doesn't change the size. The saved `ScaleWidth` and `ScaleHeight` set a user scale's units, and are ignored in
+every other scale.
+
+### An MDI child
+
+| An MDI child with | Client in the IDE | Client in the EXE |
+|---|---|---|
+| four client lines, 7755 by 4410, `BorderStyle` 1 | 7755, 4410 | 7755, 4410 |
+| four client lines, 7755 by 4410, `BorderStyle` 3 | 7755, 4410 | 7755, 4410 |
+| four client lines, 7755 by 4410, `BorderStyle` 4 | 7755, 4410 | 7755, 4410 |
+| four client lines, 7755 by 4410, `BorderStyle` 0 | 7755, 4410 | 7755, 4410 |
+| four client lines, 7755 by 4410, `BorderStyle` 5 | 8970, 5625 | 8970, 5625 |
+| z7, `BorderStyle` 1 | 0, 0 | 7755, 4410 |
+| z7, `BorderStyle` 3 | 0, 0 | 7755, 4410 |
+| z7, `BorderStyle` 4 | 0, 0 | 7755, 4410 |
+| z7, `BorderStyle` 0 | 9210, 6210 | 7755, 4410 |
+| `BorderStyle` 1, ClientWidth -100, ClientHeight 3000 | 0, 3000 | 4560, 3015 |
+| `BorderStyle` 1, no size lines | 0, 0 | 4560, 3015 |
+| `BorderStyle` 1, Width, Height only | 0, 0 | 7755, 4410 |
+
+- **A sizable child gets the size Windows gives a new MDI child,** 9210 by 6210 here, whatever its lines say, client
+  lines included.
+- **In the IDE, a child with `BorderStyle` 1, 3 or 4 and without both client size lines has no client area at all:** 0
+  by 0, in a window of 90 by 435. Outer lines don't help it. One with `BorderStyle = 0` gets Windows' size there. The
+  EXE gives them all the size a form would get.
+- **In the IDE, one with `ClientWidth = -100` and `ClientHeight = 3000` got a window 0 wide.** Measured, but no rule I
+  would defend.
+
+**Not measured:** a designer save of the shapes here; the forms' place with the taskbar elsewhere; another DPI.
+
+**For HexIDE:** a run here follows the IDE's run, so the IDE's columns are the ones to match. What a program *made* by
+HexIDE should do is a separate question.

@@ -3,8 +3,8 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+             xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
              xmlns:viewModels="clr-namespace:HexIDE.Forms.ViewModels"
-             xmlns:classic="clr-namespace:Classic.Avalonia.Theme;assembly=Classic.Avalonia.Theme"
              mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="400"
              x:DataType="viewModels:ProjectDocumentViewModel"
              x:Class="HexIDE.Forms.Views.ProjectDocumentView">
@@ -24,7 +24,7 @@
         </Style>
     </UserControl.Styles>
 
-    <classic:ClassicBorderDecorator BorderStyle="Sunken" BorderThickness="2">
+    <chrome:Bevel Shape="Sunken" BorderThickness="2">
         <ScrollViewer Background="{DynamicResource {x:Static commonControls:SystemColors.WindowBrushKey}}"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto">
@@ -100,5 +100,5 @@
 
             </StackPanel>
         </ScrollViewer>
-    </classic:ClassicBorderDecorator>
+    </chrome:Bevel>
 </UserControl>

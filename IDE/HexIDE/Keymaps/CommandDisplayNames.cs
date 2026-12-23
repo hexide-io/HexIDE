@@ -71,11 +71,13 @@ internal static class CommandDisplayNames
         ["OpenFormLayoutCommand"] = "Str.Menu.View.FormLayoutWindow",
         ["OpenImmediateCommand"] = "Str.Menu.View.ImmediateWindow",
         ["OpenLocalsCommand"] = "Str.Menu.View.LocalsWindow",
+        ["OpenMakeWithCommand"] = "Str.Options.Keymap.OpenMakeWith",
         ["OpenObjectBrowserCommand"] = "Str.Menu.View.ObjectBrowser",
         ["OpenOptionsCommand"] = "Str.Menu.Tools.Options",
         ["OpenProjectCommand"] = "Str.Menu.File.OpenProject",
         ["OpenProjectExplorerCommand"] = "Str.Menu.View.ProjectExplorer",
         ["OpenPropertiesCommand"] = "Str.Menu.View.PropertiesWindow",
+        ["OpenStartOnceWithCommand"] = "Str.Options.Keymap.OpenStartOnceWith",
         ["OpenToolBoxCommand"] = "Str.Menu.View.Toolbox",
         ["OpenWatchesCommand"] = "Str.Menu.View.WatchWindow",
         ["OutdentCommand"] = "Str.Menu.Edit.Outdent",
@@ -99,7 +101,6 @@ internal static class CommandDisplayNames
         ["RestartProjectCommand"] = "Str.Menu.Run.Restart",
         ["RunCodeLensCommand"] = "Str.Editor.RunCodeLens",
         ["RunToCursorCommand"] = "Str.Menu.Debug.RunToCursor",
-        ["RunWithVb6Command"] = "Str.Menu.Run.StartWithVB6",
         ["SaveProjectAsCommand"] = "Str.Menu.File.SaveProjectAs",
         ["SaveProjectCommand"] = "Str.Toolbar.Tip.SaveProject",
         ["SelectAllCommand"] = "Str.Menu.Edit.SelectAll",
@@ -122,12 +123,25 @@ internal static class CommandDisplayNames
         ["ViewObjectCommand"] = "Str.Menu.View.Object",
         ["BookmarksCommand"] = "Str.Menu.Edit.Bookmarks",
         ["MakeProjectCommand"] = "Str.Menu.File.MakeProjectFallback",
-        ["MakeWithVb6Command"] = "Str.Menu.File.MakeWithVb6Fallback",
         ["RemoveProjectCommand"] = "Str.Menu.File.RemoveProjectFallback",
         ["ProjectPropertiesCommand"] = "Str.Menu.Project.PropertiesFallback",
         ["SaveCommand"] = "Str.Menu.File.SaveFormFallback",
         ["SaveAsCommand"] = "Str.Menu.File.SaveFormAsFallback",
     };
+    /// <summary>
+    /// Where the menu a submenu command opens sits, as the menus show it, for instance Run ▸ Start Once With: the place a
+    /// retired command's action lives now (#7635).
+    /// </summary>
+    internal static string MenuLocation(string id, System.Func<string, string> text) => id switch
+    {
+        nameof(ApplicationCommands.OpenMakeWithCommand) => MenuPath(text, "Str.Menu.File", "Str.Menu.File.MakeWith"),
+        nameof(ApplicationCommands.OpenStartOnceWithCommand) => MenuPath(text, "Str.Menu.Run", "Str.Menu.Run.StartWith"),
+        _ => DisplayName(id, text),
+    };
+
+    private static string MenuPath(System.Func<string, string> text, params string[] keys) =>
+        string.Join(" ▸ ", System.Linq.Enumerable.Select(keys, k => text(k).Replace("_", "").TrimEnd('.', '…')));
+
     internal static string DisplayName(string id, System.Func<string, string> text)
     {
         if (!Keys.TryGetValue(id, out var key)) return id;

@@ -17,6 +17,37 @@ public class MathFunctionsTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(4), new Vb6Value(4.5)]);   // Integer, Double
     }
 
+    // #7874, measured on vb6.exe SP6, native and p-code.
+    [Theory]
+    [InlineData("Abs(CVar(-2147483647 - 1))", "Double", "2147483648")]
+    [InlineData("Abs(CVar(CInt(-32768)))", "Long", "32768")]
+    [InlineData("Abs(True)", "Integer", "1")]
+    [InlineData("Abs(Empty)", "Integer", "0")]
+    [InlineData("Abs(\"-3\")", "Double", "3")]
+    public async Task Abs_keeps_or_widens_the_type(string expression, string type, string value)
+    {
+        await Run($"Debug.Print TypeName({expression})\nDebug.Print CStr({expression})\n");
+        AssertDebugLog([new Vb6Value(type), new Vb6Value(value)]);
+    }
+
+    [Fact]
+    public async Task Abs_of_Null_is_Null()
+    {
+        await Run("Dim v As Variant: v = Null: Debug.Print TypeName(Abs(v)), TypeName(Abs(Null))");
+        AssertDebugLog([new Vb6Value("Null"), new Vb6Value("Null")]);
+    }
+
+    // The same probe. VB6 gives a constant expression at the minimum back unchanged, which HexIDE doesn't follow.
+    [Theory]
+    [InlineData("Dim n As Integer: n = -32768: r = Abs(n)")]
+    [InlineData("Dim n As Long: n = -2147483647 - 1: r = Abs(n)")]
+    [InlineData("r = Abs(CInt(-32768))")]
+    public async Task Abs_of_a_typed_minimum_is_Overflow(string statements)
+    {
+        await Run($"Dim r As Variant\nOn Error Resume Next\n{statements}\nDebug.Print Err.Number, TypeName(r)\n");
+        AssertDebugLog([new Vb6Value(6L), new Vb6Value("Empty")]);
+    }
+
     [Fact]
     public async Task IntFloors_FixTruncates()
     {

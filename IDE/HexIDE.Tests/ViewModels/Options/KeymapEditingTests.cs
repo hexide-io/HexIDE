@@ -164,6 +164,58 @@ public sealed class KeymapEditingTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void InvalidRetiredBindingIsRejectedEvenWhenItsReplacementIsPresent()
+    {
+        var page = Page();
+        page.ImportJson("""{"bindings":{"CopyCommand":"Shift+F24"}}""").Should().BeTrue();
+        var before = page.ExportJson();
+
+        page.ImportJson("""
+            {"bindings":{"RunWithVb6Command":"NotAKey","OpenStartOnceWithCommand":"Alt+F8","PasteCommand":""}}
+            """).Should().BeFalse();
+
+        page.Error.Should().Contain("NotAKey");
+        page.ExportJson().Should().Be(before);
+    }
+
+    // An imported binding to a retired command isn't moved: once the import is applied, it is dropped and named once (#7635).
+    [AvaloniaFact]
+    public async Task ImportNamesARetiredShortcutOnlyAfterCommit()
+    {
+        var input = Path.Combine(_directory, "import.json");
+        File.WriteAllText(input, """{"bindings":{"MakeWithVb6Command":"Shift+F12"}}""");
+        var windows = Substitute.For<IWindowManager>();
+        windows.OpenFilePickerAsync(Arg.Any<FilePickerOpenOptions>()).Returns(new[] { input });
+        var settingsPath = Path.Combine(_directory, "settings.json");
+        var settings = new SettingsService(settingsPath);
+        var localization = Substitute.For<ILocalizationService>();
+        localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        localization.GetString("Str.StatusBar.KeyBindingRetired").Returns("Shortcut {0} was retired. Use {1}.");
+        localization.GetString("Str.Menu.File").Returns("_File");
+        localization.GetString("Str.Menu.File.MakeWith").Returns("Make _With");
+        var status = Substitute.For<IStatusBarService>();
+        _service.Apply("Default");
+        _service.ReportMigrationNoticesTo(settings, status, localization);
+        var page = new KeymapPageViewModel(settings, _service, localization, windows);
+
+        await page.ImportCommand.ExecuteAsync(null);
+
+        var gesture = KeyGesture.Parse("Shift+F12");
+        page.Commands.Single(command => command.Id == nameof(ApplicationCommands.OpenMakeWithCommand)).Keys.Should().BeEmpty();
+        page.Commands.Where(command => command.Keys.Contains(gesture)).Select(command => command.Id)
+            .Should().Equal([nameof(ApplicationCommands.FindReferencesCommand)], "the shortcut keeps its default meaning");
+        status.DidNotReceive().SetTemporaryMessage(Arg.Any<string>(), Arg.Any<TimeSpan>());
+        File.Exists(FilePath).Should().BeFalse();
+
+        page.SaveToSettings();
+
+        ApplicationCommands.OpenMakeWithCommand.Gestures.Should().BeEmpty();
+        status.Received(1).SetTemporaryMessage("Shortcut Shift+F12 was retired. Use File ▸ Make With.",
+            Arg.Any<TimeSpan>());
+        new SettingsService(settingsPath).HasKeymapMigrationNotice("MakeWithVb6Command:Shift+F12").Should().BeTrue();
+    }
+
+    [AvaloniaFact]
     public void OptionsCancelDiscardsShortcutEdits()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);

@@ -101,7 +101,7 @@ public sealed class ThemeService : IThemeService
         try
         {
             if (!Static.IsRecoveryMode && Directory.Exists(packsDirectory))
-                foreach (var path in Directory.EnumerateFiles(packsDirectory, "*.json").Order(StringComparer.Ordinal))
+                foreach (var path in UserPackFiles.List(packsDirectory))
                     _packs.TryAdd(Path.GetFileNameWithoutExtension(path), path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -151,7 +151,7 @@ public sealed class ThemeService : IThemeService
             if (!_packs.TryGetValue(themeName, out var path))
                 throw new InvalidOperationException($"Unknown theme '{themeName}'.");
             using var stream = path != null
-                ? File.OpenRead(path)
+                ? UserPackFiles.OpenRead(path)
                 : AssetLoader.Open(new Uri($"avares://HexIDE/Themes/Packs/{themeName}.json"));
             var pack = JsonSerializer.Deserialize(stream, ThemeJsonContext.Default.ThemePackRecord)
                        ?? throw new InvalidOperationException($"Theme pack '{themeName}' deserialized to null.");

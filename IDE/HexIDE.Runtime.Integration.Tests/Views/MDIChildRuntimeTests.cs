@@ -286,6 +286,348 @@ public class MDIChildRuntimeTests
             "Form2 Deactivate", "Form1 Activate", "Form1"]);
     }
 
+    // VB6 SP6, native and p-code: #7256, oracle PR #7716. Run the rows in order with the program's DoEvents.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Hide_Show_and_Visible_dispatch_the_measured_child_transitions(double scaling)
+    {
+        (string Statement, string Active, string[] During, string[] After)[] rows =
+        [
+            ("Form1.Show", "Form1", InitialShow[..6],
+                ["MDIForm1 Activate", "Form1 Activate", "Form1 GotFocus"]),
+            ("Form2.Show", "Form2", SecondShow[..3],
+                ["Form1 LostFocus", "Form1 Deactivate", "Form2 Activate"]),
+            ("Form3.Show", "Form3", ["Form3 Initialize", "Form3 Load", "Form3 Resize"],
+                ["Form2 Deactivate", "Form3 Activate", "Form3 GotFocus"]),
+            ("Form3.Hide", "Form2", [], ["Form3 LostFocus", "Form3 Deactivate", "Form2 Activate"]),
+            ("Form3.Show", "Form3", ["Form3 Resize"], ["Form2 Deactivate", "Form3 Activate", "Form3 GotFocus"]),
+            ("Form1.Hide", "Form3", [], []),
+            ("Form1.Visible = True", "Form1", ["Form1 Resize"],
+                ["Form3 LostFocus", "Form3 Deactivate", "Form1 Activate", "Form1 GotFocus"]),
+            ("Form2.SetFocus", "Form2", [], ["Form1 LostFocus", "Form1 Deactivate", "Form2 Activate"]),
+            ("Form2.Visible = False", "Form1", [], ["Form2 Deactivate", "Form1 Activate", "Form1 GotFocus"]),
+            ("Form2.Visible = True", "Form2", ["Form2 Resize"],
+                ["Form1 LostFocus", "Form1 Deactivate", "Form2 Activate"]),
+            ("Form1.WindowState = vbMinimized", "Form2", ["Form1 Resize"], []),
+            ("""
+                topBeforeHide = Form1.Top
+                Form1.Hide
+                Debug.Print Form1.Visible & "|" & (Form1.Top = topBeforeHide) & "|" & Form1.WindowState
+                """, "Form2", ["False|True|1"], []),
+            ("Form1.Show", "Form2", ["Form1 Resize"], []),
+            ("Form1.WindowState = vbNormal", "Form1", ["Form1 Resize"],
+                ["Form2 Deactivate", "Form1 Activate", "Form1 GotFocus"]),
+            ("Form1.Hide", "Form2", [], ["Form1 LostFocus", "Form1 Deactivate", "Form2 Activate"]),
+            ("Form2.Hide", "Form3", [], ["Form2 Deactivate", "Form3 Activate", "Form3 GotFocus"]),
+            ("Form3.Hide", "Nothing", [], ["Form3 LostFocus"]),
+            ("""
+                On Error Resume Next
+                Form2.SetFocus
+                Debug.Print CStr(Err.Number)
+                On Error GoTo 0
+                """, "Nothing", ["5"], []),
+            ("Form2.Show", "Form2", ["Form2 Resize"], ["Form3 Deactivate", "Form2 Activate"])
+        ];
+
+        var main = new List<string> { "Dim topBeforeHide As Single" };
+        var expected = new List<string>();
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var (statement, active, during, after) = rows[i];
+            var returned = $"returned {i + 1}";
+            main.Add($"""
+                {statement}
+                Debug.Print "{returned}"
+                DoEvents
+                If MDIForm1.ActiveForm Is Nothing Then
+                    Debug.Print "Nothing"
+                Else
+                    Debug.Print MDIForm1.ActiveForm.Name
+                End If
+                """);
+            expected.AddRange([.. during, returned, .. after, active]);
+        }
+        var run = Run(string.Join(Environment.NewLine, main), scaling: scaling, thirdChild: true, logChildFocus: true,
+            form2Blocks: """
+                   Begin VB.TextBox Text1
+                      TabIndex = 0
+                      Height = 285
+                      Width = 1215
+                   End
+                """);
+
+        Printed(run, [.. expected]);
+    }
+
+    // The MDI form's own control gives up focus when the same child is shown again, as it does at a first Show. VB6 wasn't
+    // measured with one.
+    [AvaloniaFact]
+    public void Showing_the_only_child_again_takes_focus_from_the_MDI_forms_control()
+    {
+        var run = Run("""
+            Form1.Show
+            DoEvents
+            Form1.Hide
+            DoEvents
+            MDIForm1.Text1.SetFocus
+            DoEvents
+            Debug.Print "before Show"
+            Form1.Show
+            DoEvents
+            Debug.Print "after Show"
+            MDIForm1.Text1.SetFocus
+            DoEvents
+            """, mdiBlocks: """
+               Begin VB.PictureBox Picture1
+                  Align = 1
+                  Height = 600
+                  Begin VB.TextBox Text1
+                     Height = 285
+                     Width = 1215
+                  End
+               End
+            """, mdiEvents: """
+            Private Sub Text1_GotFocus()
+                Debug.Print "Text1 GotFocus"
+            End Sub
+            Private Sub Text1_LostFocus()
+                Debug.Print "Text1 LostFocus"
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.SkipWhile(line => line != "before Show").Where(line => !line.EndsWith("Resize", StringComparison.Ordinal))
+            .Should().Equal("before Show", "Text1 LostFocus", "after Show", "Text1 GotFocus");
+    }
+
+    [AvaloniaFact]
+    public void Hiding_and_showing_the_only_child_keeps_its_place_and_only_raises_Resize_on_Show()
+    {
+        // VB6 SP6: qi steps 4 and 5 in an-mdi-form-and-its-child-at-run-time.md.
+        var run = Run("""
+            Load Form1
+            MDIForm1.Show
+            DoEvents
+            Form1.Show
+            DoEvents
+            Debug.Print "before Hide"
+            Form1.Hide
+            Debug.Print "after Hide"
+            DoEvents
+            Debug.Print Form1.Visible & "|" & (MDIForm1.ActiveForm Is Nothing)
+            Debug.Print Form1.Left & "|" & Form1.Top & "|" & Form1.Width & "|" & Form1.Height
+            Debug.Print "before Show"
+            Form1.Show
+            Debug.Print "after Show"
+            DoEvents
+            Debug.Print Form1.Visible & "|" & MDIForm1.ActiveForm.Name
+            """, mdiBlocks: "   AutoShowChildren = 0", childLoadVisible: true, logChildFocus: true);
+
+        Printed(run, [.. InitialShow[..3], "Form1 Load|False", "MDIForm1 Resize", "MDIForm1 Activate", "Form1 Resize",
+            "Form1 Activate", "Form1 GotFocus", "before Hide", "after Hide", "Form1 LostFocus", "False|True",
+            "0|0|3720|2175", "before Show",
+            "Form1 Resize", "after Show", "True|Form1"]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Hiding_the_active_child_checks_the_next_and_Show_puts_it_last_in_the_WindowList(bool hasOwnItems)
+    {
+        // VB6 SP6: re2 and rf2 steps 6 and 7 in an-mdi-form-with-a-menu-and-aligned-pictureboxes.md.
+        var items = new List<string[]>();
+        var run = Run("""
+            MDIForm1.Show
+            DoEvents
+            Form1.Show
+            DoEvents
+            Dim second As Form1
+            Set second = New Form1
+            second.Caption = "Second"
+            second.Show
+            DoEvents
+            Form1.SetFocus
+            DoEvents
+            Form1.Caption = "Renamed"
+            Form1.Hide
+            DoEvents
+            Debug.Print "after Hide"
+            Form1.Show
+            DoEvents
+            Debug.Print "after Show"
+            """, mdiBlocks: MDIWindowListTests.Menus(hasOwnItems ? MDIWindowListTests.OwnItems : ""),
+            onOutput: (window, line) =>
+            {
+                if (line is "after Hide" or "after Show")
+                    items.Add(MDIWindowListTests.VisibleItems(window));
+            });
+
+        run.Errors.Should().BeEmpty();
+        var prefix = hasOwnItems ? new[] { "_Cascade", "_Tile", "-" } : [];
+        items.Should().HaveCount(2);
+        items[0].Should().Equal([.. prefix, "_1 Second (checked)"]);
+        items[1].Should().Equal([.. prefix, "_1 Second", "_2 Renamed (checked)"]);
+    }
+
+    [AvaloniaFact]
+    public void SetFocus_on_a_loaded_hidden_child_already_raises_error_5()
+    {
+        // #7256 row 16, with the child loaded hidden so main can reach SetFocus without Hide.
+        var run = Run("""
+            Load Form2
+            On Error Resume Next
+            Form2.SetFocus
+            Debug.Print CStr(Err.Number)
+            Debug.Print MDIForm1.ActiveForm Is Nothing
+            """, mdiBlocks: "   AutoShowChildren = 0");
+
+        Printed(run, "Form2 Initialize", "MDIForm1 Initialize", "MDIForm1 Load|False", "Form2 Load", "5", "True");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Load", "Me.Hide")]
+    [InlineData("Resize", "Me.Hide")]
+    [InlineData("Activate", "Me.Hide")]
+    [InlineData("Deactivate", "Me.Hide")]
+    [InlineData("Load", "Me.Visible = False")]
+    [InlineData("Resize", "Me.Visible = False")]
+    [InlineData("Activate", "Me.Visible = False")]
+    [InlineData("Deactivate", "Me.Visible = False")]
+    public void Hiding_from_the_childs_own_event_refuses_at_the_statement(string handler, string statement)
+    {
+        var run = RunChildVisibilityInEvent(handler, statement);
+
+        var member = statement == "Me.Hide" ? "Hide" : "Visible";
+        Refusal(run, $"Form.{member} during Form_{handler} (MDI child)", 7744);
+        run.Log.Should().Contain("before handler statement").And.NotContain("after handler statement");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Load")]
+    [InlineData("Resize")]
+    [InlineData("Activate")]
+    [InlineData("Deactivate")]
+    public void Visible_True_keeps_working_from_the_childs_own_event(string handler)
+    {
+        var run = RunChildVisibilityInEvent(handler, """
+            Debug.Print "visible " & Me.Visible
+            Me.Visible = True
+            Debug.Print "visible " & Me.Visible
+            """, """
+            Debug.Print "end|" & Form1.Visible & "|" & MDIForm1.ActiveForm.Name
+            """);
+
+        run.Errors.Should().BeEmpty();
+        // Main's results at c94ade99c, before Hide ran. They aren't VB6 measurements.
+        run.Log.Where(line => line.StartsWith("visible ", StringComparison.Ordinal) || line.StartsWith("end|", StringComparison.Ordinal))
+            .Should().Equal(handler == "Load" ? "visible False" : "visible True", "visible True",
+                handler == "Deactivate" ? "end|True|Form1" : "end|True|Form2");
+    }
+
+    private static Result RunChildVisibilityInEvent(string handler, string statement, string atEnd = "")
+    {
+        var body = $"""
+            Debug.Print "before handler statement"
+            {statement}
+            Debug.Print "after handler statement"
+            """;
+        return Run($"""
+            Form1.Show
+            DoEvents
+            Form2.Show
+            DoEvents
+            {atEnd}
+            """, form1Load: handler == "Load" ? body : "", form1Resize: handler == "Resize" ? body : "",
+            form1Activate: handler == "Activate" ? body : "", form1Deactivate: handler == "Deactivate" ? body : "");
+    }
+
+    [AvaloniaFact]
+    public void Visible_True_refuses_from_the_Deactivate_of_a_child_that_has_just_hidden()
+    {
+        var run = Run("""
+            Form1.Show
+            DoEvents
+            Form2.Show
+            DoEvents
+            Form2.Hide
+            DoEvents
+            """, form2Deactivate: """
+            Debug.Print "before Visible"
+            Me.Visible = True
+            Debug.Print "after Visible"
+            """);
+
+        Refusal(run, "Form.Visible during Form_Deactivate (MDI child)", 7744);
+        run.Log.Should().Contain("before Visible").And.NotContain("after Visible");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form2.Hide")]
+    [InlineData("Form2.Visible = False")]
+    public void Hiding_the_last_unminimized_child_refuses_while_a_minimized_child_is_shown(string statement)
+    {
+        var run = Run($"""
+            Form1.Show
+            DoEvents
+            Form2.Show
+            DoEvents
+            Form1.WindowState = vbMinimized
+            DoEvents
+            Debug.Print "before"
+            {statement}
+            Debug.Print "after"
+            """);
+
+        Refusal(run, "Hiding the last visible MDI child while another is minimized", 7744);
+        run.Log[^1].Should().Be("before");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1")]
+    [InlineData("Form2")]
+    [InlineData("MDIForm1")]
+    public void Unloading_a_child_while_Deactivate_is_pending_refuses_before_child_QueryUnload(string form)
+    {
+        var run = Run($"""
+            Load Form2
+            Form1.Show
+            DoEvents
+            Form1.Hide
+            DoEvents
+            Debug.Print "before Unload"
+            Unload {form}
+            Debug.Print "after Unload"
+            """, mdiBlocks: "   AutoShowChildren = 0");
+
+        Refusal(run, "Unloading an MDI child while Deactivate is pending", 7744);
+        run.Log.Should().Contain("before Unload").And.NotContain("after Unload").And.NotContain(
+            line => line.StartsWith("Form1 QueryUnload", StringComparison.Ordinal) ||
+                    line.StartsWith("Form2 QueryUnload", StringComparison.Ordinal));
+    }
+
+    // #7256: a program that hides its last child can still close, unless that child has a Deactivate to wait for.
+    [AvaloniaTheory]
+    [InlineData("Form1")]
+    [InlineData("Form2")]
+    [InlineData("MDIForm1")]
+    public void Unloading_after_hiding_the_last_child_runs_when_it_has_no_Deactivate_handler(string form)
+    {
+        var run = Run($"""
+            Load Form2
+            Form1.Show
+            DoEvents
+            Form1.Hide
+            DoEvents
+            Debug.Print "before Unload"
+            Unload {form}
+            Debug.Print "after Unload"
+            """, mdiBlocks: "   AutoShowChildren = 0", form1Deactivates: false);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainInOrder("before Unload", $"{form} Unload", "after Unload");
+    }
+
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(1.5)]
@@ -436,7 +778,6 @@ public class MDIChildRuntimeTests
 
     [AvaloniaTheory]
     [InlineData("Form1.WindowState = vbMaximized", "Form.WindowState (MDI child)")]
-    [InlineData("Form1.Hide", "Form.Hide (MDI child)")]
     [InlineData("Form1.Show vbModal", "Form.Show vbModal (MDI child)")]
     [InlineData("Form1.Width = 1000", "Form.Width assignment (MDI child)")]
     [InlineData("Form1.Move 100, 100", "Form.Move (MDI child)")]
@@ -728,11 +1069,11 @@ public class MDIChildRuntimeTests
         run.Log.Should().Equal(lines);
     }
 
-    private static void Refusal(Result run, string feature)
+    private static void Refusal(Result run, string feature, int issue = 5313)
     {
         var refusal = run.Errors.Should().ContainSingle().Which.Should().BeOfType<MDIFormRunRefusal>().Which;
         refusal.Feature.Should().Be(feature);
-        refusal.Message.Should().Contain(feature).And.Contain("#5313");
+        refusal.Message.Should().Contain(feature).And.Contain($"#{issue}");
     }
 
     private static void Click(VBFormRuntime window, string form, string part)
@@ -819,14 +1160,17 @@ public class MDIChildRuntimeTests
         IDeserializeErrorSink? errorSink = null, Action<VBFormRuntime, string>? onOutput = null, int clientHeight = 2000,
         int? clientWidth = null, string form1Load = "", string form2Blocks = "", int mdiClientWidth = 4560,
         int mdiClientHeight = 3015, string? userControlName = null, bool userControlPlaceholder = false,
-        string? userControlSource = null)
+        string? userControlSource = null, bool thirdChild = false, bool logChildFocus = false, string form1Activate = "",
+        string form1Deactivate = "", string form2Deactivate = "", bool form1Deactivates = true)
     {
         var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
             mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible, form1Resize: form1Resize,
             form1Events: form1Events, errorSink: errorSink, clientHeight: clientHeight, clientWidth: clientWidth,
             form1Load: form1Load, form2Blocks: form2Blocks, mdiClientWidth: mdiClientWidth, mdiClientHeight: mdiClientHeight,
             userControlName: userControlName, userControlPlaceholder: userControlPlaceholder,
-            userControlSource: userControlSource);
+            userControlSource: userControlSource, thirdChild: thirdChild, logChildFocus: logChildFocus,
+            form1Activate: form1Activate, form1Deactivate: form1Deactivate, form2Deactivate: form2Deactivate,
+            form1Deactivates: form1Deactivates);
 
         var run = new Result([], []);
         var owner = new Window();
@@ -892,7 +1236,9 @@ public class MDIChildRuntimeTests
         bool childLoadVisible = false, string form1Resize = "", string form1Events = "", IDeserializeErrorSink? errorSink = null,
         int clientHeight = 2000, int? clientWidth = null, string form1Load = "", string form2Blocks = "",
         int mdiClientWidth = 4560, int mdiClientHeight = 3015, string? userControlName = null,
-        bool userControlPlaceholder = false, string? userControlSource = null)
+        bool userControlPlaceholder = false, string? userControlSource = null, bool thirdChild = false,
+        bool logChildFocus = false, string form1Activate = "", string form1Deactivate = "", string form2Deactivate = "",
+        bool form1Deactivates = true)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
         var components = new Dictionary<string, ComponentBaseClass>(StringComparer.OrdinalIgnoreCase);
@@ -928,6 +1274,8 @@ public class MDIChildRuntimeTests
             """, "MDIForm1", "MDIForm");
         AddChild("Form1", designerLines);
         AddChild("Form2", form2Blocks);
+        if (thirdChild)
+            AddChild("Form3", "");
         if (main is not null)
         {
             var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
@@ -959,7 +1307,16 @@ public class MDIChildRuntimeTests
             var resize = name == "Form1" ? form1Resize : prefix == "MDIForm" ? mdiResize : "";
             var extraEvents = prefix == "MDIForm" ? mdiEvents : name == "Form1" ? form1Events : "";
             var loadBody = prefix == "MDIForm" ? mdiLoad : name == "Form1" ? form1Load : "";
-            var activateBody = prefix == "MDIForm" ? mdiActivate : childActivate;
+            var activateBody = prefix == "MDIForm" ? mdiActivate : name == "Form1" ? childActivate + form1Activate : childActivate;
+            var deactivateBody = name == "Form1" ? form1Deactivate : name == "Form2" ? form2Deactivate : "";
+            var focusEvents = logChildFocus && prefix == "Form" ? $"""
+                Private Sub Form_GotFocus()
+                    Debug.Print "{name} GotFocus"
+                End Sub
+                Private Sub Form_LostFocus()
+                    Debug.Print "{name} LostFocus"
+                End Sub
+                """ : "";
             var source = header + "\r\n" + $"""
                 Private Sub {prefix}_Initialize()
                     Debug.Print "{name} Initialize"
@@ -976,8 +1333,9 @@ public class MDIChildRuntimeTests
                     Debug.Print "{name} Activate"
                     {activateBody}
                 End Sub
-                Private Sub {prefix}_Deactivate()
+                Private Sub {(name == "Form1" && !form1Deactivates ? "Unused" : prefix)}_Deactivate()
                     Debug.Print "{name} Deactivate"
+                    {deactivateBody}
                 End Sub
                 Private Sub {prefix}_QueryUnload(Cancel As Integer, UnloadMode As Integer)
                     Debug.Print "{name} QueryUnload|" & UnloadMode
@@ -990,6 +1348,7 @@ public class MDIChildRuntimeTests
                     Debug.Print "{name} Terminate"
                 End Sub
                 {extraEvents}
+                {focusEvents}
                 """;
             project.AddForm(new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"),
                 errorSink ?? new Sink(), extraComponents: components)!);

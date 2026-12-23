@@ -1,11 +1,12 @@
 using System.Buffers.Binary;
-using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using HexIDE.IDE.Profiles;
+using HexIDE.Shared;
 
 namespace HexIDE.IDE;
 
@@ -442,11 +443,10 @@ public static partial class DistributionDescriptor
         if (text.Length > maximum)
             throw Refuse(file, $"'{member}' is longer than {maximum} characters", "Str.Startup.Descriptor.TextLength", member, maximum);
 
-        // Format characters include the bidirectional overrides, which could make a name read as something else.
-        foreach (var c in text)
+        // Hidden characters include the bidirectional overrides, which could make a name read as something else.
+        foreach (var rune in text.EnumerateRunes())
         {
-            var category = char.GetUnicodeCategory(c);
-            if (category == UnicodeCategory.Format || (category == UnicodeCategory.Control && !(allowNewlines && c == '\n')))
+            if (HiddenText.IsHidden(rune) || (Rune.IsControl(rune) && !(allowNewlines && rune.Value == '\n')))
                 throw Refuse(file, $"'{member}' contains a control or format character", "Str.Startup.Descriptor.ControlCharacter", member);
         }
     }

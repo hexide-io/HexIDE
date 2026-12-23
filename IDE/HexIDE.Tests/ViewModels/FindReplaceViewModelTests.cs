@@ -1561,7 +1561,6 @@ public partial class FindReplaceViewModelTests
             dockFactory,
             Substitute.For<IProjectRunnerService>(),
             eventBus,
-            Substitute.For<IVb6ToolchainService>(),
             Substitute.For<IRecentProjectsService>(),
             findReplace,
             Substitute.For<ISettingsService>(),

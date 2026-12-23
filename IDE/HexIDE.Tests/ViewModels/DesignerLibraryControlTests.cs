@@ -64,9 +64,10 @@ public class DesignerLibraryControlTests : IDisposable
         var library = Substitute.For<IControlLibrary>();
         library.Name.Returns(name);
         library.Guid.Returns(guid);
+        library.Version.Returns("1.0");
+        library.File.Returns($"{name}.ocx");
+        library.Description.Returns(name);
         library.FormLine.Returns($"Object = \"{guid}#1.0#0\"; \"{name}.ocx\"");
-        library.IsNamedBy(Arg.Any<ObjectReference>()).Returns(call =>
-            string.Equals(call.Arg<ObjectReference>().Guid, guid, StringComparison.OrdinalIgnoreCase));
         return library;
     }
 
@@ -86,7 +87,7 @@ public class DesignerLibraryControlTests : IDisposable
         DesignerClassCalls.ForgetReported();
         var registry = new ComponentRegistry
         {
-            Grants = [new RegistrationGrant(Owner.Id, Composed: true) { TypeNamespaces = ["TestLib", "OtherLib"] }],
+            Grants = [new RegistrationGrant(Owner.Id, Composed: true) { TypeNamespaces = ["TestLib", "OtherLib", "VB"] }],
         };
         registry.RegisterLibrary(offering, () => [button], Owner);
         registry.RegisterLibrary(another, () => [CommandButtonComponentClass.Instance], Owner);

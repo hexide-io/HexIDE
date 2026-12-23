@@ -74,47 +74,45 @@ internal sealed class ChosenLaunchAnswer
     {
         var candidates = canAsk && !_choices.HasChoice(project) ? _launches.Launches : [];
         var canChoose = candidates.Count >= 2;
-        return Resolve(project, fresh: false, out _, out _, keepUnchosenAnswers: canChoose) is not null ||
-            (canChoose && candidates.Where(launch => Answer(project, launch, fresh: false)).Take(2).Count() == 2);
+        return Resolve(project, engineRuns: false, ask: null, out _, out _, keepUnchosenAnswers: canChoose) is not null ||
+            (canChoose && candidates.Where(launch => Answer(project, launch, ask: null)).Take(2).Count() == 2);
     }
 
     /// <summary>The chosen launch, while it is registered and says, asked now, that it runs the project; null otherwise.</summary>
-    public ContributedDebugLaunch? Ask(ProjectDefinition project, out string? key, out string? unavailableProfileRunner) =>
-        Resolve(project, fresh: true, out key, out unavailableProfileRunner);
+    /// <param name="ask">This start's own answers (<see cref="DebugLaunchService.AskOnce"/>), used in place of any kept one.</param>
+    public ContributedDebugLaunch? Ask(ProjectDefinition project, bool engineRuns, Predicate<ContributedDebugLaunch> ask, out string? key,
+        out string? unavailableProfileRunner) =>
+        Resolve(project, engineRuns, ask, out key, out unavailableProfileRunner);
 
-    private ContributedDebugLaunch? Resolve(ProjectDefinition project, bool fresh, out string? key,
-        out string? unavailableProfileRunner, bool keepUnchosenAnswers = false)
+    private ContributedDebugLaunch? Resolve(ProjectDefinition project, bool engineRuns, Predicate<ContributedDebugLaunch>? ask,
+        out string? key, out string? unavailableProfileRunner, bool keepUnchosenAnswers = false)
     {
-        ContributedDebugLaunch? profile = null;
-        bool profileClaims = false;
-        key = _launches.ChoiceFor(project, _choices, CheckProfile, out unavailableProfileRunner);
+        var checkedLaunch = false;
+        key = _launches.ChoiceFor(project, _choices, engineRuns, Check, out unavailableProfileRunner);
         if (key is not null && _launches.Find(key) is { } launch)
-        {
-            var claims = ReferenceEquals(launch, profile) ? profileClaims : Answer(project, launch, fresh);
-            return claims ? launch : null;
-        }
-        if (profile is null && !keepUnchosenAnswers) Release();
+            return Check(launch) ? launch : null;
+        if (!checkedLaunch && !keepUnchosenAnswers) Release();
         return null;
 
-        bool CheckProfile(ContributedDebugLaunch candidate)
+        bool Check(ContributedDebugLaunch candidate)
         {
-            profile = candidate;
-            return profileClaims = Answer(project, candidate, fresh);
+            checkedLaunch = true;
+            return Answer(project, candidate, ask);
         }
     }
 
-    private bool Answer(ProjectDefinition project, ContributedDebugLaunch launch, bool fresh)
+    private bool Answer(ProjectDefinition project, ContributedDebugLaunch launch, Predicate<ContributedDebugLaunch>? ask)
     {
         int version;
         lock (_gate)
         {
             Watch(project);
             // The registration itself, not its value: a launch contributed again is another, which may answer otherwise.
-            if (!fresh && _answers.TryGetValue(launch, out var kept)) return kept;
+            if (ask is null && _answers.TryGetValue(launch, out var kept)) return kept;
             version = _version;
         }
         // The launch is asked outside the lock, as it is the add-in's code; what changed meanwhile wins over its answer.
-        var claims = _launches.Claims(launch, project);
+        var claims = ask?.Invoke(launch) ?? _launches.Claims(launch, project);
         lock (_gate)
         {
             if (_version == version)

@@ -83,4 +83,8 @@ public sealed record PackageVerificationResult(
     /// so the remedy is the add-in signed again by its publisher, not a newer HexIDE. It changes the explanation only: the
     /// package is refused like any other untrusted one.</summary>
     public bool UnrecognisedRootIsRetired { get; init; }
+
+    /// <summary>The link that made verification refuse the package before reading any of it, as a path within the package;
+    /// null for any other result (#7804).</summary>
+    internal string? LinkInPackage { get; init; }
 }
