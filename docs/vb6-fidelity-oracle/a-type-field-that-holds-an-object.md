@@ -100,3 +100,39 @@ compile-time case was a project of its own.
 
 On `upstream/main` `d1fb96f26`, every case in this section refused, citing #3924, except that a Type with an object
 field already gave the "Can't Get or Put…" compile error. The work is briefed on #3924.
+
+## Fields of every other control class, and of a form (2026-12-22, #3924, `/make`, native and p-code, SP6)
+
+**Asked because** only `TextBox`, `Control`, `Form`, `StdFont` and `StdPicture` fields were measured above, and `Label` and `ComboBox` fields in
+[Assigning to a control property](assigning-to-a-control-property.md) (#7624).
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, built and run unelevated on the Win10 guest's desktop on 2026-12-22 (hexide-int), at 15 twips a pixel. The two builds logged the same lines. 73 projects, with one class or one question in each. The form was loaded and not shown.
+
+**The classes:** `CheckBox`, `CommandButton`, `Data`, `DirListBox`, `DriveListBox`, `FileListBox`, `Frame`, `HScrollBar`, `Image`, `Line`, `ListBox`, `Menu`,
+`OptionButton`, `PictureBox`, `Shape`, `Timer` and `VScrollBar`. **All 17 gave the same answers:**
+
+| Statement, on `f As CheckBox` for example | VB6 |
+|---|---|
+| read before any `Set` | Nothing |
+| `Set u.f = Form1.Check1`; the same through `Form1.Controls("Check1")`, and through an `Object` | works, and holds that object |
+| `Set u.f = o`, with `o` holding a Label, a control of a similar class, a `StdFont`, a `Collection` or `Form1` | **13**, and the field keeps its object |
+| the same on a field that is still Nothing | **13**, and it stays Nothing |
+| `Set u.f = Nothing` | clears it |
+| `u.f.Tag < v`, with `Tag` "10" and `v` a Variant 9 | True: read **early-bound** |
+
+- **`VB.` in front changes nothing.** `As VB.CheckBox` read early too.
+- **An array field does the same:** `x(0) As CheckBox`, `PictureBox` and `Menu`, with `VB.` in front and without.
+- **A wrong class that VB6 could see when compiling still compiles,** and raises 13 when it runs: `Set u.f = Form1.Label1` into `CheckBox`, `Timer`,
+  `Menu`, `StdFont` and `Form1` fields; `Form1` into `CheckBox`; `New StdFont` into `CheckBox`, `TextBox` and `Form1`.
+
+**A form:**
+
+| Field | Takes | Refuses with 13 | `f.Label1.Tag < v` |
+|---|---|---|---|
+| `As Form1` | `Form1` | `Form2`, a Label, a `StdFont`, a `Collection` | True, early |
+| `As VB.Form`, and `x(0) As VB.Form` | `Form1`, `Form2` | a Label, a `StdFont`, a `Collection` | False, late |
+
+**`StdFont`:** `u.f.Weight * 100` is error 6, Overflow, as for a variable declared `As StdFont`: read early. Through an `Object` field it's 40000.
+**`u.f.Tag` compiles, and is 438 when it runs.** I expected "Method or data member not found" at compile time.
+
+**Not measured:** `OLE` fields, and a field typed as a control from an .ocx.

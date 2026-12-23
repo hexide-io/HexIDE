@@ -647,6 +647,7 @@ added afterwards.
 - [A qualified write through an object, and through another module's UDT property (2026-11-14, #3941)](chained-writes-qualified-set-and-udt-returning-members.md#a-qualified-write-through-an-object-and-through-another-modules-udt-property-2026-11-14-3941)
 - [A Type field that holds an object (2026-11-14, #3924)](a-type-field-that-holds-an-object.md#a-type-field-that-holds-an-object-2026-11-14-3924)
 - [Fields of other object types, and Set through an indexed Type, an array field or a Variant field (2026-11-20, #3924)](a-type-field-that-holds-an-object.md#fields-of-other-object-types-and-set-through-an-indexed-type-an-array-field-or-a-variant-field-2026-11-20-3924)
+- [Fields of every other control class, and of a form (2026-12-22, #3924, `/make`, native and p-code, SP6)](a-type-field-that-holds-an-object.md#fields-of-every-other-control-class-and-of-a-form-2026-12-22-3924-make-native-and-p-code-sp6)
 - [OLE_COLOR and OLE_HANDLE as a Type member's type (2026-12-12, #6817, `/make`, native and p-code, SP6)](ole-color-and-ole-handle-in-a-type.md#ole_color-and-ole_handle-as-a-type-members-type-2026-12-12-6817-make-native-and-p-code-sp6)
 - [stdole's other types in a project with no references (2026-12-14, #6864, `/make`, native and p-code, SP6)](ole-color-and-ole-handle-in-a-type.md#stdoles-other-types-in-a-project-with-no-references-2026-12-14-6864-make-native-and-p-code-sp6)
 - [stdole's other names without its reference, as a Type's field and as a variable (2026-12-22, #7583, `/make`, native and p-code, SP6)](ole-color-and-ole-handle-in-a-type.md#stdoles-other-names-without-its-reference-as-a-types-field-and-as-a-variable-2026-12-22-7583-make-native-and-p-code-sp6)
@@ -871,6 +872,7 @@ added afterwards.
 - [A fractional position in twips, and in a container that isn't twips (2026-11-21, #4988, `/make`, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-fractional-position-in-twips-and-in-a-container-that-isnt-twips-2026-11-21-4988-make-sp6)
 - [What VB6's IDE saves for a fractional position (2026-11-30, #4988, IDE, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-vb6s-ide-saves-for-a-fractional-position-2026-11-30-4988-ide-sp6)
 - [What VB6's IDE writes for a fractional value under a comma-decimal locale (2026-12-22, #7671, IDE, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-vb6s-ide-writes-for-a-fractional-value-under-a-comma-decimal-locale-2026-12-22-7671-ide-sp6)
+- [A decimal comma on an MDI form, and in a UserControl's own properties (2026-12-22, #7768, `/make`, native and p-code, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-decimal-comma-on-an-mdi-form-and-in-a-usercontrols-own-properties-2026-12-22-7768-make-native-and-p-code-sp6)
 - [What the Properties window does with a Left, Top, Width or Height out of range (2026-12-02, #5762, design-time, IDE, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-the-properties-window-does-with-a-left-top-width-or-height-out-of-range-2026-12-02-5762-design-time-ide-sp6)
 - [A form's own Left, Top, Width and Height typed out of range (2026-12-07, #6140, design-time, IDE, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-forms-own-left-top-width-and-height-typed-out-of-range-2026-12-07-6140-design-time-ide-sp6)
 - [A form's Width and Height typed out of range on a second screen size (2026-12-07, #6140, design-time, IDE, SP6)](a-forms-width-and-height-on-a-second-screen-size.md#a-forms-width-and-height-typed-out-of-range-on-a-second-screen-size-2026-12-07-6140-design-time-ide-sp6)
@@ -1187,6 +1189,7 @@ added afterwards.
 - [Syntax errors at F5, and typed into the code window (2026-11-21, #830, SP6)](what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#the-same-mistakes-at-f5-and-typed-into-the-code-window-2026-11-21-830-sp6)
 
 - [A UserControl's containers, drawing and events](usercontrol-containers-drawing-and-events.md) (#1631, part C).
+- [A control wider than the UserControl, Frame or PictureBox that holds it (2026-12-22, #7790, `/make`, native and p-code, SP6)](usercontrol-containers-drawing-and-events.md#a-control-wider-than-the-usercontrol-frame-or-picturebox-that-holds-it-2026-12-22-7790-make-native-and-p-code-sp6)
 - [A UserControl instance's saved properties](usercontrol-files.md) (#1631, group 2A file-save subset).
 - [A UDT copied whole, and arrays of a UDT (#178)](a-udt-copied-whole-and-arrays-of-a-udt.md)
 - [A UDT copied whole, and arrays of a UDT (2026-10-26, #178)](a-udt-copied-whole-and-arrays-of-a-udt.md#a-udt-copied-whole-and-arrays-of-a-udt-2026-10-26-178)
@@ -1254,6 +1257,7 @@ added afterwards.
 - [A control's Enabled inside a disabled container (2026-10-27)](a-controls-enabled-inside-a-disabled-container.md#a-controls-enabled-inside-a-disabled-container-2026-10-27)
 - [An OCX control's Enabled inside a disabled container (2026-12-22, #7537, SP6)](a-controls-enabled-inside-a-disabled-container.md#an-ocx-controls-enabled-inside-a-disabled-container-2026-12-22-7537-make-native-and-p-code-sp6)
 - [An Animation, a Toolbar and a MonthView inside a disabled container (2026-12-22, #7691, `/make`, native and p-code, SP6)](a-controls-enabled-inside-a-disabled-container.md#an-animation-a-toolbar-and-a-monthview-inside-a-disabled-container-2026-12-22-7691-make-native-and-p-code-sp6)
+- [How a control is drawn inside a disabled container (2026-12-22, #7788, `/make`, native and p-code, SP6)](a-controls-enabled-inside-a-disabled-container.md#how-a-control-is-drawn-inside-a-disabled-container-2026-12-22-7788-make-native-and-p-code-sp6)
 - [In-box controls: the MSFlexGrid (2026-10-27, #1099)](in-box-controls-the-msflexgrid.md#in-box-controls-the-msflexgrid-2026-10-27-1099)
 - [In-box controls: the RichTextBox (2026-10-27, #1100)](in-box-controls-the-richtextbox.md#in-box-controls-the-richtextbox-2026-10-27-1100)
 - [A pasted RichTextBox's Enabled line on save (2026-12-08, #6384, design-time, IDE, SP6)](a-pasted-richtextboxs-enabled-line.md#a-pasted-richtextboxs-enabled-line-on-save-2026-12-08-6384-design-time-ide-sp6)
