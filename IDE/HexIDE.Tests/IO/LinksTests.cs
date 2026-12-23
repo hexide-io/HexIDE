@@ -1,5 +1,7 @@
 using System.IO;
+using HexIDE.IDE.Profiles;
 using HexIDE.IO;
+using HexIDE.Printing;
 
 namespace HexIDE.Tests.IO;
 
@@ -108,6 +110,35 @@ public sealed class LinksTests : IDisposable
     }
 
     public static bool SharesItsDrives => CanCreateLinksOnWindows && Directory.Exists($@"\\localhost\{Path.GetTempPath()[0]}$\");
+
+    // These open a path with calls of their own, which don't spell a long one for Windows. So they refuse it, and use nothing there.
+    [Theory(Skip = "Windows only", SkipUnless = nameof(OnWindows))]
+    [InlineData(260)]
+    [InlineData(400)]
+    public void The_printed_documents_folder_and_a_profile_bundle_are_refused_at_a_long_path(int length)
+    {
+        var folder = PathOf(length);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Join(folder, "theme.json"), "{}");
+
+        FluentActions.Invoking(() => PinnedFolder.Pin(folder, refuseLink: true)).Should().Throw<PrintedDocumentsFolderException>();
+        FluentActions.Invoking(() => ProfileFileReader.Read(folder, "theme.json")).Should().Throw<InvalidDataException>()
+            .WithMessage("UnreadablePath");
+    }
+
+    // A bundle's own folder is short here, and the way to the link in it is long.
+    [Fact(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
+    public void A_link_at_a_long_path_in_a_profile_bundle_is_refused()
+    {
+        var link = PathOf(400);
+        var reference = Path.GetRelativePath(root, link).Replace(Path.DirectorySeparatorChar, '/');
+        File.WriteAllText(link, "{}");
+        ProfileFileReader.Read(root, reference).Should().HaveCount(2, "a file there is read");
+        File.Move(link, Path.Join(root, "target"));
+        File.CreateSymbolicLink(link, Path.Join(root, "target"));
+
+        FluentActions.Invoking(() => ProfileFileReader.Read(root, reference)).Should().Throw<InvalidDataException>().WithMessage("UnsafePath");
+    }
 
     // Something is there, and it can't be looked at: that's an error, never "not a link".
     [Fact(Skip = "Windows only", SkipUnless = nameof(OnWindows))]
