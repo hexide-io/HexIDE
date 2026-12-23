@@ -1522,6 +1522,19 @@ program that compiles and runs.
 - **WHEN** `Class_Initialize` makes a bare `Reset` call and its class defines a private Sub named `Reset`
 - **THEN** the interpreter SHALL call that Sub on the current instance
 
+### Requirement: A bare procedure read takes precedence over a library constant
+When a bare name in an executable expression reaches procedure lookup, the interpreter SHALL call a
+visible project Function or Property Get ahead of a library constant of the same name if the procedure
+has no parameters or every parameter is Optional.
+A parameterless Declare Function SHALL also take precedence and use the existing Declare call handling.
+The current module's procedures are visible at any visibility, and other standard modules contribute
+their Public procedures. This order follows the [VB6 SP6 measurements](https://github.com/hexide-io/HexIDE/issues/7925).
+
+#### Scenario: A class reads its own Color getter
+- **GIVEN** a class defines `Property Get Color() As Long`
+- **WHEN** code in the class reads `Color` as a bare name in an expression
+- **THEN** the interpreter SHALL run the getter on the current instance and return its value
+
 ### Requirement: CallByName SHALL dispatch class and implemented in-box members
 `CallByName` SHALL support Collection `Count` without arguments, `Add` with one to three arguments,
 `Remove` and `Item` with one index through VbMethod (#4688, measured native and p-code; oracle PR #4690),
@@ -3473,6 +3486,32 @@ Focus on a menu item SHALL preserve that value.
 Measured focus on ordinary forms in [oracle PR #7396](https://github.com/hexide-io/HexIDE/pull/7396),
 cases kmt and kmn. The form's own `ActiveControl` follows by inference.
 
+### Requirement: Access keys on a running form
+Alt and a letter that a control's caption marks SHALL answer on every running form, for each letter the caption marks and
+whether or not it's underlined, as measured in [#7908](https://github.com/hexide-io/HexIDE/issues/7908). A disabled or hidden control, and a
+Label whose UseMnemonic is False, SHALL have none.
+
+#### Scenario: A Label or a Frame
+- **WHEN** the letter belongs to one Label or Frame
+- **THEN** the focus SHALL move to the next control in tab order that the Tab key would stop at, wrapping to the first
+- **AND** a CommandButton or a CheckBox there SHALL be clicked, its Click before its GotFocus
+
+#### Scenario: A letter that two controls share
+- **WHEN** two or more enabled, visible controls mark the letter
+- **THEN** each press SHALL go to the next of them after the focus in tab order, round and round, and click nothing
+- **AND** an OptionButton SHALL be selected as it gets the focus, as the Tab key selects it. One that shares a letter wasn't
+  measured in VB6
+
+#### Scenario: The control being left has a Validate
+- **WHEN** the letter would take a person from a control whose Validate sets Cancel
+- **THEN** nothing SHALL be clicked, ticked or selected, and the focus SHALL stay, as measured in
+  [#7947](https://github.com/hexide-io/HexIDE/issues/7947)
+- **AND** when Validate allows it, it SHALL be raised once, before the Click
+
+#### Scenario: The KeyDown of the letter
+- **WHEN** a control answers to the letter
+- **THEN** the control that had the focus SHALL get no KeyDown for it
+
 ### Requirement: App logging SHALL implement the measured file modes
 App.StartLogging and App.LogEvent SHALL implement the file output and mode/path values measured in
 [#2552](https://github.com/hexide-io/HexIDE/issues/2552). App.LogMode SHALL be a Long and App.LogPath a String;
@@ -3934,6 +3973,11 @@ Enter and Esc on a form holding controls SHALL follow the CommandButton Default 
 - **WHEN** a key is typed into one of these controls with KeyPreview True
 - **THEN** each form key event precedes its control event, before the character effect
 - **AND** a form KeyAscii replacement is the value received by the control
+
+#### Scenario: A list or a combo is one tab stop
+- **WHEN** Tab or Shift+Tab is pressed in or beside a ListBox or ComboBox of any style, with items or without
+- **THEN** the control is one stop, and the next press leaves it for the control before or after it
+- **AND** with `TabStop` False, saved or set in code, Tab and Shift+Tab pass it, while a click and `SetFocus` still focus it
 
 #### Scenario: Tab and button arrows navigate
 - **WHEN** Tab moves focus or an unmodified button arrow navigates

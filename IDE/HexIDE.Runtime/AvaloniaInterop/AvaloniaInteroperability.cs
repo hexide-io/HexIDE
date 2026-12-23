@@ -175,7 +175,7 @@ public static class AvaloniaInteroperability
         RegisterCausesValidation<VBComboBox>();
         RegisterCausesValidation<VBScrollBar>();
         RegisterCausesValidation<VBPictureBox>();
-        // ToolTipText, on the ten controls HexIDE runs that VB6 gives it, and on no other: a scroll bar, Shape, Line,
+        // ToolTipText, on the twenty controls registered here (#1403, #8034), and on no other: an intrinsic scroll bar, Shape, Line,
         // Timer, menu or form has none (measured, #1403). The tip shown is the value, and "" where none was given.
         RegisterToolTipText<VBCommandButton>();
         RegisterToolTipText<VBTextBox>();
@@ -190,6 +190,13 @@ public static class AvaloniaInteroperability
         RegisterToolTipText<VBStatusBar>();
         RegisterToolTipText<VBAnimation>();
         RegisterToolTipText<VBFlatScrollBar>();
+        RegisterToolTipText<VBProgressBar>();
+        RegisterToolTipText<VBSlider>();
+        RegisterToolTipText<VBListView>();
+        RegisterToolTipText<VBTreeView>();
+        RegisterToolTipText<VBTabStrip>();
+        RegisterToolTipText<VBToolbar>();
+        RegisterToolTipText<VBUserControl>();
         // TabIndex and TabStop, on the controls VB6 gives them (measured, #1974). A TabIndex set renumbers the form.
         RegisterTabOrder<VBCommandButton>(tabStop: true);
         RegisterTabOrder<VBTextBox>(tabStop: true);
@@ -320,8 +327,16 @@ public static class AvaloniaInteroperability
         Register<TControl, bool>(VBProperties.CausesValidationProperty, AttachedProperties.GetCausesValidation, AttachedProperties.SetCausesValidation);
 
     private static void RegisterToolTipText<TControl>() where TControl : Control =>
-        Register<TControl, string?>(VBProperties.ToolTipTextProperty, c => ToolTip.GetTip(c) as string ?? "",
-            (c, tip) => ToolTip.SetTip(c, string.IsNullOrEmpty(tip) ? null : tip));
+        Register<TControl, string?>(VBProperties.ToolTipTextProperty,
+            c => (c is VBSlider slider ? slider.HoverTip : ToolTip.GetTip(c) as string) ?? "",
+            (c, tip) =>
+            {
+                var text = string.IsNullOrEmpty(tip) ? null : tip;
+                if (c is VBSlider slider)
+                    slider.HoverTip = text;
+                else
+                    ToolTip.SetTip(c, text);
+            });
 
     private static void Register<TControl, TProperty>(PropertyClass<TProperty> property,
         Func<TControl, TProperty> getter,
@@ -384,6 +399,8 @@ public static class AvaloniaInteroperability
     private static bool TrySet(Control control, PropertyClass property, Vb6Value value, bool byReference, bool fromMove)
     {
         VBProps.RefuseIfRemoved(control);
+        if (control is VBToolbar toolbar && ControlPositions.IsPosition(property))
+            toolbar.RefuseUnmeasuredLayoutChange();
         if (ReferenceEquals(property, VBProperties.AlignProperty))
             MdiFormLayout.Of(control)?.RefuseRightBoxChange(control, "Align");
         if (control is VBTimer && !TimerMembers.HasProperty(property.Name))

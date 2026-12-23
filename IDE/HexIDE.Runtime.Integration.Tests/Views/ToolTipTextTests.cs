@@ -1,7 +1,12 @@
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -271,6 +276,186 @@ public class ToolTipTextTests
         // No tip at all, rather than an empty box, for a ToolTipText of "": one never given, and one code cleared.
         never.Should().BeNull();
         cleared.Should().BeNull();
+    }
+
+    // #8034, SP6 native and p-code. The measurements for these six are in the issue's final comment.
+    [AvaloniaTheory]
+    [InlineData("MSComctlLib.Slider", false)]
+    [InlineData("MSComctlLib.Slider", true)]
+    [InlineData("MSComctlLib.ListView", false)]
+    [InlineData("MSComctlLib.ListView", true)]
+    [InlineData("MSComctlLib.TreeView", false)]
+    [InlineData("MSComctlLib.TreeView", true)]
+    [InlineData("MSComctlLib.TabStrip", false)]
+    [InlineData("MSComctlLib.TabStrip", true)]
+    [InlineData("MSComctlLib.Toolbar", false)]
+    [InlineData("MSComctlLib.Toolbar", true)]
+    [InlineData("P.Dial", false)]
+    [InlineData("P.Dial", true)]
+    public void Control_tips_read_as_strings_and_take_the_measured_values(string type, bool lateBound)
+    {
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
+        var tip = lateBound ? "o.ToolTipText" : "Ctl1.ToolTipText";
+        var setup = lateBound ? "Dim o As Object\nSet o = Ctl1\n" : "";
+        // By name and through an Object, True and Null differ (#7569, #8034).
+        var nullAssignment = $$"""
+            On Error Resume Next
+            {{tip}} = Null
+            Debug.Print CStr(Err.Number)
+            On Error GoTo 0
+            Debug.Print {{tip}}
+            {{tip}} = True
+            Debug.Print {{tip}}
+            """;
+        using var run = RunPlacement(type, setup + $$"""
+            Debug.Print {{tip}}
+            {{tip}} = "tip"
+            Debug.Print {{tip}}
+            {{tip}} = 42
+            Debug.Print {{tip}}
+            {{tip}} = Empty
+            Debug.Print {{tip}}
+            {{tip}} = "tip"
+            {{tip}} = ""
+            Debug.Print {{tip}}
+            {{tip}} = #1/2/2003#
+            Debug.Print {{tip}}
+            {{nullAssignment}}
+            """);
+
+        CheckPrinted(run, ["", "tip", "42", "", "", "02/01/2003", lateBound ? "13" : "94", "02/01/2003", lateBound ? "-1" : "True"]);
+    }
+
+    // docs/vb6-fidelity-oracle/in-box-controls-the-progressbar.md, default members and assignments.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ProgressBar_reads_an_empty_string_and_takes_a_string(bool lateBound)
+    {
+        var tip = lateBound ? "o.ToolTipText" : "Ctl1.ToolTipText";
+        var setup = lateBound ? "Dim o As Object\nSet o = Ctl1\n" : "";
+        using var run = RunPlacement("MSComctlLib.ProgressBar", setup + $"Debug.Print {tip}\n{tip} = \"tip\"\nDebug.Print {tip}");
+
+        CheckPrinted(run, "", "tip");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("MSComctlLib.Slider")]
+    [InlineData("MSComctlLib.ListView")]
+    [InlineData("MSComctlLib.TreeView")]
+    [InlineData("MSComctlLib.Toolbar")]
+    [InlineData("P.Dial")]
+    public async Task A_saved_tip_reads_back_and_opens_on_hover(string type)
+    {
+        using var run = RunPlacement(type, """
+            Debug.Print Ctl1.ToolTipText
+            Dim o As Object
+            Set o = Ctl1
+            Debug.Print o.ToolTipText
+            """, extra: "ToolTipText = \"saved\"");
+
+        var control = run.Named("Ctl1");
+        ToolTip.GetTip(control).Should().Be("saved");
+        CheckPrinted(run, "saved", "saved");
+
+        run.Window.UpdateLayout();
+        ToolTip.SetShowDelay(control, 0);
+        var center = new Point(control.Bounds.Width / 2, control.Bounds.Height / 2);
+        run.Window.MouseMove(control.TranslatePoint(center, run.Window)!.Value);
+        var deadline = Stopwatch.StartNew();
+        while (!ToolTip.GetIsOpen(control) && deadline.Elapsed < System.TimeSpan.FromSeconds(2))
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        ToolTip.GetIsOpen(control).Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public void With_a_ListView_can_assign_the_tip()
+    {
+        using var run = new UserControlKeyTests.Run("", blocks: UserControlKeyTests.Block("MSComctlLib.ListView", "ListView1", 0),
+            formCode: """
+                Private Sub Form_Load()
+                    With ListView1
+                        .ToolTipText = "x"
+                    End With
+                    Debug.Print ListView1.ToolTipText
+                End Sub
+                """);
+
+        CheckPrinted(run, "x");
+    }
+
+    [AvaloniaFact]
+    public void An_array_element_has_its_own_tip()
+    {
+        using var run = new UserControlKeyTests.Run("", blocks:
+            UserControlKeyTests.Block("P.Dial", "Dial1", 0, extra: "Index = 0") +
+            UserControlKeyTests.Block("P.Dial", "Dial1", 1, extra: "Index = 1"), formCode: """
+                Private Sub Form_Load()
+                    Dial1(1).ToolTipText = "tip"
+                    Debug.Print Dial1(0).ToolTipText
+                    Debug.Print Dial1(1).ToolTipText
+                End Sub
+                """);
+
+        CheckPrinted(run, "", "tip");
+    }
+
+    // Controls.Add supports the built-in Label. See the #1556 oracle for removal and #1403 for the Label's tip.
+    [AvaloniaFact]
+    public void A_label_added_at_run_time_can_take_a_tip()
+    {
+        var ran = Run("""
+            Dim added As Object
+            Set added = Controls.Add("VB.Label", "AddedLabel")
+            added.ToolTipText = "tip"
+            Debug.Print added.ToolTipText
+            """);
+
+        ran.Errors.Should().BeEmpty();
+        ran.Printed.Should().Equal("tip");
+    }
+
+    [AvaloniaFact]
+    public void A_removed_label_refuses_a_tip_read_with_735()
+    {
+        var ran = Run("""
+            Dim added As Object
+            Set added = Controls.Add("VB.Label", "AddedLabel")
+            added.ToolTipText = "tip"
+            Controls.Remove "AddedLabel"
+            On Error Resume Next
+            Dim tip As String
+            tip = added.ToolTipText
+            Debug.Print CStr(Err.Number)
+            """);
+
+        ran.Errors.Should().BeEmpty();
+        ran.Printed.Should().Equal("735");
+    }
+
+    [AvaloniaFact]
+    public void A_placed_UserControl_uses_the_extender_even_with_its_own_public_property()
+    {
+        using var run = RunPlacement("P.Dial", """
+            Ctl1.Object.ToolTipText = "public"
+            Ctl1.ToolTipText = "tip"
+            Debug.Print Ctl1.ToolTipText
+            Debug.Print Ctl1.Object.ToolTipText
+            """, controlCode: "Public ToolTipText As String");
+
+        CheckPrinted(run, "tip", "public");
+    }
+
+    private static UserControlKeyTests.Run RunPlacement(string type, string load, string extra = "", string controlCode = "") =>
+        new("", blocks: UserControlKeyTests.Block(type, "Ctl1", 0, extra: extra), controlCode: controlCode,
+            formCode: "Private Sub Form_Load()\n" + load + "\nEnd Sub\n");
+
+    private static void CheckPrinted(UserControlKeyTests.Run run, params string[] expected)
+    {
+        run.CompileErrors.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Faults.Should().BeEmpty();
+        run.Lib.Printed.Should().Equal(expected.Select(value => new Vb6Value(value)));
     }
 
     private static Control Named(Window window, string name) =>

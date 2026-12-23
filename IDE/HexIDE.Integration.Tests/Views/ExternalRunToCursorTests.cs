@@ -52,7 +52,7 @@ public class ExternalRunToCursorTests
         var external = composition.ExternalDebugger;
         string? failure = null;
         external.Failed += message => failure = message;
-        var run = external.StartAsync(configuration);
+        var run = external.StartUnaskedAsync(configuration);
         async Task Until(Func<bool> predicate)
         {
             var deadline = DateTime.UtcNow.AddSeconds(20);
@@ -148,7 +148,7 @@ public class ExternalRunToCursorTests
         var external = composition.ExternalDebugger;
         string? failure = null;
         external.Failed += message => failure = message;
-        var run = external.StartAsync(configuration);
+        var run = external.StartUnaskedAsync(configuration);
         async Task Until(Func<bool> predicate)
         {
             var deadline = DateTime.UtcNow.AddSeconds(20);

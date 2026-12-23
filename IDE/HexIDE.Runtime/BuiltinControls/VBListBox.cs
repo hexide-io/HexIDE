@@ -313,6 +313,13 @@ public class VBListBox : ListBox
     {
         AttachedProperties.FontProperty.Changed.AddClassHandler<VBListBox>((list, _) => list.UpdateRows());
         ControlKeyEvents.Attach<VBListBox>();
+        AvaloniaInterop.TabOrder.AsOneStop<VBListBox>();
+        // Tab gives the list itself the focus. Shift+Tab gave it to the last item, where Down went nowhere (#8058).
+        GettingFocusEvent.AddClassHandler<VBListBox>((list, e) =>
+        {
+            if (e.NavigationMethod == NavigationMethod.Tab && !list.IsKeyboardFocusWithin && !ReferenceEquals(e.NewFocusedElement, list))
+                e.TrySetNewFocusedElement(list);
+        });
         IsTextSearchEnabledProperty.OverrideDefaultValue<VBListBox>(true);
         // VB6 selects nothing for a right or middle press, where Avalonia's ListBox selects on a right one. Handled on
         // the way down, its own press handler never sees it; the mouse events take handled presses too. A left press on

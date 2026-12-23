@@ -287,7 +287,14 @@ internal static class ControlMembers
         if (control is ICSharpPropertyBag bag && bag.TrySetProperty(memberIdentifier, value)) return true;
         VBProps.RefuseIfRemoved(control);
         if (ExpressionExecutor.IsLateBoundMemberRead(variable))
+        {
             value = VB6ControlMembers.ForLateBoundLet(VB6BuiltIns.ControlTypeName(control), memberIdentifier, value);
+            // VB6 itself gives a control from another library its ToolTipText, so it follows the intrinsic controls' rule: measured on
+            // five of MSCOMCTL's and a UserControl (#8034).
+            if (memberIdentifier.Equals("ToolTipText", StringComparison.OrdinalIgnoreCase)
+                && AvaloniaInteroperability.TryGet(control, VBProperties.ToolTipTextProperty, out _))
+                value = VB6ControlMembers.LateBoundText(value, isString: true);
+        }
         if (control is VBOLE ole)
             OleMembers.CheckWrite(ole, memberIdentifier, args, value);
         if (throughObject && control is VBUserControl && FormMembers.IsCoordinateMember(memberIdentifier))
