@@ -201,6 +201,7 @@
     "Str.Archive.SyncFolder": "Sincronizar o cartafol de orixe",
     "Str.Archive.FolderReadyFormat": "Cartafol de orixe sincronizado a partir do arquivo gardado:\n{0}\n\nOs cambios no cartafol deteñen a sincronización; non se importan. Recargue o proxecto para actualizar as vistas previas.",
     "Str.Archive.FolderLeftOut": "Omitíronse os ficheiros cuxo texto non está no proxecto, como os ficheiros vinculados.",
+    "Str.Archive.FolderLinkInside": "'{0}' é un ficheiro vinculado gardado dentro do cartafol de código fonte, e a sincronización quitaríao de alí. Non se cambiou nada. Gárdeo primeiro fóra dese cartafol en twinBASIC.",
     "Str.Archive.FolderErrorFormat": "Detívose a sincronización do cartafol de orixe:\n{0}\n\nNon se modificou o arquivo.",
     "Str.Archive.FolderManifestCrlf": "O manifesto baixo control de versións só difire do deste proxecto nos finais de liña (CRLF). Escribiuno unha versión anterior de HexIDE en Windows. Cambie os finais de liña do manifesto a LF ou sincronice o cartafol unha vez no equipo onde se creou.",
     "Str.Archive.OpenErrorFormat": "Non se puido abrir {0}:\n{1}",

@@ -202,6 +202,7 @@
     "Str.Archive.SyncFolder": "Forrásmappa szinkronizálása",
     "Str.Archive.FolderReadyFormat": "A forrásmappa szinkronizálva a mentett archívumból:\n{0}\n\nA mappa szerkesztése leállítja a szinkronizálást; a módosítások nem lesznek importálva. Az előnézetek frissítéséhez töltse újra a projektet.",
     "Str.Archive.FolderLeftOut": "Azok a fájlok, amelyek szövegét a projekt nem tartalmazza, például a csatolt fájlok, kimaradtak.",
+    "Str.Archive.FolderLinkInside": "A(z) „{0}” csatolt fájl a forrásmappában van, és a szinkronizálás eltávolítaná onnan. Semmi sem változott. Először mentse a mappán kívülre a twinBASICben.",
     "Str.Archive.FolderErrorFormat": "A forrásmappa szinkronizálása leállt:\n{0}\n\nAz archívum nem módosult.",
     "Str.Archive.FolderManifestCrlf": "A verziókövetett jegyzék csak a sorvégjelekben (CRLF) tér el a projekt jegyzékétől. A HexIDE egy régebbi verziója írta Windowson. Állítsa át a jegyzék sorvégjeleit LF-re, vagy szinkronizálja egyszer a mappát azon a gépen, amelyen létrehozták.",
     "Str.Archive.OpenErrorFormat": "Nem sikerült megnyitni: {0}\n{1}",

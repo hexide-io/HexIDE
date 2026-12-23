@@ -196,6 +196,7 @@
     "Str.Archive.SyncFolder": "Sincronizza cartella sorgente",
     "Str.Archive.FolderReadyFormat": "Cartella sorgente sincronizzata dall’archivio salvato:\n{0}\n\nLe modifiche nella cartella interrompono la sincronizzazione; non vengono importate. Ricaricare il progetto per aggiornare le anteprime.",
     "Str.Archive.FolderLeftOut": "I file di cui il progetto non contiene il testo, come i file collegati, sono stati esclusi.",
+    "Str.Archive.FolderLinkInside": "'{0}' è un file collegato conservato nella cartella dei sorgenti, e la sincronizzazione lo toglierebbe da lì. Non è stato modificato nulla. In twinBASIC, salvarlo prima fuori da quella cartella.",
     "Str.Archive.FolderErrorFormat": "Sincronizzazione della cartella sorgente interrotta:\n{0}\n\nL’archivio non è stato modificato.",
     "Str.Archive.FolderManifestCrlf": "Il manifesto sotto controllo di versione differisce da quello del progetto solo per i fine riga (CRLF). Lo ha scritto una versione precedente di HexIDE su Windows. Converti i fine riga del manifesto in LF oppure sincronizza una volta la cartella sul computer in cui è stata creata.",
     "Str.Archive.OpenErrorFormat": "Impossibile aprire {0}:\n{1}",

@@ -163,6 +163,7 @@
     "Str.Archive.SyncFolder": "Sinhroniziraj izvorno mapo",
     "Str.Archive.FolderReadyFormat": "Izvorna mapa je sinhronizirana iz shranjenega arhiva:\n{0}\n\nSpremembe v mapi ustavijo sinhronizacijo; ne uvozijo se. Znova naložite projekt, da osvežite predoglede.",
     "Str.Archive.FolderLeftOut": "Datoteke, katerih besedila projekt ne vsebuje, na primer povezane datoteke, so bile izpuščene.",
+    "Str.Archive.FolderLinkInside": "'{0}' je povezana datoteka, shranjena v mapi z izvorno kodo, sinhronizacija pa bi jo od tam odstranila. Nič ni bilo spremenjeno. Najprej jo v twinBASIC-u shranite zunaj te mape.",
     "Str.Archive.FolderErrorFormat": "Sinhronizacija izvorne mape je ustavljena:\n{0}\n\nArhiv ni bil spremenjen.",
     "Str.Archive.FolderManifestCrlf": "Manifest pod nadzorom različic se od manifesta tega projekta razlikuje le po koncih vrstic (CRLF). Zapisala ga je starejša različica HexIDE v sistemu Windows. Spremenite konce vrstic v manifestu v LF ali mapo enkrat sinhronizirajte v računalniku, v katerem je bila ustvarjena.",
     "Str.Archive.OpenErrorFormat": "Ni bilo mogoče odpreti {0}:\n{1}",

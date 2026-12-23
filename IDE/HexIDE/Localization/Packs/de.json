@@ -195,6 +195,7 @@
     "Str.Archive.SyncFolder": "Quellordner synchronisieren",
     "Str.Archive.FolderReadyFormat": "Quellordner aus dem gespeicherten Archiv synchronisiert:\n{0}\n\nÄnderungen im Ordner stoppen die Synchronisierung; sie werden nicht importiert. Laden Sie das Projekt neu, um die Vorschau zu aktualisieren.",
     "Str.Archive.FolderLeftOut": "Dateien, deren Text das Projekt nicht enthält, etwa verknüpfte Dateien, wurden ausgelassen.",
+    "Str.Archive.FolderLinkInside": "„{0}“ ist eine verknüpfte Datei im Quellordner, und die Synchronisierung würde sie dort entfernen. Es wurde nichts geändert. Speichern Sie sie in twinBASIC zuerst außerhalb dieses Ordners.",
     "Str.Archive.FolderErrorFormat": "Synchronisierung des Quellordners angehalten:\n{0}\n\nDas Archiv wurde nicht geändert.",
     "Str.Archive.FolderManifestCrlf": "Das versionierte Manifest unterscheidet sich von dem dieses Projekts nur durch die Zeilenenden (CRLF). Eine ältere HexIDE-Version hat es unter Windows geschrieben. Stellen Sie die Zeilenenden des Manifests auf LF um oder synchronisieren Sie den Ordner einmal auf dem Computer, auf dem er erstellt wurde.",
     "Str.Archive.OpenErrorFormat": "{0} konnte nicht geöffnet werden:\n{1}",

@@ -157,6 +157,7 @@
     "Str.Archive.SyncFolder": "Kaynak klasörünü eşitle",
     "Str.Archive.FolderReadyFormat": "Kaynak klasörü kaydedilmiş arşivden eşitlendi:\n{0}\n\nKlasördeki düzenlemeler eşitlemeyi durdurur; içe aktarılmazlar. Önizlemeleri yenilemek için projeyi yeniden yükleyin.",
     "Str.Archive.FolderLeftOut": "Bağlantılı dosyalar gibi, metni projede bulunmayan dosyalar dışarıda bırakıldı.",
+    "Str.Archive.FolderLinkInside": "'{0}', kaynak klasöründe tutulan bağlantılı bir dosya ve eşitleme onu oradan kaldırırdı. Hiçbir şey değiştirilmedi. Önce twinBASIC'te bu klasörün dışına kaydedin.",
     "Str.Archive.FolderErrorFormat": "Kaynak klasörü eşitlemesi durduruldu:\n{0}\n\nArşiv değiştirilmedi.",
     "Str.Archive.FolderManifestCrlf": "Sürüm denetiminde izlenen bildirim dosyası, bu projeninkinden yalnızca satır sonları (CRLF) bakımından farklı. Dosyayı HexIDE'nin eski bir sürümü Windows'ta yazdı. Bildirim dosyasının satır sonlarını LF olarak değiştirin veya klasörü oluşturulduğu bilgisayarda bir kez eşitleyin.",
     "Str.Archive.OpenErrorFormat": "{0} açılamadı:\n{1}",

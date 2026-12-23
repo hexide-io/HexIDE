@@ -168,6 +168,7 @@
     "Str.Archive.SyncFolder": "Sünkrooni lähtekaust",
     "Str.Archive.FolderReadyFormat": "Lähtekaust sünkrooniti salvestatud arhiivist:\n{0}\n\nKausta muutmine peatab sünkroonimise; muudatusi ei impordita. Eelvaadete värskendamiseks laadi projekt uuesti.",
     "Str.Archive.FolderLeftOut": "Failid, mille teksti projekt ei sisalda, näiteks lingitud failid, jäeti välja.",
+    "Str.Archive.FolderLinkInside": "'{0}' on lingitud fail, mida hoitakse lähtekoodi kaustas, ja sünkroonimine eemaldaks selle sealt. Midagi ei muudetud. Salvestage see twinBASICus esmalt väljapoole seda kausta.",
     "Str.Archive.FolderErrorFormat": "Lähtekausta sünkroonimine peatati:\n{0}\n\nArhiivi ei muudetud.",
     "Str.Archive.FolderManifestCrlf": "Versioonihalduses olev manifest erineb selle projekti manifestist ainult realõppude poolest (CRLF). Selle kirjutas HexIDE vanem versioon Windowsis. Muutke manifesti realõpud LF-iks või sünkroonige kaust üks kord arvutis, kus see loodi.",
     "Str.Archive.OpenErrorFormat": "{0} avamine nurjus:\n{1}",

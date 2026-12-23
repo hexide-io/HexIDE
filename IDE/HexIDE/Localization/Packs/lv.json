@@ -202,6 +202,7 @@
     "Str.Archive.SyncFolder": "Sinhronizēt pirmkoda mapi",
     "Str.Archive.FolderReadyFormat": "Pirmkoda mape sinhronizēta no saglabātā arhīva:\n{0}\n\nMapes rediģēšana aptur sinhronizāciju; izmaiņas netiek importētas. Pārlādējiet projektu, lai atsvaidzinātu priekšskatījumus.",
     "Str.Archive.FolderLeftOut": "Faili, kuru teksta projektā nav, piemēram, saistītie faili, tika izlaisti.",
+    "Str.Archive.FolderLinkInside": "'{0}' ir saistīts fails, kas glabājas pirmkoda mapē, un sinhronizēšana to no turienes izņemtu. Nekas netika mainīts. Vispirms saglabājiet to ārpus šīs mapes programmā twinBASIC.",
     "Str.Archive.FolderErrorFormat": "Pirmkoda mapes sinhronizācija apturēta:\n{0}\n\nArhīvs netika mainīts.",
     "Str.Archive.FolderManifestCrlf": "Versiju kontrolē izsekotais manifests no šī projekta manifesta atšķiras tikai ar rindu beigām (CRLF). To sistēmā Windows ierakstīja vecāka HexIDE versija. Mainiet manifesta rindu beigas uz LF vai vienreiz sinhronizējiet mapi datorā, kurā tā tika izveidota.",
     "Str.Archive.OpenErrorFormat": "Neizdevās atvērt {0}:\n{1}",

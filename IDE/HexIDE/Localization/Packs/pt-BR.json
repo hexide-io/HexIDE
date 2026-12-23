@@ -81,6 +81,7 @@
     "Str.Archive.Linked": "Este é um arquivo vinculado, que ainda não pode ser aberto aqui. O projeto contém apenas o caminho dele: {0}",
     "Str.Archive.FolderReadyFormat": "Pasta de código-fonte sincronizada a partir do arquivo salvo:\n{0}\n\nAs alterações na pasta interrompem a sincronização; não são importadas. Recarregue o projeto para atualizar as pré-visualizações.",
     "Str.Archive.FolderLeftOut": "Foram omitidos os arquivos cujo texto o projeto não contém, como os arquivos vinculados.",
+    "Str.Archive.FolderLinkInside": "'{0}' é um arquivo vinculado mantido dentro da pasta de código-fonte, e a sincronização o removeria de lá. Nada foi alterado. No twinBASIC, salve-o primeiro fora dessa pasta.",
     "Str.Archive.FolderManifestCrlf": "O arquivo de manifesto sob controle de versão só difere do deste projeto nas quebras de linha (CRLF). Ele foi gravado por uma versão anterior do HexIDE no Windows. Altere as quebras de linha do manifesto para LF ou sincronize a pasta uma vez no computador em que ela foi criada.",
     "Str.Debug.External.BreakpointPending": "Aguardando a verificação do ponto de interrupção.",
     "Str.Dialog.CarriedFile.NoWriteGate": "Nada foi escrito. {0} foi aberto sem a verificação que decide se ele pode ser escrito nesse local, então o HexIDE não o salvou. As suas alterações continuam abertas no IDE.",

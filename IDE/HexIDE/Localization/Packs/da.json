@@ -162,6 +162,7 @@
     "Str.Archive.SyncFolder": "Synkroniser kildemappe",
     "Str.Archive.FolderReadyFormat": "Kildemappen er synkroniseret fra det gemte arkiv:\n{0}\n\nÆndringer i mappen stopper synkroniseringen; de importeres ikke. Genindlæs projektet for at opdatere forhåndsvisninger.",
     "Str.Archive.FolderLeftOut": "Filer, hvis tekst projektet ikke indeholder, f.eks. sammenkædede filer, blev udeladt.",
+    "Str.Archive.FolderLinkInside": "'{0}' er en sammenkædet fil, der ligger i kildemappen, og synkronisering ville fjerne den derfra. Intet blev ændret. Gem den først uden for mappen i twinBASIC.",
     "Str.Archive.FolderErrorFormat": "Synkronisering af kildemappen stoppede:\n{0}\n\nArkivet blev ikke ændret.",
     "Str.Archive.FolderManifestCrlf": "Den versionsstyrede manifestfil adskiller sig kun fra dette projekts ved linjeafslutningerne (CRLF). Den blev skrevet af en ældre version af HexIDE på Windows. Skift manifestfilens linjeafslutninger til LF, eller synkronisér mappen én gang på den computer, hvor den blev oprettet.",
     "Str.Archive.OpenErrorFormat": "Kunne ikke åbne {0}:\n{1}",

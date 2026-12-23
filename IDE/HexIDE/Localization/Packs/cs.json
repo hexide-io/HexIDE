@@ -195,6 +195,7 @@
     "Str.Archive.SyncFolder": "Synchronizovat složku zdrojů",
     "Str.Archive.FolderReadyFormat": "Složka zdrojů byla synchronizována z uloženého archivu:\n{0}\n\nÚpravy ve složce zastaví synchronizaci; neimportují se. Náhledy aktualizujete opětovným načtením projektu.",
     "Str.Archive.FolderLeftOut": "Soubory, jejichž text projekt neobsahuje, například propojené soubory, byly vynechány.",
+    "Str.Archive.FolderLinkInside": "„{0}“ je propojený soubor uložený ve složce se zdrojovým kódem a synchronizace by ho odtud odstranila. Nic se nezměnilo. Nejprve ho v twinBASICu uložte mimo tuto složku.",
     "Str.Archive.FolderErrorFormat": "Synchronizace složky zdrojů se zastavila:\n{0}\n\nArchiv nebyl změněn.",
     "Str.Archive.FolderManifestCrlf": "Sledovaný manifest se od manifestu tohoto projektu liší pouze konci řádků (CRLF). Zapsala jej starší verze HexIDE ve Windows. Změňte konce řádků manifestu na LF nebo složku jednou synchronizujte na počítači, na kterém vznikla.",
     "Str.Archive.OpenErrorFormat": "Nelze otevřít {0}:\n{1}",

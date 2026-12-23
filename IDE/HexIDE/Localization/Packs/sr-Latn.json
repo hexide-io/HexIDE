@@ -163,6 +163,7 @@
     "Str.Archive.SyncFolder": "Sinhronizuj izvornu fasciklu",
     "Str.Archive.FolderReadyFormat": "Izvorna fascikla je sinhronizovana sa sačuvanom arhivom:\n{0}\n\nIzmene u fascikli prekidaju sinhronizaciju; ne uvoze se. Ponovo učitajte projekat da biste osvežili preglede.",
     "Str.Archive.FolderLeftOut": "Izostavljene su datoteke čiji tekst projekat ne sadrži, kao što su povezane datoteke.",
+    "Str.Archive.FolderLinkInside": "'{0}' je povezana datoteka koja se čuva u fascikli izvornog koda, a sinhronizacija bi je odatle uklonila. Ništa nije promenjeno. Najpre je u twinBASIC-u sačuvajte izvan te fascikle.",
     "Str.Archive.FolderErrorFormat": "Sinhronizacija izvorne fascikle je prekinuta:\n{0}\n\nArhiva nije izmenjena.",
     "Str.Archive.FolderManifestCrlf": "Manifest pod kontrolom verzija razlikuje se od manifesta ovog projekta samo po završecima redova (CRLF). Zapisala ga je starija verzija HexIDE-a u sistemu Windows. Promenite završetke redova u manifestu na LF ili jednom sinhronizujte fasciklu na računaru na kojem je napravljena.",
     "Str.Archive.OpenErrorFormat": "Nije moguće otvoriti {0}:\n{1}",

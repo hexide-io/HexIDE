@@ -196,6 +196,7 @@
     "Str.Archive.SyncFolder": "Synchronize source folder",
     "Str.Archive.FolderReadyFormat": "Source folder synchronized from the saved archive:\n{0}\n\nFolder edits stop synchronization; they are not imported. Reload the project to refresh previews.",
     "Str.Archive.FolderLeftOut": "Files whose text the project doesn't hold, such as linked files, were left out.",
+    "Str.Archive.FolderLinkInside": "'{0}' is a linked file kept inside the source folder, and synchronizing would take it away. Nothing was changed. In twinBASIC, store it outside that folder first.",
     "Str.Archive.FolderErrorFormat": "Source folder synchronization stopped:\n{0}\n\nThe archive was not modified.",
     "Str.Archive.FolderManifestCrlf": "The tracked manifest differs from this project's only in its line ends (CRLF). An older HexIDE wrote it on Windows. Change the manifest's line ends to LF, or synchronize the folder once on the machine that made it.",
     "Str.Archive.OpenErrorFormat": "Could not open {0}:\n{1}",

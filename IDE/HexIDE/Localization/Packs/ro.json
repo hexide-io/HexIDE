@@ -163,6 +163,7 @@
     "Str.Archive.SyncFolder": "Sincronizează dosarul sursă",
     "Str.Archive.FolderReadyFormat": "Dosarul sursă a fost sincronizat din arhiva salvată:\n{0}\n\nModificările din dosar opresc sincronizarea; acestea nu sunt importate. Reîncarcă proiectul pentru a actualiza previzualizările.",
     "Str.Archive.FolderLeftOut": "Fișierele al căror text nu se află în proiect, cum ar fi fișierele legate, au fost omise.",
+    "Str.Archive.FolderLinkInside": "„{0}” este un fișier legat păstrat în dosarul sursă, iar sincronizarea l-ar elimina de acolo. Nu s-a modificat nimic. În twinBASIC, salvați-l mai întâi în afara acelui dosar.",
     "Str.Archive.FolderErrorFormat": "Sincronizarea dosarului sursă s-a oprit:\n{0}\n\nArhiva nu a fost modificată.",
     "Str.Archive.FolderManifestCrlf": "Manifestul urmărit prin controlul versiunilor diferă de cel al acestui proiect doar prin terminatoarele de linie (CRLF). L-a scris o versiune mai veche de HexIDE pe Windows. Schimbați terminatoarele de linie ale manifestului la LF sau sincronizați dosarul o dată pe calculatorul pe care a fost creat.",
     "Str.Archive.OpenErrorFormat": "Nu s-a putut deschide {0}:\n{1}",

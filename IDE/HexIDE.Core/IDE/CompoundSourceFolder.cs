@@ -20,7 +20,13 @@ internal sealed record CompoundFolderSnapshot(byte[] Manifest, IReadOnlyList<Com
 {
     /// <summary>Whether the container has files that aren't here, because it doesn't hold their contents.</summary>
     public bool LeftOut { get; init; }
+
+    /// <summary>The files it keeps outside itself, each by its entry's name and the path the container holds for it.</summary>
+    public IReadOnlyList<CompoundFolderLink> Links { get; init; } = [];
 }
+
+/// <param name="Path">As the container's author wrote it, relative to the container's folder or absolute.</param>
+internal sealed record CompoundFolderLink(string Name, string Path);
 
 internal interface ICompoundFolderFormat
 {
@@ -31,6 +37,16 @@ internal interface ICompoundFolderFormat
 internal sealed class CompoundFolderManifestLineEndingsException()
     : IOException("The tracked manifest differs from this project's only in its line ends (CRLF). An older HexIDE wrote it on Windows. " +
         "Change the manifest's line ends to LF, or synchronize the folder once on the machine that made it.");
+
+/// <summary>
+/// A linked file is kept inside the folder that a synchronization would move. The folder could hold its only copy, so the
+/// synchronization stopped before it changed anything (#8157).
+/// </summary>
+internal sealed class CompoundFolderLinkedFileException(string name)
+    : IOException($"'{name}' is a linked file kept inside the source folder, and synchronizing would take it away. Nothing was changed.")
+{
+    public string Name { get; } = name;
+}
 
 /// <summary>Explicit, one-way projection of a saved archive. Previous trees are retained for recovery, with verified old transactions pruned after successful changes.</summary>
 internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
@@ -71,6 +87,7 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         var manifest = ParseManifest(manifestBytes);
         var root = ProjectLocalState.Resolve(source, folder: true, ChosenRoot, Identity);
         var paths = new Locations(source, root);
+        RefuseLinksInside(snapshot.Links, requested, source, [paths, new Locations(source, root, legacy: true)]);
         CheckAncestors(paths.Control);
         CheckAncestors(paths.Target);
         CheckAncestors(paths.Manifest);
@@ -332,6 +349,40 @@ internal sealed class CompoundSourceFolder(ICompoundFolderFormat format)
         WriteAtomic(paths, paths.Manifest, nextBytes);
         WriteAtomic(paths, paths.Baseline, nextBytes);
         DeleteFile(paths.Journal);
+    }
+
+    /// <summary>
+    /// Stops where a linked file is in a folder that synchronizing moves or later prunes, in either layout. Its bytes can
+    /// still match the manifest there, so nothing after this would notice it (#8157).
+    /// </summary>
+    private static void RefuseLinksInside(IReadOnlyList<CompoundFolderLink> links, string requested, string source, Locations[] layouts)
+    {
+        var (opened, resolved) = (Path.GetDirectoryName(requested)!, Path.GetDirectoryName(source)!);
+        var folders = layouts.SelectMany(paths => new[] { paths.Target, paths.Control })
+            // An absolute link can name the project's folder as it was opened, before its own links were resolved.
+            .SelectMany(folder => new[] { folder, Path.Combine(opened, Path.GetRelativePath(resolved, folder)) }).ToArray();
+        foreach (var link in links)
+            if (PlaceOf(link.Path, resolved) is { } place && folders.Any(folder =>
+                    (place + Path.DirectorySeparatorChar).StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+                throw new CompoundFolderLinkedFileException(link.Name);
+    }
+
+    /// <summary>
+    /// Where a linked file's path leads, or null when it names nothing on this computer. By text alone: the container's
+    /// author chose the path, and asking the disk about a network path would contact that computer.
+    /// </summary>
+    private static string? PlaceOf(string link, string projectFolder)
+    {
+        var path = link.Replace('/', '\\');
+        if (path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\\.\", StringComparison.Ordinal)) path = path[4..];
+        // twinBASIC's rule: a drive letter or two backslashes make a path absolute, and any other counts from the project's
+        // folder, one that starts with a single backslash included.
+        var absolute = path.StartsWith(@"\\", StringComparison.Ordinal)
+            || path.Length > 2 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] == '\\';
+        if (absolute && !OperatingSystem.IsWindows()) return null;
+        if (!absolute) path = path.TrimStart('\\');
+        try { return HexIDE.IO.LocalPath.FullPath(path.Replace('\\', Path.DirectorySeparatorChar), projectFolder); }
+        catch (Exception ex) when (ex is ArgumentException or PathTooLongException) { return null; }
     }
 
     private Manifest ParseManifest(byte[] bytes)

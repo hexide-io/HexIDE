@@ -709,6 +709,17 @@ public sealed class ArchiveProjectBrowsingTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_linked_file_kept_inside_the_folder_is_named_when_the_sync_stops()
+    {
+        localization.GetString("Str.Archive.FolderLinkInside").Returns("Inside: {0}");
+        var path = Write("links.twinproj", @"\.hexide\links.twinproj\main.twin", flags: 8);
+        await archives.Open(path);
+        await archives.SynchronizeFolder(path);
+        await windows.Received(1).MessageBox("Stopped: Inside: main.twin", "Str.Archive.SyncFolder", MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        Directory.Exists(Path.Combine(directory, ".hexide")).Should().BeFalse("nothing was started");
+    }
+
+    [AvaloniaFact]
     public async Task A_source_that_becomes_linked_empties_its_open_tab_on_reload()
     {
         var path = Write("links.twinproj", "Module Main");

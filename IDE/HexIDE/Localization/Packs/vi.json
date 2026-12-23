@@ -157,6 +157,7 @@
     "Str.Archive.SyncFolder": "Đồng bộ thư mục mã nguồn",
     "Str.Archive.FolderReadyFormat": "Đã đồng bộ thư mục mã nguồn từ tệp lưu trữ đã lưu:\n{0}\n\nCác chỉnh sửa trong thư mục sẽ dừng đồng bộ; chúng không được nhập lại. Tải lại dự án để cập nhật bản xem trước.",
     "Str.Archive.FolderLeftOut": "Các tệp mà dự án không chứa văn bản, chẳng hạn như tệp được liên kết, đã bị bỏ qua.",
+    "Str.Archive.FolderLinkInside": "'{0}' là tệp được liên kết nằm trong thư mục mã nguồn, và việc đồng bộ hóa sẽ đưa tệp ra khỏi đó. Không có gì thay đổi. Trước tiên, hãy lưu tệp ra ngoài thư mục đó trong twinBASIC.",
     "Str.Archive.FolderErrorFormat": "Đã dừng đồng bộ thư mục mã nguồn:\n{0}\n\nTệp lưu trữ không bị sửa đổi.",
     "Str.Archive.FolderManifestCrlf": "Tệp kê khai được theo dõi trong hệ thống quản lý phiên bản chỉ khác tệp kê khai của dự án này ở ký tự kết thúc dòng (CRLF). Một phiên bản HexIDE cũ hơn đã ghi tệp này trên Windows. Hãy đổi ký tự kết thúc dòng của tệp kê khai sang LF hoặc đồng bộ thư mục một lần trên máy đã tạo thư mục đó.",
     "Str.Archive.OpenErrorFormat": "Không thể mở {0}:\n{1}",

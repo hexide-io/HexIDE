@@ -196,6 +196,7 @@
     "Str.Archive.SyncFolder": "Sinkronkan folder sumber",
     "Str.Archive.FolderReadyFormat": "Folder sumber disinkronkan dari arsip tersimpan:\n{0}\n\nPerubahan pada folder menghentikan sinkronisasi; perubahan tidak diimpor. Muat ulang proyek untuk memperbarui pratinjau.",
     "Str.Archive.FolderLeftOut": "Berkas yang teksnya tidak disimpan dalam proyek, seperti berkas tertaut, tidak disertakan.",
+    "Str.Archive.FolderLinkInside": "'{0}' adalah berkas tertaut yang disimpan di dalam folder sumber, dan sinkronisasi akan menghilangkannya dari sana. Tidak ada yang diubah. Simpan dahulu di luar folder itu di twinBASIC.",
     "Str.Archive.FolderErrorFormat": "Sinkronisasi folder sumber dihentikan:\n{0}\n\nArsip tidak diubah.",
     "Str.Archive.FolderManifestCrlf": "Manifes yang dilacak hanya berbeda dari manifes proyek ini pada akhir barisnya (CRLF). Manifes itu ditulis oleh versi HexIDE yang lebih lama di Windows. Ubah akhir baris manifes ke LF, atau sinkronkan folder sekali di komputer tempat folder itu dibuat.",
     "Str.Archive.OpenErrorFormat": "Tidak dapat membuka {0}:\n{1}",

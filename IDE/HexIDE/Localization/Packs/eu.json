@@ -168,6 +168,7 @@
     "Str.Archive.SyncFolder": "Sinkronizatu iturburu-karpeta",
     "Str.Archive.FolderReadyFormat": "Iturburu-karpeta gordetako artxibotik sinkronizatu da:\n{0}\n\nKarpeta editatzeak sinkronizazioa eteten du; aldaketak ez dira inportatzen. Birkargatu proiektua aurrebistak freskatzeko.",
     "Str.Archive.FolderLeftOut": "Proiektuak testurik gordetzen ez dien fitxategiak, hala nola estekatutakoak, kanpoan utzi dira.",
+    "Str.Archive.FolderLinkInside": "'{0}' iturburu-karpetan gordetako fitxategi estekatua da, eta sinkronizatzeak hortik kenduko luke. Ez da ezer aldatu. Lehenik, gorde ezazu karpeta horretatik kanpo twinBASICen.",
     "Str.Archive.FolderErrorFormat": "Iturburu-karpetaren sinkronizazioa eten da:\n{0}\n\nArtxiboa ez da aldatu.",
     "Str.Archive.FolderManifestCrlf": "Bertsio-kontroleko manifestua eta proiektu honena lerro-amaieretan baino ez dira desberdinak (CRLF). HexIDEren bertsio zaharrago batek idatzi zuen Windowsen. Aldatu manifestuko lerro-amaierak LF formatura, edo sinkronizatu karpeta behin sortu zen ordenagailuan.",
     "Str.Archive.OpenErrorFormat": "Ezin izan da {0} ireki:\n{1}",

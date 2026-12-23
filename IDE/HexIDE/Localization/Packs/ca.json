@@ -201,6 +201,7 @@
     "Str.Archive.SyncFolder": "Sincronitza la carpeta d'origen",
     "Str.Archive.FolderReadyFormat": "Carpeta d'origen sincronitzada des de l'arxiu desat:\n{0}\n\nEls canvis a la carpeta aturen la sincronització; no s'importen. Torneu a carregar el projecte per actualitzar les previsualitzacions.",
     "Str.Archive.FolderLeftOut": "S'han omès els fitxers el text dels quals no és al projecte, com ara els fitxers enllaçats.",
+    "Str.Archive.FolderLinkInside": "'{0}' és un fitxer enllaçat desat dins de la carpeta de codi font, i la sincronització l'en trauria. No s'ha canviat res. Primer, deseu-lo fora d'aquesta carpeta al twinBASIC.",
     "Str.Archive.FolderErrorFormat": "S'ha aturat la sincronització de la carpeta d'origen:\n{0}\n\nL'arxiu no s'ha modificat.",
     "Str.Archive.FolderManifestCrlf": "El manifest sota control de versions només difereix del d'aquest projecte pels finals de línia (CRLF). El va escriure una versió anterior de HexIDE a Windows. Canvieu els finals de línia del manifest a LF o sincronitzeu la carpeta un cop a l'ordinador on es va crear.",
     "Str.Archive.OpenErrorFormat": "No s'ha pogut obrir {0}:\n{1}",

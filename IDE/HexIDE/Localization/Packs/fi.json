@@ -162,6 +162,7 @@
     "Str.Archive.SyncFolder": "Synkronoi lähdekansio",
     "Str.Archive.FolderReadyFormat": "Lähdekansio synkronoitiin tallennetusta arkistosta:\n{0}\n\nKansion muutokset pysäyttävät synkronoinnin; niitä ei tuoda arkistoon. Päivitä esikatselut lataamalla projekti uudelleen.",
     "Str.Archive.FolderLeftOut": "Tiedostot, joiden tekstiä projekti ei sisällä, kuten linkitetyt tiedostot, jätettiin pois.",
+    "Str.Archive.FolderLinkInside": "'{0}' on linkitetty tiedosto, jota säilytetään lähdekoodikansiossa, ja synkronointi poistaisi sen sieltä. Mitään ei muutettu. Tallenna se ensin kansion ulkopuolelle twinBASICissa.",
     "Str.Archive.FolderErrorFormat": "Lähdekansion synkronointi pysähtyi:\n{0}\n\nArkistoa ei muutettu.",
     "Str.Archive.FolderManifestCrlf": "Versionhallinnassa oleva manifesti eroaa tämän projektin manifestista vain rivinvaihdoiltaan (CRLF). HexIDEn vanhempi versio kirjoitti sen Windowsissa. Muuta manifestin rivinvaihdoiksi LF tai synkronoi kansio kerran tietokoneella, jolla se luotiin.",
     "Str.Archive.OpenErrorFormat": "Tiedostoa {0} ei voitu avata:\n{1}",

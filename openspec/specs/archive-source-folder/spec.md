@@ -19,6 +19,11 @@ The synchronizer SHALL create a stable project-qualified physical hierarchy besi
 - **THEN** neither the hierarchy nor the manifest has it, since its content would look like the file's source
 - **AND** the result says that files were left out
 
+#### Scenario: A linked file is kept inside the managed folder
+- **WHEN** a linked file's path leads into the hierarchy, or into the synchronizer's own state for that project
+- **THEN** synchronization stops before it changes anything, and names the file, since the folder can hold its only copy
+- **AND** the path is judged by its text alone, as twinBASIC reads it, without asking the disk about it
+
 #### Scenario: Synchronize unchanged content
 - **WHEN** the saved archive, managed hierarchy and manifest still match the synchronization baseline
 - **THEN** synchronization reports no content change and preserves source and manifest timestamps

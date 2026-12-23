@@ -229,6 +229,7 @@
     "Str.Archive.SyncFolder": "ソースフォルダーを同期",
     "Str.Archive.FolderReadyFormat": "保存済みアーカイブからソースフォルダーを同期しました:\n{0}\n\nフォルダー内の編集は同期を停止させ、インポートされません。プレビューを更新するにはプロジェクトを再読み込みしてください。",
     "Str.Archive.FolderLeftOut": "リンクされたファイルなど、プロジェクトにテキストが含まれていないファイルは除外されました。",
+    "Str.Archive.FolderLinkInside": "「{0}」はソースフォルダー内に置かれたリンクされたファイルで、同期するとそこから取り除かれてしまいます。何も変更されていません。先に twinBASIC でこのフォルダーの外に保存してください。",
     "Str.Archive.FolderErrorFormat": "ソースフォルダーの同期を停止しました:\n{0}\n\nアーカイブは変更されていません。",
     "Str.Archive.FolderManifestCrlf": "バージョン管理下のマニフェストとこのプロジェクトのマニフェストは、改行コード（CRLF）だけが異なります。Windows 上の旧バージョンの HexIDE が書き込んだものです。マニフェストの改行コードを LF に変換するか、フォルダーを作成したコンピューターで一度同期してください。",
     "Str.Archive.OpenErrorFormat": "{0} を開けませんでした:\n{1}",

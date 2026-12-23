@@ -194,6 +194,76 @@ public sealed class ArchiveSourceFolderTests : IDisposable
         File.ReadAllText(Path.Combine(Target, "other.twin")).Should().Be("other");
     }
 
+    [Theory]
+    [InlineData(@"\.hexide\project.twinproj\Sources\main.twin")]
+    [InlineData(@".hexide\project.twinproj\Sources\main.twin")]
+    [InlineData(@"/.hexide/project.twinproj/Sources/main.twin")]
+    [InlineData(@"\.HEXIDE\Project.TwinProj\sources\MAIN.twin")]
+    [InlineData(@"\elsewhere\..\.hexide\project.twinproj\Sources\main.twin")]
+    [InlineData(@"..\{folder}\.hexide\project.twinproj\Sources\main.twin")]
+    [InlineData(@"\.hexide\.sync\project.twinproj\kept.twin")]
+    [InlineData(@"\.hexide\.twinproj\project.twinproj\Sources\main.twin")]
+    [InlineData(@"{path}\.hexide\project.twinproj\Sources\main.twin", true)]
+    [InlineData(@"\\?\{path}\.hexide\project.twinproj\Sources\main.twin", true)]
+    [InlineData(@"\.hexide.\project.twinproj.\Sources\main.twin", true)]
+    public void A_linked_file_kept_inside_the_folder_stops_the_sync_and_stays(string link, bool windows = false)
+    {
+        if (windows && !OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("Only Windows reads this path that way.");
+        Save(Folder("Sources", FileNode("main.twin", "the only copy")));
+        Folders().Synchronize(Source, Token);
+        SaveLinked(link.Replace("{folder}", Path.GetFileName(directory)).Replace("{path}", directory));
+        var before = Tree();
+
+        Action sync = () => Folders().Synchronize(Source, Token);
+        sync.Should().Throw<CompoundFolderLinkedFileException>().Which.Name.Should().Be("Sources/main.twin");
+        Tree().Should().Equal(before);
+        File.ReadAllText(Path.Combine(Target, "Sources", "main.twin")).Should().Be("the only copy");
+    }
+
+    [Fact(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanCreateSymbolicLinks))]
+    public void A_link_that_names_the_project_folder_by_an_alias_stops_the_sync_too()
+    {
+        if (!OperatingSystem.IsWindows()) throw Xunit.Sdk.SkipException.ForSkip("An absolute link names a place on Windows only.");
+        var alias = directory + "-alias";
+        Save(Folder("Sources", FileNode("main.twin", "the only copy")));
+        Folders().Synchronize(Source, Token);
+        using var linked = CreateLink(alias, directory, folder: true);
+        SaveLinked(Path.Combine(alias, ".hexide", "project.twinproj", "Sources", "main.twin"));
+        Action sync = () => Folders().Synchronize(Path.Combine(alias, "project.twinproj"), Token);
+        sync.Should().Throw<CompoundFolderLinkedFileException>();
+        File.ReadAllText(Path.Combine(Target, "Sources", "main.twin")).Should().Be("the only copy");
+    }
+
+    [Theory]
+    [InlineData(@"\Sources\main.twin")]
+    [InlineData(@"\.hexide\project.twinproj.old\main.twin")]
+    [InlineData(@"\.hexide\another.twinproj\Sources\main.twin")]
+    [InlineData(@"..\.hexide\project.twinproj\Sources\main.twin")]
+    [InlineData(@"Z:\.hexide\project.twinproj\Sources\main.twin")]
+    [InlineData(@"\\localhost\C$\elsewhere\main.twin")]
+    [InlineData("nul\0in it")]
+    [InlineData("")]
+    public void A_linked_file_kept_anywhere_else_is_only_left_out(string link)
+    {
+        Save(Folder("Sources", FileNode("main.twin", "source")));
+        Folders().Synchronize(Source, Token);
+        SaveLinked(link);
+        var result = Folders().Synchronize(Source, Token);
+        result.LeftOut.Should().BeTrue();
+        File.Exists(Path.Combine(Target, "Sources", "main.twin")).Should().BeFalse();
+    }
+
+    // As twinBASIC saves the project once Sources/main.twin is linked to this path.
+    private void SaveLinked(string path)
+    {
+        using var output = File.Create(Source);
+        TwinBasicContainerWriter.Write(new(1, new("Project", 0, 0, 0, [new TwinBasicDirectory("Sources", 0, 0, 0,
+            [new TwinBasicFile("main.twin", 0, 8, 0, [.. Encoding.UTF8.GetBytes(path)], [])])])), output, cancellationToken: Token);
+    }
+
+    private Dictionary<string, string> Tree() => Directory.GetFiles(directory, "*", SearchOption.AllDirectories)
+        .ToDictionary(path => path, path => Convert.ToHexString(File.ReadAllBytes(path)));
+
     private static CompoundSourceFolder Folders() => new(TwinBasicFolderFormat.Instance);
 
     [Fact]
