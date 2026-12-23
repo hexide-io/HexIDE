@@ -3493,7 +3493,7 @@ its drive the current drive, unless `Flags` holds `cdlOFNNoChangeDir` (#7870,
 
 A TextBox and a MaskEdBox SHALL keep their caret and selection when the focus leaves and when it comes back, by Tab as by any other way (#8025, #8027,
 [measured](../../../docs/vb6-fidelity-oracle/a-text-boxs-selection-and-the-focus.md)). While the focus is elsewhere the selection SHALL be drawn only when
-HideSelection is False. A ComboBox with an edit box SHALL select all its text each time the focus comes to it. A click on a Toolbar or an UpDown SHALL
+HideSelection is False. A ComboBox with an edit box SHALL select all its text each time the focus comes to it. That edit box SHALL take a press anywhere in the ComboBox but its border and its button, above or below the text too, and only the button SHALL open the list (#8140). A click on a Toolbar or an UpDown SHALL
 leave the focus where it is. So SHALL a menu, which raises no LostFocus or GotFocus as it opens and closes (#8037); while one is open, a letter SHALL
 choose its item and never a control on the form, even after the menu's own Click has moved the focus.
 
