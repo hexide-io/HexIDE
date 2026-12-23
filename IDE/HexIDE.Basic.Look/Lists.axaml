@@ -2,7 +2,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
                     xmlns:converters="using:Avalonia.Controls.Converters"
-                    xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome">
+                    xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
+                    xmlns:look="clr-namespace:HexIDE.Basic.Look">
     <!-- Lists, trees and tabs, with their items. Notices: Retro.axaml. -->
 
     <!-- The core's shows the scroll bars when they're needed. -->
@@ -38,6 +39,21 @@
 
     <!-- No colour under the pointer, and the whole row in the highlight when it's selected. -->
     <ControlTheme x:Key="{x:Type ListBoxItem}" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Name="PART_ContentPresenter"
+                                  Padding="{TemplateBinding Padding}"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                  CornerRadius="{TemplateBinding CornerRadius}"
+                                  Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  look:Ink.IsOfText="{TemplateBinding IsSelected}" />
+            </ControlTemplate>
+        </Setter>
         <Style Selector="^:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
         </Style>
@@ -50,6 +66,27 @@
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Name="PART_ContentPresenter"
+                                  Padding="{TemplateBinding Padding}"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                  CornerRadius="{TemplateBinding CornerRadius}"
+                                  Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}">
+                    <look:Ink.IsOfText>
+                        <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                            <Binding Path="IsSelected" RelativeSource="{RelativeSource TemplatedParent}" />
+                            <Binding Path="IsPointerOver" RelativeSource="{RelativeSource TemplatedParent}" />
+                        </MultiBinding>
+                    </look:Ink.IsOfText>
+                </ContentPresenter>
+            </ControlTemplate>
+        </Setter>
         <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.HighlightBrushKey}}" />
         </Style>
@@ -139,6 +176,7 @@
                                               HorizontalContentAlignment="{TemplateBinding HorizontalAlignment}"
                                               Content="{TemplateBinding Header}"
                                               ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                              look:Ink.IsOfText="{TemplateBinding IsSelected}"
                                               Focusable="False" />
                         </Grid>
                     </Border>

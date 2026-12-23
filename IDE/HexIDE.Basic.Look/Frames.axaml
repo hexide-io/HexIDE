@@ -18,6 +18,10 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Background="{DynamicResource {x:Static c:SystemColors.ControlLightBrushKey}}">
+                        <!-- The core's styles give the thumb this thickness, which is less than the bar's. -->
+                        <Border.Resources>
+                            <x:Double x:Key="ScrollBarThumbThickness">NaN</x:Double>
+                        </Border.Resources>
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <RepeatButton Name="PART_LineUpButton" Grid.Column="0" Classes="line" Focusable="False"
                                           MinWidth="{DynamicResource ScrollBarThickness}">
@@ -51,6 +55,10 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Background="{DynamicResource {x:Static c:SystemColors.ControlLightBrushKey}}">
+                        <!-- The core's styles give the thumb this thickness, which is less than the bar's. -->
+                        <Border.Resources>
+                            <x:Double x:Key="ScrollBarThumbThickness">NaN</x:Double>
+                        </Border.Resources>
                         <Grid RowDefinitions="Auto,*,Auto">
                             <RepeatButton Name="PART_LineUpButton" Grid.Row="0" Classes="line" Focusable="False"
                                           MinHeight="{DynamicResource ScrollBarThickness}">

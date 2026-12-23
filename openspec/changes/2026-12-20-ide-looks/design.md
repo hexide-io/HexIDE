@@ -298,10 +298,16 @@ that leaves some in the core look is a mixed look. The first look's tasks list e
 | Types | Why | Test |
 |---|---|---|
 | Dock's tabs and tool window title bars, `DataGrid`, `ColorPicker`, `TextEditor` | They aren't among the types a look may theme (`LookRules.ThemeTypes`). The document tab and the tool windows' title bars are what most sets the retro IDE apart from VB6's, so they're the first to add, which widens what a look is trusted with. | `RegisterLookTests`: a theme for a type outside the list refuses the whole look |
-| `MDICaptionButtons`, `MDIHostPanel`, `PropertyFontBox`, `PropertyEnumBox` | The same. The two property boxes are made of buttons, text boxes and lists, which do get the look. | The same |
-| `DropDownButton`, `SplitButton`, `TabStrip`, `TabStripItem` | A look may theme them, but the IDE shows none. | `RetroLookTests.What_it_leaves_in_the_core_look_is_on_a_list` |
+| `MDICaptionButtons`, `MDIHostPanel`, `PropertyFontBox`, `PropertyEnumBox` | The same. The two property boxes are made of text boxes, lists and buttons, which get the look, but for the font box's button: it names a theme of its own. | The same |
+| `DropDownButton`, `SplitButton`, `TabStrip`, `TabStripItem` | A look may theme them, but the IDE shows none by itself. The two colour pickers on Options' formatting page are each made of a `DropDownButton`, and stay in the core look whole. | `RetroLookTests.What_it_leaves_in_the_core_look_is_on_a_list` |
 | `ScrollViewer`, `Thumb` | A scroll viewer draws nothing but its scroll bars, and a scroll bar gives its thumb a template of its own. | The same |
 | `Expander` | Windows 95 had nothing like it to draw. | The same |
+
+**Colours a view gives its own content.** An icon and greyed text name a colour of the theme's, made for the core
+look's pale rows. On a solid highlight neither can be read, and a disabled button's icon doesn't turn grey as its text
+does. So while a row is on the highlight, or a button is disabled, the look's templates give those names the colour of the
+part's own text, for what's inside that part (`Ink.IsOfText`). It's in the templates because §2's checks let a setter name
+only what draws the control itself. It changes colours alone, never what's shown, or how strongly.
 
 `IdeRadioButton`, `MenuEditorButton`, `MenuEditorCheckBox` and `ProcedureAttributesCheckBox` take the theme of the control
 they're made from, so they get the look with no theme of their own.
@@ -413,6 +419,6 @@ Asked on the Desk and answered on 2026-12-21, recorded on #7491. All four follow
   - **Measured** (tasks.md 1.3, 2026-12-22) with the retro look's own themes, before it shipped: all 172 paths and names in
     the main window are the same with and without it. So are those of every type a look may style, filled with content,
     but for one part it had renamed inside the scroll bar's thumb. Open menus, open drop-downs and Options weren't
-    covered.
+    covered then, and `LookPathTests` covers them now.
 - **A mixed look** where Dock, DataGrid, ColorPicker or the editor stay in the core look could look unfinished. §10's
   task list makes that a decision for each type, not an accident.

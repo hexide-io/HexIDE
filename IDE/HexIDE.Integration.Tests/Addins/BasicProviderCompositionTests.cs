@@ -78,6 +78,32 @@ public class BasicProviderCompositionTests
         host.Looks.Looks.Should().ContainSingle().Which.Origin.Should().Be(BasicProviderComposition.Origin);
     }
 
+    // The IDE's own host has no grant for a look, so given that one in place of the provider's, it would be refused and never offered.
+    [AvaloniaFact]
+    public async Task Starting_the_provider_as_the_IDE_does_offers_its_look()
+    {
+        var composition = new DISetup();
+        var host = (HexIdeHost)composition.HexIdeHost;
+        var (program, handlers) = (HexIDE.IDE.RunningProgram.Current, HexIDE.IDE.RunningProgram.WrittenHandlers);
+        try
+        {
+            // The application's own provider holds the same resources, and a key is given to one owner.
+            using var suspended = ((TestApp)Avalonia.Application.Current!).SuspendProvider();
+            using var log = new CapturedLog();
+
+            using var provider = BasicProviderComposition.Register(host);
+
+            log.Events.Where(e => e.Level >= LogEventLevel.Error).Select(e => $"{e.RenderMessage()} {e.Exception?.Message}").Should().BeEmpty();
+            var look = host.Looks.Looks.Should().ContainSingle().Which;
+            (look.Id, look.Origin).Should().Be((HexIDE.Basic.Look.RetroLook.Id, BasicProviderComposition.Origin));
+        }
+        finally
+        {
+            (HexIDE.IDE.RunningProgram.Current, HexIDE.IDE.RunningProgram.WrittenHandlers) = (program, handlers);
+            await composition.LspClient.DisposeAsync();
+        }
+    }
+
     [AvaloniaFact]
     public void A_refused_look_is_logged_and_the_provider_keeps_what_it_registered()
     {

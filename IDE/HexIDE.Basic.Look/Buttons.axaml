@@ -25,15 +25,8 @@
                                       VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                       Content="{TemplateBinding Content}"
                                       ContentTemplate="{TemplateBinding ContentTemplate}"
-                                      TextElement.Foreground="{TemplateBinding Foreground}">
-                        <!-- Here and not in a setter, which a look may not use to fade anything. -->
-                        <ContentPresenter.Opacity>
-                            <MultiBinding Converter="{x:Static look:DisabledContent.Opacity}">
-                                <Binding Path="IsEffectivelyEnabled" RelativeSource="{RelativeSource TemplatedParent}" />
-                                <Binding Path="Content" RelativeSource="{RelativeSource TemplatedParent}" />
-                            </MultiBinding>
-                        </ContentPresenter.Opacity>
-                    </ContentPresenter>
+                                      TextElement.Foreground="{TemplateBinding Foreground}"
+                                      look:Ink.IsOfText="{Binding !IsEffectivelyEnabled, RelativeSource={RelativeSource TemplatedParent}}" />
                 </chrome:Bevel>
             </ControlTemplate>
         </Setter>
@@ -68,15 +61,8 @@
                                       VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                       Content="{TemplateBinding Content}"
                                       ContentTemplate="{TemplateBinding ContentTemplate}"
-                                      TextElement.Foreground="{TemplateBinding Foreground}">
-                        <!-- Here and not in a setter, which a look may not use to fade anything. -->
-                        <ContentPresenter.Opacity>
-                            <MultiBinding Converter="{x:Static look:DisabledContent.Opacity}">
-                                <Binding Path="IsEffectivelyEnabled" RelativeSource="{RelativeSource TemplatedParent}" />
-                                <Binding Path="Content" RelativeSource="{RelativeSource TemplatedParent}" />
-                            </MultiBinding>
-                        </ContentPresenter.Opacity>
-                    </ContentPresenter>
+                                      TextElement.Foreground="{TemplateBinding Foreground}"
+                                      look:Ink.IsOfText="{Binding !IsEffectivelyEnabled, RelativeSource={RelativeSource TemplatedParent}}" />
                 </chrome:Bevel>
             </ControlTemplate>
         </Setter>
@@ -106,22 +92,14 @@
                                       VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                       Content="{TemplateBinding Content}"
                                       ContentTemplate="{TemplateBinding ContentTemplate}"
-                                      TextElement.Foreground="{TemplateBinding Foreground}">
-                        <!-- Here and not in a setter, which a look may not use to fade anything. -->
-                        <ContentPresenter.Opacity>
-                            <MultiBinding Converter="{x:Static look:DisabledContent.Opacity}">
-                                <Binding Path="IsEffectivelyEnabled" RelativeSource="{RelativeSource TemplatedParent}" />
-                                <Binding Path="Content" RelativeSource="{RelativeSource TemplatedParent}" />
-                            </MultiBinding>
-                        </ContentPresenter.Opacity>
-                    </ContentPresenter>
+                                      TextElement.Foreground="{TemplateBinding Foreground}"
+                                      look:Ink.IsOfText="{Binding !IsEffectivelyEnabled, RelativeSource={RelativeSource TemplatedParent}}" />
                 </chrome:Bevel>
             </ControlTemplate>
         </Setter>
-        <!-- Held down for as long as it's on, over a lighter face. -->
+        <!-- Held down for as long as it's on. Its face stays its own: the lighter one is the text's colour in high contrast. -->
         <Style Selector="^:checked /template/ chrome|Bevel#bevel">
             <Setter Property="Shape" Value="Held" />
-            <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlLightBrushKey}}" />
         </Style>
         <Style Selector="^:pressed /template/ chrome|Bevel#bevel">
             <Setter Property="Shape" Value="Pressed" />

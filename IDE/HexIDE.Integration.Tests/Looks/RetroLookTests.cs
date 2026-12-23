@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -17,7 +18,11 @@ using HexIDE.Automation;
 using HexIDE.Basic.Look;
 using HexIDE.Chrome;
 using HexIDE.Integration.Tests.Automation;
+using HexIDE.Integration.Tests.Controls;
 using HexIDE.Looks;
+using HexIDE.Themes;
+using HexIDE.Utils;
+using Path = Avalonia.Controls.Shapes.Path;
 
 namespace HexIDE.Integration.Tests.Looks;
 
@@ -244,42 +249,256 @@ public class RetroLookTests : WindowTestFixture
     public void What_it_leaves_in_the_core_look_is_on_a_list() =>
         LookRules.ThemeTypes.Except(Look().Themes.Keys).Should().BeEquivalentTo(StayCore);
 
-    // An icon keeps the colours its view gives it, so without this a disabled toolbar button looked enabled. Text turns grey, and
-    // with both it would be hard to read.
+    private static readonly Color HighlightText = Color.Parse("#FFFFFE"), Grey = Color.Parse("#A0A0A0"), IconInk = Color.Parse("#102030");
+
+    private static readonly string[] IconKeys = ["IconInk", "IconRun", "IconStop", "IconBreak"];
+
+    // A window with the look, in the test's colours, and a view's icon and grey text for it to draw.
+    private static Window With(Control content)
+    {
+        var window = new Window { Width = 240, Height = 160, ShowActivated = false };
+        foreach (var (key, colour) in Colours)
+            window.Resources[key] = new SolidColorBrush(colour);
+        window.Resources[SystemColors.HighlightTextBrushKey] = new SolidColorBrush(HighlightText);
+        window.Resources[SystemColors.GrayTextBrushKey] = new SolidColorBrush(Grey);
+        foreach (var key in IconKeys)
+            window.Resources[key] = new SolidColorBrush(IconInk);
+        LookScope.Apply(window, Look());
+        window.Content = content;
+        window.Show();
+        Settle(window);
+        return window;
+    }
+
+    private static void Settle(Window window)
+    {
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static Panel IconsAndDetail()
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var key in IconKeys)
+            panel.Children.Add(new Rectangle { Width = 4, Height = 8, [!Shape.FillProperty] = new DynamicResourceExtension(key) });
+        panel.Children.Add(new TextBlock { Text = "Form1", [!TextBlock.ForegroundProperty] = new DynamicResourceExtension(SystemColors.GrayTextBrushKey) });
+        return panel;
+    }
+
+    private static Color Of(IBrush? brush) => ((ISolidColorBrush)brush!).Color;
+
+    private static void ShouldBeDrawnIn(Panel content, Color icons, Color detail)
+    {
+        content.Children.OfType<Rectangle>().Select(icon => Of(icon.Fill)).Should().Equal(Enumerable.Repeat(icons, IconKeys.Length));
+        Of(content.Children.OfType<TextBlock>().Single().Foreground).Should().Be(detail);
+    }
+
+    // Their own colours are made for the core look's pale rows. On this one's highlight an icon all but disappeared.
+    [AvaloniaTheory]
+    [InlineData(typeof(ListBoxItem))]
+    [InlineData(typeof(ComboBoxItem))]
+    [InlineData(typeof(TreeViewItem))]
+    [InlineData(typeof(MenuItem))]
+    public void On_the_highlight_a_rows_icons_and_grey_text_take_its_texts_colour(Type type)
+    {
+        var content = IconsAndDetail();
+        var row = (Control)Activator.CreateInstance(type)!;
+        if (row is HeaderedItemsControl headed) headed.Header = content;
+        else if (row is HeaderedSelectingItemsControl menu) menu.Header = content;
+        else ((ContentControl)row).Content = content;
+        var window = With(row is MenuItem ? new MenuFlyoutPresenter { Items = { row } } : row is TreeViewItem ? new TreeView { Items = { row } } : row);
+        try
+        {
+            ShouldBeDrawnIn(content, IconInk, Grey);
+            foreach (var selected in new[] { true, false, true })
+            {
+                row.SetValue(SelectingItemsControl.IsSelectedProperty, selected);
+                Settle(window);
+                ShouldBeDrawnIn(content, selected ? HighlightText : IconInk, selected ? HighlightText : Grey);
+            }
+            // As when another colour theme is chosen.
+            window.Resources[SystemColors.HighlightTextBrushKey] = new SolidColorBrush(Tip);
+            Settle(window);
+            ShouldBeDrawnIn(content, Tip, Tip);
+        }
+        finally { window.Close(); }
+    }
+
+    // The icon as the IDE's menus give it to an item, and an open submenu's own, which hangs under an item on the highlight.
+    [AvaloniaFact]
+    public void A_menu_items_icon_takes_the_texts_colour_on_the_highlight_and_its_submenus_do_not()
+    {
+        static MenuItem Item(string header)
+        {
+            var item = new MenuItem { Header = header };
+            MenuUtils.SetMenuIcon(item, Geometry.Parse("M0,0 L8,0 L8,8 Z"));
+            return item;
+        }
+        var (inner, outer) = (Item("Form"), Item("Add"));
+        outer.Items.Add(inner);
+        var window = With(new MenuFlyoutPresenter { Items = { outer } });
+        Color Ink(MenuItem item) => Of(((Shape)item.Icon!).Fill);
+        try
+        {
+            Ink(outer).Should().Be(IconInk);
+            outer.IsSelected = true;
+            outer.IsSubMenuOpen = true;
+            Settle(window);
+            inner.IsAttachedToVisualTree().Should().BeTrue("the submenu is open");
+            (Ink(outer), Ink(inner)).Should().Be((HighlightText, IconInk));
+
+            inner.IsSelected = true;
+            Settle(window);
+            Ink(inner).Should().Be(HighlightText);
+        }
+        finally
+        {
+            outer.IsSubMenuOpen = false;
+            window.Close();
+        }
+    }
+
+    // Nothing else would show that a button holding only an icon is disabled: its text is what turns grey.
     [AvaloniaTheory]
     [InlineData(typeof(Button))]
     [InlineData(typeof(RepeatButton))]
     [InlineData(typeof(ToggleButton))]
-    public void A_disabled_button_fades_an_icon_and_not_text(Type type)
+    public void A_disabled_buttons_icons_turn_grey_with_its_text(Type type)
     {
-        ContentControl Make(object content)
+        var (button, content) = ((ContentControl)Activator.CreateInstance(type)!, IconsAndDetail());
+        var caption = new TextBlock { Text = "Back" };
+        content.Children.Insert(0, caption);
+        button.Content = content;
+        var toolbar = new StackPanel { Children = { button } };
+        var window = With(toolbar);
+        void ShouldBeGrey(bool grey)
         {
-            var button = (ContentControl)Activator.CreateInstance(type)!;
-            button.Content = content;
-            return button;
+            Settle(window);
+            Of(caption.Foreground).Should().Be(grey ? Grey : Frame);
+            content.Children.OfType<Rectangle>().Select(icon => Of(icon.Fill)).Should().Equal(Enumerable.Repeat(grey ? Grey : IconInk, IconKeys.Length));
+            // Faded as well, grey text would be too faint to read.
+            content.GetSelfAndVisualAncestors().Select(each => each.Opacity).Should().OnlyContain(opacity => opacity == 1);
         }
-        var (icon, text) = (Make(new Rectangle { Width = 16, Height = 16 }), Make("Text"));
-        var panel = new StackPanel { Children = { icon, text } };
-        var window = new Window();
-        LookScope.Apply(window, Look());
-        window.Content = panel;
         try
         {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            double Shown(Control button) => button.GetVisualDescendants().OfType<ContentPresenter>().Single(each => each.Name == "PART_ContentPresenter").Opacity;
-
-            (Shown(icon), Shown(text)).Should().Be((1.0, 1.0));
-            icon.IsEnabled = text.IsEnabled = false;
-            var faded = (double)window.FindResource("ThemeDisabledOpacity")!;
-            (Shown(icon), Shown(text)).Should().Be((faded, 1.0), "the core look fades a disabled button to {0}", faded);
-            icon.IsEnabled = text.IsEnabled = true;
-            (Shown(icon), Shown(text)).Should().Be((1.0, 1.0));
+            ShouldBeGrey(false);
+            button.IsEnabled = false;
+            ShouldBeGrey(true);
+            button.IsEnabled = true;
+            ShouldBeGrey(false);
             // As a whole toolbar is.
-            panel.IsEnabled = false;
-            (Shown(icon), Shown(text)).Should().Be((faded, 1.0));
+            toolbar.IsEnabled = false;
+            ShouldBeGrey(true);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void A_number_boxs_button_that_does_nothing_is_grey_and_so_is_all_of_a_disabled_one()
+    {
+        var box = new NumericUpDown { Width = 90, Value = 9, Maximum = 9, Minimum = 0 };
+        var window = With(box);
+        Color Arrow(string button) => Of(Find<Path>(Find<RepeatButton>(box, button), "arrow").Fill);
+        try
+        {
+            (Arrow("PART_IncreaseButton"), Arrow("PART_DecreaseButton")).Should().Be((Grey, Frame), "it's at its greatest");
+            Of(Find<ButtonSpinner>(box).Background).Should().Be(Field);
+
+            box.IsEnabled = false;
+            Settle(window);
+            (Arrow("PART_IncreaseButton"), Arrow("PART_DecreaseButton")).Should().Be((Grey, Grey));
+            Of(Find<ButtonSpinner>(box).Background).Should().Be(Face);
+            Of(Find<TextPresenter>(box).Foreground).Should().Be(Grey);
+        }
+        finally { window.Close(); }
+    }
+
+    // As the Properties window's rows ask, which are too short to spare a pixel.
+    [AvaloniaFact]
+    public void A_text_box_that_asks_for_no_edge_gives_its_text_the_room_the_core_look_does()
+    {
+        Rect Text(bool look)
+        {
+            var box = new TextBox { Width = 90, Height = 16, MinHeight = 0, BorderThickness = default, Padding = new Thickness(2, 0), Text = "gjpqy" };
+            var window = new Window { Content = look ? null : box };
+            if (look)
+            {
+                LookScope.Apply(window, Look());
+                window.Content = box;
+            }
+            window.Show();
+            try
+            {
+                Settle(window);
+                var shown = Find<ScrollViewer>(box, "PART_ScrollViewer");
+                return new Rect(shown.TranslatePoint(default, box)!.Value, shown.Bounds.Size);
+            }
+            finally { window.Close(); }
+        }
+
+        Text(look: true).Should().Be(Text(look: false));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Orientation.Horizontal)]
+    [InlineData(Orientation.Vertical)]
+    public void A_scroll_bars_thumb_is_as_thick_as_the_bar(Orientation orientation)
+    {
+        var bar = Bar(orientation);
+        var window = With(bar);
+        try
+        {
+            var thumb = Find<Thumb>(bar, "thumb").Bounds;
+            (orientation == Orientation.Horizontal ? thumb.Height : thumb.Width).Should().Be(17);
+        }
+        finally { window.Close(); }
+    }
+
+    public static TheoryData<string> EveryTheme() => [.. new ThemeService().AvailableThemes];
+
+    // Any colour theme can go with the look, and high contrast can come on while it's in use. A toggle that was on used to be
+    // drawn over high contrast's own text colour.
+    [AvaloniaTheory]
+    [MemberData(nameof(EveryTheme))]
+    public void Its_text_can_be_read_in_every_theme(string theme)
+    {
+        var themes = new ThemeService();
+        var variant = Application.Current!.RequestedThemeVariant;
+        var menu = new MenuItem { Header = "Copy", IsSelected = true };
+        var (toggle, list, tree, button) = (new ToggleButton { Content = "Preview", IsChecked = true }, new ListBox { ItemsSource = Rows, SelectedIndex = 0 },
+            new TreeView { Items = { new TreeViewItem { Header = "Form1", IsSelected = true } } }, new Button { Content = "Apply" });
+        var (box, combo) = (new TextBox { Text = "Project1" }, new ComboBoxItem { Content = "One", IsSelected = true });
+        themes.Apply(theme);
+        var window = new Window { Width = 300, Height = 600 };
+        try
+        {
+            LookScope.Apply(window, Look());
+            window.Content = new StackPanel { Children = { toggle, list, tree, button, box, combo, new MenuFlyoutPresenter { Items = { menu } } } };
+            window.Show();
+            Settle(window);
+            ContentPresenter Content(Control control) => Find<ContentPresenter>(control, "PART_ContentPresenter");
+            var chosen = Find<ListBoxItem>(list);
+            var node = Find<TreeViewItem>(tree);
+
+            (string What, IBrush? Text, IBrush? Behind)[] drawn =
+            [
+                ("a toggle that's on", Content(toggle).Foreground, Named(toggle, "bevel").Background),
+                ("a button", Content(button).Foreground, Named(button, "bevel").Background),
+                ("a chosen list row", Content(chosen).Foreground, Content(chosen).Background),
+                ("a chosen drop-down row", Content(combo).Foreground, Content(combo).Background),
+                ("a chosen tree row", Find<ContentPresenter>(node, "PART_HeaderPresenter").Foreground, Find<Border>(node, "SelectionBorder").Background),
+                ("a chosen menu item", Find<ContentPresenter>(menu, "PART_HeaderPresenter").Foreground, Find<Border>(menu, "row").Background),
+                ("a text box", box.Foreground, Named(box, "bevel").Background),
+            ];
+            foreach (var (what, text, behind) in drawn)
+                ClassicRenderTests.ContrastRatio(Of(text), Of(behind)).Should().BeGreaterThanOrEqualTo(4.5, "{0} is read in {1}", what, theme);
+        }
+        finally
+        {
+            window.Close();
+            themes.Apply("Classic");
+            Application.Current.RequestedThemeVariant = variant;
+        }
     }
 
     // Items take their theme from such a parent and not by their type, so one missed here would show the core's items in this

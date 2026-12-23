@@ -2,6 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
                     xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
+                    xmlns:look="clr-namespace:HexIDE.Basic.Look"
                     xmlns:sys="using:System">
     <!-- The menu bar, its menus, context menus and flyouts. Notices: Retro.axaml. -->
 
@@ -77,18 +78,21 @@
                             <ColumnDefinition Width="20" />
                         </Grid.ColumnDefinitions>
                         <ContentControl Grid.Column="0" x:Name="PART_ToggleIconPresenter" IsVisible="False" Margin="3" Width="16" Height="16" />
-                        <ContentControl Grid.Column="0"
-                                        Name="PART_IconPresenter"
-                                        Width="16"
-                                        Height="16"
-                                        Margin="3"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center"
-                                        Content="{TemplateBinding Icon}" />
+                        <!-- Not the part's own name: the core's styles hide a presenter of that name on an item that can be checked. -->
+                        <ContentPresenter Grid.Column="0"
+                                          Name="icon"
+                                          Width="16"
+                                          Height="16"
+                                          Margin="3"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          look:Ink.IsOfText="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Content="{TemplateBinding Icon}" />
                         <ContentPresenter Name="PART_HeaderPresenter"
                                           Grid.Column="2"
                                           Margin="{TemplateBinding Padding}"
                                           VerticalAlignment="Center"
+                                          look:Ink.IsOfText="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}}"
                                           Content="{TemplateBinding Header}"
                                           ContentTemplate="{TemplateBinding HeaderTemplate}">
                             <ContentPresenter.DataTemplates>
