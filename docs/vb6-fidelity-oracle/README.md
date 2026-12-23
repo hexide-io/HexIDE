@@ -1402,7 +1402,6 @@ added afterwards.
 - [Width # (2026-10-28, #2554)](width.md#width--2026-10-28-2554)
 - [A class with VB_PredeclaredId = True (2026-10-28, #2555)](a-class-with-vb-predeclaredid-true.md#a-class-with-vb_predeclaredid--true-2026-10-28-2555)
 - [A label on a closing or middle line of a block (2026-10-28, #2529)](a-label-on-a-closing-or-middle-line-of-a-block.md#a-label-on-a-closing-or-middle-line-of-a-block-2026-10-28-2529)
-- [A label on a statement inside a block, reached by GoTo and by Resume (2026-12-23, #8047, `/make`, native and p-code, SP6)](a-label-on-a-closing-or-middle-line-of-a-block.md#a-label-on-a-statement-inside-a-block-reached-by-goto-and-by-resume-2026-12-23-8047-make-native-and-p-code-sp6)
 - [Me in the Locals window (2026-10-28, #2329)](me-in-the-locals-window.md#me-in-the-locals-window-2026-10-28-2329)
 - [Object rows in the Locals window (2026-10-28, #2700)](object-rows-in-the-locals-window.md#object-rows-in-the-locals-window-2026-10-28-2700)
 - [List Members and Complete Word: Enter, Tab and Space (2026-11-04, #3056)](list-members-and-complete-word-enter-tab-and-space.md#list-members-and-complete-word-enter-tab-and-space-2026-11-04-3056)
