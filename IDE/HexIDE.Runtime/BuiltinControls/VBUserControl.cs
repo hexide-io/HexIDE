@@ -15,7 +15,8 @@ namespace HexIDE.Runtime.BuiltinControls;
 internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
 {
     internal VBWindowContext? Context { get; private set; }
-    internal Canvas ContainerHost { get; } = new();
+    // Clipped at the UserControl's edge, as Windows clips a window's children (measured, #7790).
+    internal Canvas ContainerHost { get; } = new() { ClipToBounds = true };
     private BackStyles backStyle;
     private readonly VBColor backColor;
     internal string AccessKeys { get; private set; } = "";
