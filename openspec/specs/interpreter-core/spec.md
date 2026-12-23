@@ -3640,7 +3640,7 @@ Form_Deactivate (#2579; [measured activation rows](../../../docs/vb6-fidelity-or
 Switching between forms by Show, SetFocus, Hide of the active form or a window-system activation SHALL
 raise the old control's LostFocus, the old form's Deactivate, the new form's Activate, then the new
 control's GotFocus (#3932, the same measured rows). These events SHALL wait until the running handler
-returns, except for Show inside Form_Load's measured inline activation and initial focus (#2436).
+returns, Form_Load included (#8066).
 Unload SHALL discard the window's posted Form_LostFocus and Form_Deactivate, even if the form
 loads again before the queue is drained ([#7748, measured on ordinary forms and MDI children](https://github.com/hexide-io/HexIDE/issues/7748)).
 
@@ -3875,6 +3875,33 @@ These outcomes are measured on vb6.exe SP6, native and p-code ([#2623](https://g
 - **WHEN** `v` holds Null and `Mid$(v, 1, 1) = "9"` runs
 - **THEN** error 94 is raised and `v` remains Null
 
+### Requirement: A startup form hidden before its start ends stays hidden
+
+A startup form SHALL NOT be shown when its Load ends if code last hid it, by `Hide` or `Visible = False`, in Load or in
+Initialize. It SHALL stay loaded, the program SHALL run on, and the first `Show` SHALL raise its Resize and Activate. A form
+that `Show` or `Visible = True` loads SHALL be shown whatever its Load did. A Timer SHALL tick on a loaded form whether or not
+it has been shown, from its Load until it unloads. A form shown inside its own Load SHALL raise its Resize there, and its
+Activate and its controls' GotFocus once Load has ended, or at a `DoEvents` in it. The measurements are #8066's.
+
+#### Scenario: A program that starts in the background
+- **GIVEN** a startup form whose Load runs `Me.Hide`
+- **WHEN** the program starts
+- **THEN** the form isn't on the screen, `Visible` is False, and no Resize or Activate is raised
+- **AND** its Timers run, and `Form1.Show` from one raises Resize and then Activate
+
+#### Scenario: A splash form in place of the startup form
+- **WHEN** the startup form's Load runs `Form2.Show` and `Me.Hide`, in either order
+- **THEN** only Form2 is on the screen
+
+#### Scenario: Me.Show in Load
+- **WHEN** a startup form's Load runs `Me.Show` and then `Text2.SetFocus`
+- **THEN** `Me.ActiveControl` is Text2 at once
+- **AND** Activate, Text1's GotFocus and LostFocus and Text2's GotFocus come after Load, in that order
+
+#### Scenario: A second form that hides itself in its Load
+- **WHEN** `Form2.Show` loads a form whose Load runs `Me.Hide`
+- **THEN** Form2 is shown, with its Resize inside the `Show`
+
 ### Requirement: A shown form focuses its first eligible tab stop
 
 On showing a startup form or a form through `Show vbModal` from Sub Main, the runtime SHALL focus
@@ -3890,7 +3917,7 @@ SHALL follow Form_Activate (#2436, measured on vb6.exe, native and p-code agreei
 - **WHEN** Form_Load calls Text2.SetFocus before showing the form
 - **THEN** it raises error 5 and showing the form subsequently focuses its first eligible control
 - **WHEN** Form_Load instead calls Me.Show then Text2.SetFocus
-- **THEN** Form_Activate, the first control's GotFocus and Text2_GotFocus occur inside Form_Load in that order
+- **THEN** Form_Activate, the first control's GotFocus and Text2_GotFocus occur in that order once Form_Load has ended
 
 ### Requirement: Project library order determines measured bare common-control class binding
 The runtime SHALL resolve the measured MSComctlLib and ComctlLib class names using the first library declaring

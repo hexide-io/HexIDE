@@ -1778,7 +1778,9 @@ public class VBLoader
         // another form running (measured, #822).
         return StartAndShow(shown.Context, token, close: shown.Close, closeUnshown: shown.Close, showUntilClosed: () =>
         {
-            shown.ShowForm();
+            // One that Load showed is left as it is: another form shown there keeps the activation (measured, #8066).
+            if (!shown.IsShown)
+                shown.ShowForm();
             return new TaskCompletionSource().Task;
         });
     }
@@ -1943,7 +1945,7 @@ public class VBLoader
 
     /// <summary>
     /// Start a prepared form, then show its window, as VB6 shows its startup form: Initialize and Load run before the
-    /// window appears (measured, #822), so a Resize comes after Load. The task completes when the window closes, or when
+    /// window appears (measured, #822), so a Resize comes after Load. One they hid stays hidden (#8066). The task completes when the window closes, or when
     /// the start does not end in a form to show: a fault in Initialize or Load, End, the debugger's Stop, or the run
     /// cancelled first. Shown or not, a cancellation closes the form.
     /// </summary>
@@ -1994,14 +1996,20 @@ public class VBLoader
                 if (started)
                 {
                     context.CloseWindow = close;
-                    closed = showUntilClosed();
+                    // One that Load or Initialize hid isn't shown, and the program runs on without it (#8066).
+                    if (program is null || !context.HiddenByCode)
+                        closed = showUntilClosed();
                 }
                 // A form that unloaded itself in Load is never shown, and its unload completes here (#1046 review). A form
                 // whose start was a fault, or that the program ended, is never shown either, and nothing more runs (#1010).
                 else if (context.UnloadedDuringStart)
                     await context.FinishUnloadAsync(closeUnshown);
                 else
+                {
+                    // Its windows go with it, and their Timers, whoever hears of End.
+                    program?.CloseAll();
                     return;
+                }
                 // The run lasts until the program ends: until no form is loaded (measured, #822). A host whose window can
                 // close without an unload ends it there too.
                 if (program is null)
