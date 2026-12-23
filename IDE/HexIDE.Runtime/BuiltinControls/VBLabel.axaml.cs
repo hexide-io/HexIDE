@@ -105,6 +105,7 @@ public class VBLabel : TemplatedControl, ICustomHitTest
         AppearanceProperty.Changed.AddClassHandler<VBLabel>((label, e) => label.UpdateStyle());
         BorderStyleProperty.Changed.AddClassHandler<VBLabel>((label, e) => label.UpdateStyle());
         AlignmentProperty.Changed.AddClassHandler<VBLabel>((label, e) => label.UpdateStyle());
+        WidthProperty.Changed.AddClassHandler<VBLabel>((label, e) => label.UpdateStyle());
         WordWrapProperty.Changed.AddClassHandler<VBLabel>((label, e) => label.UpdateStyle());
         RecognizesAccessKeyProperty.Changed.AddClassHandler<VBLabel>((label, e) => { label.UpdateStyle(); label.UpdateAutomationName(); });
         TextProperty.Changed.AddClassHandler<VBLabel>((label, e) => { label.UpdateStyle(); label.UpdateAutomationName(); });
@@ -150,17 +151,23 @@ public class VBLabel : TemplatedControl, ICustomHitTest
         var parsed = RecognizesAccessKey && Text is { } caption ? VBCaption.Parse(caption) : (VBCaption.Parsed?)null;
         var accessText = parsed is { FitsAccessText: true };
         if (accessText ? decorator.Child is not AccessText : decorator.Child is null or AccessText)
-            decorator.Child = accessText ? new AccessText { ShowAccessKey = true } : new TextBlock();
+            decorator.Child = accessText ? new AccessText { ShowAccessKey = true, ClipToBounds = true }
+                : new TextBlock { ClipToBounds = true };
 
         var textblock = (TextBlock)decorator.Child!;
         // In a symbol font, the glyphs GDI draws for the caption's bytes (#1133); the caption itself is unchanged. With
         // UseMnemonic off, every & is drawn.
         var mapping = SymbolFontText.Mapping(this);
-        textblock.Text = parsed is { } shown
-            ? accessText ? shown.ForAccessText(mapping) : shown.Drawn(mapping)
-            : Text is { } raw ? mapping(raw) : Text;
         // Fixed-size Labels wrap regardless of WordWrap (VB6 SP6, #921, oracle PR #5225).
-        textblock.TextWrapping = !LabelAutoSize.Get(this) || WordWrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        if (Text is { } raw)
+        {
+            var shown = parsed ?? new VBCaption.Parsed(raw, null);
+            if ((!LabelAutoSize.Get(this) || WordWrap) && !double.IsNaN(Width))
+                shown = LabelCaptionMetrics.Wrap(this, shown);
+            textblock.Text = accessText ? shown.ForAccessText(mapping) : shown.Drawn(mapping);
+        }
+        else textblock.Text = null;
+        textblock.TextWrapping = TextWrapping.NoWrap;
         textblock.TextAlignment = Alignment switch
         {
             VBTextAlignment.LeftJustify => TextAlignment.Left,

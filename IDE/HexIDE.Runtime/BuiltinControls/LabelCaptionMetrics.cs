@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using Avalonia;
 using Avalonia.Media;
 using HexIDE.Runtime.BuiltinTypes;
@@ -10,6 +11,8 @@ namespace HexIDE.Runtime.BuiltinControls;
 
 internal static partial class LabelCaptionMetrics
 {
+    private readonly record struct CaptionLayout(Size Size, string Lines);
+
     internal static Size Measure(VBLabel label)
     {
         var caption = label.Text ?? "";
@@ -21,9 +24,24 @@ internal static partial class LabelCaptionMetrics
             else if (caption != "\r\n")
                 throw new NotImplementedException("AutoSize for a Label caption containing only these line breaks is not measured (#922)");
         }
+        return Layout(label, caption, label.WordWrap).Size;
+    }
+
+    internal static VBCaption.Parsed Wrap(VBLabel label, VBCaption.Parsed caption)
+    {
+        var lines = Layout(label, caption.Shown, true).Lines;
+        // Each soft break replaces one space. Only CRLF can shift the key's index.
+        var key = caption.AccessKey is { } index ? NormalizeBreaks(caption.Shown[..index]).Length : (int?)null;
+        return new VBCaption.Parsed(lines, key);
+    }
+
+    private static CaptionLayout Layout(VBLabel label, string caption, bool wrap)
+    {
         var border = label.BorderStyle == VBBorder.None ? 0 : label.Appearance == VBAppearance.Flat ? 2 : 4;
-        var font = AttachedProperties.GetFont(label) ?? VBFont.Default;
-        if (OperatingSystem.IsWindows()) return Windows(caption, font, label.WordWrap, Math.Round(label.Width), border);
+        var font = AttachedProperties.GetFont(label);
+        var width = Math.Round(label.Width);
+        if (OperatingSystem.IsWindows()) return Windows(caption, font ?? VBFont.Default, wrap, width, border);
+        // The face it's drawn in, so the lines measured are the lines that fit (#5017).
         var face = new Typeface(label.FontFamily, label.FontStyle, label.FontWeight, label.FontStretch);
         var glyphs = face.GlyphTypeface;
         var scale = label.FontSize / glyphs.Metrics.DesignEmHeight;
@@ -38,7 +56,7 @@ internal static partial class LabelCaptionMetrics
             return width;
         }
         var height = Math.Ceiling((glyphs.Metrics.Descent - glyphs.Metrics.Ascent + glyphs.Metrics.LineGap) * scale);
-        return Layout(caption, Width, height, 0, label.WordWrap, Math.Round(label.Width), border);
+        return Layout(caption, Width, height, 0, wrap, width, border);
     }
 
     // #6136: a break-only caption pairs unlike neighbours from the left.
@@ -54,39 +72,49 @@ internal static partial class LabelCaptionMetrics
         return count;
     }
 
-    private static Size Layout(string caption, Func<string, double> width, double lineHeight, int overhang,
+    private static string NormalizeBreaks(string caption) => caption.Replace("\r\n", "\n").Replace('\r', '\n');
+
+    private static CaptionLayout Layout(string caption, Func<string, double> width, double lineHeight, int overhang,
         bool wrap, double oldWidth, int border)
     {
-        var lines = caption.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-        var natural = caption.Length == 0 ? width(" ") : Math.Max(1, lines.Max(width));
-        var content = natural + overhang + border;
+        var normalized = NormalizeBreaks(caption);
+        var lines = normalized.Split('\n');
         var count = lines.Length;
-        if (wrap)
+        if (!wrap)
         {
-            var widestWord = lines.SelectMany(line => line.Split(' ')).Max(width);
-            content = Math.Max(oldWidth, widestWord + overhang + border);
-            count = 0;
-            foreach (var line in lines)
+            var natural = caption.Length == 0 ? width(" ") : Math.Max(1, lines.Max(width));
+            return new CaptionLayout(new Size(natural + overhang + border, count * lineHeight + border), normalized);
+        }
+
+        double widestWord = 0;
+        var space = width(" ");
+        var drawn = new StringBuilder(normalized);
+        var offset = 0;
+        foreach (var line in lines)
+        {
+            double used = 0;
+            var first = true;       // not used == 0: leading spaces count, and the words between them are empty
+            foreach (var word in line.Split(' '))
             {
-                double used = 0;
-                count++;
-                foreach (var word in line.Split(' '))
+                var extent = width(word);
+                widestWord = Math.Max(widestWord, extent);
+                var gap = first ? 0 : space;
+                first = false;
+                if (used > 0 && used + gap + extent > oldWidth - border)
                 {
-                    var extent = width(word);
-                    var gap = used == 0 ? 0 : width(" ");
-                    if (used > 0 && used + gap + extent > oldWidth - border)
-                    {
-                        count++;
-                        used = extent;
-                    }
-                    else used += gap + extent;
+                    drawn[offset - 1] = '\n';
+                    count++;
+                    used = extent;
                 }
+                else used += gap + extent;
+                offset += word.Length + 1;
             }
         }
-        return new Size(content, count * lineHeight + border);
+        var content = Math.Max(oldWidth, widestWord + overhang + border);
+        return new CaptionLayout(new Size(content, count * lineHeight + border), drawn.ToString());
     }
 
-    private static Size Windows(string caption, VBFont font, bool wrap, double oldWidth, int border)
+    private static CaptionLayout Windows(string caption, VBFont font, bool wrap, double oldWidth, int border)
     {
         var dc = CreateCompatibleDC(IntPtr.Zero);
         if (dc == IntPtr.Zero) throw new Win32Exception();

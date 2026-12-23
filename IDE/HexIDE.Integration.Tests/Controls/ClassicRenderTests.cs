@@ -1,8 +1,11 @@
 using System;
 using System.Linq;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Avalonia.Headless;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using HexIDE.Controls;
 using HexIDE.IDE;
 using HexIDE.Localization;
@@ -17,6 +20,8 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using AvaloniaEdit.Highlighting;
+using HexIDE.Integration.Tests.Views;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Themes;
 
@@ -132,6 +137,63 @@ public class ClassicRenderTests
 
     private static bool IsDarker(int[] marked, int[] plain, int index) =>
         (marked[index] & 0xff) < (plain[index] & 0xff);
+
+    // #5017's live Windows captures at 150% scaling, using the boxes measured in VB6.
+    [WindowsOnlyFact]
+    public void Default_font_labels_draw_every_wrapped_line()
+    {
+        foreach (var (caption, width, height, lines) in new[]
+        {
+            ("The quick brown fox jumps over the lazy dog", 1000, 780, 4),
+            ("MS Sans Serif, two lines of text that wrap", 2535, 390, 2)
+        })
+        {
+            var (canvas, window, _, _) = ContainerRuntimeHarness.Laid($$"""
+                VERSION 5.00
+                Begin VB.Form Form1
+                   Begin VB.Label Label1
+                      Caption = "{{caption}}"
+                      Left = 150
+                      Top = 150
+                      Width = {{width}}
+                      Height = {{height}}
+                      AutoSize = -1
+                      WordWrap = -1
+                      BackColor = &H00FFFFFF&
+                      ForeColor = &H00000000&
+                   End
+                End
+                Attribute VB_Name = "Form1"
+                """);
+            try
+            {
+                const double scaling = 1.5;
+                window.SetRenderScaling(scaling);
+                var label = canvas.Children.OfType<VBLabel>().Single();
+
+                int CountInk()
+                {
+                    window.UpdateLayout();
+                    Dispatcher.UIThread.RunJobs();
+                    var origin = label.TranslatePoint(new Point(), window)!.Value;
+                    var region = PixelRect.FromRect(new Rect(origin, label.Bounds.Size), scaling);
+                    using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("No rendered frame");
+                    return ReadPixels(frame, region).Count(pixel => (pixel & 0xff) < 128);
+                }
+
+                // A dot can leave a blank pixel row inside a line. Compare the saved box with a taller
+                // rendering at the same width, and check the line count in that unclipped layout.
+                var savedInk = CountInk();
+                label.Height *= 2;
+                var fullInk = CountInk();
+                var text = label.GetVisualDescendants().OfType<TextBlock>().Single();
+                text.TextLayout.TextLines.Count.Should().Be(lines, "'{0}' should wrap as in VB6", caption);
+                fullInk.Should().BePositive("'{0}' should be painted by Skia", caption);
+                savedInk.Should().Be(fullInk, "'{0}' should draw all of its lines in its saved bounds", caption);
+            }
+            finally { window.Close(); }
+        }
+    }
 
     private static FormDefinition Deserialize(string source) =>
         new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source.ReplaceLineEndings("\r\n"), new NullSink())!;
@@ -504,5 +566,16 @@ public class ClassicRenderTests
         var (l1, l2) = (Luminance(a), Luminance(b));
         var (hi, lo) = l1 >= l2 ? (l1, l2) : (l2, l1);
         return (hi + 0.05) / (lo + 0.05);
+    }
+}
+
+[Xunit.v3.XunitTestCaseDiscoverer(typeof(AvaloniaFactDiscoverer))]
+internal sealed class WindowsOnlyFactAttribute : FactAttribute
+{
+    public WindowsOnlyFactAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
+    {
+        if (!OperatingSystem.IsWindows())
+            Skip = "Requires Windows GDI and the measured fonts";
     }
 }

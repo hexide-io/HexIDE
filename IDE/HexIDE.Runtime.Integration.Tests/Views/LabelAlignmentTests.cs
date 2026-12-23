@@ -98,7 +98,7 @@ public class LabelAlignmentTests : WindowTestFixture
     {
         var (canvas, _, _, _) = ContainerRuntimeHarness.Laid(WrappingForm(alignment, wordWrap));
         var text = canvas.Children.OfType<VBLabel>().Single().GetVisualDescendants().OfType<TextBlock>().Single();
-        text.TextWrapping.Should().Be(TextWrapping.Wrap);
+        text.TextWrapping.Should().Be(TextWrapping.NoWrap);
         text.TextLayout.TextLines.Count.Should().Be(2);
         text.TextAlignment.Should().Be(alignment == 2 ? TextAlignment.Center : TextAlignment.Left);
     }
@@ -120,7 +120,7 @@ public class LabelAlignmentTests : WindowTestFixture
         text.TextWrapping.Should().Be(TextWrapping.NoWrap);
         await ContainerRuntimeHarness.Run(ctx, env, "Label1.AutoSize = False");
         window.UpdateLayout();
-        text.TextWrapping.Should().Be(TextWrapping.Wrap);
+        text.TextWrapping.Should().Be(TextWrapping.NoWrap);
         text.TextLayout.TextLines.Count.Should().Be(2);
     }
 }

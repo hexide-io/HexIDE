@@ -33,6 +33,22 @@ On Windows, a runtime Label SHALL measure the drawn caption in its VBFont throug
 - **WHEN** Caption becomes Hello
 - **THEN** Width is 360 and Height 195 twips
 
+### Requirement: Label drawing uses the caption layout
+Fixed-size Labels and AutoSize Labels with WordWrap SHALL draw the lines determined by the caption measurement rule at the Label's width less its border. Lines SHALL break at spaces and at explicit CR, LF and CRLF. The drawing SHALL keep an overlong word on its line and clip it at the border. Leading spaces SHALL count towards their line's width. See [#5017 measurements](https://github.com/hexide-io/HexIDE/issues/5017).
+
+#### Scenario: A hyphenated caption in a narrow box
+- **GIVEN** a fixed-size Label in MS Sans Serif 8.25 with caption Hello-Hello and a 24-pixel box
+- **THEN** it draws a single line clipped at the edge with either value of WordWrap
+
+#### Scenario: Leading spaces take room
+- **GIVEN** a fixed-size Label 54 pixels wide in MS Sans Serif 8.25 whose caption is two spaces and Hello Hello
+- **THEN** the second word goes to the next line
+
+#### Scenario: What a change redraws
+- **WHEN** Caption, Width, Font, BorderStyle, AutoSize, WordWrap or UseMnemonic changes, in a run or in the designer
+- **THEN** the lines are worked out again
+- **AND** Alignment applies to each line, and the access key stays on its original character
+
 ### Requirement: Unwrapped break-only captions count pairs from the left
 A caption drawn as only CR and LF with WordWrap False SHALL use one pixel of text width and one line plus one more per break. Adjacent CR and LF in either order SHALL count as one break, paired from the left.
 
