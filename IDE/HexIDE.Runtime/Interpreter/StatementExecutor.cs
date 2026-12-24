@@ -702,7 +702,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // (bad/empty/nonexistent path, incl. a coerced number that isn't a real path) is Path Not Found (76) —
         // oracle-verified: valid→ok, bad→76, `ChDir 5`→76, `ChDir ""`→76. (VB6 changes the current dir without
         // changing the default drive; the folder on the current drive is shared with Open, measured in #6424.)
-        var path = VbDisplay.ToText(await expressionExecutor.EvaluateScalarFast(context.valueStmt()));
+        var path = await ReadFileStatementPath(context.valueStmt());
         try { interpreter.BuiltIns.Files.ChangeDirectory(path); }
         catch (Exception ex) when (ex is System.IO.DirectoryNotFoundException or System.IO.FileNotFoundException or ArgumentException or System.IO.IOException)
         { throw new VBRunTimeException(context, VBStandardError.PathNotFound); }
@@ -717,7 +717,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // `ChDrive ""`→no-op, `ChDrive "C"`→ok, a non-drive-letter first char (e.g. `ChDrive 5`→'5')→Invalid
         // Procedure Call (5), a valid letter whose drive is unavailable (`ChDrive "Q"`)→Device Unavailable (68).
         // (The old code stored the bare arg as a relative path — always broke.)
-        var s = VbDisplay.ToText(await expressionExecutor.EvaluateScalarFast(context.valueStmt()));
+        var s = await ReadFileStatementPath(context.valueStmt());
         if (s.Length == 0)
             return ControlFlow.Nothing;                         // no-op, not an error
         var c = char.ToUpperInvariant(s[0]);
@@ -1356,8 +1356,32 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitFilecopyStmt(VB6Parser.FilecopyStmtContext context)
     {
-        interpreter.BuiltIns.Files.Copy(VbDisplay.ToText(await expressionExecutor.EvaluateScalarFast(context.valueStmt(0))), VbDisplay.ToText(await expressionExecutor.EvaluateScalarFast(context.valueStmt(1))));
+        var (source, destination) = await ReadFileStatementPaths(context.valueStmt(), context);
+        interpreter.BuiltIns.Files.Copy(source, destination);
         return ControlFlow.Nothing;
+    }
+
+    // #8005: Null raises 94 in these statements. Only Kill raises 13 for the measured Empty path.
+    private async ValueTask<string> ReadFileStatementPath(VB6Parser.ValueStmtContext context, bool rejectEmpty = false)
+    {
+        var path = await expressionExecutor.EvaluateScalarFast(context);
+        if (path.IsNull)
+            throw new VBRunTimeException(context, VBStandardError.InvalidUseOfNull);
+        if (rejectEmpty && path.Type == Vb6Value.ValueType.EmptyVariant)
+            throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+        return VbDisplay.ToText(path);
+    }
+
+    private async ValueTask<(string Source, string Destination)> ReadFileStatementPaths(
+        VB6Parser.ValueStmtContext[] paths, ParserRuleContext context)
+    {
+        var source = await expressionExecutor.EvaluateScalarFast(paths[0]);
+        var from = VbDisplay.ToText(source);
+        var destination = await expressionExecutor.EvaluateScalarFast(paths[1]);
+        var to = VbDisplay.ToText(destination);
+        if (source.IsNull || destination.IsNull)
+            throw new VBRunTimeException(context, VBStandardError.InvalidUseOfNull);
+        return (from, to);
     }
 
     public override async Task<ControlFlow> VisitForEachStmt(VB6Parser.ForEachStmtContext context)
@@ -2909,7 +2933,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitKillStmt(VB6Parser.KillStmtContext context)
     {
-        interpreter.BuiltIns.Files.Kill(VbDisplay.ToText(await expressionExecutor.EvaluateScalarFast(context.valueStmt())));
+        interpreter.BuiltIns.Files.Kill(await ReadFileStatementPath(context.valueStmt(), rejectEmpty: true));
         return ControlFlow.Nothing;
     }
 
@@ -4499,13 +4523,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitMkdirStmt(VB6Parser.MkdirStmtContext context)
     {
-        interpreter.BuiltIns.Files.MakeDirectory(VbDisplay.ToText(await expressionExecutor.EvaluateScalarFast(context.valueStmt())));
+        interpreter.BuiltIns.Files.MakeDirectory(await ReadFileStatementPath(context.valueStmt()));
         return ControlFlow.Nothing;
     }
 
     public override async Task<ControlFlow> VisitNameStmt(VB6Parser.NameStmtContext context)
     {
-        interpreter.BuiltIns.Files.Rename(VbDisplay.ToText(await expressionExecutor.EvaluateScalarFast(context.valueStmt(0))), VbDisplay.ToText(await expressionExecutor.EvaluateScalarFast(context.valueStmt(1))));
+        var (source, destination) = await ReadFileStatementPaths(context.valueStmt(), context);
+        interpreter.BuiltIns.Files.Rename(source, destination);
         return ControlFlow.Nothing;
     }
 
@@ -4843,7 +4868,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitRmdirStmt(VB6Parser.RmdirStmtContext context)
     {
-        interpreter.BuiltIns.Files.RemoveDirectory(VbDisplay.ToText(await expressionExecutor.EvaluateScalarFast(context.valueStmt())));
+        interpreter.BuiltIns.Files.RemoveDirectory(await ReadFileStatementPath(context.valueStmt()));
         return ControlFlow.Nothing;
     }
 
@@ -5210,7 +5235,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitSetattrStmt(VB6Parser.SetattrStmtContext context)
     {
-        interpreter.BuiltIns.Files.SetAttributes(VbDisplay.ToText(await expressionExecutor.EvaluateScalarFast(context.valueStmt(0))), Convert.ToInt32(VbNumeric.CoerceOnStore(await expressionExecutor.EvaluateScalarFast(context.valueStmt(1)), Vb6Value.ValueType.Long, context).Value));
+        var value = await expressionExecutor.EvaluateScalarFast(context.valueStmt(0));
+        var path = VbDisplay.ToText(value);
+        var attributes = Convert.ToInt32(VbNumeric.CoerceOnStore(
+            await expressionExecutor.EvaluateScalarFast(context.valueStmt(1)), Vb6Value.ValueType.Long, context).Value);
+        if (value.IsNull)
+            throw new VBRunTimeException(context, VBStandardError.InvalidUseOfNull);
+        interpreter.BuiltIns.Files.SetAttributes(path, attributes);
         return ControlFlow.Nothing;
     }
 
