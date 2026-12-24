@@ -214,7 +214,9 @@ HexIDE's standalone runner, one self-contained file, renamed and placed beside y
 runner.
 
 **Copy the two files together.** Making `Book.exe` writes `Book.exe` and `Book.dll`, side by side, and the program won't
-start with only the `.exe`. In VB6 the `.exe` was enough. A program made with VB6's own compiler is still a single `.exe`.
+start with only the `.exe`. Keep their names, too: a renamed program doesn't start, even if you rename both files
+([#8319](https://github.com/hexide-io/HexIDE/issues/8319)). In VB6 the `.exe` was enough, and could have any name. A program
+made with VB6's own compiler is still a single `.exe`.
 
 - **A download from Releases** already has it, in the `standalone` folder beside the IDE.
 - **A build from source** doesn't. Publish the runner into a `standalone` folder beside the IDE you run. For the IDE
