@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
@@ -10,15 +11,6 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 internal static class ShapeMembers
 {
     private const int MaxBorderWidth = 8192;
-
-    internal static bool IsAppearanceProperty(PropertyClass property) =>
-        property == VBProperties.BackColorProperty || property == VBProperties.BackStyleProperty
-        || property == VBProperties.BorderColorProperty || property == VBProperties.ShapeBorderStyleProperty
-        || property == VBProperties.BorderWidthProperty || property == VBProperties.FillColorProperty
-        || property == VBProperties.FillStyleProperty || property == VBProperties.DrawModeProperty;
-
-    internal static bool IsAppearanceProperty(string name) =>
-        VBProperties.PropertiesByName.TryGetValue(name, out var properties) && properties.Exists(IsAppearanceProperty);
 
     internal static bool? TryGet(VBShape shape, PropertyClass property, out Vb6Value value)
     {
@@ -44,15 +36,20 @@ internal static class ShapeMembers
         return true;
     }
 
-    // The .frm line keeps its own spelling. The runtime uses its number and leaves other file handling alone (#5263).
+    // The .frm line keeps its own spelling, and the last of several is the one that counts. Null, which refuses the read, for one
+    // that isn't a whole number from 1 to 16: what VB6 does with it wasn't measured here (#5263).
     internal static int? SavedDrawMode(ComponentInstance instance)
     {
-        var index = instance.UnknownRawProperties.FindIndex(p => p.Name.Equals("DrawMode", StringComparison.OrdinalIgnoreCase));
-        if (index < 0)
-            return 13;
-        var saved = instance.UnknownRawProperties[index];
-        return saved.Lines is [var line] && VBLoader.ParseRawDouble(line) is { } mode and >= 1 and <= 16
-            && mode == Math.Truncate(mode) ? (int)mode : null;
+        int? mode = 13;
+        foreach (var saved in instance.UnknownRawProperties)
+        {
+            if (!saved.Name.Equals("DrawMode", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var text = saved.EditedValue ?? (saved.Lines is [var line] ? line[(line.IndexOf('=') + 1)..] : "");
+            mode = int.TryParse(text.Split('\'')[0], NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite,
+                CultureInfo.InvariantCulture, out var number) && number is >= 1 and <= 16 ? number : null;
+        }
+        return mode;
     }
 
     internal static bool TrySet(VBShape shape, PropertyClass property, Vb6Value value)

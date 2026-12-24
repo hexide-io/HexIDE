@@ -308,7 +308,6 @@ public static class AvaloniaInteroperability
 
         Register<VBShape, VBColor>(VBProperties.BackColorProperty, VBShape.BackColorProperty);
         Register<VBShape, BackStyles>(VBProperties.BackStyleProperty, VBShape.BackStyleProperty);
-        Register<VBShape, VBColor>(VBProperties.BorderColorProperty, VBShape.BorderColorProperty);
         Register<VBShape, BorderStyles>(VBProperties.ShapeBorderStyleProperty, VBShape.BorderStyleProperty);
         Register<VBShape, double>(VBProperties.BorderWidthProperty, VBShape.BorderWidthProperty);
         Register<VBShape, VBColor>(VBProperties.FillColorProperty, VBShape.FillColorProperty);

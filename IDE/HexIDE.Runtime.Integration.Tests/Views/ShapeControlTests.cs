@@ -146,11 +146,16 @@ public class ShapeControlTests
         defaults.Take(8).Select(v => Convert.ToInt64(v.Value)).Should().Equal(Members.Select(p => p.Default));
         defaults.Skip(8).Select(v => (string)v.Value!).Should().Equal(Members.Select(p => p.Type));
 
+        // Alone, and again with the other seven already changed, since a store that puts one back to its default hides in the first.
+        var changeAll = string.Concat(Members.Select(p => $"{receiver}.{p.Name} = {p.Changed}\n"));
         foreach (var member in Members)
         {
             var log = await Run(prefix + $"{receiver}.{member.Name} = {member.Changed}\n" + reads);
             log.Select(v => Convert.ToInt64(v.Value))
                 .Should().Equal(Members.Select(p => p == member ? p.Changed : p.Default));
+            log = await Run(prefix + changeAll + $"{receiver}.{member.Name} = 2\n".Replace("BackStyle = 2", "BackStyle = 0") + reads);
+            log.Select(v => Convert.ToInt64(v.Value))
+                .Should().Equal(Members.Select(p => p != member ? p.Changed : p.Name == "BackStyle" ? 0 : 2));
         }
     }
 
@@ -247,11 +252,12 @@ public class ShapeControlTests
         var log = await Run($"""
             Debug.Print TypeName(CallByName(Shape1, "{name}", VbGet))
             Debug.Print CallByName(Shape1, "{name}", VbGet)
-            CallByName Shape1, "{name}", VbLet, 1
+            CallByName Shape1, "{name}", VbLet, {member.Changed}
             Debug.Print CallByName(Shape1, "{name}", 3)
+            Debug.Print Shape1.{name}
             """);
         log[0].Value.Should().Be(member.Type);
-        log.Skip(1).Select(v => Convert.ToInt64(v.Value)).Should().Equal(member.Default, 1L);
+        log.Skip(1).Select(v => Convert.ToInt64(v.Value)).Should().Equal(member.Default, member.Changed, member.Changed);
     }
 
     [AvaloniaFact]
@@ -279,11 +285,36 @@ public class ShapeControlTests
     }
 
     // docs/vb6-fidelity-oracle/the-line-control.md, "DrawMode's comments are one name behind the value".
-    [AvaloniaFact]
-    public async Task DrawMode_reads_the_number_in_the_file()
+    [AvaloniaTheory]
+    [InlineData("   DrawMode = 7  'Invert", 7)]
+    [InlineData("   DrawMode = 7\n   drawmode = 16", 16)]   // the last line is the one VB6 keeps
+    [InlineData("   DrawMode = 16  'Merge\n   DrawMode = 13", 13)]
+    public async Task DrawMode_reads_the_number_in_the_file(string lines, int expected)
     {
-        var log = await Run("Debug.Print Shape1.DrawMode", Shape("   DrawMode = 7  'Invert"));
-        log.Should().ContainSingle().Which.Value.Should().Be(7);
+        var log = await Run("Debug.Print Shape1.DrawMode", Shape(lines));
+        log.Should().ContainSingle().Which.Value.Should().Be(expected);
+    }
+
+    // An Integer property takes no decimal point, and what VB6 does with such a line in a Shape wasn't measured, so it isn't guessed.
+    [AvaloniaTheory]
+    [InlineData("7.0")]
+    [InlineData("7 garbage")]
+    [InlineData("17")]
+    public void DrawMode_isnt_guessed_from_a_line_that_isnt_one(string saved)
+    {
+        var (log, errors) = ControlsAddTests.Run("Debug.Print Shape1.DrawMode", "", Form(Shape("   DrawMode = " + saved)));
+        log.Should().BeEmpty();
+        errors.Should().NotBeEmpty();
+    }
+
+    // Load copies what the first element holds now, not what its file said.
+    [AvaloniaFact]
+    public async Task A_loaded_element_has_the_first_ones_live_values()
+    {
+        var set = string.Concat(Members.Select(p => $"Shape1(0).{p.Name} = {p.Changed}\n"));
+        var log = await Run(set + "Load Shape1(1)\n" + string.Join("\n", Members.Select(p => $"Debug.Print Shape1(1).{p.Name}")),
+            Shape("   Index = 0"));
+        log.Select(v => Convert.ToInt64(v.Value)).Should().Equal(Members.Select(p => p.Changed));
     }
 
     [AvaloniaFact]
