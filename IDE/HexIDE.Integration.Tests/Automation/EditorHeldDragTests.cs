@@ -41,6 +41,8 @@ public class EditorHeldDragTests
         var window = new Window { Content = view, Width = 500, Height = 350 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
+        editor.ScrollToHome();   // the Immediate window opens at its end (#8443), where there's nothing below to select
+        Dispatcher.UIThread.RunJobs();
         // Observe before AvaloniaEdit's scroll handler: a regression fails with offsets rather than killing the host.
         var handler = editor.TextArea.ActiveInputHandler;
         editor.TextArea.ActiveInputHandler = null;

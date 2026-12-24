@@ -339,6 +339,10 @@ The Immediate window is VB6's primary interactive debugging surface. It is a sin
 - **THEN** it is executed and the paused program's state is changed
 - **AND** Locals and Watches show the new values without a step
 
+#### Scenario: Opening the window after a run
+- **WHEN** the Immediate window is opened after a program has printed to it
+- **THEN** its caret is after the output, in view, so what's typed doesn't land in the output
+
 #### Scenario: Calling a user procedure
 - **WHEN** the entered expression calls a user-defined `Sub` or `Function`
 - **THEN** it is rejected, because running user code on the suspended execution path is not supported
