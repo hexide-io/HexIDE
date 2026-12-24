@@ -207,3 +207,16 @@ public readonly record struct CallArg(Vb6Value Value, int? Location, IByRefTarge
 {
     internal UdtFieldRef? ArrayFieldWithParentheses { get; init; }
 }
+
+// A blank slot is missing syntax; a supplied Optional Variant can hold Missing as a value (#1512).
+internal class CallArgumentValues(int capacity) : List<Vb6Value>(capacity)
+{
+    internal HashSet<int> Omitted { get; } = new();
+
+    internal void AddArgument(Vb6Value value, bool omitted)
+    {
+        if (omitted)
+            Omitted.Add(Count);
+        Add(value);
+    }
+}

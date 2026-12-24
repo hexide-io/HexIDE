@@ -931,7 +931,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 && !positional[0].HeldAsVariant && ArgSlots(context)[0]?.valueStmt() is { } operand
                 && TryGetArgLocation(operand) is { } location && interpreter.ExecutionContext.State.IsDeclaredArray(location))
                 throw new VBCompileErrorException("Type mismatch");
-            return positional;
+            if (target is not VbCollection)
+                return positional;
+            var slots = ArgSlots(context);
+            var collectionArgs = new CallArgumentValues(positional.Count);
+            for (var i = 0; i < positional.Count; i++)
+                collectionArgs.AddArgument(positional[i], slots[i] is null);
+            return collectionArgs;
         }
         // A control or form held as Object/Variant takes no names, even correct or repeated ones (#1474), while one
         // declared as its own class (`As ListBox`, `As TextBox`, `As Form`, `As Form1`) binds them (measured).
@@ -944,9 +950,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (!source.TryGetParameters(member, out var names, out var required))
             throw new NotImplementedException($"Named arguments to {member} are not implemented yet (#1474)");
         var arranged = await NamedArguments.Arrange(args, names, i => i < required);
-        var values = new List<Vb6Value>(arranged.Count);
+        var values = new CallArgumentValues(arranged.Count);
         foreach (var arg in arranged)
-            values.Add(arg.Value);
+            values.AddArgument(arg.Value, arg.Omitted);
         return values;
     }
 

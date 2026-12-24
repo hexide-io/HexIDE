@@ -43,7 +43,7 @@ public class ModuleExecutionContext
             if (state.HasRefSlots && state[loc].Value is VBArray { IsLocked: true })
                 throw new VBRunTimeException(ctx, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
             if (state.DeclaredTypeOf(loc) is { } declared)
-                value = VbNumeric.CoerceOnStore(value, declared, ctx);
+                value = VbNumeric.CoerceOnDeclaredStore(value, declared, ctx);
             if (state.FixedStringWidthOf(loc) is { } width)
                 value = FixedLengthString.Store(value, width, ctx);
             // #4864: Control still selects late binding on reads, but these measured non-controls

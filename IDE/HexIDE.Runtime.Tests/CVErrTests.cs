@@ -154,14 +154,28 @@ public class CVErrTests : BaseVBTestFixture
             .Should().Contain("conversion of an Error Variant is unmeasured");
     }
 
+    // The typed-store row in https://github.com/hexide-io/HexIDE/issues/8186 measures these alongside Missing.
     [Theory]
     [InlineData("Byte")]
     [InlineData("Integer")]
-    [InlineData("Single")]
     [InlineData("Double")]
     [InlineData("Currency")]
     [InlineData("Boolean")]
     [InlineData("Date")]
+    public async Task Measured_declared_stores_raise_type_mismatch(string type)
+    {
+        await Run($"""
+            Dim e, destination As {type}
+            e = CVErr(5)
+            On Error Resume Next
+            destination = e
+            Debug.Print Err.Number
+            """);
+        AssertDebugLog([new Vb6Value(13L)]);
+    }
+
+    [Theory]
+    [InlineData("Single")]
     public async Task Unmeasured_declared_stores_refuse(string type)
     {
         var run = () => Run($"""

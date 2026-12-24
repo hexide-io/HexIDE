@@ -2621,7 +2621,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     holdsMe = true;
                 }
             }
-            await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies);
+            await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies, isEntry);
             // The return slot is typed as the declaration says, so a failed store is raised inside the Function,
             // where its own handler traps it (measured, #1444).
             var checkedArrayReturn = proc.CheckedArrayReturn;
@@ -3157,11 +3157,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     }
 
     private async Task BindParameters(ProcedureInfo proc, IReadOnlyList<CallArg> args, ExecutionEnvironment callee, ModuleInfo owner,
-        List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies)
+        List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies, bool isEntry)
     {
         // With the index left out, the sole argument is the assigned value (#6616).
         if (args.Count == 1 && proc.SupportsSingleOptionalPropertyIndex(owner))
-            args = [new CallArg(Vb6Value.Missing, null), args[0]];
+            args = [new CallArg(Vb6Value.Missing, null, Omitted: true), args[0]];
 
         foreach (var arg in args) arg.Value.RefuseOddBytes("Argument to " + proc.Name);
         // VB6 refuses a call with too few arguments before it runs, so this comes before any error from converting one (#8112).
@@ -3204,10 +3204,19 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             if (p.ByRef && !p.IsArray && GenericReceiverView(p.TypeName) is { } receiverView)
                 callee.SetByRefReceiverView(p.Name, receiverView);
 
+            var supplied = i < args.Count && !args[i].Omitted;
+            if (supplied && args[i].Value.IsMissing)
+            {
+                if (!isEntry && (p.DeclaredObject || NamesObjectType(p)))
+                    throw new VBRunTimeException(VBStandardError.ObjectRequired);
+                // Event arguments and conversions outside the measured types keep their old binding (#8186).
+                supplied = !isEntry && !p.IsArray && (p.ReadsAsVariant
+                    || DeclaredSlotType(p) is { } slotType && VbNumeric.ErrorStoreRaisesTypeMismatch(slotType));
+            }
             // A blank slot at this position (`Foo 1, , 3`) occupies it only so the arguments after it bind
             // correctly. It is NOT a value: fall through to the Optional branch so the parameter takes its
             // declared default, exactly as if the caller had stopped short.
-            if (i < args.Count && !args[i].Value.IsMissing)
+            if (supplied)
             {
                 var arg = args[i];
                 IByRefTarget? fixedTarget = arg.Location is { } fixedSlot
@@ -3310,7 +3319,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     // 13 at the call, `S 5` with `ByVal x As String` is "5", `D "1/2/2000"` As Date is that date, and
                     // `NI "12"` As Integer is 12, which Narrow read as 0).
                     var stored = DeclaredSlotType(p) is { } dt
-                        ? VbNumeric.CoerceOnStore(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext).CopyString()
+                        ? VbNumeric.CoerceOnDeclaredStore(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext).CopyString()
                         : CopyForStore(passed);
                     var parameterView = p.TypeName is { } parameterClassName ? DeclaredReceiverView(parameterClassName) : null;
                     ExecutionContext.AllocVariable(callee, p.Name, stored, DeclaredSlotType(p),

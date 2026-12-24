@@ -628,6 +628,27 @@ The rows are measured in [an omitted argument declared as an object type](../../
 - **WHEN** an Optional parameter with no type, or declared As Variant, is left out
 - **THEN** `IsMissing` of it is True
 
+### Requirement: Forwarding a missing Variant
+
+A procedure call SHALL use an Optional parameter's default only when its argument position is blank or
+absent. A supplied Missing Variant SHALL reach a Variant parameter intact, with ordinary ByRef semantics.
+The measured scalar parameters SHALL raise error 13 and the measured object parameters SHALL raise error
+424 when given Missing. [VB6 SP6 measurements, native and p-code](https://github.com/hexide-io/HexIDE/issues/8186).
+
+#### Scenario: Passing the missing value on
+- **WHEN** an omitted Optional Variant is passed to a required Variant, an Optional Variant with a default, or a Property Let value parameter declared as Variant
+- **THEN** `IsMissing` is True and `TypeName` is "Error" in the receiving procedure
+- **AND** a write of 3 through a ByRef parameter replaces the caller's Missing with 3
+
+#### Scenario: A Collection receives Missing
+- **WHEN** Collection Add receives Missing as its item
+- **THEN** the item is added and `IsMissing` of the item is True
+- **AND** Missing as the index of Item, the default member or Remove raises error 5
+
+#### Scenario: Keeping a choice or array element
+- **WHEN** IIf, Choose or Switch selects a supplied Missing Variant, or Array receives one as an element
+- **THEN** the choice or element is Missing
+
 ### Requirement: Parameterized source-class default members
 
 The interpreter SHALL route arguments on a source-class instance to its default Function/Get on a read
@@ -3334,6 +3355,10 @@ as not implemented.
 - **WHEN** a Variant holds CVErr(5)
 - **THEN** CLng returns Long 5 and CStr returns "Error 5"
 - **AND** assigning it to a Long or String raises error 13 without changing the destination
+
+#### Scenario: Missing and Error on typed stores
+- **WHEN** an omitted Optional Variant or CVErr(5) is assigned to a declared String, Byte, Integer, Long, Double, Currency, Date or Boolean
+- **THEN** the store raises error 13 ([VB6 SP6 measurements](https://github.com/hexide-io/HexIDE/issues/8186))
 
 #### Scenario: Constructing an Error value
 - **WHEN** CVErr receives 1.5 or 2.5
