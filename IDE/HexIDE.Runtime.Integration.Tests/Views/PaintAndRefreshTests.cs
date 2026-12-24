@@ -217,7 +217,7 @@ public partial class DrawingMethodsTests
     {
         var run = RunShownRefresh($"On Error Resume Next\nCallByName {target}, \"Refresh\", vbMethod\nDebug.Print \"continued\"");
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be("CallByName Refresh result is unmeasured and not implemented (#991)");
+            .Which.Message.Should().Be("CallByName Refresh result is unmeasured and not implemented (#991, #7723)");
         run.Printed.Should().BeEmpty();
     }
 

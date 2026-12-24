@@ -161,6 +161,13 @@ Break mode is entered from a breakpoint, a step, an explicit pause, or a `Stop` 
 - **THEN** the program suspends at the next executed statement and enters break mode
 - **AND** between events it enters break mode immediately with no current statement
 
+#### Scenario: Ctrl+Break during a loop without DoEvents
+- **GIVEN** on Windows, a program is in a loop that never calls `DoEvents`, with or without a statement in it
+- **WHEN** Ctrl+Break is held down while one of HexIDE's windows is in front
+- **THEN** the program pauses in the loop, once for each press
+- **AND** what was typed during the loop SHALL go to the program's form before the IDE comes forward
+- **AND** asking for the key SHALL NOT let any event of the program run
+
 #### Scenario: Breaking while a handler waits for a modal form
 - **WHEN** Pause is requested while a handler waits in `Show vbModal` with no other code running
 - **THEN** the modal loop SHALL wake and enter break mode with reason Pause on the waiting Show line

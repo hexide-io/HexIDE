@@ -64,3 +64,36 @@ So the module prefix is a genuine **override**, not a tie-break — and it never
 - **A probe that calls `TypeName(p)` on a UDT fails on an unrelated rule** — a UDT cannot be passed to a
   late-bound function — and so measures its own mistake. Reading a field keeps the case about scoping.
 
+### Two modules' Private Types and Enums of one name, everywhere they can be used (2026-12-23, #8021, #7981, `/make`, native and p-code, SP6)
+
+**The question.** Two modules may each have a `Private Type Point`. Does each use its own in every place a type can be named, and in
+`Enum.Member`?
+
+**The probe.** Two standard modules and two classes, each with a `Private Type Point`, a `Private Enum E`, and a `Private Type Seg` whose fields are
+`A As Point`, `B(1) As Point`, `D() As Point` and `K As E`. `X` is an Integer, a Double, a Single and a Long, and `kB` is 2, 11, 21 and 31. Then
+the same with two forms, in both orders. Both builds logged the same.
+
+**Each always uses its own:** as a variable, a Static, a parameter, a Type's field, a field of a field, an array of any kind, a Function's
+result and a Property Get's, `Len`, `Put`, `Erase` and `ReDim`. `E.kB` too: as a value, a `Case`, a bound, a String's length, an
+Optional parameter's default, and in a constant.
+
+| In Module1 | VB6 |
+|---|---|
+| its own `Private Enum Kind`, and Module2's `Private Type Kind`: a field `As Kind` | its Enum, a Long |
+| a class `Kind`, and Module2's `Private Type Kind`: a field `As Kind` | the class |
+| a field `As Seg`, Module2's Public Type, whose `A As Point` is Module2's, beside Module1's own `Point` | `A` is Module2's |
+| the same, with Module2's `Point` Private | `A` is Module2's all the same |
+| a field or a result `As Module2.Point`, or `As Probe.Point`, beside its own `Point` | Module2's |
+| a field or a result `As Point`, with a Public one in each of two other modules | "Ambiguous name detected: Point" |
+| a field or a result `As Point`, or a field `As E`, where only Module2 has one, as Private | "User-defined type not defined" |
+| `E.kA`, where only Module2 has `E`, as Private | "Variable not defined", or error 424 with no `Option Explicit` |
+
+**A fault of VB6's own.** Module2's `Public Function One() As Point` returns its Public `Point`, whose `X As Double` is 2.5. Module1 has a Private
+`Point` with `X As Integer`. Then `One().X` in Module1 reads the record with Module1's layout: it's the Double 0 in p-code and 2.5 in native
+code, and `Dim q As Module2.Point: q = One()` is the same. With two fields, `Two().X` and `Two().Y` are the Integer 0 in both. With no
+`Point` in Module1 it's 2.5. HexIDE gives 2.5, and should.
+
+**What was overturned, ours:** `As Probe.Mode` was first recorded as refused. That probe's Enum was below a procedure, where VB6 allows
+only comments ([enums](enums.md)).
+
+HexIDE's differences are [#8021](https://github.com/hexide-io/HexIDE/issues/8021), and [#8131](https://github.com/hexide-io/HexIDE/issues/8131) for the project's name.

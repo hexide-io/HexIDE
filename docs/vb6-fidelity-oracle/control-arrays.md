@@ -319,6 +319,51 @@ number, a fractional index rounded, and 340 for an index with no element (scope:
 **Not measured:** `Item` on a control that isn't in an array; `Item` with no argument or with two; `Item(1.5)` and
 `Item(2.5)`, which would show whether it rounds to even as `Screen.Fonts` does.
 
+### `Load` and `Unload` of an element named through a form or a variable (2026-12-22, #7852, `/make`, native and p-code, SP6)
+
+**The question.** Two forms each have a control array of one name. Which form does `Load Form2.Cmd(1)` add to, when the
+code runs in Form1, or in a standard module that has no array at all?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines.
+- **The forms:** Form1 and Form2 each hold `Cmd(0)`, a CommandButton saved with `Index = 0`, and `Only`, a TextBox that
+  isn't in an array.
+- **The rows:** each ran under `On Error Resume Next` with both forms freshly loaded and never shown. It then read
+  `Err.Number`, `Form1.Cmd.Count` and `Form2.Cmd.Count`. A count starts at 1.
+
+| Statement | `Err` | Form1's count | Form2's count | In a standard module |
+|---|---|---|---|---|
+| `Load Cmd(1)` | 0 | 2 | 1 | not run |
+| `Load Me.Cmd(1)` | 0 | 2 | 1 | not run |
+| `Load Form2.Cmd(1)` | 0 | 1 | 2 | the same |
+| `With Form2`, `Load .Cmd(1)` | 0 | 1 | 2 | the same |
+| `Dim Cmd As Long`, then `Load Form2.Cmd(1)` | 0 | 1 | 2 | the same |
+| `Load Cmd(1)`, `Load Form2.Cmd(1)`, `Unload Form2.Cmd(1)` | 0 | 2 | 1 | not run |
+| `Load Cmd(1)`, `Unload Form2.Cmd(1)` | **340** | 2 | 1 | not run |
+| `Load Form2.Cmd(1)`, twice | **360** | 1 | 2 | the same |
+| `Unload Form2.Cmd(0)` | **362** | 1 | 1 | the same |
+| `f As Form2`, `Load f.Cmd(1)` | 0 | 1 | 2 | the same |
+| `o As Object`, `Load o.Cmd(1)` | 0 | 1 | 2 | the same |
+| `o As Object`, `Unload o.Cmd(1)`, with no element 1 | **340** | 1 | 1 | the same |
+| `f As Form`, `Load f.Cmd(1)` | 0 | 1 | 2 | the same |
+| `Load Forms(1).Cmd(1)` | 0 | 1 | 2 | the same |
+| `o As Object`, `Load o.Only(1)` | **344** | 1 | 1 | the same |
+| `o As Object`, `Load o.Missing(1)` | **438** | 1 | 1 | the same |
+| `Unload Form2`, then `Load Form2.Cmd(1)` | 0 | 1 | 2 | the same |
+
+`Forms.Count` was 2 after every row. The messages were "Control array element '1' doesn't exist" for 340, "Must specify
+index for object array" for 344, "Object already loaded" for 360, "Can't unload controls created at design time" for 362,
+and "Object doesn't support this property or method" for 438.
+
+**So `Load` and `Unload` use the array of the object that's named** (discriminating: `Load Cmd(1)`, `Unload Form2.Cmd(1)`;
+rules out the running form's own array being looked in first). The bare name is the running form's, and `Me.` the same.
+- **What names the form doesn't matter:** the form's own name, `With`, a variable of its class, `Form` or `Object`, and
+  `Forms(1)` all reached Form2.
+- **A local variable named `Cmd` doesn't get in the way** of `Form2.Cmd(1)`.
+- **Naming an unloaded form loads it.** `Forms.Count` was back to 2, and the element was there.
+- **344 is one row, through `Object` only.** What `Load Form2.Only(1)` does with the form's own type wasn't run.
+
+**Not measured:** two instances of one form class; an array inside a UserControl or an MDI child; a menu array.
+
 ### A loaded element's TabIndex, and the order For Each gives (2026-12-22, #7954 and #8004, `/make`, native and p-code, SP6)
 
 **The question.** `Arr(1)` read TabIndex 17 above, unexplained. What does a loaded element take, and what does `Unload` do to the rest?

@@ -368,6 +368,9 @@ public sealed class VBProgram : IFormProgram
         await context.InitializeAsync();
     }
 
+    bool IFormProgram.IsMdiChild(ModuleInfo form) =>
+        definitions.TryGetValue(form.Name, out var definition) && AvaloniaInterop.MenuMembers.IsMdiChild(definition);
+
     /// <inheritdoc/>
     public async Task<VbObject> MakeInstance(ModuleInfo form, Action<VbObject>? publish = null)
     {

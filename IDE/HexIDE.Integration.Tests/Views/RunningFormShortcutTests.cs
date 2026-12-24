@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Labs.Input;
+using Avalonia.Threading;
 using HexIDE.Automation;
 using HexIDE.Integration.Tests.Automation;
 using HexIDE.Runtime;
@@ -46,11 +47,39 @@ public class RunningFormShortcutTests
             reply.Mechanism.Should().Be("window-input");
             var paused = debug.OnStatementAsync(1, "Form1", null);
             debug.State.Should().Be(DebugState.Paused);
+            Dispatcher.UIThread.RunJobs();
             activation.Requests.Should().Be(1);
             debug.Continue();
             await paused;
         }
         finally { debug.Stop(); form.Close(); ide.Close(); Static.MainView = previous; }
+    }
+
+    // The key's message can't arrive during a loop with no DoEvents, and nor can what was typed before it (#8263).
+    [AvaloniaFact]
+    public async Task What_was_typed_during_a_loop_goes_to_the_form_before_the_ide_comes_forward()
+    {
+        await using var owned = new RealComposition();
+        var root = owned.Composition.Root;
+        var debug = (DebugController)owned.Engine.Debugger;
+        var order = new List<string>();
+        root.PauseFocusRequested += () => order.Add("the IDE comes forward");
+        debug.Reset();
+        debug.TimeSliceMs = -1;
+        debug.BreakKeyDown = () => true;
+        try
+        {
+            Dispatcher.UIThread.Post(() => order.Add("a key"), DispatcherPriority.Input);
+            var paused = debug.OnStatementAsync(1, "Form1", null);
+
+            debug.State.Should().Be(DebugState.Paused);
+            debug.CurrentStop!.Value.Reason.Should().Be(StopReason.Pause);
+            Dispatcher.UIThread.RunJobs();
+            order.Should().Equal("a key", "the IDE comes forward");
+            debug.Continue();
+            await paused;
+        }
+        finally { debug.Stop(); }
     }
 
     [AvaloniaTheory]

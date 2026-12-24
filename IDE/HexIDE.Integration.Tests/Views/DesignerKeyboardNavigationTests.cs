@@ -984,6 +984,120 @@ public class DesignerKeyboardNavigationTests
         End
         """;
 
+    // #8284: the control that goes takes the focus with it, and with nothing focused Ctrl+Z, Ctrl+V and the arrows do nothing.
+    [AvaloniaTheory]
+    [InlineData("Delete", "Command1")]
+    [InlineData("Cut", "Command1")]
+    [InlineData("Undo of a paste", "Command1")]
+    [InlineData("Redo of a delete", "Command1")]
+    [InlineData("Delete", "Command1", "Command3", "Check1")]
+    [InlineData("Cut", "Command3", "Command1")]
+    [InlineData("Delete", "Frame1")]
+    [InlineData("Cut", "Frame1")]
+    public void When_the_focused_control_goes_the_form_takes_the_focus(string how, params string[] names)
+    {
+        var (vm, view, window) = Designed(MixedFrm);
+        try
+        {
+            var form = view.FindControl<Control>("FormContainer")!;
+            var chosen = names.Select(name => vm.Components.Single(c => c.Name == name)).ToArray();
+            if (how == "Undo of a paste")
+            {
+                SelectForKeys(vm, view, chosen);
+                vm.CopySelectedControls();
+                vm.PasteControls();
+                Dispatcher.UIThread.RunJobs();
+                chosen = [vm.SelectedComponent!];
+            }
+            else if (how == "Redo of a delete")
+            {
+                SelectForKeys(vm, view, chosen);
+                vm.DeleteSelected();
+                vm.UndoStack.Undo();
+                Dispatcher.UIThread.RunJobs();
+            }
+            SelectForKeys(vm, view, chosen);
+            window.FocusManager!.GetFocusedElement().Should().NotBeSameAs(form, "the control itself has the focus");
+
+            switch (how)
+            {
+                case "Delete": vm.DeleteSelected(); break;
+                case "Cut": vm.CutSelectedControls(); break;
+                case "Undo of a paste": vm.UndoStack.Undo(); break;
+                default: vm.UndoStack.Redo(); break;
+            }
+            Dispatcher.UIThread.RunJobs();
+
+            vm.Components.Should().NotContain(chosen);
+            window.FocusManager!.GetFocusedElement().Should().BeSameAs(form);
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            vm.SelectedComponent.Should().NotBe(vm.Form, "the designer answers the next key");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Removing_a_control_that_lacks_the_focus_leaves_the_focus_where_it_is(bool anotherControl)
+    {
+        var (vm, view, window) = Designed(MixedFrm);
+        try
+        {
+            window.Content = null;
+            var elsewhere = new TextBox();
+            window.Content = new DockPanel { Children = { elsewhere, view } };
+            window.UpdateLayout();
+            var removed = vm.Components.Single(c => c.Name == "Command1");
+            var kept = vm.Components.Single(c => c.Name == "Command3");
+            var focused = anotherControl
+                ? view.FindControl<HexIDE.Controls.ControlsContainer>("ControlsContainer")!.ContainerFromIndex(vm.Components.IndexOf(kept))!
+                : elsewhere;
+            SelectForKeys(vm, view, removed);
+            focused.Focus().Should().BeTrue();
+
+            vm.DeleteSelected();
+            Dispatcher.UIThread.RunJobs();
+
+            vm.Components.Should().NotContain(removed);
+            window.FocusManager!.GetFocusedElement().Should().BeSameAs(focused);
+        }
+        finally { window.Close(); }
+    }
+
+    // The menu has the focus while its command runs, and on closing gives it back to a control that has gone.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Removing_the_control_from_its_own_menu_gives_the_form_the_focus(bool cut)
+    {
+        var (vm, view, window) = Designed(MixedFrm);
+        try
+        {
+            var control = vm.Components.Single(c => c.Name == "Command1");
+            SelectForKeys(vm, view, control);
+            var container = view.FindControl<HexIDE.Controls.ControlsContainer>("ControlsContainer")!
+                .ContainerFromIndex(vm.Components.IndexOf(control))!;
+            var flyout = (Avalonia.Controls.Primitives.PopupFlyoutBase)container.ContextFlyout!;
+            flyout.ShowAt(container);
+            Dispatcher.UIThread.RunJobs();
+            var item = ((Control)flyout.Popup.Child!).GetVisualDescendants().OfType<MenuItem>().First();
+            item.Focus().Should().BeTrue();
+
+            if (cut)
+                vm.CutSelectedControls();
+            else
+                vm.DeleteSelected();
+            flyout.Hide();
+            Dispatcher.UIThread.RunJobs();
+
+            window.FocusManager!.GetFocusedElement().Should().BeSameAs(view.FindControl<Control>("FormContainer"));
+        }
+        finally { window.Close(); }
+    }
+
     private static void SelectForKeys(FormEditViewModel vm, FormEditView view, params ComponentInstanceViewModel[] selection)
     {
         var controls = view.FindControl<HexIDE.Controls.ControlsContainer>("ControlsContainer")!;

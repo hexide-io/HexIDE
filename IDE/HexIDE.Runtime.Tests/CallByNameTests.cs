@@ -212,6 +212,37 @@ public class CallByNameTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(450L)]);
     }
 
+    // #7569 follow-up measurements (oracle PR #7774), VB6 SP6 native and p-code.
+    [Theory]
+    [InlineData("Debug.Print CStr(CallByName(c, \"Sum\", 3, 1, 2))", "3")]
+    [InlineData("Debug.Print CStr(CallByName(c, \"Two\", VbGet, 1, 2))", "12")]
+    [InlineData("Debug.Print CStr(CallByName(c, \"Two\", VbGet, 1))", "17")]
+    [InlineData("v = CallByName(c, \"Two\", VbGet)\nDebug.Print CStr(Err.Number)", "449")]
+    [InlineData("v = CallByName(c, \"Two\", VbGet, 1, 2, 3)\nDebug.Print CStr(Err.Number)", "450")]
+    [InlineData("CallByName c, \"Two\", VbLet, 1, 2, 5", "1|2|5")]
+    [InlineData("CallByName c, \"Two\", VbLet, 1, 5", "1|7|5")]
+    [InlineData("CallByName c, \"Two\", VbSet, 1, 2, k", "1|2|Collection")]
+    [InlineData("CallByName c, \"Two\", VbSet, 1, k", "1|7|Collection")]
+    public async Task Measured_combined_kind_and_indexed_accessors(string code, string expected)
+    {
+        await RunClasses("Dim c As New Indexed, k As New Collection, v As Variant\nOn Error Resume Next\n" + code + "\n",
+            ("Indexed", """
+                Public Function Sum(ByVal a As Long, ByVal b As Long) As Long
+                    Sum = a + b
+                End Function
+                Public Property Get Two(ByVal a As Long, Optional ByVal b As Long = 7) As Variant
+                    Two = 10 * a + b
+                End Property
+                Public Property Let Two(ByVal a As Long, Optional ByVal b As Long = 7, ByVal v As Variant)
+                    Debug.Print a & "|" & b & "|" & v
+                End Property
+                Public Property Set Two(ByVal a As Long, Optional ByVal b As Long = 7, ByVal o As Object)
+                    Debug.Print a & "|" & b & "|" & TypeName(o)
+                End Property
+                """));
+        AssertDebugLog([new Vb6Value(expected)]);
+    }
+
     [Theory]
     [InlineData("VBA.CallByName o, \"x\", VbGet")]
     [InlineData("CallByName o, \"x\", VbGet")]

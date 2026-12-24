@@ -479,7 +479,7 @@ available. The reply reports a request, not confirmation of process exit.
 
 #### Scenario: Shutdown reports unsaved work before closing
 - **WHEN** `shutdown_ide` is called
-- **THEN** it captures the save prompt's unsaved project, form and module state on the UI thread, after applying open editor buffers
+- **THEN** it captures the save prompt's unsaved project, form, module and carried-file state on the UI thread, after applying open editor buffers
 - **AND** with `force: true` the reply lists `discardedDocuments` as project/document names (a project file uses its project name), including an empty list when none were modified, and says the changes were discarded
 - **AND** with `force: false` and unsaved work the note names the documents and says a save-changes prompt will open and wait, directing the caller to `dump_visual_tree {window: "auto"}` then `interact` on Yes, No or Cancel; Cancel keeps the IDE running
 - **AND** with `force: false` and no unsaved work the note continues to direct the caller to poll `/health` for exit
@@ -1451,9 +1451,10 @@ did, and a No SHALL be reported as declining to replace the archive, not as a ca
 
 ### Requirement: Make's security prompt SHALL be reported while it is open
 A Make waiting on the question about code from outside this computer SHALL be reported by `invoke_menu_item` within about
-a second, naming each file and where it came from. One waiting on the question about a program folder on another computer
-SHALL be reported the same way, naming the folder, and so SHALL one waiting on the question about a program outside its
-project's folder, naming each file, or on the one about a project file's compiler switches, giving them. The reply SHALL say that the decision is the person's, and SHALL NOT
+a second, naming up to five of the files and where each came from, and how many there are when there are more. One waiting
+on the question about a program folder on another computer SHALL be reported the same way, naming the folder, and so SHALL
+one waiting on the question about a program outside its project's folder, naming each file, or on the one about a project
+file's compiler switches, giving them. The reply SHALL say that the decision is the person's, and SHALL NOT
 say how to answer it (#7715). A Make refused because another question about code from outside this computer is already
 open SHALL say that, and SHALL NOT say the person declined.
 
@@ -1461,6 +1462,10 @@ open SHALL say that, and SHALL NOT say the person declined.
 - **WHEN** `invoke_menu_item` runs File > Make With > VB6 compiler for a project with a downloaded module
 - **THEN** the note says no program has been made and a security prompt is open, and names the module as downloaded
 - **AND** Make goes on by itself if the person allows it
+
+#### Scenario: A project with a thousand downloaded files
+- **WHEN** the same command, `run_project` or a resume waits on the question about them
+- **THEN** the reply says there are 1000, names the first five, and says the prompt lists them all
 
 #### Scenario: Make With a program folder on another computer
 - **WHEN** `invoke_menu_item` runs File > Make With > VB6 compiler for a project whose `Path32` names a share
@@ -2265,7 +2270,9 @@ at that moment, so a modifier key's own down reports itself held and its up does
 ### Requirement: press_key SHALL type the character a key types
 `press_key` SHALL send the character a key types, as text of its own between the key's KeyDown and KeyUp, as a
 platform sends a person's press. It SHALL send none with Ctrl, Alt or Meta held, and none for a control character,
-which no platform sends as text. In a code window the key SHALL be judged as typing is. The reply SHALL say what was typed.
+which no platform sends as text. It SHALL send none after a KeyDown that the window handled, as Avalonia sends none, and
+`type_text`'s keyboard mode SHALL do the same (#8048). In a code window the key SHALL be judged as typing is. The reply SHALL
+say what was typed, or that the window handled the key and no text followed.
 
 #### Scenario: Shift+K on a running TextBox
 - **WHEN** `press_key` presses K with Shift on a TextBox that logs its key events
@@ -2274,6 +2281,10 @@ which no platform sends as text. In a code window the key SHALL be judged as typ
 #### Scenario: A command chord
 - **WHEN** `press_key` presses A with Ctrl
 - **THEN** no text is sent, and a running TextBox's KeyPress is the 1 its runtime makes from the KeyDown
+
+#### Scenario: A letter something else takes
+- **WHEN** `press_key` presses K on a focused TextBox, and the window handles K's KeyDown before the TextBox sees it
+- **THEN** the TextBox's text is unchanged, and the reply says the window handled the key and it typed no text
 
 ### Requirement: type_text SHALL send keys to a control that takes typing itself
 In keyboard mode, `type_text` SHALL send its keys to the addressed control when nothing under it is a text box and it

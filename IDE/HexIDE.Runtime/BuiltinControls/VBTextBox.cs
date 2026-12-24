@@ -16,6 +16,9 @@ namespace HexIDE.Runtime.BuiltinControls;
 
 public class VBTextBox : TextBox
 {
+    /// <summary>Whether a Tab that sent this box a KeyDown is still down.</summary>
+    internal bool TabIsDown { get; set; }
+
     protected override Type StyleKeyOverride => VbBorderStyle == 0 ? typeof(TextBox) : typeof(VBTextBox);
 
     internal static readonly StyledProperty<VBAppearance> AppearanceProperty =
@@ -113,16 +116,31 @@ public class VBTextBox : TextBox
             e.Handled = true;
             return;
         }
-        if (!e.Handled && e.KeyModifiers == KeyModifiers.None && e.Key is Key.Enter or Key.Escape)
+        var dialogAscii = (e.KeyModifiers, e.Key) switch
+        {
+            (KeyModifiers.None or KeyModifiers.Shift, Key.Enter) => 13,
+            (KeyModifiers.None or KeyModifiers.Shift, Key.Escape) => 27,
+            (KeyModifiers.Control, Key.Enter) => 10,
+            _ => 0,
+        };
+        if (!e.Handled && dialogAscii != 0)
         {
             e.Handled = true;
-            TextBoxKeyEvents.Deliver(this, ComponentBaseClass.KeyPressEvent, e.Key == Key.Enter ? 13 : 27, null, ascii =>
+            TextBoxKeyEvents.Deliver(this, ComponentBaseClass.KeyPressEvent, dialogAscii, null, ascii =>
             {
-                if (ascii == 13 && MultiLine)
-                    base.OnKeyDown(new KeyEventArgs { Key = Key.Enter, RoutedEvent = KeyDownEvent });
-                else if (ascii is not (13 or 27) && TextBoxKeyEvents.ReplacementText(ascii) is { } text)
+                if (ascii == 13 || ascii == 10 && dialogAscii == 10)
+                {
+                    if (MultiLine)
+                        base.OnKeyDown(new KeyEventArgs { Key = Key.Enter, RoutedEvent = KeyDownEvent });
+                }
+                else if (ascii != 27 && TextBoxKeyEvents.ReplacementText(ascii) is { } text)
                     TypeKeyText(text);
             });
+            return;
+        }
+        if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
             return;
         }
         if (!MultiLine && e.KeyModifiers == KeyModifiers.None && e.Key is Key.Home or Key.End)
@@ -135,10 +153,21 @@ public class VBTextBox : TextBox
             e.Handled = true;
             return;
         }
-        if (!e.Handled && (e.Key == Key.Back || e.Key == Key.A && e.KeyModifiers == KeyModifiers.Control))
+        var keyAscii = (e.KeyModifiers, e.Key) switch
+        {
+            (KeyModifiers.Control, Key.Back) => 127,
+            (_, Key.Back) => 8,
+            (KeyModifiers.Control, Key.OemOpenBrackets) => 27,
+            (KeyModifiers.Control, Key.OemPipe or Key.OemQuotes) => 28,
+            (KeyModifiers.Control, Key.OemCloseBrackets) => 29,
+            // Keep Ctrl+C/V/X/Y/Z/H/I/J/M as they were. The effect of swallowing them was not measured (#2325).
+            (KeyModifiers.Control, >= Key.A and <= Key.Z
+                and not (Key.C or Key.V or Key.X or Key.Y or Key.Z or Key.H or Key.I or Key.J or Key.M)) => 1 + e.Key - Key.A,
+            _ => 0,
+        };
+        if (!e.Handled && keyAscii != 0)
         {
             e.Handled = true;
-            var keyAscii = e.Key == Key.Back ? e.KeyModifiers == KeyModifiers.Control ? 127 : 8 : 1;
             TextBoxKeyEvents.Deliver(this, ComponentBaseClass.KeyPressEvent, keyAscii, null, ascii =>
             {
                 if (ascii == 0)

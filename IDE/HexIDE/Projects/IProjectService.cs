@@ -145,7 +145,8 @@ public interface IProjectService
 
     /// <summary>
     /// The name of the first loaded project with anything the save prompt on exit would offer to save, its project file,
-    /// a form or a module, after open editors are applied to the model as that prompt does; or null when there is none.
+    /// a form, a module or a carried file, after open editors are applied to the model as that prompt does; or null when
+    /// there is none.
     /// </summary>
     string? FirstUnsavedProjectName();
 
