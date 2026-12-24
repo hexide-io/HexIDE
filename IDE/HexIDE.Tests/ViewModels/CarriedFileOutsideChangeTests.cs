@@ -425,6 +425,23 @@ public class CarriedFileOutsideChangeTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Text_typed_while_a_question_is_up_is_saved_too()
+    {
+        var editor = Open("README.md");
+        editor.Document.Text = "mine";
+        editor.WriteGate = (_, _) =>
+        {
+            editor.Document.Insert(4, " and more");
+            return Task.FromResult(true);
+        };
+
+        await editor.SaveAsync();
+
+        File.ReadAllText(At("README.md")).Should().Be("mine and more");
+        editor.IsDirty.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
     public void A_folder_is_let_go_with_the_last_editor_of_its_files()
     {
         var first = Open("src/app.py");

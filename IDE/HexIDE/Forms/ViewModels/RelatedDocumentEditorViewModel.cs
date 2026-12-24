@@ -398,22 +398,7 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         if (string.Equals(text, savedText, StringComparison.Ordinal)) return;
 
         // Encode before touching the file: an edit the original encoding cannot hold must not lose bytes.
-        byte[] bytes;
-        try
-        {
-            bytes = Vb6TextFile.EncodeDocument(document.Name, text, encoding);
-        }
-        catch (SourceEncodingRefusal refusal)
-        {
-            Log.Warning("Cannot save {Document} in code page {CodePage}: it holds {CodePoint}",
-                refusal.Document, refusal.CodePage, refusal.CodePoint);
-            await windowManager.MessageBox(
-                string.Format(localization.GetString("Str.Dialog.SourceEncoding.NothingWritten"),
-                    refusal.Document, refusal.CodePage, refusal.Character, refusal.CodePoint,
-                    refusal.Line.Length > 0 ? refusal.Line : refusal.Character),
-                HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
-            throw;
-        }
+        var bytes = await EncodeAsync(text);
 
         // After the encoding, so nothing is asked about a write that couldn't happen. With no gate, nothing has judged
         // where the file leads, so it isn't written (#6015).
@@ -430,18 +415,40 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
             return;
         // Last, with nothing awaited before the write: the file can change while the gate asks about its folder.
         if (!await MayReplaceAsync(path)) return;
+        // What's saved is what's here now, whatever was typed since, so the file and the language server get the same text.
+        if (!string.Equals(Document.Text, text, StringComparison.Ordinal))
+            bytes = await EncodeAsync(text = Document.Text);
 
         AtomicFileWriter.WriteRecoverableBytes(path, bytes);
 
         savedText = text;
         diskHash = HexIDE.IDE.FileHasher.Hash(bytes);
-        // Against the text as it is now, which a question on the way here can have left time to change.
-        IsDirty = !string.Equals(Document.Text, savedText, StringComparison.Ordinal);
+        IsDirty = false;
         Log.Debug("Saved related document {Path}", path);
 
         // After the bytes are on disk, not before: a server that re-reads the file on being told must find
         // what was written, and one that is handed the text should be handed what was written too.
         if (session is { } open) await open.NotifySavedAsync();
+    }
+
+    // Says why before it throws, where the file's encoding can't hold the text. Otherwise it has finished when it returns.
+    private async Task<byte[]> EncodeAsync(string text)
+    {
+        try
+        {
+            return Vb6TextFile.EncodeDocument(document!.Name, text, encoding);
+        }
+        catch (SourceEncodingRefusal refusal)
+        {
+            Log.Warning("Cannot save {Document} in code page {CodePage}: it holds {CodePoint}",
+                refusal.Document, refusal.CodePage, refusal.CodePoint);
+            await windowManager.MessageBox(
+                string.Format(localization.GetString("Str.Dialog.SourceEncoding.NothingWritten"),
+                    refusal.Document, refusal.CodePage, refusal.Character, refusal.CodePoint,
+                    refusal.Line.Length > 0 ? refusal.Line : refusal.Character),
+                HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            throw;
+        }
     }
 
     private static string? ProjectFolder(RelatedDocumentDefinition carried) =>
