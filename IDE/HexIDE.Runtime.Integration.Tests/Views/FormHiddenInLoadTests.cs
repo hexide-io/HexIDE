@@ -219,6 +219,33 @@ public class FormHiddenInLoadTests
             await run.Do("made.Interval = 30000");
         })).Should().Be("ticks 1");
 
+    // Form2's own handler runs first, and Form1's WithEvents variable gets the same tick, though that handler turned the Timer off. One that
+    // was dropped while it waited reaches neither (VB6 SP6, native and p-code, #8328).
+    [AvaloniaTheory]
+    [InlineData(false, "", 1)]
+    [InlineData(true, "", 1)]
+    [InlineData(true, "made.Enabled = False", 0)]
+    public async Task A_tick_reaches_every_listener_or_none(bool waits, string line, int ticks)
+    {
+        using var run = new Run("Me.Hide", "", "", "Load Form2\nSet made = Form2.Timer1\nForm2.OneShot = True\nmade.Enabled = True");
+        var handler = new TaskCompletionSource();
+        run.Window.Context.ExecuteSub("Later");
+        if (waits)
+            run.Window.Context.Events.Raise("Waits", () => handler.Task);
+        await Task.Delay(150);
+        Pump();
+        if (line != "")
+            await run.Do(line);
+        run.Printed.Clear();
+        handler.SetResult();
+        Pump();
+        run.Window.Context.ExecuteSub("Ticks1");
+        run.Window.Context.ExecuteSub("Count2");
+        Pump();
+        run.Errors.Should().BeEmpty();
+        run.Printed.TakeLast(2).Should().Equal($"ticks {ticks}", $"since {ticks}");
+    }
+
     private static async Task<string> TicksThatWaited(Func<Run, Task> meanwhile)
     {
         using var run = new Run("Me.Hide", "", "", "Set made = Controls.Add(\"VB.Timer\", \"Made\")\nmade.Interval = 20\nmade.Enabled = True");
@@ -381,7 +408,9 @@ public class FormHiddenInLoadTests
                 Private n As Integer
                 Private passes As Integer
                 Public Ticks As Integer
+                Public OneShot As Boolean
                 Private Sub Timer1_Timer()
+                If OneShot Then Timer1.Enabled = False
                 n = n + 1
                 Ticks = Ticks + 1
                 If n <= 3 Then Debug.Print "{name[^1]} tick " & n & ": " & Me.Visible

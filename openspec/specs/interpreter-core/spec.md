@@ -2288,6 +2288,11 @@ to False meanwhile ([#8328](https://github.com/hexide-io/HexIDE/issues/8328),
 - **THEN** no `Timer` event follows, in a later `DoEvents` or after the handler
 - **AND** if the handler sets `Enabled` to True again, the next one comes a whole Interval later
 
+#### Scenario: A one-shot Timer with more than one listener
+- **WHEN** a Timer's own handler sets its `Enabled` to False, and `WithEvents` variables hold the Timer
+- **THEN** each of them still gets that tick
+- **AND** a tick dropped while it waited reaches none of them
+
 #### Scenario: A handler changes the Interval of a Timer that has come due
 - **WHEN** a Timer comes due while a handler runs, and the handler sets `Interval`, to 0 or to another number
 - **THEN** the waiting `Timer` event is raised once the handler ends

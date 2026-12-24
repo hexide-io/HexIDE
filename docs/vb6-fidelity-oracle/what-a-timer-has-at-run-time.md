@@ -214,5 +214,22 @@ A third asked who may turn it off, and about an element of a Timer array. Both b
 | `Unload tmrA(1)`, then loaded again at 300 ms | the first after 300 ms |
 | its own handler, off and on again after 200 ms in a loop | the next after 60 ms |
 
+A fourth had two other forms listening, `Private WithEvents T As VB.Timer`, A connected first and then B. Each kind of handler added its name:
+
+| Who turns the Timer off | What ran |
+|---|---|
+| nobody | the form, B, A, and then the form again |
+| the form's own handler, on its first line, whether the tick had waited or not | the form, B, A |
+| B's handler, or A's | the form, B, A |
+| the handler the tick waited for | nothing |
+| that one, and it turns it on again | the form, B, A, a whole Interval later |
+| the form's own handler, with a `DoEvents` after it | the form, B, A |
+
+With classes listening instead, VB6 gave the same rows.
+
+**A tick that has started reaches every listener,** and one that's dropped reaches none. The variable set last hears it first, as with any
+control's event. In HexIDE the row with `DoEvents` runs B and A inside it, before the form's handler ends, and a class can't listen to a control yet
+([#1556](https://github.com/hexide-io/HexIDE/issues/1556)).
+
 **So `Enabled = False` drops a tick that's waiting, and a new `Interval` doesn't,** even 0, which stops the Timer after that one.
 However long the handler took, one tick waits and not several: `tmrT.Interval = 0` was followed by 1.
