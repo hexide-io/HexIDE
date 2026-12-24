@@ -211,10 +211,27 @@ public sealed class CarriedFileHoverFormattingTests : IDisposable
         editor.Undo();
 
         await model!.RequestFormattingAsync(TestContext.Current.CancellationToken);
-        await client.Received(1).RequestFormattingAsync(Arg.Any<string>(), new FormattingOptions(size, spaces), Arg.Any<CancellationToken>());
+        await client.Received(1).RequestFormattingAsync(Arg.Any<string>(), new FormattingOptions(size, spaces, InsertFinalNewline: true),
+            Arg.Any<CancellationToken>());
         await model.RequestRangeFormattingAsync(new(new(0, 0), new(1, 0)), TestContext.Current.CancellationToken);
         await client.Received(1).RequestRangeFormattingAsync(Arg.Any<string>(), Arg.Any<HexIDE.Lsp.Messages.Range>(),
             new FormattingOptions(size, spaces), Arg.Any<CancellationToken>());
+    }
+
+    // #8339. The JSON server drops the last line end unless it's asked to have one.
+    [AvaloniaTheory]
+    [InlineData("{\"a\":1}\n", true)]
+    [InlineData("{\"a\":1}\r\n", true)]
+    [InlineData("{\"a\":1}", null)]
+    [InlineData("", null)]
+    public async Task Formatting_asks_to_keep_the_last_line_end_a_file_has(string text, bool? asked)
+    {
+        Show(text: text);
+
+        await model!.RequestFormattingAsync(TestContext.Current.CancellationToken);
+
+        await client.Received(1).RequestFormattingAsync(Arg.Any<string>(),
+            Arg.Is<FormattingOptions>(options => options.InsertFinalNewline == asked), Arg.Any<CancellationToken>());
     }
 
     [AvaloniaTheory]

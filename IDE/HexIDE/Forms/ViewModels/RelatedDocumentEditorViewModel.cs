@@ -91,7 +91,10 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         TextIndentation.Of(Document, settings.TabWidth) is { } own ? new(own.Size, own.Spaces) : new(settings.TabWidth, true);
     public Task<TextEdit[]> RequestFormattingAsync(CancellationToken ct = default) =>
         CanFormatDocument && DocumentUri is { } uri
-            ? lspClient.RequestFormattingAsync(uri, Formatting, ct) : Task.FromResult<TextEdit[]>([]);
+            ? lspClient.RequestFormattingAsync(uri, Formatting with { InsertFinalNewline = EndsWithALineEnd ? true : null }, ct)
+            : Task.FromResult<TextEdit[]>([]);
+    // A server may drop the file's last line end unless it's asked to have one: the JSON server does (#8339).
+    private bool EndsWithALineEnd => Document is { TextLength: > 0 } text && text.GetCharAt(text.TextLength - 1) is '\n' or '\r';
     public Task<TextEdit[]> RequestRangeFormattingAsync(HexIDE.Lsp.Messages.Range range, CancellationToken ct = default) =>
         DocumentUri is { } uri && lspClient.SupportsRangeFormatting(uri)
             ? lspClient.RequestRangeFormattingAsync(uri, range, Formatting, ct) : Task.FromResult<TextEdit[]>([]);

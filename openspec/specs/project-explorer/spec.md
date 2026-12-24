@@ -239,6 +239,10 @@ it says.
 - **WHEN** the developer formats a JSON file indented with tabs
 - **THEN** the server is asked for tabs
 
+#### Scenario: Formatting a file that ends with a newline
+- **WHEN** the developer formats a whole carried file whose last line has a line end
+- **THEN** the server is asked to leave one there, and for a file without one it's asked for nothing
+
 #### Scenario: Pasting into a tab-separated file
 - **WHEN** the developer pastes a row holding a tab into a file of tab-separated values
 - **THEN** the tab is still a tab

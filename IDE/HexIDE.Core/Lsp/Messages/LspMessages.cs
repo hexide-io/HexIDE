@@ -1021,7 +1021,9 @@ public record FormattingOptions(
     [property: JsonPropertyName("tabSize")]                int TabSize,
     [property: JsonPropertyName("insertSpaces")]           bool InsertSpaces,
     [property: JsonPropertyName("trimTrailingWhitespace")]
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? TrimTrailingWhitespace = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? TrimTrailingWhitespace = null,
+    [property: JsonPropertyName("insertFinalNewline")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? InsertFinalNewline = null);
 
 public record DocumentRangeFormattingParams(
     [property: JsonPropertyName("textDocument")] TextDocumentIdentifier TextDocument,
