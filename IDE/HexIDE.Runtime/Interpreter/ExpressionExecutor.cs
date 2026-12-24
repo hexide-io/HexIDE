@@ -1509,6 +1509,42 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     public override async Task<object?> VisitImplicitCallStmt_InStmt(VB6Parser.ImplicitCallStmt_InStmtContext context)
         => await ResolveImplicitCall(context);
 
+    /// <summary>
+    /// What a For Each walks, and whether it walks a copy, as it does an array read through an object, `For Each x In h.V` (measured,
+    /// #7998). A variable, a module's variable and a Type's field are walked themselves.
+    /// </summary>
+    internal async Task<(Vb6Value Value, bool IsCopy)> EvaluateWalked(VB6Parser.ImplicitCallStmt_InStmtContext context)
+    {
+        if (context.iCS_S_MembersCall() is not { } written)
+            return (await EvaluateValueFast(context), false);
+        IByRefTarget? field = null;
+        var value = ValueOf(await ResolveImplicitCall(context, reference => field = reference), context);
+        return (value, field is null && !NamesModuleStorage(written));
+    }
+
+    // `Module1.g`, `Module1.r.V` and `Module1.ra(0).V`: a module's variable, or a field of a Type it holds. Anything past an object
+    // isn't.
+    private bool NamesModuleStorage(VB6Parser.ICS_S_MembersCallContext written)
+    {
+        if (written.iCS_S_VariableOrProcedureCall() is not { } lead
+            || interpreter.ExecutionContext.TryInspectVariable(env, lead.GetText(), out _)
+            || !interpreter.TryResolveQualifier(lead.GetText(), currentModule, out var qualifier)
+            || qualifier.Module is not { } module)
+            return false;
+        var members = written.iCS_S_MemberCall();
+        if (!module.ModuleEnv.TryGetOwnVariableLocation(MemberName(members[0]), out var location)
+            || !interpreter.ExecutionContext.State.TryRead(location, out var held))
+            return false;
+        for (var i = 1; i < members.Length; i++)
+        {
+            if (members[i - 1].iCS_S_ProcedureOrArrayCall() is not null)
+                return i == members.Length - 1 && held.Value is VBArray array && array.ElementType == Vb6Value.ValueType.UserDefinedType;
+            if (held.Value is not VbUdt record || !record.TryGet(MemberName(members[i]), out held))
+                return false;
+        }
+        return true;
+    }
+
     public override async Task<object?> VisitICS_S_VariableOrProcedureCall(VB6Parser.ICS_S_VariableOrProcedureCallContext context)
     {
         // `c!key`, a Collection's item by key (#1471).

@@ -244,6 +244,22 @@ public class ExecutionState
     /// <summary>Whether any call is running with a ByRef parameter given a field or an element, so an array may be locked.</summary>
     public bool HasRefSlots => refSlots.Count > 0;
 
+    private int arrayEnumerations;
+
+    internal bool MayHaveLockedArrays => HasRefSlots || arrayEnumerations > 0;
+
+    internal void LockArrayForEach(VBArray array)
+    {
+        array.LockCount++;
+        arrayEnumerations++;
+    }
+
+    internal void UnlockArrayForEach(VBArray array)
+    {
+        array.LockCount--;
+        arrayEnumerations--;
+    }
+
     /// <summary>
     /// A slot that stands for <paramref name="target"/>, as a ByRef parameter's slot stands for its caller's. It is declared
     /// as the target is, so a read through it is typed or a Variant's as a read of the target is (#987), and a store converts
