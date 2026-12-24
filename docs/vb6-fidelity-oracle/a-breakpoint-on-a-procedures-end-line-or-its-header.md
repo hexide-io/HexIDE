@@ -159,3 +159,21 @@ End Sub 'L50
 - **F9 is taken on all 17,** with no message.
 
 **In HexIDE** none of the 17 breakpoints paused: the program ran to its end. A step passes over those lines too.
+
+## Ctrl+Break in a loop with nothing in it (2026-12-24, IDE, SP6)
+
+**The question.** A `Do` and a `Loop` with nothing between them run for ever. Does Ctrl+Break stop them, and on which line?
+
+**The probe.** VB6.EXE's IDE on Win10-B, driven with keys in the console session: F5, 1.5 seconds, Ctrl+Break, and a picture. One run. This is IDE behaviour, so there's no native or p-code build
+to compare.
+
+```vb
+Sub Main()
+    Dim i As Long
+    i = 1
+    Do
+    Loop
+End Sub
+```
+
+**It stopped, in break mode, with the arrow on `Loop`.** The arrow wasn't seen on `Do`, but one run can't say that it never is.
