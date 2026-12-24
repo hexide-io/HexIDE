@@ -2237,6 +2237,19 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         procedure.Declaration is VB6Parser.FunctionStmtContext && result.Value is VBArray { ObjectElementView: not null }
             ? result.AsVariant() : result;
 
+    /// <summary>
+    /// What an index on a variable raises when it holds neither an array nor an object (measured, #8052): 91 for Nothing, and 13
+    /// for Empty, Null, a missing argument, a number or a String. Null where it holds something with an answer of its own.
+    /// </summary>
+    internal static VBStandardError? IndexError(Vb6Value held)
+    {
+        if (held.Type == Vb6Value.ValueType.Nothing || held.Type == Vb6Value.ValueType.Object && held.Value is null)
+            return VBStandardError.ObjectVariableOrWithBlockVariableNotSet;
+        return held.Type.IsArray || held.Type == Vb6Value.ValueType.Object || held.Type == Vb6Value.ValueType.Control
+            || held.Type == Vb6Value.ValueType.CSharpProxyObject || held.Type == Vb6Value.ValueType.UserDefinedType
+            ? null : VBStandardError.TypeMismatch;
+    }
+
     // The call or element of `name(first group)`, with no later index groups: EvaluateProcedureOrArrayCall's single group.
     internal async Task<object?> EvaluateCallOrElement(VB6Parser.ICS_S_ProcedureOrArrayCallContext procOrArrayCall,
         VB6Parser.ArgsCallContext? argsCtx, Func<Task>? beforeLast = null)
@@ -2334,7 +2347,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         // Indexing a variable declared As Collection that holds Nothing is 91 (measured, #1471).
         if (named && maybeGroup.Type == Vb6Value.ValueType.Object && maybeGroup.Value is null
             && maybeGroup.DeclaredAs is { } declaredAs && IsCollectionType(declaredAs))
+        {
+            await EvaluateCallArgs(argsCtx, beforeLast);   // the index first (measured, #8052)
             throw new VBRunTimeException(procOrArrayCall, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+        }
         if (named && maybeGroup.Value is ControlArrayGroup group)
         {
             if (dollar)
@@ -2383,6 +2399,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             && interpreter.ExecutionContext.State.DeclaredTypeOf(scalarLocation) is { } scalarType
             && VbNumeric.IsDeclarableScalar(scalarType))
             throw new VBCompileErrorException("Expected array");
+        // Any other variable claims its name too, once the index is worked out: a local `Hex` holding Nothing comes before
+        // VBA's Hex (measured, #8052).
+        if (argsCtx is not null && named && !string.Equals(env.ReturnName, name, StringComparison.OrdinalIgnoreCase)
+            && env.TryGetVariableLocation(name, out _) && IndexError(maybeGroup) is { } indexError)
+        {
+            await EvaluateCallArgs(argsCtx, beforeLast);
+            throw new VBRunTimeException(procOrArrayCall, indexError);
+        }
 
         // In a form's own code, a member of the form (#995). A method is called: `TextWidth("abc")`. A property called with
         // arguments is VBA's function of the name only when the arguments fit it, `Left("abc", 1)`, and never a project

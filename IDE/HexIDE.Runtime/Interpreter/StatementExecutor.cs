@@ -1006,6 +1006,19 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new VBCompileErrorException($"Invalid ParamArray use ({name})");
     }
 
+    // `q(2) = 5` and `Set q(2) = o` where q holds neither an array nor an object, once the index is worked out (#8052). A
+    // name declared as a scalar type stays VB6's compile error "Expected array", and so does a Function's own name here.
+    private void RefuseIndexOnNoObject(string name, ParserRuleContext context)
+    {
+        if (!string.Equals(currentEnv.ReturnName, name, StringComparison.OrdinalIgnoreCase)
+            && currentEnv.TryGetVariableLocation(name, out var location)
+            && (currentEnv.VariantParameters.Contains(name)   // which can share a caller's scalar slot
+                || !(interpreter.ExecutionContext.State.DeclaredTypeOf(location) is { } declared && VbNumeric.IsDeclarableScalar(declared)))
+            && interpreter.ExecutionContext.TryGetVariable(currentEnv, name, out var held)
+            && ExpressionExecutor.IndexError(held) is { } error)
+            throw new VBRunTimeException(context, error);
+    }
+
     // ReDim of a name declared a scalar or an object is VB6's compile error "Expected array". One reached through an untyped
     // parameter is 13 as the statement runs, and the caller keeps its value (both measured, #7913). Raised before anything is
     // stored: storing the new array gave the variable its type's zero.
@@ -4230,6 +4243,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     context, stmtFrames, expressionExecutor, fromVariable: true);
                 return default;
             }
+            RefuseIndexOnNoObject(identifier, context);
             var indexesAsInt = await expressionExecutor.ResolveSubscripts(indexes);
 
             if (!interpreter.ExecutionContext.TryGetVariable(currentEnv, identifier, out var array))
@@ -5729,6 +5743,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // `Set c(1) = x`, a Collection's item, is 424 once the index is found (measured, #1471, #1492).
             if (await interpreter.ReadVariable(currentEnv, identifier) is (true, { Value: VbCollection heldItems } held))
                 throw heldItems.ItemAssigned(held, setIndexes, VbCollection.ItemAssignment.SetIndex);
+            RefuseIndexOnNoObject(identifier, context);
             var indexes = await expressionExecutor.ResolveSubscripts(setIndexes);
             if (!interpreter.ExecutionContext.TryGetVariable(currentEnv, identifier, out var arrayVal))
                 throw new VBRunTimeException(context, VBStandardError.ObjectRequired, "Variable " + identifier + " is not declared");
