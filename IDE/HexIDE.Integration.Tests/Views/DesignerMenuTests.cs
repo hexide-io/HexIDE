@@ -139,7 +139,9 @@ public class DesignerMenuTests
     public async System.Threading.Tasks.Task A_click_on_an_item_opens_its_code(string name, bool opens)
     {
         var bar = Items(Designed());
-        var file = Opened(bar[0]);
+        Click(bar[0]);
+        bar[0].IsSubMenuOpen.Should().BeTrue();
+        var file = Items(bar[0]);
         var item = bar.Concat(file).Concat(Opened(file[2])).Single(i => ((ComponentInstanceViewModel)i.DataContext!).Name == name);
 
         Click(item);
