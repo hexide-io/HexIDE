@@ -40,7 +40,6 @@ public class DeclarationFormBindingTests
         9 => [new("Class1", 'C', true, "Local As New "), new("Class1", 'C', true, "Module As New ")],
         15 => PatternA.Where(c => c.Early).Select(c => c with { Early = false, Detail = "ParamArray " }),
         19 => PatternA.Select(c => c with { Early = false }),
-        24 or 29 => PatternA.Where(c => c.Type is not ("Label" or "Form1")), // #3924, held by #7624.
         28 or 32 => [new("Class1", 'C', true)],
         33 => PatternA.Where(c => c.Early).SelectMany(c => new[]
         {
@@ -363,6 +362,28 @@ public class DeclarationFormBindingTests
         actual.Should().Equal("ByRef Label=True");
     }
 
+    // #7633, measured on vb6.exe SP6, native and p-code (2026-12-21): a Variant holding a copy of each array.
+    [AvaloniaTheory]
+    [InlineData("Class1", "New Class1", "Object()=8201")]
+    [InlineData("Object", "New Class1", "Object()=8201")]
+    [InlineData("Label", "Form1.Label1", "Object()=8201")]
+    [InlineData("Control", "Form1.Label1", "Object()=8201")]
+    [InlineData("Collection", "New Collection", "Object()=8201")]
+    [InlineData("Form", "Form1", "Object()=8201")]
+    [InlineData("Form1", "Form1", "Object()=8201")]
+    [InlineData("Label", "", "Object()=8201")]
+    [InlineData("Variant", "Form1.Label1", "Variant()=8204")]
+    public async Task TypeName_and_VarType_of_a_Variant_holding_an_object_array(string type, string element, string expected)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Dim s(0) As {type}, x As Variant
+            {(element.Length == 0 ? "" : $"Set s(0) = {element}")}
+            x = s
+            Debug.Print TypeName(x) & "=" & VarType(x)
+            """, withClass: true);
+        actual.Should().Equal(expected);
+    }
+
     // #7539, round 11, Table 2 (2026-12-22, vb6.exe SP6, native and p-code).
     [AvaloniaTheory]
     [InlineData("field")]
@@ -512,5 +533,218 @@ public class DeclarationFormBindingTests
         public Task<MessageBoxResult> MsgBox(string text, string? caption, MessageBoxButtons buttons, MessageBoxIcon icon) =>
             Task.FromResult(default(MessageBoxResult));
         public Task<string?> InputBox(string text, string? caption, string? defaultText) => Task.FromResult<string?>(null);
+    }
+
+    // The two probes of the 2026-12-21 and 2026-12-22 pages: early-bound reads give "True else", late-bound "False match".
+    private static string Binding(string expression) => $"""
+        Dim v, less, chosen
+        v = 9
+        On Error Resume Next
+        less = ({expression} < v)
+        Select Case {expression}
+            Case Is > 9: chosen = "match"
+            Case Else: chosen = "else"
+        End Select
+        If Err.Number = 0 Then Debug.Print CStr(less) & " " & chosen Else Debug.Print "error " & CStr(Err.Number)
+        """;
+
+    private static string Bound(bool early) => early ? "True else" : "False match";
+
+    // #7624 row 5, and Label's Tag beside it on the oracle page (2026-12-21 18:07Z, vb6.exe SP6, native and p-code).
+    [AvaloniaTheory]
+    [InlineData("Form1.Combo1, \"List\", 3, 0")]
+    [InlineData("Form1.List1, \"List\", 3, 0")]
+    [InlineData("Form1.Label1, \"Tag\", 3")]
+    public async Task CallByName_with_call_type_3_reads_a_control_late(string arguments)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Form1.Combo1.AddItem "10"
+            Form1.List1.AddItem "10"
+            Form1.Label1.Tag = "10"
+            {Binding($"CallByName({arguments})")}
+            """);
+        actual.Should().Equal(Bound(early: false));
+    }
+
+    // #7677's comment (2026-12-22, vb6.exe SP6, native and p-code): 3 reads as VbGet does.
+    [AvaloniaTheory]
+    [InlineData("VbGet")]
+    [InlineData("3")]
+    public async Task CallByName_reads_a_class_field_late(string callType)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Dim c As Class1
+            Set c = New Class1
+            c.N = 5
+            {Report("field", $"CallByName(c, \"N\", {callType}) * 7000")}
+            """, withClass: true);
+        actual.Should().Equal("field=35000");
+    }
+
+    // #7624 rows 6 and 7 (2026-12-21 18:07Z, vb6.exe SP6, native and p-code). The scalar Form1 field and the nested Label
+    // field are cells of Member_reads_follow_the_declaration, forms 24 and 29.
+    [AvaloniaTheory]
+    [InlineData("lb As Label", "lb", "Form1.Controls(\"Label1\")", ".Tag", "Label", true)]
+    [InlineData("cb As ComboBox", "cb", "Form1.Controls(\"Combo1\")", ".List(0)", "ComboBox", true)]
+    [InlineData("c As Control", "c", "Form1.Label1", ".Tag", "Label", false)]
+    [InlineData("vc(0) As VB.Control", "vc(0)", "Form1.Label1", ".Tag", "Label", false)]
+    [InlineData("vl(0) As VB.Label", "vl(0)", "Form1.Controls(\"Label1\")", ".Tag", "Label", true)]
+    public async Task A_control_class_field_of_a_Type_binds_by_its_declaration(
+        string declaration, string field, string source, string member, string typeName, bool early)
+    {
+        foreach (var tag in new[] { "\"10\"", "10" })
+        {
+            var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+                Form1.Label1.Tag = {tag}
+                Form1.Combo1.AddItem "10"
+                Dim hl As HL
+                Set hl.{field} = {source}
+                Debug.Print TypeName(hl.{field})
+                {Binding($"hl.{field}{member}")}
+                """, declarations: $"Private Type HL\n{declaration}\nEnd Type");
+            actual.Should().Equal([typeName, Bound(early)], "Tag = {0}", tag);
+        }
+    }
+
+    // a-type-field-that-holds-an-object.md, "Fields of every other control class, and of a form" (2026-12-22, #3924).
+    [AvaloniaTheory]
+    [InlineData("CheckBox")]
+    [InlineData("CommandButton")]
+    [InlineData("Data")]
+    [InlineData("DirListBox")]
+    [InlineData("DriveListBox")]
+    [InlineData("FileListBox")]
+    [InlineData("Frame")]
+    [InlineData("HScrollBar")]
+    [InlineData("Image")]
+    [InlineData("Line")]
+    [InlineData("ListBox")]
+    [InlineData("Menu")]
+    [InlineData("OptionButton")]
+    [InlineData("PictureBox")]
+    [InlineData("Shape")]
+    [InlineData("Timer")]
+    [InlineData("VScrollBar")]
+    [InlineData("VB.CheckBox")]
+    [InlineData("StdFont")]
+    public async Task A_Type_field_refuses_an_object_of_another_class(string type)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe("""
+            Dim hl As HL, o As Object
+            On Error Resume Next
+            Set o = Form1.Label1
+            Set hl.x = o
+            Debug.Print Err.Number & " " & (hl.x Is Nothing)
+            Err.Clear
+            Set o = New Collection
+            Set hl.x = o
+            Debug.Print Err.Number & " " & (hl.x Is Nothing)
+            Err.Clear
+            Set o = Form1
+            Set hl.x = o
+            Debug.Print Err.Number & " " & (hl.x Is Nothing)
+            """, declarations: $"Private Type HL\nx As {type}\nEnd Type");
+        actual.Should().Equal("13 True", "13 True", "13 True");
+    }
+
+    // The same section: what the field takes, and that it reads early.
+    [AvaloniaTheory]
+    [InlineData("CheckBox")]
+    [InlineData("CommandButton")]
+    [InlineData("ListBox")]
+    [InlineData("PictureBox")]
+    [InlineData("Timer")]
+    [InlineData("VB.CheckBox")]
+    public async Task A_control_class_field_of_a_Type_holds_a_control_added_at_run_time(string type)
+    {
+        var name = type.Replace("VB.", "");
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Dim hl As HL
+            Set hl.x = Form1.Controls.Add("VB.{name}", "Added")
+            hl.x.Tag = "10"
+            Debug.Print TypeName(hl.x)
+            {Binding("hl.x.Tag")}
+            """, declarations: $"Private Type HL\nx As {type}\nEnd Type");
+        actual.Should().Equal(name, Bound(early: true));
+    }
+
+    // The same section, for a form: As Form1 takes only its own form, and As VB.Form any form.
+    [AvaloniaTheory]
+    [InlineData("x As Form1", "x")]
+    [InlineData("x As VB.Form", "x")]
+    [InlineData("x(0) As VB.Form", "x(0)")]
+    public async Task A_form_field_of_a_Type_refuses_what_is_not_a_form(string declaration, string field)
+    {
+        var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+            Dim hl As HL, o As Object
+            On Error Resume Next
+            Set hl.{field} = Form1
+            Set o = New StdFont
+            Set hl.{field} = o
+            Debug.Print Err.Number & " " & TypeName(hl.{field})
+            Err.Clear
+            Set o = New Collection
+            Set hl.{field} = o
+            Debug.Print Err.Number & " " & TypeName(hl.{field})
+            Err.Clear
+            Set o = Form1.Label1
+            Set hl.{field} = o
+            Debug.Print Err.Number & " " & TypeName(hl.{field})
+            """, declarations: $"Private Type HL\n{declaration}\nEnd Type");
+        actual.Should().Equal("13 Form1", "13 Form1", "13 Form1");
+    }
+
+    [AvaloniaFact]
+    public async Task An_OLE_field_of_a_Type_still_refuses()
+    {
+        var run = () => PropertyAssignmentTests.RunBindingProbe(
+            "Dim hl As HL\nDebug.Print \"ran\"", declarations: "Private Type HL\nx As OLE\nEnd Type");
+
+        await run.Should().ThrowAsync<Exception>().WithMessage("*#3924*");
+    }
+
+    // #7677 item 1 (2026-12-22 04:1xZ, vb6.exe SP6, native and p-code).
+    [AvaloniaTheory]
+    [InlineData("Form", "Label1", false)]
+    [InlineData("Form", "AliasLabel", false)]
+    [InlineData("Form", "AL", false)]
+    [InlineData("Form1", "AliasLabel", true)]
+    [InlineData("Form1", "AL", true)]
+    [InlineData("Form1", "ALO", false)]
+    public async Task A_forms_own_member_binds_by_the_reference_it_is_read_through(string declaredAs, string member, bool early)
+    {
+        foreach (var tag in new[] { "\"10\"", "10" })
+        {
+            var actual = await PropertyAssignmentTests.RunBindingProbe($"""
+                Form1.Label1.Tag = {tag}
+                Set Form1.AliasLabel = Form1.Label1
+                Dim f As {declaredAs}
+                Set f = Form1
+                {Binding($"f.{member}.Tag")}
+                """, formCode: """
+                Public AliasLabel As Label
+                Public Property Get AL() As Label
+                    Set AL = Label1
+                End Property
+                Public Property Get ALO() As Object
+                    Set ALO = Label1
+                End Property
+                """);
+            actual.Should().Equal([Bound(early)], "Tag = {0}", tag);
+        }
+    }
+
+    // #7617, listed on #7677 too (2026-12-22 08:3xZ, vb6.exe SP6, native and p-code).
+    [AvaloniaTheory]
+    [InlineData("\"10\"", false)]
+    [InlineData("10", false)]
+    [InlineData("\"10\"", true)]
+    [InlineData("10", true)]
+    public async Task A_bang_on_a_forms_Controls_in_a_chain_reads_late(string tag, bool inForm)
+    {
+        var form = inForm ? "Me" : "Form1";
+        var actual = await PropertyAssignmentTests.RunBindingProbe(
+            $"{form}.Label1.Tag = {tag}\n{Binding($"{form}.Controls!Label1.Tag")}", inForm: inForm);
+        actual.Should().Equal(Bound(early: false));
     }
 }

@@ -102,7 +102,7 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
                 return new Vb6Value(new VbCollectionEnumerator(this));
             case "count":
                 ArgumentCount(args, 0, 0);
-                return new Vb6Value((long)items.Count);
+                return new Vb6Value((long)items.Count).AsFixedType();
             default:
                 // Measured: an unknown member is 438 at run time, even through a variable declared As Collection.
                 throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);

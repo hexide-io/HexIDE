@@ -22,5 +22,5 @@ code page, not a `?` for every character the code page lacks.
 
 `VbFiles.Ansi()` is the code page's own encoding, cloned so that only its decoder fallback is replaced. Its encoder keeps
 the table's best fit. Before, both directions had a `?` replacement, so every character 1252 lacked was written as `?`.
-`Line Input #` reads as before. `Write #` is not implemented yet ([#1521](https://github.com/hexide-io/HexIDE/issues/1521)), so only its measurement is recorded.
+`Line Input #` reads as before. `Write #` runs since [#1521](https://github.com/hexide-io/HexIDE/issues/1521), and writes the row above.
 
