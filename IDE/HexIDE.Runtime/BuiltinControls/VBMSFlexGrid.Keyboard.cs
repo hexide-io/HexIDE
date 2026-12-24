@@ -11,10 +11,15 @@ namespace HexIDE.Runtime.BuiltinControls;
 
 public sealed partial class VBMSFlexGrid
 {
+    internal int? SynthesizedKeyAscii { get; set; }
+
+    internal static bool IsNavigationKey(Key key) =>
+        key is Key.Down or Key.Up or Key.Left or Key.Right or Key.Home or Key.End or Key.PageDown or Key.PageUp;
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Handled || !ReferenceEquals(e.Source, this) || e.Key == Key.Tab) return;
+        if (e.Handled || !ReferenceEquals(e.Source, this) || !IsNavigationKey(e.Key)) return;
         try { TakeKey(e); }
         catch (NotImplementedException error)
         {
@@ -25,17 +30,6 @@ public sealed partial class VBMSFlexGrid
 
     private void TakeKey(KeyEventArgs e)
     {
-        var navigation = e.Key is Key.Down or Key.Up or Key.Left or Key.Right or Key.Home or Key.End or Key.PageDown or Key.PageUp;
-        if (!navigation)
-        {
-            if (e.Key is Key.Enter or Key.A && e.KeyModifiers == KeyModifiers.None)
-            {
-                RaiseKey(ComponentBaseClass.KeyDownEvent, e.Key == Key.Enter ? 13 : 65, 0);
-                if (e.Key == Key.Enter) RaiseKey(ComponentBaseClass.KeyPressEvent, 13);
-                e.Handled = true;
-            }
-            return;
-        }
         var extend = e.KeyModifiers == KeyModifiers.Shift
             || e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key is Key.Home or Key.End;
         var control = (e.KeyModifiers == KeyModifiers.Control || e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
@@ -105,26 +99,10 @@ public sealed partial class VBMSFlexGrid
             (Key.PageDown, KeyModifiers.None) => 34,
             (Key.Down, KeyModifiers.Shift) => 40,
             (Key.Right, KeyModifiers.Shift) => 39,
-            (Key.Enter, KeyModifiers.None) => 13,
-            (Key.A, KeyModifiers.None) => 65,
             _ => 0,
         };
         if (code == 0) return;
         RaiseKey(ComponentBaseClass.KeyUpEvent, code, e.KeyModifiers == KeyModifiers.Shift ? 1 : e.KeyModifiers == KeyModifiers.Control ? 2 : 0);
-        e.Handled = true;
-    }
-
-    protected override void OnTextInput(TextInputEventArgs e)
-    {
-        base.OnTextInput(e);
-        if (e.Handled || !ReferenceEquals(e.Source, this)) return;
-        if (e.Text is not ("a" or "\r"))
-        {
-            e.Handled = true;
-            RefuseInput(FlexGridMembers.Refused("keyboard text input"));
-            return;
-        }
-        if (e.Text == "a") RaiseKey(ComponentBaseClass.KeyPressEvent, e.Text[0]);
         e.Handled = true;
     }
 

@@ -770,7 +770,7 @@ public class VBLoader
     // Parse a control's VB6 `Index` off its preserved raw property lines (Index isn't a modelled PropertyClass in
     // Phase 1 — see the control-arrays ROADMAP entry). Anchored on the exact name "Index" so "TabIndex"/"ListIndex"
     // never match.
-    private static bool TryParseControlArrayIndex(ComponentInstance component, out int index)
+    internal static bool TryParseControlArrayIndex(ComponentInstance component, out int index)
     {
         foreach (var raw in component.UnknownRawPropertyLines)
         {
