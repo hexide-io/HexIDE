@@ -14,6 +14,7 @@ using Avalonia.Labs.Input;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.CodeCompletion;
 using AvaloniaEdit.Document;
@@ -128,9 +129,12 @@ public partial class CodeEditorView : UserControl
     private readonly CodeEditorView? _splitOwner;
     private CodeEditorView? _secondPane;
     private CodeEditorView? _activePane;
-    // Only the focused pane exchanges navigation with the shared view model.
-    private bool IsActivePane => (_splitOwner ?? this)._activePane is null ||
-                                 ReferenceEquals((_splitOwner ?? this)._activePane, this);
+    // Only the focused pane exchanges navigation with the shared view model, and only while it's on the screen. As a run lays the
+    // panes out again, Dock shows extra views of the code for a moment. They stay on the document, where their carets go on moving
+    // with the text, and what they wrote back sent the caret of the view being typed in to where it was as the run started (#8517).
+    private bool IsActivePane => this.IsAttachedToVisualTree()
+                                 && ((_splitOwner ?? this)._activePane is null ||
+                                     ReferenceEquals((_splitOwner ?? this)._activePane, this));
 
     /// <summary>
     /// The text area navigation moves: the pane that last had focus, or the only one. Whatever gives this window keyboard
