@@ -651,9 +651,11 @@ jobs:
       # Keep 40 minutes pending the macOS measurement. The step's minutes cover build, run, timeout and dump: 70, not 50,
       # because macOS on Intel ran this suite in 45 minutes on a healthy run, and its build sat inside the same 50
       # (2026-11-23, #5564). A hang still ends at the 40 quiet minutes above, so the cap is only the backstop.
+      # 100, not 70: on macOS the step took 41 to 69 minutes in six runs on main on 2026-12-23 and 24, and batch 811 ran out
+      # of time at 70 with no test failing. A mitigation: #8421 asks why it has grown.
       - name: Run ViewModel Tests
         id: viewmodel
-        timeout-minutes: 70
+        timeout-minutes: 100
         env:
           HEXIDE_REQUIRE_FOREIGN_LSP: '1'
           HEXIDE_FOREIGN_LSP_NO_PATH: '1'
