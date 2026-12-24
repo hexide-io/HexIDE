@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform;
@@ -233,7 +235,42 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
     {
         owner ??= GetTopWindow(desktop);
         return await HoldDesktopWindows(desktop,
-            () => ShowDesktopMessageBox(desktop, text, caption ?? Distribution.DisplayName, buttons, icon, owner));
+            () => ShowDesktopMessageBox(desktop, text, caption ?? Distribution.DisplayName, buttons, icon, owner,
+                prepare: IgnoreKeysTypedOn));
+    }
+
+    /// <summary>The clock <see cref="IgnoreKeysTypedOn"/> goes by; for tests.</summary>
+    internal Func<long> Milliseconds { get; init; } = () => Environment.TickCount64;
+
+    /// <summary>
+    /// Keeps a question that opens while somebody is typing from being answered by the rest of what they type: a space pressed its
+    /// OK, which ended a paused run (#8414). A key answers once a second has gone by without one, and one held down since before
+    /// that has to be let go of first.
+    /// </summary>
+    private void IgnoreKeysTypedOn(Window box)
+    {
+        const long Pause = 1000;   // a held key repeats within it, and 12 words a minute leaves less between two keys
+        var last = Milliseconds();
+        HashSet<Key> down = [];
+        // Handled ones too: KeyUpCommit takes Enter and Escape as they go down, and sends them on again as they come up.
+        box.AddHandler(InputElement.KeyDownEvent, OnDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+        box.AddHandler(InputElement.KeyUpEvent, OnUp, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        void OnDown(object? sender, KeyEventArgs e)
+        {
+            var now = Milliseconds();
+            if (now - last >= Pause && !down.Contains(e.Key))
+            {
+                box.RemoveHandler(InputElement.KeyDownEvent, OnDown);
+                box.RemoveHandler(InputElement.KeyUpEvent, OnUp);
+                return;
+            }
+            last = now;
+            down.Add(e.Key);
+            e.Handled = true;
+        }
+
+        void OnUp(object? sender, KeyEventArgs e) => down.Remove(e.Key);
     }
 
     private static async Task<T> HoldDesktopWindows<T>(IClassicDesktopStyleApplicationLifetime desktop, Func<Task<T>> show)
@@ -299,7 +336,7 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
     private static int DefaultButtonOf(MessageBoxLayout layout) => layout.HasFlag(MessageBoxLayout.SecondButtonDefault) ? 1 : 0;
 
     private Task<MessageBoxResult> ShowDesktopMessageBox(IClassicDesktopStyleApplicationLifetime desktop, string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon, Window? owner,
-        MessageBoxLayout layout = MessageBoxLayout.None)
+        MessageBoxLayout layout = MessageBoxLayout.None, Action<Window>? prepare = null)
     {
         var messageBox = new MessageBox
         {
@@ -307,6 +344,7 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
             IsSecurityPrompt = layout.HasFlag(MessageBoxLayout.SecurityPrompt),
         };
         var window = MakeDialogWindow(caption, messageBox);
+        prepare?.Invoke(window);
         return messageBox.ShowAndWait(window, owner ?? GetTopWindow(desktop));
     }
 
