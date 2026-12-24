@@ -38,8 +38,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     // Each For statement's limit and step as this activation last evaluated them: VB6's loop state, kept per call and zero
     // at its start. Only a For whose header raised under Resume Next ever reads them (see RunUninitialisedFor).
-    private Dictionary<VB6Parser.ForNextStmtContext, (double Limit, double Step)>? loopState;
-    private Dictionary<VB6Parser.ForNextStmtContext, (double Limit, double Step)> forState => loopState ??= new();
+    private Dictionary<VB6Parser.ForNextStmtContext, (double Limit, double Step, Vb6Value.ValueType? Type)>? loopState;
+    private Dictionary<VB6Parser.ForNextStmtContext, (double Limit, double Step, Vb6Value.ValueType? Type)> forState => loopState ??= new();
 
     private VB6Parser.ForEachStmtContext? uninitialisedForEach;
 
@@ -1977,8 +1977,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new NotImplementedException("asTypeClause not implemented");
         // Start, limit and step, in that order, each converted into the counter's type as soon as it is evaluated, so one
         // that raises, an overflow among them, stops the rest (measured: a Byte counter's `Step -1` is 6, and `1 To 2.5`
-        // is `1 To 2` for an Integer one). The limit and step are kept as this activation's loop state (forState). With
-        // no Step clause the step is 1, and is kept as if it had been evaluated.
+        // is `1 To 2` for an Integer one). The limit and step are kept as this activation's loop state (forState), both once the
+        // whole header has been worked out, as p-code keeps them (#8420). With no Step clause the step is 1.
         var counterType = counter is not null && currentEnv.TryGetVariableLocation(variable, out var counterLoc)
             ? interpreter.ExecutionContext.State.DeclaredTypeOf(counterLoc)
             : null;
@@ -1996,12 +1996,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBCompileErrorException("Type mismatch");
             if (counterType == Vb6Value.ValueType.LongLong)
                 throw new NotImplementedException("A LongLong For counter is unmeasured (#1548)");
-            from = await ForBound(context.valueStmt(0), context, counterType);
-            to = await ForBound(context.valueStmt(1), context, counterType);
-            state.Limit = ForNumber(to);
-            forState[context] = state;
-            step = context.valueStmt(2) is { } stepStmt ? await ForBound(stepStmt, context, counterType) : new Vb6Value(1);
-            state.Step = ForNumber(step);
+            if (counterType is null)
+                (from, to, step, state.Type) = await VariantForHeader(context, variable, field);
+            else
+            {
+                from = await ForBound(context.valueStmt(0), context, counterType);
+                to = await ForBound(context.valueStmt(1), context, counterType);
+                step = context.valueStmt(2) is { } stepStmt ? await ForBound(stepStmt, context, counterType) : new Vb6Value(1);
+            }
+            (state.Limit, state.Step) = (ForNumber(to), ForNumber(step));
             forState[context] = state;
         }
         catch (VBRunTimeException ex) when (ResumesNext)
@@ -2015,12 +2018,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw;
         }
 
-        if (resolveCounter is null && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, variable, out _))
-            AllocImplicitVariant(variable);
-
         if (counterType is null || SteppedInItsType(counterType))
         {
-            var type = counterType ?? ForVariantType(from, to, context.valueStmt(2) is null ? null : (Vb6Value?)step, context);
+            var type = counterType ?? state.Type!;
             return await RunForInType(context, variable, field, resolveCounter, type, from, to, step, variant: counterType is null);
         }
 
@@ -2037,6 +2037,42 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // oracle (0 To 10 Step 3 → 12; empty 1 To 3 → 4). An empty body still counts.
         StoreForCounter(variable, field, ForCounterValue(fromL));
         return await RunIntegralFor(context, variable, resolveCounter, fromL, toL, stepL, atBody: false);
+    }
+
+    /// <summary>
+    /// The header of a loop whose counter is a Variant. VB6 works out the start, the limit and the step, and from them the loop's type.
+    /// Then it stores the start, and only then takes the other two as numbers. So a limit or a step that is the counter itself is the
+    /// start, <c>For v = 1 To v</c> runs once, and one that is no number raises 13 with the start already stored (measured, #8420).
+    /// </summary>
+    private async Task<(Vb6Value From, Vb6Value To, Vb6Value Step, Vb6Value.ValueType Type)> VariantForHeader(
+        VB6Parser.ForNextStmtContext context, string variable, IByRefTarget? field)
+    {
+        if (field is null && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, variable, out _))
+            AllocImplicitVariant(variable);
+        var from = await ForBound(context.valueStmt(0), context, counterType: null);
+        var to = await ForOperand(context.valueStmt(1), context);
+        var step = context.valueStmt(2) is { } given ? await ForOperand(given, context) : (Vb6Value?)null;
+        var type = ForVariantType(from, to, step, context);
+        var start = VbNumeric.Narrow(from, type, context).AsVariantSubtype();
+        StoreForCounter(variable, field, start);
+        to = IsForCounter(context.valueStmt(1), context, variable, field) ? start : ForOperandAsNumber(to, context);
+        if (step is { } by)
+            step = IsForCounter(context.valueStmt(2), context, variable, field) ? start : ForOperandAsNumber(by, context);
+        return (from, to, step ?? new Vb6Value(1), type);
+    }
+
+    // Whether a limit or a step is the loop's own counter: by its name or another for the same variable, in brackets or not.
+    private bool IsForCounter(VB6Parser.ValueStmtContext bound, VB6Parser.ForNextStmtContext context, string variable, IByRefTarget? field)
+    {
+        while (bound is VB6Parser.VsStructContext { } bracketed && bracketed.valueStmt() is [var inner])
+            bound = inner;
+        if (bound is not VB6Parser.VsICSContext)
+            return false;
+        var name = bound.GetText();
+        if (field is null)
+            return currentEnv.TryGetVariableLocation(name, out var slot) && currentEnv.TryGetVariableLocation(variable, out var own) && slot == own;
+        var counter = context.withForCounter()?.GetText() ?? context.qualifiedForCounter()?.GetText() ?? context.indexedCounter?.GetText();
+        return name.Equals(counter, StringComparison.OrdinalIgnoreCase);
     }
 
     private UdtFieldRef QualifiedForCounter(VB6Parser.QualifiedForCounterContext context, VB6Parser.QualifiedForCounterContext? next)
@@ -2473,9 +2509,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return step is { } s ? ForSumType(type, ForOperandType(s.Type), context) : type;
     }
 
-    // A String bound reaches here already read as a Double (ForBound).
     private static Vb6Value.ValueType ForOperandType(Vb6Value.ValueType t) =>
-        t == Vb6Value.ValueType.Boolean || t == Vb6Value.ValueType.EmptyVariant ? Vb6Value.ValueType.Integer : t;
+        t == Vb6Value.ValueType.Boolean || t == Vb6Value.ValueType.EmptyVariant ? Vb6Value.ValueType.Integer
+        : t == Vb6Value.ValueType.String ? Vb6Value.ValueType.Double : t;
 
     // The result table of + for two numeric types (docs/vb6-fidelity-oracle/verified-findings.md, "+ and -"): the wider of the two, except that
     // a Long beside a Single is a Double. A Date beside any number is a Date. A Date beside a Decimal was not measured.
@@ -2508,25 +2544,31 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// counts 1, 1.5 and 2 as Doubles). Anything that is not a number is 13.</summary>
     private async Task<Vb6Value> ForBound(VB6Parser.ValueStmtContext bound, VB6Parser.ForNextStmtContext context, Vb6Value.ValueType? counterType)
     {
+        if (counterType is not { } type || !VbNumeric.IsCoreNumeric(type) && type != Vb6Value.ValueType.Date)
+            return ForOperandAsNumber(await ForOperand(bound, context), context);
+        return VbNumeric.CoerceOnStore(await expressionExecutor.EvaluateScalarFast(bound), type, context);
+    }
+
+    // A bound that the loop's type can be told from: a number, or a String, which counts as a Double whatever it spells.
+    private async Task<Vb6Value> ForOperand(VB6Parser.ValueStmtContext bound, VB6Parser.ForNextStmtContext context)
+    {
         var value = await expressionExecutor.EvaluateScalarFast(bound);
-        if (counterType is { } type && (VbNumeric.IsCoreNumeric(type) || type == Vb6Value.ValueType.Date))
-            return VbNumeric.CoerceOnStore(value, type, context);
-        if (value.Type == Vb6Value.ValueType.String)
-        {
-            try
-            {
-                return new Vb6Value(VB6BuiltIns.ToNum(value));
-            }
-            catch (VBRunTimeException e)
-            {
-                throw new VBRunTimeException(context, e.Error);
-            }
-        }
-        if (value.Type == Vb6Value.ValueType.Boolean || value.Type == Vb6Value.ValueType.EmptyVariant)
+        return value.Type == Vb6Value.ValueType.String || value.Type == Vb6Value.ValueType.Boolean || value.Type == Vb6Value.ValueType.EmptyVariant
+            || Vb6Value.TryNumericToDouble(value, out _) ? value : throw new VBRunTimeException(context, value.IsNull ? VBStandardError.InvalidUseOfNull : VBStandardError.TypeMismatch);
+    }
+
+    private static Vb6Value ForOperandAsNumber(Vb6Value value, VB6Parser.ForNextStmtContext context)
+    {
+        if (value.Type != Vb6Value.ValueType.String)
             return value;
-        return Vb6Value.TryNumericToDouble(value, out _)
-            ? value
-            : throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+        try
+        {
+            return new Vb6Value(VB6BuiltIns.ToNum(value));
+        }
+        catch (VBRunTimeException e)
+        {
+            throw new VBRunTimeException(context, e.Error);
+        }
     }
 
     // A bound as a number, for the loop state a header that raised steps by: a Boolean as -1 or 0, Empty as 0, a Date as
@@ -2564,12 +2606,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// </para>
     /// </summary>
     private async Task<ControlFlow> RunUninitialisedFor(VB6Parser.ForNextStmtContext context, string counter,
-        Func<Task<IByRefTarget>>? resolveCounter, Vb6Value.ValueType? counterType, (double Limit, double Step) state,
+        Func<Task<IByRefTarget>>? resolveCounter, Vb6Value.ValueType? counterType, (double Limit, double Step, Vb6Value.ValueType? Type) state,
         bool atNext = false)
     {
         var block = context.block();
         Func<Task<ControlFlow>> resumeLoop = () => RunUninitialisedFor(context, counter, resolveCounter, counterType, state);
-        var (limit, lastStep) = state;
+        var (limit, lastStep, lastType) = state;
         while (true)
         {
             // The body may be empty, and a Step 0 loop then has no statement of its own at which an abort can reach it.
@@ -2586,7 +2628,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             try
             {
                 var field = resolveCounter is null ? null : await resolveCounter();
-                if ((field is null ? counterType : field.DeclaredType) is not { } type)
+                var declared = field is null ? counterType : field.DeclaredType;
+                // A Variant counter goes on as the loop before left it, where there was one (measured, #8420).
+                if ((declared ?? lastType) is not { } type)
                     throw new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized);
 
                 // In p-code a header that raised still steps by 1 when there is no Step clause, but only for an Integer or
@@ -2594,13 +2638,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 var impliedStep = context.valueStmt(2) is null
                     && (type == Vb6Value.ValueType.Integer || type == Vb6Value.ValueType.Long);
                 var step = impliedStep ? 1 : lastStep;
-                if (SteppedInItsType(type))
+                if (declared is null || SteppedInItsType(type))
                 {
                     // A Single, Double, Currency or Date counter steps in its own type, as an evaluated header's does (#983).
                     var limitValue = VbNumeric.Narrow(new Vb6Value(limit), type, context);
                     var stepValue = VbNumeric.Narrow(new Vb6Value(step), type, context);
                     TryReadForCounter(counter, field, out var held);
-                    var (stored, tested) = ForNextValue(VbNumeric.Narrow(held, type, context), stepValue, context);
+                    var (stored, tested) = declared is null
+                        ? ForNextValue(VariantForCounter(held, context), stepValue.AsVariantSubtype(), context)
+                        : ForNextValue(VbNumeric.Narrow(held, type, context), stepValue, context);
                     StoreForCounter(counter, field, stored, context);
                     var order = VbNumeric.CompareNumbers(tested, limitValue, context);
                     if (step >= 0 ? order > 0 : order < 0)
