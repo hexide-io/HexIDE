@@ -1,5 +1,3 @@
-using HexIDE.Runtime.Interpreter;
-
 namespace HexIDE.Runtime.Tests;
 
 // Measured native and p-code logs: https://github.com/hexide-io/HexIDE/issues/4599;
@@ -22,6 +20,16 @@ public class WithNewTests : BaseVBTestFixture
         AssertDebugLog(["initialize", "inside, X 5", "terminate", "after"]);
     }
 
+    // The object goes at End With, as measured above. That a single-line If changes nothing is reasoned, not measured.
+    [Theory]
+    [InlineData("If True Then With New Class1: .X = 5: End With: Debug.Print \"after\"")]
+    [InlineData("If False Then Else With New Class1: .X = 5: End With: Debug.Print \"after\"")]
+    public async Task WithNewClass_InASingleLineIf_TerminatesAtEndWith(string statement)
+    {
+        await RunClasses($"Test\nSub Test()\n{statement}\nEnd Sub\n", ("Class1", Class1));
+        AssertDebugLog(["initialize", "terminate", "after"]);
+    }
+
     [Fact]
     public async Task WithNewClass_RetainedReferenceSurvivesEndWith()
     {
@@ -30,15 +38,6 @@ public class WithNewTests : BaseVBTestFixture
             "Set keep = .Self\nEnd With\nDebug.Print \"\" & keep.X\nSet keep = Nothing\nEnd Sub\n",
             ("Class1", Class1));
         AssertDebugLog(["initialize", "0", "terminate"]);
-    }
-
-    [Fact]
-    public async Task WithNewForm_RefusesNamingTheUnmeasuredLifetime()
-    {
-        var interpreter = new BasicInterpreter(new MockStdLib(debug), context, rootEnv,
-            "Main\nSub Main()\nWith New Form2\nEnd With\nEnd Sub\n", formModules: [("Form2", "")]);
-        var run = () => interpreter.Execute();
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("With New Form2*#7121*");
     }
 
     [Fact]

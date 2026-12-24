@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} pot estar malmès. La versió anterior es conserva com a {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "No s'ha trobat VB6.EXE. Instal·leu VB6 a la ubicació per defecte o establiu la variable d'entorn VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "La compilació ha fallat",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} incrementa el número de versió a cada compilació, de manera que VB6 el compila a partir dels fitxers desats, sense aquests canvis no desats: {1}\n\nVoleu compilar a partir dels fitxers desats?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Cal desar el projecte al disc abans de compilar-lo amb VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "La compilació amb VB6 ha fallat sense produir cap sortida. Comproveu que el fitxer de projecte sigui vàlid.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE ha aturat la compilació de VB6 després de 180 segons. Pot ser que vb6.exe estigués esperant un quadre de diàleg.",
@@ -149,6 +150,7 @@
     "Str.PropDesc.UseMaskColor": "Si s'utilitza el color de màscara.",
     "Str.PropDesc.Index": "Índex de l’element de la matriu de controls, o buit per a un control simple.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland requeria Wayland natiu, però no s’ha pogut accedir a cap pantalla Wayland: {0}. Establiu HEXIDE_PLATFORM a x11 o auto, o suprimiu la variable.",
-    "Str.Standalone.DownloadedCodeRefused": "El codi d'aquest projecte prové de fora d'aquest ordinador, així que no s'executa aquí: {0}. Per executar-lo igualment, inicieu HexIDE.Standalone amb --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "El codi d'aquest projecte prové de fora d'aquest ordinador, així que no s'executa aquí: {0}. Per executar-lo igualment, inicieu HexIDE.Standalone amb --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

@@ -215,6 +215,15 @@ public sealed record ToolchainBuildRequest(ProjectDefinition Project, string Pro
     /// any refuses to build a project file that holds others.
     /// </summary>
     public IReadOnlyList<string> AgreedSwitches { get; init; } = [];
+
+    /// <summary>
+    /// When <see cref="ProjectFile"/> is a copy holding work not yet saved (#749), each file it names in place of a member's own:
+    /// the copied file's full path, looked up without case, and the member's own file. A diagnostic in a copied file is that
+    /// member's, so a toolchain reports it in the member's own document. Empty otherwise, and without a member that has no
+    /// file of its own.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> CopiedMembers { get; init; } =
+        System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty;
 }
 
 /// <summary>What one build did (#6812).</summary>

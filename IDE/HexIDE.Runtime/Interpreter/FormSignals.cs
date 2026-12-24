@@ -80,6 +80,8 @@ public interface IFormProgram
     /// </summary>
     Task<VbObject> MakeInstance(ModuleInfo form, Action<VbObject>? publish = null);
 
+    internal bool IsMdiChild(ModuleInfo form) => false;
+
     /// <summary>Release an instance's window once its last reference has gone.</summary>
     void Terminated(VbObject form);
 

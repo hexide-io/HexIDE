@@ -52,7 +52,7 @@ internal static class HeadlessRun
         if (!project.StartsAtSubMain)
             return project.StartupFormName is { Length: > 0 } startup && !startup.Equals("(None)", StringComparison.OrdinalIgnoreCase)
                 ? Report(4, $"window: startup form {startup}")
-                : Report(2, $"compile: {BasicInterpreter.NoStartupObject}");
+                : Report(new VBCompileErrorException(BasicInterpreter.NoStartupObject));
 
         try
         {
@@ -86,9 +86,13 @@ internal static class HeadlessRun
 
     private static int RunProject(ProjectDefinition project, string? commandLine)
     {
-        AppBuilder.Configure<App>()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true })
-            .SetupWithoutStarting();
+        // Avalonia's stand-in for drawing reads every picture as one pixel (#8123), so it's only for a machine where Skia doesn't load.
+        // That's Linux without libfontconfig1, and this mode is for machines with nothing on them. Asked of the loader: a SkiaSharp
+        // object that failed to construct ends the process when it's finalized.
+        var draws = System.Runtime.InteropServices.NativeLibrary.TryLoad("libSkiaSharp", typeof(SkiaSharp.SKBitmap).Assembly, null, out _);
+        PanelPicture.SkiaMissing = !draws;
+        var app = AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = !draws });
+        (draws ? app.UseSkia() : app).SetupWithoutStarting();
         VBLoader.DefaultFormIcon = new WindowIcon(AssetLoader.Open(new Uri("avares://HexIDE.Runtime/form.ico")));
         var controller = new DebugController
         {
@@ -135,12 +139,17 @@ internal static class HeadlessRun
         return exitCode;
     }
 
-    private static int Report(Exception error) => error switch
+    // What stopped the program, then where, on a line of its own (#6609).
+    private static int Report(Exception error)
     {
-        VBRunTimeException runtime => Report(1, FormattableString.Invariant($"run-time {runtime.Error.ErrNo}: {runtime.Error.Description}")),
-        VBCompileErrorException compile => Report(2, $"compile: {WithoutHeading(compile.Message)}"),
-        _ => Report(5, $"internal: {error.GetType().Name}: {error.Message}")
-    };
+        var exitCode = error switch
+        {
+            VBRunTimeException runtime => Report(1, FormattableString.Invariant($"run-time {runtime.Error.ErrNo}: {runtime.Error.Description}")),
+            VBCompileErrorException compile => Report(2, $"compile: {WithoutHeading(compile.Message)}"),
+            _ => Report(5, $"internal: {error.GetType().Name}: {error.Message}")
+        };
+        return Report(exitCode, "at: " + ErrorPlace.Describe(error));
+    }
 
     // A compile error's message starts with the heading VB6's box shows; the line keeps what follows it, when it's there.
     private static string WithoutHeading(string message)

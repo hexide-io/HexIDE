@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} puede estar dañado. Su versión anterior se conserva como {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "No se encontró VB6.EXE. Instale VB6 en la ubicación predeterminada o establezca la variable de entorno VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Error de compilación",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} incrementa su número de versión en cada compilación, así que VB6 lo compila a partir de sus archivos guardados, sin estos cambios sin guardar: {1}\n\n¿Compilar a partir de los archivos guardados?",
     "Str.Vb6Toolchain.ProjectNotSaved": "El proyecto debe guardarse en disco antes de poder compilarlo con VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "La compilación de VB6 falló sin resultados. Compruebe que el archivo del proyecto sea válido.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE detuvo la compilación de VB6 tras 180 segundos. Es posible que vb6.exe estuviera esperando un cuadro de diálogo.",
@@ -149,6 +150,7 @@
     "Str.PropDesc.UseMaskColor": "Si se usa el color de máscara.",
     "Str.PropDesc.Index": "Índice del elemento de la matriz de controles, o vacío para un control simple.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland requería Wayland nativo, pero no se pudo acceder a ninguna pantalla Wayland: {0}. Establezca HEXIDE_PLATFORM en x11 o auto, o elimine la variable.",
-    "Str.Standalone.DownloadedCodeRefused": "El código de este proyecto procede de fuera de este equipo, así que no se ejecuta aquí: {0}. Para ejecutarlo de todos modos, inicie HexIDE.Standalone con --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "El código de este proyecto procede de fuera de este equipo, así que no se ejecuta aquí: {0}. Para ejecutarlo de todos modos, inicie HexIDE.Standalone con --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

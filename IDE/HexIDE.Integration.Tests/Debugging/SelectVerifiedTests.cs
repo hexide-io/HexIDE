@@ -97,7 +97,7 @@ public class SelectVerifiedTests
             Localization(format), NSubstitute.Substitute.For<IDebugController>(), service);
         var window = new Window { Width = 300, Height = 300, Content = new CallStackToolView { DataContext = stack } };
         window.Show();
-        var run = service.StartAsync(await Configuration(directory, "frames"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "frames"));
         try
         {
             await Until(() => service.Variables.Count == 1 && stack.Frames.Count == 2);
@@ -138,7 +138,7 @@ public class SelectVerifiedTests
             Localization(), NSubstitute.Substitute.For<IDebugController>(), service);
         var window = new Window { Width = 300, Height = 300, Content = new CallStackToolView { DataContext = stack } };
         window.Show();
-        var run = service.StartAsync(await Configuration(directory, "frames"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "frames"));
         try
         {
             await Until(() => service.Variables.Count == 1 && stack.Frames.Count == 2);

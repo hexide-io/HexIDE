@@ -9,7 +9,7 @@ namespace HexIDE.Runtime.Integration.Tests.Views;
 /// <summary>
 /// A control where a value is wanted stands for its default member in VB6: <c>s = Text1</c> reads Text1.Text,
 /// <c>v = Command1</c> its Value (measured, <c>docs/vb6-fidelity-oracle/a-control-where-a-value-is-wanted-is-its-default-member.md</c>, "A control where a value is wanted").
-/// Measured intrinsic Let defaults are implemented (part of #790); conditions still refuse. Previously a String took
+/// Measured intrinsic Let defaults are implemented (part of #790), and so are conditions (#8112). Previously a String took
 /// the .NET type name and a Variant kept the control. Reference-taking paths remain unchanged.
 /// </summary>
 public class LetOfAReferenceTests
@@ -111,16 +111,16 @@ public class LetOfAReferenceTests
         debug[0].Value.Should().Be("renamed");
     }
 
+    // Measured (#8112). A condition used to give a trappable 13, which On Error Resume Next stepped over, so the statement
+    // silently did nothing (#847's review), and then stopped the program (#790).
     [AvaloniaTheory]
     [InlineData("If Check1 Then c = 1")]
     [InlineData("If Check1 Then\r\nc = 1\r\nEnd If")]
     [InlineData("Do While Check1\r\nc = 1\r\nExit Do\r\nLoop")]
-    public async Task A_control_as_a_condition_is_refused_until_default_members_are_implemented(string code)
+    public async Task A_condition_reads_the_controls_value(string code)
     {
-        // VB6 reads the default member, Check1.Value. A condition used to give a trappable 13, which On Error Resume
-        // Next stepped over, so the statement silently did nothing (#847's review).
-        var act = () => Run("Dim c\r\nOn Error Resume Next\r\n" + code + "\r\n");
+        var debug = await Run($"Dim c\r\nCheck1.Value = 0\r\n{code}\r\nDebug.Print c\r\nCheck1.Value = 1\r\n{code}\r\nDebug.Print c\r\n");
 
-        (await act.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Contain("#790");
+        debug.ConvertAll(value => value.Value).Should().Equal(null, 1);
     }
 }

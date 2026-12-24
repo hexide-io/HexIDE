@@ -3940,7 +3940,8 @@ public partial class ProjectService : IProjectService
                 documents,
                 projectPath,
                 IsInScratchFolder(project), projectFileEdit,
-                project.AbsolutePath is not null && GroupFileFor([], project) is { } groupFile ? Path.GetFullPath(groupFile) : null));
+                project.AbsolutePath is not null && GroupFileFor([], project) is { } groupFile
+                    ? LocalPath.Comparable(groupFile, LocalPath.ShareOf(Path.GetDirectoryName(LocalPath.FullPath(groupFile)))) : null));
         }
         return captured;
     }

@@ -277,7 +277,7 @@ internal sealed class ModuleLevelBounds
                 throw ConstantExpressionRequired();
             return new Vb6Value(member);
         }
-        if (interpreter.TryResolveQualifier(parts[0], out var qualifier))
+        if (interpreter.TryResolveQualifier(parts[0], module, out var qualifier))
         {
             Vb6Value value;
             switch (qualifier.Kind)
@@ -336,9 +336,13 @@ internal sealed class ModuleLevelBounds
                 throw ConstantExpressionRequired();
         }
         // `Module2.Cols.colMax`, a Public Enum of that module (measured: 4).
-        else if (parts.Length == 3 && other.PrePass.Enums.TryGetValue(parts[1], out var enumMembers)
-                 && !other.PrePass.PrivateEnums.Contains(parts[1]) && enumMembers.TryGetValue(PrePass.EnumMemberName(parts[2]), out var enumValue))
-            return new Vb6Value(enumValue);
+        else if (parts.Length == 3 && other.PrePass.Enums.TryGetValue(parts[1], out var enumMembers))
+        {
+            if (other.PrePass.PrivateEnums.Contains(parts[1]))
+                throw new VBCompileErrorException("Method or data member not found");
+            if (enumMembers.TryGetValue(PrePass.EnumMemberName(parts[2]), out var enumValue))
+                return new Vb6Value(enumValue);
+        }
         throw Unsupported(text);
     }
 

@@ -94,7 +94,7 @@ The LSP server's grammar (`VisualBasic6Parser.g4`) already grouped them as VB6 d
 
 **In HexIDE (#1074):**
 - **The grammar:** the operators of a level share one alternative, and `\` has a token of its own. `-2 ^ 2` is still
-  4, because the lexer reads the sign as part of the number (#1073).
+  4, because the lexer reads the sign as part of the number (#1073). **Since #1073 it is -4,** as VB6 has it: the next section.
 - **The comparisons** read a Boolean beside a number as above.
 - **The evaluators that share the change:** the Immediate window, watches and the editor's data tips all evaluate
   through `BasicInterpreter.ParseValueStmt`, so they take the same tree. Two places fold an expression without the

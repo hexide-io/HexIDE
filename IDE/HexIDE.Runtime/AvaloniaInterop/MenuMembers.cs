@@ -223,19 +223,21 @@ internal static class MenuMembers
 
     internal static bool IsMdiChild(ComponentInstance root)
     {
+        // Of a repeated property, VB6 takes the last line it can read (#4096).
+        var isChild = false;
         foreach (var property in root.UnknownRawProperties)
-        {
-            if (!property.Name.Equals("MDIChild", StringComparison.OrdinalIgnoreCase) || property.Lines.Count == 0)
-                continue;
-            return IsMdiChildLine(property.Lines[0]);
-        }
-        return false;
+            if (property.Name.Equals("MDIChild", StringComparison.OrdinalIgnoreCase))
+                foreach (var line in property.Lines)
+                    isChild = ReadMdiChild(line) ?? isChild;
+        return isChild;
     }
 
-    internal static bool IsMdiChildLine(string line)
+    internal static bool IsMdiChildLine(string line) => ReadMdiChild(line) ?? false;
+
+    private static bool? ReadMdiChild(string line)
     {
         var value = line[(line.IndexOf('=') + 1)..].Split('\'')[0].Trim();
-        return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var child) && child != 0;
+        return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var child) ? child != 0 : null;
     }
 
     private static bool IsShared(PropertyClass property) =>

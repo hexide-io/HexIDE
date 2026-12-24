@@ -76,6 +76,68 @@ public class PressKeyTypesTests
         finally { window.Close(); }
     }
 
+    // Avalonia sends no text for a key whose KeyDown was handled, so a menu that takes a letter doesn't type it into the text
+    // box behind it (#8048). The same through the window's input and through the fallback.
+    [AvaloniaTheory]
+    [InlineData(true, "window-input")]
+    [InlineData(false, "routed-key")]
+    public void A_key_whose_KeyDown_was_handled_types_nothing(bool focusable, string mechanism)
+    {
+        var (window, box, log) = Show(focusable);
+        try
+        {
+            box.Text = "kept";
+            window.AddHandler(InputElement.KeyDownEvent, (_, e) => e.Handled = e.Key == Key.K, RoutingStrategies.Tunnel);
+
+            var outcome = UiAutomationDriver.PressKey(box, "K", null);
+            Dispatcher.UIThread.RunJobs();
+
+            outcome.Success.Should().BeTrue(outcome.Error);
+            outcome.Mechanism.Should().Be(mechanism);
+            log.Should().Equal("down K", "up K");
+            box.Text.Should().Be("kept");
+            outcome.Detail.Should().Contain("it typed no text, because the window handled its KeyDown itself");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void A_modifiers_own_handled_KeyDown_does_not_stop_the_keys_text()
+    {
+        var (window, box, log) = Show();
+        try
+        {
+            window.AddHandler(InputElement.KeyDownEvent, (_, e) => e.Handled = e.Key == Key.LeftShift, RoutingStrategies.Tunnel);
+
+            var outcome = UiAutomationDriver.PressKey(box, "K", "Shift");
+            Dispatcher.UIThread.RunJobs();
+
+            log.Should().Equal("down LeftShift", "down K", "text K", "up K", "up LeftShift");
+            box.Text.Should().Be("K");
+            outcome.Detail.Should().EndWith("; it typed \"K\", as the key does");
+        }
+        finally { window.Close(); }
+    }
+
+    // type_text's keyboard mode sends keys the same way.
+    [AvaloniaFact]
+    public async Task Typing_leaves_out_the_text_of_a_key_whose_KeyDown_was_handled()
+    {
+        var (window, box, log) = Show();
+        try
+        {
+            window.AddHandler(InputElement.KeyDownEvent, (_, e) => e.Handled = e.Key == Key.B, RoutingStrategies.Tunnel);
+
+            var outcome = await UiAutomationDriver.TypeKeysAsync(box, "abc");
+
+            outcome.Success.Should().BeTrue(outcome.Error);
+            box.Text.Should().Be("ac");
+            log.Should().Equal("down A", "text a", "up A", "down B", "up B", "down C", "text c", "up C");
+            outcome.Detail.Should().Contain("; 1 of them typed no text, because the window handled their KeyDown itself");
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void The_routed_fallback_types_the_character_too()
     {

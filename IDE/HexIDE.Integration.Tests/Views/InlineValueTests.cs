@@ -166,7 +166,7 @@ public class InlineValueTests
         InlayHint[] shown = [];
         using var pane = vm.CreateInlineValueSession(values => shown = values);
         pane.SetVisibleRange(new(new(0, 0), new(19, 11)));
-        var run = external.StartAsync(config);
+        var run = external.StartUnaskedAsync(config);
         try
         {
             await Until(() => external.CanEvaluate && external.Variables.Count > 0);

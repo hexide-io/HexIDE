@@ -682,7 +682,7 @@ cp_ControlIdentifier
 
 // A module block has no closing line for a trailing number to stand before (#5835).
 moduleBlock
-   : block {$block.ctx.trailingLineNumbers() is null}?
+   : block blockSep? {$block.ctx.trailingLineNumbers() is null}?
    ;
 
 attributeStmt
@@ -695,8 +695,7 @@ block
      | lineSep (emptyLineNumber blockSep)* lineHead? blockStmt
      ))*
      (lineSep trailingLineNumbers)?
-     blockSep?
-   | trailingLineNumbers blockSep?
+   | trailingLineNumbers
    ;
 
 // A number can be the last line of a body, or its only line (#5835). Leave the final separator for the closer.
@@ -757,8 +756,10 @@ emptyLineNumber
 // widening NEWLINE to swallow a bare colon deletes the very token `lineLabel` needs, so a label would
 // stop being a label. Separating statements is a PARSER concern, so it moved here.
 //
-// The trailing `blockSep?` on `block` is what lets a body end on a separator — `Debug.Print 1:` and a
-// procedure whose whole body is a colon.
+// A body may end on a separator, `Debug.Print 1:`, and that one is the closer's: every rule that closes a block asks for a separator
+// before it. `block` had an optional one of its own too, so a colon and a newline could be split between the two. SLL can't choose
+// between those without the caller, so one such colon sent its whole module to the LL pass, many times slower (#7988). Only a
+// module's own statements, which nothing closes, keep one: `moduleBlock`.
 blockSep
    : (WS? (NEWLINE | COLON) WS?) +
    ;
@@ -942,11 +943,12 @@ forEachStmt
    ;
 
 forNextStmt
-   : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter | qualifiedForCounter)
+   : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter | qualifiedForCounter | indexedCounter=indexedForCounter)
      WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?)
-     NEXT ({$ctx.withForCounter() == null && $ctx.qualifiedForCounter() == null}? WS ambiguousIdentifier typeHint?
+     NEXT ({$ctx.withForCounter() == null && $ctx.qualifiedForCounter() == null && $indexedCounter.ctx == null}? WS ambiguousIdentifier typeHint?
          | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall
-         | {$ctx.qualifiedForCounter() != null}? WS qualifiedNextCounter)?
+         | {$ctx.qualifiedForCounter() != null}? WS qualifiedNextCounter
+         | WS {$indexedCounter.ctx != null}? indexedNext=indexedForCounter)?
    ;
 
 withForCounter
@@ -1855,6 +1857,18 @@ ambiguousKeyword
    | WITHEVENTS
    | WRITE
    | XOR
+   ;
+
+indexedForCounter
+   : owner=ambiguousIdentifier (typeHint? | (DOT ambiguousIdentifier)+) forCounterIndex forCounterMember*
+   ;
+
+forCounterIndex
+   : WS? LPAREN WS? argsCall WS? RPAREN
+   ;
+
+forCounterMember
+   : DOT ambiguousIdentifier forCounterIndex?
    ;
 
 // lexer rules --------------------------------------------------------------------------------
