@@ -92,6 +92,8 @@ is Overflow. And the bag's out-of-range Date follows the Variant rule: `v + 0` a
   predict it. It's recorded as measured. Reproducing an unrepresentable Date from an ordinary sum isn't VB6's intent,
   so it isn't something to copy.
 - **The Double 2958466 assigned to a Date is 13,** where `CDate(2958466#)` is 6 (verified-findings.md). Not explained.
+  **Explained on 2026-12-23:** a number out of a Variant is 13 there, and one out of a typed variable or a literal is 6, stored or
+  given to `CDate` alike ([the rows](true-in-a-byte-and-a-number-past-the-date-range.md)).
 
 ### What HexIDE did on main 8c60ea1ac, before any fix
 
