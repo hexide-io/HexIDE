@@ -4048,6 +4048,16 @@ These outcomes are measured on vb6.exe SP6, native and p-code ([#2623](https://g
 - **WHEN** `s` is `"abcdef"` and `MidB(s, 2, 2) = "X"` runs
 - **THEN** its character units are 22625, 0, 99, 100, 101, 102
 
+#### Scenario: An element or a field is written where it is
+- **WHEN** `Mid(a(1), 2, 2) = "XY"`, `Mid(rec.Name, 2, 2) = "XY"` or, inside `With recs(1)`, `Mid(.Name, 2, 2) = "XY"` runs, and the
+  target holds `"abcdef"`
+- **THEN** it holds `"aXYdef"`, and the subscripts, the start, the length and the replacement were each worked out once, in that order
+
+#### Scenario: A target VB6 won't compile
+- **WHEN** the target is a number, a Date, a Boolean, a property, an object's Public variable or a function's result
+- **THEN** the statement raises VB6's compile error, "Type mismatch" for the first three and "Variable required" for the rest
+  ([#8404](https://github.com/hexide-io/HexIDE/issues/8404))
+
 #### Scenario: A Null target is preserved
 - **WHEN** `v` holds Null and `Mid$(v, 1, 1) = "9"` runs
 - **THEN** error 94 is raised and `v` remains Null
@@ -4970,9 +4980,25 @@ implemented pending measurements. Types containing array fields SHALL use the pa
 - **THEN** the descriptor replaces its bounds, whether previously allocated or not
 - **AND** elements use the target's own width and the array remains dynamic
 
+### Requirement: LSet and RSet put text at one end of a String and keep its length
+`LSet` and `RSet` SHALL write the value's text, as `CStr` gives it, to the left or the right of any String or Variant variable, array
+element or Type's field, padded with spaces or cut to the target's own length. Null, as the value or in the target, SHALL be 94, an
+Error value or an array 13, and an object with no default member 438, each leaving the target as it was. The value SHALL be worked
+out before the target's subscripts, as p-code does. Measured on vb6.exe SP6
+([#8404](https://github.com/hexide-io/HexIDE/issues/8404), [#2517](https://github.com/hexide-io/HexIDE/issues/2517)).
+
+#### Scenario: An element of an array of Types
+- **WHEN** `recs(1).Name` holds `"abcdef"` and `RSet recs(1).Name = 12.5` runs
+- **THEN** it holds `"  12.5"`
+
+#### Scenario: A target that isn't text
+- **WHEN** the target is a number, a Date or a Boolean
+- **THEN** the statement raises VB6's compile error, "LSet allowed only on strings and user-defined types" or "RSet allowed only on
+  strings"
+
 ### Requirement: LSet between plain-data user-defined types
 
-The interpreter SHALL execute `LSet target = source` between named plain-data UDT variables by
+The interpreter SHALL execute `LSet target = source` between plain-data UDT variables, array elements and fields by
 copying the smaller in-memory size and preserving the target tail, using the layout and encodings
 measured in [#2518](https://github.com/hexide-io/HexIDE/issues/2518) (native and p-code, including
 measuring PR #4241).

@@ -3087,14 +3087,17 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// Variant. <paramref name="ThroughVariant"/> is a Variant parameter given a variable of that type.
     /// </summary>
     private readonly record struct InputTarget(VB6Parser.ValueStmtContext Context, string? Name, CallArg Arg, Vb6Value.ValueType? Type,
-        bool IsArray = false, bool ThroughVariant = false);
+        bool IsArray = false, bool ThroughVariant = false, bool IsUdt = false);
 
     /// <summary>
     /// Finds where a value read from a file goes: a variable, an array's element or a Type's field, its subscripts worked out
     /// once. Anything else, a property or a class's own Public variable among them, is VB6's compile error "Variable required",
-    /// and an object variable or a whole Type is "Type mismatch" (measured, #7977).
+    /// and an object variable or a whole Type is "Type mismatch" (measured, #7977). <c>Mid</c>, <c>LSet</c> and <c>RSet</c> write to the
+    /// same places (measured, #8404): <paramref name="refusal"/> is the compile error they give instead of Type mismatch, and
+    /// <paramref name="takesUdt"/> is for LSet, which copies a whole Type.
     /// </summary>
-    private async Task<InputTarget> InputTargetOf(VB6Parser.ValueStmtContext context)
+    private async Task<InputTarget> InputTargetOf(VB6Parser.ValueStmtContext context, string refusal = TypeMismatchCompiled,
+        bool takesUdt = false)
     {
         var name = context.GetText();
         if (!System.Text.RegularExpressions.Regex.IsMatch(name, "^[A-Za-z][A-Za-z0-9_]*$"))
@@ -3105,10 +3108,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (arg is { Location: null, Ref: null } && context is VB6Parser.VsICSContext ics
                 && ics.implicitCallStmt_InStmt()?.iCS_S_MembersCall()?.iCS_S_MemberCall() is [.., var last]
                 && last.iCS_S_ProcedureOrArrayCall() is not null)
-                throw new NotImplementedException($"Reading a file into {name} is not implemented: it isn't a variable");
-            (arg, var operand) = RecordOperandOf(context, arg, forGet: true, objectRefused: TypeMismatchCompiled);
+                throw new NotImplementedException($"Writing into {name} is not implemented: it isn't a variable");
+            (arg, var operand) = RecordOperandOf(context, arg, forGet: true, objectRefused: refusal);
             if (operand.Kind == RecordOperandKind.Udt)
-                throw new VBCompileErrorException(TypeMismatchCompiled);
+                return takesUdt ? new InputTarget(context, null, arg, null, IsUdt: true) : throw new VBCompileErrorException(refusal);
             // An element of a typed array that a Variant holds is read for the array's type (measured, #7977).
             if (operand.Kind == RecordOperandKind.Variant && arg.Ref is ArrayElementRef { Array.ElementType: { } element }
                 && VbNumeric.IsDeclarableScalar(element))
@@ -3121,6 +3124,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // An undeclared name is created here, as a store would create it, since a DefType may type it.
         if (!found)
         {
+            if (interpreter.TryResolveProcedure(name, currentModule, out _, out _))
+                throw new VBCompileErrorException(VariableRequired);
             if (currentModule.PrePass.RequireVariableDefinitions)
                 throw new VBVariableNotDefinedException(name);
             AllocImplicitVariant(name);
@@ -3135,9 +3140,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             return new InputTarget(context, name, default, null);
         declared ??= current.HasFixedType ? current.Type : null;
         if (current.Value is VBArray)
-            return new InputTarget(context, name, default, declared, IsArray: true);
+            return new InputTarget(context, name, default, declared, IsArray: true, ThroughVariant: throughVariant);
+        if (declared is null && takesUdt && current.Type == Vb6Value.ValueType.UserDefinedType)
+            return new InputTarget(context, name, default, null, IsUdt: true);
         if (declared is null && VbInput.IsOneOf(current.Type, Vb6Value.ValueType.Object, Vb6Value.ValueType.UserDefinedType))
-            throw new VBCompileErrorException(TypeMismatchCompiled);
+            throw new VBCompileErrorException(refusal);
         return new InputTarget(context, name, default, declared, ThroughVariant: throughVariant);
     }
 
@@ -3918,6 +3925,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             && ExpressionExecutor.ParenGroups(chain) is { Count: > 1 } chainGroups
             && chain.ambiguousIdentifier() is not null && chain.typeHint() is null && chain.dictionaryCallStmt() is null)
             return await LetIntoIndexChain(context, chain, chainGroups);
+        if (IsMidStatement(context, out var midCall, out var midBytes))
+            return await MidStatement(context, midCall, midBytes);
 
         // A peek, not a read: an event result whose incoming value is unmeasured refuses a read until it's assigned (#1099).
         if (context.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall() is { } earlyTarget
@@ -4463,27 +4472,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
             var identifier = procedureOrArrayCall.ambiguousIdentifier().CachedText() ?? throw new VBRunTimeException(context, VBStandardError.ObjectRequired, "Null variable name");
 
-            // Mid STATEMENT: `Mid(target, start[, length]) = replacement`. It routes HERE (not VisitMidStmt) because
-            // the grammar's letStmt swallows the trailing `= value`, so `Mid(...)` looks like an array-element write.
-            // The $ spellings use the same statement path; MidB counts bytes instead of characters (#2623).
-            var byteMid = string.Equals(identifier, "MidB", StringComparison.OrdinalIgnoreCase);
-            if ((string.Equals(identifier, "Mid", StringComparison.OrdinalIgnoreCase) || byteMid)
-                && (procedureOrArrayCall.typeHint() == null || procedureOrArrayCall.typeHint().GetText() == "$"))
-            {
-                var midArgs = procedureOrArrayCall.argsCall(0).argCall();
-                if (midArgs.Length < 2)
-                    throw new VBRunTimeException(context, VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
-                var targetName = midArgs[0].valueStmt().GetText();
-                RefuseConstantTarget(targetName, VariableRequired);
-                if (!interpreter.ExecutionContext.TryGetVariable(currentEnv, targetName, out var midTarget))
-                    throw new VBRunTimeException(context, VBStandardError.ObjectRequired, "Variable " + targetName + " is not declared");
-                var startVal = await expressionExecutor.EvaluateScalarFast(midArgs[1].valueStmt());
-                Vb6Value? lenVal = midArgs.Length >= 3 ? (Vb6Value?)await expressionExecutor.EvaluateScalarFast(midArgs[2].valueStmt()) : null;
-                interpreter.ExecutionContext.TryUpdateVariable(currentEnv, targetName,
-                    VB6BuiltIns.MidStatementReplace(midTarget, startVal, lenVal, value, byteMid));
-                return default;
-            }
-
             if (procedureOrArrayCall.typeHint() != null)
                 throw new NotImplementedException();
 
@@ -4734,53 +4722,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     public override async Task<ControlFlow> VisitLsetStmt(VB6Parser.LsetStmtContext context)
     {
         return await JustifyString(context.implicitCallStmt_InStmt(), context.valueStmt(), false);
-    }
-
-    private async Task<ControlFlow> JustifyString(VB6Parser.ImplicitCallStmt_InStmtContext target,
-        VB6Parser.ValueStmtContext source, bool right)
-    {
-        if (target.iCS_S_MembersCall() is { } members && members.iCS_S_ProcedureOrArrayCall() is null)
-        {
-            var lead = members.iCS_S_VariableOrProcedureCall();
-            var leadValue = lead is not null
-                ? (await interpreter.ReadVariable(currentEnv, lead.ambiguousIdentifier().CachedText())).Item2
-                : WithTargetOrError(target);
-            if (leadValue.Value is VbObject)
-                throw new VBCompileErrorException(VariableRequired);
-        }
-        if (target.iCS_S_VariableOrProcedureCall() is not { } variable || variable.dictionaryCallStmt() is not null)
-            throw new NotImplementedException("LSet/RSet into this target is not implemented");
-        var name = variable.ambiguousIdentifier().CachedText();
-        RefuseConstantTarget(name, VariableRequired);
-        var (found, oldValue) = await interpreter.ReadVariable(currentEnv, name);
-        if (!found || !currentEnv.TryGetVariableLocation(name, out var slot))
-            throw new NotImplementedException("LSet/RSet into an undeclared target is not implemented");
-        if (!right && oldValue.Value is VbUdt targetUdt)
-        {
-            var sourceValue = await expressionExecutor.EvaluateScalarFast(source);
-            if (sourceValue.Value is not VbUdt sourceUdt)
-                throw new NotImplementedException("LSet between a Type and this source type is not implemented (#2518)");
-            var resultUdt = VbUdtLayout.Overlay(targetUdt, sourceUdt);
-            interpreter.ExecutionContext.TryUpdateVariable(currentEnv, name, Vb6Value.NewUdt(resultUdt));
-            return ControlFlow.Nothing;
-        }
-        var declared = interpreter.ExecutionContext.State.DeclaredTypeOf(slot);
-        if (declared is not null && declared != Vb6Value.ValueType.String
-            || oldValue.Type != Vb6Value.ValueType.String && oldValue.Type != Vb6Value.ValueType.Integer)
-            throw new NotImplementedException("LSet/RSet for this target type is not implemented");
-        var value = await expressionExecutor.EvaluateScalarFast(source);
-        if (value.IsNull)
-            throw new VBRunTimeException(source, VBStandardError.InvalidUseOfNull);
-        if (value.Type != Vb6Value.ValueType.String && value.Type != Vb6Value.ValueType.Integer
-            && value.Type != Vb6Value.ValueType.Double && value.Type != Vb6Value.ValueType.Boolean
-            && value.Type != Vb6Value.ValueType.EmptyVariant)
-            throw new NotImplementedException("LSet/RSet conversion from this source type is not implemented");
-        var width = VbDisplay.ToText(oldValue).Length;
-        var text = VbDisplay.ToText(value);
-        // Both statements keep the leftmost characters when the value is too long (#2517).
-        var result = text.Length > width ? text[..width] : right ? text.PadLeft(width) : text.PadRight(width);
-        interpreter.ExecutionContext.TryUpdateVariable(currentEnv, name, new Vb6Value(result));
-        return ControlFlow.Nothing;
     }
 
     // As in PrePass: every directive was applied before the parse (#1112), and a `#` line left is code to vb6.exe.

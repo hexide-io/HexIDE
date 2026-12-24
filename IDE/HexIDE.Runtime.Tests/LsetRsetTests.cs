@@ -72,12 +72,12 @@ public class LsetRsetTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(expected)]);
     }
 
+    // Measured (#8404): a field is a target as a variable is, and an empty one stays empty.
     [Fact]
-    public async Task UdtMember_KeepsRefusal()
+    public async Task UdtMember_IsJustified()
     {
-        var act = async () => await Run("Type Bag\nS As String\nEnd Type\nDim u As Bag\nLSet u.S = \"ab\"\n");
-        (await act.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should()
-            .Be("LSet/RSet into this target is not implemented");
+        await Run("Type Bag\nS As String\nEnd Type\nDim u As Bag\nLSet u.S = \"ab\"\nDebug.Print \"[\" & u.S & \"]\"\nu.S = \"wxyz\"\nLSet u.S = \"ab\"\nDebug.Print \"[\" & u.S & \"]\"\n");
+        AssertDebugLog([new Vb6Value("[]"), new Vb6Value("[ab  ]")]);
     }
 
 }

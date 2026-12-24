@@ -458,7 +458,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     private static readonly IReadOnlyList<VB6Parser.ArgCallContext?> noArguments = [];
 
     // Shared by every call through the same argument list, so read-only: a caller that changed it would change every later call.
-    private static IReadOnlyList<VB6Parser.ArgCallContext?> ArgSlots(VB6Parser.ArgsCallContext? context) =>
+    internal static IReadOnlyList<VB6Parser.ArgCallContext?> ArgSlots(VB6Parser.ArgsCallContext? context) =>
         context is null ? noArguments : argumentSlots.GetValue(context, ReadArgSlots);
 
     private static IReadOnlyList<VB6Parser.ArgCallContext?> ReadArgSlots(VB6Parser.ArgsCallContext context)
