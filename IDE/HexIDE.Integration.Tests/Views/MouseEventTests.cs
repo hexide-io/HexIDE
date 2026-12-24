@@ -247,15 +247,15 @@ public class MouseEventTests
     [AvaloniaFact]
     public async Task Automation_click_right_double_runs_the_forms_DblClick_in_the_measured_order()
     {
-        // Oracle: A click with real input, form right double click: the left order with Button 2. Its probe logged no
-        // MouseMove; the pointer's arrival raises one first (#2407).
+        // Oracle: A click with real input, form right double click: the left order with Button 2, the MouseMove after the
+        // first Click included (measured again with MouseMove logged, 2026-12-23, #7936). The pointer's arrival raises one first (#2407).
         using var run = Start(Form(Twips, Controls), Handlers("Form", dblClick: true));
         var outcome = await AutomationClick(run, "300,10 right double");
         outcome.Success.Should().BeTrue(outcome.Error);
         outcome.Detail.Should().Contain("double-clicked").And.Contain("right button");
         run.Errors.Should().BeEmpty();
         run.Printed.Should().Equal("Form MouseMove 0 0 4500 150", "Form MouseDown 2 0 4500 150", "Form MouseUp 2 0 4500 150",
-            "Form Click", "Form DblClick", "Form MouseUp 2 0 4500 150");
+            "Form Click", "Form MouseMove 0 0 4500 150", "Form DblClick", "Form MouseUp 2 0 4500 150");
     }
 
     [AvaloniaTheory]

@@ -19,6 +19,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     internal Canvas ContainerHost { get; } = new() { ClipToBounds = true };
     private BackStyles backStyle;
     private readonly VBColor backColor;
+    private Canvas? client;
     internal string AccessKeys { get; private set; } = "";
     internal bool DisplayAsDefault { get; private set; }
     internal VBUserControl? SavedAmbientContainer { get; set; }
@@ -72,6 +73,9 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         var contents = VBLoader.SpawnComponents(definition, Context.ExecutionContext, Context.InstanceEnv, program.StandardLibrary,
             Context.FormInstance, program);
         var canvas = contents is Canvas direct ? direct : ((Panel)contents).Children.OfType<Canvas>().Single();
+        client = canvas;
+        // A Shape made by Load, too, is the control's to click when it's transparent.
+        canvas.Children.CollectionChanged += (_, _) => ApplyBackground();
         RuntimeScale.Initialize(this, canvas, definition);
         Context.FormInstance!.UserControlHost = this;
         Child = new Grid { Children = { contents, ContainerHost } };
@@ -139,6 +143,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         Canvas.SetTop(this, Canvas.GetTop(template));
         Width = template.Width;
         Height = template.Height;
+        RuntimeScale.Refit(this, definition);
         if (Context is { } initialized)
             await ResizeAtCreation(initialized);
     }
@@ -198,8 +203,20 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
 
     private void ApplyBackground()
     {
+        // A click on a transparent control's empty area is the form's, and one on a Label or a filled Shape in it is the
+        // control's (measured, #7936). A windowless one takes no clicks at all, on its Label neither, unless its HitTest says so,
+        // which isn't read here: with a handler for it, the control takes every click, as it did. In one with a window HitTest never runs.
+        var clear = backStyle == BackStyles.Transparent;
+        var hitTested = UserControlMembers.Windowless(this) && Context?.Handles("UserControl_HitTest") == true;
         if (Child is Panel panel)
-            panel.Background = backStyle == BackStyles.Transparent ? Brushes.Transparent : backColor.ToBrush();
+            panel.Background = clear && !hitTested ? null : clear ? Brushes.Transparent : backColor.ToBrush();
+        if (client is not null)
+        {
+            client.Background = clear && !hitTested ? null : Brushes.Transparent;
+            foreach (var shape in client.Children.OfType<VBShape>())
+                shape.IsHitTestVisible = clear;
+        }
+        IsHitTestVisible = !clear || hitTested || !UserControlMembers.Windowless(this) || UserControlMembers.IsContainer(this);
     }
 
     internal void AccessKey(int ascii) => ExecuteSub("UserControl_AccessKeyPress", [new Vb6Value(ascii)]);
@@ -213,6 +230,13 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     }
 
     public void ExecuteSub(string name, IReadOnlyList<Vb6Value>? args = null) => Context?.ExecuteSub(name, args);
+    public void ExecuteSubIf(string name, IReadOnlyList<Vb6Value>? args, Func<bool> when) => Context?.ExecuteSubIf(name, args, when);
+    public void ExecuteEvent(string name, Func<IReadOnlyList<Vb6Value>> args, EventCoalescing coalescing = EventCoalescing.None, Func<bool>? when = null) =>
+        Context?.ExecuteEvent(name, args, coalescing, when);
+    public void ExecuteEventByRef(string name, IReadOnlyList<Vb6Value> args, int byRefIndex, Action<Vb6Value> completed) =>
+        Context?.ExecuteEventByRef(name, args, byRefIndex, completed);
+    public Task ExecuteControlEventAsync(string name, IReadOnlyList<CallArg> args) => Context?.ExecuteControlEventAsync(name, args) ?? Task.CompletedTask;
+    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null) => Context?.ExecuteTimer(name, args);
     public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed)
     {
         if (Context is { } context)
@@ -362,6 +386,9 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
             var member = name.ToLowerInvariant();
             if (member == "enabled" && PlacedUserControlMembers.IsUnexposed(new Vb6Value(owner), name))
                 throw MissingMember();
+            // Measured in the control's own Click and MouseDown (#7936), not while it's being made.
+            if (member == "visible" && owner.containerEventsConnected)
+                return AvaloniaInteroperability.TrySet(owner, VBProperties.VisibleProperty, value);
             var height = owner.Height;
             if (PlacementProperty(member) is not { } property
                 || member == "tag" && value.Type != Vb6Value.ValueType.String
