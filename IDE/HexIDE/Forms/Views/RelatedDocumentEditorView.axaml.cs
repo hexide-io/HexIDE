@@ -101,6 +101,7 @@ public partial class RelatedDocumentEditorView : UserControl
     public RelatedDocumentEditorView()
     {
         InitializeComponent();
+        PlainEditorCommands.Bind(this.FindControl<TextEditor>("TextEditor")!);
         DataContextChanged += (_, _) => ApplyHighlighting();
 
         // A theme switch re-tints the shared definition, but AvaloniaEdit has already baked the old
