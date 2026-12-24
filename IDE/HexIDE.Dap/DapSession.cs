@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Threading.Channels;
 
@@ -173,11 +174,28 @@ public sealed class DapSession : IAsyncDisposable
         }
         catch (Exception exception)
         {
-            Fail(exception);
+            var failure = await RefusalBehindAsync(exception, launch).ConfigureAwait(false);
+            Fail(failure);
             await DisposeAsync().ConfigureAwait(false);
             if (launch is not null) { try { await launch.ConfigureAwait(false); } catch { /* original failure wins */ } }
+            if (!ReferenceEquals(failure, exception)) ExceptionDispatchInfo.Throw(failure);
             throw;
         }
+    }
+
+    /// <summary>
+    /// The launch's refusal, where <paramref name="exception"/> is only what came after it. An adapter can refuse a launch and say it has
+    /// ended in one write. Whoever sees the end cancels this start, and the configuration request still waiting can be cancelled before
+    /// the refusal, read first, has reached the launch's own task (#7683).
+    /// </summary>
+    private static async Task<Exception> RefusalBehindAsync(Exception exception, Task<DapResponse>? launch)
+    {
+        // What cancels the start, or closes the connection, finishes the launch as well, so this wait ends.
+        if (launch is null || exception is not OperationCanceledException) return exception;
+        try { await launch.ConfigureAwait(false); }
+        catch (DapRequestException refusal) { return refusal; }
+        catch { /* It has no reason of its own. */ }
+        return exception;
     }
 
     /// <summary>Waits for the update consumer to deliver all events read before this call.</summary>

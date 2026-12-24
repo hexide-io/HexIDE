@@ -129,6 +129,10 @@ public sealed class ToolbarComponentClass : InBoxComponentClass
                 case "imagelist":
                     toolbar.SavedImageListName = value is string listName ? listName : throw ToolbarItems.Unmeasured();
                     break;
+                // The names aren't used, but a Load must not copy a bar that has one (#7400).
+                case "hotimagelist": case "disabledimagelist":
+                    toolbar.SavedAlternateImageList = true;
+                    break;
                 // Saved sizes are HIMETRIC, not runtime assignments. Contents determine runtime geometry.
                 case "buttonwidth": break;
                 case "buttonheight":

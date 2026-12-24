@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using HexIDE.Localization;
 
@@ -25,6 +26,7 @@ public partial class StatusBarService : ObservableObject, IStatusBarService
     private int? _column;
     private bool _insertMode = true;
     private Timer? _temporaryMessageTimer;
+    private DispatcherTimer? _temporaryMessageDispatcherTimer;
 
     public StatusBarService(ILocalizationService localization)
     {
@@ -99,19 +101,44 @@ public partial class StatusBarService : ObservableObject, IStatusBarService
         }
     }
 
-    public void SetTemporaryMessage(string message, TimeSpan duration)
+    public void SetTemporaryMessage(string message, TimeSpan duration) =>
+        ShowTemporaryMessage(message, duration, null);
+
+    void IStatusBarService.SetTemporaryMessage(string message, TimeSpan duration, Func<string?> followUp) =>
+        ShowTemporaryMessage(message, duration, followUp);
+
+    private void ShowTemporaryMessage(string message, TimeSpan duration, Func<string?>? followUp)
     {
         lock (_messageGate)
         {
             CancelTemporaryTimer();
             var generation = _temporaryGeneration;
             _temporaryMessageShowing = true;
+            if (followUp is null)
+                _temporaryMessageTimer = new Timer(
+                    _ => RestorePersistentMessage(generation),
+                    null,
+                    duration,
+                    Timeout.InfiniteTimeSpan);
+            else
+            {
+                // One timer owns both notices. It hands off on the UI thread while the first still owns the bar.
+                var timer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher.UIThread) { Interval = duration };
+                timer.Tick += (_, _) =>
+                {
+                    lock (_messageGate)
+                    {
+                        if (generation != _temporaryGeneration) return;
+                        var next = followUp?.Invoke();
+                        followUp = null;
+                        if (next is null) RestorePersistentMessage(generation);
+                        else Message = next;
+                    }
+                };
+                _temporaryMessageDispatcherTimer = timer;
+                timer.Start();
+            }
             Message = message;
-            _temporaryMessageTimer = new Timer(
-                _ => RestorePersistentMessage(generation),
-                null,
-                duration,
-                Timeout.InfiniteTimeSpan);
         }
     }
 
@@ -142,5 +169,7 @@ public partial class StatusBarService : ObservableObject, IStatusBarService
         _temporaryMessageShowing = false;
         _temporaryMessageTimer?.Dispose();
         _temporaryMessageTimer = null;
+        _temporaryMessageDispatcherTimer?.Stop();
+        _temporaryMessageDispatcherTimer = null;
     }
 }

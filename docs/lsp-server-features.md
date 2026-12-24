@@ -553,6 +553,9 @@ none. Line continuations and their surrounding whitespace become one space in op
 Labels such as `' Sub Foo` and `' If x > 1` are display text, never edits to the file. Requests are
 filtered to their supplied range, using UTF-16 positions after the closing physical line.
 
+An indexed `For` counter such as `k(1)` or `a(1).N` appears in the hint after its `Next`. The hint uses
+the counter from the `For` header. [#7884](https://github.com/hexide-io/HexIDE/issues/7884)
+
 This is syntactic, inside the CST boundary. Parameter-name and inferred-type hints remain outside it.
 No `inlayHint/resolve` or refresh is offered. The same parse used for diagnostics refreshes the hint cache;
 closing a document evicts it.
