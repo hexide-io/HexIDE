@@ -1026,7 +1026,7 @@ public class PrePass : VB6BaseVisitor<object?>
         var name = context.ambiguousIdentifier().GetText();
         DeclareModuleName(name, accessor: "Let", exported: !IsPrivate(context.visibility()));
         var procedure = ParsePropertyMutator("Let", name, context.argList(), context.block(), context.visibility());
-        GetOrAddProperty(name).Let = procedure.DeferredCompile is null ? procedure : procedure with { Declaration = context };
+        GetOrAddProperty(name).Let = procedure with { Declaration = context };
         NoteDefaultMember(context.block(), DefaultMemberKind.Property);
         return default;
     }
@@ -1036,7 +1036,7 @@ public class PrePass : VB6BaseVisitor<object?>
         var name = context.ambiguousIdentifier().GetText();
         DeclareModuleName(name, accessor: "Set", exported: !IsPrivate(context.visibility()));
         var procedure = ParsePropertyMutator("Set", name, context.argList(), context.block(), context.visibility());
-        GetOrAddProperty(name).Set = procedure.DeferredCompile is null ? procedure : procedure with { Declaration = context };
+        GetOrAddProperty(name).Set = procedure with { Declaration = context };
         NoteDefaultMember(context.block(), DefaultMemberKind.Property);
         return default;
     }

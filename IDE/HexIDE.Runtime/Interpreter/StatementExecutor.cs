@@ -520,10 +520,29 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     // The debugger's gate. A pause or a time slice there gives up the thread, which the pump has to be told of, or it would
     // take the suspended handler for one still running and start the next event inside it (#766).
-    private ValueTask DebugGate(Debugging.IDebugGate dbg)
+    // A breakpoint is on the first statement of its line, so what comes after a colon there doesn't pause for it. A step stops on
+    // each (measured, #8254).
+    private ValueTask DebugGate(Debugging.IDebugGate dbg, IToken? start = null)
     {
-        var gate = interpreter.ObserveDebugGate(dbg.OnStatementAsync(currentLine, currentModule.Name, this));
+        var gate = interpreter.ObserveDebugGate(dbg.HasBreakpoint(currentLine, currentModule.Name) && start is not null && FollowsAStatement(start)
+            ? dbg.OnFollowingStatementAsync(currentLine, currentModule.Name, this)
+            : dbg.OnStatementAsync(currentLine, currentModule.Name, this));
         return interpreter.Events is { } events ? events.WhileSuspended(gate) : gate;
+    }
+
+    // Whether anything but a label or a line number comes before it on its line. A name and a colon are a label, unless the name is a
+    // statement by itself.
+    private static bool FollowsAStatement(IToken start)
+    {
+        if (start.Column <= 0)
+            return false;
+        var before = start.InputStream.GetText(Antlr4.Runtime.Misc.Interval.Of(start.StartIndex - start.Column, start.StartIndex - 1)).Trim();
+        if (before.Length == 0 || before.TrimEnd(':').TrimEnd().All(char.IsAsciiDigit))
+            return false;
+        var name = before[..^1].TrimEnd();
+        return before[^1] != ':' || !name.All(c => char.IsLetterOrDigit(c) || c == '_')
+            || name.ToUpperInvariant() is "BEEP" or "CLOSE" or "DO" or "ELSE" or "END" or "LOOP" or "NEXT" or "RANDOMIZE" or "RESET"
+                or "RESUME" or "RETURN" or "STOP" or "WEND";
     }
 
     // F8 skips Dim/Static/Const (#4326, where-step-into-stops-around-dim-static-const-and-redim oracle).
@@ -543,19 +562,24 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return interpreter.Events is { } events ? events.WhileSuspended(gate) : gate;
     }
 
-    // Each turn of a loop with nothing in it. Without this no key could stop one, as it reaches no statement (#8263).
-    private ValueTask EmptyTurn()
+    // The gate at a line that closes a block or divides it, such as Next, Loop, Else and End If, and at a Do While that is asked
+    // again. VB6 stops on each of them, for a step and for a breakpoint alike (measured, #8254). It's also where Ctrl+Break reaches a
+    // loop with nothing in it, which has no statement of its own (#8263).
+    private ValueTask LineGate(IToken start)
     {
         if (interpreter.DebugController is not { } dbg || interpreter.RunningDeclarations)
             return ValueTask.CompletedTask;
-        // The loop is already executing, so Set Next Statement cannot repoint it.
-        _suspendedAtTopLevel = false;
-        var gate = dbg.OnEmptyLoopAsync(currentLine, currentModule.Name, this);
-        if (gate.IsCompletedSuccessfully)
-            return gate;
-        gate = interpreter.ObserveDebugGate(gate);
-        return interpreter.Events is { } events ? events.WhileSuspended(gate) : gate;
+        currentLine = start.Line;
+        _suspendedAtTopLevel = false;   // inside a construct, so Set Next Statement is refused
+        return DebugGate(dbg, start);
     }
+
+    private ValueTask LineGate(ITerminalNode keyword) => LineGate(keyword.Symbol);
+
+    // The Loop or Wend that ends a turn. Where the whole loop is on one line it's no stop of its own, as a Next still is (measured).
+    // With no body it's one all the same, or nothing could pause that loop.
+    private ValueTask LoopGate(ParserRuleContext loop, VB6Parser.BlockContext? body, ITerminalNode closer) =>
+        body is not null && loop.Start.Line == closer.Symbol.Line ? ValueTask.CompletedTask : LineGate(closer);
 
     public override async Task<ControlFlow> VisitBlock(VB6Parser.BlockContext context)
     {
@@ -580,7 +604,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 _suspendedAtTopLevel = false;   // a pause here is inside a nested block — Set Next Statement is refused
                 await (stmt.variableStmt() != null || stmt.constStmt() != null
-                    ? DeclarationGate(dbg) : DebugGate(dbg));
+                    ? DeclarationGate(dbg) : DebugGate(dbg, stmt.Start));
             }
             retry = false;
             erlLine = stmt.Start.Line;
@@ -912,18 +936,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var block = context.block();   // optional in the grammar — null for an empty body (VB6: Do/Loop with no body)
         while (true)
         {
-            if (block == null)
-            {
-                await EmptyTurn();
-                continue;
-            }
-            var result = await Visit(block);
+            var result = block == null ? ControlFlow.Nothing : await Visit(block);
             if (result == ControlFlow.ExitDo)
                 return ControlFlow.Nothing;
-            if (result == ControlFlow.ContinueDo)
-                continue;
-            if (result != ControlFlow.Nothing)
+            if (result != ControlFlow.Nothing && result != ControlFlow.ContinueDo)
                 return result;
+            await LoopGate(context, block, context.LOOP());
         }
     }
 
@@ -946,10 +964,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (result != ControlFlow.Nothing)
                     return result;
             }
-            else if (block == null)
-                await EmptyTurn();
 
             atTest = false;
+            await LoopGate(context, block, context.LOOP());
             // A condition that raised under Resume Next ends the loop: the next statement is the one after Loop.
             if (await ConditionMet(context.valueStmt(), context) is not { } conditionMet)
                 return ControlFlow.Nothing;
@@ -983,19 +1000,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
             atBody = false;
             var block = context.block();   // optional in the grammar — null for an empty body
-            if (block == null)
-            {
-                await EmptyTurn();
-                continue;
-            }
-            var result = await Visit(block);
+            var result = block == null ? ControlFlow.Nothing : await Visit(block);
             if (result == ControlFlow.ExitDo)
                 return ControlFlow.Nothing;
-            if (result == ControlFlow.ContinueDo)
-                continue;
-            if (result != ControlFlow.Nothing)
+            if (result != ControlFlow.Nothing && result != ControlFlow.ContinueDo)
                 return result;
-
+            await LoopGate(context, block, context.LOOP());
+            await LineGate(context.Start);   // where it asks again
         }
     }
 
@@ -1655,14 +1666,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 atBody = false;
 
-                if (block == null)
-                    continue;
-                var result = await Visit(block);
+                var result = block == null ? ControlFlow.Nothing : await Visit(block);
                 if (result == ControlFlow.ExitFor)
                     return ControlFlow.Nothing;
                 if (result != ControlFlow.Nothing)
                     return result;
-                erlLine = context.NEXT().Symbol.Line;
+                await LineGate(context.NEXT());
+                if (block != null)
+                    erlLine = context.NEXT().Symbol.Line;
             }
             // A loop that runs out leaves its variable Empty, releasing the last element it held, over an object array and a
             // Long() alike, and even when there was nothing to walk (measured, #970: a variable holding 9 before a For Each
@@ -1761,14 +1772,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 atBody = false;
                 first = false;
 
-                if (block == null)
-                    continue;
-                var result = await Visit(block);
+                var result = block == null ? ControlFlow.Nothing : await Visit(block);
                 if (result == ControlFlow.ExitFor)
                     return ControlFlow.Nothing;
                 if (result != ControlFlow.Nothing)
                     return result;
-                erlLine = context.NEXT().Symbol.Line;
+                await LineGate(context.NEXT());
+                if (block != null)
+                    erlLine = context.NEXT().Symbol.Line;
             }
         }
         catch (VBRunTimeException ex) when (HasResumeFrames(ex))
@@ -2290,6 +2301,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (atNext)
             {
                 atNext = false;
+                await LineGate(context.NEXT());
                 erlLine = context.NEXT().Symbol.Line;
             }
             else if (await RunLoopBodyOnce(block, context.NEXT(), resumeLoop) is { } left)
@@ -2380,13 +2392,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             atBody = false;
             if (atNext)
+            {
                 atNext = false;
+                await LineGate(context.NEXT());
+            }
             else if (block == null)
             {
                 // An empty body has no statement of its own at which an abort can reach a Step 0 loop.
                 if (interpreter.Ending || interpreter.DebugController is { IsAborting: true })
                     throw new Debugging.StopExecutionSignal();
-                await EmptyTurn();
+                await LineGate(context.NEXT());
             }
             else
             {
@@ -2575,6 +2590,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (atNext)
             {
                 atNext = false;
+                await LineGate(context.NEXT());
                 erlLine = context.NEXT().Symbol.Line;
             }
             else if (await RunLoopBodyOnce(block, context.NEXT(), resumeLoop) is { } left)
@@ -2690,8 +2706,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         try
         {
             ret = block == null ? ControlFlow.Nothing : await Visit(block);
-            if (block == null)
-                await EmptyTurn();
         }
         catch (VBRunTimeException ex) when (HasResumeFrames(ex))
         {
@@ -2702,6 +2716,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             return ControlFlow.Nothing;
         if (ret != ControlFlow.Nothing)
             return ret;
+        await LineGate(next);
         erlLine = next.Symbol.Line;
         return null;
     }
@@ -2897,8 +2912,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitBlockIfThenElse(VB6Parser.BlockIfThenElseContext context)
     {
+        // Whichever branch ran, or none, the statement ends on its End If (measured, #8254).
+        Task<ControlFlow> VisitBranch(VB6Parser.BlockContext? block) => RunBranch(block, context.END_IF());
         if (ResumedBlock(context) is { } resumed)
-            return await Visit(resumed);
+            return await VisitBranch(resumed);
         // A condition that raised under Resume Next enters its own branch, the Then or the ElseIf it was testing (null; see
         // ConditionMet).
         var thenBlock = context.ifBlockStmt().ifBlockBody()?.block();
@@ -2908,20 +2925,27 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         foreach (var elseIf in context.ifElseIfBlockStmt())
         {
             var branch = elseIf.ifBlockBody()?.block();
+            await LineGate(elseIf.Start);
             if (await ConditionMet(elseIf.ifConditionStmt().valueStmt(), elseIf, () => VisitBranch(branch)) is not false)
                 return await VisitBranch(branch);
         }
 
-        if (context.ifElseBlockStmt() is { } elseBlock)
-            return await VisitBranch(elseBlock.ifBlockBody()?.block());
-
-        return default;
+        if (context.ifElseBlockStmt() is not { } elseBlock)
+            return await VisitBranch(null);
+        await LineGate(elseBlock.Start);
+        return await VisitBranch(elseBlock.ifBlockBody()?.block());
     }
 
     // A branch may be empty, and the grammar then gives it no block. A condition that raised enters even an empty one, and
     // runs nothing (measured: `If Boom() > 0 Then` with an empty Then and an Else runs neither, #839).
-    private async Task<ControlFlow> VisitBranch(VB6Parser.BlockContext? block) =>
-        block is null ? ControlFlow.Nothing : await Visit(block);
+    // One that ran to its end comes to the line that closes the construct. One that was left, by an Exit or a GoTo, doesn't.
+    private async Task<ControlFlow> RunBranch(VB6Parser.BlockContext? block, ITerminalNode closer)
+    {
+        var left = block is null ? ControlFlow.Nothing : await Visit(block);
+        if (left == ControlFlow.Nothing)
+            await LineGate(closer);
+        return left;
+    }
 
     /// <summary>
     /// <see cref="ConditionHolds"/>, or null when the condition raised under <c>On Error Resume Next</c>. VB6 goes on at
@@ -3001,11 +3025,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // of the tail runs (#766), and its fault or End then stops the tail below.
             if (interpreter.Events is { } events)
                 await events.WaitForRaised();
-            // The statements of a joined tail get no pause-gate of their own, so this is the only point at which
-            // an abort can reach them. Without it, `If True Then Text1.Text = "x": Label1.Caption = "Saved"` set the
-            // caption after Text1_Change had faulted and ended the run.
+            // Without this, `If True Then Text1.Text = "x": Label1.Caption = "Saved"` set the caption after Text1_Change had
+            // faulted and ended the run.
             if (interpreter.Ending || interpreter.DebugController is { IsAborting: true })
                 throw new Debugging.StopExecutionSignal();
+            // Each statement after Then or Else is a stop of its own (measured, #8254).
+            await LineGate(stmt.Start);
             ControlFlow flow;
             while (true)
             {
@@ -5181,8 +5206,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitSelectCaseStmt(VB6Parser.SelectCaseStmtContext context)
     {
+        Task<ControlFlow> RunCaseBody(VB6Parser.SC_CaseContext matching) => RunBranch(matching.block(), context.END_SELECT());
         if (ResumedBlock(context) is { } resumed)
-            return await Visit(resumed);
+            return await RunBranch(resumed, context.END_SELECT());
         // A selector that raises under Resume Next skips the whole statement, through the per-statement trap. That is
         // what p-code does every time, and what native code does for a numeric selector whose Cases are constants. Native
         // code otherwise goes on to test the Cases against a selector it never computed, or reaches Case Else for an
@@ -5193,6 +5219,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new NotImplementedException("Select Case with a LongLong selector is unmeasured (#1548)");
         foreach (var @case in context.sC_Case())
         {
+            await LineGate(@case.Start);
             erlLine = @case.Start.Line;
             var cond = @case.sC_Cond();
             if (cond is VB6Parser.CaseCondElseContext)
@@ -5241,6 +5268,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
         }
 
+        await LineGate(context.END_SELECT());
         return ControlFlow.Nothing;
     }
 
@@ -5330,9 +5358,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// it throws. This was unreachable while the comparison below never matched anything; widening the
     /// comparison is what exposes it, which is why the two changes belong in one commit.
     /// </para></summary>
-    private async Task<ControlFlow> RunCaseBody(VB6Parser.SC_CaseContext @case)
-        => @case.block() is { } body ? await Visit(body) : ControlFlow.Nothing;
-
     /// <summary>Does a case expression match the selector, by the rule from before #987 measured which selectors are typed?
     /// It still decides every test the measured rules do not (see <see cref="CaseTestMatches"/>), and is right for many of
     /// them, for the reasons below.
@@ -7075,8 +7100,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (result != ControlFlow.Nothing)
                     return result;
             }
-            else
-                await EmptyTurn();
+            await LoopGate(context, context.block(), context.WEND());
+            await LineGate(context.Start);   // where it asks again
         }
     }
 
@@ -7146,6 +7171,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (result != ControlFlow.Nothing)
                     return result;
             }
+            await LineGate(context.END_WITH());
         }
         catch (VBRunTimeException ex) when (HasResumeFrames(ex))
         {
@@ -7901,7 +7927,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 _suspendedAtTopLevel = true;   // a pause here is at a top-level statement — Set Next Statement is valid
                 await (stmts[pc].variableStmt() != null || stmts[pc].constStmt() != null
-                    ? DeclarationGate(dbg) : DebugGate(dbg));
+                    ? DeclarationGate(dbg) : DebugGate(dbg, stmts[pc].Start));
             }
             retry = false;
             // Set Next Statement (P7b): apply a pc repoint requested while paused at this top-level gate, so the

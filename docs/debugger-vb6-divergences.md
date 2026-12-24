@@ -505,8 +505,8 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
   end (found on a live run).
 - **Why it happened:** as D20. Neither line is a statement of the body.
 - **Status:** **fixed** for these measured boundaries by [#2172](https://github.com/hexide-io/HexIDE/issues/2172).
-  Function/Property declaration stepping and breakpoints, Property Get end stepping, early Exit and Property
-  Let/Set boundaries remain unchanged pending measurement. The interpreter's run engine now refuses a new
+  Since #8254 the declaration and `End` lines of Functions and Properties, and of a class's procedures, are stops too, for a
+  step and for a breakpoint. The interpreter's run engine now refuses a new
   breakpoint on a standalone local `Dim`. F9 shows “Breakpoint not allowed on this line”
   ([#5296](https://github.com/hexide-io/HexIDE/issues/5296),
   [measured in VB6 SP6](vb6-fidelity-oracle/a-breakpoint-on-a-procedures-end-line-or-its-header.md)).
@@ -532,8 +532,7 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
   **That included Ctrl+Break, until [#8263](https://github.com/hexide-io/HexIDE/issues/8263).** The dispatcher runs the program's
   continuation ahead of input, so a loop with no `DoEvents` freezes the whole IDE, and no key or click gets in. On Windows the
   slice now asks the keyboard whether Ctrl+Break is down while a HexIDE window is in front, and pauses there. A loop with
-  nothing in it reaches no statement, so each of its turns asks as well. It shows as paused on the loop's first line. Which line
-  VB6 shows there isn't measured. On a Mac and on Linux such a loop still can't be stopped. Letting the IDE's own input in is
+  nothing in it pauses on its `Loop`, as in VB6 (#8254). On a Mac and on Linux such a loop still can't be stopped. Letting the IDE's own input in is
   #8272.
   `EventOrderTests` and `RunFaultTests` run with `TimeSliceMs` = -1, which yields at every statement. What remains is
   the granularity: a nested handler finishes before the raiser's next statement, the end of its block, or the return

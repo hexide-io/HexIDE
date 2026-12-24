@@ -187,6 +187,15 @@ public sealed class DebugController : IDebugGate
     public ValueTask OnBreakpointPositionAsync(int line, string module, IDebugFrame frame)
         => MatchesBreakpoint(line, module) ? OnStatementAsync(line, module, frame) : ValueTask.CompletedTask;
 
+    public bool HasBreakpoint(int line, string module) => MatchesBreakpoint(line, module);
+
+    public ValueTask OnFollowingStatementAsync(int line, string module, IDebugFrame? frame)
+    {
+        if (_isAborting)
+            throw new StopExecutionSignal();
+        return SlowAsync(line, module, frame, breakpoints: false);
+    }
+
     public ValueTask OnStatementAsync(int line, string module, IDebugFrame? frame)
     {
         if (_isAborting)
@@ -288,7 +297,7 @@ public sealed class DebugController : IDebugGate
     public IReadOnlyList<CallStackFrame> GetCallStack()
         => _state == DebugState.Paused && _currentFrame is { } f ? f.GetCallStack() : System.Array.Empty<CallStackFrame>();
 
-    private async ValueTask SlowAsync(int line, string module, IDebugFrame? frame)
+    private async ValueTask SlowAsync(int line, string module, IDebugFrame? frame, bool breakpoints = true)
     {
         // A newcomer arriving while Paused freezes on the resume gate (VB6 Break freezes the whole program).
         while (_state == DebugState.Paused && _resumeGate is { } gate)
@@ -313,7 +322,7 @@ public sealed class DebugController : IDebugGate
 
             bool runToHit = MatchesRunTo(line, module);
 
-            var condition = MatchesBreakpoint(line, module)
+            var condition = breakpoints && MatchesBreakpoint(line, module)
                 ? await EvaluateBreakpointConditionAsync(line, module, frame) : (Hit: false, Expression: (string?)null, Error: (string?)null);
             bool breakpointHit = condition.Hit;
             if (_pauseRequested || StepWantsBreak(frame) || breakpointHit || runToHit || watchTripped)
@@ -356,16 +365,6 @@ public sealed class DebugController : IDebugGate
         var pressed = down && !_breakKeyTaken;
         _breakKeyTaken = down;
         return pressed;
-    }
-
-    public ValueTask OnEmptyLoopAsync(int line, string module, IDebugFrame frame)
-    {
-        if (_state != DebugState.Running || !BreakKeyPressed())
-            return ValueTask.CompletedTask;
-        _pauseRequested = false;
-        _stepMode = StepMode.None;
-        _stepAtNextEvent = false;
-        return SuspendAtBreakAsync(StopReason.Pause, line, module, frame);
     }
 
     private async ValueTask SuspendAtBreakAsync(StopReason reason, int line, string module, IDebugFrame? frame,

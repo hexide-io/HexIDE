@@ -63,9 +63,12 @@ public interface IDebugGate : IDebugController
     /// the executing activation (captured for Locals only when this statement decides to break — no hot-path cost).</summary>
     ValueTask OnStatementAsync(int line, string module, IDebugFrame? frame);
 
-    /// <summary>One more turn of a loop with nothing in it, which reaches no statement (#8263). It pauses there for Ctrl+Break
-    /// and does nothing else: no breakpoint, step or time slice applies. <paramref name="line"/> is the loop's first.</summary>
-    ValueTask OnEmptyLoopAsync(int line, string module, IDebugFrame frame) => ValueTask.CompletedTask;
+    /// <summary>As <see cref="OnStatementAsync"/>, at a statement that isn't the first on its line. A breakpoint there is the first
+    /// one's, so it doesn't pause here (#8254).</summary>
+    ValueTask OnFollowingStatementAsync(int line, string module, IDebugFrame? frame) => OnStatementAsync(line, module, frame);
+
+    /// <summary>Whether a breakpoint is set on this line, whatever its condition.</summary>
+    bool HasBreakpoint(int line, string module) => false;
 
     /// <summary>A declaration preserves explicit breakpoint and Run To Cursor targets without stepping.</summary>
     ValueTask OnDeclarationAsync(int line, string module, IDebugFrame frame)
