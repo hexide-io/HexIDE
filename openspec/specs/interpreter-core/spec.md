@@ -3465,6 +3465,24 @@ NotImplementedException naming #4598. These are #4598's measured VB6 SP6 rows, n
 - **WHEN** an instance created by New is loaded, unloaded and then used through a built-in member
 - **THEN** Load runs again without Initialize, and the instance rejoins Forms
 
+### Requirement: With New holds an ordinary form through the block
+
+`With New Form1` SHALL create a separate instance through the `New` expression path. The With statement
+SHALL release its reference when the block ends and use the same error unwinding as `With New` of a class.
+MDI forms and MDI children SHALL refuse with #7121 pending measurement. The ordinary form's lifetime was
+measured in VB6 SP6, native and p-code ([oracle PR #7716](https://github.com/hexide-io/HexIDE/pull/7716)).
+
+#### Scenario: The body uses only a Public field
+
+- **WHEN** the body assigns only a Public field of the form
+- **THEN** Initialize runs at entry, Forms.Count stays unchanged, and Terminate runs at End With
+
+#### Scenario: The body loads or shows the form
+
+- **WHEN** the body sets the form's Tag or calls Show
+- **THEN** Load runs, and Forms holds the form after End With
+- **AND** the form remains hidden after the Tag write or visible after Show
+
 ### Requirement: As New on a form creates a separate instance on first use
 
 A local or standard-module variable declared `As New Form2` SHALL create nothing at declaration and

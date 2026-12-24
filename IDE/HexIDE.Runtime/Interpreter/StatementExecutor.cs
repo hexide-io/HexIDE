@@ -6795,16 +6795,32 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitWithStmt(VB6Parser.WithStmtContext context)
     {
+        if (context.NEW() == null)
+            return await RunWith(context);
+        // Its own frame: the object goes at End With (#4599, #7121), and the statements of a single-line If share one.
+        stmtFrames.Push(new List<Vb6Value>());
+        try
+        {
+            return await RunWith(context);
+        }
+        finally
+        {
+            await interpreter.FlushFrame(stmtFrames.Pop());
+        }
+    }
+
+    private async Task<ControlFlow> RunWith(VB6Parser.WithStmtContext context)
+    {
         // Push the target so leading-dot members resolve against it, pop in finally.
         Vb6Value target;
         try
         {
-            // The With statement's temporary frame spans the block and releases its New target at End With (#4599).
-            // A form's With New lifetime is unmeasured, so it is refused rather than guessed at (#435).
+            // The With New lifetime of MDI forms and children is still unmeasured (#7121).
             if (context.NEW() != null
                 && context.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier()?.GetText() is { } newName
-                && interpreter.Modules.TryGet(newName, out var newDef) && newDef.Kind == InterpreterModuleKind.Form)
-                throw new NotImplementedException($"With New {newName} is not implemented: a form's With New lifetime is unmeasured (#7121)");
+                && interpreter.Modules.TryGet(newName, out var newDef) && newDef.Kind == InterpreterModuleKind.Form
+                && (newDef.IsMdiForm || interpreter.Forms?.IsMdiChild(newDef) == true))
+                throw new NotImplementedException($"With New {newName} is not implemented: its MDI lifetime is unmeasured (#7121)");
             target = context.NEW() != null
                 ? await expressionExecutor.CreateNewObject(context.implicitCallStmt_InStmt(), context)
                 : await expressionExecutor.EvaluateValueFast(context.implicitCallStmt_InStmt());
