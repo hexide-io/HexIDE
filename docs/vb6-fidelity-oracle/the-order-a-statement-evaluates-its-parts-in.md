@@ -191,3 +191,81 @@ So with `Pop` a Double, `Pop() - Pop()` on a stack holding 5 and then 3 is 5 - 3
 1,425; corrected from those and then left alone, 1,337 of another 1,349. Left to right gives 413 of the 1,349. No rule covers the
 12 misses, 11 of which have a Currency in them, nor `h.Fld(f(1)) - h.Fld(f(2))`, a property with an argument, which is 12. The random sets show
 the order of the calls, not when a variable is read.
+
+### A variable to the left of a call that changes it (2026-12-24, #8271, `/make`, p-code, SP6)
+
+**The probe.** `x op f()`, where `f` changes `x` from 1 to 4 and returns 2, for 24 ways of declaring and writing `x`, nine types of `f` and these
+operators: `+ - * / ^ \ Mod & < >= Or`. The table gives the operators for which **`x` is read after `f` has run**; for the others it's read first.
+
+| `x` is | `f` a Byte, Integer, Long | Single, Double | Currency | Date | String | Variant |
+|---|---|---|---|---|---|---|
+| a Byte or an Integer | `/`, `^` | `+ - * / ^`, `<`, `>=` | `*`, `/`, `^`, `<`, `>=` | `+ - * / ^`, `<`, `>=` | `+ - * / ^`, `<`, `>=` | none |
+| a Long | `/`, `^` | `+ - * / ^`, `<`, `>=` | `/`, `^`, `<`, `>=` | `+ - * / ^`, `<`, `>=` | `+ - * / ^`, `<`, `>=` | none |
+| a Single or a Double | `+ - * / ^`, `<`, `>=` | `+ - * / ^`, `<`, `>=` | `*`, `/`, `^`, `<`, `>=` | `+ - * / ^`, `<`, `>=` | `+ - * / ^`, `<`, `>=` | none |
+| a Currency | `/`, `^` | `*`, `/`, `^` | `/`, `^` | `+ - * / ^`, `<`, `>=` | `*`, `/`, `^` | none |
+| a Date | `+ - * / ^`, `<`, `>=` | `+ - * / ^`, `<`, `>=` | `+ - * / ^`, `<`, `>=` | `+ - * / ^`, `<`, `>=` | `+ - * / ^`, `<`, `>=` | none |
+| a String | `+ - * / ^`, `<`, `>=` | `+ - * / ^`, `<`, `>=` | `*`, `/`, `^` | `+ - * / ^`, `<`, `>=` | `-`, `*`, `/`, `^`, `<`, `>=` | `<`, `>=` |
+| a Variant | all | all | all | `+ - * / ^`, `\`, `Mod`, `<`, `>=`, `Or` | all | all |
+| an element of a Variant's array, an object's Variant, a late-bound member | none | none | none | none | none | none |
+
+- **A Variant variable is read after the call, whatever the operator.** So is a Variant field of a Type, and an element of an array of Variants.
+- For the rest it's the rule above: the operators that work in floating point read `x` last.
+- `s & f()`, with `s` a String variable that `f` changes, gave "22": neither the old value nor the new one. It looks like a read of text
+  that `f` had already freed, though that's a guess, and it's nothing to copy.
+- With a Date, `&` couldn't be told from the result, so its cells say nothing about `&`.
+
+### Where the expression stands decides too (2026-12-24, #8271, `/make`, p-code, SP6)
+
+**The question.** `f(1) - f(2)`, two Doubles, runs its right-hand side first when it's assigned. Does it everywhere?
+
+**The probe.** 192 statements. `fD` and `fL` return a Double and a Long, `gA` and `gB` take no argument and log a letter, `d1` is a Double, `h` and `o` are
+one object, early- and late-bound. `One` and `Two` take `ByVal` Variants, `TwoR` `ByRef` Doubles, `Opt` a `ByVal` Double and an Optional one, `PA` a ParamArray.
+
+**The right-hand side first:**
+
+| Statement | Order |
+|---|---|
+| `x = gA - gB` | ba |
+| `If gA < gB Then x = 1` | ba |
+| `Do While gA > gB: Loop` | ba |
+| `Select Case gA - gB: Case fD(3): End Select` | ba3 |
+| `d(1) = fD(1) - fD(2)` | 21 |
+| `h.Fld2 = fD(1) - fD(2)` | 21 |
+| `x = Ret()` | 21 |
+| `One fD(1) - fD(2)` | 21 |
+| `Two 7, fD(1) - fD(2)` | 21 |
+| `Call h.Two(7, fD(1) - fD(2))` | 21 |
+| `Call o.Two(fD(1) - fD(2), 7)` | 21 |
+| `PA fD(1) - fD(2), 7` | 21 |
+| `x = Array(fD(1) - fD(2), 7)(0)` | 21 |
+| `x = Str$(fD(1) - fD(2))` | 21 |
+| `x = (fD(1) - fD(2)) * 2` | 21 |
+| `x = "x" & (fD(1) - fD(2))` | 21 |
+| `x = -(fD(1) - fD(2))` | 21 |
+
+**Left to right:**
+
+| Statement | Order |
+|---|---|
+| `Two fD(1) - fD(2), 7` | 12 |
+| `TwoR 7, fD(1) - fD(2)` | 12 |
+| `Opt fD(1) - fD(2)` | 12 |
+| `Call h.Two(fD(1) - fD(2), 7)` | 12 |
+| `x = Format$(fD(1) - fD(2), "0")` | 12 |
+| `x = Round(fD(1) - fD(2), 1)` | 12 |
+| `x = IIf(fD(1) < fD(2), 1, 0)` | 12 |
+| `c.Add fD(1) - fD(2)` | 12 |
+| `Print #1, fD(1) - fD(2)` | 12 |
+| `If 0 > fD(1) - fD(2) Then x = 1` | 12 |
+| `x = 2 + (fD(1) - fD(2))` | 12 |
+| `x = 2 * (fD(1) - fD(2)) + d1` | 12 |
+| `x = d1 - (fL(1) / fL(2))` | 12 |
+
+- **What matters is what's leftmost in the whole expression.** In `2 * (f(1) - f(2))` that's the 2, so both calls are "every other part", and go in
+  the order written.
+- **In a call, it's the last argument that keeps its leftmost part for the end.** An argument with another after it goes left to right, and one
+  the caller left out counts, as in `Opt fD(1) - fD(2)`. So does an argument for a `ByRef` parameter. Late-bound, or for a ParamArray or
+  `Array`, each argument is on its own.
+- **So `Push Pop() - Pop()` depends on how `Push` declares its parameter:** `ByVal`, it runs right to left, and `ByRef`, which is the default, left to right.
+- `fD(fL(1)) - fD(fL(2))` is 2211: a call takes its own arguments with it. For an object's method, `h.D(fL(1)) - h.D(fL(2))`, it's 1221.
+- **An error on the left comes after the right has run:** `d(9) - fD(1)`, past the array's end, logs 1 and then raises 9.

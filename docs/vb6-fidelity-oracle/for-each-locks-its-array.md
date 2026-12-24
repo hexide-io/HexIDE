@@ -113,3 +113,19 @@ Both builds logged the same.
 - **A refused store lets go of what it was given at once:** `v = Array(MadeK("a"))` logs the object's Terminate before the next statement.
   The exceptions are `Set v = MadeK("a")` and `Set Module1.g = MadeK("a")`, whose object goes only as the program ends.
 - **`Erase va`, while `va(0)`'s array is walked, works,** where `va(0) = 5` is refused.
+
+### An object's array really is copied (2026-12-24, #7998, `/make`, native and p-code, SP6)
+
+**The probe.** As above, with methods of `h` that change its own `V` while `For Each x In h.V` runs. Both builds logged the same.
+
+| Inside the loop | Err | The loop reads |
+|---|---|---|
+| `V(1) = 99`, in a method of `h` | none | 1, 2 |
+| `Erase V` or `ReDim V(5)`, in a method of `h` | none | 1, 2 |
+| `v(1) = 99`, walking the variable `v` | none | 1, 99 |
+
+- **The copy holds the objects in it until the procedure ends,** not just the loop.
+- **An array inside a Variant's array is a copy too:** walking `va(0)`, with `va = Array(Array(1, 2), 0)`, `va(0) = 5` works. So does `r.V(0) = 5`. When `va` is
+  declared as an array of Variants, `va(0) = 5` is refused, as above.
+- **Reading a file into the array walked is refused as well:** `Get #1, 1, v`, `Input #1, v` and `Line Input #1, v` raise 10.
+- **A procedure given `v` in a `ParamArray p()`** is refused `p(0) = 5`, and an object made for the store goes at once.

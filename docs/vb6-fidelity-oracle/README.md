@@ -1609,3 +1609,6 @@ added afterwards.
 - [A class or a form with the name of a library's Enum (2026-12-24, #7994, #8266, `/make`, native and p-code, SP6)](enums.md#a-class-or-a-form-with-the-name-of-a-librarys-enum-2026-12-24-7994-8266-make-native-and-p-code-sp6)
 - [When an argument that calls nothing is read (2026-12-24, #8271, `/make`, native and p-code, SP6)](the-order-a-statement-evaluates-its-parts-in.md#when-an-argument-that-calls-nothing-is-read-2026-12-24-8271-make-native-and-p-code-sp6)
 - [With Doubles, the leftmost part is evaluated last (2026-12-24, #8271, `/make`, p-code, SP6)](the-order-a-statement-evaluates-its-parts-in.md#with-doubles-the-leftmost-part-is-evaluated-last-2026-12-24-8271-make-p-code-sp6)
+- [A variable to the left of a call that changes it (2026-12-24, #8271, `/make`, p-code, SP6)](the-order-a-statement-evaluates-its-parts-in.md#a-variable-to-the-left-of-a-call-that-changes-it-2026-12-24-8271-make-p-code-sp6)
+- [Where the expression stands decides too (2026-12-24, #8271, `/make`, p-code, SP6)](the-order-a-statement-evaluates-its-parts-in.md#where-the-expression-stands-decides-too-2026-12-24-8271-make-p-code-sp6)
+- [An object's array really is copied (2026-12-24, #7998, `/make`, native and p-code, SP6)](for-each-locks-its-array.md#an-objects-array-really-is-copied-2026-12-24-7998-make-native-and-p-code-sp6)
