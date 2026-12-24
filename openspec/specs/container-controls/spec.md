@@ -385,6 +385,13 @@ be ignored. Unmeasured conversions and plain names for control arrays SHALL refu
 maintain saved page membership. SSTabs with plain names for arrays or carried child blocks SHALL remain read-only in
 the designer.
 
+A tab count that no SSTab can have, below 1 or above 99, SHALL be handled as 0 or 100 is, however large it is, and SHALL be written back as it was. So
+SHALL a page's control count that is larger than its list. Neither SHALL hold up opening, designing or running the form.
+
+#### Scenario: A saved tab count is out of range
+- **WHEN** a form with `Tabs = 2147483647` is opened
+- **THEN** it opens at once, and its SSTab is what it would be with `Tabs = 100`
+
 #### Scenario: A saved page lists an array element
 - **GIVEN** a saved SSTab page that names an array element with `Name(Index)`
 - **WHEN** the runtime or designer loads the page lists
