@@ -165,4 +165,16 @@ public class LocalReleaseOrderTests : BaseVBTestFixture
     public async Task A_Class_Terminate_that_erases_the_array_itself_ends_cleanly(string declared) =>
         await Logs("ReDim mv(2)\nFor i = 0 To 2\nSet mv(i) = Mk(\"m\" & i)\nNext\nErase mv", "gone m0 / gone m1 / gone m2 / last / after",
             $"Public {declared}\nPrivate busy As Boolean\n", "If Not busy Then\nbusy = True\nErase mv\nEnd If");
+
+    // VB6's program ends at an error that Class_Terminate doesn't handle. HexIDE raises it at the Erase, and the array mustn't keep the
+    // objects that have gone: a second Erase would let go of them again.
+    [Theory]
+    [InlineData("mv(2) As K", "", "2")]
+    [InlineData("mv(2)", "", "2")]
+    [InlineData("mv() As K", "ReDim mv(2)\n", "none")]
+    [InlineData("mv()", "ReDim mv(2)\n", "none")]
+    public async Task An_error_in_Class_Terminate_leaves_the_array_erased(string declared, string first, string bound) =>
+        await Logs($"{first}For i = 0 To 2\nSet mv(i) = Mk(\"m\" & i)\nNext\nraises = True\nOn Error Resume Next\nErase mv\nDebug.Print Err.Number\n"
+            + "raises = False\nErase mv\nb = \"none\"\nb = UBound(mv)\nDebug.Print b", $"gone m0 / 5 / {bound} / last / after",
+            $"Public {declared}\nPublic raises As Boolean\n", "If raises Then Err.Raise 5");
 }

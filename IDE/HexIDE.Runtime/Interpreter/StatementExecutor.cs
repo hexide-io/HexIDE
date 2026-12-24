@@ -1099,28 +1099,35 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // The objects go first to last while the array is still there, so a Class_Terminate can read its bounds and the
             // elements after its own. A Variant element is Empty by the time its object goes, and an object's own array is as it
             // was until all of them have (measured, #7929).
-            if (arr.ElementType == Vb6Value.ValueType.EmptyVariant)
+            try
             {
-                var objects = new List<int[]>();
-                foreach (var (index, value) in arr.EnumerateIndexed())
-                    if (value.Value is not (null or string or ValueType))
-                        objects.Add(index);
-                foreach (var index in objects)
+                if (arr.ElementType == Vb6Value.ValueType.EmptyVariant)
                 {
-                    // A Class_Terminate may have changed a later element, or erased the array itself.
-                    if (!arr.IsDefined)
-                        break;
-                    var held = arr.GetValue(index);
-                    arr.SetValue(index, Vb6Value.Variant);
-                    await interpreter.ReleaseRef(held);
+                    var objects = new List<int[]>();
+                    foreach (var (index, value) in arr.EnumerateIndexed())
+                        if (value.Value is not (null or string or ValueType))
+                            objects.Add(index);
+                    foreach (var index in objects)
+                    {
+                        // A Class_Terminate may have changed a later element, or erased the array itself.
+                        if (!arr.IsDefined)
+                            break;
+                        var held = arr.GetValue(index);
+                        arr.SetValue(index, Vb6Value.Variant);
+                        await interpreter.ReleaseRef(held);
+                    }
                 }
+                else
+                    await interpreter.ReleaseRef(v);
             }
-            else
-                await interpreter.ReleaseRef(v);
-            if (arr.IsDynamic)
-                arr.Free();
-            else
-                arr.ResetElements();
+            finally
+            {
+                // Also where a Class_Terminate raises: the array would keep the objects that have gone.
+                if (arr.IsDynamic)
+                    arr.Free();
+                else
+                    arr.ResetElements();
+            }
         }
         return ControlFlow.Nothing;
     }
