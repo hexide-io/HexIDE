@@ -164,10 +164,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     {
         if (value.Value is not VbObject obj || obj.ClassDef.PrePass.DefaultMember is not { } member)
             return value;
-        if (member.Kind == PrePass.DefaultMemberKind.Sub)
-            throw new NotImplementedException(use == "Date/Time assignment"
-                ? "Date/Time assignment from an object whose default member is a Sub is not implemented (#7696)"
-                : "A Sub default member used as a value is unmeasured (#174)");
+        var assigningClock = use == "Date/Time assignment";
+        if (member.Kind == PrePass.DefaultMemberKind.Sub && !assigningClock)
+            throw new NotImplementedException("A Sub default member used as a value is unmeasured (#174)");
         if (member.Kind == PrePass.DefaultMemberKind.Function)
         {
             if (use is "Format" or "Abs")
@@ -190,15 +189,23 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
         else
         {
-            var proc = member.Kind == PrePass.DefaultMemberKind.Function
+            var proc = member.Kind is PrePass.DefaultMemberKind.Function or PrePass.DefaultMemberKind.Sub
                 ? obj.ClassDef.PrePass.Procedures.GetValueOrDefault(member.Name)
                 : obj.ClassDef.PrePass.Properties.GetValueOrDefault(member.Name)?.Get;
-            if (proc is null || proc.Parameters.Any(p => !p.Optional && !p.ParamArray))
-                throw new NotImplementedException(use == "Date/Time assignment"
+            if (proc is null || HasRequiredParameter(proc))
+            {
+                // #7696 / oracle PR #7837: the clock statements fail before running a member with a required argument.
+                if (assigningClock && proc is not null)
+                    throw new VBRunTimeException(VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
+                throw new NotImplementedException(assigningClock
                     ? "Date/Time assignment from a default member requiring arguments is not implemented (#7696)"
                     : "A default member requiring arguments is not implemented (#174)");
-            result = await RunProcedure(obj.ClassDef, proc, [], obj.InstanceEnv, value, callerFrames)
-                ?? throw new NotImplementedException("A default member without a value is not implemented (#174)");
+            }
+            var returned = await RunProcedure(obj.ClassDef, proc, [], obj.InstanceEnv, value, callerFrames);
+            // #7696 / oracle PR #7837: a default Sub runs once before the clock statement raises 13.
+            if (member.Kind == PrePass.DefaultMemberKind.Sub)
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+            result = returned ?? throw new NotImplementedException("A default member without a value is not implemented (#174)");
         }
         if (!allowObjectResult && (result.Type == Vb6Value.ValueType.Object || result.Type == Vb6Value.ValueType.Control
             || result.Type == Vb6Value.ValueType.CSharpProxyObject || result.Type == Vb6Value.ValueType.Nothing))
