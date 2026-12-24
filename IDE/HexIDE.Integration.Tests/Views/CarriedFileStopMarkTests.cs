@@ -94,6 +94,7 @@ public class CarriedFileStopMarkTests
             Bar(editor).Should().Be(19, "a tab that's shown again still marks it");
 
             await external.StopAsync();
+            await run.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
             Bar(editor).Should().BeNull("the session is over");
         }
         finally
