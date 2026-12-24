@@ -559,7 +559,7 @@ public class VBListBox : ListBox
             item.Height = MeasuredRowHeight(height);
             item.ClearValue(PaddingProperty);
             var padding = item.Padding;
-            item.Padding = RuntimeRowPadding(new Thickness(padding.Left, 0, padding.Right, 0));
+            item.Padding = RuntimeRowPadding(new Thickness(padding.Left, ListBoxRowHeights.LineTop(this, item.Height, top: 0), padding.Right, 0));
         }
         else
         {

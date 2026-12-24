@@ -275,7 +275,12 @@ public class VBComboBox : ComboBox
             measuredRowsStyled = true;
             Styles.Add(new Style(x => x.OfType<ComboBoxItem>())
             {
-                Setters = { new Setter(HeightProperty, (double)metrics.Row) },
+                Setters =
+                {
+                    new Setter(HeightProperty, (double)metrics.Row),
+                    new Setter(UseLayoutRoundingProperty, false),
+                    new Setter(PaddingProperty, new Thickness(2, ListBoxRowHeights.LineTop(this, metrics.Row, top: 2), 2, 0)),
+                },
             });
         }
     }

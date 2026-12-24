@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -46,6 +47,26 @@ public class SimpleComboHeightTests
         }
         finally { VBDebugConsole.Output -= printed.Add; }
     }
+
+    // The line drawn for a font can be taller than its row, and its bottom was cut off (#8332).
+    [AvaloniaTheory]
+    [InlineData("MS Sans Serif", 8.25, 13)]
+    [InlineData("MS Sans Serif", 9.75, 16)]
+    [InlineData("Arial", 8.25, 14)]
+    [InlineData("Tahoma", 8.25, 13)]
+    public void A_row_shows_the_whole_of_its_letters(string font, double size, int height) =>
+        Run(font, size, 1500, 1, false, "Combo1.AddItem \"gypsy\"\nCombo1.AddItem \"judge\"", (combo, _) =>
+        {
+            var rows = combo.GetVisualDescendants().OfType<ComboBoxItem>().ToList();
+            rows.Should().HaveCount(2);
+            foreach (var row in rows)
+            {
+                row.Bounds.Height.Should().Be(height);
+                var text = row.GetVisualDescendants().OfType<TextBlock>().Single();
+                var at = text.TranslatePoint(default, row)!.Value;
+                (at.Y + text.TextLayout.Height).Should().BeLessThanOrEqualTo(height + 0.01);
+            }
+        });
 
     [AvaloniaTheory]
     [InlineData("MS Sans Serif", 8.25, 400, 315)]

@@ -76,3 +76,19 @@ answer takes Debug. `Err` is left as it was at the break.
   `SC_CLOSE` and Alt+F4 leave it up.
 - **`Err` at the break** is still unmeasured.
 
+## The number in the box, with its hex (2026-12-24, IDE, SP6)
+
+**The question.** Does the IDE's run-time error box show the number in hex as well, and when?
+
+**The probe.** VB6.EXE's IDE on Win10-B, driven with keys in the console session, one program for each row. Each `Sub Main` holds the one statement. F5, then a picture of the box. This is IDE
+behaviour, so there's no native or p-code build to compare. A made program's own box wasn't looked at.
+
+| Statement | First line | Message |
+|---|---|---|
+| `Err.Raise vbObjectError + 513, "Account", "Not enough money"` | `Run-time error '-2147220991 (80040201)':` | Not enough money |
+| `Err.Raise -2147467259` | `Run-time error '-2147467259 (80004005)':` | Automation error, and under it Unspecified error |
+| `Err.Raise -5, "Me", "Mine"` | `Run-time error '-5 (fffffffb)':` | Mine |
+| `Err.Raise 40000, "Me", "Mine"` | `Run-time error '40000':` | Mine |
+
+- **A negative number has its hex after it,** in brackets, inside the quotes and in lower case. A positive one doesn't.
+- The source, `"Account"` or `"Me"`, isn't shown.

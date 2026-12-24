@@ -247,6 +247,84 @@ public class MemberRunFollowsItsLineTests : IDisposable
         editor.CaretOffset.Should().Be(newline.Length);
     }
 
+    // #8291: clearing a module left the caret in front of its protected header, where nothing typed went in.
+    [AvaloniaTheory]
+    [InlineData("delete")]
+    [InlineData("backspace")]
+    [InlineData("cut")]
+    public async Task After_select_all_and_a_deletion_typing_goes_in_below_the_header(string how)
+    {
+        var vm = Open("Option Explicit\r\n\r\nPublic Sub Go()\r\nEnd Sub\r\n");
+        var editor = Show(vm);
+        var before = vm.Document.Text;
+        var header = "Attribute VB_Name = \"Module1\"\r\n";
+        before.Should().StartWith(header, "the premise: the code sits below a protected header");
+        editor.SelectAll();
+
+        Delete(editor, how);
+        vm.Document.Text.Should().Be(header);
+        editor.CaretOffset.Should().Be(header.Length);
+        if (how == "cut")
+            (await Clipboard(editor)).Should().Be(before[header.Length..].ReplaceLineEndings(), "the clipboard gets this machine's line endings");
+        TypeText(editor, "x");
+        vm.Document.Text.Should().Be(header + "x");
+
+        editor.Undo();
+        editor.Undo();
+        Dispatcher.UIThread.RunJobs();
+        vm.Document.Text.Should().Be(before);
+        TypeText(editor, "y");
+        vm.Document.Text.Should().Contain("y", "typing after the Undo goes in too");
+    }
+
+    // The same in the middle of the code: the selection starts in one member's run and ends in the code below it.
+    [AvaloniaTheory]
+    [InlineData("delete")]
+    [InlineData("backspace")]
+    [InlineData("cut")]
+    public void A_deletion_that_starts_in_a_members_run_leaves_the_caret_after_it(string how)
+    {
+        var vm = Open(Procedure);
+        var editor = Show(vm);
+        var before = vm.Document.Text;
+        const string body = "    Debug.Print 1\r\n";
+        var end = before.IndexOf(body, StringComparison.Ordinal) + body.Length;
+        editor.TextArea.Selection = AvaloniaEdit.Editing.Selection.Create(editor.TextArea,
+            before.IndexOf("Go.VB_Description", StringComparison.Ordinal), end);
+
+        Delete(editor, how);
+        TypeText(editor, "x");
+
+        vm.Document.Text.Should().Be(before.Replace(body, "x"));
+    }
+
+    // Nothing that can be deleted is selected, so nothing goes: neither the header nor the character after it.
+    [AvaloniaTheory]
+    [InlineData("delete")]
+    [InlineData("backspace")]
+    [InlineData("cut")]
+    public void A_deletion_of_the_header_alone_changes_nothing(string how)
+    {
+        var vm = Open("Option Explicit\r\n");
+        var editor = Show(vm);
+        var before = vm.Document.Text;
+        editor.Select(0, before.IndexOf("Option Explicit", StringComparison.Ordinal));
+
+        Delete(editor, how);
+
+        vm.Document.Text.Should().Be(before);
+    }
+
+    private static void Delete(TextEditor editor, string how)
+    {
+        if (how == "delete")
+            PressCommand(editor, HexIDE.ApplicationCommands.DeleteCommand);
+        else if (how == "cut")
+            PressCommand(editor, HexIDE.ApplicationCommands.CutCommand);
+        else
+            Press(editor, Key.Back);
+    }
+
     private TextEditor Show(CodeEditorViewModel vm)
     {
         var window = new Window { Width = 1200, Height = 800 };

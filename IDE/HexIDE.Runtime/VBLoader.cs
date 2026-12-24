@@ -1311,15 +1311,14 @@ public class VBLoader
             AvaloniaInterop.RuntimeScale.Initialize(picture, component);
             AvaloniaInterop.RuntimeDrawing.Initialize(picture, picture.ChildHost!, component, AvaloniaInterop.DrawingHandles.For(formCanvas));
         }
-        // Where a 3-D bordered TextBox's or ListBox's client area starts, which is where its mouse X and Y count from: 2
-        // pixels in, and at the edge when it is flat or has no border (measured with GetClientRect, #974).
-        if (componentClass is TextBoxComponentClass or ListBoxComponentClass)
-        {
-            var flat = component.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance.Flat;
-            var borderless = componentClass is TextBoxComponentClass && RawNumber(component, "BorderStyle") == 0;
-            if (!flat && !borderless)
-                VBProps.SetClientInset(control, 2);
-        }
+        // Where a control's client area starts, which is where its mouse X and Y count from. A 3-D bordered TextBox's is 2 pixels in, and
+        // a flat or borderless one's at the edge (measured with GetClientRect, #974).
+        var flat = component.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance.Flat;
+        if (componentClass is TextBoxComponentClass && !flat && RawNumber(component, "BorderStyle") != 0)
+            VBProps.SetClientInset(control, 2);
+        // A flat list's is 1 pixel in, a 3-D one's 2, and a 3-D FileListBox's 3 (measured with the mouse, #8228). A DriveListBox has no mouse events.
+        if (componentClass is ListBoxComponentClass or DirListBoxComponentClass or FileListBoxComponentClass)
+            VBProps.SetClientInset(control, flat ? 1 : componentClass is FileListBoxComponentClass ? 3 : 2);
 
         if (!componentClass.TryGetChildHost(control, out var childHost))
         {
