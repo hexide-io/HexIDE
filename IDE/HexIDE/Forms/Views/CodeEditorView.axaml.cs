@@ -2739,9 +2739,14 @@ public partial class CodeEditorView : UserControl
             var line = area.Document.GetLineByOffset(offset);
             (offset, length) = (line.Offset, line.TotalLength);
         }
-        var widened = vm.ReadOnlySections.WidenDeletion(offset, length);
-        if (widened.Length != length)
-            area.Selection = Selection.Create(area, widened.Offset, widened.Offset + widened.Length);
+        var (start, taken) = vm.ReadOnlySections.WidenDeletion(offset, length);
+        var end = start + taken;
+        // A selection that starts in protected text, as Ctrl+A's does in the header, would leave the caret in front of that text,
+        // where nothing typed goes in. So it starts where the deletion does (#8291).
+        if (vm.ReadOnlySections.GetDeletableSegments(new SimpleSegment(start, taken)).FirstOrDefault() is { } first)
+            start = first.Offset;
+        if (start != offset || taken != length)
+            area.Selection = Selection.Create(area, start, end);
     }
 
     /// <summary>
