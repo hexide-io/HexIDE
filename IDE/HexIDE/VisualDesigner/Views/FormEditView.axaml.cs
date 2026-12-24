@@ -47,6 +47,7 @@ public partial class FormEditView : UserControl
             Avalonia.Interactivity.RoutingStrategies.Tunnel);
         FormContainer.AddHandler(PointerMovedEvent, OnFormPointerMoved);
         FormContainer.AddHandler(PointerReleasedEvent, OnFormPointerReleased);
+        FormContainer.AddHandler(DoubleTappedEvent, OnFrameDoubleTapped);
     }
 
     // The control with the keyboard focus takes it along when it's deleted, cut, or undone, and with nothing focused
@@ -393,6 +394,14 @@ public partial class FormEditView : UserControl
         e.Handled = true;
     }
 
+    // OnFormPressed captures the pointer to the frame, and a double tap is raised on whatever holds the pointer, so the one a
+    // person makes on the form's face starts here, outside it (#8356). The caption is the frame's too, and opens nothing in VB6.
+    private void OnFrameDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (new Rect(GridPatternBorder.Bounds.Size).Contains(e.GetPosition(GridPatternBorder)))
+            OnFormDoubleTapped(sender, e);
+    }
+
     private void OnFormDoubleTapped(object? sender, TappedEventArgs e)
     {
         Log.Debug("FormEditView: Form background DoubleTapped");
@@ -419,20 +428,21 @@ public partial class FormEditView : UserControl
                     if (selectedComponent == vm.Form)
                     {
                         var adorner = new ResizeAdorner { AllowedDirection = ResizeAdornerDirections.All & ~(ResizeAdornerDirections.Left | ResizeAdornerDirections.Top) };
+                        // VB6 gives a form the size it's dragged to, and keeps the grid for its controls (measured, #8376).
+                        SnapGridUtils.SetSnapToGrid(adorner, false);
                         // The handles sit on the frame, as VB6's do, and drag the frame's size. The form's Width and
-                        // Height are its client's, so the frame's border, padding and caption row come off what is
-                        // dragged (#924). Measured at the start of each drag, since BorderStyle changes the frame.
-                        var chrome = new Size();
+                        // Height are its client's (#924), and grow by what the frame does, in whole pixels, as VB6's do.
+                        Size frame = default, client = default;
                         adorner.OnDragStarted = () =>
                         {
-                            chrome = new Size(FormContainer.Bounds.Width - FormClient.Bounds.Width,
-                                FormContainer.Bounds.Height - FormClient.Bounds.Height);
+                            frame = FormContainer.Bounds.Size;
+                            client = new Size(vm.Form.Width, vm.Form.Height);
                             vm.BeginDrag([vm.Form]);
                         };
-                        adorner.ApplySize = frame =>
+                        adorner.ApplySize = dragged =>
                         {
-                            vm.Form.Width = Math.Max(1, frame.Width - chrome.Width);
-                            vm.Form.Height = Math.Max(1, frame.Height - chrome.Height);
+                            vm.Form.Width = Math.Max(1, client.Width + Math.Round(dragged.Width - frame.Width));
+                            vm.Form.Height = Math.Max(1, client.Height + Math.Round(dragged.Height - frame.Height));
                         };
                         adorner.OnDragCompleted = () => vm.EndDrag();
                         AdornerLayer.SetAdorner(FormContainer, adorner);

@@ -9,7 +9,12 @@ internal sealed class ChatClient : IDisposable
     private readonly OpenAiClient _openAi;
     private readonly AnthropicClient _anthropic;
 
-    public ChatClient() : this(new HttpClient()) { }
+    public ChatClient() : this(NewHttpClient()) { }
+
+    /// <summary>
+    /// A client that takes a redirect as an error: a message is for the service that was set, and for no other host.
+    /// </summary>
+    internal static HttpClient NewHttpClient() => new(new HttpClientHandler { AllowAutoRedirect = false });
 
     internal ChatClient(HttpClient http)
     {

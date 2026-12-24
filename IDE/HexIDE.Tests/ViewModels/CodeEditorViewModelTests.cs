@@ -710,6 +710,81 @@ public class CodeEditorViewModelTests : IDisposable
         watches.Rows.Single(row => row.Watch == watches.Service.Watches.Last()).Context.Should().BeEmpty();
     }
 
+    // VB6 SP6, Add Watch and Quick Watch alike (#8397): the procedure the caret is in, its header and End line included, and not
+    // the paused one. So the other procedure's local is out of context, and never shows a value of the paused one's.
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("total = 7", "total", "Module1.Work", "7")]
+    [InlineData("shared = n", "shared", "Module1.Other", "<Out of context>")]
+    [InlineData("Sub Other(", "n", "Module1.Other", "<Out of context>")]
+    [InlineData("End Sub ' Other", "n", "Module1.Other", "<Out of context>")]
+    [InlineData("X = 1", "shared", "Module1.X(Get)", "<Out of context>")]
+    [InlineData("Property Let", "v", "Module1.X(Let)", "<Out of context>")]
+    [InlineData("' between", "shared", "Module1", "<Expression not defined in context>")]
+    public async Task AWatchStartsInTheCaretsProcedureWhileAnotherIsPaused(string caret, string expression, string context, string value)
+    {
+        const string code = """
+            Work
+            Sub Work()
+                Dim total As Long, shared As Long
+                shared = 3
+                total = 7
+                Stop
+            End Sub ' Work
+            ' between
+            Sub Other(ByVal n As Long)
+                Dim shared As Long
+                shared = n
+            End Sub ' Other
+            Property Get X() As Long
+                X = 1
+            End Property
+            Property Let X(ByVal v As Long)
+            End Property
+            """;
+        _localization.GetString("Str.Dialog.AddWatch.AllContext").Returns("(All Procedures)");
+        _localization.GetString("Str.Dialog.AddWatch.AllModules").Returns("(All Modules)");
+        var module = TestHelpers.CreateModule();
+        module.Owner.AddModule(module);
+        var editor = CreateSut().Initialize(module);
+        editor.Document.Text = code;
+        editor.CaretOffset = code.IndexOf(caret, StringComparison.Ordinal);
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.ActiveDocument.Returns(editor);
+        dock.OpenDocuments.Returns(new BaseEditorWindowViewModel[] { editor });
+        var projects = Substitute.For<IProjectManager>();
+        projects.LoadedProjects.Returns(new[] { module.Owner });
+        projects.StartupProject.Returns(module.Owner);
+        var debugger = new HexIDE.Runtime.Debugging.DebugController();
+        var interpreter = new HexIDE.Runtime.Interpreter.BasicInterpreter(
+            Substitute.For<HexIDE.Runtime.Interpreter.IBasicStandardLibrary>(), new HexIDE.Runtime.Interpreter.ModuleExecutionContext(),
+            new HexIDE.Runtime.Interpreter.ExecutionEnvironment(), code, module.Name) { DebugController = debugger };
+        var watches = new HexIDE.Tools.WatchesToolViewModel(_localization, new HexIDE.Debugging.WatchService(), debugger, _windowManager)
+        { DialogContextSource = new HexIDE.Tools.WatchDialogContextSource(dock, projects, InBoxRegistry.LanguageEditing()) };
+        var stopped = new TaskCompletionSource();
+        debugger.Stopped += _ => stopped.TrySetResult();
+        var run = interpreter.Execute();
+        try
+        {
+            await stopped.Task.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+            await watches.OpenAddWatchDialog(expression);
+            Dialog().OkCommand.Execute(null);
+            watches.Service.Watches.Single().Context.Should().Be(context);
+            watches.Rows.Single().Value.Should().Be(value);
+
+            // Edit Watch keeps the watch's own context, wherever the caret has gone since.
+            editor.CaretOffset = code.IndexOf(caret == "total = 7" ? "shared = n" : "total = 7", StringComparison.Ordinal);
+            watches.SelectedItem = watches.Rows.Single();
+            await watches.EditSelected();
+            Dialog().OkCommand.Execute(null);
+            watches.Service.Watches.Single().Context.Should().Be(context);
+        }
+        finally { debugger.Stop(); await run; }
+
+        AddWatchDialogViewModel Dialog() => (AddWatchDialogViewModel)_windowManager.ReceivedCalls()
+            .Last(c => c.GetMethodInfo().Name == "ShowDialog").GetArguments()[0]!;
+    }
+
     [Vb6Format]
     [AvaloniaFact]
     public async Task ClosingADirtyCodeWindowKeepsItsProjectTextOnTheLanguageLayer()

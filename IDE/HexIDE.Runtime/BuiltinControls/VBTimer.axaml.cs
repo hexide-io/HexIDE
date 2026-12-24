@@ -26,6 +26,12 @@ public class VBTimer : TemplatedControl
 
     internal bool IsRunning => timer is not null;
 
+    /// <summary>
+    /// Enabled was set to False after the last tick came due. VB6 drops a tick that was still waiting for another handler to end, even if
+    /// Enabled is True again by then. A new Interval, 0 included, keeps it (measured, #8328).
+    /// </summary>
+    internal bool TickDropped { get; private set; }
+
     /// <summary>The form's Timers start as it loads, and stop as it unloads.</summary>
     internal static void FormLoadChanged(ILogical form)
     {
@@ -59,6 +65,7 @@ public class VBTimer : TemplatedControl
         });
         IsEnabledProperty.Changed.AddClassHandler<VBTimer>((timer, e) =>
         {
+            timer.TickDropped |= !timer.IsEnabled;
             timer.UpdateTimer();
         });
     }
@@ -88,6 +95,7 @@ public class VBTimer : TemplatedControl
             return;
         timer ??= DispatcherTimer.Run(() =>
         {
+            TickDropped = false;
             this.ExecuteSub(TimerComponentClass.TimerEvent);
             return true;
         }, TimeSpan.FromMilliseconds(Interval));

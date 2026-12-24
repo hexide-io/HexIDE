@@ -7,6 +7,8 @@ public class OracleMirrorTests
     [InlineData("workflow_dispatch:")]
     [InlineData("secrets.VB6_BEHAVIOUR_DEPLOY_KEY")]
     [InlineData("::error::VB6_BEHAVIOUR_DEPLOY_KEY is required")]
+    [InlineData("GH_TOKEN: ${{ github.token }}\n        run: |")] // the host keys are asked for with it: 3 of 30 runs failed on the anonymous limit
+    [InlineData("gh api meta --jq")]
     [InlineData("git clone git@github.com:hexide-io/vb6-behaviour.git")]
     [InlineData("rsync -a --delete --exclude=.git/")]
     [InlineData("git config user.name hexide-oracle-mirror")]
