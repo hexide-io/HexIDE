@@ -39,7 +39,7 @@ internal static class ControlMembers
             return value;
         // A control's own property is read at once. Only an index or a method waits, and a default has neither.
         var read = Read(value, member, null);
-        return read.IsCompleted ? WrapLateBoundDefault(value, read.GetAwaiter().GetResult())
+        return read.IsCompleted ? WrapLateBoundDefault(value, ExpressionExecutor.FixedNumericMember(value.Value, read.GetAwaiter().GetResult()))
             : throw new InvalidOperationException($"{member} wasn't read at once.");
     }
 

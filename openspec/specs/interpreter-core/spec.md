@@ -215,6 +215,28 @@ and the Case value is typed or a Variant. [VB6 SP6 measurements in #7946](https:
 - **WHEN** a Variant holding `CSng(0.1)` is the selector of `Case 0.1`
 - **THEN** the Case matches
 
+### Requirement: Numeric member reads retain their measured binding
+
+The interpreter SHALL retain the declared numeric or Boolean type on the measured early-bound reads
+of forms, intrinsic controls, CommonDialog, Screen, App and Err. This includes the measured default
+member, control-array bounds and count, intrinsic Font members and drawing and scale results.
+Late-bound reads SHALL yield Variants, including `Forms.Count` and member reads on `Forms` items.
+[VB6 SP6 measurements for #8110](../../../docs/vb6-fidelity-oracle/a-number-property-read-by-name-has-its-declared-type.md).
+
+#### Scenario: A typed control member
+- **WHEN** `Form1.Text1.MaxLength` holds 9 and is the selector of `Case Is < "10"`
+- **THEN** the Case matches after converting the text to Long
+- **AND** `Form1.Text1.MaxLength * 400000000` raises error 6
+
+#### Scenario: A late-bound control member
+- **WHEN** `o As Object` holds the same TextBox and `o.MaxLength` is the selector of `Case Is < "10"`
+- **THEN** the Case does not match
+
+#### Scenario: A form reached through the Forms collection
+- **WHEN** `Forms(0).BackColor` holds 9 and is the selector of `Case Is < "10"`
+- **THEN** the Case does not match
+- **AND** `(Forms(0).BackColor + 100) * 30000 * 30000` yields a Double
+
 ### Requirement: GoSub and computed branches execute at procedure-level labels
 
 The interpreter SHALL execute GoSub, Return, On selector GoTo and On selector GoSub using nested passes of the procedure's top-level statement driver, following [#4726's measured rows G1–G35 and G41–G42](https://github.com/hexide-io/HexIDE/issues/4726). It SHALL preserve the existing label lookup and debugger gates.

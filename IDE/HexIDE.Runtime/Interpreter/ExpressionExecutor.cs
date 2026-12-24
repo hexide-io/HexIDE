@@ -1515,8 +1515,37 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// </summary>
     private async Task<Vb6Value?> BareFormMember(string name) =>
         FormMembers.TryBare(interpreter.ExecutionContext, env, name, out var form, out var member) && member.CanGet && member.RequiredArgs == 0
-            ? (Vb6Value?)await interpreter.Loading((Form: form, Name: name), static s => FormMembers.Read(s.Form, s.Name))
+            ? (Vb6Value?)await interpreter.Loading((Form: form, Name: name), static s => ReadFormProperty(s.Form, s.Name))
             : null;
+
+    private static Vb6Value ReadFormProperty(VbObject form, string name) =>
+        FixedNumericMember(form, FormMembers.Read(form, name));
+
+    private static Vb6Value ReadFormMethod(VbObject form, string name, IReadOnlyList<Vb6Value> args, bool lateBound = false)
+    {
+        var result = FormMembers.Call(form, name, args, lateBound);
+        return RuntimeScale.IsConversion(name) || name.Equals("Point", StringComparison.OrdinalIgnoreCase)
+            ? FixedNumericMember(form, result) : result;
+    }
+
+    // #8110, SP6 native and p-code: a read in the provider's object model supplies the declared type.
+    // The caller can still turn it into a Variant when the route to the member is late-bound.
+    internal static Vb6Value FixedNumericMember(object? owner, Vb6Value result)
+    {
+        var type = result.Type;
+        if (result.HasFixedType || result.HeldAsVariant
+            || type != Vb6Value.ValueType.Integer && type != Vb6Value.ValueType.Long
+            && type != Vb6Value.ValueType.Single && type != Vb6Value.ValueType.Boolean)
+            return result;
+        return owner switch
+        {
+            VbObject { ClassDef.Kind: InterpreterModuleKind.Form, ClassDef.HostedControl: false }
+                or VBCommonDialog or VbScreen or VbErr or VbApp or ControlArrayGroup
+                or ControlFont { IsIntrinsicFont: true } => result.AsFixedType(),
+            Control control when ControlObjectType.IsIntrinsic(VB6BuiltIns.ControlTypeName(control)) => result.AsFixedType(),
+            _ => result,
+        };
+    }
 
     // Directly evaluating an implicitCallStmt_InStmt (e.g. a `With <target>`) must use the SAME full resolution
     // as an expression-position VsICS — not a bare-variable shortcut (which NRE'd on a member target like
@@ -1679,7 +1708,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 if (FormMembers.TryBare(interpreter.ExecutionContext, env, identifier, out var form, out var formMember))
                 {
                     if (formMember.CanGet && formMember.RequiredArgs == 0)
-                        return await interpreter.Loading((Form: form, Name: identifier), static s => FormMembers.Read(s.Form, s.Name));
+                        return await interpreter.Loading((Form: form, Name: identifier), static s => ReadFormProperty(s.Form, s.Name));
                     if (formMember.IsMethod && formMember.RequiredArgs == 0)
                         return await interpreter.Loading((Form: form, Name: identifier), static s => FormMembers.Call(s.Form, s.Name, []));
                 }
@@ -2414,7 +2443,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             if (dollar && !FormMembers.CallIsVbas(name, formArgs.Count))
                 throw new NotImplementedException($"{name}$ on a member of the form is not implemented (#742)");
             if (formMember.IsMethod)
-                return await interpreter.Loading((Form: form, Name: name, Args: formArgs), static s => FormMembers.Call(s.Form, s.Name, s.Args));
+                return await interpreter.Loading((Form: form, Name: name, Args: formArgs), static s => ReadFormMethod(s.Form, s.Name, s.Args));
             if (FormMembers.IsControls(name))
             {
                 if (dollar)
@@ -2620,9 +2649,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // These four are the invisible control's extender, answered by the shared control bindings.
         }
         else if (variable.Value is ICSharpAsyncProxy proxy)
-            return await AsBound(variable, MemberName(member), async () =>
-                await interpreter.CallProxy(proxy, MemberName(member), await EvaluateMemberArgs(variable, MemberName(member), MemberArgs(member)))
-                    ?? throw new VBSubOrFunctionNotDefinedException(MemberName(member)));
+        {
+            var name = MemberName(member);
+            var result = await AsBound(variable, name, async () =>
+                await interpreter.CallProxy(proxy, name, await EvaluateMemberArgs(variable, name, MemberArgs(member)))
+                    ?? throw new VBSubOrFunctionNotDefinedException(name));
+            return proxy is VbScreen ? FixedNumericMember(proxy, result) : result;
+        }
         if (variable.Value is VBUserControl.Extender extender)
         {
             if (extender.ResolveOwnMember(MemberName(member), PlacedUserControlMembers.Access.Read) is { } instance)
@@ -2708,9 +2741,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && FormMembers.IsMember(vobj, memberName, out var formMember))
                 {
                     if (formMember.IsMethod)
-                        return FormMembers.Call(vobj, memberName, await EvaluateMemberArgs(variable, memberName, MemberArgs(member)), RuntimeScale.IsLateBound(variable));
+                        return ReadFormMethod(vobj, memberName, await EvaluateMemberArgs(variable, memberName, MemberArgs(member)), RuntimeScale.IsLateBound(variable));
                     if (MemberArgs(member) == null)
-                        return FormMembers.Read(vobj, memberName);
+                        return ReadFormProperty(vobj, memberName);
                     if (FormMembers.IsControls(memberName))
                         return FormMembers.ReadControlsItem(vobj, await EvaluateCallArgs(MemberArgs(member)));
                 }
@@ -2721,9 +2754,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
         // ScaleX and the other unit conversions bind named arguments, as #4750 measured; other members keep their
         // positional evaluation.
-        return await ControlMembers.Read(variable, MemberName(member), null, member.GetText().TrimStart('.'),
+        var value = await ControlMembers.Read(variable, MemberName(member), null, member.GetText().TrimStart('.'),
             MemberArgs(member) is { } controlArgs ? () => EvaluateCallArgs(controlArgs) : null,
             () => EvaluateMemberArgs(variable, MemberName(member), MemberArgs(member)), classifyMissing: true);
+        // Font.Size is Currency, the one measured member here outside the intrinsic control scalar types.
+        if (variable.Value is ControlFont { IsIntrinsicFont: true } && value.Type == Vb6Value.ValueType.Currency
+            && !value.HasFixedType && !value.HeldAsVariant)
+            return value.AsFixedType();
+        return FixedNumericMember(variable.Value, value);
     }
 
     /// <summary>
