@@ -86,7 +86,26 @@ All three controls gave the same nine reads. A Toolbar and a MonthView moved int
 read False from the next statement, with no error, and True once `Frame1` was enabled.
 
 **So these three read as the UpDown and the FlatScrollBar do** (scope: the rows above). A DTPicker and an ImageCombo
-weren't run.
+weren't run here; they're in the next section.
+
+## Ten Common Controls inside a disabled Frame (2026-12-22, #7788, `/make`, native and p-code, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. `Frame1` holds one each of MSCOMCTL.OCX's ProgressBar, Slider, TreeView, ListView, TabStrip,
+ImageCombo and StatusBar (at `Align = 0`), and MSCOMCT2.OCX's DTPicker, UpDown and FlatScrollBar. Every control and the
+Frame were saved enabled.
+
+| Step | `Enabled`, all ten |
+|---|---|
+| as loaded | True |
+| `Frame1.Enabled = False` | **False** |
+| `.Enabled = True` assigned to each | **False**, with no error |
+| `Frame1.Enabled = True` | True |
+
+**So these ten read as every control above does** (scope: the rows above). It covers the DTPicker and the ImageCombo, which
+the last section hadn't run. The UpDown and the FlatScrollBar repeat #7537's answer.
+
+**Not measured:** a control that was itself disabled first; and a PictureBox as the container.
+How each but the StatusBar draws there is in the next section.
 
 ## How a control is drawn inside a disabled container (2026-12-22, #7788, `/make`, native and p-code, SP6)
 

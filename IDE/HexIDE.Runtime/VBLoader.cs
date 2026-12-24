@@ -1323,9 +1323,7 @@ public class VBLoader
         // pixels in, and at the edge when it is flat or has no border (measured with GetClientRect, #974).
         if (componentClass is TextBoxComponentClass or ListBoxComponentClass)
         {
-            var flat = componentClass is ListBoxComponentClass
-                ? component.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance.Flat
-                : RawNumber(component, "Appearance") == 0;
+            var flat = component.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance.Flat;
             var borderless = componentClass is TextBoxComponentClass && RawNumber(component, "BorderStyle") == 0;
             if (!flat && !borderless)
                 VBProps.SetClientInset(control, 2);
