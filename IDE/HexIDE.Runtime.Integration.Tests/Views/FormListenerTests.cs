@@ -42,7 +42,8 @@ public class FormListenerTests
     ];
 
     private static readonly string Spy = "Public Who As String\nPrivate WithEvents frm As Form\nPublic Sub Hear(ByVal f As Object)\nSet frm = f\nEnd Sub\n"
-        + "Private Sub Class_Terminate()\nL Who & \" ends\"\nEnd Sub\n" + Handlers("frm", "Who", Events);
+        + "Private Sub Class_Terminate()\nL Who & \" ends\"\nAct Who & \" ends\"\nEnd Sub\n" + Handlers("frm", "Who", Events)
+        + "Public Event Ev()\nPublic Sub Fire()\nRaiseEvent Ev\nEnd Sub\n";
 
     // At the event On1 names, once, Act does what Do1 says.
     private const string Module = """
@@ -67,6 +68,7 @@ public class FormListenerTests
                 Case "end b": Set b = Nothing
                 Case "attach a again": a.Hear Nothing: a.Hear F
                 Case "error": Err.Raise 5
+                Case "resize": F.Width = F.Width + 600
             End Select
         End Sub
 
@@ -164,6 +166,52 @@ public class FormListenerTests
         var printed = await Run($"{TwoListen}{start}On1 = \"{at}\": Do1 = \"{what}\"\n{first}F.Width = F.Width + 600: Out{End}");
 
         printed.Should().Equal(then, next);
+    }
+
+    // The rows from here to Cancel's are #8018's.
+    [AvaloniaFact]
+    public async Task A_listener_hears_what_its_own_Class_Terminate_does_to_the_form()
+    {
+        var printed = await Run($"{TwoListen}Load F: Buf = \"\": On1 = \"A ends\": Do1 = \"resize\"\nSet a = Nothing: Out\nF.Width = F.Width + 600: Out{End}");
+
+        printed.Should().Equal("A ends, F Resize, B Resize, A Resize", "F Resize, B Resize");
+    }
+
+    [AvaloniaFact]
+    public async Task A_form_hears_an_object_after_it_unloads_and_in_its_own_Form_Terminate()
+    {
+        var listener = Form("Form2", "Public WithEvents S As Spy\nPrivate Sub S_Ev()\nL \"G Ev\"\nEnd Sub\n"
+            + "Private Sub Form_Terminate()\nL \"G ends\": S.Fire: L \"G fired\"\nEnd Sub\n");
+
+        var printed = await Run("Dim g As Form2, s As Spy\nSet s = New Spy: Set g = New Form2: Load g: Set g.S = s\ns.Fire: Out\nUnload g: s.Fire: Out\n"
+            + "Set g = Nothing: Out\ns.Fire: Out", "", listener);
+
+        printed.Should().Equal("G Ev", "G Ev", "G ends, G Ev, G fired", "");
+    }
+
+    [AvaloniaFact]
+    public async Task A_control_given_to_a_forms_variable_from_outside_is_heard()
+    {
+        static string Box(string name, int top, string more = "") =>
+            $"   Begin VB.TextBox {name}\n      Height = 300\n{more}      Top = {top}\n      Width = 1200\n   End\n";
+        var holder = Form("Form2", "Private Sub Text1_Change()\nL \"own \" & Text1.Text\nEnd Sub\n")
+            .Replace("   Begin VB.CommandButton", Box("Text1", 400) + Box("Text2", 800) + Box("Arr", 1200, "      Index = 0\n") + "   Begin VB.CommandButton");
+        var listener = Form("Form3", "Public WithEvents txt As TextBox\nPrivate Sub txt_Change()\nL \"G \" & txt.Text\nEnd Sub\n");
+
+        var printed = await Run("""
+            On Error Resume Next
+            Dim g As Form2, h As Form3, o As Object
+            Set g = New Form2: Set h = New Form3: Load g: Load h
+            Set h.txt = g.Text1: g.Text1.Text = "one": Out
+            Set o = g.Command1: Set h.txt = o: L CStr(Err.Number): Err.Clear: g.Text1.Text = "two": Out
+            Set h.txt = g.Arr(0): L CStr(Err.Number): Err.Clear: g.Text1.Text = "three": g.Arr(0).Text = "three": Out
+            Set h.txt = g.Text2: g.Text1.Text = "four": g.Text2.Text = "four": Out
+            CallByName h, "txt", 8, g.Text1: L CStr(Err.Number): g.Text1.Text = "five": g.Text2.Text = "five": Out
+            Set h.txt = Nothing: g.Text1.Text = "six": Out
+            Unload h: Unload g
+            """, "", holder, listener);
+
+        printed.Should().Equal("own one, G one", "13, own two, G two", "459, own three, G three", "own four, G four", "0, own five, G five", "own six");
     }
 
     [AvaloniaTheory]

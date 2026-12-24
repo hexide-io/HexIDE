@@ -5043,7 +5043,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // flow to every sink — a later handler sees an earlier one's write-back (multicast shares ByRef args).
         // Evaluated even when no sink is bound: VB6 evaluates RaiseEvent arg expressions regardless (oracle-
         // verified — a side-effecting arg still runs), then the no-sink case is a dispatch no-op.
-        var args = context.argsCall() is { } ac ? await expressionExecutor.ResolveCallArgs(ac) : new List<CallArg>();
+        var args = context.argsCall() is { } ac ? await expressionExecutor.ResolveCallArgs(ac) : [];
         // An event's arguments cannot be named: `RaiseEvent E(b:=1, a:=2)` and `RaiseEvent E(1, b:=5)` are VB6's "Syntax
         // error" (measured, #1465).
         if (NamedArguments.Any(args))
@@ -5051,8 +5051,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (source.Sinks.Count == 0)
             return ControlFlow.Nothing;
 
+        // What isn't a variable gets a slot the handlers share, as a variable's own is (measured, #8018).
+        for (var i = 0; i < args.Count; i++)
+            if (args[i].Ref is null && (args[i].Location is not { } slot || interpreter.ExecutionContext.State.IsValue(slot)))
+                args[i] = args[i] with { Location = null, Shared = new SharedArgument() };
+
         // Dispatch synchronously, in ATTACH order, to {varName}_{eventName} on each bound listener instance.
-        // Snapshot first — a handler may attach/detach mid-dispatch. Skip a Terminated listener or a missing
+        // The list is read as the event goes round it: a handler may attach/detach mid-dispatch, and what it does counts from
+        // that moment (measured, #8018). Skip a listener that has gone or a missing
         // handler (an event with no matching handler is a silent no-op).
         // A class event at the root stays on the unmeasured ownership path, even with a form as its listener (#4744).
         var walk = interpreter.Events?.Current;
@@ -5061,17 +5067,27 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             walk.EventInstance = source;
         try
         {
-            foreach (var sink in source.Sinks.ToList())
+            for (var next = source.NextSink(0); next is { } sink; next = source.NextSink(sink.Attachment))
             {
-                if (sink.Listener.Value is not VbObject listener || listener.Terminated)
+                if (sink.Listener.Value is not VbObject { CanHear: true } listener)
                     continue;
                 if (listener.ClassDef.PrePass.Procedures.TryGetValue(sink.VarName + "_" + eventName, out var handler))
                 {
                     IReadOnlyList<CallArg> handlerArgs = sink.ControlIndex is { } index
                         ? [new CallArg(new Vb6Value(index), null), .. args]
                         : args;
-                    await interpreter.RunProcedure(listener.ClassDef, handler, handlerArgs, listener.InstanceEnv, sink.Listener, stmtFrames,
-                        isEntry: true);
+                    var held = HoldArguments(handler, handlerArgs);
+                    try
+                    {
+                        await interpreter.RunProcedure(listener.ClassDef, handler, handlerArgs, listener.InstanceEnv, sink.Listener, stmtFrames,
+                            isEntry: true);
+                    }
+                    finally
+                    {
+                        if (held is not null)
+                            foreach (var value in held)
+                                await interpreter.ReleaseRef(value);
+                    }
                 }
             }
         }
@@ -5079,8 +5095,47 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             if (walk is not null)
                 walk.EventInstance = previousEventInstance;
+            foreach (var arg in args)
+                if (arg.Shared is { Slot: { } slot } shared)
+                {
+                    if (shared.Owned)
+                        await interpreter.ReleaseRef(interpreter.ExecutionContext.State[slot]);
+                    interpreter.ExecutionContext.State.Free(slot);
+                }
         }
         return ControlFlow.Nothing;
+    }
+
+    // An object a handler is given ByRef lasts until that handler returns, even where the handler lets go of it. A `New` one belongs to
+    // the event from then on, not to the statement, so it can end before the next handler runs (both measured, #8018).
+    private List<Vb6Value>? HoldArguments(ProcedureInfo handler, IReadOnlyList<CallArg> args)
+    {
+        var state = interpreter.ExecutionContext.State;
+        List<Vb6Value>? held = null;
+        for (var i = 0; i < args.Count && i < handler.Parameters.Count; i++)
+        {
+            if (!handler.Parameters[i].ByRef)
+                continue;
+            var value = args[i].Ref is { } target ? target.Read()
+                : (args[i].Shared?.Slot ?? args[i].Location) is { } slot && state.TryRead(slot, out var now) ? now : args[i].Value;
+            if (value.Value is not VbObject)
+                continue;
+            (held ??= []).Add(value);
+            if (args[i].Shared is not { Slot: null } || !TakeFromStatement(value))
+                interpreter.AddRef(value);
+        }
+        return held;
+    }
+
+    // The statement's own hold on an object made in it, handed over rather than let go of at its end.
+    private bool TakeFromStatement(Vb6Value value)
+    {
+        if (!stmtFrames.TryPeek(out var frame))
+            return false;
+        var index = frame.FindIndex(temporary => ReferenceEquals(temporary.Value, value.Value));
+        if (index >= 0)
+            frame.RemoveAt(index);
+        return index >= 0;
     }
 
     public override async Task<ControlFlow> VisitRandomizeStmt(VB6Parser.RandomizeStmtContext context)
@@ -5619,13 +5674,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // protects `Set x = x` / aliased assignment, and (since a `New` RHS already ran its Initialize during
             // eval) makes the new object's Initialize precede the old object's Terminate.
             interpreter.AddRef(value);
-            // Unadvise the OLD source's event connection BEFORE releasing it (VB6 unadvise-then-release): a
-            // Class_Terminate triggered by the release must not still see the sink this Set is removing (else a
-            // RaiseEvent during the old source's teardown would reach the just-detached listener).
-            if (evtListener != null && oldVal.Value is VbObject oldSrc)
-                oldSrc.RemoveSink(evtListener, id);
-            if (evtListener != null && oldVal.Value is Control oldControl)
-                ControlEvents.Unadvise(oldControl, evtListener, id);
             // Assign the new reference to the slot BEFORE releasing the old one (oracle-verified): a Class_Terminate
             // fired by the release observes the NEW value — `g` points to the new object, not the dying old one — and
             // a reassignment of the slot inside that Terminate is not clobbered by a late slot-write.
@@ -5640,6 +5688,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 await interpreter.ReleaseRef(value);
                 throw;
             }
+            // Unadvise the OLD source's event connection BEFORE releasing it (VB6 unadvise-then-release): a
+            // Class_Terminate triggered by the release must not still see the sink this Set is removing (else a
+            // RaiseEvent during the old source's teardown would reach the just-detached listener). A Set that is refused, above,
+            // leaves the old connection as it was (measured, #8018).
+            if (evtListener != null && oldVal.Value is VbObject oldSrc)
+                oldSrc.RemoveSink(evtListener, id);
+            if (evtListener != null && oldVal.Value is Control oldControl)
+                ControlEvents.Unadvise(oldControl, evtListener, id);
             // Advise the new source (RaiseEvent on it now reaches this listener).
             if (evtListener != null && value.Value is VbObject newSrc)
                 newSrc.AddSink(new EventSink(evtMe, id));
@@ -6013,9 +6069,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 throw BasicInterpreter.NoSuchMember(target, targetObj, fieldName, context);
             }
-            interpreter.AddRef(value);
-            interpreter.ExecutionContext.TryUpdateVariable(targetObj.InstanceEnv, fieldName, value);   // slot first (see above)
-            await interpreter.ReleaseRef(oldField);
+            await interpreter.StoreField(targetObj, fieldName, oldField, value, context);
             return ControlFlow.Nothing;
         }
 
@@ -6500,7 +6554,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // Re-seed the field per instance; Set registers the sink recorded by PrePass.
                 var name = subStmt.ambiguousIdentifier().CachedText();
                 interpreter.ExecutionContext.AllocVariable(currentEnv, name, Vb6Value.Nothing);
-                var view = interpreter.DeclaredReceiverView(subStmt.asTypeClause()?.type()?.GetText());
+                var typeName = subStmt.asTypeClause()?.type()?.GetText();
+                // Only an object of the class it's declared as goes in, as into any variable (13, measured, #8018).
+                if (typeName is not null && interpreter.ProjectClass(typeName) is { } own && interpreter.ProjectClassFor(own) is { } source
+                    && currentEnv.TryGetOwnVariableLocation(name, out var slot))
+                    interpreter.ExecutionContext.State.DeclareClass(slot, source.Name);
+                var view = interpreter.DeclaredReceiverView(typeName);
                 interpreter.ExecutionContext.SetReceiverReadView(currentEnv, name, view);
             }
             else if (context.DIM() != null || context.visibility() != null || Statics is not null)

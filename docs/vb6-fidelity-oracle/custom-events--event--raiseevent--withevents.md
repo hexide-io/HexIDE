@@ -78,6 +78,84 @@ listener lets go first. A listener on its way out hasn't let go yet.
 
 HexIDE differed in rows 1, 2, 4, 6 and 8 ([#8018](https://github.com/hexide-io/HexIDE/issues/8018)).
 
+### What the listeners share, and connecting during the event (2026-12-24, #8018, `/make`, native and p-code, SP6)
+
+**The probe.** Three projects, each built both ways, native and p-code agreeing on every line. `L1` and then `L2` listen to `s`. Each
+handler writes its listener's name and what it was given, then changes it: True, plus 1, an added `!`, or square brackets.
+
+**A ByRef argument is one variable of the event's type, whatever was written.**
+
+| `RaiseEvent` | L1 got | L2 got | Afterwards |
+|---|---|---|---|
+| `Tick(False)`, `Tick(0)`, `Tick((b))`, `Cancel As Boolean` | False | True | `b` stays False |
+| `Tick(b)` | False | True | `b` is True |
+| `Num(5)`, `n As Long` | 5 | 6 | |
+| `Num(n + 1)`, `n` 0 | 1 | 2 | `n` stays 0 |
+| `Num(Me.P)`, a Property Get giving 40 | 40 | 41 | |
+| `Num(K)`, a Const, 3, raised twice | 3 | 4 | the second time, 3 and 4 again |
+| `Num("7")` | 7 | 8 | |
+| `Num(2.6)` | 3 | 4 | |
+| `NumV(5)`, `NumV(n)`, `ByVal n As Long` | 5 | 5 | `n` stays 5 |
+| `Txt("x")`, `s As String` | x | x! | |
+| `Txt(s & "b")`, `s` "a" | ab | ab! | `s` stays a |
+| `Txt(12)` | 12 | 12! | |
+| `Vr(5)`, `v As Variant` | Integer 5 | String [5] | |
+| `Vr(v)`, `v` 5 | Integer 5 | String [5] | `v` is [[5]] |
+
+**An object given ByRef lasts until the handler returns.** `Thing` writes a line as it ends.
+
+| `RaiseEvent` | Who runs `Set o = Nothing` | What happens |
+|---|---|---|
+| `Ob(New Thing)` | nobody | L1, L2, `Thing ends`, then the next statement |
+| `Ob(New Thing)` | L1 | L1, `L1 dropped it`, `Thing ends`, L2 gets Nothing |
+| `Ob(New Thing)` | L2 | L1, L2, `L2 dropped it`, `Thing ends`, then the next statement |
+| `Ob(t)` | L1 | L1, `L1 dropped it`, `Thing ends`, L2 gets Nothing, and `t` is Nothing |
+| `Ob(t)` | L2 | L1, L2, `L2 dropped it`, `Thing ends`, and `t` is Nothing |
+| `Ob(Me)` | L1 | L2 gets Nothing, and the source lives on |
+
+So the `Set` itself doesn't end it: the line after it runs first.
+
+**The list is read as the event goes round.** This isn't a form's rule, which is below: a form lists its listeners as the event starts.
+
+| What a handler does | That event | The next |
+|---|---|---|
+| L1 lets go of L2 | L1 | L1 |
+| L2 lets go of L1 | L1, L2 | L2 |
+| L1 lets go of itself | L1, L2 | L2 |
+| L1, or L2, connects L3 | L1, L2, L3 | L1, L2, L3 |
+| L1 lets go of L2 and connects it again | L1, L2 | L1, L2 |
+| L1 connects itself again, once | L1, L2, L1 | L2, L1 |
+| L1 connects itself again each time, six times | L1, L2, then L1 six times | L2, L1 |
+| L2 connects itself again each time, six times | L1, then L2 seven times | L1, L2 |
+| L1 makes a new listener, which does the same, six deep | L1 and all six | |
+
+`Set A = s` alone and `Set A = Nothing: Set A = s` give the same. So each connection goes on the end of the list, and a handler that
+always connects itself again would never finish. Outside an event it's the same: with L1 and L2 connected, `Set L1.A = s` again makes it
+L2, L1.
+
+**Which ways of setting it connect.** `Set L.A = s`, the same in a `With`, through another object's field, an array element or a standard
+module's variable, late-bound through `Object` and `Variant`, and `CallByName L, "A", VbSet, s`: all of them connect, and Nothing the
+same ways lets go. `v.A.Tag` reads through a Variant.
+
+**A refused `Set` changes nothing.** After the 13 for an object of another class, from inside the class or outside it, the variable still
+holds the old object and still hears it.
+
+**A listener on its way out hears what it raises**, in its place in the list, L2 of three hearing it between L1 and L3. So does one whose
+`Class_Terminate` makes a form resize, after the form's own handler, and a form that raises from its `Form_Terminate`. A form hears an
+object while it's loaded and after it unloads, until its last reference goes.
+
+**A control given to the variable from outside** is heard as well, whether the variable is a form's or a class's: the control's own handler,
+then the listener's. One of another kind is 13 and an element of a control array 459, and either way the variable keeps the control it
+had. A class listening to a TextBox hears a change that its own `Class_Terminate` makes.
+
+**Two things the probe ran into.** With an event as the middle statement of a line, `RaiseEvent Tick(b): Lg "after"`, VB6 refused the
+build: "Event not found". At the end of a line it compiles. And an error in a handler, here a String stored into the raiser's Integer
+through `v As Variant`, stopped the native build there, though `Sub Main` had `On Error Resume Next`: nothing more was logged and the
+program stayed up until it was ended. It was probably waiting at a message box, which nobody looked for. P-code didn't get that far.
+
+#8018 brings HexIDE to all of these but one: a class's variable given a control is
+[#8338](https://github.com/hexide-io/HexIDE/issues/8338).
+
 ## A form heard through `WithEvents` (2026-12-24, #8368, `/make`, native and p-code, SP6)
 
 **The question.** A class holds a form in `Private WithEvents frm As Form`. Which of the form's events does it hear, in what order beside

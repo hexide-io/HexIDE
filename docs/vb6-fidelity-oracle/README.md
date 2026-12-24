@@ -589,6 +589,7 @@ added afterwards.
 - [`Class_Terminate` lifecycle (interpreter-advanced Phase 4.2)](class_terminate-lifecycle.md#class_terminate-lifecycle-interpreter-advanced-phase-42)
 - [Custom events — `Event` / `RaiseEvent` / `WithEvents` (interpreter-advanced Phase 5)](custom-events--event--raiseevent--withevents.md#custom-events--event--raiseevent--withevents-interpreter-advanced-phase-5)
 - [Connecting from outside the class, and what a listener hears as it goes (2026-12-23, #8018, `/make`, native and p-code, SP6)](custom-events--event--raiseevent--withevents.md#connecting-from-outside-the-class-and-what-a-listener-hears-as-it-goes-2026-12-23-8018-make-native-and-p-code-sp6)
+- [What the listeners share, and connecting during the event (2026-12-24, #8018, `/make`, native and p-code, SP6)](custom-events--event--raiseevent--withevents.md#what-the-listeners-share-and-connecting-during-the-event-2026-12-24-8018-make-native-and-p-code-sp6)
 - [A form heard through `WithEvents` (2026-12-24, #8368, `/make`, native and p-code, SP6)](custom-events--event--raiseevent--withevents.md#a-form-heard-through-withevents-2026-12-24-8368-make-native-and-p-code-sp6)
 - [`End` fires no `Class_Terminate` (interpreter-debugger reset)](end-fires-no-class_terminate.md#end-fires-no-class_terminate-interpreter-debugger-reset)
 - [When a Sub Main program returns: the order objects terminate in (2026-11-16, #1490)](end-fires-no-class_terminate.md#when-a-sub-main-program-returns-the-order-objects-terminate-in-2026-11-16-1490)
