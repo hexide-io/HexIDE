@@ -2740,13 +2740,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 var seed = SeedDeclaredReturnValue(proc, returnedDef, returnsEnum, aliasReturn);
                 if (proc.ReturnType.IsArray && seed.Value is VBArray { ElementType: var element } && element == Vb6Value.ValueType.Object)
                     checkedArrayReturn = seed.Type;
-                // Project classes and Collection check stores into the result as a Dim does (measured, #7955).
-                var resultClass = proc.ReturnType.IsArray || returnedDef is not null || scalarReturn is not null ? null
-                    : proc.ReturnsObject && !proc.ReturnsVariant ? "Collection"
-                    : proc.ReturnUdtTypeName is { } resultName ? CheckedClassFor(resultName) : null;
-                ExecutionContext.AllocVariable(callee, proc.Name, seed, scalarReturn, declaredClass: resultClass);
-                if (resultClass is null && !proc.ReturnType.IsArray && returnedDef is null)
+                ExecutionContext.AllocVariable(callee, proc.Name, seed, scalarReturn);
+                if (!proc.ReturnType.IsArray && returnedDef is null)
+                {
                     ExecutionContext.SetReceiverReadView(callee, proc.Name, DeclaredReceiverView(proc.ReturnUdtTypeName));
+                    // One declared as a project class or a Collection checks what it's given, as a Dim does (measured, #7955).
+                    if (scalarReturn is null)
+                        ExecutionContext.SetStoreClass(callee, proc.Name, proc.ReturnsObject && !proc.ReturnsVariant ? "Collection"
+                            : proc.ReturnUdtTypeName is { } resultName ? CheckedClassFor(resultName) : null);
+                }
                 hasReturnSlot = true;
             }
             if (proc.Body != null || proc.Declaration != null)
@@ -3264,14 +3266,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
     /// <summary>
     /// The class that a Function's result declared with this name is held to: Collection, or a class of the project, with the project's
-    /// name before it or without. A UserControl's isn't measured, so it's left out.
+    /// name before it or without. A UserControl's isn't measured, so it's left out, and so is a class named as one of VB's own general
+    /// kinds, `Control` or `Form`, which a variable takes for that kind.
     /// </summary>
     private string? CheckedClassFor(string typeName)
     {
         if (ExpressionExecutor.IsCollectionType(typeName)) return "Collection";
         var dot = typeName.IndexOf('.');
         var name = dot >= 0 && typeName.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase) ? typeName[(dot + 1)..] : typeName;
-        return ProjectClassFor(name) is { HostedControl: false } module ? module.Name : null;
+        return ProjectClassFor(name) is { HostedControl: false } module && GenericReceiverView(module.Name) is null ? module.Name : null;
     }
 
     private async Task BindParameters(ProcedureInfo proc, IReadOnlyList<CallArg> args, ExecutionEnvironment callee, ModuleInfo owner,
@@ -3472,8 +3475,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // `As Date = "1/2/2003"` that date, `As Boolean = 1` True, and `As Integer = 2.5` 2).
                 if (DeclaredSlotType(p) is { } declaredSlot)
                     value = VbNumeric.CoerceOnStore(value, declaredSlot, proc.Body as Antlr4.Runtime.ParserRuleContext);
-                // Left out, it's still a variable of its type (measured, #7955).
-                ExecutionContext.AllocVariable(callee, p.Name, value, DeclaredSlotType(p), declaredClass: p.IsArray ? null : ParameterView(p));
+                ExecutionContext.AllocVariable(callee, p.Name, value, DeclaredSlotType(p));
+                if (!p.IsArray)
+                    ExecutionContext.SetReceiverReadView(callee, p.Name, DeclaredReceiverView(p.TypeName));
                 MarkParameterSlot(p, callee);
             }
             else

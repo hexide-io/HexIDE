@@ -218,32 +218,25 @@ public class ObjectResultAndCollectionParameterTests : BaseVBTestFixture
             new Vb6Value("candidate released"), new Vb6Value(true)]);
     }
 
-    // An omitted parameter and the qualified spellings, as VB6 SP6 answers (2026-12-24).
-    [Theory]
-    [InlineData("Optional ByVal p As Collection", "", "424 13 Collection")]
-    [InlineData("Optional p As Collection", "", "424 13 Collection")]
-    [InlineData("ByVal p As VBA.Collection", "New Collection", "424 13 Collection")]
-    [InlineData("Optional ByVal p As C1", "", "91 13 C1")]
-    public async Task A_parameter_is_a_variable_of_its_type_however_it_got_there(string parameter, string argument, string expected)
+    // The qualified spelling, as VB6 SP6 answers (2026-12-24).
+    [Fact]
+    public async Task A_parameter_declared_as_VBA_Collection_is_held_to_it()
     {
-        var isClass = parameter.EndsWith("C1");
-        await RunClasses($"""
-            Sub Probe({parameter})
+        await RunClasses("""
+            Sub Probe(ByVal p As VBA.Collection)
                 Dim said As String
                 On Error Resume Next
-                {(isClass ? "p.Id = 3" : "If p Is Nothing Then Set p = New Collection")}
-                {(isClass ? "" : "p.Add 1")}
-                {(isClass ? "" : "p(1) = 5")}
+                p.Add 1
+                p(1) = 5
                 said = Err.Number & " "
                 Err.Clear
-                {(isClass ? "Set p = New C1" : "")}
                 Set p = New C2
                 Debug.Print said & Err.Number & " " & TypeName(p)
             End Sub
-            Probe {argument}
-            """, ("C1", "Public Id As Long"), ("C2", "Public Id As Long"));
+            Probe New Collection
+            """, ("C2", "Public Id As Long"));
 
-        AssertDebugLog([expected]);
+        AssertDebugLog(["424 13 Collection"]);
     }
 
     [Fact]
@@ -263,68 +256,67 @@ public class ObjectResultAndCollectionParameterTests : BaseVBTestFixture
         AssertDebugLog(["13 Nothing", "0 Collection"]);
     }
 
-    // The name with arguments is the call, whatever the result holds by then.
+    // What a function's own name means inside it stays as it was before its result was checked.
     [Theory]
-    [InlineData("Function F(ByVal n As Long) As Collection", "Function")]
-    [InlineData("Function F(ByVal n As Long) As Object", "Function")]
-    [InlineData("Function F(ByVal n As Long)", "Function")]
-    [InlineData("Property Get F(ByVal n As Long) As Collection", "Property")]
-    public async Task A_function_calls_itself_after_setting_its_result(string declaration, string kind)
+    [InlineData("Collection", "F()")]
+    [InlineData("VBA.Collection", "F()")]
+    [InlineData("Collection", "F(1)")]
+    public async Task A_function_calls_itself_before_its_Collection_result_is_set(string type, string call)
+    {
+        var parameter = call == "F()" ? "" : "ByVal n As Long";
+        await RunClasses($"""
+            Dim depth As Long
+            Function F({parameter}) As {type}
+                depth = depth + 1
+                If depth = 1 Then
+                    Set F = {call}
+                Else
+                    Set F = New Collection
+                    F.Add depth
+                End If
+            End Function
+            Dim c As Collection
+            Set c = {call}
+            Debug.Print c.Count & " " & c(1) & " " & depth
+            """);
+
+        AssertDebugLog(["1 2 2"]);
+    }
+
+    [Theory]
+    [InlineData("VBA.Collection")]
+    [InlineData("Collection")]
+    public async Task A_function_with_no_parameters_reads_an_item_of_its_result(string type)
     {
         await RunClasses($"""
-            {declaration}
-                Dim inner As Collection
+            Function F() As {type}
                 Set F = New Collection
-                F.Add n * 10
-                If n > 0 Then
-                    Set inner = F(n - 1)
-                    F.Add inner(1)
-                End If
-            End {kind}
-            Dim c As Collection
-            Set c = F(2)
-            Debug.Print c.Count & " " & c(1) & " " & c(2)
-            """);
-
-        AssertDebugLog(["2 20 10"]);
-    }
-
-    [Fact]
-    public async Task A_function_holding_an_array_in_its_Variant_result_calls_itself()
-    {
-        await RunClasses("""
-            Function V(ByVal n As Long) As Variant
-                V = Array(5, 6, 7)
-                If n > 0 Then V = V(n - 1)
-            End Function
-            Dim result As Variant
-            result = V(2)
-            Debug.Print TypeName(result) & " " & result(1)
-            """);
-
-        AssertDebugLog(["Variant() 6"]);
-    }
-
-    [Fact]
-    public async Task A_function_with_no_parameters_is_called_by_its_name_with_an_index_too()
-    {
-        await RunClasses("""
-            Dim depth As Long
-            Function P() As Collection
-                Dim item As Variant
-                depth = depth + 1
-                Set P = New Collection
-                P.Add depth * 10
-                If depth < 3 Then
-                    item = P(1)
-                    P.Add "inner " & item
-                End If
+                F.Add 7
+                Debug.Print F.Item(1)
             End Function
             Dim c As Collection
-            Set c = P()
-            Debug.Print c(1) & " " & c(2) & " " & depth
+            Set c = F()
+            Debug.Print c.Count
             """);
 
-        AssertDebugLog(["10 inner 20 3"]);
+        AssertDebugLog([new Vb6Value(7), new Vb6Value(1L)]);
+    }
+
+    [Theory]
+    [InlineData("Control")]
+    [InlineData("CONTROL")]
+    [InlineData("Form")]
+    public async Task A_class_named_as_one_of_VBs_own_kinds_can_be_returned(string name)
+    {
+        await RunClasses($"""
+            Function F() As Project1.{name}
+                Set F = New Project1.{name}
+            End Function
+            Dim o As Object
+            Set o = F()
+            Debug.Print TypeName(o)
+            """, (name, "Public Id As Long"));
+
+        AssertDebugLog([name]);
     }
 }

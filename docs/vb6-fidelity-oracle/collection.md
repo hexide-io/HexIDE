@@ -307,8 +307,8 @@ parameter alike, as it is for a variable.
 
 | Set | `Err.Number` | What it holds afterwards |
 |---|---|---|
-| a C2 into an omitted `Optional ByVal p As Collection`, once it has been given a Collection | 13 | the Collection. `p(1) = 5` is 424 |
-| a C2 into an omitted `Optional ByVal p As C1` | 13 | `Nothing` |
+| a C2 into an omitted `Optional ByVal p As Collection`, once it has been given a Collection | 13 | the Collection. `p(1) = 5` is 424. HexIDE takes the C2 |
+| a C2 into an omitted `Optional ByVal p As C1` | 13 | `Nothing`. HexIDE takes it |
 | a C2 into `ByVal p As VBA.Collection`, and `Set F = ` one in `Function F() As VBA.Collection` | 13 | as without `VBA.` |
 | `Set F = New PropertyBag`, in `As C1` and `As Collection` | 13 | `Nothing`. HexIDE takes it |
 
@@ -323,10 +323,13 @@ the result's item?
 |---|---|---|
 | `As Collection`, `As Object`, and a `Property Get … As Collection` | `Set c = F(n - 1)` | the call's own Collection |
 | `As Variant`, holding `Array(5, 6, 7)` | `F = F(n - 1)` | the call's array |
+| `As Variant`, holding `Array(1, 2, 3)` | `Show(F(n - 1))`, an argument | the call's array |
+| `As Long()` | `b = F(n - 1)`, after `F = a` | the call's array |
 | `P() As Collection`, with no parameters | `v = P(1)` | calls `P` again, and takes item 1 of what that returns |
 | the same | `v = P.Item(1)` | item 1 of its own result |
+| `P() As Long()`, with no parameters | `P(1)` | doesn't compile: "Wrong number of arguments or invalid property assignment" |
 
-HexIDE took the item, or stopped, in all but the last.
+HexIDE takes an item of the result in each of these, so it gives a wrong value or stops. Only `P.Item(1)` is right.
 
 ### A Let into a Variant from a temporary object (#1485)
 

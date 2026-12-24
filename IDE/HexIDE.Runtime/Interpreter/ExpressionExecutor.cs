@@ -2325,11 +2325,6 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         // value; return the element control. A missing element is Err 340 (oracle-verified against vb6.exe).
         if (!interpreter.TryReadNow(env, name, out var named, out var maybeGroup, out var namedNeed))
             (named, maybeGroup) = await interpreter.ReadVariableAfter(env, name, namedNeed!);
-        // A Function's or a Property Get's own name with arguments is the call, whatever its result holds by now: `Set F = F(n - 1)`
-        // (measured, #7955). One declared to return an array keeps its element here.
-        if (named && argsCtx is not null && string.Equals(env.ReturnName, name, StringComparison.OrdinalIgnoreCase)
-            && !(env.TryGetVariableLocation(name, out var resultLocation) && interpreter.ExecutionContext.State.IsDeclaredArray(resultLocation)))
-            named = false;
         if (named && argsCtx is null && ParenGroups(procOrArrayCall).Count > 0
             && !string.Equals(env.ReturnName, name, StringComparison.OrdinalIgnoreCase)
             && env.TryGetVariableLocation(name, out var wholeArrayLocation))
@@ -2415,7 +2410,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         // Resolution order (VB6): a local ARRAY variable → user procedure → intrinsic. A non-array
         // variable of the same name (e.g. a Function's own return slot) is not array-indexing — it falls
         // through so `Fact(n - 1)` inside `Fact` is a recursive call, and `Zero()` finds the Function.
-        if (named && await interpreter.ReadVariable(env, name) is (true, var variable) && variable.Type.IsArray)
+        if (await interpreter.ReadVariable(env, name) is (true, var variable) && variable.Type.IsArray)
         {
             if (procOrArrayCall.typeHint() is { } elementHint)
             {

@@ -104,6 +104,12 @@ public class ExecutionState
     public string? DeclaredClassOf(int location) =>
         DeclaredViewOf(location) is { } name && name is not ("Object" or "Control") ? name : null;
 
+    // The class a Function's result is held to when it's stored, which its reads don't look at: there the name with arguments can be a
+    // call (#7955).
+    private Dictionary<int, string>? storeClasses;
+    internal void SetStoreClass(int location, string name) => (storeClasses ??= new())[location] = name;
+    internal string? StoreClassOf(int location) => DeclaredClassOf(location) ?? storeClasses?.GetValueOrDefault(location);
+
     // Object/Control select named-call late binding on a read (#1435, #4737).
     // Scalar Control stores separately check the measured non-controls (#4864).
     public string? DeclaredViewOf(int location) =>
@@ -298,6 +304,7 @@ public class ExecutionState
         specificReadLocations.Remove(location);
         valueLocations.Remove(location);
         receiverReadViews?.Remove(location);
+        storeClasses?.Remove(location);
         variantLocations.Remove(location);
         declaredArrayLocations.Remove(location);
         fixedArrayLocations.Remove(location);
