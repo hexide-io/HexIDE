@@ -1409,7 +1409,11 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (asks)
             {
                 var refusal = RefuseRunner("This project runs more than one way, and F5 would ask which.");
-                return NoEngineNote() is { } none ? refusal with { Error = $"{refusal.Error} {none}" } : refusal;
+                // The refusal has listed the runners, so the guidance follows the same launches and doesn't list them again (#7705).
+                return service.StartupWithNoEngine is { } none
+                    ? refusal with { Error = $"{refusal.Error} {NoRunEngine.ExplainListed(
+                        none with { Launches = [.. runners.Select(candidate => candidate.Launch).OfType<ContributedDebugLaunch>()] }, ctx.Localization)}" }
+                    : refusal;
             }
             if (service.GetDefaultMakeAndStart(project) is { } makeAndStart)
             {
@@ -1558,6 +1562,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// </remarks>
     private MutateResult? StartFailure(Action start)
     {
+        // The question before a debug launch is a modal dialog, so a person couldn't start anything over it (#1209).
+        if (AskingToStartAdapter is { } waiting)
+            return new MutateResult(false, "Not started: " + AskingToStartAdapterReply(waiting));
         string? failure = null;
         void OnFailed(string message) => failure = message;
         ctx.ProjectRunnerService.StartFailed += OnFailed;
@@ -1587,6 +1594,49 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         + string.Join(", ", asking.Select(NamedWithOrigin))
         + "). Whether to run it is their security decision. The run starts by itself if they allow it; if they decline, "
         + "nothing runs, and the next start asks again.";
+
+    /// <summary>The most environment variables a reply names; the rest are counted.</summary>
+    private const int MostVariablesNamed = 10;
+
+    /// <summary>The most of a program's path a reply gives. Its name comes last, so a path is cut later than a name is.</summary>
+    private const int MostOfAProgramPath = 260;
+
+    /// <summary>The command Start External Debug Session is asking the person about, or null when it isn't.</summary>
+    private HexIDE.Debugging.AdapterCommand? AskingToStartAdapter => ctx.RootViewModel.ExternalDebugger?.Gate?.Asking;
+
+    /// <summary>
+    /// What a tool says while the person is asked whether a launch file may start the program it names (#1209). Like
+    /// <see cref="AskingToRunReply"/>, it describes the prompt and doesn't say how to answer it. The environment's values can be
+    /// secrets and so can an argument, so it gives the variables' names and the number of arguments. The launch file can come
+    /// from anywhere, so what it wrote is put on one line and cut short, and at most ten variables are named.
+    /// </summary>
+    internal static string AskingToStartAdapterReply(HexIDE.Debugging.AdapterCommand asking)
+    {
+        var names = asking.EnvironmentNames.ToArray();
+        var more = names.Length - MostVariablesNamed;
+        return "a security prompt is open, asking the person whether the launch file "
+            + CodeTrust.Shown(System.IO.Path.GetFileName(asking.LaunchFile), CodeTrust.MostOfAName)
+            + " may start " + CodeTrust.Shown(asking.Executable, MostOfAProgramPath)
+            + $" (arguments: {asking.Arguments.Count}; environment variables: {names.Length}"
+            + (names.Length == 0 ? "" : ", " + string.Join(", ", names.Take(MostVariablesNamed).Select(name => CodeTrust.Shown(name, CodeTrust.MostOfAName))))
+            + (more > 0 ? $" and {more} more" : "") + "). Whether to start it is their security decision. The session starts by itself if they allow it; if they decline, "
+            + "nothing starts, and the next start asks again.";
+    }
+
+    /// <summary>
+    /// What Start External Debug Session came to, for the reply of the call that chose it: its question comes after the file
+    /// is picked and read, so it opens once the command has returned (#1209).
+    /// </summary>
+    private async Task<string> ExternalStartNoteAsync(CancellationToken ct)
+    {
+        for (var waited = System.Diagnostics.Stopwatch.StartNew(); waited.Elapsed < StepReplyWait; await Task.Delay(50, ct))
+            if (await Dispatcher.UIThread.InvokeAsync(() =>
+                    AskingToStartAdapter is { } asking ? " Not started yet: " + AskingToStartAdapterReply(asking)
+                    : ctx.RootViewModel.ExternalDebugger is { IsActive: true } ? " The external debug session has started; get_debug_state reports it."
+                    : null) is { } note)
+                return note;
+        return "";
+    }
 
     /// <summary>A file a security prompt names, with where it came from, as the prompt says it.</summary>
     internal static string NamedWithOrigin(HexIDE.IDE.UntrustedFile file) =>
@@ -2986,6 +3036,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     {
         return await Dispatcher.UIThread.InvokeAsync(() =>
         {
+            if (AskingToStartAdapter is { } asking)
+                return new DebugStateResult(false, nameof(DebugState.Stopped), null, null, null,
+                    Note: "Start External Debug Session hasn't started anything yet: " + AskingToStartAdapterReply(asking));
             if (ctx.RootViewModel.ExternalDebugger is { HasSessionResult: true } external)
             {
                 var paused = external.State == HexIDE.Dap.DapSessionState.Stopped;
@@ -4736,6 +4789,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         if (ScriptedFileDialogs.NativePickerNote is { } blocking)
             return new MutateResult(false, blocking);
         var makes = HexIDE.Projects.MakeOutcomes.Started;
+        var startsExternal = false;
         var invoked = await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (ScriptedFileDialogs.NativePickerNote is { } blockingNow)
@@ -4782,6 +4836,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 return new MutateResult(false,
                     MenuCommandRefusal.Describe(found, path, () => FocusedElementName(window)));
 
+            startsExternal = window.DataContext is MainViewViewModel root && ReferenceEquals(command, root.StartExternalDebugCommand);
             var note = UiSaveFeedback.Execute(command, found.CommandParameter, $"Invoked '{found.Header ?? path}'.");
             return new MutateResult(true, null, note);
         });
@@ -4789,6 +4844,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         // Make runs on after its command returns, and said how it ended only in its own message box (#2671).
         if (invoked.Success && HexIDE.Projects.MakeOutcomes.Latest is { } make && make.Number > makes)
             invoked = invoked with { Note = invoked.Note + " " + await MakeReply.AwaitAsync(make, ct) };
+        // The question before the launch opens after the command returns too (#1209).
+        if (invoked.Success && startsExternal && ScriptedFileDialogs.NativePickerNote is null)
+            invoked = invoked with { Note = invoked.Note + await ExternalStartNoteAsync(ct) };
         invoked = invoked with { Note = WithFileDialogRefusal(invoked.Note, refusalsBefore) };
         return invoked with { Note = ScriptedFileDialogs.WithNativePickerNote(invoked.Note) };
     }

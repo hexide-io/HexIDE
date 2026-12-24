@@ -1856,17 +1856,20 @@ public partial class MainViewViewModel : ObservableObject
         ExternalDebugger = externalDebugger;
         StartExternalDebugCommand = new DelegateCommand(() => StartExternalDebugAsync().ListenErrors(),
             () => externalDebugger is not null && !projectRunnerService.IsRunning);
-        DocumentIdentity? ActiveDocumentForViewCode(bool fromProjectExplorer) => fromProjectExplorer
-            ? null : documentDockService.ActiveDocument?.OpenDocument;
+        // An archive's or a project file's tab is its own code.
+        BaseEditorWindowViewModel? ActiveWithCode(bool fromProjectExplorer) => fromProjectExplorer ? null
+            : documentDockService.ActiveDocument is { } active
+                && (active.OpenDocument is not null || active is ArchiveDocumentViewModel or ProjectFileDocumentViewModel) ? active : null;
         ViewCodeCommand = new DelegateCommand<bool>(fromProjectExplorer =>
         {
-            if (ActiveDocumentForViewCode(fromProjectExplorer) is { } document)
+            if (ActiveWithCode(fromProjectExplorer) is { } active)
             {
-                if (document.Module is { } module) editorService.EditCode(module);
+                if (active.OpenDocument is not { } document) documentDockService.TryActivate<BaseEditorWindowViewModel>(tab => tab == active);
+                else if (document.Module is { } module) editorService.EditCode(module);
                 else editorService.EditCode(document.Form);
             }
             else if (projectExplorer.ViewCodeCommand.CanExecute(null)) projectExplorer.ViewCodeCommand.Execute(null);
-        }, fromProjectExplorer => ActiveDocumentForViewCode(fromProjectExplorer) is not null
+        }, fromProjectExplorer => ActiveWithCode(fromProjectExplorer) is not null
             || projectExplorer.ViewCodeCommand.CanExecute(null));
         projectExplorer.ViewCodeCommand.CanExecuteChanged += (_, _) => ViewCodeCommand.RaiseCanExecutedChanged();
         ViewCodeCommand.CanExecuteChanged += (_, _) => CommandManager.InvalidateRequerySuggested();
@@ -2799,12 +2802,13 @@ public partial class MainViewViewModel : ObservableObject
             FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("JSON") { Patterns = ["*.json"] }],
         });
         if (paths?.FirstOrDefault() is not { } file || projectRunnerService.IsRunning) return;
-        // A launch file names the program it starts, usually a backend running the loaded project's code, so the launch
-        // file and the loaded projects' code are asked about as F5 asks (#1121, #6987).
-        if (!await projectRunnerService.MayStartExternalSessionAsync(file))
-            return;
-        OpenImmediateTool();
-        await ExternalDebugger.StartAsync(file);
+        // It asks first, about the command and about code from outside this computer, in one question (#1209, #1121, #6987).
+        await ExternalDebugger.StartFromFileAsync(file, () =>
+        {
+            if (projectRunnerService.IsRunning) return false;
+            OpenImmediateTool();
+            return true;
+        });
     }
 
     private static void OpenBrandLink(string? url)

@@ -121,10 +121,11 @@ public class ProjectToolViewCodeTests
         });
 
     [AvaloniaTheory]
-    [InlineData("module")]
-    [InlineData("project file")]
-    [InlineData("project")]
-    public Task F7_cannot_reopen_a_removed_projects_selection(string kind) =>
+    [InlineData("module", true)]
+    [InlineData("project file", true)]
+    [InlineData("project", true)]
+    [InlineData("project", false)]
+    public Task F7_cannot_reopen_a_removed_projects_selection(string kind, bool bound) =>
         WithWindow(async (composition, window, directory) =>
         {
             await composition.ProjectService.OpenProject(WriteSavedProject(directory, "P"));
@@ -136,23 +137,38 @@ public class ProjectToolViewCodeTests
                 "project file" => project.Elements.OfType<ProjectFileViewModel>().Single(),
                 _ => project,
             };
-            await FocusSelection(composition, window, selection);
+            // A tree on screen clears its own rows' selection. Without one, the model has to.
+            var view = (MainView)window.Content!;
+            if (bound) await FocusSelection(composition, window, selection);
+            else (view.DataContext, explorer.SelectedItem) = (null, selection);
 
             await composition.ProjectService.UnloadProject(project.Definition);
 
+            explorer.SelectedItem.Should().BeNull();
+            view.DataContext = composition.Root;
             await F7IsOffInImmediate(composition, window);
         });
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task F7_cannot_reopen_the_group_file_after_close_or_replacement(bool replace) =>
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public Task F7_cannot_reopen_the_group_file_after_close_or_replacement(bool replace, bool empty) =>
         WithWindow(async (composition, window, directory) =>
         {
             // Check that the model clears its selection with no bound Explorer tree.
             var view = (MainView)window.Content!;
             view.DataContext = null;
-            await OpenSavedGroup(composition, directory);
+            if (empty)
+            {
+                var path = Path.Combine(directory.FullName, "Empty.vbg");
+                File.WriteAllText(path, "VBGROUP 5.00\r\n");
+                await composition.ProjectService.OpenProject(path);
+                composition.ProjectManager.LoadedProjects.Should().BeEmpty();
+            }
+            else
+                await OpenSavedGroup(composition, directory);
             var explorer = composition.Root.ProjectExplorer;
             var group = explorer.RootItems.OfType<ProjectGroupViewModel>().Single();
             explorer.SelectedItem = group.Children.OfType<ProjectFileViewModel>().Single();
@@ -178,9 +194,10 @@ public class ProjectToolViewCodeTests
         });
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task Replacing_one_project_keeps_the_saved_group_and_only_the_other_projects_selection(bool selectOtherProject) =>
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task Replacing_one_project_keeps_the_saved_group_and_only_the_other_projects_selection(bool selectOtherProject, bool ownRow) =>
         WithWindow(async (composition, window, directory) =>
         {
             var groupPath = await OpenSavedGroup(composition, directory);
@@ -188,7 +205,8 @@ public class ProjectToolViewCodeTests
             var explorer = composition.Root.ProjectExplorer;
             var group = projects.CurrentGroup!;
             var rows = explorer.LoadedProjects.ToArray();
-            var selection = (selectOtherProject ? rows[1] : rows[0]).Elements.OfType<ModuleViewModel>().Single();
+            var chosen = selectOtherProject ? rows[1] : rows[0];
+            var selection = ownRow ? (IProjectTreeElement)chosen : chosen.Elements.OfType<ModuleViewModel>().Single();
             await FocusSelection(composition, window, selection);
             var replaced = rows[0].Definition;
             var path = replaced.AbsolutePath!;
@@ -210,14 +228,16 @@ public class ProjectToolViewCodeTests
                 await F7IsOffInImmediate(composition, window);
         });
 
-    [AvaloniaFact]
-    public Task Removing_one_project_keeps_the_other_projects_selection() =>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Removing_one_project_keeps_the_other_projects_selection(bool ownRow) =>
         WithWindow(async (composition, window, directory) =>
         {
             await OpenSavedGroup(composition, directory);
             var explorer = composition.Root.ProjectExplorer;
             var rows = explorer.LoadedProjects.ToArray();
-            var selection = rows[1].Elements.OfType<ModuleViewModel>().Single();
+            var selection = ownRow ? (IProjectTreeElement)rows[1] : rows[1].Elements.OfType<ModuleViewModel>().Single();
             await FocusSelection(composition, window, selection);
 
             await composition.ProjectService.UnloadProject(rows[0].Definition);
@@ -225,6 +245,45 @@ public class ProjectToolViewCodeTests
 
             explorer.LoadedProjects.Should().ContainSingle().Which.Should().BeSameAs(rows[1]);
             explorer.SelectedItem.Should().BeSameAs(selection);
+        });
+
+    // Their text is their code, so F7 goes back to it, whatever the Explorer has selected.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task F7_in_another_tool_returns_to_an_open_archive_or_project_file(bool archived) =>
+        WithProject(async (composition, window, project) =>
+        {
+            var explorer = composition.Root.ProjectExplorer;
+            if (archived)
+            {
+                var archive = Path.Combine(Path.GetDirectoryName(project.AbsolutePath)!, "Example.twinproj");
+                using (var output = File.Create(archive))
+                    TwinBasicContainerWriter.Write(new(1, new("Project", 1, 0, 0,
+                        [new TwinBasicDirectory("Sources", 0, 0, 3,
+                            [new TwinBasicFile("One.twin", 0, 0, 0, [.. "Module One"u8], [])])])), output);
+                await composition.ArchiveProjects.Open(archive);
+                explorer.SelectedItem = explorer.RootItems.OfType<ArchiveTreeNode>().Single().Children.Single().Children.Single();
+            }
+            else
+                explorer.SelectedItem = explorer.LoadedProjects.Single().Elements.OfType<ProjectFileViewModel>().Single();
+            explorer.ViewCodeCommand.Execute(null);
+            await Settle(window);
+            var tab = composition.DocumentDockService.ActiveDocument!;
+            explorer.SelectedItem = archived ? explorer.RootItems.OfType<ArchiveTreeNode>().Single()
+                : explorer.LoadedProjects.Single().Elements.OfType<ModuleViewModel>().Single();
+            composition.Root.OpenImmediateTool();
+            await Settle(window);
+            var input = window.GetVisualDescendants().OfType<ImmediateToolView>().Single()
+                .GetVisualDescendants().OfType<TextArea>().Single();
+            input.Focus().Should().BeTrue();
+            var menuEnabled = ViewCodeMenuEnabled(window, input);
+            await PressF7(window);
+
+            composition.DocumentDockService.ActiveDocument.Should().BeSameAs(tab);
+            if (archived) EditorTextIsFocused<ArchiveDocumentView>(window, (ArchiveDocumentViewModel)tab);
+            else EditorTextIsFocused<ProjectFileDocumentView>(window, (ProjectFileDocumentViewModel)tab);
+            menuEnabled.Should().BeTrue();
         });
 
     [AvaloniaTheory]

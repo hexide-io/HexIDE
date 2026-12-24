@@ -331,7 +331,8 @@ public partial class ProjectService : IProjectService
     public async Task UnloadAllProjects()
     {
         await ResolveProjectFileTabs();
-        if (projectManager.LoadedProjects.Count == 0)
+        // A group can hold no projects, and goes as any other does.
+        if (projectManager.LoadedProjects.Count == 0 && projectManager.CurrentGroup is null)
         {
             if (archives != null) await archives.Close();
             return;

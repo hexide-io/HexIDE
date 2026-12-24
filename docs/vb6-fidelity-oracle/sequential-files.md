@@ -160,7 +160,7 @@ probe used a fresh file, and `As 3` was taken.
 
 **In HexIDE (#1145):**
 - **All of the above runs**, apart from the two compile errors, which are not raised.
-- **Not implemented:**
+- **Not implemented** when this was written. **All of these run since, apart from the last:** an array element or a Type's field as `Line Input #`'s target is #7977.
   - Random and Binary mode, `Get`, `Put`, `Input #`, `Write #`, `Input$`, `LOF`, `Loc` and `Seek`. `Input #` and
     `Write #` run since #1521, and `Input$`, `LOF`, `Loc` and `Seek` since #1645 (see "LOF, Loc, Seek and the Input
     function"), and Random and Binary mode, `Get` and `Put` since #1646 (see "Random and Binary files, Get, Put and
@@ -177,7 +177,7 @@ probe used a fresh file, and `As 3` was taken.
   chose. An unsaved project has no folder, so a relative path in one is refused as not implemented. What `CurDir` is
   in the VB6 IDE when the project was opened some other way is not measured.
 - **Still a parse failure:** a line holding two `#` file numbers. That is the date-literal token, and it has an issue
-  of its own.
+  of its own. **It parses since.**
 
 ### `Print #` items with nothing between them, and a sign after `Spc` or `Tab` (2026-11-06, #3248)
 
@@ -238,7 +238,7 @@ are a syntax error. HexIDE's grammars make both readings, and vb6.exe makes neit
 - other binary operators straight after a clause, such as `*`, `Mod` or `Like`;
 - a form's or a PictureBox's `Print` method.
 
-**In HexIDE,** at main ed0ad0387. #3248 has the table, form by form.
+**In HexIDE,** at main ed0ad0387. #3248 has the table, form by form. **Since #3248 the interpreter answers every `Print #` and `Write #` form above as vb6.exe does,** so these three describe HexIDE before it:
 - **Items with nothing between them:** the interpreter refuses each program at load. The language server reports a
   syntax error.
 - **A sign after a clause:** the interpreter stops when the line runs, with "Sub or Function not defined" for

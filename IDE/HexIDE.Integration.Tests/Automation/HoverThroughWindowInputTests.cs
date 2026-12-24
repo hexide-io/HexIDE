@@ -535,7 +535,7 @@ public class HoverThroughWindowInputTests
             executable, arguments = new[] { typeof(HexIDE.Dap.TestAdapter.Program).Assembly.Location, "frames" },
             adapterId = "fixture", launch = new { },
         }), cancellationToken);
-        var run = external.StartAsync(config);
+        var run = external.StartUnaskedAsync(config);
         try
         {
             await WaitForTip(view.FindControl<TextEditor>("TextEditor")!, () => external.Variables.Count == 1 || immediate.Document.TextLength > 0,
@@ -579,7 +579,7 @@ public class HoverThroughWindowInputTests
             executable, arguments = new[] { typeof(HexIDE.Dap.TestAdapter.Program).Assembly.Location, "evaluate-running" },
             adapterId = "fixture", launch = new { },
         }), cancellationToken);
-        var run = external.StartAsync(config);
+        var run = external.StartUnaskedAsync(config);
         var (window, editor, vm) = ShowEditor(external);
         try
         {

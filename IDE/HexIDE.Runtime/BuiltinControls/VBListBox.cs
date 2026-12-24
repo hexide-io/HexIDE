@@ -59,6 +59,11 @@ public class VBListBox : ListBox
     private KeyModifiers lastKeyModifiers;
 
     private int? pointerTop;
+    private Vector pointerOffset;
+    // The room under the rows, so that the last page can start on a whole one.
+    private double lastPageRoom;
+    private double? columnBeforeResize;
+    private double wheelLines;
     private bool scrollIntoViewOnLayout;
     private bool rowsNeedPadding;
     private readonly HashSet<int> checks = [];
@@ -124,6 +129,8 @@ public class VBListBox : ListBox
     {
         base.OnPropertyChanged(change);
         if (change.Property == IsEffectivelyEnabledProperty && DrawRuntimeRows) rowsNeedPadding = true;
+        // The columns' width comes from the list's, which the panel in its ScrollViewer isn't measured again for.
+        if (change.Property == WidthProperty && HasColumns) ColumnLayout?.InvalidateMeasure();
         if (change.Property == IsEffectivelyEnabledProperty || change.Property == IsKeyboardFocusWithinProperty || change.Property == BackgroundProperty
             || change.Property == ForegroundProperty)
             RefreshRows();
@@ -252,10 +259,13 @@ public class VBListBox : ListBox
             rowHeight = Children.Count > 0 ? Children[0].DesiredSize.Height : 1;
             var height = rowHeight;
             Rows = Math.Max(1, (int)Math.Floor(availableSize.Height / height));
+            var before = ColumnWidth;
             ColumnWidth = list.designer ? 120 : list.columns == 1
                 ? Math.Max(1, list.Bounds.Width - list.BorderThickness.Left - list.BorderThickness.Right
                     - list.Padding.Left - list.Padding.Right)
                 : Math.Max(1, Math.Floor((Math.Floor(list.Width + 0.5) - 3) / list.columns));
+            if (ColumnWidth != before && list.Scroll is { Offset.X: > 0 } scroll)
+                list.columnBeforeResize ??= Math.Round(scroll.Offset.X / before);
             foreach (var child in Children) child.Measure(new Size(ColumnWidth, height));
             return new Size(Math.Ceiling((double)Children.Count / Rows) * ColumnWidth, Rows * height);
         }
@@ -271,30 +281,101 @@ public class VBListBox : ListBox
     private ColumnsPanel? ColumnLayout => ItemsPanelRoot as ColumnsPanel;
     private int LastColumnTop => Math.Max(0, (int)Math.Ceiling((double)ItemCount / ColumnLayout!.Rows) - columns) * ColumnLayout.Rows;
 
+    // VB6 moves a list by whole rows, and a multi-column one by whole columns, whatever moves it (measured, #8139). The size of
+    // one, how many are shown whole, and the last that can be first.
+    private (double Size, int Shown, int Last) Lines()
+    {
+        if (HasColumns && ColumnLayout is { } panel)
+            return (panel.ColumnWidth, columns, LastColumnTop / panel.Rows);
+        var shown = RowsShown();
+        return (RowHeight(), shown, Math.Max(0, ItemCount - shown));
+    }
+
+    // Layout rounding can leave the last row a fraction of a pixel short, at 150% or with a height that isn't whole pixels.
+    private int RowsShown() => RowHeight() is > 0 and var height ? Math.Max(1, (int)Math.Floor(((Scroll?.Viewport.Height ?? 0) + 0.5) / height)) : 1;
+
+    private int LineOf(int index) => HasColumns && ColumnLayout is { } panel ? index / panel.Rows : index;
+
+    private void ScrollToLine(double line)
+    {
+        var (size, _, last) = Lines();
+        var offset = Math.Clamp(Math.Round(line), 0, last) * size;
+        if (FitLastPage())
+            UpdateLayout();
+        Scroll!.Offset = HasColumns ? new Vector(offset, 0) : new Vector(Scroll.Offset.X, offset);
+    }
+
+    /// <summary>
+    /// Fits the room under the rows to the list's height and its number of items. The last page starts on a whole row too, past the end of the
+    /// rows when the list isn't a whole number of them high (measured, #8139), whether code, a key or the bar scrolls there. The panel's own
+    /// extent is a guess until it has made the rows, so this goes by their height.
+    /// </summary>
+    private bool FitLastPage()
+    {
+        var room = !HasColumns && !designer && Scroll is { Viewport.Height: > 0 } scroll && Lines() is { Size: > 0, Last: > 0 } lines
+            ? Math.Max(0, lines.Last * lines.Size + scroll.Viewport.Height - (ItemCount * lines.Size + Padding.Top + Padding.Bottom - lastPageRoom)) : 0;
+        if (Math.Abs(room - lastPageRoom) < 0.01)
+            return false;
+        Padding = new Thickness(Padding.Left, Padding.Top, Padding.Right, Padding.Bottom + room - lastPageRoom);
+        lastPageRoom = room;
+        return true;
+    }
+
+    // A new height or width, or an item fewer, leaves the same row or column first, or the last that can be, with no Scroll (measured, #8139).
+    private void KeepWholeLines()
+    {
+        if (columnBeforeResize is { } column)
+        {
+            columnBeforeResize = null;
+            ScrollToLine(column);
+        }
+        else if (FitLastPage())
+        {
+            UpdateLayout();
+            // The old room can have held the offset back by part of a row.
+            if (Scroll!.Offset.Y > 0)
+                ScrollToLine(Math.Ceiling(Scroll.Offset.Y / Lines().Size - 0.001));
+        }
+    }
+
     private void BringSelectionIntoView(int index)
     {
-        if (!HasColumns)
-        {
-            if (!HasChecks)
-                ScrollIntoView(index);
-            else
-            {
-                var height = RowHeight();
-                var rows = Math.Max(1, (int)Math.Floor(Scroll!.Viewport.Height / height));
-                var checkTop = TopIndex;
-                if (index < checkTop) checkTop = index;
-                else if (index >= checkTop + rows) checkTop = index - rows + 1;
-                Scroll.Offset = new Vector(Scroll.Offset.X, checkTop * height);
-            }
+        if (HasColumns)
+            EnsureTopIndexLayout();
+        if (index < 0 || RowHeight() <= 0 || Scroll is null)
             return;
-        }
-        EnsureTopIndexLayout();
-        var panel = ColumnLayout!;
-        var top = TopIndex;
-        var column = index / panel.Rows * panel.Rows;
-        if (column < top) top = column;
-        else if (column >= top + columns * panel.Rows) top = column - (columns - 1) * panel.Rows;
-        Scroll!.Offset = new Vector(Math.Min(top, LastColumnTop) / panel.Rows * panel.ColumnWidth, 0);
+        var shown = Lines().Shown;
+        int line = LineOf(index), top = LineOf(TopIndex);
+        ScrollToLine(line < top ? line : line >= top + shown ? line - shown + 1 : top);
+    }
+
+    // The wheel moves 3 rows a notch, or 3 columns, and a third of a notch one, with no Scroll (measured, #8139).
+    private void Wheel(PointerWheelEventArgs e)
+    {
+        // A sideways notch moves a multi-column list as far (measured, #8139).
+        var delta = e.Delta.Y != 0 || !HasColumns ? e.Delta.Y : e.Delta.X;
+        if (delta == 0 || ItemCount == 0 || RowHeight() <= 0 || Scroll is null)
+            return;
+        e.Handled = true;
+        wheelLines = (Math.Sign(wheelLines) == Math.Sign(delta) ? 0 : wheelLines) - 3 * delta;
+        var whole = (int)(wheelLines + Math.Sign(wheelLines) * 0.000001);
+        wheelLines -= whole;
+        if (whole == 0)
+            return;
+        ScrollToLine(LineOf(TopIndex) + whole);
+        UpdateLayout();
+    }
+
+    private int? TopIndexNow() => RowHeight() > 0 ? TopIndex : null;
+
+    // A key that moves the view raises Click and then Scroll, on every kind of list (measured, #3275 and #8139).
+    private void RaiseClickAndScroll(int? topBefore, bool click = true)
+    {
+        var scrolled = topBefore is not null && TopIndex != topBefore;
+        if (click)
+            this.ExecuteSub(ComponentBaseClass.ClickEvent);
+        if (scrolled)
+            this.ExecuteSub(ListBoxComponentClass.ScrollEvent);
     }
 
     private void RaiseItemCheck(int index)
@@ -311,8 +392,25 @@ public class VBListBox : ListBox
 
     static VBListBox()
     {
-        AttachedProperties.FontProperty.Changed.AddClassHandler<VBListBox>((list, _) => list.UpdateRows());
+        AttachedProperties.FontProperty.Changed.AddClassHandler<VBListBox>((list, _) =>
+        {
+            // The same row stays first, with no Scroll (measured, #8139).
+            var top = !list.HasColumns && list.Scroll is { Offset.Y: > 0 } scroll && list.RowHeight() is > 0 and var height
+                ? (int)Math.Floor(scroll.Offset.Y / height + 0.000001) : 0;
+            list.UpdateRows();
+            if (top == 0)
+                return;
+            list.UpdateLayout();
+            list.ScrollToLine(top);
+        });
         ControlKeyEvents.Attach<VBListBox>();
+        AvaloniaInterop.TabOrder.AsOneStop<VBListBox>();
+        // Tab gives the list itself the focus. Shift+Tab gave it to the last item, where Down went nowhere (#8058).
+        GettingFocusEvent.AddClassHandler<VBListBox>((list, e) =>
+        {
+            if (e.NavigationMethod == NavigationMethod.Tab && !list.IsKeyboardFocusWithin && !ReferenceEquals(e.NewFocusedElement, list))
+                e.TrySetNewFocusedElement(list);
+        });
         IsTextSearchEnabledProperty.OverrideDefaultValue<VBListBox>(true);
         // VB6 selects nothing for a right or middle press, where Avalonia's ListBox selects on a right one. Handled on
         // the way down, its own press handler never sees it; the mouse events take handled presses too. A left press on
@@ -321,7 +419,7 @@ public class VBListBox : ListBox
         {
             if (!e.GetCurrentPoint(list).Properties.IsLeftButtonPressed)
                 e.Handled = true;
-            else if (list.IsMultiSelect)
+            else if (list.IsMultiSelect && !list.IsScrollBarSource(e.Source))
             {
                 list.PressMulti(list.IndexAt(e.Source), e.KeyModifiers, e.ClickCount);
                 e.Handled = true;
@@ -331,11 +429,12 @@ public class VBListBox : ListBox
         KeyDownEvent.AddClassHandler<VBListBox>((list, e) =>
         {
             list.lastKeyModifiers = e.KeyModifiers;
+            var top = list.IsMultiSelect ? list.TopIndexNow() : null;
             // What it takes raises Click, changed or not (measured).
             if (list.IsMultiSelect && list.KeyMulti(e.Key, e.KeyModifiers))
             {
                 e.Handled = true;
-                list.ExecuteSub(ComponentBaseClass.ClickEvent);
+                list.RaiseClickAndScroll(top);
             }
             else if (!list.IsMultiSelect && (e.Key is Key.Down or Key.Up or Key.PageDown or Key.PageUp or Key.Home or Key.End
                 || list.HasColumns && e.Key == Key.Right || list.HasChecks && e.Key == Key.Space))
@@ -345,6 +444,7 @@ public class VBListBox : ListBox
                 e.Handled = true;
             }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        PointerWheelChangedEvent.AddClassHandler<VBListBox>((list, e) => list.Wheel(e), RoutingStrategies.Tunnel);
         // Only scroll-bar pointer input participates; wheel and code scrolling must stay silent (#3275).
         PointerPressedEvent.AddClassHandler<VBListBox>((list, e) => list.BeginBarInput(e), RoutingStrategies.Tunnel);
         PointerMovedEvent.AddClassHandler<VBListBox>((list, e) => list.BeginBarInput(e), RoutingStrategies.Tunnel);
@@ -372,7 +472,11 @@ public class VBListBox : ListBox
             {
                 rowsNeedPadding = false;
                 UpdateRows();
+                // The rows shown are counted next, and the theme's padding hid part of one.
+                if (scrollIntoViewOnLayout)
+                    UpdateLayout();
             }
+            KeepWholeLines();
             if (!scrollIntoViewOnLayout || !CanScrollNow())
                 return;
             scrollIntoViewOnLayout = false;
@@ -420,6 +524,14 @@ public class VBListBox : ListBox
             ApplyRowHeight(container);
     }
 
+    // The list keeps the keyboard when the row that has it goes, by RemoveItem or Clear.
+    protected override void ClearContainerForItemOverride(Control container)
+    {
+        if (container.IsKeyboardFocusWithin)
+            Focus();
+        base.ClearContainerForItemOverride(container);
+    }
+
     private void UpdateRows()
     {
         // VB6's first row starts at the list's inner edge: the theme's top padding pushed the last of 1,425 twips' seven
@@ -430,7 +542,7 @@ public class VBListBox : ListBox
         rowMargins = Padding;
         var measured = ListBoxRowHeights.Find(AttachedProperties.GetFont(this)) is not null;
         Padding = new Thickness(!DrawRuntimeRows || !IsEffectivelyEnabled ? Padding.Left : 0, measured ? 0 : Padding.Top,
-            !DrawRuntimeRows || !IsEffectivelyEnabled ? Padding.Right : 0, Padding.Bottom);
+            !DrawRuntimeRows || !IsEffectivelyEnabled ? Padding.Right : 0, Padding.Bottom + lastPageRoom);
         foreach (var container in GetRealizedContainers())
             ApplyRowHeight(container);
     }
@@ -497,10 +609,16 @@ public class VBListBox : ListBox
         while (root.Parent is Control parent)
             root = parent;
         InitializeLayout(root);
-        InvalidateMeasure();
-        Measure(new Size(Width, Height));
-        Arrange(new Rect(Bounds.Position, DesiredSize));
-        UpdateLayout();
+        // Twice for a multi-column list: its scroll bar shows after the first, and takes a row from each column.
+        for (var pass = 0; pass < (HasColumns ? 2 : 1); pass++)
+        {
+            if (pass > 0)
+                InitializeLayout(this);
+            InvalidateMeasure();
+            Measure(new Size(Width, Height));
+            Arrange(new Rect(Bounds.Position, DesiredSize));
+            UpdateLayout();
+        }
     }
 
     private static void InitializeLayout(Control control)
@@ -536,16 +654,10 @@ public class VBListBox : ListBox
         scrollIntoViewOnLayout = false;
         EnsureTopIndexLayout();
         var height = RowHeight();
-        if (height <= 0 || Scroll is not { } scroll)
+        if (height <= 0 || Scroll is null)
             throw new NotImplementedException("ListBox.TopIndex cannot determine row layout (#3986)");
         var before = TopIndex;
-        if (HasColumns && ColumnLayout is { } panel)
-            scroll.Offset = new Vector(Math.Min(index / panel.Rows * panel.Rows, LastColumnTop) / panel.Rows * panel.ColumnWidth, 0);
-        else
-        {
-            var lastPage = Math.Max(0, ItemCount - (int)Math.Floor(scroll.Viewport.Height / height));
-            scroll.Offset = new Vector(scroll.Offset.X, Math.Min(index, lastPage) * height);
-        }
+        ScrollToLine(LineOf(index));
         UpdateLayout();
         if (TopIndex != before)
             this.ExecuteSub(ListBoxComponentClass.ScrollEvent);
@@ -610,20 +722,23 @@ public class VBListBox : ListBox
     internal bool IsScrollBarSource(object? source)
     {
         for (var visual = source as Visual; visual is not null && !ReferenceEquals(visual, this); visual = visual.GetVisualParent())
-            if (visual is ScrollBar bar && bar.Orientation == Avalonia.Layout.Orientation.Vertical)
+            if (visual is ScrollBar)
                 return true;
         return false;
     }
 
     private void BeginBarInput(PointerEventArgs e)
     {
-        pointerTop = !IsMultiSelect && IsScrollBarSource(e.Source) ? TopIndex : null;
+        pointerTop = ItemCount > 0 && IsScrollBarSource(e.Source) ? TopIndexNow() : null;
+        pointerOffset = Scroll?.Offset ?? default;
         if (pointerTop is not null)
             for (var visual = e.Source as Visual; visual is not null && !ReferenceEquals(visual, this); visual = visual.GetVisualParent())
                 if (visual is ScrollBar bar)
                 {
-                    bar.SetCurrentValue(ScrollBar.SmallChangeProperty, RowHeight());
-                    bar.SetCurrentValue(ScrollBar.LargeChangeProperty, Math.Max(RowHeight(), Scroll!.Viewport.Height - RowHeight()));
+                    // A click on the track moves by the rows shown less one, or by the columns shown (measured, #3275 and #8139).
+                    var (size, shown, _) = Lines();
+                    bar.SetCurrentValue(ScrollBar.SmallChangeProperty, size);
+                    bar.SetCurrentValue(ScrollBar.LargeChangeProperty, (HasColumns ? shown : Math.Max(1, shown - 1)) * size);
                 }
     }
 
@@ -633,6 +748,11 @@ public class VBListBox : ListBox
         pointerTop = null;
         if (before is null)
             return;
+        UpdateLayout();
+        if (Scroll!.Offset == pointerOffset)
+            return;
+        // The thumb can be let go of between two rows.
+        ScrollToLine((HasColumns ? Scroll!.Offset.X : Scroll!.Offset.Y) / Lines().Size);
         UpdateLayout();
         if (TopIndex != before)
             this.ExecuteSub(ListBoxComponentClass.ScrollEvent);
@@ -644,6 +764,8 @@ public class VBListBox : ListBox
             return;
         pressedOnItem = e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed
                         && IndexAt(e.Source) >= 0;
+        if (pressedOnItem)
+            ShowPressedRow();
     }
 
     private void PressMulti(int index, KeyModifiers modifiers, int clickCount)
@@ -734,6 +856,17 @@ public class VBListBox : ListBox
             this.ExecuteSub(ComponentBaseClass.ClickEvent);
     }
 
+    // A press on a row shown in part brings it whole into view, with no Scroll (measured, #8139).
+    private void ShowPressedRow()
+    {
+        if (ListIndex >= 0 && Scroll is not null && RowHeight() > 0)
+        {
+            UpdateLayout();
+            BringSelectionIntoView(ListIndex);
+            UpdateLayout();
+        }
+    }
+
     protected override void OnTextInput(TextInputEventArgs e)
     {
         if (IsMultiSelect)
@@ -741,17 +874,35 @@ public class VBListBox : ListBox
             // A letter searches with its character, after KeyPress has had it, as a single-select list's does (measured
             // there, key-events-keydown-keypress-and-keyup.md, #2325): KeyAscii = 0 cancels it, and Alt+letter, which
             // types nothing, stays an access key (#1424).
-            if (e.Text is { Length: 1 } text && char.IsAsciiLetter(text[0]) && LetterMulti(text[0]))
+            var topBefore = TopIndexNow();
+            if (e.Text is { Length: 1 } text && char.IsAsciiLetterOrDigit(text[0]) && LetterMulti(text[0]))
             {
                 e.Handled = true;
-                this.ExecuteSub(ComponentBaseClass.ClickEvent);
+                RaiseClickAndScroll(topBefore);
             }
             return;
         }
         var before = SelectedIndex;
-        base.OnTextInput(e);
-        if (SelectedIndex != before)
-            this.ExecuteSub(ComponentBaseClass.ClickEvent);
+        var top = TopIndexNow();
+        // A file or directory list, and any other character, wasn't measured, and keeps Avalonia's search.
+        var searched = this is not VBFileSystemListBox && e.Text is { Length: 1 } typed && char.IsAsciiLetterOrDigit(typed[0]);
+        int? found = null;
+        if (searched)
+        {
+            e.Handled = true;
+            found = Sorted ? NextInASortedList(e.Text![0]) : NextStartingWith(e.Text![0], SelectedIndex);
+            if (found is { } index)
+                SelectedIndex = index;
+        }
+        else
+            base.OnTextInput(e);
+        // A letter raises Click whenever it finds an item, the one already selected too (measured, #8139).
+        if (SelectedIndex == before && found is null)
+            return;
+        BringSelectionIntoView(SelectedIndex);
+        UpdateLayout();
+        ContainerFromIndex(SelectedIndex)?.Focus(NavigationMethod.Unspecified);
+        RaiseClickAndScroll(top);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -786,12 +937,18 @@ public class VBListBox : ListBox
         }
         else if (e.Key is Key.PageDown or Key.PageUp && top is not null && ItemCount > 0)
         {
-            var page = Math.Max(1, (int)Math.Floor(Scroll!.Viewport.Height / RowHeight()) - 1);
+            var page = Math.Max(1, RowsShown() - 1);
             // Both keys move the selection a page, the rows shown less one, from wherever it is; the view then scrolls
             // the least it can to show it. The top row plays no part (measured, #3986).
             SelectedIndex = e.Key == Key.PageUp
                 ? Math.Max(0, SelectedIndex - page)
                 : Math.Min(ItemCount - 1, SelectedIndex + page);
+            e.Handled = true;
+        }
+        else if (e.Key is Key.Down or Key.Up && e.KeyModifiers == KeyModifiers.None && top is not null && SelectedIndex >= 0)
+        {
+            // From ListIndex, which a handler may have set, not from the item that has Avalonia's focus.
+            SelectedIndex = Math.Clamp(SelectedIndex + (e.Key == Key.Down ? 1 : -1), 0, ItemCount - 1);
             e.Handled = true;
         }
         else
@@ -800,15 +957,11 @@ public class VBListBox : ListBox
         {
             BringSelectionIntoView(SelectedIndex);
             UpdateLayout();
-            if (HasColumns || e.Key is Key.PageDown or Key.PageUp)
+            if (HasColumns || e.Key is Key.PageDown or Key.PageUp or Key.Down or Key.Up)
                 ContainerFromIndex(SelectedIndex)?.Focus(NavigationMethod.Unspecified);
         }
-        var scrolled = top is not null && TopIndex != top;
         // An arrow that moves the selection raises Click; one that can go no further does not.
-        if (SelectedIndex != before)
-            this.ExecuteSub(ComponentBaseClass.ClickEvent);
-        if (scrolled)
-            this.ExecuteSub(ListBoxComponentClass.ScrollEvent);
+        RaiseClickAndScroll(top, click: SelectedIndex != before);
     }
 
     // Navigation measured on Simple and Extended lists (#1413, #1424). Letters come through OnTextInput.
@@ -827,7 +980,7 @@ public class VBListBox : ListBox
             return true;
         }
         shiftSelection = null;
-        var page = Math.Max(1, (int)Math.Floor((Scroll?.Viewport.Height ?? 0) / RowHeight()) - 1);
+        var page = Math.Max(1, RowsShown() - 1);
         focusIndex = key switch
         {
             Key.Home => 0,
@@ -840,32 +993,62 @@ public class VBListBox : ListBox
         return true;
     }
 
-    // A letter finds the next item after the focus that starts with it, wrapping round (measured, #1424).
+    // A letter or a digit finds the next item after the focus that starts with it, wrapping round (measured, #1424 and #8139).
     private bool LetterMulti(char letter)
     {
-        if (ItemCount == 0)
+        // Unmatched letters were not measured; retain the existing no-op.
+        if ((Sorted ? NextInASortedList(letter) : NextStartingWith(letter, focusIndex)) is not { } index)
             return false;
+        shiftSelection = null;
+        focusIndex = index;
+        MoveFocusMulti(lastKeyModifiers);
+        return true;
+    }
+
+    // A sorted list finds the first item that starts with everything typed, where each letter follows the last within two
+    // seconds: v found avocado after a at 2.0 s, and nothing at 2.5 s. One letter typed again and again goes on to the next item,
+    // and one that finds nothing leaves the selection (measured, #8139).
+    private string typedSoFar = "";
+    private long lastTyped;
+    internal Func<long> Clock { get; set; } = () => Environment.TickCount64;
+
+    private int? NextInASortedList(char letter)
+    {
+        if (Clock() - lastTyped > 2000)
+            typedSoFar = "";
+        lastTyped = Clock();
+        var typed = typedSoFar + letter;
+        for (var index = 0; index < ItemCount; index++)
+            if (Items[index] is string text && text.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
+            {
+                typedSoFar = typed;
+                return index;
+            }
+        // The first letter typed starts again when it finds nothing: a after z found the first a.
+        if (typedSoFar.Length > 0)
+            typedSoFar = typed;
+        return typed.Length > 1 && typed.All(c => char.ToUpperInvariant(c) == char.ToUpperInvariant(letter)) ? NextStartingWith(letter, ListIndex) : null;
+    }
+
+    // Each letter or digit is a search of its own in a list that isn't sorted, so one pressed again goes on to the next item.
+    private int? NextStartingWith(char letter, int from)
+    {
         var prefix = letter.ToString();
         for (var step = 1; step <= ItemCount; step++)
         {
-            var index = (Math.Max(-1, focusIndex) + step) % ItemCount;
+            var index = (Math.Max(-1, from) + step) % ItemCount;
             if (Items[index] is string text && text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                shiftSelection = null;
-                focusIndex = index;
-                MoveFocusMulti(lastKeyModifiers);
-                return true;
-            }
+                return index;
         }
-        // Unmatched letters were not measured; retain the existing no-op.
-        return false;
+        return null;
     }
 
     private void MoveFocusMulti(KeyModifiers modifiers)
     {
         // The focused item comes into view and takes the keyboard focus, as with the mouse. Not by a directional move,
         // which would have Avalonia select it.
-        ScrollIntoView(focusIndex);
+        BringSelectionIntoView(focusIndex);
+        UpdateLayout();
         ContainerFromIndex(focusIndex)?.Focus(NavigationMethod.Unspecified);
         if (multiSelect == VBMultiSelect.Simple)
             return;
@@ -937,7 +1120,11 @@ public class VBListBox : ListBox
         if (index == ListIndex)
             return;
         if (IsMultiSelect)
+        {
             focusIndex = index;
+            if (index >= 0)
+                ScrollIntoViewFromCode(index);
+        }
         else
             SelectFromCode(index);
         this.ExecuteSub(ComponentBaseClass.ClickEvent);

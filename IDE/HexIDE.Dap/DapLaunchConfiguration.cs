@@ -23,7 +23,9 @@ public sealed record DapLaunchConfiguration
 
     public static async Task<DapLaunchConfiguration> ReadAsync(string file, CancellationToken token = default)
     {
-        var directory = Path.GetDirectoryName(Path.GetFullPath(file))!;
+        // Every path here is made full by text. GetFullPath would expand a short name by asking the disk, through any link on
+        // the way, and the person is asked about these before anything touches them (#1209, #6131).
+        var directory = Path.GetDirectoryName(HexIDE.IO.LocalPath.FullPath(file))!;
         var text = await File.ReadAllTextAsync(file, token).ConfigureAwait(false);
         using var document = JsonDocument.Parse(text);
         if (document.RootElement.ValueKind == JsonValueKind.Object &&
@@ -55,13 +57,12 @@ public sealed record DapLaunchConfiguration
         {
             if (source is null || string.IsNullOrWhiteSpace(source.Path) || source.Lines is null || source.Lines.Any(line => line < 1))
                 throw new InvalidDataException("Source breakpoints require a path and positive one-based lines.");
-            // By text: GetFullPath would expand a short name by reading through any link on the way (#6131).
             return source with { Path = HexIDE.IO.LocalPath.FullPath(source.Path, directory) };
         }).ToArray();
         return configuration with
         {
-            Executable = Path.GetFullPath(configuration.Executable, directory),
-            WorkingDirectory = Path.GetFullPath(configuration.WorkingDirectory ?? ".", directory),
+            Executable = HexIDE.IO.LocalPath.FullPath(configuration.Executable, directory),
+            WorkingDirectory = HexIDE.IO.LocalPath.FullPath(configuration.WorkingDirectory ?? ".", directory),
             Breakpoints = sources,
         };
     }

@@ -30,7 +30,8 @@ tree and Object Browser its search input (#3393).
 ### Requirement: View Code follows the focused Project Explorer
 When the Project Explorer has keyboard focus, View > Code and its shortcut SHALL use the Explorer's View Code
 command for availability and execution, including during an in-box run. From another tool window, they SHALL
-open the active document's code when it has a code window, or use the Explorer's View Code command otherwise.
+open the active document's code when it has a code window, return to an open archive source or project file, or use
+the Explorer's View Code command otherwise.
 
 #### Scenario: The Explorer has keyboard focus
 - **WHEN** the developer invokes View Code with a form or module selected in the Explorer
