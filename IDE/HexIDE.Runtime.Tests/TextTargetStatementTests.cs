@@ -323,23 +323,23 @@ k.F = "abcdef": col.Add "abcdef": G = "abcdef": GA(1) = "abcdef": e = Empty: dv(
     public async Task A_Variant_parameter_writes_to_the_text_it_was_given_and_no_number(string given, string expected)
     {
         await RunClasses("Dim log As String\n" + Module + """
-            Sub M(v As Variant)
+            Sub DoMid(v As Variant)
             On Error Resume Next
             Mid(v, 1, 1) = "9"
             log = Err.Number & " " & v
             End Sub
-            Sub L(v As Variant)
+            Sub DoLeft(v As Variant)
             On Error Resume Next
             LSet v = "xy"
             log = log & " " & Err.Number & " " & v
             End Sub
-            Sub R(v As Variant)
+            Sub DoRight(v As Variant)
             On Error Resume Next
             RSet v = "xy"
             log = log & " " & Err.Number & " " & v
             End Sub
 
-            """ + Setup + $"M {given}\nL {given}\nR {given}\nDebug.Print log\n", ("Class1", Box));
+            """ + Setup + $"DoMid {given}\nDoLeft {given}\nDoRight {given}\nDebug.Print log\n", ("Class1", Box));
 
         AssertDebugLog([new Vb6Value(expected)]);
     }
