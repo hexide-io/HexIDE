@@ -22,6 +22,7 @@ public partial class RelatedDocumentEditorView : UserControl
 {
     private EditorLanguageFeatures? _languageFeatures;
     private EditorDocumentLinks? _documentLinks;
+    private HexIDE.Debugging.ExternalStopMark? _stopMark;
     private void RefreshLinks(object? sender, EventArgs args) => _documentLinks?.Refresh();
     internal Task? PendingLanguageRequests => _languageFeatures?.PendingRequests is { IsCompleted: false } pending
         ? pending : null;
@@ -175,6 +176,13 @@ public partial class RelatedDocumentEditorView : UserControl
         editor.TextChanged += _onTextChangedForFolding;
         _foldingEditor = editor;
         ScheduleFolding(editor, vm);
+        if (vm.ExternalDebugger is { } debugger)
+            _stopMark = new(editor, debugger, () => vm.RelatedDocument?.AbsolutePath,
+                vm.RelatedDocument?.Owner.AbsolutePath is { } projectFile ? Path.GetDirectoryName(projectFile) : null, line =>
+                {
+                    OpenFoldsOver(editor.Document.GetLineByNumber(line).Offset);
+                    editor.ScrollToLine(line);
+                });
     }
 
     /// <summary>
@@ -347,16 +355,23 @@ public partial class RelatedDocumentEditorView : UserControl
     /// </summary>
     private void MoveCaret(TextEditor editor, int caret)
     {
-        if (_foldingManager is { } folds)
-            foreach (var fold in folds.GetFoldingsContaining(caret))
-                if (fold.IsFolded && fold.StartOffset < caret && caret <= fold.EndOffset)
-                    fold.IsFolded = false;
+        OpenFoldsOver(caret);
         editor.CaretOffset = caret;
         editor.ScrollToLine(editor.TextArea.Caret.Line);
     }
 
+    private void OpenFoldsOver(int offset)
+    {
+        if (_foldingManager is not { } folds) return;
+        foreach (var fold in folds.GetFoldingsContaining(offset))
+            if (fold.IsFolded && fold.StartOffset < offset && offset <= fold.EndOffset)
+                fold.IsFolded = false;
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _stopMark?.Dispose();
+        _stopMark = null;
         _documentLinks?.Dispose();
         _documentLinks = null;
         if (DataContext is RelatedDocumentEditorViewModel linksOwner) linksOwner.LinksRefreshed -= RefreshLinks;

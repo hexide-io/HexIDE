@@ -92,7 +92,8 @@ During the session:
   See the [DAP invalidated event definition](https://microsoft.github.io/debug-adapter-protocol/specification#Events_Invalidated)
   for these refresh hints.
 - A stop opens Call Stack and Locals. When the source is already part of a loaded IDE project, its code
-  window is revealed and marks the current line. The amber execution highlight and Show Next Statement
+  window is revealed and marks the current line. A file the project carries, such as a `.py`, does the same in its
+  text editor, which has no breakpoint margin yet (#8331). The amber execution highlight and Show Next Statement
   continue to identify the top frame even when inspecting a caller. Sources outside loaded projects are not opened automatically.
 - Adapter output and failures appear in Immediate. Breakpoint verification appears in the gutter. A launch failure or End
   returns the IDE to its normal interpreter run commands. Closing the IDE also releases the adapter.
