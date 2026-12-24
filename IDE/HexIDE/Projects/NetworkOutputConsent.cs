@@ -129,6 +129,9 @@ public sealed class NetworkOutputConsent
     /// nothing touches, or the file itself. What the question shows and a Yes is kept for (#7806).</summary>
     internal static string Leads(string projectFile, string file)
     {
+        // Off Windows, VB6 can't run and nothing opens such a path. The host would read it as a folder of its own, with one slash.
+        if (!OperatingSystem.IsWindows() && file.StartsWith("//", StringComparison.Ordinal))
+            return file;
         try
         {
             var full = HexIDE.IO.LocalPath.FullPath(projectFile);
