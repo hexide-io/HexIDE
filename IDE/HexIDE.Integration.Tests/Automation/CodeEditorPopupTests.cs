@@ -102,6 +102,129 @@ public class CodeEditorPopupTests : IDisposable
         return (window, view, editor);
     }
 
+    // #8290, with the list open on a bare word: the caret moves as if there were no list, and Enter leaves the word alone.
+    // Measured in VB6's own list, after a dot and after Ctrl+Space.
+    [AvaloniaTheory]
+    [InlineData(Key.End, RawInputModifiers.None, "    x = Abs(M)Q")]
+    [InlineData(Key.Home, RawInputModifiers.None, "    Qx = Abs(M)")]
+    [InlineData(Key.End, RawInputModifiers.Shift, "    x = Abs(MQ")]
+    [InlineData(Key.Home, RawInputModifiers.Shift, "    Q)")]
+    public void Home_and_End_close_the_list_and_move_the_caret(Key key, RawInputModifiers modifiers, string expected)
+    {
+        var (window, _, editor) = ShowWord("M");
+
+        Press(window, key, modifiers);
+        Lists(editor).Should().BeEmpty();
+        window.KeyTextInput("Q");
+        Pump();
+
+        LineOf(editor, "Q").Should().Be(expected);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.End)]
+    [InlineData(Key.Home)]
+    public void Ctrl_with_Home_or_End_closes_the_list_and_leaves_the_line(Key key)
+    {
+        var (window, _, editor) = ShowWord("M");
+
+        Press(window, key, RawInputModifiers.Control);
+
+        Lists(editor).Should().BeEmpty();
+        editor.CaretOffset.Should().Be(key == Key.End ? editor.Document.TextLength : 0);
+        editor.Text.Should().Contain("    x = Abs(M)\r\n");
+    }
+
+    [AvaloniaFact]
+    public void End_and_Enter_finish_the_line_and_keep_the_word()
+    {
+        var (window, _, editor) = ShowWord("M");
+
+        Press(window, Key.End);
+        Press(window, Key.Return);
+
+        editor.Text.Should().Contain("    x = Abs(M)\r\n    \r\nEnd Sub");
+    }
+
+    // A word the list doesn't know, such as a name about to be declared, was replaced by the first item in the list.
+    [AvaloniaTheory]
+    [InlineData(Key.Tab, "    x = Abs(zz  )")]
+    [InlineData(Key.Space, "    x = Abs(zz )")]
+    [InlineData(Key.Return, "    x = Abs(zz")]
+    public void A_word_the_list_does_not_know_stays_as_typed(Key key, string expected)
+    {
+        var (window, _, editor) = ShowWord("zz");
+
+        Press(window, key);
+        if (key == Key.Space) window.KeyTextInput(" ");
+        Pump();
+
+        LineOf(editor, "zz").Should().Be(expected);
+        Lists(editor).Should().BeEmpty();
+    }
+
+    // A whole word is never changed for another, whichever way the line goes on.
+    [AvaloniaTheory]
+    [InlineData("(")]
+    [InlineData(".")]
+    [InlineData(",")]
+    [InlineData(" ")]
+    [InlineData(")")]
+    public void A_whole_word_stays_as_typed(string next)
+    {
+        foreach (var word in new[] { "Mid", "zz" })
+        {
+            var (window, _, editor) = ShowWord(word);
+            if (next == " ") Press(window, Key.Space);
+            window.KeyTextInput(next);
+            Pump();
+            LineOf(editor, word).Should().StartWith($"    x = Abs({word}{next}");
+        }
+    }
+
+    // Choosing with the arrows still puts the item in.
+    [AvaloniaFact]
+    public void An_item_chosen_with_the_arrows_is_put_in()
+    {
+        var (window, _, editor) = ShowWord("M");
+
+        Press(window, Key.Down);
+        Press(window, Key.Down);
+        Press(window, Key.Tab);
+
+        LineOf(editor, "Abs").Should().Be("    x = Abs(MsgBox)");
+    }
+
+    /// <summary>A line <c>x = Abs()</c> with <paramref name="word"/> just typed between the brackets, and the list open on it.</summary>
+    private (Window Window, CodeEditorView View, TextEditor Editor) ShowWord(string word)
+    {
+        var shown = Show();
+        var editor = shown.Editor;
+        var line = editor.Document.GetLineByOffset(editor.CaretOffset);
+        editor.Document.Replace(line.Offset, line.Length, "    x = Abs()");
+        editor.CaretOffset = line.EndOffset - 1;
+        foreach (var letter in word)
+        {
+            shown.Window.KeyTextInput(letter.ToString());
+            Pump();
+        }
+        Lists(editor).Should().ContainSingle();
+        return shown;
+    }
+
+    private static IEnumerable<CompletionWindow> Lists(TextEditor editor) =>
+        CodeEditorView.OpenPopupsOf(editor).OfType<CompletionWindow>().Where(list => list.IsOpen);
+
+    private static string LineOf(TextEditor editor, string text) =>
+        editor.Document.GetText(editor.Document.GetLineByOffset(editor.Text.IndexOf(text, StringComparison.Ordinal)));
+
+    private static void Press(Window window, Key key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.KeyPress(key, modifiers, PhysicalKey.None, null);
+        window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+        Pump();
+    }
+
     private static void Pump()
     {
         for (var i = 0; i < 10; i++)

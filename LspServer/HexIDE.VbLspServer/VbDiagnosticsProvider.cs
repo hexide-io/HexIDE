@@ -168,7 +168,7 @@ public static class VbDiagnosticsProvider
     /// them is how they drift apart. <see cref="RunWithin"/> stays non-generic so the tuple element names
     /// its tests read survive type inference.
     /// </summary>
-    private static async Task<T?> RunWithinCore<T>(Func<T> work, TimeSpan budget, ParseSlot? slot = null) where T : struct
+    internal static async Task<T?> RunWithinCore<T>(Func<T> work, TimeSpan budget, ParseSlot? slot = null) where T : struct
     {
         var startedAt = slot is null ? 0 : Stopwatch.GetTimestamp();
 
@@ -220,8 +220,9 @@ public static class VbDiagnosticsProvider
         }
 
         // Budget blown: abandon the parse (do NOT await it — the handler completes now, freeing the
-        // worker within the budget). Observe the orphan's eventual exception so it can't surface as an
-        // UnobservedTaskException.
+        // worker within the budget). The slot keeps it, so its answer can still be used once it comes (#8304).
+        // Observe the orphan's eventual exception so it can't surface as an UnobservedTaskException.
+        slot?.Abandon(parseTask);
         _ = parseTask.ContinueWith(static t => { _ = t.Exception; },
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
         return null;

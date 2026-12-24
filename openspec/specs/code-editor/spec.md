@@ -1079,6 +1079,22 @@ SHALL be the name followed by a comma, a space and the detail, or just the name 
 - **THEN** the outline shows the new editor's symbols and stops following the previous editor
 - **AND** a document without outline support clears the tree
 
+### Requirement: The completion list never changes a word the person didn't choose to change
+
+With the completion list open, Home and End SHALL close it and move the caret as they do without it, with Shift and Ctrl too, as VB6's
+code window does ([measured](../../../docs/vb6-fidelity-oracle/list-members-and-complete-word-enter-tab-and-space.md#home-end-and-the-page-keys-in-vb6s-list-2026-12-24-8290-design-time-ide-sp6)).
+Enter and Space SHALL put in an item only where one is selected. In a list that typing a letter opened, Tab SHALL put in the outlined item, and
+SHALL leave the word alone where it matches nothing in the list (#8290).
+
+#### Scenario: Finishing a line with End and Enter
+- **GIVEN** `n` typed inside the brackets of `x = Abs()`, with the list open
+- **WHEN** End and then Enter are pressed
+- **THEN** the line reads `x = Abs(n)` and a new line starts below it
+
+#### Scenario: A name the list doesn't know
+- **WHEN** a word that matches nothing in the list is typed, and Tab, Space, Enter, `(`, `.` or `,` follows
+- **THEN** the word stays as typed
+
 ### Requirement: Formatting and auto-close use the configured indentation
 
 Document formatting, including format-on-save, SHALL send the editor's configured Tab Width as

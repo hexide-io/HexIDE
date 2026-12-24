@@ -208,6 +208,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/RunFaultTests.cs` | split |
 | `Views/RunningFormShortcutTests.cs` | split |
 | `Views/RuntimeMenuTests.cs` | split |
+| `Views/SSTabDesignerSaveTests.cs` | split |
 | `Views/SSTabDesignerTests.cs` | split |
 | `Views/SaveChangesViewIntegrationTests.cs` | split |
 | `Views/SavedListDesignerPictureTests.cs` | split |

@@ -184,20 +184,22 @@ public sealed class CallByNameControlTests : IDisposable
         printed.Should().ContainSingle().Which.Value.Should().Be(expected);
     }
 
-    [AvaloniaFact]
-    public Task An_unmeasured_form_default_name_keeps_its_refusal() =>
-        CheckRefusal("v = CallByName(Me, \"\", VbGet)", null);
+    // callbyname.md, #7569: the default needs an index, and a Private field is hidden even when it holds a control.
+    [AvaloniaTheory]
+    [InlineData("v = CallByName(Me, \"\", VbGet)", "", "450")]
+    [InlineData("v = CallByName(Me, \"held\", VbGet)", "\nPrivate held As Object", "438")]
+    public Task Form_lookup_errors_are_trappable(string code, string declarations, string expected) =>
+        Check("Dim v As Variant\n" + (declarations.Length == 0 ? "" : "Set held = Text1\n")
+            + "On Error Resume Next\n" + code + "\nDebug.Print CStr(Err.Number)",
+            (printed, _) => printed.Should().Equal(expected), FormHead + declarations);
 
-    [AvaloniaFact]
-    public Task A_user_defined_form_field_holding_a_control_keeps_its_refusal() =>
-        CheckRefusal("Set held = Text1\nv = CallByName(Me, \"held\", VbGet)", null,
-            FormHead + "\nPrivate held As Object");
-
+    // every-name-on-every-intrinsic-control-through-callbyname.md, "What Font takes" (#7569).
     [AvaloniaTheory]
     [InlineData("Text1")]
     [InlineData("Me")]
-    public Task Unmeasured_Font_Set_conversions_remain_refused(string receiver) =>
-        CheckRefusal($"CallByName {receiver}, \"Font\", VbSet, \"Arial\"", null);
+    public Task A_String_Set_into_Font_is_13(string receiver) =>
+        Check($"On Error Resume Next\nCallByName {receiver}, \"Font\", VbSet, \"Arial\"\nDebug.Print CStr(Err.Number)",
+            (printed, _) => printed.Should().Equal("13"));
 
     [AvaloniaFact]
     public async Task An_OCX_with_different_late_bound_colours_keeps_its_refusal()
