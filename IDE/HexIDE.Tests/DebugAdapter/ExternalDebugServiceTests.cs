@@ -123,7 +123,7 @@ public class ExternalDebugServiceTests
         {
             if (e.PropertyName == nameof(IProjectRunnerService.CanEndProject)) told.Add(runner.CanEndProject);
         };
-        var run = service.StartUnaskedAsync(await Configuration(directory, "exception"));
+        var run = service.StartUnaskedAsync(await Configuration(directory, "exception-telemetry"));
         try
         {
             await WaitFor(service, () => service.State == DapSessionState.Stopped);

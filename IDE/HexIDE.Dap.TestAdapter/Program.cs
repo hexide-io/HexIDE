@@ -18,6 +18,8 @@ public static class Program
         var refuseThreads = mode == "start-refuse-threads";
         startRunning |= refuseThreads || endAtThreads is not null;
         if (startRunning || startEnded) mode = "session";
+        var telemetry = mode == "exception-telemetry";
+        if (telemetry) mode = "exception";
         // Refuses the launch and says the program has ended, in one write (#7683).
         var endWithRefusal = mode.StartsWith("launch-refuse-end-", StringComparison.Ordinal);
         if (endWithRefusal) mode = "launch-refuse-" + mode["launch-refuse-end-".Length..];
@@ -119,7 +121,7 @@ public static class Program
                 await Send(new { seq = 30, type = "response", request_seq = request.RootElement.GetProperty("seq").GetInt32(),
                     command, success = true, body = reply });
                 // As debugpy does, before the program has printed anything.
-                if (command == "initialize") await Send(new { seq = 34, type = "event", @event = "output",
+                if (telemetry && command == "initialize") await Send(new { seq = 34, type = "event", @event = "output",
                     body = new { category = "telemetry", output = "adapter-telemetry" } });
                 if (command == "initialize") await Send(new { seq = 31, type = "event", @event = "initialized" });
                 if (command == "configurationDone")
