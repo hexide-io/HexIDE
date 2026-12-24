@@ -570,15 +570,7 @@ public class ResetPromptTests : IDisposable
         var vm = OpenForm(completion: true);
         debugController.IsSessionActive.Returns(false);
         if (snippet is null)
-        {
-            vm.ReplaceBody(vm.BufferBody + "\r\nPrivate Sub Other()\r\n    Unload Me\r\nEnd Sub\r\n");
-            vm.Settings.LinkedEditing.Returns(true);
-            lsp.SupportsCapability(Arg.Any<string>(), "linkedEditingRangeProvider").Returns(true);
-            var first = vm.Document.GetLocation(InCode(vm));
-            var second = vm.Document.GetLocation(vm.Document.Text.LastIndexOf("Unload Me", StringComparison.Ordinal));
-            lsp.RequestLinkedEditingRangesAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>())
-                .Returns(new LinkedEditingRanges([RangeAt(first), RangeAt(second)]));
-        }
+            LinkASecondUnload(vm);
         var editor = Show(vm);
         var offset = InCode(vm) + "Unload".Length;
         if (snippet is not null)
@@ -591,12 +583,7 @@ public class ResetPromptTests : IDisposable
         editor.CaretOffset = offset;
         editor.TextArea.ClearSelection();
         if (snippet is null)
-        {
-            var deadline = System.Diagnostics.Stopwatch.StartNew();
-            while (deadline.Elapsed < TimeSpan.FromSeconds(10) && !LinkedRangesAreMarked())
-                await Task.Delay(10, TestContext.Current.CancellationToken);
-            LinkedRangesAreMarked().Should().BeTrue();
-        }
+            await UntilLinked(editor);
         var before = vm.Document.Text;
         before.Split("Unload Me", StringSplitOptions.None).Should().HaveCount(3);
         var body = vm.FormDefinition!.Code;
@@ -615,12 +602,62 @@ public class ResetPromptTests : IDisposable
         editor.CaretOffset.Should().Be(offset);
         debugController.State.Should().Be(DebugState.Paused);
         Prompts().Should().Be(1);
+    }
 
-        bool LinkedRangesAreMarked() => editor.TextArea.TextView.BackgroundRenderers
-            .OfType<HexIDE.Controls.DocumentHighlightRenderer>().Any(renderer => renderer.Segments.Count() == 2);
+    private void LinkASecondUnload(CodeEditorViewModel vm)
+    {
+        vm.ReplaceBody(vm.BufferBody + "\r\nPrivate Sub Other()\r\n    Unload Me\r\nEnd Sub\r\n");
+        vm.Settings.LinkedEditing.Returns(true);
+        lsp.SupportsCapability(Arg.Any<string>(), "linkedEditingRangeProvider").Returns(true);
+        var first = vm.Document.GetLocation(InCode(vm));
+        var second = vm.Document.GetLocation(vm.Document.Text.LastIndexOf("Unload Me", StringComparison.Ordinal));
+        lsp.RequestLinkedEditingRangesAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>())
+            .Returns(new LinkedEditingRanges([RangeAt(first), RangeAt(second)]));
 
         static HexIDE.Lsp.Messages.Range RangeAt(TextLocation word) =>
             new(new(word.Line - 1, word.Column - 1), new(word.Line - 1, word.Column - 1 + "Unload".Length));
+    }
+
+    private static async Task UntilLinked(TextEditor editor)
+    {
+        var deadline = System.Diagnostics.Stopwatch.StartNew();
+        while (deadline.Elapsed < TimeSpan.FromSeconds(10) && !Marked())
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        Marked().Should().BeTrue();
+
+        bool Marked() => editor.TextArea.TextView.BackgroundRenderers
+            .OfType<HexIDE.Controls.DocumentHighlightRenderer>().Any(renderer => renderer.Segments.Count() == 2);
+    }
+
+    // Both words were to change. The refresh ends their link, so changing the one alone isn't what OK agreed to.
+    [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task A_linked_completion_changes_both_words_or_neither(bool single, bool refresh)
+    {
+        var debugger = new DebugController();
+        var vm = OpenForm(completion: true, debugger: debugger);
+        LinkASecondUnload(vm);
+        var editor = Show(vm);
+        StartInterpreterWithForm(vm, debugger);
+        editor.TextArea.Focus();
+        var before = vm.Document.Text;
+        editor.CaretOffset = InCode(vm) + "Unload".Length;
+        await UntilLinked(editor);
+
+        await CommitAfterReply(editor, single, new CompletionItem("UnloadForm", CompletionItemKind.Function));
+
+        Prompts().Should().Be(1);
+        vm.Document.Text.Should().Be(before);
+        if (refresh)
+            vm.RefreshPrefix(FormCodeText.Prefix(vm.FormDefinition!).Replace("\"Orders\"", "\"Orders and more\""));
+        Answer(MessageBoxResult.Ok);
+
+        vm.Document.Text.Should().Be(refresh ? before.Replace("\"Orders\"", "\"Orders and more\"") : before.Replace("Unload Me", "UnloadForm Me"));
+        runner!.IsRunning.Should().BeFalse();
+        Prompts().Should().Be(1);
     }
 
     [AvaloniaTheory]

@@ -143,7 +143,9 @@ public sealed class KeptLineTrustTests : IDisposable
         File.WriteAllText(Path.Join(away, "Report.dsr"), "x");
         Directory.CreateSymbolicLink(Path.Join(directory, "L"), away);
         var project = await Load(@"Designer=L\Report.dsr");
-        LocalPath.Attributes = path => path.StartsWith(away, StringComparison.OrdinalIgnoreCase)
+        // The walk asks about the real path, and a Mac's temporary folder is itself reached through a link.
+        var real = Infrastructure.ResolvedTemp.Resolve(away);
+        LocalPath.Attributes = path => path.StartsWith(real, StringComparison.OrdinalIgnoreCase)
             ? throw new IOException("stands in for a computer the walk won't contact")
             : attributes(path);
 

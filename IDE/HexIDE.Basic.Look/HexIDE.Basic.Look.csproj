@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFrameworks>$(DotNetVersion)</TargetFrameworks>
+        <Nullable>enable</Nullable>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <RootNamespace>HexIDE.Basic.Look</RootNamespace>
+        <Description>The retro look for the IDE's chrome: control themes the hexide.basic package registers (#7491).</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia" />
+        <!-- The system colour keys. The package never carries its own copy: it binds to the IDE's. -->
+        <PackageReference Include="Classic.Avalonia.Theme" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\HexIDE.Chrome\HexIDE.Chrome.csproj" />
+        <ProjectReference Include="..\HexIDE.Core\HexIDE.Core.csproj" />
+    </ItemGroup>
+
+</Project>

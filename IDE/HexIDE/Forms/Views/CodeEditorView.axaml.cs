@@ -2078,11 +2078,12 @@ public partial class CodeEditorView : UserControl
         if (IsResetPromptOpen || !vm.IsProjectRunning || vm.TakesEditsAtCurrentStop)
             return false;
         var keyText = key switch { Key.Return => "\n", Key.Space => " ", _ => null };
+        var mirrors = CompletionMirrors(edits).ToArray();
         if ((keyText is null || CanEditWithoutReset(mainOffset, 0, "", keyText))
-            && !edits.Any(NeedsReset) && !CompletionMirrors(edits).Any(NeedsReset))
+            && !edits.Any(NeedsReset) && !mirrors.Any(NeedsReset))
             return false;
 
-        ApplyCompletionAfterResetAsync(vm, document, key, apply).ListenErrors();
+        ApplyCompletionAfterResetAsync(vm, document, key, apply, linked: mirrors.Length > 0).ListenErrors();
         return true;
 
         bool NeedsReset(CompletionEdit edit) => (edit.Length != 0 || edit.Text.Length != 0 || edit.RemovedText is { Length: > 0 })
@@ -2099,9 +2100,10 @@ public partial class CodeEditorView : UserControl
         return mirrors.Concat((owner._activePane ?? owner)._linkedEditing?.CompletionMirrors(edits) ?? []);
     }
 
-    private async Task ApplyCompletionAfterResetAsync(CodeEditorViewModel vm, TextDocument document, Key key, Func<int, bool> apply)
+    private async Task ApplyCompletionAfterResetAsync(CodeEditorViewModel vm, TextDocument document, Key key, Func<int, bool> apply, bool linked)
     {
         var body = vm.BufferBody;
+        var version = document.Version;
         var prefix = vm.BufferPrefixLength;
         // OK clears the stop before the edit lands. Keep the definition in sync if that stop was taking code edits.
         var updatesDefinition = vm.WritesCodeThroughAtCurrentStop;
@@ -2122,6 +2124,9 @@ public partial class CodeEditorView : UserControl
                     return;
                 }
                 if (DataContext != vm || TextEditor.Document != document || vm.BufferBody != body)
+                    return;
+                // A header refresh ends the links between fields. The person agreed to all of them changing, not to one of them.
+                if (linked && document.Version.CompareAge(version) != 0)
                     return;
 
                 using var input = TrackTypedEdits();

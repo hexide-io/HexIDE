@@ -23,7 +23,8 @@ see each project for its authors and full license text.
 
 **MIT**
 - **Avalonia UI** and its `Desktop`, `Skia`, `Browser`, `Themes.Simple`, `Controls.ColorPicker`,
-  `Controls.DataGrid`, `Wayland` packages — © The Avalonia Project
+  `Controls.DataGrid`, `Wayland` packages — © The Avalonia Project. `IDE/HexIDE.Basic.Look/` adapts templates from
+  12.1.6's `Themes.Simple`; the MIT notice is retained in its `Retro.axaml`.
 - **NWayland** — © 2014 Steven Kirk — MIT. <https://github.com/kekekeks/NWayland>
 - **Spectre.Console** and its `Ansi` package — © Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi — MIT.
   <https://github.com/spectreconsole/spectre.console> In `hexide-pack`, the add-in packer's own download, only.
@@ -34,7 +35,9 @@ see each project for its authors and full license text.
 - **Dock** (`Avalonia`, `Model`, `Model.Avalonia`, `Model.MVVM`, `Themes.Simple`) — © Wiesław Šoltés.
   `IDE/HexIDE/Themes/ToolChrome.axaml` adapts its 12.0.0.2 tool-header template; the MIT notice is retained
   in that file. <https://github.com/wieslawsoltes/Dock>
-- **Classic.Avalonia** (Theme, CommonControls) — © the Avalonia community
+- **Classic.Avalonia** (Theme, CommonControls) — © the Avalonia community. `IDE/HexIDE.Basic.Look/` takes the outline of its
+  check mark from there, and it from **WPF**'s Classic theme, © .NET Foundation and Contributors; both notices are in its
+  `Retro.axaml`.
 - **CommunityToolkit.Mvvm** — © .NET Foundation and Contributors
 - **R3** — © Cysharp, Inc.
 - **LanguageExt.Core** — © Paul Louth

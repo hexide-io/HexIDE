@@ -363,7 +363,7 @@ a way to apply other edits by restarting the project.
 - **AND** an automatic single-match Complete Word edit SHALL use the same reset-prompt rules as a list commit, including after a delayed server reply (#7777)
 - **AND** if any edit in a completion requires a reset, the prompt SHALL open before any part of the completion changes the code, caret, selection or undo history. Only OK applies the completion and activates its snippet placeholders.
 - **AND** the same prompt decision SHALL cover the line break and indentation from Enter or the space from Space when that key accepts the completion.
-- **AND** the decision SHALL include edits to active snippet mirrors and language-server linked ranges.
+- **AND** the decision SHALL include edits to active snippet mirrors and language-server linked ranges, and an approved completion SHALL change all of them or none.
 - **AND** the editor SHALL recheck write protection before applying an approved completion. A refused completion SHALL also consume its accepting key.
 
 #### Scenario: Edit the body at a deferred compile halt

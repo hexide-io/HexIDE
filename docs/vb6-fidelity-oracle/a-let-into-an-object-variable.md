@@ -351,4 +351,22 @@ from its own `m = v`. With a `ClsLong`, 13 came before the Let ran.
 | late-bound, on a class | Nothing | **438**, where a module getter gives 91 |
 | late-bound, on a class | 7 | **451**, where the early-bound call gives 424 |
 
-**Not measured:** an early-bound class getter returning Nothing.
+**Measured since,** in [the section below](#a-classs-and-a-forms-own-variant-getter-with-no-let-in-every-way-of-calling-it-2026-12-22-7692-make-native-and-p-code-and-ide-sp6): an early-bound class getter returning Nothing, and a form's getter.
+
+### A class's and a form's own Variant getter, with no Let, in every way of calling it (2026-12-22, #7692, `/make`, native and p-code, and IDE, SP6)
+
+**The question.** The table above left an early-bound class getter returning Nothing or a class with no default member,
+a form's getter returning anything but a `ClsDef`, and a `With` target.
+
+**The probe.** Five `Property Get`s `As Variant` with no Let, the same in a class and in a form, run on the Win10
+guest's console on 2026-12-22 (hexide-docs), as native code, as p-code and in the VB6 IDE. `P = 5` ran on each:
+
+| The getter returns | On a class or form variable, on `Form1`, through `With`, or as `P = 5` inside the module itself | Through `As Object` or a Variant |
+|---|---|---|
+| Nothing | **91** | **438** |
+| a class with no default member | 438 | 438 |
+| 7 | **424** | **451** |
+| Empty | **424** | **451** |
+| a class whose default member takes a Let | 5 is stored | 5 is stored |
+
+**A class and a form agree in every cell,** and so do the five early-bound ways of writing it. Only the binding matters.

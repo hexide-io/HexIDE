@@ -307,7 +307,7 @@ public class MadeNamesStayInsideTests : IDisposable
             : base(Substitute.For<ILspClient>(), Substitute.For<IEventBus>(), windows, localization,
                 new CodeTrust(windows, localization, _ => false), new HexIDE.Debugging.ProjectRunRecords(),
                 TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler), new HexIDE.Projects.NetworkOutputConsent(),
-                new HexIDE.Projects.BuildGuard(), Substitute.For<IProjectManager>()) =>
+                new HexIDE.Projects.BuildGuard(), Substitute.For<IProjectManager>(), TestMakers.OwnFiles) =>
             this.compiler = compiler;
 
         public int Builds => compiler.Builds;

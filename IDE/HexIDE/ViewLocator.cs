@@ -66,6 +66,7 @@ public class ViewLocator : IDataTemplate
         Register<AddinRevokedNoticeViewModel, AddinRevokedNotice>();
         Register<LanguageServerLaunchViewModel, LanguageServerLaunchView>();
         Register<ProgramPlacesViewModel, ProgramPlacesView>();
+        Register<AdapterLaunchViewModel, AdapterLaunchView>();
         Register<ChooseRunnerViewModel, ChooseRunnerView>();
         Register<WorkspaceArtifactConsentViewModel, WorkspaceArtifactConsentView>();
         Register<WorkspaceArtifactPageViewModel, WorkspaceArtifactPageView>();

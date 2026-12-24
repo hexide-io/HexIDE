@@ -35,6 +35,8 @@ internal static class UserControlContainers
             throw new VBRunTimeException(VBStandardError.InvalidObjectUse);
         if (control.Parent is not Panel old)
             throw new NotImplementedException("Container assignment from this host is not implemented (#7123)");
+        if (control is VBToolbar toolbar)
+            toolbar.RefuseUnmeasuredLayoutChange();
         old.Children.Remove(control);
         uc.ContainerHost.Children.Add(control);
         Register(control, uc);

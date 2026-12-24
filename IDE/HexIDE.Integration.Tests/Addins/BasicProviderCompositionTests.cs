@@ -61,6 +61,65 @@ public class BasicProviderCompositionTests
         provider!.Dispose();
     }
 
+    // Its look (#7491) is judged as an add-in's is. Were it put in place some other way, a fault in it would reach the IDE.
+    [AvaloniaFact]
+    public async Task Its_look_is_registered_through_the_host_its_other_registrations_use_which_refuses_one_with_a_fault()
+    {
+        await using var real = new RealComposition();
+        var host = (HexIdeHost)real.Composition.HexIdeHost;
+        var own = BasicProviderComposition.OwnHost(host)!;
+
+        FluentActions.Invoking(() => own.RegisterLook(new AddinLook(HexIDE.Basic.Look.RetroLook.Id, HexIDE.Basic.Look.RetroLook.NameKey,
+                new Uri("avares://HexIDE.Integration.Tests/Addins/Looks/HidesATemplatePart.axaml"))))
+            .Should().Throw<InvalidOperationException>().WithMessage("*PART_ContentPresenter: sets IsVisible, which a look may not*");
+        host.Looks.Looks.Should().BeEmpty();
+
+        using var registration = HexIDE.Basic.Look.RetroLook.Register(own);
+        host.Looks.Looks.Should().ContainSingle().Which.Origin.Should().Be(BasicProviderComposition.Origin);
+    }
+
+    // The IDE's own host has no grant for a look, so given that one in place of the provider's, it would be refused and never offered.
+    [AvaloniaFact]
+    public async Task Starting_the_provider_as_the_IDE_does_offers_its_look()
+    {
+        var composition = new DISetup();
+        var host = (HexIdeHost)composition.HexIdeHost;
+        var (program, handlers) = (HexIDE.IDE.RunningProgram.Current, HexIDE.IDE.RunningProgram.WrittenHandlers);
+        try
+        {
+            // The application's own provider holds the same resources, and a key is given to one owner.
+            using var suspended = ((TestApp)Avalonia.Application.Current!).SuspendProvider();
+            using var log = new CapturedLog();
+
+            using var provider = BasicProviderComposition.Register(host);
+
+            log.Events.Where(e => e.Level >= LogEventLevel.Error).Select(e => $"{e.RenderMessage()} {e.Exception?.Message}").Should().BeEmpty();
+            var look = host.Looks.Looks.Should().ContainSingle().Which;
+            (look.Id, look.Origin).Should().Be((HexIDE.Basic.Look.RetroLook.Id, BasicProviderComposition.Origin));
+        }
+        finally
+        {
+            (HexIDE.IDE.RunningProgram.Current, HexIDE.IDE.RunningProgram.WrittenHandlers) = (program, handlers);
+            await composition.LspClient.DisposeAsync();
+        }
+    }
+
+    [AvaloniaFact]
+    public void A_refused_look_is_logged_and_the_provider_keeps_what_it_registered()
+    {
+        var host = Substitute.For<IHexIdeHost>();
+        host.ToolWindows.Returns(new AddinToolWindowService());
+        host.RegisterLook(Arg.Any<AddinLook>()).Returns(_ => throw new InvalidOperationException("the look has a fault"));
+        using var log = new CapturedLog();
+
+        using var provider = BasicProviderComposition.Register(host);
+
+        provider.Should().NotBeNull();
+        host.Received(1).RegisterLook(Arg.Is<AddinLook>(look => look.Id == HexIDE.Basic.Look.RetroLook.Id));
+        host.Received(1).RegisterProjectType(Arg.Any<AddinProjectType>());
+        log.Events.Should().Contain(e => e.Level == LogEventLevel.Error && e.Exception != null && e.Exception.Message == "the look has a fault");
+    }
+
     [AvaloniaFact]
     public void A_host_that_is_not_the_IDEs_takes_every_registration_through_the_host_interface()
     {
