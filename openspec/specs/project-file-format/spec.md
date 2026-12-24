@@ -601,7 +601,8 @@ Run > Start Once With, or F5 when it's set to make and start. Where the program,
 outside the project's own folder and its open group's, with each link on the way followed, they SHALL ask before anything is
 written, giving each program's full path. It SHALL be a security prompt with No the default. A Yes SHALL be kept in the user's
 profile for that project file and the folder the program lands in, SHALL cover making and starting the program there, and SHALL
-be listed in Options, where it can be forgotten. Where the project's or the group's folder is a drive's root, or the user's
+be listed in Options, where it can be forgotten. Each list in the question SHALL say how many it holds, and a question that would
+also replace files SHALL ask about that too. Where the project's or the group's folder is a drive's root, or the user's
 profile folder or one that holds it, only files directly in it SHALL count as inside. The paths SHALL scroll when they don't
 fit, with the question and its buttons always in view. A program on another computer SHALL get the network question instead, and
 never both.
@@ -635,7 +636,8 @@ never both.
 ### Requirement: A build SHALL ask before it passes on compiler switches HexIDE doesn't know
 A project file can give its compiler switches of its own, as VB6's `LinkSwitches` and `C2Switches` do, and a switch can name a file
 for the build to write. A toolchain SHALL say which of them it can't vouch for, and before every build the IDE SHALL show those
-lines as written, whole, in a security prompt with No the default. Only switches known to name no file SHALL pass without it, so
+lines as written, whole, in a security prompt with No the default, under how many switches they hold and the project's name,
+quoted, on a line of its own. Only switches known to name no file SHALL pass without it, so
 one nobody thought of asks. A Yes SHALL NOT be kept. Lines too long to show SHALL be refused, and never cut. The toolchain SHALL
 read them again as the build starts, and SHALL build nothing if they aren't the ones agreed to, whoever called it.
 
@@ -650,6 +652,36 @@ read them again as the build starts, and SHALL build nothing if they aren't the 
 #### Scenario: The switches changed after the answer
 - **WHEN** the project file's switches are changed between the answer and the build
 - **THEN** nothing is built, and a message says so
+
+### Requirement: A VB6 build SHALL stop when its project file can't be read for certain
+HexIDE works out which program a VB6 build makes, and where, from the project file VB6 is given. Before any question about the build,
+and again as the build starts, it SHALL read that file strictly, and SHALL build nothing, saying which line stopped it (#8426), when:
+
+- a line has a line end in the middle of it, or a control character other than a tab, or a zero byte outside a value;
+- a key or a section heading holds anything but printable ASCII, or a heading isn't one pair of brackets on a line of its own;
+- `ExeName32` or `Path32`, before the first heading, is there twice or isn't written as VB6 writes it, the value in plain quotes. An
+  `ExeName32` of ASCII letters, digits, `.`, `_` and `-` alone may have no quotes;
+- `Path32` is a path that needs a current folder or drive.
+
+As the build starts it SHALL also build nothing when the program those lines name isn't the one that was judged and asked about. A file
+VB6 saved SHALL build, and so SHALL one with LF line ends, with no heading, or with values in the machine's own code page. Opening a
+project stays as forgiving as it was.
+
+#### Scenario: A line that isn't plain
+- **WHEN** a VB6 project whose file has a second `ExeName32` line is made or started with VB6
+- **THEN** nothing is built or started, and a message gives the line's number and what's wrong with it
+
+#### Scenario: The file names another program by the time it's built
+- **WHEN** `ExeName32` is changed in the file after the project was opened, and the project is made with VB6
+- **THEN** nothing is built, and a message says so
+
+#### Scenario: The line is mended while the project is open with unsaved work
+- **WHEN** the line is taken out of the file outside HexIDE, and the project, still open with code unsaved, is made with VB6
+- **THEN** nothing is built, and the message says the file changed since it was opened, and to save, open it again and build it again
+
+#### Scenario: A file from a repository
+- **WHEN** a VB6 project file has LF line ends and an accented `Title`
+- **THEN** it builds as it did
 
 ### Requirement: Make Project Group SHALL ask before it replaces a file HexIDE didn't make there
 With its default options, Make Project Group SHALL ask once, before its first build, about every program and archive it would

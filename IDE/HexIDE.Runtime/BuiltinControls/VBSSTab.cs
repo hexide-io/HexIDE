@@ -14,6 +14,9 @@ namespace HexIDE.Runtime.BuiltinControls;
 /// <summary>SSTab runtime pages and tab strip (#1090).</summary>
 public sealed class VBSSTab : Decorator, IVBContainerControl
 {
+    /// <summary>The most tabs it takes: 380 for one more.</summary>
+    internal const int MostTabs = 99;
+
     private SSTabPages? pages;
     private readonly List<string> captions = ["Tab 0", "Tab 1", "Tab 2"];
     private readonly List<bool> enabled = [true, true, true];

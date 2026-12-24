@@ -194,6 +194,30 @@ public sealed class KeptLineTrustTests : IDisposable
         Trust().Unapproved(project).Should().ContainSingle("the next session asks again");
     }
 
+    // A file can be a member, a kept line's and recovered code's at once. It's asked about once, as the first of them has it, and
+    // Module1's, which is fine where it's loaded, is still asked about where a backup put code back.
+    [Fact]
+    public async Task A_file_named_more_than_once_is_asked_about_once_in_the_order_it_is_found()
+    {
+        const string far = @"\\192.0.2.1\hexide\Far.dsr";
+        var shared = Write("Shared.bas");
+        var report = Write("Report.dsr");
+        marked.UnionWith([shared, report]);
+        var project = await Load("Module=Shared; Shared.bas\r\nModule=Again; Shared.bas\r\nDesigner=Report.dsr\r\nDesigner=Report.dsr\r\n"
+            + $"UserDocument=Shared.bas\r\nDesigner={far}\r\nDesigner={far}");
+        project.Modules.Should().HaveCount(3);
+        var own = project.Modules[0].AbsolutePath!;
+        var trust = Trust();
+        trust.Recovered(project.Modules[0], own, "Module1");
+        trust.Recovered(project.Modules[1], report, "Shared");
+        trust.Recovered(project.Modules[2], null, "Again");
+
+        trust.Unapproved(project).Select(file => (file.Written ?? file.Path, file.Origin)).Should().Equal(
+            (shared, CodeOrigin.Downloaded), (report, CodeOrigin.Downloaded), (far, CodeOrigin.Refused),
+            (own, CodeOrigin.Downloaded), ("Again", CodeOrigin.Downloaded));
+        trust.Unapproved(project, hexIdeRuns: true).Select(file => file.Path).Should().Equal(shared, own, report, "Again");
+    }
+
     /// <summary>
     /// Every key HexIDE names in its own source is classed in <see cref="ProjectCodeFiles.Compiled"/>: those the project
     /// format's constants hold, and those read by name.
