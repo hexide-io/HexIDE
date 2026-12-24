@@ -215,6 +215,30 @@ and the Case value is typed or a Variant. [VB6 SP6 measurements in #7946](https:
 - **WHEN** a Variant holding `CSng(0.1)` is the selector of `Case 0.1`
 - **THEN** the Case matches
 
+### Requirement: A Boolean True SHALL be 255 in a Byte
+
+Storing a Boolean True in a Byte SHALL store 255, whatever holds it: a variable, an element, a field, a `ByVal` argument, a function's
+result, a constant or an optional parameter's default. `CByte` SHALL give 255 (#8238,
+[SP6 measurements](../../../docs/vb6-fidelity-oracle/true-in-a-byte-and-a-number-past-the-date-range.md)). A -1 that is a number SHALL raise 6.
+In `Select Case`, no Byte SHALL equal a Boolean True, as in p-code, while a range, `Is <` and a Variant's True take it as 255.
+
+#### Scenario: A comparison stored in a Byte
+- **WHEN** `n` is 5 and `b = (n = 5)` runs, with `b` declared `As Byte`
+- **THEN** `b` is 255 and nothing is raised
+
+#### Scenario: A number that is -1
+- **WHEN** `b = CInt(True)` runs
+- **THEN** error 6 is raised and `b` keeps its value
+
+### Requirement: A number past the Date range SHALL raise 13 from a Variant and 6 otherwise
+
+Storing a number outside the Date range in a Date, or giving it to `CDate`, SHALL raise 13 when it comes from a Variant, whatever its
+type, and 6 when it comes from a typed variable or a literal (#8238, the same measurements).
+
+#### Scenario: The same number both ways
+- **WHEN** a Variant and a Long both hold 3000000, and each is stored in a Date
+- **THEN** the Variant's raises 13 and the Long's raises 6
+
 ### Requirement: GoSub and computed branches execute at procedure-level labels
 
 The interpreter SHALL execute GoSub, Return, On selector GoTo and On selector GoSub using nested passes of the procedure's top-level statement driver, following [#4726's measured rows G1–G35 and G41–G42](https://github.com/hexide-io/HexIDE/issues/4726). It SHALL preserve the existing label lookup and debugger gates.

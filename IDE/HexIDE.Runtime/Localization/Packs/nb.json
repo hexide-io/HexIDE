@@ -142,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Det er ikke støtte for å lage et program på dette operativsystemet. Bruk HexIDE på Windows, macOS eller Linux.",
     "Str.MakeProject.RuntimeNotFound": "For å lage et program må du først bygge det frittstående kjøremiljøet. HexIDE lette i {0} og fant ikke {1}. Avsnittet «Making a program» i README forklarer hvordan.",
     "Str.MakeProject.ProgramIsArchive": "{0} kan ikke lages: Prosjektet til et program lagres ved siden av programmet med filtypen .dll, og navnet på dette programmet slutter på .dll. Velg et navn med en annen filtype, for eksempel .exe.",
+    "Str.MakeProject.FilesApart": "{0} kan ikke starte fordi {1} ikke ligger ved siden av. Hold de to filene til programmet samlet, med navnene de ble laget med.",
     "Str.MakeProject.Failed": "Programmet ble ikke laget. Det oppstod en feil:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE-kjører",
     "Str.PropDesc.ImageWidth": "Bredden på bildene.",

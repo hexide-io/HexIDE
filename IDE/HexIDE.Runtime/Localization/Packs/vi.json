@@ -142,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Không hỗ trợ tạo chương trình trên hệ điều hành này. Hãy dùng HexIDE trên Windows, macOS hoặc Linux.",
     "Str.MakeProject.RuntimeNotFound": "Để tạo chương trình, trước tiên hãy biên dịch môi trường thực thi độc lập. Không tìm thấy trong {0}: {1}. Mục \"Making a program\" trong README hướng dẫn cách làm.",
     "Str.MakeProject.ProgramIsArchive": "Không thể tạo {0}: dự án của chương trình được lưu cùng thư mục với phần mở rộng .dll, và tên chương trình này cũng kết thúc bằng .dll. Hãy chọn tên có phần mở rộng khác, chẳng hạn như .exe.",
+    "Str.MakeProject.FilesApart": "Không thể khởi động {0} vì {1} không nằm cùng thư mục. Hãy giữ hai tệp của chương trình cùng nhau, với tên như khi chúng được tạo.",
     "Str.MakeProject.Failed": "Chương trình chưa được tạo. Đã xảy ra lỗi:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "Trình chạy HexIDE",
     "Str.PropDesc.ImageWidth": "Chiều rộng của ảnh.",

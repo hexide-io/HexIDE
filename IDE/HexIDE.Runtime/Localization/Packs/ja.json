@@ -142,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "このオペレーティングシステムではプログラムの作成はサポートされていません。Windows、macOS、Linux のいずれかで HexIDE を使用してください。",
     "Str.MakeProject.RuntimeNotFound": "プログラムを作成するには、まずスタンドアロンランタイムをビルドしてください。{0} に次のファイルがありません: {1}。手順は README の「Making a program」を参照してください。",
     "Str.MakeProject.ProgramIsArchive": "{0} を作成できません。プログラムのプロジェクトは同じフォルダーに拡張子 .dll で保存されますが、このプログラムの名前も .dll で終わっています。.exe など、別の拡張子を持つ名前を選んでください。",
+    "Str.MakeProject.FilesApart": "{1} が同じフォルダーにないため、{0} を起動できません。プログラムの 2 つのファイルは、作成されたときの名前のまま、同じフォルダーに置いてください。",
     "Str.MakeProject.Failed": "プログラムは作成されませんでした。エラーが発生しました:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE ランナー",
     "Str.PropDesc.ImageWidth": "画像の幅。",

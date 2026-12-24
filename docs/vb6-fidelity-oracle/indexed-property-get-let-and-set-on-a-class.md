@@ -266,3 +266,15 @@ Late-bound it's 450, and nothing runs.
 
 **What it shows.** The first step is early- or late-bound, as `x` is. The second, into a Variant or an Object result, is always late-bound:
 that's why a Friend or a missing Let is 451 there, whatever `x` is.
+
+### A required index left out by name, and a ParamArray after the value (2026-12-24, #7580, `/make`, native and p-code, SP6)
+
+`Two(ByVal a, Optional ByVal b)` has a Get and a Let, and `Side()` logs that it ran (hexide-docs, on the Win10 guest). Each compile error is a project of its own.
+
+| Written | VB6 |
+|---|---|
+| `k.Two(b:=Side()) = 5`, `k As K2` | compile error "Argument not optional" |
+| the same, `k As Object` | `Side` runs, then **450** "Wrong number of arguments or invalid property assignment" |
+| `Property Set P(ByVal v As Object, ParamArray a())`, in a module | compile error "Syntax error" |
+| `Property Let P(ByVal v As Variant, ParamArray a())`, in a module | compile error "Syntax error" |
+| `Property Set P(ParamArray a(), ByVal v As Object)`, in a module | builds |

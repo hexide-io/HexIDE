@@ -88,3 +88,47 @@ kept, with "Automation error" as its description.
 
 **HexIDE, read on main:** `VbErr.Raise` (`IDE/HexIDE.Runtime/Interpreter/VbErr.cs:76`) stores the number as given.
 So `Err.Raise &H800A0005` reads back as -2146828283, not 5.
+
+## What a number that isn't a Long gives `Err.Raise`, `Error`, `Error$` and `String` (2026-12-23, #8116, `/make`, native and p-code, SP6)
+
+**The question.** `Err.Raise "3"`: what error is that? `v` below is a Variant holding the value. The columns are `Err.Number` after `Err.Raise v` and after
+`Error v`, then what `Error$(v)` and `String(1, v)` give. Native and p-code wrote the same lines.
+
+| `v` | `Err.Raise v` | `Error v` | `Error$(v)` | `String(1, v)` |
+|---|---|---|---|---|
+| `"3"` | 3 | 3 | "Return without GoSub" | `Chr(51)` |
+| `"3.7"` | 4 | 4 | "Application-defined or object-defined error" | `Chr(51)` |
+| `"2.5"` | 2 | 2 | "Application-defined or object-defined error" | `Chr(50)` |
+| `" 13 "` | 13 | 13 | "Type mismatch" | `Chr(32)` |
+| `"&H5"` | 5 | 5 | "Invalid procedure call or argument" | `Chr(38)` |
+| `"abc"` | 13 | 13 | error 13 | `Chr(97)` |
+| `""` | 13 | 13 | error 13 | error 5 |
+| `"70000"` | 5 | 5 | error 6 | `Chr(55)` |
+| `"-5"` | -5 | 5 | "Application-defined or object-defined error" | `Chr(45)` |
+| `"1e1"` | 10 | 10 | "This array is fixed or temporarily locked" | `Chr(49)` |
+| `True` | -1 | 5 | "Application-defined or object-defined error" | `Chr(255)` |
+| `False` | 5 | 5 | "" | `Chr(0)` |
+| `Null` | 94 | 94 | error 94 | Null |
+| `Empty` | 5 | 5 | "" | `Chr(0)` |
+| `2.5` | 2 | 2 | "Application-defined or object-defined error" | `Chr(2)` |
+| `3.5` | 4 | 4 | "Application-defined or object-defined error" | `Chr(4)` |
+| `CCur(6.5)` | 6 | 6 | "Overflow" | `Chr(6)` |
+| `CDec(5)` | 5 | 5 | "Invalid procedure call or argument" | `Chr(5)` |
+| `#1/5/1900#` | 6 | 6 | "Overflow" | `Chr(6)` |
+| `CSng(9.4)` | 9 | 9 | "Subscript out of range" | `Chr(9)` |
+| `CByte(7)` | 7 | 7 | "Out of memory" | `Chr(7)` |
+| `70000` | 5 | 5 | error 6 | error 6 |
+| `-5` | -5 | 5 | "Application-defined or object-defined error" | `Chr(251)` |
+| `0` | 5 | 5 | "" | `Chr(0)` |
+| `3000000000#` | 6 | 6 | error 6 | error 6 |
+| `"0"` | 5 | 5 | "" | `Chr(48)` |
+
+- **`Err.Raise` and `Error` convert the number as an assignment to a Long does:** "3.7" is 4 and 2.5 is 2, "abc" is 13, Null 94, and 3000000000 6.
+- **`Error` takes no negative number:** -5 and True, which is -1, are 5. `Err.Raise` raises them as they are.
+- **`Error$` of 70000 overflows,** where the two statements raise 5.
+- **`String` takes the character's code from a number, wrapped at 256,** so True is `Chr(255)` and -5 `Chr(251)`. From text it takes the first character.
+
+**The largest number is 65535,** for both statements: 32767, 32768 and 65535 raise themselves, and 65536, 65537 and 2147483647 raise 5. -2147483647,
+-2147221504 and -1 raise themselves through `Err.Raise`, and 5 through `Error`.
+
+**In HexIDE before #8116:** `Err.Raise "3"` was 5 and `Error "3"` 13, since text wasn't converted, and 70000 raised itself.

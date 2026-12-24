@@ -262,6 +262,37 @@ public partial class CodeEditorView : UserControl
 
         TextEditor.TextArea.Caret.PositionChanged += OnCaretPositionChanged;
         TextEditor.TextArea.SelectionChanged += (_, _) => ResetSelectionChain();
+        TextEditor.TextArea.SelectionChanged += (_, _) => ClearACollapsedSelection();
+    }
+
+    /// <summary>
+    /// Makes a selection with nothing left in it no selection at all (#8301). Redoing a deletion leaves one: the text goes
+    /// and the selection stays, because AvaloniaEdit keeps the columns it was made with. It then asks what of the selection
+    /// may be replaced, is told nothing, and drops whatever is typed or pasted, and a Backspace or Delete with it.
+    /// </summary>
+    private void ClearACollapsedSelection()
+    {
+        var area = TextEditor.TextArea;
+        if (area.Selection is not RectangleSelection and { IsEmpty: false, Length: 0 })
+            area.ClearSelection();
+    }
+
+    /// <summary>
+    /// Puts the caret after the file's header when all that's selected is the header, or its end (#8301). Select All does
+    /// that in a module with no code. The header stays, and what's typed or pasted goes in after it, as it does when there's
+    /// code to select as well.
+    /// </summary>
+    private void StepPastASelectedHeader()
+    {
+        if (DataContext is not CodeEditorViewModel vm || EditedSpan() is not var (offset, length) || length == 0)
+            return;
+        var end = offset + length;
+        // The header is the one region that hangs from nothing above it.
+        if (!vm.ReadOnlyRegionsNow.Any(region => region.Anchor is null && region.Start <= offset && region.End == end)
+            || !TextEditor.TextArea.ReadOnlySectionProvider.CanInsert(end))
+            return;
+        TextEditor.TextArea.ClearSelection();
+        TextEditor.CaretOffset = end;
     }
 
     private static void OnNavigationComboKeyDown(object? sender, KeyEventArgs e)
@@ -1905,6 +1936,8 @@ public partial class CodeEditorView : UserControl
             _completionWindow?.Close();
             return;
         }
+        if (e.Text is { Length: > 0 })
+            StepPastASelectedHeader();
         if (e.Text is { Length: > 0 } && DataContext is CodeEditorViewModel owner
             && EditedSpan() is { } span && !ClipboardEditWouldWrite(paste: true)
             && owner.RefusesTyping(span.Offset, span.Length))
@@ -2066,6 +2099,8 @@ public partial class CodeEditorView : UserControl
     /// </remarks>
     private void AskBeforeClipboardEdit(bool paste)
     {
+        if (paste)
+            StepPastASelectedHeader();
         ArmTypedEdit();
         if (!ClipboardEditWouldWrite(paste))
             return;
@@ -2226,6 +2261,8 @@ public partial class CodeEditorView : UserControl
         }
         _languageFeatures?.OnKeyDown(sender, e);
         if (e.Handled) return;
+        if (e.Key == Key.Return && e.KeyModifiers == KeyModifiers.None)
+            StepPastASelectedHeader();
         if (e.Key == Key.Return && e.KeyModifiers == KeyModifiers.None
             && DataContext is CodeEditorViewModel owner && owner.SupportsOnTypeFormatting("\n"))
         {
@@ -2702,9 +2739,14 @@ public partial class CodeEditorView : UserControl
             var line = area.Document.GetLineByOffset(offset);
             (offset, length) = (line.Offset, line.TotalLength);
         }
-        var widened = vm.ReadOnlySections.WidenDeletion(offset, length);
-        if (widened.Length != length)
-            area.Selection = Selection.Create(area, widened.Offset, widened.Offset + widened.Length);
+        var (start, taken) = vm.ReadOnlySections.WidenDeletion(offset, length);
+        var end = start + taken;
+        // A selection that starts in protected text, as Ctrl+A's does in the header, would leave the caret in front of that text,
+        // where nothing typed goes in. So it starts where the deletion does (#8291).
+        if (vm.ReadOnlySections.GetDeletableSegments(new SimpleSegment(start, taken)).FirstOrDefault() is { } first)
+            start = first.Offset;
+        if (start != offset || taken != length)
+            area.Selection = Selection.Create(area, start, end);
     }
 
     /// <summary>
