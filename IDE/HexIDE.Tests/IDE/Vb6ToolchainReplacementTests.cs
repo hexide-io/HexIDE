@@ -1321,13 +1321,17 @@ public sealed partial class Vb6ToolchainReplacementTests : IDisposable
         File.WriteAllText(planted, "planted");
         File.SetLastWriteTimeUtc(planted, DateTime.UtcNow.AddYears(1));
         strings.GetString("Str.Vb6Toolchain.RunNotAProgram").Returns("{0} has no program. Choose “{1}”.");
-        strings.GetString("Str.Menu.File.MakeWithVb6Format").Returns("Build {0} with toolchain...");
+        strings.GetString("Str.Menu.File").Returns("_File");
+        strings.GetString("Str.Menu.File.MakeWith").Returns("Make Wit_h");
+        strings.GetString("Str.Menu.File.MakeWith.Bitness").Returns("{0} ({1})");
+        strings.GetString("Str.Menu.File.MakeWith.Bits32").Returns("32-bit");
+        strings.GetString(HexIDE.Runtime.Making.Vb6Toolchain.Caption).Returns("Compiler");
 
         await build.RunWithVb6Async(component);
 
         build.Builds.Should().Be(0);
         build.Starts.Should().Be(0);
-        await windows.Received(1).MessageBox($"{component.Name} has no program. Choose “Build {component.Name} with toolchain...”.",
+        await windows.Received(1).MessageBox($"{component.Name} has no program. Choose “File > Make With > Compiler (32-bit)”.",
             "Str.Vb6Toolchain.RunFailedTitle",
             MessageBoxButtons.Ok, MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
         records.LastRunExes(component.AbsolutePath).Should().BeEmpty();
