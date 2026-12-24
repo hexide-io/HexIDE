@@ -97,6 +97,8 @@ public partial class RelatedDocumentEditorView : UserControl
     private EventHandler? _caretMoved;
     private EventHandler? _selectionChanged;
     private bool _syncingSelection;
+    private System.ComponentModel.PropertyChangedEventHandler? _tabWidthChanged;
+    private ISettingsService? _tabWidthSettings;
 
     public RelatedDocumentEditorView()
     {
@@ -152,6 +154,14 @@ public partial class RelatedDocumentEditorView : UserControl
         OnMarkersChanged(vm.Markers);
 
         AttachCaretSync(editor, vm);
+        PlainEditorCommands.IndentAsTheTextDoes(editor, vm.Settings.TabWidth);
+        _tabWidthChanged = (_, e) =>
+        {
+            if (e.PropertyName == nameof(ISettingsService.TabWidth))
+                PlainEditorCommands.IndentAsTheTextDoes(editor, vm.Settings.TabWidth);
+        };
+        vm.Settings.PropertyChanged += _tabWidthChanged;
+        _tabWidthSettings = vm.Settings;
         _documentLinks = new EditorDocumentLinks(editor, vm.RequestDocumentLinksAsync, vm.FollowDocumentLinkAsync,
             () => _languageFeatures?.Hover?.Dismiss(), position => _languageFeatures?.Hover?.ConfigurePlacement(position));
         vm.LinksRefreshed += RefreshLinks;
@@ -363,6 +373,9 @@ public partial class RelatedDocumentEditorView : UserControl
         if (DataContext is RelatedDocumentEditorViewModel linksOwner) linksOwner.LinksRefreshed -= RefreshLinks;
         _languageFeatures?.Dispose();
         _languageFeatures = null;
+        if (_tabWidthSettings is not null) _tabWidthSettings.PropertyChanged -= _tabWidthChanged;
+        _tabWidthSettings = null;
+        _tabWidthChanged = null;
         _foldCts?.Cancel();
         _foldCts?.Dispose();
         _foldCts = null;

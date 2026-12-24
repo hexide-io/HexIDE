@@ -45,6 +45,20 @@ internal static class PlainEditorCommands
         area.SelectionChanged += (_, _) => CommandManager.InvalidateRequerySuggested();
     }
 
+    /// <summary>
+    /// Makes Tab, Indent and Outdent follow the text (#8327): where it indents with spaces and holds no tab, that many
+    /// spaces. Otherwise Tab writes a tab, as the editor does by default. The setting also turns a pasted tab into spaces,
+    /// and in a file with tabs in it, or one that says nothing, a tab may be data.
+    /// </summary>
+    public static void IndentAsTheTextDoes(TextEditor editor, int tabWidth)
+    {
+        // A hand-edited settings file can hold any number, and the editor throws on none.
+        if (tabWidth is < 1 or > 32) tabWidth = SettingsDefaults.TabWidth;
+        var own = TextIndentation.Of(editor.Document, tabWidth);
+        editor.Options.IndentationSize = own?.Size ?? tabWidth;
+        editor.Options.ConvertTabsToSpaces = own is { Spaces: true } && !TextIndentation.HoldsTab(editor.Document);
+    }
+
     // AvaloniaEdit indents where its text area takes the Tab key, and binds nothing to the commands it names for it. Raising
     // that key here would come back as Outdent's own gesture. So this does what the key does, line by line; Indent with
     // nothing selected indents at the caret, as Tab does there.

@@ -225,6 +225,24 @@ read-only text SHALL offer only Copy and Select All of these. Their right-click 
 - **WHEN** an archive entry that can't be edited has focus
 - **THEN** Copy and Select All are enabled, and Undo, Cut, Paste and Delete aren't
 
+### Requirement: A carried file keeps its own indentation
+In a carried file or an archive entry that indents with spaces and holds no tab, Tab, Indent and Outdent SHALL use the
+number of spaces the file indents by. In any other, Tab SHALL write a tab, and a pasted tab SHALL stay one. Formatting a
+carried file SHALL ask the language server for what the file indents with, and for the tab width in spaces when nothing in
+it says.
+
+#### Scenario: Tab in a file indented by two spaces
+- **WHEN** the developer presses Tab at the start of a line in a YAML file indented by two spaces
+- **THEN** two spaces are written
+
+#### Scenario: Formatting a file indented with tabs
+- **WHEN** the developer formats a JSON file indented with tabs
+- **THEN** the server is asked for tabs
+
+#### Scenario: Pasting into a tab-separated file
+- **WHEN** the developer pastes a row holding a tab into a file of tab-separated values
+- **THEN** the tab is still a tab
+
 ### Requirement: The carried-file editor saves in the encoding it read
 The carried-file editor SHALL decode strictly as UTF-8, falling back to Latin-1 when UTF-8 cannot read
 its bytes, and SHALL save in the encoding used to read it, preserving any UTF-8 byte-order mark.

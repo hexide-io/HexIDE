@@ -1,3 +1,5 @@
+using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia;
 using System;
 using System.IO;
@@ -49,11 +51,12 @@ public sealed class CarriedFileHoverFormattingTests : IDisposable
         localization.GetString("Str.CodeEditor.Msg.TypingChangesReadOnlyText").Returns("Read-only text: only the IDE changes it.");
     }
 
-    private TextEditor Show(ILspClient? actualClient = null)
+    private readonly ISettingsService settings = Substitute.For<ISettingsService>();
+
+    private TextEditor Show(ILspClient? actualClient = null, string text = "a\nb")
     {
         var path = Path.Combine(directory, "carried.cpp");
-        File.WriteAllText(path, "a\nb");
-        var settings = Substitute.For<ISettingsService>();
+        File.WriteAllText(path, text);
         settings.TabWidth.Returns(7);
         model = new RelatedDocumentEditorViewModel(actualClient ?? client, dialogs, localization, settings, editors: null)
             .Initialize(new RelatedDocumentDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "carried.cpp", path));
@@ -188,6 +191,59 @@ public sealed class CarriedFileHoverFormattingTests : IDisposable
             await client.Received(1).RequestFormattingAsync(Arg.Any<string>(), new FormattingOptions(7, true), Arg.Any<CancellationToken>());
         editor.Undo();
         editor.Text.ReplaceLineEndings("\n").Should().Be("a\nb");
+    }
+
+    // #8327. The tab width set here is 7, which nothing in these files says.
+    [AvaloniaTheory]
+    [InlineData("if x:\n    a\n", "    ", 4, true)]
+    [InlineData("a:\n  b:\n    c: 1\n", "  ", 2, true)]
+    [InlineData("all:\n\tcc a.c\n", "\t", 7, false)]
+    [InlineData("name\tage\n", "\t", 7, true)]
+    [InlineData("def f():\n    a\n    b = '\t'\n", "\t", 4, true)]
+    [InlineData("a\nb\n", "\t", 7, true)]
+    public async Task Tab_and_formatting_follow_the_file(string text, string typed, int size, bool spaces)
+    {
+        var editor = Show(text: text);
+        editor.CaretOffset = editor.Document.TextLength;
+
+        window!.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        editor.Text.Should().Be(text + typed);
+        editor.Undo();
+
+        await model!.RequestFormattingAsync(TestContext.Current.CancellationToken);
+        await client.Received(1).RequestFormattingAsync(Arg.Any<string>(), new FormattingOptions(size, spaces), Arg.Any<CancellationToken>());
+        await model.RequestRangeFormattingAsync(new(new(0, 0), new(1, 0)), TestContext.Current.CancellationToken);
+        await client.Received(1).RequestRangeFormattingAsync(Arg.Any<string>(), Arg.Any<HexIDE.Lsp.Messages.Range>(),
+            new FormattingOptions(size, spaces), Arg.Any<CancellationToken>());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("name\tage\n")]
+    [InlineData("name\n")]
+    public async Task A_pasted_tab_stays_a_tab_where_the_file_may_mean_it(string text)
+    {
+        var editor = Show(text: text);
+        editor.CaretOffset = editor.Document.TextLength;
+        await window!.Clipboard!.SetTextAsync("Ann\t41");
+
+        ApplicationCommands.PasteCommand.Execute(null, editor.TextArea);
+        for (var i = 0; i < 50 && editor.Text == text; i++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+        }
+        editor.Text.Should().Be(text + "Ann\t41");
+    }
+
+    [AvaloniaFact]
+    public void A_changed_tab_width_reaches_an_open_file_that_says_nothing()
+    {
+        var editor = Show(text: "all:\n\tcc a.c\n");
+        editor.Options.IndentationSize.Should().Be(7);
+        settings.TabWidth.Returns(3);
+        settings.PropertyChanged += Raise.Event<System.ComponentModel.PropertyChangedEventHandler>(settings,
+            new System.ComponentModel.PropertyChangedEventArgs(nameof(ISettingsService.TabWidth)));
+        editor.Options.IndentationSize.Should().Be(3);
     }
 
     [AvaloniaFact]

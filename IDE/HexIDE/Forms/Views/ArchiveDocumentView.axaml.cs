@@ -74,6 +74,7 @@ public partial class ArchiveDocumentView : UserControl
         model = DataContext as ArchiveDocumentViewModel;
         if (model != null)
         {
+            PlainEditorCommands.IndentAsTheTextDoes(this.FindControl<TextEditor>("Editor")!, SettingsDefaults.TabWidth);
             model.PropertyChanged += SyncSelection;
             model.MarkersChanged += OnMarkersChanged;
             ResetMarkers();
