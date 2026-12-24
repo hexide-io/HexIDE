@@ -92,13 +92,16 @@ public sealed partial class Vb6ToolchainReplacementTests
     [Fact]
     public async Task A_program_renamed_in_the_file_while_the_build_was_prepared_builds_nothing()
     {
+        strings.GetString("Str.Vb6Toolchain.CompilationFailed").Returns("{0}");
         events.When(bus => bus.Publish(Arg.Any<ApplyAllUnsavedChangesEvent>())).Do(_ =>
             File.WriteAllText(project.AbsolutePath!, "Type=Exe\r\nExeName32=\"other.exe\"\r\n"));
 
         (await build.MakeWithVb6Async(project)).Should().BeFalse();
 
         build.Builds.Should().Be(0);
-        (await MakeOutcomes.Latest!.Ended).BoxOpen.Should().BeTrue("a message says nothing was built");
+        await windows.Received(1).MessageBox("the project file names another program than the one HexIDE was about to make, so nothing was "
+            + "built. Open the project again, and build it again.", Arg.Any<string?>(), MessageBoxButtons.Ok, MessageBoxIcon.Error,
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
     }
 
     [Fact]

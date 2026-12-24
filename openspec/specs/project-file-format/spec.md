@@ -657,7 +657,8 @@ and again as the build starts, it SHALL read that file strictly, and SHALL build
 
 - a line has a line end in the middle of it, or a control character other than a tab, or a zero byte outside a value;
 - a key or a section heading holds anything but printable ASCII, or a heading isn't one pair of brackets on a line of its own;
-- `ExeName32` or `Path32`, before the first heading, is there twice or isn't written as VB6 writes it, the value in plain quotes;
+- `ExeName32` or `Path32`, before the first heading, is there twice or isn't written as VB6 writes it, the value in plain quotes. An
+  `ExeName32` of ASCII letters, digits, `.`, `_` and `-` alone may have no quotes;
 - `Path32` is a path that needs a current folder or drive.
 
 As the build starts it SHALL also build nothing when the program those lines name isn't the one that was judged and asked about. A file
@@ -671,6 +672,10 @@ project stays as forgiving as it was.
 #### Scenario: The file names another program by the time it's built
 - **WHEN** `ExeName32` is changed in the file after the project was opened, and the project is made with VB6
 - **THEN** nothing is built, and a message says so
+
+#### Scenario: The line is mended while the project is open with unsaved work
+- **WHEN** the line is taken out of the file outside HexIDE, and the project, still open with code unsaved, is made with VB6
+- **THEN** nothing is built, and the message says the file changed since it was opened, and to save, open it again and build it again
 
 #### Scenario: A file from a repository
 - **WHEN** a VB6 project file has LF line ends and an accented `Title`

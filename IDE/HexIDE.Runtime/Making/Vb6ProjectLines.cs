@@ -58,13 +58,17 @@ internal static class Vb6ProjectLines
             var equals = content.IndexOf('=');
             var key = equals < 0 ? content : content[..equals].TrimEnd(' ', '\t');
             if (!IsPlain(key))
-                throw Refused(number, "has a character in its name that isn't plain text");
+                throw Refused(number, $"has a character{(equals < 0 ? "" : " before the =")} that isn't plain ASCII, or that can't be seen");
             if (inSection)
                 continue;
             if (key.Equals("ExeName32", StringComparison.OrdinalIgnoreCase))
-                name = Only(name, line, key, number);
+                name = Only(name, line, key, number, bare: true);
             else if (key.Equals(Vb6ProjectPaths.MakePathKey, StringComparison.OrdinalIgnoreCase))
-                folder = Only(folder, line, key, number);
+            {
+                folder = Only(folder, line, key, number, bare: false);
+                if (folder.Length > 0 && !IsPlainFolder(folder))
+                    throw Refused(number, $"gives {key} as neither a whole path nor one from the project's folder");
+            }
         }
         return new(Decoded(name), Decoded(folder));
 
@@ -82,7 +86,8 @@ internal static class Vb6ProjectLines
         var (name, folder) = Read(projectFile);
         var written = string.IsNullOrEmpty(name) ? BesideTheProject() : InItsFolder(name);
         if (written is null || !HostFilePath.Comparer.Equals(written, LocalPath.FullPath(program)))
-            throw Refused("the project file names another program than the one HexIDE was about to make");
+            throw new InvalidOperationException("the project file names another program than the one HexIDE was about to make, so nothing was "
+                + "built. Open the project again, and build it again.");
 
         // Without an ExeName32, or with an empty one, VB6 names the program after the project file, with the extension of its type,
         // and takes no notice of Path32 (measured, SP6).
@@ -92,21 +97,21 @@ internal static class Vb6ProjectLines
         string? InItsFolder(string file)
         {
             var directory = Path.GetDirectoryName(path)!;
-            if (folder is not { Length: > 0 })
-                return ConfinedPath.Join(directory, file);
-            if (!IsPlainFolder(folder))
-                throw Refused($"the project file's {Vb6ProjectPaths.MakePathKey} line gives neither a whole path nor one from the project's folder");
-            return ConfinedPath.Join(Path.Combine(directory, Vb6ProjectPaths.ToHostPath(folder)), file);
+            return ConfinedPath.Join(folder is { Length: > 0 } ? Path.Combine(directory, Vb6ProjectPaths.ToHostPath(folder)) : directory, file);
         }
     }
 
     // The value of a line that may be there once, as VB6 writes it: the key first, and the value in two quotes with none inside.
-    private static string Only(string? already, string line, string key, int number)
+    // A plain program name may also have no quotes: VB6 gives the program exactly that name (measured, SP6).
+    private static string Only(string? already, string line, string key, int number, bool bare)
     {
         if (already is not null)
             throw Refused(number, $"is a second {key} line");
         var value = line[(line.IndexOf('=') + 1)..];
-        if (!line.StartsWith(key + "=", StringComparison.Ordinal) || value.Length < 2 || value[0] != '"' || value[^1] != '"'
+        var plain = line.StartsWith(key + "=", StringComparison.Ordinal);
+        if (plain && bare && value.Length > 0 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
+            return value;
+        if (!plain || value.Length < 2 || value[0] != '"' || value[^1] != '"'
             || value.AsSpan(1, value.Length - 2).IndexOfAny('"', '\0') >= 0)
             throw Refused(number, $"doesn't give {key} as VB6 writes it, in plain quotes");
         return value[1..^1];
@@ -119,7 +124,6 @@ internal static class Vb6ProjectLines
 
     private static bool IsPlain(string text) => text.All(c => c is >= ' ' and <= '~');
 
-    private static InvalidOperationException Refused(int line, string why) => Refused($"line {line} of the project file {why}");
-
-    private static InvalidOperationException Refused(string why) => new(why + ", so nothing was built.");
+    private static InvalidOperationException Refused(int line, string why) =>
+        new($"line {line} of the project file {why}, so nothing was built.");
 }

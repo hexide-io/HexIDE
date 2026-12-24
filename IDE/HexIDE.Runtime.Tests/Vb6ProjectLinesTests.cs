@@ -43,6 +43,20 @@ public sealed class Vb6ProjectLinesTests : IDisposable
         Read(Named + "\r").Name.Should().Be("Prog.exe");
     }
 
+    // VB6 gave the program exactly this name.
+    [Theory]
+    [InlineData("Prog.exe")]
+    [InlineData("PROG")]
+    [InlineData("my_prog-2.0.exe")]
+    [InlineData("-1.exe")]
+    [InlineData("123")]
+    public void A_plain_program_name_may_have_no_quotes(string name)
+    {
+        Read(Head + $"ExeName32={name}\r\n").Name.Should().Be(name);
+        Checking(Head + $"ExeName32={name}\r\n", InFolder(name)).Should().NotThrow();
+        Refusal(Head + $"ExeName32={name}\r\nExeName32={name}\r\n").Should().StartWith("line 5 of the project file is a second ExeName32 line");
+    }
+
     [Fact]
     public void A_keys_case_changes_nothing()
     {
@@ -66,8 +80,11 @@ public sealed class Vb6ProjectLinesTests : IDisposable
     [InlineData(Named + "ExeName32=\"Other.exe\"\r\n", "line 5 of the project file is a second ExeName32 line")]
     [InlineData(Named + "Path32=\"a\"\r\n\r\nPath32=\"b\"\r\n", "line 7 of the project file is a second Path32 line")]
     [InlineData(Named + "Path32=\"\"\r\npath32=\"b\"\r\n", "line 6 of the project file is a second path32 line")]
-    [InlineData(Named + "Titl\u00e9=\"x\"\r\n", "line 5 of the project file has a character in its name that isn't plain text")]
-    [InlineData(Named + "[x]\r\nTitl\u00e9=\"x\"\r\n", "line 6 of the project file has a character in its name that isn't plain text")]
+    [InlineData(Named + "Titl\u00e9=\"x\"\r\n", "line 5 of the project file has a character before the = that isn't plain ASCII, or that can't be seen")]
+    [InlineData(Named + "[x]\r\nTitl\u00e9=\"x\"\r\n", "line 6 of the project file has a character before the = that isn't plain ASCII, or that can't be seen")]
+    [InlineData("\u00ef\u00bb\u00bf" + Named, "line 1 of the project file has a character before the = that isn't plain ASCII, or that can't be seen")]
+    [InlineData(Named + "\u00e9\r\n", "line 5 of the project file has a character that isn't plain ASCII, or that can't be seen")]
+    [InlineData(Named + "Path32=\"C:bin\"\r\n", "line 5 of the project file gives Path32 as neither a whole path nor one from the project's folder")]
     [InlineData(Named + "[x][y]\r\n", "line 5 of the project file isn't a plain section heading")]
     [InlineData(Named + "[x]y=1\r\n", "line 5 of the project file isn't a plain section heading")]
     [InlineData(Named + "Title=\"x\u0001\"\r\n", "line 5 of the project file has a control character in it")]
@@ -79,12 +96,23 @@ public sealed class Vb6ProjectLinesTests : IDisposable
 
     // None is as VB6 writes it, so none is built.
     [Theory]
-    [InlineData("ExeName32=Prog.exe")]
     [InlineData("ExeName32=")]
     [InlineData("ExeName32")]
     [InlineData("ExeName32=\"Prog.exe")]
     [InlineData("ExeName32=Prog.exe\"")]
     [InlineData("ExeName32=\"")]
+    [InlineData("ExeName32= Prog.exe")]
+    [InlineData("ExeName32=Prog.exe ")]
+    [InlineData(" ExeName32=Prog.exe")]
+    [InlineData("ExeName32=My Prog.exe")]
+    [InlineData("ExeName32=..\\Prog.exe")]
+    [InlineData("ExeName32=../Prog.exe")]
+    [InlineData("ExeName32=C:Prog.exe")]
+    [InlineData("ExeName32=Prog.exe,1")]
+    [InlineData("ExeName32=Prog.exe;1")]
+    [InlineData("ExeName32='Prog.exe'")]
+    [InlineData("ExeName32=Caf\u00e9.exe")]
+    [InlineData("ExeName32=Prog.exe\0")]
     [InlineData("ExeName32=\"a\"b\"")]
     [InlineData("ExeName32=\"a\"\"b\"")]
     [InlineData("ExeName32=\"Prog.exe\0\"")]
@@ -149,11 +177,13 @@ public sealed class Vb6ProjectLinesTests : IDisposable
     [Fact]
     public void Any_other_program_is_refused()
     {
-        const string why = "the project file names another program than the one HexIDE was about to make, so nothing was built.";
+        const string why = "the project file names another program than the one HexIDE was about to make, so nothing was "
+            + "built. Open the project again, and build it again.";
         Checking(Named, InFolder("Other.exe")).Should().Throw<InvalidOperationException>().WithMessage(why);
         Checking(Named, InFolder("bin", "Prog.exe")).Should().Throw<InvalidOperationException>().WithMessage(why);
         Checking(Named + "Path32=\"bin\"\r\n", InFolder("Prog.exe")).Should().Throw<InvalidOperationException>().WithMessage(why);
         Checking(Head + "ExeName32=\"..\\Prog.exe\"\r\n", InFolder("Prog.exe")).Should().Throw<InvalidOperationException>().WithMessage(why);
+        Checking(Head + "ExeName32=..\r\n", InFolder("Prog.exe")).Should().Throw<InvalidOperationException>().WithMessage(why);
         Checking(Head, InFolder("Prog.exe")).Should().Throw<InvalidOperationException>().WithMessage(why);
         Checking(Head + "Path32=\"bin\"\r\n", InFolder("bin", "P.exe")).Should().Throw<InvalidOperationException>().WithMessage(why);
     }
@@ -167,8 +197,8 @@ public sealed class Vb6ProjectLinesTests : IDisposable
     [InlineData("bin:s")]
     public void A_folder_that_needs_a_current_folder_or_drive_is_refused(string path)
     {
-        Checking(Named + $"Path32=\"{path}\"\r\n", InFolder("Prog.exe")).Should().Throw<InvalidOperationException>()
-            .WithMessage("the project file's Path32 line gives neither a whole path nor one from the project's folder, so nothing was built.");
+        Refusal(Named + $"Path32=\"{path}\"\r\n").Should().Be(
+            "line 5 of the project file gives Path32 as neither a whole path nor one from the project's folder, so nothing was built.");
     }
 
     private sealed class Compiler : Vb6Toolchain
