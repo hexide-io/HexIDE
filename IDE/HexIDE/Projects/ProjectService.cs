@@ -3916,10 +3916,14 @@ public partial class ProjectService : IProjectService
                     .FirstOrDefault(tab => tab.Source.Owner == project && tab.IsModified) is { } tab
                 ? new HexIDE.Recovery.UnsavedFile(Path.GetFileName(savedPath), tab.Document.Text)
                 : null;
+            // A carried file's editor is the only place its unsaved text is (#8296).
+            var carried = this.documents?.OpenDocuments.OfType<RelatedDocumentEditorViewModel>()
+                .Where(tab => tab.RelatedDocument?.Owner == project).Select(tab => tab.UnsavedText())
+                .OfType<HexIDE.Recovery.UnsavedText>().ToList() ?? [];
 
             // An add-in's project file that has gone keeps the copy its last capture took, as its forms do.
             var projectDirty = IsDirty(project) || StrandedProjectFile(project);
-            if (projectFileEdit is null && !projectDirty && documents.All(document => document.Content is null))
+            if (projectFileEdit is null && !projectDirty && carried.Count == 0 && documents.All(document => document.Content is null))
                 continue;
 
             var projectPath = project.AbsolutePath ?? NotionalProjectPath(project);
@@ -3941,7 +3945,8 @@ public partial class ProjectService : IProjectService
                 projectPath,
                 IsInScratchFolder(project), projectFileEdit,
                 project.AbsolutePath is not null && GroupFileFor([], project) is { } groupFile
-                    ? LocalPath.Comparable(groupFile, LocalPath.ShareOf(Path.GetDirectoryName(LocalPath.FullPath(groupFile)))) : null));
+                    ? LocalPath.Comparable(groupFile, LocalPath.ShareOf(Path.GetDirectoryName(LocalPath.FullPath(groupFile)))) : null,
+                carried));
         }
         return captured;
     }
