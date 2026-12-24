@@ -405,10 +405,9 @@ public static class VbNumeric
     {
         if (v.IsOddByteString)
             return target == VT.String ? v : throw Vb6Value.OddBytesNotImplemented($"Assignment to {target}");
-        if (v.Type == VT.Error && (target == VT.Long || target == VT.String))
-            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
+        // An Error value fails a typed store even where an explicit conversion takes its number (#7827).
         if (v.Type == VT.Error)
-            throw new NotImplementedException("Assignment of an Error Variant to this declared type is unmeasured (#2520)");
+            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
         if (v.Type == VT.AutomationUnsignedLong)
         {
             if (!allowAutomationUnsignedLong) throw UnmeasuredAutomationAssignment();

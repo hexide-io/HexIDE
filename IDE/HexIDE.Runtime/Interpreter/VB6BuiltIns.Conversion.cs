@@ -30,7 +30,7 @@ public partial class VB6BuiltIns
                 ? "Error " + ((ushort)a[0].Value!).ToString(CultureInfo.InvariantCulture) : AsStr(a[0]));   // no leading space
         d["CDate"] = (_, a, _) => CDate(a[0]);
         // CDate under its older name, and the same answer (measured: CVDate("36526") is 01/01/2000, CVDate("1.5") 01:05).
-        d["CVDate"] = (_, a, _) => a[0].Type == VT.Error ? throw UnmeasuredErrorConversion() : CDate(a[0]);
+        d["CVDate"] = d["CDate"];
         // Its argument as a Variant, keeping the argument's own type: Integer for 5, Null for Null, the array or the object
         // itself (measured, #1466). ExpressionExecutor reads the result as a Variant's, so CVar(5) * 7000 widens to a Long.
         d["CVar"]  = (_, a, _) => a[0];
@@ -43,9 +43,6 @@ public partial class VB6BuiltIns
         d["Hex"]   = (_, a, _) => a[0].IsNull ? Vb6Value.Null : new Vb6Value(RadixStr(a[0], 16));
         d["Oct"]   = (_, a, _) => a[0].IsNull ? Vb6Value.Null : new Vb6Value(RadixStr(a[0], 8));
     }
-
-    private static NotImplementedException UnmeasuredErrorConversion() =>
-        new("This conversion of an Error Variant is unmeasured (#2520)");
 
     private static VBRunTimeException InvalidUseOfNull() => new(VBStandardError.InvalidUseOfNull);
 
