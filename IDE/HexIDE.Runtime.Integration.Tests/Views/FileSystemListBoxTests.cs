@@ -367,7 +367,11 @@ public sealed class FileSystemListBoxTests : IDisposable
     [InlineData("sub;zzz", "pattern sub;zzz|0|-1|; end sub;zzz|0|-1|")]
     public async Task A_FileName_is_in_place_before_the_handlers_run(string assigned, string expected)
     {
+        RequireWindows();
         var folder = Path.Combine(root, "d");
+        Directory.CreateDirectory(Path.Combine(folder, "sub"));
+        foreach (var name in new[] { "a.txt", "b.txt", "c.dat", Path.Combine("sub", "s.txt") })
+            File.WriteAllText(Path.Combine(folder, name), "");
         Directory.CreateDirectory(Path.Combine(folder, "sub;alt"));
         File.WriteAllText(Path.Combine(folder, "sub;alt", "z.txt"), "");
         File.WriteAllText(Path.Combine(folder, "sub;alt", "q.dat"), "");
