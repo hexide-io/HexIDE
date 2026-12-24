@@ -87,8 +87,8 @@ keep a private copy of unsaved work every five seconds, and the next start offer
 **It is not a compiler.** The built-in interpreter covers a subset of the language — enough to run
 simple projects and demos, not enough to run a real application. **File → Make** writes a program
 that runs on that same interpreter (see [Making a program](#making-a-program)), so it runs what the
-interpreter runs and no more. A native `.exe` comes from **File → Make with VB6**, which hands the
-project to an installed copy of VB6 and is therefore Windows-only.
+interpreter runs and no more. A native `.exe` comes from **File → Make With → VB6 compiler**, which
+hands the project to an installed copy of VB6 and is therefore Windows-only.
 
 None of this is permanent. It is where a from-scratch reimplementation of a 1998 file format
 honestly sits today, and the gap is tracked file-by-file in
