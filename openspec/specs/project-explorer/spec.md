@@ -242,6 +242,29 @@ The buffer SHALL remain unsaved.
 - **THEN** a warning notice names the file, code page 28591, ✓, U+2713 and the offending line
 - **AND** the original bytes remain unchanged and the buffer remains unsaved
 
+### Requirement: Unsaved carried text is asked about before its editor closes
+A carried file's editor holds the only copy of an unsaved edit, so the IDE SHALL ask before anything closes it. Closing
+the tab SHALL show the save-changes prompt for that file. Closing the project, reloading it, opening or creating another
+and leaving the IDE SHALL list the file in the prompt they show, beside the project's forms and modules, and its answers
+SHALL mean there what they mean for those. A save that doesn't happen SHALL keep the tab, its text and the project open.
+Where several tabs are closed at once, the IDE SHALL ask about one at a time, and Cancel SHALL keep that tab and those
+not yet asked about.
+
+#### Scenario: The tab of an edited carried file is closed
+- **WHEN** the developer closes the tab of an edited README, from its close box, its menu or automation
+- **THEN** the save-changes prompt names the file
+- **AND** Yes saves it and closes the tab, No closes the tab and leaves the file as it was, and Cancel keeps the tab and its text
+
+#### Scenario: The project is closed with an edited carried file open
+- **WHEN** the project is closed, or the IDE is, while a carried file has an unsaved edit
+- **THEN** the save-changes prompt lists the file with the project's changed forms and modules
+- **AND** a file left unticked isn't saved, and closing the tab with its project asks nothing more
+
+#### Scenario: The save fails
+- **WHEN** the developer answers Yes and the file can't be written, such as a read-only one on Windows
+- **THEN** a message names the file and gives the reason
+- **AND** the tab stays open with its text, unsaved, and so does the project if that was closing
+
 ### Requirement: An existing file SHALL be addable to a project
 The IDE SHALL provide a gesture that adds a file already on disk to the project, accepting more than one file
 at a time, and SHALL open each added file in the editor its kind calls for.

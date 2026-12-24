@@ -205,9 +205,36 @@ the same text inside the same analysis.
 - **WHEN** an error lands in the file's header or in a member's `Attribute` lines
 - **THEN** the text is read again with those lines blanked, and that tree is kept
 
-#### Scenario: An analysis abandoned at the parse budget
-- **WHEN** a changed document's parse exceeds the parse budget
-- **THEN** no tree is kept for it, and the features that read a tree go on reading the previous one
+#### Scenario: An analysis that exceeds the parse budget
+- **WHEN** an opened or changed document's parse exceeds the parse budget
+- **THEN** the features that read a tree go on reading the previous one until that parse finishes
+
+### Requirement: An analysis that outlasts the parse budget is completed later
+The parse budget bounds how long the server's other work waits for a parse. It SHALL NOT discard the answer. When a
+parse that exceeded the budget finishes and its document hasn't been edited, closed or reopened since, the server SHALL
+refresh every feature that reads the tree from it, and SHALL publish its diagnostics. A client that asks for symbols
+again on each publish, as HexIDE's editor does, then fills its procedure list and outline (#8304).
+
+The server SHALL do this work in turn with the messages it receives, never beside them.
+
+#### Scenario: A module whose first parse is slow
+- **WHEN** a document is opened and its parse exceeds the budget
+- **THEN** the server publishes what it has, which is nothing, and answers requests meanwhile
+- **AND** when the parse finishes it publishes the diagnostics, and symbols, folding, inlay hints and completion's
+  declarations come from that parse
+
+#### Scenario: The document has changed by the time the parse finishes
+- **WHEN** a parse that exceeded the budget finishes after its document was edited, closed, or closed and reopened
+- **THEN** its result is dropped, and nothing is published for it
+
+#### Scenario: Text that spent its whole budget waiting
+- **WHEN** a revision's budget runs out while an earlier revision's parse still holds the document
+- **THEN** once that parse finishes, the server parses the document's newest text and publishes the result
+- **AND** revisions in between are never parsed
+
+#### Scenario: A late parse fails
+- **WHEN** a parse that exceeded the budget fails
+- **THEN** the failure is logged, and the previous results are kept
 
 ### Requirement: At most one parse per document URI
 The server SHALL run at most one parse at a time for each document URI. The wall-clock parse budget

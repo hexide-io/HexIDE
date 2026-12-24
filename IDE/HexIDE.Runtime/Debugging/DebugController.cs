@@ -29,6 +29,12 @@ public sealed class DebugController : IDebugGate
 {
     public bool CanBreak { get; init; } = true;
 
+    /// <summary>
+    /// Whether the developer is holding Ctrl+Break now, asked every 15 ms while a program's code runs. Null where it can't be
+    /// asked. It's the one way out of a loop with no <c>DoEvents</c>, whose key messages never arrive (#8263).
+    /// </summary>
+    internal Func<bool>? BreakKeyDown { get; set; }
+
     private const long YieldIntervalMs = 15;   // time-slice: yield the UI thread at least this often so Ctrl+Break lands
 
     private readonly Dictionary<string, HashSet<int>> _breakpoints = new(StringComparer.OrdinalIgnoreCase);
@@ -58,6 +64,8 @@ public sealed class DebugController : IDebugGate
     private DebugState _state = DebugState.Running;
     private bool _isAborting;
     private bool _pauseRequested;
+    private bool _breakKeyTaken;   // the press that is down has broken in already, so Continue under it doesn't stop again
+    private long _breakKeyAskedAt;
     private bool _dispatchIdle;
     private int _dispatchDepth;
     private bool _stepAtNextEvent;
@@ -293,6 +301,11 @@ public sealed class DebugController : IDebugGate
 
         if (_state == DebugState.Running)
         {
+            // As the Break button does, at this very statement. The key's own message comes once the program is paused, when
+            // Break has nothing left to do.
+            if (BreakKeyPressed())
+                _pauseRequested = true;
+
             // Evaluate break-type watches against the executing frame (async; only when any are set, and only with a
             // frame — module top-level code has none). A tripped watch breaks, but a real breakpoint at this line
             // still wins the reason.
@@ -320,7 +333,8 @@ public sealed class DebugController : IDebugGate
             }
         }
 
-        // Running path: time-slice a real yield so a queued Ctrl+Break (dispatched on the same UI thread) can run.
+        // Running path: time-slice a real yield. It doesn't let a queued key or click in, as this comment used to say: the
+        // dispatcher runs the program's continuation ahead of input. BreakKeyDown is what reaches a tight loop (#8263).
         if (YieldDue())
         {
             _lastYieldTick = Environment.TickCount64;
@@ -329,6 +343,29 @@ public sealed class DebugController : IDebugGate
             if (_isAborting || _session != session)
                 throw new StopExecutionSignal();
         }
+    }
+
+    // Once for each press, however long it's held.
+    private bool BreakKeyPressed()
+    {
+        var now = Environment.TickCount64;
+        if (BreakKeyDown is null || now - _breakKeyAskedAt <= YieldIntervalMs)
+            return false;
+        _breakKeyAskedAt = now;
+        var down = BreakKeyDown();
+        var pressed = down && !_breakKeyTaken;
+        _breakKeyTaken = down;
+        return pressed;
+    }
+
+    public ValueTask OnEmptyLoopAsync(int line, string module, IDebugFrame frame)
+    {
+        if (_state != DebugState.Running || !BreakKeyPressed())
+            return ValueTask.CompletedTask;
+        _pauseRequested = false;
+        _stepMode = StepMode.None;
+        _stepAtNextEvent = false;
+        return SuspendAtBreakAsync(StopReason.Pause, line, module, frame);
     }
 
     private async ValueTask SuspendAtBreakAsync(StopReason reason, int line, string module, IDebugFrame? frame,

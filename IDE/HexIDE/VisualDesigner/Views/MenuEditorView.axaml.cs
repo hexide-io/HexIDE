@@ -25,5 +25,11 @@ public partial class MenuEditorView : UserControl
     {
         InitializeComponent();
         InsertButton.Click += (_, _) => CaptionField.Focus();
+        // As VB6 does, so a whole menu can be typed: caption, Tab, name, Enter, and the next caption (#8287).
+        NextButton.Click += (_, _) =>
+        {
+            CaptionField.Focus();
+            CaptionField.CaretIndex = 0;
+        };
     }
 }
