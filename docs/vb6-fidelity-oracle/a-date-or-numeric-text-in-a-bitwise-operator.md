@@ -68,11 +68,11 @@ already 4. That was run in HexIDE's interpreter.
 | `CByte(3) And CDate(2)` | 2 | 3 |
 | `CInt(3) Or "4"` | 7 | 3 |
 | `"3000000000" And 1` | **error 6**, Overflow, not 13 | |
-| `"$3" And 7` | error 13 | |
+| `"$3" And 7` | error 13 | the settings weren't noted, and [the settings' own symbol makes a number](a-string-in-arithmetic.md#text-with-a-currency-symbol-2026-12-23-8231) (#8231) |
 | `"True" And 7` | error 13 | |
 | `"12/31/1999" And 7` | error 13 | |
 
 So `Eqv` and `Imp` convert as the other three do. Text that names a number outside Long's range overflows rather than
-mismatching. Text holding a currency sign, `True` or a date isn't converted.
+mismatching. Text holding another currency's sign, `True` or a date isn't converted.
 
 **Not measured:** text holding a Currency or Date literal in other forms; a Double operand outside Long's range.

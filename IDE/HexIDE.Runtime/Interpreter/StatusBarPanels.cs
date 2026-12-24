@@ -164,7 +164,7 @@ public sealed class StatusBarPanels : ICSharpAsyncProxy, ICSharpPropertyBag, INa
         if (value.Type == VT.String)
         {
             // Use the VB parser for locale and radix notation without narrowing before the panel's own checks.
-            return VB6BuiltIns.ToNum(value, target, allowCurrency: target == VT.Long);
+            return VB6BuiltIns.ToNum(value, target);
         }
         if (value.IsNull || value.Type == VT.Error || target == VT.Single && value.Type.IsArray
             || value.Type == VT.Object && value.Value == null)

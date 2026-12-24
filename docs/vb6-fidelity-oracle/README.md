@@ -1689,6 +1689,7 @@ added afterwards.
 - [A label on a statement inside a block (2026-12-23, #8047, SP6)](a-label-on-a-closing-or-middle-line-of-a-block.md#a-label-on-a-statement-inside-a-block-2026-12-23-8047-sp6)
 - [When a `With`'s own object goes, if the `With` is left early (2026-12-23, #8047, SP6)](class_terminate-lifecycle.md#when-a-withs-own-object-goes-if-the-with-is-left-early-2026-12-23-8047-sp6)
 - [A picture assigned without Set: Picture, Icon, MouseIcon and DragIcon (2026-12-23, #7928, `/make`, native and p-code, SP6)](a-picture-assigned-without-set.md#a-picture-assigned-without-set-2026-12-23-7928)
+- [Text with a currency symbol (2026-12-23, #8231)](a-string-in-arithmetic.md#text-with-a-currency-symbol-2026-12-23-8231)
 - [The order a statement evaluates its parts in (2026-12-24, #8271)](the-order-a-statement-evaluates-its-parts-in.md#the-order-a-statement-evaluates-its-parts-in-2026-12-24-8271)
 - [An array reached through an object is a copy (2026-12-24, #7998, `/make`, native and p-code, SP6)](for-each-locks-its-array.md#an-array-reached-through-an-object-is-a-copy-2026-12-24-7998-make-native-and-p-code-sp6)
 - [A class or a form with the name of a library's Enum (2026-12-24, #7994, #8266, `/make`, native and p-code, SP6)](enums.md#a-class-or-a-form-with-the-name-of-a-librarys-enum-2026-12-24-7994-8266-make-native-and-p-code-sp6)

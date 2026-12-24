@@ -224,7 +224,7 @@ a `Variant` array (`Array(1,2,3)`) → `"Variant()"`, `8204`.
 | `"(12)"` | **True** | accounting negative |
 | `"12-"` | **True** | trailing sign |
 | `"  12  "`, `"-12"`, `"+12"`, `"1E3"` | True | whitespace / signs / exponent |
-| `"$12"` | False | currency symbol rejected |
+| `"$12"` | False | under British settings; [the settings' own symbol makes a number](a-string-in-arithmetic.md#text-with-a-currency-symbol-2026-12-23-8231) (#8231) |
 | `"123&"`, `""`, `"abc"` | False | trailing type-char / empty / non-numeric |
 
 `IsDate`: a `Date`, or a **string** parseable as date/time (`"1/2/2020"`, `"2020-01-02"`, `"10:30:00 AM"`) →

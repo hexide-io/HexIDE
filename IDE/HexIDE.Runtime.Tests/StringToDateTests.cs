@@ -124,7 +124,9 @@ public class StringToDateTests : BaseVBTestFixture
         { "12,345", "[12,345] CDate:Date 01/12/345 (-567616) | store:Date 01/12/345 (-567616) | IsDate:True" },
         { "123,456", "[123,456] CDate:Date 03/01/2238 (123456) | store:Date 03/01/2238 (123456) | IsDate:False" },
         { "1,5.5", "[1,5.5] CDate:Date 14/01/1900 12:00:00 (15.5) | store:Date 14/01/1900 12:00:00 (15.5) | IsDate:False" },
-        { "£5", "[£5] CDate:13 | store:13 | IsDate:False" },
+        // Measured again on 2026-12-23 (#8231): the first probe's sign had reached VB6 as "?", which is the 13 this row held.
+        { "£5", "[£5] CDate:Date 04/01/1900 (5) | store:Date 04/01/1900 (5) | IsDate:False" },
+        { "?5", "[?5] CDate:13 | store:13 | IsDate:False" },
         { "5%", "[5%] CDate:13 | store:13 | IsDate:False" },
         { "+5", "[+5] CDate:Date 04/01/1900 (5) | store:Date 04/01/1900 (5) | IsDate:False" },
         { "5-", "[5-] CDate:Date 25/12/1899 (-5) | store:Date 25/12/1899 (-5) | IsDate:False" },
