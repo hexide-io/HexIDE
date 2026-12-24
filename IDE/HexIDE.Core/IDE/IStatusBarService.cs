@@ -39,6 +39,10 @@ public interface IStatusBarService : INotifyPropertyChanged
     /// </summary>
     void SetTemporaryMessage(string message, TimeSpan duration);
 
+    /// <summary>Shows a follow-up for the same duration if the first message is still current when it expires.</summary>
+    internal void SetTemporaryMessage(string message, TimeSpan duration, Func<string?> followUp) =>
+        SetTemporaryMessage(message, duration);
+
     /// <summary>Clears the message back to "Ready".</summary>
     void ClearMessage();
 }

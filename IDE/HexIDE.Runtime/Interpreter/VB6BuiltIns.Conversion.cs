@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Collections.Generic;
+using Antlr4.Runtime;
 using VT = HexIDE.Runtime.Interpreter.Vb6Value.ValueType;
 
 namespace HexIDE.Runtime.Interpreter;
@@ -30,7 +31,7 @@ public partial class VB6BuiltIns
                 ? "Error " + ((ushort)a[0].Value!).ToString(CultureInfo.InvariantCulture) : AsStr(a[0]));   // no leading space
         d["CDate"] = (_, a, _) => CDate(a[0]);
         // CDate under its older name, and the same answer (measured: CVDate("36526") is 01/01/2000, CVDate("1.5") 01:05).
-        d["CVDate"] = (_, a, _) => a[0].Type == VT.Error ? throw UnmeasuredErrorConversion() : CDate(a[0]);
+        d["CVDate"] = d["CDate"];
         // Its argument as a Variant, keeping the argument's own type: Integer for 5, Null for Null, the array or the object
         // itself (measured, #1466). ExpressionExecutor reads the result as a Variant's, so CVar(5) * 7000 widens to a Long.
         d["CVar"]  = (_, a, _) => a[0];
@@ -43,9 +44,6 @@ public partial class VB6BuiltIns
         d["Hex"]   = (_, a, _) => a[0].IsNull ? Vb6Value.Null : new Vb6Value(RadixStr(a[0], 16));
         d["Oct"]   = (_, a, _) => a[0].IsNull ? Vb6Value.Null : new Vb6Value(RadixStr(a[0], 8));
     }
-
-    private static NotImplementedException UnmeasuredErrorConversion() =>
-        new("This conversion of an Error Variant is unmeasured (#2520)");
 
     private static VBRunTimeException InvalidUseOfNull() => new(VBStandardError.InvalidUseOfNull);
 
@@ -72,21 +70,24 @@ public partial class VB6BuiltIns
         }
         v = RefuseNonScalar(v);
         if (v.Type == VT.String && (target == VT.Currency || target == VT.Decimal))
-        {
-            // Preserve decimal digits and exact half-to-even rounding (measured, #1531).
-            // Other accepted forms (hex, octal, exponents) retain the Double reader.
-            try
-            {
-                var number = decimal.TryParse(WithoutThousandsAfterDigit(AsStr(v).Trim()), NumberStyle & ~NumberStyles.AllowExponent,
-                    VbLocale.Current, out var parsed)
-                    ? Vb6Value.NewDecimal(parsed)
-                    : new Vb6Value(ToNum(v));
-                return VbNumeric.Narrow(number, target, null);
-            }
-            catch (OverflowException) { throw new VBRunTimeException(VBStandardError.Overflow); }
-        }
-        var num = v.Type == VT.String || v.Type == VT.Boolean ? new Vb6Value(ToNum(v, target, allowCurrency: target == VT.Long)) : v;
+            return NarrowDecimalString(v, target, null);
+        var num = v.Type == VT.String ? new Vb6Value(ToNum(v, target, allowCurrency: target == VT.Long)) : v;
         return VbNumeric.Narrow(num, target, null);
+    }
+
+    internal static Vb6Value NarrowDecimalString(Vb6Value v, VT target, ParserRuleContext? ctx)
+    {
+        // Preserve decimal digits and exact half-to-even rounding (measured, #1531).
+        // Other accepted forms (hex, octal, exponents) retain the Double reader.
+        try
+        {
+            var number = decimal.TryParse(WithoutThousandsAfterDigit(AsStr(v).Trim()), NumberStyle & ~NumberStyles.AllowExponent,
+                VbLocale.Current, out var parsed)
+                ? Vb6Value.NewDecimal(parsed)
+                : new Vb6Value(ToNum(v));
+            return VbNumeric.Narrow(number, target, ctx);
+        }
+        catch (OverflowException) { throw new VBRunTimeException(ctx, VBStandardError.Overflow); }
     }
 
     /// <summary>
@@ -249,12 +250,13 @@ public partial class VB6BuiltIns
             // In the program's locale: `CDate("1/2/2003")` is 1 February under en-GB, and CDate(CStr(d)) is d (#777). A
             // serial is read too: `CDate("36526")` is 1 January 2000 (#967).
             return StringToDate(AsStr(v), null);
-        // A serial outside the Date range, strictly between -657435 and 2958466, is a trappable Overflow (Err 6,
-        // oracle-verified). Inside it the serial is kept exactly, a fraction of a second included (measured, #783).
+        // A serial outside the Date range, strictly between -657435 and 2958466, is a trappable error: Overflow (6) for a typed
+        // number, and Type mismatch (13) for one in a Variant, as a store into a Date gives it (measured). Inside it the serial is
+        // kept exactly, a fraction of a second included (measured, #783).
         var serial = ToNum(v);
         return VbDate.InRange(serial)
             ? new Vb6Value(new VbDate(serial))
-            : throw new VBRunTimeException(VBStandardError.Overflow);
+            : throw new VBRunTimeException(v.HeldAsVariant ? VBStandardError.TypeMismatch : VBStandardError.Overflow);
     }
 
     // VB6 Hex/Oct: the WIDTH follows the operand's type (verified vs vb6.exe) — Byte/Integer -> 16-bit,

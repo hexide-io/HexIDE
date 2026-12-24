@@ -126,6 +126,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Създаването на програма не се поддържа на тази операционна система. Използвайте HexIDE на Windows, macOS или Linux.",
     "Str.MakeProject.RuntimeNotFound": "За да създадете програма, първо компилирайте самостоятелната среда за изпълнение. HexIDE потърси в {0}, но не намери {1}. Разделът „Making a program“ в README обяснява как.",
     "Str.MakeProject.ProgramIsArchive": "{0} не може да бъде създаден: проектът на програмата се записва до нея във файл с разширение .dll, а името на тази програма завършва на .dll. Изберете име с друго разширение, например .exe.",
+    "Str.MakeProject.FilesApart": "{0} не може да се стартира, защото {1} не е до него. Дръжте двата файла на програмата заедно, с имената, с които са създадени.",
     "Str.MakeProject.Failed": "Програмата не е създадена. Възникна грешка:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "Изпълнител на HexIDE",
     "Str.ProjectLoad.ModuleFailed": "Модулът {0} не може да се зареди: {1}",

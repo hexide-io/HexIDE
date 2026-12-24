@@ -2071,6 +2071,40 @@ public class CodeEditorViewModelTests : IDisposable
         await _projectService.DidNotReceiveWithAnyArgs().SaveModule(default!, default);
     }
 
+    // A save changes the lines that were edited and no others, unless Format on Save has been turned on (#8260).
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData(null, 0)]
+    [InlineData("""{"formatOnSave":true}""", 1)]
+    public async Task ASaveAsksForFormattingOnlyWhenTheSettingsSaySo(string? settingsFile, int requests)
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-format-");
+        try
+        {
+            var path = Path.Join(folder.FullName, "settings.json");
+            if (settingsFile is not null)
+                await File.WriteAllTextAsync(path, settingsFile, TestContext.Current.CancellationToken);
+            _settingsService.FormatOnSave.Returns(new SettingsService(path).FormatOnSave);
+            _settingsService.TabWidth.Returns(4);
+            _lspClient.IsRunning.Returns(true);
+            _lspClient.RequestFormattingAsync(Arg.Any<string>(), Arg.Any<FormattingOptions>(), Arg.Any<CancellationToken>())
+                .Returns(Array.Empty<TextEdit>());
+            var form = TestHelpers.CreateForm();
+            var vm = CreateSut().Initialize(form);
+
+            vm.SaveForm();
+            await vm.LatestSave!;
+
+            await _lspClient.Received(requests).RequestFormattingAsync(Arg.Any<string>(), Arg.Any<FormattingOptions>(),
+                Arg.Any<CancellationToken>());
+            await _projectService.Received(1).SaveForm(form, false);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Vb6Format]
     [AvaloniaFact]
     public async Task AUserControlIsAnnouncedOnceUnderItsModuleUri()

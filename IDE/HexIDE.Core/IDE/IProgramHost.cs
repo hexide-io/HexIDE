@@ -48,6 +48,9 @@ public interface IProgramHost
     /// <summary>The IDE's refusal to expand a project UserControl past a limit, or null to use the engine's text.</summary>
     string? UserControlLimitExceeded(string controlName, string controlType, bool nesting, int maxLevels, int maxControls) => null;
 
+    /// <summary>Shows why content in a form preview could not be drawn, in the IDE's preview error dialog.</summary>
+    Task PreviewDrawingRefused(string reason) => Task.CompletedTask;
+
     /// <summary>
     /// The folder a running program's printed documents are saved in, as an absolute path, or null when the host offers
     /// none, and the Printer then refuses to save (#7107). Asked once, at the run's first <c>EndDoc</c>, so a run that never

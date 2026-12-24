@@ -166,7 +166,8 @@ probe used a fresh file, and `As 3` was taken.
     function"), and Random and Binary mode, `Get` and `Put` since #1646 (see "Random and Binary files, Get, Put and
     Len");
   - `Tab` and `Spc` in `Print #`;
-  - `Line Input #` into anything but a plain variable.
+  - `Line Input #` into anything but a plain variable. It takes an element and a field since #7977 (see "What `Line Input #` and
+    `Input #` can read into").
 - **The divergences:**
   - an Input file is read whole when it opens, so a change another program makes while it is open is not seen;
   - a `Lock` keeps the file only from this program's own second open, not from another process.

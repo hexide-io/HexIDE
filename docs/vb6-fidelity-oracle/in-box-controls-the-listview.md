@@ -99,6 +99,42 @@ ProgressBar](in-box-controls-the-progressbar.md).
   old SubItemIndex back.
 - **A removed column can still be read:** its Text was "Front". A removed ListItem raises 35605 instead.
 
+### Column widths (2026-12-23, #8071, `/make`, native and p-code, SP6)
+
+A `Width` is kept in whole hundredths of a millimetre, 2540 to the inch, so it rarely reads back as the number that was given: 1500 is 2645.8 of them, kept as 2646, and reads as 1500.095
+(hexide-docs, on the Win10 guest). `ColumnHeaders.Add` and
+an assignment to `Width` agree, except on Null:
+
+| Width | `ColumnHeaders.Add , , "x", w` | `ColumnHeaders(1).Width = w` |
+|---|---|---|
+| `1` | 1.133858 | 1.133858 |
+| `10` | 10.20473 | 10.20473 |
+| `100` | 99.77953 | 99.77953 |
+| `500` | 500.0315 | 500.0315 |
+| `1000` | 1000.063 | 1000.063 |
+| `1500` | 1500.095 | 1500.095 |
+| `2500` | 2500.158 | 2500.158 |
+| `2500.5` | 2500.725 | 2500.725 |
+| `3000` | 3000.189 | 3000.189 |
+| `10000` | 10000.06 | 10000.06 |
+| `32000` | 31999.75 | 31999.75 |
+| `32767` | 32766.8 | 32766.8 |
+| `100000` | 100000.1 | 100000.1 |
+| `"1500"` | 1500.095 | 1500.095 |
+| `True` | 380, no column | 380, still 1440 |
+| `Null` | 13, no column | 94, still 1440 |
+| `"abc"` | 13, no column | 13, still 1440 |
+| `0` | 0 | 0 |
+| `-1` | 380, no column | 380, still 1440 |
+| `-5` | 380, no column | 380, still 1440 |
+| `0.4` | 0.5669292 | 0.5669292 |
+| `15` | 14.74016 | 14.74016 |
+| `1200` | 1200.189 | 1200.189 |
+| `1440` | 1440 | 1440 |
+| `2000` | 2000.126 | 2000.126 |
+| `7` | 6.80315 | 6.80315 |
+| `8` | 7.937008 | 7.937008 |
+
 ### ListItems
 
 **A new item,** `Add(, "a", "Alpha")` in report view:
@@ -150,6 +186,90 @@ ProgressBar](in-box-controls-the-progressbar.md).
   Checked values were unchanged.
 - An item added while Checkboxes was True read False and drew an empty box.
 - Turning Checkboxes off and on again changed no item's Checked.
+
+### `For Each` while the list changes, and TreeView's Nodes (2026-12-23, #8071, `/make`, native and p-code, SP6)
+
+**The question.** What does a loop over `ListItems` or `Nodes` do when its body changes the list? (hexide-docs, on the Win10 guest.) Each list starts as `kd`, `kb`, `ka`, `kc`, added in that order;
+the number after a key is the item's `Index`. "Settled" means a DoEvents after the items were added, which paints a list that's on screen and does nothing on a form that's only loaded. The rows
+are for a form on screen, and say where one that was only loaded differed.
+
+| In the loop | Result | Visited | The list afterwards |
+|---|---|---|---|
+| added out of order, Sorted already True, at once | no error | kd(1) kb(2) ka(3) kc(4) | ka kb kc kd |
+| the same, DoEvents in the loop | no error | kd(1); only loaded, kd(1) kb(2) ka(3) kc(4) | ka kb kc kd |
+| added out of order, then Sorted = True, at once, DoEvents | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| settled unsorted, Sorted = True on item 1 | no error | kd(1) | ka kb kc kd |
+| settled sorted, SortOrder = 1 on item 1 | no error | ka(1); only loaded, kd(1) kb(2) ka(3) kc(4) | kd kc kb ka |
+| settled sorted, SortOrder = 1 on item 1, DoEvents | no error | ka(1); only loaded, kd(1) kb(2) ka(3) kc(4) | kd kc kb ka |
+| settled unsorted, Sorted = True on item 2 | no error | kd(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| settled sorted, SortOrder = 1 on item 2 | no error | ka(1) kb(2) ka(4); only loaded, kd(1) kb(2) ka(3) kc(4) | kd kc kb ka |
+| settled sorted, SortOrder = 1 on item 2, DoEvents | no error | ka(1) kb(2) ka(4); only loaded, kd(1) kb(2) ka(3) kc(4) | kd kc kb ka |
+| settled sorted, Sorted = False on item 2 | no error | ka(1) kb(2) kc(3) kd(4); only loaded, kd(1) kb(2) ka(3) kc(4) | ka kb kc kd; only loaded, kd kb ka kc |
+| Clear then Add one, on item 1 | 35606 | kd(1) | new |
+| Clear then Add one, on item 2 | 35606 | kd(1) kb(2) | new |
+| Clear then Add four, on item 1 | 35606 | kd(1) | n1 n2 n3 n4 |
+| Clear then Add four, on item 2 | 35606 | kd(1) kb(2) | n1 n2 n3 n4 |
+| Clear alone, on item 1 | no error | kd(1) | empty |
+| Clear alone, on the last | no error | kd(1) kb(2) ka(3) kc(4) | empty |
+| an Add then its Remove, on item 1 | 35606 | kd(1) | kd kb ka kc |
+| a Remove on the last | 35606 | kd(1) kb(2) ka(3) kc(4) | kb ka kc |
+| an Add on the last | 35606 | kd(1) kb(2) ka(3) kc(4) | kd kb ka kc new |
+| Text = zz on item 1, unsorted | no error | kd(1) kb(2) ka(3) kc(4) | kd kb ka kc |
+| Text = zz on item 1, unsorted, DoEvents | no error | kd(1) kb(2) ka(3) kc(4) | kd kb ka kc |
+| Text = x on every item, unsorted | no error | kd(1) kb(2) ka(3) kc(4) | kd kb ka kc |
+| a SubItem, a Tag and Checked on every item, unsorted | no error | kd(1) kb(2) ka(3) kc(4) | kd kb ka kc |
+| Text = zz on item 1, sorted | no error | kd(1) kb(2) ka(3) kc(4) | ka kb kc kd |
+| Text = zz on item 1, sorted, DoEvents | no error | kd(1); only loaded, kd(1) kb(2) ka(3) kc(4) | ka kb kc kd |
+| Text = x on every item, sorted | no error | kd(1) kb(2) ka(3) kc(4) | kd kb ka kc |
+| a SubItem, a Tag and Checked on every item, sorted | no error | kd(1) kb(2) ka(3) kc(4) | ka kb kc kd |
+| Remove on item 2, Resume Next in a handler | handled: after Next; tries 1 | kd(1) kb(2) {35606} | kb ka kc |
+| Remove on item 2, Resume in a handler | handled: gave up after 3 | kd(1) kb(2) {35606} {92} {92} | kb ka kc |
+| Remove on item 1, Resume Next in a handler | handled: after Next; tries 1 | kd(1) {35606} | kb ka kc |
+| Add on item 1, Resume in a handler | handled: gave up after 3 | kd(1) {35606} {92} {92} | kd kb ka kc new |
+| Nodes.Add at the end on node 1 | 35606 | r1(1) | r1 r2 r1c new |
+| Nodes.Add a child on node 1 | 35606 | r1(1) | r1 r2 r1c new |
+| Nodes.Clear on node 1 | no error | r1(1) | empty |
+| Nodes.Clear then Add on node 1 | 35606 | r1(1) | new |
+| Nodes.Remove on the last | 35606 | r1(1) r2(2) r1c(3) | r1 r1c |
+| a node's Text and Expanded | no error | r1(1) r2(2) r1c(3) | r1 r2 r1c |
+| settled sorted, Text = zz on item 1 | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| settled sorted, Text = zz on item 2 | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| settled sorted, Text = a0 on item 3 | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| settled unsorted, Text = zz on item 1 | no error | kd(1) kb(2) ka(3) kc(4) | kd kb ka kc |
+| settled sorted, Text = zz on item 1: DoEvents | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| settled sorted, Text = zz on item 2: DoEvents | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| settled sorted, Text = a0 on item 3: DoEvents | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| settled unsorted, Text = zz on item 1: DoEvents | no error | kd(1) kb(2) ka(3) kc(4) | kd kb ka kc |
+| settled sorted, nothing changed | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| settled sorted, Sorted = True again on item 2 | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| settled sorted, Text = zz then Sorted = True on item 1 | no error | ka(1) | kb kc kd ka |
+| added out of order to a sorted list, nothing read, then the loop | no error | kd(1) kb(2) ka(3) kc(4) | ka kb kc kd |
+| added out of order to a sorted list, Count read, then the loop | no error | kd(1) kb(2) ka(3) kc(4) | ka kb kc kd |
+| added out of order to a sorted list, ListItems(1).Index read, then the loop | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| added out of order to a sorted list, an item read by its key, then the loop | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| added out of order to a sorted list, DoEvents, then the loop | no error | ka(1) kb(2) kc(3) kd(4); only loaded, kd(1) kb(2) ka(3) kc(4) | ka kb kc kd |
+| added out of order to a sorted list, Refresh, then the loop | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| added out of order to a sorted list, Sorted = True again, then the loop | no error | ka(1) kb(2) kc(3) kd(4) | ka kb kc kd |
+| ListItems: one, removed | 35606 | k1(1) | empty |
+| ListItems: three, all removed on the first | 35606 | k1(1) | empty |
+| ListItems: three, one removed and then Clear, on the first | 35606 | k1(1) | empty |
+| ListItems: three, one added and then Clear, on the first | 35606 | k1(1) | empty |
+| ListItems: three, all removed on the last | 35606 | k1(1) k2(2) k3(3) | empty |
+| ListItems: three, Clear on the first | no error | k1(1) | empty |
+| Nodes: one, removed | 35606 | n1(1) | empty |
+| Nodes: three, all removed on the first | 35606 | n1(1) | empty |
+| Nodes: three, one removed and then Clear, on the first | 35606 | n1(1) | empty |
+| Nodes: three, one added and then Clear, on the first | 35606 | n1(1) | empty |
+| Nodes: three, all removed on the last | 35606 | n1(1) n2(2) n3(3) | empty |
+| Nodes: three, Clear on the first | no error | n1(1) | empty |
+
+- **An Add or a Remove ends the loop with 35606,** "Control's collection has been modified", at the next step, even when the two cancel out, and even on the last item.
+- **`Clear` alone isn't counted.** The loop ends quietly. A `Clear` together with an Add or a Remove is 35606.
+- **A sort isn't counted as a change, but it moves the loop.** The loop goes on from the current item's new place: with `ka kb kc kd` turned round while it's on `kb`, now third, the next
+  one is the fourth, `ka`, again. On `ka`, now last, it ends.
+- **`Resume` after the 35606 raises 92,** "For loop not initialized". `Resume Next` goes on after the `Next`.
+- **`For Each` doesn't sort,** so a sorted list with items waiting is walked in the order they were added.
+- **`ColumnHeaders`, `ListSubItems` and an empty list** are walked in Index order too. A loop variable of another class is 13.
 
 ### SubItems and ListSubItems
 
@@ -254,13 +374,103 @@ any row. Built as native code and as p-code, which gave the same log line for li
 
 **When the list sorts:**
 - **Setting Sorted to True sorts at once.**
-- **An item added while Sorted is True goes at the end.** The list was sorted again at the next DoEvents: "bravo",
-  added to alpha, charlie, delta, moved to second.
+- **An item added while Sorted is True waits at the end** until the list is painted, or until a program reads any item by index or key. "bravo",
+  added to alpha, charlie, delta, had moved to second after a DoEvents.
 - **A changed Text never re-sorts,** not even at a Refresh.
-- **A changed SortOrder sorted at once in one run, and only after a Refresh in another.** The second run had just added
-  26 items and set Sorted to True, with nothing in between. The first had a DoEvents first. A changed SortKey with no
-  Refresh sorted nothing until Sorted was set to True again. Measured, but not narrowed to a rule.
+- **A changed SortOrder or SortKey sorts at once, unless something has been added since the last paint.** Two runs here had disagreed, and this page said
+  "measured, but not narrowed to a rule". The rule is in [the section on when a sorted list sorts](#when-a-sorted-list-sorts-in-full-2026-12-23-8101-make-native-and-p-code-sp6).
 - `Sorted = False` leaves the order as it is.
+
+### When a sorted list sorts, in full (2026-12-23, #8101, `/make`, native and p-code, SP6)
+
+**The question.** The rows under *Sorting* had one run that sorted at once and one that waited. What decides? Three probes, 382 rows in all, on a form that was only
+loaded and on one that was shown (hexide-docs, on the Win10 guest; the rule was worked out with rdcore, who checked it against every row).
+
+**The rule every row fits.**
+
+The list keeps two facts:
+- **waiting:** a sort is owed. An `Add` on a sorted list sets it. So does a changed `SortOrder` or `SortKey` that couldn't act at once.
+- **added:** an item was added since the list was last painted. Any `Add` sets it, on a sorted list or not.
+
+| What happens | Effect |
+|---|---|
+| an item is read by index or key, `ListItems(1)` or `ListItems("k")`, even when the read fails with 35600 or 35601 | if waiting, sort first and then answer. **added** stays set |
+| the list is painted: `Refresh`, `DoEvents` with the form on screen, or a new value for `View` | if waiting, sort. **added** is cleared |
+| on a form that's on screen, `Enabled` changed, or `Visible` set to False and then True | the same as a paint |
+| `SortOrder` or `SortKey` given a new value, list sorted | sort at once if **added** is clear. Otherwise set waiting |
+| the same, list not sorted | nothing moves |
+| `SortOrder` given the value it has | nothing, even if an item's text has changed |
+| `Sorted = True`, even if it was True | sort at once. **added** stays as it was |
+| `Sorted = False` | the order stays as it is, and waiting is cleared |
+| `Remove`, a changed `Text`, a changed SubItem | neither fact changes. A later sort uses the new texts |
+| `DoEvents` on a form that's only loaded | nothing |
+
+A sort always sorts the whole list.
+
+**The rows.**
+
+Start of each: two columns, `Sorted = True`, then `d`, `b`, `a`, `c` added in that order with keys `kd kb ka kc` and `1 2 3 4` in the second column. The order afterwards is read with `For Each`, which doesn't sort.
+
+**1. One step, with the items still waiting:**
+
+| Step | It gives | Order after |
+|---|---|---|
+| nothing | | d b a c |
+| `ListItems(1).Text`; `.Key`; `ListItems.Item(1).Text`; `Set it = ListItems(1)`, then `it.Text` | a; ka; a; a | a b c d |
+| `ListItems(4).Text`; `ListItems("kb").Index`; `ListItems("kb").Text` | d; 2; b | a b c d |
+| `ListItems(ListItems.Count).SubItems(1) = "9"` | **written to d** | a b c d |
+| `ListItems(1).Text = "z"` | **written to a** | z b c d |
+| `ListItems(9)`; `ListItems("zz")` | 35600; 35601 | **a b c d** |
+| through c, held since its `Add`: `.Text`; `.Index`; `.Selected = True`; `.EnsureVisible`; `.Text = "aa"` | c; **4**; ; ; | d b a c, with c renamed in the last |
+| `Count`; `SelectedItem.Text`; `SelectedItem.Index`; `FindItem("b").Index`; `GetFirstVisible.Text` | 4; d; 1; **2**; d | d b a c |
+| `Remove 1`; `Remove "kb"` | | b a c; d a c |
+| `Add , "ke", "aa"`; **`Add 1, "ke", "bb"`** | | d b a c aa; **bb d b a c** |
+| `Add 2, "ke", "bb"`, then `ListItems(1).Text` | a | a b bb c d |
+| `Sorted = False`; the same, then `ListItems(1).Text` | ; d | d b a c |
+| `Refresh`; `Sorted = True`; `View = 0`; `View = 2` | | a b c d |
+| `View = 3`, which it is; `Sorted = False` and then `View = 0` | | d b a c |
+| `DoEvents` | | a b c d on screen, d b a c only loaded |
+| `Enabled` changed; `Visible` False, then True | | a b c d on screen, d b a c only loaded |
+| `GridLines`, `FullRowSelect`, `MultiSelect`, `Checkboxes`, `HideColumnHeaders`, `Width`, `ColumnHeaders(1).Width`, `SetFocus` | | d b a c |
+| `ListItems(1).Text`, `ListItems(1).Text = "x"`, then `ListItems(1).Text` | a, then x | x b c d |
+| the same with `Add , , "bb"` before the last read | a, then b | b bb c d x |
+
+**2. `SortOrder` and `SortKey`.** "P" is a paint: `Refresh`, or `DoEvents` on screen. "R" is a read, `ListItems(1).Text`:
+
+| Before | Step | Order after |
+|---|---|---|
+| nothing | `SortOrder = 1`; `SortKey = 1` | d b a c |
+| nothing | `SortOrder = 1`, then R (gives d) | d c b a |
+| nothing | `SortKey = 1`, then R (gives d) | d b a c |
+| nothing | `SortOrder = 1`, then `DoEvents` | d c b a on screen, d b a c only loaded |
+| R, or `Sorted = True` | `SortOrder = 1`; `SortKey = 1`; both | a b c d |
+| R | `SortOrder = 1`, then R (gives d) | d c b a |
+| R | `SortKey = 1`, then `Sorted = True` | d b a c |
+| R, or P | `SortOrder = 1`, then `0` | a b c d |
+| P; P then R; R then P | `SortOrder = 1` | d c b a |
+| P; P then R; R then P | `SortKey = 1` | d b a c |
+| P; P then R; R then P | `SortKey = 1`, then `SortOrder = 1` | c a b d |
+| R, or P | c renamed `0`, then `SortOrder = 0`, which it is | a b 0 d |
+| P | `Add , "ke", "bb"` | a b c d bb |
+| P, `Add bb` | `SortOrder = 1`; `SortKey = 1`; `SortOrder = 0`, which it is | a b c d bb |
+| P, `Add bb` | `SortOrder = 1`, then R (gives d) | d c bb b a |
+| P, `Add bb`, then R or `Sorted = True` | `SortOrder = 1` | a b bb c d |
+| P, `Add bb`, `DoEvents` on screen | `SortOrder = 1` | d c bb b a |
+| P, `Remove 1` | `SortOrder = 1` | d c b |
+| P, c renamed `aa` | `SortOrder = 1` | d b aa a |
+| P, a's second column set to 9 | `SortKey = 1` | d b c a |
+| P, `Sorted = True`; P, `Sorted = False`, `Sorted = True` | `SortOrder = 1` | d c b a |
+| P, `Sorted = False` | `SortOrder = 1`; then `Sorted = True` | a b c d; d c b a |
+| P, `Clear`, `Add p`, `Add q` | `SortOrder = 1`; then R (gives q) | p q; q p |
+| `Sorted = False`, P | `SortKey = 1`, `Sorted = True`, `SortOrder = 1` | c a b d |
+| `View = 0`, `View = 3` | `SortOrder = 1` | d c b a |
+
+**3. `SortOrder = 1` inside a `For Each`,** with the items visited:
+
+| Before the loop | Set on the first item | Set on the second |
+|---|---|---|
+| P, with or without R | a | a b a |
+| R, or `Sorted = True` | a b c d, and the order stays a b c d | the same |
 
 ### FindItem
 

@@ -142,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "此作業系統不支援產生程式。請在 Windows、macOS 或 Linux 上使用 HexIDE。",
     "Str.MakeProject.RuntimeNotFound": "若要產生程式，請先建置獨立執行階段。在 {0} 中找不到：{1}。建置方法請參閱 README 中的「Making a program」一節。",
     "Str.MakeProject.ProgramIsArchive": "無法產生 {0}：程式的專案會以 .dll 副檔名寫入同一個資料夾，而此程式的名稱也以 .dll 結尾。請選擇使用其他副檔名的名稱，例如 .exe。",
+    "Str.MakeProject.FilesApart": "無法啟動 {0}，因為 {1} 不在同一個資料夾中。請將程式的兩個檔案放在一起，並保留產生時的名稱。",
     "Str.MakeProject.Failed": "程式未產生。發生錯誤：\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE 執行器",
     "Str.PropDesc.ImageWidth": "影像的寬度。",

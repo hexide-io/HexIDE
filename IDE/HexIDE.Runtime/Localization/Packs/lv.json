@@ -126,6 +126,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Šajā operētājsistēmā programmas izveide netiek atbalstīta. Lietojiet HexIDE sistēmā Windows, macOS vai Linux.",
     "Str.MakeProject.RuntimeNotFound": "Lai izveidotu programmu, vispirms uzbūvējiet patstāvīgo izpildvidi. HexIDE meklēja mapē {0} un neatrada {1}. README sadaļā “Making a program” aprakstīts, kā to izdarīt.",
     "Str.MakeProject.ProgramIsArchive": "{0} nevar izveidot: programmas projekts tiek saglabāts blakus programmai ar paplašinājumu .dll, un šīs programmas nosaukums beidzas ar .dll. Izvēlieties nosaukumu ar citu paplašinājumu, piemēram, .exe.",
+    "Str.MakeProject.FilesApart": "{0} nevar palaist, jo {1} neatrodas tam blakus. Glabājiet abus programmas failus kopā un ar tiem nosaukumiem, ar kādiem tie tika izveidoti.",
     "Str.MakeProject.Failed": "Programma netika izveidota. Radās kļūda:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE palaidējs",
     "Str.ProjectLoad.ModuleFailed": "Neizdevās ielādēt moduli {0}: {1}",

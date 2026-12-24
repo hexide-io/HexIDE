@@ -653,6 +653,21 @@ this Resize. All of it ran before `Show` returned:
 **HexIDE, on main at `10e4184e7` (2026-12-22, read, not run).** An MDI form with a PictureBox on its right edge refuses to run.
 PR #7733 runs it, and refuses the resizes above, which #7725 tracks.
 
+### A Timer, a CommonDialog or an ImageList on the MDI form changes nothing (2026-12-22, #7725, `/make`, native and p-code, SP6)
+
+**The question.** An MDI form often holds a control with no window at run time. Does one change the boxes' places, or which
+Resizes are raised?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on
+2026-12-22 (hexide-int). The two builds logged the same lines. Four projects are rz1, above, with one thing added to the MDI
+form: a Timer (saved disabled), a CommonDialog, an ImageList, and all three.
+
+**All four logged what rz1 logged, line for line:** 21 statements, with every event, the MDI form's size and scale, and
+Picture3's place after each. That covers `Show`, the resizes by `Width`, `Height` and `Move`, `Picture3.Width`, the three
+window states, and hiding the box and the menu's only item, then showing them again.
+
+**Not measured:** an enabled Timer; these controls beside boxes on the other edges; the controls' own `Left` and `Top`.
+
 ## A Toolbar on an MDI form's left or right edge (2026-12-22, #7432, `/make`, native and p-code, SP6)
 
 **The probe.** As above, on an MDI form of 9240 by 6585 with no menu. The bar is an `MSComctlLib.Toolbar` saved with
