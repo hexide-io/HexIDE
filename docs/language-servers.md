@@ -495,6 +495,8 @@ it when you agree.
 
 ## Tools for AI Chat
 
+[Setting up AI Chat](ai-chat.md) says how to give it a key and a service.
+
 A server can offer AI Chat tools and a context fragment (#4257). The assistant sees them beside AI Chat's own
 tools, named `lsp1_…`, `lsp2_…` and so on, with a description that names the server. A server offers them by
 declaring `experimental.hexide.chatTools` in its capabilities; [the client document](lsp-client.md#tools-for-ai-chat)
