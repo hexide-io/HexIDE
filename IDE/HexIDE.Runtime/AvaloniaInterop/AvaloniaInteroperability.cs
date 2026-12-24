@@ -233,8 +233,8 @@ public static class AvaloniaInteroperability
         Register<VBLabel, bool>(VBProperties.UseMnemonicProperty, VBLabel.RecognizesAccessKeyProperty);
         Register<VBCheckBox, VBCheckValue>(VBProperties.CheckValueProperty, checkBox => checkBox.Value, (checkBox, value) =>
         {
-            // #7242 and a-form-based-games-runtime-surface.md measure Click when code checks an unchecked box.
-            var raiseClick = checkBox.Value == VBCheckValue.Unchecked && value == VBCheckValue.Checked;
+            // Code that changes it raises Click, whichever value it had and gets, and code that doesn't raises none (measured, #7242 and #8237).
+            var raiseClick = checkBox.Value != value;
             checkBox.Value = value;
             if (raiseClick)
                 checkBox.ExecuteSub(ComponentBaseClass.ClickEvent);
