@@ -456,9 +456,8 @@ public static class VbNumeric
         if (target == VT.LongLong)
             return ToLongLong(v, ctx);
         if (v.Type == VT.String)
-            // An Integer or a Byte reads "&HFFFF" by its own width, as CInt and CByte do (measured, #7985).
-            return Narrow(new Vb6Value(VB6BuiltIns.ToNum(v, target == VT.Integer || target == VT.Byte ? target : null,
-                allowCurrency: target == VT.Long)), target, ctx);
+            // An Integer reads "&HFFFF" by its own width, as CInt does (measured, #7985).
+            return Narrow(new Vb6Value(VB6BuiltIns.ToNum(v, target == VT.Integer ? VT.Integer : null)), target, ctx);
         return Narrow(v, target, ctx);
     }
 

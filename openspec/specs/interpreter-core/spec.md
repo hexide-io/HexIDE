@@ -1382,6 +1382,20 @@ different result rather than reporting a problem.
 - **THEN** the store preserves the decimal digits and rounds to four places, ties to even, as `CCur` does
 - **AND** both Currency endpoints can be stored and a value outside the rounded range raises error 6
 
+#### Scenario: Text with the currency symbol
+- **WHEN** a String such as `"£12.50"`, `"12.50£"` or `"(£5)"` is converted, stored, compared or used where a number is wanted, and
+  the regional settings' currency symbol is `£` ([#8231](https://github.com/hexide-io/HexIDE/issues/8231))
+- **THEN** it is read as the number, and `IsNumeric` of it is True
+- **AND** another currency's symbol, or the symbol alone, raises error 13
+- **AND** the symbol may stand once before the number and any number of times after it, with one sign or a pair of brackets but not
+  both, and spaces anywhere round it
+
+#### Scenario: The regional settings give money its own separators
+- **WHEN** text is read as a number, and the settings' decimal or thousands separator for money isn't the one for numbers
+- **THEN** either pair is read, with a currency symbol or without
+- **AND** a character that's in both pairs with two meanings keeps the one it has in a number
+- **AND** where the thousands separator is a no-break space, an ordinary space is read as one, and a tab or a line break isn't
+
 #### Scenario: A hexadecimal or octal String is stored in an Integer
 - **WHEN** a hexadecimal or octal String within unsigned 16-bit range is assigned to an Integer target ([#7985](https://github.com/hexide-io/HexIDE/issues/7985))
 - **THEN** the store reads it as a signed 16-bit Integer, so `"&HFFFF"` and `"&O177777"` both store -1

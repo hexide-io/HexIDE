@@ -106,7 +106,7 @@
 | `"12,345"` | `01/12/345 (-567616)`, a Date | True |
 | `"123,456"` | `03/01/2238 (123456)`, a Date | False |
 | `"1,5.5"` | `14/01/1900 12:00:00 (15.5)`, a Date | False |
-| `"£5"` | Err 13 | False |
+| `"£5"` | Err 13 (see below: 5 days, when it's really a £) | False |
 | `"5%"` | Err 13 | False |
 | `"+5"` | `04/01/1900 (5)`, a Date | False |
 | `"5-"` | `25/12/1899 (-5)`, a Date | False |
@@ -156,6 +156,9 @@
 | `"30 2"` | `01/02/2030 (47515)`, a Date | True |
 
 `"£5"` was sent as cp1252 byte 0xA3, and the guest's log shows it as `?`. Both VB6 and HexIDE give 13.
+
+**Corrected on 2026-12-23 (#8231).** That log's `?` was what VB6 had read. With the sign made by `Chr$(163)`, `CDate("£5")` is
+04/01/1900, as `CDate("5")` is, a store the same, and `IsDate` False. `"?5"` is the 13.
 
 **The other doors,** from the same probes, native and p-code identical:
 
