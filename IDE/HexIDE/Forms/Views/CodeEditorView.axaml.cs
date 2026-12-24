@@ -2404,7 +2404,14 @@ public partial class CodeEditorView : UserControl
 
         var closer = VbAutoCloseProvider.GetClosingStatement(logicalLine);
         Log.Debug("[auto-close] Logical line: '{LogicalLine}', closer: {Closer}", logicalLine, closer ?? "(null)");
-        return (startLine, closer is not null && !HasMatchingCloser(doc, lastLine, closer) ? closer : null);
+        string Physical(int index)
+        {
+            var line = doc.GetLineByNumber(index + 1);
+            return doc.GetText(line.Offset, line.Length);
+        }
+        var open = closer is not null && (MatchingCloser(doc, lastLine, closer) is not { } match
+            || VbAutoCloseProvider.ClosesABlockAround(closer, Physical, doc.LineCount, startLine - 1, match - 1));
+        return (startLine, open ? closer : null);
     }
 
     private async Task FormatTypedCharacterAsync(CodeEditorViewModel vm, string trigger, string? fallbackIndent = null)
@@ -2567,6 +2574,16 @@ public partial class CodeEditorView : UserControl
                 var updatedLine = doc.GetLineByNumber(currentLineNumber);
                 var updatedLineText = doc.GetText(updatedLine.Offset, updatedLine.Length);
                 var indent = VbAutoCloseProvider.GetIndentation(updatedLineText);
+
+                // The developer closed the block by hand, as VB6 has them do, so the line HexIDE added for it goes (#8408).
+                while (run is null && vm is not null && AddedCloserBelow(vm, updatedLine) is { } added)
+                {
+                    var place = VbAutoCloseProvider.GetIndentation(doc.GetText(added.Offset, added.Length));
+                    doc.Remove(updatedLine.EndOffset, added.EndOffset - updatedLine.EndOffset);
+                    doc.Replace(updatedLine.Offset, indent.Length, place);
+                    adjustedCaretOffset += place.Length - indent.Length;
+                    indent = place;
+                }
                 var bodyIndent = VbAutoCloseProvider.GetBodyIndent(indent, TextEditor.Options.IndentationSize);
                 var addCloser = closer is not null;
                 var insertText = addCloser ? newline + bodyIndent + newline + indent + closer : newline + indent;
@@ -2577,6 +2594,7 @@ public partial class CodeEditorView : UserControl
                 {
                     var lineBreak = placed.Tail.StartsWith("\r\n", StringComparison.Ordinal) ? 2 : 1;
                     caret.Offset = addCloser ? placed.TailStart + lineBreak + bodyIndent.Length : placed.End;
+                    if (addCloser) vm.ClosersAdded.Add(doc.GetLineByOffset(placed.End));
                     return true;
                 }
 
@@ -2594,6 +2612,7 @@ public partial class CodeEditorView : UserControl
 
                     doc.Insert(adjustedCaretOffset, insertText);
                     caret.Offset = adjustedCaretOffset + newline.Length + bodyIndent.Length;
+                    vm?.ClosersAdded.Add(doc.GetLineByOffset(adjustedCaretOffset + insertText.Length));
                 }
             }
             finally
@@ -2610,6 +2629,24 @@ public partial class CodeEditorView : UserControl
         }
     }
 
+    /// <summary>
+    /// The line below <paramref name="typed"/>, where HexIDE added it to close the block that <paramref name="typed"/> now closes, and
+    /// it's still just that.
+    /// </summary>
+    private static DocumentLine? AddedCloserBelow(CodeEditorViewModel vm, DocumentLine typed)
+    {
+        vm.ClosersAdded.RemoveWhere(line => line.IsDeleted);
+        if (typed.NextLine is not { } below || !vm.ClosersAdded.Contains(below))
+            return null;
+        var doc = vm.Document;
+        string Line(int index)
+        {
+            var line = doc.GetLineByNumber(index + 1);
+            return doc.GetText(line.Offset, line.Length);
+        }
+        return VbAutoCloseProvider.ClosesTheBlockOf(Line(below.LineNumber - 1).Trim(), Line, typed.LineNumber - 1) ? below : null;
+    }
+
     private void InsertNewlineWithIndent(TextDocument doc, int caretOffset, string currentLineText, string newline)
     {
         var indent = VbAutoCloseProvider.GetIndentation(currentLineText);
@@ -2619,10 +2656,10 @@ public partial class CodeEditorView : UserControl
     }
 
     /// <summary>
-    /// Looks past the body for a closer, counting nested blocks of the same kind.
+    /// Looks past the body for a closer, counting nested blocks of the same kind, and gives its line.
     /// A different procedure cannot supply the missing closer.
     /// </summary>
-    private static bool HasMatchingCloser(TextDocument doc, int currentLineNumber, string closer)
+    private static int? MatchingCloser(TextDocument doc, int currentLineNumber, string closer)
     {
         string CodeOn(DocumentLine line)
         {
@@ -2661,18 +2698,18 @@ public partial class CodeEditorView : UserControl
             if (closingPattern.IsMatch(text))
             {
                 if (--depth == 0)
-                    return true;
+                    return i;
                 continue;
             }
 
             var nestedCloser = VbAutoCloseProvider.GetClosingStatement(text);
             if ((insideProcedure || closer != "#End If")
                 && (nestedCloser is "End Sub" or "End Function" or "End Property" || procedureEnd.IsMatch(text)))
-                return false;
+                return null;
             if (nestedCloser == closer)
                 depth++;
         }
-        return false;
+        return null;
     }
 
     // ── A member's run follows its line (#273 tasks 4.5 and 4.5a) ─────────────────────────────────────────

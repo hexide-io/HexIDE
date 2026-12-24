@@ -1907,6 +1907,9 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     private IReadOnlyList<TextRegion> RegionsOf(string text, int prefixLength) =>
         RegionReader.Regions(TextForRegions(text, prefixLength), prefixLength, PrefixIsEntireHeader);
 
+    /// <summary>The closing lines HexIDE added as a block was opened. One typed by hand takes its place (#8408).</summary>
+    internal HashSet<DocumentLine> ClosersAdded { get; } = [];
+
     // Only an accepted input edit starts ownership; navigating onto a file's attributes never does (#3819).
     private DocumentLine? typedLine;
     internal event Action? RegionOwnershipChanged;
