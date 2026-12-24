@@ -1681,6 +1681,7 @@ added afterwards.
 - [ReDim and Erase of what isn't an array (2026-12-23, #7913)](redim-and-erase-of-what-isnt-an-array.md#redim-and-erase-of-what-isnt-an-array-2026-12-23-7913)
 - [A number stored from text (2026-12-23, #7985)](a-string-in-arithmetic.md#a-number-stored-from-text-2026-12-23-7985)
 - [A form's saved client size, in whole pixels (2026-12-23, #8132, `/make`, native and p-code, SP6)](a-forms-saved-client-size-in-whole-pixels.md#a-forms-saved-client-size-in-whole-pixels-2026-12-23-8132-make-native-and-p-code-sp6)
+- [Dragging a form's edge in the designer, with a menu bar and without (2026-12-24, #8376, design-time, IDE, SP6)](a-forms-saved-client-size-in-whole-pixels.md#dragging-a-forms-edge-in-the-designer-with-a-menu-bar-and-without-2026-12-24-8376-design-time-ide-sp6)
 - [A control's or form's number property has its declared type when it's read by name (2026-12-23, #8110, `/make`, native and p-code, SP6)](a-number-property-read-by-name-has-its-declared-type.md#a-controls-or-forms-number-property-has-its-declared-type-when-its-read-by-name-2026-12-23-8110-make-native-and-p-code-sp6)
 - [An index on a variable that holds no object (2026-12-23, #8052, `/make`, native and p-code, SP6)](an-index-on-a-variable-that-holds-no-object.md#an-index-on-a-variable-that-holds-no-object-2026-12-23-8052-make-native-and-p-code-sp6)
 - [Names a procedure or a variable can't have (2026-12-23)](names-a-procedure-or-a-variable-cant-have.md#names-a-procedure-or-a-variable-cant-have-2026-12-23)

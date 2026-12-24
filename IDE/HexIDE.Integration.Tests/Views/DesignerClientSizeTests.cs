@@ -60,8 +60,11 @@ public class DesignerClientSizeTests
     private static (FormEditViewModel vm, FormEditView view, Window window) Designed(string source = Frm)
     {
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, new NullSink())!;
+        var settings = Substitute.For<ISettingsService>();
+        settings.AlignToGrid.Returns(SettingsDefaults.AlignToGrid);
+        settings.GridWidth.Returns(SettingsDefaults.GridWidth);
         var vm = new FormEditViewModel(null!, Substitute.For<IEventBus>(), Substitute.For<HexIDE.Projects.IProjectService>(),
-            null!, null!, Substitute.For<ISettingsService>(), Substitute.For<ILocalizationService>()).Initialize(form);
+            null!, null!, settings, Substitute.For<ILocalizationService>()).Initialize(form);
         var view = new FormEditView { DataContext = vm };
         var window = new Window { Width = 1000, Height = 800, Content = view };
         window.Show();
@@ -117,19 +120,75 @@ public class DesignerClientSizeTests
         finally { window.Close(); }
     }
 
+    private static string WithMenu(string source, int items = 1) => source.Replace("End" + Environment.NewLine + "Attribute",
+        string.Concat(Enumerable.Range(1, items).Select(i => string.Join(Environment.NewLine, $"   Begin VB.Menu mnu{i}",
+            $"      Caption         =   \"A long menu name {i}\"", "   End", ""))) + "End" + Environment.NewLine + "Attribute");
+
+    // Seen in VB6 SP6's designer (#8376): the menu bar makes the form 20 pixels taller. It took them from the client area here,
+    // so a button at the bottom edge showed half.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(12)]
+    public void A_menu_bar_makes_the_form_taller_and_leaves_its_client_area(int items)
+    {
+        Size frame, frameWithMenu;
+        var (_, view, window) = Designed();
+        try { frame = view.FindControl<Control>("FormContainer")!.Bounds.Size; }
+        finally { window.Close(); }
+        (var vm, view, window) = Designed(WithMenu(Frm, items));
+        try
+        {
+            vm.TopLevelMenu.Should().HaveCount(items);
+            frameWithMenu = view.FindControl<Control>("FormContainer")!.Bounds.Size;
+            ClientOf(view).Should().Be(new Size(640, 480));
+            view.FindControl<Control>("ControlsContainer")!.Bounds.Size.Should().Be(new Size(640, 480));
+            (vm.Form.Width, vm.Form.Height).Should().Be((640.0, 480.0));
+        }
+        finally { window.Close(); }
+        frameWithMenu.Should().Be(new Size(frame.Width, frame.Height + 20), "a wide menu bar doesn't widen the form either");
+    }
+
     [AvaloniaFact]
-    public void Dragging_the_frame_saves_the_client_size_it_leaves()
+    public void The_first_menu_and_the_last_one_change_only_the_frame()
+    {
+        var (vm, view, window) = Designed(WithMenu(Frm));
+        try
+        {
+            var menu = vm.TopLevelMenu.Single();
+            double Frame()
+            {
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                ClientOf(view).Should().Be(new Size(640, 480));
+                return view.FindControl<Control>("FormContainer")!.Bounds.Height;
+            }
+            var with = Frame();
+            vm.TopLevelMenu.Remove(menu);
+            Frame().Should().Be(with - 20);
+            vm.TopLevelMenu.Add(menu);
+            Frame().Should().Be(with);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Dragging_the_frame_saves_the_client_size_it_leaves(bool menuBar)
     {
         // The handles are on the frame, as VB6's are, so a drag gives the frame's new size. What is saved is the client
         // inside it. Driven through the adorner's last step, not a pointer: the handles' template is in a dictionary the
         // harness cannot load.
-        var (vm, view, window) = Designed();
+        var (vm, view, window) = Designed(menuBar ? WithMenu(Frm) : Frm);
         try
         {
             vm.SelectedComponent = vm.Form;
             Dispatcher.UIThread.RunJobs();
             var frameControl = view.FindControl<Control>("FormContainer")!;
             var adorner = (HexIDE.Controls.ResizeAdorner)Avalonia.Controls.Primitives.AdornerLayer.GetAdorner(frameControl)!;
+            // VB6 SP6: a form dragged by 40, 44, 47 or 52 pixels saves exactly that much more, with a menu bar or without (#8376).
+            HexIDE.Controls.SnapGridUtils.GetSnapToGrid(view).Should().BeTrue("the premise: controls go to the grid");
+            HexIDE.Controls.SnapGridUtils.GetSnapToGrid(adorner).Should().BeFalse("a form's own size doesn't");
             var frame = frameControl.Bounds.Size;
 
             adorner.OnDragStarted!();
@@ -138,6 +197,16 @@ public class DesignerClientSizeTests
             Dispatcher.UIThread.RunJobs();
 
             (vm.Form.Width, vm.Form.Height).Should().Be((680.0, 500.0), "the frame grew by 40 x 20, and so did the client");
+
+            // Between two pixels, as a drag can end at 150% scaling, and then back where it started.
+            frame = frameControl.Bounds.Size;
+            adorner.OnDragStarted!();
+            adorner.Apply(frameControl, 0, 0, frame.Width, frame.Height + 26.67);
+            (vm.Form.Width, vm.Form.Height).Should().Be((680.0, 527.0));
+            new FormSerializer().Serialize(vm.FormDefinition!, "Form1.frm").Item1.Should().Contain("ClientHeight    =   7905");
+            adorner.Apply(frameControl, 0, 0, frame.Width, frame.Height);
+            adorner.OnDragCompleted!();
+            (vm.Form.Width, vm.Form.Height).Should().Be((680.0, 500.0));
             ClientOf(view).Should().Be(new Size(680, 500));
             var (frm, _) = new FormSerializer().Serialize(vm.FormDefinition!, "Form1.frm");
             frm.Should().Contain("ClientWidth     =   10200").And.Contain("ClientHeight    =   7500",
