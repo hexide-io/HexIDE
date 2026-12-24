@@ -73,3 +73,22 @@ This also exposed a **separate defect**: HexIDE raises Type mismatch for `"1" = 
 `ExpressionExecutor.GetTwoValuesSameTypesOrNull` has no String/numeric path and falls through to its throw.
 VB6 says True. Filed separately — it is not a `Select Case` bug and must not be fixed by the same code. **Fixed since, by #211:** `"1" = 1` is True.
 
+### When working out the value raises an error, under On Error Resume Next (2026-12-23, #8129, `/make`, native and p-code, SP6)
+
+**The probe.** Nine expressions from a set of 900 made at random, each with one `Case` and a `Case Else`, under `On Error Resume Next`. Both builds logged the same.
+
+| `Select Case` | `Case` | Error | Runs |
+|---|---|---|---|
+| `CSng(0.1) \ 0.1` | `0.1` | 11 | the Case |
+| `"10" \ CVar(s)`, `s` a Single 0.1 | `Is < 5.00004` | 11 | the Case |
+| `(vc Mod 0.1) * d` | `Is < 5.00004` | 11 | the Case |
+| `(b & 0.1) / 5.5`, `b` a Boolean | `Is < 0.1` | 13 | the Case |
+| `vd \ 0.1`, `vd` a Variant holding a Double | `0.1` | 11 | Else |
+| `vb \ s`, `vb` a Variant holding True | `True` | 11 | Else |
+| `vc \ s`, `vc` a Variant holding a Currency | `0.1` | 11 | Else |
+| `s Mod ve`, `ve` never assigned | a Variant holding "10" | 11 | Else |
+| `(vb & 5.5) / Abs(vi)` | `True` | 13 | Else |
+
+**So the block isn't skipped.** VB6 goes on to the Cases. The rule these fit is reasoned: the value is left as it started, a typed one as 0
+and a Variant as Empty. An error from reading an object as a value is different, and native and p-code differ there:
+[an object used as a value](an-object-used-as-a-value.md). HexIDE runs neither ([#8129](https://github.com/hexide-io/HexIDE/issues/8129)).

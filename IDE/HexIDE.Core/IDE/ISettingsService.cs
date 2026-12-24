@@ -70,7 +70,8 @@ public interface ISettingsService : INotifyPropertyChanged
     void ResetEditorColors(string theme, string? token = null);
 
     /// <summary>
-    /// Apply LSP formatting (keyword casing + indentation) on Ctrl+S.
+    /// Apply LSP formatting (keyword casing + indentation) on Ctrl+S. Off unless it's chosen, because it changes lines nobody
+    /// edited (#8260).
     /// </summary>
     bool FormatOnSave { get; set; }
 

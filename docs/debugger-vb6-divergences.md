@@ -528,7 +528,13 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
 - **Status:** **fixed** by [#766](https://github.com/hexide-io/HexIDE/issues/766). Found in the #762 review, where a
   test of a fault in a raised event passed on an idle machine and failed on a loaded one. An `EventPump` now runs one
   handler at a time: an event that comes while a handler runs waits for it, the raiser of a nested event waits for it,
-  and `DoEvents` runs what is waiting. The time slice still yields, for Ctrl+Break, but lets nothing in.
+  and `DoEvents` runs what is waiting. The time slice still yields, but lets nothing in.
+  **That included Ctrl+Break, until [#8263](https://github.com/hexide-io/HexIDE/issues/8263).** The dispatcher runs the program's
+  continuation ahead of input, so a loop with no `DoEvents` freezes the whole IDE, and no key or click gets in. On Windows the
+  slice now asks the keyboard whether Ctrl+Break is down while a HexIDE window is in front, and pauses there. A loop with
+  nothing in it reaches no statement, so each of its turns asks as well. It shows as paused on the loop's first line. Which line
+  VB6 shows there isn't measured. On a Mac and on Linux such a loop still can't be stopped. Letting the IDE's own input in is
+  #8272.
   `EventOrderTests` and `RunFaultTests` run with `TimeSliceMs` = -1, which yields at every statement. What remains is
   the granularity: a nested handler finishes before the raiser's next statement, the end of its block, or the return
   of a call, rather than inside the very expression that raised it.

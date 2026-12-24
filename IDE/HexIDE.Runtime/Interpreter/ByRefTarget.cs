@@ -35,6 +35,9 @@ public interface IByRefTarget
 /// </summary>
 public sealed record ArrayElementRef(VBArray Array, IReadOnlyList<int> Index, bool HeldAsVariant) : IByRefTarget
 {
+    /// <summary>The arrays on the way to <c>a(1)(0)</c>'s own, which the call locks too (measured, #8197).</summary>
+    internal IReadOnlyList<VBArray> Through { get; init; } = [];
+
     // As the element reads (ExpressionExecutor.ElementAsRead, #987): a Variant's in a Variant array or in one reached through
     // a Variant, typed in a declared scalar array, and otherwise as it was stored.
     public Vb6Value.ValueType? DeclaredType =>
@@ -52,14 +55,22 @@ public sealed record ArrayElementRef(VBArray Array, IReadOnlyList<int> Index, bo
 
     public void Lock()
     {
-        Array.LockCount++;
-        Array.ByRefLockCount++;
+        Lock(Array, 1);
+        foreach (var array in Through)
+            Lock(array, 1);
     }
 
     public void Unlock()
     {
-        Array.LockCount--;
-        Array.ByRefLockCount--;
+        Lock(Array, -1);
+        foreach (var array in Through)
+            Lock(array, -1);
+    }
+
+    private static void Lock(VBArray array, int calls)
+    {
+        array.LockCount += calls;
+        array.ByRefLockCount += calls;
     }
 }
 

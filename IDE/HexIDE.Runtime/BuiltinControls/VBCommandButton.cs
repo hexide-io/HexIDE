@@ -83,6 +83,8 @@ public class VBCommandButton : Button
 
     internal void SetDisplayAsDefault(bool value) => PseudoClasses.Set(":default", value);
 
+    internal PanelPicture? RuntimePicture { get; set; }
+
     private bool defaultButton;
     private bool cancelButton;
 

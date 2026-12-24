@@ -298,6 +298,8 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         }
         if (hosts.TryGetValue(index, out var host))
             host.Children.Remove(control);
+        // CallByName can have moved it into a Frame since (#7569). hosts keeps where Load puts the next one.
+        (control.Parent as Canvas)?.Children.Remove(control);
         if (menu is not null)
         {
             menu.Items.Remove(control);

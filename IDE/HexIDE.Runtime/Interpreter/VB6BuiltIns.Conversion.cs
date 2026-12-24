@@ -71,7 +71,7 @@ public partial class VB6BuiltIns
         v = RefuseNonScalar(v);
         if (v.Type == VT.String && (target == VT.Currency || target == VT.Decimal))
             return NarrowDecimalString(v, target, null);
-        var num = v.Type == VT.String || v.Type == VT.Boolean ? new Vb6Value(ToNum(v, target)) : v;
+        var num = v.Type == VT.String ? new Vb6Value(ToNum(v, target)) : v;
         return VbNumeric.Narrow(num, target, null);
     }
 
@@ -331,12 +331,13 @@ public partial class VB6BuiltIns
             // In the program's locale: `CDate("1/2/2003")` is 1 February under en-GB, and CDate(CStr(d)) is d (#777). A
             // serial is read too: `CDate("36526")` is 1 January 2000 (#967).
             return StringToDate(AsStr(v), null);
-        // A serial outside the Date range, strictly between -657435 and 2958466, is a trappable Overflow (Err 6,
-        // oracle-verified). Inside it the serial is kept exactly, a fraction of a second included (measured, #783).
+        // A serial outside the Date range, strictly between -657435 and 2958466, is a trappable error: Overflow (6) for a typed
+        // number, and Type mismatch (13) for one in a Variant, as a store into a Date gives it (measured). Inside it the serial is
+        // kept exactly, a fraction of a second included (measured, #783).
         var serial = ToNum(v);
         return VbDate.InRange(serial)
             ? new Vb6Value(new VbDate(serial))
-            : throw new VBRunTimeException(VBStandardError.Overflow);
+            : throw new VBRunTimeException(v.HeldAsVariant ? VBStandardError.TypeMismatch : VBStandardError.Overflow);
     }
 
     // VB6 Hex/Oct: the WIDTH follows the operand's type (verified vs vb6.exe) — Byte/Integer -> 16-bit,

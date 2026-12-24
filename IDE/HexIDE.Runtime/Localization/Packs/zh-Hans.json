@@ -142,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "此操作系统不支持生成程序。请在 Windows、macOS 或 Linux 上使用 HexIDE。",
     "Str.MakeProject.RuntimeNotFound": "要生成程序，请先构建独立运行时。在 {0} 中未找到：{1}。构建方法请参阅 README 中的“Making a program”一节。",
     "Str.MakeProject.ProgramIsArchive": "无法生成 {0}：程序的项目会以 .dll 为扩展名写入同一文件夹，而此程序的名称也以 .dll 结尾。请选择使用其他扩展名的名称，例如 .exe。",
+    "Str.MakeProject.FilesApart": "无法启动 {0}，因为 {1} 不在同一文件夹中。请将程序的两个文件放在一起，并保留生成时的名称。",
     "Str.MakeProject.Failed": "程序未生成。发生错误：\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE 运行器",
     "Str.PropDesc.ImageWidth": "图像的宽度。",

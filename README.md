@@ -119,7 +119,7 @@ No language gets special treatment in the IDE itself. See **[PHILOSOPHY.md](PHIL
 - 💡 **IntelliSense** — keyword and declared-name completion as you type
 - 📐 **Code folding** — Sub, Function, Property, If, For, Do, While, With, Select Case, Enum, Type and `#If` blocks
 - 🔍 **Find & Replace** — modeless, with regex, whole word, match case, and scope options
-- 🖌️ **Format code (Shift+Alt+F)** — keyword casing + auto-indentation, with format-on-save
+- 🖌️ **Format code (Shift+Alt+F)** — keyword casing + auto-indentation, on a save too if you turn on Format on Save
 - ⌨️ **Auto-close blocks** — type `Sub Foo()`, press Enter, and `End Sub` appears
 - 🔤 **Keyword case-correction** — `public sub` becomes `Public Sub` on Enter
 - ⚙️ **Tools ▸ Options** — persistent editor, grid, and environment settings
@@ -212,6 +212,9 @@ cd ../LspServer && dotnet test --project HexIDE.VbLspServer.Tests/HexIDE.VbLspSe
 **File → Make** writes your project out as a program that runs without HexIDE, and without .NET. The program is
 HexIDE's standalone runner, one self-contained file, renamed and placed beside your project's archive. Make needs that
 runner.
+
+**Copy the two files together.** Making `Book.exe` writes `Book.exe` and `Book.dll`, side by side, and the program won't
+start with only the `.exe`. In VB6 the `.exe` was enough. A program made with VB6's own compiler is still a single `.exe`.
 
 - **A download from Releases** already has it, in the `standalone` folder beside the IDE.
 - **A build from source** doesn't. Publish the runner into a `standalone` folder beside the IDE you run. For the IDE

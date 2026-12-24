@@ -34,7 +34,6 @@ internal sealed class SSTabDesignerPages
             }
             pages.Add(children);
         }
-        EnsureShownPicture();
     }
 
     internal bool Select(Point point, Size size, IReadOnlyList<ComponentInstance> children)
@@ -52,12 +51,17 @@ internal sealed class SSTabDesignerPages
     {
         if (next == showing)
             return;
+        // VB6 gives a tab its empty record once the SSTab is selected with that tab showing, and showing another tab needs it
+        // selected first (measured, #2696). So this tab gets one now, and the next one below. Being selected alone adds none here,
+        // where VB6 adds one: selecting a control doesn't change a form in HexIDE (#7937).
+        EnsureShownPicture();
         Synchronize(children);
         foreach (var child in pages[showing].Where(children.Contains))
             child.SetProperty(LeftProperty, child.GetPropertyOrDefault(LeftProperty) - OffPage);
         foreach (var child in pages[next].Where(children.Contains))
             child.SetProperty(LeftProperty, child.GetPropertyOrDefault(LeftProperty) + OffPage);
         showing = next;
+        EnsureShownPicture();
         Write(children);
     }
 
@@ -89,7 +93,7 @@ internal sealed class SSTabDesignerPages
         Write(children);
     }
 
-    private void EnsureShownPicture()
+    internal void EnsureShownPicture()
     {
         var name = $"TabPicture({showing})";
         if (owner.UnknownRawProperties.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
@@ -102,7 +106,6 @@ internal sealed class SSTabDesignerPages
 
     private void Write(IReadOnlyList<ComponentInstance> children)
     {
-        EnsureShownPicture();
         var properties = owner.GetPropertyOrDefault(SSTabSavedState.Property)?.CopyProperties()
             ?? new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         void Set(string name, object value) => SSTabSavedState.SetPropertyLine(owner, properties, name, value);

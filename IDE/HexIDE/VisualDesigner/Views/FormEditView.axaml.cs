@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using HexIDE.Runtime.Components;
 using Avalonia.Media;
+using Avalonia.Threading;
 using HexIDE.Controls;
 using HexIDE.Events;
 using HexIDE.IDE;
@@ -31,6 +32,7 @@ public partial class FormEditView : UserControl
         FormContainer.AddHandler(PointerCaptureLostEvent, (_, _) => _buttonHeld = false,
             RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
         ControlsContainer.ReferenceChanged += OnControlsContainerReferenceChanged;
+        ControlsContainer.ContainerClearing += OnControlRemoved;
         NewControlSpawner.AddHandler(PointerPressedEvent, OnNewControlStarted);
         NewControlSpawner.AddHandler(PointerMovedEvent, OnNewControlMoving);
         NewControlSpawner.AddHandler(PointerReleasedEvent, OnNewPointerReleased);
@@ -45,6 +47,22 @@ public partial class FormEditView : UserControl
             Avalonia.Interactivity.RoutingStrategies.Tunnel);
         FormContainer.AddHandler(PointerMovedEvent, OnFormPointerMoved);
         FormContainer.AddHandler(PointerReleasedEvent, OnFormPointerReleased);
+    }
+
+    // The control with the keyboard focus takes it along when it's deleted, cut, or undone, and with nothing focused
+    // Ctrl+Z, Ctrl+V and the toolbar's Edit buttons do nothing until the form is clicked (#8284). So the form takes it, but
+    // only when it's lost: a menu has the focus while its command runs, and has it to give back once it closes.
+    private void OnControlRemoved(object? sender, ContainerClearingEventArgs e)
+    {
+        if (e.Container.IsKeyboardFocusWithin)
+            FormContainer.Focus();
+        else
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (TopLevel.GetTopLevel(this) is Window { IsActive: true } window
+                    && window.FocusManager?.GetFocusedElement() is null)
+                    FormContainer.Focus();
+            }, DispatcherPriority.Background);
     }
 
     // A control's context menu is IDE chrome, but it opens from inside the ThemeVariantScope that keeps the form's canvas

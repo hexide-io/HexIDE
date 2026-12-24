@@ -54,6 +54,11 @@ public class SaveChangesViewModel : ObservableObject, IDialog
     {
         ChangedFiles.Add(new ChangedFileViewModel(module));
     }
+
+    public void Add(RelatedDocumentEditorViewModel carried)
+    {
+        ChangedFiles.Add(new ChangedFileViewModel(carried));
+    }
 }
 
 public class ChangedFileViewModel : ObservableObject
@@ -61,6 +66,9 @@ public class ChangedFileViewModel : ObservableObject
     public ProjectDefinition? Project { get; }
     public FormDefinition? Form { get; }
     public ModuleDefinition? Module { get; }
+
+    /// <summary>The open editor of a file the project carries, which holds the only copy of its unsaved text.</summary>
+    public RelatedDocumentEditorViewModel? Carried { get; }
 
     public ChangedFileViewModel(ProjectDefinition project, string? name = null)
     {
@@ -80,6 +88,13 @@ public class ChangedFileViewModel : ObservableObject
     {
         Module = module;
         Name = module.Name;
+        Indent = true;
+    }
+
+    public ChangedFileViewModel(RelatedDocumentEditorViewModel carried)
+    {
+        Carried = carried;
+        Name = carried.RelatedDocument?.Name ?? carried.Title;
         Indent = true;
     }
 

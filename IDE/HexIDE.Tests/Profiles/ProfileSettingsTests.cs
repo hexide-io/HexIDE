@@ -162,6 +162,17 @@ public sealed class ProfileSettingsTests : IDisposable
     }
 
     [Fact]
+    public void AProfileCanTurnFormatOnSaveOnAndTheUserCanTurnItOff()
+    {
+        // The IDE's own default is off (#8260), so a profile that wants it has to say so.
+        Create("{}").FormatOnSave.Should().BeFalse();
+        Create("""{"formatOnSave":true}""").FormatOnSave.Should().BeTrue();
+
+        File.WriteAllText(SettingsPath, """{"formatOnSave":false}""");
+        Create("""{"formatOnSave":true}""").FormatOnSave.Should().BeFalse();
+    }
+
+    [Fact]
     public void ExplicitSavedHostDefaultWinsWithoutPersistingProfileValues()
     {
         File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new { tabWidth = SettingsDefaults.TabWidth }));

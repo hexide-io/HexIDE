@@ -146,3 +146,13 @@ A type character on such a variable is #742 and #739.
 
 `o5.P * 7000` is 35000, a Long. So `o5.P` is a Variant, as it is through `Dim o As Object`: the member is late-bound. Early-bound, the
 Integer product would raise 6, as it does in HexIDE ([#7994](https://github.com/hexide-io/HexIDE/issues/7994)).
+
+### A DefObj name with no Dim is late-bound too (2026-12-23, #7994, `/make`, native and p-code, SP6)
+
+**The probe.** Under `DefObj O`, with no `Option Explicit`, `o6` is never declared. `K` has `Public P As Integer`, holding 5. Both builds logged the same.
+
+| Statement | Result |
+|---|---|
+| `Set o6 = New K`, then `o6.P * 7000` | the Long 35000 |
+| the same with `Dim o5` | the Long 35000 |
+| the same with `Dim k5 As K` | error 6 |

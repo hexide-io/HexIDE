@@ -66,9 +66,11 @@ public static class AvaloniaMethodsInteroperability
     {
         if (ResolveMethod(control, name) is { } method) return (method.Min, method.Max);
         if (ListMembers.IsList(control) && ListMembers.IsExtension(control, name)) return (1, 2);
+        // Both units have a default, though the type library doesn't say so (measured: one argument is enough).
+        if (control is VBPictureBox && RuntimeScale.IsConversion(name)) return (1, 3);
         if (VB6FormMembers.TryGet(name, out var member) && member.IsMethod
             && (name.Equals("Refresh", StringComparison.OrdinalIgnoreCase)
-                || control is VBPictureBox && (RuntimeDrawing.IsMethod(name) || RuntimeScale.IsConversion(name)
+                || control is VBPictureBox && (RuntimeDrawing.IsMethod(name)
                     || name.Equals("TextWidth", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("TextHeight", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("PaintPicture", StringComparison.OrdinalIgnoreCase))))
@@ -115,18 +117,21 @@ public static class AvaloniaMethodsInteroperability
         {
             if (method.Equals("SetFocus", StringComparison.OrdinalIgnoreCase))
                 throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-            if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase))
+        }
+        if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase) && (c is VBFlatScrollBar || ControlRefresh.Takes(c)))
+        {
+            if (args.Count != 0)
             {
-                if (args.Count != 0)
-                {
-                    var error = VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment;
-                    if (receiver is { } flatReceiver && !ExpressionExecutor.IsLateBoundMemberRead(flatReceiver))
-                        throw new VBCompileErrorException(error.Description);
-                    throw new VBRunTimeException(error);
-                }
-                c.InvalidateVisual();
-                return Vb6Value.Nothing;
+                var error = VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment;
+                if (receiver is { } typedReceiver && !ExpressionExecutor.IsLateBoundMemberRead(typedReceiver))
+                    throw new VBCompileErrorException(error.Description);
+                throw new VBRunTimeException(error);
             }
+            if (c is VBFlatScrollBar)
+                c.InvalidateVisual();
+            else
+                ControlRefresh.Refresh(c);
+            return Vb6Value.Nothing;
         }
         if (c is VBDTPicker && (method.Equals("OLEDrag", StringComparison.OrdinalIgnoreCase)
                                 || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase)))

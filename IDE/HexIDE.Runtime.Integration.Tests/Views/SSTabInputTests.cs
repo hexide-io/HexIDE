@@ -176,4 +176,34 @@ public class SSTabInputTests : WindowTestFixture
         tab.IsFocused.Should().BeTrue();
         root.Calls.Select(c => c.Name).Should().Equal("SSTab1_Click", "SSTab1_GotFocus");
     }
+
+    // docs/vb6-fidelity-oracle/in-box-controls-the-sstab.md, "Events, with real input" (#2325).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ControlTabDeliversTextBoxKeyEventsWithoutChangingPageOrFocus(bool preview)
+    {
+        var (tab, window, root) = Open();
+        var text = new VBTextBox { Width = 80, Height = 20 };
+        VBProps.SetName(text, "Text1");
+        Canvas.SetTop(text, 50);
+        tab.ChildHost.Children.Add(text);
+        AttachedProperties.SetKeyPreview(root, preview);
+        text.Focus().Should().BeTrue();
+        root.Calls.Clear();
+
+        Key(window, Avalonia.Input.Key.Tab, RawInputModifiers.Control);
+
+        tab.Tab.Should().Be(0);
+        text.IsFocused.Should().BeTrue();
+        string[] expected = preview
+            ? ["Form_KeyDown", "Text1_KeyDown", "Form_KeyUp", "Text1_KeyUp"]
+            : ["Text1_KeyDown", "Text1_KeyUp"];
+        root.Calls.Select(c => c.Name).Should().Equal(expected);
+        foreach (var call in root.Calls)
+        {
+            call.Args!.Select(arg => arg.Value).Should().Equal(9, 2);
+            call.Tab.Should().Be(0);
+        }
+    }
 }

@@ -125,9 +125,9 @@ permanent boundary; the tree-walk execution model; or a missing input, such as a
 - **WHEN** a program uses a construct on the boundary map
 - **THEN** it fails clearly, and the boundary map already says so
 
-#### Scenario: Unsupported bang access in an array-result assignment
-- **WHEN** an assignment target uses bang access on an indexed or called result
-- **THEN** the interpreter refuses it with a message naming bang access and the target
+#### Scenario: Bang access on a value that holds no items
+- **WHEN** a name after `!` is looked up in a value that is neither a Collection, a form nor a form's Controls
+- **THEN** the interpreter refuses it with a message naming the name after `!`
 - **AND** the host reports the limitation without a trappable VB6 error number
 
 #### Scenario: Recording a new boundary

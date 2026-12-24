@@ -142,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Das Erstellen eines Programms wird auf diesem Betriebssystem nicht unterstützt. Verwenden Sie HexIDE unter Windows, macOS oder Linux.",
     "Str.MakeProject.RuntimeNotFound": "Um ein Programm zu erstellen, erstellen Sie zuerst die eigenständige Laufzeitumgebung. HexIDE hat in {0} gesucht und {1} nicht gefunden. Wie das geht, steht im Abschnitt „Making a program“ der README-Datei.",
     "Str.MakeProject.ProgramIsArchive": "{0} kann nicht erstellt werden: Das Projekt eines Programms wird neben dem Programm mit der Dateiendung .dll gespeichert, und der Name dieses Programms endet bereits auf .dll. Wählen Sie einen Namen mit einer anderen Dateiendung, etwa .exe.",
+    "Str.MakeProject.FilesApart": "{0} kann nicht gestartet werden, weil {1} nicht daneben liegt. Bewahren Sie die beiden Dateien des Programms zusammen und unter den Namen auf, mit denen sie erstellt wurden.",
     "Str.MakeProject.Failed": "Das Programm wurde nicht erstellt. Ein Fehler ist aufgetreten:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE-Runner",
     "Str.PropDesc.ImageWidth": "Die Breite der Bilder.",
