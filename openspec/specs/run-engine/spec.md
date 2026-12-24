@@ -9,6 +9,29 @@ engine runs a project is specified in `hexide-mcp-server`, and the IDE's own pro
 
 ## Requirements
 
+### Requirement: The keyboard SHALL come back to the code after a run
+When a run ends, however it ends, the keyboard SHALL go to the tab in front, with the caret where it was, as VB6's does
+([measured](../../../docs/vb6-fidelity-oracle/the-vb6-ides-own-windows-designer-tab-dialog-keys-and-run-mode.md#where-the-keyboard-is-after-a-run-ends-2026-12-24-8308-ide-sp6)).
+The Immediate window or the Project Explorer SHALL keep it if one of them had it. The windows a run hides SHALL come back without it (#8308).
+
+It SHALL be given back only when nothing in the IDE's window has it, and never in a way that brings the IDE to the front.
+A message box or an error box SHALL give it back to the control that had it (#8255).
+A break while a box is open over the IDE SHALL leave the keyboard with the box.
+
+#### Scenario: An error, End, and the fix
+- **GIVEN** a program started with F5 from a code window
+- **WHEN** it stops with a run-time error and the developer chooses End
+- **THEN** what they type next goes into that code window, where the caret was
+
+#### Scenario: Staying paused
+- **GIVEN** a paused program and an edit that brings up the reset prompt
+- **WHEN** the developer chooses Cancel
+- **THEN** the code window has the keyboard, with the caret where it was
+
+#### Scenario: Something else has the keyboard
+- **WHEN** a menu, a dialog or another control has taken the keyboard before it's given back
+- **THEN** it keeps it
+
 ### Requirement: F5 SHALL run a project through a run engine
 When F5 starts a project, the project runner SHALL claim the run and set the debugger up, and a run engine (`IRunEngine`)
 SHALL build the program and run it (#3412). The engine SHALL say first whether it runs the project, and no start SHALL

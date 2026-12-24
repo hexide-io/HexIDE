@@ -82,6 +82,45 @@ public class RunningFormShortcutTests
         finally { debug.Stop(); }
     }
 
+    // #8308: with the reset prompt open over the IDE, a break brought the IDE's window in front of it. That window can't take
+    // the keyboard while the prompt holds it, and the prompt had lost it.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_break_under_a_box_brings_the_box_forward(bool boxIsTheIdes)
+    {
+        await using var owned = new RealComposition();
+        _ = owned.Composition.Root;
+        var previous = Static.MainView;
+        var activation = new IdeActivationProbe();
+        var ide = ToolbarAutomationNameTests.ShowMainView(activation.Window);
+        Static.MainView = (MainView)ide.Content!;
+        Static.MainView.DataContext = owned.Composition.Root;
+        var floating = new Window();
+        var box = new Window();
+        var debug = (IDebugGate)owned.Engine.Debugger;
+        try
+        {
+            floating.Show();
+            _ = box.ShowDialog(boxIsTheIdes ? ide : floating);
+            Dispatcher.UIThread.RunJobs();
+            // As the prompt does to every window under it.
+            ide.IsEnabled = false;
+            WindowActivationTests.Active(box, false);
+            debug.Reset();
+            debug.Pause();
+            var paused = debug.OnStatementAsync(1, "Form1", null);
+            debug.State.Should().Be(DebugState.Paused);
+            Dispatcher.UIThread.RunJobs();
+
+            activation.Requests.Should().Be(0);
+            box.IsActive.Should().Be(boxIsTheIdes, "a box over a floating window isn't the IDE's to bring forward");
+            debug.Continue();
+            await paused;
+        }
+        finally { debug.Stop(); box.Close(); floating.Close(); ide.Close(); Static.MainView = previous; }
+    }
+
     [AvaloniaTheory]
     [InlineData("find")]
     [InlineData("immediate")]
