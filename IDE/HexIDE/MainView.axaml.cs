@@ -164,10 +164,28 @@ public partial class MainView : UserControl
         // Keep the command route attached while Dock removes the focused designer and lays out its successor.
         ++_focusRequest;
         _pendingFocus = null;
-        Focusable = true;
-        Focus();
+        HoldFocus();
         if (area.VisibleDockables?.LastOrDefault(tab => tab is not FormEditViewModel) is { } next)
             QueueDockableFocus(next);
+    }
+
+    /// <summary>
+    /// Takes the focus, and can take it only until the focus moves on. A click on a toolbar button, which declines the
+    /// focus, would otherwise give it to this view, and the button's command would have nothing to act on (#8293).
+    /// </summary>
+    internal void HoldFocus()
+    {
+        Focusable = true;
+        LostFocus -= NoLongerFocusable;
+        LostFocus += NoLongerFocusable;
+        Focus();
+    }
+
+    private void NoLongerFocusable(object? sender, FocusChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.Source, this)) return;
+        LostFocus -= NoLongerFocusable;
+        Focusable = false;
     }
 
     private void FocusDockable(IDockable dockable, bool reactivating)
