@@ -57,6 +57,21 @@ VB6 SP6 refuses an over-deep draw or paste without a visible message. HexIDE sho
 silent no-op reads as a broken tool. See [#5948](https://github.com/hexide-io/HexIDE/issues/5948) and
 [#5942](https://github.com/hexide-io/HexIDE/issues/5942).
 
+### Requirement: An opened form has the keyboard
+
+Opening a form's designer, or bringing back one that's open, SHALL give the form the keyboard, so that the commands for a
+form act on it without a click ([VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-vb6-ides-own-windows-designer-tab-dialog-keys-and-run-mode.md#where-the-keyboard-is-after-a-form-is-opened-from-the-project-window-2026-12-24-8390-ide-sp6), #8390).
+
+#### Scenario: A form opened from the Project window
+- **WHEN** a form is opened by a double-click on its row in the Project window
+- **THEN** the form has the keyboard, and Ctrl+E opens the Menu Editor
+- **AND** Ctrl+Z undoes a resize of the form
+
+#### Scenario: A form brought back from the Project window
+- **GIVEN** a large form whose designer is open and scrolled, with a code window in front
+- **WHEN** the form's row is double-clicked
+- **THEN** the form has the keyboard and is scrolled as it was
+
 ### Requirement: The designer during a run
 
 The IDE SHALL shut out designer tabs and design tools throughout an in-box run, running or paused. It SHALL
