@@ -49,7 +49,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
     {
         this.services = services;
         programHost = services.Host;
-        this.debugController = debugController ?? new DebugController();
+        this.debugController = debugController ?? new DebugController { BreakKeyDown = OperatingSystem.IsWindows() ? BreakKey.IsDown : null };
         Program = new InterpreterRunningProgram();
         // A running program's CommonDialog shows the IDE's own dialogs (#1084), whichever window the form runs in.
         HostDialogs.File = fileDialog = programHost.FileDialog;
