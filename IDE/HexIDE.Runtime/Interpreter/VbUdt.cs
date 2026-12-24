@@ -137,7 +137,10 @@ public sealed class VbUdt
     /// </summary>
     public bool TrySet(string field, Vb6Value value, ParserRuleContext? ctx = null)
     {
-        if (!fields.ContainsKey(field)) return false;
+        if (!fields.TryGetValue(field, out var held)) return false;
+        // A Variant field holding an array one of whose elements a call holds: 10, as for a variable (measured, #8197).
+        if (held.Value is VBArray { ByRefLockCount: > 0 } && IsVariantField(field))
+            throw new VBRunTimeException(ctx, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
         if (typedFields.TryGetValue(field, out var declared))
             value = VbNumeric.CoerceOnStore(value, declared, ctx);
         if (FixedStringWidthOf(field) is { } width)
@@ -147,6 +150,10 @@ public sealed class VbUdt
         fields[field] = value;
         return true;
     }
+
+    /// <summary>Whether a Variant field holds an array that a running call has an element of, which keeps the record as it is.</summary>
+    internal bool HoldsLockedVariantArray =>
+        variantFields.Any(name => fields[name].Value is VBArray { ByRefLockCount: > 0 });
 
     /// <summary>Whether the Type has a field of this name.</summary>
     public bool Has(string field) => fields.ContainsKey(field);

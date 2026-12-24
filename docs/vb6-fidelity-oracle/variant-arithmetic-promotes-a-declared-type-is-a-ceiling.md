@@ -39,3 +39,18 @@ Two consequences for any implementation:
 
 `CStr(6000000000#)` is **`6000000000`**, not `6E+09`. VB6 does not switch a Double of that magnitude to
 scientific notation. Recorded because a test was briefly written against the invented form.
+
+### Not, a numeric String and a Decimal with a Date (2026-12-23, #8130, `/make`, native and p-code, SP6)
+
+**The probe.** Rows from the same 900 random expressions, where a result's type shows as an overflow or in which `Case` runs. Both builds logged the same.
+
+| Statement | VB6 |
+|---|---|
+| `(Not i) + 32000 + 32000`, `i` an Integer 10 | error 6: `Not i` is a typed Integer |
+| `(Not l) * 20000 * 2`, `l` a Long 70000 | error 6 |
+| `Select Case "10" / d`, `d` a Double 5.5, `Case Is < "9"` | the Case: `"10" / d` is a typed Double |
+| `Select Case CDbl(i) / t`, `t` a String "10", `Case Is < "9"` | the Case |
+| `Select Case (k.Count + "10") = 0.1`, `k` a Collection, `Case Is > "9"` | the Case |
+| `(vx - l) * w`, `vx` a Variant holding a Decimal, `w` a Date | a Decimal |
+
+`And`, `Or`, `Xor`, unary minus and `^` weren't in the set ([#8130](https://github.com/hexide-io/HexIDE/issues/8130)).

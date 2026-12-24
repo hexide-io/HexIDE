@@ -37,7 +37,7 @@ caller's array instead. The copy shares the objects the original holds, and each
 #873's rounds measured (the copy is dynamic and can be ReDimmed; it copies every dimension; `GA(v As Variant)` reaches
 the caller's array and its fixedness; an untyped parameter ReDims by the Variant rule), that is the whole of #970.
 
-**HexIDE, after #970.** Every row above matches, except the store through two subscripts, which is still refused.
+**HexIDE, after #970.** Every row above matches, the store through two subscripts since #1476.
 - **The copy.** `BasicInterpreter.CopyForStore` copies an array level by level, each element as a store copies it, and
   makes the copy dynamic. It's applied at a Let, a field write, an element Let, a ByVal argument and a For Each
   variable; a Function's return is a Let into its name. An element Let copying is also what keeps `v(1) = v` from
@@ -48,10 +48,10 @@ the caller's array and its fixedness; an untyped parameter ReDims by the Variant
   returns is released at the end of the caller's statement, after whatever stored it has taken its copy. At `End Sub`
   the scalar locals go before the arrays, as below.
 - **Where a reference is left uncounted**, the error is towards a late Terminate, never an early one: `Erase` of a
-  fixed Variant array doesn't release the objects in it (#7929), and a module-level array's objects wait for the end of the
-  program, as before. A `ReDim` releases them since #8106.
+  fixed Variant array doesn't release the objects in it (#7929, measured below), and a module-level array's objects wait for the end of
+  the program, as before. A `ReDim` releases them since #8106.
 - **A ByRef `v As Variant` given an array** shares the caller's slot, as an untyped `v` does. Given a typed scalar it
-  still gets a copy, because that case is not measured.
+  shares that slot too, since #1001 measured it (below).
 - **An untyped or Variant parameter's ReDim** takes the Variant rule, read from the parameter rather than the shared
   slot, whose type and fixedness stay the caller's.
 - **A fixed array given an array** is "Can't assign to array" named directly, raised as the statement runs, and 13
@@ -108,3 +108,26 @@ constant not permitted" (measured), and is #1003.
 **HexIDE, after the review.** Every row above is pinned. A For Each that runs out empties its variable and releases
 what it held; `End Sub` releases scalar locals before arrays. The ByRef `As Variant` scalar is #1001's, apart from #970.
 
+### When ReDim and Erase let an array's objects go (2026-12-23, #7929, `/make`, native and p-code, SP6)
+
+**The question.** Does an object held only by an array go when the array is thrown away, or later?
+
+**The probe.** `Foo`'s `Class_Terminate` writes a line to the log, and so does the statement after each `ReDim` or `Erase`. Both builds logged the same.
+
+| The array holding the object, and what happens to it | `Class_Terminate` runs |
+|---|---|
+| `Dim a() As Foo`, `ReDim a(0)` again | in the `ReDim` |
+| `ReDim Preserve a(0)`, with two elements before | in the `ReDim`, for the element dropped. The other goes as the procedure ends |
+| `Dim v() As Variant`, `ReDim v(2)` | in the `ReDim` |
+| an array held in a Variant, `ReDim v(0)` again | in the `ReDim` |
+| an array of a Type with a `Foo` field, `ReDim r(0)` again | in the `ReDim` |
+| `Dim v(0) As Variant`, `Erase v` | in the `Erase`, and `v(0)` is Empty |
+| `Dim o(0) As Object`, `Erase o` | in the `Erase` |
+| `v = a`, then `ReDim a(0)` | when `v` is emptied: the copy still held it |
+| a local array of two, as the procedure ends | element 0, then element 1 |
+
+So `ReDim` and `Erase` release what they throw away before the next statement runs. An object goes when its last reference
+does, whatever kind of array held it.
+
+HexIDE releases on `ReDim Preserve`, on `Erase` of an Object array and as a procedure ends. After a plain `ReDim`, or `Erase` of a
+fixed Variant array, `Class_Terminate` never ran, not even when the program ended ([#7929](https://github.com/hexide-io/HexIDE/issues/7929)).

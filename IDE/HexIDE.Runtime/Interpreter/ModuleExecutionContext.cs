@@ -39,8 +39,9 @@ public class ModuleExecutionContext
             }
 
             // A variable holding an array one of whose elements a running call holds ByRef is locked: `d = e`, and `v = 5` for a
-            // Variant holding the array, raise 10 and leave it as it was (measured, #1455).
-            if (state.HasRefSlots && state[loc].Value is VBArray { IsLocked: true })
+            // Variant holding the array, raise 10 and leave it as it was (measured, #1455). So does replacing a whole record whose
+            // Variant field holds the array (measured, #8197).
+            if (state.HasRefSlots && state[loc].Value is VBArray { IsLocked: true } or VbUdt { HoldsLockedVariantArray: true })
                 throw new VBRunTimeException(ctx, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
             if (state.DeclaredTypeOf(loc) is { } declared)
                 value = VbNumeric.CoerceOnDeclaredStore(value, declared, ctx);

@@ -157,6 +157,8 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
 
     protected abstract Control InstantiateInternal(ComponentInstance instance);
 
+    internal virtual Control InstantiateInternalForRun(ComponentInstance instance) => InstantiateInternal(instance);
+
     /// <summary>
     /// The control the designer draws, where VB6's designer draws a control differently from the running one: a Dropdown
     /// List shows its name in its box (#1604). Otherwise the running control.
@@ -166,7 +168,7 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
     public Control Instantiate(ComponentInstance instance) => ApplyInstanceProperties(instance, InstantiateInternal(instance));
 
     internal Control InstantiateForRun(ComponentInstance instance) =>
-        ApplyInstanceProperties(instance, InstantiateInternal(instance), forRun: true);
+        ApplyInstanceProperties(instance, InstantiateInternalForRun(instance), forRun: true);
 
     internal static Control ApplyInstanceProperties(ComponentInstance instance, Control control, bool forRun = false)
     {
