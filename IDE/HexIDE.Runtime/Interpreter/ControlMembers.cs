@@ -345,6 +345,10 @@ internal static class ControlMembers
 
         foreach (var prop in props.ToArray())
         {
+            // Shape's appearance stores see Null as Type mismatch through Object (#8351).
+            if (control is VBShape && value.IsNull && ExpressionExecutor.IsLateBoundMemberRead(variable)
+                && ShapeMembers.IsAppearanceProperty(prop))
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
             if (AvaloniaInteroperability.TrySet(control, prop, value))
                 return true;
         }

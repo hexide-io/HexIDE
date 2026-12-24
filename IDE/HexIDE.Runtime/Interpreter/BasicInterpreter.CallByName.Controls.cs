@@ -13,7 +13,21 @@ public partial class BasicInterpreter
     private async Task<Vb6Value> CallControlByName(Vb6Value receiver, string name, long kind, IReadOnlyList<CallArg> callArgs,
         Stack<List<Vb6Value>>? callerFrames)
     {
-        if (kind is not (1 or 2 or 3 or 4 or 8))
+        var shapeAppearance = receiver.Value is VBShape && ShapeMembers.IsAppearanceProperty(name);
+        if (shapeAppearance)
+        {
+            // The plain-value row (1) of the intrinsic CallByName oracle (#7569).
+            var count = callArgs.Count - 3;
+            if (count == 0 && kind is 4 or 8)
+                throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportNamedArguments);
+            if (kind is not (2 or 3 or 4))
+                throw CallByNameMissingMember();
+            if (count > (kind == 4 ? 1 : 0))
+                throw new VBRunTimeException(VBStandardError.NeedPropertyArrayIndex);
+            if (kind == 4 && callArgs[3].Value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form })
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        }
+        else if (kind is not (1 or 2 or 3 or 4 or 8))
             throw new NotImplementedException("CallByName call-type combination is not implemented (#4520)");
         var args = new List<Vb6Value>();
         for (var i = 3; i < callArgs.Count; i++) args.Add(callArgs[i].Value);
@@ -81,7 +95,7 @@ public partial class BasicInterpreter
         }
         // The measured Label read is of Tag, with VbGet or 3 (#7539, #7624).
         var labelTag = control is VBLabel && kind is 2 or 3 && args.Count == 0 && name.Equals("Tag", StringComparison.OrdinalIgnoreCase);
-        if (control is not (VBTextBox or VBListBox or VBComboBox or VBPictureBox or VBCommonDialog) && !labelTag)
+        if (control is not (VBTextBox or VBListBox or VBComboBox or VBPictureBox or VBCommonDialog) && !labelTag && !shapeAppearance)
             throw new NotImplementedException("CallByName on this control is not implemented (#4520)");
         receiver = new Vb6Value(control).ViewedAs("Object");
         if (name.Length == 0)
