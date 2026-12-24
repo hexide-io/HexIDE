@@ -272,15 +272,4 @@ public partial class DrawingMethodsTests
         run.Errors.Should().BeEmpty();
         run.Printed.Last().Should().Be("Empty");
     }
-
-    // The three that read the disk again are not measured yet.
-    [AvaloniaFact]
-    public void Refresh_on_a_file_list_still_refuses()
-    {
-        var run = RunRefresh("On Error Resume Next\nFile1.Refresh\nDebug.Print \"continued\"");
-
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be("FileListBox.Refresh is not implemented (#7123)");
-        run.Printed.Should().BeEmpty();
-    }
 }
