@@ -56,6 +56,9 @@ public sealed class FormControls : ICSharpAsyncProxy
 
     public int Count => controls.Count;
 
+    /// <summary>The controls as a program sees them: <c>Controls(i)</c> and For Each.</summary>
+    internal IReadOnlyList<Control> InControlsOrder => controls;
+
     /// <summary>The loader's traversal order for tab order, ambient events and other runtime services.</summary>
     internal IReadOnlyList<Control> All => fileOrder;
 
