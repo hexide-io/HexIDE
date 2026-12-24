@@ -1377,6 +1377,15 @@ different result rather than reporting a problem.
 - **WHEN** a value outside a declared numeric type's range is assigned to a variable of that type
 - **THEN** an overflow error is raised
 
+#### Scenario: A String is stored in a Currency
+- **WHEN** a plain decimal String is assigned to a Currency target ([#7985](https://github.com/hexide-io/HexIDE/issues/7985))
+- **THEN** the store preserves the decimal digits and rounds to four places, ties to even, as `CCur` does
+- **AND** both Currency endpoints can be stored and a value outside the rounded range raises error 6
+
+#### Scenario: A hexadecimal or octal String is stored in an Integer
+- **WHEN** a hexadecimal or octal String within unsigned 16-bit range is assigned to an Integer target ([#7985](https://github.com/hexide-io/HexIDE/issues/7985))
+- **THEN** the store reads it as a signed 16-bit Integer, so `"&HFFFF"` and `"&O177777"` both store -1
+
 #### Scenario: Arithmetic at the edge of the Date range
 - **WHEN** addition involving a Date held in a Variant, or subtraction of a number from such a Date, produces a finite serial outside the Date range
 - **THEN** the interpreter returns the serial as a Double
