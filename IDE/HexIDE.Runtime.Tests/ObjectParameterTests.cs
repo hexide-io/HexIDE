@@ -50,7 +50,7 @@ public class ObjectParameterTests : BaseVBTestFixture
         string[] calls = ["BO v", "RO (v)", "BK v", "RK (v)", "BO FV(v)", "RO FV(v)", "RK FV(v)", "BO c(1)", "RO c(1)", "RK c(1)"];
         await Ran(given + "\n" + string.Concat(calls.Select(call => $"Err.Clear\n{call}\nDebug.Print Err.Number\n")) + "Err.Clear");
 
-        AssertDebugLog([.. calls.Select(_ => new Vb6Value(424))]);
+        AssertDebugLog([.. calls.Select(_ => new Vb6Value(424L))]);
     }
 
     [Theory]
