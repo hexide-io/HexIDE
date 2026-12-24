@@ -679,6 +679,7 @@ added afterwards.
 - [Implements, and interface-typed variables (2026-09-02, #186)](implements-and-interface-typed-variables.md#implements-and-interface-typed-variables-2026-09-02-186)
 - [An interface reference held in an Object, a Variant or a Collection (2026-12-22, #7865, `/make`, native and p-code, SP6)](implements-and-interface-typed-variables.md#an-interface-reference-held-in-an-object-a-variant-or-a-collection-2026-12-22-7865-make-native-and-p-code-sp6)
 - [An interface in a field, an array, a parameter and a UserControl (2026-12-24, #7580, #7865, `/make`, native and p-code, SP6)](implements-and-interface-typed-variables.md#an-interface-in-a-field-an-array-a-parameter-and-a-usercontrol-2026-12-24-7580-7865-make-native-and-p-code-sp6)
+- [A `ByRef` parameter As an interface, given a variable declared otherwise (2026-12-24, #8422, `/make`, native and p-code, SP6)](implements-and-interface-typed-variables.md#a-byref-parameter-as-an-interface-given-a-variable-declared-otherwise-2026-12-24-8422-make-native-and-p-code-sp6)
 - [Static locals (2026-09-02)](static-locals.md#static-locals-2026-09-02)
 - [Omitted optional arguments, and string operands to numeric intrinsics (2026-09-02)](omitted-optional-arguments-and-string-operands-to-numeric-intrinsics.md#omitted-optional-arguments-and-string-operands-to-numeric-intrinsics-2026-09-02)
 - [Line continuations and statement separators (2026-09-02)](line-continuations-and-statement-separators.md#line-continuations-and-statement-separators-2026-09-02)

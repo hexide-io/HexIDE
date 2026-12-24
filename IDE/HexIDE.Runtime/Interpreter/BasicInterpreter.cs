@@ -3198,6 +3198,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     private static Vb6Value.ValueType? DeclaredSlotType(ParamInfo p) =>
         p.DeclaredType is { } dt && VbNumeric.IsDeclarableScalar(dt) ? dt : null;
 
+    // A parameter that shares its caller's variable finds its members as it's declared itself: `Render(s As IShape)`, given a variable
+    // As Square, calls IShape's (measured).
+    private void ReadAsDeclared(ParamInfo p, ExecutionEnvironment callee, int slot)
+    {
+        if (!p.IsArray && p.TypeName is { } type && ProjectClass(type) is { } declared
+            && !string.Equals(ExecutionContext.State.DeclaredViewOf(slot), declared, StringComparison.OrdinalIgnoreCase))
+            callee.SetByRefReceiverView(p.Name, declared);
+    }
+
     // The generic receiver's declaration decides member reads on parameters and Function results (#7539).
     private static string? GenericReceiverView(string? name) => name?.ToUpperInvariant() switch
     {
@@ -3206,15 +3215,22 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         _ => null,
     };
 
+    // The project's class or form that a type's name stands for, with or without the project's own before it.
+    private string? ProjectClass(string name)
+    {
+        var dot = name.IndexOf('.');
+        var projectType = dot >= 0 && name.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase)
+            ? name[(dot + 1)..] : name;
+        return Modules.TryGet(projectType, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form
+            ? module.Name : null;
+    }
+
     internal string? DeclaredReceiverView(string? name)
     {
         if (name is null)
             return null;
-        var dot = name.IndexOf('.');
-        var projectType = dot >= 0 && name.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase)
-            ? name[(dot + 1)..] : name;
-        if (Modules.TryGet(projectType, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form)
-            return module.Name;
+        if (ProjectClass(name) is { } own)
+            return own;
         var intrinsicName = name.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) ? name[3..] : name;
         return GenericReceiverView(name) ?? (ControlObjectType.IsIntrinsic(intrinsicName) ? intrinsicName : ControlClassFor(name));
     }
@@ -3348,14 +3364,18 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     && (byRefType is null || byRefType == Vb6Value.ValueType.EmptyVariant
                         || byRefType == (arrayField is not null ? arg.Value.Type : target.DeclaredType));
                 if (aliasable)
+                {
                     callee.DefineVariable(p.Name, arg.Location!.Value);            // ByRef: share the caller's slot
                                                                                    // (NOT counted — the caller's slot already holds the ref)
+                    ReadAsDeclared(p, callee, arg.Location.Value);
+                }
                 else if (refAliasable)
                 {
                     var state = ExecutionContext.State;
                     var slot = state.AllocRef(target!, callee);
                     refSlots.Add(slot);
                     callee.DefineVariable(p.Name, slot);
+                    ReadAsDeclared(p, callee, slot);
                     if (arrayField is not null)
                     {
                         state.MarkDeclaredArray(slot);

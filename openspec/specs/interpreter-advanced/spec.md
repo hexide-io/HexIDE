@@ -168,6 +168,11 @@ registry as execution reaches them, and SHALL NOT depend on any resolution perfo
 - **AND** a module qualifier selects the named module and checks visibility
 - **AND** nested Types resolve their fields from their own declaring modules
 
+#### Scenario: A ByRef parameter's type differs from its caller's variable's
+- **WHEN** a `ByRef` parameter declared as a class or an interface of the project is given a variable, an array's element or a `Type`'s field declared as something else
+- **THEN** its members SHALL be found through the parameter's own type, as a `ByVal` parameter's are
+- **AND** the caller's variable SHALL read as it's declared, during the call and after it
+
 #### Scenario: Code reads an Enum-qualified member
 - **WHEN** a standard module, class or form reads a member through its Enum name in a procedure, Const or array bound
 - **THEN** the interpreter SHALL use the Enum visible from that code's module
