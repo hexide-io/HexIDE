@@ -72,5 +72,32 @@ True again, whatever it was set to before. Every row was read with the form load
 - **An option button reads the stop its group allows it,** worked out when it is read, so a form loaded and not yet
   shown reads as VB6's does. Selecting one makes it its group's stop again.
 - **Not measured:**
-  - the TabIndex a control array element loaded at run time takes;
+  - the TabIndex a control array element loaded at run time takes (measured since: it's last, see the next section);
   - a UserControl's TabIndex, which HexIDE doesn't bind yet.
+
+### A Toolbar and a TreeView in the order, and an element loaded at run time (2026-12-22, `/make`, native and p-code, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. A form holds a TreeView `Tvw`, a Toolbar `Bar1`, three TextBoxes, one of them the control array
+element `Text3(0)`, and a CommandButton, with `TabIndex` 0 to 5 in its `.frm`. The rows ran in order, each from where the one
+before left off. No assignment raised an error.
+
+| Statement | Tvw | Text1 | Bar1 | Text2 | Text3(0) | Command1 | Text3(1) |
+|---|---|---|---|---|---|---|---|
+| as saved | 0 | 1 | 2 | 3 | 4 | 5 |  |
+| `Text2.TabIndex = Text2.TabIndex` | 0 | 1 | 2 | 3 | 4 | 5 |  |
+| `Text2.TabIndex = 1` | 0 | 2 | 3 | 1 | 4 | 5 |  |
+| `Load Text3(1)` | 0 | 2 | 3 | 1 | 4 | 5 | 6 |
+| `Text3(1).TabIndex = Text3(1).TabIndex` | 0 | 2 | 3 | 1 | 4 | 5 | 6 |
+| `Command1.TabIndex = 0` | 1 | 3 | 4 | 2 | 5 | 0 | 6 |
+| `Command1.TabIndex = 99` | 0 | 2 | 3 | 1 | 4 | 6 | 5 |
+| `Bar1.TabIndex = 0` | 1 | 3 | 0 | 2 | 4 | 6 | 5 |
+| `Unload Text3(1)` | 1 | 3 | 0 | 2 | 4 | 5 |  |
+
+- **A Toolbar and a TreeView each take a place like any other control.** The controls round them count them, and setting a
+  Toolbar's `TabIndex` moves it.
+- **`Load` puts the new element last:** 6, one past the highest.
+- **`Unload` closes the gap** it leaves.
+- Assigning a control its own `TabIndex` changes nothing, and 99 is the last place, as the table above has it.
+
+**Not measured:** whether Tab stops at the Toolbar; loading into an array when a number in the order is missing; the other
+Common Controls.

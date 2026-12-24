@@ -448,6 +448,37 @@ public static class VbDiagnosticsProvider
     private sealed class StatementErrorStrategy : DefaultErrorStrategy
     {
         private int lastRecoveryIndex = -1;
+        private HashSet<VisualBasic6Parser.ForNextStmtContext>? incompleteIndexedLoops;
+
+        public override IToken RecoverInline(Parser recognizer)
+        {
+            // Let the missing upper bound recover at the line break inside the loop. Unwinding the For here
+            // would leave its Next and the rest of the procedure outside their blocks (#7884).
+            if (recognizer.Context is VisualBasic6Parser.ForNextStmtContext { indexedCounter: not null } loop)
+            {
+                if (recognizer.CurrentToken.Type == VisualBasic6Lexer.NEWLINE
+                    && recognizer.TokenStream.LT(-1).Type == VisualBasic6Lexer.TO)
+                {
+                    (incompleteIndexedLoops ??= []).Add(loop);
+                    BeginErrorCondition(recognizer);
+                    recognizer.NotifyErrorListeners(recognizer.CurrentToken, "mismatched input", null);
+                    return GetMissingSymbol(recognizer);
+                }
+                if (incompleteIndexedLoops?.Contains(loop) == true
+                    && recognizer.GetExpectedTokens().Contains(VisualBasic6Lexer.NEXT))
+                {
+                    var missingNext = GetMissingSymbol(recognizer);
+                    var separator = recognizer.TokenStream.LT(-1);
+                    if (separator.Type == VisualBasic6Lexer.WS)
+                        separator = recognizer.TokenStream.LT(-2);
+                    // The synthetic Next leaves the real separator to the enclosing block.
+                    if (separator.Type is VisualBasic6Lexer.NEWLINE or VisualBasic6Lexer.COLON)
+                        recognizer.TokenStream.Seek(separator.TokenIndex);
+                    return missingNext;
+                }
+            }
+            return base.RecoverInline(recognizer);
+        }
 
         public override void Recover(Parser recognizer, RecognitionException e)
         {

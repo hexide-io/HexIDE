@@ -71,3 +71,21 @@ What it still does not do:
   the same two pairs wrong for any Double operand, which is #230.
 - **A String compared to a number** is #211.
 
+## A number stored from text (2026-12-23, #7985)
+
+Does a store read text as the conversion function does? 972 Strings, random decimals, exponents, hexadecimal and octal, were each stored
+in a Currency and an Integer and given to `CCur` and `CInt`, as native code and p-code on SP6. **The store and the function agreed on all
+972, and so did the two builds.**
+
+| Stored | VB6 |
+|---|---|
+| `c = "0.12345"`, `c = "0.00015"` | 0.1234, 0.0002: four places, ties to even |
+| `c = "123456789012345.6789"` | every digit |
+| `c = "922337203685477.5807"`, `"922337203685477.5808"` | the largest Currency, and 6 |
+| `i = "&HFFFF"`, `i = "&O177777"`, `i = "&H8000"` | -1, -1, -32768 |
+| `i = "&H10000"` | 6 |
+| `i = "&H100000001"`, `i = "&H10000FFFF"` | 1 and -1: wider than 32 bits, the low 16 bits |
+
+**Measured, with no rule offered (#8234).** A hexadecimal String wider than 32 bits keeps its low 16 bits in an Integer, up to 12 digits,
+and is 13 past that. An octal one becomes 13 between 12 and 15 digits, with no limit in bits that fits both. `"&5"`, an `&` and digits, is
+octal.

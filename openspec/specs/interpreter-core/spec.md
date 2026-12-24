@@ -1377,6 +1377,15 @@ different result rather than reporting a problem.
 - **WHEN** a value outside a declared numeric type's range is assigned to a variable of that type
 - **THEN** an overflow error is raised
 
+#### Scenario: A String is stored in a Currency
+- **WHEN** a plain decimal String is assigned to a Currency target ([#7985](https://github.com/hexide-io/HexIDE/issues/7985))
+- **THEN** the store preserves the decimal digits and rounds to four places, ties to even, as `CCur` does
+- **AND** both Currency endpoints can be stored and a value outside the rounded range raises error 6
+
+#### Scenario: A hexadecimal or octal String is stored in an Integer
+- **WHEN** a hexadecimal or octal String within unsigned 16-bit range is assigned to an Integer target ([#7985](https://github.com/hexide-io/HexIDE/issues/7985))
+- **THEN** the store reads it as a signed 16-bit Integer, so `"&HFFFF"` and `"&O177777"` both store -1
+
 #### Scenario: Arithmetic at the edge of the Date range
 - **WHEN** addition involving a Date held in a Variant, or subtraction of a number from such a Date, produces a finite serial outside the Date range
 - **THEN** the interpreter returns the serial as a Double
@@ -2139,6 +2148,46 @@ nested Type or fixed-length String fields as counters SHALL raise the not-implem
 
 - **WHEN** the loop runs with `t.n` declared as a Long field and counts from 1 to 3 with a bare `Next` or matching `Next t.n`
 - **THEN** the body reads 1, 2 and 3 from `t.n` and the field reads 4 after the loop
+
+### Requirement: An array element or a field reached through one as a For counter
+
+Both grammars SHALL accept counted `For` loops over an array element or an indexed Type-field path, with
+a bare or named `Next`, including a matching type character on a plain array. The interpreter SHALL
+step the storage selected by the `For` target. [VB6 SP6 measurements (#7884)](https://github.com/hexide-io/HexIDE/issues/7884)
+
+#### Scenario: A loop counts in an array element or a Type field
+- **WHEN** a loop from 1 to 3 counts in `k(1)`, `k(1, 2)`, `c.K(1)`, `a(1).N` or `a(1).K(2)`
+- **THEN** the selected storage reads 1, 2 and 3 in the body and 4 after the loop
+- **AND** an Integer array may be declared locally or at module scope, dimensioned with `ReDim`, or received `ByRef`
+- **AND** a Double element can count 1, 1.5 and 2 with `Step 0.5`, leaving 2.5, and a Variant element counts as a Variant
+
+#### Scenario: The header and Next each resolve the counter once
+- **WHEN** the index expression in `For k(i)` changes during the body
+- **THEN** `Next` reads, steps, stores and tests the element selected by the current value of `i`
+- **AND** p-code evaluates the index once in the header and once at each `Next`, regardless of the index written after `Next`
+
+#### Scenario: An invalid indexed For counter or a different array named by Next
+- **WHEN** the interpreter reaches an indexed `For` whose counter is an element of a variable-length String array or an array held in a Variant
+- **THEN** it raises “Type mismatch” or “Variable required - can't assign to this expression”, respectively
+- **AND** the String array reports “Type mismatch” before checking the subscript, even under `On Error Resume Next`
+- **AND** a nested `For` over the same plain array raises “For control variable already in use”
+- **AND** a named `Next` that specifies another plain array raises “Invalid Next control variable reference”
+
+#### Scenario: The header or Next selects an out-of-range element
+- **WHEN** the header selects an out-of-range subscript
+- **THEN** the interpreter raises error 9, and under `On Error GoTo` the handler takes control before the loop body
+- **AND** under `On Error Resume Next` the body runs once, and a subscript still out of range at `Next` raises 9 again and exits the loop
+- **AND** `Resume` after a fault at `Next` retries `Next` with the handler's changes
+
+#### Scenario: Next retries after an index fault in the header
+- **WHEN** an Integer array counter's header faults under `On Error Resume Next` and the body repairs the index
+- **THEN** the body runs once, `Next` steps the repaired element, and `Err.Number` stays 9
+- **AND** if the body installs a handler and the index faults again at `Next`, the handler can repair the index and `Resume` retries `Next` with the state left by the failed header
+
+#### Scenario: A single Next closes nested loops with array counters
+- **WHEN** a `Next` lists the counters of nested counted loops, including elements of plain arrays
+- **THEN** it closes each loop in order from inner to outer, checking only the array's name for an indexed counter
+- **AND** a comma within a subscript list belongs to that counter
 
 ### Requirement: A declaration's type character SHALL be its As clause
 A `Dim`, `Private`, `Public` or `Static` declaration, a parameter, or a Property Get written with `%`, `&`, `!`, `#`,
@@ -3325,15 +3374,26 @@ A converted ReturnType other than 1 SHALL raise error 5, including the legacy ha
 
 The runtime SHALL reproduce Error Variant construction, inspection, conversions, comparisons,
 display and refusals measured in [#2520](https://github.com/hexide-io/HexIDE/issues/2520)
-and [#2613](https://github.com/hexide-io/HexIDE/pull/2613). It SHALL report VarType 10
+and [#2613](https://github.com/hexide-io/HexIDE/pull/2613), and the stores and CVDate conversion
+measured for [#7827](https://github.com/hexide-io/HexIDE/pull/7811). It SHALL report VarType 10
 and TypeName "Error". Missing SHALL remain a separate omitted-argument sentinel with its
-existing measured behaviour. Unmeasured Error conversions and declared stores SHALL refuse
-as not implemented.
+existing measured behaviour.
 
 #### Scenario: Explicit conversion differs from an implicit store
 - **WHEN** a Variant holds CVErr(5)
 - **THEN** CLng returns Long 5 and CStr returns "Error 5"
-- **AND** assigning it to a Long or String raises error 13 without changing the destination
+- **AND** storing it in a declared scalar variable, array element, Type field, ByVal parameter or function result raises error 13 before the store takes effect
+- **AND** a Variant variable, array element or ByVal parameter keeps the Error value
+
+#### Scenario: An Error value given to a control or a form
+- **WHEN** a program assigns CVErr(5) to a property that holds a number, text, a Boolean, a colour or a choice, early or late bound, or passes it to Move
+- **THEN** it raises error 13, and the property, position and size stay as they were (#7827)
+- **AND** a picture property given one refuses as not implemented
+
+#### Scenario: Move checks every argument first
+- **WHEN** a control's Move is given an Error value or text that isn't a number in any place, or Null as Top, Width or Height
+- **THEN** it raises error 13 and nothing moves (#7827)
+- **AND** a value past a Long in twips raises 6, and a negative width or height 5, with nothing moved
 
 #### Scenario: Constructing an Error value
 - **WHEN** CVErr receives 1.5 or 2.5
@@ -3343,7 +3403,7 @@ as not implemented.
 #### Scenario: The follow-up explicit conversions
 - **WHEN** a Variant holds CVErr(5)
 - **THEN** CBool, CByte, CSng and CCur return True, Byte 5, Single 5 and Currency 5
-- **AND** CDec and CDate raise error 13
+- **AND** CDec, CDate and CVDate raise error 13
 
 #### Scenario: An Error selector compared with a number
 - **WHEN** a Variant holding CVErr(5) reaches Case 5 under On Error Resume Next
@@ -5793,16 +5853,52 @@ as one control in the form's Controls collection. [#7310](https://github.com/hex
 - **WHEN** array elements on the same edge have tied saved positions, or an ordinary form has an aligned PictureBox or a control outside the array on the array's edge
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration
 
-#### Scenario: Refuse a Toolbar array re-show on a shared edge
+#### Scenario: Refuse an MDI Toolbar array re-show on a shared edge
 
-- **WHEN** the program re-shows a hidden element that shares its edge with a visible bar on an ordinary form
+- **WHEN** the program re-shows a hidden element that shares its edge with a visible bar on an MDI form
 - **THEN** the runtime SHALL refuse at the assignment and name the shape
-- **AND** the existing MDI shared-edge re-show refusal SHALL apply to Toolbar arrays on MDI forms
 
-#### Scenario: Refuse dynamic loading of a Toolbar array element
+### Requirement: Load SHALL add an element to a Toolbar array on an ordinary form
 
-- **WHEN** the program uses Load to add a Toolbar array element at a new index
-- **THEN** the runtime SHALL refuse before creating it, naming [#7400](https://github.com/hexide-io/HexIDE/issues/7400)
+On an ordinary form's top or bottom edge, each newly loaded Toolbar array element SHALL go outside the elements already on
+that edge ([#7400](https://github.com/hexide-io/HexIDE/issues/7400)). Separate Toolbars on one edge aren't stacked yet
+([#7402](https://github.com/hexide-io/HexIDE/issues/7402)).
+
+#### Scenario: Hide and re-show an element of the stack
+
+- **WHEN** the program hides or re-shows an element
+- **THEN** the stack SHALL keep its order, with only visible elements taking space
+- **AND** the form's ScaleHeight SHALL stay the same
+- **AND** an all-visible bottom stack SHALL start at its saved Top positions and reflow as measured on visibility changes and client-height changes
+- **AND** a bottom stack with an element saved hidden SHALL close up at load
+
+#### Scenario: An element wraps its buttons
+
+- **WHEN** an element draws more than one row of buttons
+- **THEN** the elements SHALL stack using their drawing heights and refuse to re-show an element beside a visible one, until [#7817](https://github.com/hexide-io/HexIDE/issues/7817) applies VB6's rule
+
+#### Scenario: Two elements of an edge were hidden at once
+
+- **WHEN** the program has had two elements of one edge hidden at the same time, both shown before
+- **THEN** re-showing an element beside a visible one on that edge SHALL refuse, since VB6 can change the order there ([#7402](https://github.com/hexide-io/HexIDE/issues/7402))
+
+#### Scenario: Load and unload an aligned Toolbar array element
+
+- **WHEN** the program uses Load to add an element to a supported ordinary-form Toolbar array
+- **THEN** the new element SHALL start hidden with the template's size and saved buttons, at the end of the Controls collection
+- **AND** every other control's TabIndex SHALL be what it is without the Toolbar, until [#7880](https://github.com/hexide-io/HexIDE/issues/7880) gives a Toolbar its place in the tab order
+- **AND** Unload SHALL remove a loaded element and close the stack, or raise 362 if the element is saved in the .frm
+- **AND** unloading a loaded element SHALL release its ImageList bindings and declaring form event registration, including when its Click handler unloads it
+
+[VB6 SP6 Toolbar array Load](../../../docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md#load-of-new-elements-into-a-toolbar-array-on-an-ordinary-form-2026-12-22-7400-make-native-and-p-code-sp6).
+
+#### Scenario: Refuse to load a Toolbar element in an unmeasured configuration
+
+- **WHEN** the program uses Load to add an element to a Toolbar array outside an ordinary form or a supported top or bottom stack
+- **OR** the lowest saved element holds controls, has wrapped buttons or names an ImageList, HotImageList or DisabledImageList
+- **OR** the program has changed that element's properties, size or buttons, or moved a bar on its edge
+- **OR** a button of the template has a saved or assigned image, or its saved ImageList name did not resolve
+- **THEN** the runtime SHALL refuse before creating an element or moving any bars, citing #7400
 
 ### Requirement: A saved MDI WindowList menu lists shown children
 

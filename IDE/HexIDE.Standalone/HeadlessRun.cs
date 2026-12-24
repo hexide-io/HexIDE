@@ -86,9 +86,13 @@ internal static class HeadlessRun
 
     private static int RunProject(ProjectDefinition project, string? commandLine)
     {
-        AppBuilder.Configure<App>()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true })
-            .SetupWithoutStarting();
+        // Avalonia's stand-in for drawing reads every picture as one pixel (#8123), so it's only for a machine where Skia doesn't load.
+        // That's Linux without libfontconfig1, and this mode is for machines with nothing on them. Asked of the loader: a SkiaSharp
+        // object that failed to construct ends the process when it's finalized.
+        var draws = System.Runtime.InteropServices.NativeLibrary.TryLoad("libSkiaSharp", typeof(SkiaSharp.SKBitmap).Assembly, null, out _);
+        PanelPicture.SkiaMissing = !draws;
+        var app = AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = !draws });
+        (draws ? app.UseSkia() : app).SetupWithoutStarting();
         VBLoader.DefaultFormIcon = new WindowIcon(AssetLoader.Open(new Uri("avares://HexIDE.Runtime/form.ico")));
         var controller = new DebugController
         {

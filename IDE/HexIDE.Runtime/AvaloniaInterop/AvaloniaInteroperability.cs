@@ -535,6 +535,11 @@ public static class AvaloniaInteroperability
         // converting the reference itself would store a .NET type name as the caption. So it fails clearly instead
         // of answering wrong, for a Boolean property too: there it used to give a trappable 13, which On Error
         // Resume Next would step over. What VB6 does with each of these was not measured for this change.
+        // An Error value is 13 for every property that holds a value, and for Move's arguments (measured, #7827). It's asked first,
+        // because CBool would make it True. A picture is 424 or 13, by the binding, and stays refused below.
+        if (value.Type == Vb6Value.ValueType.Error && (type == typeof(string) || type == typeof(VBColor) || type.IsEnum || type.IsPrimitive
+                || ReferenceEquals(property, VBProperties.TagProperty)))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (!IsScalar(value))
             throw UnmeasuredAssignment(property, value);
 
