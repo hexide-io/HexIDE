@@ -1905,3 +1905,46 @@ CLSID_StdPicture (16 bytes), `lt` 0 0, a Long of the file's size, then the `.bmp
 
 **Not measured:** a saved icon, metafile or GIF; `Style = 1`; a picture chosen in the Properties window, though the save
 above shows that VB6 writes the same record it read.
+
+## Five OCX controls on an SSTab's pages (2026-12-22, #7529, `/make`, native and p-code, and IDE, SP6)
+
+**The question.** The sections above moved VB6's own controls between tabs. Do an UpDown, a FlatScrollBar, a DTPicker,
+an Animation and a ListView move with their page too?
+
+**The probe.** Three SSTabs of two tabs, each tab holding one of each and a TextBox, run on the Win10 guest's console on
+2026-12-22 (hexide-docs), as native code, as p-code and in the VB6 IDE. SSTab1 was saved on tab 0 and SSTab2 on tab 1.
+SSTab3 had no `Tab(n).Control(i)` lines at all. The program read every control's `Left`, `Visible`, `Enabled` and
+`TabStop` and its window's place in `Form_Load` and after Show, then set `Tab` to 1, 0, 1 and 0.
+
+**All five move exactly as the TextBox does:**
+
+| SSTab1 and SSTab2, a control on | `Left` | `Visible`, `Enabled` | Its window |
+|---|---|---|---|
+| the tab showing | its place, such as 330 | True, True | in view |
+| the other tab | 75000 less, such as -74670 | True, True | out of view, and still visible to Windows |
+
+- **`Visible` stays True on a hidden page.** Only the place changes.
+- **`TabStop` differs.** The TextBox's goes False on a hidden page, as measured above. An UpDown's, a DTPicker's, an
+  Animation's and a ListView's **stays True**. A FlatScrollBar has no `TabStop`: reading it is 438.
+- **In `Form_Load` every control's `Visible` is False,** and the places are already the page's.
+
+**SSTab3, with no `Control` lines:** its first page's controls moved with `Tab`, and the second page's never came into
+view.
+
+**The same form with no `ControlEnabled` or `Control(i).Enabled` lines** is where native code and p-code part from the
+IDE. The TextBox's `Left`, and the other five were with it in every row:
+
+| | SSTab1, page 0 | page 1 | SSTab2, page 0 | page 1 |
+|---|---|---|---|---|
+| saved showing | tab 0 | | | tab 1 |
+| EXE, shown | 1650 | -73350 | -73350 | **-73350** |
+| EXE, `Tab = 1` | -73350 | **-73350** | -73350 | **-73350** |
+| EXE, `Tab = 0` | 1650 | -73350 | **-73350** | **1650** |
+| IDE, shown | 1650 | -148350 | -148350 | 1650 |
+| IDE, `Tab = 1` | -73350 | **-73350** | -148350 | 1650 |
+| IDE, `Tab = 0` | 1650 | -73350 | **-73350** | -73350 |
+
+So without those lines a page can stay out of view on its own tab, in both. VB6 always writes them.
+
+**In the IDE, a TextBox on the page that wasn't showing at load** kept `TabStop` False once its page came into view. The
+EXE's went back to True.

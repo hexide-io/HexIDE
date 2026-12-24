@@ -69,6 +69,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // as VB6's Add Watch and Context column write it (measured, #4401).
     private string? ContextProcedure => procName is not null && Accessor is not null ? $"{procName}({Accessor})" : procName;
 
+    // The same for an error's place, which says that a module's own declarations are in none.
+    private string PlaceProcedure => ContextProcedure ?? "";
+
     // Whether a run-time error raised in this activation now would be trapped by it. Nothing is while its handler runs,
     // whatever On Error the handler has said since: the error goes to the caller (measured, #877).
     private bool Traps => errorMode != ErrorMode.None && !inHandler;
@@ -594,6 +597,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     throw;
                 retry = true;
                 i--;
+                continue;
+            }
+            catch (GoToSignal g) when (LabelsIn(context).ContainsKey(g.Label))
+            {
+                // A GoTo to a label of this block, from here or from a block inside it: on to that statement (#8047).
+                i = LabelsIn(context)[g.Label] - 1;
                 continue;
             }
             catch (GoToSignal g) when (ClosingLabelsOf(OwnerOf(context)).Contains(g.Label))
@@ -2101,7 +2110,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (hint.LONGLONGCHAR() is not null)
                     throw new NotImplementedException("A LongLong character on a With-relative For counter is unmeasured (#1548)");
                 var scalar = field.ScalarType;
-                if (scalar is null && field.UdtTypeName is { } enumName && interpreter.Enums.ContainsKey(enumName))
+                if (scalar is null && interpreter.ResolveFieldType(owner, field).IsEnum)
                     scalar = Vb6Value.ValueType.Long;
                 if (field.IsArray != indexed || scalar != BaseTypeMapper.Map(hint))
                     throw new VBCompileErrorException(ExpressionExecutor.TypeCharacterMismatch);
@@ -2110,7 +2119,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return default;
             if (i == members.Length - 1)
                 return (owner, field);
-            if (field.UdtTypeName is not { } nested || !interpreter.Types.TryGetValue(nested, out var nestedType))
+            if (interpreter.ResolveFieldType(owner, field).NestedType is not { } nestedType)
                 return default;
             if (field.IsArray != indexed)
                 return (owner, null);
@@ -2580,7 +2589,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     member.iCS_S_ProcedureOrArrayCall() is not null, refuseScalar, template: instance is null);
             return null;
         }
-        if (interpreter.TryResolveQualifier(leadName, out var qualifier) && qualifier.Module is { } module
+        if (interpreter.TryResolveQualifier(leadName, currentModule, out var qualifier) && qualifier.Module is { } module
             && module.PrePass.Procedures.TryGetValue(memberName, out var qualified)
             && (!qualified.IsPrivate || ReferenceEquals(module, currentModule)))
             return ProcedureIsNotArray(qualified, refuseScalar);
@@ -2753,7 +2762,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return await ConditionHolds(condition, statement);
             }
             // Located at the condition, where a halt stops (#955): the statement loop around it would say the statement's line.
-            catch (Exception ex) when (ErrorLocation.Note(ex, currentModule.Name, (condition as Antlr4.Runtime.ParserRuleContext ?? statement).Start.Line))
+            catch (Exception ex) when (ErrorPlace.Note(ex, currentModule.Name, (condition as Antlr4.Runtime.ParserRuleContext ?? statement).Start.Line, PlaceProcedure))
             {
                 throw;
             }
@@ -3111,6 +3120,57 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         && interpreter.ExecutionContext.TryInspectVariable(currentEnv, comboLead.GetText(), out var combo)
         && combo.Value is ImageComboModel or VBImageCombo;
 
+    /// <summary>
+    /// A picture given to the Picture or DragIcon of a PictureBox or an Image without Set, which VB6 takes as it does with Set
+    /// (measured, #5010, #7928). Any other Let of a picture reads its default member, the Handle.
+    /// </summary>
+    private async ValueTask<bool> TryLetPicture(VB6Parser.LetStmtContext context, Vb6Value value)
+    {
+        if (!(value.Value is PanelPicture or VBPictureBox or VBImage || value.Type == Vb6Value.ValueType.Object && value.Value is null)
+            || context.implicitCallStmt_InStmt().iCS_S_MembersCall() is not { } call || call.dictionaryCallStmt() is not null
+            || call.iCS_S_ProcedureOrArrayCall() is not null || Array.Exists(call.iCS_S_MemberCall(), MemberHasArgs))
+            return false;
+        var name = UdtFieldName(call.iCS_S_MemberCall()[^1]);
+        var picture = name.Equals("Picture", StringComparison.OrdinalIgnoreCase);
+        if (!picture && !name.Equals("DragIcon", StringComparison.OrdinalIgnoreCase))
+            return false;
+        var control = await ControlNamedBefore(call);
+        if (control is not (VBPictureBox or VBImage))
+            return false;
+        // Given another control, it takes that one's picture, its default member (measured).
+        if (value.Value is VBPictureBox or VBImage)
+            AvaloniaInteroperability.TryGet((Control)value.Value, VBProperties.PictureProperty, out value);
+        if (!picture)
+            return ControlDragIcon.TrySet(control, value);
+        VBProps.RefuseIfRemoved(control);
+        AvaloniaInteroperability.TrySet(control, VBProperties.PictureProperty, value, byReference: true);
+        return true;
+    }
+
+    // The control that the names before the last one lead to: a variable's, a With's, or a form's own or its variable's. A class, a Type or a form may
+    // have a Picture of its own, so nothing here is one of those, and a name that would run code to find out isn't followed.
+    private async ValueTask<Control?> ControlNamedBefore(VB6Parser.ICS_S_MembersCallContext call)
+    {
+        Vb6Value held;
+        if (call.iCS_S_VariableOrProcedureCall() is { } lead)
+        {
+            var name = lead.ambiguousIdentifier().CachedText();
+            if (lead.typeHint() is not null || lead.dictionaryCallStmt() is not null || !currentEnv.TryGetVariableLocation(name, out _))
+                return null;
+            (_, held) = await interpreter.ReadVariable(currentEnv, name);
+        }
+        else if (!withTargets.TryPeek(out held))
+            return null;
+        foreach (var member in call.iCS_S_MemberCall()[..^1])
+        {
+            var name = UdtFieldName(member);
+            if (held.Value is not VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form || !form.InstanceEnv.TryGetVariableLocation(name, out _))
+                return null;
+            (_, held) = await interpreter.ReadVariable(form.InstanceEnv, name);   // loads the form, as any use of its control does
+        }
+        return held.Value as Control;
+    }
+
     private async Task<bool> IsFormIconLet(VB6Parser.ImplicitCallStmt_InStmtContext target)
     {
         if (target.iCS_S_VariableOrProcedureCall() is { } bare)
@@ -3228,17 +3288,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             && UdtFieldName(pictureMember).ToLowerInvariant() is "picture" or "tabpicture"
             && interpreter.ExecutionContext.TryInspectVariable(currentEnv, pictureLead.GetText(), out var pictureTarget)
             && pictureTarget.Value is VBSSTab)
-            return value;
-
-        // Image.Picture takes the picture through Let, without its native default Handle (#5010).
-        if (value.Value is PanelPicture
-            && context.implicitCallStmt_InStmt().iCS_S_MembersCall() is { } imagePictureCall
-            && imagePictureCall.iCS_S_VariableOrProcedureCall() is { } imagePictureLead
-            && imagePictureCall.iCS_S_MemberCall() is [var imagePictureMember]
-            && !MemberHasArgs(imagePictureMember)
-            && UdtFieldName(imagePictureMember).Equals("Picture", StringComparison.OrdinalIgnoreCase)
-            && interpreter.ExecutionContext.TryInspectVariable(currentEnv, imagePictureLead.GetText(), out var imagePictureTarget)
-            && imagePictureTarget.Value is VBImage)
             return value;
 
         // BuddyControl is a Variant which accepts a control reference even through Let (#1093).
@@ -3482,7 +3531,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // Only whether there is one: a form's name is a variable, and asking must not make its instance (#822).
         return name is not null
             && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, name, out _)   // a same-named variable shadows the qualifier
-            && interpreter.TryResolveQualifier(name, out qualifier);
+            && interpreter.TryResolveQualifier(name, currentModule, out qualifier);
     }
 
     private bool TryResolveModuleReceiver(string? lead, VB6Parser.ICS_S_MemberCallContext[] members,
@@ -3498,7 +3547,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (qualifier.Kind != BasicInterpreter.QualifierKind.Project
             || members is not [{ } module, ..]
             || module.iCS_S_VariableOrProcedureCall() is not { } moduleName
-            || !interpreter.TryResolveQualifier(moduleName.GetText(), out qualifier)
+            || !interpreter.TryResolveQualifier(moduleName.GetText(), currentModule, out qualifier)
             || qualifier.Kind != BasicInterpreter.QualifierKind.Module)
             return false;
         firstMember = 1;
@@ -3647,6 +3696,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return default;
             if (context.implicitCallStmt_InStmt().iCS_S_MembersCall() is { } propertyTarget
                 && await TryStoreModuleMember(propertyTarget, value, false, context, propertiesOnly: true))
+                return default;
+            if (await TryLetPicture(context, value))
                 return default;
         }
         // A fresh object field is the Let target, before the right-hand object's default is read (E7, #3924).
@@ -4919,7 +4970,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         matched = await CaseTestMatches(subCond, value);
                         break;
                     }
-                    catch (Exception ex) when (condExpr.sC_CondExpr().Length == 1 && ErrorLocation.Note(ex, currentModule.Name, @case.Start.Line))
+                    catch (Exception ex) when (condExpr.sC_CondExpr().Length == 1 && ErrorPlace.Note(ex, currentModule.Name, @case.Start.Line, PlaceProcedure))
                     {
                         throw;
                     }
@@ -5138,6 +5189,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         if (selector.Type == Vb6Value.ValueType.Error && caseValue.Type == Vb6Value.ValueType.Error)
             return selector.TryCompareTo(caseValue);
+        if (ExpressionExecutor.PrepareNumericComparison(selector, caseValue) is { } numbers)
+            return numbers.Left.TryCompareTo(numbers.Right);
         var s = KindOf(selector);
         var c = KindOf(caseValue);
         if (s == CaseKind.Null || c == CaseKind.Null)
@@ -5266,7 +5319,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 if (id.Equals("Printer", StringComparison.OrdinalIgnoreCase)
                     && !interpreter.TryResolveProcedure(id, currentModule, out _, out _)
-                    && !interpreter.TryResolveQualifier(id, out _))
+                    && !interpreter.TryResolveQualifier(id, currentModule, out _))
                 {
                     interpreter.SelectPrinter(value);
                     return default;
@@ -5383,7 +5436,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     else if (leadPart.typeHint() is null && leadPart.dictionaryCallStmt() is null
                         && !currentModule.PrePass.RequireVariableDefinitions && !interpreter.SuppressImplicitDeclaration
                         && currentModule.PrePass.DefaultTypeOf(identifier) is null
-                        && !interpreter.TryResolveQualifier(identifier, out _)
+                        && !interpreter.TryResolveQualifier(identifier, currentModule, out _)
                         && !VbIntrinsicNames.IsIntrinsic(identifier) && !VbIntrinsicNames.IsBuiltInObject(identifier)
                         && interpreter.UnclaimedLibraryObject(identifier) is null)
                     {
@@ -5965,8 +6018,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
             }
 
-            void Store(Vb6Value next)
+            // What the variable held goes first, an object or each object of an array, so a Class_Terminate that reads the variable
+            // still finds it as it was (measured, #8106).
+            async Task Store(Vb6Value next)
             {
+                var held = fieldTarget is not null ? fieldTarget.Read()
+                    : interpreter.ExecutionContext.TryGetVariable(currentEnv, variableName, out var current) ? current : default;
+                await interpreter.ReleaseRef(held);
                 if (fieldTarget is not null) fieldTarget.Write(next);
                 else interpreter.ExecutionContext.TryUpdateVariable(currentEnv, variableName, next);
             }
@@ -6082,11 +6140,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (dimensions.Exists(d => d.Item2 < d.Item1))
             {
                 if (!variant)
-                    Store(NewArray());
+                    await Store(NewArray());
                 else if (!dimensions.Exists(d => d.Item2 == d.Item1 - 1))
                 {
                     // Emptied: a Variant to Empty, and a caller's declared array, shared by the parameter, to unallocated.
-                    Store(declaredArray ? NewArray() : Vb6Value.Variant);
+                    await Store(declaredArray ? NewArray() : Vb6Value.Variant);
                     throw new VBRunTimeException(context, VBStandardError.OutOfMemory);
                 }
                 throw new VBRunTimeException(context, VBStandardError.SubscriptOutOfRange);
@@ -6101,10 +6159,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             catch (VBRunTimeException e) when (e.Error.ErrNo == VBStandardError.OutOfMemory.ErrNo)
             {
-                Store(variant && !declaredArray ? Vb6Value.Variant : NewArray());
+                await Store(variant && !declaredArray ? Vb6Value.Variant : NewArray());
                 throw new VBRunTimeException(context, VBStandardError.OutOfMemory);
             }
-            Store(redimmed);
+            await Store(redimmed);
         }
 
         return ControlFlow.Nothing;
@@ -6317,7 +6375,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     if (interpreter.TryResolveType(typeName, currentModule, qualifier, out _))
                     {
                         // The type is resolved while allocating instance storage, never by the pre-pass (#3350).
-                        if (ownedSlots is null && currentModule?.PrePass.ObjectModule == true
+                        if (ownedSlots is null && currentModule.PrePass.ObjectModule
                             && subStmt.Parent?.Parent is VB6Parser.VariableStmtContext declaration
                             && declaration.visibility()?.PUBLIC() != null)
                             throw new VBCompileErrorException(PrePass.PublicMemberOfObjectModule);
@@ -6519,17 +6577,37 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// </summary>
     internal async Task HoistDeclaredLocals(ProcedureInfo proc)
     {
-        foreach (var constant in proc.DeclaredConsts)
-            ModuleLevelBounds.CheckProcedure(currentModule, proc, constant.valueStmt(), constant.Start.TokenIndex, inConst: true);
-        foreach (var local in proc.DeclaredLocals)
-            if (local.subscripts() is { } bounds)
-                ModuleLevelBounds.CheckProcedure(currentModule, proc, bounds, local.Start.TokenIndex, inConst: false);
-        // Consts first, in declaration order, because a Dim's bounds may name one (measured: `Const P = 2.5` then
-        // `Dim a(P)` is a(0 To 2)).
-        foreach (var constSub in proc.DeclaredConsts)
-            await DeclareLocalConst(constSub);
-        foreach (var subStmt in proc.DeclaredLocals)
-            await DeclareLocal(subStmt);
+        var line = 0;
+        try
+        {
+            foreach (var constant in proc.DeclaredConsts)
+            {
+                line = constant.Start.Line;
+                ModuleLevelBounds.CheckProcedure(currentModule, proc, constant.valueStmt(), constant.Start.TokenIndex, inConst: true);
+            }
+            foreach (var local in proc.DeclaredLocals)
+            {
+                line = local.Start.Line;
+                if (local.subscripts() is { } bounds)
+                    ModuleLevelBounds.CheckProcedure(currentModule, proc, bounds, local.Start.TokenIndex, inConst: false);
+            }
+            // Consts first, in declaration order, because a Dim's bounds may name one (measured: `Const P = 2.5` then
+            // `Dim a(P)` is a(0 To 2)).
+            foreach (var constSub in proc.DeclaredConsts)
+            {
+                line = constSub.Start.Line;
+                await DeclareLocalConst(constSub);
+            }
+            foreach (var subStmt in proc.DeclaredLocals)
+            {
+                line = subStmt.Start.Line;
+                await DeclareLocal(subStmt);
+            }
+        }
+        catch (Exception ex) when (ErrorPlace.NoteDeclaration(ex, currentModule.Name, line, PlaceProcedure))
+        {
+            throw;
+        }
     }
 
     /// <summary>
@@ -6614,11 +6692,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private static int ArrayBound(Vb6Value value) => value.Type == Vb6Value.ValueType.LongLong
         ? throw new NotImplementedException("A LongLong array bound is unmeasured (#1548)") : Subscript(value);
 
-    private async Task ResolveOwnTypeBoundsAhead(UdtTypeDef def, VB6Parser.VariableSubStmtContext variable)
+    private async Task ResolveOwnTypeBoundsAhead(UdtTypeDef def, VB6Parser.VariableSubStmtContext variable, int depth = 0)
     {
-        if ((!def.IsPrivate && currentModule.Kind != InterpreterModuleKind.Standard)
-            || !currentModule.PrePass.Types.Values.Contains(def)
-            || !def.Fields.Any(f => f.BoundSyntax != null && f.ResolvedBounds is null))
+        if (depth > 64 || (!def.IsPrivate && currentModule.Kind != InterpreterModuleKind.Standard)
+            || !currentModule.PrePass.Types.Values.Contains(def))
+            return;
+        // A Type in one of its fields may be waiting too (measured, #8021).
+        foreach (var field in def.Fields)
+            if (interpreter.ResolveFieldType(def, field).NestedType is { } nested)
+                await ResolveOwnTypeBoundsAhead(nested, variable, depth + 1);
+        if (!def.Fields.Any(f => f.BoundSyntax != null && f.ResolvedBounds is null))
             return;
         var type = currentModule.PrePass.DeclarationItems.OfType<VB6Parser.TypeStmtContext>()
             .First(t => currentModule.PrePass.Types[t.ambiguousIdentifier().CachedText()] == def);
@@ -6754,16 +6837,32 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitWithStmt(VB6Parser.WithStmtContext context)
     {
+        if (context.NEW() == null)
+            return await RunWith(context);
+        // Its own frame: the object goes at End With (#4599, #7121), and the statements of a single-line If share one.
+        stmtFrames.Push(new List<Vb6Value>());
+        try
+        {
+            return await RunWith(context);
+        }
+        finally
+        {
+            await interpreter.FlushFrame(stmtFrames.Pop());
+        }
+    }
+
+    private async Task<ControlFlow> RunWith(VB6Parser.WithStmtContext context)
+    {
         // Push the target so leading-dot members resolve against it, pop in finally.
         Vb6Value target;
         try
         {
-            // The With statement's temporary frame spans the block and releases its New target at End With (#4599).
-            // A form's With New lifetime is unmeasured, so it is refused rather than guessed at (#435).
+            // The With New lifetime of MDI forms and children is still unmeasured (#7121).
             if (context.NEW() != null
                 && context.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier()?.GetText() is { } newName
-                && interpreter.Modules.TryGet(newName, out var newDef) && newDef.Kind == InterpreterModuleKind.Form)
-                throw new NotImplementedException($"With New {newName} is not implemented: a form's With New lifetime is unmeasured (#7121)");
+                && interpreter.Modules.TryGet(newName, out var newDef) && newDef.Kind == InterpreterModuleKind.Form
+                && (newDef.IsMdiForm || interpreter.Forms?.IsMdiChild(newDef) == true))
+                throw new NotImplementedException($"With New {newName} is not implemented: its MDI lifetime is unmeasured (#7121)");
             target = context.NEW() != null
                 ? await expressionExecutor.CreateNewObject(context.implicitCallStmt_InStmt(), context)
                 : await expressionExecutor.EvaluateValueFast(context.implicitCallStmt_InStmt());
@@ -7460,12 +7559,36 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private static BodySyntax ReadBody(VB6Parser.BlockContext block)
     {
         var stmts = block.blockStmt();
+        return new(stmts, LabelsIn(block), LineNumbersOf(block), ClosingTargetsOf(block, stmts));
+    }
+
+    private static readonly ConditionalWeakTable<VB6Parser.BlockContext, Dictionary<string, int>> blockLabels = new();
+
+    // The labels and line numbers on a block's own statements, not on those of a block inside it, each with its statement's index.
+    private static Dictionary<string, int> LabelsIn(VB6Parser.BlockContext block) => blockLabels.GetValue(block, static each =>
+    {
+        var stmts = each.blockStmt();
         var labels = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < stmts.Length; i++)
-            if (stmts[i].lineLabel() is { } lbl)
-                labels[lbl.labelName().GetText()] = i;
-        CollectLineHeads(block, stmts, labels);
-        return new(stmts, labels, LineNumbersOf(block), ClosingTargetsOf(block, stmts));
+        for (var i = 0; i < stmts.Length; i++)
+            if (stmts[i].lineLabel() is { } label)
+                labels[label.labelName().GetText()] = i;
+        CollectLineHeads(each, stmts, labels);
+        return labels;
+    });
+
+    // Whether the label is on a line inside a block of this body, which only a jump from inside that block can reach (#8047).
+    private bool IsInANestedBlock(string label)
+    {
+        var pending = new Stack<IParseTree>(_bodyStmts!);
+        while (pending.Count > 0)
+        {
+            var node = pending.Pop();
+            if (node is VB6Parser.BlockContext block && LabelsIn(block).ContainsKey(label))
+                return true;
+            for (var i = 0; i < node.ChildCount; i++)
+                pending.Push(node.GetChild(i));
+        }
+        return false;
     }
 
     private async Task ExecuteProcedureBody(VB6Parser.BlockContext block, bool? moduleDeclarations = null)
@@ -7586,7 +7709,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 var path = handlerResume;
                 handlerResume = null;
                 if (r.Kind == ResumeKind.Label)
-                    await ReleaseResume(path);
+                {
+                    // A label in a loop or another block the error was raised in: that block goes on from there (#8047).
+                    if (path is not null && !labels.ContainsKey(r.Label!) && await ResumeAt(path, r.Label!))
+                        handlerResume = resume = path;
+                    else
+                        await ReleaseResume(path);
+                }
                 else if (path is not null)
                 {
                     path.Next = r.Kind == ResumeKind.Next;
@@ -7596,7 +7725,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 {
                     ResumeKind.Same => faultPc,        // retry the faulting statement
                     ResumeKind.Next => resume is null ? faultPc + 1 : faultPc,
-                    _ => ResolveLabel(labels, r.Label!),
+                    _ => resume is null ? ResolveLabel(labels, r.Label!) : faultPc,
                 };
                 faultPc = -1;
             }
@@ -7826,7 +7955,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private async Task<bool> HaltOnCompileError(VBCompileErrorException error, int line, EditableLineRange? editable = null)
     {
         currentLine = line;
-        ErrorLocation.Note(error, currentModule.Name, line);
+        ErrorPlace.Note(error, currentModule.Name, line, PlaceProcedure);
         var halt = interpreter.ObserveDebugGate(
             interpreter.DebugController!.HaltOnCompileErrorAsync(error, line, currentModule.Name, this, editable)).AsTask();
         return interpreter.Events is { } events ? await events.WhileWaitingOnWindow(halt) : await halt;
@@ -7837,7 +7966,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private async Task<bool> Halt(VBRunTimeException error, int line)
     {
         currentLine = line;
-        ErrorLocation.Note(error, currentModule.Name, line);
+        ErrorPlace.Note(error, currentModule.Name, line, PlaceProcedure);
         var halt = interpreter.ObserveDebugGate(
             interpreter.DebugController!.HaltAsync(error, line, currentModule.Name, this)).AsTask();
         return interpreter.Events is { } events ? await events.WhileWaitingOnWindow(halt) : await halt;
@@ -7853,13 +7982,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var statement = error is NotImplementedException && stmt is { Start: { InputStream: { } input } start, Stop: { } stop }
             ? input.GetText(new Antlr4.Runtime.Misc.Interval(start.StartIndex, stop.StopIndex))
             : null;
-        return ErrorLocation.Note(error, currentModule.Name, stmt.Start.Line, statement);
+        return ErrorPlace.Note(error, currentModule.Name, stmt.Start.Line, PlaceProcedure, statement);
     }
 
     // An error raised in a statement loop's own catch, which that loop's Locate cannot see: at the statement running.
     private T Raised<T>(T error) where T : Exception
     {
-        ErrorLocation.Note(error, currentModule.Name, currentLine);
+        ErrorPlace.Note(error, currentModule.Name, currentLine, PlaceProcedure);
         return error;
     }
 
@@ -7868,7 +7997,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (labels.TryGetValue(label, out var idx))
             return idx;
         if (closingTargets is null || !closingTargets.TryGetValue(label, out var target))
-            throw Raised(new VBCompileErrorException("Label not defined: " + label));
+            throw Raised<Exception>(IsInANestedBlock(label)
+                ? new NotImplementedException("A jump to " + label + ", which is inside a loop, an If, a Case or a With, from outside it is not supported (#8062)")
+                : new VBCompileErrorException("Label not defined: " + label));
         // A head on a closing line, reached from outside its construct, or from a handler (measured, #2529).
         switch (target.Construct)
         {

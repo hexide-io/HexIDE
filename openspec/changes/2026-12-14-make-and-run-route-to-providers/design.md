@@ -154,6 +154,10 @@ menu API. B's choice can come later, as Project Properties writing the same per-
     IDE doesn't know means, since that make checks the program's name and folder (#5622, #5930). HexIDE's runner builds
     from File > Make's packaged copy. VB6's compiler builds in place, because it writes AutoIncrementVer back into the
     project file and registers an ActiveX output where it builds (the supervisor, 2026-12-18, #7448).
+  - **In place still builds what the editor shows** (#749, supervisor's review 2026-12-22). With work unsaved, the request's
+    `ProjectFile` is a hidden copy the IDE writes beside the project's own and removes after the build. The program and the run
+    record stay the project's, and `CopiedMembers` lets the toolchain report an error in the member's own document. A project
+    with `AutoIncrementVer=1` builds its saved files instead, once the developer agrees, until #749's third slice.
 - **Diagnostics come back structured,** not as text for the IDE to parse. The VB6 log parsing moves inside the Basic
   provider's toolchain, where `Diagnostics(output)` already is. That fits the other real compiler HexIDE talks to: the
   external compiler bridge already publishes LSP-shaped diagnostics (`openspec/changes/compiler-bridge/design.md`,
@@ -190,8 +194,24 @@ It becomes the Basic provider's default toolchain, "HexIDE runner", through sect
   runs a project that builds no program. A library is one #6983's `RefusedProgramType` refuses as a program.
 - **Stored in the user's profile, by project path,** beside F5's stored choice, never in the project or its sidecar. A
   downloaded project can then never name a program for F5 to start.
-- **VB6's own setting:** VB6's Debugging tab can start a program for an ActiveX DLL. Whether, and how, the `.vbp` stores
-  it isn't measured. If it does, HexIDE offers that value for the user to accept, and never starts it from the file.
+- **VB6's own setting:** VB6's Debugging tab can start a program for an ActiveX DLL. The `.vbp` stores it, as
+  `DebugStartupOption=2` and `DebugStartupComponent=` with the program's path, and the `.vbw` holds none of it (measured
+  2026-12-22, VB6 SP6; oracle, "What a project's Debugging tab saves"). So HexIDE offers that value for the user to accept,
+  and never starts it from the file alone.
+  - **The offer is a security prompt** that names the program by its full path. A path on another computer goes through the
+    reach check first (the supervisor, 2026-12-22).
+  - **A Yes is kept in the user's profile for that one program.** So a file that later names another is asked about again. A
+    start program the user sets in HexIDE is used in place of the file's, with no question.
+  - **The supervisor's review of the delta (2026-12-22) added:**
+    - the path is judged at every start, so one that comes to lead to another computer is asked about again;
+    - a program marked as downloaded is asked about as downloaded code is, whatever answer is kept;
+    - only a full path that ends in `.exe` is offered, started directly and in its own folder. .NET takes
+      `C:\Tools\host.exe /x` as a full path, so asking for a full path alone wouldn't keep arguments out;
+    - after a No, the status bar says why F5 started nothing.
+  - **Not carried over:** the tab's component and browser options. A URL from a project file would open without anyone
+    choosing it, and nothing here needs one.
+  - **Not measured:** whether VB6 asks before it starts the program, arguments after the path, and a relative path. HexIDE
+    offers neither of the last two.
 - **What sets it off:** the setting being set. F5 passes it to whichever target it routes to, and each target says
   whether it can use it, with a reason the IDE words when it can't. F5 doesn't refuse a library today: the
   interpreter's `RefusesToStart` checks only the startup object (`HexIDE.Runtime/Running/InterpreterRunEngine.cs:176-180`).

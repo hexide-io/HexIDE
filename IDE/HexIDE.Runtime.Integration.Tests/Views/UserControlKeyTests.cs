@@ -57,6 +57,8 @@ public partial class UserControlKeyTests
         public Task<bool> UnloadAsync(int mode) => Context!.UnloadAsync(mode);
         public EventPump? Events => Context?.Events;
         public void ExecuteSub(string name, IReadOnlyList<Vb6Value>? args = null) => Context?.ExecuteSub(name, args);
+        public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed) =>
+            Context!.ExecuteKeyboardEvent(name, args, writable, completed);
     }
 
     internal sealed class Run : IDisposable
@@ -69,13 +71,13 @@ public partial class UserControlKeyTests
         internal readonly List<VBCompileErrorException> CompileErrors = [];
         internal readonly List<VBRunTimeException> RunTimeErrors = [];
         internal Control Named(string name) => Window.GetLogicalDescendants().OfType<Control>().Single(c => VBProps.GetName(c) == name);
-        internal Run(string settings, string formCode = "", string controlCode = "", string child = "", bool plain = false, string? blocks = null, bool activate = false, string formSettings = "", IReadOnlyDictionary<int, byte[]>? frxBlobs = null, string controlName = "Dial", string? innerCode = null, string formType = "VB.Form", string? outerSettings = null)
-            : this(BuildForm(settings, formCode, controlCode, child, plain, blocks, formSettings, frxBlobs, controlName, innerCode, formType, outerSettings), activate)
+        internal Run(string settings, string formCode = "", string controlCode = "", string child = "", bool plain = false, string? blocks = null, bool activate = false, string formSettings = "", IReadOnlyDictionary<int, byte[]>? frxBlobs = null, string controlName = "Dial", string? innerCode = null, string formType = "VB.Form", string? outerSettings = null, string outerCode = "")
+            : this(BuildForm(settings, formCode, controlCode, child, plain, blocks, formSettings, frxBlobs, controlName, innerCode, formType, outerSettings, outerCode), activate)
         {
         }
 
         private static FormDefinition BuildForm(string settings, string formCode, string controlCode, string child, bool plain,
-            string? blocks, string formSettings, IReadOnlyDictionary<int, byte[]>? frxBlobs, string controlName, string? innerCode, string formType, string? outerSettings)
+            string? blocks, string formSettings, IReadOnlyDictionary<int, byte[]>? frxBlobs, string controlName, string? innerCode, string formType, string? outerSettings, string outerCode)
         {
             var project = new ProjectDefinition(VBProjectType.EXE, "P");
             var registry = new Dictionary<string, ComponentBaseClass>();
@@ -95,7 +97,7 @@ public partial class UserControlKeyTests
                 AddControl("Inner", "", innerCode);
             AddControl(controlName, settings, controlCode);
             if (outerSettings is not null)
-                AddControl("Outer", outerSettings, "");
+                AddControl("Outer", outerSettings, outerCode);
             if (plain)
                 AddControl("Plain", "", controlCode);
             var form = new FormDeserializer().Deserialize(project,
@@ -108,8 +110,10 @@ public partial class UserControlKeyTests
             return form;
         }
 
-        internal Run(FormDefinition form, bool activate = false)
+        internal Run(FormDefinition form, bool activate = false, double? renderScaling = null)
         {
+            if (renderScaling is { } scaling)
+                Window.SetRenderScaling(scaling);
             Context = new VBWindowContext(Lib) { Window = Window };
             var root = VBLoader.FormComponentOf(form);
             AttachedProperties.SetBackColor(Window, root.GetPropertyOrDefault(VBProperties.BackColorProperty));
@@ -242,6 +246,22 @@ public partial class UserControlKeyTests
         using var run = new Run("");
         var act = () => run.Context.Interpreter!.NewObject("Dial");
         await act.Should().ThrowAsync<VBCompileErrorException>().WithMessage("*User-defined type not defined*");
+    }
+
+    // Validate is asked before a move, and a control that is refused gets no event (measured, #7947). That its AccessKeyPress is one of
+    // those is reasoned: no UserControl's access key was among the measured moves.
+    [AvaloniaTheory]
+    [InlineData("False", "Validate", "113")]
+    [InlineData("True", "Validate")]
+    public void Validate_is_asked_before_a_controls_AccessKeyPress(string cancel, params string[] printed)
+    {
+        using var run = new Run("AccessKeys = \"q\"", controlCode:
+            "Private Sub UserControl_AccessKeyPress(KeyAscii As Integer)\nDebug.Print CStr(KeyAscii)\nEnd Sub\n",
+            formCode: $"Private Sub Text1_Validate(Cancel As Boolean)\nDebug.Print \"Validate\"\nCancel = {cancel}\nEnd Sub\n");
+        run.Named("Text1").Focus();
+        run.Key(Avalonia.Input.Key.Q, KeyModifiers.Alt);
+        run.Lib.Printed.Select(v => v.Value?.ToString()).Should().Equal(printed);
+        run.Named("uc1").IsFocused.Should().Be(cancel == "False");
     }
 
     // VB6 SP6 native/p-code: #1631, issuecomment-6425849231.

@@ -2783,12 +2783,13 @@ public partial class MainViewViewModel : ObservableObject
             FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("JSON") { Patterns = ["*.json"] }],
         });
         if (paths?.FirstOrDefault() is not { } file || projectRunnerService.IsRunning) return;
-        // A launch file names the program it starts, usually a backend running the loaded project's code, so the launch
-        // file and the loaded projects' code are asked about as F5 asks (#1121, #6987).
-        if (!await projectRunnerService.MayStartExternalSessionAsync(file))
-            return;
-        OpenImmediateTool();
-        await ExternalDebugger.StartAsync(file);
+        // It asks first, about the command and about code from outside this computer, in one question (#1209, #1121, #6987).
+        await ExternalDebugger.StartFromFileAsync(file, () =>
+        {
+            if (projectRunnerService.IsRunning) return false;
+            OpenImmediateTool();
+            return true;
+        });
     }
 
     private static void OpenBrandLink(string? url)

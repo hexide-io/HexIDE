@@ -119,7 +119,7 @@ with the DefType applied.
 
 **Two things HexIDE does not do yet**, measured here and filed:
 - **A ReDim that declares.** Under `DefInt I`, `ReDim i4(2)` on a name never declared is `Integer()`, and `ReDim a4(2)`
-  is `Variant()`. HexIDE refuses both as "Unknown variable" (#1495).
+  is `Variant()`. HexIDE refused both as "Unknown variable" until #1495.
 - **An undeclared variable passed ByRef.** With `Sub Bump(x As Integer)` and `i12` never declared, `Bump i12` twice
   leaves `i12` an Integer 2. Without DefType, `Bump a12` with `Sub Bump(x)` leaves an Integer 2, and `Fill b12` with
   `s = "filled"` leaves a String. HexIDE loses the write in all three (#1505). **Since fixed by #1505**; see "An
@@ -140,3 +140,9 @@ starts, makes the slot the program uses, and `DeclareLocal` types that one.
 
 A type character on such a variable is #742 and #739.
 
+### A DefObj variable is late-bound (2026-12-23, #7994, `/make`, native and p-code, SP6)
+
+**The probe.** Under `DefObj O`, `Dim o5`, then `Set o5 = New K`, where `K` has `Public P As Integer` holding 5. Both builds logged the same.
+
+`o5.P * 7000` is 35000, a Long. So `o5.P` is a Variant, as it is through `Dim o As Object`: the member is late-bound. Early-bound, the
+Integer product would raise 6, as it does in HexIDE ([#7994](https://github.com/hexide-io/HexIDE/issues/7994)).

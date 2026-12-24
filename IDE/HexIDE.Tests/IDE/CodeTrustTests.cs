@@ -397,6 +397,26 @@ public class CodeTrustTests : IDisposable
         reply.Should().NotContainAny("interact", "dump_visual_tree", "Yes");
     }
 
+    // The prompt lists them all. A reply that did too would be thousands of names long for a big project (#8048).
+    [Theory]
+    [InlineData(5, "(M1.bas, marked as downloaded, M2.bas, marked as downloaded, M3.bas, marked as downloaded, "
+        + "M4.bas, marked as downloaded, M5.bas, marked as downloaded)")]
+    [InlineData(1000, "(1000 files, all listed in the prompt; the first 5 are M1.bas, marked as downloaded, M2.bas, marked as downloaded, "
+        + "M3.bas, marked as downloaded, M4.bas, marked as downloaded, M5.bas, marked as downloaded)")]
+    public void Automation_is_given_the_first_few_of_many_files_and_how_many_there_are(int count, string named)
+    {
+        var files = Enumerable.Range(1, count)
+            .Select(n => new UntrustedFile(Path.Combine(directory, $"M{n}.bas"), CodeOrigin.Downloaded)).ToList();
+
+        foreach (var reply in new[]
+                 {
+                     HexIDE.Desktop.Server.HexIdeTools.AskingToRunReply(files),
+                     HexIDE.Desktop.Server.HexIdeTools.AskingToResumeReply(files),
+                     HexIDE.Desktop.Server.MakeReply.AskingTrust(files),
+                 })
+            reply.Should().Contain(named).And.NotContain("M6.bas");
+    }
+
     [Fact]
     public void A_resume_held_by_the_question_is_told_so_and_not_how_to_answer_it()
     {
@@ -422,9 +442,17 @@ public class CodeTrustTests : IDisposable
         var engine = new StandInRunEngine();
         var debugger = Substitute.For<IDebugGate>();
         var runner = new ProjectRunnerService(Substitute.For<IEventBus>(), projects, localization, debugger,
-            Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(), engine, null, null, trust: Trust());
+            Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(), engine, null, null, trust: runnersTrust = Trust());
+        runnersProjects = projects;
         return (runner, engine, debugger, project);
     }
+
+    private CodeTrust? runnersTrust;
+    private IProjectManager? runnersProjects;
+
+    // Whether a launch file may start beside that runner, sharing what it was told about code (#1209, #6987).
+    private Task<bool> MayStart(string launchFile) => DebugAdapter.DebugLaunchGateTests.AskAboutTheCodeAloneAsync(
+        runnersTrust!, runnersProjects!, windows, localization, launchFile);
 
     [AvaloniaFact]
     public void A_start_waits_on_the_question_and_a_second_start_does_not_ask_again()
@@ -476,15 +504,15 @@ public class CodeTrustTests : IDisposable
     [AvaloniaFact]
     public async Task A_downloaded_launch_file_is_asked_about_and_an_unmarked_one_is_not()
     {
-        var (runner, _, _, _) = Runner();
+        Runner();
         markedNow.Remove(Path.Combine(directory, "Module1.bas"));
         var launch = File("launch.json");
         var local = File("local.json");
         markedNow.Add(launch);
         answer.SetResult(MessageBoxResult.No);
 
-        (await runner.MayStartExternalSessionAsync(launch)).Should().BeFalse();
-        (await runner.MayStartExternalSessionAsync(local)).Should().BeTrue();
+        (await MayStart(launch)).Should().BeFalse();
+        (await MayStart(local)).Should().BeTrue();
         asked.Should().HaveCount(1);
     }
 
@@ -496,13 +524,13 @@ public class CodeTrustTests : IDisposable
         var (runner, engine, _, _) = Runner();
         var launch = File("launch.json");
 
-        var starting = runner.MayStartExternalSessionAsync(launch);
+        var starting = MayStart(launch);
         runner.AskingToRun!.Select(file => Path.GetFileName(file.Path)).Should().Equal("Module1.bas");
         answer.SetResult(MessageBoxResult.No);
         (await starting).Should().BeFalse();
 
         answer = new TaskCompletionSource<MessageBoxResult>();
-        starting = runner.MayStartExternalSessionAsync(launch);
+        starting = MayStart(launch);
         answer.SetResult(MessageBoxResult.Yes);
         (await starting).Should().BeTrue();
 
@@ -526,7 +554,7 @@ public class CodeTrustTests : IDisposable
         engine.Prepared.Should().Be(1);
         runner.EndProject();
 
-        _ = runner.MayStartExternalSessionAsync(File("launch.json"));
+        _ = MayStart(File("launch.json"));
         runner.AskingToRun!.Select(file => Path.GetFileName(file.Path)).Should().Equal("Report.dsr");
     }
 
@@ -540,8 +568,8 @@ public class CodeTrustTests : IDisposable
         var launch = File("launch.json");
         markedNow.Add(launch);
 
-        _ = runner.MayStartExternalSessionAsync(launch);
-        _ = runner.MayStartExternalSessionAsync(launch);
+        _ = MayStart(launch);
+        _ = MayStart(launch);
 
         asked.Should().HaveCount(1, "a start while the question is up doesn't ask a second time");
         runner.AskingToRun!.Select(file => Path.GetFileName(file.Path)).Should().Equal("launch.json", "Module1.bas", "Module2.bas");

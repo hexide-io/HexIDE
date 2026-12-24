@@ -285,6 +285,24 @@ results. `w` is Nothing, `v` starts as `"unchanged"`, and `o` is declared `As Ob
 - `IsObject(c(1))` is True and `TypeName(c(1))` is "Class1". `c(1).Hello`, `c("one").Name = "uno"` and `c!one.Name`
   reach the object.
 
+### A parameter or a function's result is held to its class too (2026-12-23, `/make`, native and p-code, SP6)
+
+**The question.** A Collection variable refuses a class instance, above. Does a parameter, and does the name a Function returns by?
+
+**The probe.** Each row a project of its own. The object of the wrong class was put in an `Object` variable first, and then `Set`
+under `On Error Resume Next`. Native code and p-code gave the same answers.
+
+| Set | `Err.Number` | What it holds afterwards |
+|---|---|---|
+| a class instance into `ByVal p As Collection`, or into `p As Collection` | 13 | the Collection it was given, and the caller's is the same |
+| a class instance into `ByVal p As C1` or `p As C1`, of another class | 13 | the C1 it was given |
+| `Set F = ` a class instance, in `Function F() As Collection` | 13 | the call returns `Nothing` |
+| `Set F = ` a Collection, or an instance of another class, in `Function F() As C1` | 13 | the call returns `Nothing` |
+| `Set P = ` a Collection, in a class's `Property Get P() As C1` | 13 | the read gives `Nothing` |
+
+`Set p = New C1`, with no `Object` variable between, compiles and is 13 as well. `p(1) = 5` is 424 for a `ByVal` and a `ByRef`
+parameter alike, as it is for a variable.
+
 ### A Let into a Variant from a temporary object (#1485)
 
 This is general, not the Collection's own, but it was measured here. A Let into a Variant from a temporary object

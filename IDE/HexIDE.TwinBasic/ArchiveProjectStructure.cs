@@ -19,6 +19,7 @@ internal static class ArchiveProjectStructure
     {
         if (!snapshot.ContainerPath.EndsWith(".twinproj", StringComparison.OrdinalIgnoreCase)
             || !snapshot.TryGetEntry(identity, out var entry) || identity.Segments.Length == 0
+            || !entry.Source.HoldsItsContent
             || identity.Segments[0] != "Sources") return false;
         if (operation == ArchiveStructureOperation.NewFolder) return entry is ArchiveProjectFolder;
         if (operation is not (ArchiveStructureOperation.Rename or ArchiveStructureOperation.Delete)

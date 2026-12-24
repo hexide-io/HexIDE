@@ -1288,7 +1288,8 @@ comment.
 | `BareWithEvents`, a `Public` and a `Private` `WithEvents` with no line | `Attribute <name>.VB_VarHelpID = -1` added under each | yes |
 
 Every module came back CRLF, with a final CRLF and no BOM. Not rebuilt: `ConstTyped`, `ConstPriv`, `ConstClsPriv`,
-`ConstMulti`, `ConstClsPub`, `EnumV`, `TypeD`, `TypeV`, `EnumCls`, `VarClsPriv` and `BothRunsGetFirst`.
+`ConstMulti`, `ConstClsPub`, `EnumV`, `TypeD`, `TypeV`, `EnumCls`, `VarClsPriv` and `BothRunsGetFirst`. They were measured on
+2026-12-22, in the next section.
 
 **Which saves write a module.** These rows used the third session's `S.vbp` set:
 - `Touched.bas` and `Untouched.bas` exactly as given above, 91 and 439 bytes, the sizes that session recorded;
@@ -1314,10 +1315,30 @@ Two files' bytes are the release build's to the hash.
 The project file came back longer in Q1, because the hand-written one held only the lines a load needs, and VB6 wrote
 its full option set.
 
+### On SP6: the eleven shapes left (2026-12-22, #1675, IDE, SP6)
+
+**Why again.** The section above rebuilt 22 shapes and named eleven it hadn't. These are the eleven, so every shape in *What
+a save drops, moves and rewrites from a hand-written file* now has an SP6 answer.
+
+**The probe.** VB6.EXE 6.00.9782 (SP6), in a logged-on console session. The projects are the release build's own inputs,
+kept at `corpus/member-attributes/evidence/`: `Load2`, `Const2` and `MoreShapes`. In each, one Replace All of `p4 marker`
+with `p4 marker2` over Current Project, then File > Save Project. VB6 reported 8, 10 and 5 replacements, one for each
+module. Every saved file was then compared, byte for byte, with the one the release build had saved from the same input.
+
+| Shape | After SP6's save | The same as the release build |
+|---|---|---|
+| `ConstTyped`, `ConstPriv`, `ConstClsPriv`, `ConstMulti` | the line kept | yes |
+| `ConstClsPub`, a `Public Const` in a class | the line dropped | yes |
+| `EnumV`, `EnumCls`, `TypeD`, `TypeV` | the line dropped | yes |
+| `VarClsPriv` | the line kept | yes |
+| `BothRunsGetFirst` | both kept, each under its own accessor | yes |
+
+**All 26 files the three saves wrote are the release build's, byte for byte.** They are 23 modules and the three project
+files. Twelve of the modules hold a shape measured above or are the projects' starting modules.
+
 ### Not measured on SP6
 
-- **The Procedure Attributes dialog's rows:** the first and second sessions' A, C, D, E and V1 to V6.
-- **The eleven shapes not rebuilt,** listed above.
+**The Procedure Attributes dialog's rows:** the first and second sessions' A, C, D, E and V1 to V6.
 
 ### A local of the stale name changes nothing (2026-11-21, #1013, IDE, SP6)
 

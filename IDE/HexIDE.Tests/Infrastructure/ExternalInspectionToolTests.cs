@@ -68,7 +68,7 @@ public class ExternalInspectionToolTests : IdeCompositionTestBase, IClassFixture
             composition.LocalizationService, null!);
         var tools = new HexIdeTools(context);
         var mode = running ? "conditions-running" : tool switch { "locals-tree" or "locals-depth" => "locals-tree", "stack-no-source" => "session", "set-unsupported" => "breakpoints", "evaluate-output" or "evaluate-output-delayed" or "evaluate-both" => "evaluate-output", "evaluate-refusal" => "evaluate-refusal", "clear-refused" => "breakpoints-refuse-clear", _ => "conditions" };
-        var run = external.StartAsync(await ExternalDebugServiceTests.Configuration(directory, mode));
+        var run = external.StartUnaskedAsync(await ExternalDebugServiceTests.Configuration(directory, mode));
         try
         {
             await ExternalDebugServiceTests.WaitFor(external, () => external.CanEvaluate && external.Variables.Count == 1);

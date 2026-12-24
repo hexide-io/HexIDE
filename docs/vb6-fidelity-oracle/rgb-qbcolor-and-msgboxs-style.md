@@ -328,14 +328,14 @@ HexIDE read every one of these as 0, so `RGB(o, 0, 0)` was black and `CInt(o)` w
 - A control, an in-box object, or a class with a `VB_UserMemId = 0` member refuses, untrappably, because HexIDE does not
   read default members yet: #790 for controls, #174 for classes. (Superseded for the in-box objects by #840: Err used as a
   value is its Number and App raises 438, as measured there.) A trappable error there would let
-  `On Error Resume Next` carry on without the value VB6 gives.
+  `On Error Resume Next` carry on without the value VB6 gives. **Since then a class's default member is read,** and the table's rows for `k3`, `k4` and `k5` hold. A control's still refuses here (#790).
 - A box hidden with its owner keeps waiting, shown again unowned, and so does a box whose owner was hidden before it
   opened. The waiting statement is abandoned only when the run that opened the box has ended, which survives a
   Restart.
 - A class's default member is found wherever VB6 writes its attribute: a Function, Sub, Property Get, Let or Set, or
   a Public variable.
 - Still not honoured by the dialog: the default-button, help-button, modality and right-to-left bits, and Escape
-  and Enter (#827). Its buttons are in English whatever the language (#828).
+  and Enter (#827). Its buttons are in English whatever the language (#828). **Since then it honours the default button, Escape and Enter (#827) and the two layout flags (#3014),** as the sections on them measured.
 
 ### Enter, Escape and the default-button bits (2026-11-21, #827, SP6)
 
@@ -406,3 +406,23 @@ agreed.
 
 **Not measured:** the same in the IDE. A Timer doesn't tick there while a box waits, so the probe never got to its first
 step and was stopped.
+
+### The same box in the IDE (2026-12-22, #7583, SP6)
+
+**The question.** A Timer doesn't tick in the IDE while a box waits, so the section above had no IDE rows. Can a click
+get in?
+
+**The probe** (hexide-docs, on the Win10 guest). `Form1`'s button opened the box, with `Form2` beside it.
+`Form2_MouseDown` ran the steps. A click was posted to `Form2`'s window while the box waited, and then a real one was
+made on it. The same project ran as a p-code EXE.
+
+| | EXE | IDE |
+|---|---|---|
+| while the box waits, `IsWindowEnabled` of the two forms | 0, 0 | 0, 0 |
+| the posted click | `Form2_MouseDown` **runs at once,** behind the box | it runs **after the box is closed** |
+| the real click | nothing: the window is disabled | nothing |
+| the steps, in the EXE | as the Timer's above: `Enabled` False for both, `Form1.Enabled = True` works, `Form3.Show` is 401 | none ran while the box waited |
+| the box closed | both enabled | both enabled |
+
+**So in the IDE no program code runs while a box waits,** from a Timer or from a click, and nothing there can read
+`Enabled` at that moment.
