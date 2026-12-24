@@ -174,6 +174,11 @@ registry as execution reaches them, and SHALL NOT depend on any resolution perfo
 - **AND** another module's Private Enum cannot supply the member or hide an in-box Enum
 - **AND** qualifying the Enum with another module's name still requires that Enum to be Public
 
+#### Scenario: An Enum names a member of an earlier Enum built on a Const
+- **WHEN** a member's value names, bare or by its Enum, a member of an Enum above it in the module whose own value names a `Const`
+- **THEN** it SHALL have the value VB6 gives it, as measured in [#8398](https://github.com/hexide-io/HexIDE/issues/8398)
+- **AND** a member that names a later one, and a circle within the module, SHALL be refused with "Constant expression required"
+
 The field, result and Enum cases are measured in [#8021](https://github.com/hexide-io/HexIDE/issues/8021).
 
 Resolving at execution is what an interpreter does, and it keeps this side of the boundary: a registry
