@@ -125,8 +125,48 @@ guest, a change of drive couldn't be made.
   a removable drive with no disc.
 - **The user's actions at run time,** beyond the double-click recorded on the designer page. That covers a click in any
   of the three, and the DriveListBox's drop-down.
-- **More of the FileListBox:** `MultiSelect` and `Selected`, `Archive` and `Normal`, a `Pattern` holding a folder, and
-  `Refresh`.
+- **More of the FileListBox:** `MultiSelect` and `Selected`, `Archive` and `Normal`, and a `Pattern` holding a folder. (`Refresh` is
+  [below](#refresh-on-the-three-lists-2026-12-24-8259-make-native-and-p-code-sp6).)
 - **Startup in a folder** whose path is long, or holds characters outside the code page.
 
 **In HexIDE.** #164.
+
+## Refresh on the three lists (2026-12-24, #8259, `/make`, native and p-code, SP6)
+
+**The question.** What does `Refresh` change on a FileListBox, a DirListBox and a DriveListBox, what happens to the selection and the
+scroll position, and what does it raise?
+
+**The probe.** Ten projects, each EXE run unelevated on a Win10 guest's console on 2026-12-24 (hexide-int). Files and folders were made
+and deleted by the program itself, and drives added and removed with `subst`. Their Click, Scroll, Change, PathChange and PatternChange
+events logged themselves. The two builds logged the same lines in each project.
+
+**Nothing changes until `Refresh`,** and then the list is what the disk has at that moment.
+
+| On a FileListBox | After `Refresh` |
+|---|---|
+| a file made, or deleted | listed, or gone |
+| a listed file given the Hidden attribute, with `Hidden` False | gone |
+| a file chosen, and nothing changed on the disk | `ListIndex` -1, `FileName` "" |
+| the chosen file deleted, or a file made before or after it | the same |
+| `MultiSelect` 2 with two files selected | none selected, and `ListIndex` 0, as when the list was first filled |
+| `Pattern` | kept |
+| 40 files with `TopIndex` 20, nothing changed | `TopIndex` 20 |
+| three files made that sort above | `TopIndex` 20 still, so the rows on view move down by three |
+| 8 files left | `TopIndex` 0. The obvious guess was the last full page |
+| the folder deleted, files and all | `ListCount` 0, `Path` as it was, error 0 |
+
+| On a DirListBox | After `Refresh` |
+|---|---|
+| a folder made, or removed | listed, or gone |
+| a subfolder chosen (`ListIndex` 2), or the folder above (`ListIndex` -2) | `ListIndex` -1, the current folder |
+| the current folder deleted | `ListCount` 0, `Path` as it was, error 0 |
+
+| On a DriveListBox | After `Refresh` |
+|---|---|
+| a drive added after the chosen one, or before it | listed. The chosen drive stays chosen, at its new `ListIndex` |
+| the chosen drive removed | the program's current drive is chosen, with `Drive1_Change`. It isn't the first in the list: with `b:` and `c:` left it chose `c:`, and after `ChDrive "b:"` it chose `b:` |
+| another drive removed | gone, and the chosen drive stays |
+
+- **It raises nothing of its own:** no `PathChange`, `PatternChange`, `Click`, `Scroll` or `Change`, but for that one `Drive1_Change`.
+- **It works on a list that isn't showing:** before the form is shown, with `Visible` False and with `Enabled` False.
+- **Late bound,** `v = o.Refresh` is error 438 and `o.Refresh 1` is 450. `CallByName(o, "Refresh", vbMethod)` gives Empty.
