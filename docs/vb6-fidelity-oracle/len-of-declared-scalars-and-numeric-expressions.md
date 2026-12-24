@@ -63,3 +63,17 @@ returning 9 and a String property `PS` returning `"abcd"`.
 
 `LenB` gave twice the length wherever `Len` gave one. A With target changes nothing: these are the answers the same
 member gives when it's named in full.
+
+**Named in full, measured 2026-12-23** (SP6, `/make`, native and p-code, each row a project of its own):
+
+| Written in a standard module | VB6 |
+|---|---|
+| `Len(Form1.Width)`, `LenB(Form1.Width)`, `Len(f.Width)` with `f As Form1`, `Len((Form1.Width))` | the same compile error |
+| `Len(Form1.Pub)`, a `Public Pub As Long` of the form's | the same compile error |
+| `Len(Form1.Text1.Left)`, `Enabled` or `TabIndex` | the same compile error |
+| `Len(App.Major)`, `Len(Err.Number)`, `Len(Screen.TwipsPerPixelX)` | the same compile error |
+| `Len(Form1.Any1)`, a `Public Any1` of the form's, Empty | 0 |
+| `Len(Form1.Txt)`, a `Public Txt As String`; `Len(Form1.Text1.Text)`; `Len(Form1.Text1.Tag)` | the text's length |
+| `Len(o.Width)`, with `o As Object` | 4, the length of its text: a late-bound member is a Variant |
+| `Len(Forms.Count)` | 1, the length of its text |
+| `Len(Module1.G)`, a `Public G As Long` of a module's | 4, its size |

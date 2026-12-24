@@ -19,6 +19,13 @@ as [measured with beta 1044](twinbasic-oracle/a-container-hexide-wrote.md).
 Designer `.tbform` entries, resources, JSON and other entries remain read-only. Standalone archive previews
 and Office modules remain read-only too.
 
+From BETA 1064, twinBASIC can keep a file outside the project, as a
+[linked file](https://docs.twinbasic.com/tB/IDE/Projects/Linked-Files), and the `.twinproj` then holds only its path.
+HexIDE doesn't open linked files yet ([#8160](https://github.com/hexide-io/HexIDE/issues/8160)). One opens as an empty,
+read-only tab that names the path, and offers no Rename or Delete. Edit it in twinBASIC or another editor. Saving the
+project's other sources leaves its links as they were. Synchronizing the source folder leaves linked files out, and says so. Don't
+keep a linked file inside that folder: synchronizing would take it away, so it stops and names the file instead.
+
 In Project Explorer, a module's `.twin` offers Rename and Delete; Sources and its folders offer New Folder
 (#5144). These commands write immediately through the same verified, recoverable save path. Delete asks
 for confirmation naming the entry. Save or discard all modified sources in that container before any of

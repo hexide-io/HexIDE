@@ -122,3 +122,18 @@ written early-bound, as `Date = Form1.Label1`, with the same results.
 
 **A CheckBox, an OptionButton and a CommandButton held a date in their Caption,** and were refused: their default is
 `Value`, not the Caption.
+
+### The file lists, a VScrollBar, and default members that are a Sub or take an argument (2026-12-22, #7696, SP6)
+
+**The probe.** Run on the Win10 guest's console on 2026-12-22 (hexide-docs), as native code, as p-code and in the VB6
+IDE. The EXEs ran unelevated, so **70 means VB6 accepted the value** and Windows refused to set the clock. `Date = x`
+and `Time = x` gave the same, early-bound and through an `Object`.
+
+| The right-hand side | Result |
+|---|---|
+| a DriveListBox, a DirListBox, a FileListBox, a VScrollBar | 13 |
+| an object whose default member is a **Sub** | the Sub **runs**, then 13 |
+| one whose default `Property Get` needs an argument | **449** |
+| one whose default takes an Optional argument, and returns a Date | 70, accepted |
+
+The Sub compiled early-bound too: VB6 didn't refuse a default member that returns nothing.

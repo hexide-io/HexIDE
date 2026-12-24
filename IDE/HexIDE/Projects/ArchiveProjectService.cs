@@ -148,6 +148,7 @@ public sealed class ArchiveProjectService
             foreach (var kept in result.Kept)
                 Log.Warning("Source-folder sync kept old recovery data it would have pruned: {Kept}", kept);
             message = string.Format(localization.GetString("Str.Archive.FolderReadyFormat"), result.Directory);
+            if (result.LeftOut) message += "\n\n" + localization.GetString("Str.Archive.FolderLeftOut");
         }
         catch (ProjectLocalStatePathException ex)
         {
@@ -158,9 +159,13 @@ public sealed class ArchiveProjectService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            var reason = ex is CompoundFolderManifestLineEndingsException
-                ? localization.GetString("Str.Archive.FolderManifestCrlf")
-                : ex.Message;
+            var reason = ex switch
+            {
+                CompoundFolderManifestLineEndingsException => localization.GetString("Str.Archive.FolderManifestCrlf"),
+                CompoundFolderLinkedFileException linked =>
+                    string.Format(localization.GetString("Str.Archive.FolderLinkInside"), CodeTrust.Whole(linked.Name)),
+                _ => ex.Message,
+            };
             message = string.Format(localization.GetString("Str.Archive.FolderErrorFormat"), reason);
             icon = MessageBoxIcon.Warning;
         }

@@ -143,3 +143,61 @@ terminate1, hide2, terminate2`.
   doesn't exist". Unloading itself from its own Terminate is no error.
 - **An element that unloads itself in Hide ends the program.** In both builds the Unload returned with no error, nothing more was
   logged, and the process was gone. Why wasn't looked into. It reads as a VB6 crash, not as a rule to follow.
+
+### A UserControl inside a loaded element: its Show and Hide (2026-12-22, #7761, SP6)
+
+**The question.** "Unloading an element on its own" has the inner `UC3` getting Show while its loaded parent is still
+hidden. Does that come inside `Load`, or after it? And what does the inner control get when its parent goes without ever
+being shown?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on
+2026-12-22 (hexide-docs). The two builds logged the same lines. `UC2` has a `UC3` drawn on it, and `Form1` holds
+`ucx(0)`, a `UC2`. Each control logs Initialize, ReadProperties, Resize, Show, Hide and Terminate, with a number it
+takes at Initialize. `Sub Main` logs a marker before each statement below, so each row's events came during that
+statement.
+
+| Statement | Logged, in order |
+|---|---|
+| `Form1.Show`, then `DoEvents` | `UC2#1` Initialize, `UC3#2` Initialize, ReadProperties, Resize, `UC2#1` ReadProperties, Resize, `UC3#2` Show, `UC2#1` Show |
+| `Load ucx(1)` | `UC2#3` Initialize, `UC3#4` Initialize, ReadProperties, Resize, `UC2#3` ReadProperties, Resize |
+| `DoEvents` | `UC3#4` Show |
+| `Unload ucx(1)` | `UC2#3` Terminate, `UC3#4` Hide, Resize, Terminate |
+| `DoEvents` | nothing |
+| `Load ucx(2)` | `UC2#5` Initialize, `UC3#6` Initialize, ReadProperties, Resize, `UC2#5` ReadProperties, Resize |
+| `Unload ucx(2)` | `UC2#5` Terminate, `UC3#6` Resize, Terminate |
+| `DoEvents` | nothing |
+| `Load ucx(3)` | `UC2#7` Initialize, `UC3#8` Initialize, ReadProperties, Resize, `UC2#7` ReadProperties, Resize |
+| `ucx(3).Visible = True` | nothing |
+| `DoEvents` | `UC3#8` Show, `UC2#7` Show |
+| `ucx(3).Visible = False` | `UC2#7` Hide |
+| `DoEvents` | nothing |
+| `ucx(3).Visible = True` | nothing |
+| `DoEvents` | `UC2#7` Show |
+| `ucx(3).Visible = False` | `UC2#7` Hide |
+| `Unload ucx(3)` | `UC2#7` Terminate, `UC3#8` Hide, Resize, Terminate |
+| `DoEvents` | nothing |
+| `Load ucx(4)` | `UC2#9` Initialize, `UC3#10` Initialize, ReadProperties, Resize, `UC2#9` ReadProperties, Resize |
+| `ucx(4).Visible = True` | nothing |
+| `Unload ucx(4)` | `UC2#9` Terminate, `UC3#10` Resize, Terminate |
+| `DoEvents` | nothing |
+| `Load ucx(5)` | `UC2#11` Initialize, `UC3#12` Initialize, ReadProperties, Resize, `UC2#11` ReadProperties, Resize |
+| `DoEvents` | `UC3#12` Show |
+| `Unload Form1` | `UC2#1` Hide, Terminate, `UC3#2` Hide, Resize, Terminate, `UC2#11` Terminate, `UC3#12` Hide, Resize, Terminate |
+| `DoEvents` | nothing |
+
+**What it shows.**
+- **The inner Show waits for the next `DoEvents` after `Load`.** It isn't raised inside `Load`, and an element unloaded
+  before then has none.
+- **It comes once.** Making the element visible later raises the outer Show alone. When `Load` and `Visible = True` come
+  with no `DoEvents` between them, both Shows wait, and the inner one is first.
+- **At unload, a control gets Hide only if the last of its Shows and Hides was a Show.** An element never made visible
+  gets Terminate alone, and its inner control, which had its Show, gets Hide and Terminate.
+- **`Visible = False` raises the outer Hide at once,** inside the assignment. The inner control gets nothing, then or
+  when the element is shown again.
+- **So an element hidden again before its unload** has no second Hide: `ucx(3)` got Terminate alone, and its inner
+  control Hide and Terminate.
+
+**An extra Resize comes just before Terminate where a control's saved extents don't match its size.** The first build of
+this probe saved no `_ExtentX` or `_ExtentY` for either control, and both logged it at every unload. With matching
+extents on the 1200 by 900 one it was gone. The inner control, 500 by 400, isn't a whole number of pixels, and logs it
+in every build. The rows above are the build with the extents.

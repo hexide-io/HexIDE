@@ -110,7 +110,7 @@ public class CodeEditorViewModelTests : IDisposable
         var directory = Directory.CreateTempSubdirectory("hexide-breakpoint-");
         await using var log = new ConversationLog(armEveryConnection: true);
         var external = new ExternalDebugService(log);
-        var run = external.StartAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory.FullName, "breakpoints"));
+        var run = external.StartUnaskedAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory.FullName, "breakpoints"));
         try
         {
             await DebugAdapter.ExternalDebugServiceTests.WaitFor(external, () => external.CanEditBreakpoints);

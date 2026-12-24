@@ -123,7 +123,7 @@ each index's `IsMissing`. `S1(Optional ByVal a = 9)` has a Get and a Set:
 - **An indexed Set works in a standard module,** qualified or not.
 - **A setter's value may be an object** in a Let through a Variant: `f = c` passed the object, which the row reads as `C1own`.
 
-**Not measured:** a ParamArray Set; a named index; `Friend` setters.
+**Measured since,** in the next section: a ParamArray Set, a named index and `Friend` setters.
 
 ### Named indexes, a Set with a ParamArray, and Friend accessors (2026-12-22, #7723, SP6)
 

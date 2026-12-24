@@ -98,35 +98,51 @@ set of translatable strings is enumerable, which is what every other guarantee h
 The LSP configuration loader and its readers SHALL return a message code and separate arguments for each
 problem. The Language Servers view SHALL resolve the code through the active language pack, including
 when the language changes while the view is open. Logged messages SHALL remain English.
-JSON field names, values, server identifiers, paths, pointers and diagnostic locations SHALL remain
-verbatim arguments. Field-list headings SHALL be complete localized strings, without English singular,
-plural or verb fragments assembled by the loader. Exception details SHALL remain verbatim after a
-localized explanation of the failed operation. A single unknown field SHALL select a complete singular
-heading where the language distinguishes it. Quotation marks around option values SHALL come from the
-pack template and match the other quoted values in that message. Problem lines SHALL wrap within the
-tab while remaining selectable, including the final diagnostic location.
 
 #### Scenario: A disabled server in Bulgarian
 - **WHEN** the Language Servers view changes from English to Bulgarian
 - **THEN** its disabled-server problem uses Bulgarian prose and preserves the server id and `"enabled": false`
 - **AND** the loader's original English message remains available for logging
 
+### Requirement: Arguments and quotation marks in language-server configuration problems
+JSON field names, values, server identifiers, paths, pointers and diagnostic locations SHALL remain
+verbatim arguments. Exception details SHALL remain verbatim after a localized explanation of the failed
+operation. Quotation marks around option values SHALL come from the pack template and match the other
+quoted values in that message.
+
+#### Scenario: Quoted option values
+- **WHEN** a language-server configuration problem quotes an option value
+- **THEN** the quotation marks come from the pack template and match the other quoted values in that message
+
+### Requirement: Field-list headings in language-server configuration problems
+Field-list headings SHALL be complete localized strings, without English singular, plural or verb
+fragments assembled by the loader. A single unknown field SHALL select a complete singular heading
+where the language distinguishes it.
+
 #### Scenario: Multiple unknown fields in Japanese
 - **WHEN** an entry contains multiple unknown JSON fields and the active language is Japanese
 - **THEN** a Japanese field-list heading precedes the original field names, without English plural fragments
+
+### Requirement: Wrapping language-server configuration problems
+Problem lines SHALL wrap within the tab while remaining selectable, including the final diagnostic location.
+
+#### Scenario: Selecting a wrapped problem line
+- **WHEN** a problem line wraps within the tab
+- **THEN** it remains selectable, including the final diagnostic location
 
 ### Requirement: Program dialog captions SHALL be independent of the IDE language
 Program MsgBox and InputBox controls SHALL use Windows' button captions on Windows, through
 `MB_GetString` with command ID minus one, and English captions elsewhere (#4250). A null native string
 SHALL fall back to English for that button. Native `&` mnemonics SHALL become Avalonia `_` access keys,
-and `&&` SHALL become a literal ampersand. IDE prompts SHALL continue to use the active language pack.
-The program's prompt and explicit title SHALL remain its own text; an omitted title SHALL use App.Title,
-with a host-supplied distribution name when there is no project.
+and `&&` SHALL become a literal ampersand.
 
 #### Scenario: A program asks a question in a French IDE
 - **WHEN** a program opens a Yes/No message box in an IDE using French
 - **THEN** its buttons use Windows' captions on Windows and English Yes and No elsewhere, independently of the IDE pack
 - **AND** the buttons return the same results as before
+
+### Requirement: Language of IDE prompts
+IDE prompts SHALL continue to use the active language pack.
 
 #### Scenario: Make Project cannot make a program
 - **WHEN** Make Project finds no startup project, runs in a browser or on an unsupported system, lacks the standalone runtime, or encounters an unexpected error
@@ -134,15 +150,17 @@ with a host-supplied distribution name when there is no project.
 - **AND** the unsupported-system message names supported operating systems rather than asking for a source-code search
 - **AND** an unexpected error uses the Error icon and says the program was not made, followed by the exception detail
 
+### Requirement: Program dialog prompts and titles
+The program's prompt and explicit title SHALL remain its own text; an omitted title SHALL use App.Title,
+with a host-supplied distribution name when there is no project.
+
+#### Scenario: An omitted title without a project
+- **WHEN** the program omits the title and there is no project
+- **THEN** the title uses App.Title with a host-supplied distribution name
+
 ### Requirement: English SHALL be canonical and SHALL be the fallback for every key
 The English pack SHALL define every key, other packs SHALL only override keys they translate, and any key a
 pack does not carry SHALL resolve to its English value.
-
-This is what makes an incomplete translation safe. A pack that had to be complete before it could ship would
-mean no pack ships until it is finished; merging over English means a half-translated language is usable
-immediately and improves incrementally. The failure mode it removes is the important one — a missing key
-renders as English rather than as a blank control, and a blank control is indistinguishable from a broken
-IDE.
 
 #### Scenario: A pack missing a key
 - **WHEN** the active language does not define a key
@@ -152,9 +170,19 @@ IDE.
 - **WHEN** a pack translates only some keys
 - **THEN** the IDE is fully usable, showing translations where they exist and English elsewhere
 
+This is what makes an incomplete translation safe. A pack that had to be complete before it could ship would
+mean no pack ships until it is finished; merging over English means a half-translated language is usable
+immediately and improves incrementally. The failure mode it removes is the important one — a missing key
+renders as English rather than as a blank control, and a blank control is indistinguishable from a broken
+IDE.
+
 ### Requirement: Language selection SHALL NOT change the process culture
 Choosing a language SHALL select a set of strings and nothing more, and SHALL NOT alter the culture used for
 parsing or formatting numbers, dates or currency.
+
+#### Scenario: Running a program with a non-English IDE language
+- **WHEN** the IDE language is changed and a VB6 program is run
+- **THEN** the program's numeric parsing and formatting are unchanged
 
 The interpreter's correctness depends on it. A VB6 program's source literals are read by a fixed rule, always
 with a point, and the IDE pins its threads to an invariant culture so that this holds; a localization
@@ -165,6 +193,7 @@ The interpreter takes those as its own locale at startup, before the pin, rather
 (`VbLocale`, #777). So the IDE's language, the user's regional locale and the culture of the IDE's threads are
 three separate things, and translating the IDE cannot change what a program computes.
 
+### Requirement: Spaces in the program locale
 The program locale SHALL replace U+202F and U+00A0 in date/time patterns and AM/PM designators
 with ordinary U+0020 spaces (#2102).
 
@@ -172,10 +201,6 @@ with ordinary U+0020 spaces (#2102).
 - **WHEN** the program locale's long-time pattern contains U+202F before its AM/PM token
 - **THEN** converting a Date to text uses an ordinary space there
 - **AND** the original host culture is unchanged
-
-#### Scenario: Running a program with a non-English IDE language
-- **WHEN** the IDE language is changed and a VB6 program is run
-- **THEN** the program's numeric parsing and formatting are unchanged
 
 ### Requirement: System default SHALL follow the OS UI language
 The `system` language selection SHALL resolve from the OS UI culture captured before the invariant thread
@@ -230,11 +255,6 @@ not be reverted before the user was already looking at it.
 After a language change the IDE SHALL offer to keep or undo it in a way that does not require reading the
 new language, and SHALL undo it automatically if not confirmed within a short period.
 
-This is the one setting that can lock the user out of the control that undoes it. Someone who selects a
-language they cannot read — by accident, or to see what it looks like — must not have to navigate an
-unreadable menu to get back. Presenting the choice in both languages and reverting on inaction makes the
-mistake self-correcting.
-
 #### Scenario: Selecting a language the user cannot read
 - **WHEN** the user changes to a language and does not confirm
 - **THEN** the IDE reverts to the previous language on its own
@@ -248,14 +268,14 @@ mistake self-correcting.
 - **THEN** the language persists across restarts, as it does when confirmed in Options and closed with OK
 - **AND** Revert, or the confirmation timing out, saves nothing
 
+This is the one setting that can lock the user out of the control that undoes it. Someone who selects a
+language they cannot read — by accident, or to see what it looks like — must not have to navigate an
+unreadable menu to get back. Presenting the choice in both languages and reverting on inaction makes the
+mistake self-correcting.
+
 ### Requirement: Text direction SHALL follow the pack, but the design surface SHALL NOT mirror
 A pack SHALL be able to declare a right-to-left direction, which SHALL apply to the IDE's own chrome
 including dialogs. The form design surface SHALL remain left-to-right regardless of the interface language.
-
-Direction is a property of the language being read, and chrome is read. A form being designed is a different
-thing: VB6 positions controls at absolute coordinates, and the form has its own right-to-left property that
-belongs to the application being built. Mirroring the canvas with the IDE would move the developer's
-controls to the other side of a form whose layout they did not change.
 
 #### Scenario: A right-to-left interface language
 - **WHEN** a right-to-left language is active
@@ -282,6 +302,11 @@ controls to the other side of a form whose layout they did not change.
 Scissors, magnifiers and other non-navigation icons retain their existing inherited mirroring; no additional
 exceptions are selected here (#40).
 
+Direction is a property of the language being read, and chrome is read. A form being designed is a different
+thing: VB6 positions controls at absolute coordinates, and the form has its own right-to-left property that
+belongs to the application being built. Mirroring the canvas with the IDE would move the developer's
+controls to the other side of a form whose layout they did not change.
+
 ### Requirement: IDE prompts own their dialog controls
 The IDE SHALL use its own message-box and input-box controls, separate from the running program's
 `HexIDE.Runtime.Dialogs` controls (#3513). They SHALL retain their existing language resources, theme
@@ -299,11 +324,6 @@ name the runtime dialog namespace in IDE product code. Color and Print controls 
 The IDE SHALL provide a generated pseudo-localized mode covering every canonical key, in both directions,
 available to developers and not offered to end users.
 
-It is the completeness oracle: with every key visibly transformed, anything still rendering as plain English
-is a string somebody wrote as a literal. Generating it from the canonical set rather than maintaining a file
-means it can never drift out of date. Keeping it out of the end-user list matters because it is unreadable
-by design — offering it as a language would be offering a way to break the IDE.
-
 #### Scenario: Auditing for untranslated text
 - **WHEN** a developer runs the IDE pseudo-localized
 - **THEN** any text still appearing in plain English is a string that was not keyed
@@ -311,6 +331,11 @@ by design — offering it as a language would be offering a way to break the IDE
 #### Scenario: The end-user language list
 - **WHEN** a user chooses a language
 - **THEN** the pseudo-localized modes are not among the options
+
+It is the completeness oracle: with every key visibly transformed, anything still rendering as plain English
+is a string somebody wrote as a literal. Generating it from the canonical set rather than maintaining a file
+means it can never drift out of date. Keeping it out of the end-user list matters because it is unreadable
+by design — offering it as a language would be offering a way to break the IDE.
 
 ### Requirement: A regional language SHALL fall back through its neutral language
 Where a language is chosen with a region, resolution SHALL try the regional pack, then the neutral language,
@@ -331,17 +356,19 @@ nothing.
 
 ### Requirement: Only one language change SHALL await confirmation at a time
 While a language change is awaiting confirmation, another language change SHALL be refused, and nothing SHALL
-be applied by the refused change. On desktop, the confirmation SHALL be modal over the topmost visible
-window in the main window's ownership chain, regardless of activation, so Options cannot change Language or
-Region underneath it.
+be applied by the refused change.
+
+#### Scenario: A second change while the first is unconfirmed
+- **WHEN** a language change is awaiting confirmation and another change is requested
+- **THEN** the second is refused, the first's confirmation is still the only one open, and not confirming it returns the IDE to the language it had before either
 
 A change that is not confirmed reverts to the language active when it was made. A second change made while the
 first is unconfirmed would record the first's unconfirmed language as the one to return to, so whichever
 resolved last would decide where the IDE ended up. That could leave the IDE in a language nobody kept.
 
-#### Scenario: A second change while the first is unconfirmed
-- **WHEN** a language change is awaiting confirmation and another change is requested
-- **THEN** the second is refused, the first's confirmation is still the only one open, and not confirming it returns the IDE to the language it had before either
+### Requirement: Desktop language confirmation
+On desktop, the confirmation SHALL be modal over the topmost visible window in the main window's ownership
+chain, regardless of activation, so Options cannot change Language or Region underneath it.
 
 #### Scenario: Automation opens a gate while Options is open
 - **WHEN** a language confirmation opens while Options is open, regardless of which window is active

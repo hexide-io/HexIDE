@@ -1,7 +1,8 @@
 using System;
-using System.Collections.Generic;
+using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 
@@ -9,6 +10,12 @@ namespace HexIDE.Runtime.BuiltinControls;
 
 public class VBScrollBar : ScrollBar
 {
+    private Thumb? dragThumb;
+    private IPointer? dragPointer;
+    private int dragStartValue;
+    private bool thumbChangedValue;
+    private VectorEventArgs? thumbMove;
+
     protected override Type StyleKeyOverride => typeof(ScrollBar);
 
     public int VbMin { get; init; }
@@ -17,9 +24,11 @@ public class VBScrollBar : ScrollBar
     // Keep Avalonia's range ascending; a reversed VB6 bar maps each thumb position the other way (#787).
     public int VbValue
     {
-        get => (int)(VbMin > VbMax ? (double)VbMin + VbMax - Value : Value);
+        get => ToVbValue(Value);
         set => Value = VbMin > VbMax ? (double)VbMin + VbMax - value : value;
     }
+
+    private int ToVbValue(double value) => (int)(VbMin > VbMax ? (double)VbMin + VbMax - value : value);
 
     static VBScrollBar()
     {
@@ -27,11 +36,29 @@ public class VBScrollBar : ScrollBar
         FocusableProperty.OverrideDefaultValue<VBScrollBar>(true);
         AttachedEvents.AttachFocusEvents<VBScrollBar>();
         ControlKeyEvents.Attach<VBScrollBar>();
+
+        // Mark the delta before Track's handler on the Thumb updates the bound Value.
+        Thumb.DragDeltaEvent.AddClassHandler<Thumb>((thumb, e) =>
+        {
+            if (e.Source == thumb && thumb.TemplatedParent is VBScrollBar bar && bar.dragThumb == thumb)
+                bar.thumbMove = e;
+        });
     }
 
     public VBScrollBar()
     {
         ValueChanged += OnValueChanged;
+        AddHandler(PointerPressedEvent, OnThumbPressed, handledEventsToo: true);
+        AddHandler(Thumb.DragDeltaEvent, (_, e) =>
+        {
+            if (thumbMove == e)
+                thumbMove = null;
+        }, handledEventsToo: true);
+        AddHandler(Thumb.DragCompletedEvent, (_, e) =>
+        {
+            if (e.Source == dragThumb)
+                EndThumbDrag();
+        }, handledEventsToo: true);
     }
 
     internal void MoveFromKey(Key key)
@@ -53,6 +80,67 @@ public class VBScrollBar : ScrollBar
 
     private void OnValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        this.ExecuteSub(ScrollBarComponentClass.ChangeEvent);
+        if (thumbMove is null)
+        {
+            // A drag leaves a fraction in Avalonia's Value. Assigning the Integer it shows is the same value again, which raises no
+            // Change (measured, the oracle's "Where it matches the HScrollBar").
+            if (ToVbValue(e.OldValue) != ToVbValue(e.NewValue))
+                this.ExecuteSub(ScrollBarComponentClass.ChangeEvent);
+            return;
+        }
+
+        // Consume this move before running VB code, which can set Value itself.
+        thumbMove = null;
+        if (ToVbValue(e.OldValue) != ToVbValue(e.NewValue))
+        {
+            thumbChangedValue = true;
+            this.ExecuteSub(ScrollBarComponentClass.ScrollEvent);
+        }
+    }
+
+    private void OnThumbPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (dragThumb is not null || e.Pointer.Captured is not Visual captured
+            || captured.FindAncestorOfType<Thumb>(includeSelf: true) is not { TemplatedParent: VBScrollBar owner } thumb
+            || owner != this)
+            return;
+
+        dragThumb = thumb;
+        dragPointer = e.Pointer;
+        dragStartValue = VbValue;
+        thumbChangedValue = false;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if ((change.Property == IsEffectivelyEnabledProperty || change.Property == IsVisibleProperty)
+            && !change.GetNewValue<bool>())
+            EndThumbDrag(releaseCapture: true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        EndThumbDrag(releaseCapture: true);
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void EndThumbDrag(bool releaseCapture = false)
+    {
+        if (dragThumb is not { } thumb)
+            return;
+
+        var pointer = dragPointer;
+        var changed = thumbChangedValue && VbValue != dragStartValue;
+        dragThumb = null;
+        dragPointer = null;
+        thumbMove = null;
+
+        if (releaseCapture && pointer?.Captured is Visual captured
+            && (captured == thumb || thumb.IsVisualAncestorOf(captured)))
+            pointer.Capture(null);
+
+        if (changed)
+            this.ExecuteSub(ScrollBarComponentClass.ChangeEvent);
     }
 }

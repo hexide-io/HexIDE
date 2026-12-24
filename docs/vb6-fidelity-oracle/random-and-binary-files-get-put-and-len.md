@@ -195,7 +195,7 @@ raising 13.
   Decimal of scale past 28, and an Error Variant, which waits on CVErr.
 - **Refused, not yet built:** a `Put` of an expression whose static type HexIDE does not know, such as `Timer > 0`,
   since a Variant and its value written bare are different files; fixed-length strings, here as everywhere; and arrays
-  of a Type, whose elements are not made (#178).
+  of a Type, whose elements are not made (#178). **Since then both of the last two are written.** What record I/O still refuses is #7579.
 - **Divergences kept:** the locks hold only within the program, not against another process; `Len` on a sequential
   file is not checked; a `Get` of a String in a Binary file reads as many bytes as the String has characters, which is
   the same in code page 1252 and not measured in a double-byte one.

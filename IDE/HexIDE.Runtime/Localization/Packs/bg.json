@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} може да е повреден. Предишната му версия е запазена като {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE не е намерен. Инсталирайте VB6 на местоположението по подразбиране или задайте променливата на средата VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Неуспешна компилация",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} увеличава номера на версията си при всяка компилация, затова VB6 го компилира от записаните му файлове, без тези незаписани промени: {1}\n\nДа се компилира ли от записаните файлове?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Проектът трябва да бъде записан на диска, преди да може да се компилира с VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "Компилацията с VB6 е неуспешна без изходни данни. Проверете дали проектният файл е валиден.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE спря компилирането на VB6 след 180 секунди. Възможно е vb6.exe да е изчаквал диалогов прозорец.",
@@ -149,6 +150,7 @@
     "Str.PropDesc.UseMaskColor": "Дали да се използва цветът на маската.",
     "Str.PropDesc.Index": "Индексът на елемента в масива от контроли или празно за самостоятелна контрола.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland изисква собствен Wayland, но няма достъпен Wayland дисплей: {0}. Задайте HEXIDE_PLATFORM на x11 или auto, или премахнете променливата.",
-    "Str.Standalone.DownloadedCodeRefused": "Кодът на този проект е дошъл извън този компютър, затова не се изпълнява тук: {0}. За да го изпълните въпреки това, стартирайте HexIDE.Standalone с --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "Кодът на този проект е дошъл извън този компютър, затова не се изпълнява тук: {0}. За да го изпълните въпреки това, стартирайте HexIDE.Standalone с --allow-downloaded.",
+    "Str.Look.Retro": "Ретро"
   }
 }

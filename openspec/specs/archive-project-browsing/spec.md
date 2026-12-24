@@ -181,6 +181,32 @@ Standalone previews, Office entries and non-`.twin` entries MUST remain read-onl
 - **WHEN** a user opens a non-`.twin` entry
 - **THEN** the entry remains read-only
 
+### Requirement: Linked entries open empty and say why
+A linked entry MUST open read-only with no text, and MUST say that it is linked and to what path. The path is the
+project author's text, so it MUST be shown as plain text and never treated as source. A linked entry MUST NOT be
+saved, renamed or deleted from HexIDE, and saving any other source MUST write it back byte for byte.
+
+#### Scenario: Open a linked source
+- **WHEN** a user opens a `.twin` entry that twinBASIC keeps outside the project
+- **THEN** its tab is empty and read-only, and names the path the project holds
+- **AND** the file at that path is not opened or checked, and no language-server session starts
+
+#### Scenario: The path holds characters that hide or reorder text
+- **WHEN** a linked entry's path has a control, a line break or a bidirectional override in it
+- **THEN** each is shown as its code, such as `[U+202E]`
+
+#### Scenario: An entry has an unknown flag
+- **WHEN** a user opens an entry with a flag HexIDE doesn't know
+- **THEN** its tab is empty and read-only and says so, with no path, and it can't be renamed or deleted
+
+#### Scenario: Save another source
+- **WHEN** a project with linked entries is saved after an edit to an embedded source
+- **THEN** only that source's content and revision change in the container
+
+#### Scenario: A source becomes linked while its tab is open
+- **WHEN** the project is reloaded after twinBASIC links that source
+- **THEN** the tab empties, becomes read-only and says it is linked
+
 ### Requirement: A twinBASIC save verifies and protects the container
 The proposed container MUST be written in memory and read back equal before any disk write.
 Save MUST refuse externally changed disk bytes, retain edits on refusal, and use a flushed atomic

@@ -6,13 +6,23 @@ Provide a persistent, byte-preserving source-control projection as a capability 
 ## Requirements
 
 ### Requirement: Stable complete physical projection
-The synchronizer SHALL create a stable project-qualified physical hierarchy beside the saved archive, preserving every stored file's bytes and every directory, with an ordered deterministic metadata manifest outside that hierarchy. The projection and manifest SHALL be eligible for source control, with transient synchronization state ignored separately.
+The synchronizer SHALL create a stable project-qualified physical hierarchy beside the saved archive, preserving every directory and the bytes of every file the archive holds, with an ordered deterministic metadata manifest outside that hierarchy. The projection and manifest SHALL be eligible for source control, with transient synchronization state ignored separately.
 
 #### Scenario: Export a saved project
 - **WHEN** a valid saved archive is synchronized into an unused destination
 - **THEN** its virtual paths map directly to physical paths, including hidden entries and empty directories
 - **AND** original metadata and file hashes are recorded without host-specific absolute paths or timestamps
 - **AND** the saved archive remains unchanged
+
+#### Scenario: A file the archive doesn't hold
+- **WHEN** an entry is a twinBASIC linked file, or has a flag HexIDE doesn't know
+- **THEN** neither the hierarchy nor the manifest has it, since its content would look like the file's source
+- **AND** the result says that files were left out
+
+#### Scenario: A linked file is kept inside the managed folder
+- **WHEN** a linked file's path leads into the hierarchy, or into the synchronizer's own state for that project
+- **THEN** synchronization stops before it changes anything, and names the file, since the folder can hold its only copy
+- **AND** the path is judged by its text alone, as twinBASIC reads it, without asking the disk about it
 
 #### Scenario: Synchronize unchanged content
 - **WHEN** the saved archive, managed hierarchy and manifest still match the synchronization baseline

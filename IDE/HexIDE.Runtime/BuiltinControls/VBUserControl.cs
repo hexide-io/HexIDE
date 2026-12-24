@@ -15,7 +15,8 @@ namespace HexIDE.Runtime.BuiltinControls;
 internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
 {
     internal VBWindowContext? Context { get; private set; }
-    internal Canvas ContainerHost { get; } = new();
+    // Clipped at the UserControl's edge, as Windows clips a window's children (measured, #7790).
+    internal Canvas ContainerHost { get; } = new() { ClipToBounds = true };
     private BackStyles backStyle;
     private readonly VBColor backColor;
     internal string AccessKeys { get; private set; } = "";
@@ -212,6 +213,13 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     }
 
     public void ExecuteSub(string name, IReadOnlyList<Vb6Value>? args = null) => Context?.ExecuteSub(name, args);
+    public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed)
+    {
+        if (Context is { } context)
+            context.ExecuteKeyboardEvent(name, args, writable, completed);
+        else
+            completed(Convert.ToInt32(args[writable].Value));
+    }
     public EventPump? Events => Context?.Events;
     public bool Handles(string name) => Context?.Handles(name) == true;
     // The measured root surface is implemented here; other members remain an explicit engine refusal.

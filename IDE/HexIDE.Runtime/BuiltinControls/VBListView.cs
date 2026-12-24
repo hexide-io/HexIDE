@@ -8,6 +8,7 @@ using HexIDE.Runtime.BuiltinTypes;
 using Avalonia.Threading;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.BuiltinControls;
@@ -32,6 +33,35 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
 
     private void UpdateClientInset() =>
         VBProps.SetClientInset(this, (Number("Appearance") == 1 ? 2 : 0) + (Number("BorderStyle") == 1 ? 1 : 0));
+
+    // The list and everything it is in, any of which can take it off the screen: a hidden container, a minimized MDI
+    // child's client area, or the form's window, hidden or minimized (#8101).
+    private Control[] paintPath = [];
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        paintPath = this.GetSelfAndVisualAncestors().OfType<Control>().ToArray();
+        foreach (var control in paintPath)
+            control.PropertyChanged += OnPaintPathPropertyChanged;
+        PaintIfOnScreen();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        foreach (var control in paintPath)
+            control.PropertyChanged -= OnPaintPathPropertyChanged;
+        paintPath = [];
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnPaintPathPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        // WindowState is the window's own property, or the one the IDE's single view attaches to a form it hosts.
+        if (change.Property == IsVisibleProperty || change.Property == VBVisibility.HiddenProperty
+            || change.Property.Name == nameof(Window.WindowState))
+            PaintIfOnScreen();
+    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -60,8 +90,7 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
             return;
         if (e.Key == Key.Space && e.KeyModifiers == KeyModifiers.None && Checkboxes)
         {
-            item.TryGetProperty("Checked", out var value);
-            item.TrySetProperty("Checked", new Vb6Value(!(bool)value.Value!));
+            item.Checked = !item.Checked;
             RaiseItemEvent("ItemCheck", item);
             RaiseItemEvent("ItemClick", item);
             e.Handled = true;
@@ -113,8 +142,10 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
         ["Font"] = Vb6Value.Nothing,
         ["Icons"] = Vb6Value.Nothing, ["SmallIcons"] = Vb6Value.Nothing, ["ColumnHeaderIcons"] = Vb6Value.Nothing,
     };
-    internal bool Sorted => (bool)properties["Sorted"].Value!;
+    private bool Sorted => (bool)properties["Sorted"].Value!;
+    // An item read can sort before the paint that settles an add (#8101).
     private bool pendingSort;
+    private bool addedSincePaint;
     private NotImplementedException? sortFailure;
     internal void CheckSort()
     {
@@ -123,52 +154,96 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
     }
     internal void ItemAdded(ListViewItem item)
     {
-        if (!Sorted || pendingSort)
-            return;
-        var key = (int)properties["SortKey"].Value!;
-        foreach (var other in Items.Entries)
-            Compare(item.SortText(key), other.SortText(key));
-        pendingSort = true;
-        Dispatcher.UIThread.Post(() =>
+        if (!addedSincePaint)
         {
-            try
+            if (Sorted)
             {
-                if (pendingSort && Sorted)
-                    Sort();
+                var key = (int)properties["SortKey"].Value!;
+                foreach (var other in Items.Entries)
+                    Compare(item.SortText(key), other.SortText(key));
             }
-            catch (NotImplementedException missing)
-            {
-                // A deferred comparison can refuse too; report it on the next model access, not on the UI dispatcher.
-                sortFailure = missing;
-            }
-            pendingSort = false;
-        });
+            Dispatcher.UIThread.Post(PaintIfOnScreen);
+        }
+        pendingSort |= Sorted;
+        addedSincePaint = true;
     }
 
+    internal void SortPendingItems()
+    {
+        if (pendingSort)
+            Sort();
+    }
+
+    private bool IsOnScreen => paintPath.Length > 0
+        && paintPath.All(control => control.IsVisible && !control.GetValue(VBVisibility.HiddenProperty)
+            && control is not Window { WindowState: WindowState.Minimized })
+        && RuntimePaint.Form(this)?.Extent.State != WindowState.Minimized;
+
+    private void SettlePaint()
+    {
+        SortPendingItems();
+        addedSincePaint = false;
+    }
+
+    private void PaintIfOnScreen()
+    {
+        if (!addedSincePaint || !IsOnScreen)
+            return;
+        try
+        {
+            SettlePaint();
+        }
+        catch (NotImplementedException missing)
+        {
+            // A deferred comparison can refuse too; report it on the next model access, not on the UI dispatcher.
+            sortFailure = missing;
+            pendingSort = false;
+            addedSincePaint = false;
+        }
+    }
+
+    // Stable. A loop that adds an item and then reads one by key sorts on every pass (#8101), so only the items after the
+    // ones already in order are sorted, and then merged into them.
     private void Sort()
     {
         var key = (int)properties["SortKey"].Value!;
         var direction = (long)properties["SortOrder"].Value! == 0 ? 1 : -1;
-        ListViewItem[] sorted;
+        var order = Comparer<string>.Create((a, b) => direction * Compare(a, b));
+        var entries = Items.Entries.Select(item => (Item: item, Text: item.SortText(key))).ToArray();
+        var settled = Math.Min(1, entries.Length);
+        while (settled < entries.Length && order.Compare(entries[settled - 1].Text, entries[settled].Text) <= 0)
+            settled++;
+        (ListViewItem Item, string Text)[] added;
         try
         {
-            sorted = Items.Entries.OrderBy(i => i.SortText(key), Comparer<string>.Create((a, b) => direction * Compare(a, b))).ToArray();
+            added = entries.Skip(settled).OrderBy(entry => entry.Text, order).ToArray();
         }
         catch (InvalidOperationException ex) when (ex.InnerException is NotImplementedException missing)
         {
             throw missing;
         }
+        var sorted = new List<ListViewItem>(entries.Length);
+        var next = 0;
+        foreach (var (item, text) in added)
+        {
+            while (next < settled && order.Compare(entries[next].Text, text) <= 0)
+                sorted.Add(entries[next++].Item);
+            sorted.Add(item);
+        }
+        while (next < settled)
+            sorted.Add(entries[next++].Item);
         Items.Entries.Clear();
         Items.Entries.AddRange(sorted);
         pendingSort = false;
         InvalidateVisual();
     }
 
+    private static readonly CompareInfo WordOrder = CultureInfo.GetCultureInfo("en-US").CompareInfo;
+
     private static int Compare(string a, string b)
     {
         static string Word(string s) => s.Replace("-", "", StringComparison.Ordinal).Replace("'", "", StringComparison.Ordinal);
-        var comparison = CultureInfo.GetCultureInfo("en-US").CompareInfo;
-        var word = comparison.Compare(Word(a), Word(b), CompareOptions.IgnoreCase);
+        var word = WordOrder.Compare(Word(a), Word(b), CompareOptions.IgnoreCase);
         if (word != 0)
             return word;
         if (a.Equals(b, StringComparison.OrdinalIgnoreCase))
@@ -191,8 +266,7 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
             case "getfirstvisible" when args.Count == 0:
                 return Items.Entries.FirstOrDefault() is { } first ? new Vb6Value(first) : Vb6Value.Nothing;
             case "refresh" when args.Count == 0:
-                if (pendingSort && Sorted)
-                    Sort();
+                SettlePaint();
                 InvalidateVisual();
                 return Vb6Value.Nothing;
             case "finditem": return Find(args);
@@ -329,7 +403,8 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
                 }
                 return true;
             }
-            var maximum = name.ToLowerInvariant() switch
+            var property = name.ToLowerInvariant();
+            var maximum = property switch
             {
                 "view" => 3, "arrange" => 2, "labeledit" or "sortorder" or "textbackground" => 1,
                 "picturealignment" => 5, "sortkey" => Math.Max(0, Columns.Entries.Count - 1),
@@ -338,16 +413,35 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
             if (maximum >= 0)
             {
                 var number = ListViewItems.Enum(value, maximum);
-                if (name.Equals("SortOrder", StringComparison.OrdinalIgnoreCase) && Sorted && number != (long)previous.Value!)
-                    throw new NotImplementedException("ListView.SortOrder timing while Sorted is unresolved in the measurements (#1085)");
-                properties[name] = name.Equals("SortKey", StringComparison.OrdinalIgnoreCase) ? new Vb6Value(number) : new Vb6Value((long)number);
+                var sortKey = property == "sortkey";
+                properties[name] = sortKey ? new Vb6Value(number) : new Vb6Value((long)number);
+                if (number != (sortKey ? (int)previous.Value! : (long)previous.Value!))
+                {
+                    if (property == "view")
+                        SettlePaint();
+                    else if (Sorted && property is "sortkey" or "sortorder")
+                    {
+                        if (addedSincePaint)
+                            pendingSort = true;
+                        else
+                            Sort();
+                    }
+                }
                 return true;
             }
             throw new NotImplementedException($"ListView.{name} assignment is unmeasured in group 1 (#1085)");
         }
         switch (name.ToLowerInvariant())
         {
-            case "enabled": IsEnabled = ListViewItems.Boolean(value); return true;
+            case "enabled":
+                var enabled = ListViewItems.Boolean(value);
+                if (enabled != IsEnabled)
+                {
+                    IsEnabled = enabled;
+                    if (IsOnScreen)
+                        SettlePaint();
+                }
+                return true;
             case "checkboxes": Checkboxes = ListViewItems.Boolean(value); return true;
             case "multiselect": MultiSelect = ListViewItems.Boolean(value); return true;
             case "selecteditem":
