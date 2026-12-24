@@ -1090,6 +1090,14 @@ closer at the opener's indentation (#2669).
 - **WHEN** the editor requests formatting with Tab Width set to 2
 - **THEN** the request carries `tabSize: 2` and `insertSpaces: true`
 
+#### Scenario: Save in a new profile
+- **WHEN** a form or module is saved and no settings file or profile has turned Format on Save on
+- **THEN** the editor requests no formatting, and the save changes only the lines that were edited, as VB6's does (#8260)
+
+#### Scenario: Save with Format on Save turned on
+- **WHEN** the settings file or the active profile has `formatOnSave` true, and the settings file doesn't have it false
+- **THEN** the save waits for formatting and applies it first
+
 #### Scenario: Auto-close with a configured tab width
 - **WHEN** Enter inserts a block closer with Tab Width set to 2 or 8
 - **THEN** the body is respectively 2 or 8 spaces deeper than the opener
