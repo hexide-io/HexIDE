@@ -50,6 +50,9 @@ internal static class ControlPositions
                                   || ReferenceEquals(property, VBProperties.TopProperty)))
             throw new VBRunTimeException(new VBStandardError(VBStandardError.PropertyGetCantBeExecutedAtRunTime.ErrNo,
                 $"'{property.Name}' property cannot be read at run time"));
+        // #8008: minimized bounds are a program reading. The window keeps the geometry used for layout.
+        if (control is Window minimized && ReadsMinimizedGeometry(minimized))
+            return new Vb6Value(!IsSize(property) ? -480000f : IsVertical(property) ? 420f : 2400f);
         // A form's own Width and Height are its outer size, its frame included (#1072).
         if (control is Window form && IsSize(property))
             return new Vb6Value((float)FormFrame.Read(form, IsVertical(property)));
@@ -248,13 +251,19 @@ internal static class ControlPositions
     /// </summary>
     public static Vb6Value ScaleSize(Window form, bool vertical)
     {
+        if (ReadsMinimizedGeometry(form))
+            return new Vb6Value(0f);
+        if (RuntimeScale.Of(form) is { } scale)
+            return new Vb6Value((float)scale.Size(vertical));
         var what = vertical ? "ScaleHeight" : "ScaleWidth";
-        if (RuntimeScale.TryGet(form, what, out var size))
-            return size;
         var canvas = form.GetLogicalDescendants().OfType<Canvas>().FirstOrDefault();
         var mode = canvas is null ? VBScaleMode.Twip : VBProps.GetScaleMode(canvas);
         return new Vb6Value((float)(ClientPixels(form, vertical) * VBScaleModeExtensions.PixelToTwips / TwipsPerUnit(mode, vertical, what)));
     }
+
+    private static bool ReadsMinimizedGeometry(Window form) =>
+        form is VBFormRuntime { IsVisible: true, WindowState: WindowState.Minimized, Context.IsMdiForm: false }
+        && RuntimeScale.Of(form)?.CurrentMode is >= VBScaleMode.Twip and <= VBScaleMode.Centimiter;
 
     /// <summary>A form's client area across or down, in whole pixels: the window less the menu bar it holds.</summary>
     public static double ClientPixels(Window form, bool vertical) => ClientPixels(form, vertical, null);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using HexIDE.Runtime;
@@ -62,6 +63,183 @@ public class WindowStateTests
             window.WindowState = WindowState.Minimized;
             Dispatcher.UIThread.RunJobs();
             printed.Should().Equal("resize 1");
+        }
+        finally
+        {
+            cancel.Cancel();
+            Dispatcher.UIThread.RunJobs();
+            VBDebugConsole.Output -= printed.Add;
+        }
+    }
+
+    // #8008: a-forms-resize-activate-and-deactivate.md (minimised, maximised and restored), a-forms-move.md
+    // (Move on a minimized or maximized form), and a-forms-windowstate.md (#2389, caption button).
+    [AvaloniaTheory]
+    [InlineData(false, false, false, 1.0)]
+    [InlineData(true, false, false, 1.0)]
+    [InlineData(false, true, false, 1.0)]
+    [InlineData(true, true, false, 1.5)]
+    [InlineData(false, false, true, 1.0)]
+    public void Shown_forms_read_the_minimized_bounds_and_restore_their_original_geometry(
+        bool menu, bool native, bool pixels, double scaling)
+    {
+        var geometry = """
+            Public Sub ReadGeometry(ByVal phase As String)
+                Dim late As Object
+                Set late = Me
+                Debug.Print phase & "|" & WindowState & "|" & Me.Width & "|" & Me.Height & "|" & Me.ScaleWidth & "|" & Me.ScaleHeight & "|" & Me.Left & "|" & Me.Top
+                Debug.Print "named|" & Form1.Width & "|" & Form1.Height & "|" & Form1.ScaleWidth & "|" & Form1.ScaleHeight & "|" & Form1.Left & "|" & Form1.Top
+                Debug.Print "object|" & late.Width & "|" & late.Height & "|" & late.ScaleWidth & "|" & late.ScaleHeight & "|" & late.Left & "|" & late.Top
+            End Sub
+            Private Sub Form_Resize()
+                ReadGeometry "resize"
+            End Sub
+            Public Sub Prepare()
+                Me.Move 1200, 900, 6000, 3585
+            End Sub
+            Public Sub Minimize()
+                Me.WindowState = 1
+                ReadGeometry "read"
+            End Sub
+            Public Sub Restore()
+                Me.WindowState = 0
+                ReadGeometry "read"
+            End Sub
+            """;
+        var menuBlock = menu ? """
+               Begin VB.Menu mnuFile
+                  Caption = "&File"
+               End
+            """ : "";
+        var scaleMode = pixels ? "   ScaleMode = 3 'Pixel" : "";
+        WithGeometryForm(menuBlock + "\n" + scaleMode, geometry, scaling, (window, printed) =>
+        {
+            window.ExecuteSub("Prepare");
+            Dispatcher.UIThread.RunJobs();
+            printed.Clear();
+            window.ExecuteSub("ReadGeometry", [new("read")]);
+
+            printed[0].Should().StartWith("read|0|6000|3585|").And.EndWith("|1200|900");
+            var normal = printed[0]["read|0|".Length..];
+            if (!menu)
+                normal.Should().Be(pixels ? "6000|3585|384|200|1200|900" : "6000|3585|5760|3000|1200|900");
+            printed.Should().Equal("read|0|" + normal, "named|" + normal, "object|" + normal);
+            printed.Clear();
+
+            ChangeState(WindowState.Minimized, "Minimize");
+            const string minimized = "2400|420|0|0|-480000|-480000";
+            printed.Should().Equal(
+                "resize|1|" + minimized, "named|" + minimized, "object|" + minimized,
+                "read|1|" + minimized, "named|" + minimized, "object|" + minimized);
+            printed.Clear();
+
+            ChangeState(WindowState.Normal, "Restore");
+            printed.Should().Equal(
+                "resize|0|" + normal, "named|" + normal, "object|" + normal,
+                "read|0|" + normal, "named|" + normal, "object|" + normal);
+
+            void ChangeState(WindowState state, string procedure)
+            {
+                if (native)
+                    window.WindowState = state;
+                else
+                    window.ExecuteSub(procedure);
+                Dispatcher.UIThread.RunJobs();
+                if (native)
+                    window.ExecuteSub("ReadGeometry", [new("read")]);
+            }
+        });
+    }
+
+    // #8008 records the early exit and the error from an unguarded Resize.
+    [AvaloniaTheory]
+    [InlineData("If ScaleHeight = 0 Then Exit Sub", null)]
+    [InlineData("", "width error 380")]
+    public void Resize_can_skip_layout_or_raise_380_from_a_negative_width(string guard, string? minimizedOutput)
+    {
+        WithGeometryForm("""
+               Begin VB.TextBox Text1
+                  Width = 480
+                  Height = 300
+               End
+            """, $$"""
+            Private Sub Form_Resize()
+                {{guard}}
+                On Error Resume Next
+                Text1.Width = ScaleWidth - 240
+                Debug.Print "width error " & Err.Number
+            End Sub
+            """, 1, (window, printed) =>
+        {
+            printed.Should().Equal("width error 0");
+            printed.Clear();
+            window.WindowState = WindowState.Minimized;
+            Dispatcher.UIThread.RunJobs();
+            if (minimizedOutput is null)
+                printed.Should().BeEmpty();
+            else
+                printed.Should().Equal(minimizedOutput);
+            printed.Clear();
+            window.WindowState = WindowState.Normal;
+            Dispatcher.UIThread.RunJobs();
+            printed.Should().Equal("width error 0");
+        });
+    }
+
+    [AvaloniaFact]
+    public void A_top_aligned_PictureBox_keeps_its_width_through_minimize_and_restore()
+    {
+        WithGeometryForm("""
+               Begin VB.PictureBox Picture1
+                  Align = 1
+                  Width = 5760
+                  Height = 300
+               End
+            """, """
+            Private Sub Form_Resize()
+                ReadWidth
+            End Sub
+            Public Sub ReadWidth()
+                Debug.Print "width " & Picture1.Width
+            End Sub
+            """, 1, (window, printed) =>
+        {
+            printed.Should().Equal("width 5760");
+            window.WindowState = WindowState.Minimized;
+            Dispatcher.UIThread.RunJobs();
+            window.ExecuteSub("ReadWidth");
+            window.WindowState = WindowState.Normal;
+            Dispatcher.UIThread.RunJobs();
+            window.ExecuteSub("ReadWidth");
+            printed.Should().Equal("width 5760", "width 5760", "width 5760", "width 5760", "width 5760");
+        });
+    }
+
+    private static void WithGeometryForm(string body, string code, double scaling,
+        Action<VBFormRuntime, List<string>> check)
+    {
+        var source = $$"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               Caption = "Form1"
+               ClientWidth = 5760
+               ClientHeight = 3000
+            {{body}}
+            End
+            Attribute VB_Name = "Form1"
+            {{code}}
+            """;
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        project.AddForm(new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n") + "\r\n", new NullSink())!);
+        var printed = new List<string>();
+        VBDebugConsole.Output += printed.Add;
+        using var cancel = new CancellationTokenSource();
+        try
+        {
+            _ = VBLoader.RunForm(project.StartupForm!, cancel.Token, out var window);
+            window.SetRenderScaling(scaling);
+            Dispatcher.UIThread.RunJobs();
+            check(window, printed);
         }
         finally
         {
