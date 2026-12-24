@@ -248,9 +248,10 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
         var form = new VBFormRuntime();
         try
         {
+            var client = AvaloniaInterop.FormClientRectangle.For(instance);
             form.Title = instance.GetPropertyOrDefault(CaptionProperty);
-            form.Width = instance.GetPropertyOrDefault(WidthProperty);
-            form.Height = instance.GetPropertyOrDefault(HeightProperty) + (menuBar ? VBLoader.MenuBarHeight : 0);
+            form.Width = client.Width;
+            form.Height = client.Height + (menuBar ? VBLoader.MenuBarHeight : 0);
             form[AttachedProperties.BackColorProperty] = instance.GetPropertyOrDefault(BackColorProperty);
             form[AttachedProperties.ForeColorProperty] = instance.GetPropertyOrDefault(ForeColorProperty);
             form[AttachedProperties.FontProperty] = instance.GetPropertyOrDefault(FontProperty);
@@ -260,7 +261,7 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
             form.CenterOnShow = instance.GetPropertyOrDefault(StartUpPositionProperty) == VBStartupPosition.StartUpScreen;
             form.ShowInTaskbar = instance.GetPropertyOrDefault(ShowInTaskbarProperty);
             form.IsEnabled = instance.GetPropertyOrDefault(EnabledProperty);
-            form.Position = new PixelPoint((int)instance.GetPropertyOrDefault(LeftProperty), (int)instance.GetPropertyOrDefault(TopProperty));
+            form.Position = new PixelPoint((int)client.X, (int)client.Y);
             if (instance.GetPropertyOrDefault(TagProperty) is {} tag)
                 form.Tag = tag;
             AttachedProperties.SetKeyPreview(form, instance.GetPropertyOrDefault(KeyPreviewProperty));
@@ -269,8 +270,7 @@ public class FormComponentClass : ComponentBaseClass, IComponentMemberTable, IDe
             // And the window that frame is drawn as: its border, caption bar and buttons (#1575).
             var chrome = AvaloniaInterop.FormChrome.Read(instance, menus);
             AvaloniaInterop.FormFrame.Set(form, chrome, menuBar);
-            AvaloniaInterop.FormPosition.FromClient(form, instance.GetPropertyOrDefault(LeftProperty),
-                instance.GetPropertyOrDefault(TopProperty), chrome, menuBar);
+            AvaloniaInterop.FormPosition.FromClient(form, client.X, client.Y, chrome, menuBar);
             chrome.Apply(form);
             // And the icon it carries: its own, none, or the shared neutral default (#1594, #4187).
             AvaloniaInterop.FormIcon.Read(instance).Apply(form);

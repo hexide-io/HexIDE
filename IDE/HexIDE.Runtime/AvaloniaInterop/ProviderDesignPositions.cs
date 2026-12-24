@@ -11,6 +11,12 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 /// </summary>
 internal sealed class ProviderDesignPositions : IDesignPositions
 {
+    public (double Width, double Height)? ClientSize(ComponentInstance root)
+    {
+        var client = FormClientRectangle.For(root);
+        return (client.Width, client.Height);
+    }
+
     public (double Value, string Unit, string? Text) Shown(FormDefinition form, ComponentInstance component,
         PropertyClass property, double pixels)
     {

@@ -122,6 +122,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     public override void Dispose()
     {
         disposed = true;
+        Form.PropertyChanged -= OnFormPropertyChanged;
         if (runEngine is not null)
             runEngine.DesignerChanged -= OnRunEngineChanged;
         base.Dispose();
@@ -311,6 +312,33 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     }
 
     public ComponentInstanceViewModel Form { get; private set; }
+
+    public double ClientWidth => ClientSize.Width;
+    public double ClientHeight => ClientSize.Height;
+
+    private (double Width, double Height) ClientSize =>
+        DesignerClassCalls.ClientSizeOf(Form.Instance) ?? (Form.Width, Form.Height);
+
+    private void SetForm(ComponentInstanceViewModel form)
+    {
+        if (Form is not null)
+            Form.PropertyChanged -= OnFormPropertyChanged;
+        Form = form;
+        Form.PropertyChanged += OnFormPropertyChanged;
+        NotifyClientSize();
+    }
+
+    private void OnFormPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(Form.Left) or nameof(Form.Top) or nameof(Form.Width) or nameof(Form.Height))
+            NotifyClientSize();
+    }
+
+    private void NotifyClientSize()
+    {
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(ClientWidth)));
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(ClientHeight)));
+    }
 
     /// <summary>
     /// The procedure a double click on the designer's background writes: the root's own event, a form's Form_Load, a
@@ -808,7 +836,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             viewModels[comp] = vm;
             // A UserControl's and a PropertyPage's roots are classes of their own (#1585).
             if (comp.BaseClass.PinnedRole() == ComponentRole.Form)
-                Form = vm;
+                SetForm(vm);
             AllComponents.Add(vm);
         }
 
@@ -877,6 +905,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             .SetProperty(VBProperties.WidthProperty, 400)
             .SetProperty(VBProperties.HeightProperty, 300)
             .SetProperty(VBProperties.CaptionProperty, "Form1"));
+        Form.PropertyChanged += OnFormPropertyChanged;
         AllComponents.Add(Form);
         eventBus = null!;
         projectService = null!;
