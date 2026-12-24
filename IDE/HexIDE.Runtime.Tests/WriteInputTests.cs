@@ -426,18 +426,4 @@ public class WriteInputTests : BaseVBTestFixture, IDisposable
 
         (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*#1/2#*#1521*");
     }
-
-    [Fact]
-    public async Task Input_into_an_array_element_is_refused_by_name()
-    {
-        File.WriteAllBytes(PathOf("in.txt"), Encoding.Latin1.GetBytes("1\r\n"));
-        var run = () => Run($$"""
-            Dim a(1) As Integer, f As Integer
-            f = FreeFile
-            Open "{{PathOf("in.txt")}}" For Input As #f
-            Input #f, a(0)
-            """);
-
-        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*Input # into a(0)*#1521*");
-    }
 }

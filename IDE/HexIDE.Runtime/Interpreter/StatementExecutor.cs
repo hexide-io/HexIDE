@@ -990,7 +990,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// Refuse a statement whose target is a Const or an Enum member, with the message VB6 gives for that statement
     /// (measured, #1003, a Const and an Enum member alike): a For counter, a For Each variable or the target of a Mid
     /// statement is "Variable required - can't assign to this expression", and ReDim or Erase of one is "Expected array".
-    /// LSet and Line Input refuse one the same way as Mid; neither is implemented yet, so neither stores anything. VB6 refuses at compile time; this
+    /// LSet, Line Input and Input refuse one the same way as Mid. VB6 refuses at compile time; this
     /// raises it as the statement runs, before anything is evaluated. A Let or Set is refused by
     /// <see cref="ModuleExecutionContext.TryUpdateVariable"/>, with "Assignment to constant not permitted".
     /// </summary>
@@ -3027,36 +3027,73 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// <summary>
     /// <c>Input #</c> (#1521): each variable in turn takes the next field, read and converted for its type as
     /// <see cref="VbInput"/> says. At the end of the file it is 62, and a Variant is emptied first, where a typed variable
-    /// keeps what it had (measured). Only a plain variable is taken, as for <c>Line Input #</c>.
+    /// keeps what it had (measured). Where they all store is worked out before any field is read (measured, #7977): in
+    /// <c>Input #1, i, a(i)</c> the subscript is what <c>i</c> held before, and one out of range leaves the file where it was.
     /// </summary>
     public override async Task<ControlFlow> VisitInputStmt(VB6Parser.InputStmtContext context)
     {
         RequireHash(context.fileNumber(), "Input");
         var number = await FileNumber(context.fileNumber());
         var files = interpreter.BuiltIns.Files;
+        var targets = new List<InputTarget>();
         foreach (var target in context.valueStmt())
         {
-            var name = target.GetText();
-            if (!System.Text.RegularExpressions.Regex.IsMatch(name, "^[A-Za-z][A-Za-z0-9_]*$"))
-                throw new NotImplementedException($"Input # into {name} is not implemented: only a plain variable is (#1521)");
-            var type = await InputTypeOf(name);
-            if (files.ReadField(number, VbInput.ReadingFor(type)) is not { } field)
+            var into = await InputTargetOf(target);
+            if (into.IsArray || !VbInput.Reads(into.Type))
+                throw new NotImplementedException($"Input # into {target.GetText()}, {(into.IsArray ? "an array" : $"a {into.Type}")}, is not implemented");
+            targets.Add(into);
+        }
+        foreach (var into in targets)
+        {
+            if (files.ReadField(number, VbInput.ReadingFor(into.Type)) is not { } field)
             {
-                if (type is null)
-                    await StoreVariable(name, Vb6Value.Variant);
-                throw new VBRunTimeException(target, VBStandardError.InputPastEndOfFile);
+                if (into.Type is null)
+                    await StoreInput(into, Vb6Value.Variant);
+                throw new VBRunTimeException(into.Context, VBStandardError.InputPastEndOfFile);
             }
-            await StoreVariable(name, type is { } typed ? VbInput.ToTyped(field, typed, target) : VbInput.ToVariant(field));
+            await StoreInput(into, into.Type is { } typed ? VbInput.ToTyped(field, typed, into.Context) : VbInput.ToVariant(field));
         }
         return ControlFlow.Nothing;
     }
 
-    // The type `Input #` reads a variable's field for, or null for a Variant. An undeclared name is created here, as a store
-    // would create it, since a DefType may type it.
-    private async Task<Vb6Value.ValueType?> InputTypeOf(string name)
+    /// <summary>
+    /// Where <c>Input #</c> or <c>Line Input #</c> stores (#7977): a variable by its <paramref name="Name"/>, or the element or
+    /// field <paramref name="Arg"/> stands for. <paramref name="Type"/> is the scalar type it's declared as, and null for a
+    /// Variant. <paramref name="ThroughVariant"/> is a Variant parameter given a variable of that type.
+    /// </summary>
+    private readonly record struct InputTarget(VB6Parser.ValueStmtContext Context, string? Name, CallArg Arg, Vb6Value.ValueType? Type,
+        bool IsArray = false, bool ThroughVariant = false);
+
+    /// <summary>
+    /// Finds where a value read from a file goes: a variable, an array's element or a Type's field, its subscripts worked out
+    /// once. Anything else, a property or a class's own Public variable among them, is VB6's compile error "Variable required",
+    /// and an object variable or a whole Type is "Type mismatch" (measured, #7977).
+    /// </summary>
+    private async Task<InputTarget> InputTargetOf(VB6Parser.ValueStmtContext context)
     {
+        var name = context.GetText();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(name, "^[A-Za-z][A-Za-z0-9_]*$"))
+        {
+            var arg = await expressionExecutor.ResolveByRef(context);
+            // `k.AV(1)`: VB6 reads into a copy of the array a property gives, which nothing keeps, and refuses a property that
+            // takes the argument itself (measured, #7977). The two aren't told apart here.
+            if (arg is { Location: null, Ref: null } && context is VB6Parser.VsICSContext ics
+                && ics.implicitCallStmt_InStmt()?.iCS_S_MembersCall()?.iCS_S_MemberCall() is [.., var last]
+                && last.iCS_S_ProcedureOrArrayCall() is not null)
+                throw new NotImplementedException($"Reading a file into {name} is not implemented: it isn't a variable");
+            (arg, var operand) = RecordOperandOf(context, arg, forGet: true, objectRefused: TypeMismatchCompiled);
+            if (operand.Kind == RecordOperandKind.Udt)
+                throw new VBCompileErrorException(TypeMismatchCompiled);
+            // An element of a typed array that a Variant holds is read for the array's type (measured, #7977).
+            if (operand.Kind == RecordOperandKind.Variant && arg.Ref is ArrayElementRef { Array.ElementType: { } element }
+                && VbNumeric.IsDeclarableScalar(element))
+                return new InputTarget(context, null, arg, element, ThroughVariant: true);
+            return new InputTarget(context, null, arg, operand.Type, IsArray: operand.Kind == RecordOperandKind.Array);
+        }
+        RefuseConstantTarget(name, VariableRequired);
         if (!interpreter.TryReadNow(currentEnv, name, out var found, out var current, out var need))
             (found, current) = await interpreter.ReadVariableAfter(currentEnv, name, need!);
+        // An undeclared name is created here, as a store would create it, since a DefType may type it.
         if (!found)
         {
             if (currentModule.PrePass.RequireVariableDefinitions)
@@ -3064,14 +3101,34 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             AllocImplicitVariant(name);
             interpreter.ExecutionContext.TryGetVariable(currentEnv, name, out current);
         }
-        var declared = currentEnv.TryGetVariableLocation(name, out var location)
-            ? interpreter.ExecutionContext.State.DeclaredTypeOf(location)
-            : null;
+        var state = interpreter.ExecutionContext.State;
+        var located = currentEnv.TryGetVariableLocation(name, out var location);
+        var throughVariant = currentEnv.VariantParameters.Contains(name);
+        var declared = located ? state.DeclaredTypeOf(location) : null;
+        // A Variant takes what is read whatever it holds, an object or an array included (measured, #7977).
+        if (declared is null && (throughVariant || located && state.IsVariant(location)))
+            return new InputTarget(context, name, default, null);
         declared ??= current.HasFixedType ? current.Type : null;
-        if (current.Value is VBArray || !VbInput.Reads(declared)
-            || (declared is null && VbInput.IsOneOf(current.Type, Vb6Value.ValueType.Object, Vb6Value.ValueType.UserDefinedType)))
-            throw new NotImplementedException($"Input # into {name}, {(current.Value is VBArray ? "an array" : $"a {declared ?? current.Type}")}, is not implemented (#1521)");
-        return declared;
+        if (current.Value is VBArray)
+            return new InputTarget(context, name, default, declared, IsArray: true);
+        if (declared is null && VbInput.IsOneOf(current.Type, Vb6Value.ValueType.Object, Vb6Value.ValueType.UserDefinedType))
+            throw new VBCompileErrorException(TypeMismatchCompiled);
+        return new InputTarget(context, name, default, declared, ThroughVariant: throughVariant);
+    }
+
+    // VB6's compile error of that name, which isn't the run-time 13 and can't be trapped.
+    private const string TypeMismatchCompiled = "Type mismatch";
+
+    private async Task StoreInput(InputTarget into, Vb6Value value)
+    {
+        if (into.Name is { } name)
+        {
+            await StoreVariable(name, value);
+            return;
+        }
+        var old = into.Arg.Location is { } location ? interpreter.ExecutionContext.State[location] : into.Arg.Ref!.Read();
+        StoreRecordValue(into.Arg, value);
+        await interpreter.ReleaseRef(old);
     }
 
     public override async Task<ControlFlow> VisitKillStmt(VB6Parser.KillStmtContext context)
@@ -4536,16 +4593,18 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     }
 
     // The next line of an Input file, without its ending (#1145). At the end of the file it is 62, and the variable keeps
-    // what it had (measured), so the line is read before anything is stored.
+    // what it had (measured), so the line is read before anything is stored. Only a String or a Variant takes a line (measured,
+    // #7977): any other type is VB6's compile error "Type mismatch", or 13 through a Variant parameter, with no line read.
     public override async Task<ControlFlow> VisitLineInputStmt(VB6Parser.LineInputStmtContext context)
     {
         RequireHash(context.fileNumber(), "Line Input");
         var number = await FileNumber(context.fileNumber());
-        var target = context.valueStmt().GetText();
-        if (!System.Text.RegularExpressions.Regex.IsMatch(target, "^[A-Za-z][A-Za-z0-9_]*$"))
-            throw new NotImplementedException($"Line Input # into {target} is not implemented: only a plain variable is (#1145)");
-        var line = interpreter.BuiltIns.Files.LineInput(number);
-        await StoreVariable(target, new Vb6Value(line));
+        var into = await InputTargetOf(context.valueStmt());
+        if (into.IsArray || into.Type is { } type && type != Vb6Value.ValueType.String)
+            throw into.ThroughVariant
+                ? new VBRunTimeException(into.Context, VBStandardError.TypeMismatch)
+                : new VBCompileErrorException(TypeMismatchCompiled);
+        await StoreInput(into, new Vb6Value(interpreter.BuiltIns.Files.LineInput(number)));
         return ControlFlow.Nothing;
     }
 
@@ -7185,7 +7244,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     if (bag.IsVariantField(fieldName) && field.Value is VBArray)
                         throw new VBRunTimeException(ctx, VBStandardError.SubscriptOutOfRange);
                 }
-                if (field.Value is VBArray array)
+                // A Variant field takes any value whatever array it holds, as a variable does (measured, #8203).
+                if (field.Value is VBArray array && !bag.IsVariantField(fieldName))
                 {
                     if (!array.IsDynamic)
                         throw new VBCompileErrorException("Can't assign to array");
@@ -7215,7 +7275,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     }
                     RefuseLetIntoObject(field, fieldName, ctx);
                 }
-                bag.TrySet(fieldName, field.Value is VBArray
+                bag.TrySet(fieldName, field.Value is VBArray && !bag.IsVariantField(fieldName)
                     ? interpreter.CopyDeclaredArrayForStore(value) : interpreter.CopyForStore(value), ctx);
                 await interpreter.ReleaseRef(field);
                 return;
@@ -7248,12 +7308,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (target.iCS_S_MembersCall() is not { } chain || chain.iCS_S_VariableOrProcedureCall() is not { } lead
             || !interpreter.ExecutionContext.TryInspectVariable(currentEnv, lead.GetText(), out var current))
             return false;
+        var variant = false;
         foreach (var member in chain.iCS_S_MemberCall())
         {
-            if (MemberHasArgs(member) || current.Value is not VbUdt bag || !bag.TryInspect(UdtFieldName(member), out current))
+            var name = UdtFieldName(member);
+            if (MemberHasArgs(member) || current.Value is not VbUdt bag || !bag.TryInspect(name, out current))
                 return false;
+            variant = bag.IsVariantField(name);
         }
-        return current.Value is VBArray;
+        return current.Value is VBArray && !variant;
     }
 
     private async Task<UdtFieldRef?> UdtArrayField(VB6Parser.ImplicitCallStmt_InStmtContext target) =>

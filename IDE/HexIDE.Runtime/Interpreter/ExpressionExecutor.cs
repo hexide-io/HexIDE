@@ -1199,6 +1199,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     || array.ElementType == Vb6Value.ValueType.UserDefinedType && !state.IsVariant(slot) && !held.HeldAsVariant:
                     (value, element) = await ReadArgElement(held, array, subscripts, call);
                     break;
+                case { Count: > 1 } groups when members.Length == 1 && groups.All(group => group is not null):
+                    var later = new LaterGroups(this, groups, call);
+                    var (firstElement, _) = await ReadArgElement(held, array, await ResolveSubscripts(await EvaluateCallArgs(groups[0], later.Evaluate)), call);
+                    (value, element) = await ReadArgElementWithin(firstElement, [array], await later.Values(), call);
+                    if (element is null)
+                        return new CallArg(value, null);
+                    break;
                 default:
                     return null;
             }
@@ -1260,14 +1267,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     // An array element written as an argument (`a(1)`, `m(i, j)`, `al(0 + 0)`), with its value, so a ByRef parameter can alias
     // it (#1455). The subscripts are evaluated here, once, which is when VB6 evaluates them (measured). Not an element reached
     // through a member or a With, nor a control array's.
-    private async Task<(Vb6Value Value, ArrayElementRef Ref)?> TryGetArgElement(VB6Parser.ValueStmtContext valueStmt)
+    private async Task<(Vb6Value Value, ArrayElementRef? Ref)?> TryGetArgElement(VB6Parser.ValueStmtContext valueStmt)
     {
         if (valueStmt is not VB6Parser.VsICSContext ics
             || ics.implicitCallStmt_InStmt()?.iCS_S_ProcedureOrArrayCall() is not { } call
             || call.ambiguousIdentifier() is not { } id
             || call.baseType() != null || call.iCS_S_NestedProcedureCall() != null
-            || call.dictionaryCallStmt() != null
-            || call.argsCall().Length != 1
+            || call.dictionaryCallStmt() != null || call.dictionaryCallTail() != null
+            || call.argsCall().Length == 0
             || await interpreter.ReadVariable(env, id.GetText()) is not (true, var holder)
             || !holder.Type.IsArray || holder.Value is not VBArray array)
             return null;
@@ -1278,13 +1285,43 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 return null;
             RefuseMismatchedVariableCharacter(arrayLocation, holder, hint);
         }
-        return await ReadArgElement(holder, array, call.argsCall(0), call);
+        if (call.argsCall().Length == 1)
+            return await ReadArgElement(holder, array, call.argsCall(0), call);
+
+        var groups = ParenGroups(call);
+        var later = new LaterGroups(this, groups, call);
+        var first = await EvaluateCallOrElement(call, groups[0], later.Evaluate) as Vb6Value?
+            ?? throw new NotImplementedException($"indexing {call.GetText()} is not implemented (#1476)");
+        return await ReadArgElementWithin(first, [array], await later.Values(), call);
+    }
+
+    /// <summary>
+    /// <c>Bump a(1)(0)</c>: an element of an array that sits in another array's element, or in a Type's Variant field, is passed
+    /// by reference too, and while the call runs every array on the way to it is locked with its own (measured, #8197). The
+    /// groups after the first are worked out before it, as a read of the same thing does (measured, #1476 and #8197).
+    /// </summary>
+    private async Task<(Vb6Value Value, ArrayElementRef? Ref)> ReadArgElementWithin(Vb6Value holder, List<VBArray> through,
+        IReadOnlyList<List<Vb6Value>> groups, Antlr4.Runtime.ParserRuleContext context)
+    {
+        for (var g = 0; g < groups.Count - 1; g++)
+        {
+            if (holder.Value is VBArray outer)
+                through.Add(outer);
+            holder = await IndexResult(holder, groups[g], context);
+        }
+        if (holder.Value is not VBArray array)
+            return (await IndexResult(holder, groups[^1], context), null);
+        var (value, element) = await ReadArgElement(holder, array, await ResolveSubscripts(groups[^1]), context);
+        return (value, element with { Through = through });
     }
 
     private async Task<(Vb6Value Value, ArrayElementRef Ref)> ReadArgElement(Vb6Value holder, VBArray array,
-        VB6Parser.ArgsCallContext args, Antlr4.Runtime.ParserRuleContext context)
+        VB6Parser.ArgsCallContext args, Antlr4.Runtime.ParserRuleContext context) =>
+        await ReadArgElement(holder, array, await ResolveSubscripts(await EvaluateCallArgs(args)), context);
+
+    private async Task<(Vb6Value Value, ArrayElementRef Ref)> ReadArgElement(Vb6Value holder, VBArray array,
+        IReadOnlyList<int> index, Antlr4.Runtime.ParserRuleContext context)
     {
-        var index = await ResolveSubscripts(await EvaluateCallArgs(args));
         try
         {
             return (ElementAsRead(holder, array, await ReadArrayElement(array, index)), new ArrayElementRef(array, index, holder.HeldAsVariant));
@@ -3053,17 +3090,23 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             if (m.iCS_S_ProcedureOrArrayCall() is { } indexed)
             {
                 var groups = ParenGroups(indexed);
-                // #7037: capture the storage during the read so each subscript is evaluated only once.
-                if (captureReference is not null && !current.HeldAsVariant
+                // #7037: capture the storage during the read so each subscript is evaluated only once. An array the field holds as a
+                // Variant is written through to as well (measured, #8197).
+                if (captureReference is not null
                     && current.Value is VBArray { IsParamArray: false } array
                     && indexed.ambiguousIdentifier() is not null && indexed.dictionaryCallStmt() is null
-                    && groups is [VB6Parser.ArgsCallContext subscripts])
+                    && groups.Count > 0 && groups.All(group => group is not null))
                 {
                     if (indexed.typeHint() is { } hint)
                         RefuseMismatchedStorageCharacter(array.ElementType, hint);
-                    var (value, reference) = await ReadArgElement(current, array, subscripts, ctx);
-                    current = value;
-                    if (m == members[^1])
+                    var later = new LaterGroups(this, groups, ctx);
+                    (current, ArrayElementRef? reference) = await ReadArgElement(current, array,
+                        await ResolveSubscripts(await EvaluateCallArgs(groups[0], groups.Count > 1 ? later.Evaluate : null)), ctx);
+                    if (groups.Count > 1)
+                        (current, reference) = await ReadArgElementWithin(current, [array], await later.Values(), ctx);
+                    if (reference is null)
+                        captureReference = null;
+                    else if (m == members[^1])
                         captureReference(reference);
                     continue;
                 }
