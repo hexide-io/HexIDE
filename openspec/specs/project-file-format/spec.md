@@ -601,7 +601,8 @@ Run > Start Once With, or F5 when it's set to make and start. Where the program,
 outside the project's own folder and its open group's, with each link on the way followed, they SHALL ask before anything is
 written, giving each program's full path. It SHALL be a security prompt with No the default. A Yes SHALL be kept in the user's
 profile for that project file and the folder the program lands in, SHALL cover making and starting the program there, and SHALL
-be listed in Options, where it can be forgotten. Where the project's or the group's folder is a drive's root, or the user's
+be listed in Options, where it can be forgotten. Each list in the question SHALL say how many it holds, and a question that would
+also replace files SHALL ask about that too. Where the project's or the group's folder is a drive's root, or the user's
 profile folder or one that holds it, only files directly in it SHALL count as inside. The paths SHALL scroll when they don't
 fit, with the question and its buttons always in view. A program on another computer SHALL get the network question instead, and
 never both.
@@ -635,7 +636,8 @@ never both.
 ### Requirement: A build SHALL ask before it passes on compiler switches HexIDE doesn't know
 A project file can give its compiler switches of its own, as VB6's `LinkSwitches` and `C2Switches` do, and a switch can name a file
 for the build to write. A toolchain SHALL say which of them it can't vouch for, and before every build the IDE SHALL show those
-lines as written, whole, in a security prompt with No the default. Only switches known to name no file SHALL pass without it, so
+lines as written, whole, in a security prompt with No the default, under how many switches they hold and the project's name,
+quoted, on a line of its own. Only switches known to name no file SHALL pass without it, so
 one nobody thought of asks. A Yes SHALL NOT be kept. Lines too long to show SHALL be refused, and never cut. The toolchain SHALL
 read them again as the build starts, and SHALL build nothing if they aren't the ones agreed to, whoever called it.
 
