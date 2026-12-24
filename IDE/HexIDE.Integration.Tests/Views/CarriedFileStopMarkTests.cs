@@ -26,6 +26,8 @@ public class CarriedFileStopMarkTests
     {
         await using var owned = new RealComposition();
         var composition = owned.Composition;
+        // With no caption, a Properties tab shows its view model, which is drawn as another whole Properties window inside it.
+        composition.LocalizationService.Apply("en");
         var directory = Directory.CreateTempSubdirectory("hexide-8331-").FullName;
         var project = new ProjectDefinition(VBProjectType.EXE, "Target");
         RelatedDocumentDefinition Carry(string name)
