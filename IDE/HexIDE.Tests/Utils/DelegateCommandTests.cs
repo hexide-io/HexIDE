@@ -1,3 +1,4 @@
+using HexIDE.Infrastructure;
 using HexIDE.Utils;
 using Serilog;
 using Serilog.Core;
@@ -44,6 +45,11 @@ public class DelegateCommandTests
     private sealed class FailureSink : ILogEventSink
     {
         public TaskCompletionSource<LogEvent> Event { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public void Emit(LogEvent logEvent) => Event.TrySetResult(logEvent);
+        public void Emit(LogEvent logEvent)
+        {
+            // Another test's leaked task, whenever a GC collects it (#8135).
+            if (logEvent.MessageTemplate.Text == LoggingSetup.UnobservedTaskMessage) return;
+            Event.TrySetResult(logEvent);
+        }
     }
 }

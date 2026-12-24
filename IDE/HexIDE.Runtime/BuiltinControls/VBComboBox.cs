@@ -60,6 +60,7 @@ public class VBComboBox : ComboBox
     static VBComboBox()
     {
         ControlKeyEvents.Attach<VBComboBox>();
+        AvaloniaInterop.TabOrder.AsOneStop<VBComboBox>();
         // One GotFocus as the combo is entered, whether the combo or its text box takes the focus (measured, #1101).
         AttachedEvents.AttachFocusEvents<VBComboBox>();
     }
@@ -72,6 +73,8 @@ public class VBComboBox : ComboBox
     public VBComboBox(VBComboStyle comboStyle)
     {
         ComboStyle = comboStyle;
+        // Its edit box and a Simple Combo's list are one stop with it (measured, #8026). A default for the type had no effect.
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Once);
         IsEditable = !IsDropdownList;
         if (IsSimpleCombo)
         {
@@ -203,10 +206,56 @@ public class VBComboBox : ComboBox
         if (editBox is not { } box)
             return;
         box.MinHeight = 0;
+        // The whole height, not its line of text's, which left a gap above and below where a click opened the list (#8140).
+        box.VerticalAlignment = VerticalAlignment.Stretch;
         box.Padding = new Thickness(2, 0);
         box.VerticalContentAlignment = VerticalAlignment.Center;
         ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Disabled);
         ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Hidden);
+        box.ClearSelectionOnLostFocus = false;
+        box.IsInactiveSelectionHighlightEnabled = false;
+        box.AddHandler(PointerPressedEvent, PressBesideTheText, RoutingStrategies.Tunnel);
+    }
+
+    // Avalonia's text box ignores a press on its own border, and that's what lies above and below a line of text in the middle of it. The text
+    // is given the press instead, so the caret goes down at that place along the line, as in VB6 (measured, #8140), and a drag from there selects.
+    private static void PressBesideTheText(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Pointer.Captured is Border && (sender as TextBox)?.FindDescendantOfType<TextPresenter>() is { } text)
+            e.Pointer.Capture(text);
+    }
+
+    // vb6.exe's edit box is all of a Dropdown Combo but its border and its button, and only the button opens the list: a press on the
+    // border does nothing more than bring the focus (measured, #8140).
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        if (IsEditable && !IsSimpleCombo && !e.Handled && editBox is { } box && e.Source is Visual source
+            && (ReferenceEquals(source, this) || this.IsVisualAncestorOf(source)) && e.GetPosition(box).X < box.Bounds.Width)
+        {
+            e.Handled = true;
+            return;
+        }
+        base.OnPointerPressed(e);
+    }
+
+    // Unlike a TextBox, a combo's edit box selects all its text each time the focus comes to it, by Tab, from code or by a click
+    // (measured, docs/vb6-fidelity-oracle/a-text-boxs-selection-and-the-focus.md). Avalonia does that here too, but a press then puts the
+    // caret down, so it's done again after one. In VB6 the focus never goes to a menu, so when one closes the selection is as it was.
+    protected override void OnGotFocus(FocusChangedEventArgs e)
+    {
+        var (start, end) = (editBox?.SelectionStart ?? 0, editBox?.SelectionEnd ?? 0);
+        // Asked first: the call below passes the focus on to the edit box, which an open menu then takes for the one it covers.
+        var givenBack = VBMenuBar.GivesBack(this, e.OldFocusedElement);
+        base.OnGotFocus(e);
+        if (editBox is not { } box)
+            return;
+        if (!givenBack)
+        {
+            AvaloniaInterop.PressOrder.Raise(box.SelectAll);
+            return;
+        }
+        box.CaretIndex = start;
+        (box.SelectionStart, box.SelectionEnd) = (start, end);
     }
 
     private void UpdateSimpleLayout()
@@ -338,11 +387,12 @@ public class VBComboBox : ComboBox
         if (textBeforePick is null)
             this.ExecuteSub(ComponentBaseClass.ClickEvent);
         else
-            this.ExecuteSubIf(ComponentBaseClass.ClickEvent, () =>
+            // Behind the focus events the press is still holding (#7948).
+            AvaloniaInterop.PressOrder.Raise(() => this.ExecuteSubIf(ComponentBaseClass.ClickEvent, () =>
             {
                 textBeforePick = null;
                 return true;
-            });
+            }));
     }
 
     /// <summary><c>ListIndex = n</c> from code: Click when it moves the selection, and none when it doesn't (measured).</summary>
@@ -374,6 +424,23 @@ public class VBComboBox : ComboBox
             textFromCode = false;
         }
         this.ExecuteSub(TextBoxComponentClass.ChangeEvent);
+    }
+
+    // Clear empties the list and edit box without Change or Click, even with no selection (measured, #7931).
+    internal void ClearFromCode()
+    {
+        var wasFromCode = textFromCode;
+        textFromCode = true;
+        try
+        {
+            Items.Clear();
+            if (IsEditable && !string.IsNullOrEmpty(Text))
+                SetCurrentValue(TextProperty, string.Empty);
+        }
+        finally
+        {
+            textFromCode = wasFromCode;
+        }
     }
 
     // VB6's own description for this 383, not the standard "Property Set can't be used with a read-only property".

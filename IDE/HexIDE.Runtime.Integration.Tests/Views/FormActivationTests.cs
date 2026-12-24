@@ -6,6 +6,7 @@ using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Platform;
@@ -309,6 +310,136 @@ public class FormActivationTests
 
         run.Errors.Should().BeEmpty();
         run.Since(before + 2).Should().Equal("f2 load", "f2 resize", "f1 deactivate", "f2 activate");
+    }
+
+    // #7748 and oracle PR #7780: ordinary forms give the same DoEvents log as MDI children.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Posted_form_focus_events_end_with_the_unloaded_window(bool reload)
+    {
+        var run = MDIChildRuntimeTests.RunQueuedActivation(reload, ordinaryForm: true);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal(["Form1 Initialize", "Form1 Load", "Form1 Resize", "Form1 Activate", "Form1 GotFocus",
+            "Form2 Initialize", "Form2 Load", "Form2 Resize", "Form1 QueryUnload|1", "Form1 Unload",
+            .. MDIChildRuntimeTests.AfterQueuedUnload(reload)]);
+    }
+
+    // The two cases a review of #7748 found: an event raised after the reload is the new form's, whoever raises it.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_WithEvents_variable_still_hears_its_control_after_its_form_is_reloaded(bool ordinaryForm)
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form2.Show
+            Form1.Show
+            DoEvents
+            Form1.Watch Form2.Text1
+            Unload Form1
+            Form1.Show
+            Form1.Caption = "fresh"
+            DoEvents
+            Form2.Text1.Text = "second"
+            DoEvents
+            Debug.Print Form1.Caption
+            """, ordinaryForm: ordinaryForm, form2Blocks: """
+               Begin VB.TextBox Text1
+                  Height = 300
+                  Width = 900
+               End
+            """, form1Events: """
+            Private WithEvents t As VB.TextBox
+            Public Sub Watch(o As Object)
+                Set t = o
+            End Sub
+            Private Sub t_Change()
+                Me.Caption = t.Text
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().EndWith("second");
+    }
+
+    [AvaloniaFact]
+    public void A_tick_left_from_before_an_unload_does_not_swallow_the_reloaded_forms_own()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            DoEvents
+            Debug.Print "tick old"
+            Unload Form1
+            Form1.Show
+            Form1.Caption = "fresh"
+            Debug.Print "tick new"
+            DoEvents
+            Debug.Print Form1.Caption
+            """, ordinaryForm: true, designerLines: """
+               Begin VB.Timer Timer1
+                  Enabled = 0
+                  Interval = 60000
+               End
+            """, form1Events: """
+            Private Sub Timer1_Timer()
+                Debug.Print "Timer1 ran"
+                Me.Caption = "ticked"
+            End Sub
+            """, onOutput: (window, line) =>
+            {
+                // As a tick that falls due while Sub Main is still running.
+                using var posting = window.Context.Events.Posting();
+                if (line.StartsWith("tick "))
+                    window.Context.ExecuteTimer("Timer1_Timer");
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Count(line => line == "Timer1 ran").Should().Be(1);
+        run.Log.Should().EndWith("ticked");
+    }
+
+    // HexIDE's own rule (#7748). VB6 was measured on form focus events only.
+    [AvaloniaFact]
+    public void Posted_TabStrip_input_cannot_run_in_a_reloaded_form()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            DoEvents
+            Debug.Print "click TabStrip"
+            Unload Form1
+            Form1.Show
+            Form1.Caption = "fresh"
+            DoEvents
+            Debug.Print Form1.Caption
+            """, ordinaryForm: true, designerLines: """
+               Begin MSComctlLib.TabStrip TabStrip1
+                  Left = 120
+                  Top = 120
+                  Width = 2400
+                  Height = 1200
+               End
+            """, form1Load: "TabStrip1.Tabs(1).Caption = \"Alpha\"", form1Events: """
+            Private Sub TabStrip1_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)
+                Debug.Print "TabStrip1 MouseDown"
+                Me.Caption = "changed"
+            End Sub
+            """, onOutput: (window, line) =>
+            {
+                if (line != "click TabStrip")
+                    return;
+                window.UpdateLayout();
+                var strip = window.GetLogicalDescendants().OfType<VBTabStrip>().Single();
+                var point = strip.TranslatePoint(new Point(10, 10), window)!.Value;
+                using var posting = window.Context.Events.Posting();
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                window.Context.Events.WaitingHandlers.Should().Contain("TabStrip1_MouseInput");
+            });
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Equal("Form1 Initialize", "Form1 Load", "Form1 Resize", "Form1 Activate", "click TabStrip",
+            "Form1 QueryUnload|1", "Form1 Unload", "Form1 Load", "Form1 Resize", "Form1 Activate", "fresh");
     }
 
     [AvaloniaFact]

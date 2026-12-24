@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
+using HexIDE.Infrastructure;
 using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Runtime.ProjectElements;
@@ -50,7 +51,12 @@ public class CarriedFileSaveTests : IDisposable
             Log.Logger = new LoggerConfiguration().WriteTo.Sink(this).CreateLogger();
         }
 
-        public void Emit(LogEvent logEvent) => Events.Add(logEvent);
+        public void Emit(LogEvent logEvent)
+        {
+            // Another test's leaked task, whenever a GC collects it (#8135).
+            if (logEvent.MessageTemplate.Text == LoggingSetup.UnobservedTaskMessage) return;
+            Events.Add(logEvent);
+        }
 
         public void Dispose()
         {

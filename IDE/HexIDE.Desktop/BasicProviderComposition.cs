@@ -42,6 +42,13 @@ internal static class BasicProviderComposition
     }
 
     /// <summary>
+    /// The host the provider and its look register through: one of their own, as an add-in is given, so the grant and the checks
+    /// on what an add-in brings judge everything they register. None where <paramref name="host"/> can't make one.
+    /// </summary>
+    internal static IHexIdeHost? OwnHost(IHexIdeHost host) =>
+        host.ToolWindows is AddinToolWindowService tools ? new AddinOwnedHost(host, tools.ForOwner(Origin), Origin) : null;
+
+    /// <summary>
     /// Makes the provider and lets it register. Called before add-ins load and before any project can open, so the first
     /// designer drawn already has the provider's themes.
     /// </summary>
@@ -51,7 +58,7 @@ internal static class BasicProviderComposition
     /// </returns>
     internal static BasicProvider? Register(IHexIdeHost host)
     {
-        if (host.ToolWindows is not AddinToolWindowService tools)
+        if (OwnHost(host) is not { } owned)
         {
             Log.Error("The Basic provider wasn't registered: the IDE's host has no add-in tool windows to give it an owned host");
             return null;
@@ -60,7 +67,9 @@ internal static class BasicProviderComposition
         var provider = new BasicProvider { LanguageServers = LanguageServers() };
         try
         {
-            provider.Initialize(new AddinOwnedHost(host, tools.ForOwner(Origin), Origin));
+            provider.Initialize(owned);
+            // Its look (#7491) is an assembly of its own, so a program made with the runner doesn't carry it.
+            HexIDE.Basic.Look.RetroLook.Register(owned);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {

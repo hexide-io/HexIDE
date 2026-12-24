@@ -15,12 +15,12 @@ internal static class UserControlFocus
             if (e is not FocusChangedEventArgs moved)
                 return;
             if (moved.NewFocusedElement is VBUserControl next && !UserControlMembers.Windowless(next))
-                next.ExecuteSub("UserControl_EnterFocus");
+                PressOrder.Raise(() => next.ExecuteSub("UserControl_EnterFocus"));
             if (moved.OldFocusedElement is VBUserControl old)
             {
-                old.ExecuteSub("UserControl_LostFocus");
-                old.ExecuteSub("UserControl_ExitFocus");
-                ((Control)old).ExecuteSub(ComponentBaseClass.LostFocusEvent);
+                PressOrder.Raise(() => old.ExecuteSub("UserControl_LostFocus"));
+                PressOrder.Raise(() => old.ExecuteSub("UserControl_ExitFocus"));
+                PressOrder.Raise(() => ((Control)old).ExecuteSub(ComponentBaseClass.LostFocusEvent));
             }
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         root.AddHandler(InputElement.GotFocusEvent, (_, e) =>
@@ -28,11 +28,11 @@ internal static class UserControlFocus
             if (e is not FocusChangedEventArgs moved || moved.NewFocusedElement is not VBUserControl next)
                 return;
             if (moved.OldFocusedElement is null && !UserControlMembers.Windowless(next))
-                next.ExecuteSub("UserControl_EnterFocus");
-            ((Control)next).ExecuteSub(ComponentBaseClass.GotFocusEvent);
+                PressOrder.Raise(() => next.ExecuteSub("UserControl_EnterFocus"));
+            PressOrder.Raise(() => ((Control)next).ExecuteSub(ComponentBaseClass.GotFocusEvent));
             if (UserControlMembers.Windowless(next))
-                next.ExecuteSub("UserControl_EnterFocus");
-            next.ExecuteSub("UserControl_GotFocus");
+                PressOrder.Raise(() => next.ExecuteSub("UserControl_EnterFocus"));
+            PressOrder.Raise(() => next.ExecuteSub("UserControl_GotFocus"));
         }, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 }

@@ -57,6 +57,26 @@ public sealed class PackageLinkTests : IDisposable
         result.Manifest.Should().BeNull();
     }
 
+    // Windows finds a path of up to 259 characters as it's written, and says a longer one isn't there.
+    [Theory(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(RunLinks))]
+    [InlineData(259, false)]
+    [InlineData(259, true)]
+    [InlineData(260, false)]
+    [InlineData(260, true)]
+    [InlineData(400, false)]
+    [InlineData(400, true)]
+    public void A_link_in_a_package_is_refused_however_long_its_path_is(int length, bool folder)
+    {
+        var place = "data";
+        while (length - Path.Combine(Package, place).Length > 100)
+            place += "/" + new string('d', 60);
+        Directory.CreateDirectory(Path.Combine(Package, place));
+        place += "/" + new string('l', length - Path.Combine(Package, place).Length - 1);
+        Link(place, folder).Should().HaveLength(length);
+
+        PackageVerification.Verify(Package, TrustAnchors.RootPublicKey).LinkInPackage.Should().Be(place);
+    }
+
     [Theory(Skip = "The record of a followed link is Linux's", SkipUnless = nameof(OnLinux))]
     [MemberData(nameof(Places))]
     public void Verifying_a_package_never_follows_a_link_in_it(string place, bool folder)

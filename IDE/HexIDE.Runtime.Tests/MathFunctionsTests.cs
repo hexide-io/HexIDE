@@ -248,6 +248,10 @@ public class MathFunctionsTests : BaseVBTestFixture
     [InlineData("0.1", 14865713)]
     [InlineData("123456789.123", 11352625)]
     [InlineData("123456789", 11352625)]
+    [InlineData("1E+10", 6430257)]
+    [InlineData("CSng(0.1)", 14865713)]
+    [InlineData("\"42\"", 15230513)]
+    [InlineData("CVar(\"42\")", 15230513)]
     public async Task Randomize_FoldsHighDoubleBits(string seed, int expected)
     {
         await Run($"x = Rnd(-1)\nRandomize {seed}\nDebug.Print Rnd()\n");

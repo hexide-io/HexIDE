@@ -124,6 +124,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
     private bool _promptForProjectOnStartup = SettingsDefaults.PromptForProjectOnStartup;
     private bool _startAutomation = SettingsDefaults.StartAutomation;
     private string _activeTheme = SettingsDefaults.ActiveTheme;
+    private string _activeLook = SettingsDefaults.ActiveLook;
     private string _activeKeymap = SettingsDefaults.ActiveKeymap;
     private string _activeLanguage = SettingsDefaults.ActiveLanguage;
     private bool _loadUnsignedAddins = SettingsDefaults.LoadUnsignedAddins;
@@ -290,6 +291,12 @@ public partial class SettingsService : ObservableObject, ISettingsService
     {
         get => _activeTheme;
         set => SetProperty(ref _activeTheme, value);
+    }
+
+    public string ActiveLook
+    {
+        get => _activeLook;
+        set => SetProperty(ref _activeLook, value);
     }
 
     public string ActiveKeymap
@@ -518,6 +525,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
                 PromptForProjectOnStartup = _promptForProjectOnStartup,
                 StartAutomation = _startAutomation,
                 ActiveTheme = _activeTheme,
+                ActiveLook = _activeLook,
                 ActiveKeymap = _activeKeymap,
                 ActiveLanguage = _activeLanguage,
                 LoadUnsignedAddins = _loadUnsignedAddins,
@@ -654,6 +662,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
             PromptForProjectOnStartup = data.PromptForProjectOnStartup;
             StartAutomation = data.StartAutomation;
             ActiveTheme = data.ActiveTheme;
+            ActiveLook = data.ActiveLook ?? SettingsDefaults.ActiveLook;
             ActiveKeymap = data.ActiveKeymap;
             ActiveLanguage = data.ActiveLanguage;
             LoadUnsignedAddins = data.LoadUnsignedAddins;
@@ -751,6 +760,9 @@ public partial class SettingsService : ObservableObject, ISettingsService
 
         [JsonPropertyName("activeTheme")]
         public string ActiveTheme { get; set; } = SettingsDefaults.ActiveTheme;
+
+        [JsonPropertyName("activeLook")]
+        public string ActiveLook { get; set; } = SettingsDefaults.ActiveLook;
 
         [JsonPropertyName("activeKeymap")]
         public string ActiveKeymap { get; set; } = SettingsDefaults.ActiveKeymap;

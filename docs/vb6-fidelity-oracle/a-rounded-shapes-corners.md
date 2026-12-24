@@ -59,3 +59,19 @@ pixels for 60 and 300 (hexide-frm's own first fit). That was close, and wrong: t
 - **Sizes that aren't whole pixels,** in twips or another ScaleMode.
 - **A DPI other than 96.**
 - **p-code.** It was built as native code only, and the drawing is the runtime's either way.
+
+## A Shape's and a Line's defaults (2026-12-22, #8006, `/make`, native and p-code, SP6)
+
+What each reads when its file has only its position (hexide-docs, sitting 9):
+
+| | Shape | Line |
+|---|---|---|
+| `BackColor` | **`&H80000005`, the window background** | |
+| `BackStyle` | 0 | |
+| `BorderColor` | `&H80000008` | `&H80000008` |
+| `BorderStyle`, `BorderWidth` | 1, 1 | 1, 1 |
+| `FillColor`, `FillStyle` | 0, 1 | |
+| `DrawMode` | 13 | 13 |
+| `Shape` | 0 | |
+
+The easy guess for `BackColor` is the button face, `&H8000000F`, which most controls have. It read `&H80000005` with `BackStyle = 1` too.

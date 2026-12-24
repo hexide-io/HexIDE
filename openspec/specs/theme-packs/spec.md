@@ -16,36 +16,49 @@ embedded-only loader.
 
 ## Requirements
 
+### Requirement: Classic's colours over the greys of two versions of Windows
+The IDE SHALL ship the theme packs `Classic 2000` and `Classic 95` in every profile. Each SHALL set `Control` and
+`Menu` to that version of Windows' grey, `#D4D0C8` and `#C0C0C0`, and SHALL meet the same contrast as every other shipped pack.
+
+#### Scenario: Choosing Windows 2000's grey
+- **WHEN** the user chooses `Classic 2000`
+- **THEN** the IDE's own surfaces are drawn over `#D4D0C8`, and the editor's colours are Classic's
+
 ### Requirement: Selectable high-contrast palettes
 The IDE SHALL ship HighContrastLight and HighContrastDark packs in every profile, including Classic.
-Each SHALL declare every top-level brush and colour key from Classic.axaml. The palette's window,
-control, menu, caption, selection, information, warning, validation, read-only, inactive-code, link and bracket
-text/background pairs SHALL have contrast of at least 7:1. Options SHALL display localized names while
-retaining stable pack IDs as setting values.
-
-Each pack's `GrayText` SHALL differ from its `WindowText`, `ControlText` and `MenuText` and meet
-7:1 against `Window`, `Control` and `Menu`. HighContrastDark uses Windows `hc2.theme`'s `#A6A6A6`.
-HighContrastLight uses `#595959` to reach 7:1 on white, where Windows `hcwhite.theme`'s `#676767`
-reaches 5.66:1 ([#7195](https://github.com/hexide-io/HexIDE/issues/7195)).
-
-These packs are part of [#3300](https://github.com/hexide-io/HexIDE/issues/3300). Avalonia does not
-report the Linux portal contrast preference yet; HexIDE adds no workaround.
+Each SHALL declare every top-level brush and colour key from Classic.axaml.
+Options SHALL display localized names while retaining stable pack IDs as setting values.
 
 #### Scenario: Selecting a high-contrast pack
 - **WHEN** a user selects either high-contrast pack in Options
 - **THEN** its complete colour dictionary is applied using its declared Light or Dark variant
 - **AND** the saved setting remains the pack ID rather than its translated name
 
+These packs are part of [#3300](https://github.com/hexide-io/HexIDE/issues/3300). Avalonia does not
+report the Linux portal contrast preference yet; HexIDE adds no workaround.
+
+### Requirement: High-contrast text and backgrounds
+The palette's window, control, menu, caption, selection, information, warning, validation, read-only,
+inactive-code, link and bracket text/background pairs SHALL have contrast of at least 7:1.
+Each pack's `GrayText` SHALL differ from its `WindowText`, `ControlText` and `MenuText` and meet
+7:1 against `Window`, `Control` and `Menu`.
+
+#### Scenario: GrayText in a high-contrast pack
+- **WHEN** either high-contrast pack is applied
+- **THEN** its `GrayText` differs from its `WindowText`, `ControlText` and `MenuText`
+- **AND** it meets 7:1 against `Window`, `Control` and `Menu`
+
+HighContrastDark uses Windows `hc2.theme`'s `#A6A6A6`.
+HighContrastLight uses `#595959` to reach 7:1 on white, where Windows `hcwhite.theme`'s `#676767`
+reaches 5.66:1 ([#7195](https://github.com/hexide-io/HexIDE/issues/7195)).
+
 ### Requirement: Follow platform high contrast unless the user chose a theme
 Before creating views, the IDE SHALL read Application.PlatformSettings and SHALL observe its
 ColorValuesChanged event. When ContrastPreference is High, it SHALL apply HighContrastLight or
 HighContrastDark according to the platform theme variant, in every profile. Clearing high contrast
-SHALL restore the user's prior pack or profile theme. Automatic changes SHALL NOT write settings.
+SHALL restore the user's prior pack or profile theme.
 An explicit theme choice saved in Options SHALL take precedence, including after restarting.
-While following automatically, the selector SHALL show the active high-contrast pack so Classic can
-be explicitly selected; saving untouched Options SHALL NOT pin that automatic pack.
-Ordinary OS dark mode SHALL leave Classic light. Avalonia does not yet read the Linux freedesktop
-portal contrast preference; Linux automatic following is a known gap, with no HexIDE workaround.
+Ordinary OS dark mode SHALL leave Classic light.
 
 #### Scenario: Starting with high contrast enabled
 - **WHEN** the platform already requests high contrast at startup and no explicit theme is saved
@@ -55,6 +68,14 @@ portal contrast preference; Linux automatic following is a known gap, with no He
 - **WHEN** platform contrast turns on, changes variant, then clears
 - **THEN** the matching high-contrast packs are applied and the prior theme is restored
 - **AND** the user's saved theme is never overwritten
+
+Avalonia does not yet read the Linux freedesktop portal contrast preference; Linux automatic following
+is a known gap, with no HexIDE workaround.
+
+### Requirement: Theme settings under automatic high contrast
+Automatic changes SHALL NOT write settings.
+While following automatically, the selector SHALL show the active high-contrast pack so Classic can
+be explicitly selected; saving untouched Options SHALL NOT pin that automatic pack.
 
 #### Scenario: Saving a theme in Options
 - **WHEN** the user saves an explicit theme choice
@@ -77,9 +98,7 @@ palette. Explicit per-theme editor colour overrides SHALL continue to take prece
 Line-number text, input placeholders and selected Properties tab text SHALL also reach 7:1; scrollbar
 thumbs SHALL reach 3:1 against their tracks. Dock panel and tab-strip backgrounds SHALL follow the pack.
 Active document tabs and selected Properties tabs SHALL have a heavy border. Both selection indicators
-SHALL contrast at least 3:1 with the unselected state, without relying on hue alone. Packs MAY set `tabSelectionBorderThickness` (a non-negative number, default zero).
-Packs MAY override the SimpleTheme and Dock brush resources exposed by the colour mapping and set
-`placeholderOpacity` (zero through one); omitted overrides SHALL retain the base theme's defaults.
+SHALL contrast at least 3:1 with the unselected state, without relying on hue alone.
 
 #### Scenario: Chrome beyond the Classic palette
 - **WHEN** either high-contrast pack is applied
@@ -87,39 +106,73 @@ Packs MAY override the SimpleTheme and Dock brush resources exposed by the colou
 - **AND** scrollbar thumbs contrast with their tracks and Dock backgrounds follow the pack
 - **AND** document and Properties tabs show selection with a contrasting heavy border
 
+### Requirement: Pack overrides for tab borders, brushes and placeholders
+Packs MAY set `tabSelectionBorderThickness` (a non-negative number, default zero).
+Packs MAY override the SimpleTheme and Dock brush resources exposed by the colour mapping and set
+`placeholderOpacity` (zero through one); omitted overrides SHALL retain the base theme's defaults.
+
+#### Scenario: Omitted overrides
+- **WHEN** a pack omits `tabSelectionBorderThickness`, the brush overrides and `placeholderOpacity`
+- **THEN** `tabSelectionBorderThickness` defaults to zero
+- **AND** the omitted overrides retain the base theme's defaults
+
 ### Requirement: High-contrast focus and selection borders
 HighContrastLight and HighContrastDark SHALL set `chromeBorderThickness` to 2. Focused controls and
 selected list, tree, tab and menu items, including document and tool Dock tab headers, SHALL show a
 border with at least 3:1 contrast against the adjacent chrome. The shared styles SHALL use theme
 resources rather than pack names or literal colours. Other packs SHALL retain their existing borders
-when this non-negative thickness is omitted or zero. The application SHALL load these shared styles
-only while the active pack requests a positive thickness, removing them when it no longer does.
-While active, selection border space SHALL be reserved so selection does not change layout.
-Inputs and buttons SHALL retain their unfocused outlines and show keyboard focus with a 2px
-rectangle in `ThemeForegroundBrush` outside the control, without changing its border or layout.
-The focus rectangle SHALL remain visible outside the adorned control’s clip.
-Removing the styles SHALL restore existing controls’ base geometry, border thickness and padding,
-including template parts and popup content when focus or selection is activated again.
+when this non-negative thickness is omitted or zero.
 
 #### Scenario: Moving focus under a high-contrast pack
 - **WHEN** focus moves between buttons and inputs under either high-contrast pack
 - **THEN** the newly focused control shows a contrasting 2px border
 - **AND** selected items retain their selection border independently of focus
 - **AND** focus and selection changes leave control and content bounds unchanged
-- **AND** switching to Classic restores existing menu and tool-header geometry, including when a menu is reopened
+
+### Requirement: Shared border styles load only for a positive `chromeBorderThickness`
+The application SHALL load these shared styles only while the active pack requests a positive thickness,
+removing them when it no longer does.
+While active, selection border space SHALL be reserved so selection does not change layout.
+Removing the styles SHALL restore existing controls’ base geometry, border thickness and padding,
+including template parts and popup content when focus or selection is activated again.
+
+#### Scenario: Switching back to Classic
+- **WHEN** the active pack requests a positive `chromeBorderThickness`
+- **THEN** switching to Classic restores existing menu and tool-header geometry, including when a menu is reopened
 - **AND** repeated switches load exactly one shared border style include for a requesting pack and none for other packs
+
+### Requirement: High-contrast keyboard focus on inputs and buttons
+Inputs and buttons SHALL retain their unfocused outlines and show keyboard focus with a 2px
+rectangle in `ThemeForegroundBrush` outside the control, without changing its border or layout.
+The focus rectangle SHALL remain visible outside the adorned control’s clip.
+
+#### Scenario: Focus outside the control's clip
+- **WHEN** an input or button shows keyboard focus under either high-contrast pack
+- **THEN** the 2px rectangle in `ThemeForegroundBrush` remains visible outside the adorned control’s clip
+- **AND** the control's border and layout remain unchanged
 
 ### Requirement: Dialog layouts leave room for outside focus rings
 Every control that draws the high-contrast packs' outside focus ring, on an Options page or in one of the IDE's standard
 dialogs, SHALL leave at least 4 DIP between itself and each neighbour, and at least 2 DIP inside its window, in every
-theme. Items, tabs and tree rows draw focus inside their own border and need no gap. The Properties pane's object selector and the filter below it SHALL sit at least 4 DIP inside the pane, aligned with
-each other and 4 DIP apart, in normal and maximized windows. Its tabs SHALL keep the pane's full width, because they
-draw focus inside and a narrower strip wraps in a docked pane.
+theme.
 
 #### Scenario: Focusing controls in tight layouts
 - **WHEN** either high-contrast pack is active and focus moves through these controls
 - **THEN** each outside 2 DIP ring fits without covering its neighbour or being clipped at the window edge
 - **AND** the layout gaps remain when switching to another theme
+
+Items, tabs and tree rows draw focus inside their own border and need no gap.
+
+### Requirement: Focus ring spacing in the Properties pane
+The Properties pane's object selector and the filter below it SHALL sit at least 4 DIP inside the pane, aligned with
+each other and 4 DIP apart, in normal and maximized windows. Its tabs SHALL keep the pane's full width, because they
+draw focus inside and a narrower strip wraps in a docked pane.
+
+#### Scenario: The Properties pane in a maximized window
+- **WHEN** the window is maximized
+- **THEN** the Properties pane's object selector and the filter below it sit at least 4 DIP inside the pane,
+  aligned with each other and 4 DIP apart
+- **AND** its tabs keep the pane's full width
 
 ### Requirement: Editor links SHALL follow the theme
 Editors SHALL use the `LinkText` theme colour (`LinkTextBrush`) for web and mail links.
@@ -217,8 +270,6 @@ append top-level `*.json` files from `UserDataPath.For("themes")`, sorted by fil
 Filename stems SHALL identify disk themes; shipped IDs SHALL take precedence over case-insensitive
 collisions. An absent or unreadable directory SHALL leave the shipped themes available.
 Recovery mode (`--profile none`) SHALL skip disk discovery and retain only shipped themes.
-Each selection SHALL reread the selected file, so edits can be previewed by switching away and back. A failed load
-SHALL remove the previous override and revert to Classic. Unknown colour keys SHALL be logged and skipped.
 
 #### Scenario: Starting in recovery mode
 - **WHEN** the IDE starts with `--profile none` and user theme files exist
@@ -227,6 +278,10 @@ SHALL remove the previous override and revert to Classic. Unknown colour keys SH
 #### Scenario: A disk pack collides with a shipped theme
 - **WHEN** a disk filename has the same ID as a shipped theme, ignoring case
 - **THEN** the selector lists that ID once and applies the shipped theme
+
+### Requirement: Loading a selected theme
+Each selection SHALL reread the selected file, so edits can be previewed by switching away and back. A failed load
+SHALL remove the previous override and revert to Classic. Unknown colour keys SHALL be logged and skipped.
 
 #### Scenario: Editing a selected pack
 - **WHEN** the user edits a discovered pack and reselects it
@@ -247,14 +302,14 @@ also means a theme in development can be iterated on without relaunching.
 A theme SHALL state which variant it is, and the IDE SHALL adopt that variant rather than following the
 operating system.
 
+#### Scenario: Applying a light theme on a dark system
+- **WHEN** a theme declaring itself light is applied on a system set to dark
+- **THEN** the IDE renders light throughout, ignoring the system setting
+
 The controls the IDE is built from pick their own defaults from the variant, so it has to be set
 deliberately and it has to agree with the theme's own colours. Following the operating system instead
 produces the specific failure this rule prevents: an explicitly light theme rendering with dark control
 defaults on a machine set to dark, giving unreadable chrome that no single colour key can fix.
-
-#### Scenario: Applying a light theme on a dark system
-- **WHEN** a theme declaring itself light is applied on a system set to dark
-- **THEN** the IDE renders light throughout, ignoring the system setting
 
 ### Requirement: The form design surface SHALL NOT follow the IDE theme
 The design canvas SHALL remain light regardless of the active theme.
@@ -272,14 +327,7 @@ not be.
 VB6's 25 system colours SHALL resolve from keys the Basic provider defines and registers, never from the IDE's
 `SystemColors` keys or any other key a theme pack sets. A running program, a made one, the controls and form body on the
 design canvas, and the Properties window's colour swatches SHALL all read them, and each SHALL hold the value Windows 10's
-`GetSysColor` gives ([oracle PR #5501](https://github.com/hexide-io/HexIDE/pull/5501)). A theme pack SHALL NOT be able to
-name one: its colour table has no entry for them, and a name it doesn't know is ignored. Only the Basic provider's resource
-grant SHALL cover them ([#806](https://github.com/hexide-io/HexIDE/issues/806)).
-
-Two things on a program's surface still follow the IDE's theme, each tracked: what SimpleTheme draws from its own palette in
-a program's window, such as its scroll bars, a ComboBox's list and MsgBox
-([#909](https://github.com/hexide-io/HexIDE/issues/909)), and the title bar the designer draws for a form
-([#6155](https://github.com/hexide-io/HexIDE/issues/6155)).
+`GetSysColor` gives ([oracle PR #5501](https://github.com/hexide-io/HexIDE/pull/5501)).
 
 #### Scenario: A dark pack leaves a program's colours alone
 - **GIVEN** the Dark pack is active
@@ -290,6 +338,19 @@ a program's window, such as its scroll bars, a ComboBox's list and MsgBox
 - **GIVEN** a form is open in the designer
 - **WHEN** the theme changes from Classic to Dark and back
 - **THEN** none of the form's system colours change
+
+Two things on a program's surface still follow the IDE's theme, each tracked: what SimpleTheme draws from its own palette in
+a program's window, such as its scroll bars, a ComboBox's list and MsgBox
+([#909](https://github.com/hexide-io/HexIDE/issues/909)), and the title bar the designer draws for a form
+([#6155](https://github.com/hexide-io/HexIDE/issues/6155)).
+
+### Requirement: System colour keys reserved for the Basic provider
+A theme pack SHALL NOT be able to name one: its colour table has no entry for them, and a name it doesn't know is ignored.
+Only the Basic provider's resource grant SHALL cover them ([#806](https://github.com/hexide-io/HexIDE/issues/806)).
+
+#### Scenario: An unknown system colour key
+- **WHEN** a theme pack tries to name a program's system colour key
+- **THEN** the pack's colour table has no entry for it and the name is ignored
 
 ### Requirement: Chrome colours SHALL come from the theme, never from literals
 Interface colour SHALL be taken from a named theme key, and SHALL NOT be written as a literal value at the
@@ -315,6 +376,39 @@ one panel that did not change rather than as an error.
 - **WHEN** a form designer is opened as a Dock document
 - **THEN** its caption bar uses the `ActiveTitleBarBrush` resource resolved at the bar, without an MDI ancestor binding
 
+### Requirement: What a person decides trust from SHALL use HexIDE's own colours under any theme it didn't ship
+Under a theme HexIDE doesn't ship, a file's or a profile's, every security prompt, every view that shows a trust verdict,
+every control that changes a security grant, every add-in's tool window and everything that says the IDE is being driven
+SHALL draw with HexIDE's own colours, on a background of HexIDE's own. The theme's variant SHALL pick which: Dark's for a
+dark theme, and Classic's for any other. That SHALL include the ring round what has the focus, which is drawn outside the
+control it rings. Under a theme HexIDE ships, they SHALL use its colours as everything else does.
+
+#### Scenario: A theme makes the unsigned warning the colour of its background
+- **WHEN** a theme file sets the warning banner's colours and the text colour to the window's own, and an unsigned add-in
+  asks to load
+- **THEN** the consent dialog looks as it does under Classic, warning and all
+
+#### Scenario: A theme gives every colour one value
+- **WHEN** a theme file sets every colour a theme can set to one colour
+- **THEN** every trust surface looks as it does under HexIDE's own theme of the same variant, pixel for pixel
+
+#### Scenario: A theme colours the focus ring as the window
+- **WHEN** a theme file sets the text colour to the window's own and a thick border, and a security prompt opens with the
+  focus on No
+- **THEN** No has the ring it has under HexIDE's own theme
+
+#### Scenario: A shipped theme is active
+- **WHEN** Abyss is active and a security prompt opens
+- **THEN** the prompt uses Abyss's colours
+
+### Requirement: A theme SHALL NOT draw borders wide enough to push the chrome out of its window
+A theme's `chromeBorderThickness` and `tabSelectionBorderThickness` SHALL each be between 0 and 8. A theme with one outside
+that SHALL be refused as a malformed one is.
+
+#### Scenario: A theme asks for a border as wide as a window
+- **WHEN** a theme file sets `chromeBorderThickness` to 900 and is selected
+- **THEN** it isn't applied, the log says why, and Classic is used
+
 ### Requirement: Shipped dark packs SHALL declare all mapped colours
 Dark and Abyss SHALL carry every Classic palette colour key supported by the theme-pack mapping. Their warning banners
 SHALL use dark backgrounds, with foreground contrast of at least 4.5:1 and border contrast of at least 3:1
@@ -330,8 +424,6 @@ Every shipped `themeVariant: "Dark"` pack SHALL set `ThemeBackgroundBrush`.
 Abyss SHALL set all mapped SimpleTheme and Dock brushes from its navy palette; Dark SHALL override
 only pane and dialog background brushes from its grey palette, retaining Simple defaults for other brushes.
 Abyss SHALL use SystemAccentColorLight2 at alpha 0x99, 0x66 and 0x33 for ThemeAccentBrush2, 3 and 4.
-Text on declared backgrounds SHALL meet 4.5:1 contrast, compositing translucent colours over
-ThemeBackgroundBrush; declared borders and scrollbar thumbs SHALL meet 3:1 against adjacent backgrounds.
 
 #### Scenario: Abyss panes and dialogs
 - **WHEN** Abyss is selected
@@ -340,6 +432,14 @@ ThemeBackgroundBrush; declared borders and scrollbar thumbs SHALL meet 3:1 again
 #### Scenario: Dark retains Simple tab styling
 - **WHEN** Dark is selected
 - **THEN** its active document tab retains Simple's blue background and foregrounds
+
+### Requirement: Contrast in shipped dark chrome
+Text on declared backgrounds SHALL meet 4.5:1 contrast, compositing translucent colours over
+ThemeBackgroundBrush; declared borders and scrollbar thumbs SHALL meet 3:1 against adjacent backgrounds.
+
+#### Scenario: Translucent colours in a dark pack
+- **WHEN** translucent colours are composited over ThemeBackgroundBrush
+- **THEN** text on declared backgrounds meets 4.5:1 contrast
 
 ### Requirement: Hidden controls SHALL be dimmed in the designer
 The designer SHALL dim a modelled control whose own Visible property or a containing control's Visible

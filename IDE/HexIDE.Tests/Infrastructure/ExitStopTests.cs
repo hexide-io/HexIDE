@@ -183,7 +183,12 @@ public class ExitStopTests
             logger = new LoggerConfiguration().WriteTo.Sink(this).CreateLogger();
             Log.Logger = logger;
         }
-        public void Emit(LogEvent logEvent) => Events.Add(logEvent);
+        public void Emit(LogEvent logEvent)
+        {
+            // Another test's leaked task, whenever a GC collects it (#8135).
+            if (logEvent.MessageTemplate.Text == LoggingSetup.UnobservedTaskMessage) return;
+            Events.Add(logEvent);
+        }
         public void Dispose()
         {
             if (disposed) return;

@@ -138,3 +138,28 @@ section above: the child's window isn't disabled.
 
 **HexIDE, on main at `10e4184e7` (2026-12-22, seen in the running IDE):** a CommandButton and a Toolbar's buttons were drawn grey inside
 a disabled Frame, and a MonthView as if enabled (#7788).
+
+## Enabled on a disabled form, and a menu's Enabled and Checked (2026-12-22, #7970, `/make`, native and p-code, SP6)
+
+**The question.** A control in a disabled Frame reads False, above. Does a disabled form do the same to everything on it, and
+a disabled menu to its items? (hexide-docs, sitting 9, the Win10 console, a form holding one of each intrinsic control and a
+menu four deep. Loaded and shown gave the same.)
+
+**`Me.Enabled = False` makes 17 controls read False,** the Label and the Image included. **Six kept their own True: the
+Timer and the five menus.** Enabled again, each read what it had been given, including what was set meanwhile.
+
+- **The focus stays where it was.** `ActiveControl` and Windows' own focus didn't change. `SetFocus` on a control of the disabled
+  form is 5.
+
+**A menu reads its own Enabled,** whatever the menu above it or the form is.
+
+**What a menu takes,** the same on a loaded form, a shown one, a disabled one, and under a disabled parent:
+
+| | `Checked = False` | `Checked = True` | `Enabled = True` | `Enabled = False` |
+|---|---|---|---|---|
+| a menu on the bar | taken | **387** | taken | taken |
+| one with a submenu | taken | **387** | taken | taken |
+| a separator | taken | **387** | taken | **387**, or taken while its parent menu is hidden |
+| any other item | taken | taken | taken | taken |
+
+So the refusals are of a value that would do something the menu can't show. Setting what it already is never fails.

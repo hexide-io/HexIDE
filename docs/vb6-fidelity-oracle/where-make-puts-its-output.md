@@ -85,6 +85,8 @@ back thirty:
 | `..\escB.exe` | a folder under the project's | succeeded | in the `/outdir` folder, as `escB.exe` |
 | a rooted path | a folder under the project's | succeeded | in the `/outdir` folder, by its file name |
 | `plainE.exe` | a folder under the project's | succeeded | in the `/outdir` folder |
+| `sub\x.exe` (2026-12-22) | none | succeeded | in the existing folder `sub`, under the project's |
+| `sub\x.exe` (2026-12-22) | a folder outside the project's | succeeded | in the `/outdir` folder, as `x.exe` |
 
 **What it shows:**
 - **Building in place, `/make` takes `ExeName32` as a path,** relative to the project's folder or rooted, and writes

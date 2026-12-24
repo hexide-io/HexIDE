@@ -260,14 +260,17 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         workspace?.ParentForm.BlurControl();
         BlurControl();
         focusedControl = control;
-        control.ExecuteSub(ComponentBaseClass.GotFocusEvent);
+        PressOrder.Raise(() => control.ExecuteSub(ComponentBaseClass.GotFocusEvent));
     }
 
-    public void BlurControl()
+    public void BlurControl(Control? next = null)
     {
+        if (next is not null)
+            ActiveControl = next;
         var previous = focusedControl;
         focusedControl = null;
-        previous?.ExecuteSub(ComponentBaseClass.LostFocusEvent);
+        if (previous is not null)
+            PressOrder.Raise(() => previous.ExecuteSub(ComponentBaseClass.LostFocusEvent));
     }
 
     public void RestoreControlFocus()
@@ -330,7 +333,7 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
     public void ExecuteSubIf(string name, IReadOnlyList<Vb6Value>? args, Func<bool> when) => Context.ExecuteSubIf(name, args, when);
     public void ExecuteEvent(string name, Func<IReadOnlyList<Vb6Value>> args, EventCoalescing coalescing = EventCoalescing.None, Func<bool>? when = null) =>
         Context.ExecuteEvent(name, args, coalescing, when);
-    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null) => Context.ExecuteTimer(name, args);
+    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null, Func<bool>? when = null) => Context.ExecuteTimer(name, args, when);
     public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed) =>
         Context.ExecuteKeyboardEvent(name, args, writable, completed);
     public void ExecuteEventByRef(string name, IReadOnlyList<Vb6Value> args, int byRefIndex, Action<Vb6Value> completed) =>

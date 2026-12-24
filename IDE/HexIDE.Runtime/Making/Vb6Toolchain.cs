@@ -92,6 +92,13 @@ internal class Vb6Toolchain : IProjectToolchain
     // output at its final location, which a packaged copy would lose. Said outright, though it's the default.
     public ToolchainBuildInput BuildInput => ToolchainBuildInput.ProjectInPlace;
 
+    /// <summary>
+    /// What the project file has VB6 pass to its compiler and linker, unless it's known to name no file. LINK takes the last of a
+    /// repeated switch, and these come after VB6's own, so <c>/OUT:</c> among them puts the program somewhere the IDE never judged,
+    /// over whatever is there (measured, native code and p-code).
+    /// </summary>
+    public IReadOnlyList<string> SwitchesToAgree(string projectFile) => Vb6BuildSwitches.Unvouched(File.ReadAllBytes(projectFile));
+
     public Vb6Toolchain()
     {
         var envPath = Environment.GetEnvironmentVariable("VB6_EXE");
@@ -107,12 +114,16 @@ internal class Vb6Toolchain : IProjectToolchain
     public async Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        // Read again here, from the file VB6 is about to read: one that nobody was asked about, or that changed since, builds nothing.
+        if (!SwitchesToAgree(request.ProjectFile).SequenceEqual(request.AgreedSwitches))
+            throw new InvalidOperationException(
+                "the project file gives VB6 compiler or linker switches that weren't agreed to, or that changed since, so nothing was built.");
         if (await BuildAndPublishAsync(request.Project, request.ProjectFile, request.Program, request.KeepRecovery) is not { } run)
             return null;
         return run.ExitCode == 0
             ? new ToolchainResult(true, run.Output, [], [request.Program])
             : new ToolchainResult(false, run.Output,
-                [.. ParseVb6Errors(run.Output, request.Project).Select(found => new ToolchainDiagnostic(found.uri, found.diagnostic))],
+                [.. ParseVb6Errors(run.Output, request.Project, request.CopiedMembers).Select(found => new ToolchainDiagnostic(found.uri, found.diagnostic))],
                 []);
     }
 
@@ -381,10 +392,10 @@ internal class Vb6Toolchain : IProjectToolchain
     /// over a regex reads as a list that is sometimes empty for a different reason than it looks.
     /// </summary>
     internal static System.Collections.Generic.IReadOnlyList<(string uri, Diagnostic diagnostic)> ParseForTests(
-        string output, ProjectDefinition project) => [.. ParseVb6Errors(output, project)];
+        string output, ProjectDefinition project) => [.. ParseVb6Errors(output, project, new Dictionary<string, string>())];
 
     private static System.Collections.Generic.IEnumerable<(string uri, Diagnostic diagnostic)> ParseVb6Errors(
-        string output, ProjectDefinition project)
+        string output, ProjectDefinition project, IReadOnlyDictionary<string, string> copiedMembers)
     {
         foreach (Match m in ErrorRegex.Matches(output))
         {
@@ -395,7 +406,9 @@ internal class Vb6Toolchain : IProjectToolchain
             // By PATH, across every kind. It used to match forms only, by file stem -- so a .bas, a .cls,
             // a .ctl and a .pag were all dropped, and a form whose file was not named after it was dropped
             // too. The compiler prints an absolute path; that identifies a document exactly.
-            var document = DocumentLookup.FindByPath([project], filePath);
+            // An error in a member's copy (#749) is that member's: the compiler prints the copy's path, as the project file it
+            // built spells it, apart from case (measured, oracle PR #6650).
+            var document = DocumentLookup.FindByPath([project], copiedMembers.GetValueOrDefault(filePath, filePath));
             if (document is null) continue;
 
             var line = EditorLineOf(document, printed);

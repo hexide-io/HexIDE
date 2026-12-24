@@ -377,7 +377,9 @@ public partial class ProjectRunnerService : IProjectRunnerService
         }
         // Code from outside this computer runs only once the developer says so, asked before anything is claimed or
         // built (#1121). The start resumes from here on a Yes.
-        if (AskFirst(projectDefinition, () => RunProject(projectDefinition, stepInto, fullCompile)))
+        // The one engine registered today is the interpreter, which runs what HexIDE loaded and never reads the project's file. An
+        // engine that does read it mustn't pass hexIdeRuns: the question has to name what the file's kept lines name too (#7964).
+        if (AskFirst(projectDefinition, () => RunProject(projectDefinition, stepInto, fullCompile), hexIdeRuns: true))
             return;
         externalDebugger?.ClearSessionResult();
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
@@ -461,21 +463,6 @@ public partial class ProjectRunnerService : IProjectRunnerService
             Report(RunFailed, failure, project);
     }
 
-    /// <inheritdoc />
-    public async Task<bool> MayStartExternalSessionAsync(string launchFile)
-    {
-        if (trust is null)
-            return true;
-        var files = new List<UntrustedFile>();
-        if (trust.Unapproved(launchFile) is { } launch)
-            files.Add(launch);
-        foreach (var project in projectManager.LoadedProjects)
-            foreach (var file in trust.Unapproved(project))
-                if (!files.Any(listed => HexIDE.IO.HostFilePath.Comparer.Equals(listed.Path, file.Path)))
-                    files.Add(file);
-        return files.Count == 0 || await trust.AskAsync(System.IO.Path.GetFileName(launchFile), files);
-    }
-
     /// <summary>The files HexIDE is asking whether to run, while it asks; null otherwise. For automation to report.</summary>
     public IReadOnlyList<UntrustedFile>? AskingToRun => trust?.Asking;
 
@@ -484,9 +471,9 @@ public partial class ProjectRunnerService : IProjectRunnerService
     /// came from outside this computer and hasn't been allowed. <paramref name="start"/> runs again on a Yes. A No, or a
     /// start while the question is already up, starts nothing, and leaves no idle Run To Cursor armed.
     /// </summary>
-    private bool AskFirst(ProjectDefinition project, Action start)
+    private bool AskFirst(ProjectDefinition project, Action start, bool hexIdeRuns = false)
     {
-        if (trust?.Unapproved(project) is not { Count: > 0 } files)
+        if (trust?.Unapproved(project, hexIdeRuns) is not { Count: > 0 } files)
             return false;
         if (trust.Asking is null)
             Ask().ListenErrors();

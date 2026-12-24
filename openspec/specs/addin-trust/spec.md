@@ -416,6 +416,16 @@ private key material.
 - **WHEN** any of these checks fails
 - **THEN** issuance fails before writing publisher files
 
+### Requirement: The packer SHALL sign only an id the package format allows
+
+`pack` SHALL refuse an add-in id unless it is one to four parts separated by dots, at most 100 characters in all. Each part SHALL
+start with a lower-case letter, hold only `a` to `z`, `0` to `9` and `-`, be at most 40 characters, and not be a Windows device
+name. The refusal SHALL come before any key is read or file written, and SHALL say which part is wrong and why.
+
+#### Scenario: An id with a slash
+- **WHEN** `pack` is given the id `com.acme/tools`
+- **THEN** it refuses, naming part 2 and the `/`, and writes nothing
+
 ### Requirement: Package output replacement preserves user files
 
 `pack` SHALL accept new or empty output folders and unchanged signed packages matching the supplied
@@ -527,11 +537,17 @@ publisher holds. It SHALL exit 0 only when every check passed, and 3 for a rotat
 ### Requirement: Revocation SHALL be re-checked hourly while add-ins are installed
 While an add-in package is installed and a revocation source is configured, the IDE SHALL fetch the list again about
 every hour, in the background, after startup's fetch. The interval SHALL NOT be configurable. The list SHALL be requested
-conditionally with the validator of the last answer that was the list in use, kept in memory only.
+conditionally with the validator of the last answer that was the list in use, kept in memory only. An answer of
+"not modified" to a request that named no such list SHALL count as a check that failed (#7905).
 
 #### Scenario: A session left open for days
 - **WHEN** a newer list is published while the IDE runs
 - **THEN** the IDE fetches it within about an hour, or at once after waking from sleep
+
+#### Scenario: A proxy that always answers "not modified"
+- **GIVEN** the first check of a session, which names no list
+- **WHEN** the answer is "not modified"
+- **THEN** the list in use stays, and Options says the last check failed
 
 #### Scenario: Checking turned off
 - **WHEN** the revocation source is set empty while the IDE runs
