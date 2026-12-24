@@ -23,7 +23,7 @@ namespace HexIDE.Runtime.BuiltinControls;
 internal static class VBVisibility
 {
     // A PictureBox's RDCore Opacity is independent of Visible (#4982); other containers still show at alpha 1.
-    private static readonly AttachedProperty<bool> HiddenProperty =
+    internal static readonly AttachedProperty<bool> HiddenProperty =
         AvaloniaProperty.RegisterAttached<VBProps, Control, bool>("Hidden");
 
     internal static void RefreshOpacity(Control control) =>
@@ -32,7 +32,7 @@ internal static class VBVisibility
 
     public static void Set(Control control, bool visible)
     {
-        if (!visible && control is VBToolbar { KeepsLoadedGeometry: true })
+        if (!visible && control is VBToolbar { KeepsLoadedGeometry: true, CanHideLoadedBar: false })
             throw ToolbarItems.Unmeasured(7432);
 
         // A form's window: itself on the desktop, the host's window holding its root in single view (#4068).

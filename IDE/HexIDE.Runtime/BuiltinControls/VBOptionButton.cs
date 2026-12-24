@@ -170,6 +170,9 @@ public class VBOptionButton : RadioButton
         }
     }
 
+    /// <summary>Alt and a letter its caption marks (<see cref="AvaloniaInterop.UserControlKeys"/>).</summary>
+    internal void PressAccessKey() => OnAccessKey(new Avalonia.Interactivity.RoutedEventArgs());
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);

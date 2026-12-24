@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 
@@ -49,9 +50,10 @@ internal static class UserControlKeys
             // docs/vb6-fidelity-oracle/a-menu-and-the-default-button.md).
             if (e.Handled || (TopLevel.GetTopLevel(root)?.FocusManager?.GetFocusedElement() as ILogical)?.FindLogicalAncestorOfType<VBMenuBar>(includeSelf: true) is not null)
                 return;
-            var order = form.All.Where(TabOrder.HasTabIndex).OrderBy(TabOrder.Get).ToList();
+            // A TreeView, ListView, TabStrip or RichTextBox is a stop too, though its TabIndex isn't one code can read here.
+            var order = form.All.Where(c => TabOrder.HasTabIndex(c) || c.Focusable && TabOrder.Get(c) < int.MaxValue).OrderBy(TabOrder.Get).ToList();
             var focused = form.All.LastOrDefault(c => c.IsKeyboardFocusWithin);
-            bool Eligible(Control c) => c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible;
+            bool Eligible(Control c) => c.Focusable && c.IsEffectivelyEnabled && Shows(c);
             Control? After(Control from, bool tab = false) => order.Skip(order.IndexOf(from) + 1).Concat(order.Take(order.IndexOf(from) + 1))
                 .FirstOrDefault(c => Eligible(c) && (!tab || TabOrder.GetTabStop(c)));
             if (hasUserControls && e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None && focused is not null && After(focused, tab: true) is { } next)
@@ -59,35 +61,8 @@ internal static class UserControlKeys
                 e.Handled = true;
                 next.Focus(NavigationMethod.Tab);
             }
-            else if (hasUserControls && e.KeyModifiers == KeyModifiers.Alt && e.Key >= Key.A && e.Key <= Key.Z)
-            {
-                var letter = (char)('a' + e.Key - Key.A);
-                var sources = form.All.OfType<VBUserControl>()
-                    .Where(c => UserControlMembers.HasAccessKeys(c) && c.IsEffectivelyEnabled && c.IsEffectivelyVisible
-                        && c.AccessKeys.Contains(letter, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
-                // Which duplicate key wins was not measured. Leave it to the existing host handling.
-                if (sources.Length > 1)
-                    return;
-                var source = sources.FirstOrDefault();
-                Control? target = null;
-                if (source is not null)
-                    target = UserControlMembers.ForwardFocus(source) ? After(source)
-                        : !UserControlMembers.CanGetFocus(source) ? order.FirstOrDefault(Eligible) : Eligible(source) ? source : null;
-                else
-                {
-                    var label = order.OfType<VBLabel>().FirstOrDefault(c => c.IsEffectivelyEnabled && c.IsEffectivelyVisible && c.RecognizesAccessKey && c.Text is { } text
-                        && VBCaption.Parse(text) is { AccessKey: { } key } parsed && char.ToLowerInvariant(parsed.Shown[key]) == letter);
-                    if (label is not null && After(label) is VBUserControl receiver)
-                        target = receiver;
-                }
-                if (target is not null)
-                {
-                    e.Handled = true;
-                    if (target is VBUserControl receiver)
-                        receiver.AccessKey(letter);
-                    target.Focus(NavigationMethod.Tab);
-                }
-            }
+            else if (e.KeyModifiers == KeyModifiers.Alt && LetterOf(e) is { } letter)
+                e.Handled = AnswerAccessKey(letter);
             else if (e.KeyModifiers == KeyModifiers.None && e.Key is Key.Enter or Key.Escape)
             {
                 // A focused button owns Enter; an open combo owns both keys (#2325, #4371).
@@ -115,7 +90,98 @@ internal static class UserControlKeys
                         receiver.AccessKey(e.Key == Key.Enter ? 13 : 27);
                 }
             }
+
+            // Alt and a letter some control's caption marks (measured, #7908). Whether it answered.
+            bool AnswerAccessKey(char letter)
+            {
+                var sources = !hasUserControls ? [] : form.All.OfType<VBUserControl>()
+                    .Where(c => UserControlMembers.HasAccessKeys(c) && c.IsEffectivelyEnabled && Shows(c)
+                        && c.AccessKeys.Contains(letter, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+                // Which duplicate key wins was not measured. Leave it to the existing host handling.
+                if (sources.Length > 1)
+                    return false;
+                if (sources.FirstOrDefault() is { } source)
+                    return Give(UserControlMembers.ForwardFocus(source) ? After(source)
+                        : !UserControlMembers.CanGetFocus(source) ? order.FirstOrDefault(Eligible) : Eligible(source) ? source : null);
+
+                // A menu on the bar keeps its letter, as it always has here. Which of the two VB6 opens was not measured.
+                if (MenuAnswers(root, letter))
+                    return false;
+                var answering = order.Where(c => c.IsEffectivelyEnabled && Shows(c) && Answers(c, letter)).ToList();
+                if (answering.Count == 0)
+                    return false;
+                // A letter two or more share goes to the next of them after the focus, round and round, and never clicks.
+                var shared = answering.Count > 1;
+                var at = focused is null ? -1 : order.IndexOf(focused);
+                var answer = answering.FirstOrDefault(c => !shared || order.IndexOf(c) > at) ?? answering[0];
+                // A Label and a Frame pass it to the next control the Tab key would stop at.
+                var target = answer is VBLabel or VBFrame ? After(answer, tab: true) : answer;
+                // A CommandButton or a CheckBox is clicked by it, its own letter or a Label's before it.
+                if (!shared && Press(target, own: ReferenceEquals(target, answer)))
+                    return true;
+                return Give(target);
+
+                bool Give(Control? target)
+                {
+                    if (target is null)
+                        return false;
+                    // The control being left is asked first, and when it refuses, the target gets nothing (measured, #7947). That a
+                    // UserControl's AccessKeyPress is part of that is reasoned.
+                    FocusMoves.ByUser(target, () =>
+                    {
+                        if (target is VBUserControl receiver)
+                            receiver.AccessKey(letter);
+                        target.Focus(NavigationMethod.Tab);
+                    });
+                    return true;
+                }
+            }
         }, RoutingStrategies.Tunnel);
+    }
+
+    // A hidden Frame or PictureBox stays visible to Avalonia, so that what it holds keeps running (VBVisibility). Neither it nor
+    // anything in it answers a key or takes the focus.
+    private static bool Shows(Control control)
+    {
+        if (!control.IsEffectivelyVisible)
+            return false;
+        for (Control? at = control; at is not null; at = VBEnabled.ContainerOrParent(at))
+            if (!VBVisibility.GetOwn(at))
+                return false;
+        return true;
+    }
+
+    /// <summary>The letter or digit Alt was pressed with. macOS makes another character of it, so there it's the key's.</summary>
+    private static char? LetterOf(KeyEventArgs e) =>
+        !OperatingSystem.IsMacOS() && e.KeySymbol is [var symbol] && char.IsLetterOrDigit(symbol) ? char.ToLowerInvariant(symbol)
+        : e.Key is >= Key.A and <= Key.Z ? (char)('a' + (e.Key - Key.A)) : null;
+
+    // Read from the caption, not from the AccessText it's drawn with, which holds one letter at most, and none after an
+    // underscore (#920). VB6 answers to every letter a control's caption marks.
+    private static bool Answers(Control control, char letter) => control switch
+    {
+        VBLabel label => label.RecognizesAccessKey && VBCaption.Marks(label.Text, letter),
+        VBFrame frame => VBCaption.Marks(frame.Header as string, letter),
+        VBCommandButton or VBCheckBox or VBOptionButton => VBCaption.Marks(((ContentControl)control).Content as string, letter),
+        _ => false,
+    };
+
+    private static bool MenuAnswers(Control root, char letter) =>
+        TopLevel.GetTopLevel(root)?.GetVisualDescendants().OfType<Menu>().SelectMany(menu => menu.Items.OfType<MenuItem>())
+            .Any(item => item.IsEffectivelyVisible && item.IsEffectivelyEnabled && item.Header is string header
+                && VBCaption.Parse(header, VBCaption.KeyChoice.First) is { AccessKey: { } key } parsed
+                && char.ToLowerInvariant(parsed.Shown[key]) == letter) == true;
+
+    // An OptionButton answers to its own letter. What a Label's does to one after it was not measured, so it only gets the focus.
+    private static bool Press(Control? control, bool own)
+    {
+        switch (control)
+        {
+            case VBCommandButton button: button.PressAccessKey(); return true;
+            case VBCheckBox check: check.PressAccessKey(); return true;
+            case VBOptionButton option when own: option.PressAccessKey(); return true;
+            default: return false;
+        }
     }
 
     private static Control[] Receivers(FormControls form, Key key) => form.All.Where(c =>

@@ -47,6 +47,16 @@ internal static class TestMakers
         return toolchain;
     }
 
+    /// <summary>Builds every project from its own file, as a project with nothing unsaved is built (#749).</summary>
+    internal static IVb6BuildSources OwnFiles { get; } = new OwnFileSources();
+
+    private sealed class OwnFileSources : IVb6BuildSources
+    {
+        public Task<Vb6BuildSource?> PrepareVb6BuildAsync(HexIDE.Runtime.ProjectElements.ProjectDefinition project, string program,
+            Func<string, Task<bool>> buildSavedFiles, Action<string, bool> refused) =>
+            Task.FromResult<Vb6BuildSource?>(Vb6BuildSource.ProjectsOwn(project.AbsolutePath!));
+    }
+
     private static void Register(ProjectMakers makers, ProjectToolchains toolchains, string runtimeDirectory, IProjectToolchain? toolchain)
     {
         var maker = new Vb6ProjectMaker { RuntimeDirectory = runtimeDirectory };

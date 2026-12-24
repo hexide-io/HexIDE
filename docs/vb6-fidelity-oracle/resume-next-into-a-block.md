@@ -345,8 +345,8 @@ P-code does not do it, and HexIDE follows p-code.
 - A start, limit or step still fractional after its conversion into the counter's type is refused as not implemented,
   and untrappably. That is any counter that keeps a fraction: a Single, Double, Currency or Date one, and a Variant or
   undeclared one, which is the common `For x = 0 To 1 Step 0.25`. Main raised a trappable 13 for every fractional For,
-  which Resume Next stepped over, skipping the loop without a word. Neither is VB6's answer, and this one says so (#983).
-- A raised header with a String or Boolean counter is refused, since VB6 was not measured there (#984).
+  which Resume Next stepped over, skipping the loop without a word. Neither is VB6's answer, and this one says so (#983). **Since #983 a fractional For runs.**
+- A raised header with a String or Boolean counter is refused, since VB6 was not measured there (#984). **Since #984 it is VB6's compile error, "Type mismatch":** see the String and Boolean section below.
 
 **For Each.**
 - An unallocated array raises 92, Nothing 424, and any other non-object value 13, each at the statement. The first used

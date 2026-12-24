@@ -960,3 +960,11 @@ with 11. One `Class1` was passed as a `Class1`, as an `IGet` and as an `Object`,
 
 `ByRef q As PQ.Class1`, passed a `Class1`, read 22. The qualifier changed nothing. An `IGet` passed `As Object` kept its
 interface.
+
+## What an array of objects is called (2026-12-22, #7633, `/make`, native and p-code, and IDE, SP6)
+
+`TypeName` and `VarType` of an array declared `As` a class, an interface, `Object`, `Label`, `Control`, `Collection`,
+`Form`, `Form1`, `StdFont` and `StdPicture`: **`Object()` and 8201 for all ten** (run on the Win10 guest's console on
+2026-12-22 (hexide-docs), as native code, as p-code and in the VB6 IDE). It made no difference whether the array was
+read directly or from a Variant, had its element set or not, or was a dynamic array never given a size. An array of
+`Variant` is `Variant()` and 8204, even with a `Label` in it.
