@@ -1008,6 +1008,8 @@ public class VBArray
         while (true)
         {
             yield return GetValue(idx);
+            if (bounds.Count != n)
+                yield break;                 // a Class_Terminate erased the array its object is going from
             int d = 0;
             while (d < n)
             {

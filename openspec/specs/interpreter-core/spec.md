@@ -1676,6 +1676,29 @@ variable as it was SHALL release nothing (measured, native and p-code, #8106).
 - **THEN** the object's Class_Terminate runs before the next statement
 - **AND** `ReDim v(-1)`, which raises 9, leaves the object in `v`
 
+### Requirement: Erase SHALL release what an array holds
+Erase SHALL release each object, Collection or array an array's elements hold, first to last, before the next statement, whatever the element type. The array
+SHALL still have its bounds meanwhile. A Variant element SHALL be Empty by the time its object is released, and an array of objects SHALL keep its elements until
+all are released (measured, native and p-code, #7929).
+
+#### Scenario: Erase of a fixed Variant array
+- **WHEN** `Dim v(2)` holds three objects and `Erase v` runs
+- **THEN** each object's Class_Terminate runs in turn before the next statement
+- **AND** `UBound(v)`, read from one of them, is 2
+
+### Requirement: A procedure SHALL release its variables' objects when it ends
+A procedure SHALL release the objects its locals and ByVal parameters hold as it ends, by an error too, and an undeclared variable's as a declared one's.
+The order SHALL be VB6's, which depends on the names and not on where they're declared (measured, native and p-code, #8014). A procedure declared Static
+SHALL keep its undeclared variables for the next call, as it keeps the declared ones.
+
+#### Scenario: An undeclared variable holds the only reference
+- **WHEN** a Sub in a module with no Option Explicit runs `Set o = New K` and ends
+- **THEN** K's Class_Terminate runs before the caller's next statement
+
+#### Scenario: Declaration order doesn't matter
+- **WHEN** a Sub declares `Dim d2 As K` and then `Dim d1 As K`, and both hold an object as it ends
+- **THEN** d1's object is released first, as when they are declared the other way round
+
 ### Requirement: Empty parentheses SHALL preserve a declared whole array
 A declared array named with empty parentheses SHALL evaluate as the whole array. Array parameters and
 ByRef Variant parameters SHALL share it; ByVal Variant parameters and a Let into a Variant SHALL copy it.

@@ -8,7 +8,7 @@ driven through `Set`/scope-exit/escape scenarios. **VB6 `Class_Terminate` is tru
 |---|---|
 | `Set x = New T` then `Set x = Nothing` (sole owner) | `Terminate` fires **synchronously** at the `Set … = Nothing` statement |
 | `Set y = New T` when `y` already holds an object | the **new** instance's `Initialize` fires **before** the old instance's `Terminate`; the old terminates at the reassignment (its last ref dropped) |
-| Two+ locals holding objects, at `End Sub`/`End Function` | terminate in **declaration order** (`Dim a,b,c` → `Term a`, `Term b`, `Term c` — *not* reverse/LIFO; declaration order == assignment order in the probe) |
+| Two+ locals holding objects, at `End Sub`/`End Function` | `Dim a,b,c` → `Term a`, `Term b`, `Term c`. This was read as declaration order. It's [the order of their names](the-order-a-procedures-locals-let-go-of-their-objects.md), which these three share with it (measured 2026-12-24) |
 | Function returns a local object (`Set F = t`) | the local does **NOT** terminate at the function's scope exit — the return value holds a reference; it terminates when the **receiver** is later cleared |
 | Local stored into a module-global (factory: `Set gThing = t`) | the local does **NOT** terminate at scope exit — the module global holds it; terminates when the global is cleared |
 | Shared local (`Set b = a`) then `Set a = Nothing` | `Terminate` does **NOT** fire — `b` still references it; it fires when the **last** holder drops (here, `b` at `End Sub`) |

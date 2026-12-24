@@ -1071,16 +1071,31 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // An array one of whose elements a running call holds ByRef is locked (measured, #1455).
             if (arr.IsLocked)
                 throw new VBRunTimeException(context, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
-            // Clear the slots before releasing their objects, as a scalar store does (measured, #1482).
-            var released = arr.IsDynamic || arr.ElementType == Vb6Value.ValueType.Object || arr.ElementType == Vb6Value.ValueType.UserDefinedType
-                ? arr.EnumerateElements().ToList() : null;
+            // The objects go first to last while the array is still there, so a Class_Terminate can read its bounds and the
+            // elements after its own. A Variant element is Empty by the time its object goes, and an object's own array is as it
+            // was until all of them have (measured, #7929).
+            if (arr.ElementType == Vb6Value.ValueType.EmptyVariant)
+            {
+                var objects = new List<int[]>();
+                foreach (var (index, value) in arr.EnumerateIndexed())
+                    if (value.Value is not (null or string or ValueType))
+                        objects.Add(index);
+                foreach (var index in objects)
+                {
+                    // A Class_Terminate may have changed a later element, or erased the array itself.
+                    if (!arr.IsDefined)
+                        break;
+                    var held = arr.GetValue(index);
+                    arr.SetValue(index, Vb6Value.Variant);
+                    await interpreter.ReleaseRef(held);
+                }
+            }
+            else
+                await interpreter.ReleaseRef(v);
             if (arr.IsDynamic)
                 arr.Free();
             else
                 arr.ResetElements();
-            if (released is not null)
-                foreach (var element in released)
-                    await interpreter.ReleaseRef(element);
         }
         return ControlFlow.Nothing;
     }
@@ -2170,7 +2185,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // An undeclared `$` counter, and a Next naming an undeclared variable, were not measured.
         if (!declare || type == Vb6Value.ValueType.String)
             throw new NotImplementedException($"`{name}{hint.GetText()}` on a For or Next it does not declare is not implemented (#739)");
-        interpreter.ExecutionContext.AllocVariable(currentEnv, name, new Vb6Value(type), type);
+        interpreter.ExecutionContext.AllocUndeclared(currentEnv, name, new Vb6Value(type), type);
         return name;
     }
 
@@ -3709,7 +3724,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (varOrProcCall.typeHint() is { } implicitHint)
                 {
                     var type = BaseTypeMapper.Map(implicitHint);
-                    interpreter.ExecutionContext.AllocVariable(currentEnv, identifier, new Vb6Value(type), type);
+                    interpreter.ExecutionContext.AllocUndeclared(currentEnv, identifier, new Vb6Value(type), type);
                 }
                 else
                     AllocImplicitVariant(identifier);
@@ -5859,11 +5874,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         if (module.PrePass.DefaultTypeOf(name) is { } defaultType)
         {
-            interpreter.ExecutionContext.AllocVariable(env, name, new Vb6Value(defaultType),
+            interpreter.ExecutionContext.AllocUndeclared(env, name, new Vb6Value(defaultType),
                 VbNumeric.IsDeclarableScalar(defaultType) ? defaultType : null);
             return;
         }
-        interpreter.ExecutionContext.AllocVariable(env, name, Vb6Value.Variant);
+        interpreter.ExecutionContext.AllocUndeclared(env, name, Vb6Value.Variant);
         if (env.TryGetVariableLocation(name, out var location))
             interpreter.ExecutionContext.State.MarkVariant(location);
     }

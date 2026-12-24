@@ -98,6 +98,29 @@ public class ExecutionEnvironment
     // Only RunProcedure enables ownership; a clone never inherits another activation's slots.
     internal List<int>? AllocatedSlots { get; set; }
 
+    /// <summary>The slots whose objects the running call lets go of as it ends.</summary>
+    internal List<int>? OwnedSlots { get; set; }
+
+    /// <summary>In a procedure declared <c>Static</c>, where its variables are kept between calls.</summary>
+    internal (StaticLocals Kept, object Procedure)? KeptBy { get; set; }
+
+    /// <summary>
+    /// A variable its procedure never declared, made on first use, goes with the call as a <c>Dim</c>'s does (#8014). In a
+    /// procedure declared <c>Static</c> it stays for the next call, as a declared one does. Both measured.
+    /// </summary>
+    internal void OwnUndeclared(string name)
+    {
+        if (!TryGetOwnVariableLocation(name, out var slot))
+            return;
+        if (KeptBy is { } keeper)
+        {
+            keeper.Kept.AddUndeclared(keeper.Procedure, name, slot);
+            AllocatedSlots?.Remove(slot);
+        }
+        else
+            OwnedSlots?.Add(slot);
+    }
+
     // Calls own only their parameters, locals, return name and Me; module/instance names stay in their scope.
     internal ExecutionEnvironment CreateProcedureScope() => new() { moduleScope = this, Instance = Instance };
 

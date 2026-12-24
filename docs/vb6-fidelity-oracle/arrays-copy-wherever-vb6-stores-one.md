@@ -80,8 +80,8 @@ Four more projects, each built as native code and as p-code, the two agreeing on
 | `Dim p As Foo, a(0) As Foo`; `Dim a(0) As Foo, p As Foo` | `p`'s, then the array's, both ways round |
 | `Dim p As Foo, q As Foo`; `Dim a(0) As Foo, b(0) As Foo` | in declaration order |
 
-So a procedure releases its scalar locals, Variants and object references alike, before its arrays, each group in
-declaration order. Not run: a Variant local holding an array, which HexIDE puts with the scalars, by its slot.
+This was read as scalars before arrays, each group in declaration order. **It's neither: the order is set by the names**
+(measured 2026-12-24, [the order a procedure's locals let go of their objects](the-order-a-procedures-locals-let-go-of-their-objects.md)). `Dim z(0) As K, a` lets the array's go first.
 
 **A ByRef `As Variant` given a scalar is written back.** `Sub S(v As Variant): v = 5` gives 5 to a caller's Variant
 holding 1, and to a caller's `Dim n As Integer` too, which compiles; `Sub U(v): v = 6` gives 6 and leaves `n` an
