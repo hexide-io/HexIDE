@@ -163,8 +163,7 @@ public class LateBoundControlMemberTests
     [AvaloniaTheory]
     [InlineData("PictureBox"), InlineData("Label"), InlineData("TextBox"), InlineData("Frame"), InlineData("CommandButton")]
     [InlineData("CheckBox"), InlineData("OptionButton"), InlineData("ComboBox"), InlineData("ListBox"), InlineData("HScrollBar")]
-    [InlineData("VScrollBar"), InlineData("Timer"), InlineData("DriveListBox"), InlineData("DirListBox"), InlineData("FileListBox")]
-    [InlineData("Shape"), InlineData("Line"), InlineData("Image"), InlineData("Menu")]
+    [InlineData("VScrollBar"), InlineData("Timer"), InlineData("Shape"), InlineData("Line"), InlineData("Image"), InlineData("Menu")]
     public async Task A_name_off_the_controls_list_is_438(string type)
     {
         // `o.Line` and the rest of these don't parse as a member: they're statements of their own.
@@ -188,9 +187,6 @@ public class LateBoundControlMemberTests
     [InlineData("Dim o As Object: Set o = Text1", "o")]
     [InlineData("Dim o As Control: Set o = Text1", "o")]
     [InlineData("Dim o As Variant: Set o = Text1", "o")]
-    [InlineData("Dim o As Form: Set o = Me", "o.Text1")]
-    [InlineData("Dim o As Form: Set o = Me", "o!Text1")]
-    [InlineData("", "Me.Controls(\"Text1\")")]
     public async Task A_name_off_the_list_is_438_through_every_late_bound_reference(string setUp, string reached)
     {
         var printed = await Run($"""

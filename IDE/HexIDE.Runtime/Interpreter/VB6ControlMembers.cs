@@ -47,6 +47,9 @@ internal static class VB6ControlMembers
     /// </summary>
     internal static void RefuseUnlisted(Vb6Value receiver, string name, Access access)
     {
+        // An assignment names a member with its index: `o.LinkItem(0) = 1`.
+        if (name.IndexOf('(') is > 0 and var index)
+            name = name[..index].TrimEnd();
         if (receiver.Value is not Control control || !ExpressionExecutor.IsLateBoundMemberRead(receiver)
             || !members.Value.TryGetValue(VB6BuiltIns.ControlTypeName(control), out var names) || names.ContainsKey(name)
             || AvaloniaInterop.RDCoreMembers.Has(control, name))
@@ -54,8 +57,8 @@ internal static class VB6ControlMembers
         var designTime = (VB6BuiltIns.ControlTypeName(control), name.ToLowerInvariant()) is ("Timer", "left" or "top")
             or ("Menu", "negotiateposition" or "shortcut");
         throw new VBRunTimeException(!designTime || access == Access.Call ? VBStandardError.ObjectDoesntSupportThisPropertyOrMethod
-            : access == Access.Read ? VBStandardError.PropertyGetCantBeExecutedAtRunTime
-            : VBStandardError.PropertySetCantBeExecutedAtRunTime);
+            : access == Access.Write ? VBStandardError.PropertySetCantBeExecutedAtRunTime
+            : new VBStandardError(VBStandardError.PropertyGetCantBeExecutedAtRunTime.ErrNo, $"'{name}' property cannot be read at run time"));
     }
 
     /// <summary>Whether a control has a list at all. The intrinsic controls do, and a CommonDialog doesn't.</summary>

@@ -40,6 +40,30 @@ public sealed class FileSystemListBoxTests : IDisposable
         Directory.Delete(root, recursive: true);
     }
 
+    // The file controls' part of LateBoundControlMemberTests, whose harness has no files to list (#7909).
+    [AvaloniaTheory]
+    [InlineData("Drive1", "Style")]
+    [InlineData("Drive1", "RightToLeft")]
+    [InlineData("Dir1", "MultiSelect")]
+    [InlineData("Dir1", "RightToLeft")]
+    [InlineData("File1", "RightToLeft")]
+    [InlineData("File1", "Columns")]
+    public async Task A_name_off_the_controls_list_is_438_through_an_object(string control, string name)
+    {
+        var printed = await Run($"""
+            Dim o As Object, v
+            Set o = {control}
+            On Error Resume Next
+            v = o.{name}
+            Debug.Print Err.Number
+            Err.Clear
+            o.{name} = 1
+            Debug.Print Err.Number
+            """, recordLoad: false);
+
+        printed.TakeLast(2).Should().Equal(" 438 ", " 438 ");
+    }
+
     [AvaloniaTheory]
     [InlineData("Dir1.Path", "{start}")]
     [InlineData("Dir1.ListIndex & \"|\" & Dir1.ListCount", "-1|4")]
