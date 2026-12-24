@@ -121,7 +121,9 @@ public class WindowStateTests
 
             printed[0].Should().StartWith("read|0|6000|3585|");
             var normal = printed[0]["read|0|".Length..];
-            if (!menu)
+            if (menu)
+                normal.Should().StartWith("6000|3585|5760|").And.NotBe("6000|3585|5760|3000", "the menu bar takes some of the height");
+            else
                 normal.Should().Be(pixels ? "6000|3585|384|200" : "6000|3585|5760|3000");
             printed.Should().Equal("read|0|" + normal, "named|" + normal, "object|" + normal);
             printed.Clear();
@@ -192,7 +194,7 @@ public class WindowStateTests
         WithGeometryForm("""
                Begin VB.PictureBox Picture1
                   Align = 1
-                  Width = 5760
+                  Width = 900
                   Height = 300
                End
             """, """

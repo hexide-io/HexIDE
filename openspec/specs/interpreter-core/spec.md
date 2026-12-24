@@ -5045,6 +5045,8 @@ Loading Lines saved in User-scale PictureBoxes and other unmeasured Line modes S
 
 The [sizes](../../../docs/vb6-fidelity-oracle/a-forms-resize-activate-and-deactivate.md#minimised-maximised-and-restored-on-five-border-styles-2026-12-22-8008-make-native-and-p-code-sp6) were measured with VB6 SP6.
 User scales, MDI forms and hidden minimized forms keep their previous readings under [#8008](https://github.com/hexide-io/HexIDE/issues/8008).
+For an MDI form that differs from VB6, which reads a scale of 0 by 0
+([measured](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md), [#7725](https://github.com/hexide-io/HexIDE/issues/7725)).
 
 #### Scenario: A pixel-saved UserControl
 - **WHEN** a 2400 by 1800 twip UserControl is saved in pixel mode with a Label at 10, 20, 40 by 17
