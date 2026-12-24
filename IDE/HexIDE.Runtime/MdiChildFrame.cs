@@ -333,7 +333,7 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
     public void ExecuteSubIf(string name, IReadOnlyList<Vb6Value>? args, Func<bool> when) => Context.ExecuteSubIf(name, args, when);
     public void ExecuteEvent(string name, Func<IReadOnlyList<Vb6Value>> args, EventCoalescing coalescing = EventCoalescing.None, Func<bool>? when = null) =>
         Context.ExecuteEvent(name, args, coalescing, when);
-    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null) => Context.ExecuteTimer(name, args);
+    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null, Func<bool>? when = null) => Context.ExecuteTimer(name, args, when);
     public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed) =>
         Context.ExecuteKeyboardEvent(name, args, writable, completed);
     public void ExecuteEventByRef(string name, IReadOnlyList<Vb6Value> args, int byRefIndex, Action<Vb6Value> completed) =>

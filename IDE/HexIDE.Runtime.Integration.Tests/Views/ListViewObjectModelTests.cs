@@ -2,8 +2,12 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using HexIDE.IDE;
 using HexIDE.Integration.Tests.Views;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components.InBox;
 using HexIDE.Runtime.Interpreter;
 
@@ -577,7 +581,7 @@ public class ListViewObjectModelTests
     }
 
     [AvaloniaFact]
-    public async Task Sorted_add_is_appended_until_the_dispatcher_turn_at_DoEvents()
+    public async Task Reading_a_sorted_add_orders_the_items_before_DoEvents()
     {
         var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
         var printed = await ContainerRuntimeHarness.Run(ctx, env, """
@@ -589,7 +593,358 @@ public class ListViewObjectModelTests
             DoEvents
             Debug.Print ListView1.ListItems(2).Text
             """, new HexIDE.Runtime.EventPump());
-        printed.Select(v => v.Value).Should().Equal("bravo", "bravo");
+        // #8101, table 1: an index read sorts first and returns the item at the new position.
+        printed.Select(v => v.Value).Should().Equal("charlie", "bravo");
+    }
+
+    private const string AddSortingItems = """
+        Dim d, b, a, c, item
+        ListView1.View = 3
+        ListView1.ColumnHeaders.Add
+        ListView1.ColumnHeaders.Add
+        ListView1.Sorted = True
+        Set d = ListView1.ListItems.Add(, "kd", "d")
+        Set b = ListView1.ListItems.Add(, "kb", "b")
+        Set a = ListView1.ListItems.Add(, "ka", "a")
+        Set c = ListView1.ListItems.Add(, "kc", "c")
+        d.SubItems(1) = "1"
+        b.SubItems(1) = "2"
+        a.SubItems(1) = "3"
+        c.SubItems(1) = "4"
+        """;
+
+    private const string PrintSortingOrder = """
+        Private Sub PrintOrder()
+            Dim current
+            For Each current In ListView1.ListItems
+                Debug.Print current.Text
+            Next
+        End Sub
+        """;
+
+    private const string ReadFirst = "Debug.Print ListView1.ListItems(1).Text";
+    private const string ReadBefore = "Set item = ListView1.ListItems(1)";
+    private const string Refresh = "ListView1.Refresh";
+    private const string SortNow = "ListView1.Sorted = True";
+    private const string Descending = "ListView1.SortOrder = 1";
+    private const string SubitemKey = "ListView1.SortKey = 1";
+    private const string AppendBb = "ListView1.ListItems.Add , \"ke\", \"bb\"";
+
+    private static async Task<string[]> RunSortingCase(string before, string step, bool shown = false)
+    {
+        var printed = await ContainerRuntimeHarness.RunSubMain(Form + $$"""
+
+            Public Sub ExerciseSorting()
+                {{AddSortingItems}}
+                {{before}}
+                {{step}}
+                PrintOrder
+            End Sub
+            {{PrintSortingOrder}}
+            """, $$"""
+            Sub Main()
+                {{(shown ? "Form1.Show" : "Load Form1")}}
+                Form1.ExerciseSorting
+                Unload Form1
+            End Sub
+            """);
+        return printed.Select(v => Convert.ToString(v.Value, CultureInfo.InvariantCulture) ?? "").ToArray();
+    }
+
+    // #8101, table 1, measured on VB6 SP6 native and p-code. PrintOrder walks the list without sorting it.
+    [AvaloniaTheory]
+    [InlineData("", "d b a c")]
+    [InlineData(ReadFirst, "a a b c d")]
+    [InlineData("Debug.Print ListView1.ListItems(1).Index", "1 a b c d")]
+    [InlineData("Debug.Print ListView1.ListItems(1).Key", "ka a b c d")]
+    [InlineData("Debug.Print ListView1.ListItems.Item(1).Text", "a a b c d")]
+    [InlineData(ReadBefore + "\nDebug.Print item.Text", "a a b c d")]
+    [InlineData("Debug.Print ListView1.ListItems(4).Text", "d a b c d")]
+    [InlineData("Debug.Print ListView1.ListItems(\"kb\").Index", "2 a b c d")]
+    [InlineData("Debug.Print ListView1.ListItems(\"kb\").Text", "b a b c d")]
+    [InlineData("ListView1.ListItems(ListView1.ListItems.Count).SubItems(1) = \"9\"\nDebug.Print d.SubItems(1), b.SubItems(1), a.SubItems(1), c.SubItems(1)",
+        "9 2 3 4 a b c d")]
+    [InlineData("ListView1.ListItems(1).Text = \"z\"", "z b c d")]
+    [InlineData("On Error Resume Next\nSet item = ListView1.ListItems(9)\nDebug.Print Err.Number\nOn Error GoTo 0", "35600 a b c d")]
+    [InlineData("On Error Resume Next\nSet item = ListView1.ListItems(\"zz\")\nDebug.Print Err.Number\nOn Error GoTo 0", "35601 a b c d")]
+    [InlineData("Debug.Print c.Text", "c d b a c")]
+    [InlineData("Debug.Print c.Index", "4 d b a c")]
+    [InlineData("c.Selected = True", "d b a c")]
+    [InlineData("c.EnsureVisible", "d b a c")]
+    [InlineData("c.Text = \"aa\"", "d b a aa")]
+    [InlineData("Debug.Print ListView1.ListItems.Count", "4 d b a c")]
+    [InlineData("Debug.Print ListView1.SelectedItem.Text", "d d b a c")]
+    [InlineData("Debug.Print ListView1.SelectedItem.Index", "1 d b a c")]
+    [InlineData("Debug.Print ListView1.FindItem(\"b\").Index", "2 d b a c")]
+    [InlineData("Debug.Print ListView1.GetFirstVisible.Text", "d d b a c")]
+    [InlineData("ListView1.ListItems.Remove 1", "b a c")]
+    [InlineData("ListView1.ListItems.Remove \"kb\"", "d a c")]
+    [InlineData("ListView1.ListItems.Add , \"ke\", \"aa\"", "d b a c aa")]
+    [InlineData("ListView1.ListItems.Add 1, \"ke\", \"bb\"", "bb d b a c")]
+    [InlineData("ListView1.ListItems.Add 2, \"ke\", \"bb\"\n" + ReadFirst, "a a b bb c d")]
+    [InlineData("ListView1.Sorted = False", "d b a c")]
+    [InlineData("ListView1.Sorted = False\n" + ReadFirst, "d d b a c")]
+    [InlineData(Refresh, "a b c d")]
+    [InlineData(SortNow, "a b c d")]
+    [InlineData("ListView1.View = 0", "a b c d")]
+    [InlineData("ListView1.View = 2", "a b c d")]
+    [InlineData("ListView1.View = 3", "d b a c")]
+    [InlineData("ListView1.Sorted = False\nListView1.View = 0", "d b a c")]
+    [InlineData("DoEvents", "d b a c")]
+    [InlineData("DoEvents", "a b c d", true)]
+    [InlineData("ListView1.Enabled = False", "d b a c")]
+    [InlineData("ListView1.Enabled = False", "a b c d", true)]
+    [InlineData("ListView1.Visible = False\nListView1.Visible = True", "d b a c")]
+    [InlineData("ListView1.Visible = False\nListView1.Visible = True", "a b c d", true)]
+    [InlineData("ListView1.GridLines = True", "d b a c", true)]
+    [InlineData("ListView1.FullRowSelect = True", "d b a c", true)]
+    [InlineData("ListView1.MultiSelect = True", "d b a c", true)]
+    [InlineData("ListView1.Checkboxes = True", "d b a c", true)]
+    [InlineData("ListView1.HideColumnHeaders = True", "d b a c", true)]
+    [InlineData("ListView1.Width = 4000", "d b a c", true)]
+    [InlineData("ListView1.ColumnHeaders(1).Width = 1600", "d b a c", true)]
+    [InlineData("ListView1.SetFocus", "d b a c", true)]
+    [InlineData(ReadFirst + "\nListView1.ListItems(1).Text = \"x\"\n" + ReadFirst, "a x x b c d")]
+    [InlineData(ReadFirst + "\nListView1.ListItems(1).Text = \"x\"\nListView1.ListItems.Add , , \"bb\"\n" + ReadFirst, "a b b bb c d x")]
+    public async Task Pending_sort_runs_only_on_the_measured_triggers(string step, string expected, bool shown = false)
+    {
+        (await RunSortingCase("", step, shown)).Should().Equal(expected.Split(' '));
+    }
+
+    // #8101, table 2. Silently read the first item when the row needs a read as setup.
+    [AvaloniaTheory]
+    [InlineData("", Descending, "d b a c")]
+    [InlineData("", SubitemKey, "d b a c")]
+    [InlineData("", Descending + "\n" + ReadFirst, "d d c b a")]
+    [InlineData("", SubitemKey + "\n" + ReadFirst, "d d b a c")]
+    [InlineData("", Descending + "\nDoEvents", "d b a c")]
+    [InlineData("", Descending + "\nDoEvents", "d c b a", true)]
+    [InlineData(ReadBefore, Descending, "a b c d")]
+    [InlineData(ReadBefore, SubitemKey, "a b c d")]
+    [InlineData(ReadBefore, Descending + "\n" + SubitemKey, "a b c d")]
+    [InlineData(SortNow, Descending, "a b c d")]
+    [InlineData(SortNow, SubitemKey, "a b c d")]
+    [InlineData(SortNow, Descending + "\n" + SubitemKey, "a b c d")]
+    [InlineData(ReadBefore, Descending + "\n" + ReadFirst, "d d c b a")]
+    [InlineData(ReadBefore, SubitemKey + "\n" + SortNow, "d b a c")]
+    [InlineData(ReadBefore, SubitemKey + "\n" + ReadFirst, "d d b a c")]
+    [InlineData(ReadBefore, Descending + "\nListView1.SortOrder = 0", "a b c d")]
+    [InlineData(Refresh, Descending + "\nListView1.SortOrder = 0", "a b c d")]
+    [InlineData(Refresh, Descending, "d c b a")]
+    [InlineData(Refresh + "\n" + ReadBefore, Descending, "d c b a")]
+    [InlineData(ReadBefore + "\n" + Refresh, Descending, "d c b a")]
+    [InlineData(Refresh, SubitemKey, "d b a c")]
+    [InlineData(Refresh + "\n" + ReadBefore, SubitemKey, "d b a c")]
+    [InlineData(ReadBefore + "\n" + Refresh, SubitemKey, "d b a c")]
+    [InlineData(Refresh, SubitemKey + "\n" + Descending, "c a b d")]
+    [InlineData(Refresh + "\n" + ReadBefore, SubitemKey + "\n" + Descending, "c a b d")]
+    [InlineData(ReadBefore + "\n" + Refresh, SubitemKey + "\n" + Descending, "c a b d")]
+    [InlineData(ReadBefore, "c.Text = \"0\"\nListView1.SortOrder = 0", "a b 0 d")]
+    [InlineData(Refresh, "c.Text = \"0\"\nListView1.SortOrder = 0", "a b 0 d")]
+    [InlineData(Refresh, AppendBb, "a b c d bb")]
+    [InlineData(Refresh + "\n" + AppendBb, Descending, "a b c d bb")]
+    [InlineData(Refresh + "\n" + AppendBb, SubitemKey, "a b c d bb")]
+    [InlineData(Refresh + "\n" + AppendBb, "ListView1.SortOrder = 0", "a b c d bb")]
+    [InlineData(Refresh + "\n" + AppendBb, Descending + "\n" + ReadFirst, "d d c bb b a")]
+    [InlineData(Refresh + "\n" + AppendBb + "\n" + ReadBefore, Descending, "a b bb c d")]
+    [InlineData(Refresh + "\n" + AppendBb + "\n" + SortNow, Descending, "a b bb c d")]
+    [InlineData(Refresh + "\n" + AppendBb + "\nDoEvents", Descending, "d c bb b a", true)]
+    [InlineData("DoEvents", Descending, "d c b a", true)]
+    [InlineData(ReadBefore + "\nDoEvents", Descending, "a b c d")]
+    [InlineData(Refresh + "\nListView1.Sorted = False\n" + AppendBb + "\n" + SortNow, Descending, "a b bb c d")]
+    [InlineData(Refresh + "\nListView1.ListItems.Remove 1", Descending, "d c b")]
+    [InlineData(Refresh + "\nc.Text = \"aa\"", Descending, "d b aa a")]
+    [InlineData(Refresh + "\na.SubItems(1) = \"9\"", SubitemKey, "d b c a")]
+    [InlineData(Refresh + "\n" + SortNow, Descending, "d c b a")]
+    [InlineData(Refresh + "\nListView1.Sorted = False\n" + SortNow, Descending, "d c b a")]
+    [InlineData(Refresh + "\nListView1.Sorted = False", Descending, "a b c d")]
+    [InlineData(Refresh + "\nListView1.Sorted = False", Descending + "\n" + SortNow, "d c b a")]
+    [InlineData(Refresh + "\nListView1.ListItems.Clear\nListView1.ListItems.Add , , \"p\"\nListView1.ListItems.Add , , \"q\"",
+        Descending + "\nPrintOrder\n" + ReadFirst, "p q q q p")]
+    [InlineData("ListView1.Sorted = False\n" + Refresh, SubitemKey + "\n" + SortNow + "\n" + Descending, "c a b d")]
+    [InlineData("ListView1.View = 0\nListView1.View = 3", Descending, "d c b a")]
+    // The unchanged SortKey case is unmeasured. Keep today's no-op after a subitem edit.
+    [InlineData(Refresh + "\n" + SubitemKey + "\n" + SortNow + "\nc.SubItems(1) = \"0\"", SubitemKey, "d b a c")]
+    public async Task Changing_the_sort_uses_the_last_paint_to_decide_when_to_sort(string before, string step,
+        string expected, bool shown = false)
+    {
+        (await RunSortingCase(before, step, shown)).Should().Equal(expected.Split(' '));
+    }
+
+    // #8101, table 3. A sort in the loop moves the existing cursor with its current item (#8071).
+    [AvaloniaTheory]
+    [InlineData(Refresh, 1, "a d c b a")]
+    [InlineData(Refresh, 2, "a b a d c b a")]
+    [InlineData(Refresh + "\n" + ReadBefore, 1, "a d c b a")]
+    [InlineData(Refresh + "\n" + ReadBefore, 2, "a b a d c b a")]
+    [InlineData(ReadBefore, 1, "a b c d a b c d")]
+    [InlineData(ReadBefore, 2, "a b c d a b c d")]
+    [InlineData(SortNow, 1, "a b c d a b c d")]
+    [InlineData(SortNow, 2, "a b c d a b c d")]
+    public async Task Setting_SortOrder_inside_For_Each_moves_the_cursor_only_if_it_sorts(string before, int pass, string expected)
+    {
+        var step = $$"""
+            Dim n
+            For Each item In ListView1.ListItems
+                n = n + 1
+                Debug.Print item.Text
+                If n = {{pass}} Then {{Descending}}
+            Next
+            """;
+        (await RunSortingCase(before, step)).Should().Equal(expected.Split(' '));
+    }
+
+    // #8101: the dispatcher turn while loaded leaves the pending sort for the first show.
+    [AvaloniaFact]
+    public async Task Showing_the_list_after_Form_Load_sorts_and_settles_it()
+    {
+        var printed = await ContainerRuntimeHarness.RunSubMain(Form + $$"""
+
+            Private Sub Form_Load()
+                {{AddSortingItems}}
+                DoEvents
+                PrintOrder
+            End Sub
+            Private Sub Form_Activate()
+                PrintOrder
+                {{Descending}}
+                PrintOrder
+            End Sub
+            {{PrintSortingOrder}}
+            """, """
+            Sub Main()
+                Form1.Show
+                DoEvents
+                Unload Form1
+            End Sub
+            """);
+        printed.Select(v => v.Value).Should().Equal("d", "b", "a", "c", "a", "b", "c", "d", "d", "c", "b", "a");
+    }
+
+    // #8101: single view puts the form in a host window, which attaches the list only when the form is shown.
+    [AvaloniaFact]
+    public async Task A_hosted_form_sorts_its_list_when_the_form_is_shown()
+    {
+        var hosted = Substitute.For<IHostedForm>();
+        var host = new ContentControl();
+        hosted.Window.Returns(host);
+        hosted.When(form => form.SetContent(Arg.Any<object>())).Do(call => host.Content = call.Arg<object>());
+        var list = new VBListView();
+        new HostedFormRoot(hosted, Substitute.For<IBasicStandardLibrary>()).SetContent(new Canvas { Children = { list } });
+        list.TrySetProperty("Sorted", new Vb6Value(true));
+        foreach (var text in new[] { "d", "b", "a", "c" })
+            await list.Items.CallAsync("Add", [Vb6Value.Missing, Vb6Value.Missing, new Vb6Value(text)]);
+        Dispatcher.UIThread.RunJobs();
+        list.Items.Entries.Select(item => item.Caption).Should().Equal("d", "b", "a", "c");
+        var window = new Window { Content = host };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            list.Items.Entries.Select(item => item.Caption).Should().Equal("a", "b", "c", "d");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(0, 40)]
+    [InlineData(1, 40)]
+    public async Task Sorting_many_items_keeps_equal_ones_in_the_order_they_were_added(int sortOrder, int alreadyInOrder)
+    {
+        var list = new VBListView();
+        var shuffled = Enumerable.Range(0, 60).Select(n => "item" + (10 + n * 37 % 23)).ToArray();
+        var first = shuffled.Take(alreadyInOrder).Order(StringComparer.Ordinal);
+        var added = (sortOrder == 0 ? first : first.Reverse()).Concat(shuffled.Skip(alreadyInOrder))
+            .Select((text, n) => (Key: "k" + n, Text: text)).ToArray();
+        foreach (var (key, text) in added)
+            await list.Items.CallAsync("Add", [Vb6Value.Missing, new Vb6Value(key), new Vb6Value(text)]);
+        list.TrySetProperty("SortOrder", new Vb6Value(sortOrder));
+        list.TrySetProperty("Sorted", new Vb6Value(true));
+        var expected = sortOrder == 0
+            ? added.OrderBy(item => item.Text, StringComparer.OrdinalIgnoreCase)
+            : added.OrderByDescending(item => item.Text, StringComparer.OrdinalIgnoreCase);
+        list.Items.Entries.Select(item => item.Key).Should().Equal(expected.Select(item => item.Key));
+    }
+
+    // #8101: by inference from a form that is only loaded. A minimized window draws nothing, and VB6 paints it when it's
+    // restored: docs/vb6-fidelity-oracle/a-forms-windowstate.md.
+    [AvaloniaFact]
+    public async Task A_list_on_a_minimized_form_sorts_when_the_form_is_restored()
+    {
+        var printed = await ContainerRuntimeHarness.RunSubMain(Form + $$"""
+
+            Public Sub ExerciseSorting()
+                WindowState = vbMinimized
+                {{AddSortingItems}}
+                DoEvents
+                {{Descending}}
+                PrintOrder
+                WindowState = vbNormal
+                PrintOrder
+            End Sub
+            {{PrintSortingOrder}}
+            """, """
+            Sub Main()
+                Form1.Show
+                Form1.ExerciseSorting
+                Unload Form1
+            End Sub
+            """);
+        printed.Select(v => v.Value).Should().Equal("d", "b", "a", "c", "d", "c", "b", "a");
+    }
+
+    // #8101: by inference from a form that is only loaded. A list in a hidden container isn't drawn, so nothing paints it.
+    [AvaloniaFact]
+    public async Task A_list_in_a_hidden_Frame_sorts_when_the_Frame_is_shown()
+    {
+        var printed = await ContainerRuntimeHarness.RunSubMain($$"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.Frame Frame1
+                  Height = 4000
+                  Width = 6000
+                  Begin MSComctlLib.ListView ListView1
+                     Height = 3000
+                     Width = 5000
+                  End
+               End
+            End
+            Attribute VB_Name = "Form1"
+            Public Sub ExerciseSorting()
+                Frame1.Visible = False
+                {{AddSortingItems}}
+                DoEvents
+                PrintOrder
+                Frame1.Visible = True
+                PrintOrder
+            End Sub
+            {{PrintSortingOrder}}
+            """, """
+            Sub Main()
+                Form1.Show
+                Form1.ExerciseSorting
+                Unload Form1
+            End Sub
+            """);
+        printed.Select(v => v.Value).Should().Equal("d", "b", "a", "c", "a", "b", "c", "d");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("Debug.Print ListView1.ListItems(1).Text")]
+    public async Task An_item_read_that_causes_a_sort_refuses_unmeasured_punctuation_ties(string betweenAdds)
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        await ContainerRuntimeHarness.Run(ctx, env, $"""
+            ListView1.Sorted = True
+            ListView1.ListItems.Add , , "co-op"
+            {betweenAdds}
+            ListView1.ListItems.Add , , "co'op"
+            """);
+        Func<Task> read = () => ContainerRuntimeHarness.Run(ctx, env, "Debug.Print ListView1.ListItems(1).Text");
+        await read.Should().ThrowAsync<NotImplementedException>().WithMessage("*punctuated words*#1085*");
     }
 
     [AvaloniaFact]
@@ -646,7 +1001,6 @@ public class ListViewObjectModelTests
     }
 
     [AvaloniaTheory]
-    [InlineData("ListView1.Sorted = True\nListView1.SortOrder = 1", "SortOrder timing")]
     [InlineData("Debug.Print subitem.ForeColor", "default ForeColor")]
     [InlineData("subitem.ForeColor = 255", "ForeColor values")]
     [InlineData("item.ListSubItems.Remove 1\nDebug.Print subitem.Text", "Removed ListSubItem")]

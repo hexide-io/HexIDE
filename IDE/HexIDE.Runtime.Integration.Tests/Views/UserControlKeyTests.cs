@@ -110,8 +110,10 @@ public partial class UserControlKeyTests
             return form;
         }
 
-        internal Run(FormDefinition form, bool activate = false)
+        internal Run(FormDefinition form, bool activate = false, double? renderScaling = null)
         {
+            if (renderScaling is { } scaling)
+                Window.SetRenderScaling(scaling);
             Context = new VBWindowContext(Lib) { Window = Window };
             var root = VBLoader.FormComponentOf(form);
             AttachedProperties.SetBackColor(Window, root.GetPropertyOrDefault(VBProperties.BackColorProperty));
