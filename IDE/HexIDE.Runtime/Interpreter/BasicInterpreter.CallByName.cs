@@ -155,7 +155,7 @@ public partial class BasicInterpreter
         {
             var missing = procedure.Parameters.Count - memberArgs.Count;
             while (missing-- > 0)
-                memberArgs.Insert(memberArgs.Count - 1, new CallArg(Vb6Value.Missing, null));
+                memberArgs.Insert(memberArgs.Count - 1, new CallArg(Vb6Value.Missing, null, Omitted: true));
         }
 
         for (var i = 0; i < procedure.Parameters.Count; i++)
