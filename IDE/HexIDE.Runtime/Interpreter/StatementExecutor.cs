@@ -3120,6 +3120,57 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         && interpreter.ExecutionContext.TryInspectVariable(currentEnv, comboLead.GetText(), out var combo)
         && combo.Value is ImageComboModel or VBImageCombo;
 
+    /// <summary>
+    /// A picture given to the Picture or DragIcon of a PictureBox or an Image without Set, which VB6 takes as it does with Set
+    /// (measured, #5010, #7928). Any other Let of a picture reads its default member, the Handle.
+    /// </summary>
+    private async ValueTask<bool> TryLetPicture(VB6Parser.LetStmtContext context, Vb6Value value)
+    {
+        if (!(value.Value is PanelPicture or VBPictureBox or VBImage || value.Type == Vb6Value.ValueType.Object && value.Value is null)
+            || context.implicitCallStmt_InStmt().iCS_S_MembersCall() is not { } call || call.dictionaryCallStmt() is not null
+            || call.iCS_S_ProcedureOrArrayCall() is not null || Array.Exists(call.iCS_S_MemberCall(), MemberHasArgs))
+            return false;
+        var name = UdtFieldName(call.iCS_S_MemberCall()[^1]);
+        var picture = name.Equals("Picture", StringComparison.OrdinalIgnoreCase);
+        if (!picture && !name.Equals("DragIcon", StringComparison.OrdinalIgnoreCase))
+            return false;
+        var control = await ControlNamedBefore(call);
+        if (control is not (VBPictureBox or VBImage))
+            return false;
+        // Given another control, it takes that one's picture, its default member (measured).
+        if (value.Value is VBPictureBox or VBImage)
+            AvaloniaInteroperability.TryGet((Control)value.Value, VBProperties.PictureProperty, out value);
+        if (!picture)
+            return ControlDragIcon.TrySet(control, value);
+        VBProps.RefuseIfRemoved(control);
+        AvaloniaInteroperability.TrySet(control, VBProperties.PictureProperty, value, byReference: true);
+        return true;
+    }
+
+    // The control that the names before the last one lead to: a variable's, a With's, or a form's own or its variable's. A class, a Type or a form may
+    // have a Picture of its own, so nothing here is one of those, and a name that would run code to find out isn't followed.
+    private async ValueTask<Control?> ControlNamedBefore(VB6Parser.ICS_S_MembersCallContext call)
+    {
+        Vb6Value held;
+        if (call.iCS_S_VariableOrProcedureCall() is { } lead)
+        {
+            var name = lead.ambiguousIdentifier().CachedText();
+            if (lead.typeHint() is not null || lead.dictionaryCallStmt() is not null || !currentEnv.TryGetVariableLocation(name, out _))
+                return null;
+            (_, held) = await interpreter.ReadVariable(currentEnv, name);
+        }
+        else if (!withTargets.TryPeek(out held))
+            return null;
+        foreach (var member in call.iCS_S_MemberCall()[..^1])
+        {
+            var name = UdtFieldName(member);
+            if (held.Value is not VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form || !form.InstanceEnv.TryGetVariableLocation(name, out _))
+                return null;
+            (_, held) = await interpreter.ReadVariable(form.InstanceEnv, name);   // loads the form, as any use of its control does
+        }
+        return held.Value as Control;
+    }
+
     private async Task<bool> IsFormIconLet(VB6Parser.ImplicitCallStmt_InStmtContext target)
     {
         if (target.iCS_S_VariableOrProcedureCall() is { } bare)
@@ -3237,17 +3288,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             && UdtFieldName(pictureMember).ToLowerInvariant() is "picture" or "tabpicture"
             && interpreter.ExecutionContext.TryInspectVariable(currentEnv, pictureLead.GetText(), out var pictureTarget)
             && pictureTarget.Value is VBSSTab)
-            return value;
-
-        // Image.Picture takes the picture through Let, without its native default Handle (#5010).
-        if (value.Value is PanelPicture
-            && context.implicitCallStmt_InStmt().iCS_S_MembersCall() is { } imagePictureCall
-            && imagePictureCall.iCS_S_VariableOrProcedureCall() is { } imagePictureLead
-            && imagePictureCall.iCS_S_MemberCall() is [var imagePictureMember]
-            && !MemberHasArgs(imagePictureMember)
-            && UdtFieldName(imagePictureMember).Equals("Picture", StringComparison.OrdinalIgnoreCase)
-            && interpreter.ExecutionContext.TryInspectVariable(currentEnv, imagePictureLead.GetText(), out var imagePictureTarget)
-            && imagePictureTarget.Value is VBImage)
             return value;
 
         // BuddyControl is a Variant which accepts a control reference even through Let (#1093).
@@ -3656,6 +3696,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return default;
             if (context.implicitCallStmt_InStmt().iCS_S_MembersCall() is { } propertyTarget
                 && await TryStoreModuleMember(propertyTarget, value, false, context, propertiesOnly: true))
+                return default;
+            if (await TryLetPicture(context, value))
                 return default;
         }
         // A fresh object field is the Let target, before the right-hand object's default is read (E7, #3924).
