@@ -145,6 +145,20 @@ End Sub 'F13
 
 After each `End` line, F8 stopped on `Form_Load`'s next line. The 43rd stop was its own `End Sub`, and the 44th F8 let the program run.
 
+**A second run, for the shapes the first left out:** 46 F8s, with a class held `WithEvents` and a private UserControl, `Gauge`, on the form. 41 of them
+stopped, and the last was `Form_Load`'s `End Sub`.
+
+| From | VB6's stops, in order |
+|---|---|
+| `Set c.Owner = Me` | `Public Property Set Owner(ByVal o As Object)`, `Set mOwner = o`, `End Property` |
+| `c.Take c.Amount`, a `Sub` whose argument is a `Property Get` | the `Property Get`'s three lines, then the `Sub`'s three |
+| `c.Fire` | `Public Sub Fire()`, `RaiseEvent Hit(5)`, then the form's `Private Sub c_Hit(ByVal n As Long)`, `Me.Tag = n`, `End Sub`, then `Fire`'s own `End Sub` |
+| `Gauge1.Level = 3`, the control's `Property Let` | `Public Property Let Level(ByVal v As Long)`, `mL = v`, `End Property` |
+| `t = Gauge1.Level`, its `Property Get` | `Public Property Get Level() As Long`, `Level = mL`, `End Property` |
+| `Gauge1.Go`, its `Sub` | `Public Sub Go()`, `mL = mL + 1`, `End Sub` |
+| `t = Gauge1.Twice(2)`, its `Function` | `Public Function Twice(ByVal n As Long) As Long`, `Twice = n * 2`, `End Function` |
+| `c.Empty1`, a `Sub` with nothing in it | `Public Sub Empty1()`, `End Sub` |
+
 **So F8 stops on the declaration line and the `End` line of every procedure it enters,** whatever kind it is, wherever it lives, and whether the code
 calls it or an object's life does.
 
@@ -155,6 +169,6 @@ the rest.
 
 ### Not measured
 
-- `Property Set`, and a procedure in a UserControl;
-- an event raised with `RaiseEvent`, and an argument's own `Property Get` inside a call;
+- a control's own event raised by a statement, such as `Text1_Change` from `Text1.Text = "x"`;
+- a UserControl's own events, and the event it raises to its form;
 - Step Over and Step Out at these lines.
