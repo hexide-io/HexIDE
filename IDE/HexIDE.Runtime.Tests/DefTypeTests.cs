@@ -232,6 +232,71 @@ public class DefTypeTests : BaseVBTestFixture
             """));
     }
 
+    // https://github.com/hexide-io/HexIDE/issues/7994, VB6 SP6 native and p-code.
+    [Theory]
+    [InlineData("Dim o5", "o5")]
+    [InlineData("", "o6")]
+    public async Task A_DefObj_variable_reads_members_late_bound(string declaration, string name)
+    {
+        await RunClasses($"""
+            DefObj O
+            Sub Main()
+                {declaration}
+                Set {name} = New K
+                {name}.P = 5
+                Debug.Print TypeName({name}.P * 7000)
+                Debug.Print {name}.P * 7000
+            End Sub
+            Main
+            """, ("K", "Public P As Integer"));
+
+        AssertDebugLog(["Long", new Vb6Value(35000L)]);
+    }
+
+    // A For Each over a late-bound member that raises enters its body under Resume Next, with its variable emptied (measured,
+    // #3213: docs/vb6-fidelity-oracle/resume-next-into-a-block.md).
+    [Theory]
+    [InlineData("Dim o As Object", "")]
+    [InlineData("Dim o", "DefObj O")]
+    [InlineData("", "DefObj O")]
+    public async Task A_For_Each_over_a_member_of_a_DefObj_variable_is_late_bound(string declaration, string defType)
+    {
+        await RunClasses($"""
+            {defType}
+            Sub Main()
+                {declaration}
+                Dim x
+                Set o = New K
+                x = "pre"
+                On Error Resume Next
+                For Each x In o.Items()
+                Next
+                Debug.Print "[" & x & "]"
+            End Sub
+            Main
+            """, ("K", "Public Function Items() As Long()\n    Err.Raise 11\nEnd Function\n"));
+        AssertDebugLog(["[]"]);
+    }
+
+    [Fact]
+    public async Task A_class_typed_variable_reads_its_Integer_member_early_bound()
+    {
+        await RunClasses("""
+            DefObj O
+            Sub Main()
+                Dim k5 As K
+                Set k5 = New K
+                k5.P = 5
+                On Error Resume Next
+                Debug.Print k5.P * 7000
+                Debug.Print Err.Number
+            End Sub
+            Main
+            """, ("K", "Public P As Integer"));
+
+        AssertDebugLog([new Vb6Value(6L)]);
+    }
+
     // A DefType'd variable is a typed operand, as a Dim'd one is: Integer times Integer overflows where a Variant widens.
     [Fact]
     public async Task A_DefTyped_variable_is_typed_in_arithmetic()

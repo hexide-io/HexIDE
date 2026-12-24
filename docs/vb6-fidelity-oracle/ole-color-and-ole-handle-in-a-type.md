@@ -97,3 +97,23 @@ So a Type's field is no exception: stdole's names all go with the reference.
 `Sub S(ByVal c As Picture)`, each in its own project with no OLE Automation reference, all failed with **"User-defined
 type not defined"** at that line (hexide-docs, on the Win10 guest). So the names go with the reference in every
 position, as a Type's field and a `Dim` do above.
+
+### Each of the libraries' names as a parameter and as a result (2026-12-23, #7994, `/make`, native and p-code, SP6)
+
+**The question.** `OLE_COLOR` is a Long. What are stdole's other names, when a parameter or a Function's result is declared as one?
+
+**The probe.** For each of 24 names: `Optional ByVal c As <name>` omitted, `ByVal c As <name>` given 2.6 and "abc", and a
+Function's result left alone, assigned 2.6 and assigned "abc". The project has a reference to OLE Automation. Both builds logged the same.
+
+| Is a | Names | 2.6 becomes |
+|---|---|---|
+| Long | `OLE_COLOR`, `OLE_HANDLE`, `OLE_TRISTATE`, `OLE_XPOS_PIXELS`, `OLE_YPOS_PIXELS`, `OLE_XSIZE_PIXELS`, `OLE_XPOS_HIMETRIC`, `OLE_XSIZE_HIMETRIC`, `VbCompareMethod`, `VbMsgBoxResult`, `VbDayOfWeek` | 3 |
+| Single | `OLE_XPOS_CONTAINER`, `OLE_YPOS_CONTAINER`, `OLE_XSIZE_CONTAINER`, `OLE_YSIZE_CONTAINER` | 2.6 |
+| Boolean | `OLE_OPTEXCLUSIVE`, `OLE_CANCELBOOL`, `OLE_ENABLEDEFAULTBOOL`, `FONTBOLD`, `FONTITALIC`, `FONTUNDERSCORE`, `FONTSTRIKETHROUGH` | True |
+| Currency | `FONTSIZE` | 2.6 |
+| String | `FONTNAME` | "2.6" |
+
+- **An omitted one has its type's own zero,** and `IsMissing` is False. So has a result that's never assigned.
+- **"abc" is error 13,** but for `FONTNAME`, which holds it.
+- **A ByRef one is the same:** omitted, a `VbCompareMethod` is the Long 0.
+- **A project's own Enum of the same name comes first,** as `Enum VbDayOfWeek` did here.
