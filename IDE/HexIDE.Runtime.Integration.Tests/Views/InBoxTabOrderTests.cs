@@ -282,7 +282,8 @@ public class InBoxTabOrderTests
             + Block("P.Dial", "uc1", 1) + Block(TreeView, "First", 2)
             + Block("VB.CommandButton", "Command1", 3), activate: true);
         run.Named("Text1").IsFocused.Should().BeTrue();
-        foreach (var name in new[] { "uc1", "Command1", "Text1" })
+        // VB6 SP6, 2026-12-23: Tab stopped at a TreeView and at each other in-box control, in the order of their TabIndex.
+        foreach (var name in new[] { "uc1", "First", "Command1", "Text1" })
         {
             run.Key(Key.Tab);
             run.Named(name).IsFocused.Should().BeTrue($"Tab should focus {name}");
@@ -292,13 +293,14 @@ public class InBoxTabOrderTests
     [AvaloniaFact]
     public void A_UserControl_reached_by_Tab_keeps_its_saved_place()
     {
-        // #7880 round 2: main excluded the TreeView when counting places and moved Command1
-        // into its gap. The UserControl now takes focus before Command1 as its saved index directs.
+        // #7880 round 2: with the TreeView left out of the places, Command1 moved into its gap.
         using var run = new UserControlKeyTests.Run("", blocks: Block("VB.TextBox", "Text1", 0)
             + Block(TreeView, "First", 1) + Block("VB.CommandButton", "Command1", 3)
             + Block("P.Dial", "uc1", 2), activate: true);
 
         run.Named("Text1").IsFocused.Should().BeTrue();
+        run.Key(Key.Tab);
+        run.Named("First").IsFocused.Should().BeTrue();
         run.Key(Key.Tab);
         run.Named("uc1").IsFocused.Should().BeTrue();
         run.Key(Key.Tab);
