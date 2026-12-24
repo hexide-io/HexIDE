@@ -174,6 +174,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
     internal void RefreshButtons()
     {
         UpdateButtonSize();
+        WrapsButtons = Buttons.Items.Count != 0 && lastHeight > ButtonHeight + HeightPadding;
         strip.Children.Clear();
         targets.Clear();
         foreach (var item in Buttons.Items)
@@ -299,7 +300,30 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
     internal VBImageList? HotImageList, DisabledImageList;
     internal string? SavedImageListName;
     internal bool UnresolvedSavedImageList;
+    internal bool SavedAlternateImageList;
     private ToolbarItems? buttons;
+    private ToolbarItem.SavedState[]? savedArrayButtons;
+    private bool changedByProgram;
+
+    internal void RememberArrayTemplate()
+    {
+        changedByProgram = false;
+        savedArrayButtons = Buttons.SaveState().ToArray();
+    }
+
+    // #7400: only a bar as its .frm saved it, with no images and its buttons in one row, has a measured Load.
+    internal bool CanCloneArrayTemplate => ChildHost is null && SavedImageListName is null && !SavedAlternateImageList
+        && ImageList is null && HotImageList is null && DisabledImageList is null && !UnresolvedSavedImageList
+        && !WrapsButtons && !changedByProgram && Math.Abs(Height * 15 - LayoutHeight) < 0.5
+        && savedArrayButtons is not null && savedArrayButtons.All(item => item.Image == new Vb6Value(0))
+        && savedArrayButtons.SequenceEqual(Buttons.SaveState());
+
+    internal void DetachImageLists()
+    {
+        foreach (var list in new[] { ImageList, HotImageList, DisabledImageList })
+            list?.BoundToolbars.RemoveAll(reference => !reference.TryGetTarget(out var bar) || ReferenceEquals(bar, this));
+        ImageList = HotImageList = DisabledImageList = null;
+    }
 
     internal Vb6Value ValidateImage(Vb6Value image)
     {
@@ -387,6 +411,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
     internal float ButtonWidth => buttonWidth;
     internal float ButtonHeight => buttonHeight;
     internal bool Wrappable => wrappable;
+    internal bool WrapsButtons { get; private set; }
     internal float DropdownWidth => 225;
     internal float ButtonTop => style == 1 ? 0 : 30;
     internal bool ReadsSpecialGeometry => !Flat && TextBelow && (KeepsLoadedGeometry ||
@@ -618,6 +643,9 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
         var changed = SetProperty(name, value);
         if (changed)
         {
+            // VB6 takes these three and changes nothing (measured), so the bar is still as its .frm saved it (#7400).
+            if (name.ToLowerInvariant() is not ("buttonwidth" or "buttonheight" or "height"))
+                changedByProgram = true;
             RefreshButtons();
             // #7233: the MDI workspace follows the new bar height without a Resize event.
             if (emptyHeight.HasValue && name.Equals("Style", StringComparison.OrdinalIgnoreCase))
