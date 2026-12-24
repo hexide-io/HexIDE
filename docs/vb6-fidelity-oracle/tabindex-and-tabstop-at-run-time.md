@@ -101,3 +101,115 @@ before left off. No assignment raised an error.
 
 **Not measured:** whether Tab stops at the Toolbar; loading into an array when a number in the order is missing; the other
 Common Controls.
+
+### Every kind of element loaded at run time, and a control made with Controls.Add (2026-12-23, #7880, `/make`, native and p-code, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int). The two builds logged the same lines. A form holds one element 0 each of a Label, CommandButton, Frame, CheckBox, ListBox and TreeView array, and `Text1`, with `TabIndex` 0 to 6. The rows ran in order.
+
+| Statement | Lbl(0) | Cmd(0) | Fra(0) | Chk(0) | Lst(0) | Tvw(0) | Text1 | Lbl(1) | Cmd(1) | Fra(1) | Chk(1) | Lst(1) | Tvw(1) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| as saved | 0 | 1 | 2 | 3 | 4 | 5 | 6 |  |  |  |  |  |  |
+| `Load Lbl(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |  |  |  |  |  |
+| `Load Cmd(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |  |  |  |  |
+| `Load Fra(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |  |  |  |
+| `Load Chk(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |  |  |
+| `Load Lst(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |  |
+| `Load Tvw(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+| `Unload Lbl(1)` | 0 | 1 | 2 | 3 | 4 | 5 | 6 |  | 7 | 8 | 9 | 10 | 11 |
+
+- **Every kind goes to the end when it's loaded,** the Label and the Frame included, and nothing else moves.
+- **`Unload` closes the gap** for all that come after it.
+
+Then a control was made with `Controls.Add`, numbered three times, and removed, for each of four classes. `Added` is the new control:
+
+| Class | on `Add` | `Added.TabIndex = 0` | `= 99` | `= 2` | then `Text1.TabIndex = 0` | the highest left after `Controls.Remove` |
+|---|---|---|---|---|---|---|
+| `VB.TextBox` | 12 | 0 | 12 | 2 | 3 | 11 |
+| `VB.Label` | 12 | 0 | 12 | 2 | 2 | 11 |
+| `VB.CommandButton` | 12 | 0 | 12 | 2 | 2 | 11 |
+| `MSComctlLib.TreeCtrl.2` | 12 | 0 | 12 | 2 | 2 | 11 |
+
+- **An added control has a place like any other.** Moving it moves the others, and removing it closes its gap.
+- After `= 2`, `Text1.TabIndex = 0` moved the added TextBox to 3. In the other three rows `Text1` was at 0 already, so nothing moved.
+- **One added inside a Frame,** `VB.TextBox in Fra(0)`, was numbered 12, one past the highest, as well.
+- **`Text1.TabIndex = -1` is error 380,** and changes nothing.
+
+### A UserControl element loaded beside Toolbars, and a Toolbar saved with no TabIndex (2026-12-24, #7880, `/make`, native and p-code, SP6)
+
+**The question.** Does a loaded element of a UserControl array go last when the form has Toolbars, some of them loaded too? And where does a Toolbar go whose block has no `TabIndex` line? VB6 always writes one, so only a hand-written file lacks it.
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-24 (hexide-int). The two builds logged the same lines. Each row started from the form freshly loaded. `Dial1` is a UserControl array with element 0 on the form.
+
+**With `TabIndex` saved:** `Toolbar1(0)` 0 and `Dial1(0)` 1.
+
+| Statements, in order | Toolbar1(0) | Toolbar1(1) | Dial1(0) | Dial1(1) |
+|---|---|---|---|---|
+| `Load Dial1(1)` | 0 |  | 1 | 2 |
+| then `Dial1(1).TabIndex = Dial1(1).TabIndex` | 0 |  | 1 | 2 |
+| `Load Toolbar1(1)`, `Load Dial1(1)` | 0 | 2 | 1 | 3 |
+| then `Unload Toolbar1(1)` | 0 |  | 1 | 2 |
+| then `Dial1(0).TabIndex = 0` | 1 |  | 0 | 2 |
+| `Load Dial1(1)`, `Load Toolbar1(1)` | 0 | 3 | 1 | 2 |
+
+With two separate Toolbars at 0 and 1 and `Dial1(0)` at 2, `Load Dial1(1)` gave 3.
+
+**With no `TabIndex` line on the Toolbar,** and `Dial1(0)` saved as 0:
+
+| Statements, in order | Toolbar1(0) | Toolbar1(1) | Dial1(0) | Dial1(1) |
+|---|---|---|---|---|
+| as loaded | 1 |  | 0 |  |
+| `Load Dial1(1)` | 1 |  | 0 | 2 |
+| `Load Toolbar1(1)`, `Load Dial1(1)` | 1 | 2 | 0 | 3 |
+| `Load Dial1(1)`, `Load Toolbar1(1)` | 1 | 3 | 0 | 2 |
+
+Two separate Toolbars with no line, before `Dial1(0)` in the file, took 1 and 2.
+
+- **A loaded element goes last,** whatever kinds of control are on the form, and an unload closes the gap.
+- **A Toolbar saved with no `TabIndex` still has a place,** after the control that saved one, though the Toolbars come first in the file. Two of them take theirs in the file's order.
+
+**Not measured:** a missing line on any other kind of control, and one where the saved numbers leave a gap.
+
+### Where the Tab key stops, with TabStop True and with it False (2026-12-23, #8058, `/make`, native and p-code, SP6)
+
+**The question.** Does `TabStop = False`, set in code, keep the Tab key away from every kind of control?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int). The two builds logged the same lines. Four forms, with Tab pressed by `keybd_event`: every plain control with its lists filled; the Common Controls; MSCOMCT2's; and MSFlexGrid, RichTextBox and MaskEdBox. Each started from `Text1`. Then `TabStop = False` was assigned to every control but `Text1`, and Tab was pressed three times. It raised nothing on the controls named below.
+
+| Form | Tab went to, with TabStop True | then, with it False |
+|---|---|---|
+| plain controls | Command1, Check1, Option1, List1, List2, Combo1, Combo2, Combo3, Picture1, HScroll1, VScroll1, Dir1, Drive1, File1, Text1, Command1 | `Text1` each time |
+| Common Controls | TextV, ListView1, TreeView1, TabStrip1, SSTab1, Slider1, ImageCombo1, Text1, TextV | `Text1` each time |
+| MSCOMCT2 | TextV, UpDown1, DTPicker1, MonthView1, Text1 | `Text1` each time |
+| MSFlexGrid, RichTextBox, MaskEdBox | TextV, MSFlexGrid1, RichTextBox1, MaskEdBox1, Text1 | `Text1` each time |
+
+- **`TabStop = False` works on all of them,** a filled ListBox, both kinds of combo with an edit box, and a MonthView included.
+- **Tab passes by a Toolbar, a StatusBar, a ProgressBar and a FlatScrollBar** either way. Reading `TabStop` back logged nothing for them, so an error stopped that line. Its number wasn't logged.
+- **A ListBox is one stop,** however many items it has, and so is a Simple combo.
+
+`TabStop = 0` saved in the form file is [measured below](#tabstop-saved-as-false-shifttab-a-click-and-tabstop-turned-on-again-2026-12-23-8058-make-native-and-p-code-sp6).
+
+### TabStop saved as False, Shift+Tab, a click, and TabStop turned on again (2026-12-23, #8058, `/make`, native and p-code, SP6)
+
+**The question.** Does `TabStop = 0` in the form file work as it does set in code, and what still reaches such a control?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int), with real keys and mouse. The two builds logged the same lines. Two projects with one form: Text1, a ListBox, one with check boxes, a ComboBox of each Style, a MonthView, a DirListBox,
+a FileListBox, a DriveListBox, a CommandButton, a PictureBox, an HScrollBar and Text2. One project saved `TabStop = 0` on all but the two TextBoxes, and the other set it in code.
+
+| TabStop | Keys | The focus went to |
+|---|---|---|
+| True on all | Tab from Text1 | List1 List2 Combo1 Combo2 Combo3 Month1 Dir1 File1 Drive1 Command1 Picture1 HScroll1 Text2 Text1 |
+| True on all | Shift+Tab from Text1 | Text2 HScroll1 Picture1 Command1 Drive1 File1 Dir1 Month1 Combo3 Combo2 Combo1 List2 List1 Text1 |
+| False, saved | Tab from Text1 | Text2 Text1 Text2 |
+| False, saved | Shift+Tab from Text2 | Text1 Text2 Text1 |
+| False, in code | Tab from Text1 | Text2 Text1 Text2 |
+| False, in code | Shift+Tab from Text2 | Text1 Text2 Text1 |
+| True again, in code, in both projects | Tab from Text1 | List1 List2 Combo1 Combo2 Combo3 Month1 Dir1 File1 Drive1 Command1 Picture1 HScroll1 Text2 Text1 |
+| True again, in code, in both projects | Shift+Tab from Text1 | Text2 HScroll1 Picture1 Command1 Drive1 File1 Dir1 Month1 Combo3 Combo2 Combo1 List2 List1 Text1 |
+
+**With TabStop False,** saved or set in code, the rest was the same:
+
+- **A click gave the control the focus,** and Tab then went to Text2 and Shift+Tab to Text1. The HScrollBar was the exception: a click on its arrow left the focus in Text1.
+- **`SetFocus` worked on all twelve,** the HScrollBar included, and Tab then went to Text2.
+- **Down in the ListBox** moved ListIndex and kept the focus there.
+- **Turned off while it had the focus,** the ListBox, the MonthView and both combos with an edit box kept it, and Tab went to Text2.
+- **`TabStop` read back** as False on all twelve when loaded, and True once set.

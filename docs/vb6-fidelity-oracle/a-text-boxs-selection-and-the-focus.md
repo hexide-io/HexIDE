@@ -108,3 +108,29 @@ where it was (["Validate, and leaving a control"](validate-and-leaving-a-control
 - **`ComboBox.SelStart`, `SelLength` and `SelText`** are refused (#7123), so the combo's rows are pinned by what typing does.
 - **`SetFocus` on a combo from the menu's opening Click** leaves its selection as it is.
 - **A form with a MaskEdBox on it** is refused as it loads (#1098), so the box is tested on its own.
+
+## Where in a combo box a click puts the caret down, and where it opens the list (2026-12-23, #8140, `/make`, native and p-code, SP6)
+
+**The question.** Which part of a combo box is its edit box, and does a click above or below the text put the caret down or open the list?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int). The two builds logged the same lines. A left click at each pixel row of a Dropdown Combo and a Simple Combo, 100 by 21 pixels at MS Sans Serif 8, holding `abcdefgh`, and of a Dropdown Combo at MS Sans Serif 18, 160 by 37. The combo had the focus already, unless a row says so. `CB_GETDROPPEDSTATE` said whether the list was open.
+
+| Clicked, 17 pixels in | Dropdown Combo | Simple Combo |
+|---|---|---|
+| rows 0 to 2 | nothing: all the text stays selected, and no list | the same |
+| rows 3 to 17 | the caret goes down after `ab` | the same |
+| rows 18 to 20 | nothing | the same |
+
+| Clicked, row 10 of the Dropdown Combo | Result |
+|---|---|
+| 0 to 2 pixels in | nothing |
+| 3 and 4 | the caret, at the start |
+| 60 to 79 | the caret, at the end |
+| 80 | nothing |
+| 81 to 90 | the list opens |
+| 99 | nothing |
+
+- **The edit box is all of the combo but a border of 3 pixels and the button,** however little of it the line of text covers. At size 18, every third row from 3 to 33 of 37 put the caret down, and 0 and 36 did nothing.
+- **Only the button opens the list.**
+- **A first click, that brings the focus,** selects all the text wherever it lands, and opens nothing.
+- **A drag** from 17 to 40 pixels in selected `cdefg` at rows 3, 4, 10, 16 and 17 alike, in both combos and in a TextBox.
