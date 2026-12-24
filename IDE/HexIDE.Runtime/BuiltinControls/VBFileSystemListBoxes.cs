@@ -11,14 +11,46 @@ namespace HexIDE.Runtime.BuiltinControls;
 
 internal sealed class VBDriveListBox : VBComboBox
 {
-    private readonly IReadOnlyList<FileSystemDrive> drives;
+    private readonly VbFiles files;
+    private IReadOnlyList<FileSystemDrive> drives;
+    private bool readingAgain;
 
     internal VBDriveListBox(VbFiles files) : base(VBComboStyle.DropdownList)
     {
+        this.files = files;
         drives = files.FileSystemDrives;
         ItemsSource = drives.Select(drive => drive.DisplayName).ToArray();
         SelectedIndex = FileSystemDrive.IndexOfLetter(drives, files.CurrentDrive);
-        SelectionChanged += (_, _) => this.ExecuteSub(TextBoxComponentClass.ChangeEvent);
+        SelectionChanged += (_, _) =>
+        {
+            if (!readingAgain)
+                this.ExecuteSub(TextBoxComponentClass.ChangeEvent);
+        };
+    }
+
+    /// <summary>
+    /// Refresh (measured, #8259): the chosen drive stays chosen, wherever it is in the new list, and nothing is raised. One that has
+    /// gone gives way to the program's current drive, with a Change.
+    /// </summary>
+    internal void ReadAgain()
+    {
+        var chosen = SelectedIndex < 0 ? (char?)null : drives[SelectedIndex].Letter;
+        var now = files.ReadDrivesAgain();
+        var index = FileSystemDrive.IndexOfLetter(now, chosen);
+        var gone = chosen is not null && index < 0;
+        readingAgain = true;
+        try
+        {
+            drives = now;
+            ItemsSource = drives.Select(drive => drive.DisplayName).ToArray();
+            SelectedIndex = index < 0 ? FileSystemDrive.IndexOfLetter(now, files.CurrentDrive) : index;
+        }
+        finally
+        {
+            readingAgain = false;
+        }
+        if (gone)
+            this.ExecuteSub(TextBoxComponentClass.ChangeEvent);
     }
 
     internal string Drive
@@ -75,8 +107,18 @@ internal abstract class VBFileSystemListBox(VbFiles files) : VBListBox
             this.ExecuteSub(PathChanged);
     }
 
+    /// <summary>
+    /// Refresh (measured, #8259): the list as the disk has it now, with nothing selected, even when nothing has changed. A folder that has
+    /// gone gives an empty list and no error, and Path keeps it. Nothing is raised.
+    /// </summary>
+    internal void ReadAgain()
+    {
+        var directory = DirectoryPath;
+        KeepTopRow(() => ReadDirectory(directory, mayBeGone: true));
+    }
+
     protected abstract EventClass PathChanged { get; }
-    protected abstract void ReadDirectory(string directory);
+    protected abstract void ReadDirectory(string directory, bool mayBeGone = false);
     internal virtual int IndexOffset => 0;
     internal int FileSystemListIndex => SelectedIndex - IndexOffset;
     internal int FileSystemListCount => ItemCount - IndexOffset;
@@ -93,11 +135,15 @@ internal abstract class VBFileSystemListBox(VbFiles files) : VBListBox
         ListMembers.ItemText(this, index);
 
     // Directory enumeration is immediate, and an I/O failure must not leave a partially replaced list.
-    protected static T ReadEntries<T>(Func<T> enumerate)
+    protected static string[] ReadEntries(Func<string[]> enumerate, bool mayBeGone = false)
     {
         try
         {
             return enumerate();
+        }
+        catch (DirectoryNotFoundException) when (mayBeGone)
+        {
+            return [];
         }
         catch (DirectoryNotFoundException)
         {
@@ -131,7 +177,7 @@ internal sealed class VBDirListBox : VBFileSystemListBox
     protected override EventClass PathChanged => TextBoxComponentClass.ChangeEvent;
     internal override int IndexOffset => ancestorCount;
 
-    protected override void ReadDirectory(string directory)
+    protected override void ReadDirectory(string directory, bool mayBeGone = false)
     {
         var ancestors = new List<string>();
         for (string? folder = directory; folder is not null; folder = Path.GetDirectoryName(folder))
@@ -141,7 +187,7 @@ internal sealed class VBDirListBox : VBFileSystemListBox
             .Where(folder => (folder.Attributes & FileAttributes.Hidden) == 0)
             // A sorted ListBox's order, Windows' word sort, as VB6 lists folders (measured, #164).
             .OrderBy(folder => folder.Name, ListMembers.SortedOrder)
-            .Select(folder => Path.Join(directory, folder.Name)).ToArray());
+            .Select(folder => Path.Join(directory, folder.Name)).ToArray(), mayBeGone);
         paths = [.. ancestors, .. children];
         ancestorCount = ancestors.Count;
         ItemsSource = paths.Select((folder, index) => new FolderRow(
@@ -188,8 +234,8 @@ internal sealed class VBFileListBox : VBFileSystemListBox
 
     protected override EventClass PathChanged => FileListBoxComponentClass.PathChangeEvent;
 
-    protected override void ReadDirectory(string directory) =>
-        ReplaceNames(ReadNames(directory, Pattern, Hidden, SystemFiles));
+    protected override void ReadDirectory(string directory, bool mayBeGone = false) =>
+        ReplaceNames(ReadNames(directory, Pattern, Hidden, SystemFiles, mayBeGone));
 
     internal void SetPattern(string value, string? selectName = null)
     {
@@ -244,7 +290,7 @@ internal sealed class VBFileListBox : VBFileSystemListBox
         SelectFromCode(-1);
     }
 
-    private static string[] ReadNames(string directory, string pattern, bool hidden, bool system)
+    private static string[] ReadNames(string directory, string pattern, bool hidden, bool system, bool mayBeGone = false)
     {
         var excluded = (hidden ? 0 : FileAttributes.Hidden) | (system ? 0 : FileAttributes.System);
         var expressions = pattern.Split(';').Select(FileSystemName.TranslateWin32Expression).ToArray();
@@ -253,6 +299,6 @@ internal sealed class VBFileListBox : VBFileSystemListBox
                 && expressions.Any(expression => FileSystemName.MatchesWin32Expression(expression, file.Name)))
             // A sorted ListBox's order, as the DirListBox's (measured, #164).
             .OrderBy(file => file.Name, ListMembers.SortedOrder)
-            .Select(file => file.Name).ToArray());
+            .Select(file => file.Name).ToArray(), mayBeGone);
     }
 }
