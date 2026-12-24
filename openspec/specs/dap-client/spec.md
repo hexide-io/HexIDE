@@ -97,7 +97,9 @@ queued events on the same stream.
 
 ### Requirement: Connection failure and disposal
 
-EOF, malformed input and failed writes SHALL close the connection and fail pending work.
+EOF and malformed input SHALL close the connection and fail pending work. After a failed write nothing more SHALL be
+written, and what the adapter had written SHALL still be read, until its output ends or two seconds pass; then the
+connection SHALL close, with the failed write as its cause.
 Disposal SHALL settle pending requests with `IOException` and release owned streams; repeated disposal SHALL be safe.
 
 #### Scenario: Cancellation interrupts a frame write
@@ -111,6 +113,10 @@ Disposal SHALL settle pending requests with `IOException` and release owned stre
 - **AND** the write throws `ObjectDisposedException`
 - **THEN** the request fails with `IOException`
 - **AND** queued requests fail without writing another frame
+
+#### Scenario: The adapter goes before it reads a request
+- **WHEN** a request can't be written, and the adapter's answer to an earlier one is still unread
+- **THEN** the earlier request completes with that answer, and events after it are delivered
 
 #### Scenario: The adapter disappears
 
@@ -303,6 +309,10 @@ on failure. An unanswered disconnect SHALL end after a bounded quiet wait with a
 #### Scenario: Adapter remains alive after program termination
 - **WHEN** the program terminates but the adapter still awaits disconnect
 - **THEN** the session reports the program ended and can explicitly disconnect and await owned cleanup
+
+#### Scenario: The program ends while a request is on its way
+- **WHEN** the adapter says that the program has ended, and is gone before a request reaches it
+- **THEN** the session has ended, and no failure is reported
 
 #### Scenario: An adapter never answers disconnect
 - **WHEN** the reply wait expires without a disconnect response
