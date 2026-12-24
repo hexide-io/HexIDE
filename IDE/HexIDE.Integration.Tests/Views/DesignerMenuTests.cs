@@ -24,7 +24,7 @@ namespace HexIDE.Integration.Tests.Views;
 /// The menus on a form in the designer. VB6 shows them as the running form does, and a click on an item opens its code: the usual way
 /// to write a menu item's Click (SP6, 2026-12-24, #8314).
 /// </summary>
-public class DesignerMenuTests
+public sealed class DesignerMenuTests : IDisposable
 {
     private const string Frm = """
         VERSION 5.00
@@ -62,6 +62,14 @@ public class DesignerMenuTests
     private readonly IEventBus events = Substitute.For<IEventBus>();
     private readonly FormDefinition form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), Frm, new NullSink())!;
 
+    private readonly Window window = new() { Width = 1000, Height = 800 };
+
+    public void Dispose()
+    {
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+    }
+
     private Menu Designed()
     {
         var settings = Substitute.For<ISettingsService>();
@@ -69,7 +77,8 @@ public class DesignerMenuTests
         var vm = new FormEditViewModel(null!, events, Substitute.For<IProjectService>(), editors, null!, settings,
             Substitute.For<ILocalizationService>()).Initialize(form);
         var view = new FormEditView { DataContext = vm };
-        new Window { Width = 1000, Height = 800, Content = view }.Show();
+        window.Content = view;
+        window.Show();
         Dispatcher.UIThread.RunJobs();
         return view.FindControl<Menu>("FormMenuBar")!;
     }
@@ -94,11 +103,11 @@ public class DesignerMenuTests
     // As a person clicks: the press and the release go through the window, or the popup, that shows the item.
     private static void Click(MenuItem item)
     {
-        var window = TopLevel.GetTopLevel(item)!;
-        var at = item.TranslatePoint(new Point(5, 5), window)!.Value;
-        window.MouseMove(at);
-        window.MouseDown(at, MouseButton.Left);
-        window.MouseUp(at, MouseButton.Left);
+        var shows = TopLevel.GetTopLevel(item)!;
+        var at = item.TranslatePoint(new Point(5, 5), shows)!.Value;
+        shows.MouseMove(at);
+        shows.MouseDown(at, MouseButton.Left);
+        shows.MouseUp(at, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
     }
 
