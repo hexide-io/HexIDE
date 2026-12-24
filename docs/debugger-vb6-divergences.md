@@ -529,6 +529,10 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
   test of a fault in a raised event passed on an idle machine and failed on a loaded one. An `EventPump` now runs one
   handler at a time: an event that comes while a handler runs waits for it, the raiser of a nested event waits for it,
   and `DoEvents` runs what is waiting. The time slice still yields, for Ctrl+Break, but lets nothing in.
+  **Until [#8263](https://github.com/hexide-io/HexIDE/issues/8263) it didn't let Ctrl+Break in either.** The dispatcher ran
+  the program's continuation ahead of input, so a loop with no `DoEvents` froze the whole IDE. Now the program waits behind
+  input and redrawing, for 100 ms at the most, and after a slow wait it runs twenty times as long, up to 250 ms, before the
+  next. So a running form is redrawn during such a loop, where VB6's isn't until the handler ends or calls `Refresh`.
   `EventOrderTests` and `RunFaultTests` run with `TimeSliceMs` = -1, which yields at every statement. What remains is
   the granularity: a nested handler finishes before the raiser's next statement, the end of its block, or the return
   of a call, rather than inside the very expression that raised it.
@@ -538,9 +542,9 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
   `DoEvents`.
 - **HexIDE:** under the debugger, in the IDE or a made EXE, a run-time error, a compile error met while running, or
   Stop's and End's signal yields the UI thread once at every 32nd procedure it passes on the way down (#3250). It's the
-  same yield the time slice makes, and the event pump still lets nothing in (D21). So no event procedure runs inside the
-  unwind. What can happen in it is repainting, input reaching the IDE, and Ctrl+Break. An unwind shallower than 32
-  procedures, the usual one, never yields.
+  same yield the time slice made before #8263, and the event pump still lets nothing in (D21). So no event procedure runs inside the
+  unwind. An unwind shallower than 32 procedures, the usual one, never yields. Until #8263 this said that input and
+  Ctrl+Break can get in during one. They can't: these yields still run ahead of input, and an unwind always ends.
 - **Why:** the time slice leaves the frames it yielded across waiting on their callees. On #3228's 64 MiB UI thread,
   .NET then ran their continuations inline inside one another as the error unwound, and each throw cost more than the
   last. Error 28 from the 5,000-call cap took 138 s to reach its handler, against 0.8 s on a 1.5 MiB thread. A yield
