@@ -60,11 +60,28 @@ differently.
 - **WHEN** the developer edits `chat-settings.json` and reopens the existing assistant panel
 - **THEN** the assistant SHALL reload its configuration without an IDE restart and preserve the conversation
 - **AND** if a response is in progress, the reload SHALL wait until that response ends
-- **AND** a missing or malformed file SHALL use the same defaults as at initial construction
+- **AND** a missing file SHALL use the same defaults as at initial construction
 
 #### Scenario: Using a locally-hosted model
 - **WHEN** the configured endpoint is a model server on the developer's own machine
 - **THEN** the assistant works and no conversation content leaves the machine
+
+### Requirement: A settings file that cannot be used SHALL stop a send
+Where `chat-settings.json` is there and cannot be read, is not valid JSON, or holds a value or a name the assistant does
+not know, Send SHALL send nothing, keep the message in the box, and say what is wrong. Taking the defaults instead would
+choose a service the developer may not have meant.
+
+The explanation SHALL give the line, or the unknown name, and SHALL NOT quote the file, which may hold a key. A name that
+starts with `$`, such as `$schema`, SHALL be ignored. With no file at all, the defaults apply.
+
+#### Scenario: A comma is missing
+- **WHEN** a message is sent while the settings file is not valid JSON
+- **THEN** nothing is sent, and the chat names the file and the line, and quotes none of it
+- **AND** once the file is put right, sending again works
+
+#### Scenario: A name is misspelled
+- **WHEN** the file sets `baseurl` where the setting is `baseUrl`
+- **THEN** nothing is sent, and the chat names `baseurl`
 
 ### Requirement: Anthropic endpoints SHALL use the native Messages API
 When the configured base URL host is exactly `api.anthropic.com` (case insensitive), the assistant SHALL

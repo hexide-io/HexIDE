@@ -122,6 +122,12 @@ public sealed class ChatViewModel : INotifyPropertyChanged
         // The person may have just written the file, as the refusal below asks them to (#8344).
         ReloadSettings();
 
+        if (_settings.Problem is { } problem)
+        {
+            ShowError(new InvalidOperationException(problem));
+            return;
+        }
+
         // Loopback as the URI resolves it (localhost and all of 127.0.0.0/8 and ::1), as OpenAiClient already decides.
         var localEndpoint = Uri.TryCreate(_settings.BaseUrl, UriKind.Absolute, out var endpoint) && endpoint.IsLoopback;
         if (!localEndpoint && string.IsNullOrWhiteSpace(_settings.ResolveApiKey()))

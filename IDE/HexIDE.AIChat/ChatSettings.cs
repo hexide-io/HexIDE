@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using HexIDE.Shared;
 
 namespace HexIDE.AIChat;
 
@@ -57,15 +58,45 @@ public sealed class ChatSettings
         return !string.IsNullOrEmpty(ApiKey);
     }
 
+    /// <summary>
+    /// Why the settings file that is there can't be used, or null. Nothing is sent while this is set (#8344): the
+    /// defaults name a service, and it needn't be the one the person meant.
+    /// </summary>
+    [JsonIgnore]
+    public string? Problem { get; private init; }
+
+    /// <summary>What the file holds under names that aren't settings.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Unknown { get; set; }
+
+    /// <summary>The settings in <paramref name="settingsDir"/>'s file, or the defaults when there is no file.</summary>
+    /// <remarks>
+    /// A problem is told by its place, and never with the parser's own words: those can quote the text they stopped at,
+    /// and the file may hold a key.
+    /// </remarks>
     public static ChatSettings Load(string settingsDir)
     {
         var path = Path.Combine(settingsDir, "chat-settings.json");
         if (!File.Exists(path)) return new ChatSettings();
         try
         {
-            var json = File.ReadAllText(path);
-            return JsonSerializer.Deserialize<ChatSettings>(json) ?? new ChatSettings();
+            var settings = JsonSerializer.Deserialize<ChatSettings>(File.ReadAllText(path));
+            if (settings is null) return Unusable("it holds no settings");
+            // A name starting with $, such as $schema, is for whoever edits the file.
+            return settings.Unknown?.Keys.FirstOrDefault(name => !name.StartsWith('$')) is { } unknown
+                ? Unusable($"it has a setting AI Chat doesn't know, '{HiddenText.Cut(unknown, 40)}'")
+                : settings;
         }
-        catch { return new ChatSettings(); }
+        catch (JsonException ex)
+        {
+            return Unusable(ex.LineNumber is { } line ? $"there's a mistake at or just before line {line + 1}" : "it isn't valid JSON");
+        }
+        catch (Exception)
+        {
+            return Unusable("it can't be read");
+        }
+
+        static ChatSettings Unusable(string why) =>
+            new() { Problem = $"Nothing was sent, because chat-settings.json can't be used: {why}." };
     }
 }

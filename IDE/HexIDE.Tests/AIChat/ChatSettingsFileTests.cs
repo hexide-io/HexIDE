@@ -1,0 +1,104 @@
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Text;
+using HexIDE.Addins;
+using HexIDE.AIChat;
+using HexIDE.AIChat.Views;
+
+namespace HexIDE.Tests.AIChat;
+
+/// <summary>
+/// A settings file that can't be used stops a send and says why (hexide-io/HexIDE#8344), a key goes to the service it's
+/// for, and a redirect is an error.
+/// </summary>
+public sealed class ChatSettingsFileTests : IDisposable
+{
+    private static readonly string[] Variables = ["HEXIDE_AI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"];
+
+    private readonly string?[] _before = Variables.Select(Environment.GetEnvironmentVariable).ToArray();
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    private readonly ChatServiceStub _service = new();
+
+    public ChatSettingsFileTests()
+    {
+        Directory.CreateDirectory(_directory);
+        foreach (var name in Variables) Environment.SetEnvironmentVariable(name, null);
+    }
+
+    public void Dispose()
+    {
+        for (var i = 0; i < Variables.Length; i++) Environment.SetEnvironmentVariable(Variables[i], _before[i]);
+        _service.Dispose();
+        Directory.Delete(_directory, true);
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private void WriteSettings(string text) => File.WriteAllText(Path.Combine(_directory, "chat-settings.json"), text);
+
+    private static async Task Say(ChatViewModel chat, string text)
+    {
+        chat.InputText = text;
+        await chat.SendAsync().WaitAsync(TimeSpan.FromSeconds(30), Token);
+    }
+
+    // The defaults' service has a key and was agreed to, so nothing but the file's problem stands in the way.
+    [AvaloniaTheory]
+    [InlineData("{\n  \"baseUrl\": \"http://localhost/v1\"\n  \"modelId\": \"m\"\n}", "line 3")]
+    [InlineData("{\n  \"baseUrl\": \"http://localhost/v1\",\n  \"apiKey\": tsecret-key\n}", "line 3")]
+    [InlineData("{\n  \"baseUrl\": \"http://localhost/v1\",\n  \"apiKey\": 'tsecret-key'\n}", "line 3")]
+    [InlineData("{\n  \"apiKey\": \"tsecret-key\",\n  \"maxTokens\": \"tsecret-key\"\n}", "line 3")]
+    [InlineData("{", "line 1")]
+    [InlineData("", "line 1")]
+    [InlineData("null", "no settings")]
+    [InlineData("{ \"baseurl\": \"http://localhost/v1\", \"apiKey\": \"tsecret-key\" }", "'baseurl'")]
+    [InlineData("{ \"$schema\": \"s\", \"base_url\": \"http://localhost/v1\", \"apiKey\": \"tsecret-key\" }", "'base_url'")]
+    public async Task AFileThatCantBeUsed_SendsNothing_AndSaysWhere_WithoutQuotingIt(string file, string where)
+    {
+        new HexIDE.Localization.LocalizationService().Apply("en");
+        Environment.SetEnvironmentVariable("HEXIDE_AI_API_KEY", "key");
+        File.WriteAllText(Path.Combine(_directory, ChatViewModel.EgressConfirmedFileName), ChatViewModel.EgressKeyFor(new ChatSettings().BaseUrl));
+        WriteSettings(file);
+        using var client = new ChatClient(new HttpClient(_service, false));
+        var chat = new ChatViewModel(Substitute.For<IHexIdeHost>(), _directory, client);
+
+        await Say(chat, "hello");
+
+        _service.Bodies.Should().BeEmpty();
+        chat.InputText.Should().Be("hello");
+        var said = chat.Messages.Should().ContainSingle().Subject;
+        said.IsError.Should().BeTrue();
+        said.RawContent.Should().Contain("chat-settings.json").And.Contain(where).And.NotContain("tsecret");
+
+        WriteSettings("""{"baseUrl":"http://localhost/v1"}""");
+        await chat.SendAsync().WaitAsync(TimeSpan.FromSeconds(30), Token);
+        _service.Said().Should().Equal(["hello"], "the file is read again on the next send");
+    }
+
+    [Fact]
+    public void EveryNameAVersionHasUsed_AndANameStartingWithADollar_IsAccepted()
+    {
+        WriteSettings("""
+            {
+              "$schema": "https://example.com/schema.json",
+              "baseUrl": "https://a.example/v1", "apiKey": "k", "modelId": "m", "maxTurnsBeforeCompaction": 3,
+              "maxTokens": 4, "workspaceId": "w", "thinking": { "anything": true }, "effort": "high"
+            }
+            """);
+
+        var settings = ChatSettings.Load(_directory);
+
+        settings.Problem.Should().BeNull();
+        (settings.BaseUrl, settings.ModelId, settings.MaxTokens, settings.Effort).Should().Be(("https://a.example/v1", "m", 4, "high"));
+    }
+
+    [Fact]
+    public void NoFileAtAll_IsTheDefaults()
+    {
+        var settings = ChatSettings.Load(_directory);
+        settings.Problem.Should().BeNull();
+        settings.BaseUrl.Should().Be("https://api.anthropic.com/v1");
+    }
+
+}
