@@ -183,6 +183,8 @@ before the next step. Run in the guest's console session, built native and p-cod
 - **Every single click ends with a MouseMove**, Button 0, at the release point: after MouseUp on a CommandButton, and
   after Click elsewhere. That fits Windows sending one when the press's capture is released. A double click's second
   release is not followed by one.
+- **So does a right and a middle click** (2026-12-23, #7936, a probe of its own, native and p-code alike): on the form's own area, a PictureBox and a Label, MouseDown, MouseUp, Click, MouseMove
+  `0`. In their double clicks it comes after the first Click too, and none after the second release. The right double click row in the first table has none because that probe didn't log MouseMove.
 - **The control that took the press owns the moves until the release,** and the next move goes to whatever is under the
   cursor.
 - **`SetCursorPos` raises a MouseMove even when the cursor does not move.**

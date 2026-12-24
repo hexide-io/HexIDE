@@ -68,7 +68,9 @@ button is down.
 - **disabling the target:** it still has its MouseDown, MouseUp and Click, without the focus. **Hiding** it changes nothing. A Label alone
   loses its Click either way;
 - **hiding or disabling its own control:** its Validate runs again, inside the first. If the handler does that every time, VB6 never gets
-  out of it. If it then cancels, a control it hid keeps the focus, and one it disabled loses it to the next in the tab order.
+  out of it. If it then cancels, a control it hid keeps the focus, and one it disabled loses it to the **first** control in the tab order that
+  can take it. (This said the next. On the form that was measured, the first and the next were the same control. "Where the focus goes when its control is
+  disabled, hidden or unloaded" on [setfocus](setfocus.md) tells them apart.)
 
 **The keys themselves:** `Text1` has a KeyDown for Alt, 18, and for Shift, 16, and none for the letter of an access key, for Tab, or for F5 as a
 menu's shortcut. For Ctrl+Q as a shortcut, "When a menu's Click is raised" has a KeyDown in both the form and `Text1`. Why F5 is different isn't

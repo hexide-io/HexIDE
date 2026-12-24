@@ -1498,7 +1498,9 @@ runs. That isn't explained.
 Hiding (2) and showing it again on the top edge put it back at 0. `Unload (1)`, an element saved in the .frm, raised
 362 and changed nothing. An element loaded from a bar with two saved buttons had both of them, at the same places.
 
-**What fits every row:** the order on an edge is fixed, and showing or hiding a bar never changes it. Each newly loaded
+**What fits every row here:** the order on an edge is fixed, and showing or hiding a bar never changes it. (**Overturned the same day:** that holds with one bar hidden at a time, as in these rows. With two hidden together, or an inner
+bottom bar that wraps, the order can change. See
+[the rule](several-toolbars-on-one-edge-their-order-and-where-a-hidden-one-is.md).) Each newly loaded
 element goes outside every bar already there. A hidden bar keeps its place in that order, takes no space, and reads the
 `Top` it would have there. (discriminating: `then (2) shown`; rules out the bar just shown always going outermost)
 (2), loaded before (3), lands inside it whichever is shown first. The same order gives ta1's reads above, where the
