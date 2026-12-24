@@ -128,12 +128,13 @@ public class UserControlRuntimeTests
 
     // #1631 part C: vb6.exe SP6 native/p-code, issuecomment-6425849231.
     [AvaloniaFact]
-    public void Windowless_controls_come_last_in_the_Controls_collection()
+    public async Task Windowless_controls_come_last_in_the_Controls_collection()
     {
         using var run = new Run("Windowless = -1", plain: true, blocks:
             Block("VB.TextBox", "Text1", 0) + Block("P.Dial", "uc1", 1)
             + Block("VB.CommandButton", "Command1", 2) + Block("P.Plain", "ucPlain", 3));
-        run.Context.FormInstance!.Controls!.All.Select(VBProps.GetName).Should().Equal("Text1", "Command1", "ucPlain", "uc1");
+        await run.Code("Dim i\nFor i = 0 To Controls.Count - 1\nDebug.Print Controls(i).Name\nNext\n");
+        run.Lib.Printed.Select(v => v.Value).Should().Equal("Text1", "Command1", "ucPlain", "uc1");
     }
 
     // #4337: vb6.exe SP6 native/p-code measurements in the issue's first comment (oracle PR #4341).

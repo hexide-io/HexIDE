@@ -144,4 +144,34 @@ public class TimerLocalsTests
         }
         finally { window.Close(); }
     }
+
+    // Measured (docs/vb6-fidelity-oracle/me-in-the-locals-window.md): the items follow the file, where For Each over Controls
+    // gives the Label last (#8004).
+    [AvaloniaFact]
+    public void Mes_items_follow_the_files_order_and_not_the_Controls_collections()
+    {
+        static string Block(string type, string name, string more = "") =>
+            $"   Begin {type} {name} \r\n{more}      Height          =   300\r\n      Width           =   600\r\n   End\r\n";
+        const string timer = "   Begin VB.Timer Timer1 \r\n      Left            =   600\r\n      Top             =   120\r\n   End\r\n";
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = new FormDeserializer().Deserialize(project, "VERSION 5.00\r\nBegin VB.Form Form1 \r\n   ClientHeight    =   3000\r\n   ClientWidth     =   4000\r\n"
+            + Block("VB.Label", "Label1") + Block("VB.TextBox", "Text1") + timer
+            + Block("VB.CommandButton", "Command1", "      Index           =   0\r\n") + Block("VB.CommandButton", "Command1", "      Index           =   2\r\n")
+            + "End\r\nAttribute VB_Name = \"Form1\"\r\n", new NullSink())!;
+        project.AddForm(form);
+        VBLoader.RunForm(form, CancellationToken.None, out var window);
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var instance = window.Context.FormInstance!;
+            var me = DebugInspector.FormNode("Me", "Form1", instance, window, instance.InstanceEnv, window.Context.ExecutionContext, "Form1", 0);
+
+            me.Expand().Where(r => r.Name.StartsWith("Item ")).Select(r => r.TypeName).Should()
+                .Equal("Label", "TextBox", "Timer", "CommandButton", "CommandButton");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }

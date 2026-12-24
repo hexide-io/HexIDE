@@ -218,5 +218,5 @@ A second form, with blocks `X1` Label, `X2` TextBox, `X3(5)` Label, `X4` TextBox
 
 **Not measured:** an ImageList or a CommonDialog.
 
-**In HexIDE** (#8004): the same order, for `For Each`, `Controls(i)` and the Locals window. Tab order, and which `Default` button
-wins, still go by the file, as measured.
+**In HexIDE** (#8004): the same order, for `For Each` and `Controls(i)`. Tab order, which `Default` button wins, and
+[`Me`'s items in the Locals window](me-in-the-locals-window.md) still go by the file, as measured.
