@@ -352,6 +352,8 @@ public partial class ProjectService : IProjectService
             foreach (var module in loadedProject.Modules)
                 if (IsDirty(module))
                     changedFilesVm.Add(module);
+            foreach (var carried in UnsavedCarried(loadedProject))
+                changedFilesVm.Add(carried);
         }
 
         // Nothing was edited — opening a project, looking at it and closing must not raise a dialog.
@@ -368,6 +370,11 @@ public partial class ProjectService : IProjectService
         if (archives != null) await archives.Close();
         projectManager.UnloadAllProjects();
     }
+
+    // The files a project carries keep an unsaved edit nowhere but in their editors, which close with the project (#8285).
+    private IEnumerable<RelatedDocumentEditorViewModel> UnsavedCarried(ProjectDefinition project) =>
+        documents?.OpenDocuments.OfType<RelatedDocumentEditorViewModel>()
+            .Where(editor => editor.IsDirty && editor.RelatedDocument?.Owner == project).ToArray() ?? [];
 
     public async Task RemoveDocument(DocumentIdentity document)
     {
@@ -426,6 +433,8 @@ public partial class ProjectService : IProjectService
         foreach (var module in project.Modules)
             if (IsDirty(module))
                 changedFilesVm.Add(module);
+        foreach (var carried in UnsavedCarried(project))
+            changedFilesVm.Add(carried);
 
         if (changedFilesVm.ChangedFiles.Count > 0)
         {
@@ -1731,6 +1740,8 @@ public partial class ProjectService : IProjectService
             changed.Add(form);
         foreach (var module in project.Modules.Where(IsDirty))
             changed.Add(module);
+        foreach (var carried in UnsavedCarried(project))
+            changed.Add(carried);
         if (changed.ChangedFiles.Count > 0)
         {
             changed.SelectedFiles.AddRange(changed.ChangedFiles);
@@ -3259,6 +3270,10 @@ public partial class ProjectService : IProjectService
                 if ((member ?? file.Project) is { } saved && DeclinedOutside(saved))
                     throw new OperationCanceledException();
             }
+            // Nor must a carried file that couldn't be written, which has said why.
+            foreach (var file in changedFilesVm.SelectedFiles)
+                if (file.Carried is { } carried && !await carried.SaveBeforeClosingAsync())
+                    throw new OperationCanceledException();
         }
         finally
         {
@@ -3858,7 +3873,7 @@ public partial class ProjectService : IProjectService
         // The same check UnloadAllProjects makes before its save prompt.
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         foreach (var project in projectManager.LoadedProjects)
-            if (IsDirty(project) || project.Forms.Any(IsDirty) || project.Modules.Any(IsDirty))
+            if (IsDirty(project) || project.Forms.Any(IsDirty) || project.Modules.Any(IsDirty) || UnsavedCarried(project).Any())
                 return project.Name;
         return null;
     }

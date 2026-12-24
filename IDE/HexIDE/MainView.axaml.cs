@@ -164,10 +164,39 @@ public partial class MainView : UserControl
         // Keep the command route attached while Dock removes the focused designer and lays out its successor.
         ++_focusRequest;
         _pendingFocus = null;
-        Focusable = true;
-        Focus();
+        HoldFocus();
         if (area.VisibleDockables?.LastOrDefault(tab => tab is not FormEditViewModel) is { } next)
             QueueDockableFocus(next);
+    }
+
+    private TopLevel? _holdingFocusIn;
+
+    /// <summary>
+    /// Takes the focus, and can take it only until something else in this window does. A click on a toolbar button, which
+    /// declines the focus, would otherwise give it to this view, and the button's command would have nothing to act on
+    /// (#8293). A running program's own window taking the keyboard is no reason to let go: coming back to the IDE, its
+    /// shortcuts and menus act through this view.
+    /// </summary>
+    internal void HoldFocus()
+    {
+        Focusable = true;
+        if (_holdingFocusIn is null && TopLevel.GetTopLevel(this) is { } window)
+        {
+            _holdingFocusIn = window;
+            window.AddHandler(GotFocusEvent, LetGoOfFocus, handledEventsToo: true);
+        }
+        Focus();
+    }
+
+    private void LetGoOfFocus(object? sender, FocusChangedEventArgs e)
+    {
+        // A menu borrows the focus, and gives it back when it closes.
+        if (ReferenceEquals(e.Source, this)
+            || (e.Source as Visual)?.GetSelfAndVisualAncestors().Any(v => v is MenuItem or MenuBase) == true)
+            return;
+        _holdingFocusIn?.RemoveHandler(GotFocusEvent, LetGoOfFocus);
+        _holdingFocusIn = null;
+        Focusable = false;
     }
 
     private void FocusDockable(IDockable dockable, bool reactivating)

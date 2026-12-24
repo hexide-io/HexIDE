@@ -6,6 +6,9 @@ close that discards edits without asking. The IDE keeps a private copy of what h
 project's own files, and offers it back the next time it can be placed: at start for a project that was never saved,
 and when the project is opened for one that was.
 
+> Unsaved text in a carried file isn't backed up yet, nor, by reading, is a twinBASIC source's
+> ([#8296](https://github.com/hexide-io/HexIDE/issues/8296)). The requirements below are what it should do.
+
 ## Requirements
 
 ### Requirement: Unsaved work SHALL be backed up without touching project files

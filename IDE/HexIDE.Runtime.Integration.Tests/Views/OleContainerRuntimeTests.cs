@@ -145,6 +145,8 @@ public class OleContainerRuntimeTests
     [InlineData("OLE1.Delete", "0")]
     [InlineData("v = CallByName(OLE1, \"Index\", 2)", "343:Application-defined or object-defined error")]
     [InlineData("v = CallByName(OLE1, \"Data\", 2)", "31004:Application-defined or object-defined error")]
+    // a-control-where-a-value-is-wanted-is-its-default-member.md, #790: OLE's default is write-only.
+    [InlineData("v = CallByName(OLE1, \"_Default\", VbGet)", "394")]
     public void An_empty_container_raises_the_measured_error(string statement, string expected) =>
         CheckVbError(EmptyForm, statement, expected);
 

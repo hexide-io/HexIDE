@@ -1267,6 +1267,17 @@ The measured rightward rule is mirrored for the other directions.
 - **WHEN** a plain arrow is pressed during a move or resize drag
 - **THEN** the designer consumes the key and keeps the selection until the drag ends
 
+### Requirement: Next in the Menu Editor SHALL be ready for the next caption
+Next SHALL move to the next item and put the caret at the start of its Caption, whether it was pressed by Enter, a click
+or its access key, as VB6 SP6 does.
+
+A menu is typed as a run of captions and names. If the caret stayed in Name, the next caption would become the next
+item's name.
+
+#### Scenario: Typing a menu without the mouse
+- **WHEN** the developer types a caption, Tab, a name, Enter and another caption
+- **THEN** the second item has that caption and no name yet
+
 ### Requirement: Menu Editor name validation
 
 The Menu Editor SHALL validate applied rows when OK is pressed, keep the dialog open on a refusal,
