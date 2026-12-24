@@ -762,6 +762,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBVariableNotDefinedException(name);
             AllocImplicitVariant(name);
         }
+        ModuleExecutionContext.RefuseLockedArrayStore(old, null);
         interpreter.ExecutionContext.TryUpdateVariable(currentEnv, name, interpreter.CopyForStore(value));
         await interpreter.ReleaseRef(old);
     }
@@ -1407,9 +1408,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         DeclaredOtherThanAnArray(context.implicitCallStmt_InStmt(), refuseScalar: true);
 
         Vb6Value collection;
+        bool isCopy;
         try
         {
-            collection = await expressionExecutor.EvaluateValueFast(context.implicitCallStmt_InStmt());
+            (collection, isCopy) = await expressionExecutor.EvaluateWalked(context.implicitCallStmt_InStmt());
             // #6404: a form passed as Object enumerates its Controls collection.
             if (collection.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form)
             {
@@ -1597,7 +1599,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         }
 
         // Share the ByRef element lock (#1455): every exit, including a propagated jump or error, must release it.
-        array.LockCount++;
+        // An array reached through an object is copied, so nothing the body does to the object's own shows in the loop (measured,
+        // #7998). The copy's objects are held to the end of the loop; VB6 holds them to the end of the procedure.
+        if (isCopy && array.FixedStringWidth is null)
+        {
+            var copy = interpreter.CopyForStore(collection);
+            stmtFrames.Peek().Add(copy);
+            return await RunArrayForEach(context, varName, null, ((VBArray)copy.Value!).EnumerateElements().GetEnumerator(), atBody: false);
+        }
+        interpreter.ExecutionContext.State.LockArrayForEach(array);
         return await RunArrayForEach(context, varName, array, array.EnumerateElements().GetEnumerator(), atBody: false);
     }
 
@@ -1609,12 +1619,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             + "declaration is unavailable (#969): " + context.implicitCallStmt_InStmt().GetText() + ".");
 
     private async Task<ControlFlow> RunArrayForEach(VB6Parser.ForEachStmtContext context, string varName,
-        VBArray array, IEnumerator<Vb6Value> iterator, bool atBody)
+        VBArray? locked, IEnumerator<Vb6Value> iterator, bool atBody)
     {
         void EndEnumeration()
         {
             iterator.Dispose();
-            array.LockCount--;
+            if (locked is not null)
+                interpreter.ExecutionContext.State.UnlockArrayForEach(locked);
         }
 
         var suspended = false;
@@ -1631,7 +1642,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     interpreter.ExecutionContext.TryInspectVariable(currentEnv, varName, out var previous);
                     var bound = interpreter.CopyForStore(iterator.Current);
                     interpreter.AddRef(bound);
-                    interpreter.ExecutionContext.TryUpdateVariable(currentEnv, varName, bound);
+                    try
+                    {
+                        interpreter.ExecutionContext.TryUpdateVariable(currentEnv, varName, bound);
+                    }
+                    catch
+                    {
+                        await interpreter.ReleaseRef(bound);
+                        throw;
+                    }
                     await interpreter.ReleaseRef(previous);
                 }
                 atBody = false;
@@ -1655,7 +1674,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         }
         catch (VBRunTimeException ex) when (HasResumeFrames(ex))
         {
-            await SuspendConstruct(ex, () => RunArrayForEach(context, varName, array, iterator, atBody: true), default, EndEnumeration);
+            await SuspendConstruct(ex, () => RunArrayForEach(context, varName, locked, iterator, atBody: true), default, EndEnumeration);
             suspended = true;
             throw;
         }
@@ -1858,6 +1877,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     && interpreter.ExecutionContext.State.IsVariant(slot))
                 {
                     interpreter.ExecutionContext.TryGetVariable(obj.InstanceEnv, member.Name, out var old);
+                    ModuleExecutionContext.RefuseLockedArrayStore(old, context);
                     interpreter.ExecutionContext.TryUpdateVariable(obj.InstanceEnv, member.Name, interpreter.CopyForStore(value));
                     await interpreter.ReleaseRef(old);
                     return true;
@@ -3862,6 +3882,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             return true;
         }
+        ModuleExecutionContext.RefuseLockedArrayStore(old, null);
         if (old.Value is VBArray)
             return false; // Whole-array qualified stores are outside these measurements.
         if (!reference && IsObjectReference(old))
@@ -4030,6 +4051,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     throw new VBCompileErrorException("Type mismatch");
                 throw new VBCompileErrorException("Can't assign or coerce array of fixed-length string or user-defined type to Variant");
             }
+            // Check before copying, since the copy takes references to the objects it holds.
+            ModuleExecutionContext.RefuseLockedArrayStore(oldLet, context);
             var stored = objectArrayDestination is not null ? interpreter.CopyObjectArrayForStore((VBArray)value.Value!, objectArrayDestination)
                 : IntoArray(context) ? interpreter.CopyDeclaredArrayForStore(value) : interpreter.CopyForStore(value);
             if (objectArrayDestination is null && IntoArray(context) && stored.Value is VBArray storedArray)
@@ -4257,6 +4280,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             return default;
                         RefuseLetIntoObject(oldFieldLet, context.implicitCallStmt_InStmt().GetText(), context, fieldView);
                     }
+                    ModuleExecutionContext.RefuseLockedArrayStore(oldFieldLet, context);
                     interpreter.ExecutionContext.TryUpdateVariable(vobj.InstanceEnv, fieldName, interpreter.CopyForStore(value));
                     // A field that held an object, now overwritten by a scalar via Let, drops that reference.
                     await interpreter.ReleaseRef(oldFieldLet);
@@ -5982,7 +6006,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw BasicInterpreter.NoSuchMember(target, targetObj, fieldName, context);
             }
             interpreter.AddRef(value);
-            interpreter.ExecutionContext.TryUpdateVariable(targetObj.InstanceEnv, fieldName, value);   // slot first (see above)
+            try
+            {
+                interpreter.ExecutionContext.TryUpdateVariable(targetObj.InstanceEnv, fieldName, value);   // slot first (see above)
+            }
+            catch
+            {
+                await interpreter.ReleaseRef(value);
+                throw;
+            }
             await interpreter.ReleaseRef(oldField);
             return ControlFlow.Nothing;
         }
