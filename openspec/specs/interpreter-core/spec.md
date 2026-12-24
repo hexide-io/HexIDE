@@ -2824,6 +2824,28 @@ file paths SHALL use the selected drive's folder. A drive argument to `CurDir` S
 - **WHEN** it runs `ChDrive "Q"`
 - **THEN** a relative path resolves from `Q:\sub`, as measured in [#6424](https://github.com/hexide-io/HexIDE/issues/6424) (`chdrive-chdir-and-curdir-on-two-drives.md` in the fidelity oracle)
 
+### Requirement: File copies, Null paths and folder paths ending in a backslash
+
+The interpreter SHALL apply the filesystem behavior measured in [#8005](https://github.com/hexide-io/HexIDE/issues/8005).
+`FileCopy` SHALL preserve the source file's last-write time. `Kill`, `MkDir`, `RmDir`, `ChDir`,
+`ChDrive`, `SetAttr`, `FileCopy`, `Name` and `FileDateTime` SHALL raise error 94 for Null in a path
+argument. `Kill` SHALL raise error 13 when its argument is Empty.
+
+#### Scenario: A copy preserves its date
+
+- **WHEN** `FileCopy` copies a file to a new or existing file, including a copy from a read-only source
+- **THEN** `FileDateTime` of the destination equals `FileDateTime` of the source
+
+#### Scenario: A folder path ends in a backslash
+
+- **GIVEN** an existing folder `u`
+- **WHEN** `FileCopy` receives `"u\"` as either path
+- **THEN** it raises error 76
+- **WHEN** `FileLen` or `FileDateTime` receives `"u\"`
+- **THEN** it raises error 53
+- **WHEN** `Name` renames a folder and its new name ends in a backslash
+- **THEN** the folder is renamed to that name
+
 ### Requirement: Placed filesystem list controls
 
 A running form SHALL create the placed filesystem list controls before Form_Load. DirListBox and FileListBox
