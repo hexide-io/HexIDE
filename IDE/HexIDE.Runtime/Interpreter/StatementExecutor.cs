@@ -69,6 +69,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // as VB6's Add Watch and Context column write it (measured, #4401).
     private string? ContextProcedure => procName is not null && Accessor is not null ? $"{procName}({Accessor})" : procName;
 
+    // The same for an error's place, which says that a module's own declarations are in none.
+    private string PlaceProcedure => ContextProcedure ?? "";
+
     // Whether a run-time error raised in this activation now would be trapped by it. Nothing is while its handler runs,
     // whatever On Error the handler has said since: the error goes to the caller (measured, #877).
     private bool Traps => errorMode != ErrorMode.None && !inHandler;
@@ -2759,7 +2762,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return await ConditionHolds(condition, statement);
             }
             // Located at the condition, where a halt stops (#955): the statement loop around it would say the statement's line.
-            catch (Exception ex) when (ErrorLocation.Note(ex, currentModule.Name, (condition as Antlr4.Runtime.ParserRuleContext ?? statement).Start.Line))
+            catch (Exception ex) when (ErrorPlace.Note(ex, currentModule.Name, (condition as Antlr4.Runtime.ParserRuleContext ?? statement).Start.Line, PlaceProcedure))
             {
                 throw;
             }
@@ -4925,7 +4928,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         matched = await CaseTestMatches(subCond, value);
                         break;
                     }
-                    catch (Exception ex) when (condExpr.sC_CondExpr().Length == 1 && ErrorLocation.Note(ex, currentModule.Name, @case.Start.Line))
+                    catch (Exception ex) when (condExpr.sC_CondExpr().Length == 1 && ErrorPlace.Note(ex, currentModule.Name, @case.Start.Line, PlaceProcedure))
                     {
                         throw;
                     }
@@ -6532,17 +6535,37 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// </summary>
     internal async Task HoistDeclaredLocals(ProcedureInfo proc)
     {
-        foreach (var constant in proc.DeclaredConsts)
-            ModuleLevelBounds.CheckProcedure(currentModule, proc, constant.valueStmt(), constant.Start.TokenIndex, inConst: true);
-        foreach (var local in proc.DeclaredLocals)
-            if (local.subscripts() is { } bounds)
-                ModuleLevelBounds.CheckProcedure(currentModule, proc, bounds, local.Start.TokenIndex, inConst: false);
-        // Consts first, in declaration order, because a Dim's bounds may name one (measured: `Const P = 2.5` then
-        // `Dim a(P)` is a(0 To 2)).
-        foreach (var constSub in proc.DeclaredConsts)
-            await DeclareLocalConst(constSub);
-        foreach (var subStmt in proc.DeclaredLocals)
-            await DeclareLocal(subStmt);
+        var line = 0;
+        try
+        {
+            foreach (var constant in proc.DeclaredConsts)
+            {
+                line = constant.Start.Line;
+                ModuleLevelBounds.CheckProcedure(currentModule, proc, constant.valueStmt(), constant.Start.TokenIndex, inConst: true);
+            }
+            foreach (var local in proc.DeclaredLocals)
+            {
+                line = local.Start.Line;
+                if (local.subscripts() is { } bounds)
+                    ModuleLevelBounds.CheckProcedure(currentModule, proc, bounds, local.Start.TokenIndex, inConst: false);
+            }
+            // Consts first, in declaration order, because a Dim's bounds may name one (measured: `Const P = 2.5` then
+            // `Dim a(P)` is a(0 To 2)).
+            foreach (var constSub in proc.DeclaredConsts)
+            {
+                line = constSub.Start.Line;
+                await DeclareLocalConst(constSub);
+            }
+            foreach (var subStmt in proc.DeclaredLocals)
+            {
+                line = subStmt.Start.Line;
+                await DeclareLocal(subStmt);
+            }
+        }
+        catch (Exception ex) when (ErrorPlace.NoteDeclaration(ex, currentModule.Name, line, PlaceProcedure))
+        {
+            throw;
+        }
     }
 
     /// <summary>
@@ -7874,7 +7897,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private async Task<bool> HaltOnCompileError(VBCompileErrorException error, int line, EditableLineRange? editable = null)
     {
         currentLine = line;
-        ErrorLocation.Note(error, currentModule.Name, line);
+        ErrorPlace.Note(error, currentModule.Name, line, PlaceProcedure);
         var halt = interpreter.ObserveDebugGate(
             interpreter.DebugController!.HaltOnCompileErrorAsync(error, line, currentModule.Name, this, editable)).AsTask();
         return interpreter.Events is { } events ? await events.WhileWaitingOnWindow(halt) : await halt;
@@ -7885,7 +7908,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private async Task<bool> Halt(VBRunTimeException error, int line)
     {
         currentLine = line;
-        ErrorLocation.Note(error, currentModule.Name, line);
+        ErrorPlace.Note(error, currentModule.Name, line, PlaceProcedure);
         var halt = interpreter.ObserveDebugGate(
             interpreter.DebugController!.HaltAsync(error, line, currentModule.Name, this)).AsTask();
         return interpreter.Events is { } events ? await events.WhileWaitingOnWindow(halt) : await halt;
@@ -7901,13 +7924,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var statement = error is NotImplementedException && stmt is { Start: { InputStream: { } input } start, Stop: { } stop }
             ? input.GetText(new Antlr4.Runtime.Misc.Interval(start.StartIndex, stop.StopIndex))
             : null;
-        return ErrorLocation.Note(error, currentModule.Name, stmt.Start.Line, statement);
+        return ErrorPlace.Note(error, currentModule.Name, stmt.Start.Line, PlaceProcedure, statement);
     }
 
     // An error raised in a statement loop's own catch, which that loop's Locate cannot see: at the statement running.
     private T Raised<T>(T error) where T : Exception
     {
-        ErrorLocation.Note(error, currentModule.Name, currentLine);
+        ErrorPlace.Note(error, currentModule.Name, currentLine, PlaceProcedure);
         return error;
     }
 
