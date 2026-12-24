@@ -2278,6 +2278,20 @@ syntax errors for modules and expressions, and returning null for unparseable st
 - **WHEN** SLL cancels parsing a module or Immediate-window entry
 - **THEN** LL reparses from the first token with a fresh nesting guard and the original error policy
 
+### Requirement: Turning a Timer off SHALL drop its waiting tick
+A Timer that comes due while another handler runs SHALL wait for it, and SHALL NOT raise that `Timer` event if its `Enabled` has been set
+to False meanwhile ([#8328](https://github.com/hexide-io/HexIDE/issues/8328),
+[measured](../../../docs/vb6-fidelity-oracle/what-a-timer-has-at-run-time.md#a-tick-that-waits-while-the-timer-is-turned-off-2026-12-24-8328-make-native-and-p-code-sp6)).
+
+#### Scenario: A handler turns off a Timer that has come due
+- **WHEN** a Timer comes due while a handler runs, and the handler sets `Enabled` to False
+- **THEN** no `Timer` event follows, in a later `DoEvents` or after the handler
+- **AND** if the handler sets `Enabled` to True again, the next one comes a whole Interval later
+
+#### Scenario: A handler changes the Interval of a Timer that has come due
+- **WHEN** a Timer comes due while a handler runs, and the handler sets `Interval`, to 0 or to another number
+- **THEN** the waiting `Timer` event is raised once the handler ends
+
 ### Requirement: Timer runtime member table
 
 The interpreter SHALL resolve Timer members through the measured table rather than shared visual-control

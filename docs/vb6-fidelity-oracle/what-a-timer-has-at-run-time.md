@@ -176,3 +176,43 @@ holding `Form1.Timer1`, and `f` is `As Form`.
 - **Empty parentheses after a property read it,** early-bound and late-bound.
 - **A bang gives the same answers as a dot:** `Form1!Timer1` is early-bound, as `Form1.Timer1` is, and `f!Timer1` is
   late-bound.
+
+### A tick that waits while the Timer is turned off (2026-12-24, #8328, `/make`, native and p-code, SP6)
+
+**The probe.** A form with two Timers. The first one's handler enables the second at 60 ms, spends 240 ms in a loop without `DoEvents`, and
+then runs one line. The second counts its ticks for the next half second or so, and notes when the first of them came. Both builds logged the same.
+
+| The line | Ticks afterwards | The first |
+|---|---|---|
+| nothing | many | at once |
+| `tmrT.Enabled = False` | 0 | |
+| `Set o = tmrT: o.Enabled = False` | 0 | |
+| `tmrT.Enabled = False: DoEvents` | 0, in the `DoEvents` either | |
+| `DoEvents: tmrT.Enabled = False` | 0, and 1 in the `DoEvents` | |
+| `tmrT.Enabled = False: tmrT.Enabled = True` | many | after 60 ms |
+| `tmrT.Enabled = False`, 200 ms more in a loop, `tmrT.Enabled = True` | many | after 60 ms |
+| `tmrT.Enabled = False: tmrT.Enabled = True`, 200 ms more in a loop | many | at once |
+| `tmrT.Enabled = False: tmrT.Interval = 60: tmrT.Enabled = True` | many | after 60 ms |
+| `tmrT.Enabled = True`, when it already was | many | at once |
+| `tmrT.Interval = 0` | 1 | at once |
+| `tmrT.Interval = 0: tmrT.Enabled = False` | 0 | |
+| `tmrT.Interval = 0: tmrT.Interval = 60` | many | at once |
+| `tmrT.Interval = 60`, `tmrT.Interval = 300` | many | at once |
+
+A second probe unloaded the form a waiting Timer was on: no tick followed, and the form wasn't loaded again.
+
+A third asked who may turn it off, and about an element of a Timer array. Both builds agreed here too:
+
+| What turned it off while a tick waited | Ticks afterwards |
+|---|---|
+| a Function the handler called | 0 |
+| a CommandButton's `Click`, raised by the handler with `Value = True` | 0 |
+| the same `Click`, with a `DoEvents` before the line | 0, and 1 in the `DoEvents` |
+| another Timer's handler, run after the waiting tick | 0 after the one that waited |
+| `tmrA(1).Enabled = False` | 0 |
+| `Unload tmrA(1)` | 0 |
+| `Unload tmrA(1)`, then loaded again at 300 ms | the first after 300 ms |
+| its own handler, off and on again after 200 ms in a loop | the next after 60 ms |
+
+**So `Enabled = False` drops a tick that's waiting, and a new `Interval` doesn't,** even 0, which stops the Timer after that one.
+However long the handler took, one tick waits and not several: `tmrT.Interval = 0` was followed by 1.

@@ -197,6 +197,47 @@ public class FormHiddenInLoadTests
         run.Printed.Should().Equal("ticks 0");
     }
 
+    // VB6 SP6, native and p-code: Enabled = False drops a tick that waits, and a new Interval keeps it (#8328). The long Interval keeps the
+    // next tick away.
+    [AvaloniaTheory]
+    [InlineData("made.Enabled = False", 0)]
+    [InlineData("made.Enabled = False\nmade.Interval = 30000\nmade.Enabled = True", 0)]
+    [InlineData("made.Interval = 0\nmade.Enabled = False", 0)]
+    [InlineData("made.Interval = 0", 1)]
+    [InlineData("made.Interval = 30000", 1)]
+    [InlineData("made.Interval = 30000\nmade.Enabled = True", 1)]
+    public async Task A_tick_that_waited_isnt_raised_for_a_Timer_turned_off_since(string line, int ticks) =>
+        (await TicksThatWaited(run => run.Do(line))).Should().Be($"ticks {ticks}");
+
+    [AvaloniaFact]
+    public async Task A_Timer_turned_off_and_on_again_can_have_another_tick_waiting() =>
+        (await TicksThatWaited(async run =>
+        {
+            await run.Do("made.Enabled = False\nmade.Enabled = True");
+            await Task.Delay(150);
+            Pump();
+            await run.Do("made.Interval = 30000");
+        })).Should().Be("ticks 1");
+
+    private static async Task<string> TicksThatWaited(Func<Run, Task> meanwhile)
+    {
+        using var run = new Run("Me.Hide", "", "", "Set made = Controls.Add(\"VB.Timer\", \"Made\")\nmade.Interval = 20\nmade.Enabled = True");
+        var handler = new TaskCompletionSource();
+        run.Window.Context.ExecuteSub("Later");
+        run.Window.Context.Events.Raise("Waits", () => handler.Task);
+        await run.Do("removedTicks = 0");
+        await Task.Delay(150);
+        Pump();
+        await meanwhile(run);
+        run.Printed.Clear();
+        handler.SetResult();
+        Pump();
+        run.Window.Context.ExecuteSub("Ticks1");
+        Pump();
+        run.Errors.Should().BeEmpty();
+        return run.Printed.Should().ContainSingle().Which;
+    }
+
     [AvaloniaTheory]
     [InlineData("If passes = 1 Then Unload Me: Form1.Show")]
     [InlineData("If passes = 1 Then Unload Me: Load Form1: Form1.Show")]

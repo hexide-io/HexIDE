@@ -36,12 +36,13 @@ internal static class RuntimeExtensions
         {
             if (ReferenceEquals(eventClass, TimerComponentClass.TimerEvent))
             {
-                // A tick that waited isn't raised for a Timer that has gone since, with its form or on its own: another form's WithEvents
-                // variable can still hold it.
+                // A tick that waited isn't raised for a Timer that has been turned off since, or has gone, with its form or on its own:
+                // another form's WithEvents variable can still hold it.
                 var form = control.FindLogicalAncestorOfType<IFormView>()?.Context;
                 var placed = ((ILogical)control).IsAttachedToLogicalTree;
                 handler.Root.ExecuteTimer(handler.Name, ArgsFor(control, handler),
-                    () => form is not { Unloaded: true } && ((ILogical)control).IsAttachedToLogicalTree == placed);
+                    () => form is not { Unloaded: true } && ((ILogical)control).IsAttachedToLogicalTree == placed
+                        && control is not VBTimer { TickDropped: true });
             }
             else
                 handler.Root.ExecuteSub(handler.Name, ArgsFor(control, handler));
