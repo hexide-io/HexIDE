@@ -182,6 +182,12 @@ public partial class StatementExecutor
     private async Task LetIntoResult(Vb6Value held, ModuleInfo? view, List<CallArg> left, Vb6Value value, bool late,
         Func<Task<Vb6Value?>>? again, string target, ParserRuleContext context, bool letsDefault = true)
     {
+        // A copy of the array, so the index is checked and nothing else changes (measured, #8369).
+        if (!late && left.Count > 0 && held.Value is VBArray)
+        {
+            await StoreAtIndex(held, left, value, isSet: false, copied: true, context);
+            return;
+        }
         if (!IsObjectReference(held) && held.Type != Vb6Value.ValueType.Nothing)
             throw new VBRunTimeException(context, late ? VBStandardError.ObjectNotACollection
                 : left.Count > 0 ? VBStandardError.TypeMismatch : VBStandardError.ObjectRequired);

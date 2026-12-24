@@ -2553,6 +2553,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     private async Task<Vb6Value> FieldElement(Vb6Value receiver, VbObject obj, string name, Vb6Value field, List<Vb6Value> indexes,
         Antlr4.Runtime.ParserRuleContext ctx)
     {
+        // Early-bound, the index goes to what the variable holds, an object's default member included: `h.Children(1)` (#8369).
+        if (field.Value is not ControlArrayGroup && obj.ClassDef.PrePass.PublicVariables.Contains(name) && !IsLateBoundMemberRead(receiver)
+            && IsBoundToOwnClass(receiver, obj) && obj.InstanceEnv.TryGetVariableLocation(name, out var slot))
+        {
+            if (field.Value is null && field.Type is var type && (type == Vb6Value.ValueType.Object || type == Vb6Value.ValueType.Nothing))
+                throw new VBRunTimeException(ctx, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+            if (!interpreter.ExecutionContext.State.IsVariant(slot) && VbNumeric.IsDeclarableScalar(field.Type))
+                throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
+            return await IndexResult(field, indexes, ctx);
+        }
         if (IsVariantArrayField(obj, name, field))
         {
             if (string.Equals(receiver.DeclaredAs, obj.ClassName, StringComparison.OrdinalIgnoreCase))
@@ -3203,6 +3213,28 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var later = new LaterGroups(this, groups, ctx);
         var whole = await ResolveOneMember(current, member, ctx, later.Evaluate);
         return await MemberBang(await IndexAll(whole, await later.Values(), ctx), member);
+    }
+
+    /// <summary>Whether a member is found through the object's own class or form, or one it implements, as VB6 compiles it.</summary>
+    internal bool IsBoundToOwnClass(Vb6Value receiver, VbObject obj) => receiver.DeclaredAs is { } type
+        && (type.Equals(obj.ClassName, StringComparison.OrdinalIgnoreCase) || interpreter.ProjectClassFor(type) is not null);
+
+    /// <summary>Reads a member with all its index groups but the last, which the store being made goes through (#8369).</summary>
+    internal async Task<Vb6Value> ReadButLastIndex(Vb6Value current, VB6Parser.ICS_S_MemberCallContext member,
+        IReadOnlyList<VB6Parser.ArgsCallContext?> groups, Antlr4.Runtime.ParserRuleContext ctx)
+    {
+        var later = new LaterGroups(this, [.. groups.SkipLast(1)], ctx);
+        return await IndexAll(await ResolveOneMember(current, member, ctx, later.Evaluate), await later.Values(), ctx);
+    }
+
+    /// <summary>The same for a bare name.</summary>
+    internal async Task<Vb6Value> EvaluateButLastIndex(VB6Parser.ICS_S_ProcedureOrArrayCallContext call,
+        IReadOnlyList<VB6Parser.ArgsCallContext?> groups)
+    {
+        var later = new LaterGroups(this, [.. groups.SkipLast(1)], call);
+        var first = await EvaluateCallOrElement(call, groups[0], later.Evaluate) as Vb6Value?
+            ?? throw new NotImplementedException($"storing into {call.GetText()} is not implemented (#1476)");
+        return await IndexAll(first, await later.Values(), call);
     }
 
     // `.F!Command1`: the name is looked up in what the member gives, here as at the start of a chain (measured, #8210).

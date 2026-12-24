@@ -96,6 +96,115 @@ public class FormInstanceTests
     private static Run RunFormLoad(string body, params (string Name, ModuleKind Kind, string Code)[] modules) =>
         RunForm($"Private Sub Form_Load()\n{body}\nEnd Sub\n", modules);
 
+    // An index goes to what the form's member holds (#8369). VB6's answers, native code and p-code, SP6, 2026-12-24.
+    [AvaloniaTheory]
+    [InlineData("r = Form1.V(1)", "r", "0 20")]
+    [InlineData("r = Form1.V(2)(1)", "r", "0 2")]
+    [InlineData("r = Form1.C(1)", "r", "0 one")]
+    [InlineData("r = Form1.O(1)", "r", "0 x1")]
+    [InlineData("r = Form1.B(1)", "r", "0 x1")]
+    [InlineData("r = Form1.GV(1)", "r", "0 20")]
+    [InlineData("r = Form1.FV(1)", "r", "0 20")]
+    [InlineData("r = Form1.LV(1)", "r", "0 20")]
+    [InlineData("Form1.V(1) = 5", "Form1.V(1) & \"|\" & TypeName(b(1))", "0 20|String")]
+    [InlineData("Set Form1.V(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|String")]
+    [InlineData("Form1.O(1) = 5", "Form1.V(1) & \"|\" & TypeName(b(1))", "0 20|Integer")]
+    [InlineData("Set Form1.O(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|Bag")]
+    [InlineData("Set Form1.B(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|Bag")]
+    [InlineData("Set Form1.C(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "424 Integer|String")]
+    [InlineData("Form1.GV(1) = 5", "Form1.V(1) & \"|\" & TypeName(b(1))", "0 20|String")]
+    [InlineData("Set Form1.GV(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|String")]
+    [InlineData("Form1.LV(1) = 5", "Form1.V(1) & \"|\" & TypeName(b(1))", "0 20|String")]
+    [InlineData("Set Form1.LV(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|String")]
+    [InlineData("r = f1.V(1)", "r", "0 20")]
+    [InlineData("r = f1.V(2)(1)", "r", "0 2")]
+    [InlineData("r = f1.C(1)", "r", "0 one")]
+    [InlineData("r = f1.O(1)", "r", "0 x1")]
+    [InlineData("r = f1.B(1)", "r", "0 x1")]
+    [InlineData("r = f1.GV(1)", "r", "0 20")]
+    [InlineData("r = f1.FV(1)", "r", "0 20")]
+    [InlineData("r = f1.LV(1)", "r", "0 20")]
+    [InlineData("f1.V(1) = 5", "Form1.V(1) & \"|\" & TypeName(b(1))", "0 20|String")]
+    [InlineData("Set f1.V(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|String")]
+    [InlineData("f1.O(1) = 5", "Form1.V(1) & \"|\" & TypeName(b(1))", "0 20|Integer")]
+    [InlineData("Set f1.O(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|Bag")]
+    [InlineData("Set f1.B(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|Bag")]
+    [InlineData("Set f1.C(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "424 Integer|String")]
+    [InlineData("f1.GV(1) = 5", "Form1.V(1) & \"|\" & TypeName(b(1))", "0 20|String")]
+    [InlineData("Set f1.GV(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|String")]
+    [InlineData("f1.LV(1) = 5", "Form1.V(1) & \"|\" & TypeName(b(1))", "0 20|String")]
+    [InlineData("Set f1.LV(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|String")]
+    [InlineData("Set ff.V(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "451 Integer|String")]
+    [InlineData("Set ff.O(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|Bag")]
+    [InlineData("Set ff.B(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|Bag")]
+    [InlineData("Set ff.C(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "438 Integer|String")]
+    [InlineData("Set ff.GV(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "450 Integer|String")]
+    [InlineData("Set ff.LV(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "450 Integer|String")]
+    [InlineData("Set fo.V(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "451 Integer|String")]
+    [InlineData("Set fo.O(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|Bag")]
+    [InlineData("Set fo.B(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "0 Integer|Bag")]
+    [InlineData("Set fo.C(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "438 Integer|String")]
+    [InlineData("Set fo.GV(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "450 Integer|String")]
+    [InlineData("Set fo.LV(1) = x", "TypeName(Form1.V(1)) & \"|\" & TypeName(b(1))", "450 Integer|String")]
+    public void An_index_goes_to_what_a_forms_member_holds(string statement, string shown, string expected)
+    {
+        const string bag = """
+            Private d(0 To 5) As Variant
+            Public Property Get Item(x As Variant) As Variant
+            Attribute Item.VB_UserMemId = 0
+            If IsObject(d(x)) Then Set Item = d(x) Else Item = d(x)
+            End Property
+            Public Property Let Item(x As Variant, ByVal v As Variant)
+            d(x) = v
+            End Property
+            Public Property Set Item(x As Variant, ByVal v As Variant)
+            Set d(x) = v
+            End Property
+            """;
+        var run = RunForm($$"""
+            Public V As Variant
+            Public O As Object
+            Public C As Collection
+            Public B As Bag
+            Public S As String
+            Public Property Get GV() As Variant
+            GV = V
+            End Property
+            Public Property Get GN() As Long
+            GN = 7
+            End Property
+            Public Property Get GS() As String
+            GS = "gs"
+            End Property
+            Public Function FV() As Variant
+            FV = V
+            End Function
+            Public Function FN() As Long
+            FN = 7
+            End Function
+            Public Function F1(ByVal a As Long) As Variant
+            F1 = V
+            End Function
+            Public Property Get LV() As Variant
+            LV = V
+            End Property
+            Public Property Let LV(ByVal x As Variant)
+            V = x
+            End Property
+            Private Sub Form_Load()
+            Dim f1 As Form1, ff As Form, fo As Object, h As Bag, x As Bag, r As Variant, er As Long
+            Set h = New Bag: h(1) = "x1": Set x = New Bag: Set C = New Collection: C.Add "one": Set B = h: Set O = h: V = Array(10, 20, Array(1, 2))
+            Set f1 = Me: Set ff = Me: Set fo = Me: r = "-"
+            On Error Resume Next
+            {{statement.ReplaceLineEndings("\n")}}
+            er = Err.Number: Err.Clear
+            Debug.Print er & " " & {{shown.Replace("b(1)", "h(1)")}}
+            End Sub
+            """, ("Bag", ModuleKind.ClassModule, bag));
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(expected);
+    }
+
     // VB6 SP6 native/p-code measurements: https://github.com/hexide-io/HexIDE/issues/4864
     [AvaloniaTheory]
     [InlineData("Control", "", "Set c = Text1", 0, "c Is Text1")]
