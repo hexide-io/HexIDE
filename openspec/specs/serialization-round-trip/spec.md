@@ -1346,6 +1346,22 @@ path in a localized message and write neither output ([#6973](https://github.com
 - **THEN** Make names the conflicting path and asks for a different extension
 - **AND** any existing file at that path is preserved
 
+### Requirement: A made program without its archive says which file is missing
+
+A program HexIDE makes is two files, the program and its `.dll` project archive, where VB6 made one. Started without the
+archive beside it, it SHALL say which file it needs and that the two stay together under the names they were made with, in a
+box titled with the program's name ([#8319](https://github.com/hexide-io/HexIDE/issues/8319)). The names SHALL be shown
+without control characters or characters that show nothing. A project named on the runner's command line that isn't there
+SHALL still be reported by its path.
+
+#### Scenario: Only the .exe was copied
+- **WHEN** `Book.exe` is started in a folder with no `Book.dll`
+- **THEN** a box titled `Book` says that `Book.exe` can't start because `Book.dll` isn't beside it
+
+#### Scenario: Only the .exe was renamed
+- **WHEN** `Book.exe` is renamed `Club.exe` and started beside `Book.dll`
+- **THEN** the box names `Club.dll`, and says to keep the names the files were made with
+
 ### Requirement: Interpreter archive replacement consent
 
 Interpreter Make SHALL ask before replacing an existing derived `.dll` project archive, naming that
