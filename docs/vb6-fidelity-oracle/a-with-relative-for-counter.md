@@ -431,3 +431,82 @@ loads `Form1`, passes it to `Probe(p As <type>)`, which runs the row under `On E
 **So `!Text1(0)` is the control array's element, inside `With` or after the object.** A member after it, or the
 element's default member, reaches the TextBox. `!Text1` alone is the control array, whose `TypeName` is `Object`. The
 parameter's type makes no difference: `Form`, the form's own class and `Object` alike.
+
+### An array element as the counter, outside `With` (2026-12-22, #7884, `/make`, native and p-code, SP6)
+
+**The question.** The rows above are all inside `With`. HexIDE has no rule for `For k(1) = 1 To 3` outside one. Does VB6
+take it, what may `Next` name, and does the index behave as it does inside `With`?
+
+**The probe.** Thirty projects, one shape each, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on
+the Win10 guest's console on 2026-12-22 (hexide-int). `k` is `Dim k(2) As Integer` unless a row says otherwise. Each pass
+logs the counter, and a loop would have been left after 20 passes. **The builds agreed on every row that has one column.**
+
+| The loop | Passes | After it |
+|---|---|---|
+| `For k(1) = 1 To 3`, `Next k(1)` or a bare `Next` | 1, 2, 3 | `k` is 0 4 0 |
+| the same with a module's `Long` array, a `ReDim`med array, a `ByRef` array parameter, a Variant array's element, `k%(1)`, or `k(1, 2)` of two dimensions | 1, 2, 3 | 4 |
+| `Dim k(2) As Double`, `For k(1) = 1 To 2 Step 0.5` | 1, 1.5, 2 | 2.5 |
+| `For k(1) = 1 To 3`, and the body adds 1 to `k(1)` | 1, 3 | `k` is 0 5 0 |
+| `For k(i) = 1 To 3` with `i` 1, and the first pass sets `i` to 2. `Next k(i)` or bare | `k(i)` at the top of each: 1, 1, 2, 3 | `k` is 0 1 4 |
+| `For k(1)`, closed by `Next k(2)`, by `Next k(j)` with `j` 1, or by `Next k(0 + 1)` | 1, 2, 3 | `k` is 0 4 0 |
+| inside `With h`, `For k(1) = 1 To .N`, `h.N` 3 | 1, 2, 3 | `k` is 0 4 0 |
+| a `Type`'s array field, `For c.K(1)`; an element's field, `For a(1).N`; an element's array field, `For a(1).K(2)`. The first two closed both ways | 1, 2, 3 | 4 |
+| `For k(5) = 1 To 3` under `On Error GoTo` | none: error 9 | |
+| the same under `On Error Resume Next` | one, with `Err` 9 | `Err` 9 |
+| `For Each k(1) In c`, `k` an array of Variant and `c` a Collection of 7 and 8 | 7, 8 | |
+
+| The loop | Native code | P-code |
+|---|---|---|
+| `For k(ZqF()) = 1 To 3`, `ZqF` counting its calls and returning 1. `Next k(ZqF())` or bare | 3 passes, 11 calls | 3 passes, 4 calls |
+
+| The loop | Compile error |
+|---|---|
+| `For k(1)` closed by `Next m(1)`, another array | Invalid Next control variable reference, on the `Next` |
+| `For k(0)` around `For k(1)` | For control variable already in use, on the inner `For` |
+| `v = Array(0, 0, 0)`, `For v(1)` | Variable required - can't assign to this expression |
+| `Dim k(2) As String` | Type mismatch |
+
+**What the rows show.**
+- **An element is a counter like any other,** and the index is evaluated as it is inside `With`: again at every `Next`,
+  so a counter whose index moves follows it. P-code's 4 calls are one in the header and one at each `Next`.
+- **`Next` checks only the array's name.** The index written after `Next` isn't compared with the header's, and it isn't
+  evaluated either: p-code makes 4 calls whether `Next` repeats `ZqF()` or not (discriminating: evaluating it as well
+  would make 7).
+- **Two loops can't nest on one array,** even with different elements, though `Next k(1), k(0)` names both.
+
+**Not measured:** a jagged array; a `Next` that names an element with too many or too few dimensions; a counter element
+whose array the body `ReDim`s or erases.
+
+### An array element in a `Next` list, and `Resume` at `Next` after the header failed (2026-12-23, #7884, `/make`, native and p-code, SP6)
+
+**The question.** Does `Next k(1), i` close two loops, as `Next j, i` does? And when a `For k(i)` header has failed, what does `Resume` run after a fault at its `Next`?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int), one small program for each row. `k` and `m` are `Dim k(2) As Integer`.
+
+| Loops, outer first, 1 to 2 each | Closed by | Passes, both builds |
+|---|---|---|
+| `i`, `k(1)` | `Next k(1), i` | 11 12 21 22 |
+| `k(1)`, `i` | `Next i, k(1)` | 11 12 21 22 |
+| `m(0)`, `k(1)` | `Next k(1), m(0)` | 11 12 21 22 |
+| `i`, `k(1)` | `Next k(2), i` | 11 12 21 22 |
+
+**The header fails** with `i = 5`, `On Error Resume Next` and `For k(i) = 1 To 3`, error 9. The body then sets `On Error GoTo fixit`:
+
+| The rest | p-code | Native code |
+|---|---|---|
+| the handler sets `i = 1` and `k(1) = 10`, and `Resume` | body once, handler once, `k(1)` 11 | the same |
+| the handler only sets `i = 1`, and `Resume` | body once, handler once, `k(1)` 1 | body 4 times, handler once, `k(1)` 4 |
+| no handler, and the body sets `i = 1` | body once, `k(1)` 1, `Err` still 9 | body 4 times, `k(1)` 4, `Err` 9 |
+
+- **`Resume` runs `Next` again, not the header:** the 10 was stepped to 11.
+- **In p-code the failed loop's limit is 0,** so one step past it ends the loop. Native code had kept the 3.
+- **`Dim z(2) As String` and `For z(5) = 1 To 3`** is the compile error "Type mismatch", bad index or not.
+
+**A one-line `If` can end the list with its `Else`** (four programs, the same day). Native and p-code gave the same.
+
+| Line | VB6 |
+|---|---|
+| `If True Then For i = 1 To 2: For k(1) = 1 To 2: Lg i & k(1): Next k(1), i Else: Lg "else"` | 11, 12, 21, 22 |
+| the same with a plain `j` for `k(1)` | 11, 12, 21, 22 |
+| the first with `If False`, and no colon after its `Else` | else |
+| `If True Then For k(1) = 1 To 2: Lg k(1): Next k(1) Else: Lg "else"` | 1, 2 |

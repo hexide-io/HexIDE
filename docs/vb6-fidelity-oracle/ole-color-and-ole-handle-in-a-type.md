@@ -117,3 +117,14 @@ Function's result left alone, assigned 2.6 and assigned "abc". The project has a
 - **"abc" is error 13,** but for `FONTNAME`, which holds it.
 - **A ByRef one is the same:** omitted, a `VbCompareMethod` is the Long 0.
 - **A project's own Enum of the same name comes first,** as `Enum VbDayOfWeek` did here.
+
+### stdole's names with the reference, as a field and as a variable (2026-12-23, #7583, `/make`, native and p-code, SP6)
+
+One project with the OLE Automation reference declares each name as a field of a Public Type and as a local variable (hexide-docs, on the Win10 guest). It builds, and `TypeName` says the
+same of the two:
+
+| `TypeName` | Names |
+|---|---|
+| `Long` | `OLE_COLOR`, `stdole.OLE_COLOR`, `OLE_HANDLE`, `OLE_XPOS_PIXELS`, `OLE_TRISTATE` |
+| `Boolean` | `OLE_CANCELBOOL`, `OLE_OPTEXCLUSIVE`, `OLE_ENABLEDEFAULTBOOL` |
+| `Nothing` | `StdFont`, `StdPicture`, `IFontDisp`, `Font`, `Picture` |

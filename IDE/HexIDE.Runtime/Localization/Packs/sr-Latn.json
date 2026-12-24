@@ -126,6 +126,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Izrada programa nije podržana na ovom operativnom sistemu. Koristite HexIDE na sistemu Windows, macOS ili Linux.",
     "Str.MakeProject.RuntimeNotFound": "Da biste izradili program, prvo izgradite samostalno izvršno okruženje. HexIDE je tražio u {0} i nije pronašao {1}. Uputstvo je u odeljku „Making a program“ datoteke README.",
     "Str.MakeProject.ProgramIsArchive": "{0} ne može da se izradi: projekat programa se čuva pored programa sa oznakom tipa datoteke .dll, a naziv ovog programa završava se sa .dll. Izaberite naziv sa drugom oznakom, na primer .exe.",
+    "Str.MakeProject.FilesApart": "{0} ne može da se pokrene jer {1} nije pored njega. Držite dve datoteke programa zajedno, pod nazivima sa kojima su izrađene.",
     "Str.MakeProject.Failed": "Program nije izrađen. Došlo je do greške:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE pokretač",
     "Str.ProjectLoad.ModuleFailed": "Nije moguće učitati modul {0}: {1}",

@@ -142,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Ohjelman koostamista ei tueta tässä käyttöjärjestelmässä. Käytä HexIDEä Windowsissa, macOS:ssä tai Linuxissa.",
     "Str.MakeProject.RuntimeNotFound": "Koosta ensin erillinen suoritusympäristö, jotta voit koostaa ohjelman. HexIDE etsi kansiosta {0} eikä löytänyt tiedostoja {1}. README-tiedoston kohta ”Making a program” kertoo, miten se tehdään.",
     "Str.MakeProject.ProgramIsArchive": "Ohjelmaa {0} ei voi koostaa: ohjelman projekti tallennetaan ohjelman viereen .dll-tiedostotunnisteella, ja tämän ohjelman nimi päättyy tunnisteeseen .dll. Valitse nimi, jolla on toinen tiedostotunniste, esimerkiksi .exe.",
+    "Str.MakeProject.FilesApart": "Ohjelmaa {0} ei voi käynnistää, koska tiedosto {1} ei ole sen vieressä. Pidä ohjelman kaksi tiedostoa yhdessä ja niillä nimillä, joilla ne koostettiin.",
     "Str.MakeProject.Failed": "Ohjelmaa ei koostettu. Tapahtui virhe:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE-suoritin",
     "Str.PropDesc.ImageWidth": "Kuvien leveys.",

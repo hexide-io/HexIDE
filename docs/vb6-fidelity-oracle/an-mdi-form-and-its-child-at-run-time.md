@@ -559,3 +559,79 @@ didn't change.
 
 - **None of them raised an error,** and a second unload ran in full.
 - **`Unload Form1` cancelled by `Form1` itself,** in either event, left it loaded and active.
+
+### Move on a child with odd or bad arguments (2026-12-23, #7839, `/make`, native and p-code, SP6)
+
+**The question.** Do `Move`'s argument errors on an MDI child match an ordinary form's ([A form's Move](a-forms-move.md))?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int). The two builds logged the same lines. Before each statement the child was put at 300, 300, 4500 by 3000. Every statement ran on `Form1` and on `o`, an Object holding it, with the child shown, hidden and minimized. **Hidden gave the same as shown in every row.** An error left the child where it was, with no Resize.
+
+| Statement | `Form1.` | `o.`, where it differs | Left, Top, Width by Height | Resizes | Minimized, `Form1.` | Minimized, `o.` |
+|---|---|---|---|---|---|---|
+| `Move 600` | none |  | 600, 300, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, 900` | none |  | 600, 900, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, 900, 3000, 2400` | none |  | 600, 900, 3000 by 2400 | 1 | 384 |  |
+| `Move 600, 900, -10, 2400` | 5 |  | 300, 300, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, 900, 3000, -10` | 5 |  | 300, 300, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, 900, 0, 0` | none |  | 600, 900, 2040 by 585 | 1 | 384 |  |
+| `Move 600.5, 900.5, 3000.5, 2400.5` | none |  | 600, 900, 3000 by 2400 | 1 | 384 |  |
+| `Move "600", "900"` | none |  | 600, 900, 4500 by 3000 | 0 | 384 |  |
+| `Move "x"` | 13 |  | 300, 300, 4500 by 3000 | 0 | 13 |  |
+| `Move 3E+9` | 6 |  | 300, 300, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, 900, 3E+9` | 6 |  | 300, 300, 4500 by 3000 | 0 | 384 |  |
+| `Move Null` | 94 | 13 | 300, 300, 4500 by 3000 | 0 | 94 | 13 |
+| `Move 600, Null` | 13 |  | 300, 300, 4500 by 3000 | 0 | -2147352571 | 13 |
+| `Move Empty` | none |  | 0, 300, 4500 by 3000 | 0 | 384 |  |
+| `Move True, 900` | none |  | -1, 900, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, , 3000` | 448 |  | 300, 300, 4500 by 3000 | 0 | -2147352572 | 448 |
+| `Move 600, 900, , 2400` | 448 |  | 300, 300, 4500 by 3000 | 0 | -2147352572 | 448 |
+| `Move -600, -900` | none |  | -600, -900, 4500 by 3000 | 0 | 384 |  |
+| `Move 600, 900, 4500, 3000` | none |  | 600, 900, 4500 by 3000 | 0 | 384 |  |
+| `Move Left:=600, Top:=900` | none |  | 600, 900, 4500 by 3000 | 0 | 384 |  |
+| `Left = Null` | 94 |  | 300, 300, 4500 by 3000 | 0 | 94 |  |
+| `Width = -10` | 380 |  | 300, 300, 4500 by 3000 | 0 | 384 |  |
+| `Left = 3E+9` | 6 |  | 300, 300, 4500 by 3000 | 0 | 6 |  |
+| `Left = "x"` | 13 |  | 300, 300, 4500 by 3000 | 0 | 13 |  |
+
+Through the Object, `o.Move` with nothing and with five arguments are both error 450, minimized too.
+
+Built alone, `Form1.Move`, `Form1.Move , 900` and `Form1.Move Width:=3000` are the compile error "Argument not optional", and `Form1.Move 1, 2, 3, 4, 5` is "Wrong number of arguments or invalid property assignment".
+
+- **The errors are an ordinary form's:** 5 for a negative size, 6 past a Long, 13 and 94 for a wrong type, 448 for a gap.
+- **`Move Null` is 94 on `Form1` and 13 through an Object.**
+- **Minimized, a wrong type comes before 384, and a bad size or a value past a Long doesn't.** `Left = 3E+9` is 6 even so.
+- **Minimized and early-bound, `Move 600, Null` and the two with a gap give raw numbers,** -2147352571 and -2147352572, with 384's text left over from before. Through an Object they are 13 and 448.
+
+## An MDI child of each BorderStyle, sized from code (2026-12-23, #7839, `/make`, native and p-code, SP6)
+
+**The question.** Does an MDI child with a fixed border, or none, have the sizable one's frame and smallest size? When does a size count as changed, and when does a child bring scroll bars?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int). The two builds logged the same lines. An MDI form with a scale of 8940 by 5940, and six children, one of each `BorderStyle`, each saved with `ClientWidth` 4500 and `ClientHeight` 3000.
+
+| Statement | None (0) | Fixed (1, 3 and 4) | Sizable (2) | Sizable ToolWindow (5) |
+|---|---|---|---|---|
+| as shown | 4500 x 3000, scale 4500 x 3000, Resize | 4590 x 3435, scale 4500 x 3000, Resize | 6990 x 3990, scale 6750 x 3405, Resize | 6990 x 3990, scale 6750 x 3405, Resize |
+| `Width = 3000` | 3000 x 3000, scale 3000 x 3000, Resize | 3000 x 3435, scale 2910 x 3000, Resize | 3000 x 3990, scale 2760 x 3405, Resize | 3000 x 3990, scale 2760 x 3405, Resize |
+| `Height = 2400` | 3000 x 2400, scale 3000 x 2400, Resize | 3000 x 2400, scale 2910 x 1965, Resize | 3000 x 2400, scale 2760 x 1815, Resize | 3000 x 2400, scale 2760 x 1815, Resize |
+| `Width = 100` | 100 x 2400, scale 105 x 2400, Resize | 100 x 2400, scale 15 x 1965, Resize | 2040 x 2400, scale 1800 x 1815, Resize | 630 x 2400, scale 390 x 1815, Resize |
+| `Height = 100` | 100 x 100, scale 105 x 105, Resize | 100 x 100, scale 15 x 0, Resize | 2040 x 585, scale 1800 x 0, Resize | 630 x 585, scale 390 x 0, Resize |
+| `Move 0, 0, 3000, 2400` | 3000 x 2400, scale 3000 x 2400, Resize | 3000 x 2400, scale 2910 x 1965, Resize | 3000 x 2400, scale 2760 x 1815, Resize | 3000 x 2400, scale 2760 x 1815, Resize |
+| `Move 0, 0, 100, 100` | 100 x 100, scale 105 x 105, Resize | 100 x 100, scale 15 x 0, Resize | 2040 x 585, scale 1800 x 0, Resize | 630 x 585, scale 390 x 0, Resize |
+| `Move 0, 0, 0, 0` | 0 x 0, scale 0 x 0, Resize | 0 x 0, scale 0 x 0, Resize | 2040 x 585, scale 1800 x 0 | 630 x 585, scale 390 x 0 |
+| `Move 0, 0, 2620, 1905` | 2620 x 1905, scale 2625 x 1905, Resize | 2620 x 1905, scale 2535 x 1470, Resize | 2620 x 1905, scale 2385 x 1320, Resize | 2620 x 1905, scale 2385 x 1320, Resize |
+| `Move 0, 0, 2627, 1907` | 2627 x 1907, scale 2625 x 1905 | 2627 x 1907, scale 2535 x 1470 | 2627 x 1907, scale 2385 x 1320 | 2627 x 1907, scale 2385 x 1320 |
+| hidden, Move 0, 0, 100, 100 | 100 x 100, scale 105 x 105, Resize | 100 x 100, scale 15 x 0, Resize | 2040 x 585, scale 1800 x 0, Resize | 630 x 585, scale 390 x 0, Resize |
+| hidden, Move 0, 0, 3000, 2400 | 3000 x 2400, scale 3000 x 2400, Resize | 3000 x 2400, scale 2910 x 1965, Resize | 3000 x 2400, scale 2760 x 1815, Resize | 3000 x 2400, scale 2760 x 1815, Resize |
+
+- **The frame** adds nothing with no border, 90 by 435 twips with a fixed one, and 240 by 585 with a sizable one.
+- **Only the sizable ones open at the MDI form's size.** The others keep the size they were saved with.
+- **Only the sizable ones have a smallest size:** 2040 by 585, and 630 by 585 for the tool window.
+- **A size counts in whole pixels.** 2627 by 1907 after 2620 by 1905 read back as assigned, and raised no Resize. `Width = Width`, `Height = Height` and a Move to the place and size it has raised none on any of the six.
+
+**A child that just fits.** `Move 0, 0, MDIForm1.ScaleWidth, MDIForm1.ScaleHeight` brought no scroll bar, nor did a width 7 twips greater. 8 twips greater did, and so did a `Left` of -8, where -7 didn't. The MDI form's scale changed only after the next `DoEvents`.
+
+**An MDI form saved with a client of 9010 by 6010 twips** read a scale of 8955 by 5955, so its client was 601 by 401 pixels. Its sizable children opened at 7005 by 4005, with a scale of 6765 by 3420, and the just-fits rows gave the same as above.
+
+**Null in `Move`:** as a second, third or fourth argument it's error 13, early-bound and through an Object, shown and minimized. As the first it's 94 early-bound, and 13 through an Object.
+
+**Measured, but no rule I'd defend:** each child was shown, hidden and unloaded before the next, and the six opened at 0, 780, 1560, 0, 780 and 1560, two steps of the usual 390 apart.

@@ -5322,7 +5322,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // other has already ruled the selector out.
             var low = ForSelector(value, from, caseTo);
             var high = ForSelector(value, to, caseTo);
-            return CompareCase(value, low, text) is >= 0 && CompareCase(value, high, text) is <= 0;
+            // `Case True To 255` holds every Byte, though `Case Is >= True` doesn't (measured, p-code).
+            return (IsByteBesideTrue(value, from) || CompareCase(value, low, text) is >= 0) && CompareCase(value, high, text) is <= 0;
         }
         throw new NotImplementedException($"Unepexected Select-Case");
     }
@@ -5410,17 +5411,24 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private static int? CompareCase(Vb6Value selector, Vb6Value prepared, bool text) =>
         HasFixedScalarType(selector) ? selector.TryCompareTo(prepared, text) : CompareAsVariants(selector, prepared, text);
 
+    // A typed Byte against a Boolean True that isn't a Variant's. No Byte is equal to it, 255 included, though True is 255 to
+    // `Case 0 To True` and `Case Is < True`, and a Variant's True is 255 to every test (measured, p-code).
+    private static bool IsByteBesideTrue(Vb6Value selector, Vb6Value caseValue) =>
+        selector.HasFixedType && selector.Type == Vb6Value.ValueType.Byte && caseValue is { Value: true, HeldAsVariant: false };
+
     /// <summary>Whether an equality Case, <c>Case x</c> or <c>Case Is = x</c>, matches the selector.</summary>
     private static bool CaseMatches(Vb6Value selector, Vb6Value caseValue, ParserRuleContext ctx, bool text) =>
-        Ruled(selector, caseValue)
+        !IsByteBesideTrue(selector, caseValue) && (Ruled(selector, caseValue)
             ? CompareCase(selector, ForSelector(selector, caseValue, ctx), text) is 0
-            : MainCaseMatches(selector, caseValue, ctx, text);
+            : MainCaseMatches(selector, caseValue, ctx, text));
 
     /// <summary><c>Case Is &lt;&gt; x</c>. Null differs from nothing (measured: a Null selector is not <c>Is &lt;&gt; 1</c>).
     /// An object, array or UDT against a Variant selector is compared for identity, as it was before any of this was
     /// measured.</summary>
     private static bool CaseDiffers(Vb6Value selector, Vb6Value caseValue, ParserRuleContext ctx, bool text)
     {
+        if (IsByteBesideTrue(selector, caseValue))
+            return true;
         if (!Ruled(selector, caseValue))
             return !MainCaseMatches(selector, caseValue, ctx, text);
         if (!HasFixedScalarType(selector) && (KindOf(selector) == CaseKind.Other || KindOf(caseValue) == CaseKind.Other))
@@ -5460,8 +5468,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             if (c == CaseKind.Text)
                 return CompareText(TextOf(selector), (string)caseValue.Value!, text);
+            // Beside a Byte, True is 255, its bits, as it is to the comparison operators (measured).
             if (s != CaseKind.Text)
-                return NumberOf(selector).CompareTo(NumberOf(caseValue));
+                return (caseValue.Type == Vb6Value.ValueType.Byte && selector.Value is true ? byte.MaxValue : NumberOf(selector))
+                    .CompareTo(selector.Type == Vb6Value.ValueType.Byte && caseValue.Value is true ? byte.MaxValue : NumberOf(caseValue));
             var read = caseValue.Type == Vb6Value.ValueType.Boolean
                 ? TryRead(() => VB6BuiltIns.CBool(selector))
                 : TryRead(() => new Vb6Value(VB6BuiltIns.ToNum(selector)));

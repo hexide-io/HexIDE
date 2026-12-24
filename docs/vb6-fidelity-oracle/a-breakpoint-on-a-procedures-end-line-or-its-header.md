@@ -83,3 +83,97 @@ aren't statements. So neither can pause:
 - The `End Sub` breakpoint is #2172, found on a live run.
 - A breakpoint on a declaration line is accepted and, going by the code, never hit either.
 - A step from the last statement goes straight to the caller (debugger divergence D20).
+
+## The lines that close a block, or divide it (2026-12-24, IDE, SP6)
+
+**The question.** Does the VB6 IDE stop on `Next`, `Loop`, `Wend`, `Else`, `ElseIf`, `Case`, `End If`, `End Select` and `End With`, for F8 and for a breakpoint?
+
+**The probe.** VB6.EXE's IDE on Win10-C, driven with keys in the console session. One program with every kind of block. At each stop the line under the caret was copied as text, so each line ends in
+its own number. One case pressed F8 fifty-two times. The other set a breakpoint with F9 on all 17 closing and dividing lines, and pressed F5 at each pause. This is IDE behaviour, so there's no
+native or p-code build to compare.
+
+```vb
+Option Explicit
+Sub Main() 'L2
+    Dim i As Integer, n As Integer, c As New Collection, v As Variant 'L3
+    c.Add 1 'L4
+    For i = 1 To 2 'L5
+        n = n + 1 'L6
+    Next i 'L7
+    For Each v In c 'L8
+        n = n + 10 'L9
+    Next v 'L10
+    Do While n < 14 'L11
+        n = n + 1 'L12
+    Loop 'L13
+    Do 'L14
+        n = n + 1 'L15
+    Loop Until n > 14 'L16
+    While n < 16 'L17
+        n = n + 1 'L18
+    Wend 'L19
+    If n = 16 Then 'L20
+        n = 20 'L21
+    ElseIf n = 7 Then 'L22
+        n = 8 'L23
+    Else 'L24
+        n = 9 'L25
+    End If 'L26
+    If n = 0 Then 'L27
+        n = 1 'L28
+    ElseIf n = 20 Then 'L29
+        n = 30 'L30
+    End If 'L31
+    If n = 0 Then 'L32
+        n = 1 'L33
+    Else 'L34
+        n = 40 'L35
+    End If 'L36
+    Select Case n 'L37
+        Case 1 'L38
+            n = 2 'L39
+        Case 40 'L40
+            n = 50 'L41
+        Case Else 'L42
+            n = 3 'L43
+    End Select 'L44
+    With c 'L45
+        n = .Count 'L46
+    End With 'L47
+    If n = 1 Then n = 60 Else n = 61 'L48
+    n = 70 'L49
+End Sub 'L50
+```
+
+**F8 stopped on these lines, in this order:**
+
+> 2, 4, 5, 6, **7**, 6, **7**, 8, 9, **10**, 11, 12, **13**, 11, 12, **13**, 11, 14, 15, **16**, 17, 18, **19**, 17, 20, 21, **26**, 27, **29**, 30, **31**, 32, **34**, 35, **36**, 37, **38**, **40**, 41, **44**, 45, 46, **47**, 48, 48, 49, 50
+
+**The breakpoints paused at** 7, 7, 10, 13, 13, 16, 19, 26, 29, 31, 34, 36, 38, 40, 44 and 47: each of those lines, each time F8 would stop there. Lines 22, 24 and 42 weren't reached.
+
+- **Every closing line is a stop,** `Loop Until` included, and so is `Do` by itself.
+- **After `Next` it goes to the first line of the loop's body,** not to the `For`. After `Loop` and `Wend` it goes back to the `Do While` or `While`, once more when that ends the loop.
+- **A taken branch ends at `End If`,** without stopping on the `ElseIf` or `Else` after it. Not taken, it stops on each `ElseIf` it tries, and on the `Else`.
+- **`Select Case` stops on each `Case` it tries,** and then at `End Select`.
+- **A one-line `If` is two stops,** one for the test and one for the part that runs.
+- **F9 is taken on all 17,** with no message.
+
+**In HexIDE** none of the 17 breakpoints paused: the program ran to its end. A step passes over those lines too.
+
+## Ctrl+Break in a loop with nothing in it (2026-12-24, IDE, SP6)
+
+**The question.** A `Do` and a `Loop` with nothing between them run for ever. Does Ctrl+Break stop them, and on which line?
+
+**The probe.** VB6.EXE's IDE on Win10-B, driven with keys in the console session: F5, 1.5 seconds, Ctrl+Break, and a picture. One run. This is IDE behaviour, so there's no native or p-code build
+to compare.
+
+```vb
+Sub Main()
+    Dim i As Long
+    i = 1
+    Do
+    Loop
+End Sub
+```
+
+**It stopped, in break mode, with the arrow on `Loop`.** The arrow wasn't seen on `Do`, but one run can't say that it never is.

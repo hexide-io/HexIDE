@@ -517,8 +517,9 @@ renamed as usual: its uses in the code change, and the designer lines that set `
 
 **`textDocument/formatting`**
 
-`Shift+Alt+F` formats the document; `Ctrl+S` requests formatting before writing, giving VB6-style case
-correction on every save. If the server is not running the save proceeds unformatted.
+`Shift+Alt+F` formats the document. With **Format on Save** turned on (Tools > Options > Editor > General; it's
+off by default), `Ctrl+S` requests formatting before writing too. If the server isn't running, the save goes ahead
+unformatted.
 
 **What works:** 123 keywords normalised to PascalCase; 4-space block indentation across every VB6 block
 construct; `Else`/`ElseIf`/`Case` dedent then re-indent; string literals and comments never touched; an

@@ -126,6 +126,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Šioje operacinėje sistemoje programos kūrimas nepalaikomas. Naudokite HexIDE sistemoje Windows, macOS arba Linux.",
     "Str.MakeProject.RuntimeNotFound": "Norėdami sukurti programą, pirmiausia sukompiliuokite atskirą vykdymo aplinką. HexIDE ieškojo kataloge {0} ir nerado {1}. Instrukcijos pateiktos README dalyje „Making a program“.",
     "Str.MakeProject.ProgramIsArchive": "Nepavyko sukurti {0}: programos projektas įrašomas šalia programos su plėtiniu .dll, o šios programos pavadinimas baigiasi plėtiniu .dll. Pasirinkite pavadinimą su kitu plėtiniu, pavyzdžiui, .exe.",
+    "Str.MakeProject.FilesApart": "Nepavyko paleisti {0}, nes šalia nėra {1}. Laikykite abu programos failus kartu, tais pavadinimais, kuriais jie buvo sukurti.",
     "Str.MakeProject.Failed": "Programa nesukurta. Įvyko klaida:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE vykdyklė",
     "Str.ProjectLoad.ModuleFailed": "Nepavyko įkelti modulio {0}: {1}",
