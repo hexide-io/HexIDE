@@ -10,19 +10,20 @@
         <KeyBinding Gesture="Delete" Command="{CompiledBinding DeleteWatchCommand}" />
     </UserControl.KeyBindings>
 
-    <!-- Column-header strip over the tree. Value/Type/Context are docked right at fixed widths (header + every row
-         template) so they line up regardless of the tree's indent depth — the Locals-window pattern. -->
+    <!-- Column-header strip over the tree. Value/Type/Context are docked right at the header's widths in every row
+         template, so they line up regardless of the tree's indent depth, the Locals-window pattern. Expression and Value
+         share what Type and Context leave, so a value that is a sentence can be read (#8397). -->
     <Grid RowDefinitions="Auto,*">
-        <DockPanel Background="{DynamicResource DockTitleBarBrush}">
-            <TextBlock DockPanel.Dock="Right" Width="90" Padding="4,2"
-                       FontWeight="Bold" Text="{DynamicResource Str.Tool.Watches.Column.Context}" />
-            <TextBlock DockPanel.Dock="Right" Width="90" Padding="4,2"
-                       FontWeight="Bold" Text="{DynamicResource Str.Tool.Watches.Column.Type}" />
-            <TextBlock DockPanel.Dock="Right" Width="90" Padding="4,2"
-                       FontWeight="Bold" Text="{DynamicResource Str.Tool.Watches.Column.Value}" />
+        <Grid ColumnDefinitions="*,*,90,90" Background="{DynamicResource DockTitleBarBrush}">
             <TextBlock Padding="4,2" FontWeight="Bold"
                        Text="{DynamicResource Str.Tool.Watches.Column.Expression}" />
-        </DockPanel>
+            <TextBlock x:Name="ValueHeader" Grid.Column="1" Padding="4,2" FontWeight="Bold"
+                       Text="{DynamicResource Str.Tool.Watches.Column.Value}" />
+            <TextBlock Grid.Column="2" Padding="4,2" FontWeight="Bold"
+                       Text="{DynamicResource Str.Tool.Watches.Column.Type}" />
+            <TextBlock Grid.Column="3" Padding="4,2" FontWeight="Bold"
+                       Text="{DynamicResource Str.Tool.Watches.Column.Context}" />
+        </Grid>
 
         <TreeView Grid.Row="1" ItemsSource="{CompiledBinding Rows}"
                   SelectedItem="{CompiledBinding SelectedItem, Mode=TwoWay}">
@@ -52,7 +53,7 @@
                                    TextTrimming="CharacterEllipsis" Text="{CompiledBinding Context}" />
                         <TextBlock DockPanel.Dock="Right" Width="90" Padding="4,0"
                                    TextTrimming="CharacterEllipsis" Text="{CompiledBinding TypeName}" />
-                        <TextBlock DockPanel.Dock="Right" Width="90" Padding="4,0"
+                        <TextBlock DockPanel.Dock="Right" Width="{CompiledBinding #ValueHeader.Bounds.Width}" Padding="4,0"
                                    TextTrimming="CharacterEllipsis" Text="{CompiledBinding Value}" ToolTip.Tip="{CompiledBinding Value}" />
                         <TextBlock Padding="4,0" TextTrimming="CharacterEllipsis"
                                    Text="{CompiledBinding Expression}" />
@@ -64,7 +65,7 @@
                         <TextBlock DockPanel.Dock="Right" Width="90" Padding="4,0" Text="" />
                         <TextBlock DockPanel.Dock="Right" Width="90" Padding="4,0"
                                    TextTrimming="CharacterEllipsis" Text="{CompiledBinding TypeName}" />
-                        <TextBlock DockPanel.Dock="Right" Width="90" Padding="4,0"
+                        <TextBlock DockPanel.Dock="Right" Width="{CompiledBinding #ValueHeader.Bounds.Width}" Padding="4,0"
                                    TextTrimming="CharacterEllipsis" Text="{CompiledBinding Value}" />
                         <TextBlock Padding="4,0" TextTrimming="CharacterEllipsis"
                                    Text="{CompiledBinding Expression}" />
