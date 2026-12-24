@@ -168,9 +168,6 @@ internal static class ListMembers
         }
         if (control is VBComboBox combo && member.Equals("Text", StringComparison.OrdinalIgnoreCase))
         {
-            // Type mismatch, where the list's own members take Null as 94 (measured), at every Style.
-            if (value.IsNull)
-                throw new VBRunTimeException(VBStandardError.TypeMismatch);
             if (combo.IsDropdownList)
                 combo.SetListTextFromCode(Text(value));
             else
@@ -206,7 +203,7 @@ internal static class ListMembers
     {
         var list = (SelectingItemsControl)control;
         var index = Index(indexes, "List");
-        var text = Text(value);
+        var text = Text(lateBound ? VB6ControlMembers.LateBoundText(value, isString: true) : value);
         if (index > list.ItemCount)
             throw new VBRunTimeException(VBStandardError.InvalidPropertyArrayIndex);
         if (index < -1)
@@ -264,10 +261,12 @@ internal static class ListMembers
     /// <c>Selected(i) = b</c>: True selects item i, and False clears it. Click comes only when that changes something.
     /// The index and the value are converted first, as arguments are, and the range is checked after.
     /// </summary>
-    public static void WriteSelected(VBListBox list, IReadOnlyList<Vb6Value> indexes, Vb6Value value)
+    public static void WriteSelected(VBListBox list, IReadOnlyList<Vb6Value> indexes, Vb6Value value, bool lateBound)
     {
         var index = Index(indexes, "Selected");
-        // "True" and any non-zero number are True, Null is 94 and "x" 13 (measured).
+        // "True" and any non-zero number are True, Null is 94, or 13 through an object, and "x" 13 (measured, #8211).
+        if (lateBound && value.IsNull)
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
         var selected = (bool)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value!;
         if (index < 0 || index >= list.ItemCount)
             throw new VBRunTimeException(VBStandardError.InvalidPropertyArrayIndex);

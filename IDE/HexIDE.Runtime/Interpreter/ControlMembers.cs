@@ -316,7 +316,7 @@ internal static class ControlMembers
             }
             if (control is VBListBox list && memberIdentifier.Equals("Selected", StringComparison.OrdinalIgnoreCase))
             {
-                ListMembers.WriteSelected(list, args, value);
+                ListMembers.WriteSelected(list, args, value, IsLateBoundListReference(variable));
                 return true;
             }
         }

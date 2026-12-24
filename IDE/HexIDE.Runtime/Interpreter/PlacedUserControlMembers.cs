@@ -34,7 +34,9 @@ internal static class PlacedUserControlMembers
             return receiver;
 
         VBProps.RefuseIfRemoved((VBUserControl)receiver.Value!);
-        return Vb6Value.NewObject(instance);
+        // Reached through an object, it takes a value as one does (measured, #8211).
+        var own = Vb6Value.NewObject(instance);
+        return ExpressionExecutor.IsLateBoundMemberRead(receiver) ? own.AsVariant() : own;
     }
 
     internal static void RefuseUnexposedMember(Vb6Value reference, VbObject instance, ModuleInfo caller,

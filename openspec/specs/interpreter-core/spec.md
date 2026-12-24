@@ -1713,6 +1713,42 @@ for Null in any property. Early binding SHALL store "True" and "False", and rais
 - **WHEN** a program runs `o.Tag = Null`, then `Command1.Tag = Null`
 - **THEN** the first raises 13 and the second 94, and Tag keeps its value
 
+#### Scenario: A list's AddItem
+- **WHEN** a program runs `o.AddItem True` with `o As Object` holding `List1`, then `List1.AddItem True`
+- **THEN** the items added are "-1" and "True", and `o.AddItem Null` raises 13
+
+#### Scenario: Move given Null
+- **WHEN** a program runs `Label1.Move Null` and `Label1.Move 200, Null`, and both through an Object
+- **THEN** the first raises 94 and the other three 13, and nothing moves
+
+### Requirement: A value given to a class's member through an object SHALL be converted as COM converts it
+A `Public` variable, a `Property Let` and a `ByVal` argument of a class, a form's own code or a UserControl, reached through Object,
+Variant or CallByName, SHALL raise 13 for Null where the declared type can't hold it, and SHALL take text for a Date as a date only, not
+as a number, raising 13 otherwise and 6 for a number past the Date range (#8211,
+[measurements](../../../docs/vb6-fidelity-oracle/true-null-and-a-date-into-a-member-through-an-object.md)). A Boolean SHALL stay "True" or "False" in their Strings. Through the class's own
+type, and in the class's own calls, a value SHALL convert as a store does. An argument passed `ByRef` is converted here, where VB6 raises 13.
+
+#### Scenario: Null into a String variable of a class
+- **GIVEN** `k As K1`, `o As Object` holding the same object, and `Public S As String` in K1
+- **WHEN** a program runs `o.S = Null`, then `k.S = Null`
+- **THEN** the first raises 13 and the second 94, and S keeps its value
+
+#### Scenario: A class calling itself
+- **WHEN** a program calls a method through an Object, and that method passes Null to another of its class's methods, by name or through `Me`
+- **THEN** the inner call raises 94
+
+#### Scenario: A number as text
+- **WHEN** `o.T = "7"` runs, with `Public T As Date`
+- **THEN** 13 is raised, where `k.T = "7"` stores 6 January 1900
+
+### Requirement: Clearing a CommandButton's Value SHALL do nothing
+Storing False, or a value that converts to it, in a CommandButton's `Value` SHALL raise nothing and no event, and `Value` SHALL read False
+after any store (#8000, the same measurements).
+
+#### Scenario: Value set to False
+- **WHEN** a program runs `Command1.Value = False`
+- **THEN** no error is raised, `Command1_Click` doesn't run, and the program goes on
+
 ### Requirement: Class member dispatch SHALL respect Private and Friend visibility
 Statement calls, explicit `Call` and expression reads of ordinary class procedures and property getters SHALL
 check visibility as the statement executes. The rules follow the [SP6 native and p-code measurements](../../../docs/vb6-fidelity-oracle/a-classs-private-and-friend-members-called-from-outside.md) for #6826.

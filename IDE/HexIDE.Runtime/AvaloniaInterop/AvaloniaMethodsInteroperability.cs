@@ -193,6 +193,15 @@ public static class AvaloniaMethodsInteroperability
         if (c is ItemsControl extensionList && ListMembers.IsList(c) && ListMembers.IsExtension(c, method))
             return ListMembers.CallExtension(extensionList, method, args);
 
+        // Through an object, AddItem's text is converted as a String property's is, and Null is 13 (measured, #8211).
+        if (args.Count > 0 && receiver is { } reached && ExpressionExecutor.IsLateBoundMemberRead(reached))
+        {
+            if (ListMembers.IsList(c) && method.Equals("AddItem", StringComparison.OrdinalIgnoreCase))
+                args = [VB6ControlMembers.LateBoundText(args[0], isString: true), .. args.Skip(1)];
+            else if (args[0].IsNull && method.Equals("Move", StringComparison.OrdinalIgnoreCase))
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        }
+
         if (ResolveMethod(c, method) is { } resolved
             && (!method.Equals("SetFocus", StringComparison.OrdinalIgnoreCase) || args.Count == 0))
             return resolved.Invoke(c, args);
@@ -367,8 +376,9 @@ public static class AvaloniaMethodsInteroperability
             throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
     }
 
+    // Null is 94 as Left, by the form's own name, and 13 as any other (measured, #8211).
     private static double FormMoveTwips(int index, Vb6Value value) =>
-        AvaloniaInteroperability.ConvertForAssignment(MoveOrder[index], value) is double twips
+        (index == 0 || !value.IsNull) && AvaloniaInteroperability.ConvertForAssignment(MoveOrder[index], value) is double twips
             ? twips : throw new VBRunTimeException(VBStandardError.TypeMismatch);
 
     private static void CheckFormMoveSize(int index, double twips)
