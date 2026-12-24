@@ -158,11 +158,12 @@ internal static class VbAutoCloseProvider
     }
 
     /// <summary>
-    /// Whether the closing line at <paramref name="lineIndex"/> closes the same block as <paramref name="added"/>, a closing statement
-    /// further down: with this one there, no block of its kind is left open for that one to close.
+    /// Whether the closing line at <paramref name="lineIndex"/> makes <paramref name="added"/>, a closing statement below it, one too
+    /// many: with this one there, more of its kind are left than there are blocks for them to close.
     /// </summary>
-    public static bool ClosesTheBlockOf(string added, Func<int, string> getLine, int lineIndex) =>
-        ClosingLine(getLine(lineIndex)) is { } typed && typed.Closer == added && OpenBlocks(added, getLine, lineIndex) == 0;
+    public static bool ClosesTheBlockOf(string added, Func<int, string> getLine, int lineCount, int lineIndex) =>
+        ClosingLine(getLine(lineIndex)) is { } typed && typed.Closer == added
+        && ClosersLeft(added, getLine, lineCount, lineIndex + 1) > OpenBlocks(added, getLine, lineIndex);
 
     /// <summary>How many blocks that <paramref name="closer"/> closes are still open after a line, in its procedure.</summary>
     private static int OpenBlocks(string closer, Func<int, string> getLine, int lineIndex)
@@ -201,9 +202,14 @@ internal static class VbAutoCloseProvider
         if (GetIndentation(getLine(closerIndex)).Length >= GetIndentation(getLine(openerIndex)).Length
             || OpenBlocks(closer, getLine, openerIndex - 1) is not (> 0 and var around))
             return false;
+        return ClosersLeft(closer, getLine, lineCount, closerIndex) <= around;
+    }
 
+    /// <summary>How many blocks the closing lines from here on close, in the same procedure, that aren't opened from here on.</summary>
+    private static int ClosersLeft(string closer, Func<int, string> getLine, int lineCount, int from)
+    {
         int left = 0, nested = 0;
-        for (var i = closerIndex; i < lineCount; i++)
+        for (var i = from; i < lineCount; i++)
         {
             while (i + 1 < lineCount && IsContinuationLine(getLine(i)))
                 i++;
@@ -226,7 +232,7 @@ internal static class VbAutoCloseProvider
                     break;
             }
         }
-        return left <= around;
+        return left;
     }
 
     // ── Logical line helpers ─────────────────────────────────────────────────

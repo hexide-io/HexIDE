@@ -2644,7 +2644,7 @@ public partial class CodeEditorView : UserControl
             var line = doc.GetLineByNumber(index + 1);
             return doc.GetText(line.Offset, line.Length);
         }
-        return VbAutoCloseProvider.ClosesTheBlockOf(Line(below.LineNumber - 1).Trim(), Line, typed.LineNumber - 1) ? below : null;
+        return VbAutoCloseProvider.ClosesTheBlockOf(Line(below.LineNumber - 1).Trim(), Line, doc.LineCount, typed.LineNumber - 1) ? below : null;
     }
 
     private void InsertNewlineWithIndent(TextDocument doc, int caretOffset, string currentLineText, string newline)

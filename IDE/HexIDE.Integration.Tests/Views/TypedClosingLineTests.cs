@@ -124,6 +124,33 @@ public class TypedClosingLineTests : IDisposable
             """.ReplaceLineEndings("\n"));
     }
 
+    [AvaloniaFact]
+    public void Blocks_inside_blocks_of_their_kind_come_out_right()
+    {
+        var editor = Empty();
+
+        Type(editor, "Sub Go()", "For i = 1 To 3", "If i > 1 Then", "If i > 2 Then", "n = 2", "End If", "n = 1", "End If", "For j = 1 To 3",
+            "For k = 1 To 3", "n = 3", "Next k", "Next j", "Next i", "End Sub");
+
+        Text(editor).TrimEnd('\n').Should().EndWith("""
+            Sub Go()
+                For i = 1 To 3
+                    If i > 1 Then
+                        If i > 2 Then
+                            n = 2
+                        End If
+                        n = 1
+                    End If
+                    For j = 1 To 3
+                        For k = 1 To 3
+                            n = 3
+                        Next k
+                    Next j
+                Next i
+            End Sub
+            """.ReplaceLineEndings("\n"));
+    }
+
     [AvaloniaTheory]
     [InlineData("If a Then", "End If")]
     [InlineData("If a Then", "end  if")]
