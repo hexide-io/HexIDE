@@ -215,22 +215,24 @@ public class FormDeserializer
         IReadOnlyDictionary<int, byte[]>? frxBlobs,
         IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool normalizeTabIndexes,
         Vb6TextEncoding? companionEncoding = null)
-        => Parse(source, errorSink) is { } parsed
+        => Parse(source, errorSink, extraComponents) is { } parsed
             ? Deserialize(owner, parsed, source, errorSink, frxBlobs, extraComponents, normalizeTabIndexes,
                 companionEncoding: companionEncoding)
             : null;
 
-    internal sealed record ParsedForm(VBSerializedComponent Root, string RootType, string Code, List<string> HeaderLines, string DesignerText);
+    internal sealed record ParsedForm(VBSerializedComponent Root, string RootType, string Code, List<string> HeaderLines, string DesignerText,
+        List<(string Type, string Property, string Control, int Line, string? AfterText)> ProjectControlTexts);
 
-    internal static ParsedForm? Parse(string source, IDeserializeErrorSink errorSink)
+    internal static ParsedForm? Parse(string source, IDeserializeErrorSink errorSink,
+        IReadOnlyDictionary<string, ComponentBaseClass>? projectControls = null)
     {
         VBSerializedComponent rootComponent;
         string code;
         List<string> headerLines;
         string designerText;
+        var vb = new VbFrmFormatDeserializer { ProjectControls = projectControls };
         try
         {
-            var vb = new VbFrmFormatDeserializer();
             (rootComponent, code) = vb.Deserialize(source);
             headerLines = vb.HeaderLines;
             designerText = vb.DesignerText;
@@ -249,7 +251,9 @@ public class FormDeserializer
             errorSink.LogError("Str.ProjectLoad.InvalidForm", "This is not a valid form file");
             return null;
         }
-        return new ParsedForm(rootComponent, rootType, code, headerLines, designerText);
+        foreach (var (property, block) in vb.RecoveredBagTexts)
+            errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.", property, block);
+        return new ParsedForm(rootComponent, rootType, code, headerLines, designerText, vb.ProjectControlTexts);
     }
 
     internal FormDefinition? Deserialize(ProjectDefinition owner, ParsedForm parsed, string source, IDeserializeErrorSink errorSink,
@@ -257,7 +261,15 @@ public class FormDeserializer
         bool normalizeTabIndexes = true, UserControlExpansion.Limits? expansionLimits = null,
         Vb6TextEncoding? companionEncoding = null)
     {
-        var (rootComponent, rootType, code, headerLines, designerText) = parsed;
+        var (rootComponent, rootType, code, headerLines, designerText, projectControlTexts) = parsed;
+
+        // A .ctl is parsed for its dependencies before the existing load order builds their classes.
+        foreach (var text in projectControlTexts)
+            if (VbFrmFormatDeserializer.ProjectControlTextError(extraComponents, text) is { } error)
+            {
+                errorSink.LogError("Str.ProjectLoad.ParseFailed", "Failed to parse form file: {0}", error.Message);
+                return null;
+            }
 
         // VB6's 4.00 form upgrade preserves UseZOrder (#5274; file-format fidelity oracle, Q11).
         using var sourceLines = new System.IO.StringReader(source);
@@ -1638,7 +1650,7 @@ public class FormDeserializer
             else if (propertyDepth == 0 && line.StartsWith("End", StringComparison.Ordinal) && controls.Count > 0)
                 controls.Pop();
 
-            if (FrxDeserializer.Citation(raw) is { } citation && frxBlobs?.ContainsKey(citation.Offset) != true)
+            if (FrxDeserializer.CitationInDesignerLine(raw) is { } citation && frxBlobs?.ContainsKey(citation.Offset) != true)
             {
                 filtered ??= new StringBuilder(header.Length);
                 filtered.Append(header, retainedStart, start - retainedStart);
@@ -1656,10 +1668,16 @@ public class FormDeserializer
         return filtered?.Append(header, retainedStart, header.Length - retainedStart).ToString() ?? header;
     }
 
-    internal static (int Start, int Length, int Offset)? WholeCompanionCitation(string? text) =>
-        text is not null && FrxDeserializer.Citation(text) is { } citation
-        && citation.Start == (text.StartsWith('$') ? 1 : 0)
-        && citation.Start + citation.Length == text.Length ? citation : null;
+    internal static (int Start, int Length, int Offset)? WholeCompanionCitation(string? text)
+    {
+        if (text is null)
+            return null;
+        if (text.Contains('\''))
+            text = VbFrmFormatDeserializer.StripValueComment(text, out _, out _);
+        return FrxDeserializer.Citation(text) is { } citation
+            && citation.Start == (text.StartsWith('$') ? 1 : 0)
+            && citation.Start + citation.Length == text.Length ? citation : null;
+    }
 
     // VB6 SP6 keeps the longest whole-character prefix that fits in 235 ANSI bytes (#7021, oracle PR #7018).
     internal static string LimitMenuCaption(string caption, Vb6TextEncoding? encoding)
@@ -2319,7 +2337,7 @@ public class FormDeserializer
         var resolved = true;
         foreach (var line in lines)
         {
-            if (FrxDeserializer.Citation(line) is not { } citation)
+            if (FrxDeserializer.CitationInDesignerLine(line) is not { } citation)
                 continue;
             if (frxBlobs is not null && frxBlobs.TryGetValue(citation.Offset, out var record))
                 records[citation.Offset] = record;

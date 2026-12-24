@@ -61,7 +61,7 @@ internal sealed class CompanionCitations
     /// <exception cref="InvalidOperationException">The line cites a record the form does not hold.</exception>
     public string Cite(string line, IReadOnlyDictionary<int, byte[]>? cited)
     {
-        if (FrxDeserializer.Citation(line) is not { } citation)
+        if (FrxDeserializer.CitationInDesignerLine(line) is not { } citation)
             return line;
         if (cited is null || !cited.TryGetValue(citation.Offset, out var record))
             throw new InvalidOperationException(

@@ -1,5 +1,10 @@
 using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Components.InBox;
+using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 
@@ -190,5 +195,199 @@ public class FrmPropertySyntaxTests
         font.FontFamilyName.Should().Be("MS Sans Serif");
         font.Size.Should().Be(12);
         sink.Errors.Should().Equal("Property Name in Font had an invalid value.");
+    }
+
+    // Round two's VB6 SP6 measurements are in #7916 (2026-12-24).
+    [Theory]
+    [InlineData("Text", "VB.TextBox", "Text1")]
+    [InlineData("Caption", "VB.Label", "Label1")]
+    public void A_citation_with_a_trailing_word_refuses_the_form(string property, string type, string control)
+    {
+        var sink = new Sink();
+        Load(Source($"   Begin {type} {control}\r\n      {property} = \"Form1.frx\":0000 def\r\n   End"), sink)
+            .Should().BeNull();
+        sink.Errors.Should().Equal($"Failed to parse form file: Line 4: Syntax error: property def in {control} was missing an '='.");
+    }
+
+    [Theory]
+    [InlineData("   Begin VB.Label Label1\r\n      Caption = \"abc\" 'was \"Form1.frx\":0002\r\n   End", "")]
+    [InlineData("   ' Caption = \"Form1.frx\":0002", "")]
+    [InlineData("", "  'note")]
+    public void A_comment_does_not_change_the_companion_text(string before, string after)
+    {
+        var source = Source(before + "\r\n   Begin VB.TextBox Text1\r\n      MultiLine = -1\r\n"
+            + "      Text = \"Form1.frx\":0000" + after + "\r\n   End");
+        var sink = new Sink();
+        byte[] record = [3, 65, 66, 67];
+        var form = Load(source, sink, FrxDeserializer.Read(record, source))!;
+        form.Components[^1].GetPropertyOrDefault(VBProperties.TextProperty).Should().Be("ABC");
+        if (before.Contains("Begin", StringComparison.Ordinal))
+            form.Components[1].GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be("abc");
+        sink.Errors.Should().BeEmpty();
+        form.CanSaveFaithfully.Should().BeTrue();
+    }
+
+    private static string Font(string name, string extra = "") => Label("      BeginProperty Font\r\n         Name = " + name
+        + "\r\n" + extra + "         Size = 12\r\n         Weight = 400\r\n         Italic = 0\r\n      EndProperty");
+
+    [Fact]
+    public void A_word_after_a_font_name_refuses_the_form()
+    {
+        var sink = new Sink();
+        Load(Source(Font("\"Arial\" def")), sink).Should().BeNull();
+        sink.Errors.Should().Equal("Failed to parse form file: Line 5: Syntax error: property def in Font was missing an '='.");
+    }
+
+    [Theory]
+    [InlineData("\"Arial\" 'x", "Arial")]
+    [InlineData("\"Arial\" 'x \"y\"", "Arial")]
+    [InlineData("\"", "MS Sans Serif")]
+    public void A_font_name_loads_with_its_saved_size(string name, string family)
+    {
+        var sink = new Sink();
+        var font = Load(Source(Font(name)), sink)!.Components[1].GetPropertyOrDefault(VBProperties.FontProperty);
+        font.FontFamilyName.Should().Be(family);
+        font.Size.Should().Be(12);
+        if (name.Length == 1)
+            sink.Errors.Should().Equal("Property Name in Font had an invalid value.");
+        else
+            sink.Errors.Should().BeEmpty();
+    }
+
+    private static string Tab(string properties) => "   Begin MSComctlLib.TabStrip Tabs1\r\n"
+        + "      _ExtentX = 5292\r\n      _ExtentY = 2646\r\n      Height = 1500\r\n      Width = 3000\r\n"
+        + "      BeginProperty Tabs\r\n         NumTabs = 1\r\n         BeginProperty Tab1\r\n"
+        + properties + "\r\n         EndProperty\r\n      EndProperty\r\n   End";
+
+    [Theory]
+    [InlineData("Caption = \"abc\" def", "def")]
+    [InlineData("garbage", "garbage")]
+    public void A_tab_syntax_error_names_its_bag(string line, string word)
+    {
+        var sink = new Sink();
+        Load(Source(Tab("            " + line)), sink).Should().BeNull();
+        sink.Errors.Should().Equal($"Failed to parse form file: Line 11: Syntax error: property {word} in Tab1 was missing an '='.");
+    }
+
+    [Fact]
+    public void An_open_tab_caption_loads_empty_and_logs()
+    {
+        var sink = new Sink();
+        var form = Load(Source(Tab("            Caption = \"abc")), sink)!;
+        var tabs = (VBTabStrip)TabStripComponentClass.Instance.Instantiate(form.Components[1]);
+        tabs.Model.Tabs[0].Caption.Should().BeEmpty();
+        sink.Errors.Should().Equal("Property Caption in Tab1 had an invalid value.");
+    }
+
+    // #7916 applies the recovery to the text fields of the other bags HexIDE reads.
+    [Theory]
+    [InlineData("MSComctlLib.TabStrip", "Tabs", "Tab1", "Object.ToolTipText")]
+    [InlineData("MSComctlLib.ImageList", "Images", "ListImage1", "Key")]
+    [InlineData("MSComctlLib.StatusBar", "Panels", "Panel1", "Object.Text")]
+    [InlineData("MSComctlLib.Toolbar", "Buttons", "Button1", "Caption")]
+    [InlineData("MSComctlLib.Toolbar", "ButtonMenus", "ButtonMenu1", "Text")]
+    [InlineData("MSComctlLib.ListView", null, "ColumnHeader(1)", "Text")]
+    [InlineData("MSComctlLib.ListView", null, "Font", "Name")]
+    [InlineData("MSComctlLib.ImageCombo", null, "Font", "Name")]
+    public void Other_modelled_bag_texts_recover_and_log(string type, string? parent, string block, string property)
+    {
+        var sink = new Sink();
+        var bag = $"      BeginProperty {block}\r\n         {property} = \"open\r\n      EndProperty\r\n";
+        if (parent is not null)
+            bag = $"      BeginProperty {parent}\r\n{bag}      EndProperty\r\n";
+        Load(Source($"   Begin {type} Control1\r\n{bag}   End"), sink).Should().NotBeNull();
+        sink.Errors.Should().Contain($"Property {property} in {block} had an invalid value.");
+    }
+
+    [Fact]
+    public void Unmodelled_tab_metadata_keeps_its_own_text_handling()
+    {
+        var sink = new Sink();
+        var source = Tab("            Caption = \"abc\" def").Replace("BeginProperty Tab1", "BeginProperty Metadata", StringComparison.Ordinal);
+        Load(Source(source), sink).Should().NotBeNull();
+        sink.Errors.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("' note = 5")]
+    [InlineData("' Caption = \"")]
+    [InlineData("' Caption = \"zz\"")]
+    public void A_comment_line_with_an_equals_sign_is_not_a_property(string line)
+    {
+        var sink = new Sink();
+        var form = Load(Source(Label("      " + line) + "\r\n" + Font("\"Arial\"", "         " + line + "\r\n")
+            + "\r\n" + Tab("            " + line)), sink)!;
+        form.Components[1].UnknownRawProperties.Should().BeEmpty();
+        form.Components[2].GetPropertyOrDefault(VBProperties.FontProperty).FontFamilyName.Should().Be("Arial");
+        var tabs = (VBTabStrip)TabStripComponentClass.Instance.Instantiate(form.Components[3]);
+        tabs.Model.Tabs[0].Caption.Should().BeEmpty();
+        sink.Errors.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Endless", "Endless")]
+    [InlineData("Beginning", "Beginning")]
+    [InlineData("EndProperty", "EndProperty")]
+    [InlineData("End x", "End")]
+    public void Only_a_block_keyword_can_change_the_nesting(string line, string word)
+    {
+        var sink = new Sink();
+        Load(Source(Label("      " + line)), sink).Should().BeNull();
+        sink.Errors.Should().Equal($"Failed to parse form file: Line 4: Syntax error: property {word} in Label1 was missing an '='.");
+    }
+
+    [Fact]
+    public void End_followed_by_a_comment_closes_the_control()
+    {
+        var sink = new Sink();
+        var form = Load(Source("   Begin VB.Label Label1\r\n   End 'of it\r\n   Tag = \"form\""), sink)!;
+        form.Components[0].GetPropertyOrDefault(VBProperties.TagProperty).Should().Be("form");
+        sink.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void An_unknown_controls_lone_quote_is_kept_verbatim()
+    {
+        var sink = new Sink();
+        var form = Load(Source("   Begin Foo.Bar X1\r\n      P = \"\r\n   End"), sink)!;
+        Save(form).ReplaceLineEndings("\n").Should().Contain("      P = \"\n");
+        sink.Errors.Should().ContainSingle().Which.Should().Contain("Foo.Bar").And.Contain("X1");
+    }
+
+    [Theory]
+    [InlineData("Tag = \"abc", "Property Tag in UC1 could not be loaded.")]
+    [InlineData("Tag = \"abc\" def", "Syntax error: property def in UC1 was missing an '='.")]
+    [InlineData("Cap = \"own", "Property Cap in UC1 could not be loaded.")]
+    [InlineData("Cap = \"own\" def", null)]
+    public async Task A_project_user_control_distinguishes_its_own_text_from_the_extender(string property, string? diagnostic)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-frm-control-");
+        try
+        {
+            // The type comes from Begin in the .ctl, even when the form comes first in the project.
+            var path = Path.Join(directory.FullName, "P.vbp");
+            File.WriteAllText(path, "Type=Exe\nForm=Form1.frm\nUserControl=Gauge.ctl\nName=\"P\"\n");
+            File.WriteAllText(Path.Join(directory.FullName, "Gauge.ctl"), "VERSION 5.00\nBegin VB.UserControl Dial\nEnd\nAttribute VB_Name = \"Dial\"\n");
+            File.WriteAllText(Path.Join(directory.FullName, "Form1.frm"), Source("   Begin P.Dial UC1\r\n      " + property + "\r\n   End"));
+            var sink = new Sink();
+            var project = (await new ProjectLoader().LoadAsync(path, sink)).Project;
+            if (diagnostic is not null)
+            {
+                project.Forms.Should().BeEmpty();
+                sink.Errors.Should().Contain("Failed to parse form file: Line 4: " + diagnostic);
+            }
+            else
+            {
+                sink.Errors.Should().BeEmpty();
+                var instance = project.Forms.Single().Components[1];
+                instance.BaseClass.Should().BeOfType<UserControlComponentClass>();
+                var bag = new UserControlPropertyBag(instance.UnknownRawProperties);
+                (await bag.CallAsync("ReadProperty", [new Vb6Value("Cap")]))!.Value.Value.Should().Be("own");
+            }
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 }

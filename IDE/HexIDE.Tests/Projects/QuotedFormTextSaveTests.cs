@@ -98,6 +98,33 @@ public sealed class QuotedFormTextSaveTests : IDisposable
             Arg.Any<string>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>());
     }
 
+    // #7916 round two. This UTF-8 text is also decodable as ANSI, so it needs the project record.
+    [Fact]
+    public async Task Save_project_keeps_the_encoding_records_of_refused_members()
+    {
+        var projectPath = WriteProject(directory, "P");
+        var path = Path.Join(directory, "Form1.frm");
+        var damaged = FormSource + "   Tag = \"café\r\nEnd\r\nAttribute VB_Name = \"Form1\"";
+        File.WriteAllText(path, damaged);
+        File.AppendAllText(projectPath, "Form=MissingWithRecord.frm\r\nForm=MissingWithoutRecord.frm\r\n\r\n"
+            + "[HexIDE]\r\nForm1.frm=utf-8\r\nMissingWithRecord.frm=utf-8\r\n");
+        var original = Snapshot(path);
+
+        var (service, manager, _) = CreateService(windows, localization, events);
+        await service.OpenProject(projectPath);
+        await service.SaveProject(manager.LoadedProjects.Single(), false);
+
+        CheckUnwritten([original]);
+        File.ReadAllText(projectPath).Should().Contain("Form1.frm=utf-8").And.Contain("MissingWithRecord.frm=utf-8")
+            .And.NotContain("MissingWithoutRecord.frm=utf-8");
+
+        File.WriteAllText(path, damaged.Replace("café", "café\"", StringComparison.Ordinal));
+        var (reopen, reopenedManager, _) = CreateService(windows, localization, new EventBus());
+        await reopen.OpenProject(projectPath);
+        var form = reopenedManager.LoadedProjects.Single().Forms.Single(form => form.Name == "Form1");
+        form.Components[0].GetPropertyOrDefault(VBProperties.TagProperty).Should().Be("café");
+    }
+
     [AvaloniaTheory]
     [InlineData("project")]
     [InlineData("all")]

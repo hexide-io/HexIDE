@@ -46,7 +46,7 @@ public static class RichTextBoxPersistence
         if (instance.GetPropertyOrDefault(SeedRtf) is { } seed) return seed;
         if (Raw(instance, "TextRTF") is not { } raw) return RtfDocument.Empty.Write();
         var line = raw.Lines.Single();
-        if (FrxDeserializer.Citation(line) is { } citation)
+        if (FrxDeserializer.CitationInDesignerLine(line) is { } citation)
         {
             if (raw.Records is null || !raw.Records.TryGetValue(citation.Offset, out var bytes)
                 || bytes.Length < 4 || BinaryPrimitives.ReadInt32LittleEndian(bytes) != bytes.Length - 4)
@@ -77,7 +77,7 @@ public static class RichTextBoxPersistence
     {
         var source = Source(instance);
         var raw = Raw(instance, "TextRTF");
-        if (raw is null || FrxDeserializer.Citation(raw.Value.Lines[0]) is null
+        if (raw is null || FrxDeserializer.CitationInDesignerLine(raw.Value.Lines[0]) is null
             || VBLoader.RawDouble(instance, "MultiLine") is 0 && ReadDocument(instance).Text != RtfDocument.Read(source).Text)
             return ReadDocument(instance).Write();
         return source;
@@ -133,7 +133,7 @@ public static class RichTextBoxPersistence
             if (name == "TextRTF")
             {
                 var source = RtfToWrite(instance);
-                if (Raw(instance, name) is { } saved && FrxDeserializer.Citation(saved.Lines[0]) is { } citation
+                if (Raw(instance, name) is { } saved && FrxDeserializer.CitationInDesignerLine(saved.Lines[0]) is { } citation
                     && saved.Records is not null && saved.Records.TryGetValue(citation.Offset, out var original)
                     && source == Source(instance))
                 {

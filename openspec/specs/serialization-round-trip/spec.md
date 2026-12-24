@@ -1935,12 +1935,17 @@ operation, name the affected forms and ask the user to undo the size change.
 
 The reader SHALL refuse lines with a missing assignment or an empty property name inside the
 designer block, including inside property blocks and carried controls. Blank lines, comment lines
-and block delimiters remain valid. The reader SHALL strip a comment after a closing quote, skipping
-doubled quotes inside the text. An opening quote without a closing quote on the same line, or
-unquoted text following the closing quote, SHALL refuse load for a modelled text property.
+and block delimiters remain valid. A comment line SHALL be ignored even if it contains `=`. A block
+keyword must end at a space, a comment, or the end of the line. `End` and `EndProperty` SHALL accept
+only whitespace and a comment after the word. The reader SHALL strip a comment after a closing quote,
+skipping doubled quotes inside the text. An opening quote without a closing quote on the same line,
+or unquoted text following the closing quote, SHALL refuse load for a modelled text property.
+A companion citation is exempt only if it takes up the whole value before any comment. Comments
+SHALL contribute no companion offsets.
 
 The first such error SHALL report the line number and property diagnostic. Save Project SHALL
-keep the refused form's project entry and leave its files untouched.
+keep the refused form's project entry and leave its files untouched. A member that did not load
+SHALL keep any existing project encoding record.
 
 #### Scenario: Older files and carried values still load
 
@@ -1952,6 +1957,18 @@ keep the refused form's project entry and leave its files untouched.
 
 - **WHEN** a modelled Font block has a Name value with an opening quote and no closing quote
 - **THEN** the reader SHALL log the invalid Name and use MS Sans Serif at the saved size
+
+#### Scenario: A TabStrip tab has an open Caption value
+
+- **WHEN** a TabStrip tab caption has an opening quote and no closing quote
+- **THEN** the reader SHALL log the invalid Caption and load the tab with an empty caption
+- **AND** a stray word after a closed caption or a line with a missing assignment SHALL refuse the form and name the tab
+
+#### Scenario: A placed project UserControl has malformed text
+
+- **WHEN** a project's own UserControl has an open quoted text on its placement
+- **THEN** the reader SHALL refuse the form and name the property and instance
+- **AND** text after a closing quote SHALL refuse the form for a modelled extender text but the UserControl's own saved text ends at the closing quote
 
 [VB6 SP6 measurements and compatibility decisions](https://github.com/hexide-io/HexIDE/issues/7916).
 
